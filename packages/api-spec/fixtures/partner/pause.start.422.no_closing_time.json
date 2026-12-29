@@ -1,0 +1,21 @@
+{
+  "name": "pause.start.422.no_closing_time",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/owner/branches/12/pause",
+    "query": null,
+    "headers": {},
+    "body": {
+      "until_close": true
+    }
+  },
+  "status": 422,
+  "response": {
+    "success": false,
+    "message": "Filial kecha-yu kunduz ishlaydi. Pauza uchun daqiqani tanlang.",
+    "data": {
+      "reason": "no_closing_time"
+    }
+  },
+  "note": "`until_close` where the branch works round the clock (`working_hours.all_day`): do not offer it there."
+}

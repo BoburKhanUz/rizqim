@@ -7,8 +7,8 @@ part of 'data250.dart';
 // **************************************************************************
 
 Data250 _$Data250FromJson(Map<String, dynamic> json) => Data250(
-  settings: Settings5.fromJson(json['settings'] as Map<String, dynamic>),
-  options: Options7.fromJson(json['options'] as Map<String, dynamic>),
+  settings: Settings4.fromJson(json['settings'] as Map<String, dynamic>),
+  options: Options6.fromJson(json['options'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data250ToJson(Data250 instance) => <String, dynamic>{

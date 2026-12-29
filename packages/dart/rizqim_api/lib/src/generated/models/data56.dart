@@ -8,11 +8,21 @@ part 'data56.g.dart';
 
 @JsonSerializable()
 class Data56 {
-  const Data56({required this.features});
+  const Data56({
+    required this.address,
+    required this.lat,
+    required this.lng,
+    required this.district,
+    required this.region,
+  });
 
   factory Data56.fromJson(Map<String, Object?> json) => _$Data56FromJson(json);
 
-  final Map<String, bool> features;
+  final String address;
+  final num lat;
+  final num lng;
+  final String? district;
+  final String? region;
 
   Map<String, Object?> toJson() => _$Data56ToJson(this);
 }

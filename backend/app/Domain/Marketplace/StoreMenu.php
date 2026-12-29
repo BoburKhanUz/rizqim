@@ -47,7 +47,7 @@ final class StoreMenu
     }
 
     /**
-     * @return array{found: bool, available: bool, active: bool, store: array<string, mixed>|null, schedule: array{flag: bool, open: string|null, close: string|null, tz: string}|null, offline_minutes: int|null}
+     * @return array{found: bool, available: bool, active: bool, store: array<string, mixed>|null, schedule: array{flag: bool, hours: array{0: string, 1: string}|null, tz: string, branches: array<int, array{0: string, 1: string}|null>|null}|null, offline_minutes: int|null}
      */
     public function store(int $storeId): array
     {
@@ -113,15 +113,15 @@ final class StoreMenu
     }
 
     /**
-     * @return array{found: bool, available: bool, active: bool, store: array<string, mixed>|null, schedule: array{flag: bool, open: string|null, close: string|null, tz: string}|null, offline_minutes: int|null}
+     * @return array{found: bool, available: bool, active: bool, store: array<string, mixed>|null, schedule: array{flag: bool, hours: array{0: string, 1: string}|null, tz: string, branches: array<int, array{0: string, 1: string}|null>|null}|null, offline_minutes: int|null}
      */
     private function buildStore(int $storeId): array
     {
-        $store = Store::with([
+        $store = WorkingBranches::mark(Store::with([
             'branches' => fn ($q) => $q->select('id', 'store_id', 'name', 'latitude', 'longitude', 'radius_km', 'address', 'phone'),
             // Wave Q1: without the reviews hidden on legal grounds; a deleted author shows as StoreRating::DELETED_AUTHOR
             'ratings' => fn ($q) => $q->visible()->with('user:id,name')->orderBy('created_at', 'desc'),
-        ])->whereKey($storeId)->first();
+        ]))->whereKey($storeId)->first();
 
         if ($store === null) {
             return ['found' => false, 'available' => false, 'active' => false, 'store' => null, 'schedule' => null, 'offline_minutes' => null];

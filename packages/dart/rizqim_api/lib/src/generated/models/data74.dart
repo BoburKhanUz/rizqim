@@ -4,31 +4,44 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'packaging_lines.dart';
+
 part 'data74.g.dart';
 
 @JsonSerializable()
 class Data74 {
   const Data74({
-    required this.orderUuid,
-    required this.orderNumber,
-    required this.status,
-    required this.paymentUrl,
-    required this.paymentExpiresAt,
+    required this.subtotal,
+    required this.discount,
+    required this.deliveryPrice,
+    required this.packagingAmount,
+    required this.packagingLines,
+    required this.total,
+    required this.branchId,
+    required this.minOrderAmount,
+    required this.meetsMinOrder,
+    this.keshbekHeldUntil,
   });
 
   factory Data74.fromJson(Map<String, Object?> json) => _$Data74FromJson(json);
 
-  @JsonKey(name: 'order_uuid')
-  final String orderUuid;
-  @JsonKey(name: 'order_number')
-  final String? orderNumber;
-  final String status;
-  @JsonKey(name: 'payment_url')
-  final String? paymentUrl;
-
-  /// Audit au4 F2: until when an online order waits for its payment (ISO 8601; null otherwise)
-  @JsonKey(name: 'payment_expires_at')
-  final String? paymentExpiresAt;
+  final String subtotal;
+  final String discount;
+  @JsonKey(name: 'delivery_price')
+  final String deliveryPrice;
+  @JsonKey(name: 'packaging_amount')
+  final String packagingAmount;
+  @JsonKey(name: 'packaging_lines')
+  final List<PackagingLines> packagingLines;
+  final String total;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'min_order_amount')
+  final String minOrderAmount;
+  @JsonKey(name: 'meets_min_order')
+  final bool meetsMinOrder;
+  @JsonKey(name: 'keshbek_held_until')
+  final String? keshbekHeldUntil;
 
   Map<String, Object?> toJson() => _$Data74ToJson(this);
 }

@@ -1,0 +1,23 @@
+{
+  "name": "pause.end",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/owner/branches/12/pause",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "branch_id": 12,
+      "status": "active",
+      "is_open_now": true,
+      "pause": null,
+      "server_time": "2027-01-15T08:00:00.000Z"
+    }
+  },
+  "note": "Open again. `is_open_now` also looks at the working hours."
+}

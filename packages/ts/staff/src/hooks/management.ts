@@ -40,11 +40,13 @@ import {
   type StoreSettingsInput,
   type ZoneInput,
 } from '../api/management';
+import { isAnswerLost } from '../api/pause';
 import { removeEmployee, resetStaffPin, setStaffPin, updateStaffRole, type StaffPinResult, type StaffRoleInput, type StaffRoleResult } from '../api/team';
 import { menuAdminKeys } from './menuAdmin';
 import { useStaffApi } from './context';
 import { staffKeys } from './keys';
 import type { MutationExtras, QueryExtras } from './orders';
+import { branchesHavePauses, putChangedBranch, rereadBranchLists } from './pause';
 
 // Hooks of the management screens of the partner web (P2-23): staff, branches, delivery zones, store settings, fees and
 // terminals. Same shape as the other hooks: the data comes from the functions of api/management.ts, a change refetches the
@@ -137,7 +139,18 @@ export function useCreateBranch(options: MutationExtras<ManagedBranch, BranchCre
 
 export function useUpdateBranch(options: MutationExtras<ManagedBranch, { id: number; input: BranchPatchInput }> = {}) {
   const api = useStaffApi();
-  return useBranchMutation(({ id, input }: { id: number; input: BranchPatchInput }) => updateBranch(api, id, input), options);
+  const queryClient = useQueryClient();
+  return useBranchMutation(async ({ id, input }: { id: number; input: BranchPatchInput }) => {
+    try {
+      const saved = await updateBranch(api, id, input);
+      await putChangedBranch(queryClient, saved);
+      return saved;
+    } catch (error) {
+      // Phase 8 (H2-W): without an answer the status may have changed, and its pause with it
+      if (isAnswerLost(error) && branchesHavePauses(queryClient)) rereadBranchLists(queryClient);
+      throw error;
+    }
+  }, options);
 }
 
 export function useDeleteBranch(options: MutationExtras<void, number> = {}) {

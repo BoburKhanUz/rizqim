@@ -35,7 +35,7 @@ class OrderStatusChangedBroadcast extends OrderBroadcast
         $channels[] = new PrivateChannel("user.{$this->customerId}");
 
         foreach (array_unique(array_filter([$this->courierId, $this->previousCourierId])) as $courierId) {
-            $channels[] = $this->courierChannel($courierId);
+            array_push($channels, ...$this->courierChannels($courierId));
         }
 
         return $channels;

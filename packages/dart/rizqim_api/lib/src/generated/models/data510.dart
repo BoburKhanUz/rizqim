@@ -4,38 +4,39 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'polygon5.dart';
+import 'order_status.dart';
+import 'reasons.dart';
+import 'refund_route.dart';
+import 'refunds12.dart';
 
 part 'data510.g.dart';
 
 @JsonSerializable()
 class Data510 {
   const Data510({
-    required this.id,
-    required this.name,
-    required this.polygon,
-    required this.deliveryPrice,
-    required this.minOrderAmount,
-    required this.freeDeliveryFrom,
-    required this.etaMinutes,
-    required this.priority,
+    required this.status,
+    required this.allowed,
+    required this.reasons,
+    required this.paidAmount,
+    required this.refund,
+    required this.refunds,
+    required this.text,
+    required this.holdRequired,
   });
 
   factory Data510.fromJson(Map<String, Object?> json) =>
       _$Data510FromJson(json);
 
-  final int id;
-  final String name;
-  final Polygon5 polygon;
-  @JsonKey(name: 'delivery_price')
-  final String deliveryPrice;
-  @JsonKey(name: 'min_order_amount')
-  final String minOrderAmount;
-  @JsonKey(name: 'free_delivery_from')
-  final String? freeDeliveryFrom;
-  @JsonKey(name: 'eta_minutes')
-  final int? etaMinutes;
-  final int priority;
+  final OrderStatus status;
+  final bool allowed;
+  final List<Reasons> reasons;
+  @JsonKey(name: 'paid_amount')
+  final String paidAmount;
+  final RefundRoute refund;
+  final List<Refunds12> refunds;
+  final String text;
+  @JsonKey(name: 'hold_required')
+  final bool holdRequired;
 
   Map<String, Object?> toJson() => _$Data510ToJson(this);
 }

@@ -38,11 +38,16 @@ InlineSpan _readable(InlineSpan span) => span is! TextSpan
         ],
       );
 
-Future<void> shoot(WidgetTester tester, String name) async {
+/// Every text on the screen in the font of a phone, laid out with it.
+Future<void> makeReadable(WidgetTester tester) async {
   for (final RenderObject o in tester.allRenderObjects) {
     if (o is RenderParagraph) o.text = _readable(o.text);
   }
   await tester.pump();
+}
+
+Future<void> shoot(WidgetTester tester, String name) async {
+  await makeReadable(tester);
   final RenderView view = tester.binding.renderViews.first;
   // The layer is what the scene of the frame was made of
   // ignore: invalid_use_of_protected_member

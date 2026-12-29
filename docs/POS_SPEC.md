@@ -2321,7 +2321,7 @@ bitta idish o'z nomi, narxi, MXIK va qadoq kodi bilan (MXIK bo'sh bo'lsa — do'
 `PUT /pos/orders/{uuid}/pickup-time`) yoki Telegram olib ketish buyurtmasi (`POST /orders` da `pickup_at`):
 - vaqt kamida `pickup_min_lead_minutes` (20) keyin (422 `pickup_too_soon`), ko'pi bilan `pickup_max_days_ahead` biznes kun
   ichida (0 — faqat bugun; 422 `pickup_too_far`), do'kon ish vaqtida (`open_time`–`close_time`; teng yoki yo'q bo'lsa yoki 24/7
-  — har vaqt; 422 `pickup_closed`). Vaqtlar ro'yxati — `pickup_slot_minutes` qadamida (`GET /pos/pickup-slots`, Mini App
+  — har vaqt; 422 `pickup_closed`). Onlayn buyurtmada filialning o'z ish vaqti bo'lsa, o'sha (H2-F; kassada avvalgidek). Vaqtlar ro'yxati — `pickup_slot_minutes` qadamida (`GET /pos/pickup-slots`, Mini App
   `GET /stores/{store}/branches/{branch}/pickup-slots`);
 - oshxona buyurtmani `kitchen_fire_at = pickup_at − tayyorlash vaqti` da oladi (taomlarning eng katta `wait_minutes`, kamida
   filialning `pickup_prep_minutes` 15). Ungacha kassa buyurtmasining qatorlari ushlab turiladi (`fire_mode = hold`, `due_at`

@@ -25,7 +25,7 @@ class CheckProductionConfigCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Fail (exit 1) on production-unsafe settings (APP_ENV production or staging): APP_DEBUG, APP_KEY, TELEGRAM_ALLOW_MOCK_AUTH, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_WEBAPP_URL, Reverb keys, default super admin password, COURIER_CODE_KEY lost while deliveries wait for a code; warns on a payment provider in test mode or switched off (production) and on an active Click/Payme platform account missing merchant_id / service_id / secret_key';
+    protected $description = 'Fail (exit 1) on production-unsafe settings (APP_ENV production or staging): APP_DEBUG, APP_KEY, TELEGRAM_ALLOW_MOCK_AUTH, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_WEBAPP_URL, Reverb keys, default super admin password, COURIER_CODE_KEY lost while deliveries wait for a code, weak values of the staff apps\' review sign-in; warns on a payment provider in test mode or switched off (production) and on an active Click/Payme platform account missing merchant_id / service_id / secret_key';
 
     private const DEFAULT_SEED_PASSWORD = '12345678';
 
@@ -95,7 +95,7 @@ class CheckProductionConfigCommand extends Command
             $this->warn("OGOHLANTIRISH: HEALTHCHECKS_PING_URL bo'sh: server yoki scheduler to'xtasa hech kim xabar bermaydi. healthchecks.io da bepul tekshiruv ochib, manzilini ildizdagi .env ga yozing (docs/OPERATIONS.md, 21-bo'lim).");
         }
 
-        $problems = array_merge($problems, $this->reverbProblems(), $this->databaseRoleProblems(), $this->tenantRlsProblems(), $this->ofdMarketplaceProblems(), $this->courierCodeProblems(), $this->accountProblems(), $this->accountDeletionProblems());
+        $problems = array_merge($problems, $this->reverbProblems(), $this->databaseRoleProblems(), $this->tenantRlsProblems(), $this->ofdMarketplaceProblems(), $this->courierCodeProblems(), $this->accountProblems(), $this->accountDeletionProblems(), $this->staffReviewProblems());
         $this->warnPaymentProviders();
         $this->warnPaymentCredentials();
 
@@ -383,6 +383,42 @@ class CheckProductionConfigCommand extends Command
         return \App\Domain\Account\Deletion\Http\EnsureAccountDeletionEnabled::enabled() || $markers->keyConfigured()
             ? $markers->productionProblems()
             : [];
+    }
+
+    /**
+     * The store reviewers' sign-in of the staff apps (StaffReview, docs/PLAY_CONSOLE.md): a fixed code that opens a staff
+     * account. A code that is easy to guess, a phone of two apps or no store is refused; an account that is not ready is
+     * said (the store's owner makes it in the panel, before or after the deploy); and that it is on is said every time.
+     * No phone and no code in the output.
+     *
+     * @return list<string>
+     */
+    private function staffReviewProblems(): array
+    {
+        $review = app(\App\Services\Auth\StaffReview::class);
+        $problems = [];
+        foreach ($review->switchedOn() as $app) {
+            $name = strtoupper($app) . '_APP_REVIEW_ENABLED';
+            $this->warn("OGOHLANTIRISH: {$name}=true — Play tekshiruvchilari doimiy kod bilan sinov do'koniga kira oladi. Tekshiruv tugagach false qiling: ochiq sessiyalari ham shunda yopiladi (docs/PLAY_CONSOLE.md, «App access»).");
+            $wrong = $review->problems($app);
+            $problems = array_merge($problems, $wrong);
+            if ($wrong !== []) {
+                continue;
+            }
+
+            try {
+                if (!$review->storeExists()) {
+                    $problems[] = "STAFF_APP_REVIEW_STORE_ID: bunday do'kon yo'q";
+                } elseif ($review->account($app) === null) {
+                    $this->warn("OGOHLANTIRISH: {$name}=true, lekin tekshiruvchi kira olmaydi: sinov do'konida shu raqamli " . ($app === 'partner' ? 'menejer' : 'kuryer')
+                        . " yo'q, yoki raqam boshqa hisobda ham bor, yoki hisobga oldin SMS yoki Telegram bilan kirilgan. Hamkor panelida shu raqam bilan yangi xodim oching.");
+                }
+            } catch (\Throwable $e) {
+                $this->warn("OGOHLANTIRISH: {$name}: sinov hisobini tekshirib bo'lmadi: " . $e::class);
+            }
+        }
+
+        return array_values(array_unique($problems));
     }
 
     /**

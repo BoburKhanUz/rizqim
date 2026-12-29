@@ -5,6 +5,7 @@ Restoran xodimlari uchun oddiy tilda yozilgan qo'llanmalar (o'zbekcha, lotin). T
 | Qo'llanma | Kim uchun | Nima haqida |
 |---|---|---|
 | [hamkor-panel.md](hamkor-panel.md) | Ega va menejer | Veb-panelga kirish, buyurtmalar doskasi, menyu, stop-list va qozon, xodimlar va PIN, filiallar, yetkazish zonalari, sozlamalar va planshet ulash, hisobotlar, moliya; **Tarif va to'lov** sahifasi, "Asosiy tarifda bor" yozuvi, to'lanmagan hisob-faktura lentasi |
+| [hamkor-ilovasi.md](hamkor-ilovasi.md) | Ega va menejer | **Telefondagi Rizqim Hamkor ilovasi**: signal qachon chaladi, yangi telefon, ikki do'kon, javobsiz buyurtma uchun SMS, "Ishda emasman", "Band", stop-list, **telefon jim qolsa nima qilish** |
 | [oshxona-ekrani.md](oshxona-ekrani.md) | Oshpaz, mangalchi va planshetni sozlovchi | Planshetni kod bilan ulash, PIN bilan kirish, chiptani o'qish, taomni "tayyor" deb belgilash va qaytarish, ranglar, "Aloqa yo'q"; sexlar, mangal ko'rinishi (six sanog'i), oldindan buyurtmalar, "O'CHIRILDI", qozon paneli, raqamli buyurtmalar (tez kassa: avval to'lov, "Raqam N tayyor"), restoran va kafe (kurs belgisi va "N-kurs tayyor", "Og'irlik kutilmoqda", mangal vaqti taymeri, stol raqami), muammolar |
 | [kassa.md](kassa.md) | Kassir (va menejer) | Kassani ulash, PIN va menejer tasdig'i, smena, zal xaritasi, buyurtma olish, oshxonaga yuborish, o'chirish, ko'chirish va birlashtirish, schyot va bo'lish, to'lov turlari, fiskal chek, qaytarish, bron va avans, nasiya, onlayn buyurtmalar, kirim-chiqim, X va Z, printer, "Internet uzilsa" (internetsiz rejim, nima qilish/qilmaslik, **Zaxira**: navbatni faylga saqlash va menejer yuklashi, qisqa hisobot, **PIN'siz davom etish**, **Yangilash / Davom etish** xabarlari), restoran qo'shimchalari (kurslar, "Mehmonlar bo'yicha" schyot, choy puli, og'irlik), muammolar |
 | [internet-uzilsa.md](internet-uzilsa.md) | Kassir, ofitsiant, menejer | **Internet uzilsa: bir sahifalik varaq** (bosib chiqarish uchun): lenta nimani bildiradi, nima qilish va nima qilmaslik, navbatni faylga saqlash (Zaxira), qisqa hisobot, "Davom etish" (PIN'siz), menejer faylni business.rizqim.uz da yuklaydi, yangilanish xabari |
@@ -34,6 +35,7 @@ Restoran xodimlari uchun oddiy tilda yozilgan qo'llanmalar (o'zbekcha, lotin). T
   uning boshidagi "Ikki marta hisoblamaslik" qutisini o'qing.
 - **Menejer**: [hamkor-panel.md](hamkor-panel.md) (4–6, 9-bo'limlar) yoki telefonda [mini-app-xodim.md](mini-app-xodim.md) (4–5, 8-bo'limlar).
   Kassada menejer tasdig'ini berish: [kassa.md](kassa.md#menejer-tasdigi). Smena va Z hisobot: [ega-pos-sozlash.md](ega-pos-sozlash.md#11-smenalar-va-z-hisobotlarni-korish).
+- **Buyurtmani telefonida qabul qiladigan ega yoki menejer**: [hamkor-ilovasi.md](hamkor-ilovasi.md); telefon jim qolsa, uning [8-bo'limi](hamkor-ilovasi.md#8-telefon-jim-qolsa).
 - **Taom qanchaga tushishini va foydasini bilmoqchi ega**: [tannarx.md](tannarx.md).
 - **Omborda nima qolganini bilmoqchi ega**: avval [tannarx.md](tannarx.md) (masalliq va retsept), keyin [ombor.md](ombor.md).
 - **Oshpaz**: [oshxona-ekrani.md](oshxona-ekrani.md) (2–4-bo'limlar). Choyxonada qo'shimcha: sexlar, mangal, oldindan buyurtmalar, qozon (8–12-bo'limlar).

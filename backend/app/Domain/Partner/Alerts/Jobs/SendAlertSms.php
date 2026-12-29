@@ -6,15 +6,14 @@ use App\Domain\Partner\Alerts\AlertAudience;
 use App\Domain\Partner\Alerts\OrderAlerts;
 use App\Domain\Partner\Alerts\OrderOutcome;
 use App\Domain\Partner\Alerts\Push\AlertTexts;
+use App\Domain\Partner\Alerts\SmsRecipient;
 use App\Domain\Partner\Enums\OrderAlertChannel;
 use App\Domain\Partner\Enums\OrderAlertDeliveryStatus;
 use App\Domain\Partner\Models\OrderAlert;
 use App\Domain\Partner\Models\OrderAlertDelivery;
 use App\Models\Order;
 use App\Models\Store;
-use App\Models\User;
 use App\Services\Admin\Monitoring\AlertNotifier;
-use App\Services\Auth\StaffPhoneLoginService;
 use App\Services\Sms\SmsServiceInterface;
 use App\Services\Telegram\TelegramMessenger;
 use App\Support\StoreTimezone;
@@ -23,7 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Phase 8 (docs/PHASE8_PLAN.md 4.4, step 3; 13): one SMS to one person, paid by RIZQIM. The caps (a store's calendar
+ * Phase 8 (docs/PHASE8_PLAN.md 4.4, step 3; 13): one SMS to one receiver, paid by RIZQIM. The caps (a store's calendar
  * day, the platform's hour) are counted from the rows of what was sent, one job at a time across all workers, so they
  * hold to the message. The row first, then the SMS, once: a gateway that answers too late is not asked again.
  */
@@ -35,8 +34,15 @@ class SendAlertSms extends AlertJob
 
     public int $timeout = 60;
 
-    public function __construct(public int $alertId, public int $userId)
+    /** Not promoted: a job queued before this property existed is read with null */
+    public ?int $extraPhoneNo = null;
+
+    /**
+     * To a person ($userId) or to one of the branch's own numbers ($extraPhoneNo, its `n`): never the number itself.
+     */
+    public function __construct(public int $alertId, public ?int $userId, ?int $extraPhoneNo = null)
     {
+        $this->extraPhoneNo = $extraPhoneNo;
         $this->toAlarmQueue();
     }
 
@@ -56,16 +62,17 @@ class SendAlertSms extends AlertJob
             if ($alert === null || $order === null || !$alert->state->isOpen() || OrderOutcome::of($alert, $order) !== null || now()->greaterThanOrEqualTo($alert->ring_until)) {
                 return null;
             }
-            // Still one of the store's people to tell
-            $user = $audience->smsRecipients((int) $alert->store_id, $alert->branch_id)->firstWhere('id', $this->userId);
-            $phone = $user instanceof User ? StaffPhoneLoginService::loginPhone($user) : null;
-            if ($phone === null) {
+            // Still one of those to tell: SMS not switched off, the number not removed meanwhile
+            $to = $audience->smsRecipients((int) $alert->store_id, $alert->branch_id)->first(fn (SmsRecipient $one) => $one->is($this->userId, $this->extraPhoneNo));
+            // Told already: not again; another number in the place of one that was told is told too (SmsRecipient)
+            $rows = OrderAlertDelivery::query()->where('alert_id', $alert->id)->where('channel', OrderAlertChannel::SMS->value)->get(['user_id', 'extra_phone_no', 'created_at'])->toBase();
+            if ($to === null || $to->told($rows)) {
                 return null;
             }
             $platformFull = $this->sentSince(now()->startOfHour()) >= (int) config('partner.alerts.sms.platform_hourly_limit');
             $allowed = !$platformFull && $this->sentSince($this->startOfDay($order->store), (int) $alert->store_id) < (int) config('partner.alerts.sms.store_daily_limit');
             $row = OrderAlertDelivery::query()->createOrFirst(
-                ['alert_id' => $alert->id, 'channel' => OrderAlertChannel::SMS, 'tier' => self::TIER, 'user_id' => $this->userId],
+                ['alert_id' => $alert->id, 'channel' => OrderAlertChannel::SMS, 'tier' => self::TIER, 'user_id' => $this->userId, 'extra_phone_no' => $to->rowNo($rows)],
                 [
                     'store_id' => $alert->store_id,
                     'sent_at' => $allowed ? now() : null,
@@ -75,7 +82,7 @@ class SendAlertSms extends AlertJob
             );
 
             return $allowed && $row->wasRecentlyCreated
-                ? [$row, $phone, AlertTexts::sms($order, max(0, (int) $alert->started_at->diffInSeconds(now())))]
+                ? [$row, $to->phone, AlertTexts::sms($order, max(0, (int) $alert->started_at->diffInSeconds(now())))]
                 : null;
         });
 

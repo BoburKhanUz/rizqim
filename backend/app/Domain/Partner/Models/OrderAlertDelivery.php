@@ -28,7 +28,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property OrderAlertChannel $channel
  * @property int $tier
  * @property int|null $seq push only
- * @property int|null $extra_phone_no SMS only: which of the store's extra phones
+ * @property int|null $extra_phone_no SMS only: which of the store's extra phones (SmsRecipient: 1, 2; 3 and more: the ones that took their places)
  * @property \Illuminate\Support\Carbon|null $sent_at with milliseconds; null: a mute mark, or dropped before sending
  * @property OrderAlertDeliveryStatus|null $provider_status null until the provider answered
  * @property \Illuminate\Support\Carbon|null $received_at with milliseconds

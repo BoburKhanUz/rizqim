@@ -1,6 +1,6 @@
 import { AxiosError, type AxiosResponse } from 'axios';
 import { describe, expect, it } from 'vitest';
-import { checkoutErrorCode, checkoutErrorCodeOfQuote, describeOrderFailure } from './orderErrors';
+import { checkoutErrorCode, checkoutErrorCodeOfQuote, describeOrderFailure, refusalMessage } from './orderErrors';
 
 function failure(status: number, body: unknown): AxiosError {
   const response = { status, data: body, statusText: '', headers: {}, config: {} } as AxiosResponse;
@@ -29,6 +29,11 @@ describe('describeOrderFailure', () => {
     const result = describeOrderFailure(failure(422, { success: false, message: 'x', data: { reason: 'below_minimum_order', min_order_amount: '30000.00', subtotal: '20000.00' } }));
     expect(result.message).toContain("30\u00a0000\u00a0so'm");
     expect(result.message).toContain('eng kam buyurtma summasi');
+  });
+
+  it('tells the hours of a branch that is closed at this hour (Phase 8, H2-F)', () => {
+    expect(refusalMessage('branch_closed', null, '09:00–18:00')).toBe("Bu manzilga xizmat ko'rsatadigan filial hozir yopiq. Filial 09:00–18:00 ishlaydi.");
+    expect(refusalMessage('branch_closed', null, null)).toContain('Keyinroq');
   });
 
   it('turns branch_closed and branch_outside_zone into friendly sentences', () => {

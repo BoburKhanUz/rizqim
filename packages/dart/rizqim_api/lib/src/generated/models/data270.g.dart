@@ -27,7 +27,7 @@ Data270 _$Data270FromJson(Map<String, dynamic> json) => Data270(
   lastError: json['last_error'] as String?,
   lastRun: json['last_run'] == null
       ? null
-      : LastRun2.fromJson(json['last_run'] as Map<String, dynamic>),
+      : LastRun.fromJson(json['last_run'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data270ToJson(Data270 instance) => <String, dynamic>{

@@ -4,30 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'weight_basis.dart';
-
 part 'data264.g.dart';
 
 @JsonSerializable()
 class Data264 {
-  const Data264({
-    required this.productId,
-    required this.quickMultipliers,
-    required this.waitMinutes,
-    required this.weightMode,
-  });
+  const Data264({required this.productId, required this.modifierGroups});
 
   factory Data264.fromJson(Map<String, Object?> json) =>
       _$Data264FromJson(json);
 
   @JsonKey(name: 'product_id')
   final int productId;
-  @JsonKey(name: 'quick_multipliers')
-  final List<int>? quickMultipliers;
-  @JsonKey(name: 'wait_minutes')
-  final int? waitMinutes;
-  @JsonKey(name: 'weight_mode')
-  final WeightBasis? weightMode;
+  @JsonKey(name: 'modifier_groups')
+  final String modifierGroups;
 
   Map<String, Object?> toJson() => _$Data264ToJson(this);
 }

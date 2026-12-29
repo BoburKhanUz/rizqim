@@ -11,7 +11,7 @@ _$PostV1PosOrderAlertsOrderUuidAckResponseFromJson(Map<String, dynamic> json) =>
     PostV1PosOrderAlertsOrderUuidAckResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data423.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data430.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1PosOrderAlertsOrderUuidAckResponseToJson(

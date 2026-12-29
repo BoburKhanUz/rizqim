@@ -7,15 +7,11 @@ part of 'data480.dart';
 // **************************************************************************
 
 Data480 _$Data480FromJson(Map<String, dynamic> json) => Data480(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  serviceState: json['service_state'] as String?,
-  serviceStateAt: json['service_state_at'] as String?,
+  shift: Shift9.fromJson(json['shift'] as Map<String, dynamic>),
+  report: Report3.fromJson(json['report'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data480ToJson(Data480 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'service_state': instance.serviceState,
-  'service_state_at': instance.serviceStateAt,
+  'shift': instance.shift,
+  'report': instance.report,
 };

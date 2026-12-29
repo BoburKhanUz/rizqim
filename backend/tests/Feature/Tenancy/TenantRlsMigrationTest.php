@@ -42,6 +42,8 @@ class TenantRlsMigrationTest extends TestCase
         'courier_cash_accounts', 'courier_cash_entries', 'courier_cash_handovers', 'courier_earnings',
         // Phase 8, H0 (2027_01_11_100100): the order alarm
         'order_alerts', 'order_alert_deliveries', 'order_alert_subscriptions',
+        // Phase 8, H2 (2027_01_13_100100): a branch's pauses and its SMS settings
+        'branch_pauses', 'partner_alert_settings',
     ];
 
     private function state(): array

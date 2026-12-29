@@ -4,17 +4,16 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'preferences2.dart';
-
 part 'data64.g.dart';
 
 @JsonSerializable()
 class Data64 {
-  const Data64({required this.preferences});
+  const Data64({required this.awayUntil});
 
   factory Data64.fromJson(Map<String, Object?> json) => _$Data64FromJson(json);
 
-  final List<Preferences2> preferences;
+  @JsonKey(name: 'away_until')
+  final String? awayUntil;
 
   Map<String, Object?> toJson() => _$Data64ToJson(this);
 }

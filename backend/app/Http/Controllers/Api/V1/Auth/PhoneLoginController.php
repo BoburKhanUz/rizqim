@@ -21,6 +21,7 @@ use App\Services\Auth\PhoneOtpService;
 use App\Services\Auth\PlatformAccountSignInException;
 use App\Services\Auth\SmsSessionProof;
 use App\Services\Auth\StaffPhoneLoginService;
+use App\Services\Auth\StaffReview;
 use App\Services\Audit\AuditLogger;
 use App\Enums\DeviceType;
 use App\Models\Device;
@@ -51,6 +52,7 @@ class PhoneLoginController extends Controller
         protected GenerateAuthTokenAction $generateToken,
         protected StaffPhoneLoginService $staff,
         protected AuditLogger $audit,
+        protected StaffReview $staffReview,
     ) {}
 
     /**
@@ -64,6 +66,15 @@ class PhoneLoginController extends Controller
             'phone' => 'required|string|regex:/^\+998\d{9}$/',
             'client' => 'sometimes|string|in:customer_mobile',
         ]);
+
+        // The store reviewers of the staff apps: nobody reads an SMS there, whoever asks and in every mode below
+        if ($this->staffReview->appOf($request->phone) !== null) {
+            if ($this->otp->answerWithoutSms($request->phone)['rate_limited']) {
+                throw new ThrottleRequestsException('Too Many Attempts.', null, ['Retry-After' => 60]);
+            }
+
+            return $this->success(['code' => null], 'Tasdiqlash kodi yuborildi.');
+        }
 
         // A customer app that signs new people up by phone (auth.phone_login.sms_to_unknown_phones): every phone gets
         // an SMS, so the gateway's answer says nothing about who is registered and the caller hears it
@@ -157,6 +168,16 @@ class PhoneLoginController extends Controller
 
         if (!$staff) {
             return $this->customerSignIn($request);
+        }
+
+        // The store reviewers' phone: its configured code, in its own app, to the one account made for it
+        $review = $this->staffReview->appOf($request->phone);
+        if ($review !== null) {
+            $account = $this->staffReview->signIn($review, $request->phone, $request->code, $request->input('device.type'));
+
+            return $account !== null
+                ? $this->staffSignedIn($account, $request, review: true)
+                : $this->error(config('auth.phone_login.sms_to_unknown_phones') ? PhoneOtpService::WRONG_CODE : PhoneOtpService::SIGN_IN_REFUSAL, [], 422);
         }
 
         if ($error = $this->otp->verify($request->phone, $request->code)) {
@@ -300,20 +321,21 @@ class PhoneLoginController extends Controller
     /**
      * A staff sign-in is written to the store's audit log (who, on which device, from where).
      */
-    protected function staffSignedIn(User $user, Request $request): JsonResponse
+    protected function staffSignedIn(User $user, Request $request, bool $review = false): JsonResponse
     {
         // The answer's `user` is the plain account, as in every other login (not the store/branch the lookup loaded)
         $user = $user->withoutRelations();
         // Both ways here (verify, the selection ticket) found the account by the number the code was sent to
         $proof = app(SmsSessionProof::class);
-        [$payload, $device] = $this->signIn($user, $request, false,
+        // (not so the store reviewers: no SMS reached them, so their session proves no number)
+        [$payload, $device] = $review ? $this->signIn($user, $request, false) : $this->signIn($user, $request, false,
             fn (Device $device) => $proof->record($user, $device, (string) $user->phone),
             fn () => $proof->recordOnAccount($user, (string) $user->phone));
 
         $this->audit->record('staff.signed_in', $user, [], [], [
             'staff_name' => $user->name,
             'role' => $user->role->value,
-            'via' => 'phone',
+            'via' => $review ? 'review' : 'phone',
         ], ['actor' => $user, 'device' => $device, 'store_id' => $user->store_id, 'branch_id' => $user->branch_id]);
 
         return $this->success($payload, 'Authenticated successfully.');

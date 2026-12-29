@@ -6,9 +6,26 @@ part of 'data42.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data42 _$Data42FromJson(Map<String, dynamic> json) =>
-    Data42(balance: json['balance'] as String);
+Data42 _$Data42FromJson(Map<String, dynamic> json) => Data42(
+  courier: Courier3.fromJson(json['courier'] as Map<String, dynamic>),
+  onShift: json['on_shift'] as bool,
+  online: json['online'] as bool,
+  needsReassign: json['needs_reassign'] as bool,
+  activeDeliveries: (json['active_deliveries'] as num).toInt(),
+  lastSeenS: (json['last_seen_s'] as num?)?.toInt(),
+  position: json['position'] == null
+      ? null
+      : Position.fromJson(json['position'] as Map<String, dynamic>),
+  cashBalance: json['cash_balance'] as String?,
+);
 
 Map<String, dynamic> _$Data42ToJson(Data42 instance) => <String, dynamic>{
-  'balance': instance.balance,
+  'courier': instance.courier,
+  'on_shift': instance.onShift,
+  'online': instance.online,
+  'needs_reassign': instance.needsReassign,
+  'active_deliveries': instance.activeDeliveries,
+  'last_seen_s': instance.lastSeenS,
+  'position': instance.position,
+  'cash_balance': instance.cashBalance,
 };

@@ -59,6 +59,58 @@ final class PartnerAnswer
         ]);
     }
 
+    // --- Wave H2 (docs/PHASE8_PLAN.md 6.8): the refusals of pauses and alarm settings, word for word as the fixtures
+
+    /** Another store's branch, or another branch's for a branch-bound caller. */
+    public static function noSuchBranch(): JsonResponse
+    {
+        return self::refuse(404, 'not_found', 'Filial topilmadi.');
+    }
+
+    /** Closed by hand already: a pause would open it at its end. */
+    public static function branchNotOpen(): JsonResponse
+    {
+        return self::refuse(409, 'branch_not_open', "Filial allaqachon yopiq, pauza qo'yib bo'lmaydi.");
+    }
+
+    /** `until_close` where the branch works round the clock. */
+    public static function noClosingTime(): JsonResponse
+    {
+        return self::refuse(422, 'no_closing_time', 'Filial kecha-yu kunduz ishlaydi. Pauza uchun daqiqani tanlang.');
+    }
+
+    /** `until_close` outside the working hours. */
+    public static function outsideHours(): JsonResponse
+    {
+        return self::refuse(422, 'outside_hours', 'Filial hozir ish vaqtida emas. Pauza uchun daqiqani tanlang.');
+    }
+
+    public static function phoneLimit(): JsonResponse
+    {
+        return self::refuse(409, 'phone_limit', "Ko'pi bilan " . (int) config('partner.sms_phones.max') . " ta qo'shimcha raqam bo'ladi. Avval bittasini o'chiring.");
+    }
+
+    public static function phoneExists(): JsonResponse
+    {
+        return self::refuse(409, 'phone_exists', "Bu raqam allaqachon qo'shilgan.");
+    }
+
+    public static function codeInvalid(): JsonResponse
+    {
+        return self::refuse(422, 'code_invalid', "Kod noto'g'ri. Tekshirib qayta kiriting.");
+    }
+
+    /** Also: its tries are used up, or no code was asked for. */
+    public static function codeExpired(): JsonResponse
+    {
+        return self::refuse(422, 'code_expired', "Kod eskirgan. Yangi kod so'rang.");
+    }
+
+    public static function smsFailed(): JsonResponse
+    {
+        return self::refuse(503, 'sms_failed', "SMS yuborib bo'lmadi. Birozdan keyin qayta urinib ko'ring.");
+    }
+
     /**
      * @param  bool  $ring  AlertSound
      * @return array<string, mixed> PartnerShapes::ALERT

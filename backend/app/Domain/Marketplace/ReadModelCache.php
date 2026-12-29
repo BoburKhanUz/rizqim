@@ -33,7 +33,7 @@ final class ReadModelCache
     private const DOWN_BACKOFF_SECONDS = 5;
 
     /** Bump when the shape of a document changes (a deploy's config:cache does the same by itself) */
-    private const SCHEMA = 'm2.4'; // wave Q1: the store document's `seller` carries return_policy; reviews without the hidden ones
+    private const SCHEMA = 'm2.6'; // Phase 8 (H2-F): the working branches' own hours in every schedule
 
     private float $downUntil = 0.0;
 

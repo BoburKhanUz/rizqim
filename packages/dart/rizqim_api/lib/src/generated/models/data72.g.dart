@@ -7,11 +7,15 @@ part of 'data72.dart';
 // **************************************************************************
 
 Data72 _$Data72FromJson(Map<String, dynamic> json) => Data72(
-  notice: json['notice'] == null
-      ? null
-      : Notice.fromJson(json['notice'] as Map<String, dynamic>),
+  items: (json['items'] as List<dynamic>)
+      .map((e) => Items5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  unreadCount: (json['unread_count'] as num).toInt(),
+  pagination: Pagination.fromJson(json['pagination'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data72ToJson(Data72 instance) => <String, dynamic>{
-  'notice': instance.notice,
+  'items': instance.items,
+  'unread_count': instance.unreadCount,
+  'pagination': instance.pagination,
 };

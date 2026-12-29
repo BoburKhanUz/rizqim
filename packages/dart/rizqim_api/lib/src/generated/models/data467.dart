@@ -4,26 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'shift6.dart';
-import 'report.dart';
-import 'shifts5.dart';
+import 'qr6.dart';
 
 part 'data467.g.dart';
 
 @JsonSerializable()
 class Data467 {
-  const Data467({
-    required this.shift,
-    required this.report,
-    required this.shifts,
-  });
+  const Data467({required this.qr});
 
   factory Data467.fromJson(Map<String, Object?> json) =>
       _$Data467FromJson(json);
 
-  final Shift6? shift;
-  final Report? report;
-  final List<Shifts5> shifts;
+  final Qr6 qr;
 
   Map<String, Object?> toJson() => _$Data467ToJson(this);
 }

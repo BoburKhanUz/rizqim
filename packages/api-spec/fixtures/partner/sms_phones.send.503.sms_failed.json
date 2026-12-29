@@ -1,0 +1,22 @@
+{
+  "name": "sms_phones.send.503.sms_failed",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/partner/alert-settings/sms-phones",
+    "query": null,
+    "headers": {},
+    "body": {
+      "branch_id": 12,
+      "phone": "+998930000009"
+    }
+  },
+  "status": 503,
+  "response": {
+    "success": false,
+    "message": "SMS yuborib bo'lmadi. Birozdan keyin qayta urinib ko'ring.",
+    "data": {
+      "reason": "sms_failed"
+    }
+  },
+  "note": "The SMS gateway did not take it. The attempt counts for the limits."
+}

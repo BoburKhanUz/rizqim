@@ -5561,7 +5561,8 @@ export interface paths {
          * @description What cannot be ordered right now on each active branch of the store (P1-21): `stopped` product/variant/modifier
          *     ids (stop-list and branch switches, `stop_list` has reasons and `until`), `sold_out.variants` (batch stock:
          *     "tugadi") and the open `batches` with what is left. Refetch it on the `menu.availability_changed` event (public
-         *     channel `menu.{store_id}`). The same data is in GET /catalog?store_id=… as `availability`.
+         *     channel `menu.{store_id}`). `is_open` (without `branch_id`): whether the branch would take a customer's order
+         *     now. The same data is in GET /catalog?store_id=… as `availability`.
          *
          *     Wave M2: without `branch_id` (the Mini App) it comes from the read model's availability overlay, at most 15 s
          *     old (App\Domain\Marketplace\MarketplaceBrowse); with a branch (tills, staff screens) from the tables.
@@ -6009,7 +6010,8 @@ export interface paths {
          * Delivery quote for a point
          * @description Which zone and branch would serve `lat`/`lng`, what delivery costs (the free-delivery rule applied when `subtotal`
          *     is given) and the minimum order. 422 with `data.reason` when the point cannot be served:
-         *     `outside_zone` (hududdan tashqarida), `zones_not_configured` (the store has not drawn zones) or `branch_closed`.
+         *     `outside_zone` (hududdan tashqarida), `zones_not_configured` (the store has not drawn zones) or `branch_closed`
+         *     (with `data.hours`, "09:00–18:00", when the branch is closed only at this hour).
          *     Money is a string with two decimals. Optional `branch`: price as checkout would with that `branch_id` (the best
          *     zone that branch serves); `branch_outside_zone` when it serves none covering the point.
          */
@@ -7624,9 +7626,10 @@ export interface paths {
         };
         /**
          * The store's branches
-         * @description Oldest first. A branch-bound caller gets their own branch only. `working_hours` is one daily window in the
-         *     store's timezone (`all_day`: no hours set; `overnight`: closes after midnight); `is_open_now` is what delivery
-         *     checkout sees now (status, active flag and hours).
+         * @description Oldest first. A branch-bound caller gets their own branch only. `working_hours` is the daily window the branch
+         *     works by, in the store's timezone: its own, or the store's while it has none (`all_day`: round the clock, `open` and
+         *     `close` are null; `overnight`: closes after midnight). Customers order only in it; `is_open_now` is what checkout sees now (status, active flag and hours). Phase 8: `pause`, only in a store with the partner app: paused
+         *     (POST /owner/branches/{id}/pause; `status` is `temporarily_closed` meanwhile) until that moment, or null.
          */
         get: operations["branch.index"];
         put?: never;
@@ -7634,7 +7637,7 @@ export interface paths {
          * Create a branch
          * @description Owner only (settings.manage). Required as in the panel: `name`, `address`, `region_id`, `district_id` (of that
          *     region), `latitude`, `longitude`. `open_time` and `close_time` ("HH:MM", both or neither): one daily window;
-         *     equal times or none = round the clock, closing before opening = overnight (e.g. 18:00–02:00).
+         *     none = the store's hours, equal times = round the clock, closing before opening = overnight (e.g. 18:00–02:00).
          */
         post: operations["branch.store"];
         delete?: never;
@@ -7795,6 +7798,8 @@ export interface paths {
          * Update a branch
          * @description Any subset of the create fields, plus `status` (active, inactive, temporarily_closed) and `is_active`.
          *     branches.manage: a branch-bound manager edits their own branch only (403 for another one).
+         *     Phase 8: a `status` that is sent is one a person chose: it ends the branch's pause and stands, also
+         *     `temporarily_closed`, which a paused branch says already. Send it only when it was chosen.
          */
         patch: operations["branch.update"];
         trace?: never;
@@ -7853,6 +7858,36 @@ export interface paths {
         put: operations["branchLabelSettings.update"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/branches/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pauza: close a branch to new marketplace orders until a moment
+         * @description `minutes`, or `until_close` (the end of the working hours the branch is in now, after midnight too); exactly one
+         *     of the two. `status` becomes `temporarily_closed`; at `until` the branch opens by itself (within a minute). The
+         *     hall, the till and orders already placed go on. Already paused: the new `until` replaces the old one, longer or
+         *     shorter. A status set by hand meanwhile (PATCH /owner/branches/{id}) ends the pause and stands. 409
+         *     `branch_not_open`: closed by hand already. 422 `no_closing_time` (round the clock), `outside_hours`: only with
+         *     `until_close`. 404 `not_found`: also another branch's for a branch-bound caller.
+         */
+        post: operations["branchPause.pause"];
+        /**
+         * Pauzani tugatish: open the branch now
+         * @description Puts back the status the branch had. Not paused (any more): 200, nothing changes, `pause` is null and `status` says
+         *     how the branch is; a branch closed by hand stays closed.
+         */
+        delete: operations["branchPause.resume"];
         options?: never;
         head?: never;
         patch?: never;
@@ -12787,6 +12822,11 @@ export interface paths {
          * A branch's stop-list
          * @description The entries in force (expired ones are not listed). Branch-bound staff always get their own branch. P2-30:
          *     `created_by_name` (who put it there) for staff with stoplist.manage; null for a menu.view reader.
+         *
+         *     Phase 8: `closes`, only in a store with the partner app: the dishes (`products`) that cannot be sold because of this
+         *     entry, as the till and checkout have it: those that need the stopped ingredient, those whose required choice the
+         *     stopped extra was the last of, and the kompleks and kombo made of them. A dish named there is closed in every size
+         *     whatever its own entries say; `variants`: sizes closed alone (none today).
          */
         get: operations["stopList.index"];
         put?: never;
@@ -12857,6 +12897,120 @@ export interface paths {
          *     reports.view; the hostess module (403 `module_disabled`).
          */
         get: operations["ownerWaitlist.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/alert-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SMS sozlamasi: does the alarm of a branch send SMS, and to whom besides the owner and the managers
+         * @description Nothing changed yet: `sms_enabled` true, no numbers. 404 `not_found`: another store's branch, or another branch's
+         *     for a branch-bound caller.
+         */
+        get: operations["alertSettings.show"];
+        /**
+         * SMS ni yoqish yoki o'chirish: the owner's
+         * @description The numbers stay. How many SMS a store and the platform may send is RIZQIM's and not settable.
+         */
+        put: operations["alertSettings.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/alert-settings/sms-phones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qo'shimcha raqam, 1-qadam: send a code to it
+         * @description Nothing is saved before the code comes back (POST .../confirm). The same request again after `resend_in`: another
+         *     code; the one before still works until it expires. The code signs nobody in. 409 `phone_limit`: two numbers
+         *     already; `phone_exists`: this one is there. 429 (with Retry-After): one code a minute and five an hour per person
+         *     and per number, ten a day per store. 503 `sms_failed`: the SMS did not leave.
+         */
+        post: operations["alertSettings.sendCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/alert-settings/sms-phones/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qo'shimcha raqam, 2-qadam: the code its owner received
+         * @description From here on the branch's SMS go to it too. The number is there already: 200, whatever the code (a repeat whose
+         *     first answer was lost). 422 `code_invalid`: try again; `code_expired`: over after five minutes or five tries, ask
+         *     for a new one. 409 `phone_limit`: two numbers were added meanwhile.
+         */
+        post: operations["alertSettings.confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/alert-settings/sms-phones/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Qo'shimcha raqamni o'chirish
+         * @description `n` of the number. Gone already: 200, nothing changes. The other number keeps its own `n`.
+         */
+        delete: operations["alertSettings.remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bugun: today's orders, revenue and alarm
+         * @description The store's calendar day. The figures of GET /owner/reports/sales of that day (`summary`) under the same names, to
+         *     the tiyin: orders by the day they were placed, `revenue` the total of the delivered ones, `canceled_count` with the
+         *     rejected ones. The till's own business day (GET /owner/reports/day) is another figure. `alarm.missed_count`: nobody
+         *     answered, or later than five minutes. At most a minute old (`computed_at`). 404 `not_found`: another store's
+         *     branch, or another branch's for a branch-bound caller.
+         */
+        get: operations["partnerToday.show"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14849,7 +15003,9 @@ export interface paths {
          *        branch's business day now), newest first, at most 300: the till's list to refund from.
          *
          *     `bill_requested`: a waiter asked for the bill. `online`: an online order's board card (customer, address, lines,
-         *     payment; contact details for orders.manage), null for a POS order. `branch_id`: the caller's branch by default (a terminal PIN
+         *     payment; contact details for orders.manage), null for a POS order. `awaits_seen` (`open` only): true while the partner
+         *     app's alarm of an order paid online waits for somebody's "Ko'rdim" (POST /pos/order-alerts/{order_uuid}/ack); no key
+         *     otherwise. `branch_id`: the caller's branch by default (a terminal PIN
          *     session: its terminal's). Needs orders.view in the branch.
          */
         get: operations["posOrder.index"];
@@ -15754,12 +15910,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * POS app releases (public)
-         * @description Every non-withdrawn release of the four POS apps: `app` (cashier, waiter, kds, customer_display), `platform`
-         *     (android, windows), `version`, `build`, `file_url`, `sha256`, `size_bytes`, `notes` (Uzbek), `released_at`,
-         *     `is_minimum`, `minimum_from` (the day the notice turns red), `is_latest` (the highest version of its app and
-         *     platform). Sorted by app, platform, then newest first. Empty while nothing was published. No auth, cached 5
-         *     minutes, at most 30 requests a minute per address (429 after).
+         * App releases (public)
+         * @description Every non-withdrawn release of the apps: `app` (the POS apps cashier, waiter, kds, customer_display; the staff
+         *     apps courier, partner), `platform` (android, windows), `version`, `build`, `file_url`, `sha256`, `size_bytes`,
+         *     `notes` (Uzbek), `released_at`, `is_minimum`, `minimum_from` (the day the notice turns red), `is_latest` (the
+         *     highest version of its app and platform). Sorted by app, platform, then newest first. Empty while nothing was
+         *     published. No auth, cached 5 minutes, at most 30 requests a minute per address (429 after).
          */
         get: operations["posReleaseManifest.index"];
         put?: never;
@@ -16908,7 +17064,8 @@ export interface paths {
          *     the customer may not pay cash.
          *
          *     Wave M2: answered from the marketplace read model (App\Domain\Marketplace\MarketplaceBrowse, docs/API.md "Market
-         *          * o'qish modeli"): the same cards plus `accepting_orders` (open now, not order-locked, reachable). With `page` or
+         *          * o'qish modeli"): the same cards plus `accepting_orders` (open now, not order-locked, reachable). Open now: one
+         *     of its branches (`branches[].is_open`) takes orders at this hour; `opens_at` ("09:00" or null): when a closed one opens. With `page` or
          *     `per_page` one page is answered, with `meta` {page, per_page, total, last_page}; without them every store, as
          *     before. `for=checkout` (the cart) reads the database, as before. This method is the read model's fallback.
          *
@@ -16959,8 +17116,8 @@ export interface paths {
         /**
          * Pickup times of a branch
          * @description `enabled: false` (and no slots) when the branch does not take orders for later. Otherwise every `slot_minutes`
-         *     from the earliest allowed time (`min_lead_minutes` from now) to the end of the window, inside the opening hours
-         *     (24/7: all day): `at` (UTC, send it back as `pickup_at`), `time` ("HH:MM", the store's), `business_date`. 404 for a
+         *     from the earliest allowed time (`min_lead_minutes` from now) to the end of the window, inside the hours of
+         *     the branch, else the store's (24/7: all day): `at` (UTC, send it back as `pickup_at`), `time` ("HH:MM", the store's), `business_date`. 404 for a
          *     branch that is not the store's or not active, or a store that does not sell (not active: finance hold, payment
          *     required, suspended...). The answer is kept for the current minute per branch (a settings change shows from the
          *     next minute); 30 requests a minute per address.
@@ -17541,6 +17698,17 @@ export interface components {
             brand?: components["schemas"]["Brand"];
             branch?: components["schemas"]["Branch"];
         };
+        /**
+         * BranchPauseRequest
+         * @description POST /owner/branches/{id}/pause: for so many minutes (the server's clock counts) or until the branch closes. One of
+         *     the two, never both.
+         */
+        BranchPauseRequest: {
+            /** @description From now, by the server's clock: 15, 30, 60 or 120. Not together with `until_close`. */
+            minutes?: number;
+            /** @description `true`: until the end of the working hours the branch is in now. One of `minutes` and `until_close` is required. */
+            until_close?: boolean;
+        };
         /** BranchProductVariant */
         BranchProductVariant: {
             id: number;
@@ -17768,6 +17936,17 @@ export interface components {
             updated_at: string | null;
             complaint?: components["schemas"]["Complaint"];
             author?: components["schemas"]["User"] | null;
+        };
+        /**
+         * ConfirmSmsPhoneRequest
+         * @description POST /partner/alert-settings/sms-phones/confirm: the code the number's owner received.
+         */
+        ConfirmSmsPhoneRequest: {
+            branch_id: number;
+            /** @description The number the code was sent to, whole: nothing of it was kept but the code. */
+            phone: string;
+            /** @description Six digits. */
+            code: string;
         };
         /**
          * ConfirmationMode
@@ -19711,6 +19890,15 @@ export interface components {
             answer: "me" | "not_me";
         };
         /**
+         * SmsPhoneRequest
+         * @description POST /partner/alert-settings/sms-phones: send a code to a number to add. The same body again: another code.
+         */
+        SmsPhoneRequest: {
+            branch_id: number;
+            /** @description `+998` and nine digits. */
+            phone: string;
+        };
+        /**
          * StartKind
          * @description Wave P, step 2 (docs/ANALYTICS_PLAN.md A.3, A.4): what an app_open's start_param was, kept as props.start_kind. The raw start_param never is (an invite token, a referrer's id, a store's uuid).
          * @enum {string}
@@ -19746,6 +19934,12 @@ export interface components {
          * @enum {string}
          */
         StockMovementKind: "in" | "sale" | "batch_open" | "return" | "adjust" | "waste";
+        /**
+         * StopListSubject
+         * @description What a branch stop-list entry switches off: a whole product, one of its variants, or a modifier. P6-55 / B9: or an ingredient (module ingredient_stoplist): every dish critically linked to it closes on the branch (MenuAvailability, OrderLineBuilder::stopList resolve it into products; App\Domain\Pos\Ingredients\IngredientStops).
+         * @enum {string}
+         */
+        StopListSubject: "product" | "variant" | "modifier" | "ingredient";
         /** Store */
         Store: {
             id: number;
@@ -20040,6 +20234,15 @@ export interface components {
          * @enum {string}
          */
         TipPoolRule: "equal" | "hours" | "sales" | "role_weights";
+        /**
+         * UpdateAlertSettingsRequest
+         * @description PUT /partner/alert-settings.
+         */
+        UpdateAlertSettingsRequest: {
+            branch_id: number;
+            /** @description `false`: no SMS of this branch's alarm to anybody, the owner and the managers included. */
+            sms_enabled: boolean;
+        };
         /** User */
         User: {
             id: number;
@@ -36164,6 +36367,12 @@ export interface operations {
                         data: {
                             code: string | null;
                         };
+                    } | {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            code: null;
+                        };
                     };
                 };
             };
@@ -42250,6 +42459,9 @@ export interface operations {
                             is_open_now: boolean;
                             created_at: string | null;
                             updated_at: string | null;
+                            pause?: {
+                                until: string;
+                            } | null;
                         }[];
                     };
                 };
@@ -42314,6 +42526,9 @@ export interface operations {
                             is_open_now: boolean;
                             created_at: string | null;
                             updated_at: string | null;
+                            pause?: {
+                                until: string;
+                            } | null;
                         };
                     };
                 };
@@ -42732,6 +42947,9 @@ export interface operations {
                             is_open_now: boolean;
                             created_at: string | null;
                             updated_at: string | null;
+                            pause?: {
+                                until: string;
+                            } | null;
                         };
                     };
                 };
@@ -42833,6 +43051,9 @@ export interface operations {
                             is_open_now: boolean;
                             created_at: string | null;
                             updated_at: string | null;
+                            pause?: {
+                                until: string;
+                            } | null;
                         };
                     };
                 };
@@ -43030,6 +43251,124 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "branchPause.pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BranchPauseRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            status: components["schemas"]["BranchStatus"];
+                            is_open_now: boolean;
+                            pause: {
+                                until: string;
+                            } | null;
+                            server_time: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no branches.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description branch_not_open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "branchPause.resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            status: components["schemas"]["BranchStatus"];
+                            is_open_now: boolean;
+                            pause: {
+                                until: string;
+                            } | null;
+                            server_time: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no branches.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "branchPosSettings.show": {
@@ -47997,9 +48336,7 @@ export interface operations {
                             ingredient_id: number;
                             reason: string;
                             until: string | null;
-                            closed_product_ids: {
-                                [key: string]: number;
-                            };
+                            closed_product_ids: number[];
                         };
                     };
                 };
@@ -58687,16 +59024,19 @@ export interface operations {
                             entries: {
                                 id: number;
                                 branch_id: number;
-                                type: string;
+                                type: components["schemas"]["StopListSubject"];
                                 subject_id: number;
-                                subject_uuid: unknown;
-                                name: unknown;
+                                subject_uuid: string | null;
+                                name: string | null;
                                 reason: string | null;
                                 until: string | null;
                                 created_by: number | null;
-                                /** @description The store's own staff only (a super admin's entry shows no name) */
                                 created_by_name: string | null;
                                 created_at: string | null;
+                                closes?: {
+                                    products: number[];
+                                    variants: number[];
+                                };
                             }[];
                         };
                     };
@@ -58737,16 +59077,19 @@ export interface operations {
                         data: {
                             id: number;
                             branch_id: number;
-                            type: string;
+                            type: components["schemas"]["StopListSubject"];
                             subject_id: number;
-                            subject_uuid: unknown;
-                            name: unknown;
+                            subject_uuid: string | null;
+                            name: string | null;
                             reason: string | null;
                             until: string | null;
                             created_by: number | null;
-                            /** @description The store's own staff only (a super admin's entry shows no name) */
                             created_by_name: string | null;
                             created_at: string | null;
+                            closes?: {
+                                products: number[];
+                                variants: number[];
+                            };
                         };
                     };
                 };
@@ -58946,6 +59289,394 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "alertSettings.show": {
+        parameters: {
+            query: {
+                /** @description The settings are a branch's: always named, also where the store has one. */
+                branch_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sms_enabled: boolean;
+                            sms_phones: {
+                                n: number;
+                                phone: string;
+                                verified_at: string;
+                            }[];
+                            max_sms_phones: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no orders.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "alertSettings.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAlertSettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sms_enabled: boolean;
+                            sms_phones: {
+                                n: number;
+                                phone: string;
+                                verified_at: string;
+                            }[];
+                            max_sms_phones: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no settings.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "alertSettings.sendCode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SmsPhoneRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            phone: string;
+                            expires_in: number;
+                            resend_in: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no settings.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description phone_limit, phone_exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description A code too soon, or too many (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sms_failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "alertSettings.confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmSmsPhoneRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sms_enabled: boolean;
+                            sms_phones: {
+                                n: number;
+                                phone: string;
+                                verified_at: string;
+                            }[];
+                            max_sms_phones: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no settings.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description phone_limit */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description More than ten tries in a minute (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "alertSettings.remove": {
+        parameters: {
+            query: {
+                /** @description The settings are a branch's: always named, also where the store has one. */
+                branch_id: number;
+            };
+            header?: never;
+            path: {
+                n: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sms_enabled: boolean;
+                            sms_phones: {
+                                n: number;
+                                phone: string;
+                                verified_at: string;
+                            }[];
+                            max_sms_phones: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no settings.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "partnerToday.show": {
+        parameters: {
+            query?: {
+                /** @description One branch of the caller's; left out: the whole store (a branch-bound caller: their branch). */
+                branch_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            date: string;
+                            branch_id: number | null;
+                            orders_count: number;
+                            delivered_count: number;
+                            canceled_count: number;
+                            refunded_count: number;
+                            active_count: number;
+                            revenue: string;
+                            average_check: string;
+                            by_status: {
+                                status: components["schemas"]["OrderStatus"];
+                                label: string;
+                                count: number;
+                            }[];
+                            alarm: {
+                                answered_count: number;
+                                missed_count: number;
+                                median_seconds: number | null;
+                            };
+                            computed_at: string;
+                            server_time: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no reports.view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -68230,6 +68961,7 @@ export interface operations {
                                 closed_at: string | null;
                                 waiting_seconds: number;
                             } | null;
+                            awaits_seen?: boolean;
                         }[];
                     };
                 };
@@ -68889,6 +69621,7 @@ export interface operations {
                                 closed_at: string | null;
                                 waiting_seconds: number;
                             } | null;
+                            awaits_seen?: boolean;
                         };
                     };
                 };
@@ -73901,6 +74634,7 @@ export interface operations {
                                 closed_at: string | null;
                                 waiting_seconds: number;
                             } | null;
+                            awaits_seen?: boolean;
                         };
                     };
                 };
@@ -80439,7 +81173,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         success: boolean;
-                        data: components["schemas"]["Store"][];
+                        data: Record<string, never>[];
                     };
                 };
             };

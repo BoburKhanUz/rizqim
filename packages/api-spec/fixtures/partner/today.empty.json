@@ -1,0 +1,37 @@
+{
+  "name": "today.empty",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/partner/today",
+    "query": {
+      "branch_id": 13
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "date": "2027-01-15",
+      "branch_id": 13,
+      "orders_count": 0,
+      "delivered_count": 0,
+      "canceled_count": 0,
+      "refunded_count": 0,
+      "active_count": 0,
+      "revenue": "0.00",
+      "average_check": "0.00",
+      "by_status": [],
+      "alarm": {
+        "answered_count": 0,
+        "missed_count": 0,
+        "median_seconds": null
+      },
+      "computed_at": "2027-01-15T07:59:20.000Z",
+      "server_time": "2027-01-15T08:00:00.000Z"
+    }
+  },
+  "note": "Nothing ordered yet: `by_status` is an empty list, `median_seconds` null (nobody answered an alarm: not zero seconds)."
+}

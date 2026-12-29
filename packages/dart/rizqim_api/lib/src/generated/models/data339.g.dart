@@ -7,11 +7,17 @@ part of 'data339.dart';
 // **************************************************************************
 
 Data339 _$Data339FromJson(Map<String, dynamic> json) => Data339(
-  events: (json['events'] as List<dynamic>)
-      .map((e) => Events2.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  smsEnabled: json['sms_enabled'] as bool,
+  smsPhones: (json['sms_phones'] as List<dynamic>)
+      .map((e) => SmsPhones.fromJson(e as Map<String, dynamic>))
       .toList(),
+  maxSmsPhones: (json['max_sms_phones'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data339ToJson(Data339 instance) => <String, dynamic>{
-  'events': instance.events,
+  'branch_id': instance.branchId,
+  'sms_enabled': instance.smsEnabled,
+  'sms_phones': instance.smsPhones,
+  'max_sms_phones': instance.maxSmsPhones,
 };

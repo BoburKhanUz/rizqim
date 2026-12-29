@@ -148,6 +148,8 @@ class RevisionMapCoverageTest extends TestCase
             // Phase 8, H0: the sends of an alarm with their receipts (measuring only). What GET /staff/alerts shows is
             // `order_alerts` and `order_alert_subscriptions` (BRANCH); a mute touches the branch itself (AlertPhones::mute)
             'order_alert_deliveries',
+            // H2: read when the settings screen opens (GET /partner/alert-settings: no ETag), and by the sweep before an SMS
+            'partner_alert_settings',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

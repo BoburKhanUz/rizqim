@@ -248,6 +248,9 @@ final class RevisionMap
         'order_alert_deliveries' => [[self::NONE, 'the rings, reminders and SMS of an alert with their receipts: measuring only, no polled or live body holds them']],
         // `ring` of that list follows what the person and their colleagues chose (a row without a branch: every branch)
         'order_alert_subscriptions' => [[self::BRANCH]],
+        // Wave H2: a pause's start and end move the branches row with it; its new `until` alone shows wherever the branch does
+        'branch_pauses' => [[self::STORE]],
+        'partner_alert_settings' => [[self::NONE, "a branch's SMS settings and extra numbers: read when the settings screen opens"]],
         'channel_prices' => [[self::STORE]],
         'brands' => [[self::STORE]],
         'branch_brands' => [[self::STORE]],

@@ -9,9 +9,7 @@ part of 'get_v1_stores_response.dart';
 GetV1StoresResponse _$GetV1StoresResponseFromJson(Map<String, dynamic> json) =>
     GetV1StoresResponse(
       success: json['success'] as bool,
-      data: (json['data'] as List<dynamic>)
-          .map((e) => Store.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      data: json['data'] as List<dynamic>,
     );
 
 Map<String, dynamic> _$GetV1StoresResponseToJson(

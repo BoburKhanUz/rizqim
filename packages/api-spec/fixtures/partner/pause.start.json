@@ -1,0 +1,27 @@
+{
+  "name": "pause.start",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/owner/branches/12/pause",
+    "query": null,
+    "headers": {},
+    "body": {
+      "minutes": 30
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "branch_id": 12,
+      "status": "temporarily_closed",
+      "is_open_now": false,
+      "pause": {
+        "until": "2027-01-15T08:30:00.000Z"
+      },
+      "server_time": "2027-01-15T08:00:00.000Z"
+    }
+  },
+  "note": "Closed to the marketplace for 30 minutes, by the server's clock. Count down to `pause.until` by `server_time`, not by the phone's clock."
+}

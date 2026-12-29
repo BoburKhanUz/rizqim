@@ -197,6 +197,16 @@ const L10nTable commonL10n = <String, L10nText>{
     ru: 'Приложение устарело, обновите его. Сигнал и заказы пока работают.',
     en: 'The app is out of date, please update it. The alarm and the orders still work.',
   ),
+  'common.privacy': L10nText(
+    uz: 'Maxfiylik siyosati',
+    ru: 'Политика конфиденциальности',
+    en: 'Privacy policy',
+  ),
+  'common.privacy.notOpened': L10nText(
+    uz: 'Sahifa ochilmadi. Brauzerda yozing: {address}',
+    ru: 'Страница не открылась. Наберите в браузере: {address}',
+    en: 'The page did not open. Type this in the browser: {address}',
+  ),
   'common.update.open': L10nText(uz: 'Yangilash', ru: 'Обновить', en: 'Update'),
   'common.update.back': L10nText(
     uz: 'Buyurtmalarga qaytish',

@@ -4,11 +4,11 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event6.dart';
-import 'summary14.dart';
-import 'rows16.dart';
-import 'entries9.dart';
-import 'cancellation4.dart';
+import 'event.dart';
+import 'summary11.dart';
+import 'rows11.dart';
+import 'entries6.dart';
+import 'cancellation.dart';
 
 part 'data355.g.dart';
 
@@ -25,11 +25,11 @@ class Data355 {
   factory Data355.fromJson(Map<String, Object?> json) =>
       _$Data355FromJson(json);
 
-  final Event6 event;
-  final Summary14 summary;
-  final List<Rows16> rows;
-  final List<Entries9> entries;
-  final Cancellation4? cancellation;
+  final Event event;
+  final Summary11 summary;
+  final List<Rows11> rows;
+  final List<Entries6> entries;
+  final Cancellation? cancellation;
 
   Map<String, Object?> toJson() => _$Data355ToJson(this);
 }

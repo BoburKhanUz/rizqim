@@ -4,12 +4,14 @@ namespace Tests\Feature\PosReleases;
 
 use App\Domain\Pos\Releases\PosAppReleases;
 use App\Enums\PlatformRole;
+use App\Features\Features;
 use App\Models\AuditLog;
 use App\Models\PosAppRelease;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
+use Laravel\Pennant\Feature;
 use Tests\Feature\AdminPos\AdminPosFixtures;
 use Tests\TestCase;
 
@@ -129,6 +131,29 @@ class PosReleaseAdminTest extends TestCase
             $this->adminJson('POST', '/pos/releases', $token, $this->body($bad + ['version' => '9.9.9']))->assertStatus(422);
         }
         $this->assertSame(3, PosAppRelease::count());
+    }
+
+    /** H3-F: the operator writes a release of the partner app, and a manager's phone hears of it on its next read. */
+    public function test_a_release_of_the_partner_app_reaches_the_phones(): void
+    {
+        Feature::for($this->store)->activate(Features::PARTNER_APP);
+        $app = function (): array {
+            $this->app['auth']->forgetGuards();
+            $this->flushHeaders();
+
+            return $this->actingAs($this->manager, 'sanctum')->withHeaders(['X-Rizqim-App' => 'partner', 'X-Rizqim-App-Version' => '0.2.0+2'])
+                ->getJson('/api/v1/staff/app/bootstrap')->assertOk()->json('data.app');
+        };
+        $this->assertSame(['min_build' => null, 'latest_build' => null, 'update_url' => null], $app());
+
+        $url = 'https://play.google.com/store/apps/details?id=uz.rizqim.partner';
+        $token = $this->confirmedSession($this->makeMember(PlatformRole::SALES));
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+        $this->adminJson('POST', '/pos/releases', $token, $this->body(['app' => 'partner', 'version' => '0.3.0', 'build' => 3, 'file_url' => $url]))
+            ->assertCreated()->assertJsonPath('data.app', 'partner');
+
+        $this->assertSame(['min_build' => null, 'latest_build' => 3, 'update_url' => $url], $app());
     }
 
     public function test_declaring_a_minimum_sets_the_red_notice_fourteen_days_ahead(): void

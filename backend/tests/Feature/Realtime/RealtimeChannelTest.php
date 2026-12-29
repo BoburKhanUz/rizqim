@@ -270,6 +270,25 @@ class RealtimeChannelTest extends TestCase
         DB::disableQueryLog();
     }
 
+    /**
+     * H2-FL: what closes the store reviewers' account is a setting, which moves no epoch: with the grant remembered its app
+     * would be back on the store's channel right after the restart that brought the new setting, and stay there.
+     */
+    public function test_a_closed_reviewers_account_is_not_let_back_in_from_the_cache(): void
+    {
+        $phone = '+998900000071';
+        $reviewer = $this->makeStaff(\App\Enums\UserRole::MANAGER, null, null, ['phone' => null, 'telegram_id' => null]);
+        app(\App\Services\Auth\StaffPhoneLoginService::class)->vouch($reviewer, $phone);
+        $reviewer->forceFill(['is_app_review' => true])->save();
+        config(['staff_review.store_id' => (string) $this->store->id, 'staff_review.apps.partner' => ['enabled' => true, 'phone' => $phone, 'code' => '580317']]);
+        $token = $reviewer->createToken('test')->plainTextToken;
+        $channel = "private-store.{$this->store->id}";
+
+        $this->subscribe($token, $channel, '111.222')->assertOk();
+        config(['staff_review.apps.partner.enabled' => false]);
+        $this->subscribe($token, $channel, '333.444')->assertUnauthorized();
+    }
+
     public function test_a_balance_change_keeps_the_grants_and_a_role_change_drops_them(): void
     {
         $token = $this->manager->createToken('test')->plainTextToken;

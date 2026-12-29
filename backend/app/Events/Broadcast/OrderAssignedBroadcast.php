@@ -19,7 +19,7 @@ class OrderAssignedBroadcast extends OrderBroadcast
      */
     public function broadcastOn(): array
     {
-        $channels = $this->courierId !== null ? [$this->courierChannel($this->courierId)] : [];
+        $channels = $this->courierId !== null ? $this->courierChannels($this->courierId) : [];
 
         return array_merge($channels, $this->staffChannels());
     }

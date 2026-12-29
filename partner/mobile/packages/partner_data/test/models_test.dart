@@ -130,6 +130,116 @@ void main() {
         'alerts.receipts' ||
         'alerts.receipts.empty' ||
         'alerts.test_confirm' => (_) {},
+        // Wave H2: frozen by H2-S0
+        _ when name.startsWith('pause.') => (d) {
+          final StoreBranch before = StoreBranch.tryParse(<String, Object?>{
+            'id': 12,
+            'name': 'Chilonzor',
+            'status': 'active',
+            'is_active': true,
+            'is_open_now': true,
+            'pause': null,
+          })!;
+          final StoreBranch b = before.withPause(d);
+          expect(d['branch_id'], before.id);
+          expect(
+            (b.state, b.pausedUntil),
+            switch (name) {
+              'pause.start' => (
+                BranchState.paused,
+                DateTime.utc(2027, 1, 15, 8, 30),
+              ),
+              'pause.start.replaced' => (
+                BranchState.paused,
+                DateTime.parse(
+                  (d['pause']! as Map<String, Object?>)['until']! as String,
+                ),
+              ),
+              'pause.start.until_close' => (
+                BranchState.paused,
+                DateTime.utc(2027, 1, 15, 18),
+              ),
+              'pause.end' => (BranchState.open, null),
+              'pause.end.not_paused' => (BranchState.closedByHand, null),
+              _ => throw StateError('$name: no model'),
+            },
+          );
+          if (b.isPaused) {
+            expect(
+              b.pauseLeft(DateTime.parse(d['server_time']! as String))!,
+              greaterThan(Duration.zero),
+            );
+          }
+        },
+        'today' || 'today.all_branches' || 'today.empty' => (d) {
+          final TodaySummary t = TodaySummary.tryParse(d)!;
+          final Map<String, Object?> alarm =
+              d['alarm']! as Map<String, Object?>;
+          expect(t.day, d['date']);
+          expect(t.branchId, d['branch_id']);
+          expect(t.ordersCount, d['orders_count']);
+          expect(t.deliveredCount, d['delivered_count']);
+          expect(t.canceledCount, d['canceled_count']);
+          expect(t.refundedCount, d['refunded_count']);
+          expect(t.activeCount, d['active_count']);
+          expect(t.revenue, d['revenue']);
+          expect(t.averageCheck, d['average_check']);
+          expect(t.byStatus.length, (d['by_status']! as List<Object?>).length);
+          expect(t.answeredAlarms, alarm['answered_count']);
+          expect(t.missedAlarms, alarm['missed_count']);
+          expect(t.answerTime?.inSeconds, alarm['median_seconds']);
+        },
+        'sms_phones.send' => (d) {
+          final SmsCode c = SmsCode.fromJson(d);
+          expect(c.phone, d['phone']);
+          expect(c.resendIn.inSeconds, d['resend_in']);
+          expect(c.expiresIn.inSeconds, d['expires_in']);
+        },
+        _
+            when name.startsWith('alert_settings.') ||
+                name.startsWith('sms_phones.') =>
+          (d) {
+            final SmsSettings s = SmsSettings.tryParse(d)!;
+            expect(s.branchId, d['branch_id']);
+            expect(s.enabled, d['sms_enabled']);
+            expect(s.maxPhones, d['max_sms_phones']);
+            expect(s.phones.length, (d['sms_phones']! as List<Object?>).length);
+            for (final SmsPhone p in s.phones) {
+              expect(p.n, isPositive);
+              expect(p.phone, contains('*****'));
+              expect(p.verifiedAt, isNotNull);
+            }
+          },
+        // An older route; its `data` is a list
+        'branches.list' => (_) {
+          final List<StoreBranch> all = <StoreBranch>[
+            for (final Object? b
+                in fixtures.response(name)['data']! as List<Object?>)
+              StoreBranch.tryParse(b)!,
+          ];
+          expect(all.map((StoreBranch b) => (b.id, b.name, b.state)), const [
+            (12, 'Chilonzor', BranchState.paused),
+            (13, 'Yunusobod', BranchState.open),
+          ]);
+          expect(all.first.pausedUntil, DateTime.utc(2027, 1, 15, 8, 30));
+          for (final StoreBranch b in all) {
+            expect(b.knowsPause, isTrue);
+            expect(b.hours.toString(), '09:00-23:00');
+          }
+        },
+        'stop_list.list' => (d) {
+          final List<StopEntry> all = <StopEntry>[
+            for (final Object? e in d['entries']! as List<Object?>)
+              StopEntry.tryParse(e)!,
+          ];
+          expect(all.map((StopEntry e) => (e.type, e.name, e.by)), const [
+            (StopSubject.modifier, 'Pishloq', 'Ali'),
+            (StopSubject.ingredient, "Go'sht", 'Ali'),
+          ]);
+          expect(all.first.until, DateTime.utc(2027, 1, 15, 12));
+          expect(all.first.closes, isEmpty);
+          expect(all.last.closes, <int>[501, 504]);
+        },
         _ => null,
       };
       if (check == null) {
@@ -185,6 +295,22 @@ void main() {
       rejecting: false,
     );
     expect(p.refund, RefundRoute.unknown);
+    final StoreBranch branch = StoreBranch.tryParse(
+      (strange(fixtures.response('branches.list')['data'])! as List<Object?>)
+          .first,
+    )!;
+    expect(
+      (branch.state, branch.hours.isAllDay),
+      (BranchState.closedByHand, true),
+    );
+    expect(StoreBranch.tryParse(const <String, Object?>{'name': 'x'}), isNull);
+    final StopEntry e = StopEntry.tryParse(const <String, Object?>{
+      'id': 1,
+      'type': 'combo',
+      'until': 'soon',
+    })!;
+    expect((e.type, e.until, e.by), (StopSubject.unknown, null, null));
+    expect(MenuDish.tryParse('nonsense'), isNull);
     expect(
       AlertAck.fromJson(const <String, Object?>{}).state,
       AlertState.unknown,

@@ -7,39 +7,21 @@ part of 'data275.dart';
 // **************************************************************************
 
 Data275 _$Data275FromJson(Map<String, dynamic> json) => Data275(
-  branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  timezone: json['timezone'] as String,
-  dayStartsAt: json['day_starts_at'] as String,
-  stationId: (json['station_id'] as num?)?.toInt(),
-  summary: Summary7.fromJson(json['summary'] as Map<String, dynamic>),
-  orders: Orders.fromJson(json['orders'] as Map<String, dynamic>),
-  stations: (json['stations'] as List<dynamic>)
-      .map((e) => Stations8.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products8.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  period: Period8.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
   hours: (json['hours'] as List<dynamic>)
-      .map((e) => Hours2.fromJson(e as Map<String, dynamic>))
+      .map((e) => Hours.fromJson(e as Map<String, dynamic>))
       .toList(),
-  expo: json['expo'] == null
+  peak: json['peak'] == null
       ? null
-      : Expo.fromJson(json['expo'] as Map<String, dynamic>),
+      : Peak.fromJson(json['peak'] as Map<String, dynamic>),
+  totals: Totals6.fromJson(json['totals'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data275ToJson(Data275 instance) => <String, dynamic>{
+  'period': instance.period,
   'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'timezone': instance.timezone,
-  'day_starts_at': instance.dayStartsAt,
-  'station_id': instance.stationId,
-  'summary': instance.summary,
-  'orders': instance.orders,
-  'stations': instance.stations,
-  'products': instance.products,
   'hours': instance.hours,
-  'expo': instance.expo,
+  'peak': instance.peak,
+  'totals': instance.totals,
 };

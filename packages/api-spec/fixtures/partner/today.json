@@ -1,0 +1,68 @@
+{
+  "name": "today",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/partner/today",
+    "query": {
+      "branch_id": 12
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "date": "2027-01-15",
+      "branch_id": 12,
+      "orders_count": 42,
+      "delivered_count": 35,
+      "canceled_count": 3,
+      "refunded_count": 1,
+      "active_count": 3,
+      "revenue": "2975000.00",
+      "average_check": "85000.00",
+      "by_status": [
+        {
+          "status": "new",
+          "label": "Yangi",
+          "count": 1
+        },
+        {
+          "status": "preparing",
+          "label": "Tayyorlanmoqda",
+          "count": 2
+        },
+        {
+          "status": "delivered",
+          "label": "Yetkazildi",
+          "count": 35
+        },
+        {
+          "status": "canceled",
+          "label": "Bekor qilindi",
+          "count": 2
+        },
+        {
+          "status": "rejected",
+          "label": "Rad etildi",
+          "count": 1
+        },
+        {
+          "status": "refunded",
+          "label": "Qaytarildi",
+          "count": 1
+        }
+      ],
+      "alarm": {
+        "answered_count": 19,
+        "missed_count": 2,
+        "median_seconds": 38
+      },
+      "computed_at": "2027-01-15T07:59:20.000Z",
+      "server_time": "2027-01-15T08:00:00.000Z"
+    }
+  },
+  "note": "The figures of GET /owner/reports/sales?from=2027-01-15&to=2027-01-15&branch_id=12 (`summary`), under the same names. `canceled_count` counts the rejected ones too. `by_status`: in the order of an order's life, statuses that occur only. `alarm`: `missed_count`: nobody answered, or later than five minutes (such a late answer is in both counts). At most a minute old: `computed_at`."
+}

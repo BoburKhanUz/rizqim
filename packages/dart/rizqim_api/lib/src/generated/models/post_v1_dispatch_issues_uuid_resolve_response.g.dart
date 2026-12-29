@@ -11,7 +11,7 @@ _$PostV1DispatchIssuesUuidResolveResponseFromJson(Map<String, dynamic> json) =>
     PostV1DispatchIssuesUuidResolveResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data53.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data52.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1DispatchIssuesUuidResolveResponseToJson(

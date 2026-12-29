@@ -1,0 +1,27 @@
+{
+  "name": "pause.start.replaced",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/owner/branches/12/pause",
+    "query": null,
+    "headers": {},
+    "body": {
+      "minutes": 15
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "branch_id": 12,
+      "status": "temporarily_closed",
+      "is_open_now": false,
+      "pause": {
+        "until": "2027-01-15T08:15:00.000Z"
+      },
+      "server_time": "2027-01-15T08:00:00.000Z"
+    }
+  },
+  "note": "The branch was paused until later already: the new `until` replaces the old one, shorter here. The same request sent twice counts from the second one."
+}

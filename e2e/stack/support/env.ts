@@ -12,6 +12,8 @@ export const stack = {
   adminInviteFile: read('E2E_ADMIN_INVITE_FILE', '.run/admin-invite.url'),
   // The backend's laravel.log: the SMS "driver" of the stack is `log`, so the sign-in codes are read from it
   logFile: read('E2E_LOG_FILE', '../../backend/storage/logs/laravel.log'),
+  // php in backend/ with the stack's own environment (support/partner.php)
+  php: read('E2E_PHP', '.run/php'),
   seedFile: read('E2E_SEED_FILE', '.run/seed.json'),
   // The Telegram bot token the backend validates the Mini App's initData with (the stack's own, made up)
   botToken: read('E2E_BOT_TOKEN', '123456:E2E-TEST-TOKEN'),

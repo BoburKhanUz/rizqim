@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data55.dart';
+import 'data54.dart';
 
 part 'put_v1_dispatch_settings_response.g.dart';
 
@@ -21,7 +21,7 @@ class PutV1DispatchSettingsResponse {
 
   final bool success;
   final String message;
-  final Data55 data;
+  final Data54 data;
 
   Map<String, Object?> toJson() => _$PutV1DispatchSettingsResponseToJson(this);
 }

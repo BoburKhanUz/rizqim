@@ -72,6 +72,7 @@ class Store extends Model
         // through GET /owner/settings
         'legal_address', 'complaint_contact',
         'return_policy', // wave Q1: inside `seller` too (SellerDetails::forStorePage, with the platform default)
+        \App\Domain\Marketplace\WorkingBranches::COLUMN, // Phase 8 (H2): no column of the table; is_open reads it
     ];
 
     /**
@@ -516,6 +517,10 @@ class Store extends Model
     {
         if (!$value) {
             return false;
+        }
+        // Phase 8 (H2): only where the customer's lists ask for it (WorkingBranches::mark): is one of its branches open?
+        if (\App\Domain\Marketplace\WorkingBranches::of($this) !== null) {
+            return \App\Domain\Marketplace\StoreSchedule::isOpen(\App\Domain\Marketplace\StoreSchedule::of($this));
         }
 
         $openTime = $this->open_time ?? null;

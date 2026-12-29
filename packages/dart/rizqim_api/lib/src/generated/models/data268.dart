@@ -4,43 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period6.dart';
-import 'summary6.dart';
-import 'anonymous.dart';
-import 'months.dart';
-import 'histogram.dart';
-import 'top.dart';
+import 'report_basis.dart';
+import 'cohorts.dart';
 
 part 'data268.g.dart';
 
 @JsonSerializable()
 class Data268 {
   const Data268({
-    required this.period,
-    required this.branchId,
+    required this.timezone,
+    required this.months,
     required this.collecting,
     required this.computedAt,
-    required this.summary,
-    required this.anonymous,
-    required this.months,
-    required this.histogram,
-    required this.top,
+    required this.basis,
+    required this.cohorts,
   });
 
   factory Data268.fromJson(Map<String, Object?> json) =>
       _$Data268FromJson(json);
 
-  final Period6 period;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
+  final String timezone;
+  final int months;
   final bool collecting;
   @JsonKey(name: 'computed_at')
   final String? computedAt;
-  final Summary6 summary;
-  final Anonymous anonymous;
-  final List<Months> months;
-  final List<Histogram> histogram;
-  final List<Top>? top;
+  final ReportBasis basis;
+  final List<Cohorts> cohorts;
 
   Map<String, Object?> toJson() => _$Data268ToJson(this);
 }

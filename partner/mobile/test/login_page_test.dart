@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:partner_data/partner_data.dart';
 import 'package:partner_data/testing.dart';
+import 'package:rizqim_partner/src/app_config.dart';
 import 'package:rizqim_partner/src/features/login/phone_input.dart';
 import 'package:rizqim_partner/src/l10n/l10n.dart';
 
@@ -257,6 +258,41 @@ void main() {
     expect(find.byKey(const Key('login-code')), findsOneWidget);
     expect(w.server.requestsTo('send-code'), hasLength(1));
     await closeApp(tester, w);
+  });
+
+  testWidgets('before the sign-in: what the person agrees to, in the browser', (
+    WidgetTester tester,
+  ) async {
+    final ShellWorld w = ShellWorld();
+    await openApp(tester, w);
+    expect(
+      find.text('Kirish orqali maxfiylik siyosatiga rozilik bildirasiz.'),
+      findsOneWidget,
+    );
+    await tapKey(tester, 'login-privacy');
+    expect(w.opened, <Uri>[Uri.parse('https://rizqim.uz/maxfiylik')]);
+    await tester.tap(find.text('Русский'));
+    await settle(tester);
+    await tapKey(tester, 'login-privacy');
+    expect(w.opened.last, Uri.parse('https://rizqim.uz/maxfiylik?lang=ru'));
+    w.linkOpens = false;
+    await tapKey(tester, 'login-privacy');
+    expect(find.textContaining('rizqim.uz/maxfiylik'), findsOneWidget);
+    await closeApp(tester, w);
+  });
+
+  test('the privacy policy is a page of the configured site, https only', () {
+    expect(
+      AppConfig.privacyPageOf('https://staging.example.uz/').toString(),
+      'https://staging.example.uz/maxfiylik',
+    );
+    expect(
+      AppConfig.privacyPageOf('', russian: true).toString(),
+      'https://rizqim.uz/maxfiylik?lang=ru',
+    );
+    for (final String bad in <String>['http://rizqim.uz', 'rizqim.uz']) {
+      expect(AppConfig.privacyPageOf(bad), isNull, reason: bad);
+    }
   });
 
   testWidgets('the field test opens without a sign-in', (

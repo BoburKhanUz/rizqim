@@ -1,0 +1,22 @@
+{
+  "name": "sms_phones.send.409.phone_exists",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/partner/alert-settings/sms-phones",
+    "query": null,
+    "headers": {},
+    "body": {
+      "branch_id": 12,
+      "phone": "+998900000067"
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Bu raqam allaqachon qo'shilgan.",
+    "data": {
+      "reason": "phone_exists"
+    }
+  },
+  "note": "The number is in the list. No code was sent."
+}

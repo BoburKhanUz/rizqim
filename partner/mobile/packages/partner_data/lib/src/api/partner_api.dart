@@ -7,9 +7,13 @@ import 'package:rizqim_api/rizqim_api.dart'
 import '../alerts/alert_models.dart';
 import '../clock/server_clock.dart';
 import '../models/bootstrap.dart';
+import '../models/branch.dart';
 import '../models/json.dart';
 import '../models/order.dart';
 import '../models/phone.dart';
+import '../models/stop_list.dart';
+import '../models/sms_settings.dart';
+import '../models/today.dart';
 import 'partner_exception.dart';
 
 /// What `GET /staff/alerts` answered. [rows] `null`: 304, as before.
@@ -157,6 +161,107 @@ class PartnerApi {
     'expect_status': expectStatus,
   });
 
+  // --- the branches: working hours, pauses, the stop-list (H2-A5) -------------------------------------------------
+
+  Future<List<StoreBranch>> branches() async => <StoreBranch>[
+    for (final Object? b in await _list('/v1/owner/branches'))
+      ?StoreBranch.tryParse(b),
+  ];
+
+  Future<StoreBranch> branch(int id) async =>
+      _branch(await _get('/v1/owner/branches/$id'));
+
+  /// The hours of every day; round the clock: the same time twice (both `null` would be "as the store").
+  Future<StoreBranch> setBranchHours(int id, BranchHours hours) async =>
+      _branch(
+        _data(
+          await _send(
+            () => dio.patch<Object?>(
+              '/v1/owner/branches/$id',
+              data: <String, Object?>{
+                'open_time': hours.isAllDay ? '00:00' : hours.open,
+                'close_time': hours.isAllDay ? '00:00' : hours.close,
+              },
+              options: _options(),
+            ),
+          ),
+        ),
+      );
+
+  /// [minutes] `null`: until the end of the working hours. The answer is for [StoreBranch.withPause].
+  Future<Json> pauseBranch(int id, {int? minutes}) => _post(
+    '/v1/owner/branches/$id/pause',
+    minutes == null
+        ? const <String, Object?>{'until_close': true}
+        : <String, Object?>{'minutes': minutes},
+  );
+
+  Future<Json> resumeBranch(int id) async => _data(
+    await _send(
+      () => dio.delete<Object?>(
+        '/v1/owner/branches/$id/pause',
+        options: _options(),
+      ),
+    ),
+  );
+
+  Future<List<StopEntry>> stopList(int branchId) async {
+    final Json data = await _get(
+      '/v1/owner/stop-list',
+      query: <String, Object?>{'branch_id': branchId},
+    );
+    if (data['entries'] is! List) {
+      throw const PartnerException(failure: ApiFailure.unexpected);
+    }
+    return <StopEntry>[
+      for (final Json e in jsonListOf(data['entries'])) ?StopEntry.tryParse(e),
+    ];
+  }
+
+  /// One that is there already gets the new time and reason.
+  Future<StopEntry> addStop(
+    int branchId,
+    StopSubject type,
+    int subjectId, {
+    DateTime? until,
+    String? reason,
+  }) async =>
+      StopEntry.tryParse(
+        await _post('/v1/owner/stop-list', <String, Object?>{
+          'branch_id': branchId,
+          'type': type.code,
+          'id': subjectId,
+          'until': until == null ? null : isoUtc(until),
+          'reason': reason,
+        }),
+      ) ??
+      (throw const PartnerException(failure: ApiFailure.unexpected));
+
+  Future<void> removeStop(int entryId) => _send(
+    () => dio.delete<Object?>(
+      '/v1/owner/stop-list/$entryId',
+      options: _options(),
+    ),
+  );
+
+  Future<List<MenuDish>> branchMenu(int branchId) async => <MenuDish>[
+    for (final Object? d in await _list(
+      '/v1/owner/branch-variants',
+      query: <String, Object?>{'branch_id': branchId},
+    ))
+      ?MenuDish.tryParse(d),
+  ];
+
+  /// Sells the size again that was switched off for the branch.
+  Future<void> showVariant(int branchId, int dishId, MenuVariant v) =>
+      _post('/v1/owner/branch-variants', <String, Object?>{
+        'branch_id': branchId,
+        'product_id': dishId,
+        'product_variant_id': v.id,
+        'is_active': true,
+        'sort_order': v.sortOrder,
+      });
+
   // --- alarms --------------------------------------------------------------------------------------------------
 
   Future<AlertsAnswer> alerts({String? etag}) async {
@@ -238,6 +343,66 @@ class PartnerApi {
     ))['away_until'],
   );
 
+  // --- today, and the SMS of the alarm -------------------------------------------------------------------------
+
+  Future<TodaySummary> today({int? branchId}) async =>
+      TodaySummary.tryParse(
+        await _get(
+          '/v1/partner/today',
+          query: <String, Object?>{'branch_id': ?branchId},
+        ),
+      ) ??
+      (throw const PartnerException(failure: ApiFailure.unexpected));
+
+  static const String _smsPath = '/v1/partner/alert-settings';
+
+  Future<SmsSettings> smsSettings(int branchId) async => _sms(
+    await _get(_smsPath, query: <String, Object?>{'branch_id': branchId}),
+  );
+
+  Future<SmsSettings> setSmsEnabled(int branchId, bool enabled) async => _sms(
+    await _put(_smsPath, <String, Object?>{
+      'branch_id': branchId,
+      'sms_enabled': enabled,
+    }),
+  );
+
+  Future<SmsCode> sendSmsCode(int branchId, String phone) async =>
+      SmsCode.fromJson(
+        await _post('$_smsPath/sms-phones', <String, Object?>{
+          'branch_id': branchId,
+          'phone': phone,
+        }),
+      );
+
+  Future<SmsSettings> confirmSmsPhone(
+    int branchId,
+    String phone,
+    String code,
+  ) async => _sms(
+    await _post('$_smsPath/sms-phones/confirm', <String, Object?>{
+      'branch_id': branchId,
+      'phone': phone,
+      'code': code,
+    }),
+  );
+
+  Future<SmsSettings> removeSmsPhone(int branchId, int n) async => _sms(
+    _data(
+      await _send(
+        () => dio.delete<Object?>(
+          '$_smsPath/sms-phones/$n',
+          queryParameters: <String, Object?>{'branch_id': branchId},
+          options: _options(),
+        ),
+      ),
+    ),
+  );
+
+  static SmsSettings _sms(Json data) =>
+      SmsSettings.tryParse(data) ??
+      (throw const PartnerException(failure: ApiFailure.unexpected));
+
   // --- phones --------------------------------------------------------------------------------------------------
 
   Future<List<PartnerPhone>> devices() async {
@@ -287,6 +452,23 @@ class PartnerApi {
       () => dio.get<Object?>(path, queryParameters: query, options: _options()),
     ),
   );
+
+  /// The answer of a route whose `data` is a list.
+  Future<List<Object?>> _list(String path, {Json? query}) async {
+    final Object? rows = jsonOf(
+      (await _send(
+        () =>
+            dio.get<Object?>(path, queryParameters: query, options: _options()),
+      )).data,
+    )!['data'];
+    return rows is List
+        ? rows
+        : throw const PartnerException(failure: ApiFailure.unexpected);
+  }
+
+  StoreBranch _branch(Json data) =>
+      StoreBranch.tryParse(data) ??
+      (throw const PartnerException(failure: ApiFailure.unexpected));
 
   Future<Json> _post(String path, [Json? body]) => _postWith(path, body, null);
 

@@ -3,10 +3,11 @@
 namespace App\Domain\Marketplace;
 
 use App\Models\Order;
+use App\Models\Store;
 use App\Models\User;
 
 /**
- * What a cached store card gets at read time: "open now" from its schedule, the customer's own cash rule, and
+ * What a cached store card gets at read time: "open now" (its own, `opens_at` and its branches') from its schedule, the customer's own cash rule, and
  * `accepting_orders` (additive: open now, not order-locked, reachable).
  */
 final class StoreCards
@@ -23,13 +24,15 @@ final class StoreCards
 
     /**
      * @param  array<string, mixed>  $card  a store's toArray()
-     * @param  array{flag: bool, open: string|null, close: string|null, tz: string}  $schedule
+     * @param  array{flag: bool, hours: array{0: string, 1: string}|null, tz: string, branches: array<int, array{0: string, 1: string}|null>|null}  $schedule
      * @return array<string, mixed>
      */
     public function present(array $card, array $schedule, ?int $offlineMinutes, bool $cashBanned, bool $acceptingField = true): array
     {
         $open = StoreSchedule::isOpen($schedule);
         $card['is_open'] = $open;
+        $card['opens_at'] = StoreSchedule::opensAt($schedule);
+        $card['branches'] = self::withOpen($card['branches'] ?? [], $schedule, 'id');
 
         if ($cashBanned) {
             $card['payment_settings'] = self::withoutCash($card['payment_settings'] ?? []);
@@ -38,6 +41,34 @@ final class StoreCards
         if ($acceptingField) {
             $card['accepting_orders'] = $this->acceptingOrders($card, $open, $offlineMinutes);
         }
+
+        return $card;
+    }
+
+    /**
+     * Phase 8 (H2-F): each branch of a customer's answer with `is_open`, whether it would take an order now.
+     *
+     * @param  array<array-key, array<string, mixed>>  $branches
+     * @param  array{flag: bool, hours: array{0: string, 1: string}|null, tz: string, branches: array<int, array{0: string, 1: string}|null>|null}  $schedule
+     * @param  string  $key  where a row has the branch's id
+     * @return list<array<string, mixed>>
+     */
+    public static function withOpen(array $branches, array $schedule, string $key): array
+    {
+        return array_values(array_map(fn (array $branch) => $branch + ['is_open' => StoreSchedule::isBranchOpen($schedule, (int) $branch[$key])], $branches));
+    }
+
+    /**
+     * What present() adds, for a store the controllers read from the tables (WorkingBranches::mark; the read model is off).
+     *
+     * @return array<string, mixed>
+     */
+    public static function ofStore(Store $store): array
+    {
+        $schedule = StoreSchedule::of($store);
+        $card = $store->toArray();
+        $card['opens_at'] = StoreSchedule::opensAt($schedule);
+        $card['branches'] = self::withOpen($card['branches'] ?? [], $schedule, 'id');
 
         return $card;
     }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Delivery;
 
+use App\Domain\Marketplace\BranchHours;
 use App\Models\Branch;
 use App\Models\DeliveryZone;
 use App\Models\Store;
@@ -42,7 +43,7 @@ class DeliveryQuoter
             // The customer's branch, or the one the zone names: that one or nothing
             $branch ??= Branch::query()->where('store_id', $store->id)->find($zone->branch_id);
             if ($branch === null || !$this->zones->isBranchOpen($branch, $at, $store)) {
-                throw DeliveryUnavailableException::branchClosed();
+                throw DeliveryUnavailableException::branchClosed($branch !== null ? BranchHours::whenClosed($branch, $store, $at) : null);
             }
             $distance = $branch->latitude !== null && $branch->longitude !== null
                 ? Geometry::haversineKm($lat, $lng, $branch->latitude, $branch->longitude)
@@ -50,7 +51,7 @@ class DeliveryQuoter
         } else {
             $nearest = $this->zones->nearestOpenBranch($store, $lat, $lng, $at);
             if ($nearest === null) {
-                throw DeliveryUnavailableException::branchClosed();
+                throw DeliveryUnavailableException::branchClosed($this->zones->hoursOfClosed($store, $at));
             }
             [$branch, $distance] = [$nearest->branch, $nearest->distanceKm];
         }

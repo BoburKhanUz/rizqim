@@ -1158,6 +1158,15 @@ $partnerApp = [
     // H1-S0
     'GET api/v1/staff/app/bootstrap' => ['ok' => $o(200, 200, 403)],
     'GET api/v1/staff/orders/{uuid}/cancel-preview' => ['params' => fn (array $s) => ['uuid' => $s['delivery_order']->uuid], 'body' => fn (array $s) => ['status' => 'canceled'], 'ok' => $o(200, 200, 403)],
+    // H2. The settings are the owner's; confirm: a number that is there already, 200 without a code
+    'POST api/v1/owner/branches/{id}/pause' => ['params' => fn (array $s) => ['id' => $s['branch']->id], 'body' => fn (array $s) => ['minutes' => 30], 'ok' => $o(200, 200, 403)],
+    'DELETE api/v1/owner/branches/{id}/pause' => ['params' => fn (array $s) => ['id' => $s['branch']->id], 'ok' => $o(200, 200, 403)],
+    'GET api/v1/partner/today' => ['body' => $branch, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/partner/alert-settings' => ['body' => $branch, 'ok' => $o(200, 200, 403)],
+    'PUT api/v1/partner/alert-settings' => ['body' => fn (array $s) => $branch($s) + ['sms_enabled' => true], 'ok' => $o(200, 403, 403)],
+    'POST api/v1/partner/alert-settings/sms-phones' => ['body' => fn (array $s) => $branch($s) + ['phone' => '+998930000077'], 'ok' => $o(200, 403, 403)],
+    'POST api/v1/partner/alert-settings/sms-phones/confirm' => ['body' => fn (array $s) => $branch($s) + ['phone' => '+998900000067', 'code' => '123456'], 'ok' => $o(200, 403, 403)],
+    'DELETE api/v1/partner/alert-settings/sms-phones/{n}' => ['params' => fn (array $s) => ['n' => 1], 'body' => $branch, 'ok' => $o(200, 403, 403)],
 ];
 
 return [

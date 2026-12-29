@@ -46,13 +46,20 @@ interface BranchPoint {
   id: number;
   latitude: unknown;
   longitude: unknown;
+  is_open?: boolean;
 }
 
-/** The branch nearest to the point among the ones with coordinates; null without a point or such a branch. */
+/** The branches a pickup may start at by itself: the open ones; all of them when none is (the time may be a later one). */
+export function openBranches<T extends { is_open?: boolean }>(branches: readonly T[]): readonly T[] {
+  const open = branches.filter((branch) => branch.is_open !== false);
+  return open.length > 0 ? open : branches;
+}
+
+/** The branch nearest to the point among the open ones with coordinates; null without a point or such a branch. */
 export function nearestBranchId(branches: readonly BranchPoint[], point: LatLng | null): number | null {
   if (!point) return null;
   let best: { id: number; km: number } | null = null;
-  for (const branch of branches) {
+  for (const branch of openBranches(branches)) {
     const at = toLatLng(branch.latitude, branch.longitude);
     if (!at) continue;
     const km = distanceKm(point, at);

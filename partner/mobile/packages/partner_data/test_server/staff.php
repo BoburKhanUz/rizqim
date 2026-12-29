@@ -13,19 +13,23 @@ use App\Domain\Courier\Cash\CashHandover;
 use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Partner\Alerts\Jobs\RingOrderAlert;
 use App\Domain\Partner\Alerts\OrderAlerts;
+use App\Domain\Partner\Models\BranchPause;
 use App\Enums\BranchStatus;
 use App\Enums\CancelReason;
 use App\Enums\OrderStatus;
+use App\Enums\StopListSubject;
 use App\Enums\UserRole;
 use App\Features\Features;
 use App\Models\Branch;
 use App\Models\Category;
+use App\Models\Ingredient;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\StopListEntry;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\Order\OrderStatusService;
@@ -153,6 +157,27 @@ $commands = [
 
         return [];
     },
+    // By hand, as the panel saves it
+    'branch_status' => function (array $c) {
+        Branch::findOrFail($c['branch'])->update(['status' => $c['status']]);
+
+        return [];
+    },
+    // The stock keeper has none of what the dish is made of
+    'stop_ingredient' => function (array $c) {
+        $ingredient = Ingredient::create(['store_id' => $c['store'], 'name' => $c['name']]);
+        $ingredient->products()->attach(Product::where('store_id', $c['store'])->firstOrFail()->id, ['is_critical' => true]);
+        $entry = StopListEntry::create(['store_id' => $c['store'], 'branch_id' => $c['branch'], 'subject_type' => StopListSubject::INGREDIENT, 'subject_id' => $ingredient->id]);
+
+        return ['id' => $entry->id];
+    },
+    // Both times of the pause go back, as if it had been set long ago; then the command of every minute comes
+    'pass_pause' => function (array $c) use ($app) {
+        BranchPause::query()->where('branch_id', $c['branch'])->whereNull('ended_at')->firstOrFail()->update(['started_at' => now()->subHours(3), 'until' => now()->subSecond()]);
+        $app->make(Kernel::class)->call('branches:end-pauses');
+
+        return [];
+    },
     'books' => function (array $c) use ($order) {
         $o = $order($c);
 
@@ -169,7 +194,7 @@ $commands = [
     // A minute of the one-code-a-minute limit and an hour of the five-an-hour one, by number and by address; and the minute
     // of the platform's own budget of SMS, which the scenarios together use up on a fast machine
     'pass_code_minute' => function (array $c) {
-        foreach (['phone:' . $c['phone'], ...array_map(ClientErrorLimits::ipKey(...), $c['addresses'])] as $who) {
+        foreach ([...(isset($c['person']) ? ['user:' . $c['person']] : []), 'phone:' . $c['phone'], ...array_map(ClientErrorLimits::ipKey(...), $c['addresses'])] as $who) {
             RateLimiter::clear(md5('otp-send' . 'cooldown:' . $who));
             RateLimiter::clear(md5('otp-send' . 'hourly:' . $who));
         }

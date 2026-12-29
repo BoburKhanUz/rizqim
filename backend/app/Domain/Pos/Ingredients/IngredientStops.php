@@ -79,15 +79,34 @@ final class IngredientStops
      */
     public static function closedProductIds(int $ingredientId): array
     {
-        return DB::table('product_ingredients')
+        return self::closedByEach([$ingredientId])[$ingredientId] ?? [];
+    }
+
+    /**
+     * The same for several ingredients at once.
+     *
+     * @param  list<int>  $ingredientIds
+     * @return array<int, list<int>> by ingredient id
+     */
+    public static function closedByEach(array $ingredientIds): array
+    {
+        if ($ingredientIds === []) {
+            return [];
+        }
+        $links = DB::table('product_ingredients')
             ->join('products', 'products.id', '=', 'product_ingredients.product_id')
             ->whereNull('products.deleted_at')
-            ->where('product_ingredients.ingredient_id', $ingredientId)
+            ->whereIn('product_ingredients.ingredient_id', $ingredientIds)
             ->where('product_ingredients.is_critical', true)
             ->orderBy('product_ingredients.product_id')
-            ->pluck('product_ingredients.product_id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+            ->get(['product_ingredients.ingredient_id', 'product_ingredients.product_id']);
+
+        $closed = [];
+        foreach ($links as $link) {
+            $closed[(int) $link->ingredient_id][] = (int) $link->product_id;
+        }
+
+        return $closed;
     }
 
     /**

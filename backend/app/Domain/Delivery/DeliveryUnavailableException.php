@@ -49,9 +49,10 @@ class DeliveryUnavailableException extends RuntimeException
         return new self(self::NO_ZONES, "Bu do'kon uchun yetkazib berish hududlari hali sozlanmagan.");
     }
 
-    public static function branchClosed(): self
+    /** @param string|null $hours "09:00–18:00" of the branch closed at this hour (BranchHours::whenClosed) */
+    public static function branchClosed(?string $hours = null): self
     {
-        return new self(self::BRANCH_CLOSED, "Bu hududga xizmat ko'rsatadigan filial hozir yopiq.");
+        return new self(self::BRANCH_CLOSED, "Bu hududga xizmat ko'rsatadigan filial hozir yopiq." . ($hours !== null ? " Filial {$hours} ishlaydi." : ''), $hours !== null ? ['hours' => $hours] : []);
     }
 
     public static function branchOutsideZone(): self

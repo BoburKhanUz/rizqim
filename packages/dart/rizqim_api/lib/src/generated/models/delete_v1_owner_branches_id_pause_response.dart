@@ -4,25 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data10.dart';
+import 'data110.dart';
 
-part 'post_v1_auth_phone_send_code_response.g.dart';
+part 'delete_v1_owner_branches_id_pause_response.g.dart';
 
 @JsonSerializable()
-class PostV1AuthPhoneSendCodeResponse {
-  const PostV1AuthPhoneSendCodeResponse({
+class DeleteV1OwnerBranchesIdPauseResponse {
+  const DeleteV1OwnerBranchesIdPauseResponse({
     required this.success,
     required this.message,
     required this.data,
   });
 
-  factory PostV1AuthPhoneSendCodeResponse.fromJson(Map<String, Object?> json) =>
-      _$PostV1AuthPhoneSendCodeResponseFromJson(json);
+  factory DeleteV1OwnerBranchesIdPauseResponse.fromJson(
+    Map<String, Object?> json,
+  ) => _$DeleteV1OwnerBranchesIdPauseResponseFromJson(json);
 
   final bool success;
   final String message;
-  final Data10 data;
+  final Data110 data;
 
   Map<String, Object?> toJson() =>
-      _$PostV1AuthPhoneSendCodeResponseToJson(this);
+      _$DeleteV1OwnerBranchesIdPauseResponseToJson(this);
 }

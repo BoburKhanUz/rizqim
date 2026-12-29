@@ -111,7 +111,7 @@ taomlar qaytadi, o'z yozuvi bilan to'xtatilgan taom yopiq qoladi. Retsept emas: 
 `GET /catalog/availability?store_id=&branch_id=` (`store_id` — uuid yoki son; juda katta yoki noto'g'ri son
 `store_id`/`branch_id` — 422) — har bir faol filial uchun: `stopped` (`products`, `variants`,
 `modifiers` id'lari), `stop_list` (sabab va `until`), `sold_out.variants` (partiya tugagan), `batches` (ochiq partiyalar
-va qoldig'i). Xuddi shu ma'lumot `GET /catalog?store_id=` javobida `availability` sifatida keladi.
+va qoldig'i), `is_open` (filial hozir mijozdan buyurtma oladimi; `branch_id` yuborilsa yo'q: kassa soatga qaramaydi). Xuddi shu ma'lumot `GET /catalog?store_id=` javobida `availability` sifatida keladi.
 
 Har bir o'zgarishda `menu.availability_changed` hodisasi yuboriladi: xodimlarga `private-store.{id}`,
 `private-branch.{id}`, mijoz ilovalariga ochiq `menu.{store_id}` kanaliga. Mazmuni:

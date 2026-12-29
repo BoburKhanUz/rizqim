@@ -27,6 +27,8 @@ export interface BranchSummary {
   radius_km: number;
   address: string | null;
   phone: string | null;
+  // Phase 8 (H2-F): whether the branch takes an order now (its own hours, else the store's; its status). Absent: not said
+  is_open?: boolean;
 }
 
 // A full branch row (auth payload, owner endpoints).
@@ -117,6 +119,7 @@ export interface StoreBase {
   is_order_locked: boolean;
   review_count: number;
   rating: Decimal;
+  opens_at?: string | null; // Phase 8 (H2-F): "09:00", when a closed store opens next; null: open, or nobody can say
   accepting_orders?: boolean; // wave M2 (GET /catalog?store_id=): open now, not order-locked, reachable
   delivery_time?: string; // not sent by the API: screens show a placeholder
   created_at: string;
@@ -142,6 +145,7 @@ export interface StoreListItem {
   banner_url: string | null;
   description: string | null;
   is_open: boolean;
+  opens_at?: string | null; // Phase 8 (H2-F): "09:00", when a closed store opens next
   is_premium: boolean;
   review_count: number;
   payment_settings: PaymentSettings | null;

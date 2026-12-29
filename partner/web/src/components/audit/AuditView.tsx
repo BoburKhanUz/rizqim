@@ -29,8 +29,10 @@ function toneOf(action: string): Tone {
   return 'neutral';
 }
 
-// The words for an action: its own label when the panel knows it, else the action as the server wrote it
-export function actionLabel(t: Translate, action: string): string {
+// The words for an action: its own label when the panel knows it, else the action as the server wrote it. The store
+// reviewers' sign-in (`via: review`) is the same action, but no SMS code was in it.
+export function actionLabel(t: Translate, action: string, meta?: AuditLogEntry['meta']): string {
+  if (action === 'staff.signed_in' && (meta as Record<string, unknown> | null | undefined)?.via === 'review') return t('audit_staffReviewSignIn');
   const key = `audit_a_${action.replace(/[^a-z_]/g, '_')}`;
   return isMessageKey(key) ? t(key as MessageKey) : action;
 }
@@ -121,7 +123,7 @@ export function AuditView() {
                   <tr key={entry.id}>
                     <Td muted>{formatDateTime(entry.created_at, language)}</Td>
                     <Td>
-                      <Pill tone={toneOf(entry.action)}>{actionLabel(t, entry.action)}</Pill>
+                      <Pill tone={toneOf(entry.action)}>{actionLabel(t, entry.action, entry.meta)}</Pill>
                     </Td>
                     <Td>
                       {entry.actor ? (

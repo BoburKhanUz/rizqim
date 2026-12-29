@@ -7,11 +7,11 @@ part of 'data333.dart';
 // **************************************************************************
 
 Data333 _$Data333FromJson(Map<String, dynamic> json) => Data333(
-  already: json['already'] as bool,
-  writeoff: Writeoff2.fromJson(json['writeoff'] as Map<String, dynamic>),
+  replayed: json['replayed'] as bool,
+  writeoff: Writeoff.fromJson(json['writeoff'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data333ToJson(Data333 instance) => <String, dynamic>{
-  'already': instance.already,
+  'replayed': instance.replayed,
   'writeoff': instance.writeoff,
 };

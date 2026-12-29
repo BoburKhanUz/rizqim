@@ -10,6 +10,7 @@ export function useCan() {
     role: query.data?.role ?? null,
     branchScoped: query.data?.branch_scoped ?? false,
     branchId: query.data?.branch_id ?? null,
+    permissions,
     can: (permission: string) => permissions.includes(permission),
   };
 }

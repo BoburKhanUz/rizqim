@@ -7,6 +7,7 @@ use App\Jobs\SendPushNotification;
 use App\Models\Device;
 use App\Models\NotificationLog;
 use App\Models\User;
+use App\Services\Auth\StaffReview;
 use App\Services\Push\PushSender;
 use App\Services\Sms\SmsServiceInterface;
 use App\Services\Telegram\TelegramMessenger;
@@ -25,6 +26,8 @@ use Throwable;
  * Review W3 S#3: a blocked account (users.blocked_at, Mijozlar va yordam) gets nothing from here, on any channel, and
  * is never picked as a recipient: send() drops it, reachable() / onlyReachable() leave it out, and code that picks
  * staff for a message it sends itself (an order card to the managers' chats) narrows its query with withoutBlocked().
+ * So with the store reviewers' account while their sign-in is off (StaffReview::isClosed, asked without a query): send()
+ * and reachable() drop it. The queries know only blocked_at: whom they pick send() still drops.
  * A store's own Telegram chat (telegram_admin_chat_id) is the store's, not a person's: it is not filtered.
  */
 class NotificationRouter
@@ -41,7 +44,7 @@ class NotificationRouter
      */
     public function send(User $recipient, NotificationMessage $message): array
     {
-        if ($recipient->isBlocked()) {
+        if ($recipient->isBlocked() || app(StaffReview::class)->isClosed($recipient)) {
             return [];
         }
 
@@ -60,7 +63,7 @@ class NotificationRouter
         $this->keepInTheFeed($recipient, $message);
 
         // The last resort for something that must not be missed (nothing sends one yet)
-        if ($used === [] && $message->critical && $message->sms !== null && filled($recipient->phone)) {
+        if ($used === [] && $message->critical && $message->sms !== null && filled($recipient->phone) && !$recipient->is_app_review) {
             try {
                 $this->sms->send((string) $recipient->phone, $message->sms);
                 $used[] = NotificationChannel::SMS;
@@ -97,7 +100,7 @@ class NotificationRouter
      */
     public function reachable(User $user): bool
     {
-        return !$user->isBlocked() && ($user->hasTelegram()
+        return !$user->isBlocked() && !app(StaffReview::class)->isClosed($user) && ($user->hasTelegram()
             || Device::where('user_id', $user->id)->active()->whereNotNull('push_token')->exists());
     }
 

@@ -221,24 +221,42 @@ class AvailabilityClosedMinutesTest extends TestCase
         $this->assertSame(840, $this->closed('2026-10-13', '2026-10-13', (int) $this->otherBranch->id)['minutes']);
     }
 
-    public function test_a_branchs_working_time_is_what_both_its_own_hours_and_the_stores_allow(): void
+    /** BranchHours, as at checkout: a branch with both hours of its own is open in those alone, whatever its store's are. */
+    public function test_a_branch_with_its_own_hours_is_counted_by_those_alone(): void
     {
-        // The store 09 -> 23, the branch 08 -> 24: the branch takes orders 09 -> 23 only
+        // The store 09 -> 23, the branch 08 -> 24
         $this->hours('09:00', '23:00');
         $this->branch->forceFill(['open_time' => '08:00', 'close_time' => '00:00'])->save();
         // The branch paused Tue 13th 07:00 local -> Wed 14th 01:00 local
         $this->event('2026-10-13 02:00:00', 3, 'paused', 'owner', $this->branch->id);
         $this->event('2026-10-13 20:00:00', 3, 'resumed', 'owner', $this->branch->id);
-        $this->assertSame(840, $this->closed('2026-10-13', '2026-10-13', (int) $this->branch->id)['minutes']);
+        $this->assertSame(960, $this->closed('2026-10-13', '2026-10-13', (int) $this->branch->id)['minutes']);
         $this->assertSame(0, $this->closed('2026-10-14', '2026-10-14', (int) $this->branch->id)['minutes']);
 
-        // An overnight store (18 -> 03) with a day branch (12 -> 22): 18 -> 22
-        $this->hours('18:00', '03:00');
+        // An overnight store (18 -> 03) with a day branch (12 -> 22), then a round-the-clock one: 12 -> 22 both times
         $this->branch->forceFill(['open_time' => '12:00', 'close_time' => '22:00'])->save();
-        $this->assertSame(240, $this->closed('2026-10-13', '2026-10-13', (int) $this->branch->id)['minutes']);
-        // A round-the-clock store: the branch's hours alone (12 -> 22)
-        $this->hours('00:00', '00:00');
-        $this->assertSame(600, $this->closed('2026-10-13', '2026-10-13', (int) $this->branch->id)['minutes']);
+        foreach ([['18:00', '03:00'], ['00:00', '00:00']] as [$open, $close]) {
+            $this->hours($open, $close);
+            $this->assertSame(600, $this->closed('2026-10-13', '2026-10-13', (int) $this->branch->id)['minutes']);
+        }
+
+        // Round the clock in a store that is not: the pause's 17 hours of the 13th. One time alone is none: the store's
+        $this->hours('09:00', '23:00');
+        $this->branch->forceFill(['open_time' => '00:00', 'close_time' => '00:00'])->save();
+        $this->assertSame(1020, $this->closed('2026-10-13', '2026-10-13', (int) $this->branch->id)['minutes']);
+        $this->branch->forceFill(['open_time' => '12:00', 'close_time' => null])->save();
+        $this->assertSame(840, $this->closed('2026-10-13', '2026-10-13', (int) $this->branch->id)['minutes']);
+    }
+
+    public function test_a_pause_after_the_stores_closing_counts_in_a_branch_that_is_open_longer(): void
+    {
+        $this->hours('09:00', '21:00');
+        $this->branch->forceFill(['open_time' => '09:00', 'close_time' => '23:30'])->save();
+        // Paused 21:30 -> 22:30 local
+        $this->event('2026-10-13 16:30:00', 3, 'paused', 'owner', $this->branch->id);
+        $this->event('2026-10-13 17:30:00', 3, 'resumed', 'owner', $this->branch->id);
+        $this->assertSame(60, $this->closed('2026-10-13', '2026-10-13', (int) $this->branch->id)['minutes']);
+        $this->assertSame(0, $this->closed('2026-10-13', '2026-10-13')['minutes']);
     }
 
     public function test_before_the_journal_there_is_no_answer_and_a_period_across_its_start_says_where_it_counts_from(): void

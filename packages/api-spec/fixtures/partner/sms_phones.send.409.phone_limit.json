@@ -1,0 +1,22 @@
+{
+  "name": "sms_phones.send.409.phone_limit",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/partner/alert-settings/sms-phones",
+    "query": null,
+    "headers": {},
+    "body": {
+      "branch_id": 12,
+      "phone": "+998930000009"
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Ko'pi bilan 2 ta qo'shimcha raqam bo'ladi. Avval bittasini o'chiring.",
+    "data": {
+      "reason": "phone_limit"
+    }
+  },
+  "note": "Two numbers already (`max_sms_phones`). No code was sent. The same answer at the second step when a colleague added one meanwhile."
+}

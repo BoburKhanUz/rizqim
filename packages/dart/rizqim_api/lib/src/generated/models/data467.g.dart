@@ -6,20 +6,9 @@ part of 'data467.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data467 _$Data467FromJson(Map<String, dynamic> json) => Data467(
-  shift: json['shift'] == null
-      ? null
-      : Shift6.fromJson(json['shift'] as Map<String, dynamic>),
-  report: json['report'] == null
-      ? null
-      : Report.fromJson(json['report'] as Map<String, dynamic>),
-  shifts: (json['shifts'] as List<dynamic>)
-      .map((e) => Shifts5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data467 _$Data467FromJson(Map<String, dynamic> json) =>
+    Data467(qr: Qr6.fromJson(json['qr'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data467ToJson(Data467 instance) => <String, dynamic>{
-  'shift': instance.shift,
-  'report': instance.report,
-  'shifts': instance.shifts,
+  'qr': instance.qr,
 };

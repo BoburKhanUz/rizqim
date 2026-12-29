@@ -8,12 +8,15 @@ import '../../l10n/l10n.dart';
 import '../../services.dart';
 import '../../shell/language_choice.dart';
 import '../../shell/load_view.dart';
+import '../../shell/privacy.dart';
 import '../../shell/session_builder.dart';
 import '../../shell/sign_out.dart';
 import '../../shell/store_time.dart';
 import '../../shell/update_page.dart';
 import '../alert_settings/routes.dart';
 import '../field_test/routes.dart';
+import '../hours/routes.dart';
+import '../onboarding/routes.dart';
 import 'routes.dart';
 
 /// Who is signed in, the person's alarm and phones, the language, the version, and the way out.
@@ -38,6 +41,31 @@ class SettingsPage extends StatelessWidget {
                   if (me != null) _Profile(me),
                   SectionHeading(tr.t('settings.alarm')),
                   if (me != null) _Alarm(me),
+                  // Always there: a phone that passed the test is tested again after an update of the system or a silent
+                  // order
+                  if (session.can(PartnerPermission.ordersManage))
+                    ListTile(
+                      key: const Key('settings-checks'),
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.health_and_safety_outlined),
+                      title: Text(tr.t('onboarding.title')),
+                      subtitle: Text(tr.t('settings.checks.hint')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          Navigator.of(context)
+                              .pushNamed<Object?>(onboardingRoute),
+                    ),
+                  if (session.can(PartnerPermission.ordersManage))
+                    ListTile(
+                      key: const Key('settings-sms'),
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.sms_outlined),
+                      title: Text(tr.t('alertSettings.sms.title')),
+                      subtitle: Text(tr.t('alertSettings.sms.hint')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          Navigator.of(context).pushNamed<Object?>(smsRoute),
+                    ),
                   ListTile(
                     key: const Key('settings-phones'),
                     contentPadding: EdgeInsets.zero,
@@ -59,6 +87,17 @@ class SettingsPage extends StatelessWidget {
                       title: Text(tr.t('settings.pushOff')),
                       subtitle: Text(tr.t('settings.pushOff.text')),
                     ),
+                  if (session.can(PartnerPermission.branchesManage))
+                    ListTile(
+                      key: const Key('settings-hours'),
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.schedule),
+                      title: Text(tr.t('hours.title')),
+                      subtitle: Text(tr.t('hours.hint')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          Navigator.of(context).pushNamed<Object?>(hoursRoute),
+                    ),
                   SectionHeading(tr.t('settings.language')),
                   const LanguageChoice(),
                   SectionHeading(tr.t('settings.app')),
@@ -72,6 +111,14 @@ class SettingsPage extends StatelessWidget {
                     onTap: () =>
                         Navigator.of(context)
                             .pushNamed<Object?>(fieldTestRoute),
+                  ),
+                  ListTile(
+                    key: const Key('settings-privacy'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.privacy_tip_outlined),
+                    title: Text(tr.t('common.privacy')),
+                    trailing: const Icon(Icons.open_in_new),
+                    onTap: () => unawaited(openPrivacy(context)),
                   ),
                   _version(context, session),
                   const SizedBox(height: 24),

@@ -180,7 +180,7 @@ Sozlash va kanallar: `docs/DEPLOY.md`, 9-bo'lim. Reverb ixtiyoriy qatlam: ishlam
 
 **Heartbeat va sog'liq.** Scheduler har `REALTIME_HEARTBEAT_SECONDS` (30) da `broadcasts` navbatiga `SendRealtimeHeartbeat` qo'yadi; u Reverb'dan band kanallar ro'yxatini oladi va har `pos-branch.*`, `branch.*`, `store.*` kanaliga `realtime.heartbeat` (`{"at","interval","rev"}`) yuboradi. Bu har event yuradigan yo'lning o'zi (scheduler → navbat → ishchi → Reverb), shuning uchun "soketlar ochiq, eventlar kelmaydi" holati ko'rinadi: klient 3 interval (90 s) jim qolsa tez so'rovga o'tadi. Server tomoni: oxirgi muvaffaqiyatli heartbeat `REALTIME_HEARTBEAT_STALE_SECONDS` (120) dan eski yoki `broadcasts` navbati `REALTIME_QUEUE_BACKLOG_THRESHOLD` (500) dan uzun bo'lsa real-time **degraded**: `GET /api/v1/realtime` `live: false` beradi, `reverb` konteyneri `unhealthy` (`php artisan realtime:health`; `REVERB_SCALING_ENABLED` bilan Redis'ni ham tekshiradi). Qo'lda: `docker compose exec -u www-data reverb php artisan realtime:health`. `/health` ga kiritilmagan: real-time ishlamasa hech narsa to'xtamaydi.
 
-**Kanal obunasi keshi.** `POST /api/broadcasting/auth`: shu token shu kanalga ruxsat olgan bo'lsa, `REALTIME_AUTH_CACHE_SECONDS` (60) davomida qayta obuna Redis'dan imzolanadi (baza va token tekshiruvisiz, 2 ta Redis o'qishi; faqat `pos-branch`, `branch`, `store`, `user`, `courier` kanallari, `platform.ops` emas, rad javobi keshlanmaydi; daqiqasiga 60 ta cheklovi keshdan ham xuddi shu hisobda). Har ruxsat o'z "epoxa"larini eslaydi: token, foydalanuvchi yoki terminal, PIN sessiya bog'langan terminal, do'kon (ruxsat sozlamalari) va umumiy epoxa. Yozuv faqat o'zgargan qatorlarnikini commit bilan almashtiradi: token yangilansa yoki o'chirilsa — faqat shu token, rol/do'kon/filial o'zgarsa — shu foydalanuvchi, terminal uzilsa — shu terminal va uning PIN sessiyalari, ruxsat sozlamasi (qo'shish ham) — shu do'kon; filial boshqa do'konga o'tsa yoki qatorlar aniqlanmasa — hammasi (review M2 R2-4: oldin har 15 daqiqalik token yangilanishi butun platformadagi ruxsatlarni bekor qilardi). Muddati o'tgan token (`expires_at`, `SANCTUM_TOKEN_EXPIRATION`) keshdan imzolanmaydi (R2-5). Kanal qarori faqat shu jadvallarga bog'liq (tarif moduli, do'kon statusi emas), boshqa hollarni TTL (60 s) chegaralaydi (ochiq soket esa, avvalgidek, yopilguncha kanalda qoladi). `0` keshni o'chiradi.
+**Kanal obunasi keshi.** `POST /api/broadcasting/auth`: shu token shu kanalga ruxsat olgan bo'lsa, `REALTIME_AUTH_CACHE_SECONDS` (60) davomida qayta obuna Redis'dan imzolanadi (baza va token tekshiruvisiz, 2 ta Redis o'qishi; faqat `pos-branch`, `branch`, `store`, `user`, `courier` kanallari, `platform.ops` emas, rad javobi keshlanmaydi; daqiqasiga 60 ta cheklovi keshdan ham xuddi shu hisobda). Har ruxsat o'z "epoxa"larini eslaydi: token, foydalanuvchi yoki terminal, PIN sessiya bog'langan terminal, do'kon (ruxsat sozlamalari) va umumiy epoxa. Yozuv faqat o'zgargan qatorlarnikini commit bilan almashtiradi: token yangilansa yoki o'chirilsa — faqat shu token, rol/do'kon/filial o'zgarsa — shu foydalanuvchi, terminal uzilsa — shu terminal va uning PIN sessiyalari, ruxsat sozlamasi (qo'shish ham) — shu do'kon; filial boshqa do'konga o'tsa yoki qatorlar aniqlanmasa — hammasi (review M2 R2-4: oldin har 15 daqiqalik token yangilanishi butun platformadagi ruxsatlarni bekor qilardi). Muddati o'tgan token (`expires_at`, `SANCTUM_TOKEN_EXPIRATION`) keshdan imzolanmaydi (R2-5). Kanal qarori faqat shu jadvallarga bog'liq (tarif moduli, do'kon statusi emas), boshqa hollarni TTL (60 s) chegaralaydi; do'kon tekshiruvchisi hisobi (`is_app_review`) sozlama bilan yopilgani uchun hech qachon keshlanmaydi (ochiq soket esa, avvalgidek, yopilguncha kanalda qoladi). `0` keshni o'chiradi.
 
 **O'lcham (1 000 do'kon).** Do'konga ~7 ulanish (2 kassa, KDS, 3 ofitsiant, mijoz ekrani) + ochiq panel/Mini App: ~7 000–10 000 soket. Bitta Reverb jarayoni (ext-uv) ~10 000 gacha; har soket bitta fayl deskriptori (`nofile` 65536). Heartbeat: band kanal soni / 10 ta HTTP so'rov har 30 s da (1 500 kanal ≈ 5 so'rov/s, `broadcasts` navbatida bitta job). **Reverb qayta ishga tushishi = qayta ulanish to'lqini:** hamma klient bir vaqtda qayta ulanadi va obunani qayta imzolatadi (kesh shu to'lqin uchun). Klientlar: POS ilovalari (`packages/dart/rizqim_api` `Backoff`) 1 s dan 30 s gacha eksponensial, ±20% jitter — birinchi urinish ~1 s da hammada bir vaqtda; Mini App va panel `pusher-js` ning o'z qayta ulanishi (jitter yo'q). Stage B: birinchi qayta ulanishni 0–10 s oralig'iga tarqatish. Reverb'ni ish vaqtida qayta ishga tushirmang.
 
@@ -469,7 +469,7 @@ p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `b
 |---|---|---|---|
 | `critical` | `pos/*`, `staff/*` (buyurtmalar doskasi, oshxona chiptalari), `terminal*`, `devices/pair`, `devices/{uuid}/staff-session` (PIN), `auth/refresh`, `payments/click/webhook`, `payments/payme/webhook`, `health`; `/health`, `/up`; POS ilovasining (`X-Rizqim-App` + Sanctum token) aynan kassa shaklidagi so'rovlari: `catalog?channel=pos_hall` / `pos_takeaway` (+ `branch_id`, `store_id`) va `catalog/availability?store_id=...&branch_id=...` | `FPM_CRITICAL_CHILDREN` (4), `static`: doim tayyor | hech qanday nginx cheklovi yo'q |
 | `market` | Mini App mijoz ekranlarining **o'qish** (GET) so'rovlari: `stores` (ro'yxat), `stores/{id}/zones`, `catalog` (mijoz), `catalog/availability` (`branch_id` siz), `orders` (o'z buyurtmalari), `notifications`, `addresses`, `locations`, `geocode/*`, `complaints`; mijoz ilovasi: `app/config`, `checkout/attempts/{key}` | `FPM_MARKET_CHILDREN` (4), `ondemand`, `nice` 10 | ha (pastda) |
-| `default` | qolgan hammasi: `owner/*` (hamkor panel), `admin/*`, `auth/*` (Mini App kirishi `auth/telegram` ham), `user`, `me/*`, `features`, `devices`, `couriers`, `reports/*`, `promo/validate`, `store-applications`, `telegram/webhook`, `/api/broadcasting/auth`, yuqoridagi mijoz yo'llarining **yozuvlari** (POST/PUT/DELETE: buyurtma berish `POST /orders`, bekor qilish, baho, manzil, shikoyat); buyurtma berish kutadigan o'qishlar: `delivery/quote`, `stores/{id}/branches/{id}/pickup-slots`, savatning do'koni `stores?for=checkout`; `pos_*` kanal yoki `branch_id` aytilgan, lekin kassa shaklida bo'lmagan `catalog*` so'rovlari | `FPM_DEFAULT_CHILDREN` (4), `ondemand`, `nice` 5 | yo'q |
+| `default` | qolgan hammasi: `owner/*` (hamkor panel), `partner/*` (hamkor ilovasi, 8-bosqich), `admin/*`, `auth/*` (Mini App kirishi `auth/telegram` ham), `user`, `me/*`, `features`, `devices`, `couriers`, `reports/*`, `promo/validate`, `store-applications`, `telegram/webhook`, `/api/broadcasting/auth`, yuqoridagi mijoz yo'llarining **yozuvlari** (POST/PUT/DELETE: buyurtma berish `POST /orders`, bekor qilish, baho, manzil, shikoyat); buyurtma berish kutadigan o'qishlar: `delivery/quote`, `stores/{id}/branches/{id}/pickup-slots`, savatning do'koni `stores?for=checkout`; `pos_*` kanal yoki `branch_id` aytilgan, lekin kassa shaklida bo'lmagan `catalog*` so'rovlari | `FPM_DEFAULT_CHILDREN` (4), `ondemand`, `nice` 5 | yo'q |
 | `analytics` | Mini App statistikasi `POST analytics/events` (oxiridagi `/` bilan ham; P to'lqini, 2-qadam) va ilova xatolari `POST client-errors`, `POST pos/client-errors` (34-bo'lim; kassaniki ham shu yerda, `critical` da emas) va sayt ko'rishlari `POST landing/visits` (37-bo'lim): nginx'da har birining o'z `location`i | `FPM_ANALYTICS_CHILDREN` (2), `ondemand`, `nice` 15, navbat `FPM_ANALYTICS_BACKLOG` (8) | ha (pastda): tana ≤ 32 KB (statistika) / ≤ 128 KB (xatolar) / ≤ 2 KB (sayt ko'rishlari), umumiy limit zonalari, qisqa kutish |
 
 Kuryer ilovasining navbati (`POST courier/sync`) ham `default` pulida, lekin nginx'da o'z `location`i bor: tana 64 KB dan
@@ -3165,7 +3165,7 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_11_100100_add_current_index_to_order_assignments` | qisman indeks `order_assignments_current_index (assigned_at, id) WHERE is_current` (har daqiqadagi «qabul qilinmagan biriktirish» tekshiruvi) | o'rta (buyurtmaga 1–2 qator) | `CONCURRENTLY`: yozuv to'xtamaydi | yo'q |
 | `2027_01_12_100100_create_courier_wave_k2_tables` | 4 ta yangi jadval: `courier_cash_accounts`, `courier_cash_entries` va `courier_cash_handovers` (faqat qo'shiladi, trigger), `courier_earnings`; hammasi do'kon siyosati (RLS) ostida, tashqi kalitlar `NO ACTION`. `deliveries.cash_booking` (nullable), `deliveries_cash_due_index` (qisman) `deliveries_cash_unbooked_index` o'rniga, muammo qarori ro'yxatiga `cash_settled` | yangi (bo'sh); `deliveries`, `courier_sync_issues` kichik | tashqi kalitlar uchun `stores`, `branches`, `users`, `orders`, `deliveries`, `courier_shifts`, `courier_sync_issues`, `pos_shifts`, `cash_movements` da qisqa `SHARE ROW EXCLUSIVE`, `locked()`; CHECK lar `NOT VALID` + `VALIDATE`; indekslar `CONCURRENTLY` | yo'q. `down()` `courier_cash_entries` da yozuv yoki `cash_settled` qarori bo'lsa **rad etadi** (hech narsa o'zgarmaydi), bo'lmasa jadvallarni o'chiradi: kod qaytarilganda yurgizilmaydi, eski kodga xalaqit bermaydi |
 
-**8-bosqich: hamkor ilovasi (2027_01_11)**
+**8-bosqich: hamkor ilovasi (2027_01_11, 2027_01_13)**
 
 | Migratsiya | Nima qiladi | Jadval hajmi | Qulf | Tinch soat |
 |---|---|---|---|---|
@@ -3173,6 +3173,8 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_11_100200_add_order_alert_columns_to_devices_table` | `devices.alert_ready_at`, `alert_blocked_at` (nullable) | o'rta | faqat metama'lumot: `ACCESS EXCLUSIVE` bir lahza, `locked()` | yo'q |
 | `2027_01_11_100300_add_sms_proof_to_devices_table` | `devices.sms_proof`, `sms_proof_at` (nullable; 51-bo'lim) | o'rta | faqat metama'lumot, `locked()` | yo'q. `down()` ni yangi kod ishlab turganda bajarmang: hamkor ilovasiga SMS bilan kirish shu ustunga yozadi |
 | `2027_01_11_100400_add_phone_sms_proof_to_users_table` | `users.phone_sms_proof` (nullable; 51-bo'lim) | **katta** (`users`) | faqat metama'lumot, `locked()` | yo'q. `down()` haqida yuqoridagidek: xodimning SMS bilan har kirishi shu ustunga yozadi |
+| `2027_01_13_100100_create_branch_pause_and_alert_setting_tables` | 2 ta yangi jadval: `branch_pauses` (tugaganidan keyin 180 kun), `partner_alert_settings` (signal SMS'i uchun qo'shimcha raqamlar: shaxsiy ma'lumot); do'kon siyosati (RLS) ostida, tashqi kalitlar `NO ACTION` | yangi (bo'sh) | tashqi kalitlar uchun `stores`, `branches`, `users` da qisqa `SHARE ROW EXCLUSIVE`, `locked()` | yo'q. `down()` ni pauzadagi filial bor paytda bajarmang: uni endi hech narsa o'zi ochmaydi |
+| `2027_01_13_100200_add_purpose_to_phone_verifications_table` | `phone_verifications.purpose` (nullable): SMS kod nima uchun yuborilgani | kichik (besh daqiqalik kodlar) | faqat metama'lumot, `locked()` | yo'q. `down()` kirish uchun bo'lmagan kodlarni o'chiradi |
 
 9-bosqich migratsiyalarining hech biri `orders` ga tegmaydi. Tekshirilgan (C0-I1): `users` ga yozuvchi ochiq tranzaksiya 7 soniya turganda
 migratsiya 5 soniya qayta urinib kutdi, shu vaqt ichida `users` ga boshqa yozuvlar ko'pi bilan 0,3 s kutdi.
@@ -3781,3 +3783,79 @@ bilan yana kiriladi. Odam shu hisobda o'zi SMS bilan tasdiqlagan raqamga (`sms`)
 
 Kalit almashtirilgan kuni ikki va undan ko'p do'konda ishlaydigan ega va menejerlarga ayting: ilovadan chiqib, SMS kod bilan
 qayta kirsin. Kalit sizib chiqqan bo'lsa bu yaxshi: eski kalit bilan yasalgan belgi ham ishlamaydi.
+
+## 52. Pauzadagi filial vaqtida ochilmadi (8-bosqich, H2)
+
+«Band» (hamkor ilovasi yoki panel) filialni `temporarily_closed` qiladi va `branch_pauses` ga qator yozadi. Uni `scheduler` har
+daqiqada ishlatadigan `branches:end-pauses` ochadi. Bayroqqa bog'liq emas: `partner_app` o'chirilsa ham pauza vaqtida
+tugaydi. Pauza kassaga tegmaydi (sotuv, to'lov, smena ishlayveradi).
+
+Tezkor yordam: ega yoki menejer ilovada **Hozir ochish** ni bosadi (panelda ham bor). Keyin sababini toping (`12` — filial `id` si):
+
+```bash
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT b.name, b.status, b.is_active, b.open_time, b.close_time, p.started_at, p.until, p.ended_at, p.end_reason FROM branches b LEFT JOIN branch_pauses p ON p.branch_id = b.id WHERE b.id = 12 ORDER BY p.id DESC LIMIT 5"'
+```
+
+| Ko'rinish | Sabab | Nima qilish |
+|---|---|---|
+| `ended_at` bo'sh, `until` 2 daqiqadan ko'p oldin | `scheduler` ishlamayapti. Bu **hamma** do'konga tegadi | `docker compose ps scheduler`; `docker compose exec -u www-data scheduler php artisan health:scheduler`; `docker compose up -d scheduler`. Kutmasdan ochish: `docker compose exec -u www-data scheduler php artisan branches:end-pauses` (takror ishlatsa zarari yo'q) |
+| `ended_at` bo'sh, `until` hali kelmagan | pauza davom etyapti: vaqtlar bazada UTC, Toshkent +5 soat | kuting yoki **Hozir ochish** |
+| `end_reason` = `status_changed`, `status` `active` emas | pauza paytida kimdir filial holatini qo'lda o'zgartirgan (panel yoki Mini App) va u shunday qolgan | panel → Filiallar → **Holati**: **Faol**. Kim qilgani: jurnalda `branch.pause_ended` va `branch.updated` |
+| pauza yo'q yoki tugagan, `status` = `temporarily_closed` | filial qo'lda **Vaqtincha yopiq** qilingan: bunda muddat yo'q, o'zi ochilmaydi | yuqoridagidek **Faol** |
+| `end_reason` = `expired` yoki `resumed`, `status` = `active`, lekin buyurtma yo'q | filial o'chirilgan (`is_active` = `f`), hozir ish vaqti emas (`open_time`/`close_time`, Toshkent vaqti), yoki do'konning o'zi yopiq/qarz sababli qulflangan | filial ish vaqti, do'kon sozlamasi va balansni tekshiring |
+
+Bazada `status` ni qo'lda `UPDATE` qilmang: ochiq pauza qatori qoladi, jurnal va Mini App keshi esa o'zgarishni bilmaydi.
+
+### 52.1. Deploydan oldin: filial ish vaqtini tekshirish (bir marta, H2-F)
+
+Shu relizdan mijoz buyurtmasi (Mini App, mijoz ilovasi) filialning **o'z ish vaqtida** olinadi. Avval olib ketish va radius bo'yicha
+yetkazishda faqat do'kon vaqti tekshirilardi, filialga yozilgan vaqt esa hech narsani to'xtatmasdi: noto'g'ri yozilgan vaqt sezilmay
+yotgan bo'lishi mumkin. Vaqti yozilmagan filial avvalgidek do'kon vaqtida ishlaydi. Kassa va zal soatga qaramaydi.
+
+**O'chirilgan filial** ham shunday: paneldagi **Filial yoqilgan** belgisi olib tashlangan (`is_active` = `f`), **Holati** esa **Faol** bo'lsa, olib
+ketish va radius bo'yicha yetkazishda filial shu paytgacha buyurtma olib kelgan. Shu relizdan bitta ham olmaydi, mijozga «yopiq» ko'rinadi.
+
+Deploydan oldin ishlating (faqat o'qiydi). Ro'yxat tepasida o'chirilgan, lekin **Faol** filiallar (`0.`), keyin vaqti do'konnikidan boshqa yoki
+shubhali filiallar, eng shubhalisi oldin:
+
+```bash
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+BEGIN READ ONLY;
+WITH hours AS (
+  SELECT s.id AS store_id, s.name AS store, b.id AS branch_id, b.name AS branch, b.status, b.is_active,
+         s.open_time AS s_open, s.close_time AS s_close, b.open_time AS b_open, b.close_time AS b_close,
+         (EXTRACT(EPOCH FROM (b.close_time - b.open_time))::int / 60 + 1440) % 1440 AS minutes
+  FROM branches b JOIN stores s ON s.id = b.store_id
+  WHERE b.open_time IS NOT NULL OR b.close_time IS NOT NULL OR (b.status = 'active' AND NOT b.is_active)
+), judged AS (
+  SELECT *, CASE
+    WHEN status = 'active' AND NOT is_active THEN '0. o''chirilgan filial: shu relizdan buyurtma olmaydi'
+    WHEN b_open IS NULL OR b_close IS NULL THEN '1. faqat bitta vaqt yozilgan: hisobga olinmaydi, do''kon vaqti ishlaydi'
+    WHEN minutes BETWEEN 1 AND 239 THEN '2. juda qisqa kun (4 soatdan kam)'
+    WHEN b_close < b_open AND NOT (s_close < s_open) THEN '3. yopilish ochilishdan oldin: tungi filialmi yoki xato?'
+    WHEN minutes = 0 AND s_open <> s_close THEN '4. sutka bo''yi: do''kon yopiq paytda ham buyurtma tushadi'
+    ELSE '5. do''kon vaqtidan boshqa'
+  END AS note
+  FROM hours
+  WHERE (b_open, b_close) IS DISTINCT FROM (s_open, s_close) OR minutes BETWEEN 1 AND 239 OR (status = 'active' AND NOT is_active)
+)
+SELECT note, store_id, store, branch_id, branch, status, is_active,
+       to_char(s_open, 'HH24:MI') || '-' || to_char(s_close, 'HH24:MI') AS store_hours,
+       to_char(b_open, 'HH24:MI') || '-' || to_char(b_close, 'HH24:MI') AS branch_hours
+FROM judged ORDER BY note, store_id, branch_id;
+ROLLBACK;
+SQL
+```
+
+Har qatordagi do'konga qo'ng'iroq qiling, o'zingiz `UPDATE` qilmang. `0.` bilan boshlangan qatorda (deploydan **oldin**, birinchi navbatda):
+
+> «{Filial} filialingiz panelda o'chirib qo'yilgan, lekin mijozlar undan hozirgacha buyurtma bera olardi. Yangilanishdan keyin bera olmaydi. Filial
+> ishlamayotgan bo'lsa, hech narsa qilmang. Ishlayotgan bo'lsa, hoziroq: panel → **Filiallar** → qalam → **Filial yoqilgan** ni belgilang va saqlang.»
+
+Shu qatorda `branch_hours` ham yozilgan bo'lsa, vaqtni ham so'rang: filial yoqilgach, o'sha vaqt ishlaydi. Qolgan qatorlarda:
+
+> «{Filial} filialingizga {branch_hours} ish vaqti yozilgan, do'koningiz vaqti {store_hours}. Yangilanishdan keyin mijozlar bu filialga
+> faqat {branch_hours} oralig'ida buyurtma bera oladi. To'g'ri bo'lsa, hech narsa qilmang. Noto'g'ri bo'lsa: panel → **Filiallar** →
+> qalam → **Ish vaqti** ni to'g'rilang; sutka bo'yi ochiq bo'lsa **24 soat** ni belgilang; do'kon vaqti bo'yicha ishlasa ikkala vaqtni bo'sh qoldiring.»
+
+Deploydan keyin «buyurtma tushmay qoldi» desa: panelda **Filial yoqilgan** belgilanganmi, filial **Hozir yopiq** deb turibdimi va ish vaqti to'g'rimi, avval shuni qarang.

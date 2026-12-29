@@ -7,11 +7,25 @@ part of 'data119.dart';
 // **************************************************************************
 
 Data119 _$Data119FromJson(Map<String, dynamic> json) => Data119(
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients.fromJson(e as Map<String, dynamic>))
+  name: json['name'] as String,
+  quantity: (json['quantity'] as num).toInt(),
+  basePrice: json['base_price'] as String,
+  delta: json['delta'] as String,
+  price: json['price'] as String,
+  parts: (json['parts'] as List<dynamic>)
+      .map((e) => Parts.fromJson(e as Map<String, dynamic>))
       .toList(),
+  fiscalMode: ComboFiscalMode.fromJson(json['fiscal_mode'] as String),
+  fiscal: Fiscal.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data119ToJson(Data119 instance) => <String, dynamic>{
-  'ingredients': instance.ingredients,
+  'name': instance.name,
+  'quantity': instance.quantity,
+  'base_price': instance.basePrice,
+  'delta': instance.delta,
+  'price': instance.price,
+  'parts': instance.parts,
+  'fiscal_mode': instance.fiscalMode,
+  'fiscal': instance.fiscal,
 };

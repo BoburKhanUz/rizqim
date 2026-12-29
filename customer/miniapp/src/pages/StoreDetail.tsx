@@ -319,6 +319,7 @@ export default function StoreDetail() {
         {!store.is_open ? (
           <p role="status" className="rounded-card bg-warning-soft px-4 py-3 text-footnote text-warning-soft-fg">
             {text('closedNotice')}
+            {store.opens_at && <span className="block font-bold">{text('opensAt', { time: store.opens_at })}</span>}
           </p>
         ) : (
           !canOrder && (

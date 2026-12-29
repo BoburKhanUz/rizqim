@@ -2,6 +2,7 @@
 
 namespace App\Domain\Stores;
 
+use App\Domain\Marketplace\BranchHours;
 use App\Models\Branch;
 use App\Models\Store;
 use App\Models\StoreAvailabilityEvent;
@@ -15,10 +16,10 @@ use Carbon\CarbonImmutable;
  *  - Unavailable = the owner's switch is off (track 1) or the store is not (active and is_active) (track 2:
  *    suspension, debt lock, moderation); with a branch, also while that branch is paused (track 3). Without a branch
  *    the branches' own pauses are not counted. Overlapping reasons count once.
- *  - Working hours = the store's open_time / close_time in its time zone, by the rule of StoreSchedule (none or equal
- *    = round the clock, close before open = overnight); with a branch that has both hours of its own, the time BOTH
- *    schedules allow (a branch takes orders only while the store and the branch are open). The hours of TODAY are
- *    used for the whole period: their history is not kept.
+ *  - Working hours = when customers can order (BranchHours, the rule of the checkout): the store's open_time / close_time in
+ *    its time zone (none or equal = round the clock, close before open = overnight); with a branch that has both hours of
+ *    its own, those alone, whatever its store's are. The hours of TODAY are used for the whole period: their history is
+ *    not kept.
  *  - Clipped to now, and to where the journal knows the store from: the store's oldest row (written when the journal
  *    was deployed or the store created), never further back than the retention (StoreAvailabilityEvent::KEEP_MONTHS).
  *    A period that ends before that has no answer (null); one that starts before it is counted from there and says so
@@ -178,51 +179,20 @@ final class AvailabilityReport
     }
 
     /**
-     * The working windows that touch [start, end), in order, not overlapping: [open, close) in Unix seconds. With a
-     * branch that has hours of its own: the time inside both the store's hours and the branch's.
+     * The working windows that touch [start, end), in order, not overlapping: [open, close) in Unix seconds. The hours are
+     * those customers can order in (BranchHours): of the branch when it has both of its own, else of the store.
      *
      * @return list<array{int, int}>
      */
     private function windows(Store $store, ?int $branchId, CarbonImmutable $start, CarbonImmutable $end, string $timezone): array
     {
-        $windows = $this->daily(self::time($store->getRawOriginal('open_time')), self::time($store->getRawOriginal('close_time')), $start, $end, $timezone);
-        if ($branchId === null) {
-            return $windows;
-        }
         // Branch reads without the store scope would be the same row: the id comes from the caller's own branch filter
-        $branch = Branch::query()->where('store_id', $store->id)->whereKey($branchId)->first(['id', 'open_time', 'close_time']);
-        $branchOpen = self::time($branch?->open_time);
-        $branchClose = self::time($branch?->close_time);
-        if ($branchOpen === null || $branchClose === null) {
-            return $windows;
-        }
-        $own = $this->daily($branchOpen, $branchClose, $start, $end, $timezone);
-
-        $both = [];
-        for ($i = 0, $j = 0; $i < count($windows) && $j < count($own);) {
-            $a = max($windows[$i][0], $own[$j][0]);
-            $b = min($windows[$i][1], $own[$j][1]);
-            if ($b > $a) {
-                $both[] = [$a, $b];
-            }
-            // The one that ends first cannot meet anything later
-            $windows[$i][1] <= $own[$j][1] ? $i++ : $j++;
-        }
-
-        return $both;
-    }
-
-    /**
-     * One schedule's windows that touch [start, end): none or equal hours = the whole stretch, close before open =
-     * overnight (StoreSchedule's rule).
-     *
-     * @return list<array{int, int}>
-     */
-    private function daily(?string $open, ?string $close, CarbonImmutable $start, CarbonImmutable $end, string $timezone): array
-    {
-        if ($open === null || $close === null || $open === $close) {
+        $branch = $branchId === null ? null : Branch::query()->where('store_id', $store->id)->whereKey($branchId)->first(['id', 'open_time', 'close_time']);
+        $hours = BranchHours::of($branch, $store);
+        if ($hours === null) {
             return [[$start->getTimestamp(), $end->getTimestamp()]];
         }
+        [$open, $close] = $hours;
 
         $windows = [];
         $day = $start->setTimezone($timezone)->startOfDay()->subDay();
@@ -239,15 +209,5 @@ final class AvailabilityReport
         }
 
         return $windows;
-    }
-
-    private static function time(mixed $value): ?string
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
-        $value = (string) $value;
-
-        return strlen($value) === 5 ? $value . ':00' : substr($value, 0, 8);
     }
 }

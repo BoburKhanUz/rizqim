@@ -41,6 +41,18 @@ CI ishi: `partner-app`.
 - **Ekranlarni ko'rish**: `PARTNER_SHOTS=<papka> flutter test test/shell_shots_test.dart` har ekranni uz va ru, 360x640
   va 412x860 da rasmga oladi.
 
+## Stop-list, ish vaqti, "Band" (H2-A5)
+
+- **Stop-list** (`features/stoplist`) qobiqning ikkinchi bo'limi. `ShellTab.permission` bo'lsa, huquqi yo'q odam bo'limni ko'rmaydi
+  (`stoplist.manage`). Stop bitta filialniki: "hamma filiallar" tanlangan bo'lsa, avval filial so'raladi.
+- **"Band"** (`features/hours/pause_bar.dart`, `pause_sheet.dart`): sarlavhadagi tugma har bo'limda ko'rinadi, pauza davomida
+  bo'lim ustida qolgan vaqt va "Ochish" turadi. Vaqt server soatidan, nolda "Hozir ochiladi" (server daqiqada bir marta tugatadi).
+  Tugma `branches.manage` bilan; huquqsiz odam faqat holatni ko'radi. Javobda `pause` kaliti bo'lmasa tugma yo'q.
+- **Ish vaqti** (`/hours`): Sozlamalar ichida, `branches.manage` bilan. Faqat `open_time` va `close_time` yuboriladi
+  (kecha-yu kunduz — ikkalasi `00:00`; bo'sh yuborilsa, filial do'kon ish vaqtiga o'tadi).
+- **Aloqa yo'q bo'lsa** hech narsa navbatga qo'yilmaydi: "bajarilgani noma'lum" deyiladi, holat o'qilgach haqiqati ko'rsatiladi.
+- **Ekranlarni ko'rish**: `PARTNER_SHOTS=<papka> flutter test test/branch_scenes_test.dart`.
+
 ## Kuryer puli (K2-M)
 
 - Ilovada **pul amali yo'q** (egasining qarori): pul kassada, panelda, Mini App yoki Telegramda qabul qilinadi. Ilova faqat 409
@@ -48,6 +60,15 @@ CI ishi: `partner-app`.
   aytilmaydi (u boshqa odam haqida bo'lishi mumkin). 409 `busy` dan keyin o'sha amal o'sha `Idempotency-Key` bilan ketadi.
 - Ro'yxat qatori balandligi oldindan hisoblanadi (`orders/order_tile_layout.dart`): sig'magan narsa yangi qatorga o'tadi, kesilmaydi.
   Buyurtma sahifasida katta matnda (`isTight`) xabar tepada, tugmalar ustma-ust turadi.
+
+## "Bugun" va SMS (H2-A6)
+
+- **"Bugun"** (`features/today`): qobiqning ikkinchi bo'limi. `ShellTab.permission` = `reports.view`: huquqsiz odamda bo'lim yo'q. Bo'lim
+  ochilgandagina o'qiydi, bir daqiqadan keyin qaytilsa yangilaydi. Pul `exactMoney` bilan, tiyinigacha (`Money` yaxlitlaydi).
+- **SMS** (`features/alert_settings/sms_*.dart`): Sozlamalar, "Signal" ostida; yo'li `/alert_settings/sms`, filial bo'yicha. O'qish `orders.manage`,
+  o'zgartirish `settings.manage`. Raqam qo'shish qoidalari ekransiz `SmsPhoneFlow` da: `confirm` javobi yo'qolsa sozlama qayta o'qiladi,
+  o'qilmasa "noma'lum" deyiladi.
+- Rasmlar: `PARTNER_SHOTS=<papka> flutter test test/today_sms_layout_test.dart`.
 
 ## Yig'ish
 
@@ -61,3 +82,6 @@ flutter build apk --release --split-per-abi --target-platform android-arm,androi
 
 Repozitoriyda Firebase kaliti ham, `google-services.json` ham, imzo kaliti ham yo'q. To'rtta `FIREBASE_*` qiymati
 berilmasa push o'chiq, ilova ishlaydi.
+
+Reliz (imzo, teg, GitHub ishi, Play): [docs/MOBILE_RELEASE.md](../../docs/MOBILE_RELEASE.md). Ruxsat yoki fon servisi o'zgarsa,
+`android/release-manifest.txt` va [docs/PLAY_CONSOLE.md](../../docs/PLAY_CONSOLE.md) ham o'zgaradi.

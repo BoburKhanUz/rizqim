@@ -83,6 +83,10 @@ final class TenantRls
         // Phase 8, wave H0 (migration 2027_01_11_100100_create_order_alert_tables): the alarm of a new order, its rings,
         // reminders and SMS with the phones' receipts, and who gets it
         'order_alerts', 'order_alert_deliveries', 'order_alert_subscriptions',
+        // Phase 8, wave H2 (migration 2027_01_13_100100_create_branch_pause_and_alert_setting_tables): a branch's pauses, and
+        // its settings of the alarm's SMS with the numbers of people outside the store. Written by the partner app's routes
+        // (tenant requests, their own store) and by branches:end-pauses and the prune (the login role)
+        'branch_pauses', 'partner_alert_settings',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */

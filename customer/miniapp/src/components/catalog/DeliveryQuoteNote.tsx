@@ -35,7 +35,7 @@ export function DeliveryQuoteNote({ quote, onChoosePickup }: DeliveryQuoteNotePr
           <div className="flex min-w-0 flex-col items-start gap-2">
             <p className="text-footnote font-bold">{t('quoteRefusedTitle')}</p>
             {/* The app's own words for the reason in the language it speaks now; else the server's sentence */}
-            <p className="text-footnote">{refusalMessage(quote.reason, null) ?? quote.message}</p>
+            <p className="text-footnote">{refusalMessage(quote.reason, null, quote.hours) ?? quote.message}</p>
             {onChoosePickup && (
               <Button variant="secondary" onClick={onChoosePickup}>
                 {t('quoteChoosePickup')}

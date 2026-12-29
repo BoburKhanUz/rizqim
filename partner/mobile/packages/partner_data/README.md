@@ -142,6 +142,45 @@ await data.alertSettings.sendReceipts(channelEnabled: true, items: items);
 data.clock.now();                    // server vaqti; telefon soati bilan solishtirmang
 ```
 
+## H2-A5: filiallar ("Band", ish vaqti) va stop-list
+
+```dart
+final StoreBranch b = data.branches.find(12)!;   // data.branches.all, loaded, problem, changes
+b.state;                                  // open, offHours, paused, closedByHand (bu yerdan ochib bo'lmaydi)
+b.pauseLeft(data.clock.now());            // server vaqti bilan; nol: server bir daqiqa ichida ochadi
+b.knowsPause;                             // false: javobda `pause` kaliti yo'q, tugma ham yo'q
+await data.branches.pause(12, minutes: 30); // 15, 30, 60, 120; minutes'siz: yopilguncha
+await data.branches.resume(12);
+await data.branches.setHours(12, const BranchHours(open: '18:00', close: '03:00')); // yoki BranchHours.allDay()
+
+data.stopList.show(12);                   // ekran shu filialni ko'rsatyapti; hide(): o'qish to'xtaydi
+data.stopList.entries;                    // kassa qo'yganlari ham; menu: hamma taom va o'lchamlari
+await data.stopList.stop(StopSubject.product, dishId, until: until); // until'siz: qo'lda yoqilguncha
+await data.stopList.resume(entry);
+await data.stopList.showSize(dish, size); // menyu sozlamasida o'chirilgan o'lchamni yoqish
+```
+
+Ikkalasi ham `ReadLane` da: signal o'qishidan alohida navbat, 50 soniyadan eski bo'lsa yoki jonli kanal o'zgarish aytsa o'qiladi,
+pauza yoki stop vaqti tugaganda esa o'sha lahzada va server uni olib tashlaguncha har 10 soniyada. O'zgarish bir marta
+yuboriladi; javobi yo'qolsa `isUnsure` keyingi o'qishgacha `true`. So'rovi o'zgarishdan oldin ketgan javob tashlanadi.
+
+## H2-A6: "Bugun" va SMS
+
+```dart
+final TodaySummary t = await data.today.load(branchId: 12); // null: hamma filial; raqamsiz javob xato, bo'sh kun emas
+t.revenue;     // "2975000.00": serverning satri, hisoblamang
+t.answerTime;  // null: hali hech kim javob bermagan
+
+final SmsSettings s = await data.smsSettings.load(12);
+await data.smsSettings.setEnabled(12, value: false);        // hech kimga SMS yo'q, egaga ham
+final SmsCode code = await data.smsSettings.sendCode(12, '+998930000009');   // hali hech narsa saqlanmadi
+await data.smsSettings.confirm(12, '+998930000009', '111111');
+await data.smsSettings.remove(12, s.phones.first);          // o'rnida boshqa raqam bo'lsa, o'chirmaydi
+```
+
+`PartnerException.leavesUnsure`: o'zgarish bo'lgan-bo'lmagani noma'lum, qayta o'qing. `SmsSettings.gained(raqam, since: avvalgisi)` raqam
+qo'shilganini aytadi. Testda: `server.today`, `server.smsSettings.add(12, raqam)`.
+
 ## Testlarda
 
 ```dart

@@ -31,6 +31,9 @@ o'qilgan (havolalar joyida); Play Console'ga kirib tekshirilmagan. Har relizdan 
 - Bir martalik ro'yxatdan o'tish to'lovi, shaxsni yoki tashkilotni tasdiqlash.
 - **Hammaga ko'rinadi**: yuridik nom, D-U-N-S, yuridik manzil, ilova uchun e-pochta va telefon. Shaxsiy raqam bermang.
 
+**Egasining qarori (29.12.2026):** ilovalar egasining bor Play hisobidan chiqariladi, kerak bo'lsa keyin kompaniya hisobiga ko'chiriladi (Google'da ilovani
+bir hisobdan boshqasiga o'tkazish bor). Shuning uchun yangi hisob ochish va D-U-N-S birinchi chiqarishni to'xtatmaydi. Quyidagisi faqat yangi hisob ochilsa kerak.
+
 Shaxsiy hisob ochmang: 2023-yil 13-noyabrdan keyin ochilgan shaxsiy hisobdan avval 12 sinovchi bilan 14 kunlik yopiq sinov
 talab qilinadi ([qoida](https://support.google.com/googleplay/android-developer/answer/14151465)); u sahifa tashkilot hisobi haqida emas.
 

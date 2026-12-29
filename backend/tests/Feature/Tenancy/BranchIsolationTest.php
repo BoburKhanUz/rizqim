@@ -88,7 +88,9 @@ class BranchIsolationTest extends TestCase
             $url = preg_replace_callback('/\{(\w+)\??\}/', fn ($m) => rawurlencode((string) $params[$m[1]]), $uri);
             $call = $this->withFlagOf($entry, fn () => $this->isolatedCall($method, $url, $a['manager_token'], $body, false));
             $answered = $call['status'] >= 200 && $call['status'] < 300;
-            if (!in_array($call['status'], CrossTenantRouteTest::REFUSALS, true) && !($answered && (($entry['filter'] ?? false) || ($entry['soft'] ?? []) !== []))) {
+            // A frozen contract's route that is not built yet (`uncovered`) answers 501 to everybody; what it shows or changes is checked below
+            $notBuilt = $call['status'] === 501 && isset($manifest['uncovered'][$key]);
+            if (!$notBuilt && !in_array($call['status'], CrossTenantRouteTest::REFUSALS, true) && !($answered && (($entry['filter'] ?? false) || ($entry['soft'] ?? []) !== []))) {
                 $failures[] = "{$key}: the first branch's manager with the second branch's ids: {$call['status']}: " . Str::limit($call['content'], 300);
             }
             $content = strtolower($call['content']);

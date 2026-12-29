@@ -1,0 +1,27 @@
+{
+  "name": "pause.start.until_close",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/owner/branches/12/pause",
+    "query": null,
+    "headers": {},
+    "body": {
+      "until_close": true
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "branch_id": 12,
+      "status": "temporarily_closed",
+      "is_open_now": false,
+      "pause": {
+        "until": "2027-01-15T18:00:00.000Z"
+      },
+      "server_time": "2027-01-15T08:00:00.000Z"
+    }
+  },
+  "note": "Until the end of the working hours the branch is in now (23:00 in Tashkent). Hours that end after midnight: the end of this very night. At `until` the branch goes back to `active`; its hours keep it closed until the morning."
+}

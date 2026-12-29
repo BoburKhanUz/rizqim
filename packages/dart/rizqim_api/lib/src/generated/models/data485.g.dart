@@ -7,17 +7,13 @@ part of 'data485.dart';
 // **************************************************************************
 
 Data485 _$Data485FromJson(Map<String, dynamic> json) => Data485(
-  branchId: (json['branch_id'] as num).toInt(),
-  date: json['date'] as String,
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries15.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  summary: Summary20.fromJson(json['summary'] as Map<String, dynamic>),
+  payment: Payment11.fromJson(json['payment'] as Map<String, dynamic>),
+  refund: Refund.fromJson(json['refund'] as String?),
+  order: Order16.fromJson(json['order'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data485ToJson(Data485 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'date': instance.date,
-  'entries': instance.entries,
-  'summary': instance.summary,
+  'payment': instance.payment,
+  'refund': instance.refund,
+  'order': instance.order,
 };

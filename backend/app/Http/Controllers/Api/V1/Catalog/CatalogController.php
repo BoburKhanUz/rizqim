@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Catalog;
 
+use App\Domain\Marketplace\StoreCards;
+use App\Domain\Marketplace\StoreSchedule;
+use App\Domain\Marketplace\WorkingBranches;
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
@@ -73,34 +76,20 @@ class CatalogController extends Controller
                 }
             }
 
-            $now = now()->setTimezone('Asia/Tashkent')->format('H:i:s');
-
-            $query = Product::with(['store', 'variants' => function($q) {
+            $query = Product::with(['store' => fn ($q) => WorkingBranches::mark($q->getQuery()), 'variants' => function($q) {
                 $q->where('is_active', true);
             }])
             ->where('status', 'active');
 
+            // Open now (Phase 8, H2-F): the rule of the hours is StoreSchedule's, not one more in SQL
+            $open = WorkingBranches::mark(\App\Models\Store::query()->select(['id', 'is_open', 'open_time', 'close_time', 'timezone']))
+                ->where('is_active', true)->where('is_open', true)->get()->filter->is_open->modelKeys();
+
             // Location filtering on store and operating hours check
-            $query->whereHas('store', function ($sq) use ($lat, $lng, $regionId, $districtId, $now) {
+            $query->whereIn('store_id', $open)->whereHas('store', function ($sq) use ($lat, $lng, $regionId, $districtId) {
                 $sq->where('is_active', true)
                    ->where('status', '!=', \App\Enums\StoreStatus::PAYMENT_REQUIRED->value)
-                   ->where('is_open', true)
-                   ->where(function ($q) use ($now) {
-                       $q->whereNull('open_time')
-                         ->orWhereNull('close_time')
-                         ->orWhereColumn('open_time', 'close_time')
-                         ->orWhere(function ($q2) use ($now) {
-                             $q2->whereRaw('close_time > open_time')
-                                ->whereRaw('? BETWEEN open_time AND close_time', [$now]);
-                         })
-                         ->orWhere(function ($q2) use ($now) {
-                             $q2->whereRaw('close_time < open_time')
-                                ->where(function ($q3) use ($now) {
-                                    $q3->whereRaw('? >= open_time', [$now])
-                                       ->orWhereRaw('? <= close_time', [$now]);
-                                });
-                         });
-                   });
+                   ->where('is_open', true);
 
                 if ($lat && $lng) {
                     $sq->whereHas('branches', function ($bq) use ($lat, $lng) {
@@ -169,14 +158,15 @@ class CatalogController extends Controller
             return $this->error('Store not found.', [], 404);
         }
 
-        $store = \App\Models\Store::with([
+        // Phase 8 (H2): closed while not one of its branches would take an order, as the read model says it
+        $store = WorkingBranches::mark(\App\Models\Store::with([
             'branches' => function ($q) {
                 $q->select('id', 'store_id', 'name', 'latitude', 'longitude', 'radius_km', 'address', 'phone');
             },
             'ratings' => function ($q) {
                 $q->visible()->with('user:id,name')->orderBy('created_at', 'desc'); // wave Q1: as the read model
             }
-        ])->where($queryField, $storeUuid)->first();
+        ]))->where($queryField, $storeUuid)->first();
             
         if (!$store || !$store->is_active || ($store->status->value ?? $store->status) === \App\Enums\StoreStatus::PAYMENT_REQUIRED->value) {
             return $this->error('Store is currently unavailable.', [], 403);
@@ -240,11 +230,11 @@ class CatalogController extends Controller
 
         $payload = [
             // Wave P (receipts): with the seller's details (App\Domain\Receipts\SellerDetails), as the read model
-            'store' => $store->toArray() + ['seller' => \App\Domain\Receipts\SellerDetails::forStorePage($store, $store->branches->first()?->phone)],
+            'store' => StoreCards::ofStore($store) + ['seller' => \App\Domain\Receipts\SellerDetails::forStorePage($store, $store->branches->first()?->phone)],
             'categories' => $categories,
             'products' => $products,
             // P1-21: what is unavailable on each branch now (stop-list, sold-out batches); GET /catalog/availability
-            'availability' => app(\App\Services\Catalog\MenuAvailability::class)->forStore((int) $storeId),
+            'availability' => StoreCards::withOpen(app(\App\Services\Catalog\MenuAvailability::class)->forStore((int) $storeId), StoreSchedule::of($store), 'branch_id'),
         ];
         // P6-55: the store's brands sold on this channel ({id, uuid, name, code, color, logo_url}), only when it has some
         $brands = \App\Domain\Pos\Brands\BrandMenu::catalogBrands((int) $storeId, $this->channel($request));

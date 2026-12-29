@@ -1,0 +1,37 @@
+{
+  "name": "sms_phones.confirm",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/partner/alert-settings/sms-phones/confirm",
+    "query": null,
+    "headers": {},
+    "body": {
+      "branch_id": 12,
+      "phone": "+998930000009",
+      "code": "123456"
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "branch_id": 12,
+      "sms_enabled": true,
+      "sms_phones": [
+        {
+          "n": 1,
+          "phone": "+99890*****67",
+          "verified_at": "2027-01-10T09:12:00.000Z"
+        },
+        {
+          "n": 2,
+          "phone": "+99893*****09",
+          "verified_at": "2027-01-15T08:00:00.000Z"
+        }
+      ],
+      "max_sms_phones": 2
+    }
+  },
+  "note": "The number is saved, in the first free place. Sent again (the first answer was lost): the same 200, whatever the code."
+}

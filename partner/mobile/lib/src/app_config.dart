@@ -22,6 +22,26 @@ abstract final class AppConfig {
     return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
   }
 
+  /// Ommaviy sayt (infra/landing): maxfiylik siyosati shu yerda. Bo'sh berilsa ham asosiy manzil.
+  static const String siteUrl = String.fromEnvironment('RIZQIM_SITE_URL');
+
+  /// Maxfiylik siyosati sahifasi; `null`: sozlangan manzil `https://` emas, hech narsa ochilmaydi.
+  static Uri? privacyPage({required bool russian}) =>
+      privacyPageOf(siteUrl, russian: russian);
+
+  /// [privacyPage] ning sof shakli (testlar uchun). Sayt o'zbekcha va ruscha.
+  static Uri? privacyPageOf(String site, {bool russian = false}) {
+    final String base = site.trim().isEmpty
+        ? 'https://rizqim.uz'
+        : site.trim().replaceFirst(RegExp(r'/+$'), '');
+    final Uri? uri = Uri.tryParse(
+      '$base/maxfiylik${russian ? '?lang=ru' : ''}',
+    );
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty
+        ? uri
+        : null;
+  }
+
   /// Firebase: `google-services.json` dagi `mobilesdk_app_id` (`1:1234567890:android:abc...`).
   static const String firebaseAppId = String.fromEnvironment('FIREBASE_APP_ID');
 
@@ -51,10 +71,10 @@ abstract final class AppConfig {
   };
 
   /// pubspec.yaml'dagi versiya bilan bir xil (scripts/check-app-versions.sh tekshiradi); serverga yuboriladi.
-  static const String version = '0.1.0';
+  static const String version = '0.2.0';
 
-  /// pubspec.yaml'dagi qurilish raqami (`0.1.0+1` dagi `1`).
-  static const int build = 1;
+  /// pubspec.yaml'dagi qurilish raqami (`0.2.0+2` dagi `2`).
+  static const int build = 2;
 
   /// `<version>+<build>`: `X-Rizqim-App-Version` sarlavhasi va kirish so'rovi uchun.
   static const String fullVersion = '$version+$build';
@@ -84,7 +104,7 @@ abstract final class AppConfig {
   /// Yig'ilgan commit'ning qisqa xeshi (CI beradi); bo'sh — noma'lum.
   static const String commit = String.fromEnvironment('RIZQIM_COMMIT');
 
-  /// Ekranda va ulashilgan natijada ko'rinadigan nom: `0.1.0+1 · field-test · 1a2b3c4`.
+  /// Ekranda va ulashilgan natijada ko'rinadigan nom: `0.2.0+2 · field-test · 1a2b3c4`.
   static String get buildName =>
       describeBuild(version: fullVersion, label: buildLabel, commit: commit);
 

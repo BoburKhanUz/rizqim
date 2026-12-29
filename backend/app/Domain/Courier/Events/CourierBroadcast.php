@@ -3,6 +3,7 @@
 namespace App\Domain\Courier\Events;
 
 use App\Events\Broadcast\OrderBroadcast;
+use App\Services\Auth\StaffReview;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Broadcasting\ShouldRescue;
@@ -50,9 +51,18 @@ abstract class CourierBroadcast implements ShouldBroadcast, ShouldDispatchAfterC
      */
     public function broadcastOn(): array
     {
-        $channels = $this->courierId !== null ? [new PrivateChannel("courier.{$this->courierId}")] : [];
+        return array_merge($this->courierChannels(), $this->staffChannels());
+    }
 
-        return array_merge($channels, $this->staffChannels());
+    /**
+     * The courier's own, or none for the store reviewers' account that is closed
+     *
+     * @return array<int, PrivateChannel>
+     */
+    protected function courierChannels(): array
+    {
+        return $this->courierId !== null && app(StaffReview::class)->hearsOwnChannel($this->courierId, $this->storeId)
+            ? [new PrivateChannel("courier.{$this->courierId}")] : [];
     }
 
     /**

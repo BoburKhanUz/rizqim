@@ -1,6 +1,6 @@
 name: rizqim_partner
 description: Rizqim hamkor ilovasi (Android) - ega va menejer uchun buyurtmalar va signallar.
-version: 0.1.0+1
+version: 0.2.0+2
 publish_to: none
 resolution: workspace
 

@@ -71,6 +71,15 @@ describe('useDeliveryQuote', () => {
     expect((result.current as { message: string }).message).toMatch(/^Bu manzilga yetkazib berilmaydi/);
   });
 
+  it('keeps the hours of a branch that is closed at this hour', async () => {
+    get.mockRejectedValue(failedRequest(422, { success: false, message: 'x', data: { reason: 'branch_closed', hours: '09:00–18:00' } }, '/delivery/quote'));
+    const { result } = render();
+    await advance(0);
+
+    expect(result.current).toMatchObject({ status: 'refused', reason: 'branch_closed', hours: '09:00–18:00' });
+    expect((result.current as { message: string }).message).toContain('Filial 09:00–18:00 ishlaydi');
+  });
+
   it('reads branch_closed as a refusal too', async () => {
     get.mockRejectedValue(failedRequest(422, { success: false, message: 'x', data: { reason: 'branch_closed' } }, '/delivery/quote'));
     const { result } = render();

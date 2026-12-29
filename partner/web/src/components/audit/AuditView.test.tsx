@@ -49,6 +49,18 @@ describe('AuditView', () => {
     expect(within(table).getByText('Platforma')).toBeInTheDocument();
   });
 
+  it('tells the sign-in of the app store reviewers from one by an SMS code', async () => {
+    const entry = (id: number, meta: Record<string, unknown> | null) => ({ ...ENTRIES[2], id, action: 'staff.signed_in', meta });
+    mockFetch({ 'GET /api/v1/me/permissions': () => permissions(['audit.view']), 'GET /api/v1/owner/audit-logs': () => page([entry(12, { via: 'review' }), entry(11, { via: 'phone' }), entry(10, null)]) });
+    renderPage(<AuditView />);
+    const table = await screen.findByRole('table', { name: 'Harakatlar jurnali' });
+    expect(within(table).getAllByText('Ilova tekshiruvchisi doimiy kod bilan kirdi')).toHaveLength(1);
+    expect(within(table).getAllByText('Xodim SMS kod bilan kirdi')).toHaveLength(2);
+    const labels = (['uz', 'ru', 'en'] as const).map((language) => actionLabel(createTranslator(language), 'staff.signed_in', { via: 'review' }));
+    expect(new Set(labels).size).toBe(3);
+    expect(labels.join()).not.toContain('SMS');
+  });
+
   it('filters by the kind of action and dates, from the first page', async () => {
     const user = userEvent.setup();
     const { calls } = mockFetch({ 'GET /api/v1/me/permissions': () => permissions(['audit.view']), 'GET /api/v1/owner/audit-logs': () => page(ENTRIES, 1, 3) });

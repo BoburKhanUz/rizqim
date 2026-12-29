@@ -4,26 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'channel6.dart';
+import 'branch19.dart';
+import 'category.dart';
+import 'products.dart';
+import 'availability.dart';
+
 part 'data400.g.dart';
 
 @JsonSerializable()
 class Data400 {
   const Data400({
-    required this.handoverUuid,
-    required this.cashMovementUuid,
-    required this.balance,
-    required this.held,
+    required this.channel,
+    required this.menuVersion,
+    required this.branch,
+    required this.categories,
+    required this.products,
+    required this.availability,
   });
 
   factory Data400.fromJson(Map<String, Object?> json) =>
       _$Data400FromJson(json);
 
-  @JsonKey(name: 'handover_uuid')
-  final String handoverUuid;
-  @JsonKey(name: 'cash_movement_uuid')
-  final String cashMovementUuid;
-  final String balance;
-  final String held;
+  final Channel6 channel;
+  @JsonKey(name: 'menu_version')
+  final String menuVersion;
+  final Branch19 branch;
+  final List<Category> categories;
+  final List<Products> products;
+  final Availability availability;
 
   Map<String, Object?> toJson() => _$Data400ToJson(this);
 }

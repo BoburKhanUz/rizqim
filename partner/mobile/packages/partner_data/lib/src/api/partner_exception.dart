@@ -139,6 +139,12 @@ class PartnerException implements Exception {
     _ => false,
   };
 
+  /// A change that ended so was made or not: only reading again tells. A limit and "the SMS did not leave" are answers.
+  bool get leavesUnsure =>
+      isTransient &&
+      failure != ApiFailure.rateLimited &&
+      reason != PartnerRefusal.smsFailed;
+
   /// 409 `stale`: what the order is now.
   String? get currentStatus => stringOf(data['status']);
   String? get currentStatusLabel => stringOf(data['status_label']);

@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Catalog;
 
+use App\Domain\Marketplace\StoreCards;
+use App\Domain\Marketplace\StoreSchedule;
+use App\Domain\Marketplace\WorkingBranches;
 use App\Http\Controllers\Controller;
 use App\Models\Store;
 use App\Services\Catalog\MenuAvailability;
@@ -24,7 +27,8 @@ class MenuAvailabilityController extends Controller
      * What cannot be ordered right now on each active branch of the store (P1-21): `stopped` product/variant/modifier
      * ids (stop-list and branch switches, `stop_list` has reasons and `until`), `sold_out.variants` (batch stock:
      * "tugadi") and the open `batches` with what is left. Refetch it on the `menu.availability_changed` event (public
-     * channel `menu.{store_id}`). The same data is in GET /catalog?store_id=… as `availability`.
+     * channel `menu.{store_id}`). `is_open` (without `branch_id`): whether the branch would take a customer's order
+     * now. The same data is in GET /catalog?store_id=… as `availability`.
      *
      * Wave M2: without `branch_id` (the Mini App) it comes from the read model's availability overlay, at most 15 s
      * old (App\Domain\Marketplace\MarketplaceBrowse); with a branch (tills, staff screens) from the tables.
@@ -48,17 +52,32 @@ class MenuAvailabilityController extends Controller
             throw ValidationException::withMessages([$invalid => "{$invalid} musbat butun son bo'lishi kerak."]);
         }
 
-        $store = Store::where($field, $storeId ?? strtolower($storeKey))->first(['id', 'uuid', 'is_active']);
+        $store = WorkingBranches::mark(Store::query()->select(['id', 'uuid', 'is_active', 'is_open', 'open_time', 'close_time', 'timezone']))->where($field, $storeId ?? strtolower($storeKey))->first();
         if (!$store || !$store->is_active) {
             return $this->error('Store not found.', [], 404);
         }
 
         $branchId = RowId::parse($branchId);
+        $branches = $availability->forStore((int) $store->id, $branchId);
+        if ($branchId === null) {
+            // Phase 8 (H2-F): not for a till, which names its branch and sells whatever the hours
+            self::sayOpen($branches, $store);
+        }
 
         return $this->success([
             'store_id' => (int) $store->id,
-            'branches' => $availability->forStore((int) $store->id, $branchId),
+            'branches' => $branches,
             'generated_at' => now()->toJSON(),
         ]);
+    }
+
+    /**
+     * StoreCards::withOpen, in place: the OpenAPI document reads the shape of a branch where it is asked for.
+     *
+     * @param  list<array<string, mixed>>  $branches
+     */
+    private static function sayOpen(array &$branches, Store $store): void
+    {
+        $branches = StoreCards::withOpen($branches, StoreSchedule::of($store), 'branch_id');
     }
 }

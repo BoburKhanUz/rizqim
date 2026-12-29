@@ -155,7 +155,7 @@ final class MarketplaceReads
             'store' => $store,
             'categories' => $menu['categories'],
             'products' => $menu['products'],
-            'availability' => $this->menus->availability($storeId)['branches'],
+            'availability' => StoreCards::withOpen($this->menus->availability($storeId)['branches'], $doc['schedule'], 'branch_id'),
         ];
         if ($menu['brands'] !== []) {
             $payload['brands'] = $menu['brands'];
@@ -176,7 +176,9 @@ final class MarketplaceReads
             return null;
         }
 
-        return $this->menus->availability((int) $storeId);
+        $overlay = $this->menus->availability((int) $storeId);
+
+        return $doc['schedule'] === null ? $overlay : ['branches' => StoreCards::withOpen($overlay['branches'], $doc['schedule'], 'branch_id')] + $overlay;
     }
 
     /**

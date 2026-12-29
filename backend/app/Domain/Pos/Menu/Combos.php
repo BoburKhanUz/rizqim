@@ -223,6 +223,41 @@ class Combos
     }
 
     /**
+     * The combos closed now (closedBySlots) and which causes have a share in it: a required slot without an available
+     * option holds one that the cause by itself takes away (StopCloses).
+     *
+     * @param  \Closure(): array{products: array<int, ?string>, variants: array<int, ?string>, modifiers: array<int, ?string>}  $blocked  blockedFor(), asked only when a cause touches a combo
+     * @param  array<int, array{products: array<int, null>, variants: array<int, null>, modifiers: array<int, null>}>  $causes  what each takes out of the menu, as keys
+     * @return array<int, list<int>> combo product ids by the causes' keys
+     */
+    public function closedByEach(int $storeId, \Closure $blocked, array $causes): array
+    {
+        $closed = [];
+        $now = null;
+        foreach (Combo::query()->where('store_id', $storeId)->where('is_active', true)->with(self::RELATIONS)->get() as $combo) {
+            foreach ($combo->slots as $slot) {
+                if ((int) $slot->min_picks < 1) {
+                    continue;
+                }
+                $offered = $slot->options->filter(fn (ComboSlotOption $option) => $this->available($option, [], []));
+                $touching = array_keys(array_filter($causes, fn (array $cause) => $offered->contains(fn (ComboSlotOption $option) => !$this->available($option, $cause['products'], $cause['variants'], $cause['modifiers']))));
+                if ($touching === []) {
+                    continue;
+                }
+                $now ??= $blocked();
+                if ($offered->contains(fn (ComboSlotOption $option) => $this->available($option, $now['products'], $now['variants'], $now['modifiers']))) {
+                    continue;
+                }
+                foreach ($touching as $key) {
+                    $closed[$key][(int) $combo->product_id] = true;
+                }
+            }
+        }
+
+        return array_map(array_keys(...), $closed);
+    }
+
+    /**
      * What a branch cannot sell now, for the option checks: the stop-list as OrderLineBuilder::stopList reads it (with
      * today's menu and closed sets) plus the sold-out (batch) and branch-hidden variants.
      *

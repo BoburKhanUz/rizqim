@@ -6,6 +6,7 @@ use App\Domain\ClientErrors\ClientErrorLimits;
 use App\Models\PhoneVerification;
 use App\Services\Sms\SmsFailures;
 use App\Services\Sms\SmsServiceInterface;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -18,6 +19,11 @@ use Illuminate\Support\Facades\RateLimiter;
  * Asking for a new code keeps the previous one usable until it expires (the last two live codes are accepted, each
  * with its own attempt count), so somebody re-requesting codes for a victim's phone cannot cancel the code the victim
  * is typing. A success spends both.
+ *
+ * Phase 8, H2: a code may have a `purpose` (phone_verifications.purpose): a number a store wants the alarm's SMS sent to
+ * (PURPOSE_PARTNER_SMS_PHONE). Each kind sees only its own codes, wherever they are looked for, spent, cleaned up or
+ * counted: such a code signs nobody in and proves no account's phone, a sign-in code confirms no number of a store, and
+ * guesses at one kind take none from the other. Without a purpose: signing in and proving a phone, as ever.
  */
 class PhoneOtpService
 {
@@ -31,10 +37,16 @@ class PhoneOtpService
      */
     public const SIGN_IN_REFUSAL = "Tasdiqlash kodi noto'g'ri yoki muddati tugagan. Tekshirib qayta kiriting yoki yangi kod so'rang.";
 
+    /** The same while every phone is texted: a code that was sent and does not fit */
+    public const WRONG_CODE = 'Tasdiqlash kodi noto\'g\'ri.';
+
     /** The customer app's `data.reason` of a refused code (refusalReason): try again, or ask for a new code */
     public const CODE_INVALID = 'code_invalid';
 
     public const CODE_EXPIRED = 'code_expired';
+
+    /** POST /partner/alert-settings/sms-phones */
+    public const PURPOSE_PARTNER_SMS_PHONE = 'partner_sms_phone';
 
     /** How long an asker is told that the code is over rather than wrong, in seconds */
     private const ASK_MEMORY_SECONDS = 3600;
@@ -48,14 +60,14 @@ class PhoneOtpService
      *
      * @return array{sent: bool, code: string, rate_limited: bool}
      */
-    public function send(string $phone): array
+    public function send(string $phone, ?string $purpose = null): array
     {
-        $prepared = $this->prepare($phone);
+        $prepared = $this->prepare($phone, $purpose);
         if ($prepared['rate_limited']) {
             return ['sent' => false, 'code' => $prepared['code'], 'rate_limited' => true];
         }
 
-        return ['code' => $prepared['code']] + $this->deliver($phone, $prepared['code']);
+        return ['code' => $prepared['code']] + $this->deliver($phone, $prepared['code'], $purpose);
     }
 
     /**
@@ -110,7 +122,7 @@ class PhoneOtpService
      *
      * @return array{code: string, rate_limited: bool}
      */
-    private function prepare(string $phone): array
+    private function prepare(string $phone, ?string $purpose = null): array
     {
         $code = (string) random_int(100000, 999999);
 
@@ -122,19 +134,21 @@ class PhoneOtpService
         }
 
         // Older codes go, except the newest still-live one: it stays usable next to the new code until it expires
-        $previous = $this->liveCodes($phone)->value('id');
-        PhoneVerification::where('phone', $phone)
-            ->whereNull('verified_at')
+        $previous = $this->liveCodes($phone, $purpose)->value('id');
+        $this->unspent($phone, $purpose)
             ->when($previous, fn ($query, $id) => $query->whereKeyNot($id))
             ->delete();
 
         PhoneVerification::create([
             'phone' => $phone,
+            'purpose' => $purpose,
             'code_hash' => Hash::make($code),
             'expires_at' => now()->addSeconds(self::CODE_TTL_SECONDS),
             'attempts' => 0,
         ]);
-        $this->rememberAsk($phone);
+        if ($purpose === null) {
+            $this->rememberAsk($phone);
+        }
 
         return ['code' => $code, 'rate_limited' => false];
     }
@@ -144,11 +158,15 @@ class PhoneOtpService
      *
      * @return array{sent: bool, rate_limited: bool}
      */
-    private function deliver(string $phone, string $code): array
+    private function deliver(string $phone, string $code, ?string $purpose = null): array
     {
+        // Whoever holds the phone reads what the code is for before saying it to anybody (6.8)
+        $text = $purpose === self::PURPOSE_PARTNER_SMS_PHONE
+            ? "RIZQIM: raqamingizga buyurtma haqida SMS kelishi uchun kod: {$code}. O'zingiz so'ramagan bo'lsangiz, hech kimga aytmang."
+            : "RIZQIM tasdiqlash kodi: {$code}";
         $failures = app(SmsFailures::class);
         $failures->clearLast();
-        $sent = $this->sms->send($phone, "RIZQIM tasdiqlash kodi: {$code}", self::CODE_TTL_SECONDS);
+        $sent = $this->sms->send($phone, $text, self::CODE_TTL_SECONDS);
 
         return ['sent' => $sent, 'rate_limited' => !$sent && $failures->last() === SmsFailures::RATE_LIMITED];
     }
@@ -201,6 +219,28 @@ class PhoneOtpService
     }
 
     /**
+     * verify() for a code with a purpose. The caller is signed in and asked for the code, so the reason is said as it is:
+     * CODE_EXPIRED when nothing that was sent can fit any more (over, tried out, never asked for), else CODE_INVALID.
+     *
+     * @return self::CODE_INVALID|self::CODE_EXPIRED|null null: right, and spent
+     *
+     * @throws ThrottleRequestsException the day's guesses at this phone are used up
+     */
+    public function verifyFor(string $purpose, string $phone, string $code): ?string
+    {
+        $day = self::guessesKey($phone, $purpose);
+        if (RateLimiter::attempts($day) >= $this->guessesPerDay() && $this->liveCodes($phone, $purpose)->exists()) {
+            throw new ThrottleRequestsException('Too Many Attempts.', null, ['Retry-After' => max(1, RateLimiter::availableIn($day))]);
+        }
+        if ($this->check($phone, $code, $purpose) === null) {
+            return null;
+        }
+        $left = $this->liveCodes($phone, $purpose)->where('attempts', '<', (int) config('auth.phone_verification.max_attempts', 5))->exists();
+
+        return $left ? self::CODE_INVALID : self::CODE_EXPIRED;
+    }
+
+    /**
      * Phase 9: why the customer app's code was refused, for its screen: `code_expired` when it can fit no more
      * (5 minutes over, or its tries used up: ask for a new one), else `code_invalid`.
      *
@@ -250,9 +290,19 @@ class PhoneOtpService
         return 'otp-refused:' . self::phoneKey($phone);
     }
 
-    private function check(string $phone, string $code): ?string
+    private static function guessesKey(string $phone, ?string $purpose = null): string
     {
-        $live = $this->liveCodes($phone)->limit(2)->get();
+        return 'otp-verify-day:' . self::phoneKey($phone) . ($purpose !== null ? ":{$purpose}" : '');
+    }
+
+    private function guessesPerDay(): int
+    {
+        return max(1, (int) config('auth.phone_verification.max_attempts_per_day', 30));
+    }
+
+    private function check(string $phone, string $code, ?string $purpose = null): ?string
+    {
+        $live = $this->liveCodes($phone, $purpose)->limit(2)->get();
 
         if ($live->isEmpty()) {
             // Round 2 (R4): as long as checking a real code takes, so the time does not say whether one was sent
@@ -262,8 +312,8 @@ class PhoneOtpService
         }
 
         // Counted before any check (atomic increment), so parallel requests cannot go past the daily cap either
-        $today = RateLimiter::hit('otp-verify-day:' . self::phoneKey($phone), 86400);
-        if ($today > max(1, (int) config('auth.phone_verification.max_attempts_per_day', 30))) {
+        $today = RateLimiter::hit(self::guessesKey($phone, $purpose), 86400);
+        if ($today > $this->guessesPerDay()) {
             // (Phase 9 review, m7: every refusal costs the work of checking one code)
             Hash::make($code);
 
@@ -295,7 +345,7 @@ class PhoneOtpService
             }
 
             // The other live code is spent with it
-            PhoneVerification::where('phone', $phone)->whereNull('verified_at')->delete();
+            $this->unspent($phone, $purpose)->delete();
 
             return null;
         }
@@ -305,7 +355,7 @@ class PhoneOtpService
         }
 
         return $claimedAny
-            ? 'Tasdiqlash kodi noto\'g\'ri.'
+            ? self::WRONG_CODE
             : 'Urinishlar soni tugadi. Iltimos, kodni qaytadan so\'rang.';
     }
 
@@ -321,11 +371,20 @@ class PhoneOtpService
     /**
      * @return \Illuminate\Database\Eloquent\Builder<PhoneVerification>
      */
-    private function liveCodes(string $phone): \Illuminate\Database\Eloquent\Builder
+    private function liveCodes(string $phone, ?string $purpose = null): \Illuminate\Database\Eloquent\Builder
     {
-        return PhoneVerification::where('phone', $phone)
-            ->whereNull('verified_at')
+        return $this->unspent($phone, $purpose)
             ->where('expires_at', '>', now())
             ->latest('id');
+    }
+
+    /**
+     * Of this purpose only; null is one too (`purpose IS NULL`).
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<PhoneVerification>
+     */
+    private function unspent(string $phone, ?string $purpose): \Illuminate\Database\Eloquent\Builder
+    {
+        return PhoneVerification::where('phone', $phone)->where('purpose', $purpose)->whereNull('verified_at');
     }
 }

@@ -16,6 +16,7 @@ bo'lsa, shunday yozilgan; 3-bosqichda quriladigan qismlar "3-bosqich" deb belgil
 | Tariflar va obuna | [BILLING.md](BILLING.md) |
 | Push xabarlar | [PUSH.md](PUSH.md) |
 | Hamkor ilovasi: yoqish, nosozlik, pilot | [PARTNER_APP.md](PARTNER_APP.md) |
+| Hamkor va kuryer ilovasini chiqarish; Play Console javoblari; telefonda sinash | [MOBILE_RELEASE.md](MOBILE_RELEASE.md), [PLAY_CONSOLE.md](PLAY_CONSOLE.md), [PARTNER_DEVICE_TEST.md](PARTNER_DEVICE_TEST.md) |
 | Deploy, ekspluatatsiya | [DEPLOY.md](DEPLOY.md), [OPERATIONS.md](OPERATIONS.md) |
 | Dizayn tizimi | [DESIGN.md](DESIGN.md) |
 | POS spetsifikatsiyasi va 3-bosqich rejasi | [POS_SPEC.md](POS_SPEC.md), [PHASE3_PLAN.md](PHASE3_PLAN.md) |

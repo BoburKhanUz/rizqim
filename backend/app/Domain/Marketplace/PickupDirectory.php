@@ -55,7 +55,7 @@ final class PickupDirectory
     }
 
     /**
-     * The store cards (the list's JSON) with `min_distance` (km to the nearest active branch) and `pickup_branch_id`
+     * The store cards (the list's JSON) with `min_distance` (km to the nearest branch open now) and `pickup_branch_id`
      * (that branch), nearest first.
      *
      * @return list<array<string, mixed>>
@@ -80,6 +80,9 @@ final class PickupDirectory
             $nearest = null;
             $branchId = null;
             foreach ($entry['points'] as [$id, $branchLat, $branchLng]) {
+                if (!StoreSchedule::isBranchOpen($entry['schedule'], $id)) {
+                    continue; // Phase 8 (H2-F): not in its hours: nothing can be collected there now
+                }
                 $distance = GeoGrid::distanceKm($lat, $lng, $branchLat, $branchLng);
                 if ($nearest === null || $distance < $nearest) {
                     $nearest = $distance;
@@ -108,7 +111,7 @@ final class PickupDirectory
      * The nearest listed stores with an active branch within the radius that take pickup orders, each with its card,
      * raw schedule and active branch points.
      *
-     * @return list<array{id: int, card: array<string, mixed>, schedule: array{flag: bool, open: string|null, close: string|null, tz: string}, offline_minutes: int|null, points: list<array{0: int, 1: float, 2: float}>}>
+     * @return list<array{id: int, card: array<string, mixed>, schedule: array{flag: bool, hours: array{0: string, 1: string}|null, tz: string, branches: array<int, array{0: string, 1: string}|null>|null}, offline_minutes: int|null, points: list<array{0: int, 1: float, 2: float}>}>
      */
     private function build(float $lat, float $lng, float $radiusKm, int $take): array
     {
@@ -137,12 +140,12 @@ final class PickupDirectory
             return [];
         }
 
-        $stores = Store::query()
-            ->select([...StoreDirectory::CARD_COLUMNS, 'marketplace_offline_minutes'])
+        $stores = WorkingBranches::mark(Store::query()
+            ->select([...StoreDirectory::CARD_COLUMNS, ...StoreDirectory::READ_COLUMNS])
             ->whereIn('id', $nearest->keys()->all())
             ->where('is_active', true)
             ->where('status', '!=', StoreStatus::PAYMENT_REQUIRED->value)
-            ->with(['branches' => fn ($query) => $active($query->select(StoreDirectory::BRANCH_COLUMNS))->orderBy('id')])
+            ->with(['branches' => fn ($query) => $active($query->select(StoreDirectory::BRANCH_COLUMNS))->orderBy('id')]))
             ->get()
             ->keyBy('id');
 
@@ -164,7 +167,7 @@ final class PickupDirectory
             }
             $offline = $store->getAttribute('marketplace_offline_minutes');
             $card = $store->toArray();
-            unset($card['marketplace_offline_minutes']);
+            $card = array_diff_key($card, array_flip(StoreDirectory::READ_COLUMNS));
 
             $entries[] = [
                 'id' => (int) $store->id,

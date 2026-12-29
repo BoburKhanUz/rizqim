@@ -11,6 +11,7 @@ import '../../platform/links.dart';
 import '../../platform/permission_flow.dart';
 import '../../services.dart';
 import '../../shell/language_choice.dart';
+import '../../shell/privacy.dart';
 import '../../shell/sign_out.dart';
 import '../../shell/update_page.dart';
 import '../field_test/routes.dart';
@@ -66,6 +67,14 @@ class SettingsPage extends StatelessWidget {
                     onTap: () =>
                         Navigator.of(context)
                             .pushNamed<Object?>(fieldTestRoute),
+                  ),
+                  ListTile(
+                    key: const Key('settings-privacy'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.privacy_tip_outlined),
+                    title: Text(tr.t('common.privacy')),
+                    trailing: const Icon(Icons.open_in_new),
+                    onTap: () => unawaited(openPrivacy(context)),
                   ),
                   _version(context, me?.release),
                   const SizedBox(height: 24),

@@ -1,0 +1,31 @@
+{
+  "name": "alert_settings.update",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/partner/alert-settings",
+    "query": null,
+    "headers": {},
+    "body": {
+      "branch_id": 12,
+      "sms_enabled": false
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "branch_id": 12,
+      "sms_enabled": false,
+      "sms_phones": [
+        {
+          "n": 1,
+          "phone": "+99890*****67",
+          "verified_at": "2027-01-10T09:12:00.000Z"
+        }
+      ],
+      "max_sms_phones": 2
+    }
+  },
+  "note": "No SMS of this branch's alarm to anybody, the owner included; the numbers stay for when it is switched on again. Calls and pushes of the app go on."
+}

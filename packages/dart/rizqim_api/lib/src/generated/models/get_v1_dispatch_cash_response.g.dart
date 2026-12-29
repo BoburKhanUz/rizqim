@@ -12,7 +12,7 @@ GetV1DispatchCashResponse _$GetV1DispatchCashResponseFromJson(
   success: json['success'] as bool,
   message: json['message'] as String,
   data: (json['data'] as List<dynamic>)
-      .map((e) => Data35.fromJson(e as Map<String, dynamic>))
+      .map((e) => Data34.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

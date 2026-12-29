@@ -39,7 +39,8 @@ class PolledEndpointTablesTest extends TestCase
     private const ENDPOINT_TABLES = [
         // (GET /pos/waitlist needs the hostess module, off in the fast-food fixture: its list is checked for tracking only)
         'GET /pos/floor' => ['branches', 'stores', 'halls', 'dining_tables', 'orders', 'order_items', 'order_bills', 'bookings', 'booking_tables', 'pos_waitlist_entries', 'pos_shifts', 'room_tariffs', 'room_tariff_calendars', 'service_fee_settings', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
-        'GET /pos/orders' => ['branches', 'stores', 'orders', 'order_items', 'order_bills', 'dining_tables', 'halls', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
+        // Phase 8 (H2): `awaits_seen` reads the order's alarm (order_alerts, tracked by its branch)
+        'GET /pos/orders' => ['order_alerts', 'branches', 'stores', 'orders', 'order_items', 'order_bills', 'dining_tables', 'halls', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
         'GET /pos/orders/{uuid}' => ['service_fee_settings', 'branch_packaging_rules', 'branches', 'stores', 'orders', 'order_items', 'order_bills', 'order_bill_items', 'payments', 'dining_tables', 'halls', 'product_variants', 'products', 'kitchen_stations', 'order_charge_waivers', 'order_packaging_removals', 'pos_tips', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'bookings', 'banquet_events', 'customer_accounts', 'fiscal_receipts', 'pos_refunds'],
         'GET /pos/queue' => ['branches', 'stores', 'orders', 'order_items', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'branch_takeaway_settings'],
         'GET /pos/display/state' => ['branches', 'stores', 'orders', 'order_items', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'branch_takeaway_settings', 'pos_qr_payments'],

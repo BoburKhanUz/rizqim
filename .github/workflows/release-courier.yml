@@ -1,0 +1,45 @@
+# The Android release of the courier app: a tag `courier-v<version>` (for example courier-v0.2.0) builds the signed files and attaches
+# them to a GitHub release; "Run workflow" builds the signed APK of the field test instead. All the work and the rules are in
+# release-flutter-app.yml, all the steps for a person in docs/MOBILE_RELEASE.md.
+name: Release courier app
+
+on:
+  push:
+    tags:
+      - 'courier-v*'
+  workflow_dispatch:
+    inputs:
+      server:
+        description: Dala sinovi APK'si qaysi server bilan ishlaydi
+        required: true
+        default: production
+        type: choice
+        options:
+          - production
+          - staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-courier-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  courier:
+    uses: ./.github/workflows/release-flutter-app.yml
+    # The called workflow gives it to its last job only (the GitHub release)
+    permissions:
+      contents: write
+    with:
+      app: courier
+      server: ${{ inputs.server || 'production' }}
+    secrets:
+      KEYSTORE_BASE64: ${{ secrets.COURIER_ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.COURIER_ANDROID_KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.COURIER_ANDROID_KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.COURIER_ANDROID_KEY_PASSWORD }}
+      FIREBASE_APP_ID: ${{ secrets.COURIER_FIREBASE_APP_ID }}
+      FIREBASE_API_KEY: ${{ secrets.COURIER_FIREBASE_API_KEY }}
+      FIREBASE_SENDER_ID: ${{ secrets.COURIER_FIREBASE_SENDER_ID }}
+      FIREBASE_PROJECT_ID: ${{ secrets.COURIER_FIREBASE_PROJECT_ID }}

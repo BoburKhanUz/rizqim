@@ -6,9 +6,14 @@ part of 'data44.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data44 _$Data44FromJson(Map<String, dynamic> json) =>
-    Data44(shift: Shift4.fromJson(json['shift'] as Map<String, dynamic>));
+Data44 _$Data44FromJson(Map<String, dynamic> json) => Data44(
+  deliveries: (json['deliveries'] as List<dynamic>)
+      .map((e) => Deliveries2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  nextCursor: json['next_cursor'] as String?,
+);
 
 Map<String, dynamic> _$Data44ToJson(Data44 instance) => <String, dynamic>{
-  'shift': instance.shift,
+  'deliveries': instance.deliveries,
+  'next_cursor': instance.nextCursor,
 };

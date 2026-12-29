@@ -22,6 +22,9 @@ use App\Domain\Delivery\DeliveryQuote;
 use App\Domain\Delivery\DeliveryQuoter;
 use App\Domain\Delivery\DeliveryUnavailableException;
 use App\Domain\Delivery\ZoneResolver;
+use App\Domain\Marketplace\BranchHours;
+use App\Domain\Marketplace\StoreSchedule;
+use App\Domain\Marketplace\WorkingBranches;
 use App\Services\Catalog\BatchService;
 use App\Services\Catalog\ChannelMenu;
 use App\Services\Catalog\MenuAvailability;
@@ -119,7 +122,7 @@ class CreateOrderAction
         return DB::transaction(function () use ($user, $items, $payload, $preview) {
             
             $storeId = $payload['store_id'];
-            $store = \App\Models\Store::findOrFail($storeId);
+            $store = WorkingBranches::mark(\App\Models\Store::query())->findOrFail($storeId);
 
             // 1. Store Status & Working Hours Validation
             $storeStatus = $store->status->value ?? $store->status;
@@ -140,7 +143,11 @@ class CreateOrderAction
                 throw new Exception("Restoran vaqtincha to'lov qabul qilmayapti (Meyordagi qarz limitidan oshgan).");
             }
 
-            if (!$store->is_open) {
+            // Phase 8 (H2-F): the hours are the branch's (BranchHours), asked where the branch is known; a store switched
+            // off, or closed at this hour with no branch that has hours of its own, is refused before that, as ever
+            $schedule = StoreSchedule::of($store);
+            $now = \Carbon\CarbonImmutable::now();
+            if (!$schedule['flag'] || (array_filter($schedule['branches'] ?? []) === [] && !StoreSchedule::isStoreHour($schedule, $now))) {
                 throw new Exception("Uzr, ushbu restoran hozir yopiq yoki ish vaqtidan tashqari.");
             }
 
@@ -211,8 +218,13 @@ class CreateOrderAction
                     ->where('store_id', $storeId)
                     ->where('status', \App\Enums\BranchStatus::ACTIVE->value)
                     ->first();
-                if (!$branch) {
+                if (!$branch || !BranchHours::works($branch)) {
                     throw new Exception("Tanlangan filial ushbu restoranga tegishli emas yoki hozir ishlamayapti.");
+                }
+                // A pickup for later is judged at its own time (ScheduledPickup, below); of the present moment only what
+                // was asked before is: the store's hours, unless its branch is open anyway
+                if (!$this->zones->isBranchOpen($branch, $now, $store) && (empty($payload['pickup_at']) || !StoreSchedule::isStoreHour($schedule, $now))) {
+                    throw self::branchClosed($branch, $store, $now);
                 }
                 $customerAddress = $branch->address ?? $store->address ?? 'Restoran filiali';
             } elseif ($zoneDelivery) {
@@ -226,33 +238,45 @@ class CreateOrderAction
                     ->where('status', \App\Enums\BranchStatus::ACTIVE->value)
                     // Two branches at the same distance: the lower id, as ZoneResolver::nearestOpenBranch
                     ->orderBy('id')
-                    ->get();
+                    ->get()
+                    ->filter(fn (Branch $b) => BranchHours::works($b));
                     
                 if ($branches->isEmpty()) {
                     throw new Exception("Ushbu restoranning faol filiallari mavjud emas.");
                 }
 
                 $closestBranch = null;
+                // Phase 8 (H2-F): the nearest one that is open; one closed at this hour is remembered for the refusal alone
+                $closedBranch = null;
 
                 if ($lat && $lng) {
                     $minDistance = INF;
+                    $minClosed = INF;
                     foreach ($branches as $b) {
                         if (!$b->latitude || !$b->longitude || !$b->radius_km) continue;
                         
                         $distance = $this->calculateDistance($lat, $lng, $b->latitude, $b->longitude);
-                        if ($distance <= $b->radius_km && $distance < $minDistance) {
+                        if ($distance > $b->radius_km) continue;
+                        if (!$this->zones->isBranchOpen($b, $now, $store)) {
+                            if ($distance < $minClosed) {
+                                $minClosed = $distance;
+                                $closedBranch = $b;
+                            }
+                        } elseif ($distance < $minDistance) {
                             $minDistance = $distance;
                             $closestBranch = $b;
                         }
                     }
+                } else {
+                    // Fallback to the first branch only if coordinates are missing
+                    $closestBranch = $branches->first(fn (Branch $b) => $this->zones->isBranchOpen($b, $now, $store));
+                    $closedBranch = $branches->first();
                 }
 
-                // Fallback to the first branch only if coordinates are missing, otherwise throw exception
                 if (!$closestBranch) {
-                    if ($lat && $lng) {
-                        throw new Exception("Uzr, siz kiritgan manzil ushbu restoranning yetkazib berish hududidan tashqarida joylashgan.");
-                    }
-                    $closestBranch = $branches->first();
+                    throw $closedBranch !== null
+                        ? self::branchClosed($closedBranch, $store, $now)
+                        : new Exception("Uzr, siz kiritgan manzil ushbu restoranning yetkazib berish hududidan tashqarida joylashgan.");
                 }
 
                 $branch = $closestBranch;
@@ -726,6 +750,12 @@ class CreateOrderAction
         }
 
         return $this->deliveryQuoter->quote($store, (float) $lat, (float) $lng, null, null, $chosen);
+    }
+
+    /** Phase 8 (H2-F): the branch does not take orders at this hour, and the hours it does. */
+    private static function branchClosed(Branch $branch, \App\Models\Store $store, \Carbon\CarbonImmutable $now): Exception
+    {
+        return new Exception('Uzr, filial hozir yopiq. Filial ' . BranchHours::whenClosed($branch, $store, $now) . ' ishlaydi.');
     }
 
     private function outOfStock(ProductVariant $variant, int|float|null $available = null): ValidationException

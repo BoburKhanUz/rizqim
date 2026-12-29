@@ -678,6 +678,15 @@ trait TenancyWorld
                 'received_at' => null, 'received_clock' => null, 'shown' => null, 'priority_delivered' => null, 'dnd' => null, 'muted_at' => null,
             ],
             'order_alert_subscriptions' => fn (array $w, string $p) => ['user_id' => $w['owner']->id, 'branch_id' => null, 'mode' => 'ring', 'away_until' => null],
+            // H2: a pause that is over (an open one would close the branch to the other routes), and one number besides the owner's
+            'branch_pauses' => fn (array $w, string $p) => [
+                'branch_id' => $w['branch']->id, 'started_at' => now()->subHour(), 'until' => now()->subMinutes(30), 'reason' => 'minutes', 'created_by' => $w['owner']->id,
+                'ended_at' => now()->subMinutes(30), 'ended_by' => null, 'end_reason' => 'expired', 'previous_status' => 'active',
+            ],
+            'partner_alert_settings' => fn (array $w, string $p) => [
+                'branch_id' => $w['branch']->id, 'sms_enabled' => true,
+                'sms_extra_phones' => json_encode([['n' => 1, 'phone' => $p === 'A-' ? '+998900000067' : '+998930000009', 'verified_at' => now()->toIso8601String()]]),
+            ],
         ];
     }
 

@@ -83,7 +83,7 @@ class CrossTenantRouteTest extends TestCase
 
     public static function isTenantUri(string $uri): bool
     {
-        return preg_match('#^api/v1/(pos|owner|staff|devices|terminal|courier|dispatch)(/|$)#', $uri) === 1
+        return preg_match('#^api/v1/(pos|owner|staff|devices|terminal|courier|dispatch|partner)(/|$)#', $uri) === 1
             || preg_match('#^api/v1/orders/\{[^}]+\}/(status|complete|assign-courier)$#', $uri) === 1
             || str_starts_with($uri, 'api/v1/me/order-alert-')
             || in_array($uri, ['api/v1/couriers', 'api/v1/reports/export'], true);

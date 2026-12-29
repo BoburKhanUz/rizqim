@@ -18,14 +18,15 @@ export function belowMinimumMessage(minOrderAmount: string | number | null | und
     : t('orderErrBelowMinimumAmount', { amount: formatMoney(toAmount(minOrderAmount)) });
 }
 
-// The refusal reasons that make a delivery address unusable, with the sentence for each.
-export function refusalMessage(reason: string | undefined, minOrderAmount?: string | null): string | null {
+// The refusal reasons that make a delivery address unusable, with the sentence for each. `hours`: "09:00–18:00" of a
+// branch that is closed at this hour (`data.hours` of the refusal).
+export function refusalMessage(reason: string | undefined, minOrderAmount?: string | null, hours?: string | null): string | null {
   switch (reason as DeliveryRefusalReason | undefined) {
     case 'outside_zone':
     case 'branch_outside_zone':
       return t('orderErrOutsideZone');
     case 'branch_closed':
-      return t('orderErrBranchClosed');
+      return hours ? t('orderErrBranchClosedHours', { hours }) : t('orderErrBranchClosed');
     case 'below_minimum_order':
       return belowMinimumMessage(minOrderAmount);
     default:
@@ -89,7 +90,7 @@ export function describeOrderFailure(error: unknown): OrderFailure {
   const body = response.data;
   const reason = refusalReasonOf(body);
   const data = body?.data && !Array.isArray(body.data) ? body.data : undefined;
-  const byReason = refusalMessage(reason, data?.min_order_amount);
+  const byReason = refusalMessage(reason, data?.min_order_amount, data?.hours);
   if (byReason) return failure(byReason, { refreshQuote: true });
 
   const { status } = response;

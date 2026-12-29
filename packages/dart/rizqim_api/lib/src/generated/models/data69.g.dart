@@ -6,16 +6,9 @@ part of 'data69.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data69 _$Data69FromJson(Map<String, dynamic> json) => Data69(
-  changeToken: json['change_token'] as String,
-  method: json['method'] as String,
-  expiresIn: (json['expires_in'] as num).toInt(),
-  matchCode: json['match_code'] as String?,
-);
+Data69 _$Data69FromJson(Map<String, dynamic> json) =>
+    Data69(user: User.fromJson(json['user'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data69ToJson(Data69 instance) => <String, dynamic>{
-  'change_token': instance.changeToken,
-  'method': instance.method,
-  'match_code': instance.matchCode,
-  'expires_in': instance.expiresIn,
+  'user': instance.user,
 };

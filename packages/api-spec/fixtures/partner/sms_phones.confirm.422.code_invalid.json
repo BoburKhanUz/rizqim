@@ -1,0 +1,23 @@
+{
+  "name": "sms_phones.confirm.422.code_invalid",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/partner/alert-settings/sms-phones/confirm",
+    "query": null,
+    "headers": {},
+    "body": {
+      "branch_id": 12,
+      "phone": "+998930000009",
+      "code": "654321"
+    }
+  },
+  "status": 422,
+  "response": {
+    "success": false,
+    "message": "Kod noto'g'ri. Tekshirib qayta kiriting.",
+    "data": {
+      "reason": "code_invalid"
+    }
+  },
+  "note": "A wrong code: let the person type again."
+}
