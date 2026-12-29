@@ -102,7 +102,10 @@ class ManagerSeesTheDayTest extends TestCase
         $this->proven();
         // Paid for the one that reached the customer
         $day = now('Asia/Tashkent')->toDateString();
-        $earned = collect($this->dispatch($this->manager, 'GET', "earnings?from={$day}&to={$day}")->assertOk()->json('data.couriers'))->sole();
+        $couriers = collect($this->dispatch($this->manager, 'GET', "earnings?from={$day}&to={$day}")->assertOk()->json('data.couriers'));
+        // Every courier of the store is listed: only one of them delivered
+        $earned = $couriers->sole(fn (array $row) => $row['deliveries'] > 0);
+        $this->assertSame([$this->courier->id, '0.00'], [$earned['courier']['id'], (string) $couriers->reject(fn (array $row) => $row['deliveries'] > 0)->sole()['total']]);
         $this->assertSame([1, '7000.00', '7000.00'], [$earned['deliveries'], $earned['total'], $earned['unpaid']]);
     }
 
@@ -130,7 +133,10 @@ class ManagerSeesTheDayTest extends TestCase
         $this->assertSame('50000.00', $this->page()['balance']);
         // Known: what was delivered while the app was off counts as a delivery and brings no pay
         $day = now('Asia/Tashkent')->toDateString();
-        $earned = collect($this->dispatch($this->manager, 'GET', "earnings?from={$day}&to={$day}")->assertOk()->json('data.couriers'))->sole();
+        $couriers = collect($this->dispatch($this->manager, 'GET', "earnings?from={$day}&to={$day}")->assertOk()->json('data.couriers'));
+        // Every courier of the store is listed: only one of them delivered
+        $earned = $couriers->sole(fn (array $row) => $row['deliveries'] > 0);
+        $this->assertSame([$this->courier->id, '0.00'], [$earned['courier']['id'], (string) $couriers->reject(fn (array $row) => $row['deliveries'] > 0)->sole()['total']]);
         $this->assertSame([3, '7000.00'], [$earned['deliveries'], $earned['total']]);
     }
 
