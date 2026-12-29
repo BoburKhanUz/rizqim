@@ -101,7 +101,7 @@ class AdminOrderPresenter
             'uuid' => (string) $order->uuid,
             'short_code' => $order->short_code,
             'status' => $order->status->value,
-            'status_label' => $order->status->label(),
+            'status_label' => $order->status->label($order->order_type),
             'status_group' => AdminOrderQuery::groupOf($order->status->value),
             'type' => $order->order_type->value,
             'channel' => $order->channel->value,
@@ -268,7 +268,7 @@ class AdminOrderPresenter
             ],
             'history' => $histories->map(fn (OrderStatusHistory $row) => [
                 'status' => $row->status->value,
-                'status_label' => $row->status->label(),
+                'status_label' => $row->status->label($order->order_type),
                 'from_status' => $row->from_status?->value,
                 'at' => $row->created_at?->toIso8601String(),
                 'actor' => self::actor($row->user),
@@ -302,7 +302,7 @@ class AdminOrderPresenter
                 'cancel_reasons' => OrderInterventionService::canCancel($order)
                     ? collect(CancelReason::staffOptionsFor($order->order_type, $order->status))->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])->values()->all()
                     : [],
-                'transitions' => array_map(fn ($status) => ['status' => $status->value, 'label' => $status->label()], OrderInterventionService::fixableTo($order)),
+                'transitions' => array_map(fn ($status) => ['status' => $status->value, 'label' => $status->label($order->order_type)], OrderInterventionService::fixableTo($order)),
                 'can_decide_store_refund' => $can(AdminPermission::ORDERS_REFUND_APPROVE) && $order->store_refund_review_at !== null,
                 // Approving needs a member other than the one who proposed it (four eyes); dismissing does not
                 'can_approve_store_refund' => $can(AdminPermission::ORDERS_REFUND_APPROVE) && $order->store_refund_review_at !== null

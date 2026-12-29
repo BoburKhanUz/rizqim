@@ -16,8 +16,15 @@ enum OrderStatus: string
     case REJECTED = 'rejected';
     case REFUNDED = 'refunded';
     
-    public function label(): string
+    /**
+     * @param  OrderType|string|null  $orderType  of the order whose status this is: a pickup is handed over, not delivered
+     */
+    public function label(OrderType|string|null $orderType = null): string
     {
+        if ($this === self::DELIVERED && ($orderType === OrderType::PICKUP || $orderType === OrderType::PICKUP->value)) {
+            return 'Topshirildi';
+        }
+
         return match ($this) {
             self::NEW => 'Yangi',
             self::ACCEPTED => 'Qabul qilindi',

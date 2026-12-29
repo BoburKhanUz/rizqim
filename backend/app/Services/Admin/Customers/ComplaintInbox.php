@@ -210,7 +210,7 @@ class ComplaintInbox
                 'uuid' => (string) $order->uuid,
                 'short_code' => $order->short_code,
                 'status' => $order->status->value,
-                'status_label' => $order->status->label(),
+                'status_label' => $order->status->label($order->order_type),
                 'total' => CustomerFormat::money($order->total_price),
                 'created_at' => CustomerFormat::iso($order->created_at),
                 'href' => '/orders/' . $order->uuid,

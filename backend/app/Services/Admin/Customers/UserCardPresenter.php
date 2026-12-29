@@ -262,13 +262,13 @@ class UserCardPresenter
             ->where('user_id', $user->id)
             ->orderByDesc('created_at')->orderByDesc('id')
             ->limit(self::RECENT)
-            ->get(['id', 'uuid', 'short_code', 'store_id', 'status', 'total_price', 'payment_method', 'payment_status', 'channel', 'created_at'])
+            ->get(['id', 'uuid', 'short_code', 'store_id', 'status', 'total_price', 'payment_method', 'payment_status', 'channel', 'order_type', 'created_at'])
             ->map(fn (Order $order) => [
                 'uuid' => (string) $order->uuid,
                 'short_code' => $order->short_code,
                 'store' => $order->store ? ['id' => (int) $order->store->id, 'name' => (string) $order->store->name] : null,
                 'status' => $order->status->value,
-                'status_label' => $order->status->label(),
+                'status_label' => $order->status->label($order->order_type),
                 'total' => CustomerFormat::money($order->total_price),
                 'payment_method' => $order->payment_method,
                 'created_at' => CustomerFormat::iso($order->created_at),

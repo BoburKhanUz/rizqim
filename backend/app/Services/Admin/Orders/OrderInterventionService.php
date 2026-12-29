@@ -69,7 +69,7 @@ class OrderInterventionService
     public function cancel(Order $order, User $member, CancelReason $cancelReason, ?string $note, string $reason): OrderTransitionResult
     {
         if (!self::canCancel($order)) {
-            throw new AdminOrderException("Buyurtmani «{$order->status->label()}» holatida bekor qilib bo'lmaydi.", 'illegal');
+            throw new AdminOrderException("Buyurtmani «{$order->status->label($order->order_type)}» holatida bekor qilib bo'lmaydi.", 'illegal');
         }
 
         $result = $this->transition($order, OrderStatus::CANCELED, $member, [

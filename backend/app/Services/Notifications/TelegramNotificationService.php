@@ -569,7 +569,7 @@ class TelegramNotificationService
             $status === 'courier_assigned' => TelegramText::markdown("🚴 *Kuryer biriktirildi!*\n🆔 ID: #{code}\n📦 Buyurtmangizni kuryer olib chiqadi.", $code),
             $delivery && $status === 'delivered' => TelegramText::markdown("🎉 *Buyurtmangiz muvaffaqiyatli yetkazildi!*\n🆔 ID: #{code}\n😋 Yoqimli ishtaha tilaymiz! Bizni tanlaganingiz uchun rahmat!", $code),
             $status === 'delivered' => TelegramText::markdown("🎉 *Buyurtmangiz topshirildi!*\n🆔 ID: #{code}\n😋 Yoqimli ishtaha tilaymiz! Bizni tanlaganingiz uchun rahmat!", $code),
-            default => TelegramText::markdown("🔔 *Buyurtmangiz holati o'zgardi:* {status}\n🆔 ID: #{code}", $code + ['status' => $order->status->label()]),
+            default => TelegramText::markdown("🔔 *Buyurtmangiz holati o'zgardi:* {status}\n🆔 ID: #{code}", $code + ['status' => $order->status->label($order->order_type)]),
         };
 
         if ($delivery) {

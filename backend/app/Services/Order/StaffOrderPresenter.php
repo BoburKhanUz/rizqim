@@ -74,7 +74,7 @@ class StaffOrderPresenter
             'uuid' => (string) $order->uuid,
             'short_code' => $order->short_code,
             'status' => $order->status->value,
-            'status_label' => $order->status->label(),
+            'status_label' => $order->status->label($order->order_type),
             'type' => $order->order_type->value,
             'channel' => $order->channel->value,
             'store_id' => (int) $order->store_id,

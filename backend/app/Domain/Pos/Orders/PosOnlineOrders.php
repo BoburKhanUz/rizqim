@@ -117,7 +117,7 @@ class PosOnlineOrders
     {
         if ($order->status !== OrderStatus::NEW) {
             throw new PosOrderException(
-                "Bu buyurtma endi yangi emas ({$order->status->label()}): uni qabul qilib yoki rad etib bo'lmaydi.",
+                "Bu buyurtma endi yangi emas ({$order->status->label($order->order_type)}): uni qabul qilib yoki rad etib bo'lmaydi.",
                 422,
                 'order_not_new',
                 ['status' => $order->status->value],

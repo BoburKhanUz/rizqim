@@ -163,7 +163,7 @@ class SalesReportService
                 $order->branch_name ?? '',
                 OrderChannel::tryFrom((string) $order->channel)?->label() ?? (string) $order->channel,
                 (string) $order->order_type,
-                OrderStatus::tryFrom((string) $order->status)?->label() ?? (string) $order->status,
+                OrderStatus::tryFrom((string) $order->status)?->label((string) $order->order_type) ?? (string) $order->status,
                 (string) ($order->payment_method ?? ''),
                 (string) ($order->payment_status ?? ''),
                 Money::of($order->subtotal ?? null)->toString(),

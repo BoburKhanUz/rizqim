@@ -43,7 +43,7 @@ final class OwedRefunds
     {
         $orders = Order::query()->whereIn('id', self::payments()->select('payments.order_id'))
             ->with(['store' => fn ($store) => $store->withTrashed()->select(['id', 'name'])])
-            ->orderBy('id')->cursorPaginate($perPage, ['id', 'uuid', 'short_code', 'store_id', 'status', 'channel', 'payment_method', 'payment_owner', 'created_at']);
+            ->orderBy('id')->cursorPaginate($perPage, ['id', 'uuid', 'short_code', 'store_id', 'status', 'channel', 'payment_method', 'payment_owner', 'order_type', 'created_at']);
         $payments = self::left(self::payments()->whereIn('payments.order_id', collect($orders->items())->pluck('id'))->orderBy('payments.id')
             ->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload']));
 
@@ -57,7 +57,7 @@ final class OwedRefunds
                 'uuid' => (string) $order->uuid,
                 'short_code' => $order->short_code,
                 'status' => $order->status->value,
-                'status_label' => $order->status->label(),
+                'status_label' => $order->status->label($order->order_type),
                 'payment_method' => $order->payment_method,
                 'store' => $order->store !== null ? ['id' => (int) $order->store->id, 'name' => (string) $order->store->name] : null,
                 'amount' => Money::sum(...$own->map(fn (Payment $payment) => StoreOwnRefund::leftByHand($payment))->values()->all())->toString(),
