@@ -68,6 +68,44 @@ describe('Kassa sozlamalari: access', () => {
 });
 
 describe('Sexlar', () => {
+  it("says where each station hears of an order, and warns of one with neither a screen nor a till's printer", async () => {
+    const till = { uuid: 'dev-1', name: 'Kassa 1' };
+    const row = (over: Record<string, unknown>) => ({ station_id: 1, name: 'Osh sexi', screen: false, printer: null, till: null, ...over });
+    await open('Sexlar', {
+      'GET /api/v1/owner/branches/1/pos-settings': () =>
+        ok(
+          posSettings({
+            kitchen_output: {
+              stations: [
+                row({ screen: true, printer: 'Oshxona', till }),
+                row({ station_id: 3, name: 'Bar', screen: true }),
+                row({ station_id: 4, name: 'Choyxona' }),
+                row({ station_id: null, name: null, printer: 'Umumiy' }),
+              ],
+            },
+          }),
+        ),
+    });
+    const heading = await screen.findByRole('heading', { name: 'Oshxona buyurtmani qayerdan biladi' });
+    const lines = within(heading.closest('div')!.parentElement!).getAllByRole('listitem');
+    expect(lines).toHaveLength(4);
+    expect(lines[0]).toHaveTextContent("Oshxona ekranida ko'rinadi. Marka: «Oshxona» printeri, «Kassa 1» kassasidan.");
+    expect(lines[0]).not.toHaveTextContent('Buyurtma bormaydi');
+    expect(lines[1]).toHaveTextContent("Oshxona ekranida ko'rinadi.");
+    expect(lines[1]).not.toHaveTextContent('Marka');
+    expect(lines[2]).toHaveTextContent('Buyurtma bormaydi');
+    expect(lines[2]).toHaveTextContent("Ekran ham, printer ham yo'q");
+    expect(lines[3]).toHaveTextContent('Sexsiz taomlar');
+    expect(lines[3]).toHaveTextContent('Buyurtma bormaydi');
+    expect(lines[3]).toHaveTextContent("«Umumiy» printeriga chiqaradigan kassa yo'q");
+  });
+
+  it('an older server does not say where the tickets come out: nothing is claimed', async () => {
+    await open('Sexlar');
+    expect(await screen.findByText('Osh sexi')).toBeInTheDocument();
+    expect(screen.queryByText('Oshxona buyurtmani qayerdan biladi')).not.toBeInTheDocument();
+  });
+
   it('lists the stations, the inactive one marked by its switch', async () => {
     const { typing } = await open('Sexlar');
     expect(await screen.findByText('Osh sexi')).toBeInTheDocument();

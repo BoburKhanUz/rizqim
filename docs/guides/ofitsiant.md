@@ -151,7 +151,8 @@ Buyurtma yopilgan yoki bekor qilingan bo'lsa: "Buyurtma yopilgan: o'zgartirib bo
 6. **Yuborish** (yoki **Saqlash**) ni bosing.
 
 Yuborilgach taomlar sexlar bo'yicha bo'linib, har sexning printeriga yoki oshxona ekraniga tushadi. Birinchi yuborishdan keyin
-buyurtma "oshxonada" bo'ladi.
+buyurtma "oshxonada" bo'ladi. Markani telefon emas, kassa chiqaradi: kassa o'chiq yoki printerda qog'oz tugagan bo'lsa, marka
+chiqmaydi va buni **kassir** o'z ekranida ko'radi. Shoshilinch taomni oshxonadan so'rab qo'ying.
 
 **Keyinroq yuborish.** Buyurtma ekranida **Yuborilmagan** yoki **Ushlab turilgan** qatorlar bor:
 
@@ -160,7 +161,8 @@ buyurtma "oshxonada" bo'ladi.
 - Hali yuborilmagan qatorni olib tashlash: qator yonidagi chelak belgisi (**Olib tashlash**).
 
 **Yuborilgan taomni o'chirish ofitsiantda yo'q.** Mehmon taomdan voz kechsa yoki xato yuborilgan bo'lsa, kassirga yoki menejerga
-ayting: o'chirish sabab va menejer tasdig'i bilan bajariladi, oshxonaga **O'CHIRILDI** markasi chiqadi.
+ayting: o'chirish sabab va menejer tasdig'i bilan bajariladi, sexning printeri bo'lsa oshxonaga **O'CHIRILDI** markasi chiqadi.
+Buyurtma boshqa stolga ko'chirilsa, pishayotgan taomlar uchun **STOL O'ZGARDI** markasi chiqadi.
 
 ## 6. "Berildi"
 

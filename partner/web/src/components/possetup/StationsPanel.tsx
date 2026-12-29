@@ -17,6 +17,7 @@ import { SelectField, TextField } from '../pos/fields';
 import { NO_ERRORS, sortServerErrors, type FormErrors } from '../pos/serverErrors';
 import { labelFor } from '../reports/format';
 import { DataTable, Td, Th } from '../reports/ui';
+import { KitchenOutputCard } from './KitchenOutputCard';
 
 // Kitchen stations of a branch (osh, mangal, salad bar, tea ...): where the kitchen ticket of a dish is printed or shown. A
 // station that took an order cannot be deleted, only switched off. P6-33 (KDS v2): the universal kinds (grill, fryer, drinks,
@@ -145,6 +146,7 @@ export function StationsPanel({ branchId }: { branchId: number }) {
           </Card>
         )}
       </Gate>
+      <KitchenOutputCard branchId={branchId} />
       {targetsOn && <ExpoScopePanel branchId={branchId} />}
       {targetsOn && <ProductTargetsPanel branchId={branchId} />}
     </div>

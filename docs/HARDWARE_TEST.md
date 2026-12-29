@@ -162,6 +162,12 @@ Qurilma: Sunmi V2 / V2 Pro / D2 (qaysi biri bo'lsa).
 - [ ] Mangal: six soni markada chiqdi (agar taomda six bo'lsa).
 - [ ] Kod sahifasi: o'zbek harflari. Noto'g'ri bo'lsa `cp866`/`cp1251`'ni sinab ko'ring yoki **Matnni rasm sifatida**.
 - [ ] Printer o'chiq: yuborish → bannerda "Chop etilmadi"; yoqing → **Qayta urinish** → chiqdi. Buyurtma o'zi to'xtamadi.
+- [ ] **Ofitsiant telefonidan** yuborish: marka kassadan **bir marta** chiqdi; kassa ekrani qulflangan paytda ham.
+- [ ] **Onlayn buyurtma**ni bir marta kassada, bir marta panelda (yoki Telegram'da) qabul qiling: har safar bitta marka chiqdi ("Onlayn, …", mijoz izohi bilan). Kassadagi xabar marka qaysi kassadan chiqishini to'g'ri aytdi.
+- [ ] Yuborilgan taomni paneldan bekor qiling → **O'CHIRILDI** markasi. Buyurtmani telefondan boshqa stolga ko'chiring → **STOL O'ZGARDI** markasi, eski va yangi stol bilan.
+- [ ] Printerdan qog'ozni oling, telefondan yuboring → bannerda "Chop etilmadi"; qog'oz qo'ying → **Qayta urinish** → bitta marka.
+- [ ] Kassani o'chirib, telefondan yuboring, 5 daqiqadan keyin yoqing: marka o'zi chiqdi. Yana o'chirib, 25 daqiqadan keyin yoqing: o'zi **chiqmadi**, "Oshxona markasi chiqmadi" lentasida **Chiqarish** / **Yopish** bor.
+- [ ] Ikki kassa (LAN printer): chop etuvchi kassani o'chiring, telefondan yuboring → 2–3 daqiqada ikkinchi kassada lenta chiqdi; **Chiqarish** → bitta marka. Birinchisini yoqing: marka takror chiqmadi.
 - [ ] Internetni uzing (routerdagi internet kabelini), Wi-Fi qolsin: sex markasi baribir chiqadi (chop etishni qurilmaning o'zi bajaradi).
 
 ### 4.2. Yorliq printeri (TSPL — Xprinter / Gprinter)
@@ -315,7 +321,7 @@ bu bo'lim shular uchun.
    - [ ] bittasida og'irlik bilan sotiladigan taom (miqdor keyin);
    - [ ] bittasida ikkinchi bosqich (qo'shimcha taom) va bittasida bitta yuborilgan taomni bekor qilish (qoidasiga ko'ra menejer tasdig'i kerak bo'lsa — internetsiz u **berilmaydi**, shuning uchun rad etilishi **to'g'ri**);
    - [ ] bittasida kursli yuborish (restoran formati bo'lsa).
-5. [ ] Har buyurtma uchun: **oshxona ekranida chipta 1–2 soniyada chiqdi**; sex printeriga marka chiqdi (printer LAN'da).
+5. [ ] Har buyurtma uchun: **oshxona ekranida chipta 1–2 soniyada chiqdi**; sex printeriga marka chiqdi (printer LAN'da), **bittadan**.
 6. [ ] Oshxona ekranida taomlarni **Tayyor** qiling (kamida 3 buyurtma). Ofitsiant telefonida taom "tayyor" bo'ldi (rang/belgi), 2 soniyadan kam.
 7. [ ] Tez kassa/raqamli rejim bo'lsa: **mijoz ekrani** "Tayyorlanmoqda → Tayyor" raqamlarni ko'rsatdi.
 8. [ ] Ofitsiant 1 da **"Schyot so'rash"**: kassada "Schyot so'raldi" belgisi chiqdi; (avtomatik chop etish yoqiq bo'lsa) schyot kassa printerida chiqdi.
@@ -328,6 +334,7 @@ bu bo'lim shular uchun.
     (markaz navbati tugamaguncha qaytmaydi).
 15. [ ] **Serverni tekshiring** (panel / admin):
     - [ ] hamma 5 buyurtma serverda bor, **takrori yo'q**;
+    - [ ] uzilishda chiqqan sex markalari internet qaytgach **qayta chiqmadi**;
     - [ ] har buyurtmaning ofitsianti to'g'ri (telefon egasi), qurilmasi to'g'ri (ofitsiant telefoni, kassa emas);
     - [ ] taomlar, miqdorlar, og'irlik, narxlar to'g'ri; jami ofitsiant ko'rgan bilan teng (yoki farq ogohlantirish bilan aytilgan);
     - [ ] to'langan buyurtmalar yopilgan, to'lovlar smenada, fiskal chek holati (yuborildi/kutmoqda) mantiqiy;

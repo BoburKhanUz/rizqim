@@ -1966,10 +1966,11 @@ class PosOffline {
     }
     return store.enqueue(
       type,
-      who.continued
+      who.continued || (a?.ticketsPrinted ?? false)
           ? <String, Object?>{
               ...payload,
-              continuedKey: true,
+              if (a?.ticketsPrinted ?? false) 'printed_on_lan': true,
+              if (who.continued) continuedKey: true,
               if (who.resumed) resumedKey: true,
               if (who.windowOver) windowOverKey: true,
             }
@@ -2337,6 +2338,7 @@ class PosOfflineActor {
     this.staffName,
     this.role,
     this.opId,
+    this.ticketsPrinted = false,
   }) : permissions = Set<String>.unmodifiable(permissions);
 
   final int staffId;
@@ -2347,6 +2349,10 @@ class PosOfflineActor {
   final String device;
   final Set<String> permissions;
   String? opId;
+
+  /// L review 2 #1: the hub prints the kitchen tickets of this operation itself (it came over the LAN with the till
+  /// offline): the operation is queued with `printed_on_lan: true`, so the server asks no till for them later.
+  final bool ticketsPrinted;
 
   bool can(String permission) => permissions.contains(permission);
 

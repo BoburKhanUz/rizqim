@@ -366,6 +366,18 @@ Pastda "Oshxonaga yuborildi" xabari chiqadi.
 Marka chop etilmasa, tepada **Marka chop etilmadi** lentasi chiqadi: **Qayta urinish** ni bosing. Sotuv to'xtamaydi, lekin oshxona
 buyurtmani bilmaydi — printerni tekshiring ([19-bo'lim](#19-printer-sozlamalari)) yoki oshxonaga og'zaki ayting.
 
+**Ofitsiant va onlayn buyurtmalar markasi** ham kassadan o'zi chiqadi: printer ulangan kassadan yoki filialning **chop etuvchi**
+kassasidan, ekran qulflangan bo'lsa ham. Boshqa joyda o'chirilgan taomga **O'CHIRILDI**, boshqa stolga ko'chirilgan buyurtmaga
+**STOL O'ZGARDI** markasi chiqadi (qaytadan pishirilmaydi).
+
+Tepada **"Oshxona markasi chiqmadi (N)"** lentasi — marka o'z vaqtida chiqmagan: kassa o'chiq yoki internetsiz turgan, marka
+20 daqiqadan eskirgan, yoki uni chiqaradigan boshqa kassa javob bermayapti. Har qatorda vaqt, buyurtma, joy va sex yozilgan:
+
+- **Chiqarish** — marka hozirgi tarkibi bilan shu kassadan chiqadi (bu tugma shu kassada sexning printeri bo'lsagina bor).
+- **Yopish** — oshxona biladi, marka kerak emas.
+
+**"… ekran ham, printer ham yo'q"** lentasi — o'sha sexga buyurtma hech qayerdan bormaydi: o'zingiz ayting va egaga xabar bering.
+
 **Qator holatlari** (har taom yonida belgi):
 
 | Holat | Ma'nosi |
@@ -839,8 +851,9 @@ Har kartochkada: raqam (`#E101`), kanal, turi (**Yetkazish**, **Olib ketish**, *
 (**Izoh:**). Qancha vaqt o'tgani ham yoziladi: **Hozir keldi**, "5 daq oldin". Qabul qilinmay N daqiqadan oshsa (standart
 3 daqiqa), kartochka sariq bo'ladi: "… qabul qilinmadi — 3 daqiqadan oshdi".
 
-- **Qabul qilish** — "Qabul qilindi: #E101. Marka oshxonaga chiqadi." Marka filialning **chop etuvchi** kassasidan chiqadi; u
-  o'chiq bo'lsa, buyurtma faqat oshxona ekranida ko'rinadi. Mijozga xabar ketadi.
+- **Qabul qilish** — "Qabul qilindi: #E101." va oshxona buyurtmani qayerdan bilishi: "Marka shu kassadan chiqadi", "Marka «Kassa 2»
+  kassasidan chiqadi; chiqmasa, shu yerda xabar chiqadi", "Oshxona ekranida ko'rinadi" yoki "Oshxonada ekran ham, printer ham yo'q:
+  buyurtmani oshxonaga o'zingiz ayting". Vaqtga olingan buyurtma oshxonaga keyinroq, vaqtiga qarab ketadi. Mijozga xabar ketadi.
 - **Rad etish** — sabab tanlanadi: **Mahsulot qolmagan**, **Do'kon yopiq**, **Mijoz so'rovi**, **Kuryer yo'q**, **Boshqa sabab**.
   Kassirga menejer tasdig'i kerak. Mijozga xabar boradi.
 
@@ -960,7 +973,8 @@ tanlagan schyot printerida) chop etadi, siz hech narsa bosmaysiz. Bu fiskal chek
 [uskunalar.md](uskunalar.md#8-schyotni-avtomatik-chiqarish).
 
 **Ovoz:** **Yangi onlayn buyurtma ovozi** — yoqish/o'chirish, **Sinab eshitish**.
-**Qurilma:** nomi, filial, terminal raqami, kirgan xodim va shu kassa onlayn buyurtma markasini chiqarishi yoki chiqarmasligi.
+**Qurilma:** nomi, filial, terminal raqami, kirgan xodim va **Oshxona markalari** — ofitsiant va onlayn buyurtmalarning markasi har
+sex uchun qaysi printerdan va qaysi kassadan chiqishi.
 
 ## 20. Internet uzilsa
 
@@ -979,7 +993,8 @@ belgisi — **Server javob bermayapti**.
 - Zal xaritasi: oxirgi holat va kassada qilingan o'zgarishlar.
 - Yangi buyurtma: olib ketish, zal, xona, **Tez kassa**. Raqami kassaning o'zidan beriladi, masalan **#K1-001**.
 - Uzilishdan oldin ochilgan buyurtmalar (kassada saqlangan bo'lsa): yangi bosqich qo'shish.
-- Oshxonaga yuborish (marka LAN printerga chiqadi), yuborilmagan taomni o'chirish, **Berildi**.
+- Oshxonaga yuborish (marka LAN printerga chiqadi), yuborilmagan taomni o'chirish, **Berildi**. Kassa lokal tarmoq markazi bo'lsa,
+  ofitsiantlar Wi-Fi orqali yuborgan taomlar markasi ham shu kassadan chiqadi. Internet qaytgach marka takror chiqmaydi.
 - **Bitta schyot** tuzish va chiqarish (pre-chek). Internet uzilishidan oldin tuzilgan schyotni ham chiqarish va to'lash mumkin.
 - **Naqd** va **alohida karta terminali** orqali to'lov. Hamma schyot to'langach buyurtma yopiladi va stol bo'shaydi.
 - **Chegirma** (schyot tuzilguncha, sabab yozib) — faqat filialda kassir chegirmasining chegarasi belgilangan va ilova internetsiz
@@ -1171,6 +1186,7 @@ qayta bosing** — u ikki marta yozilmaydi va menejer PIN'i qayta so'ralmaydi.
 | Tepada **Internetsiz rejim** | Internet yo'q, savdo davom etadi: [20-bo'lim](#20-internet-uzilsa) |
 | Sotuv cheki chiqmadi (**Chek chop etilmadi**) | Qog'oz qo'ying, printerni tekshiring, **Qayta urinish** |
 | Marka oshxonaga chiqmadi (**Marka chop etilmadi**) | **Qayta urinish**. Printer yoqilganini, LAN kabelini, qog'ozini tekshiring; **Sozlamalar** → **Sinov chop etish** |
+| **Oshxona markasi chiqmadi (N)** | Marka o'z vaqtida o'zi chiqmagan. Oshxona bilmasa **Chiqarish**, bilsa **Yopish** |
 | Chekdagi harflar noto'g'ri | **Sozlamalar** → printer → **Matnni rasm sifatida** |
 | **Fiskal kutmoqda** | [13-bo'lim](#13-fiskal-chek-va-fiskal-kutmoqda). **Qayta urinish**; chiqmasa menejerga ayting |
 | Chekda **Bu fiskal chek emas (sinov rejimi)** | Hozircha fiskal ulanish sinov rejimida; egasi bilan gaplashing |

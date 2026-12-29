@@ -227,7 +227,8 @@ Oshpazda bu tugma yo'q, PIN ekranida ham yo'q. Qayta ulash uchun yangi kod kerak
 ## 8. Sexlar
 
 Sex — taom tayyorlanadigan joy: **Osh**, **Mangal**, **Salat bar**, **Choy**, **Oshxona**. Har taom o'z sexiga yo'naltiriladi (buni ega
-panelda sozlaydi). Kassir yoki ofitsiant taomni yuborganda u o'sha sexning printeriga va/yoki ekraniga tushadi.
+panelda sozlaydi). Kassir yoki ofitsiant taomni yuborganda, onlayn buyurtma qabul qilinganda u o'sha sexning ekraniga va/yoki
+printeriga tushadi: ekrani bor, printeri yo'q sexga marka chiqmaydi, ikkalasi borida ikkalasiga ham boradi.
 
 **Sexni tanlash.** PIN kiritgandan keyin (filialda ekranda ko'rsatiladigan sexlar bo'lsa) sizdan so'raladi:
 
@@ -304,7 +305,8 @@ Belgi rangdan tashqari yozuv va belgi bilan ham ko'rsatiladi.
 **Butun buyurtma bekor qilinsa**, u chiptalar ro'yxatidan ketadi, lekin ekranda qizil **O'CHIRILDI** chiptasi 2 daqiqa turadi: hamma
 taomi chizilgan. Oshpazning o'z "tayyor" bosishi bekor qilish deb hisoblanmaydi.
 
-Sex printeriga ham **O'CHIRILDI** markasi chiqadi.
+Sexning printeri bo'lsa, unga ham **O'CHIRILDI** markasi chiqadi. Buyurtma boshqa stolga ko'chirilsa — **STOL O'ZGARDI** markasi:
+taom qaytadan pishirilmaydi, yangi stolga beriladi.
 
 **Berildi.** Ofitsiant taomni mehmonga olib borib "Berildi" bossa, qator doskada tugatilgan ko'rinishda turadi (**Berildi**, ✓✓).
 Bu ofitsiantning ishi: oshxona ekrani uni faqat ko'rsatadi, bosib qaytarib bo'lmaydi. Hamma qatori berilgan chipta doskadan ketadi.

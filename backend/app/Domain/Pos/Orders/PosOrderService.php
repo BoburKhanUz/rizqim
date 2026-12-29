@@ -8,6 +8,7 @@ use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Billing\BillableOrder;
 use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Pos\Contracts\PosOrderOpener;
+use App\Domain\Pos\Kitchen\Tickets\KitchenTicketRequests;
 use App\Domain\Pos\Accounts\PosOwnerAlerts;
 use App\Domain\Pos\Setup\PosSettings;
 use App\Enums\DiningTableKind;
@@ -215,7 +216,7 @@ class PosOrderService implements PosOrderOpener
                 $this->fire($order, $actor, null);
             }
             if (isset($options['pickup_at'])) {
-                app(\App\Domain\Pos\Takeaway\ScheduledPickup::class)->schedule($order, $branch);
+                app(\App\Domain\Pos\Takeaway\ScheduledPickup::class)->schedule($order, $branch, $actor);
             }
 
             $this->audit->record('pos.order_opened', $order, [], [], array_filter([
@@ -256,7 +257,7 @@ class PosOrderService implements PosOrderOpener
             if ($send) {
                 $sent = $this->fire($order, $actor, $items->filter(fn (OrderItem $item) => $item->fire_mode === FireMode::NOW)->pluck('id')->map(fn ($id) => (int) $id)->all());
             }
-            $this->reschedulePickup($order, $branch);
+            $this->reschedulePickup($order, $branch, $actor);
 
             $this->audit->record('pos.round_added', $order, [], [], [
                 'round_no' => $round,
@@ -294,7 +295,7 @@ class PosOrderService implements PosOrderOpener
 
             $this->charges->recalculate($locked);
             $sent = $send ? $this->fire($locked, $actor, $items->filter(fn (OrderItem $item) => $item->fire_mode === FireMode::NOW)->pluck('id')->map(fn ($id) => (int) $id)->all()) : [];
-            $this->reschedulePickup($locked, $branch);
+            $this->reschedulePickup($locked, $branch, $actor);
 
             $this->audit->record('pos.round_added', $locked, [], [], [
                 'round_no' => $round,
@@ -318,10 +319,10 @@ class PosOrderService implements PosOrderOpener
      * P6-34 (review P6W3 C4): a round added to an order waiting for its pickup time re-runs its schedule — a slower dish
      * brings the kitchen time forward, and a time already passed fires the order now (ScheduledPickup::schedule).
      */
-    protected function reschedulePickup(Order $order, Branch $branch): void
+    protected function reschedulePickup(Order $order, Branch $branch, User $actor): void
     {
         if ($order->getAttribute('pickup_at') !== null && $order->getAttribute('kitchen_fired_at') === null) {
-            app(\App\Domain\Pos\Takeaway\ScheduledPickup::class)->schedule($order, $branch);
+            app(\App\Domain\Pos\Takeaway\ScheduledPickup::class)->schedule($order, $branch, $actor);
         }
     }
 
@@ -427,6 +428,7 @@ class PosOrderService implements PosOrderOpener
             if ($sent) {
                 // The kitchen shows it struck through ("O'CHIRILDI")
                 event(new KitchenItemStatusChangedBroadcast($order, $item));
+                app(KitchenTicketRequests::class)->voided($order, [(int) $item->id => $was], $actor);
                 $this->alerts->voidedAfterSend($order, $item, $actor, $approvedBy, $reason);
             }
 
@@ -492,6 +494,7 @@ class PosOrderService implements PosOrderOpener
             $this->audit->record('pos.order_moved', $order, $before, [
                 'table_id' => (int) $target->id, 'table_ref' => $target->name, 'hall_ref' => $target->hall?->name,
             ], [], ['actor' => $actor]);
+            app(KitchenTicketRequests::class)->moved($order, $before['table_ref']);
 
             return ['moved', []];
         }, $approvalToken);
@@ -595,6 +598,7 @@ class PosOrderService implements PosOrderOpener
                 ] + $dropped, fn ($value) => $value !== null), ['actor' => $actor]);
 
                 event(new OrderStatusChangedBroadcast($source->refresh()));
+                app(KitchenTicketRequests::class)->merged($target, $source, $sourceItems);
 
                 return ['merged', $sourceItems];
             }, null, false);
@@ -1081,9 +1085,13 @@ class PosOrderService implements PosOrderOpener
                 ->get();
             $this->lockReleases($items);
             $sentItems = [];
+            $sentWas = [];
             $restocked = 0;
             foreach ($items as $item) {
                 $sent = $item->sent_at !== null;
+                if ($sent) {
+                    $sentWas[(int) $item->id] = $item->kitchen_status;
+                }
                 $item->forceFill([
                     'kitchen_status' => KitchenItemStatus::VOID->value,
                     'voided_at' => now(),
@@ -1132,6 +1140,7 @@ class PosOrderService implements PosOrderOpener
                 // The stations see the line struck through ("O'CHIRILDI")
                 event(new KitchenItemStatusChangedBroadcast($locked, $item));
             }
+            app(KitchenTicketRequests::class)->voided($locked, $sentWas, $actor);
             event(new OrderItemsChangedBroadcast($locked, 'cancelled', $items->pluck('id')->map(fn ($id) => (int) $id)->all()));
 
             return [$locked, ['amount' => $amount, 'approved_by' => $approvedBy]];
@@ -1186,8 +1195,13 @@ class PosOrderService implements PosOrderOpener
             ->lockForUpdate()
             ->get();
         $this->lockReleases($cooking);
+        $handed = PickupQueue::statusOf($locked) === PickupStatus::HANDED;
+        $sentWas = [];
         foreach ($cooking as $item) {
             $sent = $item->sent_at !== null;
+            if ($sent && !$handed) {
+                $sentWas[(int) $item->id] = $item->kitchen_status;
+            }
             $item->forceFill([
                 'kitchen_status' => KitchenItemStatus::VOID->value,
                 'voided_at' => now(),
@@ -1233,6 +1247,9 @@ class PosOrderService implements PosOrderOpener
                 event(new KitchenItemStatusChangedBroadcast($locked, $item));
             }
         }
+        // The till prints nothing for this one (the food of a closed order is usually long gone); what is still cooking is
+        // stopped on paper too, unless the customer has it already
+        app(KitchenTicketRequests::class)->voided($locked, $sentWas, $actor, false);
         event(new OrderStatusChangedBroadcast($locked));
         event(new OrderItemsChangedBroadcast($locked, 'cancelled', $cooking->pluck('id')->map(fn ($id) => (int) $id)->all()));
 
@@ -1435,7 +1452,10 @@ class PosOrderService implements PosOrderOpener
         // P6-13: a counter order's queue number is being prepared (the customer display's "Tayyorlanmoqda")
         app(PickupQueue::class)->linesSent($order);
 
-        return $items->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $ids = $items->pluck('id')->map(fn ($id) => (int) $id)->all();
+        app(KitchenTicketRequests::class)->sent($order, $ids, $actor);
+
+        return $ids;
     }
 
     /**

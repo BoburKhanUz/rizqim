@@ -115,6 +115,29 @@ void main() {
         expect(texts(v), isNot(contains("so'm")));
       });
 
+      test('kitchen ticket: a table was changed, nothing is cooked again', () {
+        final String t = texts(
+          layoutStationTicket(
+            StationTicket(
+              stationName: 'Mangal',
+              sentAt: DateTime(2026, 10, 22, 19, 42),
+              tableLabel: 'Stol 7',
+              movedFrom: 'Stol 3',
+              items: <StationTicketItem>[
+                StationTicketItem(name: 'Shashlik', quantity: pcs(2)),
+              ],
+            ),
+            paper,
+          ),
+        );
+        expect(t, contains("STOL O'ZGARDI"));
+        expect(t, contains('Qaytadan tayyorlamang!'));
+        expect(t, contains('Oldin: Stol 3'));
+        expect(t, contains('Endi: Stol 7'));
+        expect(t, contains('- 2'));
+        expect(t, isNot(contains("O'CHIRILDI")));
+      });
+
       test('kitchen ticket: branded lines carry their brand code', () {
         final PrintLayout l = layoutStationTicket(
           StationTicket(

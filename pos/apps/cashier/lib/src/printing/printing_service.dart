@@ -87,6 +87,10 @@ class CashierPrinting extends ChangeNotifier {
       _first((PosPrinterInfo i) => i.isKitchen && i.stationId == stationId) ??
       _first((PosPrinterInfo i) => i.isKitchen && i.stationId == null);
 
+  /// Bu kassada oshxona markasi chiqadigan printer bormi.
+  bool get hasKitchenPrinter =>
+      _first((PosPrinterInfo i) => i.isKitchen) != null;
+
   /// Server printeriga mos qurilma sozlamasi: [PosPrinterInfo] id'si `server-<id>`.
   PrinterConfig? configFor(int printerId) {
     for (var i = 0; i < _infos.length; i++) {

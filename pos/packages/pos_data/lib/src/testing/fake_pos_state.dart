@@ -346,6 +346,10 @@ class FakePosState {
   /// `POST /pos/bill-print-requests/{id}/printed` ([FakeCashierBackend] ulaydi); `null` — bo'sh ro'yxat.
   FakeResponse? Function(String method, String path)? printInbox;
 
+  /// L sharh 2 #1: `GET /pos/kitchen-tickets` va uning `claim`, `printed`, `dismiss` amallari ([FakeCashierBackend]
+  /// ulaydi); `null` — eski server (404).
+  FakeResponse? Function(String method, String path)? kitchenInbox;
+
   /// Server javob bermaydigan yo'llar (sinash uchun): yo'l qismi → status.
   final Map<String, int> failPaths = <String, int>{};
 
@@ -952,6 +956,11 @@ class FakePosState {
       if (!paired) return _unauthorized();
       return printInbox?.call(method, p) ??
           _ok(<String, Object?>{'requests': <Object?>[]});
+    }
+    if (p.startsWith('/v1/pos/kitchen-tickets') && token == terminalToken) {
+      if (!paired) return _unauthorized();
+      // No hook: a server older than this list
+      return kitchenInbox?.call(method, p) ?? _notFound();
     }
     if (method == 'GET' && p == '/v1/pos/lan' && token == terminalToken) {
       if (!paired) return _unauthorized();

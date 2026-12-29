@@ -22,6 +22,7 @@ class CashierLanHub extends ChangeNotifier {
     this.store,
     this.hubFactory,
     this.printsBill,
+    this.kitchenTickets,
     this.fetchLan,
   });
 
@@ -42,6 +43,9 @@ class CashierLanHub extends ChangeNotifier {
 
   /// P6 B: markaz LAN orqali olgan `bill.request` ning pre-check'ini o'zi chiqaradimi ([PosOfflineLanApplier.printsBill]).
   final FutureOr<bool> Function(LanRemoteOp op)? printsBill;
+
+  /// L sharh 2 #1: internetsiz paytda ofitsiant yuborgan taomlarning markalari ([PosOfflineLanApplier.kitchenTickets]).
+  final LanKitchenTickets? Function()? kitchenTickets;
 
   static const String storageKey = 'pos_lan.credentials';
 
@@ -176,6 +180,7 @@ class CashierLanHub extends ChangeNotifier {
     final PosOfflineLanApplier applier = PosOfflineLanApplier(
       offline: o,
       printsBill: printsBill,
+      kitchenTickets: kitchenTickets?.call(),
     );
     final LanHub next =
         hubFactory?.call(creds, applier) ??

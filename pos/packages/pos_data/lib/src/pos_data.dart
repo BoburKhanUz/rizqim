@@ -20,6 +20,7 @@ import 'hostess/hostess_repository.dart';
 import 'ingredients/ingredient_repository.dart';
 import 'http/connectivity.dart';
 import 'http/pos_http.dart';
+import 'kitchen/kitchen_ticket_repository.dart';
 import 'lan/pos_lan_route.dart';
 import 'menu_day/batch_repository.dart';
 import 'offline/pos_offline.dart';
@@ -110,6 +111,7 @@ class PosData {
     floor = FloorRepository(http, offline: offline);
     orders = PosOrderRepository(http, offline: offline);
     billing = BillingRepository(http, offline: offline);
+    kitchenTickets = KitchenTicketRepository(http, offline: offline);
     shifts = ShiftRepository(http, offline: offline);
     bookings = BookingRepository(http);
     accounts = CustomerAccountRepository(http);
@@ -229,6 +231,7 @@ class PosData {
   late final PosCatalogRepository catalog;
   late final FloorRepository floor;
   late final PosOrderRepository orders;
+  late final KitchenTicketRepository kitchenTickets;
   late final BillingRepository billing;
   late final ShiftRepository shifts;
   late final BookingRepository bookings;

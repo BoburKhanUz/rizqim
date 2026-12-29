@@ -14,6 +14,7 @@ use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Pos\Kitchen\KitchenAssembly;
 use App\Domain\Pos\Lan\BranchLan;
 use App\Domain\Pos\Contracts\PosTender;
+use App\Domain\Pos\Kitchen\Tickets\KitchenTicketOrigin;
 use App\Domain\Pos\Orders\PosChargesCalculator;
 use App\Domain\Pos\Orders\PosLineBuilder;
 use App\Domain\Pos\Orders\PosOrderAlerts;
@@ -238,8 +239,15 @@ final class PosSyncApplier
 
         $bills = [];
         try {
-            return DB::transaction(function () use ($acting, $type, $staff, $keyed, $happenedAt, $clamped, $base, $suspect, &$bills) {
-                $outcome = $this->run($acting, $type, $staff, $keyed, $happenedAt, $base);
+            return DB::transaction(function () use ($device, $acting, $type, $staff, $keyed, $happenedAt, $clamped, $base, $suspect, &$bills) {
+                // L review 2 #1: who put its kitchen tickets on paper when it happened: the till whose own operation it is;
+                // for a waiter's, relayed by the hub, the hub when it says so. Else a till is asked for them now
+                $relayed = (int) $acting->id !== (int) $device->id;
+                $printer = $relayed
+                    ? (($keyed['printed_on_lan'] ?? false) === true ? $device : null)
+                    : (KitchenTicketOrigin::isCashier($device) ? $device : null);
+                $outcome = app(KitchenTicketOrigin::class)->during($printer, $happenedAt, $base['op_id'],
+                    fn () => $this->run($acting, $type, $staff, $keyed, $happenedAt, $base));
                 $bills = $outcome['bills'] ?? [];
                 // Wave M5 S6-a: queued by a staff member who went on without a PIN: "PIN'siz davom etilgan" on the
                 // order (informational; the staff check above did not change)

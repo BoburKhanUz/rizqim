@@ -391,12 +391,7 @@ class _SettingsPageState extends State<SettingsPage> {
           row("Do'kon", session.storeName),
           row('Filial', session.branchName),
           row('Terminal ID', device?.uuid ?? terminal?.device.uuid),
-          row(
-            'Onlayn buyurtma markasi',
-            (device?.isPrintingDevice ?? false)
-                ? 'Shu kassadan chiqadi'
-                : 'Boshqa kassadan',
-          ),
+          row('Oshxona markalari', _kitchenOutput(boot, device)),
           row(
             'Kirgan xodim',
             '${session.staffName ?? ''} · ${StaffRole.labelOf(session.staffRole ?? '')}',
@@ -466,4 +461,20 @@ class ScannerCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ofitsiant va onlayn buyurtmalarning markasi qayerdan chiqadi: har sexning printeri, unga chiqaradigan kassa va
+/// ekrani (`kitchen_output`); eski server faqat "chop etuvchi kassa"ni aytadi.
+String _kitchenOutput(PosBootstrap? boot, PosDeviceInfo? device) {
+  final List<PosStationOutput> outputs =
+      boot?.kitchenOutput ?? const <PosStationOutput>[];
+  if (outputs.isEmpty) {
+    return (device?.isPrintingDevice ?? false)
+        ? 'Shu kassa — chop etuvchi kassa'
+        : 'Chop etuvchi kassa boshqa yoki tanlanmagan';
+  }
+  return <String>[
+    for (final PosStationOutput o in outputs)
+      '${o.label}: ${<String>[if (o.paper) '«${o.printer}» printeri, ${o.tillUuid == device?.uuid ? 'shu kassadan' : '«${o.tillName ?? 'boshqa kassa'}» kassasidan'}', if (o.screen) 'oshxona ekrani', if (o.silent) "ekran ham, printer ham yo'q"].join('; ')}',
+  ].join('\n');
 }

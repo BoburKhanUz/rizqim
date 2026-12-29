@@ -87,6 +87,7 @@ class TenantRlsInventoryTest extends TestCase
         'payout_requests' => self::LATER,
         'pos_approvals' => self::WORK,
         'pos_bill_print_requests' => self::WORK,
+        'pos_kitchen_ticket_requests' => self::WORK,
         'pos_qr_refund_attempts' => self::LATER,
         'pos_qr_settings' => self::CONFIG,
         'pos_queue_blocks' => self::WORK,

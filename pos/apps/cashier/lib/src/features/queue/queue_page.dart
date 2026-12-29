@@ -15,6 +15,7 @@ import '../../printing/label_printing.dart';
 import '../billing/cashier_ui.dart';
 import '../order/takeaway_widgets.dart' show pickupTimeLabel;
 import '../settings/cashier_prefs.dart';
+import 'kitchen_output_texts.dart';
 import 'unseen_paid_orders.dart';
 
 /// Barcha kanallar navbati (POS_SPEC 2.5; 13-ekranlar 5, 14): qabul kutayotgan Telegram va mobil buyurtmalar (ovoz,
@@ -161,7 +162,15 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
       _labels.printLater(_labels.forOnline(o));
       showPosMessage(
         context,
-        'Qabul qilindi: #${o.shortCode ?? ''}. Marka oshxonaga chiqadi.',
+        <String>[
+          'Qabul qilindi: #${o.shortCode ?? ''}.',
+          acceptedOutputText(
+            _scope.session.bootstrap?.kitchenOutput ??
+                const <PosStationOutput>[],
+            thisDevice: _scope.session.bootstrap?.device?.uuid,
+            pickup: _pickupOf(o.raw),
+          ),
+        ].join(' ').trim(),
       );
     }
     await refresh();

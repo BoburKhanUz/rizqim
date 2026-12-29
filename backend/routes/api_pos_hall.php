@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\PosHall\PosCourseController;
 use App\Http\Controllers\Api\V1\PosHall\DiningTableController;
 use App\Http\Controllers\Api\V1\PosHall\HallController;
 use App\Http\Controllers\Api\V1\PosHall\PosFloorController;
+use App\Http\Controllers\Api\V1\PosHall\PosKitchenTicketController;
 use App\Http\Controllers\Api\V1\PosHall\PosOrderController;
 use App\Http\Controllers\Api\V1\PosHall\RoomTariffController;
 use App\Http\Middleware\EnsureIdempotency;
@@ -110,4 +111,13 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
             Route::post('/orders/{uuid}/merge', [PosOrderController::class, 'merge'])->whereUuid('uuid')->middleware($idempotent('pos.orders.merge'));
         });
     });
+});
+
+// L review 2 #1: the kitchen tickets no till printed itself, for the till that prints them, with its own token (it prints
+// them while its screen is locked too); App\Domain\Pos\Kitchen\Tickets\KitchenTicketInbox
+Route::middleware(['auth:device', 'tenant', 'throttle:pos-sync'])->prefix('pos/kitchen-tickets')->group(function () {
+    Route::get('/', [PosKitchenTicketController::class, 'index']);
+    Route::post('/{requestId}/claim', [PosKitchenTicketController::class, 'claim'])->whereUuid('requestId');
+    Route::post('/{requestId}/printed', [PosKitchenTicketController::class, 'printed'])->whereUuid('requestId');
+    Route::post('/{requestId}/dismiss', [PosKitchenTicketController::class, 'dismiss'])->whereUuid('requestId');
 });

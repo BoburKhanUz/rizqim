@@ -27,6 +27,7 @@
 /// | `menu.availability_changed` | stop list, batches, brands, daily menu | no (7) | no | no | no |
 /// | `display.cart` | `Domain/Pos/Display/DisplayFeed` | no | no | no | its own till only |
 /// | `bill.print_requested` | `Domain/Pos/Billing/BillPrintRequests` | no | no | no | no |
+/// | `kitchen.ticket_requested` | `Domain/Pos/Kitchen/Tickets/KitchenTicketRequests` | no (the order event says it) | no | no | no |
 /// | `qr.*` | `Domain/Pos/QrPayments/QrPaymentService` | no | no (8) | no | no |
 /// | `pos.lan_changed` | `Domain/Pos/Lan/BranchLan` | no | no | no | no |
 /// | any other (a newer server) | - | yes | yes | no | no |
@@ -115,6 +116,7 @@ abstract final class ScreenRelevance {
     'qr.expired',
     'qr.pending',
     'bill.print_requested',
+    'kitchen.ticket_requested',
     'booking.changed',
     'table.state_changed',
     'waitlist.changed',

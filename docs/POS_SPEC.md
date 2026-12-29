@@ -195,8 +195,10 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
 - Telegram/mobil buyurtma `new` holatda kelsa, kassir uni **qabul qiladi** yoki **rad etadi** (`orders.manage`;
   rad etish va bekor qilish `orders.cancel`). Click/Payme bilan to'langan buyurtma server tomonidan avtomatik
   `accepted` bo'ladi.
-- Qabul qilingan onlayn buyurtmaning oshxona markasi filialning "chop etuvchi" kassasidan (2.11) avtomatik chiqadi va
-  KDS'da paydo bo'ladi.
+- Qabul qilingan onlayn buyurtma KDS'da paydo bo'ladi, oshxona markasi esa filialning "chop etuvchi" kassasidan (2.8,
+  2.11) chiqadi — kassada, panelda, Telegram'da, hamkor ilovasida yoki o'zi qabul qilinganidan qat'i nazar. Qabul
+  qilgan kassirga faqat bo'ladigan narsa aytiladi: marka qaysi kassadan chiqadi, ekranda ko'rinadi yoki hech qayerdan
+  bilinmaydi.
 - Yangi onlayn buyurtma kelganda ovoz va belgi. To'lovi kutilayotgan onlayn buyurtma kassaga chiqmaydi va qabul qilinmaydi. Qabul qilinmagan buyurtma N daqiqadan oshsa, ogohlantirish.
 - Agregator buyurtmasini qo'lda kiritish: kanal `aggregator`, tashqi raqam (`external_id`) majburiy.
 
@@ -279,6 +281,20 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
   kategoriya yoki taom bo'yicha sozlanadi.
 - Markada: buyurtma/stol raqami, ofitsiant, vaqt, taomlar, modifikatorlar, izohlar, kurs.
 - Yuborilgan taom o'chirilsa — o'sha sexga **"O'CHIRILDI"** markasi chiqadi va KDS'da qizil belgi.
+- **Marka hamma yo'ldan chiqadi, har biri bir marta** (L sharhi). Kassaning o'zi yuborgan yoki o'chirgan taom markasini
+  o'sha kassa chiqaradi. Qolgan hammasi — ofitsiant ilovasi yoki vebdan yuborilgan taom va kurs, onlayn buyurtma,
+  vaqti kelgan oldindan buyurtma, boshqa joydan bekor qilingan taom va buyurtma, boshqa stolga ko'chirilgan yoki
+  birlashtirilgan buyurtma (**"STOL O'ZGARDI"**, "Qaytadan tayyorlamang!"), kassa printeri yetmaydigan sex — serverda
+  **so'rov** bo'lib saqlanadi (`pos_kitchen_ticket_requests`), bitta kassa uni oladi va chiqaradi: printer ulangan
+  kassa, u bo'lmasa "chop etuvchi" kassa, u ham bo'lmasa lokal tarmoq markazi. Marka olingan paytdagi holat bilan
+  chiqadi: hali chiqmagan taom o'chirilsa, u markadan tushadi; stol o'zgarsa, yangi stol yoziladi; buyurtma bekor
+  bo'lsa, marka chiqmaydi.
+- **Vaqt chegarasi.** So'rov **20 daqiqadan** eski bo'lsa o'zi chiqmaydi (kassa o'chiq turgan bo'lsa, berib bo'lingan
+  taomlar markasi yog'ilib ketmaydi). Kassa **2 daqiqa** ichida olmasa, filialning boshqa kassalari biladi. Chiqmagan
+  marka kassada "Oshxona markasi chiqmadi" lentasida turadi (3 soatgacha): kassir **Chiqarish** yoki **Yopish** ni bosadi.
+- Internet uzilganda ofitsiant LAN orqali yuborgan taom markasini markaz kassa darhol chiqaradi va navbatga shunday deb
+  yozadi (`printed_on_lan`): server uni qayta so'ramaydi. Uzilish boshida markaz 8 soniya serverni kutadi.
+- Sexda faol printer bo'lmasa, so'rov ochilmaydi. Printersiz filialda hech narsa o'zgarmaydi.
 - KDS: har bir qator `yuborildi → tayyor → berildi`; oshpaz "tayyor"ni qator yoki butun buyurtma bo'yicha bosadi
   (`kitchen.manage`); xato bosilgan "tayyor"ni qaytarish (recall). Kutish vaqti rang bilan (sariq/qizil chegaralar
   sozlanadi). Qozon qoldig'i paneli (`batches.manage`).
@@ -459,8 +475,12 @@ jurnalda `pos.offline_discount`). Xabar kassa navbati bo'shaganda, eng kechi bir
   o'zi; alohida fiskal bo'lmagan to'lov kvitansiyasi chiqmaydi.
 - **Chop etishni qurilmaning o'zi bajaradi** (LAN yoki USB orqali), server emas: shunda internet uzilganda ham
   marka chiqadi.
-- Har bir filialda bitta kassa **"chop etuvchi"** deb belgilanadi: u onlayn kanallardan qabul qilingan buyurtmalar
-  markasini chiqaradi. U o'chiq bo'lsa, onlayn buyurtmalar faqat KDS'da ko'rinadi (ogohlantirish bilan).
+- Har bir filialda bitta kassa **"chop etuvchi"** deb belgilanadi: u ofitsiantlar va onlayn kanallar buyurtmalarining
+  markasini chiqaradi (USB yoki ichki printerga — o'sha printer ulangan kassa). U o'chiq bo'lsa, 2 daqiqadan keyin
+  boshqa kassalarda ogohlantirish chiqadi va markani o'sha yerdan chiqarish mumkin; KDS'da buyurtma baribir ko'rinadi.
+- **Sex buyurtmani qayerdan biladi** (`kitchen_output`): ekran, printer, ikkalasi yoki hech biri. Hech biri bo'lmagan sex
+  haqida panel (Sexlar) va kassa ogohlantiradi; hech bir ekran u yerga marka chiqishini va'da qilmaydi. Kassa lentasi
+  faqat boshqa sexida ekran yoki printer bor filialda chiqadi.
 - Kassa qutisi printer orqali ochiladi (naqd to'lov va kirim/chiqimda).
 - Matn kodlash muammosi bo'lsa (printer shriftlari), matn rasm sifatida chop etiladi.
 

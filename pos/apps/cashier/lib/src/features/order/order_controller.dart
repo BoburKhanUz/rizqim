@@ -641,6 +641,8 @@ class OrderController extends ChangeNotifier {
           approvalToken: t,
         ),
         approve: approve,
+        // The other table's dishes are at the kitchen already (L review 2 #1: the server tells it the new table)
+        prints: false,
         success: 'Buyurtmalar birlashtirildi',
       );
 
@@ -830,11 +832,12 @@ class OrderController extends ChangeNotifier {
       );
 
   /// Bitta amal: `version` bilan, tasdiq so'ralsa [approve], versiya to'qnashuvida qayta yuklash (va [reapply] bo'lsa
-  /// yangi versiya bilan takrorlash). Oshxonaga yangi ketgan qatorlar markasi chiqadi.
+  /// yangi versiya bilan takrorlash). Oshxonaga yangi ketgan qatorlar markasi chiqadi ([prints]).
   Future<bool> _mutate(
     Future<PosOrder> Function(int version, String? approvalToken) call, {
     required ApprovalRunner approve,
     bool reapply = false,
+    bool prints = true,
     String? success,
   }) async {
     PosOrder? before = _order;
@@ -871,8 +874,10 @@ class OrderController extends ChangeNotifier {
         next = await approve<PosOrder>((String? t) => call(fresh.version, t));
       }
       _order = next;
-      unawaited(tickets.printSent(before, next));
-      labels?.printSent(before, next);
+      if (prints) {
+        unawaited(tickets.printSent(before, next));
+        labels?.printSent(before, next);
+      }
       if (success != null) _emit(success);
       return true;
     } on PosApprovalCancelled {

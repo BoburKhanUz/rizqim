@@ -485,6 +485,103 @@ void main() {
     expect(left.payload.containsKey('printed_on_lan'), isFalse);
   });
 
+  test('L review 2 #1: a kitchen ticket of a waiter comes out of the hub while there is no internet, marked in the '
+      'queue; at the start of an outage it waits for the server first and is remembered on disk', () async {
+    await hub.dispose();
+    await applier.dispose();
+    final List<String> paper = <String>[];
+    var printer = true;
+    final LanKitchenTickets tickets = LanKitchenTickets(
+      offline: pos.offline!,
+      canPrint: () => printer,
+      takeOverAfter: const Duration(milliseconds: 150),
+      print: (PosOrder order, List<PosOrderItem> items) async {
+        paper.add(items.map((PosOrderItem i) => '${i.id}').join(', '));
+        return <int?>{1};
+      },
+    );
+    addTearDown(tickets.dispose);
+    applier = PosOfflineLanApplier(
+      offline: pos.offline!,
+      kitchenTickets: tickets,
+    );
+    hub = LanHub(
+      credentials: branch.hubCredentials(),
+      applier: applier,
+      address: InternetAddress.loopbackIPv4,
+      port: 0,
+      beaconEvery: null,
+      advertisedHost: '127.0.0.1',
+    );
+    await hub.start();
+    final LanClient botir = await connect(
+      TestBranch.phone1,
+      grant: branch.grant(TestBranch.phone1, 4, permissions: waiterPerms),
+    );
+    var n = 20;
+    Future<(String, SyncOperation)> open({required bool send}) async {
+      final String order = '9a000000-0000-4000-8000-0000000000${n++}';
+      final LanOpResult r = await botir.send(
+        LanOpType.orderOpen,
+        <String, Object?>{
+          'order': order,
+          'channel': 'pos_takeaway',
+          'items': <Object?>[line(1, '1')],
+          if (send) 'send': true,
+        },
+      );
+      expect(r.accepted, isTrue, reason: '${r.reason} ${r.message}');
+      return (order, pos.offline!.store.find(r.opId)!);
+    }
+
+    // Offline: on paper at once, and the server is told so
+    final (_, SyncOperation sent) = await open(send: true);
+    await tickets.idle();
+    expect(paper, hasLength(1));
+    expect(sent.payload['printed_on_lan'], isTrue);
+    expect(tickets.printed(sent.opId, 1), isTrue);
+    expect(tickets.printed(sent.opId, 2), isFalse);
+
+    // Not sent to the kitchen: no paper; sent later: only then
+    final (String held, SyncOperation draft) = await open(send: false);
+    await tickets.idle();
+    expect(paper, hasLength(1));
+    expect(draft.payload.containsKey('printed_on_lan'), isFalse);
+    now = now.add(const Duration(minutes: 5));
+    final LanOpResult later = await botir.send(
+      LanOpType.orderSend,
+      <String, Object?>{'order': held},
+    );
+    expect(later.accepted, isTrue, reason: '${later.reason} ${later.message}');
+    await tickets.idle();
+    expect(paper, hasLength(2));
+
+    // No kitchen printer on this till: nothing is claimed, the server will ask the till that has one
+    printer = false;
+    final (String leftOrder, SyncOperation left) = await open(send: true);
+    await tickets.idle();
+    expect(paper, hasLength(2));
+    expect(left.payload.containsKey('printed_on_lan'), isFalse);
+    printer = true;
+
+    // The outage begins: the till still believes it is online. The server gets its chance, then the hub prints
+    final LanRemoteOp op = LanRemoteOp(
+      opId: left.opId,
+      type: LanOpType.orderOpen,
+      device: TestBranch.phone1,
+      staffId: 4,
+      // As the phone sent it
+      payload: <String, Object?>{'order': leftOrder, 'send': true},
+      occurredAt: left.occurredAt,
+    );
+    await tickets.applied(op, taken: false);
+    expect(paper, hasLength(2));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    await tickets.idle();
+    expect(paper, hasLength(3));
+    expect(tickets.printed(left.opId, 1), isTrue);
+  });
+
   test('review P6 C1: every operation a device sends carries its op_id as the Idempotency-Key, so a request the '
       'server already did online (the waiter app retries it over the LAN with the same key) is replayed, not applied '
       'twice', () async {

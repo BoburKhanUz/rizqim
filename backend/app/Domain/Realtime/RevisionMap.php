@@ -126,6 +126,7 @@ final class RevisionMap
         'payments' => [[self::VIA, 'order_id', 'orders'], [self::VIA, 'bill_id', 'order_bills']],
         'fiscal_receipts' => [[self::BRANCH]],
         'pos_bill_print_requests' => [[self::BRANCH]],
+        'pos_kitchen_ticket_requests' => [[self::BRANCH]],
         'pos_qr_payments' => [[self::BRANCH]],
         'pos_qr_refund_attempts' => [[self::VIA, 'order_id', 'orders']],
         'pos_refunds' => [[self::BRANCH]],

@@ -2,6 +2,7 @@ import 'package:pos_core/pos_core.dart';
 
 import '../entitlements/entitlements_models.dart';
 import '../json.dart';
+import '../kitchen/kitchen_ticket_models.dart';
 
 /// `GET /pos/bootstrap`: terminal ishga tushganda (PIN bilan kirilgandan keyin) kerak bo'ladigan hamma narsa
 /// (docs/API.md, "POS sozlamalari (P3-13)").
@@ -86,6 +87,18 @@ class PosBootstrap {
   /// eski server yoki o'qib bo'lmadi: hamma narsa ochiq ([PosEntitlements.open]).
   final PosEntitlements? entitlements;
   final Map<String, Object?> raw;
+
+  /// L sharh 2 #1: har sexning taomlari qayerda chiqadi (`kitchen_output`); eski server bermaydi — bo'sh.
+  List<PosStationOutput> get kitchenOutput {
+    final Object? output = raw['kitchen_output'];
+    final Object? stations = output is Map ? output['stations'] : null;
+    return <PosStationOutput>[
+      if (stations is List)
+        for (final Object? s in stations)
+          if (s is Map)
+            PosStationOutput.fromJson(PosJson(s.cast<String, Object?>())),
+    ];
+  }
 
   /// K2-P: what is switched on for the store (`features`); an older server sends none: everything off.
   PosFeatures get features => PosFeatures.of(raw['features']);

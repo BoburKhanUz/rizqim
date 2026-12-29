@@ -51,6 +51,7 @@ final class StationTicket {
     this.voidReason,
     this.voidedBy,
     this.isCopy = false,
+    this.movedFrom,
   });
 
   /// "Osh sexi", "Mangal".
@@ -80,4 +81,7 @@ final class StationTicket {
   final String? voidReason;
   final String? voidedBy;
   final bool isCopy;
+
+  /// "STOL O'ZGARDI" markasi: taomlar shu joyga atalgan edi, endi [tableLabel] ga chiqadi (qaytadan pishirilmaydi).
+  final String? movedFrom;
 }

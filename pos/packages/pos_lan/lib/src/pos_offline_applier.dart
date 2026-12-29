@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 
+import 'kitchen_tickets.dart';
 import 'messages.dart';
 
 /// The till's [LanOpApplier] (README §6): a device's operation is applied through the till's own [PosOffline] rules
@@ -11,7 +12,11 @@ import 'messages.dart';
 /// `op_id` and as its origin), plus what the server checks too: the permission, the branch's modules and the waiter
 /// rule. Every change of the till's queue (its own operations too) becomes `order.changed` and the kitchen's events.
 class PosOfflineLanApplier implements LanOpApplier {
-  PosOfflineLanApplier({required this.offline, this.printsBill}) {
+  PosOfflineLanApplier({
+    required this.offline,
+    this.printsBill,
+    this.kitchenTickets,
+  }) {
     _lastSeq = offline.store.lastSeq;
     _subs
       ..add(offline.store.changes.listen((_) => _onStoreChange()))
@@ -27,6 +32,10 @@ class PosOfflineLanApplier implements LanOpApplier {
   /// Review P6 C6: it may print before answering ([LanBillPrints.decide]): `true` only when the pre-check really went to
   /// the printer, so the flag never says printed for a paper that did not come out.
   final FutureOr<bool> Function(LanRemoteOp op)? printsBill;
+
+  /// L review 2 #1: the hub prints a waiter's kitchen tickets itself while the branch has no internet (`null`: it prints
+  /// none: another hub, the tests; the server asks a till for them once the queue reaches it).
+  final LanKitchenTickets? kitchenTickets;
 
   late int _lastSeq;
   bool? _lastCloud;
@@ -113,6 +122,7 @@ class PosOfflineLanApplier implements LanOpApplier {
       }
     }
 
+    final bool prints = kitchenTickets?.takes(op) ?? false;
     final PosOfflineActor actor = PosOfflineActor(
       staffId: staff.staffId,
       staffName: staff.name,
@@ -120,6 +130,7 @@ class PosOfflineLanApplier implements LanOpApplier {
       device: staff.device,
       permissions: staff.permissions,
       opId: id,
+      ticketsPrinted: prints,
     );
     try {
       await offline.actAs(actor, () => _run(op, staff));
@@ -148,6 +159,7 @@ class PosOfflineLanApplier implements LanOpApplier {
         "Amal ma'lumotlari noto'g'ri.",
       );
     }
+    unawaited(kitchenTickets?.applied(op, taken: prints));
     // Queued (or nothing to do, e.g. the bill asked already): the order as the till shows it now
     return LanOpResult(
       opId: id,

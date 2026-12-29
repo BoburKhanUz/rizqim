@@ -28,6 +28,7 @@ class StoreScopeInventoryTest extends TestCase
     public const NO_MODEL = [
         'fiscal_receipt_keys' => 'registry whose purpose is uniqueness across stores (M3 A2): never filtered',
         'pos_bill_print_requests' => 'written and claimed with raw queries by store_id and branch_id of the device (BillPrintInbox)',
+        'pos_kitchen_ticket_requests' => 'written with raw queries by store_id of the order, read and claimed by store_id and branch_id of the device (KitchenTicketRequests, KitchenTicketInbox)',
     ];
 
     /**

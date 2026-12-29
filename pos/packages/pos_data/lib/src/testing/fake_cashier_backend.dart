@@ -21,7 +21,8 @@ class FakeCashierBackend {
   FakeCashierBackend(this.state) {
     state
       ..extraRoutes = handle
-      ..printInbox = _printInbox;
+      ..printInbox = _printInbox
+      ..kitchenInbox = _kitchenInbox;
   }
 
   final FakePosState state;
@@ -953,6 +954,117 @@ class FakeCashierBackend {
     }
     return null;
   }
+
+  /// L sharh 2 #1: hech bir kassa o'zi chiqarmagan oshxona markalari: `request_id`, `kind`, `station_id`,
+  /// `target_device`, `target_name`, `source_key`, `requested_at`, `note`, `order_label`, `order_note`, `order` (uuid),
+  /// `item_ids`; `list` — qaysi ro'yxatda (`requests` yoki `missed`), `taken`, `printed`, `dismissed`.
+  final List<Map<String, Object?>> kitchenTicketRows = <Map<String, Object?>>[];
+
+  /// Marka so'rovi saqlanadi va [broadcast] bo'lsa `kitchen.ticket_requested` yuboriladi.
+  String announceTicket(
+    String orderUuid, {
+    required List<int> itemIds,
+    String kind = 'sent',
+    int? stationId,
+    String list = 'requests',
+    String? targetDevice = FakePosState.deviceUuid,
+    String? targetName,
+    String? sourceKey,
+    String? note,
+    String? orderLabel,
+    String? orderNote,
+    DateTime? requestedAt,
+    bool broadcast = true,
+  }) {
+    final String id = 'ticket-${kitchenTicketRows.length + 1}';
+    kitchenTicketRows.add(<String, Object?>{
+      'request_id': id,
+      'kind': kind,
+      'station_id': stationId,
+      'printer_id': null,
+      'target_device': targetDevice,
+      'target_name': targetName,
+      'source_key': sourceKey,
+      'requested_at': (requestedAt ?? DateTime.now()).toUtc().toIso8601String(),
+      'note': note,
+      'order_label': orderLabel,
+      'order_note': orderNote,
+      'item_ids': itemIds,
+      'order': orderUuid,
+      'list': list,
+      'taken': null,
+      'printed': false,
+      'dismissed': false,
+    });
+    if (broadcast) {
+      state.emit('kitchen.ticket_requested', <String, Object?>{
+        'order': <String, Object?>{
+          'uuid': orderUuid,
+          'status': state.orders[orderUuid]?['status'] ?? 'accepted',
+          'store_id': FakePosState.storeId,
+          'branch_id': FakePosState.branchId,
+          'courier_id': null,
+          'updated_at': null,
+        },
+        'kind': kind,
+        'targets': <Object?>[?targetDevice],
+      });
+    }
+    return id;
+  }
+
+  FakeResponse? _kitchenInbox(String method, String path) {
+    if (method == 'GET' && path == '/v1/pos/kitchen-tickets') {
+      List<Object?> of(String list) => <Object?>[
+        for (final Map<String, Object?> row in kitchenTicketRows)
+          if (row['list'] == list &&
+              row['printed'] == false &&
+              row['dismissed'] == false &&
+              (row['taken'] == null ||
+                  row['taken'] == FakePosState.deviceUuid) &&
+              state.orders[row['order']] != null)
+            _ticketEntry(row),
+      ];
+      return _ok(<String, Object?>{
+        'requests': of('requests'),
+        'missed': of('missed'),
+      });
+    }
+    final RegExpMatch? x = _match(
+      r'^/v1/pos/kitchen-tickets/([^/]+)/(claim|printed|dismiss)$',
+      path,
+    );
+    if (method != 'POST' || x == null) return null;
+    for (final Map<String, Object?> row in kitchenTicketRows) {
+      if (row['request_id'] != x.group(1)) continue;
+      switch (x.group(2)) {
+        case 'claim':
+          final bool free =
+              row['printed'] == false &&
+              row['dismissed'] == false &&
+              (row['taken'] == null || row['taken'] == FakePosState.deviceUuid);
+          if (free) row['taken'] = FakePosState.deviceUuid;
+          return _ok(<String, Object?>{
+            'request_id': x.group(1),
+            'claimed': free,
+            'ticket': free ? _ticketEntry(row) : null,
+          });
+        case 'printed':
+          row['printed'] = true;
+        default:
+          row['dismissed'] = true;
+      }
+      return _ok(<String, Object?>{'request_id': x.group(1)});
+    }
+    return _fail(404, 'request_not_found', "Marka so'rovi topilmadi.");
+  }
+
+  Map<String, Object?> _ticketEntry(Map<String, Object?> row) =>
+      <String, Object?>{...row, 'order': state.orders[row['order']]}
+        ..remove('list')
+        ..remove('taken')
+        ..remove('printed')
+        ..remove('dismissed');
 
   Map<String, Object?>? _pending(Map<String, Object?> row) {
     final String uuid =

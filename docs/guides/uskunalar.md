@@ -172,6 +172,7 @@ Endi:
 - **Asosiy kassa — markaz.** Ofitsiant telefonlari, oshxona ekrani va mijoz ekrani unga bitta Wi-Fi orqali ulanadi.
 - Internet uzilsa: ofitsiantlar buyurtma oladi va yuboradi, **oshxona ekrani chiptalarni oladi**, oshpaz **Tayyor** bosadi va
   ofitsiant telefonida ko'rinadi, mijoz ekrani raqamlarni ko'rsatadi, schyot so'rash va avtomatik chop etish ishlaydi.
+  Ofitsiant yuborgan taomlarning sex markasini ham markaz kassa chiqaradi.
 - **To'lov, chegirma, qaytarish va hisobni yopish faqat kassaning o'zida** (masofadan to'lov yo'q).
 - Internet qaytgach hammasi **tartib bilan serverga o'zi yuboriladi**; takror buyurtma bo'lmaydi.
 - Xavfsizlik: lokal xabarlar filial kaliti bilan imzolanadi; begona qurilma ulana olmaydi. Kalitni ega panelda yangilaydi (jurnalga yoziladi).

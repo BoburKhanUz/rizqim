@@ -903,6 +903,15 @@ trait TenancyWorld
 
         $this->own($o, 'POST', "/pos/bills/{$w['bill']->uuid}/print-request");
         $w['print_request'] = (string) DB::table('pos_bill_print_requests')->where('store_id', $w['store']->id)->value('request_id');
+
+        // A kitchen ticket no till printed itself (KitchenTicketRequests), for each of the three things a till does to it
+        foreach (['kitchen_ticket', 'kitchen_ticket_printed', 'kitchen_ticket_closed'] as $key) {
+            $w[$key] = (string) Str::uuid();
+            DB::table('pos_kitchen_ticket_requests')->insert([
+                'request_id' => $w[$key], 'store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'order_id' => $w['order']->id,
+                'kind' => 'sent', 'item_ids' => json_encode(OrderItem::where('order_id', $w['order']->id)->pluck('id')->all()), 'created_at' => now(),
+            ]);
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------

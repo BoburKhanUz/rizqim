@@ -426,6 +426,12 @@ Hodisa tanalari:
 // (internetsiz bir lahza, qayta ishga tushdi, ekrani qulflangan) uni GET /pos/bill-print-requests dan oladi va chiqarishdan
 // oldin POST /pos/bill-print-requests/{request_id}/printed bilan "oladi" (filialda bir so'rov — bitta qog'oz).
 
+// kitchen.ticket_requested (L sharhi, faqat pos-branch): hech bir kassa o'zi chiqarmagan oshxona markasi kutmoqda.
+{"order": {"uuid": "...", "status": "preparing", "store_id": 1, "branch_id": 3, "courier_id": null, "updated_at": "..."},
+ "kind": "sent", "targets": ["<kassa uuid>"]}
+// kind: sent | void | moved; targets — chiqaradigan kassalar (bo'sh: nomlanmagan, hammasi qaraydi). Marka tarkibi hodisada
+// yo'q: kassa GET /pos/kitchen-tickets ni o'qiydi.
+
 // pos.lan_changed (P6 review S5, faqat pos-branch): lokal ko'prik o'zgardi — reason: device_revoked (terminal uzildi,
 // device — uning uuid'si), key_rotated, hub_changed (device — yangi markaz), port_changed. Faqat id'lar, kalit yo'q:
 // terminallar GET /pos/lan ni qayta o'qiydi (markaz — qurilmalar ro'yxati va kalitlarni)
@@ -1320,7 +1326,10 @@ Chop etishni server emas, terminalning o'zi bajaradi ([POS_SPEC.md](POS_SPEC.md)
   mumkin). Do'kon vaqt mintaqasida: shu vaqtgacha bo'lgan savdo avvalgi biznes kunga kiradi.
 - `pos_settings.mode` — `counter` (tez kassa), `table` (stol/xona), `hybrid` (standart).
 - `pos_settings.printing_device_id` — "chop etuvchi" kassaning uuid'si (shu filialniki yoki do'konga ulangan POS terminali)
-  yoki `null`. U onlayn buyurtmalar markasini chiqaradi ([POS_SPEC.md](POS_SPEC.md) 2.11).
+  yoki `null`. U ofitsiant va onlayn buyurtmalar markasini chiqaradi ([POS_SPEC.md](POS_SPEC.md) 2.8, 2.11).
+- Javobdagi `kitchen_output` (faqat o'qiladi; `GET /pos/bootstrap` da ham bor): `stations[]` — `station_id` (`null`: sexsiz
+  taomlar), `name`, `screen` (KDS'da ko'rinadi), `printer` (nomi yoki `null`), `till` (`{uuid, name}`: markani chiqaradigan
+  kassa yoki `null`). Ekran ham, printer va kassa ham yo'q — sex buyurtmani hech qayerdan bilmaydi.
 - `pos_settings.screen_lock_minutes` — 0–240 (0 = qulflanmaydi; standart 5).
 - `pos_settings.queue_numbers` — navbat raqami (standart `false`).
 - `pos_settings.alerts` — kalit bo'yicha qo'shiladi, `null` shu ogohlantirishni o'chiradi: `open_room_hours` (1–72, standart 6),
@@ -1411,6 +1420,7 @@ Javob (`data`):
 | `stations` | faol sexlar (`sort_order` bo'yicha) |
 | `station_routes` | `categories[]` va `products[]`: `{category_id\|product_id, station_id}` (faol sexlar) |
 | `printers` | filialning faol printerlari, **shu terminal ishlata oladiganlari**: LAN va Bluetooth hammaga, USB va ichki — faqat o'zi ulangan terminalga |
+| `kitchen_output` | har sex buyurtmani qayerdan bilishi (L sharhi): `stations[]` = `station_id`, `name`, `screen`, `printer`, `till` — `PUT /owner/branches/{id}/pos-settings` javobidagidek |
 | `staff` | filial va butun do'kon xodimlari: `id`, `name`, `role`, `photo_url` (ofitsiant tanlash uchun; PIN va kodlar yo'q — PIN klaviatura `GET /terminal/staff` dan) |
 | `halls`, `tables` | filialning ochiq zallari (`id`, `name`, `sort_order`) va ulardagi faol joylar: stol, xona, tapchan (`id`, `hall_id`, `name`, `kind`, `seats`, `layout` {x,y,w,h}, `sort_order`, `min_spend`, `min_spend_mode`). O'chirilgan mavsumiy zal va uning joylari yo'q. Xona bandligi bu yerda emas — buyurtma endpointlarida |
 | `shift` | **shu terminalda** ochiq smena: `uuid`, `status`, `business_date`, `opened_at`, `opened_by`, `opening_cash`, `device_id`; terminalsiz kirishda yoki smena ochiq bo'lmasa `null` (to'liq smena — smena endpointlarida) |
@@ -2151,6 +2161,10 @@ qatori (`action`) amalni o'z nomi bilan aytadi; tekshiriladigan ruxsat o'zgarmay
 | `POST /pos/bills/{uuid}/print-request {approval_token?}` | `orders.manage` yoki `pos.take_payment`; `pos.reprint_bill` yoki menejer tasdig'i (403 `approval_required`); ofitsiant qoidasi | P6: ofitsiant ilovasining "Schyotni qayta chiqarish"i. Kassaga `bill.print_requested` (`reprint: true`) boradi; schyotning nusxa hisobi o'zgarmaydi, `pos.bill_reprinted` jurnali so'ragan xodim bilan. Javob `{request_id, printer_id, target_device}`. Bekor qilingan schyot — 409 `bill_void`. Review C4: buyurtma schyotdan keyin o'zgargan (yangi bosqich; schyotga to'lov yo'q) — eski summa chiqmaydi: buyurtma qayta schyotlanadi va joriy schyot pre-check sifatida chiqadi (`reprint: false`); kassa schyotni bo'lgan bo'lsa — 409 `bill_stale` (yangi schyotlarni kassir tuzadi) |
 | `GET /pos/bill-print-requests` | kassaning **o'z tokeni** (`auth:device`, POS terminal; boshqa terminal — 403 `till_required`) | Review P6 C2: shu kassa hali chiqarmagan `bill.print_requested` so'rovlari (shu kassaga yoki hech kimga nomlangan, oxirgi 60 daqiqa, ochiq buyurtma, bekor qilinmagan va to'lanmagan schyot; eng eskisidan, ko'pi bilan 20): `{requests: [{request_id, reprint, printer_id, target_device, requested_by, requested_at, bill: {uuid}, order (GET /pos/orders/{uuid} shakli), billing (GET /pos/orders/{uuid}/bills shakli)}]}` — ekrani qulflangan (xodim sessiyasi yo'q) kassa ham chiqaradi. Kassa ishga tushganda, real-time qayta ulanganda, qulfdan ochilganda, har daqiqada va qulflangan paytda hodisa kelganda o'qiydi. Filialsiz terminal — bo'sh ro'yxat |
 | `POST /pos/bill-print-requests/{request_id}/printed` | kassaning o'z tokeni | Review P6 C2: kassa so'rovni chiqarishdan **oldin** oladi: `{request_id, claimed}` — `true`: shu kassa chiqaradi (birinchi bo'lib oldi yoki oldin o'zi olgan), `false`: boshqa kassa oldi (chiqarmaydi). Olingan so'rov hech kimning ro'yxatida qolmaydi. Filialda yo'q so'rov — 404 `request_not_found` (kassa baribir chiqaradi). Aloqa bo'lmasa kassa baribir chiqaradi — schyot jim yo'qolmaydi |
+| `GET /pos/kitchen-tickets` | kassaning **o'z tokeni** (`auth:device`, POS terminal; boshqa terminal — 403 `till_required`) | L sharhi: hech bir kassa o'zi chiqarmagan oshxona markalari (har sexga bitta): `requests` — shu kassa hozir chiqaradi (20 daqiqadan yangi; o'zi olib, hali `printed` demagani ham), `missed` — o'zi chiqmagan (20 daqiqadan eski yoki kassasi 2 daqiqa olmagan; 3 soatgacha), kassir qaror qiladi. Har birida ko'pi bilan 20 ta: `{request_id, kind (sent, void, moved), station_id, printer_id, target_device, target_name, source_key, requested_at, note, order_label, order_note, item_ids, order (GET /pos/orders/{uuid} shakli)}`. Kassa ishga tushganda, qayta ulanganda, qulfdan ochilganda, hodisada va har daqiqada o'qiydi |
+| `POST /pos/kitchen-tickets/{request_id}/claim` | kassaning o'z tokeni | Chiqarishdan **oldin**: `{request_id, claimed, ticket}`. `claimed: false` — chiqarilmaydi (boshqa kassa oldi, buyurtma bekor bo'ldi, taom qolmadi, printer yetmaydi). `ticket` — hozirgi tarkibi. Javob kelmasa kassa chiqarmaydi va qayta so'raydi. Yo'q so'rov — 404 `request_not_found` |
+| `POST /pos/kitchen-tickets/{request_id}/printed` | kassaning o'z tokeni | Marka qog'ozda; takrorlasa bo'ladi. Shungacha marka shu kassaning ro'yxatida turadi |
+| `POST /pos/kitchen-tickets/{request_id}/dismiss` | kassaning o'z tokeni | Kassir markasiz yopdi (oshxonaga aytildi) |
 
 - `mode`: `single` — bitta schyot; `equal` + `parts` (2–30) — filial qadamining (`split_step`, standart 100 so'm)
   butun sonidagi teng schyotlar, **qoldiq birinchi schyotda** (ulush qadamdan kichik bo'lsa so'mgacha, juda kichik summada
@@ -3469,6 +3483,9 @@ ochilgan o'sha buyurtma qaytadi (`refs.order_uuid`) va relay'dagi `order` id'si 
 Yangi amal turlari (kassaning o'zi ham yuborishi mumkin): `kitchen.bump` / `kitchen.recall` (`order`, `line`;
 `kitchen.manage`; KDS onlayndagi qoidalar), `kitchen.assembled` (`order`; yig'ish shart bo'lmasa — `applied`,
 `refs.changed: false`), `bill.request` (`order`, `printed_on_lan?`; `orders.manage`, ofitsiant qoidasi).
+Taom yuboradigan amallarda ham (`order.open`, `order.round`, `order.send`, `order.course_send`) relay
+`printed_on_lan: true` bo'lishi mumkin (L sharhi): markaz sex markalarini o'zi chiqargan, server ularni so'ramaydi (markaz
+printeri yetmaydigan sexdan tashqari). Belgi bo'lmasa marka kassadan so'raladi, so'rovning `source_key` i — amalning `op_id` si.
 `printed_on_lan: true` (P6 B) — markaz so'rovni internetsiz LAN orqali olib, pre-check'ni o'z printerida chiqargan:
 server navbat yetganda filialning avtomatik schyot chop etishini (`bill.print_requested`) **qayta qilmaydi**.
 Review P6 C6: markaz pre-check'ni navbatga yozishdan **oldin** chiqaradi va `printed_on_lan` haqiqiy natijani aytadi;

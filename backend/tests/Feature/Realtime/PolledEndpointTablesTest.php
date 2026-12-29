@@ -53,6 +53,7 @@ class PolledEndpointTablesTest extends TestCase
         'GET /pos/orders/{uuid}/bills' => ['branches', 'stores', 'orders', 'order_items', 'order_bills', 'order_bill_items', 'payments', 'fiscal_receipts', 'pos_refunds', 'pos_tips', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
         'GET /pos/waitlist' => ['branches', 'stores', 'pos_waitlist_entries', 'dining_tables', 'halls', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
         'GET /pos/bill-print-requests' => ['branches', 'stores', 'pos_bill_print_requests', 'orders', 'order_bills', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
+        'GET /pos/kitchen-tickets' => ['branches', 'stores', 'pos_kitchen_ticket_requests', 'orders', 'order_items', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
         // Owner decision 4: `refund_by` reads the order's payments (tracked through their order: RevisionMap VIA orders)
         'GET /staff/orders/{uuid}' => ['payments', 'order_status_histories', 'product_variants', 'products', 'branches', 'stores', 'orders', 'order_items', 'order_assignments', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'role_permission_overrides', 'dining_tables', 'halls', 'users'],
         // Wave P (receipts): a customer's orders carry `receipts` (fiscal_receipts, through its bills: order_bills, and the
@@ -138,6 +139,7 @@ class PolledEndpointTablesTest extends TestCase
             'GET /staff/orders' => $staff($this->manager, '/staff/orders'),
             'GET /pos/orders/{uuid}/bills' => fn () => $this->tillAs('GET', "/pos/orders/{$this->order->uuid}/bills"),
             'GET /pos/bill-print-requests' => fn () => $this->withBearer($this->till['token'])->getJson('/api/v1/pos/bill-print-requests'),
+            'GET /pos/kitchen-tickets' => fn () => $this->withBearer($this->till['token'])->getJson('/api/v1/pos/kitchen-tickets'),
             'GET /staff/orders/{uuid}' => $staff($this->manager, "/staff/orders/{$this->order->uuid}"),
             'GET /orders' => $customer('/orders'),
             'GET /notifications' => $customer('/notifications'),

@@ -289,6 +289,10 @@ $pos = [
     'GET api/v1/pos/display/state' => ['ok' => ['device' => 200], 'device' => 'display'],
     'GET api/v1/pos/fiscal-receipts/{uuid}' => ['params' => fn (array $s) => ['uuid' => $s['fiscal_receipt']->uuid], 'ok' => $o(200)],
     'GET api/v1/pos/floor' => ['body' => $branch, 'ok' => $o(200)],
+    'GET api/v1/pos/kitchen-tickets' => ['ok' => ['device' => 200]],
+    'POST api/v1/pos/kitchen-tickets/{requestId}/claim' => ['params' => fn (array $s) => ['requestId' => $s['kitchen_ticket']], 'ok' => ['device' => 200]],
+    'POST api/v1/pos/kitchen-tickets/{requestId}/dismiss' => ['params' => fn (array $s) => ['requestId' => $s['kitchen_ticket_closed']], 'ok' => ['device' => 200]],
+    'POST api/v1/pos/kitchen-tickets/{requestId}/printed' => ['params' => fn (array $s) => ['requestId' => $s['kitchen_ticket_printed']], 'ok' => ['device' => 200]],
     'GET api/v1/pos/lan' => ['ok' => ['device' => 200]],
 
     'GET api/v1/pos/orders' => ['body' => $branch, 'ok' => $o(200)],

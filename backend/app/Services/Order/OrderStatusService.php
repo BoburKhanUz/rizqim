@@ -313,6 +313,13 @@ class OrderStatusService
             // P6-13: the pickup queue (an online pickup order's number and state, a cancelled number leaving the board)
             $tracker?->statusChanged($order, $from, $to);
 
+            // L review 2 #1: a kitchen on paper gets an online order's ticket however it was accepted (the till, the panel,
+            // the partner app, Telegram, by itself), and the void of one cancelled while it cooks. One for later waits
+            // for its kitchen time (ScheduledPickup::fire); a POS order's lines are asked for where they are sent
+            if (!$order->channel->isPos()) {
+                $this->kitchenPaper($order, $from, $to);
+            }
+
             // Phase 7 (K0): the delivery row and the courier's money follow the move, in its transaction
             if ($move !== null) {
                 $deliveries->record($move);
@@ -340,6 +347,18 @@ class OrderStatusService
 
             return new OrderTransitionResult($order, $from, true, $courier, $manualRefund, $quiet, $release ? $previousCourierId : null);
         });
+    }
+
+    private function kitchenPaper(Order $order, OrderStatus $from, OrderStatus $to): void
+    {
+        $tickets = app(\App\Domain\Pos\Kitchen\Tickets\KitchenTicketRequests::class);
+        if ($from === OrderStatus::NEW && in_array($to, [OrderStatus::ACCEPTED, OrderStatus::PREPARING], true)) {
+            if ($order->getAttribute('pickup_at') === null || $order->getAttribute('kitchen_fired_at') !== null) {
+                $tickets->sent($order, $order->items()->pluck('id')->map(fn ($id) => (int) $id)->all(), null, false);
+            }
+        } elseif ($to->isCancellation() && in_array($from, [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY, OrderStatus::COURIER_ASSIGNED], true)) {
+            $tickets->voided($order, $order->items()->get()->mapWithKeys(fn (\App\Models\OrderItem $item) => [(int) $item->id => $item->kitchen_status])->all(), null, false, 'Buyurtma bekor qilindi');
+        }
     }
 
     /**

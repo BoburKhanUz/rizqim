@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
 #[Group('Owner: POS settings', "Filialning POS sozlamalari: rejim, biznes kun boshlanishi, chop etuvchi kassa, ekran qulfi, ogohlantirish chegaralari (P3-13).")]
 class BranchPosSettingsController extends ManagementController
 {
-    private const SETTINGS = 'array{branch_id: int, timezone: string, business_day_starts_at: string, pos_settings: array{mode: string, printing_device_id: string|null, screen_lock_minutes: int, queue_numbers: bool, cashier_discount_max_percent: string|null, alerts: array{open_room_hours: int|null, void_amount: string|null, discount_percent: string|null, unaccepted_online_minutes: int|null, cash_out_amount: string|null}, holidays: list<string>, booking_slot_minutes: int|null, booking_confirmation: array{auto_send: bool, sms: bool, cancel_policy: string|null}, auto_print_bill: bool, bill_printer: int|null, debt_reminders: array{enabled: bool, cooldown_days: int}, split_step: int}}';
+    private const SETTINGS = 'array{branch_id: int, timezone: string, business_day_starts_at: string, pos_settings: array{mode: string, printing_device_id: string|null, screen_lock_minutes: int, queue_numbers: bool, cashier_discount_max_percent: string|null, alerts: array{open_room_hours: int|null, void_amount: string|null, discount_percent: string|null, unaccepted_online_minutes: int|null, cash_out_amount: string|null}, holidays: list<string>, booking_slot_minutes: int|null, booking_confirmation: array{auto_send: bool, sms: bool, cancel_policy: string|null}, auto_print_bill: bool, bill_printer: int|null, debt_reminders: array{enabled: bool, cooldown_days: int}, split_step: int}, kitchen_output: ' . \App\Domain\Pos\Kitchen\Tickets\KitchenOutput::SHAPE . '}';
 
     /**
      * The branch's POS settings
@@ -46,6 +46,9 @@ class BranchPosSettingsController extends ManagementController
      * printing till), `debt_reminders` (wave U-1: `enabled` false by default — a manager may send a debtor the nasiya
      * reminder on Telegram; `cooldown_days` 3 by default — one reminder per account in this many days), `split_step` (100
      * by default: each bill of an equal split goes in whole steps of this many so'm, the rest on the first bill).
+     * `kitchen_output` (read only): where each station's dishes come out: `screen` (a kitchen screen), `printer` and the
+     * `till` that prints on it (null: none); neither: nothing tells that station of an order. `station_id` null: the
+     * dishes without a station.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::SETTINGS . '}')]
     public function show(Request $request, int $id): JsonResponse
@@ -171,6 +174,7 @@ class BranchPosSettingsController extends ManagementController
             'timezone' => StoreTimezone::of($store),
             'business_day_starts_at' => PosSettings::timeOf($branch->business_day_starts_at),
             'pos_settings' => PosSettings::resolve($branch->pos_settings),
+            'kitchen_output' => app(\App\Domain\Pos\Kitchen\Tickets\KitchenOutput::class)->of($branch),
         ];
     }
 

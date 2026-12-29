@@ -148,8 +148,20 @@ export interface BookingConfirmationSettings {
 }
 export const CANCEL_POLICY_MAX = 300;
 
+// Where a station's dishes come out: a kitchen screen, a printer and the till that prints on it (null: none). `station_id`
+// null: the dishes without a station.
+export interface StationOutput {
+  station_id: number | null;
+  name: string | null;
+  screen: boolean;
+  printer: string | null;
+  till: { uuid: string; name: string | null } | null;
+}
+
 type GeneratedPosSettings = OkData<'branchPosSettings.show'>;
-export type BranchPosSettings = Omit<GeneratedPosSettings, 'pos_settings'> & {
+export type BranchPosSettings = Omit<GeneratedPosSettings, 'pos_settings' | 'kitchen_output'> & {
+  // Written out until the generated client carries it; an older server does not send it
+  kitchen_output?: { stations: StationOutput[] };
   pos_settings: GeneratedPosSettings['pos_settings'] & {
     cashier_discount_max_percent?: string | null;
     alerts: { cash_out_amount?: string | null };
