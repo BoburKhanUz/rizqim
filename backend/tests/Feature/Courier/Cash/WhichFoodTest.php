@@ -2,11 +2,16 @@
 
 namespace Tests\Feature\Courier\Cash;
 
+use App\Domain\Courier\Models\CourierCashEntry;
 use App\Domain\Courier\Models\CourierSyncIssue;
 use App\Domain\Courier\Models\Delivery;
 use App\Enums\UserRole;
+use App\Models\AuditLog;
 use App\Models\User;
+use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -500,6 +505,186 @@ class WhichFoodTest extends TestCase
         $this->applied($phone, 'delivered', $delivery);
         $this->assertSame(['0.00', '0.00'], [$this->balance($this->manager), $this->held($this->manager)]);
         $this->proven();
+    }
+
+    // --- a line that was taken back is put back, never written a second time (the last review)
+
+    /** Lost, handed over after all (a decision), on the paper again, and lost: the debt A had is theirs again, beside the customer's cash. */
+    public function test_food_that_was_found_is_lost_again(): void
+    {
+        $delivery = $this->away();
+        $this->setStatus($delivery->order, $this->manager, 'canceled');
+        $this->travel(2)->seconds();
+        $this->becomes('lost', $delivery);
+        $this->late($this->phone, 'delivered', $delivery);
+        $this->decide($delivery, 'cash_kept', $this->courier)->assertOk();
+        $this->late($this->phone, 'picked_up', $delivery);
+        $this->books([self::FOOD, self::FOOD]);
+
+        $this->becomes('lost', $delivery);
+        $this->books(['100000.00', '0.00']);
+        $this->assertSame(['goods_lost:50000.00', 'adjustment:-50000.00', 'collected:50000.00', 'adjustment:50000.00'], $this->lines());
+        $this->assertSame('yoq', CourierCashEntry::query()->where('courier_id', $this->courier->id)->orderByDesc('id')->value('note'));
+        $this->proven();
+    }
+
+    /** The same, and the staff have it back instead. */
+    public function test_food_that_was_found_and_taken_again_comes_back(): void
+    {
+        $delivery = $this->away();
+        $this->setStatus($delivery->order, $this->manager, 'canceled');
+        $this->travel(2)->seconds();
+        $this->becomes('lost', $delivery);
+        $this->late($this->phone, 'delivered', $delivery);
+        $this->decide($delivery, 'cash_kept', $this->courier)->assertOk();
+        $this->late($this->phone, 'picked_up', $delivery);
+        $this->becomes('received', $delivery);
+        $this->books([self::FOOD, '0.00']);
+        $this->proven();
+    }
+
+    /** A's food was lost, and is with the customer after all; B, sent for another one, had taken it before the cancellation, and lost it. Theirs is B's debt, not A's. */
+    public function test_another_couriers_food_is_not_the_one_that_was_found(): void
+    {
+        $delivery = $this->away();
+        $this->lose($this->phone, $delivery);
+        $this->giveTo($this->second, $delivery);
+        $this->travel(5)->seconds();
+        $at = now()->copy();
+        $this->travel(5)->seconds();
+        $this->setStatus($delivery->order, $this->manager, 'canceled');
+        $this->late($this->phone, 'delivered', $delivery);
+        $this->decide($delivery, 'cash_kept', $this->courier)->assertOk();
+        $this->books([self::FOOD, '0.00'], ['0.00', '0.00']);
+        $this->late($this->theirs, 'picked_up', $delivery, $at);
+        $this->books([self::FOOD, '0.00'], ['0.00', self::FOOD]);
+
+        $this->becomes('lost', $delivery);
+        $this->books([self::FOOD, '0.00'], [self::FOOD, '0.00']);
+        $this->assertSame(2, $delivery->refresh()->food_no);
+        // B had not lost it, but delivered it: their own loss is taken back, and the cash is theirs
+        $this->late($this->theirs, 'delivered', $delivery);
+        $this->decide($delivery, 'cash_kept', $this->second)->assertOk();
+        $this->books(['0.00', '0.00'], [self::FOOD, '0.00']);
+        $this->proven();
+    }
+
+    /** A phone whose clock is behind says that it took the third food long ago: it is not the one that was written off already. */
+    public function test_a_food_that_was_written_off_does_not_leave_again(): void
+    {
+        $delivery = $this->away();
+        $at = now()->copy();
+        $this->lose($this->phone, $delivery, 'received');
+        $this->giveTo($this->courier, $delivery);
+        $this->applied($this->phone, 'picked_up', $delivery);
+        $this->lose($this->phone, $delivery);
+        $this->books([self::FOOD, '0.00']);
+        $this->giveTo($this->courier, $delivery);
+        $this->late($this->phone, 'picked_up', $delivery, $at);
+        $this->books([self::FOOD, self::FOOD]);
+        $this->lose($this->phone, $delivery);
+        $this->books(['100000.00', '0.00']);
+        $this->assertSame(2, $delivery->refresh()->food_no);
+    }
+
+    /** B's customer paid by transfer; the cash was put on A by mistake, and on B again: it is a transfer still, once. */
+    public function test_a_transfer_may_be_said_again_after_the_cash_came_back(): void
+    {
+        $delivery = $this->deliveredAfterALoss();
+        $this->nonCash($delivery)->assertOk();
+        $this->nonCash($delivery)->assertStatus(409)->assertJsonPath('data.reason', 'already_reversed');
+        $this->cashIsPutOnTheFirstAndBack($delivery);
+        $owed = $this->balance($this->second);
+
+        $this->nonCash($delivery)->assertOk()->assertJsonPath('data.balance', Money::of($owed)->minus(self::FOOD)->toString());
+        $this->assertSame(Money::of($owed)->minus(self::FOOD)->toString(), $this->balance($this->second));
+        $this->nonCash($delivery)->assertStatus(409)->assertJsonPath('data.reason', 'already_reversed');
+        $this->assertSame(2, AuditLog::query()->where('action', 'courier_cash.non_cash')->count());
+        $this->proven();
+    }
+
+    /** The same, never said before: what the staff's history offers (nonCashEntries in packages/ts/staff) the server takes. */
+    public function test_cash_that_was_put_back_may_be_a_transfer(): void
+    {
+        $delivery = $this->deliveredAfterALoss();
+        $this->cashIsPutOnTheFirstAndBack($delivery);
+        $this->nonCash($delivery)->assertOk();
+        $this->proven();
+    }
+
+    /** The earnings page says who took the customer's cash as the accounts do, whoever the delivery is of. */
+    public function test_the_cash_on_the_earnings_page_is_that_of_the_accounts(): void
+    {
+        $took = fn (array $phone) => (string) $this->api($phone, 'GET', 'earnings')->assertOk()->json('data.cash_collected');
+        $delivery = $this->deliveredAfterALoss();
+        $this->assertSame(['0.00', self::FOOD], [$took($this->phone), $took($this->theirs)]);
+        $this->late($this->phone, 'delivered', $delivery);
+        $this->decide($delivery, 'cash_kept', $this->courier)->assertOk();
+        $this->assertSame([self::FOOD, '0.00'], [$took($this->phone), $took($this->theirs)]);
+        // And back again
+        $this->decide($delivery, 'cash_kept', $this->second)->assertOk();
+        $this->assertSame(['0.00', self::FOOD], [$took($this->phone), $took($this->theirs)]);
+
+        // Of an order that was cancelled too, until the customer has it back; and what is not booked yet
+        $other = $this->away();
+        $this->setStatus($other->order, $this->manager, 'canceled');
+        $this->late($this->phone, 'delivered', $other);
+        $this->decide($other, 'cash_kept', $this->courier)->assertOk();
+        $this->assertSame(self::FOOD, $took($this->phone));
+        $this->late($this->phone, 'delivered', $other);
+        $this->decide($other, 'cash_returned', $this->courier)->assertOk();
+        $this->assertSame('0.00', $took($this->phone));
+        $due = $this->away();
+        CourierCashEntry::creating(fn () => throw new \RuntimeException('no line now'));
+        $this->applied($this->phone, 'delivered', $due);
+        CourierCashEntry::flushEventListeners();
+        CourierCashEntry::clearBootedModels();
+        $this->assertSame(['due', self::FOOD], [$due->refresh()->cash_booking?->value, $took($this->phone)]);
+
+        // As many questions to the database for ten orders as for one
+        $count = function () use ($took): int {
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            $took($this->theirs);
+
+            return count(DB::getQueryLog());
+        };
+        $few = $count();
+        foreach (range(1, 3) as $ignored) {
+            $this->applied($this->theirs, 'delivered', $this->away($this->theirs));
+        }
+        $this->assertSame($few, $count());
+    }
+
+    /** B lost a food of the order, was sent again, and delivered without a pickup: which food it was is still asked. The cash is B's. */
+    private function deliveredAfterALoss(): Delivery
+    {
+        $delivery = $this->away();
+        $this->giveTo($this->second, $delivery);
+        $this->applied($this->theirs, 'picked_up', $delivery);
+        $this->lose($this->theirs, $delivery);
+        $this->giveTo($this->second, $delivery);
+        $this->applied($this->theirs, 'delivered', $delivery);
+
+        return $delivery;
+    }
+
+    /** A says that they delivered it, and is believed; then B is (the question that was open). */
+    private function cashIsPutOnTheFirstAndBack(Delivery $delivery): void
+    {
+        $this->late($this->phone, 'delivered', $delivery);
+        $this->decide($delivery, 'cash_kept', $this->courier)->assertOk();
+        $this->decide($delivery, 'cash_kept', $this->second)->assertOk();
+    }
+
+    private function nonCash(Delivery $delivery): TestResponse
+    {
+        return $this->cash("{$this->second->id}/non-cash", ['order_uuid' => $delivery->order->uuid, 'note' => 'karta']);
+    }
+
+    private function becomes(string $result, Delivery $delivery): void
+    {
+        $this->dispatch($this->manager, 'POST', "deliveries/{$delivery->uuid}/returned", ['result' => $result, 'note' => 'yoq'])->assertOk();
     }
 
     // --- helpers

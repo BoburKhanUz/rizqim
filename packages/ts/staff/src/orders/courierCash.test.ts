@@ -137,6 +137,28 @@ describe('nonCashEntries', () => {
     expect(nonCashEntries([of('adjustment', { amount: '7000.00' }), collected])).toEqual([collected]);
   });
 
+  // Oldest first, as they are written; the server's lines of an order whose cash was moved between couriers by decisions
+  it('offers cash that was put back, as the server takes it', () => {
+    const [less, more] = [{ amount: `-${collected.amount}` }, { amount: collected.amount }];
+    const [off, on, transfer, lost] = [of('adjustment', less), of('adjustment', more), of('non_cash', less), of('goods_lost', more)];
+    const offered = (...lines: CashEntry[]) => nonCashEntries(lines.reverse()).length === 1;
+    expect(offered(collected, off, on)).toBe(true);
+    expect(offered(collected, off, on, off)).toBe(false);
+    // The transfer went with the cash: both are taken back, then the cash alone comes again
+    expect(offered(collected, transfer, off, on)).toBe(false);
+    expect(offered(collected, transfer, off, on, on)).toBe(true);
+    expect(offered(collected, transfer, off, on, on, off)).toBe(false);
+    // Found food that was another one after all: its debt is put back beside the cash, which is not the cash coming back
+    expect(offered(lost, off, collected, on)).toBe(true);
+    expect(offered(lost, off, collected, on, transfer)).toBe(false);
+    expect(offered(lost, off, collected, transfer, on)).toBe(false);
+    expect(offered(lost, off, collected, on, off)).toBe(false);
+    expect(offered(lost, off, collected, off, on, on)).toBe(true);
+    // Delivered by somebody who keeps the store's cash: handed over by itself, with the order
+    expect(offered(collected, of('handover', less))).toBe(false);
+    expect(offered(collected, of('handover', { ...less, order_uuid: null }))).toBe(true);
+  });
+
   it('needs the order the server wants', () => {
     expect(nonCashEntries([of('collected', { order_uuid: null }), of('collected', { order_code: null })])).toEqual([]);
   });

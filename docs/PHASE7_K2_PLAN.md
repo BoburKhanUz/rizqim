@@ -454,5 +454,11 @@ xato bergan); raqamni yo'qotishda oshirish; yangi sabab yoki qaror kodi.
 **Tekshiruv.** `CashOracleTest`: kodning jadvallaridan mustaqil «ko'cha» ovqat va pul kimdaligini o'zi biladi (`CourierWorld`), tasodifiy kunlar har qadamda hisob bilan
 solishtiriladi. Uzunroq: `RIZQIM_CASH_SEED`, `RIZQIM_CASH_DAYS`, `RIZQIM_CASH_STEPS`, to'liq tarix uchun `RIZQIM_CASH_DIARY`. Aniq holatlar: `WhichFoodTest`.
 
-**Chegaralar.** Kuryer topgan ovqati uchun «olib ketdim» bossa, bu yangi ovqat deb hisoblanadi. Olib ketilgani hech qachon aytilmagan ovqat (oflayn olingan, keyin bekor
+**Qaytarilgan yozuv qayta yozilmaydi, joyiga qo'yiladi.** Jurnalning unikal indekslari bekor qilingan yozuvni ham sanaydi, shuning uchun `collected`, `fee_kept`,
+`goods_lost` (shu ovqat, shu kuryer) va `non_cash` bitta yo'ldan yoziladi: `CashOfDelivery::put()`. Yozuv yo'q: yoziladi; bekor qilingan: `adjustment` bilan qaytadi; turibdi: tegilmaydi.
+Bitta raqamli ovqat bir marta va bitta kuryerda yo'qoladi: olib ketishda raqamni `DeliveryFoods::taken()` beradi (hisobdan chiqarilgan raqam yoki boshqa kuryerniki
+topilgan ovqat qayta berilmaydi). Daromad sahifasidagi `cash_collected` ham hisobdagi turgan `collected` yozuvlaridan olinadi (hali yozilmagani: `due`).
+
+**Chegaralar.** Kuryer topgan ovqati uchun «olib ketdim» bossa, bu yangi ovqat deb hisoblanadi (bekor qilingan buyurtmada: o'sha ovqat). Kuryerning oflayn bosgan eski
+«yetib keldim»i buyurtma unga qaytib kelgandan keyin yetib borsa, bitta ovqat ikkita sanalishi mumkin (faqat omborda, pulda emas). Olib ketilgani hech qachon aytilmagan ovqat (oflayn olingan, keyin bekor
 qilingan, muammosi `dismiss`) raqam olmaydi va omborda alohida chiqit bo'lmaydi.

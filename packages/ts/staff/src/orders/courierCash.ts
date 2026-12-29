@@ -94,14 +94,28 @@ export function cashMost(kind: CashAccountAction, account: Pick<CourierCashAccou
   return kind === 'shortage' ? account.balance : wholeSom(kind === 'receive' ? account.max_receivable : account.max_payout);
 }
 
-// The entries of an account whose order may still be marked as paid by a transfer: cash was booked for it and is not taken off
-// again among the entries read so far (newest first), as a transfer or by a later correction of the same sum. A correction before
-// it is about something else: food that was lost and found (the server knows better: 409 `already_reversed`)
-export function nonCashEntries(entries: readonly CashEntry[]): (CashEntry & { order_uuid: string; order_code: string })[] {
-  const takenOff = (collected: CashEntry, at: number): boolean =>
-    entries.slice(0, at).some(({ type, order_uuid, amount }) => order_uuid === collected.order_uuid && (type === 'non_cash' || (type === 'adjustment' && toAmount(amount) === -toAmount(collected.amount))));
-  return entries.filter((entry, at): entry is CashEntry & { order_uuid: string; order_code: string } => entry.type === 'collected' && !!entry.order_uuid && entry.order_code !== null && !takenOff(entry, at));
+// Whether the cash of an order is on the account after `newer`, the order's entries since it was booked (newest first), and is not
+// a transfer or handed over already. A correction of the same sum takes the cash off; the next one the other way puts back what
+// is off: the transfer that was taken back with the cash, then the cash. While the cash is on, more of the same sum is about
+// something else: food that was lost, found, and lost after all.
+function cashStands(cash: number, newer: readonly CashEntry[]): boolean {
+  let [stands, settled] = [true, false];
+  for (const { type, amount } of [...newer].reverse()) {
+    if (type === 'non_cash' || type === 'handover') settled = true;
+    else if (type !== 'adjustment') continue;
+    else if (toAmount(amount) === -cash) stands = false;
+    else if (toAmount(amount) === cash && !stands) [stands, settled] = [!settled, false];
+  }
+  return stands && !settled;
 }
+
+// The entries of an account whose order may still be marked as paid by a transfer, among those read so far (newest first). An
+// entry does not name the one it corrects, so this goes by the sums; the server knows better (409 `already_reversed`, 422 `not_collected`)
+export const nonCashEntries = (entries: readonly CashEntry[]): (CashEntry & { order_uuid: string; order_code: string })[] =>
+  entries.filter(
+    (entry, at): entry is CashEntry & { order_uuid: string; order_code: string } =>
+      entry.type === 'collected' && !!entry.order_uuid && entry.order_code !== null && cashStands(toAmount(entry.amount), entries.slice(0, at).filter(({ order_uuid }) => order_uuid === entry.order_uuid)),
+  );
 
 export type CashAccountAction = 'receive' | 'payout' | 'shortage' | 'charge';
 

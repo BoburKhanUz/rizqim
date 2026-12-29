@@ -3,6 +3,7 @@
 namespace Tests\Feature\Courier\Notify;
 
 use App\Domain\Courier\Cash\CashDesk;
+use App\Domain\Courier\Cash\CashHandover;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\CourierCashHandover;
 use App\Enums\Permission;
@@ -11,8 +12,10 @@ use App\Jobs\SendTelegramRequest;
 use App\Models\TelegramAction;
 use App\Models\User;
 use App\Services\Auth\PermissionService;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -49,6 +52,38 @@ class CashButtonTest extends TestCase
         $this->assertCount(1, array_filter($this->pushEvents(self::PUSH), fn (string $event) => $event === 'cash_received'));
         $this->applied($this->phone, 'picked_up', $delivery);
         $this->proven();
+    }
+
+    /** The one who presses second asks whether the money is booked just before the first one books it (CashButtonRaceTest met it once). */
+    public function test_a_press_that_is_overtaken_hears_that_the_money_is_taken(): void
+    {
+        $this->refusedPickup();
+        $token = $this->token();
+        $first = null;
+        DB::listen(function (QueryExecuted $query) use (&$first, $token) {
+            if ($first === null && str_contains($query->sql, 'courier_cash_handovers') && in_array($token, $query->bindings, true)) {
+                $first = '';
+                $first = $this->press($this->owner, $token);
+            }
+        });
+        $second = $this->press($this->manager, $token);
+        $this->assertSame(['success', 'no_change'], [$first, $second]);
+        $this->assertSame("Bu pul allaqachon qabul qilingan: 50 000 so'm.", $this->answered());
+        $this->assertSame([1, '-50000.00'], [CourierCashHandover::query()->count(), $this->balance()]);
+    }
+
+    /** The same where the account is busy with the first press until the second one gives up. */
+    public function test_a_press_that_waited_in_vain_hears_that_the_money_is_taken(): void
+    {
+        $this->refusedPickup();
+        $desk = app(CashDesk::class);
+        $this->mock(CashDesk::class)->shouldReceive('receive')->once()->andReturnUsing(function (CashHandover $request) use ($desk) {
+            $desk->receive($request);
+            throw new CourierRefusal('Kuryer hisobi band.', 409, 'busy');
+        });
+        $this->assertSame('no_change', $this->press($this->manager));
+        $this->assertSame("Bu pul allaqachon qabul qilingan: 50 000 so'm.", $this->answered());
+        $this->assertSame([1, '-50000.00'], [CourierCashHandover::query()->count(), $this->balance()]);
     }
 
     public function test_nobody_else_takes_money(): void

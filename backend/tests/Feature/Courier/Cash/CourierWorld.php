@@ -19,7 +19,8 @@ use Illuminate\Testing\TestResponse;
  * its books are held against the street, order by order and courier by courier.
  *
  * The people here do what people can do. A courier says what is so (they may forget to say that they took the food, never that they did
- * not). Whoever takes over an order that is out takes the food from the one who has it in hand, else from the store. The staff decide an
+ * not; and now and then somebody presses "delivered" of the wrong order: cashGoesAstray(), foundAndTakenAgain()). Whoever takes over an order that
+ * is out takes the food from the one who has it in hand, else from the store. The staff decide an
  * issue after they have asked: by the street. Where they cannot ask (the phone is off) they may be wrong, and it is put right later.
  *
  * Until something is told, or decided, the books cannot know it: pending() says of an order that there is such a thing, out of the street's
@@ -36,7 +37,7 @@ trait CourierWorld
      * By order id. A food: `at` = c:ID (in the courier's hands) | store | gone | customer; `owed` = who it was written off to; `lost` = who
      * had lost it; `took` = the moment it was taken last; `off` = who it was ever written off to. `cash`: whose hands the customer's money is in (id), or null.
      *
-     * @var array<int, array{delivery: Delivery, worth: int, foods: list<array{at: string, owed: int|null, lost: int|null, took: int, off?: int}>, cash: int|null, by: int|null, silent: array<int, bool>, had: array<int, int>, extra: array<int, int>, closed: array<int, int>, dish: bool, over: bool, unsaid?: bool, stale?: int}>
+     * @var array<int, array{delivery: Delivery, worth: int, foods: list<array{at: string, owed: int|null, lost: int|null, took: int, off?: int}>, cash: int|null, by: int|null, silent: array<int, bool>, had: array<int, int>, extra: array<int, int>, closed: array<int, int>, dish: bool, over: bool, unsaid?: bool, stale?: int, mistaken?: bool}>
      */
     protected array $street = [];
 
@@ -96,7 +97,8 @@ trait CourierWorld
     {
         $actions = ['take' => 18, 'takeSilently' => 12, 'arrive' => 5, 'failsAtTheDoor' => 16, 'deliver' => 9, 'find' => 12, 'bringFound' => 1, 'say' => 3,
             'goOff' => 7, 'goOn' => 7, 'give' => 8, 'again' => 22, 'cancel' => 4, 'backOrLost' => 20, 'decideOne' => 6, 'paysIn' => 3, 'givenBack' => 2,
-            'writeOff' => 1, 'dish' => 1, 'transfer' => 1, 'retry' => 2, 'daysLater' => 2];
+            'writeOff' => 1, 'dish' => 1, 'transfer' => 1, 'retry' => 2, 'daysLater' => 6,
+            'cashGoesAstray' => 25, 'foundAndTakenAgain' => 10];
         $dice = mt_rand(1, array_sum($actions));
         foreach ($actions as $action => $weight) {
             if (($dice -= $weight) <= 0) {
@@ -362,9 +364,9 @@ trait CourierWorld
         return $free !== [] && $this->reassign($free[mt_rand(0, count($free) - 1)]);
     }
 
-    private function reassign(int $o): bool
+    private function reassign(int $o, ?int $c = null): bool
     {
-        $c = array_rand($this->crew);
+        $c ??= array_rand($this->crew);
         $answer = $this->dispatch($this->manager, 'POST', "deliveries/{$this->street[$o]['delivery']->uuid}/reassign", ['courier_id' => $c]);
         $this->assertContains($answer->getStatusCode(), [200, 409, 422], $answer->getContent() . $this->story());
         $this->note("#{$o} goes to {$this->who($c)}: {$answer->getStatusCode()}");
@@ -640,16 +642,115 @@ trait CourierWorld
     {
         foreach ($this->street as $o => $order) {
             if ($order['cash'] !== null && !$this->pending($o) && $this->row($o)->state === 'delivered') {
-                $this->note("#{$o} was paid by transfer, not to {$this->who($order['cash'])}");
-                $answer = $this->cash("{$order['cash']}/non-cash", ['order_uuid' => $order['delivery']->order->uuid, 'note' => "Kartaga o'tkazgan"]);
-                $this->assertSame(200, $answer->getStatusCode(), $answer->getContent() . $this->story());
-                $this->street[$o]['cash'] = null;
+                $this->byTransfer($o, $order['cash']);
 
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * A courier lost the food, is sent again and hands over another one without a word of taking it: which one it was is asked. Meanwhile
+     * another courier who was given the order for a moment presses "delivered" by mistake, and is believed: the cash is theirs in the books,
+     * until the question is answered. The customer had paid by transfer, which the staff knew: they say it again then.
+     */
+    private function cashGoesAstray(): bool
+    {
+        foreach ($this->going() as $o) {
+            $order = $this->street[$o];
+            $lost = end($order['foods']);
+            $c = $lost['off'] ?? null;
+            $others = array_values(array_filter(array_keys($this->crew), fn (int $one) => $one !== $c && $this->net[$one]['on'] && $this->inHand($o, $one) === null
+                && !in_array($one, array_column($order['foods'], 'off'), true)));
+            if ($c === null || !$this->net[$c]['on'] || $lost['at'] !== 'gone' || $order['worth'] === 0 || $order['by'] !== null || $others === [] || $this->pending($o) || $this->row($o)->state !== 'failed') {
+                continue;
+            }
+            $this->reassign($o, $others[0]);
+            $this->reassign($o, $c);
+            $this->takes($c, $o, $this->look($c)[$o], true);
+            $this->handsOver($c, $o);
+            $question = $this->issueOf($o, $c, 'lost_then_delivered');
+            if ($question === null) {
+                // Not booked yet: it is asked later
+                $this->assertSame('due', $this->row($o)->cash_booking, $this->story());
+
+                return true;
+            }
+            $this->byTransfer($o, $c);
+            $this->press($others[0], 'delivered', $o);
+            $this->decided($this->issueOf($o, $others[0]) ?? $this->fail("Nobody asks about {$this->who($others[0])}'s word" . $this->story()), 'cash_kept');
+            $this->decided($question, 'cash_kept');
+            $this->byTransfer($o, $c);
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private function byTransfer(int $o, int $c): void
+    {
+        $this->note("#{$o} was paid by transfer, not to {$this->who($c)}");
+        $answer = $this->cash("{$c}/non-cash", ['order_uuid' => $this->street[$o]['delivery']->order->uuid, 'note' => "Kartaga o'tkazgan"]);
+        $this->assertSame(200, $answer->getStatusCode(), $answer->getContent() . $this->story());
+        $this->street[$o]['cash'] = null;
+    }
+
+    /**
+     * The order is cancelled, and what was written off is found. Its courier presses "delivered" by mistake and is believed; the cash is taken off
+     * them again, and they say that they have the food: it is on paper again, and may be lost again.
+     */
+    private function foundAndTakenAgain(): bool
+    {
+        foreach ($this->street as $o => $order) {
+            foreach ($order['foods'] as $i => $food) {
+                $c = $food['owed'];
+                if ($order['over'] || isset($order['mistaken']) || $c === null || $food['at'] !== "c:{$c}" || $order['worth'] === 0 || $order['by'] !== null || !$this->net[$c]['on'] || $this->pending($o)
+                    || $this->row($o)->state !== 'canceled' || (int) $this->row($o)->courier_id !== $c || $this->row($o)->cash_held_by !== null || $i !== array_key_last($order['foods'])) {
+                    continue;
+                }
+                $this->street[$o]['mistaken'] = true;
+                $this->press($c, 'delivered', $o);
+                $this->decided($this->issueOf($o, $c) ?? $this->fail('Nobody asks' . $this->story()), 'cash_kept');
+                // They have no money of it: the staff take it off with the one button there is. And it is the food that they had lost
+                $this->byTransfer($o, $c);
+                if (($question = $this->issueOf($o, $c, 'lost_then_delivered')) !== null) {
+                    $this->decided($question, 'dismiss');
+                }
+                // The order is over, so the answer is no; the food is written down as with them all the same
+                $this->press($c, 'picked_up', $o);
+                $this->assertSame($c, (int) $this->row($o)->cash_held_by, $this->story());
+                $this->street[$o]['foods'][$i]['owed'] = null;
+                $this->street[$o]['foods'][$i]['took'] = ++$this->moment;
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return array<string, mixed>|null the open question about a word of $c's, as the staff see it */
+    private function issueOf(int $o, int $c, ?string $reason = null): ?array
+    {
+        foreach ($this->dispatch($this->manager, 'GET', 'issues')->assertOk()->json('data.issues') as $issue) {
+            if ($this->orderBy($issue['delivery_uuid']) === $o && $issue['courier']['id'] === $c && $issue['reason'] !== 'over_limit' && ($reason === null || $issue['reason'] === $reason)) {
+                return $issue;
+            }
+        }
+
+        return null;
+    }
+
+    /** @param  array<string, mixed>  $issue */
+    private function decided(array $issue, string $decision): void
+    {
+        $answer = $this->dispatch($this->manager, 'POST', "issues/{$issue['uuid']}/resolve", ['decision' => $decision]);
+        $this->note("staff: {$issue['reason']}:{$issue['type']} of {$this->who($issue['courier']['id'])}: {$decision} -> {$answer->getStatusCode()}");
+        $this->assertSame(200, $answer->getStatusCode(), $answer->getContent() . $this->story());
+        $this->did["{$issue['reason']}: {$decision}"] = ($this->did["{$issue['reason']}: {$decision}"] ?? 0) + 1;
     }
 
     private function retry(): bool
@@ -826,6 +927,7 @@ trait CourierWorld
         $this->proven();
         $this->screens = [];
         // The next day starts with nothing owed and nothing out
+        DB::table('personal_access_tokens')->update(['created_at' => now(), 'last_used_at' => now(), 'expires_at' => null]);
         $this->orders += count($this->street);
         $this->street = $this->byHand = [];
         $this->paid = array_fill_keys(array_keys($this->crew), 0);
