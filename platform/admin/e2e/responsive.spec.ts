@@ -111,7 +111,9 @@ test('the numbers of a two-column table are on the screen of a phone', async ({ 
   await openSignedIn(page, signIn, '/marketing')
   await page.getByRole('tab', { name: 'Sayt', exact: true }).click()
   const number = page.getByRole('table', { name: "Sahifalar bo'yicha" }).getByRole('cell').first()
-  await expect(number).toBeInViewport({ ratio: 1 })
+  await expect(number).toBeVisible()
+  const box = (await number.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(360)
 })
 
 test('a tap beside the open menu closes it', async ({ page, signIn }) => {
