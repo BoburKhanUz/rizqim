@@ -86,9 +86,9 @@ describe('OwnerPayments: money', () => {
     expect(screen.getByText(uzs(850000))).toBeInTheDocument(); // the credit that is left
     expect(screen.getByText(uzs(500000))).toBeInTheDocument(); // the wallet
     expect(screen.getByText(`+${uzs(15000)}`)).toBeInTheDocument(); // a commission
-    expect(screen.getByText(`Qarzdorlik: ${uzs(165000)}`)).toBeInTheDocument();
+    expect(screen.getByText(`Qarz: ${uzs(165000)}`)).toBeInTheDocument();
     expect(screen.getByText(`-${uzs(100000)}`)).toBeInTheDocument(); // a top-up
-    expect(screen.getByText(`Qarzdorlik: ${uzs(65000)}`)).toBeInTheDocument();
+    expect(screen.getByText(`Qarz: ${uzs(65000)}`)).toBeInTheDocument();
     expect(screen.getByText(uzs(250000))).toBeInTheDocument(); // the payout request
     expect(document.body).not.toHaveTextContent('NaN');
   });
@@ -109,7 +109,7 @@ describe('OwnerPayments: money', () => {
     expect(screen.getAllByText(uzs(150000))).not.toHaveLength(0);
     expect(screen.getByText(uzs(850000))).toBeInTheDocument();
     expect(screen.getByText(uzs(500000.5))).toBeInTheDocument();
-    expect(screen.getByText(`Min. qoldiq: ${uzs(100000)}`)).toBeInTheDocument();
+    expect(screen.getByText(`Eng kam qoldiq: ${uzs(100000)}`)).toBeInTheDocument();
     expect(screen.getByText(/^12\.5% /)).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('NaN');
   });
@@ -130,7 +130,7 @@ describe('OwnerPayments: money', () => {
 
     await renderPage();
 
-    expect(screen.getByText(`Qarzdorlik: ${uzs(0)}`)).toBeInTheDocument();
+    expect(screen.getByText(`Qarz: ${uzs(0)}`)).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('NaN');
   });
 });
@@ -207,7 +207,7 @@ describe('OwnerPayments: payout request', () => {
     fireEvent.change(screen.getByPlaceholderText('Masalan: 50000'), { target: { value: amount } });
     fireEvent.change(screen.getByPlaceholderText('0000 0000 0000 0000'), { target: { value: card } });
   };
-  const submitPayout = () => fireEvent.click(screen.getByRole('button', { name: /Yechib olishni so'rash/ }));
+  const submitPayout = () => fireEvent.click(screen.getByRole('button', { name: /Pul yechishni so'rash/ }));
 
   beforeEach(() => {
     serveFinance(makeFinance({ wallet_balance: '500000.00', min_payout_reserve: 100000 }));
@@ -222,7 +222,7 @@ describe('OwnerPayments: payout request', () => {
     await settle();
 
     expect(posts()).toEqual([['/owner/payouts', { amount: 50000, card_number: '8600123456781234' }]]);
-    expect(screen.getByText('Yechib olish so\'rovi muvaffaqiyatli yuborildi!')).toBeInTheDocument();
+    expect(screen.getByText("Pul yechish so'rovi yuborildi!")).toBeInTheDocument();
     expect(financeCalls()).toBe(2); // the balances are fetched again
   });
 

@@ -20,7 +20,7 @@ faqat haqiqiy Telegram ko'rsatadi. Shu yettitasi yetarli; pastdagi to'liq jadval
 | C | Savatni tozalang; saqlangan manzilni o'chiring | Telegram'ning o'z tasdiq oynasi chiqadi, ikkala tugma ishlaydi | ☐ | ☐ | ☐ | ☐ |
 | D | Savatda Telegram'ning katta tugmasini bosing (naqd to'lov) | Aynan bitta buyurtma paydo bo'ladi | ☐ | ☐ | ☐ | ☐ |
 | E | To'liq ekranga o'tkazing, telefonni yonboshlating; yorliqlarni bosing | Kontent soat, kesik va Telegram tugmalari ostiga kirmaydi; yengil tebranish bor | — | ☐ | — | — |
-| F | web.telegram.org da botdan ilovani oching, do'konga kiring, savatni oching | Ilova ochiladi; "orqaga" va katta tugma chiqadi va ishlaydi | — | — | — | ☐ |
+| F | web.telegram.org da botdan ilovani oching, restoranga kiring, savatni oching | Ilova ochiladi; "orqaga" va katta tugma chiqadi va ishlaydi | — | — | — | ☐ |
 | G | Ega: xodim taklif havolasini ulashing; mijoz: profilda "Do'stni taklif qilish" | Telegram'ning ulashish oynasi ochiladi, havola va matn bor | ☐ | ☐ | ☐ | ☐ |
 
 ## To'liq jadval (ixtiyoriy)
@@ -32,7 +32,7 @@ Vaqt bo'lsa, har qatorni Android, iPhone va Desktop'da belgilang.
 | 1 | Botdan ilovani oching | Darhol kiradi, "Ulanmoqda..." uzoq turmaydi, bosh sahifa ochiladi | ☐ | ☐ | ☐ |
 | 2 | Ilovani yoping va qayta oching | Yana darhol kiradi, savat va manzillar joyida | ☐ | ☐ | ☐ |
 | 3 | Telegram mavzusini almashtiring (yorug' ↔ qorong'i), ilova ochiq turganda | Ilova rangi darhol almashadi; Telegram sarlavhasi va pastki tasmasi sahifa rangida | ☐ | ☐ | ☐ |
-| 4 | Bosh sahifadan do'konga kiring | Telegram'ning "orqaga" tugmasi chiqadi; sahifada ikkinchi "orqaga" o'qi yo'q | ☐ | ☐ | ☐ |
+| 4 | Bosh sahifadan restoranga kiring | Telegram'ning "orqaga" tugmasi chiqadi; sahifada ikkinchi "orqaga" o'qi yo'q | ☐ | ☐ | ☐ |
 | 5 | "Orqaga" ni bosing | Oldingi sahifaga qaytadi; bosh sahifada "orqaga" tugmasi yo'qoladi | ☐ | ☐ | ☐ |
 | 6 | Pastki paneldagi to'rt yorliqni bosib chiqing | Har biri ochiladi, yengil tebranish bor (telefonda) | ☐ | ☐ | — |
 | 7 | Savatga taom qo'shing, savatni oching | Telegram'ning pastki katta tugmasi ("Buyurtma berish") chiqadi; sahifa ichida ikkinchi tugma yo'q | ☐ | ☐ | ☐ |
@@ -47,7 +47,7 @@ Vaqt bo'lsa, har qatorni Android, iPhone va Desktop'da belgilang.
 | 16 | Buyurtmalar: chek havolasini bosing; kuryer hisobida buyurtma manzilidagi xaritani bosing | Tashqarida ochiladi, ilova o'z joyida qoladi | ☐ | ☐ | ☐ |
 | 17 | Profil: hujjat havolasini (Foydalanish shartlari) bosing | Tashqarida ochiladi | ☐ | ☐ | ☐ |
 | 18 | Profil: "Do'stni taklif qilish" | Telegram'ning ulashish oynasi ochiladi, havola va matn bor | ☐ | ☐ | ☐ |
-| 19 | Do'kon havolasi bilan oching (`t.me/<bot>?startapp=s_<uuid>`) | O'sha do'kon sahifasi ochiladi; "orqaga" bosilsa bosh sahifa, qayta sakramaydi | ☐ | ☐ | ☐ |
+| 19 | Restoran havolasi bilan oching (`t.me/<bot>?startapp=s_<uuid>`) | O'sha restoran sahifasi ochiladi; "orqaga" bosilsa bosh sahifa, qayta sakramaydi | ☐ | ☐ | ☐ |
 | 20 | Telegram tili rus yoki ingliz bo'lgan yangi hisob bilan oching | Ilova o'sha tilda ochiladi | ☐ | ☐ | ☐ |
 | 21 | Shu qurilmada ikkinchi Telegram hisobi bilan oching | Boshqa odamning savati, manzili va buyurtmalari ko'rinmaydi; birinchi hisobga qaytganda o'ziniki joyida | ☐ | ☐ | ☐ |
 | 22 | Ilovani 11 daqiqa ochiq qoldiring, keyin sahifani yangilang (Desktop: o'ng tugma → Reload) | Ishlayveradi; kirish tugagan bo'lsa "Ilovani yopish" ekrani, tugma ilovani yopadi | ☐ | ☐ | ☐ |

@@ -48,12 +48,12 @@ async function open(path: string) {
 describe('out of the delivery area', () => {
   it.each(['/stores', '/category/1'])('%s says no store delivers to this address', async (path) => {
     await open(path);
-    expect(screen.getByText("Bu manzilga hozircha yetkazib beradigan do'kon yo'q")).toBeInTheDocument();
+    expect(screen.getByText("Bu manzilga hozircha yetkazib beradigan restoran yo'q")).toBeInTheDocument();
   });
 
   it.each([
     ['ru', 'По этому адресу пока никто не доставляет'],
-    ['en', 'No store delivers to this address yet'],
+    ['en', 'No restaurant delivers to this address yet'],
   ] as const)('says it in %s', async (language, text) => {
     useLanguageStore.setState({ language });
     await open('/stores');

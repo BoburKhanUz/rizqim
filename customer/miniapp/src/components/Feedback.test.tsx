@@ -110,7 +110,7 @@ describe('ErrorFallback', () => {
     stubReload();
     render(<ErrorFallback error="Connection timeout." />);
 
-    expect(screen.getByText('Kirish amalga oshmadi')).toBeInTheDocument();
+    expect(screen.getByText("Kirib bo'lmadi")).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
     expect(reload).toHaveBeenCalledTimes(1);
     expect(tg.close).not.toHaveBeenCalled();

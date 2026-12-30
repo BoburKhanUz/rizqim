@@ -334,7 +334,7 @@ describe('Orders: why an order was canceled', () => {
   it.each([
     ['customer_request', "Sizning so'rovingizga ko'ra"],
     ['no_show', 'Buyurtma olib ketilmadi'],
-    ['store_closed', "Do'kon hozir ishlamayapti"],
+    ['store_closed', "Restoran hozir ishlamayapti"],
     ['courier_unavailable', "Bo'sh kuryer topilmadi"],
     ['payment_timeout', "To'lov belgilangan vaqtda amalga oshirilmadi"],
     ['out_of_stock', 'Mahsulot qolmagan'],

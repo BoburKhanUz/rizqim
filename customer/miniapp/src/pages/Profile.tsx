@@ -165,7 +165,7 @@ export default function Profile() {
   });
 
   const title = isOwner
-    ? (uz ? 'Do\'kon profili' : 'Профиль магазина')
+    ? (uz ? 'Restoran profili' : 'Профиль ресторана')
     : (uz ? 'Mening profilim' : language === 'ru' ? 'Мой профиль' : 'My Profile');
 
   if (isOwner && storeLoading && !storeInfo) {
@@ -199,7 +199,7 @@ export default function Profile() {
       {/* Saved note */}
       {showToast && (
         <div role="status" className="bottom-dock fixed inset-x-4 z-50 mx-auto max-w-sm animate-fade-in-up rounded-card bg-success px-4 py-3 text-center text-body font-bold text-on-success shadow-lg">
-          {uz ? 'Sozlamalar muvaffaqiyatli saqlandi' : 'Настройки успешно сохранены'}
+          {uz ? 'Sozlamalar saqlandi' : 'Настройки успешно сохранены'}
         </div>
       )}
 
@@ -231,7 +231,7 @@ export default function Profile() {
 
           <div className="flex items-start justify-between gap-3 px-1 pt-8">
             <div className="min-w-0">
-              <h2 className="truncate text-title font-bold text-fg">{storeInfo?.name || (uz ? "Do'kon" : 'Магазин')}</h2>
+              <h2 className="truncate text-title font-bold text-fg">{storeInfo?.name || (uz ? 'Restoran' : 'Ресторан')}</h2>
               {storeInfo?.id !== undefined && <span className="text-footnote text-fg-muted">ID: #{storeInfo.id}</span>}
             </div>
             <StoreStatusPill status={storeInfo?.status} />
@@ -345,7 +345,7 @@ export default function Profile() {
       )}
 
       {user?.role === 'owner' && (
-        <Section title={uz ? "Do'kon sozlamalari" : 'Настройки магазина'}>
+        <Section title={uz ? 'Restoran sozlamalari' : 'Настройки ресторана'}>
           <Card padded={false} className="divide-y divide-line overflow-hidden">
             <LinkRow icon={PackageX} label={uz ? 'Stop-list va qozon' : 'Стоп-лист и котлы'} onClick={() => { hapticFeedback('light'); navigate('/admin/stoplist'); }} />
             <LinkRow icon={Clock} label={uz ? 'Filiallar va ish vaqti' : 'Филиалы и часы работы'} onClick={() => { hapticFeedback('light'); navigate('/admin/branches'); }} />
@@ -353,8 +353,8 @@ export default function Profile() {
             <LinkRow icon={BookUser} label={uz ? 'Qarzdorlar' : 'Должники'} onClick={() => { hapticFeedback('light'); navigate('/admin/debtors'); }} />
             <LinkRow icon={CreditCard} label={uz ? "Balans va to'lovlar" : 'Баланс и платежи'} onClick={() => { hapticFeedback('light'); navigate('/admin/payments'); }} />
             <LinkRow icon={FileSpreadsheet} label={t('ownerReports_link')} onClick={() => { hapticFeedback('light'); navigate('/admin/reports'); }} />
-            <LinkRow icon={Settings} label={uz ? 'Tizim va ish vaqti sozlamalari' : 'Настройки системы и часов'} onClick={() => { hapticFeedback('light'); navigate('/admin/settings'); }} />
-            <LinkRow icon={TriangleAlert} label={uz ? "Shikoyatlar va e'tirozlar" : 'Жалобы и споры'} onClick={() => { hapticFeedback('light'); navigate('/complaints'); }} />
+            <LinkRow icon={Settings} label={uz ? "Restoran ma'lumotlari va ish vaqti" : 'Данные ресторана и часы работы'} onClick={() => { hapticFeedback('light'); navigate('/admin/settings'); }} />
+            <LinkRow icon={TriangleAlert} label={uz ? 'Shikoyatlar' : 'Жалобы и споры'} onClick={() => { hapticFeedback('light'); navigate('/complaints'); }} />
           </Card>
         </Section>
       )}

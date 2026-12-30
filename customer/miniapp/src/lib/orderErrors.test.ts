@@ -51,10 +51,10 @@ describe('describeOrderFailure', () => {
     const result = describeOrderFailure(
       failure(422, {
         message: 'The given data was invalid.',
-        errors: { items: ["Uzr, 'Burger (Katta)' hozir ushbu filialda mavjud emas (tugadi). Iltimos, savatni yangilang."] },
+        errors: { items: ["Uzr, 'Burger (Katta)' bu filialda hozir sotilmaydi (tugadi). Savatdan olib tashlang."] },
       }),
     );
-    expect(result.message).toBe("Uzr, 'Burger (Katta)' hozir ushbu filialda mavjud emas (tugadi). Iltimos, savatni yangilang.");
+    expect(result.message).toBe("Uzr, 'Burger (Katta)' bu filialda hozir sotilmaydi (tugadi). Savatdan olib tashlang.");
     expect(result.refreshMenu).toBe(true);
   });
 
@@ -65,13 +65,13 @@ describe('describeOrderFailure', () => {
 
   it('never shows Laravel\'s English defaults', () => {
     expect(describeOrderFailure(failure(422, { message: 'The given data was invalid.' })).message).toMatch(/Buyurtma berishda xatolik/);
-    expect(describeOrderFailure(failure(500, { message: 'Server Error' })).message).toMatch(/Serverda xatolik/);
+    expect(describeOrderFailure(failure(500, { message: 'Server Error' })).message).toMatch(/Hozir ishlamayapti/);
     expect(describeOrderFailure(failure(400, { message: 'Product variant not found or unavailable.' })).message).toMatch(/menyuda yo'q/);
   });
 
   it('explains a 409 and a 429', () => {
     expect(describeOrderFailure(failure(409, { message: 'x' })).message).toContain('yuborilmoqda');
-    expect(describeOrderFailure(failure(429, { message: 'Too Many Attempts.' })).message).toContain("So'rovlar juda ko'p");
+    expect(describeOrderFailure(failure(429, { message: 'Too Many Attempts.' })).message).toContain("Juda ko'p urinish");
   });
 
   it('keeps an Uzbek server message it has no special case for', () => {
@@ -89,7 +89,7 @@ describe('checkoutErrorCode', () => {
     ['the old radius refusal', failure(400, { message: 'Uzr, siz kiritgan manzil ushbu restoranning yetkazib berish hududidan tashqarida joylashgan.', data: [] }), 'out_of_zone'],
     ['the branch is closed', failure(422, { data: { reason: 'branch_closed' } }), 'store_closed'],
     ['below the minimum', failure(422, { data: { reason: 'below_minimum_order', min_order_amount: '30000.00' } }), 'min_order'],
-    ['sold out', failure(422, { message: 'The given data was invalid.', errors: { items: ["Uzr, 'Lavash' hozir ushbu filialda mavjud emas (tugadi). Iltimos, savatni yangilang."] } }), 'item_unavailable'],
+    ['sold out', failure(422, { message: 'The given data was invalid.', errors: { items: ["Uzr, 'Lavash' bu filialda hozir sotilmaydi (tugadi). Savatdan olib tashlang."] } }), 'item_unavailable'],
     ['a payment method refused', failure(422, { message: 'x', errors: { payment_method: ["To'lov usuli o'chirilgan."] } }), 'payment'],
     ['anything else', failure(422, { message: 'The given data was invalid.', errors: { notes: ['The notes field must be a string.'] } }), 'validation'],
   ])('%s', (_label, error, code) => {

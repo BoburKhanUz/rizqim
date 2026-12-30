@@ -44,7 +44,7 @@ describe('Stores: pages', () => {
     renderStores();
     await flush();
 
-    expect(screen.getByText('45 oshxona')).toBeInTheDocument();
+    expect(screen.getByText('45 ta restoran')).toBeInTheDocument();
     expect(screen.getByText('Oshxona 20')).toBeInTheDocument();
     expect(screen.queryByText('Oshxona 21')).not.toBeInTheDocument();
     expect(get.mock.calls[0]?.[1]).toMatchObject({ params: { page: 1, per_page: 20 } });
@@ -61,7 +61,7 @@ describe('Stores: pages', () => {
     renderStores();
     await flush();
 
-    fireEvent.change(screen.getByPlaceholderText('Oshxonalarni qidirish'), { target: { value: 'Oshxona 44' } });
+    fireEvent.change(screen.getByPlaceholderText('Restoranlarni qidirish'), { target: { value: 'Oshxona 44' } });
     for (let i = 0; i < 10 && pagesAsked().length < 3; i += 1) await flush();
     await flush();
 

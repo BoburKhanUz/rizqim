@@ -94,14 +94,14 @@ const WORDS: readonly Said[] = [
   ["To'y oshi: har kuni 12:00 dan", 'Свадебный плов: каждый день с 12:00', 'Wedding plov: every day from 12:00'],
   ['Pitsa Hovlisi: 3 xil kattalik', 'Пицца во дворе: 3 размера', 'Pizza Yard: 3 sizes'],
   // Orders
-  ["Do'kon buyurtmangizni qabul qildi", 'Ресторан принял ваш заказ', 'The restaurant accepted your order'],
+  ["Restoran buyurtmangizni qabul qildi", 'Ресторан принял ваш заказ', 'The restaurant accepted your order'],
   ['Buyurtmangiz tayyorlanmoqda', 'Ваш заказ готовится', 'Your order is being prepared'],
   ['Buyurtmangiz tayyor', 'Ваш заказ готов', 'Your order is ready'],
   ["Kuryer yo'lga chiqdi", 'Курьер в пути', 'The courier is on the way'],
   ['Buyurtma yetkazildi. Yoqimli ishtaha!', 'Заказ доставлен. Приятного аппетита!', 'Your order was delivered. Enjoy your meal!'],
   ['Buyurtma bekor qilindi', 'Заказ отменён', 'The order was canceled'],
   ["Namunada promokodlar yo'q.", 'В образце нет промокодов.', 'The sample has no promo codes.'],
-  ["Do'kon topilmadi.", 'Ресторан не найден.', 'The restaurant was not found.'],
+  ["Restoran topilmadi.", 'Ресторан не найден.', 'The restaurant was not found.'],
   // The person and the places
   ['Namuna Mijoz', 'Клиент Образцов', 'Sample Customer'],
   ['Uy', 'Дом', 'Home'],

@@ -22,10 +22,10 @@ describe('StoreRanking', () => {
   it('states the rule in plain Uzbek', () => {
     useLanguageStore.setState({ language: 'uz' });
     render(<MemoryRouter><StoreRanking /></MemoryRouter>);
-    expect(screen.getByRole('heading', { name: "Do'konlar qanday tartiblanadi", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: "Restoranlar qanday tartiblanadi", level: 1 })).toBeInTheDocument();
     expect(screen.getByText(/Eng yaqin filial birinchi turadi/)).toBeInTheDocument();
-    expect(screen.getByText(/RIZQIM'ga oldin qo'shilgan do'kon/)).toBeInTheDocument();
-    expect(screen.getByText(/Hech bir do'kon to'lov evaziga/)).toBeInTheDocument();
+    expect(screen.getByText(/RIZQIM'ga oldin qo'shilgan restoran/)).toBeInTheDocument();
+    expect(screen.getByText(/Hech bir restoran pul to'lab/)).toBeInTheDocument();
     expect(screen.getByText(/buyurtma qabul qilinmaydi/)).toBeInTheDocument();
     expect(screen.getByText(/tasodifiy tartibda/)).toBeInTheDocument();
   });
@@ -55,7 +55,7 @@ describe('StoreRanking', () => {
       </QueryClientProvider>,
     );
     await flush();
-    const link = screen.getByRole('link', { name: "Do'konlar qanday tartiblanadi" });
+    const link = screen.getByRole('link', { name: "Restoranlar qanday tartiblanadi" });
     expect(link).toHaveAttribute('href', '/stores/ranking');
     fireEvent.click(link);
     expect(await screen.findByTestId('store-ranking')).toBeInTheDocument();

@@ -307,7 +307,7 @@ describe('ManagerDashboard: cancelling and rejecting', () => {
 
     expect(posts()).toEqual([]);
     expect(within(dialog).getByRole('button', { name: 'Rad etish' })).toBeDisabled();
-    expect(reasonLabels()).toEqual(["Mijoz so'rovi", 'Mahsulot qolmagan', "Do'kon yopiq", "Kuryer yo'q", 'Boshqa sabab']);
+    expect(reasonLabels()).toEqual(["Mijoz so'rovi", 'Mahsulot qolmagan', "Restoran yopiq", "Kuryer yo'q", 'Boshqa sabab']);
   });
 
   it('rejects with the chosen reason and note, then closes', async () => {
@@ -332,7 +332,7 @@ describe('ManagerDashboard: cancelling and rejecting', () => {
     await settle();
 
     fireEvent.click(screen.getByRole('button', { name: 'Rad etish' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByLabelText("Do'kon yopiq"));
+    fireEvent.click(within(screen.getByRole('dialog')).getByLabelText("Restoran yopiq"));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rad etish' }));
     await settle();
 

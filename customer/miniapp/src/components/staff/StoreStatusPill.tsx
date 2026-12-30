@@ -9,6 +9,6 @@ export function StoreStatusPill({ status }: { status: string | null | undefined 
   const uz = language === 'uz';
   if (status === 'active') return <Pill tone="success" icon={CheckCircle2}>{uz ? 'Faol' : 'Активен'}</Pill>;
   if (status === 'payment_required') return <Pill tone="danger" icon={AlertTriangle}>{uz ? "To'lov kutilmoqda" : 'Требуется оплата'}</Pill>;
-  if (status === 'suspended') return <Pill tone="warning" icon={PauseCircle}>{uz ? 'Muzlatilgan' : 'Приостановлен'}</Pill>;
+  if (status === 'suspended') return <Pill tone="warning" icon={PauseCircle}>{uz ? "To'xtatilgan" : 'Приостановлен'}</Pill>;
   return status ? <Pill>{status}</Pill> : null;
 }
