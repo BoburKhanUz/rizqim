@@ -3,10 +3,11 @@
 ///
 /// Somsaxona (`somsaxona`: counter, phone mode, the tandir's bakes as batches with their write-off, pre-orders): the
 /// baker takes a bake of each somsa out of the tandir (go'shtli 40, qovoqli 20); somsa is sold by the piece with the
-/// ×N buttons (cash, card, QR); a big order takes what is left of the bake, the next piece is refused ("tugadi")
-/// until the second bake comes out; a customer orders 30 pieces for later with a cash deposit (an ADVANCE receipt),
+/// ×N buttons (cash, card, QR). The number of a bake is a guess: with 25 left the Mini App is refused 26, the till sells a
+/// big order of 27 and one piece more, then "Tugadi" ends the bake and the next piece is refused until the second bake
+/// comes out; a customer orders 30 pieces for later with a cash deposit (an ADVANCE receipt),
 /// comes and pays the rest; the evening's leftovers are written off by the cashier with the manager's PIN (unsold,
-/// and two dropped); a refund; the yield report adds up; X and Z.
+/// and two dropped); a refund; the yield report says what came out of every bake; X and Z.
 @Timeout(Duration(minutes: 6))
 library;
 
@@ -15,6 +16,7 @@ import 'package:pos_data/pos_data.dart';
 import 'package:test/test.dart';
 
 import 'support/menu.dart';
+import 'support/mini_app.dart';
 import 'support/pilot.dart';
 import 'support/stack.dart';
 
@@ -26,10 +28,12 @@ void main() {
   late PilotDay day;
   late Terminal till;
   late Menu menu;
+  late MiniApp app;
   final Map<String, int> bakes = <String, int>{};
   final Map<String, int> sold = <String, int>{meat: 0, pumpkin: 0};
   var produced = 0;
   var writtenOff = 0;
+  late int firstBake;
   const PosMoney deposit = PosMoney.som(100000);
 
   /// The baker's sign-in to the panel is the owner's here: a bake of [dish] is out of the tandir.
@@ -71,9 +75,13 @@ void main() {
     day = await PilotDay.start('somsaxona', profile: 'somsaxona');
     till = await day.device('till', staffKey: 'cashier');
     menu = await day.menu(till, PosChannel.takeaway);
+    app = MiniApp(day.config, day.seed);
   });
 
-  tearDownAll(() => day.dispose());
+  tearDownAll(() async {
+    app.close();
+    await day.dispose();
+  });
 
   group('Somsaxona: bir ish kuni', () {
     test('the owner chose "somsaxona": the counter, the tandir\'s bakes, pre-orders; the ×N buttons on somsa', () async {
@@ -125,25 +133,25 @@ void main() {
       expect(day.paid.first.bill.total, som(90000));
     });
 
-    test('a big order takes the rest of the bake: the next piece is refused until the second bake is out', () async {
-      // 25 left of 40: more than that is refused whole, exactly that is sold
-      await expectLater(
-        till.pos.orders.open(
-          channel: PosChannel.takeaway,
-          items: menu.inputs(<Dish>[Dish.of(meat, 26)]),
-          send: true,
-        ),
-        throwsA(
-          isA<PosException>().having(
-            (PosException e) => e.statusCode,
-            'status',
-            422,
-          ),
-        ),
-      );
+    test('a big order takes more than the bake\'s number: the Mini App stops, the till sells on until "Tugadi"; then the second bake', () async {
+      // 25 left of 40: a customer is refused more than that whole, the till sells what is really in the basket
+      final String uuid = menu.variant(meat).uuid;
+      expect(await app.soldOut(meat), isFalse);
+      await app.refused(uuid, 26, message: 'faqat 25 ta qoldi');
       await sell('katta buyurtma', <Dish>[
-        Dish.of(meat, 25),
+        Dish.of(meat, 27),
       ], (PosMoney t) => <PosTenderInput>[PilotDay.cash(t)]);
+      expect(await app.soldOut(meat), isTrue);
+      await app.refused(uuid, 1, message: 'tugadi');
+      await sell('oxirgi dona', <Dish>[
+        Dish.of(meat, 1),
+      ], (PosMoney t) => <PosTenderInput>[PilotDay.cash(t)]);
+
+      await day.owner.object(
+        'POST',
+        '/v1/owner/batches/${bakes[meat]}/close',
+        body: <String, Object?>{'branch_id': day.seed.branchId, 'empty': true},
+      );
       await expectLater(
         till.pos.orders.open(
           channel: PosChannel.takeaway,
@@ -165,12 +173,20 @@ void main() {
         Dish.of(pumpkin, 3),
       ], (PosMoney t) => <PosTenderInput>[PilotDay.cash(t)]);
 
-      await day.owner.object(
-        'POST',
-        '/v1/owner/batches/${bakes[meat]}/close',
-        body: <String, Object?>{'branch_id': day.seed.branchId},
+      firstBake = bakes[meat]!;
+      expect(
+        lastYield(
+          await day.owner.object(
+            'GET',
+            '/v1/owner/batches',
+            query: <String, Object?>{'branch_id': day.seed.branchId},
+          ),
+          day.seed.product(meat).productId,
+        ),
+        (written: 40, gave: 43),
       );
       await bake(meat, 40, '2-tandir');
+      expect(await app.soldOut(meat), isFalse);
       await sell('yangi tandir', <Dish>[
         Dish.of(meat, 6),
       ], (PosMoney t) => <PosTenderInput>[PilotDay.card(t, '402500000002')]);
@@ -259,8 +275,8 @@ void main() {
       await day.refund(day.paid.first, som(18000), 'Ikki dona kuygan');
     });
 
-    test('X is the day to the so\'m; Z; the yield report: baked = sold + written off', () async {
-      expect(day.paid, hasLength(7));
+    test('X is the day to the so\'m; Z; the yield report: what came out of the tandir', () async {
+      expect(day.paid, hasLength(8));
       final PosShift z = await day.closeDay(bankTerminal: day.bankSlip());
       expect(z.summary!.batchWriteoffs.count, 3);
 
@@ -287,7 +303,14 @@ void main() {
       expect(sum('sold'), sold[meat]! + sold[pumpkin]!);
       expect(sum('written_off'), writtenOff);
       expect(sum('left'), 0);
-      expect(sum('variance'), 0);
+      expect(sum('variance'), -3, reason: 'three pieces past the 40 written');
+      expect(sum('sold') + sum('written_off'), produced + 3);
+      final Map<String, Object?> first = asList(yields['batches'])
+          .singleWhere((Map<String, Object?> b) => n(b['id']) == firstBake);
+      expect(
+        <num>[n(first['sold']), n(first['written_off']), n(first['left'])],
+        <num>[43, 0, 0],
+      );
     });
   });
 }

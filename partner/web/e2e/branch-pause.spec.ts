@@ -43,7 +43,7 @@ test('started on the branch page, seen on the board, ended there with one tap', 
   void reverb
   await openSignedIn(page, signIn, '/branches')
   await branchCard(page).getByRole('button', { name: "Chilonzor: pauza qo'yish" }).click()
-  const dialog = page.getByRole('dialog', { name: 'Chilonzor: pauza (band)' })
+  const dialog = page.getByRole('dialog', { name: 'Chilonzor: pauza' })
   await dialog.getByRole('radio', { name: '1 soat' }).check()
   await dialog.getByRole('button', { name: "Pauza qo'yish" }).click()
   await expect(dialog).toHaveCount(0)
