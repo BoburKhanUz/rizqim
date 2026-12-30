@@ -104,6 +104,7 @@ void main() {
     final PhoneWorld w = _phone(shift: false, onboarded: false);
     await work(tester, w, courier: rizqim);
     expect(byKey('onboarding-notifications'), findsOneWidget);
+    expect(find.textContaining('ikkita narsa'), findsOneWidget);
     expect(byKey('onboarding-battery'), findsOneWidget);
     expect(byKey('onboarding-location'), findsNothing);
     await tapKey(tester, 'onboarding-done');

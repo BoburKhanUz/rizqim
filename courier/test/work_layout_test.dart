@@ -28,12 +28,21 @@ class _Scene {
   const _Scene(this.name, this.main, this.play, {this.shift = true})
     : cash = false,
       agreed = null,
+      fleet = false,
       tiny = false;
+
+  /// RIZQIM's own courier.
+  const _Scene.fleet(this.name, this.main, this.play, {this.tiny = true})
+    : shift = true,
+      cash = false,
+      agreed = null,
+      fleet = true;
 
   /// The server keeps the courier's cash.
   const _Scene.cash(this.name, this.main, this.play, {this.tiny = true})
     : shift = true,
       agreed = null,
+      fleet = false,
       cash = true;
 
   /// The store follows its couriers (K3); [agreed]: this one has agreed to it.
@@ -44,6 +53,7 @@ class _Scene {
     this.shift = true,
     bool this.agreed = true,
   }) : cash = false,
+       fleet = false,
        tiny = true;
 
   final String name;
@@ -54,6 +64,7 @@ class _Scene {
   final bool shift;
   final bool cash;
   final bool? agreed;
+  final bool fleet;
 
   /// Also on 320 px with text twice as large.
   final bool tiny;
@@ -97,6 +108,17 @@ Future<void> _downTo(WidgetTester tester, String key) async {
   );
   await settle(tester);
 }
+
+FakeDelivery _rizqimOrder(
+  PhoneWorld w, {
+  String store = 'Rizqim Burger',
+  String state = 'offered',
+}) => w.server.addDelivery(
+  courierId: rizqim,
+  state: state,
+  storeName: store,
+  earning: '13600.00',
+);
 
 Future<void> _failedOnTheWay(WidgetTester tester) async {
   await tapKey(tester, 'detail-less');
@@ -482,6 +504,45 @@ final List<_Scene> _scenes = <_Scene>[
     await _downTo(t, 'cash-earnings');
     await tapKey(t, 'cash-earnings');
   }),
+  _Scene.fleet('fleet_offer', 'offer-accept', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    _rizqimOrder(w);
+    await reread(t, w);
+  }, tiny: false),
+  _Scene.fleet('fleet_card', 'nav-/earnings', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    _rizqimOrder(w, state: 'accepted');
+    await reread(t, w);
+  }),
+  _Scene.fleet('fleet_to_store', 'detail-main', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    final FakeDelivery d = _rizqimOrder(w, state: 'accepted');
+    await reread(t, w);
+    await _tile(t, d);
+  }),
+  _Scene.fleet('fleet_earnings', 'earnings-list', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    for (final String store in <String>['Rizqim Burger', 'Somsa uyi']) {
+      final FakeDelivery d = _rizqimOrder(
+        w,
+        store: store,
+        state: 'at_customer',
+      );
+      await reread(t, w);
+      w.store.delivered(d.uuid, cashCollected: false).ignore();
+      await settle(t);
+    }
+    await tapKey(t, 'nav-/earnings');
+    expect(byKey('earnings-shift'), findsOneWidget);
+  }),
   _Scene.cash('delivered_earned', 'detail-main', (
     WidgetTester t,
     PhoneWorld w,
@@ -676,7 +737,15 @@ void main() {
             w.permissionMemory.marks.add('own.location.agreed.$sardor');
           }
           if (scene.cash) w.server.keepCash(sardor, limit: '50000.00');
-          await work(tester, w, size: size, textScale: scale, themeMode: mode);
+          if (scene.fleet) w.addRizqim();
+          await work(
+            tester,
+            w,
+            courier: scene.fleet ? rizqim : sardor,
+            size: size,
+            textScale: scale,
+            themeMode: mode,
+          );
           await scene.play(tester, w);
           await tester.pump(const Duration(milliseconds: 700));
           expect(tester.takeException(), isNull);

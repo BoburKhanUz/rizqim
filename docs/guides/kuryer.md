@@ -1,0 +1,70 @@
+# RIZQIM kuryeri: ilova qo'llanmasi
+
+Siz bitta do'konniki emassiz: ovqatni ko'p do'kondan olib, mijozga olib borasiz. Hamma ish telefondagi **Rizqim Kuryer** ilovasida.
+
+Mijoz pulni oldindan to'lagan bo'ladi. **Mijozdan pul olmang.**
+
+Do'konning o'z kuryeri uchun: [mini-app-xodim.md](mini-app-xodim.md) (10-bo'lim).
+
+## 1. Kirish
+
+1. Ilovani oching, telefon raqamingizni yozing, **Kod olish** ni bosing.
+2. SMS'da kelgan 6 xonali kodni yozing, **Kirish** ni bosing.
+3. Raqamingiz biror do'konda ham bo'lsa, ilova "Qaysi hisob bilan kirasiz?" deb so'raydi. **RIZQIM kuryeri** ni tanlang.
+4. Ilova bildirishnoma va batareya uchun ruxsat so'raydi. Ikkalasini ham bering: bo'lmasa yangi buyurtma jiringlamaydi.
+
+"Arizangiz ko'rib chiqilmoqda" deb chiqsa, RIZQIM hali sizni tasdiqlamagan. Tasdiqlangach shu sahifani yangilang.
+
+## 2. Smena
+
+**Smena** bo'limida **Smenani boshlash** ni bosing. Shundan keyin buyurtma kela boshlaydi. Ish tugagach **Smenani tugatish** ni bosing.
+
+- Ovqat qo'lingizda bo'lsa, smena tugamaydi: avval topshiring yoki do'konga qaytaring.
+- Qabul qilgan, lekin hali olmagan buyurtmangiz bo'lsa, u boshqa kuryerga beriladi.
+- "Do'kondagi smenangiz ochiq" deb chiqsa, avval do'kon hisobidagi smenani tugating. Ikki smena birga ochilmaydi.
+
+## 3. Yangi buyurtma
+
+Telefon jiringlaydi va ekranda taklif chiqadi:
+
+- **Sizga: 13 600 so'm**: shu yo'l uchun haqingiz;
+- **Qayerdan**: do'kon nomi va manzili;
+- **Qayerga**: mijoz manzili, masofa va vaqt.
+
+Javob berishga **45 soniya** bor. **Qabul qilish** yoki **Rad etish** ni bosing. Rad etsangiz yoki javob bermasangiz, buyurtma boshqa
+kuryerga o'tadi va sizga qayta kelmaydi. Bir vaqtda bitta buyurtma olib borasiz.
+
+## 4. Olib ketish va topshirish
+
+1. Do'konga boring. Nomi va manzili buyurtma ekranida katta yozilgan. **Yo'lni ko'rsatish** xaritani ochadi,
+   **Do'konga qo'ng'iroq** do'konga telefon qiladi.
+2. Ovqatni oling, **Ovqatni oldim** ni bosing va mijozga boring. Mijozning telefoni va manzili shu ekranda.
+3. Yetib borgach **Yetib keldim** ni bosing.
+4. Ovqatni bering, **Topshirish** ni bosing. Ilova kod so'rasa, mijozdan 4 xonali kodni so'rang.
+
+Internet yo'q bo'lsa ham tugmalarni bosavering: ilova saqlab qoladi va aloqa kelgach o'zi yuboradi.
+
+## 5. Mijoz topilmasa
+
+1. **Yetib keldim** ni bosing va mijozga qo'ng'iroq qiling.
+2. **10 daqiqa** kuting. Shundan keyin **Yetkazib bo'lmadi** ni bosib, sababini tanlang.
+3. Do'kon qarorini kuting, ovqat sizda tursin. Mijoz topilsa, **Mijoz topildi, topshiraman** ni bosing.
+4. 20 daqiqada javob bo'lmasa, ovqatni do'konga qaytaring va **Ovqatni do'konga qaytardim** ni bosing.
+
+## 6. Daromad
+
+**Daromad** bo'limida shu smenada, bugun, 7, 30 yoki 90 kunda qancha topganingiz bor. Hamma do'kon birga hisoblanadi.
+
+Ovqatni olib ketganingizdan keyin buyurtma bekor bo'lsa, haqingiz baribir yoziladi. Shuning uchun puli bor, lekin topshirilgan
+buyurtmasi yo'q kun ham bo'lishi mumkin.
+
+## 7. Muammolar
+
+| Nima bo'ldi | Nima qilish kerak |
+|---|---|
+| Buyurtma jiringlamayapti | Smena ochiqligini tekshiring. **Sozlamalar** da ruxsatlarni ko'ring, telefonning budilnik ovozini ko'taring |
+| "Kechikdingiz: taklif vaqti tugagan" | Buyurtma boshqa kuryerga o'tdi. Keyingisini kuting |
+| "Ovqat hali tayyor emas" | Kuting va **Ovqatni oldim** ni qayta bosing |
+| "Bekor qilindi! Mijozga bermang" | Ovqatni do'konga qaytaring |
+| Smena o'zi yopilib qolgan | Telefon uzoq vaqt aloqasiz qolgan yoki smena juda uzoq davom etgan. Qayta boshlang |
+| Yangi telefon oldingiz | Eski telefonda **Sozlamalar** dan chiqing, yangisida SMS kod bilan kiring |

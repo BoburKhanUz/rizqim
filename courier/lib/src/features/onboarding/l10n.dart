@@ -17,6 +17,12 @@ const L10nTable onboardingL10n = <String, L10nText>{
     ru: 'Чтобы вовремя получать заказы, нужны три вещи. Можно продолжить и без них: у каждой написано, что не будет работать.',
     en: 'Three things help you get orders in time. You can go on without any of them: each one says what will not work.',
   ),
+  // RIZQIM's own courier: the location is not among them
+  'onboarding.intro.fleet': L10nText(
+    uz: "Buyurtmani o'z vaqtida olishingiz uchun ikkita narsa kerak. Birortasini bermasangiz ham davom etasiz: nima ishlamasligi har birida yozilgan.",
+    ru: 'Чтобы вовремя получать заказы, нужны две вещи. Можно продолжить и без них: у каждой написано, что не будет работать.',
+    en: 'Two things help you get orders in time. You can go on without any of them: each one says what will not work.',
+  ),
   'onboarding.done': L10nText(
     uz: 'Davom etish',
     ru: 'Продолжить',

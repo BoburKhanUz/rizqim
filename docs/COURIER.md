@@ -176,11 +176,19 @@ smenasi tugaydi; qarzi pul sahifasida qoladi.
 | `php artisan test tests/Feature/Courier` | server |
 | `(cd courier && flutter test)`, `(cd courier/packages/courier_data && dart test)` | ilova va ma'lumot qatlami |
 | `courier/tool/server-check.sh` | har senariy haqiqiy va soxta serverda: javoblar bir xil bo'lishi shart |
-| `scripts/courier-e2e.sh` | `e2e/courier`: mijoz, do'kon, ilova, Reverb va Mini App bitta kunda; kuryer puli kassa (`pos_data`, X va Z), panel va Telegram tugmasi bilan (`courier_cash_test.dart`; Telegram soxta, `courier/tool/fake_telegram.php`); joylashuv haqiqiy `redis-geo` bilan (`courier_location_test.dart`): telefon servisining to'plamlari (`test/support/location.dart`, `IngestCodec.kt` ning nusxasi: biri o'zgarsa ikkinchisi ham), mijoz sahifasining o'z kodi (`tool/order_page.mjs`), jim qolgan telefon |
+| `scripts/courier-e2e.sh` | `e2e/courier`: mijoz, do'kon, ilova, Reverb va Mini App bitta kunda; kuryer puli kassa (`pos_data`, X va Z), panel va Telegram tugmasi bilan (`courier_cash_test.dart`; Telegram soxta, `courier/tool/fake_telegram.php`); joylashuv haqiqiy `redis-geo` bilan (`courier_location_test.dart`); RIZQIM kuryerining bir kuni (`courier_fleet_test.dart`); telefon servisining to'plamlari (`test/support/location.dart`, `IngestCodec.kt` ning nusxasi: biri o'zgarsa ikkinchisi ham), mijoz sahifasining o'z kodi (`tool/order_page.mjs`), jim qolgan telefon |
 | `scripts/scale-test/m2.sh <nom> k3-geo` | yuk: chegaradan 2,4 barobar ko'p to'plam, 100 kuzatuvchi, kassa va buyurtma oqimi ([scale-test/README.md](../scripts/scale-test/README.md)) |
 | `scripts/partner-e2e.sh` | hamkor ilovasi `cash_limit` ni oladi, kassa pulni olgach davom etadi (`courier_pays_first_test.dart`) |
 
 Server javobi o'zgarsa: fikstura, `FakeCourierServer` va `server_scenarios.dart` birga o'zgaradi.
+
+## RIZQIM kuryeri
+
+Ilova bitta. Kirishda `fleet: true` yuboradi, `user.role` `fleet_courier` bo'lsa `/fleet/courier/*` yo'llariga o'tadi
+([FLEET_API.md](FLEET_API.md)). Rol sessiya bilan saqlanadi; telefondagi ma'lumot, navbat va xabarlar hisobga bog'liq
+(`CourierOwner`, do'kon o'rnida 0). Joylashuv, naqd pul va jonli kanal yo'q: ro'yxat smenada 15 soniyada bir so'raladi. Namunalar
+`packages/api-spec/fixtures/fleet` da, soxta serverda `addFleetCourier`, bir kunlik sinov `e2e/courier/test/courier_fleet_test.dart`.
+Kuryer uchun qo'llanma — [guides/kuryer.md](guides/kuryer.md).
 
 ## O'chirish tartibi
 

@@ -152,7 +152,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Text(
-            context.tr.t('onboarding.intro'),
+            context.tr.t(
+              flow.withLocation ? 'onboarding.intro' : 'onboarding.intro.fleet',
+            ),
             style: RzType.body.copyWith(color: context.rz.fgMuted),
           ),
           for (final PermissionKind kind in flow.kinds) ...<Widget>[
