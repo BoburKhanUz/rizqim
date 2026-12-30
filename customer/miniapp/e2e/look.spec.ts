@@ -18,6 +18,13 @@ const ADDRESSES = [
 const withAddresses = (page: Page) =>
   page.addInitScript(([key, state]) => localStorage.setItem(key, state), [userStorageKey('address-storage'), JSON.stringify({ state: { addresses: ADDRESSES, selectedAddressId: 1 }, version: 1 })])
 
+// Scrolls, and lets the page see it: two scrolls in one frame are one to it
+const scroll = (page: Page, by: number) =>
+  page.evaluate(async (y) => {
+    window.scrollBy(0, y)
+    for (let i = 0; i < 3; i += 1) await new Promise((next) => requestAnimationFrame(next))
+  }, by)
+
 const loaded = async (page: Page) => {
   await expect(page.locator('section h2').first()).toBeVisible()
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
@@ -110,7 +117,11 @@ test('nothing of the page shows between the cart bar and the tabs', async ({ pag
   // What the page has there is loud: every pixel of the gap is the page's own ground all the same
   await page.addStyleTag({ content: '#root main, #root section, #root section * { background: rgb(255, 0, 255) !important }' })
   const loud = await page.evaluate(() => Math.max(0, document.documentElement.scrollHeight - innerHeight))
-  await page.evaluate((y) => window.scrollTo(0, y / 2), loud)
+  await scroll(page, loud / 2)
+  // The bar went down with the scroll (the next test): it is back after a little way up
+  await scroll(page, -20)
+  await expect.poll(async () => (await bar.boundingBox())!.y).toBe(under.y)
+  await expect(page.getByTestId('cart-bar')).toHaveCSS('opacity', '1')
   const shot = await page.screenshot({ clip: { x: 0, y: under.y + under.height + 1, width: 360, height: tabs.y - under.y - under.height - 2 } })
   const colours = await page.evaluate(async (data) => {
     const image = new Image()
@@ -126,6 +137,84 @@ test('nothing of the page shows between the cart bar and the tabs', async ({ pag
     return through
   }, shot.toString('base64'))
   expect(colours).toBe(0)
+})
+
+test('the cart bar leaves the dishes while the page is scrolled down, and is back on the way up and with every dish added', async ({ page, api }) => {
+  await page.goto(`/store/${api.store.uuid}`)
+  await page.getByRole('button', { name: "Qo'shish: Lavash" }).click()
+  const bar = page.getByTestId('cart-bar')
+  await expect(bar).toHaveCSS('opacity', '1')
+  await page.addStyleTag({ content: '#root { min-height: 3000px }' })
+  // Whether a tap where the bar was would press it
+  const at = (await bar.getByRole('link').boundingBox())!
+  const pressed = () => page.evaluate((y) => Boolean(document.elementFromPoint(180, y)?.closest('[data-testid="cart-bar"]')), at.y + at.height / 2)
+  expect(await pressed()).toBe(true)
+
+  await scroll(page, 300)
+  await expect(bar).toHaveCSS('opacity', '0')
+  expect(await pressed()).toBe(false)
+  await scroll(page, -40)
+  await expect(bar).toHaveCSS('opacity', '1')
+  await scroll(page, 300)
+  await expect(bar).toHaveCSS('opacity', '0')
+  await scroll(page, 3000)
+  await expect(bar).toHaveCSS('opacity', '1')
+
+  await scroll(page, -2000)
+  await scroll(page, 300)
+  await expect(bar).toHaveCSS('opacity', '0')
+  // A press without a scroll: the dish itself may be off the screen by now
+  await page.getByRole('button', { name: "Lavash: ko'paytirish" }).evaluate((button: HTMLElement) => button.click())
+  await expect(bar).toHaveCSS('opacity', '1')
+  await expect(bar.getByRole('link')).toContainText('2')
+})
+
+test('the consent line lies on the tabs, from edge to edge', async ({ page }) => {
+  await page.goto('/')
+  const notice = (await page.getByTestId('consent-notice').boundingBox())!
+  const tabs = (await page.getByTestId('bottom-dock').getByRole('navigation').boundingBox())!
+  expect(notice.x).toBe(0)
+  expect(notice.width).toBe(360)
+  expect(Math.abs(notice.y + notice.height - tabs.y)).toBeLessThan(1)
+})
+
+test('a store without a picture starts with its name, not with an empty band', async ({ page, api }) => {
+  await page.goto(`/store/${api.store.uuid}`)
+  await loaded(page)
+  expect((await page.getByRole('heading', { level: 1 }).boundingBox())!.y).toBeLessThan(120)
+})
+
+test('the price of a dish and its button share a line', async ({ page, api }) => {
+  await page.goto(`/store/${api.store.uuid}`)
+  const add = page.getByRole('button', { name: "Qo'shish: Lavash" })
+  const row = page.getByRole('listitem').filter({ has: add })
+  const button = (await add.boundingBox())!
+  const price = (await row.getByText(/25.000\sso'm/).boundingBox())!
+  expect(price.y).toBeGreaterThan(button.y)
+  expect(price.y + price.height).toBeLessThan(button.y + button.height)
+})
+
+test('the cart says on its button what is missing, in words that can be read', async ({ page, api }) => {
+  await page.goto(`/store/${api.store.uuid}`)
+  await page.getByRole('button', { name: "Qo'shish: Lavash" }).click()
+  await page.goto('/cart')
+  const button = page.getByTestId('bottom-dock').getByRole('button', { name: 'Yetkazish manzilini tanlang' })
+  await expect(button).toBeDisabled()
+  await expect(button).toHaveCSS('opacity', '1')
+})
+
+test('nothing that tells one thing from another is cut: an address in the cart, the title of a page', async ({ page, api }) => {
+  await withAddresses(page)
+  await page.goto(`/store/${api.store.uuid}`)
+  await page.getByRole('button', { name: "Qo'shish: Lavash" }).click()
+  const cut = (element: Element) => element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1
+  await page.goto('/cart')
+  for (const address of ADDRESSES) {
+    const words = page.getByRole('radio', { name: address.address }).locator('.line-clamp-2')
+    expect(await words.evaluate(cut), address.address).toBe(false)
+  }
+  await page.goto('/stores/ranking')
+  expect(await page.getByRole('heading', { level: 1 }).evaluate(cut)).toBe(false)
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {
