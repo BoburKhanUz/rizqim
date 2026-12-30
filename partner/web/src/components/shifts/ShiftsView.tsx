@@ -77,10 +77,12 @@ function ShiftList({ onOpen }: { onOpen: (uuid: string) => void }) {
                 <tr>
                   <Th>{t('shift_z')}</Th>
                   <Th>{t('shift_status')}</Th>
-                  <Th>{t('shift_branch')}</Th>
-                  <Th>{t('shift_till')}</Th>
-                  <Th>{t('shift_day')}</Th>
-                  <Th>{t('shift_opened')}</Th>
+                  <Th>
+                    {t('shift_branch')}, {t('shift_till').toLowerCase()}
+                  </Th>
+                  <Th>
+                    {t('shift_day')}, {t('shift_opened').toLowerCase()}
+                  </Th>
                   <Th numeric>{t('shift_cashExpected')}</Th>
                   <Th numeric>{t('shift_cashCounted')}</Th>
                   <Th>{t('shift_cashDifference')}</Th>
@@ -95,12 +97,14 @@ function ShiftList({ onOpen }: { onOpen: (uuid: string) => void }) {
                       <Pill tone={shift.status === 'open' ? 'success' : 'neutral'}>{labelFor(t, 'shift_', shift.status)}</Pill>
                       {shift.force_closed && <Pill className="ml-1" tone="warning">{t('shift_forced')}</Pill>}
                     </Td>
-                    <Td>{branchName(shift.branch_id) ?? `#${shift.branch_id}`}</Td>
-                    <Td>{shift.device?.name ?? '—'}</Td>
-                    <Td className="whitespace-nowrap">{shift.business_date}</Td>
-                    <Td muted className="whitespace-nowrap">
-                      {formatDateTime(shift.opened_at, language)}
-                      <span className="block text-caption">{shift.opened_by?.name ?? ''}</span>
+                    <Td>
+                      <span className="block">{branchName(shift.branch_id) ?? `#${shift.branch_id}`}</span>
+                      <span className="block text-footnote text-fg-muted">{shift.device?.name ?? '—'}</span>
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <span className="block">{shift.business_date}</span>
+                      <span className="block text-footnote text-fg-muted">{formatDateTime(shift.opened_at, language)}</span>
+                      <span className="block text-footnote text-fg-muted">{shift.opened_by?.name ?? ''}</span>
                     </Td>
                     <Td numeric className="whitespace-nowrap">
                       {shift.expected_cash === null ? '—' : money(shift.expected_cash)}
