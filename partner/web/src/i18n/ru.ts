@@ -49,7 +49,9 @@ export const ru: Messages = {
   // Обновление в реальном времени и звук (верхняя панель)
   liveOn: 'Онлайн',
   liveConnecting: 'Подключение...',
+  liveConnectingShort: 'Связь…',
   livePolling: 'Обновляется каждые {{seconds}} с',
+  livePollingShort: 'Раз в {{seconds}} с',
   liveHint: 'Нет соединения в реальном времени: список обновляется запросами',
   soundMute: 'Выключить звук новых заказов',
   soundUnmute: 'Включить звук новых заказов',

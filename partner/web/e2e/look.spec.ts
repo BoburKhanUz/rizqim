@@ -164,3 +164,20 @@ for (const language of ['uz', 'ru'] as const) {
     }
   })
 }
+
+for (const language of ['uz', 'ru', 'en'] as const) {
+  test(`without a live connection the phone header says so in full words that fit, ${language}`, async ({ page, context, signIn, reverb }) => {
+    reverb.breakDown()
+    await context.addCookies([{ name: 'rz_lang', value: language, domain: '127.0.0.1', path: '/' }])
+    await page.setViewportSize({ width: 360, height: 780 })
+    await openSignedIn(page, signIn, '/orders')
+    const header = page.getByRole('banner')
+    const name = (await header.locator('span').first().boundingBox())!
+    for (const status of ['connecting', 'offline']) {
+      const live = page.locator(`main span[data-status="${status}"]`)
+      await expect(live).toBeVisible({ timeout: 20_000 })
+      expect.soft((await live.boundingBox())!.x, status).toBeGreaterThanOrEqual(name.x + name.width)
+      expect.soft(await live.locator('span:visible').evaluateAll((words) => words.filter((word) => !word.matches('.sr-only') && word.scrollWidth > word.clientWidth && word.clientWidth > 1).length), status).toBe(0)
+    }
+  })
+}

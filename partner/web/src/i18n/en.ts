@@ -49,7 +49,9 @@ export const en: Messages = {
   // Live updates and sound (top bar)
   liveOn: 'Live',
   liveConnecting: 'Connecting...',
+  liveConnectingShort: 'Joining…',
   livePolling: 'Refreshes every {{seconds}} s',
+  livePollingShort: 'Every {{seconds}} s',
   liveHint: 'No real-time connection: the list refreshes by polling',
   soundMute: 'Mute the new order sound',
   soundUnmute: 'Turn on the new order sound',
