@@ -242,7 +242,8 @@ class _AccountsPageState extends State<AccountsPage> {
                     ],
                   ),
                 ),
-                if (manage)
+                if (manage) ...<Widget>[
+                  const SizedBox(width: 12),
                   // P4-21: a new nasiya account is the plan's customer_accounts; accounts that exist, repayments and
                   // paying a bill to an account never depend on the plan
                   PlanButton(
@@ -252,6 +253,7 @@ class _AccountsPageState extends State<AccountsPage> {
                     variant: RzButtonVariant.secondary,
                     onPressed: () => _edit(),
                   ),
+                ],
               ],
             ),
           ),
