@@ -358,7 +358,7 @@ final class ErasureInventory
         'courier_cash_entries.type', 'courier_cash_handovers.direction', 'courier_cash_handovers.source', 'courier_cash_handovers.request_key', 'courier_earnings.kind',
         'fleet_assignments.state', 'fleet_couriers.consent_version', 'fleet_couriers.state', 'fleet_ops.reason', 'fleet_ops.status', 'fleet_ops.type', 'fleet_shifts.end_reason', 'orders.delivery_by',
         'courier_ops.type', 'courier_ops.status', 'courier_ops.reason', 'courier_sync_issues.type', 'courier_sync_issues.reason', 'courier_sync_issues.decision',
-        'deliveries.courier_kind', 'deliveries.state', 'deliveries.pay_mode', 'deliveries.confirm_mode', 'deliveries.confirm_result', 'deliveries.fail_reason', 'deliveries.cash_booking',
+        'deliveries.courier_kind', 'deliveries.current_provider', 'deliveries.provider_reason', 'deliveries.state', 'deliveries.pay_mode', 'deliveries.confirm_mode', 'deliveries.confirm_result', 'deliveries.fail_reason', 'deliveries.cash_booking',
         'delivery_declines.reason', 'delivery_events.type', 'delivery_events.source', 'telegram_order_messages.kind',
         'devices.type', 'devices.platform', 'devices.app_version', 'devices.sync_prefix', 'devices.fiscal_kassa_id', 'devices.app', 'devices.sync_chain',
         'fiscal_manual_marks.terminal', 'fiscal_manual_marks.number', 'fiscal_manual_marks.sign', 'fiscal_manual_marks.previous_driver',

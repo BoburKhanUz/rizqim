@@ -246,8 +246,8 @@ class TenantRlsInventoryTest extends TestCase
                 'app/Domain/Fleet/FleetDeliveries.php' => 2, // the courier's own list and history: which deliveries, of which stores
                 'app/Domain/Fleet/FleetEarnings.php' => 2, // what the courier earned: booked with the order's own ledger, and read back by them
                 'app/Domain/Fleet/FleetMirror.php' => 1, // the row of the delivery that is being saved
-                'app/Domain/Fleet/FleetShifts.php' => 8, // the courier's own shift; "is this person on shift at a store" (yes or no)
-                'app/Domain/Fleet/FleetZones.php' => 4, // the zones and prices, no store's data
+                'app/Domain/Fleet/FleetShifts.php' => 10, // the courier's own shift; "is this person on shift at a store" (yes or no); who has waited longest in a zone
+                'app/Domain/Fleet/FleetZones.php' => 5, // the zones and prices, no store's data
                 'app/Domain/Fleet/Sync/FleetSync.php' => 1, // the courier's own ops
                 // Phase 8 (plan 5.3): whether a person's own other accounts hear their stores' alarm: on or off, nothing else
                 'app/Domain/Partner/Alerts/LinkedPhones.php' => 1,
