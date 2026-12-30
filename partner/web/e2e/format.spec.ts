@@ -85,7 +85,7 @@ test('a stolovaya with no service charge set changes without the warning', async
   void reverb
   await openSignedIn(page, signIn, '/pos-setup')
   await page.getByRole('radio', { name: /Stolovaya/ }).click()
-  await expect(page.getByRole('alertdialog')).toContainText('«Stolovaya (oshxona-liniya)» formatiga')
+  await expect(page.getByRole('alertdialog')).toContainText('«Stolovaya (oshxona-liniya)» turiga')
   await expect(page.getByRole('alertdialog').getByRole('note')).toHaveCount(0)
 })
 

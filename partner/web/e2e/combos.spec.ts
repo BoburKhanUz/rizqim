@@ -18,13 +18,13 @@ test('the owner builds a combo, previews its receipt and picks the fiscal mode',
   await dialog.getByLabel('Kombo mahsuloti').selectOption({ label: 'Lavash kombo' })
   // The first slot: the lavash
   await dialog.getByLabel('Qism nomi').fill('Asosiy')
-  await dialog.getByLabel('Taom').selectOption({ label: 'Lavash · Katta' })
+  await dialog.getByLabel('Taom', { exact: true }).selectOption({ label: 'Lavash · Katta' })
   // The second slot: the drink, ayran for 2 000 more
   await dialog.getByRole('button', { name: "Qism qo'shish" }).click()
   await dialog.getByLabel('Qism nomi').nth(1).fill('Ichimlik')
-  await dialog.getByLabel('Taom').nth(1).selectOption({ label: 'Pepsi · 0,4 l' })
+  await dialog.getByLabel('Taom', { exact: true }).nth(1).selectOption({ label: 'Pepsi · 0,4 l' })
   await dialog.getByRole('button', { name: "Tanlov qo'shish" }).nth(1).click()
-  await dialog.getByLabel('Taom').nth(2).selectOption({ label: 'Ayran · 0,5 l' })
+  await dialog.getByLabel('Taom', { exact: true }).nth(2).selectOption({ label: 'Ayran · 0,5 l' })
   await dialog.getByLabel('Narx farqi').nth(2).fill('2000')
   await dialog.getByRole('button', { name: 'Saqlash' }).click()
 
@@ -74,7 +74,7 @@ test('the panel checks the slots, and a combo is switched off and deleted', asyn
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Kombo mahsuloti').selectOption({ label: 'Burger kombo' })
   await dialog.getByLabel('Qism nomi').fill('Asosiy')
-  await dialog.getByLabel('Taom').selectOption({ label: 'Osh · 1 porsiya' })
+  await dialog.getByLabel('Taom', { exact: true }).selectOption({ label: 'Osh · 1 porsiya' })
   await dialog.getByLabel('Narx farqi').fill('-5')
   await dialog.getByRole('button', { name: 'Saqlash' }).click()
   // The panel's own check first
