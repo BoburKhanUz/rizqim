@@ -9,3 +9,68 @@
     cursor: pointer;
   }
 }
+
+/* components/reports/ui.tsx DataTable: how a table that does not fit is drawn. Outside the layers: it has the last word over the
+   utilities of the cells */
+/* Phone: a row is a block, a cell a line with its column's name on the left */
+.data-table[data-stacked] {
+  table,
+  tbody,
+  tfoot,
+  tr {
+    display: block;
+    min-width: 0;
+  }
+  thead {
+    display: none;
+  }
+  tr {
+    border-top: 1px solid var(--color-line);
+    padding-block: 0.75rem;
+  }
+  tbody:first-of-type > tr:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+  td,
+  tbody th,
+  tfoot th {
+    display: flow-root;
+    min-width: 0;
+    max-width: none;
+    border: 0;
+    padding: 0.1875rem 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  [data-label]::before {
+    content: attr(data-label);
+    float: left;
+    max-width: 50%;
+    padding-right: 0.75rem;
+    text-align: left;
+    font-size: var(--text-footnote);
+    font-weight: 400;
+    color: var(--color-fg-muted);
+  }
+  [data-label=""]::before {
+    content: none;
+  }
+  [colspan] {
+    text-align: left;
+  }
+  td:empty {
+    display: none;
+  }
+  td > .flex {
+    justify-content: flex-end;
+  }
+}
+/* Wider screens: the buttons of a row stay at the right edge while the figures scroll under them */
+.data-table[data-pinned] tr > :last-child {
+  position: sticky;
+  right: 0;
+  background: var(--color-surface);
+  box-shadow: -8px 0 8px -8px rgb(0 0 0 / 0.2);
+}

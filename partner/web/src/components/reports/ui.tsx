@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button, cx } from '@rizqim/ui';
 import { useI18n } from '../I18nProvider';
@@ -22,16 +22,58 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={cx('inline-flex min-h-6 items-center rounded-full px-2.5 text-caption font-bold whitespace-nowrap', TONE[tone])}>{children}</span>;
 }
 
-// A table that scrolls sideways on a narrow screen instead of squeezing its columns
+// A table that never hides a column in silence. It fits: a plain table. It does not, on a phone: every row is a card whose
+// figures carry their column's name (globals.css, [data-stacked]). It does not, on a wider screen: it scrolls sideways and
+// the last column, when it holds buttons, stays in view.
 export function DataTable({ caption, children }: { caption: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const frame = box.current;
+    if (!frame || typeof ResizeObserver === 'undefined') return;
+    let width = -1;
+    const fit = () => {
+      width = frame.clientWidth;
+      frame.removeAttribute('data-stacked');
+      frame.removeAttribute('data-pinned');
+      if (width === 0 || frame.scrollWidth <= width + 1) return;
+      if (window.innerWidth < STACK_BELOW) {
+        nameCells(frame);
+        frame.setAttribute('data-stacked', '');
+      } else if (frame.querySelector('tbody td:last-child :is(button, a)')) frame.setAttribute('data-pinned', '');
+    };
+    fit();
+    const resized = new ResizeObserver(() => frame.clientWidth !== width && fit());
+    resized.observe(frame);
+    const changed = new MutationObserver(fit);
+    changed.observe(frame, { childList: true, characterData: true, subtree: true });
+    return () => {
+      resized.disconnect();
+      changed.disconnect();
+    };
+  }, []);
   return (
-    <div className="overflow-x-auto">
+    <div ref={box} className="data-table overflow-x-auto">
       <table className="w-full min-w-max border-collapse text-left text-body">
         <caption className="sr-only">{caption}</caption>
         {children}
       </table>
     </div>
   );
+}
+
+// Tailwind's `md`
+const STACK_BELOW = 768;
+
+// Each cell learns its column's name; a cell over several columns and a column without a visible name stay without one
+function nameCells(frame: HTMLElement) {
+  const names = [...frame.querySelectorAll<HTMLTableCellElement>('thead tr:last-child > *')].map((head) => (head.querySelector('.sr-only') ? '' : (head.textContent ?? '').trim()));
+  for (const row of frame.querySelectorAll<HTMLTableRowElement>('tbody > tr, tfoot > tr')) {
+    let column = 0;
+    for (const cell of row.cells) {
+      cell.setAttribute('data-label', cell.colSpan > 1 ? '' : (names[column] ?? ''));
+      column += cell.colSpan;
+    }
+  }
 }
 
 export function Th({ children, numeric }: { children?: ReactNode; numeric?: boolean }) {
@@ -55,7 +97,7 @@ export function Pager({ page, lastPage, total, busy, onPage }: { page: number; l
       <p className="text-footnote text-fg-muted">
         {t('fin_pageOf', { page, pages: Math.max(lastPage, 1) })} · {t('fin_total', { n: total })}
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button variant="secondary" icon={ChevronLeft} disabled={page <= 1 || busy} onClick={() => onPage(page - 1)}>
           {t('fin_prev')}
         </Button>
