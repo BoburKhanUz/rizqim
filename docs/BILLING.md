@@ -119,7 +119,7 @@ price_lock = migratsiyadan keyingi birinchi oy eski narxdan qimmat bo'lmasin (fa
 
 - Egasi qarori, 22.11.2026: olib ketish (`pickup`) komissiyasi 5% dan 10% ga, RIZQIM kuryeri (`rizqim_courier`) komissiyasi 15% dan 10% ga o'zgartirildi; o'z yetkazishi 10%, zal 0%, agregator 0% o'zgarmadi. Standart `config/billing.php` da; ochiq buyurtmalar snapshot'ini saqlaydi, do'kon stavkasi (`commission_overrides`) o'zgarmaydi, migratsiya kerak emas.
 - Egasi qarori, 30.12.2026: bozor bilan solishtirilgach (yiriklar 20–30%, [tahlil](research/reports/Agregatorlar%20komissiyasi.md)) 10% o'zgarmay qoldi.
-- Egasi qarori, 22.11.2026 (yetkazish haqi, hozircha kod yo'q): RIZQIM kuryeri yetkazganda mijoz alohida yetkazish haqini to'laydi; u RIZQIM'ga tushadi (keyin kuryerga beriladi) va **aralash usulda** narxlanadi: asosiy narx + har kilometr uchun qo'shimcha + gavjum vaqtlarda kichik ustama. Bu kuryer ilovasi bilan birga quriladi (ROADMAP, 7-bosqich). Do'konning o'z kuryeri yetkazsa, do'konning o'z yetkazish narxi hozirgidek qoladi.
+- Egasi qarori, 22.11.2026 (yetkazish haqi; kodi pastda, "RIZQIM kuryeri: yetkazish haqi va qaytarish", kalit o'chiq): RIZQIM kuryeri yetkazganda mijoz alohida yetkazish haqini to'laydi; u RIZQIM'ga tushadi (keyin kuryerga beriladi) va **aralash usulda** narxlanadi: asosiy narx + har kilometr uchun qo'shimcha + gavjum vaqtlarda kichik ustama. Bu kuryer ilovasi bilan birga quriladi (ROADMAP, 7-bosqich). Do'konning o'z kuryeri yetkazsa, do'konning o'z yetkazish narxi hozirgidek qoladi.
 
 **Komissiya asosi** (egasi qarori, 30.12.2026): komissiya faqat **taomdan** olinadi, yetkazish haqidan **hech qachon** —
 do'kon kuryeri yetkazsa ham, RIZQIM kuryeri yetkazsa ham.
