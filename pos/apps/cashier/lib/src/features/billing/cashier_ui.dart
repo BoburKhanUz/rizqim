@@ -394,13 +394,20 @@ void showPosMessage(BuildContext context, String text) =>
 
 /// A message after a payment: the change to hand over in big figures (the payment page with it is closed by then) and
 /// [text] under it. It stays 10 s and can be closed; with no change it is a plain message.
+///
+/// The receipt that could not be printed was told a moment ago ([showPrinterProblem]); this message takes its place, so
+/// it says that too.
 void showChangeMessage(BuildContext context, PosMoney change, String text) {
-  if (!change.isPositive) {
-    showPosMessage(context, text);
-    return;
-  }
   final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
+  final String? problem = identical(_printerProblem?.on, messenger)
+      ? _printerProblem?.text
+      : null;
+  _printerProblem = null;
+  if (!change.isPositive) {
+    showPosMessage(context, problem == null ? text : '$text\n$problem');
+    return;
+  }
   messenger.hideCurrentSnackBar();
   final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> shown =
       messenger.showSnackBar(
@@ -423,6 +430,7 @@ void showChangeMessage(BuildContext context, PosMoney change, String text) {
                 ),
               ),
               Text(text),
+              if (problem != null) Text(problem),
             ],
           ),
         ),
@@ -434,6 +442,29 @@ void showChangeMessage(BuildContext context, PosMoney change, String text) {
     }),
   );
 }
+
+/// "The printer is not set", "did not print": a message like any other, which a message after the payment repeats.
+void showPrinterProblem(BuildContext context, String text) {
+  final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  messenger.hideCurrentSnackBar();
+  final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> shown =
+      messenger.showSnackBar(SnackBar(content: Text(text)));
+  _printerProblem = (on: messenger, text: text, bar: shown);
+  unawaited(
+    shown.closed.then((_) {
+      if (identical(_printerProblem?.bar, shown)) _printerProblem = null;
+    }),
+  );
+}
+
+/// The printer's message that is on the screen now.
+({
+  ScaffoldMessengerState on,
+  String text,
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason> bar,
+})?
+_printerProblem;
 
 /// The change that is on the screen now.
 ({

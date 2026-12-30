@@ -62,7 +62,7 @@ class ReceiptPrinter {
       // P6-12 phone mode: the printer is optional (the receipt and the number are on the screen)
       if (scope.session.phoneMode) return null;
       if (context.mounted) {
-        showPosMessage(
+        showPrinterProblem(
           context,
           "Chek printeri sozlanmagan: boshqaruv panelida Printerlar bo'limidan qo'shing.",
         );
@@ -79,7 +79,7 @@ class ReceiptPrinter {
           .watch(scope.printing.printers.queue, job);
       return job;
     } on Object catch (e) {
-      if (context.mounted) showPosMessage(context, 'Chop etilmadi: $e');
+      if (context.mounted) showPrinterProblem(context, 'Chop etilmadi: $e');
       return null;
     }
   }

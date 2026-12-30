@@ -363,4 +363,30 @@ void main() {
     await tapText(tester, '2-schyot');
     expect(key('paid-change'), findsNothing);
   });
+
+  testWidgets('no printer: said under the change, split or whole', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = await till();
+    busyHall(p);
+    p.state.printers.clear();
+    await pumpHome(tester, p.h);
+    Finder inMessage(String text) => find.descendant(
+      of: find.byType(SnackBar),
+      matching: find.textContaining(text),
+    );
+    await firstOfTwoPaid(tester, p);
+    expect(inMessage('Chek printeri sozlanmagan'), findsOneWidget);
+    // Gone with its message: not told again with another payment's
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await toPayment(tester, p.state.orders.keys.first);
+    await enter(tester, 'tender-given', '5000000');
+    await tapKey(tester, 'payment-submit');
+    expect(key('paid-change'), findsOneWidget);
+    expect(inMessage('Buyurtma yopildi'), findsOneWidget);
+    expect(inMessage('Chek printeri sozlanmagan'), findsOneWidget);
+  });
 }
