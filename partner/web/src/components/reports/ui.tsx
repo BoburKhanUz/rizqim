@@ -22,9 +22,9 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={cx('inline-flex min-h-6 items-center rounded-full px-2.5 text-caption font-bold whitespace-nowrap', TONE[tone])}>{children}</span>;
 }
 
-// A table that never hides a column in silence. It fits: a plain table. It does not, on a phone: every row is a card whose
-// figures carry their column's name (globals.css, [data-stacked]). It does not, on a wider screen: it scrolls sideways and
-// the last column, when it holds buttons, stays in view.
+// A table that never hides a column in silence. When it is wider than its place its cells first wrap their words. On a phone
+// that is enough for three columns; with more, every row is a card whose figures carry their column's name (globals.css).
+// On a wider screen what still does not fit scrolls sideways, and a last column of buttons stays in view.
 export function DataTable({ caption, children }: { caption: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -34,9 +34,16 @@ export function DataTable({ caption, children }: { caption: string; children: Re
     const fit = () => {
       width = frame.clientWidth;
       frame.removeAttribute('data-stacked');
+      frame.removeAttribute('data-wrapped');
       frame.removeAttribute('data-pinned');
       if (width === 0 || frame.scrollWidth <= width + 1) return;
-      if (window.innerWidth < STACK_BELOW) {
+      const phone = window.innerWidth < STACK_BELOW;
+      if (!phone || frame.querySelectorAll('thead tr:last-child > *').length <= 3) {
+        frame.setAttribute('data-wrapped', '');
+        if (frame.scrollWidth <= width + 1) return;
+      }
+      if (phone) {
+        frame.removeAttribute('data-wrapped');
         nameCells(frame);
         frame.setAttribute('data-stacked', '');
       } else if (frame.querySelector('tbody td:last-child :is(button, a)')) frame.setAttribute('data-pinned', '');

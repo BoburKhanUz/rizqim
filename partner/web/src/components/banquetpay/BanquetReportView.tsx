@@ -148,7 +148,7 @@ export function BanquetReportView() {
                     {formatDate(row.event_date, language)}
                   </Td>
                   <Td>
-                    <span className="flex flex-col gap-1">
+                    <span className="flex flex-col items-start gap-1">
                       <span className="font-bold">{row.title ?? row.event_type}</span>
                       <Pill tone={TONES[row.status]}>{row.status_label}</Pill>
                     </span>

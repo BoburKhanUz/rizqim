@@ -80,6 +80,12 @@
   td > .flex {
     justify-content: flex-end;
   }
+  td > span.flex-col {
+    align-items: flex-end;
+  }
+}
+.data-table[data-wrapped] table {
+  min-width: 0;
 }
 /* Wider screens: the buttons of a row stay at the right edge while the figures scroll under them */
 .data-table[data-pinned] tr > :last-child {
