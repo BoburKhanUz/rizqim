@@ -158,7 +158,8 @@ ikkinchi yil oxirida taxminan 1 TB ga yetadi, shuning uchun eski buyurtmalarni a
 | Yangi sayt (rizqim.uz) va ochiq narxlar | Bajarildi (PR #104, 30.12.2026): haqiqiy ekranlar, barcha ovqatlanish turlari, ilovalar va POS narxlari. Aloqa telefoni va Telegram egasidan kutilyapti |
 | Komissiya faqat taomdan | Bajarildi (PR #104, 30.12.2026): 10% yetkazish haqidan olinmaydi, eski buyurtmalar o'zgarmaydi. [BILLING.md](BILLING.md) |
 | Ofitsiant telefoni kassa hisoblanmaydi | Bajarildi (PR #104, 30.12.2026): telefon smena yoki to'lov ishini qilmaguncha qo'shimcha kassa puli olinmaydi |
-| Yetkazish: do'kon o'zi, RIZQIM kuryeri, tashqi xizmatlar | Reja tayyor ([PHASE8_COURIERS_PLAN.md](PHASE8_COURIERS_PLAN.md)), 1-bosqich qurilmoqda |
+| Yetkazish, 1-bosqich: do'kon o'zi yetkazadi, kilometr narxi, qaytarish turlari | Bajarildi (PR #105, 30.12.2026), `self_delivery` va `delivery_by_distance` bayroqlari ortida, o'chiq: kuryersiz do'konda "Yo'lga chiqdi" ni bosgan xodim yetkazadi, naqd puli smena hisobotida ko'rinadi; yetkazish narxi masofaga qarab; RIZQIM taom yoki yetkazish pulini alohida qaytaradi. Yoqish: [OPERATIONS.md](OPERATIONS.md), 55. Qolgani: bitta do'konda sinov |
+| Yetkazish, 2 va 3-bosqich: RIZQIM kuryerlari, tashqi xizmatlar | Reja tayyor ([PHASE8_COURIERS_PLAN.md](PHASE8_COURIERS_PLAN.md)), 1-bosqich sinovidan keyin |
 | L | Navbatda |
 
 ## P rejasi (egasi bilan kelishildi, 21.11.2026)

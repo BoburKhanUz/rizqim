@@ -4232,3 +4232,19 @@ Har birida `store_id` va `receipt` (chek uuid). `docker compose logs backend que
 Ogohlantirish (`warning`) `A fiscal receipt was registered with the content it had before it was put right` — kutilgan
 holat: chek eski mazmuni bilan ro'yxatdan o'tgan ekan, qator shunga moslandi.
 
+
+## 55. Do'kon o'zi yetkazadi va kilometr narxi (yetkazish, 1-bosqich)
+
+Ikkalasi ham har do'konga alohida yoqiladi: boshqaruv markazi → Tizim → Tizim sozlamalari → **Funksiyalar**. Yangi versiyada o'chiq;
+o'chiq do'konda hech narsa o'zgarmaydi. Avval bitta do'konda bir necha kun sinang.
+
+| Bayroq | Yoqilganda | O'chirilsa |
+|---|---|---|
+| `self_delivery` («Do'kon o'zi yetkazadi») | Kuryer biriktirilmagan tayyor buyurtmada **Yo'lga chiqdi** ishlaydi: kim bossa, o'sha yetkazadi. Tayyor buyurtma 5 daqiqa turib qolsa, menejer va egaga bitta xabar boradi. Sozlamalarda **Kim yetkazadi** chiqadi | Yo'ldagi buyurtma oxirigacha shunday yetkaziladi, naqd puli smena hisobotidan yo'qolmaydi. Yangi buyurtmada yana kuryer kerak |
+| `delivery_by_distance` («Km bo'yicha yetkazish narxi») | Panelda **Yetkazish narxi** sahifasida «Km bo'yicha» tanlovi chiqadi; ega raqamlarni yozib saqlagach ishlaydi | Narx yana zonalardan yoki bitta narxdan olinadi. Berilgan buyurtmalarning narxi o'zgarmaydi. Do'konlar ro'yxati 2 daqiqagacha eski holatda turishi mumkin |
+
+Xodim olib kelgan naqd pul kassa hisobiga **kirmaydi**: X va Z hisobotda alohida qatorda turadi («Yetkazishdan naqd»), kassir uni
+xodimdan o'zi qabul qiladi. Qoidasi: xodimning shu filialda bugun ochgan o'z smenasi bo'lsa, o'sha smenaga; bo'lmasa, birinchi
+yopilgan smenaga. Smena ochilishidan 3 kundan oldinroq yetkazilgan pul hisobotga kirmaydi.
+
+Joylashda qo'shimcha ish yo'q: migratsiyalar qisqa, eski kod bilan ham ishlaydi.
