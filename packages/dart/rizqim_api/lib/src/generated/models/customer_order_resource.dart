@@ -5,7 +5,8 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'cancel_reason.dart';
-import 'items98.dart';
+import 'fleet8.dart';
+import 'items101.dart';
 import 'order_status.dart';
 import 'order_type.dart';
 import 'packaging_lines42.dart';
@@ -20,7 +21,7 @@ part 'customer_order_resource.g.dart';
 @JsonSerializable()
 class CustomerOrderResource {
   const CustomerOrderResource({
-    required this.currency,
+    required this.subtotal,
     required this.uuid,
     required this.shortCode,
     required this.storeId,
@@ -33,8 +34,8 @@ class CustomerOrderResource {
     required this.paymentMethod,
     required this.orderType,
     required this.type,
+    required this.currency,
     required this.id,
-    required this.subtotal,
     required this.discount,
     required this.deliveryPrice,
     required this.packagingAmount,
@@ -45,8 +46,8 @@ class CustomerOrderResource {
     required this.cancelNote,
     required this.address,
     required this.shippingAddress,
+    required this.queueNumber,
     required this.deliveryCode,
-    required this.pickupStatus,
     required this.pickupAt,
     required this.paymentExpiresAt,
     required this.canCancel,
@@ -59,7 +60,8 @@ class CustomerOrderResource {
     required this.refundAmount,
     required this.refundDue,
     required this.refundReturned,
-    required this.queueNumber,
+    required this.pickupStatus,
+    this.fleet,
   });
 
   factory CustomerOrderResource.fromJson(Map<String, Object?> json) =>
@@ -134,7 +136,7 @@ class CustomerOrderResource {
   final String? createdAt;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
-  final List<Items98> items;
+  final List<Items101> items;
 
   /// The seller when the order was placed (App\Domain\Receipts\SellerDetails)
   final Seller? seller;
@@ -164,6 +166,9 @@ class CustomerOrderResource {
   /// and the store hands over by code.
   @JsonKey(name: 'delivery_code')
   final String? deliveryCode;
+
+  /// Until the food leaves the store, who is to bring an order of RIZQIM's couriers; no such key in any other order
+  final Fleet8? fleet;
 
   Map<String, Object?> toJson() => _$CustomerOrderResourceToJson(this);
 }

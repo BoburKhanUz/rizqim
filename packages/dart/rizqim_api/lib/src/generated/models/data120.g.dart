@@ -7,13 +7,15 @@ part of 'data120.dart';
 // **************************************************************************
 
 Data120 _$Data120FromJson(Map<String, dynamic> json) => Data120(
-  rates: (json['rates'] as List<dynamic>)
-      .map((e) => Rates.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  channels: json['channels'] as List<dynamic>,
+  staff: (json['staff'] as num).toInt(),
+  devices: (json['devices'] as num).toInt(),
+  zones: (json['zones'] as num).toInt(),
+  openOrders: (json['open_orders'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data120ToJson(Data120 instance) => <String, dynamic>{
-  'rates': instance.rates,
-  'channels': instance.channels,
+  'staff': instance.staff,
+  'devices': instance.devices,
+  'zones': instance.zones,
+  'open_orders': instance.openOrders,
 };

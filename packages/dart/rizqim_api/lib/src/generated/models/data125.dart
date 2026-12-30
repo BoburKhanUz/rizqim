@@ -4,38 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'parts.dart';
-import 'combo_fiscal_mode.dart';
-import 'fiscal.dart';
+import 'branch_status.dart';
+import 'pause5.dart';
 
 part 'data125.g.dart';
 
 @JsonSerializable()
 class Data125 {
   const Data125({
-    required this.name,
-    required this.quantity,
-    required this.basePrice,
-    required this.delta,
-    required this.price,
-    required this.parts,
-    required this.fiscalMode,
-    required this.fiscal,
+    required this.branchId,
+    required this.status,
+    required this.isOpenNow,
+    required this.pause,
+    required this.serverTime,
   });
 
   factory Data125.fromJson(Map<String, Object?> json) =>
       _$Data125FromJson(json);
 
-  final String name;
-  final int quantity;
-  @JsonKey(name: 'base_price')
-  final String basePrice;
-  final String delta;
-  final String price;
-  final List<Parts> parts;
-  @JsonKey(name: 'fiscal_mode')
-  final ComboFiscalMode fiscalMode;
-  final Fiscal fiscal;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final BranchStatus status;
+  @JsonKey(name: 'is_open_now')
+  final bool isOpenNow;
+  final Pause5? pause;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data125ToJson(this);
 }

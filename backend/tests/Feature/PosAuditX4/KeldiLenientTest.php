@@ -235,18 +235,18 @@ class KeldiLenientTest extends TestCase
         return $this->till('GET', "/pos/orders/{$orderUuid}")->assertOk()->json('data');
     }
 
-    public function test_keldi_opens_the_order_when_the_kazan_is_short_and_the_line_is_flagged_with_nothing_taken(): void
+    public function test_keldi_opens_the_order_when_the_kazan_is_closed_and_the_line_is_flagged_with_nothing_taken(): void
     {
         $booking = $this->bookingWithPreOrder();
-        // 1 kg left in the qozon, 2 kg pre-ordered
-        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        // The qozon ended ("Tugadi") before the guests came; an open one would be sold on past its count
+        $this->kazan->forceFill(['closed_at' => now()])->save();
 
         $order = $this->arrive($booking);
         $lines = collect($order['items'])->keyBy('product_variant_id');
         $plov = $lines[$this->plov->id];
         $this->assertSame('hold', $plov['fire_mode']);
         $this->assertNull($plov['sent_at']);
-        $this->assertStringContainsString('qozonda yetarli emas', (string) $plov['unavailable_reason']);
+        $this->assertStringContainsString('tugadi', (string) $plov['unavailable_reason']);
         // The line keeps its menu price, but counts 0 in the order's totals until a send claims it
         $this->assertSame('240000.00', $plov['total_price']);
         // The dish that could be taken is an ordinary held line
@@ -254,20 +254,20 @@ class KeldiLenientTest extends TestCase
         $this->assertSame('997', (string) $this->shashlik->refresh()->stock);
 
         // Nothing taken for the flagged line: the qozon and the stock are as they were
-        $this->assertSame('1.000', $this->kazan->refresh()->quantity_left);
+        $this->assertSame('10.000', $this->kazan->refresh()->quantity_left);
         $this->assertSame('1000', (string) $this->plov->refresh()->stock);
         $item = OrderItem::findOrFail($plov['id']);
         $this->assertNull($item->batch_id);
         $this->assertNull($item->stock_taken);
 
-        // Sending it checks again: still short, refused, nothing taken, the line stays held and flagged
+        // Sending it checks again: still no open qozon, refused, nothing taken, the line stays held and flagged
         $this->till('POST', "/pos/orders/{$order['uuid']}/send", ['version' => $order['version'], 'item_ids' => [$plov['id']]])
             ->assertStatus(422)->assertJsonPath('data.reason', 'item_unavailable');
-        $this->assertSame('1.000', $this->kazan->refresh()->quantity_left);
+        $this->assertSame('10.000', $this->kazan->refresh()->quantity_left);
         $this->assertNull(OrderItem::findOrFail($plov['id'])->sent_at);
 
         // The cook opens a new qozon: the send takes the portion and clears the flag
-        $this->kazan->forceFill(['quantity_left' => '10'])->save();
+        $this->kazan->forceFill(['closed_at' => null])->save();
         $order = $this->till('POST', "/pos/orders/{$order['uuid']}/send", ['version' => $order['version'], 'item_ids' => [$plov['id']]])->assertOk()->json('data');
         $plov = collect($order['items'])->firstWhere('id', $plov['id']);
         $this->assertNull($plov['unavailable_reason']);
@@ -318,7 +318,7 @@ class KeldiLenientTest extends TestCase
     public function test_a_flagged_line_is_not_in_the_totals_and_billing_voids_it(): void
     {
         $booking = $this->bookingWithPreOrder();
-        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $this->kazan->forceFill(['closed_at' => now()])->save();
         $order = $this->arrive($booking);
         $plov = collect($order['items'])->firstWhere('product_variant_id', $this->plov->id);
         $this->assertNotNull($plov['unavailable_reason']);
@@ -344,7 +344,7 @@ class KeldiLenientTest extends TestCase
         $this->assertStringContainsString('Mavjud emas', (string) $item->void_reason);
         $this->assertFalse((bool) $item->void_restock);
         // Nothing moved: it had taken nothing
-        $this->assertSame('1.000', $this->kazan->refresh()->quantity_left);
+        $this->assertSame('10.000', $this->kazan->refresh()->quantity_left);
         $this->assertSame('1000', (string) $this->plov->refresh()->stock);
         $this->assertDatabaseHas('audit_logs', ['action' => 'pos.item_auto_voided', 'model_id' => $item->order_id, 'user_id' => null]);
 
@@ -362,7 +362,7 @@ class KeldiLenientTest extends TestCase
     public function test_a_flagged_line_is_left_out_of_a_split_and_of_a_bill_with_a_discount(): void
     {
         $booking = $this->bookingWithPreOrder();
-        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $this->kazan->forceFill(['closed_at' => now()])->save();
         $order = $this->arrive($booking);
         $plov = collect($order['items'])->firstWhere('product_variant_id', $this->plov->id);
 
@@ -384,7 +384,7 @@ class KeldiLenientTest extends TestCase
     public function test_a_split_by_items_that_names_the_flagged_line_is_taken_without_it(): void
     {
         $booking = $this->bookingWithPreOrder();
-        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $this->kazan->forceFill(['closed_at' => now()])->save();
         $order = $this->arrive($booking);
         $lines = collect($order['items']);
         $plov = $lines->firstWhere('product_variant_id', $this->plov->id);
@@ -418,12 +418,12 @@ class KeldiLenientTest extends TestCase
     public function test_a_flagged_line_that_is_sent_after_all_comes_back_into_the_totals(): void
     {
         $booking = $this->bookingWithPreOrder();
-        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $this->kazan->forceFill(['closed_at' => now()])->save();
         $order = $this->arrive($booking);
         $plov = collect($order['items'])->firstWhere('product_variant_id', $this->plov->id);
         $this->assertSame('388000.00', $order['total_price']);
 
-        $this->kazan->forceFill(['quantity_left' => '10'])->save();
+        $this->kazan->forceFill(['closed_at' => null])->save();
         $order = $this->till('POST', "/pos/orders/{$order['uuid']}/send", ['version' => $order['version'], 'item_ids' => [$plov['id']]])->assertOk()->json('data');
         // 80 000 + 240 000 = 320 000; service 32 000; room 300 000
         $this->assertSame('320000.00', $order['subtotal']);
@@ -440,7 +440,7 @@ class KeldiLenientTest extends TestCase
     public function test_a_flagged_line_the_kitchen_bumps_ready_is_back_in_the_charges(): void
     {
         $booking = $this->bookingWithPreOrder();
-        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $this->kazan->forceFill(['closed_at' => now()])->save();
         $order = $this->arrive($booking);
         $plov = collect($order['items'])->firstWhere('product_variant_id', $this->plov->id);
         $this->assertSame('388000.00', $order['total_price']);
@@ -460,7 +460,7 @@ class KeldiLenientTest extends TestCase
     public function test_billing_takes_the_charges_again_when_a_flagged_line_counts_but_the_order_row_is_stale(): void
     {
         $booking = $this->bookingWithPreOrder();
-        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $this->kazan->forceFill(['closed_at' => now()])->save();
         $order = $this->arrive($booking);
         $plov = collect($order['items'])->firstWhere('product_variant_id', $this->plov->id);
         // The line became one that counts on a path that did not take the charges again
@@ -481,7 +481,7 @@ class KeldiLenientTest extends TestCase
     {
         $booking = $this->bookingWithPreOrder();
         $deposit = (string) $this->till('POST', "/pos/bookings/{$booking}/deposits", ['amount' => '500000', 'tender' => 'cash'])->assertCreated()->json('data.payment.uuid');
-        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $this->kazan->forceFill(['closed_at' => now()])->save();
         $order = $this->arrive($booking);
         $this->assertSame('388000.00', $order['total_price']);
 
@@ -504,7 +504,7 @@ class KeldiLenientTest extends TestCase
     public function test_a_flagged_line_moved_by_a_merge_still_counts_nothing_and_billing_voids_it(): void
     {
         $booking = $this->bookingWithPreOrder();
-        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $this->kazan->forceFill(['closed_at' => now()])->save();
         $source = $this->arrive($booking);
         $plov = collect($source['items'])->firstWhere('product_variant_id', $this->plov->id);
 

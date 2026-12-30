@@ -15,7 +15,7 @@ const RULES = {
   tapchan_min_advance_minutes: 0,
   max_advance_days: 30,
   deposit_mode: 'per_guest',
-  deposit_mode_label: "Har bir mehmon uchun bo'nak",
+  deposit_mode_label: "Har bir mehmon uchun zaklad",
   deposit_amount: '50000.00',
   deposit_from_guests: 6,
   deposit_required_to_confirm: true,

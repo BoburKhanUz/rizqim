@@ -68,7 +68,7 @@ class ServiceChargeRulesTest extends TestCase
     public function test_the_cover_per_guest_and_the_notice_on_the_bill(): void
     {
         $this->rules(['cover_amount' => '5000'])->assertOk()
-            ->assertJsonPath('data.rows.0.notice_preview', "Xizmat haqi 10%. Kuver: 5 000 so'm har bir mehmon uchun.");
+            ->assertJsonPath('data.rows.0.notice_preview', "Xizmat haqi 10%. Joy puli: 5 000 so'm har bir mehmon uchun.");
 
         $charges = $this->charges(['guests_count' => 3]);
         $this->assertSame(['15000.00', 'cover', '10000.00', 'base', '125000.00'], [$charges['place_fee_amount'], $charges['place_fee_kind'], $charges['service_charge_amount'], $charges['service_charge_rule'], $charges['total']]);
@@ -79,10 +79,10 @@ class ServiceChargeRulesTest extends TestCase
         app(PosChargesCalculator::class)->recalculate($order);
         $this->bill($order->refresh())->assertCreated()
             ->assertJsonPath('data.bills.0.place_fee_amount', '10000.00')
-            ->assertJsonPath('data.bills.0.service_charge_notice', "Xizmat haqi 10%. Kuver: 5 000 so'm har bir mehmon uchun.");
+            ->assertJsonPath('data.bills.0.service_charge_notice', "Xizmat haqi 10%. Joy puli: 5 000 so'm har bir mehmon uchun.");
 
-        $this->rules(['cover_amount' => '5000', 'notice' => "Xizmat haqi 10% va kuver hisobga qo'shiladi."])->assertOk()->assertJsonPath('data.rows.0.notice', "Xizmat haqi 10% va kuver hisobga qo'shiladi.");
-        $this->assertSame("Xizmat haqi 10% va kuver hisobga qo'shiladi.", $this->charges(['guests_count' => 1])['service_charge_notice']);
+        $this->rules(['cover_amount' => '5000', 'notice' => "Xizmat haqi 10% va joy puli hisobga qo'shiladi."])->assertOk()->assertJsonPath('data.rows.0.notice', "Xizmat haqi 10% va joy puli hisobga qo'shiladi.");
+        $this->assertSame("Xizmat haqi 10% va joy puli hisobga qo'shiladi.", $this->charges(['guests_count' => 1])['service_charge_notice']);
 
         // Takeaway: no cover
         $this->assertSame(['0.00', 'place_fee'], array_values(array_intersect_key($this->charges(['channel' => 'pos_takeaway', 'order_type' => 'pickup', 'guests_count' => 3]), array_flip(['place_fee_amount', 'place_fee_kind']))));

@@ -9,7 +9,7 @@ Hammasi bir kunda qilinmaydi. Bitta telefonga taxminan ikki kun ketadi (bitta tu
 
 - **Telefonlar**: Xiaomi (Redmi, POCO), Samsung, Tecno yoki Infinix, va bitta **Android 12 yoki eskisi**. Har telefonga shu hujjatning alohida nusxasi.
 - **Ikkinchi telefon**: u ham ilovaga kirgan (boshqa xodim), «to'xtatish» sinovlari uchun. Uchinchi telefondan mijoz bo'lib buyurtma beriladi.
-- **Sinov do'koni** va uning ikki xodimi (menejer). Haqiqiy do'konda sinalmaydi.
+- **Sinov restorani** va uning ikki xodimi (menejer). Haqiqiy do'konda sinalmaydi.
 - **Sinov ilovasi**: nomida `field-test` bor APK. Uni [MOBILE_RELEASE.md](MOBILE_RELEASE.md) 5-bo'lim bo'yicha dasturchi yoki egasi yig'adi.
 - **Serverdagi yordamchi**: sizning xabaringiz bilan sinov signallarini yuboradi (6-bo'lim). U yuboradigan signal buyurtma emas.
 

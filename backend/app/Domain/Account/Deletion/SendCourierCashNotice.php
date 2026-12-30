@@ -58,6 +58,6 @@ class SendCourierCashNotice implements ShouldQueue
         $day = AccountDeletion::lastDayOfDebt($request, [$cash])?->timezone('Asia/Tashkent')->format('d.m.Y');
         $until = $day !== null ? "Hisob {$day} dan keyin o'chirilishi mumkin. Shu kungacha hisobni yoping." : 'Hisobni tezroq yoping.';
 
-        return "{$asked}\n\n{$until} Keyin ham summa va ism do'kon yozuvlarida qoladi.";
+        return "{$asked}\n\n{$until} Keyin ham summa va ism restoran yozuvlarida qoladi.";
     }
 }

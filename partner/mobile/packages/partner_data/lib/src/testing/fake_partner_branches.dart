@@ -410,7 +410,7 @@ extension FakePartnerBranches on FakePartnerServer {
     if (_subjectName(type, id, me.storeId) == null) {
       return _invalid(
         'id',
-        "Bu do'konda bunday mahsulot, variant yoki modifikator yo'q.",
+        "Bu restoranda bunday mahsulot, tur yoki qo'shimcha yo'q.",
       );
     }
     final DateTime? until = timeOf(body['until']);

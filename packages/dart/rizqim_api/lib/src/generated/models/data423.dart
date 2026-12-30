@@ -4,25 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'accounts3.dart';
+import 'channel6.dart';
+import 'branch19.dart';
+import 'category.dart';
+import 'products.dart';
+import 'availability.dart';
 
 part 'data423.g.dart';
 
 @JsonSerializable()
 class Data423 {
   const Data423({
-    required this.totalDebt,
-    required this.count,
-    required this.accounts,
+    required this.channel,
+    required this.menuVersion,
+    required this.branch,
+    required this.categories,
+    required this.products,
+    required this.availability,
   });
 
   factory Data423.fromJson(Map<String, Object?> json) =>
       _$Data423FromJson(json);
 
-  @JsonKey(name: 'total_debt')
-  final String totalDebt;
-  final int count;
-  final List<Accounts3> accounts;
+  final Channel6 channel;
+  @JsonKey(name: 'menu_version')
+  final String menuVersion;
+  final Branch19 branch;
+  final List<Category> categories;
+  final List<Products> products;
+  final Availability availability;
 
   Map<String, Object?> toJson() => _$Data423ToJson(this);
 }

@@ -47,7 +47,7 @@ class StoreRatingController extends Controller
         $user = $request->user();
         // Owner, manager, cashier, courier, ... of any store (a competitor too): their account rates nothing
         if ($user->store_id !== null || in_array($user->role, UserRole::storeRoles(), true) || $user->isPlatformAccount()) {
-            return $this->error("Do'kon xodimlari baho qoldira olmaydi.", [], 403);
+            return $this->error("Restoran xodimlari baho qoldira olmaydi.", [], 403);
         }
 
         $order = Order::query()
@@ -102,6 +102,6 @@ class StoreRatingController extends Controller
         return $this->success([
             'rating' => $saved->rating,
             'review_count' => (int) $saved->review_count,
-        ], 'Baholash muvaffaqiyatli saqlandi.');
+        ], 'Baholash saqlandi.');
     }
 }

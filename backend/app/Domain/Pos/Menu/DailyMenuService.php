@@ -244,7 +244,7 @@ class DailyMenuService
         }
         $valid = Product::query()->where('store_id', $branch->store_id)->whereIn('id', $productIds)->count();
         if ($valid !== count($productIds)) {
-            throw ValidationException::withMessages(['product_ids' => "Mahsulot bu do'konga tegishli emas."]);
+            throw ValidationException::withMessages(['product_ids' => "Mahsulot bu restoranga tegishli emas."]);
         }
     }
 

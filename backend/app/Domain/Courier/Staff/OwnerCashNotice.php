@@ -45,7 +45,7 @@ class OwnerCashNotice
         if (count($couriers) > self::LINES) {
             $lines[] = '- va yana ' . (count($couriers) - self::LINES) . ' kuryer';
         }
-        $this->deliver($storeId, "Kuryer ilovasi o'chirildi", "RIZQIM do'koningizda kuryer ilovasini o'chirdi. Kuryerlar bilan hisob-kitob yopilmagan:\n\n" . implode("\n", $lines)
+        $this->deliver($storeId, "Kuryer ilovasi o'chirildi", "RIZQIM restoraningizda kuryer ilovasini o'chirdi. Kuryerlar bilan hisob-kitob yopilmagan:\n\n" . implode("\n", $lines)
             . "\n\nBu summalar shu holicha saqlanadi, ilova o'chiq paytda o'zgarmaydi. Ilova qayta yoqilganda hisobni davom ettirasiz.");
     }
 }

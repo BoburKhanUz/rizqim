@@ -29,7 +29,7 @@ class PosCourierCashRepository {
     if (o == null || !o.active) return;
     throw PosOfflineUnavailable(
       o.store.hasPending
-          ? "Oflayn navbatda ${o.store.pendingCount} ta amal serverga yetmagan: kuryer puli navbat bo'shagach."
+          ? "${o.store.pendingCount} ta yozuv hali serverga yuborilmagan: kuryer pulini hammasi yuborilgach qabul qilasiz."
           : "Internet yo'q: kuryer puli faqat internet tiklangach.",
       reason: 'offline_queue_not_empty',
     );

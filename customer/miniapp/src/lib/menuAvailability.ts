@@ -111,7 +111,7 @@ export function findCartIssues(items: readonly CartItem[], products: readonly Pr
     }
     const stock = getVariantStock(variant);
     if (variant && stock !== null && quantityOfVariant(items, item.variantId) > stock) {
-      issues.push({ item, problem: 'insufficient', message: `Omborda faqat ${formatQuantity(stock, item.unit)} qolgan` });
+      issues.push({ item, problem: 'insufficient', message: `Faqat ${formatQuantity(stock, item.unit)} qolgan` });
       continue;
     }
     const stopped = item.modifiers?.find((modifier) => view.isModifierStopped(modifier.id));
@@ -121,12 +121,12 @@ export function findCartIssues(items: readonly CartItem[], products: readonly Pr
     }
     const gone = missingModifier(item, products);
     if (gone) {
-      issues.push({ item, problem: 'modifier_stopped', message: `"${gone.name}" endi taklif qilinmaydi: olib tashlang va qaytadan qo'shing` });
+      issues.push({ item, problem: 'modifier_stopped', message: `"${gone.name}" endi yo'q: olib tashlang va qaytadan qo'shing` });
       continue;
     }
     const change = lineChange(item, currentLine(item, products));
     if (change?.kind === 'measure') {
-      issues.push({ item, problem: 'measure_changed', message: "O'lchov birligi yoki miqdor qadami o'zgardi: olib tashlang va qaytadan qo'shing" });
+      issues.push({ item, problem: 'measure_changed', message: "Bu taom endi boshqa o'lchovda sotiladi: olib tashlang va qaytadan qo'shing" });
     } else if (change?.kind === 'price') {
       issues.push({ item, problem: 'price_changed', message: `Narxi o'zgardi: ${formatMoney(change.from)} → ${formatMoney(change.to)}` });
     }

@@ -100,7 +100,7 @@ describe('superadmin screens', () => {
     openApp(path);
 
     // The app renders (the owner's tabs are there) but no page answers this path
-    expect(await screen.findByText('Analitika')).toBeInTheDocument();
+    expect(await screen.findByText('Hisobot')).toBeInTheDocument();
     expect(screen.queryByText(stubs.AdminAnalytics)).not.toBeInTheDocument();
     expect(screen.queryByText(/superadmin/i)).not.toBeInTheDocument();
   });
@@ -135,9 +135,9 @@ describe('navigation bar', () => {
   });
 
   it.each([
-    ['owner', ['Analitika', 'Menyu', 'Buyurtmalar', 'Xodimlar', 'Profil']],
+    ['owner', ['Hisobot', 'Menyu', 'Buyurtmalar', 'Xodimlar', 'Profil']],
     ['manager', ['Buyurtmalar', 'Profil']],
-    ['courier', ['Yetkazmalar', 'Profil']],
+    ['courier', ['Yetkazishlar', 'Profil']],
   ] as const)('gives a %s only their own tabs', async (role, labels) => {
     signInAs(role);
     openApp('/profile');

@@ -4,20 +4,38 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'voucher2.dart';
-import 'entries14.dart';
+import 'results4.dart';
+import 'unreadable.dart';
+import 'device24.dart';
 
 part 'data515.g.dart';
 
 @JsonSerializable()
 class Data515 {
-  const Data515({required this.voucher, required this.entries});
+  const Data515({
+    required this.serverTime,
+    required this.clockSkewSeconds,
+    required this.clockWarning,
+    required this.stoppedAt,
+    required this.results,
+    required this.unreadable,
+    required this.device,
+  });
 
   factory Data515.fromJson(Map<String, Object?> json) =>
       _$Data515FromJson(json);
 
-  final Voucher2 voucher;
-  final List<Entries14> entries;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
+  @JsonKey(name: 'clock_skew_seconds')
+  final int? clockSkewSeconds;
+  @JsonKey(name: 'clock_warning')
+  final bool clockWarning;
+  @JsonKey(name: 'stopped_at')
+  final int? stoppedAt;
+  final List<Results4> results;
+  final List<Unreadable> unreadable;
+  final Device24 device;
 
   Map<String, Object?> toJson() => _$Data515ToJson(this);
 }

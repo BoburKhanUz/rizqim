@@ -4,94 +4,83 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'source.dart';
-import 'shifts2.dart';
-import 'rizqim_breakdown.dart';
-import 'transactions.dart';
-import 'unmatched.dart';
-import 'history.dart';
-import 'entered_by.dart';
+import 'user_role.dart';
+import 'courier_type.dart';
+import 'branch8.dart';
 
 part 'data173.g.dart';
 
 @JsonSerializable()
 class Data173 {
   const Data173({
+    required this.id,
     required this.uuid,
-    required this.shiftUuid,
-    required this.zNumber,
-    required this.branchId,
-    required this.businessDate,
-    required this.source,
-    required this.terminalRef,
-    required this.shared,
-    required this.finalValue,
-    required this.shifts,
-    required this.bankTotal,
-    required this.bankCount,
-    required this.rizqimTotal,
-    required this.rizqimCount,
-    required this.rizqimBreakdown,
-    required this.difference,
-    required this.threshold,
-    required this.overThreshold,
-    required this.transactions,
-    required this.unmatched,
-    required this.history,
-    required this.note,
-    required this.enteredBy,
-    required this.alertedAt,
+    required this.storeId,
+    required this.name,
+    required this.email,
+    required this.telegramId,
+    required this.telegramUsername,
+    required this.telegramPhotoUrl,
+    required this.phone,
+    required this.role,
+    required this.emailVerifiedAt,
     required this.createdAt,
     required this.updatedAt,
+    required this.deletedAt,
+    required this.address,
+    required this.phoneVerifiedAt,
+    required this.branchId,
+    required this.referredBy,
+    required this.balance,
+    required this.pinSetAt,
+    required this.staffCode,
+    required this.courierType,
+    required this.branch,
+    required this.telegramInviteToken,
   });
 
   factory Data173.fromJson(Map<String, Object?> json) =>
       _$Data173FromJson(json);
 
+  final int id;
   final String uuid;
-  @JsonKey(name: 'shift_uuid')
-  final String? shiftUuid;
-  @JsonKey(name: 'z_number')
-  final int? zNumber;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  final Source source;
-  @JsonKey(name: 'terminal_ref')
-  final String? terminalRef;
-  final bool shared;
-
-  /// The name has been replaced because it contains a keyword. Original name: `final`.
-  @JsonKey(name: 'final')
-  final bool finalValue;
-  final List<Shifts2> shifts;
-  @JsonKey(name: 'bank_total')
-  final String bankTotal;
-  @JsonKey(name: 'bank_count')
-  final int? bankCount;
-  @JsonKey(name: 'rizqim_total')
-  final String? rizqimTotal;
-  @JsonKey(name: 'rizqim_count')
-  final int? rizqimCount;
-  @JsonKey(name: 'rizqim_breakdown')
-  final RizqimBreakdown? rizqimBreakdown;
-  final String? difference;
-  final String? threshold;
-  @JsonKey(name: 'over_threshold')
-  final bool? overThreshold;
-  final List<Transactions>? transactions;
-  final Unmatched? unmatched;
-  final List<History> history;
-  final String? note;
-  @JsonKey(name: 'entered_by')
-  final EnteredBy? enteredBy;
-  @JsonKey(name: 'alerted_at')
-  final String? alertedAt;
+  @JsonKey(name: 'store_id')
+  final int? storeId;
+  final String name;
+  final String? email;
+  @JsonKey(name: 'telegram_id')
+  final String? telegramId;
+  @JsonKey(name: 'telegram_username')
+  final String? telegramUsername;
+  @JsonKey(name: 'telegram_photo_url')
+  final String? telegramPhotoUrl;
+  final String? phone;
+  final UserRole role;
+  @JsonKey(name: 'email_verified_at')
+  final String? emailVerifiedAt;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
+  @JsonKey(name: 'deleted_at')
+  final String? deletedAt;
+  final String? address;
+  @JsonKey(name: 'phone_verified_at')
+  final String? phoneVerifiedAt;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  @JsonKey(name: 'referred_by')
+  final int? referredBy;
+  final String balance;
+  @JsonKey(name: 'pin_set_at')
+  final String? pinSetAt;
+  @JsonKey(name: 'staff_code')
+  final String? staffCode;
+  @JsonKey(name: 'courier_type')
+  final CourierType courierType;
+  final Branch8? branch;
+  @JsonKey(name: 'telegram_invite_token')
+  final String? telegramInviteToken;
 
   Map<String, Object?> toJson() => _$Data173ToJson(this);
 }

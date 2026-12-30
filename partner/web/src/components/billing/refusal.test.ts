@@ -19,7 +19,7 @@ describe('the plan refusals in plain words', () => {
   });
 
   it('copes with a feature no plan has, and with one the panel has no text for', () => {
-    expect(billingRefusalText(refusal('plan_feature_missing', { feature: 'deposits' }), uz)).toBe("Bo'nak (avans) hozirgi tarifingizda yo'q.");
+    expect(billingRefusalText(refusal('plan_feature_missing', { feature: 'deposits' }), uz)).toBe("Zaklad hozirgi tarifingizda yo'q.");
     expect(billingRefusalText(refusal('plan_feature_missing', { feature: 'something_new', required_plan: 'pro' }), uz)).toBe("Bu imkoniyat hozirgi tarifingizda yo'q.");
   });
 

@@ -21,7 +21,7 @@ test('the funnel of a pickup order is posted in batches with only the allowed ke
 
   // A search on the home screen: only its length and result count may leave the page
   await page.goto('/')
-  await page.getByPlaceholder('Taom yoki oshxona qidirish').fill('evos')
+  await page.getByPlaceholder('Taom yoki restoran qidirish').fill('evos')
   await expect(page.getByRole('heading', { name: 'Evos', level: 3 })).toBeVisible()
   // Sent on a page hide before the reload below; the search event itself waits for the typing to settle (1 s), hence
   // the poll
@@ -109,7 +109,7 @@ test('staff send nothing and leave no session record', async ({ page, api }) => 
 test('a relaunch from a start link in the same tab is a new session; the raw start_param never leaves the page', async ({ page, api }) => {
   api.signInAs('customer')
   await page.goto('/')
-  await expect(page.getByPlaceholder('Taom yoki oshxona qidirish')).toBeVisible()
+  await expect(page.getByPlaceholder('Taom yoki restoran qidirish')).toBeVisible()
   await expect.poll(async () => {
     await hidePage(page)
     return sentNames(api)
@@ -124,7 +124,7 @@ test('a relaunch from a start link in the same tab is a new session; the raw sta
     sessionStorage.setItem('__telegram__initParams', JSON.stringify({ tgWebAppData: initData, tgWebAppVersion: '8.0', tgWebAppPlatform: 'web', tgWebAppStartParam: 'ref_424242' }))
   }, TELEGRAM_ID)
   await page.reload()
-  await expect(page.getByPlaceholder('Taom yoki oshxona qidirish')).toBeVisible()
+  await expect(page.getByPlaceholder('Taom yoki restoran qidirish')).toBeVisible()
   await expect.poll(async () => {
     await hidePage(page)
     return sentNames(api).filter((name) => name === 'app_open').length
@@ -142,7 +142,7 @@ test('a relaunch from a start link in the same tab is a new session; the raw sta
 
   // A plain reload of that launch stays in its session
   await page.reload()
-  await expect(page.getByPlaceholder('Taom yoki oshxona qidirish')).toBeVisible()
+  await expect(page.getByPlaceholder('Taom yoki restoran qidirish')).toBeVisible()
   await hidePage(page)
   await page.waitForTimeout(500)
   expect(sentNames(api).filter((name) => name === 'app_open')).toHaveLength(2)

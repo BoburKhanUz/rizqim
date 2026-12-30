@@ -35,6 +35,6 @@ class PlatformCredentialException extends ValidationException
     {
         $provider = ucfirst(explode('.', $field)[1] ?? '');
 
-        return "Bu RIZQIM platformasining {$provider} kaliti: do'kon o'z hisobi uchun uni kirita olmaydi (mijozlar puli platforma hisobiga tushib qoladi). {$provider} kabinetingizdagi o'z ma'lumotlaringizni kiriting.";
+        return "Bu RIZQIM platformasining {$provider} kaliti: restoran o'z hisobi uchun uni kirita olmaydi (mijozlar puli platforma hisobiga tushib qoladi). {$provider} kabinetingizdagi o'z ma'lumotlaringizni kiriting.";
     }
 }

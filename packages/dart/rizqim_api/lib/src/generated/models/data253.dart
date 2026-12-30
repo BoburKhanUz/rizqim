@@ -4,8 +4,10 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order_types2.dart';
-import 'rows5.dart';
+import 'locks.dart';
+import 'module_rows.dart';
+import 'profiles.dart';
+import 'template.dart';
 
 part 'data253.g.dart';
 
@@ -13,10 +15,15 @@ part 'data253.g.dart';
 class Data253 {
   const Data253({
     required this.branchId,
-    required this.enabled,
-    required this.locked,
-    required this.orderTypes,
-    required this.rows,
+    required this.profile,
+    required this.profileLabel,
+    required this.mode,
+    required this.firstScreen,
+    required this.modules,
+    required this.locks,
+    required this.moduleRows,
+    required this.profiles,
+    required this.template,
   });
 
   factory Data253.fromJson(Map<String, Object?> json) =>
@@ -24,11 +31,18 @@ class Data253 {
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final bool enabled;
-  final bool locked;
-  @JsonKey(name: 'order_types')
-  final List<OrderTypes2> orderTypes;
-  final List<Rows5> rows;
+  final String profile;
+  @JsonKey(name: 'profile_label')
+  final String profileLabel;
+  final String mode;
+  @JsonKey(name: 'first_screen')
+  final String firstScreen;
+  final List<String> modules;
+  final Locks locks;
+  @JsonKey(name: 'module_rows')
+  final List<ModuleRows> moduleRows;
+  final List<Profiles> profiles;
+  final Template template;
 
   Map<String, Object?> toJson() => _$Data253ToJson(this);
 }

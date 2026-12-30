@@ -4,30 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'subscription.dart';
-import 'terminals.dart';
-import 'next_invoice.dart';
+import 'receipt2.dart';
 
 part 'data349.g.dart';
 
 @JsonSerializable()
 class Data349 {
-  const Data349({
-    required this.subscription,
-    required this.commissionRate,
-    required this.terminals,
-    required this.nextInvoice,
-  });
+  const Data349({required this.replayed, required this.receipt});
 
   factory Data349.fromJson(Map<String, Object?> json) =>
       _$Data349FromJson(json);
 
-  final Subscription? subscription;
-  @JsonKey(name: 'commission_rate')
-  final num commissionRate;
-  final Terminals terminals;
-  @JsonKey(name: 'next_invoice')
-  final NextInvoice? nextInvoice;
+  final bool replayed;
+  final Receipt2 receipt;
 
   Map<String, Object?> toJson() => _$Data349ToJson(this);
 }

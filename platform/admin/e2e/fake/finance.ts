@@ -134,7 +134,7 @@ export class FakeFinance {
       if (!/^\d{1,10}(\.\d{1,2})?$/.test(String(body.amount ?? '')) || !(amount > 0)) return validation('amount', "Summa so'mda yozilishi kerak.")
       if (!KINDS[String(body.kind)]) return validation('kind', "Tur noto'g'ri.")
       const store = this.stores.find((row) => row.id === Number(body.store_id))
-      if (!store) return fail(404, 'Ovqatxona topilmadi.', { reason: 'not_found' })
+      if (!store) return fail(404, 'Restoran topilmadi.', { reason: 'not_found' })
       const adjustment: FakeAdjustment = {
         id: this.nextAdjustment++,
         storeId: store.id,

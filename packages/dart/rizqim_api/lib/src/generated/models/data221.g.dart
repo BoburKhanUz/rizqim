@@ -7,23 +7,19 @@ part of 'data221.dart';
 // **************************************************************************
 
 Data221 _$Data221FromJson(Map<String, dynamic> json) => Data221(
-  id: (json['id'] as num).toInt(),
-  amount: json['amount'] as String,
-  card: json['card'] as String,
-  status: Status5.fromJson(json['status'] as String),
-  notes: json['notes'] as String?,
-  resolutionNotes: json['resolution_notes'] as String?,
-  processedAt: json['processed_at'] as String?,
-  createdAt: json['created_at'] as String,
+  campaign: Campaign.fromJson(json['campaign'] as Map<String, dynamic>),
+  period: Period3.fromJson(json['period'] as Map<String, dynamic>),
+  collecting: json['collecting'] as bool,
+  totals: Totals.fromJson(json['totals'] as Map<String, dynamic>),
+  series: (json['series'] as List<dynamic>)
+      .map((e) => Series.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data221ToJson(Data221 instance) => <String, dynamic>{
-  'id': instance.id,
-  'amount': instance.amount,
-  'card': instance.card,
-  'status': instance.status,
-  'notes': instance.notes,
-  'resolution_notes': instance.resolutionNotes,
-  'processed_at': instance.processedAt,
-  'created_at': instance.createdAt,
+  'campaign': instance.campaign,
+  'period': instance.period,
+  'collecting': instance.collecting,
+  'totals': instance.totals,
+  'series': instance.series,
 };

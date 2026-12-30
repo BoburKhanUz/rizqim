@@ -88,6 +88,6 @@ class PosStoppedIngredient {
   String get label {
     final String? r = reason?.trim();
     if (r != null && r.isNotEmpty) return r;
-    return name.trim().isEmpty ? 'Ingredient tugadi' : '${name.trim()} tugadi';
+    return name.trim().isEmpty ? 'Masalliq tugadi' : '${name.trim()} tugadi';
   }
 }

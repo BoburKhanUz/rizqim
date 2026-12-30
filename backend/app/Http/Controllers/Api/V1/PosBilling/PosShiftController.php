@@ -51,7 +51,7 @@ class PosShiftController extends PosBillingController
 
         $device = $this->terminal($user);
         if ($device === null) {
-            return $this->error('Smena faqat kassa terminalida (xodim PIN sessiyasida) ochiladi.', ['reason' => 'terminal_required'], 422);
+            return $this->error('Smena faqat kassada, xodim PIN bilan kirganda ochiladi.', ['reason' => 'terminal_required'], 422);
         }
 
         $shift = $shifts->open($user, $device, Money::of((string) $data['opening_cash']), $data['note'] ?? null, $this->applied($request), OpeningReason::read($data['opening_reason'] ?? null));

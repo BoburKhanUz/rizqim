@@ -182,7 +182,7 @@ describe('StatementView', () => {
   it('403 store_wide_report says the statement is for the whole restaurant', async () => {
     mockFetch(routes({ 'GET /api/v1/owner/finance/statement': () => json({ success: false, message: 'x', data: { reason: 'store_wide_report' } }, 403) }));
     renderPage(<StatementView />);
-    expect(await screen.findByText(/Davr akti faqat butun ovqatxona uchun/)).toBeInTheDocument();
+    expect(await screen.findByText(/Davr akti faqat butun restoran uchun/)).toBeInTheDocument();
   });
 
   it('a custom period longer than 366 days is not sent', async () => {
@@ -288,7 +288,7 @@ describe('StatementView', () => {
     mockFetch(routes({ 'GET /api/v1/owner/finance/statement': () => refusal(403) }));
     renderPage(<StatementView />);
     expect(await screen.findByText("Bu aktni ko'rishga ruxsatingiz yo'q.")).toBeInTheDocument();
-    expect(screen.queryByText(/faqat butun ovqatxona uchun/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/faqat butun restoran uchun/)).not.toBeInTheDocument();
   });
 
   it('a 403 on a file that is not the store-wide rule is a plain refusal too', async () => {
@@ -303,7 +303,7 @@ describe('StatementView', () => {
     access.value = member({ branchScoped: true, branchId: 2 });
     const { calls } = mockFetch(routes());
     renderPage(<StatementView />);
-    expect(await screen.findByText(/Davr akti faqat butun ovqatxona uchun/)).toBeInTheDocument();
+    expect(await screen.findByText(/Davr akti faqat butun restoran uchun/)).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Davr' })).not.toBeInTheDocument();
     expect(calls).toHaveLength(0);
   });
@@ -356,7 +356,7 @@ describe('StatementView', () => {
     mockFetch(routes({ 'GET /api/v1/owner/finance/statement': () => json(ok({ ...statement, info: { ...statement.info, by_method: byMethod } })) }));
     renderPage(<StatementView />);
     const info = within(await screen.findByRole('region', { name: "Ma'lumot uchun" }));
-    expect(info.getByText(/^Naqd pul · ovqatxona · 25$/)).toBeInTheDocument();
+    expect(info.getByText(/^Naqd pul · restoran · 25$/)).toBeInTheDocument();
     expect(info.getByText(/^barter · elsewhere · 1$/)).toBeInTheDocument();
   });
 
@@ -422,7 +422,7 @@ describe('StatementPrint', () => {
     renderPage(<StatementPrint />);
     await screen.findByText('Osh markazi');
     await refocus();
-    expect(await screen.findByText(/Davr akti faqat butun ovqatxona uchun/)).toBeInTheDocument();
+    expect(await screen.findByText(/Davr akti faqat butun restoran uchun/)).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Chop etish' })).toBeDisabled();
   });
@@ -431,7 +431,7 @@ describe('StatementPrint', () => {
     access.value = member({ branchScoped: true, branchId: 2 });
     const { calls } = mockFetch(routes());
     renderPage(<StatementPrint />);
-    expect(await screen.findByText(/Davr akti faqat butun ovqatxona uchun/)).toBeInTheDocument();
+    expect(await screen.findByText(/Davr akti faqat butun restoran uchun/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Chop etish' })).not.toBeInTheDocument();
     expect(calls).toHaveLength(0);
   });

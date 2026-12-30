@@ -1,15 +1,15 @@
 # Hamkor ilovasi: telefoningiz yangi buyurtmani aytadi
 
-**Kim uchun:** do'kon egasi va menejer. **Ilova:** Rizqim Hamkor (Android). Har bo'lim alohida: keraklisini o'qing.
+**Kim uchun:** restoran egasi va menejer. **Ilova:** Rizqim Hamkor (Android). Har bo'lim alohida: keraklisini o'qing.
 
 | Nima kerak | Bo'lim |
 |---|---|
 | Telefon buyurtmada qachon chaladi | [1](#1-signal-sozlamalari) |
 | Yangi telefon oldim yoki eskisini yo'qotdim | [2](#2-yangi-telefon) |
-| Ikki do'konda ishlayman | [3](#3-ikki-dokon) |
+| Ikki restoranda ishlayman | [3](#3-ikki-restoran) |
 | SMS kimga boradi | [4](#4-javobsiz-buyurtma-uchun-sms) |
 | Dam olaman, telefon chalmasin | [5](#5-ishda-emasman) |
-| Oshxona ulgurmayapti | [6](#6-band) |
+| Oshxona ulgurmayapti | [6](#6-pauza) |
 | Taom tugadi | [7](#7-stop-list) |
 | **Telefon jim qoldi** | [8](#8-telefon-jim-qolsa) |
 
@@ -33,7 +33,7 @@ Bir kishi javob bersa, qolgan telefonlar jim bo'ladi va kim qabul qilgani ko'rin
 
 Signal oynasida: **Qabul qilish**, **Rad etish**, **Buyurtmani ko'rish**, **Ovozni o'chirish**. To'langan buyurtma o'zi qabul bo'ladi, unda
 **Ko'rdim** ni bosasiz. Hali to'lanmagan onlayn buyurtma uchun signal chalmaydi: u **Faol** ro'yxatida kulrang, "To'lov kutilmoqda" deb
-turadi va qabul qilinmaydi. Mijoz keyinroq olib ketsa, "Keyinroq olib ketadi: 17:00" va tayyorlashni qachon boshlash yoziladi. Do'kon yopilgandan keyin to'langan buyurtma uchun signal kechasi emas, do'kon ochilganda chaladi. Rad etish uchun sababni tanlab, tugmani ikki soniya **bosib turasiz**.
+turadi va qabul qilinmaydi. Mijoz keyinroq olib ketsa, "Keyinroq olib ketadi: 17:00" va tayyorlashni qachon boshlash yoziladi. Restoran yopilgandan keyin to'langan buyurtma uchun signal kechasi emas, restoran ochilganda chaladi. Rad etish uchun sababni tanlab, tugmani ikki soniya **bosib turasiz**.
 
 **Qachon chalishini tanlash:** ⚙ → **Signal sozlamalari** → **Yangi buyurtma tushganda**. Bir nechta filialingiz bo'lsa, har biriga alohida.
 
@@ -65,17 +65,17 @@ SIM karta ham yo'qolgan bo'lsa, avval operatordan raqamni tiklang: kirish faqat 
 
 ---
 
-## 3. Ikki do'kon
+## 3. Ikki restoran
 
-Bir raqam ikki do'konda ro'yxatda bo'lsa, kirishda **Qaysi do'konda ishlaysiz?** deb so'raydi.
+Bir raqam ikki restoranda ro'yxatda bo'lsa, kirishda **Qaysi restoranda ishlaysiz?** deb so'raydi.
 
-- **Signal ikkala do'kondan ham chaladi.**
-- Buyurtmalar esa faqat tanlangan do'konniki ko'rinadi. Boshqa do'kon buyurtmasini shu oynadan qabul qilib bo'lmaydi: Telegram orqali qabul
+- **Signal ikkala restorandan ham chaladi.**
+- Buyurtmalar esa faqat tanlangan restoranniki ko'rinadi. Boshqa restoran buyurtmasini shu oynadan qabul qilib bo'lmaydi: Telegram orqali qabul
   qiling yoki **Hisobni almashtirish** ni bosing. Almashtirishda chiqib, SMS kod bilan qayta kirasiz.
-- Boshqa do'koningiz signali kelmasa: ⚙ → **Signal sozlamalari** → **Boshqa do'konlarim**. U ro'yxatda yo'q bo'lsa, chiqib qayta kiring.
-- Ikkala do'konda ham tez-tez qabul qilsangiz, ikkita telefon qulayroq.
+- Boshqa restoraningiz signali kelmasa: ⚙ → **Signal sozlamalari** → **Boshqa restoranlarim**. U ro'yxatda yo'q bo'lsa, chiqib qayta kiring.
+- Ikkala restoranda ham tez-tez qabul qilsangiz, ikkita telefon qulayroq.
 
-Bitta do'konning ikki **filiali** boshqa gap: ular bitta hisobda, ro'yxat tepasida filial tanlanadi, signal hamma filialdan keladi.
+Bitta restoranning ikki **filiali** boshqa gap: ular bitta hisobda, ro'yxat tepasida filial tanlanadi, signal hamma filialdan keladi.
 
 ---
 
@@ -94,22 +94,22 @@ telefonda internet yo'q paytdagi yagona xabar, shuning uchun **o'chirmang**.
 
 ## 5. «Ishda emasman»
 
-Dam olish kuni yoki tushlikda faqat **sizning** telefoningiz jim turadi. Do'kon ishlayveradi, boshqalarning telefoni chaladi.
+Dam olish kuni yoki tushlikda faqat **sizning** telefoningiz jim turadi. Restoran ishlayveradi, boshqalarning telefoni chaladi.
 
 1. ⚙ → **Signal sozlamalari** → **Ishda emasman**.
 2. **2 soatga**, **Ertalab soat 7:00 gacha** yoki **Boshqa kunni tanlash**.
 
 Vaqti tugagach signal o'zi yoqiladi. Ertaroq: bosh ekrandagi yozuvda **Ishga qaytdim**.
 
-Ilova ruxsat bermasa, buyurtmani eshitadigan boshqa odam yo'q. Do'kon ham dam olsa, **Band** ni bosing yoki ish vaqtini o'zgartiring.
+Ilova ruxsat bermasa, buyurtmani eshitadigan boshqa odam yo'q. Restoran ham dam olsa, **Pauza** ni bosing yoki ish vaqtini o'zgartiring.
 
 ---
 
-## 6. «Band»
+## 6. «Pauza»
 
 Oshxona ulgurmayapti: filialga yangi onlayn buyurtma kelmay turadi.
 
-1. Yuqoridagi **Band** ni bosing. Filial bir nechta bo'lsa, tanlang.
+1. Yuqoridagi **Pauza** ni bosing. Filial bir nechta bo'lsa, tanlang.
 2. Vaqt: **15 daqiqa**, **30 daqiqa**, **1 soat**, **2 soat** yoki **Yopilguncha**.
 3. Vaqti tugagach filial o'zi ochiladi. Ertaroq: **Ochish** → **Hozir ochish**.
 
@@ -117,7 +117,7 @@ Oshxona ulgurmayapti: filialga yangi onlayn buyurtma kelmay turadi.
 - Kassa va zal odatdagidek ishlaydi.
 - Vaqtni qayta tanlasangiz, u **hozirdan** sanaladi.
 
-«Ishda emasman» — siz yo'qsiz. «Band» — filial olmayapti.
+«Ishda emasman» — siz yo'qsiz. «Pauza» — filial buyurtma olmayapti.
 
 ---
 

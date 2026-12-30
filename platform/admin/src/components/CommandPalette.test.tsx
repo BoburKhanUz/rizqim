@@ -47,7 +47,7 @@ describe('Ctrl+K search', () => {
     await screen.findByRole('option', { name: /^Lazzat Oshxona/ });
 
     const groups = screen.getAllByRole('group');
-    expect(groups.map((group) => group.getAttribute('aria-labelledby') && document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent)).toEqual(['Ovqatxonalar', 'Buyurtmalar', 'Foydalanuvchilar', 'Jamoa']);
+    expect(groups.map((group) => group.getAttribute('aria-labelledby') && document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent)).toEqual(['Restoranlar', 'Buyurtmalar', 'Foydalanuvchilar', 'Jamoa']);
     expect(within(groups[0]!).getAllByRole('option')).toHaveLength(2);
     // The phones come masked from the backend and are shown as they are
     expect(screen.getAllByText('+998 90 *** ** 67').length).toBeGreaterThan(0);

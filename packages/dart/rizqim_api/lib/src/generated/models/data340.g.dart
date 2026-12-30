@@ -7,33 +7,11 @@ part of 'data340.dart';
 // **************************************************************************
 
 Data340 _$Data340FromJson(Map<String, dynamic> json) => Data340(
-  uuid: json['uuid'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
-  receivedAt: json['received_at'] as String,
-  note: json['note'] as String?,
-  createdByName: json['created_by_name'] as String?,
-  cashMovementUuid: json['cash_movement_uuid'] as String?,
-  cashMovementCategory: json['cash_movement_category'] as String?,
-  voidedAt: json['voided_at'] as String?,
-  voidedByName: json['voided_by_name'] as String?,
-  voidReason: json['void_reason'] as String?,
-  lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines34.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  totalAmount: json['total_amount'] as String?,
+  already: json['already'] as bool,
+  count: Count5.fromJson(json['count'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data340ToJson(Data340 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'branch_id': instance.branchId,
-  'received_at': instance.receivedAt,
-  'note': instance.note,
-  'created_by_name': instance.createdByName,
-  'cash_movement_uuid': instance.cashMovementUuid,
-  'cash_movement_category': instance.cashMovementCategory,
-  'voided_at': instance.voidedAt,
-  'voided_by_name': instance.voidedByName,
-  'void_reason': instance.voidReason,
-  'lines': instance.lines,
-  'total_amount': instance.totalAmount,
+  'already': instance.already,
+  'count': instance.count,
 };

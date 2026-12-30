@@ -127,7 +127,7 @@ class FakeDisplayBackend {
     if (!queueCalling) {
       return const FakeResponse(403, <String, Object?>{
         'success': false,
-        'message': 'Raqamni chaqirish moduli o\'chirilgan.',
+        'message': 'Raqamni chaqirish o\'chirilgan.',
         'code': 'module_disabled',
         'module': 'queue_calling',
         'data': <String, Object?>{

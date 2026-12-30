@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items7.dart';
+import 'items10.dart';
 import 'type4.dart';
 
 part 'v1_orders_preview_request_body.g.dart';
@@ -27,7 +27,7 @@ class V1OrdersPreviewRequestBody {
 
   @JsonKey(name: 'store_id')
   final int storeId;
-  final List<Items7> items;
+  final List<Items10> items;
   final Type4 type;
   @JsonKey(name: 'branch_id')
   final int? branchId;

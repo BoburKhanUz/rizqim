@@ -52,7 +52,7 @@ Konsolda **All or some functionality is restricted** tanlanadi. Raqam va kod ser
 
 **Tayyorlash** (ikki ilova uchun alohida, xohlasangiz bittasini):
 
-1. **Sinov do'koni** oching: ichida haqiqiy mijoz, haqiqiy xodim va haqiqiy pul bo'lmasin. Unda `partner_app` (kuryer uchun `courier_app` ham) yoqilsin.
+1. **Sinov restorani** oching: ichida haqiqiy mijoz, haqiqiy xodim va haqiqiy pul bo'lmasin. Unda `partner_app` (kuryer uchun `courier_app` ham) yoqilsin.
 2. Jamoaniki bo'lgan ikki SIM raqam oling. Ular RIZQIM'da **hech qayerda** ishlatilmagan bo'lsin: na mijoz, na xodim, na boshqa do'konda.
 3. Sinov do'koni egasi hamkor paneli → **Xodimlar** da **yangi menejer** (hamkor ilovasi) va **yangi kuryer** (kuryer ilovasi) qo'shadi, kirish raqami
    sifatida shu raqamlarni yozadi. Bu hisoblarga SMS yoki Telegram orqali **kirilmasin**: kirilgan hisob tekshiruvchiga ochilmaydi.
@@ -66,7 +66,7 @@ buyurtma xabari bormaydi. Har tekshiruvda yangi kod. Google ilovani har
 yangilanishda qayta tekshirishi mumkin: yangilanish yuborishdan **oldin** yana yoqing. Serverga kirib bo'lmasa, darhol yopish: sinov do'koni egasi
 Xodimlar ro'yxatida shu odamning raqamini o'chiradi.
 
-Bu hisob faqat buyurtma, stop-list, «Band», kunlik son va yetkazishni ko'radi: moliya, xodimlar va PIN'lar unga yopiq. Unga SMS yuborilmaydi.
+Bu hisob faqat buyurtma, stop-list, «Pauza», kunlik son va yetkazishni ko'radi: moliya, xodimlar va PIN'lar unga yopiq. Unga SMS yuborilmaydi.
 Qoidalari: [AUTH.md](AUTH.md), «Do'kon tekshiruvchisi».
 
 Hamkor:
@@ -129,7 +129,7 @@ Umumiy: ma'lumot yig'iladimi — **Yes**; uzatishda shifrlanadimi — **Yes**; o
 | Name | Xodim ismi (do'kon yozgan) | ha | App functionality, Account management |
 | Phone number | Kirish raqami; ega qo'shsa, SMS boradigan boshqa raqam | ha | App functionality, Account management, Security |
 | User IDs | Hisob raqami | ha | Account management |
-| Other actions | Qaysi buyurtmaga kim va qachon javob berdi, stop-list, «Band», ish vaqti | ha | App functionality |
+| Other actions | Qaysi buyurtmaga kim va qachon javob berdi, stop-list, «Pauza», ish vaqti | ha | App functionality |
 | Diagnostics | Signal keldimi, ko'rsatildimi, «Bezovta qilmang» yoqiqmi, telefon chala oladimi | ha | App functionality |
 | Device or other IDs | O'rnatish raqami, push tokeni, telefon modeli bilan | ha | App functionality, Security |
 

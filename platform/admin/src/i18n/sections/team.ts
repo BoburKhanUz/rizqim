@@ -10,7 +10,7 @@ export const team = defineSection({
     team_loadError: "Jamoa ro'yxati yuklanmadi",
     team_you: 'Siz',
     team_lastLogin: 'Oxirgi kirish',
-    team_sessions: 'Faol seanslar',
+    team_sessions: 'Faol sessiyalar',
     team_twoFactorOn: '2FA yoqilgan',
     team_twoFactorOff: '2FA yoqilmagan',
     team_active: 'Faol',
@@ -45,7 +45,7 @@ export const team = defineSection({
     team_roleSaved: '{{name}} rollari: {{roles}}.',
 
     team_disableTitle: "{{name}} hisobini o'chirasizmi?",
-    team_disableText: "Xodim tizimga kira olmaydi va barcha seanslari tugaydi. Keyin qayta yoqish mumkin.",
+    team_disableText: "Xodim tizimga kira olmaydi va barcha sessiyalari tugaydi. Keyin qayta yoqish mumkin.",
     team_disableConfirm: "Ha, o'chirish",
     team_disabledDone: "{{name}} hisobi o'chirildi.",
     team_enableTitle: '{{name}} hisobini yoqasizmi?',

@@ -14,6 +14,7 @@ use App\Models\Branch;
 use App\Models\Store;
 use App\Models\User;
 use App\Support\Money;
+use App\Support\Quantity;
 use App\Support\StoreTimezone;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +27,7 @@ use OpenSpout\Writer\XLSX\Writer;
 /**
  * H wave (docs/H_DESIGN.md, section 6): the period for an accountant, as one Excel workbook (openspout, as
  * ChannelRevenueExport): "Kunlar" (the day report per branch and day), "Sotuv" (what was sold: dish, variant, MXIK,
- * with the totals block that adds up to the bills' total), "Chiqimlar" (cash taken out of the drawers), "Qozon hosili"
+ * with the totals block that adds up to the bills' total), "Chiqimlar" (cash taken out of the drawers), "Qozondan qancha chiqdi"
  * and "Hisobdan chiqarish" (only where a branch has the batches module) and "Ma'lumot" (store, period, limits).
  *
  * The day is the business day and the basis the shifts, as in the day report: a bill belongs to the shift it was paid
@@ -39,23 +40,23 @@ final class AccountingExport
     /** At most this many business days in one workbook. */
     public const MAX_DAYS = 93;
 
-    public const DAY_HEADERS = ['Sana', 'Filial', 'Cheklar', 'Tushum', 'Naqd', 'Karta', 'QR', 'Nasiya', 'Avansdan', 'Sertifikatdan', 'Qaytarish', 'Chegirma', 'Xizmat haqi', 'Onlayn tushum', "Kechikkan to'lov"];
+    public const DAY_HEADERS = ['Sana', 'Filial', 'Cheklar', 'Tushum', 'Naqd', 'Karta', 'QR', 'Nasiya', 'Zakladdan', 'Sertifikatdan', 'Qaytarish', 'Chegirma', 'Xizmat haqi', 'Onlayn tushum', "Kechikkan to'lov"];
 
-    public const SALES_HEADERS = ['Filial', 'Taom', 'Variant', 'MXIK kodi', 'Qadoq kodi', 'Birlik', 'Miqdor', 'Summa', 'QQS stavkasi'];
+    public const SALES_HEADERS = ['Filial', 'Taom', 'Turi', 'MXIK kodi', 'Qadoq kodi', 'Birlik', 'Miqdor', 'Summa', 'QQS stavkasi'];
 
     /**
      * Wave A1 (tannarx kartasi): three more columns of "Sotuv", only for a requester who may see costs (costs.view):
      * the recorded cost of the row's sold lines (order_item_costs), what is left, and cost / amount. They count the
      * lines with a recorded cost only (ProfitReport); a row with none has empty cells.
      */
-    public const COST_HEADERS = ['Tannarx', 'Foyda', 'Food cost %'];
+    public const COST_HEADERS = ['Tannarx', 'Foyda', 'Tannarx ulushi (%)'];
 
     /** The line of "Cheklovlar" that goes with COST_HEADERS. */
-    public const COST_LIMIT = "Tannarx, Foyda va Food cost % — faqat sotuv paytida tannarxi yozilgan qatorlar bo'yicha (retsept kiritilgandan keyingi sotuvlar; chegirmadan oldin): qisman qamralgan qatorda ular Summaning shu qismiga tegishli, retseptsiz sotuvda bo'sh. To'liq hisobot va qamrov foizi: Hisobotlar → Foyda.";
+    public const COST_LIMIT = "Tannarx, Foyda va Tannarx ulushi (%) — faqat sotuv paytida tannarxi yozilgan qatorlar bo'yicha (retsept kiritilgandan keyingi sotuvlar; chegirmadan oldin): qisman qamralgan qatorda ular Summaning shu qismiga tegishli, retseptsiz sotuvda bo'sh. To'liq hisobot va qamrov foizi: Hisobotlar → Foyda.";
 
     public const MOVEMENT_HEADERS = ['Sana', 'Vaqt', 'Filial', 'Z №', 'Turi', 'Kategoriya', 'Summa', 'Izoh', 'Kim kiritdi', 'Kim tasdiqladi', 'Kimga'];
 
-    public const YIELD_HEADERS = ['Sana', 'Filial', 'Taom', 'Birlik', 'Pishirildi', 'Sotildi', 'Hisobdan chiqarildi', 'Qoldi', 'Farq'];
+    public const YIELD_HEADERS = ['Sana', 'Filial', 'Taom', 'Birlik', 'Sotildi', 'Hisobdan chiqarildi', 'Qoldi'];
 
     public const WRITEOFF_HEADERS = ['Sana', 'Filial', 'Taom', 'Miqdor', 'Birlik', 'Sabab', 'Kim'];
 
@@ -85,14 +86,14 @@ final class AccountingExport
     private const SOLD_VAT = 'case when oi.mxik_code is not null then oi.vat_rate else p.vat_rate end';
 
     public const LIMITS = [
-        "Kun — biznes kun (filialning kun boshi bo'yicha); asos — smenalar: tushum smena hisobotlari (Z) bilan bir xil.",
+        "Kun — savdo kuni (filialning kun boshi bo'yicha); asos — smenalar: tushum smena hisobotlari (Z) bilan bir xil.",
         "MXIK, qadoq kodi va QQS stavkasi — kod buyurtma vaqtidagi (sotuv qatoriga yozib qo'yiladi); chekdagi kod to'lov paytida olinadi, oraliqda o'zgartirilgan bo'lsa farq qilishi mumkin. Kod o'zgargan taom davr ichida ikki qatorda chiqadi. Kodsiz sotilgan qator kodsiz ko'rsatiladi; bu yozuv kiritilishidan oldingi qatorlarda — taomning bugungi qiymati.",
         "Chegirma schyot darajasida: taom qatoriga taqsimlanmagan, shuning uchun jami blokida alohida qator.",
         "Chiqimlar — faqat kassadan naqd chiqqani (xarid, chiqim, ish haqi), miqdorsiz; kartadan yoki o'tkazma bilan xarid tizimda yo'q. Egasiga berilgan, inkassatsiya qilingan va kuryerlarga qaytarilgan pul ham shu varaqda, lekin xarajat emas: kategoriyasida yozilgan.",
         "Tushum — kassada olingan pul (qaytarishdan oldin): shu kunning smena hisobotlari (Z) yig'indisi; qaytarish alohida ustunda.",
         "Onlayn tushum — kassadan o'tmagan yetkazilgan buyurtmalar; Tushum ustuniga kirmaydi. Filiali yo'q onlayn buyurtmalar \"Filialsiz\" qatorida.",
         "Kechikkan to'lov — kassa internetsiz olgan, lekin serverga smenasi yopilgandan keyin yetib kelgan pul: kassaning keyingi smenasi kunida ko'rsatiladi, Tushum, Naqd va Karta ustunlariga kirmaydi (o'sha smenaning kutilgan naqdiga ham). Kunning umumiy daromadi = Tushum + Onlayn tushum + Kechikkan to'lov.",
-        "Qozon hosili va hisobdan chiqarish varaqlari faqat partiya moduli yoqilgan filiallar uchun.",
+        "«Qozondan qancha chiqdi» va «Hisobdan chiqarish» varaqlari faqat qozon bo'yicha sotadigan filiallar uchun.",
         "Ustunlar buxgalter namunasi kelgach o'zgarishi mumkin (1C formati hali noma'lum).",
     ];
 
@@ -203,12 +204,12 @@ final class AccountingExport
         }
 
         if ($data['has_batches']) {
-            $writer->addNewSheetAndMakeItCurrent()->setName('Qozon hosili');
+            $writer->addNewSheetAndMakeItCurrent()->setName('Qozondan qancha chiqdi');
             $writer->addRow(self::row(self::YIELD_HEADERS, $bold));
             foreach ($data['yield'] as $row) {
                 $writer->addRow(self::row([
-                    $row['date'], $row['branch'], $row['product'], $row['unit'], (float) $row['produced'], (float) $row['sold'],
-                    (float) $row['written_off'], (float) $row['left'], (float) $row['variance'],
+                    $row['date'], $row['branch'], $row['product'], $row['unit'], (float) $row['sold'],
+                    (float) $row['written_off'], $row['left'] === null ? '' : (float) $row['left'],
                 ]));
             }
 
@@ -221,7 +222,7 @@ final class AccountingExport
 
         // Ma'lumot
         $writer->addNewSheetAndMakeItCurrent()->setName("Ma'lumot");
-        $writer->addRow(self::row(["Do'kon", $data['store']['name']]));
+        $writer->addRow(self::row(["Restoran", $data['store']['name']]));
         $writer->addRow(self::row(['STIR', (string) $data['store']['tin']]));
         $writer->addRow(self::row(['Davr', "{$data['period']['from']} — {$data['period']['to']} ({$data['period']['days']} kun)"]));
         $writer->addRow(self::row(['Filial', implode(', ', array_column($data['branches'], 'name'))]));
@@ -464,7 +465,8 @@ final class AccountingExport
     }
 
     /**
-     * The kazan yield per business day and dish (BatchYieldReport), for the branches that have batches.
+     * What came out of the kazans per business day and dish (BatchYieldReport), for the branches that have batches. The
+     * number written when a pot was opened is a guess and is not reported; `left` only of the pots still open.
      *
      * @param  list<Branch>  $branches
      * @param  array<int, string>  $names
@@ -475,17 +477,22 @@ final class AccountingExport
         $rows = [];
         foreach ($branches as $branch) {
             $report = app(BatchYieldReport::class)->build($branch, $from, $to);
+            $left = [];
+            foreach ($report['batches'] as $pot) {
+                if ($pot['is_open']) {
+                    $key = "{$pot['business_date']}|{$pot['product_id']}|{$pot['unit']}";
+                    $left[$key] = ($left[$key] ?? Quantity::zero())->plus($pot['left']);
+                }
+            }
             foreach (array_reverse($report['days']) as $day) {
                 $rows[] = [
                     'date' => (string) $day['business_date'],
                     'branch' => $names[(int) $branch->id] ?? '',
                     'product' => (string) $day['product_name'],
                     'unit' => (string) $day['unit'],
-                    'produced' => $day['produced'],
                     'sold' => $day['sold'],
                     'written_off' => $day['written_off'],
-                    'left' => $day['left'],
-                    'variance' => $day['variance'],
+                    'left' => ($left["{$day['business_date']}|{$day['product_id']}|{$day['unit']}"] ?? null)?->toNumber(),
                 ];
             }
         }

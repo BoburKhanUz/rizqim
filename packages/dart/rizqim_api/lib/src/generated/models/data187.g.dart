@@ -7,17 +7,21 @@ part of 'data187.dart';
 // **************************************************************************
 
 Data187 _$Data187FromJson(Map<String, dynamic> json) => Data187(
-  driver: json['driver'] as String?,
-  tin: json['tin'] as String?,
+  enabled: json['enabled'] as bool,
   tinSet: json['tin_set'] as bool,
-  tills: (json['tills'] as List<dynamic>)
-      .map((e) => Tills.fromJson(e as Map<String, dynamic>))
+  taxRegime: json['tax_regime'] as String?,
+  productsMissingMxik: (json['products_missing_mxik'] as List<dynamic>)
+      .map((e) => ProductsMissingMxik.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  chargesMissingMxik: (json['charges_missing_mxik'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
 );
 
 Map<String, dynamic> _$Data187ToJson(Data187 instance) => <String, dynamic>{
-  'driver': instance.driver,
-  'tin': instance.tin,
+  'enabled': instance.enabled,
   'tin_set': instance.tinSet,
-  'tills': instance.tills,
+  'tax_regime': instance.taxRegime,
+  'products_missing_mxik': instance.productsMissingMxik,
+  'charges_missing_mxik': instance.chargesMissingMxik,
 };

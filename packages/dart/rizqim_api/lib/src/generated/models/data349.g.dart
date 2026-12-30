@@ -7,19 +7,11 @@ part of 'data349.dart';
 // **************************************************************************
 
 Data349 _$Data349FromJson(Map<String, dynamic> json) => Data349(
-  subscription: json['subscription'] == null
-      ? null
-      : Subscription.fromJson(json['subscription'] as Map<String, dynamic>),
-  commissionRate: json['commission_rate'] as num,
-  terminals: Terminals.fromJson(json['terminals'] as Map<String, dynamic>),
-  nextInvoice: json['next_invoice'] == null
-      ? null
-      : NextInvoice.fromJson(json['next_invoice'] as Map<String, dynamic>),
+  replayed: json['replayed'] as bool,
+  receipt: Receipt2.fromJson(json['receipt'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data349ToJson(Data349 instance) => <String, dynamic>{
-  'subscription': instance.subscription,
-  'commission_rate': instance.commissionRate,
-  'terminals': instance.terminals,
-  'next_invoice': instance.nextInvoice,
+  'replayed': instance.replayed,
+  'receipt': instance.receipt,
 };

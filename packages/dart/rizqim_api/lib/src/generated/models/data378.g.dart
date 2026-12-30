@@ -7,19 +7,19 @@ part of 'data378.dart';
 // **************************************************************************
 
 Data378 _$Data378FromJson(Map<String, dynamic> json) => Data378(
-  settlement: Settlement4.fromJson(json['settlement'] as Map<String, dynamic>),
-  bill: Bill.fromJson(json['bill'] as Map<String, dynamic>),
-  excessShort: json['excess_short'] == null
-      ? null
-      : ExcessShort.fromJson(json['excess_short'] as Map<String, dynamic>),
-  refundEntries: (json['refund_entries'] as List<dynamic>)
-      .map((e) => RefundEntries.fromJson(e as Map<String, dynamic>))
+  contractNo: json['contract_no'] as String?,
+  text: json['text'] as String,
+  lines: (json['lines'] as List<dynamic>).map((e) => e as String).toList(),
+  fields: Map<String, String>.from(json['fields'] as Map),
+  warnings: (json['warnings'] as List<dynamic>)
+      .map((e) => Warnings13.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data378ToJson(Data378 instance) => <String, dynamic>{
-  'settlement': instance.settlement,
-  'bill': instance.bill,
-  'excess_short': instance.excessShort,
-  'refund_entries': instance.refundEntries,
+  'contract_no': instance.contractNo,
+  'text': instance.text,
+  'lines': instance.lines,
+  'fields': instance.fields,
+  'warnings': instance.warnings,
 };

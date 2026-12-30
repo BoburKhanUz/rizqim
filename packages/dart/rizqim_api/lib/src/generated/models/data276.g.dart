@@ -7,11 +7,31 @@ part of 'data276.dart';
 // **************************************************************************
 
 Data276 _$Data276FromJson(Map<String, dynamic> json) => Data276(
-  productId: (json['product_id'] as num).toInt(),
-  modifierGroups: json['modifier_groups'] as String,
+  from: json['from'] as String,
+  to: json['to'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  sold: Sold.fromJson(json['sold'] as Map<String, dynamic>),
+  redeemed: Redeemed.fromJson(json['redeemed'] as Map<String, dynamic>),
+  refunded: Refunded.fromJson(json['refunded'] as Map<String, dynamic>),
+  netChange: json['net_change'] as String,
+  outstanding: Outstanding.fromJson(
+    json['outstanding'] as Map<String, dynamic>,
+  ),
+  blocked: Blocked2.fromJson(json['blocked'] as Map<String, dynamic>),
+  expired: Expired.fromJson(json['expired'] as Map<String, dynamic>),
+  asOf: json['as_of'] as String,
 );
 
 Map<String, dynamic> _$Data276ToJson(Data276 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'modifier_groups': instance.modifierGroups,
+  'from': instance.from,
+  'to': instance.to,
+  'branch_id': instance.branchId,
+  'sold': instance.sold,
+  'redeemed': instance.redeemed,
+  'refunded': instance.refunded,
+  'net_change': instance.netChange,
+  'outstanding': instance.outstanding,
+  'blocked': instance.blocked,
+  'expired': instance.expired,
+  'as_of': instance.asOf,
 };

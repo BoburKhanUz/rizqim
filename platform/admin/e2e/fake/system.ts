@@ -164,7 +164,7 @@ export class FakeSystem {
   private flags() {
     const on = this.stores.filter((s) => this.flagValues.get(s.id) ?? this.flagDefault).length
     const couriers = this.courierApp && [...this.courierApp.values()].filter(Boolean).length
-    const courierApp = couriers === null ? [] : [{ name: 'courier_app', label: 'Kuryer ilovasi', description: "Do'konning o'z kuryerlari uchun alohida ilova.", default: false, stores_on: couriers, stores_off: this.stores.length - couriers, stores_total: this.stores.length }]
+    const courierApp = couriers === null ? [] : [{ name: 'courier_app', label: 'Kuryer ilovasi', description: "Restoranning o'z kuryerlari uchun alohida ilova.", default: false, stores_on: couriers, stores_off: this.stores.length - couriers, stores_total: this.stores.length }]
     return { flags: [...courierApp, { name: 'new-checkout-copy', label: 'Yangi buyurtma matni', description: "Buyurtmani rasmiylashtirish sahifasidagi yangi matnlar (namunaviy flag, xatti-harakatni o'zgartirmaydi).", default: this.flagDefault, stores_on: on, stores_off: this.stores.length - on, stores_total: this.stores.length }] }
   }
 
@@ -348,7 +348,7 @@ export class FakeSystem {
     const flag = /^\/system\/feature-flags\/(?:([a-z0-9_.-]+)\/)?stores\/(\d+)$/.exec(path)
     if (flag) {
       const store = this.stores.find((s) => s.id === Number(flag[2]))
-      if (!store) return fail(404, 'Ovqatxona topilmadi.', { reason: 'not_found' })
+      if (!store) return fail(404, 'Restoran topilmadi.', { reason: 'not_found' })
       if (req.method === 'PUT' && flag[1]) {
         const courier = flag[1] === 'courier_app' && this.courierApp !== null
         if (flag[1] !== 'new-checkout-copy' && !courier) return fail(404, "Bunday funksiya yo'q.", { reason: 'not_found' })

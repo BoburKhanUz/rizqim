@@ -33,6 +33,7 @@ MenuBatch _$MenuBatchFromJson(Map<String, dynamic> json) => MenuBatch(
       : DateTime.parse(json['updated_at'] as String),
   oversoldQuantity: json['oversold_quantity'] as String,
   writtenOffQuantity: json['written_off_quantity'] as String,
+  closedLeft: json['closed_left'] as String?,
   isOpen: json['is_open'] as bool,
   store: json['store'] == null
       ? null
@@ -67,6 +68,7 @@ Map<String, dynamic> _$MenuBatchToJson(MenuBatch instance) => <String, dynamic>{
   'updated_at': instance.updatedAt?.toIso8601String(),
   'oversold_quantity': instance.oversoldQuantity,
   'written_off_quantity': instance.writtenOffQuantity,
+  'closed_left': instance.closedLeft,
   'is_open': instance.isOpen,
   'store': instance.store,
   'branch': instance.branch,

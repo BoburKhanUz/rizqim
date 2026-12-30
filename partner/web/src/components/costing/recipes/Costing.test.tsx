@@ -113,14 +113,14 @@ describe('Recipe editor', () => {
     mockFetch(editorRoutes());
     const { unmount } = renderPage(<RecipeEditorView target="product" id="5" />);
     expect(await screen.findByRole('textbox', { name: 'Chiqishi (dona)' })).toBeInTheDocument();
-    expect(screen.queryByText(/partiya birligida sanaladi/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/qozondan necha porsiya chiqishini yozing/)).not.toBeInTheDocument();
     unmount();
 
     mockFetch({ ...editorRoutes(), 'GET /api/v1/owner/costing/recipes/product/5': () => ok(show({ yield_in_batch_units: true })) });
     renderPage(<RecipeEditorView target="product" id="5" />);
-    expect(await screen.findByRole('textbox', { name: 'Chiqishi (partiya birligi)' })).toBeInTheDocument();
-    expect(screen.getByText(/partiya birligida sanaladi/)).toBeInTheDocument();
-    expect(screen.getByText('1 partiya birligi tannarxi:')).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: 'Chiqishi (qozon porsiyasi)' })).toBeInTheDocument();
+    expect(screen.getByText(/qozondan necha porsiya chiqishini yozing/)).toBeInTheDocument();
+    expect(screen.getByText('1 qozon porsiyasi tannarxi:')).toBeInTheDocument();
   });
 
   it('offers a reload after a version conflict', async () => {

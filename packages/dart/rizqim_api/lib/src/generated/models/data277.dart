@@ -4,30 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'weight_basis.dart';
+import 'voucher.dart';
+import 'entries3.dart';
 
 part 'data277.g.dart';
 
 @JsonSerializable()
 class Data277 {
-  const Data277({
-    required this.productId,
-    required this.quickMultipliers,
-    required this.waitMinutes,
-    required this.weightMode,
-  });
+  const Data277({required this.voucher, required this.entries});
 
   factory Data277.fromJson(Map<String, Object?> json) =>
       _$Data277FromJson(json);
 
-  @JsonKey(name: 'product_id')
-  final int productId;
-  @JsonKey(name: 'quick_multipliers')
-  final List<int>? quickMultipliers;
-  @JsonKey(name: 'wait_minutes')
-  final int? waitMinutes;
-  @JsonKey(name: 'weight_mode')
-  final WeightBasis? weightMode;
+  final Voucher voucher;
+  final List<Entries3> entries;
 
   Map<String, Object?> toJson() => _$Data277ToJson(this);
 }

@@ -119,7 +119,7 @@ class LanClient {
     if (hub.isEmpty) {
       throw const LanUnreachable(
         'no_hub',
-        "Filialda markaz kassa tanlanmagan.",
+        "Filialda asosiy kassa tanlanmagan.",
       );
     }
     WebSocket ws;
@@ -133,7 +133,7 @@ class LanClient {
     } on Object {
       throw const LanUnreachable(
         'unreachable',
-        'Markaz kassaga ulanib bo\'lmadi.',
+        'Asosiy kassaga ulanib bo\'lmadi.',
       );
     }
     ws.pingInterval = const Duration(seconds: 10);
@@ -167,7 +167,7 @@ class LanClient {
       return await welcoming.future.timeout(timeout);
     } on TimeoutException {
       await close();
-      throw const LanUnreachable('timeout', 'Markaz kassa javob bermadi.');
+      throw const LanUnreachable('timeout', 'Asosiy kassa javob bermadi.');
     }
   }
 
@@ -193,7 +193,7 @@ class LanClient {
     try {
       return await done.future.timeout(timeout);
     } on TimeoutException {
-      throw const LanUnreachable('timeout', 'Markaz kassa javob bermadi.');
+      throw const LanUnreachable('timeout', 'Asosiy kassa javob bermadi.');
     } finally {
       _pendingOps.remove(id);
     }
@@ -210,7 +210,7 @@ class LanClient {
       return await done.future.timeout(timeout);
     } on TimeoutException {
       _pendingState.remove(done);
-      throw const LanUnreachable('timeout', 'Markaz kassa javob bermadi.');
+      throw const LanUnreachable('timeout', 'Asosiy kassa javob bermadi.');
     }
   }
 

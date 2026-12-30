@@ -87,7 +87,7 @@ describe('BranchesView: create and edit', () => {
 
     // Empty: the store's hours. One time alone is not hours
     expect(dialog.getByLabelText('Ochilish')).toHaveValue('');
-    expect(dialog.getByText(/filial do'kon ish vaqti bo'yicha ishlaydi/)).toBeInTheDocument();
+    expect(dialog.getByText(/filial restoranning ish vaqti bo'yicha ishlaydi/)).toBeInTheDocument();
     await typing.type(dialog.getByLabelText('Ochilish'), '18:00');
     await typing.click(dialog.getByRole('button', { name: "Filial qo'shish" }));
     expect(dialog.getByText(/vaqtini birga kiriting/)).toBeInTheDocument();
@@ -183,7 +183,7 @@ describe('BranchesView: delete', () => {
     expect(await dialog.findByText('2 ta ochiq buyurtma: avval yakunlang')).toBeInTheDocument();
     expect(dialog.getByText(/^1 ta yetkazish hududi/)).toBeInTheDocument();
     expect(dialog.getByText('3 ta xodim')).toBeInTheDocument();
-    expect(dialog.queryByText(/kassa yoki terminal/)).not.toBeInTheDocument();
+    expect(dialog.queryByText(/kassa yoki qurilma/)).not.toBeInTheDocument();
 
     await typing.click(dialog.getByRole('button', { name: 'Faol emas qilish' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());

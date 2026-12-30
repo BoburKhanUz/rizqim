@@ -8,20 +8,30 @@ part of 'data253.dart';
 
 Data253 _$Data253FromJson(Map<String, dynamic> json) => Data253(
   branchId: (json['branch_id'] as num).toInt(),
-  enabled: json['enabled'] as bool,
-  locked: json['locked'] as bool,
-  orderTypes: (json['order_types'] as List<dynamic>)
-      .map((e) => OrderTypes2.fromJson(e as Map<String, dynamic>))
+  profile: json['profile'] as String,
+  profileLabel: json['profile_label'] as String,
+  mode: json['mode'] as String,
+  firstScreen: json['first_screen'] as String,
+  modules: (json['modules'] as List<dynamic>).map((e) => e as String).toList(),
+  locks: Locks.fromJson(json['locks'] as Map<String, dynamic>),
+  moduleRows: (json['module_rows'] as List<dynamic>)
+      .map((e) => ModuleRows.fromJson(e as Map<String, dynamic>))
       .toList(),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows5.fromJson(e as Map<String, dynamic>))
+  profiles: (json['profiles'] as List<dynamic>)
+      .map((e) => Profiles.fromJson(e as Map<String, dynamic>))
       .toList(),
+  template: Template.fromJson(json['template'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data253ToJson(Data253 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'enabled': instance.enabled,
-  'locked': instance.locked,
-  'order_types': instance.orderTypes,
-  'rows': instance.rows,
+  'profile': instance.profile,
+  'profile_label': instance.profileLabel,
+  'mode': instance.mode,
+  'first_screen': instance.firstScreen,
+  'modules': instance.modules,
+  'locks': instance.locks,
+  'module_rows': instance.moduleRows,
+  'profiles': instance.profiles,
+  'template': instance.template,
 };

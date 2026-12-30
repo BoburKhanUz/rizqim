@@ -7,33 +7,21 @@ part of 'data290.dart';
 // **************************************************************************
 
 Data290 _$Data290FromJson(Map<String, dynamic> json) => Data290(
-  period: Period10.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  groupBy: json['group_by'] as String,
-  basis: json['basis'] as String,
-  basisLabel: json['basis_label'] as String,
-  estimate: json['estimate'] as bool,
-  hasRecipes: json['has_recipes'] as bool,
-  totals: Totals7.fromJson(json['totals'] as Map<String, dynamic>),
-  refunds: Refunds3.fromJson(json['refunds'] as Map<String, dynamic>),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows6.fromJson(e as Map<String, dynamic>))
+  timezone: json['timezone'] as String,
+  months: (json['months'] as num).toInt(),
+  collecting: json['collecting'] as bool,
+  computedAt: json['computed_at'] as String?,
+  basis: ReportBasis.fromJson(json['basis'] as String),
+  cohorts: (json['cohorts'] as List<dynamic>)
+      .map((e) => Cohorts.fromJson(e as Map<String, dynamic>))
       .toList(),
-  limits: (json['limits'] as List<dynamic>).map((e) => e as String).toList(),
-  generatedAt: json['generated_at'] as String,
 );
 
 Map<String, dynamic> _$Data290ToJson(Data290 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'group_by': instance.groupBy,
+  'timezone': instance.timezone,
+  'months': instance.months,
+  'collecting': instance.collecting,
+  'computed_at': instance.computedAt,
   'basis': instance.basis,
-  'basis_label': instance.basisLabel,
-  'estimate': instance.estimate,
-  'has_recipes': instance.hasRecipes,
-  'totals': instance.totals,
-  'refunds': instance.refunds,
-  'rows': instance.rows,
-  'limits': instance.limits,
-  'generated_at': instance.generatedAt,
+  'cohorts': instance.cohorts,
 };

@@ -7,11 +7,11 @@ import { expect, openSignedIn, test } from './fixtures'
 test('the owner picks the hub till, then goes back to the automatic one', async ({ page, api, signIn, reverb }) => {
   void reverb
   await openSignedIn(page, signIn, '/pos-setup')
-  await page.getByRole('tab', { name: 'Lokal tarmoq' }).click()
+  await page.getByRole('tab', { name: 'Ichki Wi-Fi' }).click()
 
   await expect(page.getByTestId('lan-hub')).toContainText('Hozir: Kassa 1')
   await expect(page.getByTestId('lan-hub')).toContainText('Avtomatik')
-  const picker = page.getByLabel('Markaz')
+  const picker = page.getByLabel('Asosiy kassa')
   await expect(picker).toHaveValue('')
   await expect(picker.locator('option')).toHaveText([/^Avtomatik/, /^Kassa 1 · Kassa · windows · /, "Kassa 2 · ilova noma'lum · android · hali ko'rinmagan"])
   await expect(page.getByLabel('Port')).toHaveValue('18480')
@@ -20,7 +20,7 @@ test('the owner picks the hub till, then goes back to the automatic one', async 
 
   await picker.selectOption('till-2')
   await page.getByRole('button', { name: 'Saqlash' }).click()
-  await expect(page.getByText('Lokal tarmoq sozlamalari saqlandi.')).toBeVisible()
+  await expect(page.getByText('Ichki Wi-Fi sozlamalari saqlandi.')).toBeVisible()
   expect(api.callsTo('PUT', '/v1/owner/pos/lan')[0].body).toEqual({ branch_id: 1, hub_device_id: 'till-2' })
   await expect(page.getByTestId('lan-hub')).toContainText('Hozir: Kassa 2')
   await expect(page.getByTestId('lan-hub')).toContainText('Siz tanlagansiz')
@@ -36,7 +36,7 @@ test('the owner picks the hub till, then goes back to the automatic one', async 
 test('the LAN key is changed only after the owner confirms', async ({ page, api, signIn, reverb }) => {
   void reverb
   await openSignedIn(page, signIn, '/pos-setup')
-  await page.getByRole('tab', { name: 'Lokal tarmoq' }).click()
+  await page.getByRole('tab', { name: 'Ichki Wi-Fi' }).click()
   await expect(page.getByTestId('lan-key')).toContainText('Kalit versiyasi: 1 · Hali almashtirilmagan')
 
   await page.getByRole('button', { name: 'Kalitni almashtirish' }).click()

@@ -4,31 +4,27 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data196.dart';
+import 'tills.dart';
 
 part 'data197.g.dart';
 
 @JsonSerializable()
 class Data197 {
   const Data197({
-    required this.currentPage,
-    required this.data,
-    required this.perPage,
-    required this.total,
-    required this.lastPage,
+    required this.driver,
+    required this.tin,
+    required this.tinSet,
+    required this.tills,
   });
 
   factory Data197.fromJson(Map<String, Object?> json) =>
       _$Data197FromJson(json);
 
-  @JsonKey(name: 'current_page')
-  final int currentPage;
-  final List<Data196> data;
-  @JsonKey(name: 'per_page')
-  final int perPage;
-  final int total;
-  @JsonKey(name: 'last_page')
-  final int lastPage;
+  final String? driver;
+  final String? tin;
+  @JsonKey(name: 'tin_set')
+  final bool tinSet;
+  final List<Tills> tills;
 
   Map<String, Object?> toJson() => _$Data197ToJson(this);
 }

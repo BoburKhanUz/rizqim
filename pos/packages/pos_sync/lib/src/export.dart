@@ -157,7 +157,7 @@ abstract final class SyncExport {
     if (body.length > maxLines || utf8.encode(file.text).length > maxBytes) {
       throw const SyncExportRefused(
         SyncExportRefused.tooLarge,
-        "Navbat bitta fayl uchun juda katta: bir nechta faylga yoziladi.",
+        "Yozuvlar bitta faylga sig'maydi: bir nechta faylga yoziladi.",
       );
     }
     return file;
@@ -182,7 +182,7 @@ abstract final class SyncExport {
       if (n + reserve > maxBytes) {
         throw const SyncExportRefused(
           SyncExportRefused.tooLarge,
-          "Navbatdagi bir amal faylga sig'maydi.",
+          "Bitta yozuv faylga sig'maydi.",
         );
       }
       if (chunks.last.length >= maxLines || size + n + reserve > maxBytes) {
@@ -441,7 +441,7 @@ class SyncExportResult {
   final DateTime at;
 }
 
-/// "Navbatni faylga saqlash" (docs/scale/M5_DESIGN.md 5, layer 3): writes the till's rescue file(s) from the
+/// "Yozuvlarni faylga saqlash" (docs/scale/M5_DESIGN.md 5, layer 3): writes the till's rescue file(s) from the
 /// journal's waiting operations and the queues set aside, sealed with the till's current key, to the backup folder
 /// (the mirror folder, `MirroredSyncStorage.directory`) or a folder chosen by the cashier (a USB stick).
 ///

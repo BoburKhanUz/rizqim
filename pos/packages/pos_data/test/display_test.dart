@@ -190,7 +190,7 @@ void main() {
       h.adapter.respond = (RequestOptions o) =>
           const FakeResponse(403, <String, Object?>{
             'success': false,
-            'message': 'Mijoz ekrani moduli bu filialda o\'chirilgan.',
+            'message': 'Mijoz ekrani bu filialda o\'chirilgan.',
             'code': 'module_disabled',
             'module': 'customer_display',
             'data': <String, Object?>{

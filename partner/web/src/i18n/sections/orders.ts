@@ -3,7 +3,7 @@ import { defineSection } from './define';
 // Texts of the live orders board and the dashboard summary (P2-21). Keys start with `board_`.
 export const orders = defineSection({
   uz: {
-    board_title: 'Buyurtmalar doskasi',
+    board_title: 'Buyurtmalar',
     board_subtitle: "Jonli: yangi buyurtmalar o'zi paydo bo'ladi",
 
     // Ustunlar
@@ -22,14 +22,14 @@ export const orders = defineSection({
     board_search: 'Buyurtma raqami',
     board_searchPlaceholder: 'Buyurtma raqami: A105',
     board_filterType: 'Turi',
-    board_filterChannel: 'Kanal',
+    board_filterChannel: 'Qayerdan kelgan',
     board_filterAll: 'Hammasi',
     board_clearFilters: 'Filtrlarni tozalash',
     board_filters: 'Filtr',
     board_noPhoneShort: "Buyurtmaga tayyor telefon yo'q",
     board_noPhoneMore: "Tayyor telefon yo'q: batafsil",
     board_noMatch: 'Bu filtrlar bo\'yicha buyurtma topilmadi',
-    board_truncated: "Doskada eng so'nggi 500 ta faol buyurtma ko'rsatilgan.",
+    board_truncated: "Ro'yxatda eng so'nggi 500 ta faol buyurtma ko'rsatilgan.",
 
     // Kanallar
     board_channel_telegram: 'Telegram',
@@ -59,7 +59,7 @@ export const orders = defineSection({
     board_note: 'Izoh',
     board_customer: 'Mijoz',
     board_delivery: 'Yetkazish',
-    board_zone: 'Zona: {{name}}',
+    board_zone: 'Hudud: {{name}}',
     board_payment: "To'lov",
     board_paymentStatus_pending: "To'lanmagan",
     board_paymentStatus_paid: "To'langan",
@@ -67,10 +67,10 @@ export const orders = defineSection({
     board_paymentStatus_refunded: 'Qaytarilgan',
     board_tillUnpaid: 'Puli kassada olinmagan',
     board_tillUnpaidHint: 'Pulni kassir kassada «Pulni olish» tugmasi bilan oladi. Buyurtmani topshirish mumkin.',
-    board_refundByStore: "Pulni ovqatxona o'z hisobidan qaytaradi",
-    board_refundByStoreDone: "Pulni ovqatxona o'z hisobidan qaytardi",
+    board_refundByStore: "Pulni restoran o'z hisobidan qaytaradi",
+    board_refundByStoreDone: "Pulni restoran o'z hisobidan qaytardi",
     board_refundCash: 'Mijozga {{amount}} naqd qaytaring',
-    board_refundCashNoSum: 'Pulni ovqatxona naqd qaytaradi',
+    board_refundCashNoSum: 'Pulni restoran naqd qaytaradi',
     board_refundCashDone: 'Pul mijozga naqd qaytarildi',
     board_refundCashTillHint: "Pulni kassadan bering: kassada Smena → «Mijozga qaytariladigan pul».",
     board_refundCashMarkHint: "Pulni mijozga bering, keyin shu yerda belgilang.",
@@ -78,15 +78,15 @@ export const orders = defineSection({
     board_refundCashConfirm: "{{amount}} mijozga berildimi? Belgini qaytarib bo'lmaydi.",
     board_refundCashFailed: "Belgilanmadi. Qayta urinib ko'ring.",
     // Review LR, E1: the server's own sentence (TillMoney::GIVEN_BACK_BY), the same in RIZQIM's panel
-    board_refundTill: 'Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi.',
+    board_refundTill: 'Bu buyurtmaning puli kassada olingan: uni restoran kassadan qaytaradi.',
     board_refundTillLeft: 'Qaytarish kerak: {{amount}}. Kassada Smena → «Mijozga qaytariladigan pul» → «Schyotni ochish».',
     board_refundTillDone: 'Pul mijozga kassadan qaytarildi',
-    board_refundByStoreHint: "Mijozning puli ovqatxonaning o'z to'lov hisobiga tushgan: uni to'lov tizimi kabinetingizdan qaytaring. RIZQIM'da bu pul yo'q.",
+    board_refundByStoreHint: "Mijozning puli restoranning o'z to'lov hisobiga tushgan: uni to'lov tizimi kabinetingizdan qaytaring. RIZQIM'da bu pul yo'q.",
     board_subtotal: 'Taomlar',
     board_discount: 'Chegirma',
     board_deliveryPrice: 'Yetkazish',
     board_serviceCharge: 'Xizmat haqi',
-    board_placeFee: 'Joy narxi',
+    board_placeFee: 'Joy puli',
     board_packaging: 'Qadoq',
     board_total: 'Jami',
     board_timeline: 'Holatlar tarixi',
@@ -109,12 +109,12 @@ export const orders = defineSection({
     board_courierTitle: 'Kuryerni biriktirish',
     board_courierEmpty: "Bu filialda bo'sh kuryer yo'q",
     board_courierLoadError: "Kuryerlar ro'yxati yuklanmadi",
-    board_courierConfirm: 'Tayinlash',
+    board_courierConfirm: 'Biriktirish',
     board_done: '{{code}}: {{status}}',
 
     // Server rad etsa
     board_err_forbidden: "Bu amal uchun ruxsatingiz yo'q.",
-    board_err_staffSession: "Terminaldagi xodim sessiyasi bilan bu amalni bajarib bo'lmaydi.",
+    board_err_staffSession: "Bu ishni kassadan qilib bo'lmaydi: panelga o'z hisobingiz bilan kiring.",
     board_err_notFound: "Buyurtma topilmadi yoki boshqa filialga tegishli. Ro'yxat yangilandi.",
     board_err_transition: "Buyurtma holati allaqachon o'zgargan. Ro'yxat yangilandi, qayta urinib ko'ring.",
     board_err_conflict: "Buyurtma boshqa joyda o'zgartirildi. Ro'yxat yangilandi.",
@@ -123,7 +123,7 @@ export const orders = defineSection({
 
     // Boshqaruv paneli: hozirgi holat
     board_summaryTitle: 'Hozir',
-    board_summaryOpen: 'Doskani ochish',
+    board_summaryOpen: 'Buyurtmalarni ochish',
     board_summaryWaitingLong: '{{n}} ta buyurtma 10 daqiqadan ortiq qabul qilinmagan',
   },
   ru: {
@@ -230,7 +230,7 @@ export const orders = defineSection({
     board_done: '{{code}}: {{status}}',
 
     board_err_forbidden: 'У вас нет прав на это действие.',
-    board_err_staffSession: 'Это действие недоступно в сессии сотрудника на терминале.',
+    board_err_staffSession: 'С кассы это сделать нельзя: войдите в панель под своей учётной записью.',
     board_err_notFound: 'Заказ не найден или относится к другому филиалу. Список обновлён.',
     board_err_transition: 'Статус заказа уже изменился. Список обновлён, попробуйте ещё раз.',
     board_err_conflict: 'Заказ изменили в другом месте. Список обновлён.',

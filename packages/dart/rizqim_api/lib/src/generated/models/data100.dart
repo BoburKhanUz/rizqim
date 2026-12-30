@@ -4,8 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'business_day.dart';
-import 'days3.dart';
+import 'batches3.dart';
 
 part 'data100.g.dart';
 
@@ -13,8 +12,8 @@ part 'data100.g.dart';
 class Data100 {
   const Data100({
     required this.branchId,
-    required this.businessDay,
-    required this.days,
+    required this.batches,
+    required this.lastYields,
   });
 
   factory Data100.fromJson(Map<String, Object?> json) =>
@@ -22,9 +21,9 @@ class Data100 {
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  @JsonKey(name: 'business_day')
-  final BusinessDay businessDay;
-  final List<Days3> days;
+  final List<Batches3> batches;
+  @JsonKey(name: 'last_yields')
+  final List<dynamic> lastYields;
 
   Map<String, Object?> toJson() => _$Data100ToJson(this);
 }

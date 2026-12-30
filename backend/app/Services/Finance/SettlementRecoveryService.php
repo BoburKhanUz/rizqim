@@ -457,7 +457,7 @@ class SettlementRecoveryService
         if ($attempts === 1 && !$gaveUp) {
             Log::critical("Ledger booking of delivered order {$order->uuid} failed; it is retried every 10 minutes", $context);
             $this->alert("⚠️ Moliya: #{$order->short_code} buyurtmasi yetkazildi, lekin uning hisob-kitobi (komissiya, "
-                . "do'konga o'tkazma, referal bonusi) yozilmadi. Har 10 daqiqada qayta urinib ko'riladi.\nXato: {$short}");
+                . "restoranga o'tkazma, referal bonusi) yozilmadi. Har 10 daqiqada qayta urinib ko'riladi.\nXato: {$short}");
         } elseif ($gaveUp) {
             Log::critical("Ledger booking of delivered order {$order->uuid} given up after {$attempts} failed attempts", $context);
             $this->alert("🚨 Moliya: #{$order->short_code} buyurtmasining hisob-kitobi {$attempts} marta urinishdan keyin ham "
@@ -487,7 +487,7 @@ class SettlementRecoveryService
 
         return "🚨 Moliya: {$label} buyurtmasining hisob-kitobi yozilmadi va qayta urinish belgisi ham yozilmadi: avtomatik "
             . "qayta urinish bo'lmaydi. Monitoring uni 15 daqiqadan keyin ko'rsatadi. Sababini bartaraf eting, so'ng avval "
-            . "do'konning moliya tuzatishlarini (Moliya → Qo'lda tuzatish, hamyon va qarz tuzatishlari) shu buyurtma vaqtidan "
+            . "restoranning moliya tuzatishlarini (Moliya → Qo'lda tuzatish, hamyon va qarz tuzatishlari) shu buyurtma vaqtidan "
             . "beri tekshiring: pul qo'lda yozilgan bo'lsa, buyruqni ishga tushirmang. Faqat shundan keyin: "
             . "php artisan orders:retry-settlements {$orderId} --confirm-unbooked\nXato: " . Str::limit($e->getMessage(), 300);
     }

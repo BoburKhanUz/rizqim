@@ -162,7 +162,7 @@ void main() {
       await tapKey(tester, 'banquet-pay-submit');
       expect(find.textContaining('Qaytim: ${uzs(100000)}'), findsOneWidget);
       expect(t.receipts.last, contains("BO'NAK CHEKI"));
-      expect(t.receipts.last, contains('Tadbir zakladi (avans)'));
+      expect(t.receipts.last, contains('Tadbir zakladi'));
       expect(t.p.drawerKicks, 1);
       expect(t.rows(a), hasLength(4));
       expect(t.rows(a)[0]['status'], 'paid');
@@ -189,7 +189,7 @@ void main() {
       await openSection(tester, 'Smena');
       await tapButton(tester, 'X hisobot');
       expect(find.text('Tadbirlar'), findsWidgets);
-      expect(find.text("Olindi (bo'nak) (2)"), findsOneWidget);
+      expect(find.text("Olindi (zaklad) (2)"), findsOneWidget);
       expect(
         tester
             .widget<AmountRow>(
@@ -200,7 +200,7 @@ void main() {
       );
       await tapButton(tester, 'Chop etish');
       expect(t.receipts.last, contains('TADBIRLAR'));
-      expect(t.receipts.last, contains('Tadbir avansi (naqd)'));
+      expect(t.receipts.last, contains('Tadbir zakladi (naqd)'));
     },
   );
 

@@ -764,7 +764,7 @@ class PosOffline {
     _guard('orders.manage', opening: true);
     if (status.newOrdersBlocked) {
       throw const PosOfflineUnavailable(
-        "Navbatda 500 ta oflayn buyurtma bor: yangi buyurtma internet tiklangach ochiladi.",
+        "500 ta internetsiz buyurtma hali yuborilmagan: yangi buyurtma internet tiklangach ochiladi.",
       );
     }
     final PosBootstrap? boot = bootstrap();
@@ -1119,7 +1119,7 @@ class PosOffline {
     }
     if (_forgetting != null) {
       return const PosOfflineUnavailable(
-        'Kassa serverdan uzildi: amal saqlanmadi. Kassani qayta ulang.',
+        'Kassa serverdan uzildi: yozuv saqlanmadi. Kassani qayta ulang.',
       );
     }
     if (staffId() == null) {
@@ -1467,7 +1467,7 @@ class PosOffline {
     for (final PosTenderInput t in tenders) {
       if (t.tender != PosTender.cash && t.tender != PosTender.card) {
         throw const PosOfflineUnavailable(
-          "Internetsiz faqat naqd va karta (alohida terminal) qabul qilinadi.",
+          "Internetsiz faqat naqd va karta (alohida bank terminali) qabul qilinadi.",
         );
       }
     }
@@ -1833,7 +1833,7 @@ class PosOffline {
 
   // --- server: holat va xatolar -----------------------------------------------------------------------------------
 
-  /// "Sinxronlash xatolari" serverdan (`GET /pos/sync/errors`, xodim sessiyasi bilan).
+  /// "Tekshiriladigan yozuvlar" serverdan (`GET /pos/sync/errors`, xodim sessiyasi bilan).
   Future<PosSyncErrorsPage> serverErrors({bool all = false}) => _http.get(
     '/v1/pos/sync/errors',
     (Object? data) => PosSyncErrorsPage.fromJson(dataObject(data)),
@@ -1967,7 +1967,7 @@ class PosOffline {
     if (_forgetting != null) {
       // The till is being cut off right now: the queue is being set aside, nothing may join it
       throw const PosOfflineUnavailable(
-        'Kassa serverdan uzildi: amal saqlanmadi. Kassani qayta ulang.',
+        'Kassa serverdan uzildi: yozuv saqlanmadi. Kassani qayta ulang.',
       );
     }
     if (opening) {

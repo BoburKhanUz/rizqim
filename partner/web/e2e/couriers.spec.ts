@@ -45,7 +45,7 @@ test('the page and its menu entry appear only in a store that uses the courier a
   api.couriers.on = true
   await page.reload()
   await menu.getByRole('link', { name: 'Kuryerlar' }).click()
-  await expect(page.getByText("Do'konda kuryer yo'q")).toBeVisible()
+  await expect(page.getByText("Restoranda kuryer yo'q")).toBeVisible()
   await expect(page.getByText("Ochiq yetkazish yo'q")).toBeVisible()
 })
 

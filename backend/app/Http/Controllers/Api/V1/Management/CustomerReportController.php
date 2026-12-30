@@ -36,7 +36,7 @@ class CustomerReportController extends ManagementController
     /** The `report` values of GET /owner/reports/export this controller builds */
     public const EXPORT_REPORTS = ['customers', 'cohorts'];
 
-    public const STORE_WIDE = "Kogorta jadvali butun ovqatxona bo'yicha hisoblanadi: uni filialga biriktirilmagan xodim ko'ra oladi.";
+    public const STORE_WIDE = "Mijozlar qaytishi jadvali butun restoran bo'yicha hisoblanadi: uni filialga biriktirilmagan xodim ko'ra oladi.";
 
     private const ERROR = 'array{success: false, message: string, data: array{reason: string}}';
 

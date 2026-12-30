@@ -18,7 +18,7 @@ Data108 _$Data108FromJson(Map<String, dynamic> json) => Data108(
   radiusKm: json['radius_km'] as num,
   status: json['status'] as String,
   isActive: json['is_active'] as bool,
-  workingHours: WorkingHours3.fromJson(
+  workingHours: WorkingHours.fromJson(
     json['working_hours'] as Map<String, dynamic>,
   ),
   isOpenNow: json['is_open_now'] as bool,
@@ -26,7 +26,7 @@ Data108 _$Data108FromJson(Map<String, dynamic> json) => Data108(
   updatedAt: json['updated_at'] as String?,
   pause: json['pause'] == null
       ? null
-      : Pause3.fromJson(json['pause'] as Map<String, dynamic>),
+      : Pause.fromJson(json['pause'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data108ToJson(Data108 instance) => <String, dynamic>{

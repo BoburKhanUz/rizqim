@@ -103,7 +103,7 @@ export class FakeKds {
   }
 
   private report(query: Record<string, string>): Reply {
-    if (!this.backend.format.has('kds')) return fail(403, "Oshxona ekrani (KDS) bu filial formatida o'chirilgan.", undefined, { reason: 'module_disabled', module: 'kds' })
+    if (!this.backend.format.has('kds')) return fail(403, "Oshxona ekrani bu filial formatida o'chirilgan.", undefined, { reason: 'module_disabled', module: 'kds' })
     const stationId = query.station_id ? Number(query.station_id) : null
     const grill = { station_id: 1, name: 'Grill', kind: 'grill', target_seconds: 300, ...stats({ count: 3, median_seconds: 240, p90_seconds: 336, with_target: 3, over_target: 1, over_target_share: '33.3' }) }
     const drinks = { station_id: 2, name: 'Ichimliklar', kind: 'drinks', target_seconds: 90, ...stats({ count: 3, median_seconds: 60, p90_seconds: 92, with_target: 3, over_target: 1, over_target_share: '33.3' }) }

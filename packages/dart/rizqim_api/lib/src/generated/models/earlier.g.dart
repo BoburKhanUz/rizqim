@@ -10,7 +10,7 @@ Earlier _$EarlierFromJson(Map<String, dynamic> json) => Earlier(
   count: (json['count'] as num).toInt(),
   amount: json['amount'] as String,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items17.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items20.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

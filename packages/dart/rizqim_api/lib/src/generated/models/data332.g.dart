@@ -7,15 +7,13 @@ part of 'data332.dart';
 // **************************************************************************
 
 Data332 _$Data332FromJson(Map<String, dynamic> json) => Data332(
-  count: Count7.fromJson(json['count'] as Map<String, dynamic>),
-  lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines28.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  afterCount: AfterCount.fromJson(json['after_count'] as Map<String, dynamic>),
+  userId: (json['user_id'] as num).toInt(),
+  staffCode: json['staff_code'] as String?,
+  pinSetAt: json['pin_set_at'] as String?,
 );
 
 Map<String, dynamic> _$Data332ToJson(Data332 instance) => <String, dynamic>{
-  'count': instance.count,
-  'lines': instance.lines,
-  'after_count': instance.afterCount,
+  'user_id': instance.userId,
+  'staff_code': instance.staffCode,
+  'pin_set_at': instance.pinSetAt,
 };

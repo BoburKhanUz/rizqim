@@ -105,7 +105,7 @@ class FakeVoucherBackend {
         return _fail(
           403,
           'module_disabled',
-          "Bu filialda sertifikat moduli o'chiq.",
+          "Bu filialda sertifikat o'chirilgan.",
         );
       }
       if (state.shift == null) {
@@ -154,7 +154,7 @@ class FakeVoucherBackend {
           return _fail(
             409,
             'voucher_insufficient',
-            "Sertifikatda yetarli mablag' yo'q: qoldiq ${v['balance']} so'm.",
+            "Sertifikatda pul yetmaydi: qoldiq ${v['balance']} so'm.",
             <String, Object?>{'balance': v['balance']},
           );
         }

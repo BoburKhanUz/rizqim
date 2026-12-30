@@ -139,7 +139,7 @@ class CashNotices
         $sum = CashText::sum(Money::of($handover->counted_amount));
         $this->router->send($courier, new NotificationMessage(NotificationType::COURIER_TASKS, push: new PushContent(
             $in ? 'Pul qabul qilindi' : 'Pul qaytarildi',
-            $in ? "Do'kon sizdan {$sum} oldi." : "Do'kon sizga {$sum} berdi.",
+            $in ? "Restoran sizdan {$sum} oldi." : "Restoran sizga {$sum} berdi.",
             ['type' => CourierPushEvent::TYPE, 'event' => $event->value, 'amount' => Money::of($handover->counted_amount)->toString(), 'balance' => $result->balance->toString()],
             // Each hand-over is news of its own: a second one does not replace the first
             "courier-cash-{$handover->uuid}",

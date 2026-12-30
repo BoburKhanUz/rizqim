@@ -1,6 +1,6 @@
 Rizqim yaqin restoran, kafe va choyxonalardan taom buyurtma qilish uchun.
 
-Manzilingizni tanlasangiz, ro'yxatda o'sha yerga xizmat qiladigan do'konlar qoladi. Menyuni oching, porsiya va qo'shimchalarni tanlang, savatga soling. Tasdiqlashdan oldin taomlar, yetkazish va jami summa alohida ko'rinadi.
+Manzilingizni tanlasangiz, ro'yxatda o'sha yerga yetkazib beradigan restoranlar qoladi. Menyuni oching, porsiya va qo'shimchalarni tanlang, savatga soling. Tasdiqlashdan oldin taomlar, yetkazish va jami summa alohida ko'rinadi.
 
 Qanday olasiz
 • Yetkazib berish: manzilni xaritada belgilaysiz yoki yozib topasiz.
@@ -8,12 +8,12 @@ Qanday olasiz
 
 Qanday to'laysiz
 • Naqd.
-• Onlayn: do'kon qabul qiladigan to'lov tizimining o'z sahifasida. Karta raqamingiz Rizqim ilovasiga yozilmaydi.
+• Onlayn: restoran qabul qiladigan to'lov tizimining o'z sahifasida. Karta raqamingiz Rizqim ilovasiga yozilmaydi.
 
 Buyurtmadan keyin
 • Holati ilovada ko'rinadi: qabul qilindi, tayyorlanmoqda, yo'lda. Xohlasangiz bildirishnoma keladi.
 • Avvalgi buyurtmalar saqlanadi.
-• Biror narsa noto'g'ri bo'lsa, shikoyatni shu yerdan yozasiz. Do'konga baho berasiz.
+• Biror narsa noto'g'ri bo'lsa, shikoyatni shu yerdan yozasiz. Restoranga baho berasiz.
 
 Kirish
 Telefon raqamingiz va SMS kod kifoya. Telegram'dagi Rizqim botidan oldin buyurtma bergan bo'lsangiz, o'sha hisobingiz ochiladi.
@@ -21,4 +21,4 @@ Telefon raqamingiz va SMS kod kifoya. Telegram'dagi Rizqim botidan oldin buyurtm
 Ma'lumotingiz
 Joylashuv faqat siz tugmani bosganingizda so'raladi. Manzilni qo'lda ham yozsa bo'ladi. Hisobni Profil bo'limidan o'chirasiz.
 
-Ilova o'zbek, rus va ingliz tillarida, yorug' va qorong'i ko'rinishda ishlaydi. Do'konlar har shaharda har xil.
+Ilova o'zbek, rus va ingliz tillarida, yorug' va qorong'i ko'rinishda ishlaydi. Restoranlar har shaharda har xil.

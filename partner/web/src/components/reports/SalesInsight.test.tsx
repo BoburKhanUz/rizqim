@@ -78,7 +78,7 @@ const cancellations = {
     { reason: 'customer_request', label: "Mijoz so'rovi", count: 1, lost_revenue: '60000.00' },
     { reason: 'unspecified', label: "Ko'rsatilmagan", count: 0, lost_revenue: '0.00' },
   ],
-  by_actor: [{ actor: 'store', label: "Do'kon", count: 3, lost_revenue: '210000.00' }],
+  by_actor: [{ actor: 'store', label: "Restoran", count: 3, lost_revenue: '210000.00' }],
   unpaid_expired: { count: 0, lost_revenue: '0.00' },
   refunds: { basis: 'decided_at', refunded_orders_basis: 'created_at', refunded_orders: 1, partial_count: 2, partial_amount: '30000.00' },
 };

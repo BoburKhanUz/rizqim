@@ -7,23 +7,25 @@ part of 'data449.dart';
 // **************************************************************************
 
 Data449 _$Data449FromJson(Map<String, dynamic> json) => Data449(
-  orderUuid: json['order_uuid'] as String,
-  shortCode: json['short_code'] as String?,
-  amount: json['amount'] as String,
-  orderTotal: json['order_total'] as String,
-  orderType: json['order_type'] as String,
-  customerName: json['customer_name'] as String?,
-  decidedAt: json['decided_at'] as String?,
-  billRefund: json['bill_refund'] as bool?,
+  branch: Branch20.fromJson(json['branch'] as Map<String, dynamic>),
+  store: json['store'] == null
+      ? null
+      : Store9.fromJson(json['store'] as Map<String, dynamic>),
+  device: Device14.fromJson(json['device'] as Map<String, dynamic>),
+  tillUuid: json['till_uuid'] as String?,
+  modules: Modules2.fromJson(json['modules'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
+  cart: json['cart'] == null
+      ? null
+      : Cart.fromJson(json['cart'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data449ToJson(Data449 instance) => <String, dynamic>{
-  'order_uuid': instance.orderUuid,
-  'short_code': instance.shortCode,
-  'amount': instance.amount,
-  'order_total': instance.orderTotal,
-  'order_type': instance.orderType,
-  'customer_name': instance.customerName,
-  'decided_at': instance.decidedAt,
-  'bill_refund': instance.billRefund,
+  'branch': instance.branch,
+  'store': instance.store,
+  'device': instance.device,
+  'till_uuid': instance.tillUuid,
+  'modules': instance.modules,
+  'server_time': instance.serverTime,
+  'cart': instance.cart,
 };

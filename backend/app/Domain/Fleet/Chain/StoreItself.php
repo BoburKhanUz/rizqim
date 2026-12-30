@@ -37,7 +37,7 @@ final class StoreItself implements DeliveryProvider
         if (!$news && ($order->status !== OrderStatus::READY || $order->courier_id !== null || FleetAssignments::isUnpaid($order))) {
             return;
         }
-        if ($order->status === OrderStatus::READY) {
+        if ($news && $order->status === OrderStatus::READY) {
             // "Tayyor buyurtma kutib qoldi" (ReadyWaitingJob) would say the same again within minutes
             Order::withoutTimestamps(fn () => Order::query()->whereKey($order->id)->whereNull('ready_alert_at')->update(['ready_alert_at' => now()]));
         }

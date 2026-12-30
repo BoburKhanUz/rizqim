@@ -660,7 +660,7 @@ void main() {
       );
       await settle(tester);
       expect(heard(w), 1);
-      expect(find.text("Boshqa do'konda buyurtma"), findsOneWidget);
+      expect(find.text("Boshqa restoranda buyurtma"), findsOneWidget);
       expect(
         tester.widget<Text>(key('alarm-what-to-do')).data,
         allOf(contains('almashtiring'), contains('Telegram')),
@@ -711,7 +711,7 @@ void main() {
       );
       await settle(tester);
       expect(heard(w), 1);
-      expect(find.text("Boshqa do'konda buyurtma"), findsOneWidget);
+      expect(find.text("Boshqa restoranda buyurtma"), findsOneWidget);
       // The own store's order is not counted: off work means off work
       expect(key('alarm-count'), findsNothing);
       await tapKey(tester, 'alarm-mute');

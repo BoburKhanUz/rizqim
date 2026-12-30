@@ -27,10 +27,10 @@ describe('MetricsView', () => {
     expect(within(card('MRR (oylik obuna daromadi)')).getByText(/831 167/)).toBeInTheDocument();
     expect(within(card('MRR (oylik obuna daromadi)')).getByText(/Oy boshidan 100 000.so'm ko'p \(13,7%\)/)).toBeInTheDocument();
     expect(within(card('ARR (yillik)')).getByText(/9 974 000/)).toBeInTheDocument();
-    expect(within(card('Pullik ovqatxonalar')).getByText('3')).toBeInTheDocument();
-    expect(within(card('Pullik ovqatxonalar')).getByText('Sinovda: 1 ta')).toBeInTheDocument();
-    expect(within(card("Bitta ovqatxonadan o'rtacha (ARPA)")).getByText(/277 056/)).toBeInTheDocument();
-    expect(within(card('Faol ovqatxonalar')).getByText('4')).toBeInTheDocument();
+    expect(within(card('Pullik restoranlar')).getByText('3')).toBeInTheDocument();
+    expect(within(card('Pullik restoranlar')).getByText('Sinovda: 1 ta')).toBeInTheDocument();
+    expect(within(card("Bitta restorandan o'rtacha (ARPA)")).getByText(/277 056/)).toBeInTheDocument();
+    expect(within(card('Faol restoranlar')).getByText('4')).toBeInTheDocument();
     expect(within(card('Ketish (oxirgi oy)')).getByText('50,0%')).toBeInTheDocument();
     expect(within(card('Ketish (oxirgi oy)')).getByText('sen 2026 oyi')).toBeInTheDocument();
     expect(within(card('GMV (shu oy)')).getByText(/1 500 000/)).toBeInTheDocument();
@@ -45,7 +45,7 @@ describe('MetricsView', () => {
     const chart = await screen.findByRole('group', { name: 'MRR oylar bo\'yicha: 4 oy' });
     const bars = within(chart).getAllByRole('button');
     expect(heights(bars)).toEqual([83.8, 100, 79.4, 90.2]);
-    expect(bars[1]).toHaveAccessibleName(/^avg 2026: MRR 921\s167\sso'm, pullik ovqatxona 4 ta$/);
+    expect(bars[1]).toHaveAccessibleName(/^avg 2026: MRR 921\s167\sso'm, pullik restoran 4 ta$/);
 
     await user.hover(bars[2]!);
     expect(screen.getAllByText(/sen 2026: MRR 731 167/).length).toBeGreaterThan(0);
@@ -97,7 +97,7 @@ describe('MetricsView', () => {
       'GET /metrics': () => ok(overview({ churn: overview().churn.map((row, index) => (index === 0 ? { ...row, active_at_start: 0, rate: null, churned: 0 } : row)) })),
     });
     const chart = await screen.findByRole('group', { name: 'Ketish (churn): 4 oy' });
-    expect(within(chart).getAllByRole('button')[0]).toHaveAccessibleName("iyl 2026: oy boshida faol ovqatxona yo'q");
+    expect(within(chart).getAllByRole('button')[0]).toHaveAccessibleName("iyl 2026: oy boshida faol restoran yo'q");
     expect(screen.getByText(/To'liq bo'lmagan oylar: iyl 2026, avg 2026, okt 2026/)).toBeInTheDocument();
   });
 
@@ -116,7 +116,7 @@ describe('MetricsView', () => {
 
   it('shows the application funnel: stages, the share of all, the median days and the conversion', async () => {
     setup();
-    const heading = await screen.findByRole('heading', { name: 'Arizadan faol ovqatxonagacha' });
+    const heading = await screen.findByRole('heading', { name: 'Arizadan faol restorangacha' });
     const panel = heading.closest('div.rounded-card') as HTMLElement;
 
     expect(await within(panel).findByText('25,0%')).toBeInTheDocument();
@@ -129,7 +129,7 @@ describe('MetricsView', () => {
     expect(stages[3]).toHaveTextContent("o'rtacha 2,5 kun");
     expect(stages[4]).toHaveTextContent("hali chiqqan yo'q");
     expect(stages[6]).toHaveTextContent('Faol1 ta · 25,0%');
-    expect(within(panel).getByRole('link', { name: /Ariza va ovqatxonalar/ })).toHaveAttribute('href', '/stores/applications');
+    expect(within(panel).getByRole('link', { name: /Ariza va restoranlar/ })).toHaveAttribute('href', '/stores/applications');
   });
 
   it('says so when no application came in the period', async () => {
@@ -153,12 +153,12 @@ describe('MetricsView', () => {
   it('is open to finance.view alone and to stores.view alone, and shut to anyone else without asking the server', async () => {
     setup({}, ['admin.finance.view']);
     expect(await screen.findByRole('list', { name: "Asosiy ko'rsatkichlar" })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Ariza va ovqatxonalar/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Ariza va restoranlar/ })).not.toBeInTheDocument();
   });
 
   it('refuses a member without either permission', async () => {
     const { callsTo } = setup({}, ['admin.orders.view']);
-    expect(await screen.findByText(/moliya yoki ovqatxonalarni ko'rish ruxsati kerak/)).toBeInTheDocument();
+    expect(await screen.findByText(/moliya yoki restoranlarni ko'rish ruxsati kerak/)).toBeInTheDocument();
     expect(callsTo('GET', '/metrics')).toHaveLength(0);
   });
 });

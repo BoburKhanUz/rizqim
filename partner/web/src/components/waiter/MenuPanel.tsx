@@ -210,7 +210,7 @@ function Menu({
                 <span className="min-w-0">
                   <span className="block text-body font-bold text-fg">{product.name}</span>
                   {off && <span className="block text-footnote font-bold text-danger-soft-fg">{reason === 'sold_out' ? t('waiter_soldOut') : t('waiter_stopped')}</span>}
-                  {!off && remainders.length > 0 && <span className="block text-footnote text-fg-muted">{t('waiter_left', { n: round3(left) })}</span>}
+                  {!off && left > 0 && <span className="block text-footnote text-fg-muted">{t('waiter_left', { n: round3(left) })}</span>}
                   {blocked && <span className="block text-footnote text-fg-muted">{t(blocked)}</span>}
                 </span>
                 {first && (

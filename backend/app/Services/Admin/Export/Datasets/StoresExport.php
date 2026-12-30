@@ -35,12 +35,12 @@ final class StoresExport extends ExportDataset
 
     public function sheet(): string
     {
-        return 'Ovqatxonalar';
+        return 'Restoranlar';
     }
 
     public function label(): string
     {
-        return "Ovqatxonalar ro'yxati";
+        return "Restoranlar ro'yxati";
     }
 
     public function rules(): array

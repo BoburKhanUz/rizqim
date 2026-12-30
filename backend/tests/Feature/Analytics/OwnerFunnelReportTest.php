@@ -398,8 +398,8 @@ class OwnerFunnelReportTest extends TestCase
         $this->assertStringContainsString('rizqim_funnel_20260601_20260621.csv', (string) $response->headers->get('content-disposition'));
         $csv = $response->streamedContent();
         $lines = array_map(fn (string $line) => str_getcsv($line, ',', '"', ''), array_values(array_filter(explode("\n", substr($csv, 3)))));
-        $this->assertSame("Voronka (Mini App sessiyalari): 2026-06-01 — 2026-06-21 · Asia/Tashkent · faqat tugagan va kamida 5 mijoz kirgan haftalar, 1 ta hafta ko'rsatilmadi", $lines[0][0]);
-        $this->assertSame(['Qadam', 'Sessiyalar', 'Oldingi qadamdan (%)', 'Birinchi qadamdan (%)'], $lines[1]);
+        $this->assertSame("Buyurtmagacha yo'l (Mini App'ga kirishlar): 2026-06-01 — 2026-06-21 · Asia/Tashkent · faqat tugagan va kamida 5 mijoz kirgan haftalar, 1 ta hafta ko'rsatilmadi", $lines[0][0]);
+        $this->assertSame(['Qadam', 'Kirishlar', 'Oldingi qadamdan (%)', 'Birinchi qadamdan (%)'], $lines[1]);
         $this->assertSame(["Restoran ko'rildi", '40', '', '100'], $lines[2]);
         $this->assertSame(["Savatga qo'shildi", '20', '50', '50'], $lines[3]);
         $this->assertSame(['Yetkazilgan', '7', '87.5', '17.5'], $lines[7]);

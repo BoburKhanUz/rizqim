@@ -7,23 +7,23 @@ part of 'data185.dart';
 // **************************************************************************
 
 Data185 _$Data185FromJson(Map<String, dynamic> json) => Data185(
-  tin: json['tin'] as String?,
-  taxRegime: json['tax_regime'] == null
+  uuid: json['uuid'] as String,
+  name: json['name'] as String?,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  smartKassa: json['smart_kassa'] as bool,
+  fiscalKassaId: json['fiscal_kassa_id'] as String?,
+  kassaStatus: json['kassa_status'] == null
       ? null
-      : TaxRegime.fromJson(json['tax_regime'] as String?),
-  fiscalSettings: FiscalSettings2.fromJson(
-    json['fiscal_settings'] as Map<String, dynamic>,
-  ),
-  drivers: (json['drivers'] as List<dynamic>).map((e) => e as String).toList(),
-  taxRegimes: (json['tax_regimes'] as List<dynamic>)
-      .map((e) => TaxRegimes2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+      : KassaStatus.fromJson(json['kassa_status'] as Map<String, dynamic>),
+  lastSeenAt: json['last_seen_at'] as String?,
 );
 
 Map<String, dynamic> _$Data185ToJson(Data185 instance) => <String, dynamic>{
-  'tin': instance.tin,
-  'tax_regime': instance.taxRegime,
-  'fiscal_settings': instance.fiscalSettings,
-  'drivers': instance.drivers,
-  'tax_regimes': instance.taxRegimes,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'branch_id': instance.branchId,
+  'smart_kassa': instance.smartKassa,
+  'fiscal_kassa_id': instance.fiscalKassaId,
+  'kassa_status': instance.kassaStatus,
+  'last_seen_at': instance.lastSeenAt,
 };

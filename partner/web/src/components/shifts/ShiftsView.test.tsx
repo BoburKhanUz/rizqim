@@ -47,7 +47,7 @@ describe('the shift list', () => {
   it("links to the tills' sync errors with how many are unsettled, read once", async () => {
     const { calls } = base({ 'GET /api/v1/pos/sync/errors': () => ok({ errors: [], meta: { current_page: 1, last_page: 1, per_page: 50, total: 3 } }) });
     renderPage(<ShiftsView />);
-    const link = await screen.findByRole('link', { name: /Sinxronlash xatolari/ });
+    const link = await screen.findByRole('link', { name: /Tekshiriladigan yozuvlar/ });
     expect(link).toHaveAttribute('href', '/shifts/sync-errors');
     await waitFor(() => expect(within(link).getByText('3')).toBeInTheDocument());
     expect(calls.filter((call) => new URL(call.url).pathname === '/api/v1/pos/sync/errors')).toHaveLength(1);
@@ -57,7 +57,7 @@ describe('the shift list', () => {
     const { calls } = base({}, ['reports.view']);
     renderPage(<ShiftsView />);
     await screen.findByRole('table', { name: 'Smenalar' });
-    expect(screen.queryByRole('link', { name: /Sinxronlash xatolari/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Tekshiriladigan yozuvlar/ })).not.toBeInTheDocument();
     expect(calls.some((call) => new URL(call.url).pathname === '/api/v1/pos/sync/errors')).toBe(false);
   });
 
@@ -151,11 +151,11 @@ describe('the Z report', () => {
     // tenders and cards
     const tenders = within(article).getByRole('table', { name: "To'lov turlari" });
     expect(within(tenders).getByText('Naqd')).toBeInTheDocument();
-    expect(within(tenders).getByText('Avans hisobidan')).toBeInTheDocument();
+    expect(within(tenders).getByText('Zaklad hisobidan')).toBeInTheDocument();
     expect(within(tenders).getByText('Nasiyaga')).toBeInTheDocument();
     expect(within(tenders).getByText('↳ karta: uzcard')).toBeInTheDocument();
     // channels and waiters
-    expect(within(within(article).getByRole('table', { name: 'Kanallar' })).getByText('Zal')).toBeInTheDocument();
+    expect(within(within(article).getByRole('table', { name: 'Qayerdan kelgan' })).getByText('Zal')).toBeInTheDocument();
     expect(within(within(article).getByRole('table', { name: 'Ofitsiantlar' })).getByText('Ofitsiant Vali')).toBeInTheDocument();
     // deposits, credit
     expect(within(article).getByText("400 000 so'm (2)")).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe('the Z report', () => {
     const { article } = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary }) });
     const row = (label: string | RegExp) => within(article).getByText(label).closest('div') as HTMLElement;
 
-    expect(row('shundan mehmon hisobidan (100% chegirma)')).toHaveTextContent("45 000 so'm (1)");
+    expect(row('shundan restoran hisobidan (100% chegirma)')).toHaveTextContent("45 000 so'm (1)");
     expect(row('shundan oldingi sotuvlar uchun')).toHaveTextContent("33 000 so'm (2)");
     // Review L (LH 4): which bill, and the day it was sold
     expect(row(/^#POSAB12CD-1 \(19-okt( 2026)?\)/)).toHaveTextContent("30 000 so'm");
@@ -254,7 +254,7 @@ describe('the Z report', () => {
 
   it('leaves those lines out of a report without the keys', async () => {
     const old = await openZ();
-    for (const label of ['Cheki chiqmagan sotuvlar', 'Cheki chiqmagan qaytarishlar', "Qo'lda belgilangan", 'Chek chiqmasdan qaytarilgan', 'shundan onlayn buyurtma puli', 'shundan mehmon hisobidan (100% chegirma)', "shundan oldingi sotuvlar uchun", 'QR qaytarish javobi kutilmoqda']) {
+    for (const label of ['Cheki chiqmagan sotuvlar', 'Cheki chiqmagan qaytarishlar', "Qo'lda belgilangan", 'Chek chiqmasdan qaytarilgan', 'shundan onlayn buyurtma puli', 'shundan restoran hisobidan (100% chegirma)', "shundan oldingi sotuvlar uchun", 'QR qaytarish javobi kutilmoqda']) {
       expect(within(old.article).queryByText(label)).not.toBeInTheDocument();
     }
     expect(within(old.article).queryByRole('group', { name: "Kechikib kelgan to'lovlar" })).not.toBeInTheDocument();

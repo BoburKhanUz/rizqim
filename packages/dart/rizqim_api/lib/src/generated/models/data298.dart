@@ -4,44 +4,50 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'summary7.dart';
+import 'orders.dart';
+import 'stations10.dart';
+import 'products8.dart';
+import 'hours2.dart';
+import 'expo.dart';
+
 part 'data298.g.dart';
 
 @JsonSerializable()
 class Data298 {
   const Data298({
-    required this.id,
     required this.branchId,
-    required this.diningTableId,
-    required this.diningTableName,
-    required this.hallId,
-    required this.tableKind,
-    required this.dayType,
-    required this.price,
-    required this.validFrom,
-    required this.validTo,
+    required this.from,
+    required this.to,
+    required this.timezone,
+    required this.dayStartsAt,
+    required this.stationId,
+    required this.summary,
+    required this.orders,
+    required this.stations,
+    required this.products,
+    required this.hours,
+    required this.expo,
   });
 
   factory Data298.fromJson(Map<String, Object?> json) =>
       _$Data298FromJson(json);
 
-  final int id;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  @JsonKey(name: 'dining_table_id')
-  final int? diningTableId;
-  @JsonKey(name: 'dining_table_name')
-  final String? diningTableName;
-  @JsonKey(name: 'hall_id')
-  final int? hallId;
-  @JsonKey(name: 'table_kind')
-  final String? tableKind;
-  @JsonKey(name: 'day_type')
-  final String dayType;
-  final String price;
-  @JsonKey(name: 'valid_from')
-  final String? validFrom;
-  @JsonKey(name: 'valid_to')
-  final String? validTo;
+  final String from;
+  final String to;
+  final String timezone;
+  @JsonKey(name: 'day_starts_at')
+  final String dayStartsAt;
+  @JsonKey(name: 'station_id')
+  final int? stationId;
+  final Summary7 summary;
+  final Orders orders;
+  final List<Stations10> stations;
+  final List<Products8> products;
+  final List<Hours2> hours;
+  final Expo? expo;
 
   Map<String, Object?> toJson() => _$Data298ToJson(this);
 }

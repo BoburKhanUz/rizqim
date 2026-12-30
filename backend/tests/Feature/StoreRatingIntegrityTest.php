@@ -66,7 +66,7 @@ class StoreRatingIntegrityTest extends TestCase
         $ownOrder = $this->makeOrder(OrderStatus::DELIVERED, ['user_id' => $ownCashier->id]);
         $ownerOrder = $this->makeOrder(OrderStatus::DELIVERED, ['user_id' => $this->owner->id]);
 
-        $message = "Do'kon xodimlari baho qoldira olmaydi.";
+        $message = "Restoran xodimlari baho qoldira olmaydi.";
         $this->rate($rivalOwner, $this->store, $rivalOrder->id)->assertForbidden()->assertJsonPath('message', $message);
         $this->rate($ownCashier, $this->store, $ownOrder->id)->assertForbidden();
         $this->rate($this->owner, $this->store, $ownerOrder->id, 5)->assertForbidden();

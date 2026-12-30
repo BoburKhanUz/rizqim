@@ -487,7 +487,7 @@ void main() {
       final PosSyncErrorsPage page = await h.offline.serverErrors();
       expect(page.errors.single.type, SyncOpType.orderRound);
       expect(page.errors.single.isRejected, isTrue);
-      expect(page.errors.single.typeLabel, "Bosqich qo'shildi");
+      expect(page.errors.single.typeLabel, "Taom qo'shildi");
 
       // The cashier cannot settle it, the manager can
       await expectLater(
@@ -554,7 +554,7 @@ void main() {
       <SyncOperation>[op],
     );
     expect(notices.single.orderUuid, room);
-    expect(notices.single.message, contains("'Choy' offlayn 4000 so'mdan"));
+    expect(notices.single.message, contains("'Choy' internetsiz 4000 so'mdan"));
     expect(notices.single.message, contains("5000 so'm qo'yildi"));
     expect(notices.single.message, contains('serverdan yangilandi'));
     final PosSyncError listed = (await h.offline.serverErrors()).errors.single;

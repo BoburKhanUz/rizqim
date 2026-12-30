@@ -149,7 +149,7 @@ class PosQrPaymentController extends PosBillingController
         $this->requireIdempotencyKey($request);
         $qr = $this->qr($user, $uuid);
         if (!app(QrProviders::class)->simulates($qr)) {
-            throw PosActionException::conflict('qr_not_simulated', "Bu QR haqiqiy provayderniki: uni faqat mijoz to'lovi tasdiqlaydi.");
+            throw PosActionException::conflict('qr_not_simulated', "Bu QR haqiqiy to'lov tiziminiki: uni faqat mijoz to'lovi tasdiqlaydi.");
         }
 
         $service = app(QrPaymentService::class);

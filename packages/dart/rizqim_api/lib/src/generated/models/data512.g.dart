@@ -7,19 +7,17 @@ part of 'data512.dart';
 // **************************************************************************
 
 Data512 _$Data512FromJson(Map<String, dynamic> json) => Data512(
-  shiftUuid: json['shift_uuid'] as String?,
-  businessDate: json['business_date'] as String,
-  ownOnly: json['own_only'] as bool,
-  summary: Summary19.fromJson(json['summary'] as Map<String, dynamic>),
-  tips: (json['tips'] as List<dynamic>)
-      .map((e) => Tips18.fromJson(e as Map<String, dynamic>))
+  received: json['received'] as String,
+  paidOut: json['paid_out'] as String,
+  prepaidUndelivered: json['prepaid_undelivered'] as String,
+  outstanding: (json['outstanding'] as List<dynamic>)
+      .map((e) => Outstanding2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data512ToJson(Data512 instance) => <String, dynamic>{
-  'shift_uuid': instance.shiftUuid,
-  'business_date': instance.businessDate,
-  'own_only': instance.ownOnly,
-  'summary': instance.summary,
-  'tips': instance.tips,
+  'received': instance.received,
+  'paid_out': instance.paidOut,
+  'prepaid_undelivered': instance.prepaidUndelivered,
+  'outstanding': instance.outstanding,
 };

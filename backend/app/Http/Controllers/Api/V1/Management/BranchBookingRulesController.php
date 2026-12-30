@@ -75,10 +75,10 @@ class BranchBookingRulesController extends ManagementController
             'room_min_advance_minutes' => 'Xona uchun eng kam oldindan vaqt (daqiqa)',
             'tapchan_min_advance_minutes' => 'Tapchan uchun eng kam oldindan vaqt (daqiqa)',
             'max_advance_days' => 'Eng ko\'p oldindan kun',
-            'deposit_mode' => "Bo'nak turi",
-            'deposit_amount' => "Bo'nak summasi",
-            'deposit_from_guests' => "Bo'nak boshlanadigan mehmonlar soni",
-            'deposit_required_to_confirm' => "Bo'nak olinmaguncha tasdiqlamaslik",
+            'deposit_mode' => "Zaklad turi",
+            'deposit_amount' => "Zaklad summasi",
+            'deposit_from_guests' => "Zaklad boshlanadigan mehmonlar soni",
+            'deposit_required_to_confirm' => "Zaklad olinmaguncha tasdiqlamaslik",
         ]);
 
         return $this->success($rules->update($branch, $data, $request->user()), "Stol broni sozlamalari saqlandi.");

@@ -187,7 +187,7 @@ class OrderStatusService
                 && !($actor === null && !empty($options['refunded_by_provider']))
                 && !$this->twoPersonCheckHolds($order, $actor, $options['two_person_check'] ?? null)) {
                 throw new OrderTransitionException(
-                    "Ovqatxona o'z hisobiga olgan buyurtmani bitta xodim qaytara olmaydi: komissiya faqat ikki xodim tekshiruvidan keyin qaytadi. "
+                    "Restoran o'z hisobiga olgan buyurtmani bitta xodim qaytara olmaydi: komissiya faqat ikki xodim tekshiruvidan keyin qaytadi. "
                     . "Boshqaruv markazida pulni qaytarish so'rovini yarating — uni boshqa xodim tasdiqlaydi.",
                     422,
                     'two_person_check',
@@ -288,7 +288,7 @@ class OrderStatusService
                 if ($wasted === null) {
                     $this->restoreStock($order);
                 } else {
-                    $notes[] = "Ovqat omborga qaytarilmadi (isrof)" . ($wasted !== [] ? ': ' . implode(', ', array_map(
+                    $notes[] = "Tayyorlangan taom bekor bo'ldi (qoldiqqa qaytarilmadi)" . ($wasted !== [] ? ': ' . implode(', ', array_map(
                         fn (array $line) => "{$line['product_name']} × {$line['quantity']}",
                         $wasted,
                     )) : '');
@@ -905,7 +905,7 @@ class OrderStatusService
     {
         // P3-12: a voided POS line already gave its portion back, or was cooked and thrown away (PosOrderService::void)
         $items = $order->items()->where('kitchen_status', '!=', \App\Enums\KitchenItemStatus::VOID->value)
-            ->get(['product_variant_id', 'quantity', 'batch_id', 'batch_quantity', 'stock_taken']);
+            ->get(['product_variant_id', 'quantity', 'batch_id', 'batch_quantity', 'batch_taken', 'stock_taken']);
 
         // What each line took from its variant's stock when it was sold (stock_taken; null: none, the variant was not
         // under stock control then), not its quantity. Decimal quantities (P1-21: 0.5 kg) are added exactly
@@ -928,7 +928,7 @@ class OrderStatusService
         $batches = [];
         foreach ($items->whereNotNull('batch_id') as $item) {
             $batchId = (int) $item->batch_id;
-            $batches[$batchId] = ($batches[$batchId] ?? Quantity::zero())->plus($item->batch_quantity ?? $item->quantity);
+            $batches[$batchId] = ($batches[$batchId] ?? Quantity::zero())->plus($item->takenFromBatch());
         }
         if ($batches !== []) {
             app(\App\Services\Catalog\BatchService::class)->restore($batches);
@@ -1068,7 +1068,7 @@ class OrderStatusService
             \App\Jobs\RefundPaylovPayment::dispatch((int) $payment->id);
         }
 
-        return "To'lov Paylov orqali mijozga avtomatik qaytarilmoqda: " . number_format($plan->providerAmount()->toFloat(), 0, '.', ' ') . ' UZS.';
+        return "To'lov Paylov orqali mijozga avtomatik qaytarilmoqda: " . number_format($plan->providerAmount()->toFloat(), 0, '.', ' ') . " so'm.";
     }
 
     /**
@@ -1109,9 +1109,9 @@ class OrderStatusService
         ]);
 
         return "To'lov avtomatik qaytarilmadi: " . number_format($amount->toFloat(), 0, '.', ' ')
-            . " UZS ({$order->payment_method}) mijozga qo'lda qaytarilishi kerak."
-            . ($returned->isPositive() ? ' Avval ' . number_format($returned->toFloat(), 0, '.', ' ') . ' UZS qaytarilgan.' : '')
-            . ($stores ? ' ' . \App\Services\Payment\StoreOwnRefund::LABEL . " (pul ovqatxonaning o'z to'lov hisobida, RIZQIM'da emas)." : '')
+            . " so'm ({$order->payment_method}) mijozga qo'lda qaytarilishi kerak."
+            . ($returned->isPositive() ? ' Avval ' . number_format($returned->toFloat(), 0, '.', ' ') . ' so\'m qaytarilgan.' : '')
+            . ($stores ? ' ' . \App\Services\Payment\StoreOwnRefund::LABEL . " (pul restoranning o'z to'lov hisobida, RIZQIM'da emas)." : '')
             . ($cash ? ' ' . \App\Services\Payment\StoreOwnRefund::CASH_LABEL . '.' : '');
     }
 
@@ -1121,11 +1121,11 @@ class OrderStatusService
     protected function reverseDelivery(Order $order, ?User $actor, bool $courierFault = false): ?string
     {
         $reversed = $this->ledger->reverseDeliveredOrder($order, $actor?->id, $courierFault);
-        $uzs = fn (Money $amount) => number_format($amount->toFloat(), 0, '.', ' ') . ' UZS';
+        $uzs = fn (Money $amount) => number_format($amount->toFloat(), 0, '.', ' ') . " so'm";
 
         $parts = array_filter([
             $reversed['commission']->isPositive() ? "komissiya {$uzs($reversed['commission'])} qaytarildi" : null,
-            $reversed['settlement']->isPositive() ? "do'konga o'tkazilgan {$uzs($reversed['settlement'])} qaytarib olindi" : null,
+            $reversed['settlement']->isPositive() ? "restoranga o'tkazilgan {$uzs($reversed['settlement'])} qaytarib olindi" : null,
             $reversed['added_to_debt']->isPositive() ? "shundan {$uzs($reversed['added_to_debt'])} hamyonda yo'qligi uchun qarzga yozildi" : null,
         ]);
 

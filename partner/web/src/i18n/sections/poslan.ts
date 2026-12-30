@@ -5,16 +5,16 @@ import { defineSection } from './define';
 // `poslan_`; see ./define.ts.
 export const poslan = defineSection({
   uz: {
-    poslan_tab: 'Lokal tarmoq',
+    poslan_tab: 'Ichki Wi-Fi',
     poslan_intro:
-      "Internet uzilsa, ofitsiant telefonlari, oshxona ekrani va mijoz ekrani filialning markaz kassasi orqali Wi-Fi'da ishlashda davom etadi. To'lov, yopish va cheklar faqat kassada. Internet qaytgach, hammasi serverga o'zi yetadi.",
-    poslan_hubTitle: 'Markaz kassa',
-    poslan_hubHint: "Markaz doim yoqiq turadigan va printer ulangan kassa bo'lsin. Ofitsiant telefoni markaz bo'la olmaydi.",
+      "Internet uzilsa, ofitsiant telefonlari, oshxona ekrani va mijoz ekrani filialning asosiy kassasi orqali Wi-Fi'da ishlashda davom etadi. To'lov, yopish va cheklar faqat kassada. Internet qaytgach, hammasi serverga o'zi yetadi.",
+    poslan_hubTitle: 'Asosiy kassa',
+    poslan_hubHint: "Asosiy kassa — doim yoqiq turadigan va printer ulangan kassa. Ofitsiant telefoni asosiy kassa bo'la olmaydi.",
     poslan_hubNow: 'Hozir: {{name}}',
     poslan_hubChosen: 'Siz tanlagansiz',
     poslan_hubDefault: 'Avtomatik',
     poslan_noHub: "Filialda faol kassa yo'q: avval kassani ulang (Sozlamalar → Qurilmalar).",
-    poslan_hub: 'Markaz',
+    poslan_hub: 'Asosiy kassa',
     poslan_hubAuto: "Avtomatik (chop etuvchi kassa, u bo'lmasa birinchi kassa)",
     poslan_app_cashier: 'Kassa',
     poslan_app_waiter: 'Ofitsiant',
@@ -23,10 +23,10 @@ export const poslan = defineSection({
     poslan_appUnknown: "ilova noma'lum",
     poslan_neverSeen: "hali ko'rinmagan",
     poslan_port: 'Port',
-    poslan_portHint: "Qurilmalar markazga shu port orqali ulanadi (odatda {{port}}). Windows kassada shu port uchun ruxsat qoidasi kerak.",
+    poslan_portHint: "Qurilmalar asosiy kassaga shu port orqali ulanadi (odatda {{port}}). Windows kassada shu port uchun ruxsat qoidasi kerak.",
     poslan_portRange: "Port 1024 dan 65535 gacha butun son bo'lishi kerak.",
     poslan_save: 'Saqlash',
-    poslan_saved: "Lokal tarmoq sozlamalari saqlandi.",
+    poslan_saved: "Ichki Wi-Fi sozlamalari saqlandi.",
     poslan_keyTitle: 'Tarmoq kaliti',
     poslan_keyHint:
       "Qurilmalar bir-birini shu kalit bilan taniydi. Telefon yoki planshet yo'qolsa, kalitni almashtiring: eski kalitli qurilma ulana olmaydi.",
@@ -36,7 +36,7 @@ export const poslan = defineSection({
     poslan_rotate: 'Kalitni almashtirish',
     poslan_rotateTitle: 'Kalit almashtirilsinmi?',
     poslan_rotateText:
-      "Har bir kassa, ofitsiant telefoni va ekran yangi kalitni keyingi kirishda (yoki qayta ishga tushganda) oladi. Ungacha ular lokal tarmoqqa ulana olmaydi. Internet bor paytda qiling.",
+      "Har bir kassa, ofitsiant telefoni va ekran yangi kalitni keyingi kirishda (yoki qayta ishga tushganda) oladi. Ungacha ular ichki Wi-Fi'ga ulana olmaydi. Internet bor paytda qiling.",
     poslan_rotateConfirm: 'Almashtirish',
     poslan_rotated: 'Kalit almashtirildi: qurilmalar uni keyingi kirishda oladi.',
   },

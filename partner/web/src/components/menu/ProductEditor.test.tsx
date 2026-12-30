@@ -30,7 +30,7 @@ describe('a new product', () => {
     expect(await screen.findAllByText("Maydonni to'ldiring.")).not.toHaveLength(0);
     expect(screen.getByText('Maydonlarni tekshiring.')).toBeInTheDocument();
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
-    expect(screen.getByText('Modifikatorlar, kanal narxlari va filial sozlamalari taom saqlangach paydo bo\'ladi.')).toBeInTheDocument();
+    expect(screen.getByText("Qo'shimchalar, Telegram narxlari va filial sozlamalari taom saqlangach paydo bo'ladi.")).toBeInTheDocument();
   });
 
   it('sends a dish sold by weight and shows the server\'s step/minimum message under the field, then saves', async () => {
@@ -50,8 +50,8 @@ describe('a new product', () => {
 
     await user.type(await screen.findByLabelText('Nomi'), 'Qazi');
     await user.selectOptions(screen.getByLabelText('Kategoriya'), 'Issiq taomlar');
-    await user.clear(screen.getByLabelText('Variant nomi'));
-    await user.type(screen.getByLabelText('Variant nomi'), 'Kilogramm');
+    await user.clear(screen.getByLabelText('Tur nomi (masalan, Katta)'));
+    await user.type(screen.getByLabelText('Tur nomi (masalan, Katta)'), 'Kilogramm');
     await user.selectOptions(screen.getByLabelText("O'lchov birligi"), 'kg');
     await user.type(screen.getByLabelText('1 kg narxi (so\'m)'), '120000');
     await user.type(screen.getByLabelText('Qadam (kg)'), '0,5');
@@ -266,13 +266,13 @@ describe('an existing product', () => {
     const user = userEvent.setup();
 
     // The app sells by the Telegram prices: nothing of its own to set, and the rows stored for it are kept as they are
-    await user.type(await screen.findByRole('textbox', { name: 'Kanal narxi: 1 porsiya (Telegram)' }), '36000');
+    await user.type(await screen.findByRole('textbox', { name: 'Shu joydagi narx: 1 porsiya (Telegram)' }), '36000');
     expect(screen.queryByRole('group', { name: 'Mobil ilova' })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /Mobil ilova/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: /Mobil ilova/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Telegram narxlari mijozlarning mobil ilovasida ham amal qiladi/)).toBeInTheDocument();
+    expect(screen.getByText(/Telegram narxlari mijozlarning mobil ilovasida ham ishlaydi/)).toBeInTheDocument();
     await user.click(screen.getByRole('switch', { name: 'Taomni butunlay yashirish (Telegram)' }));
-    await user.click(screen.getByRole('button', { name: 'Kanal narxlarini saqlash' }));
+    await user.click(screen.getByRole('button', { name: 'Telegram narxlarini saqlash' }));
 
     await waitFor(() => expect(calls.some((call) => call.method === 'PUT' && call.url.includes('channel-prices'))).toBe(true));
     const body = (await calls.find((call) => call.method === 'PUT')!.json()) as { prices: unknown[] };
@@ -289,8 +289,8 @@ describe('an existing product', () => {
     const { calls } = mockFetch({ ...loaded });
     renderPage(<ProductEditor id="7" />);
     const user = userEvent.setup();
-    await user.type(await screen.findByRole('textbox', { name: 'Kanal narxi: 1 porsiya (Telegram)' }), 'ko\'p');
-    await user.click(screen.getByRole('button', { name: 'Kanal narxlarini saqlash' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Shu joydagi narx: 1 porsiya (Telegram)' }), 'ko\'p');
+    await user.click(screen.getByRole('button', { name: 'Telegram narxlarini saqlash' }));
     expect(await screen.findByText('Son kiriting.')).toBeInTheDocument();
     expect(calls.some((call) => call.method === 'PUT')).toBe(false);
   });

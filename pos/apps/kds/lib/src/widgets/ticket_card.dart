@@ -269,7 +269,7 @@ class _RoundHeading extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Text(
-            round == null ? 'Bosqichsiz' : '$round-bosqich',
+            round == null ? 'Boshqa taomlar' : '$round-yuborish',
             style: RzType.footnote.copyWith(
               color: c.brandSoftFg,
               fontWeight: FontWeight.w800,
@@ -519,7 +519,7 @@ class _Header extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              '${ticket.queueNumber != null ? '${ticket.code} · ' : ''}$status · $accepted · ${ticket.readyCount}/${ticket.activeCount} tayyor${rounds.length == 1 ? ' · ${rounds.single}-bosqich' : ''}',
+              '${ticket.queueNumber != null ? '${ticket.code} · ' : ''}$status · $accepted · ${ticket.readyCount}/${ticket.activeCount} tayyor${rounds.length == 1 ? ' · ${rounds.single}-yuborish' : ''}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: meta,

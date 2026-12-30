@@ -19,7 +19,7 @@ use App\Rules\WholeSom;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-#[Group('Owner: settings', "Do'kon sozlamalari va fayl yuklash (ega).")]
+#[Group('Owner: settings', "Restoran sozlamalari va fayl yuklash (ega).")]
 class OwnerSettingsController extends Controller
 {
     use ApiResponse;
@@ -76,7 +76,7 @@ class OwnerSettingsController extends Controller
         $store = $user->store;
 
         if (!$store) {
-            return $this->error('Do\'kon topilmadi.', [], 404);
+            return $this->error('Restoran topilmadi.', [], 404);
         }
 
         $paymentSettings = $this->settingsForOwner($store->payment_settings ?? []);
@@ -210,7 +210,7 @@ class OwnerSettingsController extends Controller
         $store = $user->store;
 
         if (!$store) {
-            return $this->error('Do\'kon topilmadi.', [], 404);
+            return $this->error('Restoran topilmadi.', [], 404);
         }
 
         // Review: an own-account identifier (merchant_id, service_id, consumer_key) goes into the checkout link as it is
@@ -292,11 +292,11 @@ class OwnerSettingsController extends Controller
                 }
             }],
         ], [
-            'name.required' => "Do'kon nomini kiriting.",
+            'name.required' => "Restoran nomini kiriting.",
             'payment_settings.delivery_by.in' => $request->input('payment_settings.delivery_by') === 'rizqim'
                 ? "RIZQIM kuryerlari hali ishlamayapti: hozircha buni tanlab bo'lmaydi."
                 : 'Yetkazishni kim qilishini tanlang.',
-            'name.max' => "Do'kon nomi ko'pi bilan 255 belgi bo'lishi mumkin.",
+            'name.max' => "Restoran nomi ko'pi bilan 255 belgi bo'lishi mumkin.",
             'timezone.required' => 'Vaqt mintaqasini kiriting.',
             'timezone.timezone' => "Vaqt mintaqasi noto'g'ri (masalan Asia/Tashkent).",
             'legal_address.max' => "Yuridik manzil ko'pi bilan 500 belgi bo'lishi mumkin.",
@@ -422,7 +422,7 @@ class OwnerSettingsController extends Controller
 
         $branch->update($branchUpdate);
 
-        return $this->success($store, 'Do\'kon sozlamalari muvaffaqiyatli yangilandi.');
+        return $this->success($store, 'Restoran sozlamalari yangilandi.');
     }
 
     /**
@@ -544,7 +544,7 @@ class OwnerSettingsController extends Controller
             return $this->success([
                 'path' => $path,
                 'url' => asset('storage/' . $path),
-            ], 'Fayl muvaffaqiyatli yuklandi.');
+            ], 'Fayl yuklandi.');
         }
 
         return $this->error('Fayl yuklashda xatolik yuz berdi.', [], 400);

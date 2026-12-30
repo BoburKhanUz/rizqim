@@ -69,7 +69,7 @@ class PosTopBar extends StatelessWidget implements PreferredSizeWidget {
         const SizedBox(width: 8),
         SyncBadge(connectivity: scope.data.connectivity),
         const SizedBox(width: 8),
-        // P6 local bridge: "Lokal tarmoq: 3 qurilma" on the hub till
+        // P6 local bridge: "Ichki Wi-Fi: 3 qurilma" on the hub till
         LanIndicator(hub: scope.services.lan, compact: compact),
         // P6-23: "Ishga keldim" / "Ishdan ketdim" (bootstrap `staff_pay.clock`; phone: in the staff menu)
         if (!compact) const ClockButton(),
@@ -254,7 +254,7 @@ class StaffMenuButton extends StatelessWidget {
             child: ListTile(
               leading: Icon(Icons.link_off_rounded, color: c.dangerSoftFg),
               title: Text(
-                'Terminalni uzish',
+                'Kassani uzish',
                 style: TextStyle(color: c.dangerSoftFg),
               ),
             ),

@@ -77,7 +77,7 @@ class AccountingExportCostsTest extends TestCase
     {
         $sheets = $this->workbook($this->owner);
 
-        $this->assertSame(['Filial', 'Taom', 'Variant', 'MXIK kodi', 'Qadoq kodi', 'Birlik', 'Miqdor', 'Summa', 'QQS stavkasi', 'Tannarx', 'Foyda', 'Food cost %'], $sheets['Sotuv'][0]);
+        $this->assertSame(['Filial', 'Taom', 'Turi', 'MXIK kodi', 'Qadoq kodi', 'Birlik', 'Miqdor', 'Summa', 'QQS stavkasi', 'Tannarx', 'Foyda', 'Tannarx ulushi (%)'], $sheets['Sotuv'][0]);
         $rows = $this->dishes($sheets);
         // 3 burgers for 150 000; the two costed ones: cost 34 000 on 100 000 -> profit 66 000, food cost 34 %
         $this->assertSame([3, 150000, 34000, 66000, 34], [$rows['Cheeseburger'][6], $rows['Cheeseburger'][7], $rows['Cheeseburger'][9], $rows['Cheeseburger'][10], $rows['Cheeseburger'][11]]);

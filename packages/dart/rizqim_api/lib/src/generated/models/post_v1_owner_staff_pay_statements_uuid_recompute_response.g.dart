@@ -12,7 +12,7 @@ _$PostV1OwnerStaffPayStatementsUuidRecomputeResponseFromJson(
 ) => PostV1OwnerStaffPayStatementsUuidRecomputeResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data316.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data326.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerStaffPayStatementsUuidRecomputeResponseToJson(

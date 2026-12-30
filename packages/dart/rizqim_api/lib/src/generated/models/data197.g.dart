@@ -7,19 +7,17 @@ part of 'data197.dart';
 // **************************************************************************
 
 Data197 _$Data197FromJson(Map<String, dynamic> json) => Data197(
-  currentPage: (json['current_page'] as num).toInt(),
-  data: (json['data'] as List<dynamic>)
-      .map((e) => Data196.fromJson(e as Map<String, dynamic>))
+  driver: json['driver'] as String?,
+  tin: json['tin'] as String?,
+  tinSet: json['tin_set'] as bool,
+  tills: (json['tills'] as List<dynamic>)
+      .map((e) => Tills.fromJson(e as Map<String, dynamic>))
       .toList(),
-  perPage: (json['per_page'] as num).toInt(),
-  total: (json['total'] as num).toInt(),
-  lastPage: (json['last_page'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data197ToJson(Data197 instance) => <String, dynamic>{
-  'current_page': instance.currentPage,
-  'data': instance.data,
-  'per_page': instance.perPage,
-  'total': instance.total,
-  'last_page': instance.lastPage,
+  'driver': instance.driver,
+  'tin': instance.tin,
+  'tin_set': instance.tinSet,
+  'tills': instance.tills,
 };

@@ -12,17 +12,17 @@ Shift9 _$Shift9FromJson(Map<String, dynamic> json) => Shift9(
   branchId: (json['branch_id'] as num).toInt(),
   device: json['device'] == null
       ? null
-      : Device23.fromJson(json['device'] as Map<String, dynamic>),
+      : Device17.fromJson(json['device'] as Map<String, dynamic>),
   businessDate: json['business_date'] as String,
   openedAt: json['opened_at'] as String,
   openedBy: json['opened_by'] == null
       ? null
-      : OpenedBy9.fromJson(json['opened_by'] as Map<String, dynamic>),
+      : OpenedBy3.fromJson(json['opened_by'] as Map<String, dynamic>),
   openingCash: json['opening_cash'] as String,
   closedAt: json['closed_at'] as String?,
   closedBy: json['closed_by'] == null
       ? null
-      : ClosedBy13.fromJson(json['closed_by'] as Map<String, dynamic>),
+      : ClosedBy6.fromJson(json['closed_by'] as Map<String, dynamic>),
   expectedCash: json['expected_cash'] as String?,
   countedCash: json['counted_cash'] as String?,
   countedBreakdown: (json['counted_breakdown'] as Map<String, dynamic>?)?.map(
@@ -34,7 +34,7 @@ Shift9 _$Shift9FromJson(Map<String, dynamic> json) => Shift9(
   closeNote: json['close_note'] as String?,
   openingCheck: json['opening_check'] == null
       ? null
-      : OpeningCheck14.fromJson(json['opening_check'] as Map<String, dynamic>),
+      : OpeningCheck4.fromJson(json['opening_check'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Shift9ToJson(Shift9 instance) => <String, dynamic>{

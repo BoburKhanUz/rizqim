@@ -7,6 +7,7 @@ use App\Domain\Fleet\Enums\FleetOffer;
 use App\Domain\Fleet\FleetAssignments;
 use App\Domain\Fleet\FleetCouriers;
 use App\Domain\Fleet\FleetZones;
+use App\Domain\Fleet\Models\FleetAssignment;
 use App\Domain\Fleet\Models\FleetShift;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
@@ -250,6 +251,11 @@ class FleetSearchTest extends TestCase
 
         $order = $this->accepted();
         $this->assertSame($first['user']->id, $this->with($order), 'taken back, never answered: still the first');
+        // Cancelled while their phone rings: that was no turn either
+        $this->moved($order, OrderStatus::CANCELED);
+        $this->assertSame(['canceled', null], [($row = FleetAssignment::query()->orderByDesc('id')->firstOrFail())->state->value, $row->accepted_at]);
+        $order = $this->accepted();
+        $this->assertSame($first['user']->id, $this->with($order), 'cancelled, never answered: still the first');
         $this->yes($first, $order);
         $this->travel(5)->seconds();
         app(FleetAssignments::class)->drop($order);
@@ -456,6 +462,41 @@ class FleetSearchTest extends TestCase
         $this->assertSame('applied', $this->did($this->rizqimPhone, 'delivered', $delivery)['status']);
         $this->assertSame(['delivered', null, 0], [$order->refresh()->status->value, $order->settlement_error, $this->live()]);
         $this->assertSame(['90000.00', '10200.00', '11800.00'], $this->sides($order));
+    }
+
+    /** Whether `fleet:tick` has seen it or not: the payment was taken back, and the food is with them. Not of an order that is closed. */
+    #[DataProvider('stores')]
+    public function test_food_taken_before_the_payment_went_back(bool $elsewhere): void
+    {
+        foreach (['before the tick', 'after it', 'closed'] as $how) {
+            $phone = $this->onShift();
+            $order = $this->accepted($elsewhere);
+            $delivery = $this->yes($phone, $order);
+            $this->moved($order, OrderStatus::PREPARING, OrderStatus::READY);
+            $op = $this->op('picked_up', $delivery, [], null, true);
+            $this->travel(5)->seconds();
+            $order->forceFill(['payment_status' => 'refunded'])->save();
+            if ($how !== 'before the tick') {
+                $this->later(5);
+                $this->assertSame(['store', 'gone', 'released'], $this->turn($order));
+            }
+            if ($how === 'closed') {
+                $this->moved($order, OrderStatus::CANCELED);
+            }
+            $told = count($this->alerts($order));
+            $result = $this->fleetSync($phone, [$op])->assertOk()->json('data.results.0');
+            if ($how === 'closed') {
+                $this->assertSame(['not_assigned', 'canceled', null], [$result['reason'], $order->refresh()->status->value, $order->courier_id]);
+            } else {
+                $this->assertSame('applied', $result['status'], $how . json_encode($result));
+                $this->assertSame([['rizqim', null, 'picked_up'], 'on_the_way', $phone['user']->id], [$this->turn($order), $order->refresh()->status->value, $order->courier_id], $how);
+                // Told to bring it themselves, or nothing yet: the usual message where the order had fallen
+                $this->assertCount($how === 'after it' ? $told + 1 : $told, $this->alerts($order), $how);
+                $this->assertSame('applied', $this->did($phone, 'arrived', $delivery)['status']);
+                $this->assertSame('applied', $this->did($phone, 'delivered', $delivery)['status']);
+            }
+            FleetShift::query()->whereNull('ended_at')->update(['ended_at' => now(), 'end_reason' => 'manual']);
+        }
     }
 
     /** The refusal stays: said after the fall, said online, by a clock that is ahead, declined, too old, or the store has gone with it. */
@@ -865,9 +906,14 @@ class FleetSearchTest extends TestCase
             $this->later(41);
             $this->assertSame(['store', 'released', null], [$this->turn($order)[0], $this->turn($order)[2], $order->refresh()->courier_id], $how);
             $this->assertSame($how === 'not ready' ? 0 : 1, $said(), $how);
+            // And, as of any order that nobody has taken, once more after its five minutes: the first word may have gone to the couriers alone
+            $waits = fn () => count(preg_grep('/kutib qoldi/', $this->alerts($order)) ?: []);
             dispatch_sync(new ReadyWaitingJob());
-            $this->later(60);
-            $this->assertSame([$how === 'not ready' ? 0 : 1, 0], [$said(), count(preg_grep("/yetkazing|kutib qoldi/", $this->alerts($order)) ?: [])], $how);
+            $this->assertSame(0, $waits(), $how);
+            $this->travel(6)->minutes();
+            dispatch_sync(new ReadyWaitingJob());
+            dispatch_sync(new ReadyWaitingJob());
+            $this->assertSame($how === 'not ready' ? [0, 0] : [1, 1], [$said(), $waits()], $how);
             FleetShift::query()->whereNull('ended_at')->update(['ended_at' => now(), 'end_reason' => 'manual']);
         }
     }

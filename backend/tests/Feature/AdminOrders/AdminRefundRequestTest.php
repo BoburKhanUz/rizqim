@@ -353,8 +353,8 @@ class AdminRefundRequestTest extends TestCase
         app(OrderStatusService::class)->refund($order->fresh(), null, 'Tizim');
 
         $note = (string) \App\Models\OrderStatusHistory::where('order_id', $order->id)->where('status', 'refunded')->sole()->notes;
-        $this->assertStringContainsString("30 000 UZS (cash) mijozga qo'lda qaytarilishi kerak", $note);
-        $this->assertStringContainsString('Avval 20 000 UZS qaytarilgan', $note);
+        $this->assertStringContainsString("30 000 so'm (cash) mijozga qo'lda qaytarilishi kerak", $note);
+        $this->assertStringContainsString("Avval 20 000 so'm qaytarilgan", $note);
         $this->assertStringNotContainsString('50 000', $note);
     }
 

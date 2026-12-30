@@ -44,7 +44,7 @@ class MenuStopListTest extends TestCase
             ->assertJsonPath('data.name', 'Regular');
 
         $response = $this->order([['variant_id' => $this->variant->uuid, 'quantity' => 1]])->assertStatus(422);
-        $this->assertSame("Uzr, 'Cheeseburger (Regular)' hozir ushbu filialda mavjud emas (tugadi). Iltimos, savatni yangilang.", $response->json('errors.items.0'));
+        $this->assertSame("Uzr, 'Cheeseburger (Regular)' bu filialda hozir sotilmaydi (tugadi). Savatdan olib tashlang.", $response->json('errors.items.0'));
         $this->assertSame(10, $this->variant->fresh()->stock);
 
         // Only on that branch
@@ -58,7 +58,7 @@ class MenuStopListTest extends TestCase
 
         $this->stop('modifier', $cheese->id)->assertCreated();
         $response = $this->order([['variant_id' => $this->variant->uuid, 'quantity' => 1, 'modifiers' => [$cheese->uuid]]])->assertStatus(422);
-        $this->assertSame(["Uzr, 'Pishloqli' hozir ushbu filialda mavjud emas. Iltimos, boshqasini tanlang."], $response->json('errors')['items.0.modifiers']);
+        $this->assertSame(["Uzr, 'Pishloqli' bu filialda hozir sotilmaydi. Boshqasini tanlang."], $response->json('errors')['items.0.modifiers']);
         $this->order([['variant_id' => $this->variant->uuid, 'quantity' => 1, 'modifiers' => [$this->modifier($sauce, 'Ketchup')->uuid]]])->assertCreated();
 
         $this->stop('product', $this->product->id)->assertCreated();

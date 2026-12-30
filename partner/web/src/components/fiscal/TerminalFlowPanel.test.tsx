@@ -130,7 +130,7 @@ describe('Karta terminali: the card flow of each branch', () => {
   it('says so when the branch format has the flow off', async () => {
     base({ 'GET /api/v1/owner/fiscal/terminal-flow': () => ok(overview([{ branch: { id: 2, name: 'Yunusobod' }, module_enabled: false, setup: setup({ branch_id: 2 }), devices: [] }])) });
     await openTab();
-    expect(await screen.findByText(/Bu filial formatida bank terminali oqimi o'chiq/)).toBeInTheDocument();
+    expect(await screen.findByText(/Bu filialda bank terminali bilan solishtirish o'chirilgan/)).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Yunusobod' })).not.toBeInTheDocument();
   });
 
@@ -139,9 +139,9 @@ describe('Karta terminali: the card flow of each branch', () => {
     const typing = await openTab();
     const row = await screen.findByRole('form', { name: 'Kassa 1: smart-kassa' });
     await typing.click(within(row).getByRole('checkbox', { name: /Smart-kassa/ }));
-    await typing.type(within(row).getByLabelText('Provayder kassa raqami'), 'RHMT-1');
+    await typing.type(within(row).getByLabelText('Virtual kassa raqami'), 'RHMT-1');
     await typing.click(within(row).getByRole('button', { name: 'Saqlash' }));
-    expect(await within(row).findByText('Provayderda ulangan')).toBeInTheDocument();
+    expect(await within(row).findByText('Virtual kassasi ulangan')).toBeInTheDocument();
     expect(await calls.find((call) => call.method === 'PUT')!.json()).toEqual({ smart_kassa: true, fiscal_kassa_id: 'RHMT-1' });
   });
 });
@@ -181,7 +181,7 @@ describe('Karta terminali: the bank terminal against the Z', () => {
     await openTab();
     const table = await screen.findByRole('table', { name: 'Bank terminali va Z' });
     const [, pending, corrected] = within(table).getAllByRole('row');
-    expect(within(pending!).getByText('Umumiy terminal: 2 ta smena')).toBeInTheDocument();
+    expect(within(pending!).getByText('Umumiy bank terminali: 2 ta smena')).toBeInTheDocument();
     expect(within(pending!).getByText('Z #12, Ochiq smena')).toBeInTheDocument();
     expect(within(pending!).getByText('Kutilmoqda')).toBeInTheDocument();
     expect(within(pending!).getAllByText('—')).toHaveLength(2);
@@ -196,13 +196,13 @@ describe('Karta terminali: the bank terminal against the Z', () => {
     await vi.waitFor(() => expect(within(form).getAllByRole('option').length).toBeGreaterThan(1));
     await typing.selectOptions(within(form).getByLabelText('Smena'), 's0000000-0000-4000-8000-000000000001');
     await typing.selectOptions(within(form).getByLabelText('Qanday kiritiladi'), 'import');
-    await typing.type(within(form).getByLabelText('Terminal tranzaksiyalari'), '000123;600000{enter}bad;x{enter}');
+    await typing.type(within(form).getByLabelText("Bank terminalidagi to'lovlar"), '000123;600000{enter}bad;x{enter}');
     await typing.click(within(form).getByRole('button', { name: 'Solishtirish' }));
     expect(await within(form).findByText("Bu qatorlarda summa noto'g'ri: 2.")).toBeInTheDocument();
     expect(calls.some((call) => call.method === 'PUT')).toBe(false);
 
-    await typing.clear(within(form).getByLabelText('Terminal tranzaksiyalari'));
-    await typing.type(within(form).getByLabelText('Terminal tranzaksiyalari'), '000123;600000{enter}650000');
+    await typing.clear(within(form).getByLabelText("Bank terminalidagi to'lovlar"));
+    await typing.type(within(form).getByLabelText("Bank terminalidagi to'lovlar"), '000123;600000{enter}650000');
     await typing.click(within(form).getByRole('button', { name: 'Solishtirish' }));
     const put = await vi.waitFor(() => calls.find((call) => call.method === 'PUT')!);
     expect(await put.json()).toEqual({ source: 'import', transactions: [{ rrn: '000123', amount: '600000' }, { rrn: null, amount: '650000' }] });
@@ -215,7 +215,7 @@ describe('Karta terminali: the bank terminal against the Z', () => {
     await typing.click(within(table).getByRole('button', { name: /hisobotini tuzatish/ }));
     const form = await screen.findByRole('form', { name: 'Bank terminali summasini kiritish' });
     await vi.waitFor(() => expect(within(form).getByLabelText('Smena')).toHaveValue('s0000000-0000-4000-8000-000000000001'));
-    await typing.type(within(form).getByLabelText("Terminal kunlik jami (so'm)"), '1200000');
+    await typing.type(within(form).getByLabelText("Bank terminalining kunlik jami (so'm)"), '1200000');
     await typing.click(within(form).getByRole('button', { name: 'Solishtirish' }));
     // The form starts again after the save; the message stays
     expect(await screen.findByText(/^Saqlandi\. Farq: /)).toBeInTheDocument();

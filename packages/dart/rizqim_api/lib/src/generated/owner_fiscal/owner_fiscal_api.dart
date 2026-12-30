@@ -146,9 +146,9 @@ abstract class OwnerFiscalApi {
   ///
   /// [subjectId] - subject_type bilan birga.
   ///
-  /// [from] - YYYY-MM-DD (do'kon vaqti).
+  /// [from] - YYYY-MM-DD (restoran vaqti).
   ///
-  /// [to] - YYYY-MM-DD (do'kon vaqti).
+  /// [to] - YYYY-MM-DD (restoran vaqti).
   ///
   /// [tenderChanged] - true: faqat to'lov turi keyin o'zgartirilgan sotuv cheklari (hisobchi uchun).
   ///

@@ -22,6 +22,8 @@ enum StoreTransactionType {
   subscription('subscription'),
   @JsonValue('referral_bonus')
   referralBonus('referral_bonus'),
+  @JsonValue('delivery_service')
+  deliveryService('delivery_service'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

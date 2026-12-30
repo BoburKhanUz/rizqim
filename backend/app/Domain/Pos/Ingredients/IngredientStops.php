@@ -114,6 +114,6 @@ final class IngredientStops
      */
     public static function reasonFor(string $name): string
     {
-        return trim($name) !== '' ? trim($name) . ' tugadi' : 'Ingredient tugadi';
+        return trim($name) !== '' ? trim($name) . ' tugadi' : 'Masalliq tugadi';
     }
 }

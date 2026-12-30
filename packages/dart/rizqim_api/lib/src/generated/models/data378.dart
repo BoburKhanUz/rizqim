@@ -4,31 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settlement4.dart';
-import 'bill.dart';
-import 'excess_short.dart';
-import 'refund_entries.dart';
+import 'warnings13.dart';
 
 part 'data378.g.dart';
 
 @JsonSerializable()
 class Data378 {
   const Data378({
-    required this.settlement,
-    required this.bill,
-    required this.excessShort,
-    required this.refundEntries,
+    required this.contractNo,
+    required this.text,
+    required this.lines,
+    required this.fields,
+    required this.warnings,
   });
 
   factory Data378.fromJson(Map<String, Object?> json) =>
       _$Data378FromJson(json);
 
-  final Settlement4 settlement;
-  final Bill bill;
-  @JsonKey(name: 'excess_short')
-  final ExcessShort? excessShort;
-  @JsonKey(name: 'refund_entries')
-  final List<RefundEntries> refundEntries;
+  @JsonKey(name: 'contract_no')
+  final String? contractNo;
+  final String text;
+  final List<String> lines;
+  final Map<String, String> fields;
+  final List<Warnings13> warnings;
 
   Map<String, Object?> toJson() => _$Data378ToJson(this);
 }

@@ -4,41 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'recipe.dart';
-import 'inherited.dart';
-import 'versions.dart';
-
 part 'data137.g.dart';
 
 @JsonSerializable()
 class Data137 {
   const Data137({
-    required this.saved,
-    required this.target,
-    required this.targetId,
+    required this.id,
+    required this.uuid,
     required this.name,
-    required this.yieldUnit,
-    required this.yieldInBatchUnits,
-    required this.recipe,
-    required this.inherited,
-    required this.versions,
+    required this.baseUnit,
+    required this.kind,
+    required this.supplierNote,
+    required this.archived,
+    required this.price,
+    required this.priceSince,
+    required this.priceMissing,
+    required this.hasRecipe,
+    required this.usedIn,
+    required this.locked,
   });
 
   factory Data137.fromJson(Map<String, Object?> json) =>
       _$Data137FromJson(json);
 
-  final bool saved;
-  final String target;
-  @JsonKey(name: 'target_id')
-  final int targetId;
+  final int id;
+  final String uuid;
   final String name;
-  @JsonKey(name: 'yield_unit')
-  final String yieldUnit;
-  @JsonKey(name: 'yield_in_batch_units')
-  final bool yieldInBatchUnits;
-  final Recipe? recipe;
-  final Inherited? inherited;
-  final List<Versions> versions;
+  @JsonKey(name: 'base_unit')
+  final String? baseUnit;
+  final String kind;
+  @JsonKey(name: 'supplier_note')
+  final String? supplierNote;
+  final bool archived;
+  final String? price;
+  @JsonKey(name: 'price_since')
+  final String? priceSince;
+  @JsonKey(name: 'price_missing')
+  final bool priceMissing;
+  @JsonKey(name: 'has_recipe')
+  final bool hasRecipe;
+  @JsonKey(name: 'used_in')
+  final int usedIn;
+  final bool locked;
 
   Map<String, Object?> toJson() => _$Data137ToJson(this);
 }

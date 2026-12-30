@@ -11,7 +11,7 @@ V1OrdersPreviewRequestBody _$V1OrdersPreviewRequestBodyFromJson(
 ) => V1OrdersPreviewRequestBody(
   storeId: (json['store_id'] as num).toInt(),
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items7.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items10.fromJson(e as Map<String, dynamic>))
       .toList(),
   type: Type4.fromJson(json['type'] as String),
   branchId: (json['branch_id'] as num?)?.toInt(),

@@ -4,15 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'shift6.dart';
+
 part 'data65.g.dart';
 
 @JsonSerializable()
 class Data65 {
-  const Data65({required this.state});
+  const Data65({required this.shift});
 
   factory Data65.fromJson(Map<String, Object?> json) => _$Data65FromJson(json);
 
-  final String state;
+  final Shift6 shift;
 
   Map<String, Object?> toJson() => _$Data65ToJson(this);
 }

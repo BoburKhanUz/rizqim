@@ -111,7 +111,7 @@ final class SalesInsightsExport
     {
         $rows = array_map(fn (array $row) => [$row['label'], $row['days'], $row['orders'], $row['delivered'], Money::of($row['revenue'])], $data['weekdays']);
 
-        return ['title' => $this->title('Hafta kunlari', $data), 'sheet' => 'Hafta kunlari', 'headers' => ['Hafta kuni', 'Kunlar soni', 'Buyurtmalar', 'Yetkazilgan', 'Tushum (UZS)'], 'rows' => $rows];
+        return ['title' => $this->title('Hafta kunlari', $data), 'sheet' => 'Hafta kunlari', 'headers' => ['Hafta kuni', 'Kunlar soni', 'Buyurtmalar', 'Yetkazilgan', 'Tushum (so\'m)'], 'rows' => $rows];
     }
 
     /**
@@ -144,7 +144,7 @@ final class SalesInsightsExport
         return [
             'title' => "Soatlar bo'yicha savdo (kassa to'lovlari)",
             'sheet' => 'Soatlar (kassa)',
-            'headers' => ['Soat', "To'lovlar", 'Cheklar', 'Tushum (UZS)', 'Onlayn buyurtmalar', 'Onlayn tushum (UZS)', "Kuniga o'rtacha (UZS)"],
+            'headers' => ['Soat', "To'lovlar", 'Cheklar', 'Tushum (so\'m)', 'Onlayn buyurtmalar', 'Onlayn tushum (so\'m)', "Kuniga o'rtacha (so'm)"],
             'rows' => $rows,
         ];
     }
@@ -159,7 +159,7 @@ final class SalesInsightsExport
     {
         $rows = array_map(fn (array $row) => [sprintf('%02d:00', $row['hour']), $row['orders'], $row['delivered'], Money::of($row['revenue'])], $data['hours']['rows']);
 
-        return ['title' => $this->title('Soatlar bo\'yicha buyurtmalar', $data), 'sheet' => 'Soatlar (buyurtma)', 'headers' => ['Soat', 'Buyurtmalar', 'Yetkazilgan', 'Tushum (UZS)'], 'rows' => $rows];
+        return ['title' => $this->title('Soatlar bo\'yicha buyurtmalar', $data), 'sheet' => 'Soatlar (buyurtma)', 'headers' => ['Soat', 'Buyurtmalar', 'Yetkazilgan', 'Tushum (so\'m)'], 'rows' => $rows];
     }
 
     /**
@@ -180,10 +180,10 @@ final class SalesInsightsExport
      */
     private function branches(array $data): array
     {
-        $headers = ['Filial', 'Buyurtmalar', 'Yetkazilgan', 'Bekor qilingan', 'Bekor qilish ulushi (%)', 'Tushum (UZS)', "O'rtacha chek (UZS)", "O'rtacha tayyorlash (soniya)", "O'rtacha yetkazish (soniya)"];
+        $headers = ['Filial', 'Buyurtmalar', 'Yetkazilgan', 'Bekor qilingan', 'Bekor qilish ulushi (%)', 'Tushum (so\'m)', "O'rtacha chek (so'm)", "O'rtacha tayyorlash (soniya)", "O'rtacha yetkazish (soniya)"];
         $withDelta = $data['compare'] !== null;
         if ($withDelta) {
-            array_push($headers, "Buyurtmalar o'zgarishi (%)", "Tushum o'zgarishi (UZS)", "Tushum o'zgarishi (%)");
+            array_push($headers, "Buyurtmalar o'zgarishi (%)", "Tushum o'zgarishi (so'm)", "Tushum o'zgarishi (%)");
         }
 
         $line = function (array $row, string $name) use ($withDelta): array {
@@ -224,24 +224,24 @@ final class SalesInsightsExport
                     ['Buyurtmalar', $summary['orders_count']],
                     ['Bekor qilingan (bekor + rad)', $summary['canceled_count']],
                     ['Bekor qilish ulushi (%)', $summary['cancel_rate'] !== null ? (float) $summary['cancel_rate'] : null],
-                    ["Yo'qotilgan tushum (UZS)", Money::of($summary['lost_revenue'])],
+                    ["Yo'qotilgan tushum (so'm)", Money::of($summary['lost_revenue'])],
                     ["To'lanmay bekor bo'lgan onlayn buyurtmalar", $data['unpaid_expired']['count']],
-                    ["To'lanmay bekor bo'lganlar summasi (UZS)", Money::of($data['unpaid_expired']['lost_revenue'])],
+                    ["To'lanmay bekor bo'lganlar summasi (so'm)", Money::of($data['unpaid_expired']['lost_revenue'])],
                     ['Qaytarilgan buyurtmalar', $data['refunds']['refunded_orders']],
                     ['Qisman qaytarishlar (tasdiqlangan)', $data['refunds']['partial_count']],
-                    ['Qisman qaytarishlar summasi (UZS)', Money::of($data['refunds']['partial_amount'])],
+                    ['Qisman qaytarishlar summasi (so\'m)', Money::of($data['refunds']['partial_amount'])],
                 ],
             ],
             [
                 'title' => "Sabab bo'yicha",
                 'sheet' => "Sabab bo'yicha",
-                'headers' => ['Sabab', 'Soni', "Yo'qotilgan tushum (UZS)"],
+                'headers' => ['Sabab', 'Soni', "Yo'qotilgan tushum (so'm)"],
                 'rows' => array_map(fn (array $row) => [$row['label'], $row['count'], Money::of($row['lost_revenue'])], $data['by_reason']),
             ],
             [
                 'title' => "Kim bekor qildi",
                 'sheet' => 'Kim bekor qildi',
-                'headers' => ['Kim', 'Soni', "Yo'qotilgan tushum (UZS)"],
+                'headers' => ['Kim', 'Soni', "Yo'qotilgan tushum (so'm)"],
                 'rows' => array_map(fn (array $row) => [CancelActor::from($row['actor'])->label(), $row['count'], Money::of($row['lost_revenue'])], $data['by_actor']),
             ],
         ];
@@ -311,11 +311,11 @@ final class SalesInsightsExport
             : [$row['week_start'], $row['reason'] === FunnelReportService::REASON_NOT_FINISHED ? self::UNFINISHED_WEEK : self::SUPPRESSED_WEEK, null, null, null, null, null, null], $data['weeks']);
 
         return [
-            ['title' => $this->weeksTitle('Voronka (Mini App sessiyalari)', $data), 'sheet' => 'Voronka', 'headers' => ['Qadam', 'Sessiyalar', 'Oldingi qadamdan (%)', 'Birinchi qadamdan (%)'], 'rows' => $steps],
+            ['title' => $this->weeksTitle('Buyurtmagacha yo\'l (Mini App\'ga kirishlar)', $data), 'sheet' => 'Buyurtmagacha yo\'l', 'headers' => ['Qadam', 'Kirishlar', 'Oldingi qadamdan (%)', 'Birinchi qadamdan (%)'], 'rows' => $steps],
             [
                 'title' => 'Haftalar',
                 'sheet' => 'Haftalar',
-                'headers' => ['Hafta boshi', 'Restoran sahifasi (sessiya)', "Savatga qo'shildi", "Buyurtmaga o'tildi", 'Buyurtma berildi', 'Tasdiqlangan', 'Yetkazilgan', 'Sessiyasiz buyurtmalar (Mini App va mobil ilova)'],
+                'headers' => ['Hafta boshi', 'Restoran sahifasi (kirishlar)', "Savatga qo'shildi", "Buyurtmaga o'tildi", 'Buyurtma berildi', 'Tasdiqlangan', 'Yetkazilgan', 'Kirishi yozilmagan buyurtmalar (Mini App va mobil ilova)'],
                 'rows' => $weeks,
             ],
         ];
@@ -332,9 +332,9 @@ final class SalesInsightsExport
         ], $data['products']);
 
         return [
-            'title' => $this->weeksTitle('Menyu konversiyasi', $data),
-            'sheet' => 'Menyu konversiyasi',
-            'headers' => ['Taom', "Ko'rgan sessiyalar", "Savatga qo'shgan sessiyalar", 'Sotilgan miqdor', "Savatga qo'shish ulushi (%)"],
+            'title' => $this->weeksTitle('Ko\'rilgan va savatga solingan taomlar', $data),
+            'sheet' => 'Ko\'rilgan va solingan taomlar',
+            'headers' => ['Taom', "Ko'rganlar (kirish)", "Savatga qo'shganlar (kirish)", 'Sotilgan miqdor', "Savatga qo'shish ulushi (%)"],
             'rows' => $rows,
         ];
     }
@@ -389,12 +389,12 @@ final class SalesInsightsExport
                     ['Qaytgan mijozlar ulushi (%)', $percent($summary['repeat_rate'])],
                     ['Mijozlarning yetkazilgan buyurtmalari', $summary['delivered_orders']],
                     ["Bir mijozga o'rtacha buyurtma", $percent($summary['frequency'])],
-                    ['Mijozlar tushumi (UZS)', Money::of($summary['revenue'])],
-                    ['Yangi mijozlar tushumi (UZS)', $money($summary['new_revenue'])],
-                    ['Qaytgan mijozlar tushumi (UZS)', $money($summary['returning_revenue'])],
-                    ['Mijoz buyurtmalaridan qisman qaytarilgan (UZS)', Money::of($summary['partially_refunded'])],
+                    ['Mijozlar tushumi (so\'m)', Money::of($summary['revenue'])],
+                    ['Yangi mijozlar tushumi (so\'m)', $money($summary['new_revenue'])],
+                    ['Qaytgan mijozlar tushumi (so\'m)', $money($summary['returning_revenue'])],
+                    ['Mijoz buyurtmalaridan qisman qaytarilgan (so\'m)', Money::of($summary['partially_refunded'])],
                     ['Mijozsiz buyurtmalar (kassa, agregator)', $data['anonymous']['orders']],
-                    ['Mijozsiz buyurtmalar tushumi (UZS)', Money::of($data['anonymous']['revenue'])],
+                    ['Mijozsiz buyurtmalar tushumi (so\'m)', Money::of($data['anonymous']['revenue'])],
                 ],
             ],
             [
@@ -414,7 +414,7 @@ final class SalesInsightsExport
             $tables[] = [
                 'title' => 'Doimiy mijozlar (barcha davr)',
                 'sheet' => 'Doimiy mijozlar',
-                'headers' => ['Mijoz kodi', 'Mijoz', 'Buyurtmalar', 'Tushum (UZS)', 'Oxirgi buyurtma'],
+                'headers' => ['Mijoz kodi', 'Mijoz', 'Buyurtmalar', 'Tushum (so\'m)', 'Oxirgi buyurtma'],
                 'rows' => array_map(fn (array $row) => [$row['key'], $row['name'], $row['orders'], Money::of($row['revenue']), $row['last_order_on']], $data['top']),
             ];
         }
@@ -431,15 +431,15 @@ final class SalesInsightsExport
      */
     private function cohorts(array $data): array
     {
-        $headers = ['Kogorta (birinchi buyurtma oyi)', 'Mijozlar'];
+        $headers = ['Birinchi buyurtma oyi', 'Mijozlar'];
         for ($offset = 0; $offset < $data['months']; $offset++) {
             $headers[] = "{$offset}-oy";
         }
         $sheets = [
-            'retention' => ['Kogorta: qaytish (%)', 'Qaytish (%)', fn (?string $value) => $value !== null ? (float) $value : null],
-            'orders' => ['Kogorta: buyurtmalar', 'Buyurtmalar', fn (?int $value) => $value],
-            'revenue' => ['Kogorta: tushum (UZS)', 'Tushum', fn (?string $value) => $value !== null ? Money::of($value) : null],
-            'ltv' => ['Kogorta: bir mijozga jami tushum (UZS)', 'Bir mijozga tushum', fn (?string $value) => $value !== null ? Money::of($value) : null],
+            'retention' => ['Oy mijozlari: qaytish (%)', 'Qaytish (%)', fn (?string $value) => $value !== null ? (float) $value : null],
+            'orders' => ['Oy mijozlari: buyurtmalar', 'Buyurtmalar', fn (?int $value) => $value],
+            'revenue' => ['Oy mijozlari: tushum (so\'m)', 'Tushum', fn (?string $value) => $value !== null ? Money::of($value) : null],
+            'ltv' => ['Oy mijozlari: bir mijozga jami tushum (so\'m)', 'Bir mijozga tushum', fn (?string $value) => $value !== null ? Money::of($value) : null],
         ];
 
         $tables = [];

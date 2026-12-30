@@ -637,7 +637,7 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
               Text(
                 <String>[
                   if (shift.businessDate != null)
-                    'Biznes kun ${_day(shift.businessDate!)}',
+                    'Savdo kuni ${_day(shift.businessDate!)}',
                   if (shift.openedAt != null)
                     'ochildi ${dm(shift.openedAt!)} ${hm(shift.openedAt!)}',
                   if (shift.openedBy?.name != null) shift.openedBy!.name!,
@@ -757,7 +757,7 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
                   icon: Icons.cloud_off_rounded,
                   tone: StatusTone.danger,
                   message: (offline?.store.pendingCount ?? 0) > 0
-                      ? "Internetsiz rejim: navbatda ${offline!.store.pendingCount} ta amal serverga yetmagan. Navbat bo'shaguncha smena yopilmaydi (Z), kirim-chiqim yozilmaydi."
+                      ? "Internetsiz rejim: ${offline!.store.pendingCount} ta yozuv hali serverga yuborilmagan. Hammasi yuborilguncha smena yopilmaydi (Z), kirim-chiqim yozilmaydi."
                       : "Internet yo'q: smenani yopish (Z) va kirim-chiqim internet tiklangach.",
                 ),
               ],
@@ -899,10 +899,10 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
         if (v.creditRepayments.isPositive)
           AmountRow(label: "Qarz to'lovlari", amount: v.creditRepayments),
         if (v.depositsTaken.isPositive)
-          AmountRow(label: 'Olingan avanslar', amount: v.depositsTaken),
+          AmountRow(label: 'Olingan zakladlar', amount: v.depositsTaken),
         if (v.depositsRefunded.isPositive)
           AmountRow(
-            label: 'Qaytarilgan avans',
+            label: 'Qaytarilgan zaklad',
             amount: v.depositsRefunded,
             negative: true,
           ),

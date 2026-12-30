@@ -173,7 +173,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
     final bool ok = await confirmAction(
       context,
       title: 'Mehmon kelmadi',
-      message: "Bron \"kelmadi\" deb belgilanadi va xona bo'shaydi. Avansni keyin qaytarish yoki ushlab qolish mumkin.",
+      message: "Bron \"kelmadi\" deb belgilanadi va xona bo'shaydi. Zakladni keyin qaytarish yoki ushlab qolish mumkin.",
       confirmLabel: 'Kelmadi',
       confirmVariant: RzButtonVariant.danger,
     );
@@ -269,11 +269,11 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
     }
     final String? reason = await askReason(
       context,
-      title: refund ? 'Avansni qaytarish' : 'Avansni ushlab qolish',
+      title: refund ? 'Zakladni qaytarish' : 'Zakladni ushlab qolish',
       message: refund
           ? "Qaytarish uchun: mijoz arizasi, shaxsni tasdiqlovchi hujjat nusxasi, qaytarish dalolatnomasi va asl bo'nak "
                 'cheki. Menejer tasdiqlaydi.'
-          : "Mehmon kelmadi yoki kech bekor qildi: avans ushlab qolinadi. Menejer tasdiqlaydi.",
+          : "Mehmon kelmadi yoki kech bekor qildi: zaklad ushlab qolinadi. Menejer tasdiqlaydi.",
       presets: refund
           ? const <String>['Mijoz bekor qildi', 'Xona band bo\'lib qoldi']
           : const <String>['Mehmon kelmadi', 'Kech bekor qildi'],
@@ -296,12 +296,12 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
       );
       if (!mounted) return;
       setState(() => _b = r.booking);
-      showPosMessage(context, 'Avans ushlab qolindi.');
+      showPosMessage(context, 'Zaklad ushlab qolindi.');
     });
   }
 
   static String _refundWords(PosMoney amount) =>
-      'Avansni qaytarish, ${amount.format()}';
+      'Zakladni qaytarish, ${amount.format()}';
 
   /// [CashPayout.clear] with the booking as the server has it now.
   Future<bool> _clearPayout(PayoutBody? pressed) async {
@@ -354,7 +354,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
     if (r == null || !mounted) return;
     setState(() => _b = r.booking);
     if (asked['cash'] == true) ReceiptPrinter.of(context).openDrawer();
-    showPosMessage(context, 'Avans qaytarildi.');
+    showPosMessage(context, 'Zaklad qaytarildi.');
   });
 
   Future<void> _guarded(Future<void> Function() action) async {
@@ -612,7 +612,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
   );
 
   Widget _depositsCard(RzColors c, bool active) => PosCard(
-    title: 'Avans',
+    title: 'Zaklad',
     trailing: active
         // P4-21: a new deposit is the plan's deposits; the ones taken stay (return, keep, apply to the bill)
         ? PlanTextButton(
@@ -620,7 +620,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
             feature: PosFeature.deposits,
             onPressed: _busy ? null : _takeDeposit,
             icon: Icons.add_card_rounded,
-            label: 'Avans olish',
+            label: 'Zaklad olish',
           )
         : null,
     child: Column(
@@ -639,7 +639,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
           const Padding(
             padding: EdgeInsets.only(top: 8),
             child: NoticeBanner(
-              message: "Avans hal qilinmagan: qaytaring yoki ushlab qoling.",
+              message: "Zaklad hal qilinmagan: qaytaring yoki ushlab qoling.",
             ),
           ),
         for (final PosBookingPayment p in _b.payments) ...<Widget>[
@@ -749,14 +749,14 @@ class _DepositDialogState extends State<_DepositDialog> {
       if (!mounted) return;
       showPosMessage(
         context,
-        "Avans qabul qilindi: ${r.payment.amount.format()}. Bo'nak cheki chop etildi.",
+        "Zaklad olindi: ${r.payment.amount.format()}. Bo'nak cheki chop etildi.",
       );
       Navigator.pop(context, r);
     } on PosNetworkException {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = "Aloqa yo'q: avans holati noma'lum. Qayta yuborish xavfsiz — ikki marta yozilmaydi.";
+          _error = "Aloqa yo'q: zaklad holati noma'lum. Qayta yuborish xavfsiz — ikki marta yozilmaydi.";
         });
       }
     } on Object catch (e) {
@@ -773,7 +773,7 @@ class _DepositDialogState extends State<_DepositDialog> {
   Widget build(BuildContext context) {
     final RzColors c = context.rz;
     return AlertDialog(
-      title: const Text('Avans olish'),
+      title: const Text('Zaklad olish'),
       content: SizedBox(
         width: 480,
         child: SingleChildScrollView(
@@ -782,14 +782,14 @@ class _DepositDialogState extends State<_DepositDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(
-                "Bo'nak cheki chiqadi (QR va fiskal belgisiz). Yopishda to'liq summaga sotuv cheki chiqadi, avans undan "
+                "Bo'nak cheki chiqadi (QR va fiskal belgisiz). Yopishda to'liq summaga sotuv cheki chiqadi, zaklad undan "
                 'ayiriladi.',
                 style: RzType.footnote.copyWith(color: c.fgMuted),
               ),
               const SizedBox(height: 16),
               TenderForm(
                 draft: _draft,
-                amountLabel: 'Avans summasi',
+                amountLabel: 'Zaklad summasi',
                 error: _error,
                 onChanged: () => setState(() => _error = null),
               ),
@@ -805,7 +805,7 @@ class _DepositDialogState extends State<_DepositDialog> {
         ),
         RzButton(
           key: const ValueKey<String>('deposit-submit'),
-          label: 'Avansni olish',
+          label: 'Zakladni olish',
           loading: _busy,
           onPressed: _submit,
         ),

@@ -4,37 +4,50 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'service_fee3.dart';
-import 'tables4.dart';
+import 'receipt.dart';
+import 'tax_regime.dart';
+import 'vat_total.dart';
+import 'old_lines.dart';
+import 'new_lines.dart';
 
 part 'data192.g.dart';
 
 @JsonSerializable()
 class Data192 {
   const Data192({
-    required this.id,
-    required this.branchId,
-    required this.name,
-    required this.sortOrder,
-    required this.isActive,
-    required this.serviceFee,
-    required this.tables,
+    required this.receipt,
+    required this.canRebuild,
+    required this.blockedReason,
+    required this.blockedMessage,
+    required this.taxRegime,
+    required this.total,
+    required this.vatTotal,
+    required this.currentRegimeVatTotal,
+    required this.oldLines,
+    required this.newLines,
   });
 
   factory Data192.fromJson(Map<String, Object?> json) =>
       _$Data192FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String name;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'service_fee')
-  final ServiceFee3? serviceFee;
-  final List<Tables4> tables;
+  final Receipt receipt;
+  @JsonKey(name: 'can_rebuild')
+  final bool canRebuild;
+  @JsonKey(name: 'blocked_reason')
+  final String? blockedReason;
+  @JsonKey(name: 'blocked_message')
+  final String? blockedMessage;
+  @JsonKey(name: 'tax_regime')
+  final TaxRegime taxRegime;
+  final String total;
+  @JsonKey(name: 'vat_total')
+  final VatTotal vatTotal;
+  @JsonKey(name: 'current_regime_vat_total')
+  final String? currentRegimeVatTotal;
+  @JsonKey(name: 'old_lines')
+  final List<OldLines> oldLines;
+  @JsonKey(name: 'new_lines')
+  final List<NewLines>? newLines;
 
   Map<String, Object?> toJson() => _$Data192ToJson(this);
 }

@@ -4,10 +4,10 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'device23.dart';
-import 'opened_by9.dart';
-import 'closed_by13.dart';
-import 'opening_check14.dart';
+import 'device17.dart';
+import 'opened_by3.dart';
+import 'closed_by6.dart';
+import 'opening_check4.dart';
 
 part 'shift9.g.dart';
 
@@ -40,19 +40,19 @@ class Shift9 {
   final String status;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final Device23? device;
+  final Device17? device;
   @JsonKey(name: 'business_date')
   final String businessDate;
   @JsonKey(name: 'opened_at')
   final String openedAt;
   @JsonKey(name: 'opened_by')
-  final OpenedBy9? openedBy;
+  final OpenedBy3? openedBy;
   @JsonKey(name: 'opening_cash')
   final String openingCash;
   @JsonKey(name: 'closed_at')
   final String? closedAt;
   @JsonKey(name: 'closed_by')
-  final ClosedBy13? closedBy;
+  final ClosedBy6? closedBy;
   @JsonKey(name: 'expected_cash')
   final String? expectedCash;
   @JsonKey(name: 'counted_cash')
@@ -67,7 +67,7 @@ class Shift9 {
   @JsonKey(name: 'close_note')
   final String? closeNote;
   @JsonKey(name: 'opening_check')
-  final OpeningCheck14? openingCheck;
+  final OpeningCheck4? openingCheck;
 
   Map<String, Object?> toJson() => _$Shift9ToJson(this);
 }

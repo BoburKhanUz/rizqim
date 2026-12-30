@@ -7,27 +7,13 @@ part of 'data534.dart';
 // **************************************************************************
 
 Data534 _$Data534FromJson(Map<String, dynamic> json) => Data534(
-  status: OrderStatus.fromJson(json['status'] as String),
-  allowed: json['allowed'] as bool,
-  reasons: (json['reasons'] as List<dynamic>)
-      .map((e) => Reasons.fromJson(e as Map<String, dynamic>))
+  alerts: (json['alerts'] as List<dynamic>)
+      .map((e) => Alerts5.fromJson(e as Map<String, dynamic>))
       .toList(),
-  paidAmount: json['paid_amount'] as String,
-  refund: RefundRoute.fromJson(json['refund'] as String),
-  refunds: (json['refunds'] as List<dynamic>)
-      .map((e) => Refunds18.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  text: json['text'] as String,
-  holdRequired: json['hold_required'] as bool,
+  serverTime: json['server_time'] as String,
 );
 
 Map<String, dynamic> _$Data534ToJson(Data534 instance) => <String, dynamic>{
-  'status': instance.status,
-  'allowed': instance.allowed,
-  'reasons': instance.reasons,
-  'paid_amount': instance.paidAmount,
-  'refund': instance.refund,
-  'refunds': instance.refunds,
-  'text': instance.text,
-  'hold_required': instance.holdRequired,
+  'alerts': instance.alerts,
+  'server_time': instance.serverTime,
 };

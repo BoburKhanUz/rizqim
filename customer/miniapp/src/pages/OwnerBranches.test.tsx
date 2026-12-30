@@ -86,7 +86,7 @@ describe('OwnerBranches', () => {
     expect(screen.getByText('Hozir yopiq')).toBeInTheDocument();
     expect(screen.getByText('22:00 – 04:00')).toBeInTheDocument();
     expect(screen.getByText('Tungi smena')).toBeInTheDocument();
-    expect(screen.getByText("Sutka bo'yi")).toBeInTheDocument();
+    expect(screen.getByText("Kechayu kunduz")).toBeInTheDocument();
     expect(screen.getByText('Vaqtincha yopiq', { selector: 'span' })).toBeInTheDocument();
     expect(screen.getByText('Faol emas')).toBeInTheDocument();
   });
@@ -137,7 +137,7 @@ describe('OwnerBranches', () => {
     await flush();
     edit('Chilonzor');
     await flush();
-    expect(screen.getByText(/filial do'kon ish vaqti bo'yicha ishlaydi/)).toBeInTheDocument();
+    expect(screen.getByText(/filial restoran ish vaqti bo'yicha ishlaydi/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Ochilish vaqti'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Saqlash' }));
@@ -156,7 +156,7 @@ describe('OwnerBranches', () => {
     edit('Chilonzor');
     await flush();
 
-    fireEvent.click(screen.getByRole('switch', { name: "Sutka bo'yi ochiq" }));
+    fireEvent.click(screen.getByRole('switch', { name: "Kechayu kunduz ochiq" }));
     expect(screen.queryByLabelText('Ochilish vaqti')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Saqlash' }));
     await flush();

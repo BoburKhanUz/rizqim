@@ -100,7 +100,7 @@ final class BrandService
         $clean = [];
         foreach ($rows as $position => $row) {
             if (isset($seen[$row['channel']])) {
-                throw ValidationException::withMessages(["channels.{$position}.channel" => 'Har kanal uchun bitta qator.']);
+                throw ValidationException::withMessages(["channels.{$position}.channel" => 'Har savdo yo\'li uchun bitta qator.']);
             }
             $seen[$row['channel']] = true;
             $percent = isset($row['price_percent']) ? Money::of((string) $row['price_percent'])->toString() : null;

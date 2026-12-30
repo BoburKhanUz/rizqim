@@ -286,7 +286,7 @@ class TelegramQueuedDispatchTest extends TestCase
 
         $this->actingAs($this->manager, 'sanctum')->postJson('/api/v1/reports/export', ['timeframe' => 'weekly'])
             ->assertOk()
-            ->assertJsonPath('message', 'Hisobot Telegramingizga muvaffaqiyatli yuborildi! 🚀');
+            ->assertJsonPath('message', 'Hisobot Telegramingizga yuborildi! 🚀');
 
         Http::assertNothingSent();
         Queue::assertPushed(SendOrderReport::class, fn (SendOrderReport $job) => $job->storeId === $this->store->id
@@ -322,10 +322,10 @@ class TelegramQueuedDispatchTest extends TestCase
         Http::assertNothingSent();
         Queue::assertPushed(SendTelegramRequest::class, fn (SendTelegramRequest $job) => $job->params['chat_id'] === '-100777'
             && $job->params['parse_mode'] === 'Markdown'
-            && str_contains($job->params['text'], 'Moliyaviy ogohlantirish'));
+            && str_contains($job->params['text'], "Qarzingiz ko'payib ketdi"));
         $this->assertTrue(NotificationLog::where('user_id', $this->owner->id)->where('type', 'store_payment_required')->exists());
         Queue::assertPushed(SendTelegramRequest::class, fn (SendTelegramRequest $job) => $job->params['chat_id'] === '-100777'
-            && str_contains($job->params['text'], '150 000 UZS'));
+            && str_contains($job->params['text'], "150 000 so'm"));
         Queue::assertPushed(SendTelegramRequest::class, fn (SendTelegramRequest $job) => $job->params['chat_id'] === '5003'
             && $job->params['parse_mode'] === 'HTML'
             && str_contains($job->params['text'], 'start=invite_emp_invite1'));

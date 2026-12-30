@@ -81,9 +81,9 @@ test('the role matrix scrolls inside its own card and a team dialog fits the scr
 
 test('page tabs are one row on a phone, with the open one in sight', async ({ page, signIn }) => {
   await openSignedIn(page, signIn, '/pos?tab=sync')
-  for (const [url, name] of [['/pos?tab=sync', /^Sinxron xatolari/], ['/stores/broadcasts', "E'lonlar"], ['/finance', /^Pul yechish so'rovlari/]] as const) {
+  for (const [url, name] of [['/pos?tab=sync', /^Tekshiriladigan yozuvlar/], ['/stores/broadcasts', "E'lonlar"], ['/finance', /^Pul yechish so'rovlari/]] as const) {
     await page.goto(url)
-    const row = url.startsWith('/stores') ? page.getByRole('navigation', { name: "Ovqatxonalar bo'limi" }) : page.getByRole('tablist').first()
+    const row = url.startsWith('/stores') ? page.getByRole('navigation', { name: "Restoranlar bo'limi" }) : page.getByRole('tablist').first()
     const open = row.getByRole(url.startsWith('/stores') ? 'link' : 'tab', { name })
     await expect(open).toBeVisible()
     await expect(open).toBeInViewport({ ratio: 1 })
@@ -95,7 +95,7 @@ test('page tabs are one row on a phone, with the open one in sight', async ({ pa
 
 test('the first store is on the first screen of a phone, the other filters one tap away', async ({ page, signIn }) => {
   await openSignedIn(page, signIn, '/stores')
-  const first = page.getByRole('list', { name: "Ovqatxonalar ro'yxati" }).getByRole('link').first()
+  const first = page.getByRole('list', { name: "Restoranlar ro'yxati" }).getByRole('link').first()
   await expect(first).toBeVisible()
   await expect(first).toBeInViewport()
   const chip = (await page.getByRole('button', { name: /^Hammasi/ }).boundingBox())!

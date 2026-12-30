@@ -77,7 +77,7 @@ class AdminOrderInterventionController extends AdminController
             // Review L: a till took the money and gives it back
             \App\Domain\Pos\Billing\OnlineTillPayment::held($order)->isPositive() => 'Buyurtma bekor qilindi. ' . \App\Domain\Pos\Billing\TillMoney::GIVEN_BACK_BY,
             !$result->manualRefundRequired => 'Buyurtma bekor qilindi.',
-            $stores !== null => "Buyurtma bekor qilindi. {$stores}: ovqatxonaga xabar bering.",
+            $stores !== null => "Buyurtma bekor qilindi. {$stores}: restoranga xabar bering.",
             default => "Buyurtma bekor qilindi. To'lov mijozga qaytarilishi kerak: qaytarish so'rovini yarating.",
         });
     }
@@ -152,7 +152,7 @@ class AdminOrderInterventionController extends AdminController
             'short_code' => $order->short_code,
         ]);
 
-        return $this->success($sent, $data['to'] === 'store' ? 'Xabar ovqatxonaga yuborildi.' : 'Xabar mijozga yuborildi.');
+        return $this->success($sent, $data['to'] === 'store' ? 'Xabar restoranga yuborildi.' : 'Xabar mijozga yuborildi.');
     }
 
     /**

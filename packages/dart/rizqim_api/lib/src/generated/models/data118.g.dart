@@ -7,21 +7,43 @@ part of 'data118.dart';
 // **************************************************************************
 
 Data118 _$Data118FromJson(Map<String, dynamic> json) => Data118(
-  branchId: (json['branch_id'] as num).toInt(),
-  timezone: json['timezone'] as String,
-  businessDayStartsAt: json['business_day_starts_at'] as String,
-  posSettings: PosSettings2.fromJson(
-    json['pos_settings'] as Map<String, dynamic>,
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  phone: json['phone'] as String?,
+  address: json['address'] as String?,
+  regionId: (json['region_id'] as num?)?.toInt(),
+  districtId: (json['district_id'] as num?)?.toInt(),
+  latitude: json['latitude'] as num?,
+  longitude: json['longitude'] as num?,
+  radiusKm: json['radius_km'] as num,
+  status: json['status'] as String,
+  isActive: json['is_active'] as bool,
+  workingHours: WorkingHours3.fromJson(
+    json['working_hours'] as Map<String, dynamic>,
   ),
-  kitchenOutput: KitchenOutput2.fromJson(
-    json['kitchen_output'] as Map<String, dynamic>,
-  ),
+  isOpenNow: json['is_open_now'] as bool,
+  createdAt: json['created_at'] as String?,
+  updatedAt: json['updated_at'] as String?,
+  pause: json['pause'] == null
+      ? null
+      : Pause3.fromJson(json['pause'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data118ToJson(Data118 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'timezone': instance.timezone,
-  'business_day_starts_at': instance.businessDayStartsAt,
-  'pos_settings': instance.posSettings,
-  'kitchen_output': instance.kitchenOutput,
+  'id': instance.id,
+  'name': instance.name,
+  'phone': instance.phone,
+  'address': instance.address,
+  'region_id': instance.regionId,
+  'district_id': instance.districtId,
+  'latitude': instance.latitude,
+  'longitude': instance.longitude,
+  'radius_km': instance.radiusKm,
+  'status': instance.status,
+  'is_active': instance.isActive,
+  'working_hours': instance.workingHours,
+  'is_open_now': instance.isOpenNow,
+  'created_at': instance.createdAt,
+  'updated_at': instance.updatedAt,
+  'pause': instance.pause,
 };

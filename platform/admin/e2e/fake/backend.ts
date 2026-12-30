@@ -39,10 +39,10 @@ export const PERMISSIONS: Array<{ key: string; label: string; group: string }> =
   { key: 'admin.orders.intervene', label: 'Buyurtmaga aralashish', group: 'Kundalik ish' },
   { key: 'admin.orders.refund_request', label: "Pulni qaytarishni so'rash", group: 'Kundalik ish' },
   { key: 'admin.orders.refund_approve', label: 'Pulni qaytarishni tasdiqlash', group: 'Moliya' },
-  { key: 'admin.stores.view', label: "Ovqatxonalarni ko'rish", group: 'Ovqatxonalar' },
-  { key: 'admin.stores.manage', label: 'Ovqatxonalarni boshqarish', group: 'Ovqatxonalar' },
+  { key: 'admin.stores.view', label: "Restoranlarni ko'rish", group: 'Restoranlar' },
+  { key: 'admin.stores.manage', label: 'Restoranlarni boshqarish', group: 'Restoranlar' },
   // Superadmin only by default: sees an undelivered owner link, sets an owner's login phone (P4-32)
-  { key: 'admin.stores.impersonate', label: 'Ovqatxona egasi sifatida kirish', group: 'Ovqatxonalar' },
+  { key: 'admin.stores.impersonate', label: 'Restoran egasi sifatida kirish', group: 'Restoranlar' },
   { key: 'admin.finance.view', label: "Moliyani ko'rish", group: 'Moliya' },
   { key: 'admin.finance.manage', label: "Moliya: qo'lda tuzatish va hisobotlar", group: 'Moliya' },
   { key: 'admin.payouts.approve', label: 'Payoutni tasdiqlash', group: 'Moliya' },

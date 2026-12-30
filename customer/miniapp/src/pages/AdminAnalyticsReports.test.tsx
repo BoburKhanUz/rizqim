@@ -77,7 +77,7 @@ describe('AdminAnalytics', () => {
 
     expect(calls()).toEqual([{ url: '/owner/analytics', params: { period: 'today' } }]);
     expect(screen.getByText(uzs(130000))).toBeInTheDocument();
-    expect(screen.getByText('3 ta muvaffaqiyatli buyurtmadan')).toBeInTheDocument();
+    expect(screen.getByText('Yetkazilgan 3 ta buyurtmadan')).toBeInTheDocument();
     // 150 s of kitchen time is 3 whole minutes, 1500 s of delivery 25
     expect(screen.getByText('3m')).toBeInTheDocument();
     expect(screen.getByText('25m')).toBeInTheDocument();
@@ -106,7 +106,7 @@ describe('AdminAnalytics', () => {
       </QueryClientProvider>,
     );
     await settle();
-    fireEvent.click(screen.getByRole('button', { name: 'Hisobotlar va eksport' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tushum va Excel hisobot' }));
     await settle();
     expect(screen.getByText('Hisobotlar sahifasi')).toBeInTheDocument();
   });
@@ -158,7 +158,7 @@ describe('AdminAnalytics', () => {
     await renderScreen(AdminAnalytics);
 
     expect(screen.getAllByText('--')).toHaveLength(2);
-    expect(screen.getByText('Sotuvlar mavjud emas')).toBeInTheDocument();
+    expect(screen.getByText("Hali sotuv yo'q")).toBeInTheDocument();
     expect(screen.getByText(uzs(0), { selector: 'p' })).toBeInTheDocument();
   });
 

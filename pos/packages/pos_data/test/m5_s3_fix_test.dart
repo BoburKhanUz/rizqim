@@ -390,7 +390,7 @@ void main() {
         h.state.rotateSyncKey(); // the server is ahead: the till wants a key
         h.state.syncKeyFailure = const FakeResponse(409, <String, Object?>{
           'success': false,
-          'message': 'Kassa navbatida yuborilmagan amallar bor.',
+          'message': 'Kassada yuborilmagan yozuvlar bor.',
           'data': <String, Object?>{
             'reason': 'queue_not_empty',
             'pending_ops': 4,
@@ -479,7 +479,7 @@ void main() {
   group('the till\'s text for signature_invalid', () {
     test('says the operation was applied (a void or a discount was not)', () {
       final String text = PosSyncReasons.describe('signature_invalid')!;
-      expect(text, contains("qo'llandi"));
+      expect(text, contains("lekin qabul qilindi"));
       expect(text, isNot(contains('qabul qilmadi')));
       expect(text, contains('chegirma'));
     });

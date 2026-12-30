@@ -346,6 +346,7 @@ class FleetAssignments
             $order->refresh();
             $delivery->refresh();
         }
+        $delivery->foodIsOut = true;
         $this->writer->save($delivery, [
             'courier_id' => $courierId,
             'courier_kind' => CourierKind::FLEET,

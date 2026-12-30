@@ -4,8 +4,12 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period9.dart';
-import 'products9.dart';
+import 'period5.dart';
+import 'summary5.dart';
+import 'by_reason.dart';
+import 'by_actor.dart';
+import 'unpaid_expired.dart';
+import 'refunds.dart';
 
 part 'data289.g.dart';
 
@@ -13,25 +17,28 @@ part 'data289.g.dart';
 class Data289 {
   const Data289({
     required this.period,
-    required this.collecting,
-    required this.dataSince,
-    required this.minGroup,
-    required this.suppressedWeeks,
-    required this.products,
+    required this.branchId,
+    required this.summary,
+    required this.byReason,
+    required this.byActor,
+    required this.unpaidExpired,
+    required this.refunds,
   });
 
   factory Data289.fromJson(Map<String, Object?> json) =>
       _$Data289FromJson(json);
 
-  final Period9 period;
-  final bool collecting;
-  @JsonKey(name: 'data_since')
-  final String? dataSince;
-  @JsonKey(name: 'min_group')
-  final int minGroup;
-  @JsonKey(name: 'suppressed_weeks')
-  final int suppressedWeeks;
-  final List<Products9> products;
+  final Period5 period;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final Summary5 summary;
+  @JsonKey(name: 'by_reason')
+  final List<ByReason> byReason;
+  @JsonKey(name: 'by_actor')
+  final List<ByActor> byActor;
+  @JsonKey(name: 'unpaid_expired')
+  final UnpaidExpired unpaidExpired;
+  final Refunds refunds;
 
   Map<String, Object?> toJson() => _$Data289ToJson(this);
 }

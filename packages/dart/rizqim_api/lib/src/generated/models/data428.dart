@@ -4,52 +4,39 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'account4.dart';
-import 'rows22.dart';
-import 'day_totals.dart';
+import 'courier10.dart';
+import 'due_orders2.dart';
 
 part 'data428.g.dart';
 
 @JsonSerializable()
 class Data428 {
   const Data428({
-    required this.account,
-    required this.month,
-    required this.from,
-    required this.to,
-    required this.days,
-    required this.rows,
-    required this.dayTotals,
-    required this.total,
-    required this.meals,
-    required this.repaidTotal,
-    required this.monthlyLimit,
+    required this.courier,
     required this.balance,
-    required this.branchId,
-    required this.masked,
+    required this.held,
+    required this.limit,
+    required this.limitOwn,
+    required this.maxReceivable,
+    required this.maxPayout,
+    required this.dueOrders,
   });
 
   factory Data428.fromJson(Map<String, Object?> json) =>
       _$Data428FromJson(json);
 
-  final Account4 account;
-  final String month;
-  final String from;
-  final String to;
-  final List<String> days;
-  final List<Rows22> rows;
-  @JsonKey(name: 'day_totals')
-  final List<DayTotals> dayTotals;
-  final String total;
-  final int meals;
-  @JsonKey(name: 'repaid_total')
-  final String repaidTotal;
-  @JsonKey(name: 'monthly_limit')
-  final String? monthlyLimit;
+  final Courier10 courier;
   final String balance;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final bool masked;
+  final String held;
+  final String limit;
+  @JsonKey(name: 'limit_own')
+  final bool limitOwn;
+  @JsonKey(name: 'max_receivable')
+  final String maxReceivable;
+  @JsonKey(name: 'max_payout')
+  final String maxPayout;
+  @JsonKey(name: 'due_orders')
+  final List<DueOrders2> dueOrders;
 
   Map<String, Object?> toJson() => _$Data428ToJson(this);
 }

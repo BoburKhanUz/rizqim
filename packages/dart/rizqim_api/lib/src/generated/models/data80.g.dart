@@ -7,25 +7,23 @@ part of 'data80.dart';
 // **************************************************************************
 
 Data80 _$Data80FromJson(Map<String, dynamic> json) => Data80(
-  state: TrackingState.fromJson(json['state'] as String),
-  courier: json['courier'] == null
-      ? null
-      : Courier8.fromJson(json['courier'] as Map<String, dynamic>),
-  position: json['position'] == null
-      ? null
-      : Position2.fromJson(json['position'] as Map<String, dynamic>),
-  pickup: json['pickup'] == null
-      ? null
-      : Pickup5.fromJson(json['pickup'] as Map<String, dynamic>),
-  etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
-  nextPollS: (json['next_poll_s'] as num).toInt(),
+  role: json['role'] as String,
+  storeId: (json['store_id'] as num?)?.toInt(),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  branchScoped: json['branch_scoped'] as bool,
+  permissions: (json['permissions'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  deviceUuid: json['device_uuid'] as String?,
+  timezone: json['timezone'] as String?,
 );
 
 Map<String, dynamic> _$Data80ToJson(Data80 instance) => <String, dynamic>{
-  'state': instance.state,
-  'courier': instance.courier,
-  'position': instance.position,
-  'pickup': instance.pickup,
-  'eta_minutes': instance.etaMinutes,
-  'next_poll_s': instance.nextPollS,
+  'role': instance.role,
+  'store_id': instance.storeId,
+  'branch_id': instance.branchId,
+  'branch_scoped': instance.branchScoped,
+  'permissions': instance.permissions,
+  'device_uuid': instance.deviceUuid,
+  'timezone': instance.timezone,
 };

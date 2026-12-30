@@ -11,10 +11,10 @@ Batches _$BatchesFromJson(Map<String, dynamic> json) => Batches(
   uuid: json['uuid'] as String,
   productId: (json['product_id'] as num).toInt(),
   productVariantId: (json['product_variant_id'] as num?)?.toInt(),
-  label: json['label'] as String?,
-  quantityProduced: json['quantity_produced'] as num?,
-  quantityLeft: json['quantity_left'] as num?,
-  startedAt: json['started_at'] as String?,
+  label: json['label'] as String,
+  quantityProduced: json['quantity_produced'] as String,
+  quantityLeft: json['quantity_left'] as String,
+  startedAt: json['started_at'] as String,
 );
 
 Map<String, dynamic> _$BatchesToJson(Batches instance) => <String, dynamic>{

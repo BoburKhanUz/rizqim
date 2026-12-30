@@ -133,7 +133,7 @@ describe('Monitoring: Ilova xatolari', () => {
     await user.click(within(list.children[0] as HTMLElement).getByRole('button', { name: 'Namunalar' }));
     expect(await screen.findByText('Sahifa: /orders/:id')).toBeInTheDocument();
     expect(screen.getByText('Foydalanuvchi: #14')).toBeInTheDocument();
-    expect(screen.getByText('Ovqatxona: Lazzat Oshxona')).toBeInTheDocument();
+    expect(screen.getByText('Restoran: Lazzat Oshxona')).toBeInTheDocument();
     expect(screen.getByLabelText('Stack')).toHaveTextContent('at OrderCard');
   });
 

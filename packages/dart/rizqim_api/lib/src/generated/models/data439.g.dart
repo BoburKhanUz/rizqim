@@ -7,25 +7,13 @@ part of 'data439.dart';
 // **************************************************************************
 
 Data439 _$Data439FromJson(Map<String, dynamic> json) => Data439(
-  branch: Branch20.fromJson(json['branch'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store6.fromJson(json['store'] as Map<String, dynamic>),
-  device: Device14.fromJson(json['device'] as Map<String, dynamic>),
-  tillUuid: json['till_uuid'] as String?,
-  modules: Modules2.fromJson(json['modules'] as Map<String, dynamic>),
-  serverTime: json['server_time'] as String,
-  cart: json['cart'] == null
-      ? null
-      : Cart.fromJson(json['cart'] as Map<String, dynamic>),
+  members: (json['members'] as List<dynamic>)
+      .map((e) => Members.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  activeCount: (json['active_count'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data439ToJson(Data439 instance) => <String, dynamic>{
-  'branch': instance.branch,
-  'store': instance.store,
-  'device': instance.device,
-  'till_uuid': instance.tillUuid,
-  'modules': instance.modules,
-  'server_time': instance.serverTime,
-  'cart': instance.cart,
+  'members': instance.members,
+  'active_count': instance.activeCount,
 };

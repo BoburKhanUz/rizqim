@@ -12,15 +12,15 @@ const ME = (permissions: string[]) => ({ 'GET /auth/me': () => json(meBody({ per
 const MANAGE = ['devices.view', 'stores.manage'];
 const TOTALS = { operations: 12, applied: 9, conflict: 1, rejected: 0, duplicate: 2, skipped: 3, pending: 0, renumbered: 0 };
 const answer = (over: Record<string, unknown> = {}, totals: Record<string, number> = {}) =>
-  json({ success: true, message: "Fayl o'qildi: 9 ta amal yozildi, 2 tasi avval kelgan.", data: { complete: true, stopped_reason: null, totals: { ...TOTALS, ...totals }, results: [], skipped: [], ...over } });
+  json({ success: true, message: "Fayl o'qildi: 9 ta yozuv yozildi, 2 tasi avval kelgan.", data: { complete: true, stopped_reason: null, totals: { ...TOTALS, ...totals }, results: [], skipped: [], ...over } });
 const rzq = () => new File(['{"format":"rizqim-sync-export"}\n'], 'rizqim-navbat.rzq');
 
 async function open(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('button', { name: 'Navbat faylini import qilish' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Kassa navbatini fayldan tiklash' });
+  await user.click(await screen.findByRole('button', { name: 'Kassadagi yozuvlar faylini yuklash' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Internetsiz sotuvlarni fayldan tiklash' });
   const submit = within(dialog).getByRole('button', { name: 'Import qilish' });
   expect(submit).toBeDisabled();
-  await user.upload(within(dialog).getByLabelText('Navbat fayli (.rzq)'), rzq());
+  await user.upload(within(dialog).getByLabelText('Kassa fayli (.rzq)'), rzq());
   expect(submit).toBeDisabled();
   await user.type(within(dialog).getByLabelText('Sabab'), 'Kassa buzildi, egasi so‘radi');
   return { dialog, submit };
@@ -39,7 +39,7 @@ describe('SyncImportDialog', () => {
     const { dialog, submit } = await open(user);
     await user.click(submit);
 
-    expect(await screen.findByText("Fayl o'qildi: 9 ta amal yozildi, 2 tasi avval kelgan.")).toBeInTheDocument();
+    expect(await screen.findByText("Fayl o'qildi: 9 ta yozuv yozildi, 2 tasi avval kelgan.")).toBeInTheDocument();
     for (const line of ['Yozildi: 9', 'Avval kelgan: 2', 'Rad etilgan: 0', 'Ziddiyat: 1', "O'tkazib yuborilgan: 3", "4-qator: Qator o'qilmadi."]) expect(screen.getByText(line)).toBeInTheDocument();
     expect(screen.queryByText(/yana bir marta yuklang/)).not.toBeInTheDocument();
     expect(callsTo('POST', '/pos/sync-import')[0]?.body).toEqual({ reason: 'Kassa buzildi, egasi so‘radi', file: expect.objectContaining({ size: 32 }) });
@@ -61,7 +61,7 @@ describe('SyncImportDialog', () => {
 
     const { submit } = await open(user);
     await user.click(submit);
-    expect(await screen.findByText("Fayl to'liq o'qilmadi: 7 ta amal qoldi. Shu faylni yana bir marta yuklang.")).toBeInTheDocument();
+    expect(await screen.findByText("Fayl to'liq o'qilmadi: 7 ta yozuv qoldi. Shu faylni yana bir marta yuklang.")).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Shu faylni yana yuklash' }));
     await waitFor(() => expect(callsTo('POST', '/pos/sync-import')).toHaveLength(2));
@@ -89,6 +89,6 @@ describe('SyncImportDialog', () => {
     mockMarketingFetch({ ...ME(['devices.view']), 'GET /pos/devices': () => ok(devicePage([deviceRow()])) });
     renderPage(<DevicesTab selected={null} onSelect={() => {}} />);
     await screen.findByRole('list', { name: "Qurilmalar ro'yxati" });
-    expect(screen.queryByRole('button', { name: 'Navbat faylini import qilish' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Kassadagi yozuvlar faylini yuklash' })).not.toBeInTheDocument();
   });
 });

@@ -38,7 +38,7 @@ test('a superadmin sees the three tabs; the banners show their state and the pic
   const list = page.getByRole('list', { name: "Bannerlar ro'yxati" })
   const first = list.getByRole('listitem').filter({ hasText: 'Dekabr aksiyasi' })
   await expect(first).toContainText("Ko'rinmoqda")
-  await expect(first).toContainText('Ovqatxonani ochadi: Lazzat Oshxona')
+  await expect(first).toContainText('Restoranni ochadi: Lazzat Oshxona')
   await expect(list.getByRole('listitem').filter({ hasText: 'Yangi yil' })).toContainText('Rejalashtirilgan')
   await expect(list.getByRole('listitem').filter({ hasText: 'Eski banner' })).toContainText("O'chiq")
   // The stored picture comes back as an image from the page's own origin

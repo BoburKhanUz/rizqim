@@ -123,7 +123,7 @@ export class FakeStores {
     const one = /^\/stores\/(\d+)(?:\/([a-z-]+))?$/.exec(path)
     if (one) {
       const store = this.stores.find((row) => row.id === Number(one[1]))
-      if (!store) return fail(404, 'Ovqatxona topilmadi.', { reason: 'not_found' })
+      if (!store) return fail(404, 'Restoran topilmadi.', { reason: 'not_found' })
       const sub = one[2]
       if (req.method === 'GET' && !sub) return ok(this.card(store, can))
       if (req.method === 'POST' && sub === 'notes') {
@@ -140,7 +140,7 @@ export class FakeStores {
       if (refused) return refused
       const text = String(body.reason).trim()
       if (req.method === 'POST' && sub === 'suspend') {
-        if (store.status === 'suspended') return fail(409, "Ovqatxona allaqachon to'xtatilgan.", { reason: 'already_suspended' })
+        if (store.status === 'suspended') return fail(409, "Restoran allaqachon to'xtatilgan.", { reason: 'already_suspended' })
         store.history.unshift({ from: store.status, to: 'suspended', by: actor.name, comment: text, at: iso() })
         store.status = 'suspended'
         store.is_active = false
@@ -169,7 +169,7 @@ export class FakeStores {
       }
       if (req.method === 'PUT' && sub === 'owner-login-phone') {
         if (!can('admin.stores.impersonate')) return forbidden
-        if (!store.owner) return fail(422, 'Ovqatxonaning egasi topilmadi.', { reason: 'no_owner' })
+        if (!store.owner) return fail(422, 'Restoranning egasi topilmadi.', { reason: 'no_owner' })
         if (!/^\+998\d{9}$/.test(String(body.phone))) return fail(422, "Telefon +998XXXXXXXXX ko'rinishida bo'lsin.", { reason: 'owner_phone_invalid' })
         store.owner.phone = String(body.phone)
         return ok(this.card(store, can))
@@ -181,7 +181,7 @@ export class FakeStores {
           : { invite_link: null, delivered_via: 'sms', owner_linked: false })
       }
       if (req.method === 'POST' && sub === 'message') {
-        if (!store.owner?.telegram) return fail(422, "Ovqatxona egasining Telegram akkaunti ulanmagan. Telegram havolasini yuboring.", { reason: 'no_recipient' })
+        if (!store.owner?.telegram) return fail(422, "Restoran egasining Telegram akkaunti ulanmagan. Telegram havolasini yuboring.", { reason: 'no_recipient' })
         this.messages.push({ store: store.id, text: String(body.text), reason: text })
         return ok({ recipients: 1 })
       }
@@ -238,7 +238,7 @@ export class FakeStores {
             const missing = (CHECKLIST[stage] ?? []).filter((item) => item.required && !application.ticked.includes(item.key))
             if (missing.length > 0) return fail(422, `«${STAGE_LABEL[stage]}» bosqichining ro'yxati tugallanmagan: ${missing.map((item) => item.label).join(', ')}.`, { reason: 'checklist_incomplete', stage, missing: missing.map((item) => item.key) })
           }
-          if (target >= 2 && application.store_id === null) return fail(422, `«${STAGE_LABEL[to]}» bosqichi uchun avval ovqatxonani yarating (arizadan ovqatxona yaratish).`, { reason: 'store_required' })
+          if (target >= 2 && application.store_id === null) return fail(422, `«${STAGE_LABEL[to]}» bosqichi uchun avval restoranni yarating (arizadan restoran yaratish).`, { reason: 'store_required' })
         }
         application.stage = to
         application.due_on = to === 'active' ? null : tashkentDay(2)
@@ -255,7 +255,7 @@ export class FakeStores {
       const refused = needsRecent() ?? reason()
       if (refused) return refused
       if (req.method === 'POST' && sub === 'convert') {
-        if (application.store_id !== null) return fail(409, 'Bu arizadan ovqatxona allaqachon yaratilgan.', { reason: 'already_converted' })
+        if (application.store_id !== null) return fail(409, 'Bu arizadan restoran allaqachon yaratilgan.', { reason: 'already_converted' })
         if (!body.branch_district_id || !body.branch_address) return validation('branch_address', 'Manzilni yozing.')
         const store: FakeStore = {
           id: ++this.nextId, name: application.name, status: 'pending', is_active: false, is_premium: false, is_featured: false, region: application.region, debt: '0.00', credit_limit: '100000.00',

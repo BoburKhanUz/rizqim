@@ -453,7 +453,7 @@ class KeshbekDailySeriesTest extends TestCase
         $lines = array_column(array_filter($sheets['Keshbek'], fn (array $row) => count($row) >= 2), null, 0);
         $this->assertSame(0, (int) $lines["Restoranlarga to'langan (keshbek buyurtmalari, yalpi; harakatga kirmaydi)"][1]);
         $this->assertSame([0, 0], [(int) $lines["Shundan qaytarib olingan (qaytarilgan buyurtmalar)"][1], (int) $lines["Shundan qaytarib olingan (qaytarilgan buyurtmalar)"][2]]);
-        $this->assertSame(10000, (int) $lines["Eski bonuslar (ovqatxona to'lagan)"][1]);
+        $this->assertSame(10000, (int) $lines["Eski bonuslar (restoran to'lagan)"][1]);
         // A header and the 27 days from the 5th to the 31st
         $this->assertCount(28, $sheets['Kunlik']);
         $this->assertSame('Kun', $sheets['Kunlik'][0][0]);

@@ -29,7 +29,7 @@ class AdminStoreStatementController extends AdminController
 {
     use ReadsStatementPeriod;
 
-    private const UNBALANCED_MESSAGE = "Akt chiqmadi: ovqatxonaning hisob yozuvlari o'zini isbotlamadi. Quyidagi tekshiruvlarga qarang.";
+    private const UNBALANCED_MESSAGE = "Akt chiqmadi: restoranning hisob yozuvlari o'zini isbotlamadi. Quyidagi tekshiruvlarga qarang.";
 
     private const ERROR = 'array{success: false, message: string, code: string, data: array{reason: string}}';
 
@@ -47,8 +47,8 @@ class AdminStoreStatementController extends AdminController
      * row to look at. 404 `not_found`: no such store. 422: the period is not valid (as for the store's endpoint;
      * `from` not after today in the store's timezone).
      */
-    #[QueryParameter('from', description: "Davr boshi, YYYY-MM-DD (do'kon vaqti).", type: 'string', required: true)]
-    #[QueryParameter('to', description: "Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.", type: 'string', required: true)]
+    #[QueryParameter('from', description: "Davr boshi, YYYY-MM-DD (restoran vaqti).", type: 'string', required: true)]
+    #[QueryParameter('to', description: "Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi.", type: 'string', required: true)]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . StatementResult::ADMIN_SHAPE . '}')]
     #[ApiDocResponse(409, type: 'array{success: false, message: string, code: string, data: array{reason: string, diagnostics: ' . self::DIAGNOSTICS . '}}')]
     #[ApiDocResponse(404, type: self::ERROR)]
@@ -70,8 +70,8 @@ class AdminStoreStatementController extends AdminController
      * 422 also for a period or `format` that is not valid. 403: no finance.view or no export. 404 `not_found`. 409
      * `statement_unbalanced` with `data.diagnostics`, as for the statement.
      */
-    #[QueryParameter('from', description: "Davr boshi, YYYY-MM-DD (do'kon vaqti).", type: 'string', required: true)]
-    #[QueryParameter('to', description: "Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.", type: 'string', required: true)]
+    #[QueryParameter('from', description: "Davr boshi, YYYY-MM-DD (restoran vaqti).", type: 'string', required: true)]
+    #[QueryParameter('to', description: "Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi.", type: 'string', required: true)]
     #[QueryParameter('format', description: 'Fayl turi.', type: StatementFormat::class, required: true)]
     #[ApiDocResponse(403, type: self::ERROR)]
     #[ApiDocResponse(404, type: self::ERROR)]
@@ -115,7 +115,7 @@ class AdminStoreStatementController extends AdminController
     {
         $store = Store::withTrashed()->find($id);
         if ($store === null) {
-            throw new HttpResponseException($this->refuse('Ovqatxona topilmadi.', 'not_found', 404));
+            throw new HttpResponseException($this->refuse('Restoran topilmadi.', 'not_found', 404));
         }
 
         return $store;

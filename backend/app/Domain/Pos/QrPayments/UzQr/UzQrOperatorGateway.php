@@ -45,7 +45,7 @@ final class UzQrOperatorGateway implements UzQrGateway
             return "UzQR ulanmagan: operator manzili sozlanmagan (administrator)." . $other;
         }
         if ($this->keys->tin($store) === null) {
-            return "UzQR uchun do'kon STIRi kiritilmagan: egasi fiskal sozlamalarda STIRni kiritsin." . $other;
+            return "UzQR uchun restoran STIRi kiritilmagan: egasi fiskal sozlamalarda STIRni kiritsin." . $other;
         }
         if ($device === null || $device->type !== DeviceType::POS || $device->isRevoked() || (int) $device->store_id !== (int) $store->id) {
             return "UzQR faqat kassa (POS) qurilmasidan yaratiladi." . $other;

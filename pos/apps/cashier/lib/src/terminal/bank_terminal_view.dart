@@ -44,7 +44,7 @@ class BankTerminalSummary extends StatelessWidget {
           NoticeBanner(
             key: const ValueKey<String>('bank-terminal-pending'),
             message: r.shared
-                ? "Umumiy terminal: solishtirish kunning barcha smenalari yopilgach (${r.shiftCount} ta smena)."
+                ? "Umumiy bank terminali: solishtirish kunning barcha smenalari yopilgach (${r.shiftCount} ta smena)."
                 : 'Solishtirish smena yopilgach ko\'rinadi.',
             tone: StatusTone.info,
           ),

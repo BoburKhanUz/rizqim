@@ -7,13 +7,11 @@ part of 'data424.dart';
 // **************************************************************************
 
 Data424 _$Data424FromJson(Map<String, dynamic> json) => Data424(
-  account: Account.fromJson(json['account'] as String),
-  member: Member.fromJson(json['member'] as Map<String, dynamic>),
-  usage: Usage.fromJson(json['usage'] as Map<String, dynamic>),
+  accepted: (json['accepted'] as num).toInt(),
+  dropped: (json['dropped'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data424ToJson(Data424 instance) => <String, dynamic>{
-  'account': instance.account,
-  'member': instance.member,
-  'usage': instance.usage,
+  'accepted': instance.accepted,
+  'dropped': instance.dropped,
 };

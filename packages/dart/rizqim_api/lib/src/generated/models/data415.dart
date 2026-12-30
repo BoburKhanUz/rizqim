@@ -4,26 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'session2.dart';
+import 'booking2.dart';
+import 'payment8.dart';
+import 'fiscal32.dart';
 
 part 'data415.g.dart';
 
 @JsonSerializable()
 class Data415 {
   const Data415({
-    required this.session,
-    required this.todayMinutes,
-    required this.businessDate,
+    required this.booking,
+    required this.payment,
+    required this.fiscal,
   });
 
   factory Data415.fromJson(Map<String, Object?> json) =>
       _$Data415FromJson(json);
 
-  final Session2? session;
-  @JsonKey(name: 'today_minutes')
-  final int todayMinutes;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
+  final Booking2 booking;
+  final Payment8 payment;
+  final Fiscal32 fiscal;
 
   Map<String, Object?> toJson() => _$Data415ToJson(this);
 }

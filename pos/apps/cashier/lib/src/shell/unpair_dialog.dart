@@ -5,7 +5,7 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 import '../features/settings/zaxira_card.dart';
 import 'pos_scope.dart';
 
-/// "Terminalni uzish" (faqat menejer va ega: [PosSession.canUnpair]): tasdiqlangach terminal serverda o'zini bekor
+/// "Kassani uzish" (faqat menejer va ega: [PosSession.canUnpair]): tasdiqlangach terminal serverda o'zini bekor
 /// qiladi (`DELETE /terminal`: tokenlari va xodim sessiyalari to'xtaydi) va qurilmadan unutiladi. Server javob bermasa (tarmoq yo'q), qurilma baribir uziladi va
 /// serverdagi yozuvni panelda o'chirish kerakligi aytiladi.
 ///
@@ -27,10 +27,10 @@ Future<void> confirmUnpair(BuildContext context, PosSession session) async {
     await showDialog<void>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        title: const Text('Terminalni uzib bo\'lmaydi'),
+        title: const Text('Kassani uzib bo\'lmaydi'),
         content: Text(
-          "Navbatda $unsent ta amal serverga hali yetmagan (internetsiz qilingan sotuvlar). Uzilsa ular yo'qoladi. "
-          "Internetni tiklang va navbat bo'shashini kuting, keyin uzing.",
+          "$unsent ta yozuv hali serverga yetmagan (internetsiz qilingan sotuvlar). Uzilsa ular yo'qoladi. "
+          "Internetni tiklang, hammasi yuborilishini kuting, keyin uzing.",
         ),
         actions: <Widget>[
           RzButton(
@@ -45,9 +45,9 @@ Future<void> confirmUnpair(BuildContext context, PosSession session) async {
   final bool? confirmed = await showDialog<bool>(
     context: context,
     builder: (BuildContext context) => AlertDialog(
-      title: const Text('Terminalni uzish'),
+      title: const Text('Kassani uzish'),
       content: const Text(
-        "Bu kassa do'kondan uziladi va serverda ham o'chiriladi. Qayta ulash uchun yangi kod kerak bo'ladi.",
+        "Bu kassa restorandan uziladi va serverda ham o'chiriladi. Qayta ulash uchun yangi kod kerak bo'ladi.",
       ),
       actions: <Widget>[
         RzButton(
@@ -69,7 +69,7 @@ Future<void> confirmUnpair(BuildContext context, PosSession session) async {
     messenger?.showSnackBar(
       const SnackBar(
         content: Text(
-          "Server bilan aloqa bo'lmadi: qurilma bu yerda uzildi. Uni boshqaruv panelida Sozlamalar → Qurilmalar "
+          "Server bilan aloqa bo'lmadi: qurilma bu yerda uzildi. Uni hamkor panelida Sozlamalar → Qurilmalar "
           "ro'yxatidan ham o'chiring.",
         ),
         duration: Duration(seconds: 10),
@@ -78,14 +78,14 @@ Future<void> confirmUnpair(BuildContext context, PosSession session) async {
   }
 }
 
-/// "Navbatni faylga saqlaysizmi?" before the disconnect: the answer is shown as it is, whatever it is.
+/// "Yuborilmagan yozuvlarni faylga saqlaysizmi?" before the disconnect: the answer is shown as it is, whatever it is.
 Future<void> _offerExport(BuildContext context, SyncExporter exporter) async {
   final bool? save = await showDialog<bool>(
     context: context,
     builder: (BuildContext context) => AlertDialog(
-      title: const Text('Navbatni faylga saqlaysizmi?'),
+      title: const Text('Yuborilmagan yozuvlarni faylga saqlaysizmi?'),
       content: const Text(
-        "Serverga yetmagan amallar bor. Kassa uzilsa ular shu qurilmadan o'chadi. Avval ularni faylga saqlab qo'ying.",
+        "Serverga yetmagan sotuvlar bor. Kassa uzilsa ular shu qurilmadan o'chadi. Avval ularni faylga saqlab qo'ying.",
       ),
       actions: <Widget>[
         RzButton(

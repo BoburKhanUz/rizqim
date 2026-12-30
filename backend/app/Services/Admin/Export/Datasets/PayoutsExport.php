@@ -46,7 +46,7 @@ final class PayoutsExport extends ExportDataset
 
     public function headers(): array
     {
-        return ['ID', 'Ovqatxona', "Summa (so'm)", 'Karta', 'Holat', 'Ikkinchi tasdiq kerak', 'Birinchi tasdiqlagan', 'Birinchi tasdiq vaqti', "Ushlab qolingan qarz (so'm)", "Kartaga o'tkazilgan (so'm)", "So'ralgan", 'Qayta ishlangan'];
+        return ['ID', 'Restoran', "Summa (so'm)", 'Karta', 'Holat', 'Ikkinchi tasdiq kerak', 'Birinchi tasdiqlagan', 'Birinchi tasdiq vaqti', "Ushlab qolingan qarz (so'm)", "Kartaga o'tkazilgan (so'm)", "So'ralgan", 'Qayta ishlangan'];
     }
 
     public function query(array $filters, User $viewer): Builder

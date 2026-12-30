@@ -72,7 +72,7 @@ export default function OwnerPayments() {
       notificationOccurred('success');
       setSuccessMessage(
         uz
-          ? 'Yechib olish so\'rovi muvaffaqiyatli yuborildi!'
+          ? 'Pul yechish so\'rovi yuborildi!'
           : 'Запрос на выплату успешно отправлен!'
       );
       setAmount('');
@@ -89,7 +89,7 @@ export default function OwnerPayments() {
   });
 
   const title = uz ? 'Balans va moliya' : 'Баланс и финансы';
-  const subtitle = uz ? 'Platforma bilan hisob-kitoblar' : 'Взаиморасчеты с платформой';
+  const subtitle = uz ? 'RIZQIM bilan hisob-kitob' : 'Взаиморасчеты с RIZQIM';
 
   if (isLoading) {
     return (
@@ -148,7 +148,7 @@ export default function OwnerPayments() {
     if (walletBalance < minReserve) {
       setErrorMessage(
         uz
-          ? `Mablag' yechish uchun hamyonda kamida ${formatPrice(minReserve)} qoldiq bo'lishi shart`
+          ? `Pul yechish uchun hamyonda kamida ${formatPrice(minReserve)} qolishi kerak`
           : `Для вывода средств на балансе кошелька должно быть не менее ${formatPrice(minReserve)}`
       );
       return;
@@ -157,7 +157,7 @@ export default function OwnerPayments() {
       const maxPayout = sumAmounts([walletBalance, -minReserve]);
       setErrorMessage(
         uz
-          ? `Yechib olingandan so'ng hamyonda kamida ${formatPrice(minReserve)} qolishi shart. Maksimal yechish summasi: ${formatPrice(maxPayout)}`
+          ? `Pul yechilgandan keyin hamyonda kamida ${formatPrice(minReserve)} qolishi kerak. Ko'pi bilan ${formatPrice(maxPayout)} yechsa bo'ladi`
           : `После вывода на балансе должно остаться не менее ${formatPrice(minReserve)}. Макс. сумма вывода: ${formatPrice(maxPayout)}`
       );
       return;
@@ -224,18 +224,18 @@ export default function OwnerPayments() {
             {uz ? 'Oldindan to\'lov' : 'Предоплата'}
           </span>
           <span className="text-headline font-bold text-fg">{formatPrice(advancePayment)}</span>
-          <span className="text-caption text-fg-muted">{uz ? 'Balansdagi depozit' : 'Депозит на балансе'}</span>
+          <span className="text-caption text-fg-muted">{uz ? 'Hisobingizdagi pul' : 'Деньги на вашем счёте'}</span>
         </Card>
 
         <Card className="col-span-2 flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
             <span className="flex items-center gap-1.5 text-footnote font-medium text-fg-muted">
               <Gauge aria-hidden="true" className="size-4 shrink-0 text-brand" />
-              {uz ? 'Mavjud limit (kredit)' : 'Доступный лимит (кредит)'}
+              {uz ? "Yana shuncha qarz bo'lishi mumkin" : 'Доступный лимит (кредит)'}
             </span>
             <span className="text-title font-bold text-fg">{formatPrice(availableCredit)}</span>
             <span className="text-caption text-fg-muted">
-              {uz ? `Maksimal qarz limiti: ${formatPrice(Math.abs(creditLimit))}` : `Максимальный лимит долга: ${formatPrice(Math.abs(creditLimit))}`}
+              {uz ? `Eng ko'p qarz: ${formatPrice(Math.abs(creditLimit))}` : `Максимальный лимит долга: ${formatPrice(Math.abs(creditLimit))}`}
             </span>
           </div>
           <Pill tone="brand" className="self-start">
@@ -262,7 +262,7 @@ export default function OwnerPayments() {
             {uz ? 'Hamyon balansi (onlayn tushumlar)' : 'Баланс кошелька (онлайн оплаты)'}
           </span>
           <span className="text-title font-bold text-success-soft-fg">{formatPrice(walletBalance)}</span>
-          <span className="text-caption text-fg-muted">{uz ? 'Yechib olish mumkin bo\'lgan summa' : 'Сумма, доступная к выводу'}</span>
+          <span className="text-caption text-fg-muted">{uz ? "Kartangizga yechsa bo'ladigan pul" : 'Сумма, доступная к выводу'}</span>
         </Card>
       )}
 
@@ -274,7 +274,7 @@ export default function OwnerPayments() {
             <h2 className="text-body font-bold">{uz ? 'Qarz limiti tugadi!' : 'Лимит долга исчерпан!'}</h2>
             <p className="text-footnote">
               {uz
-                ? 'Qarzdorligingiz ruxsat etilgan limitdan oshib ketdi. Yangi buyurtmalar qabul qilish to\'xtatildi. Iltimos, balansni to\'ldiring!'
+                ? 'Qarzingiz ruxsat etilganidan oshib ketdi. Yangi buyurtma qabul qilinmayapti: balansni to\'ldiring!'
                 : 'Ваш долг превысил допустимый лимит. Прием новых заказов приостановлен. Пожалуйста, пополните баланс!'}
             </p>
           </div>
@@ -283,16 +283,16 @@ export default function OwnerPayments() {
 
       {/* Withdraw / payout form (only with a platform wallet that holds money) */}
       {hasPlatformWallet && walletBalance > 0 && (
-        <Section title={uz ? 'Mablag\'ni yechib olish' : 'Вывод средств'}>
+        <Section title={uz ? 'Pul yechish' : 'Вывод средств'}>
           <Card>
             <form onSubmit={handlePayoutSubmit} className="flex flex-col gap-4">
               <p className="text-footnote text-fg-muted">
-                {uz ? 'Platformadan kartangizga pul o\'tkazish so\'rovi' : 'Запрос на перевод денег с платформы на карту'}
+                {uz ? 'RIZQIM\'dan kartangizga pul o\'tkazish so\'rovi' : 'Запрос на перевод денег с RIZQIM на карту'}
               </p>
 
               <Field
                 label={uz ? "Summa (so'm)" : 'Сумма (сум)'}
-                hint={uz ? `Min. qoldiq: ${formatPrice(minPayoutReserve)}` : `Мин. остаток: ${formatPrice(minPayoutReserve)}`}
+                hint={uz ? `Eng kam qoldiq: ${formatPrice(minPayoutReserve)}` : `Мин. остаток: ${formatPrice(minPayoutReserve)}`}
               >
                 {(props) => (
                   <input
@@ -350,7 +350,7 @@ export default function OwnerPayments() {
               <Button type="submit" icon={Send} loading={payoutMutation.isPending} fullWidth>
                 {payoutMutation.isPending
                   ? (uz ? 'Yuborilmoqda...' : 'Отправка...')
-                  : (uz ? 'Yechib olishni so\'rash' : 'Запросить выплату')}
+                  : (uz ? 'Pul yechishni so\'rash' : 'Запросить выплату')}
               </Button>
             </form>
           </Card>
@@ -359,7 +359,7 @@ export default function OwnerPayments() {
 
       {/* Payout history */}
       {hasPlatformWallet && payout_requests.length > 0 && (
-        <Section title={uz ? 'Yechib olish so\'rovlari' : 'Запросы на выплату'}>
+        <Section title={uz ? 'Pul yechish so\'rovlari' : 'Запросы на выплату'}>
           <ul className="flex flex-col gap-2">
             {payout_requests.map((req) => {
               const state = payoutStatus(req.status);
@@ -391,7 +391,7 @@ export default function OwnerPayments() {
         {ledger_transactions.length === 0 ? (
           <Card className="text-center">
             <p className="text-footnote text-fg-muted">
-              {uz ? 'Hozircha moliyaviy tranzaksiyalar yo\'q.' : 'Финансовых транзакций пока нет.'}
+              {uz ? 'Hozircha pul harakati yo\'q.' : 'Финансовых транзакций пока нет.'}
             </p>
           </Card>
         ) : (
@@ -425,7 +425,7 @@ export default function OwnerPayments() {
                         <span className="block text-body font-medium text-fg">{label}</span>
                         <span className="block text-footnote text-fg-muted">{formatDateTime(tx.created_at)}</span>
                         <span className="block text-caption text-fg-muted">
-                          {uz ? 'Qarzdorlik: ' : 'Задолженность: '}{formatPrice(tx.balance_after)}
+                          {uz ? 'Qarz: ' : 'Задолженность: '}{formatPrice(tx.balance_after)}
                         </span>
                       </div>
                     </div>

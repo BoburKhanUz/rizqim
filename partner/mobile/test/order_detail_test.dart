@@ -983,7 +983,7 @@ void main() {
         textIn(tester, 'detail-refund-till'),
         allOf(
           contains(
-            'Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi.',
+            'Bu buyurtmaning puli kassada olingan: uni restoran kassadan qaytaradi.',
           ),
           contains('226'),
         ),

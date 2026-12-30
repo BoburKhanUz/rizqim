@@ -526,7 +526,7 @@ class SilentCouriersTest extends TestCase
         });
         $this->app->instance(\App\Services\Notifications\NotificationRouter::class, $router);
         app(\App\Domain\Courier\Notify\StaffNotices::class)->courierSilent((int) $shift->id);
-        $this->assertStringContainsString("Unda do'kon puli bor", $said[0]);
+        $this->assertStringContainsString("Unda restoran puli bor", $said[0]);
         $this->assertStringNotContainsString('olib ketilmagan', $said[0]);
         $this->assertDoesNotMatchRegularExpression('/50.?000/', $said[0]);
 
@@ -534,7 +534,7 @@ class SilentCouriersTest extends TestCase
         $shift->update(['ended_at' => now(), 'end_reason' => CourierShiftEndReason::STALE]);
         app(\App\Domain\Courier\Notify\StaffNotices::class)->courierSilent((int) $shift->id);
         $this->assertCount(2, $said);
-        $this->assertStringContainsString("Unda do'kon puli bor", $said[1]);
+        $this->assertStringContainsString("Unda restoran puli bor", $said[1]);
         $shift->update(['end_reason' => CourierShiftEndReason::MANUAL]);
         app(\App\Domain\Courier\Notify\StaffNotices::class)->courierSilent((int) $shift->id);
         $this->assertCount(2, $said);

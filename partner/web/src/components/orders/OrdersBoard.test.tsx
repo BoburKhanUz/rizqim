@@ -260,7 +260,7 @@ describe('the orders board', () => {
     expect(within(dialog).getByText('Sababni tanlang.')).toBeInTheDocument();
     // Only the reasons the API takes for a new delivery order (no "no_show")
     expect(within(dialog).queryByLabelText(/kelmadi/i)).not.toBeInTheDocument();
-    await user.click(within(dialog).getByLabelText('Mahsulot qolmagan'));
+    await user.click(within(dialog).getByLabelText('Taom qolmagan'));
     await user.type(within(dialog).getByLabelText('Izoh (ixtiyoriy)'), 'Osh tugadi');
     await user.click(within(dialog).getByRole('button', { name: 'Rad etish' }));
 
@@ -312,7 +312,7 @@ describe('the orders board', () => {
     await user.click(await screen.findByRole('button', { name: 'Kuryerni biriktirish' }));
     const dialog = await screen.findByRole('dialog', { name: 'Kuryerni biriktirish' });
     await user.click(await within(dialog).findByLabelText(/Bobur/));
-    await user.click(within(dialog).getByRole('button', { name: 'Tayinlash' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Biriktirish' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Kuryerni biriktirish' })).not.toBeInTheDocument());
     const couriers = calls.find((call) => call.url.includes('/couriers'))!;
     expect(new URL(couriers.url).searchParams.get('branch_id')).toBe('2');
@@ -423,7 +423,7 @@ describe('the orders board', () => {
     expect(within(drawer).getByText('1.5 kg')).toBeInTheDocument();
     expect(within(drawer).getByText("Eshik oldida qo'ng'iroq qiling")).toBeInTheDocument();
     expect(within(drawer).getByRole('link', { name: "Qo'ng'iroq qilish: +998901234567" })).toHaveAttribute('href', 'tel:+998901234567');
-    expect(within(drawer).getByText('Zona: Markaz')).toBeInTheDocument();
+    expect(within(drawer).getByText('Hudud: Markaz')).toBeInTheDocument();
     expect(within(drawer).getByText('Chilonzor 9')).toHaveTextContent(/^Chilonzor 9$/);
     expect(within(drawer).getByText("−5 000 so'm")).toBeInTheDocument();
     expect(within(drawer).getByText('Qadoq').parentElement).toHaveTextContent("3 000 so'm");
@@ -515,7 +515,7 @@ describe('the orders board', () => {
     await screen.findByRole('region', { name: 'Yangi' });
     await user.type(screen.getByLabelText('Buyurtma raqami'), '#a10');
     await user.selectOptions(screen.getByLabelText('Turi'), 'pickup');
-    await user.selectOptions(screen.getByLabelText('Kanal'), 'pos_hall');
+    await user.selectOptions(screen.getByLabelText('Qayerdan kelgan'), 'pos_hall');
     await waitFor(() => {
       const last = calls.map((call) => new URL(call.url).searchParams).filter((params) => params.get('scope') === 'active').at(-1)!;
       expect([last.get('q'), last.get('type'), last.get('channel')]).toEqual(['a10', 'pickup', 'pos_hall']);
@@ -585,7 +585,7 @@ describe('the orders board', () => {
     await user.click(await screen.findByRole('button', { name: `#${order.short_code} buyurtmani ochish` }));
     const drawer = await screen.findByRole('dialog', { name: `Buyurtma #${order.short_code}` });
 
-    expect(await within(drawer).findByText("Pulni ovqatxona o'z hisobidan qaytaradi")).toBeInTheDocument();
+    expect(await within(drawer).findByText("Pulni restoran o'z hisobidan qaytaradi")).toBeInTheDocument();
     expect(within(drawer).getByText(/to'lov tizimi kabinetingizdan qaytaring/)).toBeInTheDocument();
   });
 
@@ -602,8 +602,8 @@ describe('the orders board', () => {
     await user.click(await screen.findByRole('button', { name: `#${order.short_code} buyurtmani ochish` }));
     const drawer = await screen.findByRole('dialog', { name: `Buyurtma #${order.short_code}` });
 
-    expect(await within(drawer).findByText("Pulni ovqatxona o'z hisobidan qaytardi")).toBeInTheDocument();
-    expect(within(drawer).queryByText("Pulni ovqatxona o'z hisobidan qaytaradi")).not.toBeInTheDocument();
+    expect(await within(drawer).findByText("Pulni restoran o'z hisobidan qaytardi")).toBeInTheDocument();
+    expect(within(drawer).queryByText("Pulni restoran o'z hisobidan qaytaradi")).not.toBeInTheDocument();
     expect(within(drawer).queryByText(/kabinetingizdan qaytaring/)).not.toBeInTheDocument();
   });
 
@@ -641,7 +641,7 @@ describe('the orders board', () => {
   ])('says the till gives back the money it took %s, on the bill', async (_, over) => {
     const { drawer } = await openCash(over);
     const note = await within(drawer).findByTestId('order-till-refund');
-    expect(note).toHaveTextContent('Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi.');
+    expect(note).toHaveTextContent('Bu buyurtmaning puli kassada olingan: uni restoran kassadan qaytaradi.');
     expect(note).toHaveTextContent(/Qaytarish kerak: 20.000.*«Schyotni ochish»/);
     expect(within(drawer).queryByTestId('order-cash-refund')).not.toBeInTheDocument();
   });

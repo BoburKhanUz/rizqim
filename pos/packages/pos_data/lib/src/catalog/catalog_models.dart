@@ -165,9 +165,15 @@ class PosCatalog {
     return null;
   }
 
-  /// Qozon qoldig'i: variantning o'z partiyasi, bo'lmasa mahsulotniki.
-  PosBatch? batchFor(PosVariant v) =>
-      availability.batchFor(productId: v.productId, variantId: v.id);
+  /// Qozon qoldig'i: variantning o'z partiyasi, bo'lmasa mahsulotniki. Qoldiq 0 bo'lsa `null`: taxmindagi son sotilgan,
+  /// lekin qozon ochiq — taom sotuvda turaveradi ("tugadi" ni faqat server aytadi), "Qoldi: 0" ko'rsatilmaydi.
+  PosBatch? batchFor(PosVariant v) {
+    final PosBatch? b = availability.batchFor(
+      productId: v.productId,
+      variantId: v.id,
+    );
+    return b == null || b.isEmpty ? null : b;
+  }
 
   /// P6-15: kunlik taom bugungi menyuda emas (server uni stop-listga "Bugungi menyuda yo'q" sababi bilan qo'yadi).
   bool isOffMenu(PosProduct p) =>

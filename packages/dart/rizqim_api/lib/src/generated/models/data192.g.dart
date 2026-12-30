@@ -7,25 +7,31 @@ part of 'data192.dart';
 // **************************************************************************
 
 Data192 _$Data192FromJson(Map<String, dynamic> json) => Data192(
-  id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  name: json['name'] as String,
-  sortOrder: (json['sort_order'] as num).toInt(),
-  isActive: json['is_active'] as bool,
-  serviceFee: json['service_fee'] == null
-      ? null
-      : ServiceFee3.fromJson(json['service_fee'] as Map<String, dynamic>),
-  tables: (json['tables'] as List<dynamic>)
-      .map((e) => Tables4.fromJson(e as Map<String, dynamic>))
+  receipt: Receipt.fromJson(json['receipt'] as Map<String, dynamic>),
+  canRebuild: json['can_rebuild'] as bool,
+  blockedReason: json['blocked_reason'] as String?,
+  blockedMessage: json['blocked_message'] as String?,
+  taxRegime: TaxRegime.fromJson(json['tax_regime'] as String?),
+  total: json['total'] as String,
+  vatTotal: VatTotal.fromJson(json['vat_total'] as Map<String, dynamic>),
+  currentRegimeVatTotal: json['current_regime_vat_total'] as String?,
+  oldLines: (json['old_lines'] as List<dynamic>)
+      .map((e) => OldLines.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  newLines: (json['new_lines'] as List<dynamic>?)
+      ?.map((e) => NewLines.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data192ToJson(Data192 instance) => <String, dynamic>{
-  'id': instance.id,
-  'branch_id': instance.branchId,
-  'name': instance.name,
-  'sort_order': instance.sortOrder,
-  'is_active': instance.isActive,
-  'service_fee': instance.serviceFee,
-  'tables': instance.tables,
+  'receipt': instance.receipt,
+  'can_rebuild': instance.canRebuild,
+  'blocked_reason': instance.blockedReason,
+  'blocked_message': instance.blockedMessage,
+  'tax_regime': instance.taxRegime,
+  'total': instance.total,
+  'vat_total': instance.vatTotal,
+  'current_regime_vat_total': instance.currentRegimeVatTotal,
+  'old_lines': instance.oldLines,
+  'new_lines': instance.newLines,
 };

@@ -7,19 +7,13 @@ part of 'data277.dart';
 // **************************************************************************
 
 Data277 _$Data277FromJson(Map<String, dynamic> json) => Data277(
-  productId: (json['product_id'] as num).toInt(),
-  quickMultipliers: (json['quick_multipliers'] as List<dynamic>?)
-      ?.map((e) => (e as num).toInt())
+  voucher: Voucher.fromJson(json['voucher'] as Map<String, dynamic>),
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries3.fromJson(e as Map<String, dynamic>))
       .toList(),
-  waitMinutes: (json['wait_minutes'] as num?)?.toInt(),
-  weightMode: json['weight_mode'] == null
-      ? null
-      : WeightBasis.fromJson(json['weight_mode'] as String),
 );
 
 Map<String, dynamic> _$Data277ToJson(Data277 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'quick_multipliers': instance.quickMultipliers,
-  'wait_minutes': instance.waitMinutes,
-  'weight_mode': instance.weightMode,
+  'voucher': instance.voucher,
+  'entries': instance.entries,
 };

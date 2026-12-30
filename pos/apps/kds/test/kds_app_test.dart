@@ -36,7 +36,7 @@ void main() {
       final KdsHarness h = KdsHarness(realtime: false);
       await pumpKds(tester, h);
 
-      expect(find.text('Terminalni ulash'), findsOneWidget);
+      expect(find.text('Ekranni ulash'), findsOneWidget);
       expect(pairButton(tester).onPressed, isNull);
       // the same path and button names as the partner panel
       expect(
@@ -74,7 +74,7 @@ void main() {
       final RequestOptions pair = h.backend.requests.first;
       expect(pair.uri.path, '/api/v1/devices/pair');
       expect((pair.data as Map<Object?, Object?>)['code'], 'ABCDEFGH');
-      expect(find.text('Terminalni ulash'), findsNothing);
+      expect(find.text('Ekranni ulash'), findsNothing);
       expect(find.text('Oshxona ekrani'), findsOneWidget);
       expect(find.text('Rizqim Osh Markazi / Chilonzor'), findsOneWidget);
       expect(find.text('Kim ishlaydi?'), findsOneWidget);
@@ -129,7 +129,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("Kod noto'g'ri yoki muddati o'tgan."), findsOneWidget);
-    expect(find.text('Terminalni ulash'), findsOneWidget);
+    expect(find.text('Ekranni ulash'), findsOneWidget);
     expect(pairButton(tester).onPressed, isNotNull);
 
     await tester.enterText(find.byType(TextField), 'ABCDEFGJ');
@@ -147,7 +147,7 @@ void main() {
 
       await pumpKds(tester, second);
 
-      expect(find.text('Terminalni ulash'), findsNothing);
+      expect(find.text('Ekranni ulash'), findsNothing);
       expect(find.text('Kim ishlaydi?'), findsOneWidget);
       expect(second.backend.to('POST', '/devices/pair'), isEmpty);
     },
@@ -159,13 +159,13 @@ void main() {
       final KdsHarness h = KdsHarness(realtime: false);
       await pumpPaired(tester, h);
       expect(find.text('Kim ishlaydi?'), findsOneWidget);
-      expect(find.byTooltip('Terminalni uzish'), findsNothing);
+      expect(find.byTooltip('Ekranni uzish'), findsNothing);
       expect(find.byTooltip('Sozlamalar'), findsNothing);
       expect(find.byIcon(Icons.link_off), findsNothing);
     },
   );
 
-  testWidgets('a cook cannot unpair: the settings have no "Terminalni uzish"', (
+  testWidgets('a cook cannot unpair: the settings have no "Ekranni uzish"', (
     WidgetTester tester,
   ) async {
     final KdsHarness h = KdsHarness(realtime: false);
@@ -173,7 +173,7 @@ void main() {
     await tester.tap(find.byTooltip('Sozlamalar'));
     await tester.pumpAndSettle();
     expect(find.text('Sozlamalar'), findsOneWidget);
-    expect(buttonLabeled('Terminalni uzish'), findsNothing);
+    expect(buttonLabeled('Ekranni uzish'), findsNothing);
   });
 
   testWidgets(
@@ -188,28 +188,28 @@ void main() {
 
       await tester.tap(find.byTooltip('Sozlamalar'));
       await tester.pumpAndSettle();
-      await tester.tap(buttonLabeled('Terminalni uzish'));
+      await tester.tap(buttonLabeled('Ekranni uzish'));
       await tester.pumpAndSettle();
       expect(find.text('Sozlamalar'), findsNothing, reason: 'settings closed');
       expect(
         find.textContaining(
-          "Bu qurilma do'kondan uziladi va serverda ham o'chiriladi.",
+          "Bu qurilma restorandan uziladi va serverda ham o'chiriladi.",
         ),
         findsOneWidget,
       );
       await tester.tap(buttonLabeled('Bekor qilish'));
       await tester.pumpAndSettle();
-      expect(find.text('Terminalni ulash'), findsNothing);
+      expect(find.text('Ekranni ulash'), findsNothing);
       expect(h.client.auth.staff, isNotNull);
 
       await tester.tap(find.byTooltip('Sozlamalar'));
       await tester.pumpAndSettle();
-      await tester.tap(buttonLabeled('Terminalni uzish'));
+      await tester.tap(buttonLabeled('Ekranni uzish'));
       await tester.pumpAndSettle();
       await tester.tap(buttonLabeled('Uzish'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Terminalni ulash'), findsOneWidget);
+      expect(find.text('Ekranni ulash'), findsOneWidget);
       expect(find.byType(Dialog), findsNothing);
       expect(h.store.values, isEmpty);
       expect(
@@ -224,7 +224,7 @@ void main() {
             .headers['Authorization'],
         'Bearer ${FakeKitchenState.terminalToken}',
       );
-      expect(find.textContaining('boshqaruv panelida'), findsNothing);
+      expect(find.textContaining('hamkor panelida'), findsNothing);
     },
   );
 
@@ -238,7 +238,7 @@ void main() {
       await typePin(tester, h.state.pin);
       await tester.tap(find.byTooltip('Sozlamalar'));
       await tester.pumpAndSettle();
-      await tester.tap(buttonLabeled('Terminalni uzish'));
+      await tester.tap(buttonLabeled('Ekranni uzish'));
       await tester.pumpAndSettle();
       h.backend.respond = (RequestOptions o) =>
           o.method == 'DELETE' && o.uri.path.endsWith('/v1/terminal')
@@ -250,9 +250,9 @@ void main() {
       await tester.tap(buttonLabeled('Uzish'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Terminalni ulash'), findsOneWidget);
+      expect(find.text('Ekranni ulash'), findsOneWidget);
       expect(h.store.values, isEmpty);
-      expect(find.textContaining('boshqaruv panelida'), findsOneWidget);
+      expect(find.textContaining('hamkor panelida'), findsOneWidget);
     },
   );
 
@@ -272,7 +272,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Terminalni ulash'), findsOneWidget);
+      expect(find.text('Ekranni ulash'), findsOneWidget);
     },
   );
 
@@ -316,7 +316,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Terminalni ulash'), findsOneWidget);
+    expect(find.text('Ekranni ulash'), findsOneWidget);
     expect(find.textContaining("o'qib bo'lmadi"), findsOneWidget);
     expect(find.textContaining('gnome-keyring'), findsOneWidget);
   });

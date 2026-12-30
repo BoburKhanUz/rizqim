@@ -80,8 +80,8 @@ final class QrPaymentService
         $driver = $this->providers->for($store, $provider);
         if (!$driver->configured($store)) {
             throw PosActionException::conflict('provider_not_configured', $provider === QrProvider::UZQR
-                ? "UzQR shlyuzi sozlanmagan: egasi fiskal sozlamalarda UzQR drayverini tanlasin."
-                : "{$provider->label()} do'konning o'z merchant hisobiga ulanmagan: egasi to'lov sozlamalarida {$provider->label()} kalitlarini kiritib, \"o'z hisobi\"ni yoqsin.", ['provider' => $provider->value]);
+                ? "UzQR sozlanmagan: egasi fiskal sozlamalarda UzQR'ni yoqsin."
+                : "{$provider->label()} restoranning o'z hisobiga ulanmagan: egasi to'lov sozlamalarida {$provider->label()} kalitlarini kiritib, \"o'z hisobi\"ni yoqsin.", ['provider' => $provider->value]);
         }
         // Wave P: the real UzQR driver needs this till's own key and the store's STIR; without them the till offers
         // the other methods (bootstrap) and a request is refused before anything is sent

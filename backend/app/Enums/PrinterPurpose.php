@@ -15,7 +15,7 @@ enum PrinterPurpose: string
     {
         return match ($this) {
             self::RECEIPT => 'Chek va schyot',
-            self::KITCHEN => 'Oshxona markasi',
+            self::KITCHEN => 'Oshxona cheki',
             self::LABEL => 'Yorliq',
         };
     }

@@ -108,7 +108,7 @@ class TelegramTypedValuesTest extends TestCase
             'message_id' => 1, 'from' => ['id' => 5077], 'chat' => ['id' => 5077, 'type' => 'private'], 'text' => '/start invite_emp_new1',
         ]], ['X-Telegram-Bot-Api-Secret-Token' => 'alert-secret'])->assertJsonPath('status', 'employee_linked');
         $this->assertSame('5077', $invited->fresh()->telegram_id);
-        $this->assertStringContainsString("Do'kon: Burger_*House", $this->lastIn('5077')['text']);
+        $this->assertStringContainsString("Restoran: Burger_*House", $this->lastIn('5077')['text']);
     }
 
     /** A message queued before this server, or a mark nobody foresaw: once more, plain, with its buttons. */

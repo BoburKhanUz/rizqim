@@ -72,7 +72,7 @@ for (const { width, theme } of [
     expect(paid.map((call) => call.status)).toEqual([409, 200])
     expect(new Set(paid.map((call) => call.idempotencyKey)).size).toBe(1)
     expect(sardor.balance).toBe(-due)
-    await expect(account(page, SARDOR.id)).toContainText(`Do'kon unga ${som(due)} berishi kerak`)
+    await expect(account(page, SARDOR.id)).toContainText(`Restoran unga ${som(due)} berishi kerak`)
 
     // Paid in: the food leaves
     await page.getByRole('tab', { name: 'Hozir' }).click()
@@ -89,7 +89,7 @@ for (const { width, theme } of [
     await dialog.getByLabel('Pul qayerga tushgan').fill('Humo kartaga')
     await shot('transfer')
     await dialog.getByRole('button', { name: 'Qarzdan chiqarish' }).click()
-    await expect(account(page, 43)).toContainText("Do'konga qarzi 5 000 so'm")
+    await expect(account(page, 43)).toContainText("Restoranga qarzi 5 000 so'm")
     await account(page, 43).getByRole('button', { name: 'Qarzdan kechish' }).click()
     await dialog.getByLabel('Kechiladigan summa').fill('5 000')
     await dialog.getByLabel('Sababi').fill('Ega qarori')
@@ -113,7 +113,7 @@ for (const { width, theme } of [
     await dialog.getByLabel('Sababi').fill("Ovqatni yo'qotgan")
     await shot('charge')
     await dialog.getByRole('button', { name: 'Qarzga yozish' }).click()
-    await expect(account(page, 42)).toContainText("Do'konga qarzi 20 000 so'm")
+    await expect(account(page, 42)).toContainText("Restoranga qarzi 20 000 so'm")
 
     await page.getByRole('tab', { name: 'Sozlamalar' }).click()
     await expect(page.getByRole('heading', { name: 'Kuryerlar puli' })).toBeVisible()
@@ -188,7 +188,7 @@ test('somebody who has only the money starts there, and nothing is asked that is
   await dialog.getByLabel('Qarzga yoziladigan summa').fill('20 000')
   await dialog.getByLabel('Sababi').fill("Ovqatni yo'qotgan")
   await dialog.getByRole('button', { name: 'Qarzga yozish' }).click()
-  await expect(account(page, 42)).toContainText("Do'konga qarzi 5 000 so'm")
+  await expect(account(page, 42)).toContainText("Restoranga qarzi 5 000 so'm")
   expect(api.calls.filter((call) => call.status === 403)).toEqual([])
 })
 

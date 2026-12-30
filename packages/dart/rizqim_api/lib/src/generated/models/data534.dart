@@ -4,39 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order_status.dart';
-import 'reasons.dart';
-import 'refund_route.dart';
-import 'refunds18.dart';
+import 'alerts5.dart';
 
 part 'data534.g.dart';
 
 @JsonSerializable()
 class Data534 {
-  const Data534({
-    required this.status,
-    required this.allowed,
-    required this.reasons,
-    required this.paidAmount,
-    required this.refund,
-    required this.refunds,
-    required this.text,
-    required this.holdRequired,
-  });
+  const Data534({required this.alerts, required this.serverTime});
 
   factory Data534.fromJson(Map<String, Object?> json) =>
       _$Data534FromJson(json);
 
-  final OrderStatus status;
-  final bool allowed;
-  final List<Reasons> reasons;
-  @JsonKey(name: 'paid_amount')
-  final String paidAmount;
-  final RefundRoute refund;
-  final List<Refunds18> refunds;
-  final String text;
-  @JsonKey(name: 'hold_required')
-  final bool holdRequired;
+  final List<Alerts5> alerts;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data534ToJson(this);
 }

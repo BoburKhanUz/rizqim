@@ -104,7 +104,7 @@ describe('Dashboard', () => {
       expect(within(await card('Tayyor')).getByText('1')).toBeInTheDocument();
       expect(within(await card("Yo'lda")).getByText('0')).toBeInTheDocument();
       expect(screen.getByText('1 ta buyurtma 10 daqiqadan ortiq qabul qilinmagan')).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Doskani ochish' })).toHaveAttribute('href', '/orders');
+      expect(screen.getByRole('link', { name: 'Buyurtmalarni ochish' })).toHaveAttribute('href', '/orders');
       expect(calls.some((call) => call.url.includes('/owner/analytics'))).toBe(false);
     });
   });

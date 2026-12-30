@@ -7,11 +7,13 @@ part of 'data339.dart';
 // **************************************************************************
 
 Data339 _$Data339FromJson(Map<String, dynamic> json) => Data339(
-  replayed: json['replayed'] as bool,
-  receipt: Receipt2.fromJson(json['receipt'] as Map<String, dynamic>),
+  count: Count4.fromJson(json['count'] as Map<String, dynamic>),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines26.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data339ToJson(Data339 instance) => <String, dynamic>{
-  'replayed': instance.replayed,
-  'receipt': instance.receipt,
+  'count': instance.count,
+  'lines': instance.lines,
 };

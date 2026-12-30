@@ -65,7 +65,7 @@ class HeldDeletionsSource extends TodayAttentionSource
                         AccountDeletion::MONEY_UNFINISHED => "To'langan buyurtma yakunlanmagan",
                         default => 'Buyurtma puli mijozga qaytarilmagan',
                     } . " · o'chirish {$days} kun kechikdi",
-                    $credit !== null => "Do'kon sobiq kuryerga " . $this->money(OpenCash::net($credit)->abs()) . " qarz, to'lanmagan · o'chirish {$days} kun kechikdi",
+                    $credit !== null => "Restoran sobiq kuryerga " . $this->money(OpenCash::net($credit)->abs()) . " qarz, to'lanmagan · o'chirish {$days} kun kechikdi",
                     default => "O'chirish {$days} kun kechikdi, sababi topilmadi: keyingi tungi ishda hal bo'ladi",
                 },
                 href: match (true) {

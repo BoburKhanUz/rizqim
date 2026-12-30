@@ -5,7 +5,7 @@ import 'support/harness.dart';
 
 /// The branch's printing till is silent while kitchen tickets wait: one quiet line on the waiter's phone, gone by itself.
 void main() {
-  const String text = 'Marka chiqmayapti: kassani tekshiring';
+  const String text = 'Oshxona cheki chiqmayapti: kassani tekshiring';
 
   testWidgets('told within a minute, gone when the tickets are out', (
     WidgetTester tester,

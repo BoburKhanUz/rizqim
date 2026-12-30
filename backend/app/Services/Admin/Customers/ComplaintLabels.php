@@ -18,8 +18,8 @@ final class ComplaintLabels
     ];
 
     public const STORE_FLOW = [
-        'pending' => 'Ovqatxona javobini kutmoqda',
-        'owner_replied' => 'Ovqatxona javob berdi',
+        'pending' => 'Restoran javobini kutmoqda',
+        'owner_replied' => 'Restoran javob berdi',
         'in_review' => 'Mijoz RIZQIMga yubordi',
         'closed' => 'Yopilgan',
     ];

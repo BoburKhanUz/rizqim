@@ -35,7 +35,7 @@ export interface FakeWaitlistEntry {
   created_at: string
 }
 
-const MODE_LABELS: Record<string, string> = { off: "Bo'nak olinmaydi", flat: "Bron uchun bir xil bo'nak", per_guest: "Har bir mehmon uchun bo'nak" }
+const MODE_LABELS: Record<string, string> = { off: "Zaklad olinmaydi", flat: "Bron uchun bir xil zaklad", per_guest: "Har bir mehmon uchun zaklad" }
 const STATUS_LABELS: Record<string, string> = { waiting: 'Kutmoqda', seated: 'Joylashtirildi', canceled: 'Bekor qilindi', no_show: 'Kelmadi' }
 
 export class FakeHostess {
@@ -76,7 +76,7 @@ export class FakeHostess {
     whole('tapchan_min_advance_minutes', 0, 1440, false)
     whole('max_advance_days', 1, 365, true)
     whole('deposit_from_guests', 1, 1000, false)
-    if ('deposit_mode' in body && !(String(body.deposit_mode) in MODE_LABELS)) errors.deposit_mode = ["Bo'nak turi noto'g'ri."]
+    if ('deposit_mode' in body && !(String(body.deposit_mode) in MODE_LABELS)) errors.deposit_mode = ["Zaklad turi noto'g'ri."]
     if (Object.keys(errors).length > 0) return fail(422, 'The given data was invalid.', errors)
 
     const next = { ...this.rules, ...body, configured: true, updated_at: '2026-11-05T10:00:00Z' } as FakeRules

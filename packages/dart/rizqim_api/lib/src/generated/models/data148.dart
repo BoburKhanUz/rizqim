@@ -4,29 +4,47 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'mode2.dart';
-import 'chosen.dart';
-import 'branches4.dart';
+import 'lines2.dart';
 
 part 'data148.g.dart';
 
 @JsonSerializable()
 class Data148 {
   const Data148({
-    required this.mode,
-    required this.chosen,
-    required this.minOrderAmount,
-    required this.branches,
+    required this.productId,
+    required this.productName,
+    required this.inCalculator,
+    required this.personsPerKg,
+    required this.yieldQuantity,
+    required this.yieldUnit,
+    required this.yieldMissing,
+    required this.portionGrams,
+    required this.currentVersion,
+    required this.lines,
   });
 
   factory Data148.fromJson(Map<String, Object?> json) =>
       _$Data148FromJson(json);
 
-  final Mode2 mode;
-  final Chosen? chosen;
-  @JsonKey(name: 'min_order_amount')
-  final String minOrderAmount;
-  final List<Branches4> branches;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'product_name')
+  final String productName;
+  @JsonKey(name: 'in_calculator')
+  final bool inCalculator;
+  @JsonKey(name: 'persons_per_kg')
+  final String personsPerKg;
+  @JsonKey(name: 'yield_quantity')
+  final String? yieldQuantity;
+  @JsonKey(name: 'yield_unit')
+  final String yieldUnit;
+  @JsonKey(name: 'yield_missing')
+  final bool yieldMissing;
+  @JsonKey(name: 'portion_grams')
+  final int? portionGrams;
+  @JsonKey(name: 'current_version')
+  final int currentVersion;
+  final List<Lines2> lines;
 
   Map<String, Object?> toJson() => _$Data148ToJson(this);
 }

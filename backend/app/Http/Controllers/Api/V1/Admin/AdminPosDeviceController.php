@@ -117,7 +117,7 @@ class AdminPosDeviceController extends AdminController
             $audit->skip();
         }
 
-        return $this->success($this->devices->rows([$this->find($uuid) ?? $device])[0], 'Qurilma o\'chirildi. Undagi barcha sessiyalar yopildi.');
+        return $this->success($this->devices->rows([$this->find($uuid) ?? $device])[0], 'Qurilma o\'chirildi. Undagi xodimlar endi bu qurilmada ishlay olmaydi.');
     }
 
     private function find(string $uuid): ?Device

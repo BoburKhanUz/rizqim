@@ -1,4 +1,4 @@
-/// "Band" in the partner app (Phase 8, H2) on the real stack (the seed's `pauza` store): the branch is closed to the
+/// "Pauza" in the partner app (Phase 8, H2) on the real stack (the seed's `pauza` store): the branch is closed to the
 /// customers of the marketplace, and the till does not notice. It sells, takes the payment and gives the receipt; a dish
 /// stopped in the app is off the till's menu, an ingredient stopped at the till is in the app's stop-list and is switched
 /// on again there; an online order accepted before is cooked and handed over. The pause ends by the scheduler's command at

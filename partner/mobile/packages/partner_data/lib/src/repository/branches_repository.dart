@@ -5,7 +5,7 @@ import '../models/branch.dart';
 import '../models/json.dart';
 import 'read_lane.dart';
 
-/// The branches the person may see: open or closed, the pause ("Band") and the working hours. In memory only.
+/// The branches the person may see: open or closed, the pause ("Pauza") and the working hours. In memory only.
 ///
 /// Every change goes to the server at once and throws [PartnerException]; nothing is queued. After a lost answer
 /// [isUnsure] is true until the branch has been read again, which is tried at once.
@@ -58,7 +58,7 @@ class BranchesRepository {
 
   Future<void> read() => lane.read();
 
-  /// "Band" for [minutes] (15, 30, 60 or 120), `null`: until the end of the working hours. A pause that is there
+  /// "Pauza" for [minutes] (15, 30, 60 or 120), `null`: until the end of the working hours. A pause that is there
   /// already gets the new end.
   Future<StoreBranch> pause(int id, {int? minutes}) =>
       _paused(id, () => _api.pauseBranch(id, minutes: minutes));

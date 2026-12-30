@@ -82,7 +82,7 @@ const ISSUE_REASONS: Record<CourierIssue['reason'], { title: Text; text: Text }>
   cash_unsettled: {
     title: { uz: "Buyurtma puli nima bo'lgani noma'lum", ru: 'Неизвестно, что стало с деньгами за заказ', en: 'Nobody knows what became of the cash' },
     text: {
-      uz: "Kuryer ilovasi o'chiq paytda buyurtma yakunlangan yoki undan olingan. Kuryerdan so'rang: pul undami yoki do'konga berganmi?",
+      uz: "Kuryer ilovasi o'chiq paytda buyurtma yakunlangan yoki undan olingan. Kuryerdan so'rang: pul undami yoki restoranga berganmi?",
       ru: 'Пока приложение курьера было выключено, заказ завершился или его забрали у курьера. Спросите курьера: деньги у него или он их уже отдал?',
       en: 'While the courier app was off the order ended or was taken from the courier. Ask the courier: do they still have the cash, or did they hand it over?',
     },
@@ -110,7 +110,7 @@ const ISSUE_DECISIONS: Record<CourierIssueDecision, { label: Text; text: Text }>
     // It puts the order's cash on the courier's account: the words must not sound as if the store had the money already
     label: { uz: 'Pul kuryerda: hisobiga yozish', ru: 'Деньги у курьера: записать на его счет', en: 'The courier has the money: put it on their account' },
     text: {
-      uz: "Mijoz ovqatni oldi va to'ladi, pul hali kuryerda: kuryer do'konga qarz bo'ladi.",
+      uz: "Mijoz ovqatni oldi va to'ladi, pul hali kuryerda: kuryer restoranga qarz bo'ladi.",
       ru: 'Клиент взял заказ и заплатил, деньги пока у курьера: курьер будет должен заведению.',
       en: 'The customer took the food and paid, and the courier still has the money: the courier will owe it to the store.',
     },
@@ -122,7 +122,7 @@ const ISSUE_DECISIONS: Record<CourierIssueDecision, { label: Text; text: Text }>
   cash_settled: {
     label: { uz: 'Kuryer pulni bergan', ru: 'Курьер уже отдал деньги', en: 'The courier has handed the money over' },
     text: {
-      uz: "Kuryer pulni do'konga bergan yoki mijozga qaytargan: hisobiga hech narsa yozilmaydi.",
+      uz: "Kuryer pulni restoranga bergan yoki mijozga qaytargan: hisobiga hech narsa yozilmaydi.",
       ru: 'Курьер уже отдал деньги заведению или вернул клиенту: на его счет ничего не запишется.',
       en: 'The courier gave the money to the store or back to the customer: nothing is written to their account.',
     },
@@ -211,7 +211,7 @@ const DECISIONS: Record<DeliveryDecisionKind, { label: Text; title: Text }> = {
   },
   returned: {
     label: { uz: 'Ovqat qaytdi', ru: 'Еда вернулась', en: 'The food came back' },
-    title: { uz: "{{code}}: ovqat do'konga qaytdimi?", ru: '{{code}}: еда вернулась в заведение?', en: '{{code}}: is the food back at the store?' },
+    title: { uz: "{{code}}: ovqat restoranga qaytdimi?", ru: '{{code}}: еда вернулась в заведение?', en: '{{code}}: is the food back at the store?' },
   },
   lost: {
     label: { uz: "Ovqat yo'qoldi", ru: 'Еда пропала', en: 'The food was lost' },
@@ -232,12 +232,12 @@ const WORDS = {
   // Food that came back goes out again itself, and stock does not change by itself; only one that was lost is cooked again
   sendAgain: { uz: "Yana jo'natish", ru: 'Отправить снова', en: 'Send it out again' },
   sendAgainBack: {
-    uz: "Ovqat do'konga qaytgan, o'shaning o'zi yana jo'natiladi. O'rniga yangisi pishirilgan bo'lsa, eskisini ombor sahifasida qo'lda hisobdan chiqaring.",
+    uz: "Ovqat restoranga qaytgan, o'shaning o'zi yana jo'natiladi. O'rniga yangisi pishirilgan bo'lsa, eskisini ombor sahifasida qo'lda hisobdan chiqaring.",
     ru: 'Еда вернулась в заведение, снова поедет она же. Если вместо нее приготовили новую, старую спишите вручную на странице склада.',
     en: 'The food came back to the store, and the same food goes out again. If a new one was cooked instead, write the old one off by hand on the stock page.',
   },
   sendAgainLost: {
-    uz: "Ovqat yo'qolgan, u qayta tayyorlanadi: kuryer yangi ovqatni do'kondan oladi.",
+    uz: "Ovqat yo'qolgan, u qayta tayyorlanadi: kuryer yangi ovqatni restorandan oladi.",
     ru: 'Еда пропала, ее готовят заново: курьер заберет новую еду в заведении.',
     en: 'The food was lost, so it is cooked again: the courier takes the new food at the store.',
   },
@@ -290,7 +290,7 @@ const WORDS = {
     en: 'The order stays open: cancel it afterwards.',
   },
   lostText: {
-    uz: "Ovqat do'konga qaytmaydi, deb belgilanadi. Buni keyin o'zgartirib bo'lmaydi.",
+    uz: "Ovqat restoranga qaytmaydi, deb belgilanadi. Buni keyin o'zgartirib bo'lmaydi.",
     ru: 'Будет отмечено, что еда в заведение не вернется. Изменить это потом нельзя.',
     en: 'The food is marked as not coming back. This cannot be changed later.',
   },
@@ -315,19 +315,19 @@ const WORDS = {
     en: 'The customer is told the order is cancelled. It cannot be opened again.',
   },
   foodOut: {
-    uz: "Ovqat kuryerda: u do'konga qaytarishi kerak. Ovqat kelgach «Ovqat qaytdi» tugmasini bosing.",
+    uz: "Ovqat kuryerda: u restoranga qaytarishi kerak. Ovqat kelgach «Ovqat qaytdi» tugmasini bosing.",
     ru: 'Еда у курьера: он должен вернуть ее в заведение. Когда еда придет, нажмите «Еда вернулась».',
     en: 'The food is with the courier, who has to bring it back. When it is here, press “The food came back”.',
   },
 
   moneyTitle: { uz: 'Mijozning puli', ru: 'Деньги клиента', en: "The customer's money" },
   moneyBack: {
-    uz: "Mijoz {{amount}} to'lagan, bu pul unga qaytariladi. Pul do'konning o'z hisobiga tushgan bo'lsa, uni do'kon o'zi qaytaradi: bekor qilgandan keyin buyurtmada yozilgan bo'ladi.",
+    uz: "Mijoz {{amount}} to'lagan, bu pul unga qaytariladi. Pul restoranning o'z hisobiga tushgan bo'lsa, uni restoran o'zi qaytaradi: bekor qilgandan keyin buyurtmada yozilgan bo'ladi.",
     ru: 'Клиент заплатил {{amount}}, эти деньги ему вернутся. Если оплата пришла на счет самого заведения, вернуть их должно заведение: после отмены это будет написано в заказе.',
     en: 'The customer paid {{amount}} and gets it back. If it came to the store’s own account, the store pays it back: the order says so after the cancellation.',
   },
   moneyBackByHand: {
-    uz: "Mijoz {{amount}} naqd pulni do'konda to'lagan: bu pulni unga o'zingiz qaytarib berasiz.",
+    uz: "Mijoz {{amount}} naqd pulni restoranda to'lagan: bu pulni unga o'zingiz qaytarib berasiz.",
     ru: 'Клиент заплатил {{amount}} наличными в заведении: эти деньги вы возвращаете ему сами.',
     en: 'The customer paid {{amount}} in cash at the store: you give this money back yourselves.',
   },
@@ -362,7 +362,7 @@ const WORDS = {
     en: 'The customer has already paid {{amount}}: the courier takes no money.',
   },
   moneyPaidCash: {
-    uz: "Mijoz {{amount}} naqd pulni do'konda to'lab bo'lgan: kuryer pul olmaydi.",
+    uz: "Mijoz {{amount}} naqd pulni restoranda to'lab bo'lgan: kuryer pul olmaydi.",
     ru: 'Клиент уже заплатил {{amount}} наличными в заведении: курьер денег не берет.',
     en: 'The customer has already paid {{amount}} in cash at the store: the courier takes no money.',
   },
@@ -384,7 +384,7 @@ const WORDS = {
     ru: 'Курьер говорит, что вернул еду: проверьте и подтвердите',
     en: 'The courier says the food is back: check and confirm',
   },
-  foodBack: { uz: "Ovqat do'konda", ru: 'Еда в заведении', en: 'The food is at the store' },
+  foodBack: { uz: "Ovqat restoranda", ru: 'Еда в заведении', en: 'The food is at the store' },
   foodLost: { uz: "Ovqat yo'qolgan", ru: 'Еда пропала', en: 'The food was lost' },
   handoverPending: {
     uz: 'Yangi kuryer ovqatni hali olmadi',
@@ -433,7 +433,7 @@ const WORDS = {
   changedTitle: { uz: "Buyurtma o'zgargan. Hech narsa qilinmadi, ma'lumot yangilandi.", ru: 'Заказ изменился. Ничего не сделано, данные обновлены.', en: 'The order has changed. Nothing was done, and what you see is up to date.' },
   changedState: { uz: 'Holati: «{{from}}» edi, endi «{{to}}».', ru: 'Состояние: было «{{from}}», стало «{{to}}».', en: 'State: it was “{{from}}”, now “{{to}}”.' },
   changedCourier: { uz: 'Kuryer: {{from}} edi, endi {{to}}.', ru: 'Курьер: был {{from}}, теперь {{to}}.', en: 'Courier: it was {{from}}, now {{to}}.' },
-  changedReturned: { uz: "Ovqat do'konga qaytgan.", ru: 'Еда вернулась в заведение.', en: 'The food is back at the store.' },
+  changedReturned: { uz: "Ovqat restoranga qaytgan.", ru: 'Еда вернулась в заведение.', en: 'The food is back at the store.' },
   changedLost: { uz: "Ovqat yo'qolgan deb belgilangan.", ru: 'Еда отмечена как пропавшая.', en: 'The food was marked as lost.' },
   changedGone: { uz: 'Bu yetkazish endi ochiq emas.', ru: 'Эта доставка уже не открыта.', en: 'This delivery is no longer open.' },
   changedOther: { uz: "Kimdir u bilan nimadir qilgan: qayta ko'rib chiqing.", ru: 'Кто-то уже что-то с ним сделал: посмотрите еще раз.', en: 'Somebody has already done something with it: look again.' },
@@ -444,7 +444,7 @@ const WORDS = {
     en: 'No answer came. Check the internet and press again: it will not be done twice.',
   },
   errForbidden: { uz: "Bunga ruxsatingiz yo'q.", ru: 'У вас нет на это права.', en: 'You are not allowed to do this.' },
-  errAppOff: { uz: "Kuryer ilovasi do'koningizda o'chirilgan.", ru: 'Приложение курьера в вашем заведении выключено.', en: 'The courier app is switched off for your store.' },
+  errAppOff: { uz: "Kuryer ilovasi restoraningizda o'chirilgan.", ru: 'Приложение курьера в вашем заведении выключено.', en: 'The courier app is switched off for your store.' },
   errCourierUnavailable: {
     uz: "Bu kuryerga berib bo'lmaydi: u buyurtmani rad etgan yoki qo'lida buyurtma ko'p. Boshqasini tanlang.",
     ru: 'Этому курьеру отдать нельзя: он отказался от заказа или у него слишком много заказов. Выберите другого.',
@@ -475,12 +475,12 @@ const WORDS = {
     en: 'The courier has to pay in {{amount}} first, and the order is not theirs yet. In this order: choose the courier, take the money, then send it out.',
   },
   errOwnCashLimit: {
-    uz: "Avval do'konga {{amount}} to'lang, keyin buyurtmani olib ketasiz.",
+    uz: "Avval restoranga {{amount}} to'lang, keyin buyurtmani olib ketasiz.",
     ru: 'Сначала внесите в заведение {{amount}}, потом забирайте заказ.',
     en: 'Pay {{amount}} in at the store first, then take the order.',
   },
   errOwnCashLimitAssign: {
-    uz: "Bu buyurtma hali sizga biriktirilmagan. Do'kondan uni sizga berishni so'rang, keyin {{amount}} to'lab olib ketasiz.",
+    uz: "Bu buyurtma hali sizga biriktirilmagan. Restorandan uni sizga berishni so'rang, keyin {{amount}} to'lab olib ketasiz.",
     ru: 'Этот заказ вам еще не назначен. Попросите заведение отдать его вам, потом внесите {{amount}} и забирайте.',
     en: 'This order is not yours yet. Ask the store to give it to you, then pay in {{amount}} and take it.',
   },
@@ -509,7 +509,7 @@ const WORDS = {
   errNotCollected: { uz: 'Bu buyurtma puli kuryer hisobiga yozilmagan.', ru: 'Деньги за этот заказ на счет курьера не записаны.', en: "The cash of this order is not on the courier's account." },
   errAlreadyReversed: { uz: 'Bu buyurtma puli kuryer hisobidan allaqachon chiqarilgan.', ru: 'Деньги за этот заказ уже сняты со счета курьера.', en: "The cash of this order is off the courier's account already." },
   errAlreadyCharged: { uz: 'Bu buyurtma uchun kuryerga qarz allaqachon yozilgan.', ru: 'За этот заказ долг курьеру уже записан.', en: 'The courier has been charged for this order already.' },
-  errCashOff: { uz: "Do'koningizda kuryerlar puli bu yerda yuritilmaydi.", ru: 'Деньги курьеров в вашем заведении здесь не ведутся.', en: "Your store does not keep the couriers' cash here." },
+  errCashOff: { uz: "Restoraningizda kuryerlar puli bu yerda yuritilmaydi.", ru: 'Деньги курьеров в вашем заведении здесь не ведутся.', en: "Your store does not keep the couriers' cash here." },
   errCashUnanswered: {
     uz: "Oldingi amalga javob kelmagan: avval shuni oxiriga yetkazing.",
     ru: 'На прошлое действие нет ответа: сначала завершите его.',

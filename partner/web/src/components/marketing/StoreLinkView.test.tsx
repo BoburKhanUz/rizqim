@@ -85,14 +85,14 @@ describe('Marketing', () => {
     access.value = member({ branchScoped: true, branchId: 3 });
     const { fetchMock } = mockFetch(routes());
     renderPage(<StoreLinkView />);
-    expect(await screen.findByRole('status')).toHaveTextContent("butun do'kon uchun");
+    expect(await screen.findByRole('status')).toHaveTextContent("butun restoran uchun");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('shows the store-wide reason when the server refuses a read with 403 store_wide_report', async () => {
     mockFetch(routes({ 'GET /api/v1/owner/marketing/link': () => refusal(403, 'store_wide_report') }));
     renderPage(<StoreLinkView />);
-    expect(await screen.findByRole('alert')).toHaveTextContent("butun do'kon uchun");
+    expect(await screen.findByRole('alert')).toHaveTextContent("butun restoran uchun");
   });
 
   it('hides every write control without settings.manage', async () => {
@@ -122,7 +122,7 @@ describe('Marketing', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Yangi kampaniya' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('Nomi'), 'Varaqa');
-    await userEvent.selectOptions(within(dialog).getByLabelText('Kanal'), 'flyer');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Reklama joyi'), 'flyer');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yaratish' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await screen.findByText('Kampaniya yaratildi.')).toBeInTheDocument();

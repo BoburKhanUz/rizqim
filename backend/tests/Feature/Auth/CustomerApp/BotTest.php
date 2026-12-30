@@ -192,7 +192,7 @@ class BotTest extends TestCase
 
         $row->refresh();
         $this->assertSame('+998907000031', $row->phone);
-        $this->assertContains('✅ Telefon raqamingiz muvaffaqiyatli tasdiqlandi!', array_column($this->botMessages('7500030'), 'text'));
+        $this->assertContains('✅ Telefon raqamingiz tasdiqlandi!', array_column($this->botMessages('7500030'), 'text'));
         // The SMS proof went with the old number; what stands now is the contact's own proof (a decision: it is
         // written with the setting off too, and nothing but the customer app reads it)
         $this->assertSame(User::PHONE_VIA_TELEGRAM, $row->phone_verified_via);
@@ -209,7 +209,7 @@ class BotTest extends TestCase
 
         $this->assertSame(self::PHONE, $cashier->refresh()->phone);
         $texts = array_column($this->botMessages('7500020'), 'text');
-        $this->assertNotContains('✅ Telefon raqamingiz muvaffaqiyatli tasdiqlandi!', $texts);
+        $this->assertNotContains('✅ Telefon raqamingiz tasdiqlandi!', $texts);
         $this->assertContains("Raqamingiz o'zgartirilmadi: hisobingizdagi raqam SMS orqali tasdiqlangan.", $texts);
 
         // A row that was written is told so, whether or not it got the proof (the answer does not say who else holds
@@ -220,7 +220,7 @@ class BotTest extends TestCase
         User::create(['name' => 'Ali', 'role' => UserRole::CUSTOMER, 'telegram_id' => '7500022']);
         $this->shareContact(7500022, '+998907000011')->assertOk();
         $this->assertSame(array_column($this->botMessages('7500021'), 'text'), array_column($this->botMessages('7500022'), 'text'));
-        $this->assertContains('✅ Telefon raqamingiz muvaffaqiyatli tasdiqlandi!', array_column($this->botMessages('7500021'), 'text'));
+        $this->assertContains('✅ Telefon raqamingiz tasdiqlandi!', array_column($this->botMessages('7500021'), 'text'));
     }
 
     /** Point 28 */

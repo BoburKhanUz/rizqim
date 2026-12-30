@@ -18,9 +18,10 @@ class BatchYieldController extends MenuStaffController
      * Yield report (hosil hisoboti)
      *
      * P6-15, module `batches`: for the batches started between two business days (`from`, `to`, YYYY-MM-DD; default
-     * today; at most 93 days) what was cooked (`produced`), sold, written off, what is left and the unexplained
-     * `variance`, per batch (`batches`) and per day and dish (`days`); `write_offs` adds the written-off portions by
-     * reason and `in_sets` the portions of dishes sold inside a kompleks. Quantities are numbers in the batch's unit
+     * today; at most 93 days) what came out of them (`sold`, `written_off`) and what an open one still holds (`left`),
+     * per batch (`batches`) and per day and dish (`days`); `write_offs` adds the written-off portions by reason and
+     * `in_sets` the portions of dishes sold inside a kompleks. `produced` is the number guessed when the batch was
+     * opened; it, `variance` and the percents are data only and are shown to nobody. Quantities are numbers in the batch's unit
      * (portions, kg); percents are strings. Needs reports.view or batches.manage.
      */
     #[QueryParameter('branch_id', description: 'Required unless the caller is bound to a branch.', type: 'int')]

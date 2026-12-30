@@ -18,7 +18,7 @@ test('before phase 5 every tab is empty and says what will be there', async ({ p
   await page.getByRole('tab', { name: 'Hodisalar jurnali' }).click()
   await expect(page.getByText("Jurnal bo'sh")).toBeVisible()
   await page.getByRole('tab', { name: 'Menyu xaritasi' }).click()
-  await expect(page.getByText('Menyu xaritasi 5-bosqichda')).toBeVisible()
+  await expect(page.getByText("Menyu xaritasi keyinroq qo'shiladi")).toBeVisible()
   await page.getByRole('tab', { name: 'Qotib qolganlar' }).click()
   await expect(page.getByText("Qotib qolgan buyurtma yo'q")).toBeVisible()
   await expect(page).toHaveURL(/\/integrations\?tab=stuck$/)

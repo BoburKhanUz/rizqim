@@ -7,11 +7,11 @@ part of 'data414.dart';
 // **************************************************************************
 
 Data414 _$Data414FromJson(Map<String, dynamic> json) => Data414(
-  accepted: (json['accepted'] as num).toInt(),
-  dropped: (json['dropped'] as num).toInt(),
+  channel: Channel4.fromJson(json['channel'] as String),
+  queued: json['queued'] as bool,
 );
 
 Map<String, dynamic> _$Data414ToJson(Data414 instance) => <String, dynamic>{
-  'accepted': instance.accepted,
-  'dropped': instance.dropped,
+  'channel': instance.channel,
+  'queued': instance.queued,
 };

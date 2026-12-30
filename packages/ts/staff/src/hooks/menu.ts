@@ -2,13 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addStopListEntry,
   adjustBatch,
-  closeBatch,
   deleteProduct,
   fetchBatches,
   fetchMenuAvailability,
   fetchOwnerCategories,
   fetchOwnerProducts,
   fetchStopList,
+  finishBatch,
   openBatch,
   removeStopListEntry,
   saveProduct,
@@ -17,12 +17,14 @@ import {
   type Batch,
   type BatchAdjustment,
   type BatchInput,
+  type BatchList,
   type BranchAvailability,
   type StopListEntry,
   type StopListInput,
 } from '../api/menu';
 import type { Category, Product } from '../types';
 import { useStaffApi } from './context';
+import { withActionKey } from './dispatch';
 import { staffKeys } from './keys';
 import type { MutationExtras, QueryExtras } from './orders';
 
@@ -125,7 +127,7 @@ export function useRemoveStopListEntry(options: MutationExtras<unknown, number> 
 
 // --- Batches ---------------------------------------------------------------------------------------------------------
 
-export function useBatches(options: { branchId?: number; includeClosed?: boolean } & QueryExtras<Batch[]> = {}) {
+export function useBatches(options: { branchId?: number; includeClosed?: boolean } & QueryExtras<BatchList> = {}) {
   const api = useStaffApi();
   const { branchId, includeClosed, ...queryOptions } = options;
   return useQuery({
@@ -149,9 +151,11 @@ function useBatchMutation<TVariables>(mutationFn: (variables: TVariables) => Pro
   });
 }
 
+// The same pot sent again after a lost answer goes with the same key: the server opens one
 export function useOpenBatch(options: MutationExtras<Batch, BatchInput> = {}) {
   const api = useStaffApi();
-  return useBatchMutation((input: BatchInput) => openBatch(api, input), options);
+  const queryClient = useQueryClient();
+  return useBatchMutation((input: BatchInput) => withActionKey(queryClient, ['open-batch', input], (key) => openBatch(api, input, key)), options);
 }
 
 export function useAdjustBatch(options: MutationExtras<Batch, { id: number; adjustment: BatchAdjustment }> = {}) {
@@ -159,9 +163,10 @@ export function useAdjustBatch(options: MutationExtras<Batch, { id: number; adju
   return useBatchMutation(({ id, adjustment }: { id: number; adjustment: BatchAdjustment }) => adjustBatch(api, id, adjustment), options);
 }
 
-export function useCloseBatch(options: MutationExtras<Batch, number> = {}) {
+// "Tugadi": the pot is empty
+export function useFinishBatch(options: MutationExtras<Batch, number> = {}) {
   const api = useStaffApi();
-  return useBatchMutation((id: number) => closeBatch(api, id), options);
+  return useBatchMutation((id: number) => finishBatch(api, id), options);
 }
 
 // What a store's menu cannot offer right now, per branch.

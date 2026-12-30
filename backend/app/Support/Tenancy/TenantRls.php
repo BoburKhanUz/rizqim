@@ -224,7 +224,7 @@ final class TenantRls
         }
 
         if ((bool) config('fleet.enabled', false) && ($open = self::openPlatformTables($role)) !== []) {
-            $problems['platform_open'] = "FLEET_ENABLED=1, lekin {$role} roli RIZQIM kuryerlari jadvallarini o'qiy oladi (" . self::names($open) . "): do'kon tranzaksiyasi kuryerning boshqa do'konlardagi ishini ko'rishi mumkin. "
+            $problems['platform_open'] = "FLEET_ENABLED=1, lekin {$role} roli RIZQIM kuryerlari jadvallarini o'qiy oladi (" . self::names($open) . "): restoran tranzaksiyasi kuryerning boshqa restoranlardagi ishini ko'rishi mumkin. "
                 . $fix;
         }
 

@@ -453,7 +453,7 @@ void main() {
       await openMenu(tester);
       await tester.tap(find.text('Mening choy pulim'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('umumiy qozonga'), findsOneWidget);
+      expect(find.textContaining("bir joyga yig'iladi"), findsOneWidget);
       expect(find.text("Hali choy puli yo'q"), findsOneWidget);
     });
 
@@ -607,12 +607,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Anvar'), findsOneWidget);
       // 6 guests × 50 000 (per guest from 6), nothing taken
-      expect(find.textContaining("Bo'nak yetmaydi"), findsOneWidget);
+      expect(find.textContaining("Zaklad yetmaydi"), findsOneWidget);
       expect(find.textContaining('300'), findsWidgets);
       // The desk takes no money: the deposit is taken at the till (a cash one needs its open shift)
-      expect(find.textContaining("Bo'nak kassada olinadi"), findsOneWidget);
-      expect(find.textContaining("Bo'nak olish"), findsNothing);
-      expect(find.textContaining('Avans olish'), findsNothing);
+      expect(find.textContaining("Zaklad kassada olinadi"), findsOneWidget);
+      expect(find.textContaining("Zaklad olish"), findsNothing);
+      expect(find.textContaining('Zaklad olish'), findsNothing);
     });
 
     testWidgets('a manager books a walk-in without the lead time', (

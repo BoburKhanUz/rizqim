@@ -4,17 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'channel4.dart';
+
 part 'data414.g.dart';
 
 @JsonSerializable()
 class Data414 {
-  const Data414({required this.accepted, required this.dropped});
+  const Data414({required this.channel, required this.queued});
 
   factory Data414.fromJson(Map<String, Object?> json) =>
       _$Data414FromJson(json);
 
-  final int accepted;
-  final int dropped;
+  final Channel4 channel;
+  final bool queued;
 
   Map<String, Object?> toJson() => _$Data414ToJson(this);
 }

@@ -4,9 +4,12 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period11.dart';
-import 'ratings.dart';
-import 'closed_minutes_by.dart';
+import 'period6.dart';
+import 'summary6.dart';
+import 'anonymous.dart';
+import 'months.dart';
+import 'histogram.dart';
+import 'top.dart';
 
 part 'data291.g.dart';
 
@@ -15,45 +18,29 @@ class Data291 {
   const Data291({
     required this.period,
     required this.branchId,
-    required this.channels,
-    required this.orders,
-    required this.accepted,
-    required this.acceptanceRate,
-    required this.canceled,
-    required this.cancelRate,
-    required this.avgAcceptSeconds,
-    required this.avgPrepSeconds,
-    required this.ratings,
-    required this.closedMinutes,
-    required this.closedMinutesFrom,
-    required this.closedMinutesBy,
+    required this.collecting,
+    required this.computedAt,
+    required this.summary,
+    required this.anonymous,
+    required this.months,
+    required this.histogram,
+    required this.top,
   });
 
   factory Data291.fromJson(Map<String, Object?> json) =>
       _$Data291FromJson(json);
 
-  final Period11 period;
+  final Period6 period;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final List<String> channels;
-  final int orders;
-  final int accepted;
-  @JsonKey(name: 'acceptance_rate')
-  final String? acceptanceRate;
-  final int canceled;
-  @JsonKey(name: 'cancel_rate')
-  final String? cancelRate;
-  @JsonKey(name: 'avg_accept_seconds')
-  final int? avgAcceptSeconds;
-  @JsonKey(name: 'avg_prep_seconds')
-  final int? avgPrepSeconds;
-  final Ratings ratings;
-  @JsonKey(name: 'closed_minutes')
-  final int? closedMinutes;
-  @JsonKey(name: 'closed_minutes_from')
-  final String? closedMinutesFrom;
-  @JsonKey(name: 'closed_minutes_by')
-  final ClosedMinutesBy? closedMinutesBy;
+  final bool collecting;
+  @JsonKey(name: 'computed_at')
+  final String? computedAt;
+  final Summary6 summary;
+  final Anonymous anonymous;
+  final List<Months> months;
+  final List<Histogram> histogram;
+  final List<Top>? top;
 
   Map<String, Object?> toJson() => _$Data291ToJson(this);
 }

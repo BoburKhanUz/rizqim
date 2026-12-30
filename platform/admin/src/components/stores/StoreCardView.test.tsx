@@ -27,8 +27,8 @@ describe('StoreCardView', () => {
     expect(screen.getByText('+998 90 *** ** 67')).toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: 'Aloqa shaxslari' })).getByText('+998 90 *** ** 21')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Buyurtmalarini ochish/ })).toHaveAttribute('href', '/orders?store_id=12');
-    expect(screen.getByText("Obuna yo'q: ovqatxona faqat komissiya bilan ishlaydi.")).toBeInTheDocument();
-    expect(within(screen.getByRole('list', { name: "Komissiya kanallar bo'yicha" })).getByText('RIZQIM kuryeri: 10%')).toBeInTheDocument();
+    expect(screen.getByText("Obuna yo'q: restoran faqat komissiya bilan ishlaydi.")).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: "Komissiya: buyurtma turi bo'yicha" })).getByText('RIZQIM kuryeri: 10%')).toBeInTheDocument();
   });
 
   it('shows the daily report setting and how the last one ended, read-only', async () => {
@@ -44,8 +44,8 @@ describe('StoreCardView', () => {
     const { user } = setup();
     await screen.findByRole('heading', { name: 'Lazzat Oshxona', level: 1 });
     await user.click(screen.getByRole('tab', { name: 'Qurilmalar va fiskal' }));
-    expect(screen.getByText('Terminallar: 0 / 1 onlayn (kassa 1, oshxona ekrani 0)')).toBeInTheDocument();
-    expect(screen.getByText('Oflayn')).toBeInTheDocument();
+    expect(screen.getByText('Qurilmalar: 1 tadan 0 tasida aloqa bor (kassa 1, oshxona ekrani 0)')).toBeInTheDocument();
+    expect(screen.getByText("Aloqa yo'q")).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Moliya' }));
     expect(screen.getByText("250 000 so'm")).toBeInTheDocument();
     // P4-21: the debt split, the credit limit counts the commission part
@@ -75,7 +75,7 @@ describe('StoreCardView', () => {
     expect(screen.getByText('Mijoz ekrani: 1 ta (tarifda ∞)')).toBeInTheDocument();
     expect(screen.getByText('Kassa: 1 ta (tarifda ∞)')).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Qurilmalar va fiskal' }));
-    expect(screen.getByText('Terminallar: 1 / 2 onlayn (kassa 1, oshxona ekrani 0, mijoz ekrani 1)')).toBeInTheDocument();
+    expect(screen.getByText('Qurilmalar: 2 tadan 1 tasida aloqa bor (kassa 1, oshxona ekrani 0, mijoz ekrani 1)')).toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: 'Qurilmalar' })).getByText('Mijoz ekrani')).toBeInTheDocument();
   });
 
@@ -94,13 +94,13 @@ describe('StoreCardView', () => {
     expect(actions.length).toBeGreaterThan(1);
     expect(actions.at(-1)).toHaveTextContent("To'xtatish");
     await user.click(await screen.findByRole('button', { name: "To'xtatish" }));
-    const dialog = screen.getByRole('dialog', { name: "Ovqatxonani to'xtatish" });
+    const dialog = screen.getByRole('dialog', { name: "Restoranni to'xtatish" });
     expect(within(dialog).getByText(/Kassa ishlashda davom etadi/)).toBeInTheDocument();
     const confirm = within(dialog).getByRole('button', { name: "Ha, to'xtatish" });
     expect(confirm).toBeDisabled();
     await user.type(within(dialog).getByLabelText('Sabab'), 'Gigiyena tekshiruvi');
     await user.click(confirm);
-    expect(await screen.findByText("Ovqatxona to'xtatildi.")).toBeInTheDocument();
+    expect(await screen.findByText("Restoran to'xtatildi.")).toBeInTheDocument();
     expect(callsTo('POST', '/stores/12/suspend')[0]?.body).toEqual({ reason: 'Gigiyena tekshiruvi' });
     expect(screen.getByRole('button', { name: 'Faollashtirish' })).toBeInTheDocument();
   });
@@ -172,14 +172,14 @@ describe('StoreCardView', () => {
   it('shows why the payment account cannot change yet', async () => {
     const { user } = setup({
       'GET /stores/12': () => ok(storeCard({ actions: { ...storeCard().actions, payment_account: true } })),
-      'PUT /stores/12/payment-account': () => refusal(409, "Ovqatxonada to'lovi kutilayotgan onlayn buyurtma bor.", { reason: 'payments_in_flight' }),
+      'PUT /stores/12/payment-account': () => refusal(409, "Restoranda to'lovi kutilayotgan onlayn buyurtma bor.", { reason: 'payments_in_flight' }),
     });
     await user.click(await screen.findByRole('button', { name: "To'lov hisobi" }));
     const dialog = screen.getByRole('dialog', { name: "To'lov hisobi va zaxira" });
     await user.selectOptions(within(dialog).getByLabelText("To'lov hisobi"), 'own_account');
     await user.type(within(dialog).getByLabelText('Sabab'), "O'z Payme kassasi");
     await user.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
-    expect(await within(dialog).findAllByText("Ovqatxonada to'lovi kutilayotgan onlayn buyurtma bor.")).not.toHaveLength(0);
+    expect(await within(dialog).findAllByText("Restoranda to'lovi kutilayotgan onlayn buyurtma bor.")).not.toHaveLength(0);
   });
 
   it("sets the owner's login phone only when the backend offers it", async () => {

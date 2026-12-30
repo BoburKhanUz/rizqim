@@ -7,29 +7,35 @@ part of 'data366.dart';
 // **************************************************************************
 
 Data366 _$Data366FromJson(Map<String, dynamic> json) => Data366(
-  daysBefore: (json['days_before'] as num).toInt(),
-  rulePercent: json['rule_percent'] as String,
-  paid: json['paid'] as String,
-  computedRetained: json['computed_retained'] as String,
-  retained: json['retained'] as String,
-  refund: json['refund'] as String,
-  overridden: json['overridden'] as bool,
-  cashRefund: json['cash_refund'] as String,
-  transferRefund: json['transfer_refund'] as String,
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows10.fromJson(e as Map<String, dynamic>))
+  date: json['date'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  ordersCount: (json['orders_count'] as num).toInt(),
+  deliveredCount: (json['delivered_count'] as num).toInt(),
+  canceledCount: (json['canceled_count'] as num).toInt(),
+  refundedCount: (json['refunded_count'] as num).toInt(),
+  activeCount: (json['active_count'] as num).toInt(),
+  revenue: json['revenue'] as String,
+  averageCheck: json['average_check'] as String,
+  byStatus: (json['by_status'] as List<dynamic>)
+      .map((e) => ByStatus2.fromJson(e as Map<String, dynamic>))
       .toList(),
+  alarm: Alarm.fromJson(json['alarm'] as Map<String, dynamic>),
+  computedAt: json['computed_at'] as String,
+  serverTime: json['server_time'] as String,
 );
 
 Map<String, dynamic> _$Data366ToJson(Data366 instance) => <String, dynamic>{
-  'days_before': instance.daysBefore,
-  'rule_percent': instance.rulePercent,
-  'paid': instance.paid,
-  'computed_retained': instance.computedRetained,
-  'retained': instance.retained,
-  'refund': instance.refund,
-  'overridden': instance.overridden,
-  'cash_refund': instance.cashRefund,
-  'transfer_refund': instance.transferRefund,
-  'rows': instance.rows,
+  'date': instance.date,
+  'branch_id': instance.branchId,
+  'orders_count': instance.ordersCount,
+  'delivered_count': instance.deliveredCount,
+  'canceled_count': instance.canceledCount,
+  'refunded_count': instance.refundedCount,
+  'active_count': instance.activeCount,
+  'revenue': instance.revenue,
+  'average_check': instance.averageCheck,
+  'by_status': instance.byStatus,
+  'alarm': instance.alarm,
+  'computed_at': instance.computedAt,
+  'server_time': instance.serverTime,
 };

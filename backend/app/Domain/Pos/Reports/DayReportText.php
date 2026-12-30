@@ -26,7 +26,7 @@ final class DayReportText
 
     private const WEEKDAYS = [1 => 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba', 'yakshanba'];
 
-    private const TENDERS = ['cash' => 'Naqd', 'card' => 'Karta', 'qr' => 'QR', 'prepayment' => 'Avansdan', 'account' => 'Nasiya', 'voucher' => 'Sertifikatdan'];
+    private const TENDERS = ['cash' => 'Naqd', 'card' => 'Karta', 'qr' => 'QR', 'prepayment' => 'Zakladdan', 'account' => 'Nasiya', 'voucher' => 'Sertifikatdan'];
 
     private const CATEGORIES = [
         'purchase|bazaar' => 'bozorlik', 'purchase|meat' => "go'sht", 'purchase|bread' => 'non', 'purchase|supplies' => "xo'jalik mollari", 'purchase|other' => 'boshqa xarid',

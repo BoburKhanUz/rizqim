@@ -46,7 +46,7 @@ class DeliveryUnavailableException extends RuntimeException
 
     public static function noZones(): self
     {
-        return new self(self::NO_ZONES, "Bu do'kon uchun yetkazib berish hududlari hali sozlanmagan.");
+        return new self(self::NO_ZONES, "Bu restoran uchun yetkazib berish hududlari hali sozlanmagan.");
     }
 
     /** @param string|null $hours "09:00–18:00" of the branch closed at this hour (BranchHours::whenClosed) */
@@ -73,7 +73,7 @@ class DeliveryUnavailableException extends RuntimeException
     {
         return new self(
             self::BELOW_MIN_ORDER,
-            "Bu hududda eng kam buyurtma summasi: " . self::uzs($minOrderAmount) . " UZS.",
+            "Bu hududda eng kam buyurtma summasi: " . self::uzs($minOrderAmount) . " so'm.",
             ['min_order_amount' => $minOrderAmount->toString(), 'subtotal' => $subtotal->toString()],
         );
     }
@@ -83,7 +83,7 @@ class DeliveryUnavailableException extends RuntimeException
     {
         return new self(
             self::BELOW_MIN_ORDER,
-            "Eng kam buyurtma summasi: " . self::uzs($minOrderAmount) . " UZS.",
+            "Eng kam buyurtma summasi: " . self::uzs($minOrderAmount) . " so'm.",
             ['min_order_amount' => $minOrderAmount->toString(), 'subtotal' => $subtotal->toString()],
         );
     }

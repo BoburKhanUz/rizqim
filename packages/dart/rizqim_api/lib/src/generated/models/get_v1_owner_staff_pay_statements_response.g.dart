@@ -12,7 +12,7 @@ _$GetV1OwnerStaffPayStatementsResponseFromJson(Map<String, dynamic> json) =>
       success: json['success'] as bool,
       message: json['message'] as String,
       data: (json['data'] as List<dynamic>)
-          .map((e) => Data310.fromJson(e as Map<String, dynamic>))
+          .map((e) => Data320.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
 

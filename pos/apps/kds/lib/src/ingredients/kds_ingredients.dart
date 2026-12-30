@@ -51,7 +51,7 @@ class KdsIngredient {
   final DateTime? until;
 }
 
-/// Oshxonaning "Ingredient tugadi" tez to'xtatishi (P6-55 / B9): `GET /owner/ingredients` (xodim PIN sessiyasi bilan),
+/// Oshxonaning "Masalliq tugadi" tez to'xtatishi (P6-55 / B9): `GET /owner/ingredients` (xodim PIN sessiyasi bilan),
 /// to'xtatish `POST …/{id}/stop`, qayta ochish `DELETE …/{id}/stop`. Ruxsat (`stoplist.manage`) yo'q yoki modul
 /// (`ingredient_stoplist`) o'chiq bo'lsa [available] `false` va tugma ko'rinmaydi. Aloqa uzilsa oxirgi holat qoladi.
 /// Server so'rovi (xodim PIN sessiyasi bilan): javobning to'liq tanasi. Xatoda tashlaydi (Dio yoki [ApiException]).

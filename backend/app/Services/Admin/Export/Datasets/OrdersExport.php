@@ -60,7 +60,7 @@ final class OrdersExport extends ExportDataset
 
     public function headers(): array
     {
-        return ['Kod', 'Holat', 'Kanal', 'Turi', 'Ovqatxona', 'Filial', 'Viloyat', 'Mijoz', 'Mijoz telefoni', "Summa (so'm)", "To'lov usuli", "To'lov holati", 'Kuryer', 'Yaratilgan', 'Yangilangan', 'UUID'];
+        return ['Kod', 'Holat', 'Qayerdan kelgan', 'Turi', 'Restoran', 'Filial', 'Viloyat', 'Mijoz', 'Mijoz telefoni', "Summa (so'm)", "To'lov usuli", "To'lov holati", 'Kuryer', 'Yaratilgan', 'Yangilangan', 'UUID'];
     }
 
     public function query(array $filters, User $viewer): Builder
@@ -102,7 +102,7 @@ final class OrdersExport extends ExportDataset
             match ($order->payment_status) {
                 PaymentStatus::PENDING => 'Kutilmoqda',
                 PaymentStatus::PAID => "To'langan",
-                PaymentStatus::FAILED => 'Muvaffaqiyatsiz',
+                PaymentStatus::FAILED => 'O\'tmadi',
                 PaymentStatus::CANCELLED => 'Bekor qilingan',
                 PaymentStatus::EXPIRED => "Muddati o'tgan",
                 PaymentStatus::REFUNDED => 'Qaytarilgan',

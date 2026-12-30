@@ -104,13 +104,13 @@ class TariffPlan extends Model
     {
         $parts = [$this->overridesCommission()
             ? rtrim(rtrim((string) $this->commission_percent, '0'), '.') . '% komissiya'
-            : "do'kon komissiyasi"];
+            : "restoran komissiyasi"];
 
         if ($this->baseFee()->isPositive()) {
-            $parts[] = number_format($this->baseFee()->toFloat(), 0, '.', ' ') . ' UZS/oy';
+            $parts[] = number_format($this->baseFee()->toFloat(), 0, '.', ' ') . " so'm/oy";
         }
         if ($this->feePerTerminal()->isPositive()) {
-            $parts[] = number_format($this->feePerTerminal()->toFloat(), 0, '.', ' ') . ' UZS/terminal'
+            $parts[] = number_format($this->feePerTerminal()->toFloat(), 0, '.', ' ') . " so'm/qurilma"
                 . ($this->included_terminals > 0 ? " ({$this->included_terminals} tasi kiradi)" : '');
         }
 

@@ -7,23 +7,33 @@ part of 'data123.dart';
 // **************************************************************************
 
 Data123 _$Data123FromJson(Map<String, dynamic> json) => Data123(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  productId: (json['product_id'] as num).toInt(),
-  productName: json['product_name'] as String?,
-  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
-  isActive: json['is_active'] as bool,
-  slots: (json['slots'] as List<dynamic>)
-      .map((e) => Slots2.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  configured: json['configured'] as bool,
+  size: json['size'] as String,
+  sizeLabel: json['size_label'] as String,
+  widthMm: (json['width_mm'] as num).toInt(),
+  heightMm: (json['height_mm'] as num).toInt(),
+  scope: json['scope'] as String,
+  scopeLabel: json['scope_label'] as String,
+  categoryIds: (json['category_ids'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
       .toList(),
+  perUnit: json['per_unit'] as bool,
+  bagLabel: json['bag_label'] as bool,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data123ToJson(Data123 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'product_id': instance.productId,
-  'product_name': instance.productName,
-  'prices': instance.prices,
-  'is_active': instance.isActive,
-  'slots': instance.slots,
+  'branch_id': instance.branchId,
+  'configured': instance.configured,
+  'size': instance.size,
+  'size_label': instance.sizeLabel,
+  'width_mm': instance.widthMm,
+  'height_mm': instance.heightMm,
+  'scope': instance.scope,
+  'scope_label': instance.scopeLabel,
+  'category_ids': instance.categoryIds,
+  'per_unit': instance.perUnit,
+  'bag_label': instance.bagLabel,
+  'updated_at': instance.updatedAt,
 };

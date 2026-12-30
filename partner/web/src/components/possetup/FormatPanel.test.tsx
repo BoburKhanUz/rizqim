@@ -51,7 +51,7 @@ const formatOf = (over: Record<string, unknown> = {}) => ({
   locks: { service_charge_zero: false },
   module_rows: [
     row('rooms', 'Xonalar va tapchanlar'),
-    row('kds', 'Oshxona ekrani (KDS)', { plan_allows: false, required_plan: 'asosiy', required_plan_name: 'Asosiy', locked: 'plan', enabled: false }),
+    row('kds', 'Oshxona ekrani', { plan_allows: false, required_plan: 'asosiy', required_plan_name: 'Asosiy', locked: 'plan', enabled: false }),
     row('queue_numbers', 'Buyurtma raqami', { default: false, override: true }),
     row('daily_menu', 'Bugungi menyu', { default: false, configured: false, enabled: false }),
   ],
@@ -88,8 +88,8 @@ const last = (calls: Request[], method: string) => calls.filter((call) => call.m
 describe('Format', () => {
   it('opens first and shows the profile, the modules with their locks and the template', async () => {
     const { calls } = open();
-    expect(await screen.findByRole('tab', { name: 'Format', selected: true })).toBeInTheDocument();
-    const group = await screen.findByRole('radiogroup', { name: 'Formatni tanlang' });
+    expect(await screen.findByRole('tab', { name: 'Filial turi', selected: true })).toBeInTheDocument();
+    const group = await screen.findByRole('radiogroup', { name: 'Filial turini tanlang' });
     expect(within(group).getByRole('radio', { name: /Choyxona/ })).toHaveAttribute('aria-checked', 'true');
     expect(within(group).getByRole('radio', { name: /Stolovaya/ })).toHaveTextContent('Xizmat haqi 0% (qonun)');
     expect(within(group).getByRole('radio', { name: /Osh markazi/ })).toHaveTextContent('Tavsiya: Start tarifi');
@@ -97,11 +97,11 @@ describe('Format', () => {
 
     expect(screen.getByRole('switch', { name: 'Xonalar va tapchanlar: yoqilgan' })).toBeChecked();
     // The plan lacks KDS: off, cannot be switched on, says which plan has it
-    const kds = screen.getByRole('switch', { name: 'Oshxona ekrani (KDS): yoqilgan' });
+    const kds = screen.getByRole('switch', { name: 'Oshxona ekrani: yoqilgan' });
     expect(kds).not.toBeChecked();
     expect(kds).toBeDisabled();
     expect(screen.getByText('Asosiy tarifda bor')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Buyurtma raqami: formatnikiga qaytarish' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Buyurtma raqami: filial turidagidek qilish' })).toBeInTheDocument();
 
     expect(screen.getByRole('region', { name: 'Sexlar' })).toHaveTextContent('Osh va qozon (Osh va qozon)(bor)');
     expect(calls.some((call) => new URL(call.url).searchParams.get('branch_id') === '1')).toBe(true);
@@ -110,10 +110,10 @@ describe('Format', () => {
   it('switches a module on and back to the format default', async () => {
     const { calls, typing } = open({ 'PUT /api/v1/owner/pos/format': () => ok(formatOf()) });
     await typing.click(await screen.findByRole('switch', { name: 'Bugungi menyu: yoqilgan' }));
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Modullar saqlandi.'));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Imkoniyatlar saqlandi.'));
     expect(await last(calls, 'PUT').json()).toEqual({ branch_id: 1, modules: { daily_menu: true } });
 
-    await typing.click(screen.getByRole('button', { name: 'Buyurtma raqami: formatnikiga qaytarish' }));
+    await typing.click(screen.getByRole('button', { name: 'Buyurtma raqami: filial turidagidek qilish' }));
     await waitFor(() => expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(2));
     expect(await last(calls, 'PUT').json()).toEqual({ branch_id: 1, modules: { queue_numbers: null } });
   });
@@ -123,9 +123,9 @@ describe('Format', () => {
     const { calls, typing } = open({ 'PUT /api/v1/owner/pos/format': () => ok(changed) });
     await typing.click(await screen.findByRole('radio', { name: /Osh markazi/ }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent('«Osh markazi» formatiga');
+    expect(dialog).toHaveTextContent('«Osh markazi» turiga');
     await typing.click(within(dialog).getByRole('button', { name: "O'zgartirish" }));
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent("Format o'zgartirildi: Osh markazi."));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent("Filial turi o'zgartirildi: Osh markazi."));
     expect(await last(calls, 'PUT').json()).toEqual({ branch_id: 1, profile: 'osh_markazi' });
     expect(screen.getByRole('radio', { name: /Osh markazi/ })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByText('Kassa ochilganda: tez kassa')).toBeInTheDocument();

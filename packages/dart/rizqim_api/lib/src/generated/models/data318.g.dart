@@ -9,16 +9,16 @@ part of 'data318.dart';
 Data318 _$Data318FromJson(Map<String, dynamic> json) => Data318(
   uuid: json['uuid'] as String,
   branchId: (json['branch_id'] as num).toInt(),
-  userId: (json['user_id'] as num).toInt(),
+  userId: (json['user_id'] as num?)?.toInt(),
   userName: json['user_name'] as String?,
-  businessDate: json['business_date'] as String,
-  clockInAt: json['clock_in_at'] as String,
-  clockOutAt: json['clock_out_at'] as String?,
-  abandoned: json['abandoned'] as bool,
-  open: json['open'] as bool,
-  minutes: (json['minutes'] as num).toInt(),
-  source: json['source'] as String,
+  role: json['role'] as String?,
+  roleLabel: json['role_label'] as String?,
+  effectiveFrom: json['effective_from'] as String,
+  components: (json['components'] as List<dynamic>)
+      .map((e) => Components3.fromJson(e as Map<String, dynamic>))
+      .toList(),
   note: json['note'] as String?,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data318ToJson(Data318 instance) => <String, dynamic>{
@@ -26,12 +26,10 @@ Map<String, dynamic> _$Data318ToJson(Data318 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
   'user_id': instance.userId,
   'user_name': instance.userName,
-  'business_date': instance.businessDate,
-  'clock_in_at': instance.clockInAt,
-  'clock_out_at': instance.clockOutAt,
-  'abandoned': instance.abandoned,
-  'open': instance.open,
-  'minutes': instance.minutes,
-  'source': instance.source,
+  'role': instance.role,
+  'role_label': instance.roleLabel,
+  'effective_from': instance.effectiveFrom,
+  'components': instance.components,
   'note': instance.note,
+  'updated_at': instance.updatedAt,
 };

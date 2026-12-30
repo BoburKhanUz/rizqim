@@ -20,6 +20,7 @@ import 'devices/devices_api.dart';
 import 'terminal/terminal_api.dart';
 import 'dispatch/dispatch_api.dart';
 import 'feature_flags/feature_flags_api.dart';
+import 'rizqim_courier/rizqim_courier_api.dart';
 import 'geocoding/geocoding_api.dart';
 import 'health/health_api.dart';
 import 'landing/landing_api.dart';
@@ -100,7 +101,7 @@ import 'promo_codes/promo_codes_api.dart';
 import 'reports/reports_api.dart';
 import 'kitchen/kitchen_api.dart';
 import 'staff_orders/staff_orders_api.dart';
-import 'ovqatxona_arizasi/ovqatxona_arizasi_api.dart';
+import 'restoran_arizasi/restoran_arizasi_api.dart';
 import 'fallback/fallback_api.dart';
 
 /// Rizqim API `v1.0.0`.
@@ -137,6 +138,7 @@ class RizqimApi {
   TerminalApi? _terminal;
   DispatchApi? _dispatch;
   FeatureFlagsApi? _featureFlags;
+  RizqimCourierApi? _rizqimCourier;
   GeocodingApi? _geocoding;
   HealthApi? _health;
   LandingApi? _landing;
@@ -217,7 +219,7 @@ class RizqimApi {
   ReportsApi? _reports;
   KitchenApi? _kitchen;
   StaffOrdersApi? _staffOrders;
-  OvqatxonaArizasiApi? _ovqatxonaArizasi;
+  RestoranArizasiApi? _restoranArizasi;
   FallbackApi? _fallback;
 
   BroadcastApi get broadcast =>
@@ -263,6 +265,9 @@ class RizqimApi {
 
   FeatureFlagsApi get featureFlags =>
       _featureFlags ??= FeatureFlagsApi(_dio, baseUrl: _baseUrl);
+
+  RizqimCourierApi get rizqimCourier =>
+      _rizqimCourier ??= RizqimCourierApi(_dio, baseUrl: _baseUrl);
 
   GeocodingApi get geocoding =>
       _geocoding ??= GeocodingApi(_dio, baseUrl: _baseUrl);
@@ -505,8 +510,8 @@ class RizqimApi {
   StaffOrdersApi get staffOrders =>
       _staffOrders ??= StaffOrdersApi(_dio, baseUrl: _baseUrl);
 
-  OvqatxonaArizasiApi get ovqatxonaArizasi =>
-      _ovqatxonaArizasi ??= OvqatxonaArizasiApi(_dio, baseUrl: _baseUrl);
+  RestoranArizasiApi get restoranArizasi =>
+      _restoranArizasi ??= RestoranArizasiApi(_dio, baseUrl: _baseUrl);
 
   FallbackApi get fallback =>
       _fallback ??= FallbackApi(_dio, baseUrl: _baseUrl);

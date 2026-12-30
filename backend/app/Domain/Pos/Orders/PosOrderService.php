@@ -794,12 +794,21 @@ class PosOrderService implements PosOrderOpener
         $batch = $item->batch_quantity !== null ? Quantity::of($item->batch_quantity) : null;
         $batchPart = $batch === null ? null : Quantity::of($batch->toBigDecimal()->multipliedBy($part->toBigDecimal())->dividedBy($has->toBigDecimal(), 3, RoundingMode::HalfUp));
 
+        $batchRest = $batch !== null && $batchPart !== null ? $batch->minus($batchPart) : null;
+        // Sold past the kazan's count: as the stock, the rest keeps what it needs of what the count gave
+        [$counted, $countedRest] = [null, null];
+        if ($batchRest !== null && $item->batch_taken !== null) {
+            $counted = Quantity::of($item->batch_taken);
+            $countedRest = $counted->isLessThan($batchRest) ? $counted : $batchRest;
+        }
+
         $copy = $item->replicate();
         $copy->unsetRelations()->forceFill($place + [
             'quantity' => $part->toString(),
             'total_price' => $share->toString(),
             'stock_taken' => $stock !== null && $stockRest !== null && $stock->isGreaterThan($stockRest) ? $stock->minus($stockRest)->toString() : null,
             'batch_quantity' => $batchPart?->toString(),
+            'batch_taken' => $counted?->minus($countedRest)->toString(),
             'split_from_id' => (int) $item->id,
             // A device's own id names one line: the rest keeps it
             'client_line_id' => null,
@@ -810,7 +819,8 @@ class PosOrderService implements PosOrderOpener
             'quantity' => $rest->toString(),
             'total_price' => $total->minus($share)->toString(),
             'stock_taken' => $stockRest !== null && $stockRest->isPositive() ? $stockRest->toString() : null,
-            'batch_quantity' => $batch !== null && $batchPart !== null ? $batch->minus($batchPart)->toString() : null,
+            'batch_quantity' => $batchRest?->toString(),
+            'batch_taken' => $countedRest?->toString(),
         ])->save();
 
         return $copy;

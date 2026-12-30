@@ -7,17 +7,15 @@ part of 'data60.dart';
 // **************************************************************************
 
 Data60 _$Data60FromJson(Map<String, dynamic> json) => Data60(
-  address: json['address'] as String,
-  lat: json['lat'] as num,
-  lng: json['lng'] as num,
-  district: json['district'] as String?,
-  region: json['region'] as String?,
+  deliveries: (json['deliveries'] as List<dynamic>)
+      .map((e) => Deliveries3.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  rev: json['rev'] as String?,
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data60ToJson(Data60 instance) => <String, dynamic>{
-  'address': instance.address,
-  'lat': instance.lat,
-  'lng': instance.lng,
-  'district': instance.district,
-  'region': instance.region,
+  'deliveries': instance.deliveries,
+  'rev': instance.rev,
+  'next_cursor': instance.nextCursor,
 };

@@ -2,50 +2,47 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
 
+import 'dart:io';
+
 import 'package:json_annotation/json_annotation.dart';
 
-import 'sold.dart';
-import 'redeemed.dart';
-import 'refunded.dart';
-import 'outstanding.dart';
-import 'blocked2.dart';
-import 'expired.dart';
+import 'file.dart';
+import 'device12.dart';
+import 'totals3.dart';
+import 'results3.dart';
+import 'skipped2.dart';
+import 'warnings.dart';
 
 part 'data266.g.dart';
 
 @JsonSerializable()
 class Data266 {
   const Data266({
-    required this.from,
-    required this.to,
-    required this.branchId,
-    required this.sold,
-    required this.redeemed,
-    required this.refunded,
-    required this.netChange,
-    required this.outstanding,
-    required this.blocked,
-    required this.expired,
-    required this.asOf,
+    required this.serverTime,
+    required this.complete,
+    required this.stoppedReason,
+    required this.file,
+    required this.device,
+    required this.totals,
+    required this.results,
+    required this.skipped,
+    required this.warnings,
   });
 
   factory Data266.fromJson(Map<String, Object?> json) =>
       _$Data266FromJson(json);
 
-  final String from;
-  final String to;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Sold sold;
-  final Redeemed redeemed;
-  final Refunded refunded;
-  @JsonKey(name: 'net_change')
-  final String netChange;
-  final Outstanding outstanding;
-  final Blocked2 blocked;
-  final Expired expired;
-  @JsonKey(name: 'as_of')
-  final String asOf;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
+  final bool complete;
+  @JsonKey(name: 'stopped_reason')
+  final String? stoppedReason;
+  final File file;
+  final Device12 device;
+  final Totals3 totals;
+  final List<Results3> results;
+  final List<Skipped2> skipped;
+  final List<Warnings> warnings;
 
   Map<String, Object?> toJson() => _$Data266ToJson(this);
 }

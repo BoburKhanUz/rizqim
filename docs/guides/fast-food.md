@@ -8,19 +8,19 @@ Kassa, tez kassa va oshxona ekranining umumiy ishi alohida qo'llanmalarda:
 
 - kassir: [kassa.md](kassa.md) va [tez-kassa.md](tez-kassa.md);
 - oshpaz: [oshxona-ekrani.md](oshxona-ekrani.md);
-- devordagi raqamlar taxtasi: [mijoz-ekrani.md](mijoz-ekrani.md);
-- eganing birinchi sozlashi (format, fiskal sozlamalar, printerlar): [ega-pos-sozlash.md](ega-pos-sozlash.md).
+- devordagi tayyor raqamlar ekrani: [mijoz-ekrani.md](mijoz-ekrani.md);
+- eganing birinchi sozlashi (filial turi, fiskal sozlamalar, printerlar): [ega-pos-sozlash.md](ega-pos-sozlash.md).
 
 > **Muhim.** Bu imkoniyatlar faqat yangi narsalarni sozlashni va yangi buyurtma turlarini ochadi. **To'lov olish, schyot,
-> chek, smena, Z va qaytarish hech qachon to'xtamaydi**: modul o'chirilsa ham, sotilgan kombo va chek ishlayveradi.
+> chek, smena, Z va qaytarish hech qachon to'xtamaydi**: imkoniyat o'chirilsa ham, sotilgan kombo va chek ishlayveradi.
 
 ## Mundarija
 
-1. [Qaysi format nimani yoqadi](#1-qaysi-format-nimani-yoqadi)
+1. [Qaysi filial turi nimani yoqadi](#1-qaysi-filial-turi-nimani-yoqadi)
 2. [Kombo: panelda sozlash](#2-kombo-panelda-sozlash)
 3. [Chekda kombo qanday ko'rinadi](#3-chekda-kombo-qanday-korinadi)
 4. [Kassada kombo](#4-kassada-kombo)
-5. [Tez modifikatorlar: hajm bir bosishda](#5-tez-modifikatorlar-hajm-bir-bosishda)
+5. [Tez qo'shimchalar: hajm bir bosishda](#5-tez-qoshimchalar-hajm-bir-bosishda)
 6. [Stiker va yorliq printeri](#6-stiker-va-yorliq-printeri)
 7. [Qadoq qoidalari](#7-qadoq-qoidalari)
 8. [Oldindan buyurtma: olib ketish vaqti](#8-oldindan-buyurtma-olib-ketish-vaqti)
@@ -29,31 +29,31 @@ Kassa, tez kassa va oshxona ekranining umumiy ishi alohida qo'llanmalarda:
 11. [Tayyorlash vaqti hisoboti](#11-tayyorlash-vaqti-hisoboti)
 12. [Muammolar va yechimlar](#12-muammolar-va-yechimlar)
 
-## 1. Qaysi format nimani yoqadi
+## 1. Qaysi filial turi nimani yoqadi
 
-Egasi filial formatini **Kassa sozlamalari** → **Format** da tanlaydi ([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-formati-birinchi-qadam)).
-Format kerakli modullarni o'zi yoqadi; xohlasangiz har birini kalit bilan o'chirasiz yoki yoqasiz.
+Egasi filial turini **Kassa sozlamalari** → **Filial turi** da tanlaydi ([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam)).
+Filial turi kerakli imkoniyatlarni o'zi yoqadi; xohlasangiz har birini kalit bilan o'chirasiz yoki yoqasiz.
 
-| Modul (panelda nomi) | Nima qiladi | Fast food | Qahvaxona | Dark kitchen |
+| Imkoniyat (panelda nomi) | Nima qiladi | Fast food | Qahvaxona | Dark kitchen |
 |---|---|---|---|---|
-| **Kombo** | slotli kombo, narx farqi, chekda bitta qator | bor | yo'q | bor |
-| **Tez modifikatorlar** | hajm va tanlovlar menyu tugmasi yonida | bor | bor | yo'q |
+| **Kombo** | qismli kombo, narx farqi, chekda bitta qator | bor | yo'q | bor |
+| **Tez qo'shimchalar** | hajm va tanlovlar menyu tugmasi yonida | bor | bor | yo'q |
 | **Stakan stikeri va yorliq** | stakanga stiker, paketga yorliq | bor | bor | yo'q |
 | **Yig'ish ekrani va sex vaqtlari** | sexlarga vaqt maqsadi, yig'ish ekrani | bor | yo'q | bor |
 | **Qadoq** | olib ketishda qadoq qatori o'zi qo'shiladi | bor | bor | bor |
 | **Olib ketish vaqti** | mijoz vaqtni tanlaydi | bor | bor | yo'q |
-| **24/7 ish** | kechayu kunduz ishlaydigan filial | o'zi yoqilmaydi | o'zi yoqilmaydi | o'zi yoqilmaydi |
+| **Kechayu kunduz ishlash** | tunda ham ishlaydigan filial | o'zi yoqilmaydi | o'zi yoqilmaydi | o'zi yoqilmaydi |
 
-Qolgan formatlar (lag'monxona, somsaxona, tamaddixona) faqat **Qadoq** ni oladi. Modullar Start tarifida; **Yig'ish ekrani** va
-**Stikerlar** oshxona ekrani (KDS) bilan birga **Asosiy** tarifda. Tarifda yo'q modul yonida **"Asosiy tarifda bor"** yozuvi turadi
+Qolgan filial turlari (lag'monxona, somsaxona, tamaddixona) faqat **Qadoq** ni oladi. Imkoniyatlar Start tarifida; **Yig'ish ekrani** va
+**Stikerlar** oshxona ekrani bilan birga **Asosiy** tarifda. Tarifda yo'q imkoniyat yonida **"Asosiy tarifda bor"** yozuvi turadi
 ([hamkor-panel.md](hamkor-panel.md#tarif-va-tolov-sahifasi)).
 
-Fast food formatida tayyor sexlar ham bor: **Grill**, **Fritur**, **Ichimliklar**, **Yig'ish**; qahvaxonada **Barista**.
-**Format** sahifasidagi **Namunani qo'shish** tugmasi ularni qo'shadi.
+Fast food turida tayyor sexlar ham bor: **Grill**, **Fritur**, **Ichimliklar**, **Yig'ish**; qahvaxonada **Barista**.
+**Filial turi** sahifasidagi **Namunani qo'shish** tugmasi ularni qo'shadi.
 
 ## 2. Kombo: panelda sozlash
 
-Kombo — menyudagi oddiy mahsulot (o'z narxi, MXIK kodi), lekin mijoz uning tarkibini **slotlarda** tanlaydi: "Asosiy",
+Kombo — menyudagi oddiy mahsulot (o'z narxi, MXIK kodi), lekin mijoz uning tarkibini **qismlarda** tanlaydi: "Asosiy",
 "Ichimlik", "Sous". Har tanlovning narx farqi bor: 0 yoki qo'shimcha.
 
 **Kompleksdan farqi.** Kompleks (stolovaya) — o'zgarmas to'plam, tanlov yo'q ([tez-kassa.md](tez-kassa.md#7-kompleks-stolovaya)).
@@ -62,32 +62,32 @@ Kombo — tanlovli. Ikkalasi bir-biriga xalaqit bermaydi.
 ### Komboni yaratish
 
 1. **Menyu** bo'limida kombo nomi bilan oddiy taom qo'shing: masalan **Lavash kombo**, narxi **45 000** (bu — komboning
-   asosiy narxi), MXIK kodi bilan ([hamkor-panel.md](hamkor-panel.md#taom-qoshish)). Bitta variant (**Standart**) yetarli.
+   asosiy narxi), MXIK kodi bilan ([hamkor-panel.md](hamkor-panel.md#taom-qoshish)). Bitta tur (**Standart**) yetarli.
 2. **Menyu** → **Kombo** → **Kombo qo'shish**.
 3. **Kombo mahsuloti** — 1-qadamdagi taomni tanlang.
-4. **Slot qo'shish**. Har slot uchun:
-   - **Slot nomi** ("Asosiy", "Ichimlik", "Sous");
-   - **Eng kami** — 0 bo'lsa slot ixtiyoriy, 1 va undan ko'p bo'lsa majburiy;
-   - **Eng ko'pi** — mijoz shu slotdan nechta tanlay oladi (sous uchun 2, ichimlik uchun 1);
-   - **Xaridor tarkib modifikatorlarini o'zgartira oladi** — yoqilsa, mijoz tanlangan taomning o'z qo'shimchalarini
+4. **Qism qo'shish**. Har qism uchun:
+   - **Qism nomi** ("Asosiy", "Ichimlik", "Sous");
+   - **Eng kami** — 0 bo'lsa qism ixtiyoriy, 1 va undan ko'p bo'lsa majburiy;
+   - **Eng ko'pi** — mijoz shu qismdan nechta tanlay oladi (sous uchun 2, ichimlik uchun 1);
+   - **Mijoz kombodagi taomning qo'shimchalarini o'zgartira oladi** — yoqilsa, mijoz tanlangan taomning o'z qo'shimchalarini
      (masalan, "piyozsiz") ham tanlaydi; qo'shilgan qo'shimcha narxi komboga qo'shiladi.
 5. **Tanlov qo'shish**. Har tanlov uchun:
-   - **Taom** — menyudagi taom (va varianti: "Katta", "0,4 l");
+   - **Taom** — menyudagi taom (va turi: "Katta", "0,4 l");
    - **Dona** — bitta komboda nechta (odatda 1);
    - **Narx farqi** — 0 yoki qo'shimcha so'm (masalan, tovuqli lavash **+5 000**, Ayran **+2 000**);
-   - **Standart** — slotda **bitta** tanlov standart bo'ladi: kassada va Mini App'da u oldindan belgilanib turadi;
+   - **Standart** — qismda **bitta** tanlov standart bo'ladi: kassada va Mini App'da u oldindan belgilanib turadi;
    - **Chekdagi matn** — chekda kombo tagida shu yoziladi (masalan, "Ichimlik — 0,4 l Pepsi"); bo'sh qoldirsangiz, Rizqim
      o'zi yozadi;
-   - **Oldindan qo'yilgan modifikatorlar** — masalan, lavashga "mol go'shtli".
+   - **Oldindan qo'yilgan qo'shimchalar** — masalan, lavashga "mol go'shtli".
 6. **Saqlash**.
 
-Chegara: kombo ko'pi bilan 8 slot, slotda ko'pi bilan 20 tanlov. Tarkibda boshqa kombo yoki kompleks bo'lmaydi; tarkib — dona bilan
-sotiladigan taom. Slot nomi va kamida bitta taomi bo'lmasa, panel saqlamaydi va sababini aytadi.
+Chegara: kombo ko'pi bilan 8 qism, qismda ko'pi bilan 20 tanlov. Tarkibda boshqa kombo yoki kompleks bo'lmaydi; tarkib — dona bilan
+sotiladigan taom. Qism nomi va kamida bitta taomi bo'lmasa, panel saqlamaydi va sababini aytadi.
 
 ### Tekshirish: chek ko'rinishi
 
 Kombo qatoridagi **Chek ko'rinishi** tugmasi oyna ochadi: tanlovni o'zgartirib ko'ring — **Mijoz cheki** va **Fiskal chek**
-qatorlari server hisobi bilan chiqadi. Saqlashdan oldin buxgalter bilan shu oynani ko'rib chiqing.
+qatorlari haqiqiy hisob-kitob bilan chiqadi. Saqlashdan oldin buxgalter bilan shu oynani ko'rib chiqing.
 
 ### Narx qanday hisoblanadi
 
@@ -96,7 +96,7 @@ Standart tanlov bilan — 45 000. Tanlov farqi 0 bo'lsa, mijoz kombo narxida ola
 
 ### Tanlov tugab qolsa
 
-Mijoz yoki kassir **sotilmaydigan tanlovni ko'rmaydi** (stop-listdagi, tugagan yoki filialda o'chirilgan taom). Majburiy slotda
+Mijoz yoki kassir **sotilmaydigan tanlovni ko'rmaydi** (stop-listdagi, tugagan yoki filialda o'chirilgan taom). Majburiy qismda
 sotiladigan birorta tanlov qolmasa, **kombo butunlay yopiladi** va stop-listda sababi bilan ko'rinadi ("Kombodagi "Ichimlik"
 tanlovida hozir mavjud taom yo'q"). Taom qaytgach kombo o'zi ochiladi. Mijoz savatda eskirgan tanlov bilan qolgan bo'lsa, buyurtma
 berishda aniq xabar chiqadi va savatni yangilash so'raladi.
@@ -129,10 +129,10 @@ sexida kombo nomi bilan chiqadi ([10-bo'lim](#10-oshxona-sexlar-vaqt-maqsadi-va-
 oyna matnlariga qarab yozilgan; tugmalar nomi va bosishlar soni ilova tayyor bo'lgach tekshirilsin. -->
 
 1. Menyuda **kombo tugmasini** bosing (u oddiy taom kabi ko'rinadi, narxi — komboning asosiy narxi).
-2. **Slotlar oynasi** ochiladi. Har slotda tanlovlar, ularning yonida narx farqi (**+5 000**) ko'rinadi; sotilmaydigan
+2. **Qismlar oynasi** ochiladi. Har qismda tanlovlar, ularning yonida narx farqi (**+5 000**) ko'rinadi; sotilmaydigan
    tanlov ko'rinmaydi. **Standart tanlovlar oldindan belgilangan.**
 3. Mijoz standart kombo aytsa — darhol **Qo'shish** ni bosing (jami summa tugmada yozilgan): ikki bosishda kombo savatda.
-   Boshqa tanlov kerak bo'lsa, slotda uni bosing (bitta tanlovli slotda yangi tanlov eskisini almashtiradi). Majburiy slot
+   Boshqa tanlov kerak bo'lsa, qismda uni bosing (bitta tanlovli qismda yangi tanlov eskisini almashtiradi). Majburiy qism
    tanlovsiz qolsa, tugma uni aytadi.
 4. Savatda kombo **bitta qator**: tagida tarkibi turadi. Narxda tanlov farqlari ham hisoblangan.
 5. Qatorni bosib tanlovni **o'zgartirish** mumkin; oshxonaga yuborilgan kombo bir butun olib tashlanadi (tarkibni alohida
@@ -140,26 +140,26 @@ oyna matnlariga qarab yozilgan; tugmalar nomi va bosishlar soni ilova tayyor bo'
 
 **Kombo bir xil bo'lsa ham birlashmaydi:** ikki marta bir xil kombo — ikki qator.
 
-**Internetsiz.** Kassa komboni o'zi hisoblaydi (server bilan bir xil qoida) va buyurtmani navbatga qo'yadi; internet qaytgach server
-tanlovni saqlaydi va narxni qayta tekshiradi. Farq chiqsa, buyurtma belgilanadi va ega ko'radi ([kassa.md](kassa.md#20-internet-uzilsa)).
+**Internetsiz.** Kassa komboni o'zi hisoblaydi (server bilan bir xil qoida) va buyurtmani o'zida saqlab turadi; internet qaytgach serverga yuboradi, server
+narxni qayta tekshiradi. Farq chiqsa, buyurtma belgilanadi va ega ko'radi ([kassa.md](kassa.md#20-internet-uzilsa)).
 
-## 5. Tez modifikatorlar: hajm bir bosishda
+## 5. Tez qo'shimchalar: hajm bir bosishda
 
 Qahvaxona va fast foodda "Hajm" (0,3 / 0,5 / 0,7 l), "Sut", "Sous" kabi tanlovni har safar oyna ochib tanlash vaqt oladi.
-**Tez modifikatorlar** bu tanlovni menyu tugmasi yonida ko'rsatadi.
+**Tez qo'shimchalar** bu tanlovni menyu tugmasi yonida ko'rsatadi.
 
 ### Egasi: sozlash
 
-**Menyu** → **Modifikatorlar** → guruhni oching → **Kassada tez tanlash** bo'limi (modul yoqilgan filiallarda ishlaydi):
+**Menyu** → **Qo'shimchalar** → guruhni oching → **Kassada tez tanlash** bo'limi (imkoniyat yoqilgan filiallarda ishlaydi):
 
-- **Variantlar qayerda ko'rinadi:**
+- **Qo'shimchalar qayerda ko'rinadi:**
   - **Oyna orqali (avvalgidek)** — hech narsa o'zgarmaydi;
-  - **Menyu tugmasi yonida** — variantlar kichik tugmalar bo'lib tugma yonida turadi;
-  - **Hajm tanlash (bir bosish)** — bir marta bosib hajm tanlanadi (faqat bitta variant olinadigan, ya'ni **Eng ko'p tanlov = 1**
+  - **Menyu tugmasi yonida** — tanlovlar kichik tugmalar bo'lib tugma yonida turadi;
+  - **Hajm tanlash (bir bosish)** — bir marta bosib hajm tanlanadi (faqat bittasi tanlanadigan, ya'ni **Eng ko'p tanlov = 1**
     guruhlarda).
-- Variantda **Standart (oldindan belgilanadi)** — kassada shu variant oldindan tanlangan turadi.
+- Tanlovda **Standart (oldindan belgilanadi)** — kassada shunisi oldindan tanlangan turadi.
 
-Bu faqat qulaylik: buyurtmaga **tanlangan variantlar baribir aniq yoziladi** (standart ham), shuning uchun chek, oshxona markasi va
+Bu faqat qulaylik: buyurtmaga **tanlanganlari baribir aniq yoziladi** (standart ham), shuning uchun chek, oshxona cheki va
 hisobotlar avvalgidek ishlaydi.
 
 ### Kassir: ishlash
@@ -171,7 +171,7 @@ Oyna orqali tanlanadigan guruhlar avvalgidek oyna ochadi.
 
 ## 6. Stiker va yorliq printeri
 
-**Stiker** — ichimlik stakaniga yopishtiriladigan kichik yorliq: buyurtma raqami, ichimlik nomi, hajmi, modifikatorlari va vaqt.
+**Stiker** — ichimlik stakaniga yopishtiriladigan kichik yorliq: buyurtma raqami, ichimlik nomi, hajmi, qo'shimchalari va vaqt.
 Kombo ichidagi ichimlikka ham stiker chiqadi (u yerda kombo nomi ham yoziladi). **Paket yorlig'i** — olib ketish paketiga:
 buyurtma raqami, mahsulotlar soni, mijoz ismi va olib ketish vaqti.
 
@@ -191,7 +191,7 @@ Birinchi ulashda sinov stikerini chop etib, o'lcham va markazlashtirishni ko'rin
 
 ### Stiker sozlamalari
 
-**Kassa sozlamalari** → **Stiker va yorliq** (modul yoqilgan bo'lsa):
+**Kassa sozlamalari** → **Stiker va yorliq** (imkoniyat yoqilgan bo'lsa):
 
 | Sozlama | Nima |
 |---|---|
@@ -208,7 +208,7 @@ Birinchi ulashda sinov stikerini chop etib, o'lcham va markazlashtirishni ko'rin
 banneri matnlari) hozir tayyorlanmoqda (stage B, M1). -->
 
 - Avval-to'lov (tez kassa) rejimida stikerlar **to'lovdan keyin**, boshqa rejimda **oshxonaga yuborilganda** chiqadi.
-- Stiker chiqmasa, **to'lov baribir o'tadi**: ish chop etish navbatiga tushadi, qayta uriniladi va kassada oddiy ogohlantirish
+- Stiker chiqmasa, **to'lov baribir o'tadi**: stiker kutib turadi, kassa uni qayta chiqarishga urinadi va kassada oddiy ogohlantirish
   chiqadi (**Qayta yuborish** — [kassa.md](kassa.md#19-printer-sozlamalari)). Yorliq printeri yo'q yoki sozlama o'chiq bo'lsa, stiker
   chiqmaydi va hech narsa so'ramaydi.
 - Buyurtmadan stikerni **qayta chop etish** mumkin.
@@ -267,7 +267,7 @@ oshxonaga o'zi chiqadi, shuning uchun taom issiq tayyor bo'ladi.
 |---|---|
 | **Eng kamida (daqiqa oldin)** | Mijoz hozirdan kamida shuncha keyingi vaqtni tanlaydi (standart 20) |
 | **Vaqt qadami (daqiqa)** | Vaqtlar shu qadam bilan taklif qilinadi (standart 15) |
-| **Necha kun oldin** | 0 — faqat bugun (biznes kun), 7 gacha |
+| **Necha kun oldin** | 0 — faqat bugun (savdo kuni), 7 gacha |
 | **Tayyorlash vaqti (daqiqa)** | Oshxona buyurtmani olib ketish vaqtidan shuncha oldin oladi; taomning o'z kutish vaqti kattaroq bo'lsa, o'sha olinadi (standart 15) |
 
 Vaqtlar filialning **ish vaqti** ichida taklif qilinadi; 24/7 filialda — kechayu kunduz.
@@ -278,17 +278,17 @@ Vaqtlar filialning **ish vaqti** ichida taklif qilinadi; 24/7 filialda — kecha
 2. **Olib ketish vaqti** ro'yxatidan vaqtni tanlang: **Hozir (tayyor bo'lishi bilan)** yoki "Bugun, 18:30", "Ertaga, 09:00".
    Ro'yxat filial oldindan buyurtma qabul qilsa ko'rinadi; ostida "Eng erta: 20 daqiqadan keyin" yozuvi turadi.
 3. Tanlangan vaqt pastdagi jami summada **Olib ketish vaqti: Bugun, 18:30** bo'lib turadi: buyurtma berishdan oldin tekshiring.
-4. **Buyurtmalarim** da buyurtma kartasida **Olib ketish vaqti: Bugun, 18:30** yirik yoziladi. Kartada do'kon va
-   filial nomi, ichida olib ketish manzili va do'kon telefoni bor.
+4. **Buyurtmalarim** da buyurtma kartasida **Olib ketish vaqti: Bugun, 18:30** yirik yoziladi. Kartada restoran va
+   filial nomi, ichida olib ketish manzili va restoran telefoni bor.
 
-Do'kon qabul qilsa, mijozga "Buyurtmangizni bugun 18:30 ga tayyorlaymiz" deb yoziladi.
+Restoran qabul qilsa, mijozga "Buyurtmangizni bugun 18:30 ga tayyorlaymiz" deb yoziladi.
 
-Vaqtni server yana tekshiradi: juda yaqin, juda uzoq yoki ish vaqtidan tashqari vaqt rad etiladi va sababi yoziladi. Vaqt kelguncha
-buyurtma oshxona ekranida va raqamlar taxtasida ko'rinmaydi.
+Rizqim vaqtni yana tekshiradi: juda yaqin, juda uzoq yoki ish vaqtidan tashqari vaqt rad etiladi va sababi yoziladi. Vaqt kelguncha
+buyurtma oshxona ekranida va tayyor raqamlar ekranida ko'rinmaydi.
 
-### Do'konda: qabul qilishdan oldin
+### Restoranda: qabul qilishdan oldin
 
-Panel doskasida, Mini App'ning xodim qismida, hamkor ilovasida (signal oynasida ham) va Telegram kartasida buyurtma qaysi vaqtga ekani va
+Paneldagi Buyurtmalar sahifasida, Mini App'ning xodim qismida, hamkor ilovasida (signal oynasida ham) va Telegram kartasida buyurtma qaysi vaqtga ekani va
 tayyorlashni qachon boshlash kerakligi yoziladi: "Bugun 18:30 ga · Tayyorlashni 18:15 da boshlang". Qabul qilingach, kutish vaqti
 ham, RIZQIM ko'radigan kechikish ham tayyorlash vaqtidan sanaladi: oldindan qabul qilish kechikish hisoblanmaydi.
 
@@ -299,21 +299,21 @@ tayyorlanmoqda (stage B, M1). -->
 
 Olib ketish buyurtmasini ochishda yoki keyinroq **vaqtni tanlash** mumkin (vaqtlar ro'yxati serverdan keladi, shuning uchun faqat
 internet bor paytda). Vaqtli buyurtma kassada vaqti bilan ro'yxatda turadi, talonda **Olib ketish: 13:30** yoziladi. Vaqtni oshxonaga
-chiqquncha o'zgartirish yoki olib tashlash mumkin (olib tashlansa — buyurtma darhol oshxonaga ketadi, markasi shu kassadan chiqadi); oshxonaga chiqqach — yo'q.
+chiqquncha o'zgartirish yoki olib tashlash mumkin (olib tashlansa — buyurtma darhol oshxonaga ketadi, oshxona cheki shu kassadan chiqadi); oshxonaga chiqqach — yo'q.
 Internetsiz vaqt tanlanmaydi: buyurtma "hozir" bo'ladi.
 
 Avval to'langan (yopilgan) vaqtli buyurtma ham o'z vaqtida oshxonaga chiqadi.
 
 ## 9. 24/7 ishlaydigan filial
 
-**24/7 ish** modulini ega **Format** sahifasida o'zi yoqadi (hech bir formatda o'zi yoqilmaydi). Shunda:
+**Kechayu kunduz ishlash** ni ega **Filial turi** sahifasida o'zi yoqadi (hech bir filial turida o'zi yoqilmaydi). Shunda:
 
-- **Biznes kun** filialning kun boshlanishidan (standart 05:00) keyingisigacha. 23:59, 00:00 va 04:59 dagi savdo **oldingi kunniki**,
-  05:00 dan yangi kun. Kun boshini **Kassa sozlamalari** → **Kassa sozlamalari** dagi **Biznes kun boshlanishi** da o'zgartirasiz.
-- **Smena va Z** smena ochilgan biznes kunga tegishli: 20:00 da ochilib ertalab 08:00 da yopilgan smena — kechagi kunniki.
-- **Buyurtma raqami har biznes kun boshida 1 dan** boshlanadi — smena o'rtasida ham. Bir kunda raqam takrorlanmaydi. Kassa
+- **Savdo kuni** filialning kun boshlanishidan (standart 05:00) keyingisigacha. 23:59, 00:00 va 04:59 dagi savdo **oldingi kunniki**,
+  05:00 dan yangi kun. Kun boshini **Kassa sozlamalari** → **Kassa sozlamalari** dagi **Savdo kuni boshlanishi** da o'zgartirasiz.
+- **Smena va Z** smena ochilgan savdo kuniga tegishli: 20:00 da ochilib ertalab 08:00 da yopilgan smena — kechagi kunniki.
+- **Buyurtma raqami har savdo kuni boshida 1 dan** boshlanadi — smena o'rtasida ham. Bir kunda raqam takrorlanmaydi. Kassa
   yangi kun boshlanganda raqam bloklarini o'zi yangilaydi.
-- Hisobot biznes kun bo'yicha: **Kassa sozlamalari** → **24/7** yorlig'ida kunlar, buyurtmalar, tushum, qadoq, yarim tundan keyingi
+- Hisobot savdo kuni bo'yicha: **Kassa sozlamalari** → **24/7** yorlig'ida kunlar, buyurtmalar, tushum, qadoq, yarim tundan keyingi
   buyurtmalar va Z raqamlari.
 - Oldindan buyurtmada vaqtlar kechayu kunduz taklif qilinadi.
 
@@ -330,7 +330,7 @@ Kombo tarkibi **har biri o'z sexiga** boradi: lavash grillga, fri fritga, ichiml
 
 ### Vaqt maqsadi
 
-Modul yoqilgan bo'lsa, sexda **Vaqt maqsadi** maydoni bor (soniyada: 300 — 5 daqiqa; bo'sh — maqsad yo'q). **Sexlar** yorlig'i tagidagi **Taomning o'z vaqti**
+Imkoniyat yoqilgan bo'lsa, sexda **Vaqt maqsadi** maydoni bor (soniyada: 300 — 5 daqiqa; bo'sh — maqsad yo'q). **Sexlar** yorlig'i tagidagi **Taomning o'z vaqti**
 bo'limida alohida taomga o'z maqsadini berasiz (u sexnikidan ustun: katta burger grillda uzoqroq pishadi).
 
 Oshxona ekranida maqsadli qatorda taymer: maqsadning taxminan **80 foizi** o'tganda **sariq**, maqsad o'tganda **qizil** va
@@ -344,7 +344,7 @@ va yig'ish ekrani.
 
 **Yig'ish ekrani.** Yig'ish sexi bor filialda **har bir buyurtma** (bitta sexli ham) oxirgi sex tayyor bo'lgach **yig'ish
 ekranida** kutadi. Yig'uvchi sumkaga hammasini solgach **Yig'ildi** ni bosadi — shundan keyingina raqam tayyor bo'ladi (raqamlar
-taxtasida va mijoz ekranida chiqadi, onlayn mijozga xabar boradi). Ekran buyurtmaning qaysi sexlari tayyorligini ko'rsatadi.
+ekranida va mijoz ekranida chiqadi, onlayn mijozga xabar boradi). Ekran buyurtmaning qaysi sexlari tayyorligini ko'rsatadi.
 
 Egasi buni filial bo'yicha o'zgartiradi: **Kassa sozlamalari** → **Sexlar** → **Yig'ish ekrani** → **Yig'ishdan o'tadigan
 buyurtmalar**: **Har bir buyurtma (bitta sexli ham)** (standart) yoki **Faqat 2 va undan ko'p sexli buyurtma** — unda bitta sexda
@@ -357,14 +357,14 @@ yoki yangi qator tayyor bo'lsa, yig'ish bekor bo'ladi.
 
 ## 11. Tayyorlash vaqti hisoboti
 
-**Tayyorlash vaqti** bo'limi (hisobot huquqi bor xodimga ko'rinadi): oshxona qanchada tayyorlayapti.
+**Tayyorlash vaqti** bo'limi (hisobot ruxsati bor xodimga ko'rinadi): oshxona qanchada tayyorlayapti.
 
 1. Yuqorida **filialni** va **davrni** tanlang (**Birinchi kun** — **Oxirgi kun**, ko'pi bilan 31 kun). Kerak bo'lsa **Sex** ni tanlang.
 2. Sahifada: **Taomlar** (qatorlar), **Buyurtmalar** (birinchi taom kelgandan buyurtma tayyor bo'lguncha) va **Yig'ish**
-   (oxirgi sex tayyor bo'lgandan yig'ilguncha) uchun **Mediana** va **90%**; **Maqsaddan oshgan** — nechtasi va ulushi.
+   (oxirgi sex tayyor bo'lgandan yig'ilguncha) uchun **Odatdagi vaqt** va **90%**; **Maqsaddan oshgan** — nechtasi va ulushi.
 3. **Sexlar bo'yicha**, **Taomlar bo'yicha** va **Soatlar bo'yicha** jadvallari: tushlik soatida qaysi sex ortda qolayotganini ko'rasiz.
 
-**Mediana** — yarmi shundan tez tayyor bo'lgan vaqt. **90%** — o'ntadan to'qqiztasi shundan tez ("90% buyurtma 9 daqiqada").
+**Odatdagi vaqt** — buyurtmalarning yarmi shundan tez tayyor bo'lgan vaqt. **90%** — o'ntadan to'qqiztasi shundan tez ("90% buyurtma 9 daqiqada").
 Vaqtlar haqiqiy belgilardan olinadi: oshxonaga kelgan vaqt (Telegram'da qabul qilingan vaqt), "tayyor" bosilgan vaqt, "yig'ildi"
 bosilgan vaqt. Kunlar Toshkent vaqti bilan, filialning kun boshlanishidan hisoblanadi.
 
@@ -372,20 +372,20 @@ bosilgan vaqt. Kunlar Toshkent vaqti bilan, filialning kun boshlanishidan hisobl
 
 | Muammo | Nima qilish kerak |
 |---|---|
-| Panelda **Kombo** bo'limi yo'q | Filialda **Kombo** moduli yoqilmagan (**Format**) yoki sizda menyu huquqi yo'q |
-| Kombo mijozga ko'rinmayapti | Majburiy slotda sotiladigan tanlov qolmagan (stop-listda sababi yozilgan) yoki kombo mahsuloti o'chirilgan |
-| Kombo saqlanmayapti | Har slotga nom va kamida bitta taom bering; **Eng kami** **Eng ko'pi** dan oshmasin; slotda standart tanlov bittadan ko'p bo'lmasin |
+| Panelda **Kombo** bo'limi yo'q | Filialda **Kombo** imkoniyati yoqilmagan (**Filial turi**) yoki sizda menyu ruxsati yo'q |
+| Kombo mijozga ko'rinmayapti | Majburiy qismda sotiladigan tanlov qolmagan (stop-listda sababi yozilgan) yoki kombo mahsuloti o'chirilgan |
+| Kombo saqlanmayapti | Har qismga nom va kamida bitta taom bering; **Eng kami** **Eng ko'pi** dan oshmasin; qismda standart tanlov bittadan ko'p bo'lmasin |
 | Savat "tanlov eskirgan" deb rad etdi | Tanlangan taom shu orada tugagan. Savatni yangilab, boshqa tanlov bering |
-| Hajm tanlash faqat bitta variantli guruhda chiqadi | **Eng ko'p tanlov** ni 1 qiling |
-| Stiker chiqmayapti | Filialda **Yorliq** vazifali printer bormi, **Stiker va yorliq** moduli yoqilganmi, stiker chiqadigan kategoriya belgilanganmi tekshiring; kassada **Printerlar** da **Holatini tekshirish** |
+| Hajm tanlash chiqmayapti (u faqat bittasi tanlanadigan guruhda ishlaydi) | **Eng ko'p tanlov** ni 1 qiling |
+| Stiker chiqmayapti | Filialda **Yorliq** vazifali printer bormi, **Stiker va yorliq** imkoniyati yoqilganmi, stiker chiqadigan kategoriya belgilanganmi tekshiring; kassada **Printerlar** da **Holatini tekshirish** |
 | Stiker kesilib yoki siljib chiqyapti | **Rulon o'lchami** printerdagi rulonga mos emas: 40 × 30 yoki 58 × 40 ni almashtiring |
 | Stiker chiqmadi, lekin to'lov o'tdi | Shunday bo'lishi kerak: chop etish to'lovni to'xtatmaydi. Printerni tuzatib **Qayta yuborish** ni bosing |
-| Qadoq qo'shilmayapti | **Qadoq** moduli va qoida filialda yoqilganmi; buyurtma turi qoidada belgilanganmi; zal buyurtmasiga qadoq qo'shilmaydi |
+| Qadoq qo'shilmayapti | **Qadoq** imkoniyati va qoida filialda yoqilganmi; buyurtma turi qoidada belgilanganmi; zal buyurtmasiga qadoq qo'shilmaydi |
 | Qadoqni olib tashlab bo'lmayapti | Internetsiz olib tashlanmaydi; yoki schyot to'lanayotgan buyurtma |
-| **Olib ketish vaqti** ro'yxati Mini App'da yo'q | Filialda **Olib ketish vaqti** moduli o'chiq yoki bugun taklif qilinadigan vaqt qolmagan (ish vaqti tugagan) |
+| **Olib ketish vaqti** ro'yxati Mini App'da yo'q | Filialda **Olib ketish vaqti** imkoniyati o'chiq yoki bugun taklif qilinadigan vaqt qolmagan (ish vaqti tugagan) |
 | "Vaqt juda yaqin" yoki "ish vaqtidan tashqari" | **Eng kamida** daqiqa va filial ish vaqtiga qarang; mijozga boshqa vaqt tanlashni ayting |
 | Vaqtli buyurtma oshxonada ko'rinmayapti | Hali vaqti kelmagan: u olib ketish vaqtidan tayyorlash vaqti oldin chiqadi |
-| Taymer ko'rinmayapti | Sexda yoki taomda **Vaqt maqsadi** yozilmagan, yoki modul o'chiq |
-| Yig'ish ekrani yo'q | **Yig'ish** sexi qo'shilmagan yoki **Yig'ish ekrani va sex vaqtlari** moduli o'chiq |
+| Taymer ko'rinmayapti | Sexda yoki taomda **Vaqt maqsadi** yozilmagan, yoki imkoniyat o'chiq |
+| Yig'ish ekrani yo'q | **Yig'ish** sexi qo'shilmagan yoki **Yig'ish ekrani va sex vaqtlari** imkoniyati o'chiq |
 | Raqam tayyor bo'lmayapti, buyurtma yig'ishda turibdi | Yig'uvchi **Yig'ildi** ni bosmagan. Shoshilinch bo'lsa kassir **Tayyor** ni bosadi |
-| Raqam bir kunda ikki marta chiqdi | 24/7 filialda kun boshi (05:00) o'zgargan bo'lishi mumkin; **Biznes kun boshlanishi** ni tekshiring |
+| Raqam bir kunda ikki marta chiqdi | 24/7 filialda kun boshi (05:00) o'zgargan bo'lishi mumkin; **Savdo kuni boshlanishi** ni tekshiring |

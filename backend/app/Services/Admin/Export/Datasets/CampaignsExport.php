@@ -67,7 +67,7 @@ final class CampaignsExport extends ExportDataset
     public function headers(): array
     {
         return [
-            'ID', 'Kod', 'Nomi', 'Kanal', 'Restoran', 'Holat', "Xarajat (so'm)", 'Tashriflar (Mini App)', 'Tashriflar (sayt)', "Ro'yxatdan o'tganlar",
+            'ID', 'Kod', 'Nomi', 'Reklama joyi', 'Restoran', 'Holat', "Xarajat (so'm)", 'Tashriflar (Mini App)', 'Tashriflar (sayt)', "Ro'yxatdan o'tganlar",
             'Telefon tasdiqlaganlar', 'Birinchi buyurtmalar', 'Buyurtmalar', "GMV, 30 kun (so'm)", "GMV, hammasi (so'm)", "Komissiya, 30 kun (so'm)",
             "Komissiya, hammasi (so'm)", "Bir mijoz narxi (so'm)",
         ];

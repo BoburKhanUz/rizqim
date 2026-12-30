@@ -6,7 +6,7 @@ import { expect, openSignedIn, test } from './fixtures'
 test('a branch without the module has no QR tab', async ({ page, signIn, reverb }) => {
   void reverb
   await openSignedIn(page, signIn, '/pos-setup')
-  await expect(page.getByRole('tab', { name: 'Format', selected: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Filial turi', selected: true })).toBeVisible()
   await expect(page.getByRole('tab', { name: "QR to'lov" })).toHaveCount(0)
 })
 

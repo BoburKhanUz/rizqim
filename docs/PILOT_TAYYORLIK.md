@@ -46,7 +46,7 @@ serverida. Bu ro'yxat esa ishchi server, haqiqiy planshet va haqiqiy printerni t
 
 **Boshlashdan oldin:**
 
-- **Sinov do'koni** kerak: haqiqiy mijoz ko'rmaydigan do'kon (yo'q bo'lsa, bizdan so'rang, ochib beramiz). Haqiqiy
+- **Sinov restorani** kerak: haqiqiy mijoz ko'rmaydigan do'kon (yo'q bo'lsa, bizdan so'rang, ochib beramiz). Haqiqiy
   do'konda sinamang: sinov sotuvlari hisobotga tushadi.
 - Fiskal **sinov rejimida** bo'lsin ([ega-pos-sozlash.md](guides/ega-pos-sozlash.md#3-fiskal-sozlamalar)): cheklar soliqqa ketmaydi.
 - Menyuda 5–6 ta taom narxi bilan, kamida bitta menejer va bitta kassir PIN bilan, kassa plansheti ulangan bo'lsin
@@ -111,7 +111,7 @@ Qo'llanmalar: [tez-kassa.md](guides/tez-kassa.md), [fast-food.md](guides/fast-fo
 | 3 | Bitta taomni bosing → **To'lash** → **Naqd** → **To'lash**. | Chek va talon chiqadi, talonda yirik **raqam** (masalan, 1). Oshxona ekranida chipta "To'langan" belgisi bilan. |
 | 4 | **×3** ni bosib, keyin taomni bosing; hajmi bor ichimlik qo'shing (hajmni tanlang) → **To'lash** → **Karta**. | Savatda 3 dona bir qatorda. Ichimlik narxi hajmga qarab. Ikkinchi raqam (2). |
 | 5 | Kombo bo'lsa: kombo tugmasi → slotlarda tanlang → **Qo'shish** → **To'lash** → **QR**. | Chekda kombo bitta qator, tagida tarkibi narxsiz. |
-| 6 | Oshxona ekranida birinchi buyurtmani tayyor qiling. | Kassa ovoz beradi: "1 raqam tayyor!". Raqamlar taxtasida raqam **Tayyor** ustunida. |
+| 6 | Oshxona ekranida birinchi buyurtmani tayyor qiling. | Kassa ovoz beradi: "1 raqam tayyor!". Tayyor raqamlar ekranida raqam **Tayyor** ustunida. |
 | 7 | Kassada raqam yonidagi **Berildi**. | Raqam ro'yxatdan va taxtadan chiqadi. |
 | 8 | Ekrani yo'q sexdagi taom (masalan, vitrinadagi shirinlik yoki choy) bor buyurtmada raqam o'zi tayyor bo'lmaydi: kassada **Tayyor** ni bosing. | Raqam **Tayyor** ga o'tadi. Bu xato emas: ekran yo'q sexda taomni hech kim "tayyor" demaydi. |
 | 9 | Xato urilgan, hali to'lanmagan buyurtma: ⋮ → **Buyurtmani bekor qilish** → menejer PIN'i. | Buyurtma yo'qoladi, raqami taxtadan chiqadi. |
@@ -142,7 +142,7 @@ tamaddixonada ham xuddi shu tartib: qozon o'rnida tandir partiyasi.
 | 11 | Bitta to'lovdan **Pulni qaytarish** (menejer PIN'i). | Qaytarish cheki. |
 | 12 | **X hisobot**. | To'lovlar yozganlaringizga teng. **Hisobdan chiqarilgan taomlar** blokida 8 porsiya. |
 | 13 | **Smenani yopish (Z)** (naqd va bank terminali jami). | **Farq yo'q**. |
-| 14 | Panelda **Hosil hisoboti**. | Tayyorlangan 20 = sotilgan 12 + hisobdan chiqarilgan 8. Farq 0. |
+| 14 | Panelda **Qozondan qancha chiqdi**. | Tayyorlangan 20 = sotilgan 12 + hisobdan chiqarilgan 8. Farq 0. |
 
 ### 4.5. Ombor va tannarx (bir kun)
 
@@ -157,7 +157,7 @@ Buni 4.1 yoki 4.2 dagi kun bilan birga qiling: 1–4-qadamlar smenadan oldin, qo
 | 4 | **Qoldiq** → **Chegaralarni kiritish**: guruch 19,5 kg. Oshpazga **Rollar va huquqlar** da ombor **sanash** ruxsatini bering. | Hozircha **Kam qoldi** belgisi yo'q. |
 | 5 | Kunni o'tkazing (4.1 yoki 4.2): 6 porsiya osh va retseptsiz taomdan 2–3 ta soting, to'lang. | Cheklar chiqadi. Kassada hech narsa o'zgarmagan: ombor kassani to'xtatmaydi. |
 | 6 | 5–10 daqiqa kuting, **Ombor** → **Qoldiq**. | Guruch 19,1 kg (20 − 6 × 0,15), go'sht 9,4 kg, sabzi 9,1 kg. Guruchda **Kam qoldi**. |
-| 7 | **Ombor** → **Chiqit** → **Hisobdan chiqarish** → **Buzildi** → sabzi 0,5 kg. | Sabzi 8,6 kg. Chiqit hisobotida 2 500 so'm. |
+| 7 | **Ombor** → **Hisobdan chiqarildi** → **Hisobdan chiqarish** → **Buzildi** → sabzi 0,5 kg. | Sabzi 8,6 kg. Chiqit hisobotida 2 500 so'm. |
 | 8 | Oshpaz o'z telefonida: **Ombor** → **Sanoq** → **Yangi sanoq** → **Hamma masalliqlarni qo'shish** → go'shtga 9,2, qolganiga qoldiqdagi raqamni yozadi → **Yuborish**. | Oshpazga daftardagi qoldiq **ko'rsatilmaydi**. |
 | 9 | Menejer (yoki ega) sanoqni ochadi. | **Sanaldi**, **Daftarda**, **Farq** ustunlari: go'sht −0,2 kg, qolganlari 0. |
 | 10 | **Tasdiqlash**. Keyin farq hisobotini oching. | Go'sht qoldig'i 9,2 kg. Farq hisobotida go'sht: daftarda 9,4, sanaldi 9,2, farq −0,2 kg. (Birinchi sanoqda hisobot faqat shu uch raqamni ko'rsatadi; kirim, sarf, chiqit va kamomad so'mda — ikkinchi sanoqdan boshlab.) |
@@ -170,7 +170,7 @@ Tekshirish qoidasi har masalliq uchun bitta: **qoldiq = kirim − retsept bo'yic
 Ikki narsani bilib qo'ying:
 
 - Sotuv ombordan **darhol ayrilmaydi**, 5 daqiqagacha kechikadi. Yuborilgan, keyin to'lovdan oldin o'chirilgan (pishgan)
-  taom masallig'i **Chiqit** ga yana ham kechroq, o'chirilgandan kamida 2 daqiqa o'tgach tushadi.
+  taom masallig'i **Hisobdan chiqarildi** ga yana ham kechroq, o'chirilgandan kamida 2 daqiqa o'tgach tushadi.
 - Sanoqni tasdiqlaganda tizim avval shu kechikkan sotuv va chiqitlarni o'zi yozadi, shuning uchun hech narsa ikki marta
   ayrilmaydi. Baribir sanoqni oshxona yopilgach boshlash qulay: sanayotganda javondagi narsa o'zgarmaydi.
 

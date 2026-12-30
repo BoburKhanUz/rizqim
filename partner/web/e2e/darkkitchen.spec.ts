@@ -19,11 +19,11 @@ test('brands: add one, its channels, a dish under it', async ({ page, api, signI
   await expect(page.getByText('Brend saqlandi.')).toBeVisible()
   expect(api.callsTo('POST', '/v1/owner/brands')[0].body).toMatchObject({ name: 'Pizza Pro', short_code: 'PP' })
 
-  await page.getByRole('listitem').filter({ hasText: 'Pizza Pro' }).getByRole('button', { name: 'Kanallar va narx' }).click()
+  await page.getByRole('listitem').filter({ hasText: 'Pizza Pro' }).getByRole('button', { name: 'Qayerda va qanchadan sotiladi' }).click()
   dialog = page.getByRole('dialog')
   await dialog.getByRole('switch', { name: 'Telegramda sotiladi' }).click()
   await dialog.getByRole('button', { name: 'Saqlash' }).click()
-  await expect(page.getByText('Kanallar saqlandi.')).toBeVisible()
+  await expect(page.getByText('Saqlandi.')).toBeVisible()
   await expect(page.getByText(/Sotilmaydi: Telegram/)).toBeVisible()
 
   await page.getByRole('checkbox', { name: 'Osh ni tanlash' }).check()
@@ -36,8 +36,8 @@ test('brands: add one, its channels, a dish under it', async ({ page, api, signI
 test('"Tovuq tugadi": stop the ingredient on the branch and reopen it', async ({ page, api, signIn, reverb }) => {
   void reverb
   await openSignedIn(page, signIn, '/stoplist/ingredients')
-  await expect(page.getByRole('heading', { name: 'Ingredientlar', level: 1 })).toBeVisible()
-  const table = page.getByRole('table', { name: 'Ingredientlar' })
+  await expect(page.getByRole('heading', { name: 'Masalliqlar', level: 1 })).toBeVisible()
+  const table = page.getByRole('table', { name: 'Masalliqlar' })
   await expect(table).toContainText('Tovuq')
 
   await table.getByRole('button', { name: 'Tovuq tugadi' }).click()
@@ -57,8 +57,8 @@ test('"Tovuq tugadi": stop the ingredient on the branch and reopen it', async ({
 test('the channel net revenue report, the commissions and the Excel file', async ({ page, api, signIn, reverb }) => {
   void reverb
   await openSignedIn(page, signIn, '/reports/channels')
-  await expect(page.getByRole('heading', { name: "Kanal bo'yicha sof tushum", level: 1 })).toBeVisible()
-  const table = page.getByRole('table', { name: 'Kanal va brend' })
+  await expect(page.getByRole('heading', { name: "Sof tushum: buyurtma qayerdan kelgani bo'yicha", level: 1 })).toBeVisible()
+  const table = page.getByRole('table', { name: 'Qayerdan va qaysi brend' })
   await expect(table).toContainText('Agregator · 25%')
   await expect(table).toContainText('Lavash Lab')
   await expect(table.getByRole('row').last()).toContainText('Jami')

@@ -67,7 +67,7 @@ void main() {
     expect(bill('paid', paid: 200000).awaitingReceipt, isFalse);
     expect(bill('void', paid: 50000).isTaken, isFalse);
     expect(billStatus(bill('printed', paid: 50000)).$1, "Qisman to'langan");
-    expect(billStatus(bill('open', paid: 200000)).$1, 'Fiskal kutmoqda');
+    expect(billStatus(bill('open', paid: 200000)).$1, 'Fiskal chek kutilmoqda');
     expect(billStatus(bill('printed')).$1, 'Chiqarilgan');
   });
 
@@ -231,7 +231,7 @@ void main() {
       await tester.pumpAndSettle();
       await tapKey(tester, 'payment-submit');
       expect(
-        find.text('Terminal chekidagi tranzaksiya raqamini kiriting.'),
+        find.text('Bank terminali chekidagi tranzaksiya raqamini kiriting.'),
         findsOneWidget,
       );
       await enter(tester, 'tender-txn', 'RRN123');
@@ -289,7 +289,7 @@ void main() {
   );
 
   testWidgets(
-    'fiscal pending: money kept, "Fiskal kutmoqda", retry issues and prints the receipt',
+    'fiscal pending: money kept, "Fiskal chek kutilmoqda", retry issues and prints the receipt',
     (WidgetTester tester) async {
       final P22 p = P22();
       p.state.openShift();
@@ -303,7 +303,7 @@ void main() {
       await tapText(tester, "To'lash: ", contains: true);
       await tapKey(tester, 'payment-submit');
 
-      expect(find.text('Fiskal kutmoqda'), findsOneWidget);
+      expect(find.text('Fiskal chek kutilmoqda'), findsOneWidget);
       expect(p.state.orders[uuid]!['status'], isNot('delivered'));
       // Pul olindi: kassa qutisi ochildi, chek hali chiqmadi
       expect(p.drawerKicks, 1);
@@ -314,7 +314,7 @@ void main() {
 
       await tapButton(tester, 'Qayta urinish');
       expect(find.textContaining('Chek hali kutilmoqda'), findsOneWidget);
-      expect(find.text('Fiskal kutmoqda'), findsOneWidget);
+      expect(find.text('Fiskal chek kutilmoqda'), findsOneWidget);
 
       await tapButton(tester, 'Qayta urinish');
       expect(p.receipts.last, contains('SOTUV CHEKI'));
@@ -348,7 +348,7 @@ void main() {
         (1, '4'),
       ]);
       await openBilling(tester, arrival.orderUuid);
-      expect(find.text('Bron avansi (mavjud)'), findsOneWidget);
+      expect(find.text('Bron zakladi (mavjud)'), findsOneWidget);
       await tapButton(tester, 'Schyot tuzish');
       final Map<String, Object?> bill =
           p.backend.bills[arrival.orderUuid]!.single;
@@ -356,9 +356,9 @@ void main() {
       await tapText(tester, "To'lash: ", contains: true);
 
       // Avans birinchi taklif qilinadi
-      expect(find.text('Bron avansi: mavjud'), findsOneWidget);
+      expect(find.text('Bron zakladi: mavjud'), findsOneWidget);
       await tapKey(tester, 'payment-add');
-      expect(find.text('Avans hisobidan'), findsOneWidget);
+      expect(find.text('Zaklad hisobidan'), findsOneWidget);
 
       // Qolgani nasiyaga
       await tester.tap(find.widgetWithText(ChoiceChip, 'Nasiya'));
@@ -381,7 +381,7 @@ void main() {
       );
       expect(p.backend.bookings[booking]!['deposit_available'], '0.00');
       final String receipt = p.receipts.last;
-      expect(receipt, contains('Avans hisobidan:'));
+      expect(receipt, contains('Zaklad hisobidan:'));
       expect(receipt, contains('Nasiyaga:'));
       expect(p.drawerKicks, 0);
     },

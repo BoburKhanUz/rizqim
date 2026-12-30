@@ -4,26 +4,52 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'preparing.dart';
-import 'ready.dart';
+import 'account4.dart';
+import 'rows22.dart';
+import 'day_totals.dart';
 
 part 'data438.g.dart';
 
 @JsonSerializable()
 class Data438 {
   const Data438({
-    required this.businessDate,
-    required this.preparing,
-    required this.ready,
+    required this.account,
+    required this.month,
+    required this.from,
+    required this.to,
+    required this.days,
+    required this.rows,
+    required this.dayTotals,
+    required this.total,
+    required this.meals,
+    required this.repaidTotal,
+    required this.monthlyLimit,
+    required this.balance,
+    required this.branchId,
+    required this.masked,
   });
 
   factory Data438.fromJson(Map<String, Object?> json) =>
       _$Data438FromJson(json);
 
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  final List<Preparing> preparing;
-  final List<Ready> ready;
+  final Account4 account;
+  final String month;
+  final String from;
+  final String to;
+  final List<String> days;
+  final List<Rows22> rows;
+  @JsonKey(name: 'day_totals')
+  final List<DayTotals> dayTotals;
+  final String total;
+  final int meals;
+  @JsonKey(name: 'repaid_total')
+  final String repaidTotal;
+  @JsonKey(name: 'monthly_limit')
+  final String? monthlyLimit;
+  final String balance;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final bool masked;
 
   Map<String, Object?> toJson() => _$Data438ToJson(this);
 }

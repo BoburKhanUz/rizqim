@@ -81,7 +81,7 @@ class AdminSystemFeatureFlagController extends AdminController
         }
         $store = Store::query()->find($storeId);
         if ($store === null) {
-            return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
+            return $this->refuse('Restoran topilmadi.', 'not_found', 404);
         }
 
         $active = (bool) $data['active'];
@@ -115,7 +115,7 @@ class AdminSystemFeatureFlagController extends AdminController
         $data = $request->validate(['reason' => AdminRules::reason(), 'force' => 'nullable|boolean'], UzValidation::messages());
         $store = Store::query()->find($storeId);
         if ($store === null) {
-            return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
+            return $this->refuse('Restoran topilmadi.', 'not_found', 404);
         }
 
         try {
@@ -128,7 +128,7 @@ class AdminSystemFeatureFlagController extends AdminController
             $audit->skip();
         }
 
-        return $this->success($this->flags->storeRows([$store])[0], 'Ovqatxona funksiyalari standartga qaytarildi.');
+        return $this->success($this->flags->storeRows([$store])[0], 'Restoran funksiyalari standartga qaytarildi.');
     }
 
     /**

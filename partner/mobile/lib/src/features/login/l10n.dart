@@ -9,7 +9,7 @@ const L10nTable loginL10n = <String, L10nText>{
     en: 'Your phone number',
   ),
   'login.phone.text': L10nText(
-    uz: "Do'kon sizni xodim qilib qo'shgan raqamni yozing. Raqam ro'yxatda bo'lsa, SMS kod keladi.",
+    uz: "Restoran sizni xodim qilib qo'shgan raqamni yozing. Raqam ro'yxatda bo'lsa, SMS kod keladi.",
     ru: 'Введите номер, на который заведение добавило вас как сотрудника. Если он есть в списке, придёт SMS с кодом.',
     en: 'Enter the number the store added you with. If it is on the staff list, an SMS code will arrive.',
   ),
@@ -61,12 +61,12 @@ const L10nTable loginL10n = <String, L10nText>{
     en: 'The code is wrong or too old. Type it again or get a new one.',
   ),
   'login.notStaff': L10nText(
-    uz: "{phone} raqami hech bir do'konning xodimlar ro'yxatida yo'q. Do'kon egasidan shu raqamni xodimlar ro'yxatiga qo'shishni so'rang, keyin qayta kiring.",
+    uz: "{phone} raqami hech bir restoranning xodimlar ro'yxatida yo'q. Restoran egasidan shu raqamni xodimlar ro'yxatiga qo'shishni so'rang, keyin qayta kiring.",
     ru: 'Номера {phone} нет в списке сотрудников ни одного заведения. Попросите владельца добавить его в список сотрудников и войдите снова.',
     en: '{phone} is not on the staff list of any store. Ask the store owner to add this number to the staff list, then sign in again.',
   ),
   'login.platformAccount': L10nText(
-    uz: "Bu raqam Rizqim platformasining hisobiga tegishli. Hamkor ilovasiga do'kon egasi yoki menejeri raqami bilan kiriladi.",
+    uz: "Bu raqam Rizqim platformasining hisobiga tegishli. Hamkor ilovasiga restoran egasi yoki menejeri raqami bilan kiriladi.",
     ru: 'Этот номер принадлежит учётной записи платформы Rizqim. В приложение партнёра входят с номером владельца или менеджера заведения.',
     en: 'This number belongs to a Rizqim platform account. The partner app is for the number of a store owner or manager.',
   ),
@@ -76,12 +76,12 @@ const L10nTable loginL10n = <String, L10nText>{
     en: 'The choice took too long. Get a new code and sign in again.',
   ),
   'login.account.title': L10nText(
-    uz: "Qaysi do'konda ishlaysiz?",
+    uz: "Qaysi restoranda ishlaysiz?",
     ru: 'В каком заведении вы работаете?',
     en: 'Which store do you work in?',
   ),
   'login.account.text': L10nText(
-    uz: "Raqamingiz bir nechta do'kon ro'yxatida bor. Buyurtmalarini shu telefonda boshqaradigan do'konni tanlang.",
+    uz: "Raqamingiz bir nechta restoran ro'yxatida bor. Buyurtmalarini shu telefonda boshqaradigan restoranni tanlang.",
     ru: 'Ваш номер есть в списках нескольких заведений. Выберите то, заказами которого будете управлять на этом телефоне.',
     en: 'Your number is on the lists of several stores. Choose the one whose orders you will handle on this phone.',
   ),
@@ -103,12 +103,12 @@ const L10nTable loginL10n = <String, L10nText>{
     en: 'Use another number',
   ),
   'login.appOff.title': L10nText(
-    uz: "Hamkor ilovasi bu do'konda yoqilmagan",
+    uz: "Hamkor ilovasi bu restoranda yoqilmagan",
     ru: 'Приложение партнёра не включено в этом заведении',
     en: 'The partner app is off in this store',
   ),
   'login.appOff.text': L10nText(
-    uz: 'Buyurtmalarni hozircha panel yoki Telegram orqali boshqaring. Ilovani yoqish uchun Rizqim yordamiga yozing, keyin "Qayta tekshirish"ni bosing.',
+    uz: 'Buyurtmalarni hozircha panel yoki Telegram orqali boshqaring. Ilovani yoqish uchun RIZQIM yordamiga yozing, keyin "Qayta tekshirish"ni bosing.',
     ru: 'Пока управляйте заказами в панели или в Telegram. Чтобы включить приложение, напишите в поддержку Rizqim, затем нажмите «Проверить снова».',
     en: 'For now handle the orders in the panel or in Telegram. To turn the app on, write to Rizqim support, then press "Check again".',
   ),
@@ -163,7 +163,7 @@ const L10nTable loginL10n = <String, L10nText>{
     en: 'This version cannot sign in any more. Update the app and sign in again.',
   ),
   'login.account.both': L10nText(
-    uz: "Boshqa do'koningizning signali ham shu telefonda chaladi. Uning buyurtmasini qabul qilish uchun hisobni almashtirasiz: chiqib, SMS kod bilan qayta kirasiz.",
+    uz: "Boshqa restoraningizning signali ham shu telefonda chaladi. Uning buyurtmasini qabul qilish uchun hisobni almashtirasiz: chiqib, SMS kod bilan qayta kirasiz.",
     ru: 'Сигнал другого вашего заведения тоже звучит на этом телефоне. Чтобы принять его заказ, смените учётную запись: выйдите и снова войдите по коду из SMS.',
     en: 'The alarm of your other store rings on this phone too. To accept its order, switch the account: sign out and sign in again with an SMS code.',
   ),
@@ -173,7 +173,7 @@ const L10nTable loginL10n = <String, L10nText>{
     en: 'This app is for owners and managers',
   ),
   'login.role.text': L10nText(
-    uz: "Hisobingizda ega yoki menejer huquqi yo'q, shuning uchun buyurtmalar bu yerda ochilmaydi va signal chalmaydi. Kassada Rizqim kassa ilovasida ishlang. Huquq kerak bo'lsa, do'kon egasiga ayting.",
+    uz: "Hisobingizda ega yoki menejer ruxsati yo'q, shuning uchun buyurtmalar bu yerda ochilmaydi va signal chalmaydi. Kassada Rizqim kassa ilovasida ishlang. Ruxsat kerak bo'lsa, restoran egasiga ayting.",
     ru: 'У вашей учётной записи нет прав владельца или менеджера, поэтому заказы здесь не открываются и сигнал не звучит. На кассе работайте в приложении Rizqim для кассы. Если права нужны, скажите владельцу заведения.',
     en: 'Your account is not an owner or a manager, so orders do not open here and no alarm rings. At the till use the Rizqim till app. If you need the right, ask the store owner.',
   ),

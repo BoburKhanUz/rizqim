@@ -305,7 +305,7 @@ void main() {
                       'op_id': null,
                       'seq': null,
                       'reason': 'invalid_payload',
-                      'message': 'Navbatdagi yozuv buzilgan.',
+                      'message': 'Yozuv buzilgan.',
                     },
               ],
             },
@@ -328,7 +328,7 @@ void main() {
           expect(shown.opId, a.opId);
           expect(shown.status, SyncOpStatus.rejected);
           expect(shown.reason, 'invalid_payload');
-          expect(shown.message, 'Navbatdagi yozuv buzilgan.');
+          expect(shown.message, 'Yozuv buzilgan.');
           // The server holds nothing of it: the chain's head is the last operation it did answer
           expect((await add(store, 'o3')).seal!.prev, b.seal!.mac);
 

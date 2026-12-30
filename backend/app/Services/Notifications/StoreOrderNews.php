@@ -75,7 +75,7 @@ class StoreOrderNews
         $method = ucfirst((string) $order->payment_method);
         $this->toTheStore(
             $order,
-            TelegramText::markdown("💳 *#{code} to'landi*\n\n{sum} UZS {method} orqali keldi. Mijozdan pul olmang.", ['code' => $order->short_code, 'sum' => $sum, 'method' => $method]),
+            TelegramText::markdown("💳 *#{code} to'landi*\n\n{sum} so'm {method} orqali keldi. Mijozdan pul olmang.", ['code' => $order->short_code, 'sum' => $sum, 'method' => $method]),
             $this->pushMessages->forPaidLater($order, $sum, $method),
         );
     }
@@ -89,7 +89,7 @@ class StoreOrderNews
         $method = ucfirst((string) $order->payment_method);
         $this->toTheStore(
             $order,
-            TelegramText::markdown("❌ *Buyurtma bekor bo'ldi #{code}*\n\n↩️ {method} pulni mijozga qaytardi ({sum} UZS). Tayyorlamang.", [
+            TelegramText::markdown("❌ *Buyurtma bekor bo'ldi #{code}*\n\n↩️ {method} pulni mijozga qaytardi ({sum} so'm). Tayyorlamang.", [
                 'code' => $order->short_code, 'method' => $method, 'sum' => number_format((float) $order->total_price, 0, '.', ' '),
             ]),
             $this->pushMessages->forStore($order, "Buyurtma bekor bo'ldi", "#{$order->short_code}: {$method} pulni mijozga qaytardi. Tayyorlamang."),
@@ -150,7 +150,7 @@ class StoreOrderNews
             }
             $wait = self::whyItWaits($order) . ' Bekor qilsa, pulingiz qaytariladi.';
             $button = $this->telegram->webAppButton('📱 Buyurtmani ko\'rish (Ilova)');
-            $text = TelegramText::markdown("💳 *To'lovingiz keldi*\n🆔 ID: #{code}\n🏪 {wait}", ['code' => $order->short_code, 'wait' => $wait]);
+            $text = TelegramText::markdown("💳 *To'lovingiz keldi*\n🔢 Raqami: #{code}\n🏪 {wait}", ['code' => $order->short_code, 'wait' => $wait]);
 
             $this->router->send($order->user, new NotificationMessage(
                 NotificationType::ORDER_UPDATES,
@@ -167,9 +167,9 @@ class StoreOrderNews
         $opens = PaymentWindow::opensAt($order);
 
         return match (true) {
-            $opens !== null => "Do'kon hozir yopiq, {$opens} da ochiladi. O'shanda buyurtmani tasdiqlaydi yoki bekor qiladi.",
-            PaymentWindow::pickupMissed($order) && !PaymentWindow::isClosed($order) => "Olib ketish vaqti ({$order->pickup_at?->copy()->setTimezone(StoreTimezone::of($order->store))->format('H:i')}) o'tib ketdi. Do'kon buyurtmani tez orada tasdiqlaydi yoki bekor qiladi.",
-            default => "Do'kon hozir yopiq. Buyurtmani tez orada tasdiqlaydi yoki bekor qiladi.",
+            $opens !== null => "Restoran hozir yopiq, {$opens} da ochiladi. O'shanda buyurtmani tasdiqlaydi yoki bekor qiladi.",
+            PaymentWindow::pickupMissed($order) && !PaymentWindow::isClosed($order) => "Olib ketish vaqti ({$order->pickup_at?->copy()->setTimezone(StoreTimezone::of($order->store))->format('H:i')}) o'tib ketdi. Restoran buyurtmani tez orada tasdiqlaydi yoki bekor qiladi.",
+            default => "Restoran hozir yopiq. Buyurtmani tez orada tasdiqlaydi yoki bekor qiladi.",
         };
     }
 

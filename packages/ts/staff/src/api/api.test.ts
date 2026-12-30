@@ -3,7 +3,7 @@ import { API_ROOT, json, makeOrder, mockFetch, ok, testApi } from '../test/helpe
 import { createAuthFetch } from './auth';
 import { createStaffApi, toApiRoot } from './client';
 import { getApiErrorMessage, getApiErrorStatus, getApiFieldError, isStaffApiError, StaffApiError } from './errors';
-import { addStopListEntry, deleteProduct, fetchBatches, fetchMenuAvailability, fetchOwnerProducts, fetchStopList, productFormData, removeProductImage, removeStopListEntry, saveProduct, toggleProductActive } from './menu';
+import { addStopListEntry, deleteProduct, fetchBatches, fetchMenuAvailability, fetchOwnerProducts, fetchStopList, finishBatch, productFormData, removeProductImage, removeStopListEntry, saveProduct, toggleProductActive } from './menu';
 import { assignCourier, changeOrderStatus, completeOrder, fetchActiveOrders, fetchCouriers, fetchOrdersPage, performOrderAction, updateOrderStatus } from './orders';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -312,10 +312,22 @@ describe('menu', () => {
       'GET /api/v1/catalog/availability': () => ok({ store_id: 4, branches: [{ branch_id: '2', stopped: [], sold_out: { variants: [9] }, stop_list: [], batches: [] }] }),
     });
     const api = testApi();
-    expect(await fetchBatches(api, { branchId: 2, includeClosed: true })).toHaveLength(1);
+    // an older server sends no last_yields
+    expect(await fetchBatches(api, { branchId: 2, includeClosed: true })).toEqual({ batches: [{ id: 1, label: 'Qozon 1' }], lastYields: [] });
     expect(new URL(calls[0]!.url).searchParams.get('include_closed')).toBe('1');
     const branches = await fetchMenuAvailability(api, 4);
     expect(branches[0]!.sold_out.variants).toEqual([9]);
     expect(new URL(calls[1]!.url).searchParams.get('store_id')).toBe('4');
+  });
+
+  it("reads what the last pot of a dish gave, and ends a pot as empty", async () => {
+    const { calls } = mockFetch({
+      'GET /api/v1/owner/batches': () => ok({ branch_id: 2, batches: [], last_yields: [{ product_id: 7, product_variant_id: null, quantity_produced: 100, actual: 90, started_at: '2026-12-29T05:00:00Z' }] }),
+      'POST /api/v1/owner/batches/41/close': () => ok({ id: 41, is_open: false, quantity_left: 0 }),
+    });
+    const api = testApi();
+    expect((await fetchBatches(api, { branchId: 2 })).lastYields[0]).toMatchObject({ product_id: 7, quantity_produced: 100, actual: 90 });
+    await finishBatch(api, 41);
+    expect(await calls[1]!.json()).toEqual({ empty: true });
   });
 });

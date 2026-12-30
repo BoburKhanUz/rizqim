@@ -43,7 +43,7 @@ const PICKUP_STEPS: Array<[number, OrderStatus]> = [[20, 'accepted'], [60, 'prep
 const FINISHED: readonly OrderStatus[] = ['delivered', 'canceled', 'rejected', 'refunded'];
 
 const NEWS: Partial<Record<OrderStatus, string>> = {
-  accepted: "Do'kon buyurtmangizni qabul qildi",
+  accepted: "Restoran buyurtmangizni qabul qildi",
   preparing: 'Buyurtmangiz tayyorlanmoqda',
   ready: 'Buyurtmangiz tayyor',
   on_the_way: "Kuryer yo'lga chiqdi",
@@ -109,7 +109,7 @@ export class DemoApi {
     const named = query.store_id ?? query.store ?? body?.store_id ?? /^\/stores\/([^/]+)\//.exec(path)?.[1];
     if (named !== undefined) {
       const shop = this.shops.find(({ sample }) => String(sample.store.id) === String(named) || sample.store.uuid === named);
-      if (!shop) return refuse(404, "Do'kon topilmadi.");
+      if (!shop) return refuse(404, "Restoran topilmadi.");
       const reply = shop.api.handle(method, path, query, body, authorization, key);
       if (reply.status >= 400) return reply;
       if (at === 'GET /catalog') return this.menu(shop.sample, reply);

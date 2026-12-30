@@ -108,7 +108,7 @@ void main() {
     await pumpHome(tester, h, name: 'Malika Rahimova');
     await tester.tap(find.byTooltip('Menyu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Terminalni uzish'));
+    await tester.tap(find.text('Telefonni uzish'));
     await tester.pumpAndSettle();
     await tester.tap(buttonLabeled('Uzish'));
     await tester.pumpAndSettle();

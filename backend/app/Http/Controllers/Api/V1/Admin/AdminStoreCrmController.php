@@ -82,7 +82,7 @@ class AdminStoreCrmController extends AdminController
         $data = $request->validate(['body' => 'required|string|min:1|max:2000'], UzValidation::messages());
         $store = Store::query()->find($id);
         if ($store === null) {
-            return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
+            return $this->refuse('Restoran topilmadi.', 'not_found', 404);
         }
 
         $note = $this->crm->addNote($store, $this->member($request), $data['body']);
@@ -180,7 +180,7 @@ class AdminStoreCrmController extends AdminController
         $data = $request->validate(['next_contact_on' => 'present|nullable|date_format:Y-m-d'], UzValidation::messages());
         $store = Store::query()->find($id);
         if ($store === null) {
-            return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
+            return $this->refuse('Restoran topilmadi.', 'not_found', 404);
         }
 
         $change = $this->crm->setNextContact($store, $data['next_contact_on'], $this->member($request));
@@ -201,7 +201,7 @@ class AdminStoreCrmController extends AdminController
             }
             $member = User::query()->whereKey((int) $value)->whereNotNull('platform_role')->whereNull('platform_disabled_at')->first();
             if ($member === null || !$this->permissions->has($member, AdminPermission::STORES_VIEW)) {
-                $fail("Mas'ul — ovqatxonalarni ko'rish ruxsati bor jamoa a'zosi bo'lsin.");
+                $fail("Mas'ul — restoranlarni ko'rish ruxsati bor jamoa a'zosi bo'lsin.");
             }
         };
     }

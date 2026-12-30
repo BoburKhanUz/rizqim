@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
-/// Kirgan xodim terminalni boshqara oladi (`devices.manage`: menejer, ega): faqat u "Terminalni uzish" ni ko'radi.
+/// Kirgan xodim terminalni boshqara oladi (`devices.manage`: menejer, ega): faqat u "Ekranni uzish" ni ko'radi.
 bool canUnpair(AuthSession auth) => auth.staff?.can('devices.manage') ?? false;
 
-/// "Terminalni uzish": tasdiqlangach terminal serverda o'zini bekor qiladi (`DELETE /terminal`: tokenlari va xodim
+/// "Ekranni uzish": tasdiqlangach terminal serverda o'zini bekor qiladi (`DELETE /terminal`: tokenlari va xodim
 /// sessiyalari to'xtaydi) va qurilmadan unutiladi. Server javob bermasa (tarmoq yo'q), qurilma baribir uziladi va
 /// serverdagi yozuvni panelda o'chirish kerakligi aytiladi.
 Future<void> confirmUnpair(BuildContext context, AuthSession auth) async {
@@ -14,9 +14,9 @@ Future<void> confirmUnpair(BuildContext context, AuthSession auth) async {
   final bool? confirmed = await showDialog<bool>(
     context: context,
     builder: (BuildContext context) => AlertDialog(
-      title: const Text('Terminalni uzish'),
+      title: const Text('Ekranni uzish'),
       content: const Text(
-        "Bu qurilma do'kondan uziladi va serverda ham o'chiriladi. Qayta ulash uchun yangi kod kerak bo'ladi.",
+        "Bu qurilma restorandan uziladi va serverda ham o'chiriladi. Qayta ulash uchun yangi kod kerak bo'ladi.",
       ),
       actions: <Widget>[
         RzButton(
@@ -38,7 +38,7 @@ Future<void> confirmUnpair(BuildContext context, AuthSession auth) async {
     messenger?.showSnackBar(
       const SnackBar(
         content: Text(
-          "Server bilan aloqa bo'lmadi: qurilma bu yerda uzildi. Uni boshqaruv panelida Sozlamalar → Qurilmalar "
+          "Server bilan aloqa bo'lmadi: qurilma bu yerda uzildi. Uni hamkor panelida Sozlamalar → Qurilmalar "
           "ro'yxatidan ham o'chiring.",
         ),
         duration: Duration(seconds: 10),

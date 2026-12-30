@@ -82,7 +82,7 @@ class PosBankTerminalController extends PosBillingController
         if (!$shift->isOpen() && !$permissions->allows($user, Permission::FINANCE_MANAGE, $shift)) {
             throw new HttpResponseException(response()->json([
                 'success' => false,
-                'message' => "Z yopilgan: bank terminali hisobotini endi faqat moliya huquqi bor xodim (finance.manage) tuzatadi.",
+                'message' => "Z yopilgan: bank terminali hisobotini endi faqat moliya ruxsati bor xodim tuzatadi.",
                 'data' => ['reason' => 'bank_report_locked'],
             ], 403));
         }

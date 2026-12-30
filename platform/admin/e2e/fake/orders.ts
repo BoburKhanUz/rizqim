@@ -212,7 +212,7 @@ export class FakeOrders {
         decision = 'approved'
         for (const row of pending) Object.assign(row, { status: 'approved', decided_by: actor.id, decided_at: now, note })
         order.status = 'refunded'
-        order.history.push({ status: 'refunded', at: now, actor: actor.name, notes: `Boshqaruv markazi: ovqatxona kassasi orqali qilingan Payme qaytarishi tasdiqlandi. ${note}` })
+        order.history.push({ status: 'refunded', at: now, actor: actor.name, notes: `Boshqaruv markazi: restoran kassasi orqali qilingan Payme qaytarishi tasdiqlandi. ${note}` })
       } else {
         decision = 'dismissed'
         for (const row of pending) Object.assign(row, { status: 'dismissed', decided_by: actor.id, decided_at: now, note })
@@ -409,7 +409,7 @@ export class FakeOrders {
       actions: {
         can_intervene: intervene,
         can_cancel: intervene && active,
-        cancel_reasons: active ? [{ value: 'customer_request', label: "Mijoz so'rovi" }, { value: 'store_closed', label: "Do'kon yopiq" }, { value: 'other', label: 'Boshqa sabab' }] : [],
+        cancel_reasons: active ? [{ value: 'customer_request', label: "Mijoz so'rovi" }, { value: 'store_closed', label: "Restoran yopiq" }, { value: 'other', label: 'Boshqa sabab' }] : [],
         transitions: (NEXT[order.status] ?? []).filter((status) => order.type === 'delivery' || !['courier_assigned', 'on_the_way'].includes(status)).map((status) => ({ status, label: LABELS[status] ?? status })),
         message_store: intervene,
         message_customer: intervene,

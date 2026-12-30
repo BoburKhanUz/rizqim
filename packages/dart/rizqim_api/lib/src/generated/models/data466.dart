@@ -4,36 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'source.dart';
-import 'target.dart';
-import 'lost_waived.dart';
+import 'order15.dart';
+import 'bills3.dart';
+import 'refunds6.dart';
 
 part 'data466.g.dart';
 
 @JsonSerializable()
 class Data466 {
   const Data466({
-    required this.source,
-    required this.target,
-    required this.itemId,
-    required this.sourceClosed,
-    required this.lostDiscount,
-    required this.lostWaived,
+    required this.order,
+    required this.bills,
+    required this.refunds,
   });
 
   factory Data466.fromJson(Map<String, Object?> json) =>
       _$Data466FromJson(json);
 
-  final Source source;
-  final Target target;
-  @JsonKey(name: 'item_id')
-  final int itemId;
-  @JsonKey(name: 'source_closed')
-  final bool sourceClosed;
-  @JsonKey(name: 'lost_discount')
-  final String? lostDiscount;
-  @JsonKey(name: 'lost_waived')
-  final List<LostWaived> lostWaived;
+  final Order15 order;
+  final List<Bills3> bills;
+  final List<Refunds6> refunds;
 
   Map<String, Object?> toJson() => _$Data466ToJson(this);
 }

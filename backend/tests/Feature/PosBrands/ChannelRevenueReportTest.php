@@ -149,11 +149,11 @@ class ChannelRevenueReportTest extends TestCase
         }
         $reader->close();
 
-        $this->assertSame(['Kanal va brend', 'Kanallar', 'Brendlar'], array_keys($sheets));
-        $this->assertSame(['Agregator', '[BB] Burger Bro', 1, 50000, 0, 0, 12500, 25, 37500], $sheets['Kanal va brend'][2]);
-        $this->assertSame('Asosiy brend', $sheets['Kanal va brend'][3][1]);
-        $this->assertSame(['Jami', '', 3, 170000, 10000, 20000, 23500, '', 116500], end($sheets['Kanal va brend']));
-        $this->assertSame([ChannelRevenueExport::NOTE], end($sheets['Kanallar']));
+        $this->assertSame(['Qayerdan va qaysi brend', "Qayerdan kelgani bo'yicha", 'Brendlar'], array_keys($sheets));
+        $this->assertSame(['Agregator', '[BB] Burger Bro', 1, 50000, 0, 0, 12500, 25, 37500], $sheets['Qayerdan va qaysi brend'][2]);
+        $this->assertSame('Asosiy brend', $sheets['Qayerdan va qaysi brend'][3][1]);
+        $this->assertSame(['Jami', '', 3, 170000, 10000, 20000, 23500, '', 116500], end($sheets['Qayerdan va qaysi brend']));
+        $this->assertSame([ChannelRevenueExport::NOTE], end($sheets["Qayerdan kelgani bo'yicha"]));
         $this->assertStringContainsString('yetkazish haqisiz', ChannelRevenueExport::NOTE);
         $this->assertSame(1, AuditLog::where('action', 'report.channel_revenue_exported')->where('store_id', $this->store->id)->count());
     }

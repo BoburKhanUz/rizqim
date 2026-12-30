@@ -4,13 +4,13 @@
 
 ## Nima ko'rasiz
 
-Kassa tepasida lenta: **"Internetsiz rejim: sotuv davom etadi"** va **"Navbatda N ta amal"**. 15 daqiqadan keyin sariq, 2 soatdan
+Kassa tepasida lenta: **"Internetsiz rejim: sotuv davom etadi"** va **"Hali yuborilmagan: N ta yozuv"**. 15 daqiqadan keyin sariq, 2 soatdan
 keyin qizil ("menejerga ayting"). Bu normal: **savdo to'xtamaydi**.
 
 ## QILING
 
 1. Ishlashda davom eting: buyurtma, oshxonaga yuborish, schyot.
-2. **Naqd** yoki **karta terminali** orqali to'lov oling. Mehmonga **schyot (pre-chek)** bering; sotuv cheki internet qaytgach o'zi chiqadi.
+2. **Naqd** yoki **bank terminali** orqali to'lov oling. Mehmonga **schyot** bering; sotuv cheki internet qaytgach o'zi chiqadi.
 3. Lenta **qizil** bo'lsa (2 soatdan ko'p) **menejerga ayting**.
 4. Internet **2 soatdan ko'p** yo'q bo'lsa (kassa o'zi eslatadi): **Sozlamalar → Zaxira → Navbatni faylga saqlash**. Fayl joyi ekranda chiqadi; faylni fleshkaga yoki telefonga ko'chirib **menejerga bering**.
 5. **Sozlamalar → Zaxira → Qisqa hisobotni chop etish**. Qog'ozni menejerga bering va saqlang (kassa 2 soatdan keyin o'zi ham chiqaradi).
@@ -27,7 +27,7 @@ keyin qizil ("menejerga ayting"). Bu normal: **savdo to'xtamaydi**.
 
 ## Ishlamaydi (internet qaytgach)
 
-Hisobni bo'lish, QR, nasiya, bron avansi, pulni qaytarish, to'lov turini o'zgartirish, ko'chirish (bitta taomni ham) va birlashtirish, buyurtmani bekor qilish, yuborilgan taomni
+Hisobni bo'lish, QR, nasiya, bron zakladi, pulni qaytarish, to'lov turini o'zgartirish, ko'chirish (bitta taomni ham) va birlashtirish, buyurtmani bekor qilish, yuborilgan taomni
 o'chirish, Mini App va ilova buyurtmasining pulini olish, kirim-chiqim, smena ochish va **Z**. Katta chegirma ham (kichigi, filial chegarasigacha, ishlashi mumkin). Yangi buyurtma
 kassa 24 soatdan ortiq serverga ulanmagan bo'lsa ochilmaydi; **to'lov va ochiq buyurtmani yopish baribir ishlaydi**.
 
@@ -39,13 +39,13 @@ qaytgach PIN bilan kiring.
 
 ## Menejer: faylni yuklash
 
-**business.rizqim.uz → Qurilmalar → Navbat faylini yuklash** → faylni tanlang → **Yuklash**. 3 kun ichida yuklang. Ikki marta yuklash
-zararsiz. "N ta amal qoldi" chiqsa — **Shu faylni yana yuklash**. Fayl faqat kassa qayta sinxronlamaydigan bo'lsa
+**business.rizqim.uz → Qurilmalar → Kassadagi yozuvlar faylini yuklash** → faylni tanlang → **Yuklash**. 3 kun ichida yuklang. Ikki marta yuklash
+zararsiz. "N ta yozuv qoldi" chiqsa — **Shu faylni yana yuklash**. Fayl faqat kassa yozuvlarni o'zi yubora olmaydigan bo'lsa
 kerak (buzilgan, almashtirilgan, qayta o'rnatiladigan); ishlab turgan kassa internet qaytgach o'zi yuboradi.
 
 ## Internet qaytgach
 
-Lenta: "Aloqa tiklandi: offlayn amallar serverga yuborilmoqda". Kutmaslik uchun **Yuborish**. Navbat bo'shagach lenta yo'qoladi; Z shundan keyin.
+Lenta: "Aloqa tiklandi: internetsiz sotuvlar serverga yuborilmoqda". Kutmaslik uchun **Yuborish**. Hammasi yuborilgach lenta yo'qoladi; Z shundan keyin.
 Sariq "Narx serverda boshqacha" lentasi chiqsa, jamini mehmonga ko'rsating va **Tushunarli** ni bosing.
 
 ## Yangilanish xabari chiqsa

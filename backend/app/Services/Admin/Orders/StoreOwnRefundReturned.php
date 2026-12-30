@@ -118,7 +118,7 @@ final class StoreOwnRefundReturned
             }
             if ($markable['reason'] === 'not_store_own_refund') {
                 throw new AdminOrderException(
-                    "Bu kassa buyurtmasi: uning puli ovqatxona kassasidagi qaytarish bilan qaytariladi.",
+                    "Bu kassa buyurtmasi: uning puli restoran kassasidagi qaytarish bilan qaytariladi.",
                     'not_store_own_refund',
                     422,
                 );
@@ -128,7 +128,7 @@ final class StoreOwnRefundReturned
                 [$due, $held] = [TillMoney::due($order, $payments), TillMoney::on($order)];
                 $sum = ($due->isPositive() ? 'Qaytariladigan summa: ' : 'Kassadagi summa: ') . number_format(($due->isPositive() ? $due : $held)->toFloat(), 0, '.', ' ') . " so'm.";
                 throw new AdminOrderException(
-                    TillMoney::GIVEN_BACK_BY . " {$sum} Ovqatxonaga ayting: kassada #{$order->short_code} buyurtmasini raqami bilan topib, «Pulni qaytarish»ni bossin.",
+                    TillMoney::GIVEN_BACK_BY . " {$sum} Restoranga ayting: kassada #{$order->short_code} buyurtmasini raqami bilan topib, «Pulni qaytarish»ni bossin.",
                     TillMoney::REASON,
                     422,
                     ['amount' => ($due->isPositive() ? $due : $held)->toString()],

@@ -9,7 +9,7 @@ const L10nTable alertSettingsL10n = <String, L10nText>{
     en: 'Alarm settings',
   ),
   'alertSettings.noRight': L10nText(
-    uz: "Hisobingizda buyurtmalarni boshqarish huquqi yo'q, shuning uchun signal kelmaydi. Huquqni do'kon egasi beradi.",
+    uz: "Hisobingizda buyurtmalarni boshqarish ruxsati yo'q, shuning uchun signal kelmaydi. Ruxsatni restoran egasi beradi.",
     ru: 'У вашей учётной записи нет права управлять заказами, поэтому сигнал не приходит. Право даёт владелец заведения.',
     en: 'Your account has no right to handle orders, so no alarm comes. The store owner can give it.',
   ),
@@ -114,22 +114,22 @@ const L10nTable alertSettingsL10n = <String, L10nText>{
     en: 'This branch has no setting of its own.',
   ),
   'alertSettings.stores': L10nText(
-    uz: "Boshqa do'konlarim",
+    uz: "Boshqa restoranlarim",
     ru: 'Другие мои заведения',
     en: 'My other stores',
   ),
   'alertSettings.linked': L10nText(
-    uz: "Bu telefonda boshqa do'koningiz signali ham chaladi: {stores}. U yerdagi buyurtmani qabul qilish uchun hisobni almashtiring.",
+    uz: "Bu telefonda boshqa restoraningiz signali ham chaladi: {stores}. U yerdagi buyurtmani qabul qilish uchun hisobni almashtiring.",
     ru: 'На этом телефоне звучит и сигнал другого вашего заведения: {stores}. Чтобы принять заказ оттуда, смените учётную запись.',
     en: 'The alarm of your other store rings on this phone too: {stores}. To accept an order there, switch the account.',
   ),
   'alertSettings.notLinked': L10nText(
-    uz: "Shu raqam bilan boshqa do'konda ham ishlaysizmi? Uning signali bu yerda chalishi uchun hisobdan chiqib, SMS kod bilan qayta kiring.",
+    uz: "Shu raqam bilan boshqa restoranda ham ishlaysizmi? Uning signali bu yerda chalishi uchun hisobdan chiqib, SMS kod bilan qayta kiring.",
     ru: 'Работаете с этим номером и в другом заведении? Чтобы его сигнал звучал здесь, выйдите и снова войдите по коду из SMS.',
     en: 'Do you also work in another store with this number? For its alarm to ring here, sign out and sign in again with the SMS code.',
   ),
   'alertSettings.notAllLinked': L10nText(
-    uz: "Biror do'koningiz bu ro'yxatda yo'qmi? Hisobdan chiqib, SMS kod bilan qayta kiring.",
+    uz: "Biror restoraningiz bu ro'yxatda yo'qmi? Hisobdan chiqib, SMS kod bilan qayta kiring.",
     ru: 'Какого-то вашего заведения нет в списке? Выйдите и снова войдите по коду из SMS.',
     en: 'Is one of your stores missing here? Sign out and sign in again with the SMS code.',
   ),
@@ -171,22 +171,22 @@ const L10nTable alertSettingsL10n = <String, L10nText>{
     en: 'Off',
   ),
   'alertSettings.sms.who': L10nText(
-    uz: "Yangi buyurtmaga bir necha daqiqa hech kim javob bermasa, SMS avval do'kon egasiga, keyin qo'shimcha raqamlarga, keyin menejerlarga boradi, jami ko'pi bilan 3 ta raqamga.",
+    uz: "Yangi buyurtmaga bir necha daqiqa hech kim javob bermasa, SMS avval restoran egasiga, keyin qo'shimcha raqamlarga, keyin menejerlarga boradi, jami ko'pi bilan 3 ta raqamga.",
     ru: 'Если на новый заказ несколько минут никто не отвечает, SMS приходит сначала владельцу, затем на дополнительные номера, затем менеджерам, всего не больше чем на 3 номера.',
     en: 'If nobody answers a new order for a few minutes, the SMS goes to the owner first, then to the extra numbers, then to the managers, to 3 numbers at most.',
   ),
   'alertSettings.sms.whoIfOn': L10nText(
-    uz: "Yoqilsa, SMS avval do'kon egasiga, keyin qo'shimcha raqamlarga, keyin menejerlarga boradi, jami ko'pi bilan 3 ta raqamga.",
+    uz: "Yoqilsa, SMS avval restoran egasiga, keyin qo'shimcha raqamlarga, keyin menejerlarga boradi, jami ko'pi bilan 3 ta raqamga.",
     ru: 'Если включить, SMS придёт сначала владельцу, затем на дополнительные номера, затем менеджерам, всего не больше чем на 3 номера.',
     en: 'When on, the SMS goes to the owner first, then to the extra numbers, then to the managers, to 3 numbers at most.',
   ),
   'alertSettings.sms.offMeans': L10nText(
-    uz: "O'chirsangiz, SMS hech kimga bormaydi, do'kon egasiga ham. Ilova signali ishlayveradi.",
+    uz: "O'chirsangiz, SMS hech kimga bormaydi, restoran egasiga ham. Ilova signali ishlayveradi.",
     ru: 'Если выключить, SMS не придёт никому, даже владельцу. Сигнал в приложении останется.',
     en: 'If you switch it off, nobody gets an SMS, not even the owner. The alarm in the app stays.',
   ),
   'alertSettings.sms.isOff': L10nText(
-    uz: "SMS hech kimga bormaydi, do'kon egasiga ham. Telefonda internet bo'lmasa, javobsiz buyurtmadan xabar yetmasligi mumkin.",
+    uz: "SMS hech kimga bormaydi, restoran egasiga ham. Telefonda internet bo'lmasa, javobsiz buyurtmadan xabar yetmasligi mumkin.",
     ru: 'SMS не приходит никому, даже владельцу. Если на телефоне нет интернета, о заказе без ответа можно не узнать.',
     en: 'Nobody gets an SMS, not even the owner. A phone without internet may never hear of an unanswered order.',
   ),
@@ -196,7 +196,7 @@ const L10nTable alertSettingsL10n = <String, L10nText>{
     en: 'Switch the SMS off?',
   ),
   'alertSettings.sms.off.text': L10nText(
-    uz: "Javobsiz buyurtma haqida SMS hech kimga bormaydi, do'kon egasiga ham. Ilova signali ishlayveradi, qo'shimcha raqamlar saqlanadi.",
+    uz: "Javobsiz buyurtma haqida SMS hech kimga bormaydi, restoran egasiga ham. Ilova signali ishlayveradi, qo'shimcha raqamlar saqlanadi.",
     ru: 'SMS о заказе без ответа не придёт никому, даже владельцу. Сигнал в приложении останется, дополнительные номера сохранятся.',
     en: 'Nobody gets an SMS about an unanswered order, not even the owner. The alarm in the app stays, and the extra numbers are kept.',
   ),
@@ -206,12 +206,12 @@ const L10nTable alertSettingsL10n = <String, L10nText>{
     en: 'Switch off',
   ),
   'alertSettings.sms.readOnly': L10nText(
-    uz: "Bu sozlamani faqat do'kon egasi o'zgartiradi.",
+    uz: "Bu sozlamani faqat restoran egasi o'zgartiradi.",
     ru: 'Эту настройку меняет только владелец заведения.',
     en: 'Only the store owner changes this setting.',
   ),
   'alertSettings.sms.noRight': L10nText(
-    uz: "Bu amal uchun huquqingiz yo'q. Do'kon egasiga murojaat qiling.",
+    uz: "Bu amal uchun ruxsatingiz yo'q. Restoran egasiga murojaat qiling.",
     ru: 'У вас нет права на это действие. Обратитесь к владельцу заведения.',
     en: 'You have no right to do this. Ask the store owner.',
   ),

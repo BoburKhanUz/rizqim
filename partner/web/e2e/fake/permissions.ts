@@ -12,7 +12,7 @@ const LABELS: Record<string, string> = {
   'orders.manage': "Buyurtma yaratish va holatini o'zgartirish",
   'orders.cancel': 'Buyurtmani bekor qilish yoki rad etish',
   'orders.discount': 'Chegirma berish',
-  'orders.void_item': "Taomni chekdan o'chirish",
+  'orders.void_item': "Taomni buyurtmadan o'chirish",
   'orders.assign_courier': 'Kuryer biriktirish',
   'orders.refund': 'Pulni qaytarish',
   'kitchen.manage': 'Oshxona ekrani: "tayyor" belgilash',
@@ -21,16 +21,16 @@ const LABELS: Record<string, string> = {
   'menu.view': "Menyuni ko'rish",
   'menu.manage': 'Menyu va narxlarni tahrirlash',
   'stoplist.manage': 'Stop-list (tugadi belgisi)',
-  'batches.manage': "Qozon va partiya qoldig'i",
+  'batches.manage': "Qozon qoldig'i",
   'staff.view': "Xodimlarni ko'rish",
-  'staff.manage': 'Xodimlar va rollarni boshqarish',
+  'staff.manage': 'Xodimlar va lavozimlarni boshqarish',
   'staff.pin': "Xodim PIN kodini o'rnatish",
   'devices.view': "Qurilmalarni ko'rish",
   'devices.manage': "Qurilmalarni ulash va o'chirish",
   'reports.view': 'Hisobotlar',
   'finance.view': "Moliyani ko'rish",
   'finance.manage': "Pul yechish va to'ldirish",
-  'settings.manage': "Do'kon sozlamalari",
+  'settings.manage': "Restoran sozlamalari",
   'zones.manage': 'Yetkazib berish hududlari va narxlari',
   'audit.view': 'Harakatlar jurnali',
   'permissions.manage': "Ruxsatlarni o'zgartirish",
@@ -40,7 +40,7 @@ const LABELS: Record<string, string> = {
   'pos.take_payment': "To'lov qabul qilish",
   'pos.reprint_bill': 'Schyotni qayta chiqarish',
   'branches.manage': 'Filiallar va ish vaqti',
-  'bookings.manage': 'Bron, avans va oldindan buyurtma',
+  'bookings.manage': 'Bron, zaklad va oldindan buyurtma',
   'customer_accounts.manage': 'Nasiya hisoblari',
   'pos.refund': 'Smena ichida pulni qaytarish',
 }
@@ -113,7 +113,7 @@ export class FakePermissions {
       if (!DEFAULTS[role] || role === 'owner') return fail(422, 'The given data was invalid.', { role: ['Tanlangan qiymat noto‘g‘ri.'] })
       if (!KEYS.includes(permission)) return fail(422, 'The given data was invalid.', { permission: ['Tanlangan qiymat noto‘g‘ri.'] })
       if (allowed !== null && typeof allowed !== 'boolean') return fail(422, 'The given data was invalid.', { allowed: ['allowed maydoni noto‘g‘ri.'] })
-      if (allowed === true && OWNER_ONLY.includes(permission)) return fail(422, "Bu ruxsatni faqat do'kon egasi bajaradi.")
+      if (allowed === true && OWNER_ONLY.includes(permission)) return fail(422, "Bu ruxsatni faqat restoran egasi bajaradi.")
       if (allowed === null) this.overrides.delete(`${role}:${permission}`)
       else this.overrides.set(`${role}:${permission}`, allowed)
       return ok({ role, permission, allowed: this.effective(role, permission) }, { message: 'Ruxsat saqlandi.' })

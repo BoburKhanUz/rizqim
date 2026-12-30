@@ -156,9 +156,9 @@ class OnlinePickupTillMoneyTest extends TestCase
         $this->to($order, OrderStatus::CANCELED);
 
         $this->assertCount(1, $this->told());
-        $this->assertStringContainsString('🏪 Pulni ovqatxona naqd qaytaradi.', $this->told()[0]);
-        $this->assertSame("#{$order->short_code} buyurtmangiz bekor qilindi. Pulni ovqatxona naqd qaytaradi.", app(OrderPushMessages::class)->forCustomer($order->fresh())->body);
-        $this->assertSame(["Buyurtmangiz #{$order->short_code} bekor qilindi. Pulni ovqatxona naqd qaytaradi."], $this->feed($order));
+        $this->assertStringContainsString('🏪 Pulni restoran naqd qaytaradi.', $this->told()[0]);
+        $this->assertSame("#{$order->short_code} buyurtmangiz bekor qilindi. Pulni restoran naqd qaytaradi.", app(OrderPushMessages::class)->forCustomer($order->fresh())->body);
+        $this->assertSame(["Buyurtmangiz #{$order->short_code} bekor qilindi. Pulni restoran naqd qaytaradi."], $this->feed($order));
         $this->assertSame(['refund_by' => 'store_cash', 'returned' => false], $this->inTheirList($order)['refund']);
 
         $row = $this->row($order, 'closed');
@@ -167,7 +167,7 @@ class OnlinePickupTillMoneyTest extends TestCase
         $this->giveBack($payment);
         $this->assertArrayNotHasKey('till_refund_due', $this->row($order, 'closed'));
         $this->assertCount(2, $this->told());
-        $this->assertStringContainsString("Ovqatxona pulingizni naqd qaytardi\nBuyurtma #{$order->short_code}\nSumma: 226 000 so'm", $this->told()[1]);
+        $this->assertStringContainsString("Restoran pulingizni naqd qaytardi\nBuyurtma #{$order->short_code}\nSumma: 226 000 so'm", $this->told()[1]);
         $this->assertSame(['telegram_customer_canceled', 'refund_returned'], NotificationLog::where('order_id', $order->id)->where('user_id', $order->user_id)->orderBy('id')->pluck('type')->all());
         $this->assertSame(['refund_by' => 'store_cash', 'returned' => true], $this->inTheirList($order)['refund']);
         $this->assertStringNotContainsString('qaytaradi', implode(' ', $this->feed($order)));
@@ -193,12 +193,12 @@ class OnlinePickupTillMoneyTest extends TestCase
         $card = $this->pickup(OrderStatus::PREPARING);
         $this->take($card, [['tender' => 'card', 'amount' => '226000', 'card_type' => 'uzcard', 'transaction_id' => 'T1']]);
         $this->to($card, OrderStatus::CANCELED);
-        $this->assertStringContainsString("Pulni ovqatxona o'z hisobidan qaytaradi.", $this->told()[0]);
+        $this->assertStringContainsString("Pulni restoran o'z hisobidan qaytaradi.", $this->told()[0]);
 
         $part = $this->pickup(OrderStatus::PREPARING);
         $payment = $this->take($part, [['tender' => 'cash', 'amount' => '26000']]);
         $this->to($part, OrderStatus::CANCELED);
-        $this->assertStringContainsString('Pulni ovqatxona naqd qaytaradi.', $this->told()[1]);
+        $this->assertStringContainsString('Pulni restoran naqd qaytaradi.', $this->told()[1]);
         $this->assertSame('26000.00', $this->row($part, 'closed')['till_refund_due']);
         $this->giveBack($payment);
         $this->assertStringContainsString("Summa: 26 000 so'm", $this->told()[2]);
@@ -225,11 +225,11 @@ class OnlinePickupTillMoneyTest extends TestCase
         $this->to($order, OrderStatus::DELIVERED);
         app(OrderStatusService::class)->transition($order->refresh(), OrderStatus::REFUNDED, null, ['notes' => 'Taom sovuq']);
 
-        $this->assertStringContainsString('Pulni ovqatxona naqd qaytaradi: buyurtma raqamini ayting.', (string) last($this->told()));
+        $this->assertStringContainsString('Pulni restoran naqd qaytaradi: buyurtma raqamini ayting.', (string) last($this->told()));
         $this->assertStringNotContainsString('qaytarildi', (string) last($this->told()));
         $this->assertSame('226000.00', $this->row($order, 'closed')['till_refund_due']);
         $this->giveBack($payment);
-        $this->assertStringContainsString('Ovqatxona pulingizni naqd qaytardi', (string) last($this->told()));
+        $this->assertStringContainsString('Restoran pulingizni naqd qaytardi', (string) last($this->told()));
     }
 
     // --- E4 --------------------------------------------------------------------------------------------------------

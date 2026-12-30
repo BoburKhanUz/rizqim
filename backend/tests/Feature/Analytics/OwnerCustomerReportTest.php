@@ -321,7 +321,7 @@ class OwnerCustomerReportTest extends TestCase
         $this->assertStringNotContainsString('Doimiy mijozlar', $file);
         $this->assertStringNotContainsString('Aziz', $file);
         $this->assertStringContainsString("\"Faol mijozlar\",4\n\"Yangi mijozlar\",\n\"Qaytgan mijozlar\",\n", $file);
-        $this->assertStringContainsString("\"Yangi mijozlar tushumi (UZS)\",\n\"Qaytgan mijozlar tushumi (UZS)\",\n", $file);
+        $this->assertStringContainsString("\"Yangi mijozlar tushumi (so'm)\",\n\"Qaytgan mijozlar tushumi (so'm)\",\n", $file);
         $this->assertStringContainsString("2026-10,,,4,\n", $file);
         // The audit line carries the branch (the column, and the payload)
         $line = AuditLog::where('action', 'reports.customers_exported')->latest('id')->firstOrFail();
@@ -557,12 +557,12 @@ class OwnerCustomerReportTest extends TestCase
         $this->assertSame('Mijozlar: 2026-08-01 — 2026-10-21 · Asia/Tashkent · created_at', $lines[0][0]);
         $this->assertContains(['Faol mijozlar', '5'], $lines);
         $this->assertContains(['Yangi mijozlar', '5'], $lines);
-        $this->assertContains(['Mijozlar tushumi (UZS)', '385000.50'], $lines);
-        $this->assertContains(['Mijozsiz buyurtmalar tushumi (UZS)', '150000.00'], $lines);
+        $this->assertContains(['Mijozlar tushumi (so\'m)', '385000.50'], $lines);
+        $this->assertContains(['Mijozsiz buyurtmalar tushumi (so\'m)', '150000.00'], $lines);
         $this->assertContains(['2026-08', '1', '0', '1', '100'], $lines);
         $this->assertContains(['2026-10', '3', '1', '4', ''], $lines);
         $this->assertContains(['Doimiy mijozlar (barcha davr)'], $lines);
-        $this->assertContains(['Mijoz kodi', 'Mijoz', 'Buyurtmalar', 'Tushum (UZS)', 'Oxirgi buyurtma'], $lines);
+        $this->assertContains(['Mijoz kodi', 'Mijoz', 'Buyurtmalar', "Tushum (so'm)", 'Oxirgi buyurtma'], $lines);
         $this->assertContains([$this->key($this->aziz), 'Aziz R.', '4', '220000.00', '2026-10-10'], $lines);
         // The buckets as texts: "3-4" and "5-9" would be read as dates by a spreadsheet
         $this->assertContains(['Buyurtmalar soni', 'Mijozlar'], $lines);

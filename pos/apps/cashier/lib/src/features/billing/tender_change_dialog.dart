@@ -92,7 +92,7 @@ class _TenderChangeDialogState extends State<_TenderChangeDialog> {
     if (_to == PosTender.card) {
       if (_cardType == null) return 'Karta turini tanlang.';
       if (_txn.text.trim().isEmpty) {
-        return 'Terminal chekidagi tranzaksiya raqamini kiriting.';
+        return 'Bank terminali chekidagi tranzaksiya raqamini kiriting.';
       }
       final String? last4 = cardLast4Error(_last4.text);
       if (last4 != null) return last4;
@@ -268,7 +268,7 @@ class _TenderChangeDialogState extends State<_TenderChangeDialog> {
                   message: switch (_to) {
                     PosTender.cash =>
                       "Kassada ${_payment.amount.format()} naqd bo'lishi kerak: pul qutida ekanini tekshiring.",
-                    PosTender.card => "Bank terminali chekida shu summa borligini tekshiring: terminalda yangi amal qilinmaydi.",
+                    PosTender.card => "Bank terminali chekida shu summa borligini tekshiring: bank terminalida yangi amal qilinmaydi.",
                     _ => "Pul hisobingizga tushganini tekshiring: yangi QR so'ralmaydi.",
                   },
                   icon: Icons.info_outline_rounded,

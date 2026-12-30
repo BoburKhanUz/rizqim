@@ -55,7 +55,7 @@ final class InvoicesExport extends ExportDataset
 
     public function headers(): array
     {
-        return ['Raqam', 'Turi', 'Davr', 'Ovqatxona', 'Tarif', "Summa (so'm)", "To'langan (so'm)", "Qolgan (so'm)", 'Holat', "To'lov muddati", 'Chiqarilgan', "To'langan vaqti", 'Kechikkan kunlar', 'Oxirgi eslatma', 'Eslatma vaqti'];
+        return ['Raqam', 'Turi', 'Davr', 'Restoran', 'Tarif', "Summa (so'm)", "To'langan (so'm)", "Qolgan (so'm)", 'Holat', "To'lov muddati", 'Chiqarilgan', "To'langan vaqti", 'Kechikkan kunlar', 'Oxirgi eslatma', 'Eslatma vaqti'];
     }
 
     public function query(array $filters, User $viewer): Builder

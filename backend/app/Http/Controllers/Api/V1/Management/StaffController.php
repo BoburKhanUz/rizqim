@@ -200,8 +200,8 @@ class StaffController extends ManagementController
     {
         return UzValidation::messages([
             'phone.regex' => "Raqam +998XXXXXXXXX ko'rinishida bo'lsin.",
-            'phone.unique' => "Bu raqam do'koningizning boshqa xodimiga biriktirilgan.",
-            'role.in' => "Bu rolni bera olmaysiz.",
+            'phone.unique' => "Bu raqam restoraningizning boshqa xodimiga biriktirilgan.",
+            'role.in' => "Bu lavozimni bera olmaysiz.",
             'branch_id.exists' => 'Filial topilmadi.',
         ]);
     }
@@ -211,7 +211,7 @@ class StaffController extends ManagementController
      */
     private function attributes(): array
     {
-        return ['name' => 'Ismi', 'role' => 'Roli', 'branch_id' => 'Filial', 'phone' => 'Telefon'];
+        return ['name' => 'Ismi', 'role' => 'Lavozimi', 'branch_id' => 'Filial', 'phone' => 'Telefon'];
     }
 
     /**

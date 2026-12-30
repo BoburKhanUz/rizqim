@@ -21,10 +21,10 @@ class SendOwnerFinanceAlert implements ShouldQueue
         $store = $event->store;
         if (!$this->telegram->isConfigured() || !$store->telegram_admin_chat_id) return;
 
-        $msg = TelegramText::markdown("⚠️ *Diqqat! Moliyaviy ogohlantirish*\n\n"
-            . "Hurmatli hamkor, sizning qarzingiz belgilangan limitdan oshib ketdi:\n"
-            . "Joriy balans: *{balance} UZS*\n\n"
-            . "Faoliyatingiz to'xtatilmasligi uchun zudlik bilan hisobingizni to'ldirishingizni so'raymiz.", [
+        $msg = TelegramText::markdown("⚠️ *Diqqat! Qarzingiz ko'payib ketdi*\n\n"
+            . "Hurmatli hamkor, RIZQIM oldidagi qarzingiz belgilangan chegaradan oshdi:\n"
+            . "Hisobingizda: *{balance} so'm*\n\n"
+            . "Buyurtmalar to'xtab qolmasligi uchun hisobingizni bugun to'ldiring.", [
                 'balance' => number_format((float) $store->debt_balance, 0, '.', ' '),
             ]);
 

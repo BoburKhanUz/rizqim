@@ -8,7 +8,7 @@
 /// Spoofing fails: a wrong device key, someone else's device, a device the branch does not have, another phone's grant,
 /// a forged grant, an operation without a grant. Then the internet returns: the hub's journal drains to POST /pos/sync
 /// in order, the LAN operations with their origin device and the staff member signed in there; the server shows every
-/// order on the right device and waiter, the bills paid with their receipts, nothing in "Sinxronlash xatolari", no
+/// order on the right device and waiter, the bills paid with their receipts, nothing in "Tekshiriladigan yozuvlar", no
 /// second print of a bill; the devices go back to the cloud only when the hub says its queue reached the server; X and Z
 /// add up, the drawer is right. At the end: the latencies (waiter send → KDS ticket, bump → waiter, bill request →
 /// printed pre-check), all over the LAN.
@@ -1391,7 +1391,7 @@ void main() {
       expect(ta.status, 'delivered');
       expect(ta.deviceId, (deviceIds['cashier']! as num).toInt());
 
-      // Nothing for the manager in "Sinxronlash xatolari"
+      // Nothing for the manager in "Tekshiriladigan yozuvlar"
       final PosSyncErrorsPage errors = await till.pos.offline!.serverErrors(
         all: true,
       );

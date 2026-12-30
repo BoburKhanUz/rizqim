@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'slots7.dart';
-import 'halls5.dart';
+import 'entries5.dart';
+import 'summary10.dart';
 
 part 'data360.g.dart';
 
@@ -15,9 +15,8 @@ class Data360 {
     required this.branchId,
     required this.from,
     required this.to,
-    required this.timezone,
-    required this.slots,
-    required this.halls,
+    required this.entries,
+    required this.summary,
   });
 
   factory Data360.fromJson(Map<String, Object?> json) =>
@@ -27,9 +26,8 @@ class Data360 {
   final int branchId;
   final String from;
   final String to;
-  final String timezone;
-  final Slots7 slots;
-  final List<Halls5> halls;
+  final List<Entries5> entries;
+  final Summary10 summary;
 
   Map<String, Object?> toJson() => _$Data360ToJson(this);
 }

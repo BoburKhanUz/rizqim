@@ -69,7 +69,7 @@ export default function OwnerSettings() {
   // Fetch current store settings
   const { data: storeInfo, isLoading, refetch, isRefetching } = useOwnerSettings();
 
-  const title = uz ? "Do'kon sozlamalari" : 'Настройки магазина';
+  const title = uz ? "Restoran sozlamalari" : 'Настройки ресторана';
 
   if (isLoading) {
     return (
@@ -182,7 +182,7 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
 
   const handleGetCurrentLocation = () => {
     if (!navigator.geolocation) {
-      void showAlert(uz ? 'Brauzeringiz geolokatsiyani qo\'llab-quvvatlamaydi' : 'Ваш браузер не поддерживает геолокацию');
+      void showAlert(uz ? 'Brauzeringiz joylashuvni aniqlay olmaydi' : 'Ваш браузер не поддерживает геолокацию');
       return;
     }
 
@@ -202,13 +202,13 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
 
         notificationOccurred('success');
         setIsGettingLocation(false);
-        void showAlert(uz ? 'Lokatsiya muvaffaqiyatli aniqlandi!' : 'Локация успешно определена!');
+        void showAlert(uz ? 'Joylashuv aniqlandi!' : 'Локация успешно определена!');
       },
       (error) => {
         logApiError('Failed to get location:', error);
         notificationOccurred('error');
         setIsGettingLocation(false);
-        void showAlert(uz ? 'Joylashuvni aniqlash imkoni bo\'lmadi. Iltimos, ruxsat berilganligini tekshiring.' : 'Не удалось определить локацию. Проверьте разрешения.');
+        void showAlert(uz ? 'Joylashuvni aniqlab bo\'lmadi. Telefon sozlamalarida joylashuvga ruxsat bering.' : 'Не удалось определить локацию. Проверьте разрешения.');
       },
       {
         enableHighAccuracy: true,
@@ -222,7 +222,7 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
   const saveSettings = useSaveOwnerSettings({
     onSuccess: () => {
       notificationOccurred('success');
-      void showAlert(uz ? 'Sozlamalar muvaffaqiyatli saqlandi!' : 'Настройки успешно сохранены!');
+      void showAlert(uz ? 'Sozlamalar saqlandi!' : 'Настройки успешно сохранены!');
     },
     onError: (err: unknown) => {
       notificationOccurred('error');
@@ -290,7 +290,7 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
   return (
     <div className="flex flex-col gap-4 px-4 pt-2">
       <PageHeader
-        title={uz ? "Do'kon sozlamalari" : 'Настройки магазина'}
+        title={uz ? "Restoran sozlamalari" : 'Настройки ресторана'}
         subtitle={uz ? "Logo, banner, ish vaqti va to'lov tizimlari" : 'Логотип, баннер, часы работы и оплата'}
         back
       />
@@ -299,7 +299,7 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
         {/* Basic Info */}
         <Section title="Asosiy ma'lumotlar">
           <Card className="flex flex-col gap-4">
-            <Field label="Do'kon nomi">
+            <Field label="Restoran nomi">
               {(props) => <input {...props} type="text" disabled value={storeInfo?.name || ''} className={fieldClass} />}
             </Field>
 
@@ -351,13 +351,13 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
                   rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Do'kon haqida qisqacha ma'lumot..."
+                  placeholder="Restoran haqida qisqacha ma'lumot..."
                   className={cx(fieldClass, 'resize-none')}
                 />
               )}
             </Field>
 
-            <Field label="Do'kon manzili">
+            <Field label="Restoran manzili">
               {(props) => (
                 <input
                   {...props}
@@ -384,11 +384,11 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
               )}
             </Field>
             <Button variant="secondary" icon={MapPin} loading={isGettingLocation} onClick={handleGetCurrentLocation} fullWidth>
-              {isGettingLocation ? (uz ? 'Aniqlanmoqda...' : 'Определение...') : uz ? 'Joriy joylashuvni aniqlash' : 'Определить текущую локацию'}
+              {isGettingLocation ? (uz ? 'Aniqlanmoqda...' : 'Определение...') : uz ? 'Hozirgi joylashuvni aniqlash' : 'Определить текущую локацию'}
             </Button>
 
             <SwitchRow
-              title="Do'kon ochiq"
+              title="Restoran ochiq"
               description="Yopiq holatda buyurtma qabul qilinmaydi"
               checked={isOpen}
               onChange={setIsOpen}
@@ -452,14 +452,14 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
             ) : (
               <SwitchRow
                 title="Yetkazib berish"
-                description="Mijozlar uyiga buyurtma qilishlari mumkin"
+                description="Mijozlar uyiga buyurtma qilishi mumkin"
                 checked={deliveryEnabled}
                 onChange={setDeliveryEnabled}
               />
             )}
             <SwitchRow
               title="Olib ketish"
-              description="Mijozlar restorandan borib olib ketishlari mumkin"
+              description="Mijozlar restoranga kelib olib ketishi mumkin"
               checked={pickupEnabled}
               onChange={setPickupEnabled}
             />
@@ -470,7 +470,7 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
               )}
             </Field>
 
-            <Field label="Minimal buyurtma miqdori (so'm)">
+            <Field label="Eng kam buyurtma summasi (so'm)">
               {(props) => (
                 <input {...props} type="number" inputMode="numeric" value={minOrderAmount} onChange={(e) => setMinOrderAmount(e.target.value)} placeholder="Masalan: 30000" className={fieldClass} />
               )}

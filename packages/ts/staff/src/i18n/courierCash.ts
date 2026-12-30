@@ -4,20 +4,20 @@ import { cashMoney } from '../format';
 import { fillParams, isLanguage, localize, type Language, type Localized } from './localize';
 
 // Wave K2: the words about a courier's cash that the panel and the Mini App say alike. Refusals, entry types, issue reasons and
-// decisions are in i18n/dispatch.ts (dispatchErrorText, cashEntryLabel, issueReasonText, issueDecisionText). "Do'kon" and
+// decisions are in i18n/dispatch.ts (dispatchErrorText, cashEntryLabel, issueReasonText, issueDecisionText). "Restoran" and
 // "kuryer" are named each time: "qarz" alone does not say whose.
 
 type Text = Required<Localized>;
 
 const CASH_WORDS = {
   // The store's view of an account
-  owes: { uz: "Do'konga qarzi {{amount}}", ru: 'Должен заведению {{amount}}', en: 'Owes the store {{amount}}' },
-  owed: { uz: "Do'kon unga {{amount}} berishi kerak", ru: 'Заведение должно ему {{amount}}', en: 'The store owes them {{amount}}' },
+  owes: { uz: "Restoranga qarzi {{amount}}", ru: 'Должен заведению {{amount}}', en: 'Owes the store {{amount}}' },
+  owed: { uz: "Restoran unga {{amount}} berishi kerak", ru: 'Заведение должно ему {{amount}}', en: 'The store owes them {{amount}}' },
   prepaid: { uz: "Oldindan to'lagan: {{amount}}", ru: 'Внес заранее: {{amount}}', en: 'Paid in ahead: {{amount}}' },
   even: { uz: "Qarz yo'q", ru: 'Долга нет', en: 'Nothing owed' },
   // The courier's view of their own
-  ownOwes: { uz: "Do'konga berishingiz kerak: {{amount}}", ru: 'Вы должны сдать: {{amount}}', en: 'You owe the store {{amount}}' },
-  ownOwed: { uz: "Do'kon sizga {{amount}} berishi kerak", ru: 'Заведение должно вам {{amount}}', en: 'The store owes you {{amount}}' },
+  ownOwes: { uz: "Restoranga berishingiz kerak: {{amount}}", ru: 'Вы должны сдать: {{amount}}', en: 'You owe the store {{amount}}' },
+  ownOwed: { uz: "Restoran sizga {{amount}} berishi kerak", ru: 'Заведение должно вам {{amount}}', en: 'The store owes you {{amount}}' },
   ownPrepaid: { uz: "Oldindan to'lagansiz: {{amount}}", ru: 'Вы внесли заранее: {{amount}}', en: 'You paid in ahead: {{amount}}' },
   ownEven: { uz: "Qarz yo'q", ru: 'Долга нет', en: 'Nothing owed' },
   held: { uz: "Qo'lidagi buyurtmalar puli {{amount}}", ru: 'Деньги за заказы на руках {{amount}}', en: 'Money for orders in hand: {{amount}}' },
@@ -36,7 +36,7 @@ const CASH_WORDS = {
   markPaidSome: { uz: "To'lagan puli hamma buyurtmasiga yetmaydi", ru: 'Внесенных денег не хватит на все его заказы', en: 'What they paid does not cover all their orders' },
   markWithinLimit: { uz: "To'lamasdan olsa bo'ladi, pulni keyin beradi", ru: 'Может взять без оплаты, деньги сдаст потом', en: 'May take it now and pay in later' },
   ownDue: { uz: "Avval {{amount}} to'lang", ru: 'Сначала внесите {{amount}}', en: 'Pay in {{amount}} first' },
-  ownDueText: { uz: "Pulni do'konga bering, keyin ovqatni oling.", ru: 'Отдайте деньги в заведении, потом забирайте еду.', en: 'Give the money to the store, then take the food.' },
+  ownDueText: { uz: "Pulni restoranga bering, keyin ovqatni oling.", ru: 'Отдайте деньги в заведении, потом забирайте еду.', en: 'Give the money to the store, then take the food.' },
 
   // What a movement is, for buttons and titles
   receive: { uz: 'Pul olish', ru: 'Принять деньги', en: 'Take money' },
@@ -49,7 +49,7 @@ const CASH_WORDS = {
   payoutAsk: { uz: '{{name}}ga {{amount}} berdingizmi?', ru: 'Вы выдали курьеру {{name}} {{amount}}?', en: 'Did you give {{amount}} to {{name}}?' },
   shortageAsk: { uz: '{{name}}ning {{amount}} qarzidan kechilsinmi?', ru: 'Простить {{amount}} долга курьера {{name}}?', en: 'Write off {{amount}} of what {{name}} owes?' },
   chargeAsk: { uz: '{{name}} hisobiga {{amount}} qarz yozilsinmi?', ru: 'Записать курьеру {{name}} долг {{amount}}?', en: 'Charge {{amount}} to {{name}}?' },
-  non_cashAsk: { uz: "Mijoz {{amount}} ni do'konga o'tkazganmi?", ru: 'Клиент перевел {{amount}} заведению?', en: 'Did the customer transfer {{amount}} to the store?' },
+  non_cashAsk: { uz: "Mijoz {{amount}} ni restoranga o'tkazganmi?", ru: 'Клиент перевел {{amount}} заведению?', en: 'Did the customer transfer {{amount}} to the store?' },
   // What somebody should know first
   receiveText: {
     uz: "Pulni sanab, oling. Bu buyurtmalarni kassada sotuv deb urmang: pul ikki marta hisoblanib qoladi.",
@@ -62,14 +62,14 @@ const CASH_WORDS = {
     en: 'This does not go to the till. If the money goes into the till, let the cashier take it there.',
   },
   payoutText: { uz: 'Pulni kuryerga bering, keyin belgilang. Bu yozuv kassadan pul chiqarmaydi.', ru: 'Отдайте деньги курьеру, потом отметьте. Из кассы эта запись деньги не списывает.', en: 'Give the courier the money, then mark it. This takes nothing out of the till.' },
-  shortageText: { uz: "Kuryer qarzining shu qismini do'kon o'z zimmasiga oladi. Sababi hisobda qoladi.", ru: 'Эту часть долга курьера заведение берет на себя. Причина останется в записях.', en: "The store takes this part of the courier's debt on itself. The reason stays in the records." },
+  shortageText: { uz: "Kuryer qarzining shu qismini restoran o'z zimmasiga oladi. Sababi hisobda qoladi.", ru: 'Эту часть долга курьера заведение берет на себя. Причина останется в записях.', en: "The store takes this part of the courier's debt on itself. The reason stays in the records." },
   chargeText: {
-    uz: "Kuryer do'konga shu pulni to'lashi kerak bo'ladi. Masalan, onlayn to'langan buyurtma ovqatini yo'qotgan bo'lsa. Sababini kuryer ham ko'radi.",
+    uz: "Kuryer restoranga shu pulni to'lashi kerak bo'ladi. Masalan, onlayn to'langan buyurtma ovqatini yo'qotgan bo'lsa. Sababini kuryer ham ko'radi.",
     ru: 'Курьер должен будет отдать эти деньги заведению. Например, если потерял еду из заказа, оплаченного онлайн. Причину увидит и курьер.',
     en: 'The courier will owe the store this amount, for example for lost food of an order paid online. The courier sees the reason too.',
   },
   non_cashText: {
-    uz: "Kuryer bu buyurtma uchun naqd olmagan bo'lsa belgilang: buyurtma puli uning hisobidan chiqariladi. Avval pul do'konga tushganini tekshiring.",
+    uz: "Kuryer bu buyurtma uchun naqd olmagan bo'lsa belgilang: buyurtma puli uning hisobidan chiqariladi. Avval pul restoranga tushganini tekshiring.",
     ru: 'Отметьте, если курьер не брал наличные за этот заказ: сумма заказа снимется с его счета. Сначала проверьте, что деньги пришли заведению.',
     en: "Mark this if the courier took no cash for this order: its amount leaves their account. Check first that the money has reached the store.",
   },
@@ -116,7 +116,7 @@ const STANDING: Record<'store' | 'own', Record<CashStanding['kind'], CashWord>> 
   own: { owes: 'ownOwes', owed: 'ownOwed', prepaid: 'ownPrepaid', even: 'ownEven' },
 };
 
-// "Do'konga qarzi 60 000 so'm"; `own`: the same said to the courier
+// "Restoranga qarzi 60 000 so'm"; `own`: the same said to the courier
 export const cashStandingText = (standing: CashStanding, language: Language | string, view: 'store' | 'own' = 'store'): string =>
   standing.kind === 'even' ? cashText(STANDING[view].even, language) : cashAmountText(STANDING[view][standing.kind], standing.amount, language);
 

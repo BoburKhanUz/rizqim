@@ -58,7 +58,7 @@ class PosOfflineSale {
   };
 }
 
-/// M5 S1: kassa serverdan uzilganda (terminal tokeniga 401 yoki "Terminalni uzish") serverga yetmagan amallar. Ular
+/// M5 S1: kassa serverdan uzilganda (terminal tokeniga 401 yoki "Kassani uzish") serverga yetmagan amallar. Ular
 /// o'chirilmaydi: navbatdan olinib, shu kassaning diskida alohida saqlanadi ([PosOffline.orphans]) va boshqa
 /// ulanishning tokeni bilan yuborilmaydi. Faylga chiqarish va serverga yuklash — keyingi bosqichda (S4).
 class PosOrphanQueue {
@@ -162,7 +162,7 @@ class PosOfflineWarnings {
   bool get isEmpty => damagedLines == 0 && orphans.isEmpty && !held;
 }
 
-/// "Sinxronlash xatolari": serverda rad etilgan yoki farq bilan qo'llangan oflayn amal (`GET /pos/sync/errors`,
+/// "Tekshiriladigan yozuvlar": serverda rad etilgan yoki farq bilan qo'llangan oflayn amal (`GET /pos/sync/errors`,
 /// `GET /pos/sync/status`).
 class PosSyncError {
   const PosSyncError({
@@ -453,7 +453,7 @@ class PosSyncErrorsPage {
 }
 
 /// Oflayn amal natijasidagi sabab va belgilar (`POST /pos/sync` `results[].reason`, `refs.flags[].flag`) va ularning
-/// o'zbekcha matni — server matni bo'lmaganda ("Sinxronlash xatolari" ro'yxati, kassirga xabar).
+/// o'zbekcha matni — server matni bo'lmaganda ("Tekshiriladigan yozuvlar" ro'yxati, kassirga xabar).
 abstract final class PosSyncReasons {
   /// P3-35: amal ma'lumotini server saqlay olmadi (noto'g'ri yoki juda katta qiymat) — `rejected`, navbat to'xtamaydi.
   static const String invalidPayload = 'invalid_payload';
@@ -475,14 +475,15 @@ abstract final class PosSyncReasons {
 
   static const Map<String, String> _messages = <String, String>{
     staffUnverified: "To'lov xodim tekshiruvidan o'tmadi (PIN bilan kirganiga 36 soatdan oshgan yoki ruxsati o'zgargan). Pul yozildi: menejer tekshirsin.",
-    'staff_not_signed_in': "Xodim bu kassada uzilishdan oldingi 36 soat ichida PIN bilan kirmagan: amal qo'llanmadi.",
-    invalidPayload: "Amal ma'lumotlari serverda saqlanmadi (noto'g'ri yoki juda katta qiymat). Menejer qo'lda tekshirsin.",
-    modifierNotFound: "Qo'shimcha menyuda topilmadi (o'chirilgan yoki boshqa do'konniki): amal qo'llanmadi. Menejer tekshirsin.",
-    offlinePriceMismatch: "Offlayn sotilgan narx menyuda bo'lmagan: server narxi qo'yildi. Buyurtma jami o'zgargan bo'lishi mumkin.",
-    deviceTimeClamped: "Qurilma soati noto'g'ri edi: amal vaqti server soati bo'yicha tuzatildi.",
+    'staff_not_signed_in': "Xodim bu kassada uzilishdan oldingi 36 soat ichida PIN bilan kirmagan: yozuv qabul qilinmadi.",
+    invalidPayload: "Yozuv serverda saqlanmadi (noto'g'ri yoki juda katta son). Menejer tekshirsin.",
+    modifierNotFound: "Qo'shimcha menyuda topilmadi (o'chirilgan yoki boshqa restoranniki): yozuv qabul qilinmadi. Menejer tekshirsin.",
+    offlinePriceMismatch: "Internetsiz sotilgan narx menyuda bo'lmagan: server narxi qo'yildi. Buyurtma jami o'zgargan bo'lishi mumkin.",
+    deviceTimeClamped: "Qurilma soati noto'g'ri edi: yozuv vaqti server soati bo'yicha tuzatildi.",
     'stale_menu': "Narxlar 24 soatdan eski menyu nusxasidan olingan: menejer ko'rib chiqsin.",
-    'sold_while_unavailable': "Taom offlayn sotilgan, lekin serverda u hozir sotilmaydi (stop-list yoki yashirilgan).",
-    'oversold': "Qozonda yetmagan taom offlayn sotilgan: qoldiq 0 da qoldi.",
+    'sold_while_unavailable': "Taom internetsiz sotilgan, lekin serverda u hozir sotilmaydi (stop-list yoki yashirilgan).",
+    'oversold':
+        "Qozonda yetmagan taom internetsiz sotilgan: qoldiq 0 da qoldi.",
     'stock_short': "Qoldiqdan ko'p sotilgan.",
     'table_occupied': "Joy serverda band edi: buyurtma joysiz ochildi, menejer joyini tanlasin.",
     'table_inactive': "Joy serverda yopilgan edi: buyurtma joysiz ochildi, menejer joyini tanlasin.",
@@ -494,18 +495,16 @@ abstract final class PosSyncReasons {
     'order_not_found': 'Buyurtma serverda topilmadi.',
     'order_closed': 'Buyurtma serverda yopilgan yoki bekor qilingan edi.',
     'line_not_found': 'Taom qatori serverda topilmadi.',
-    'line_sent':
-        "Taom shu orada oshxonaga yuborilgan edi: o'chirish qo'llanmadi.",
+    'line_sent': "Taom shu orada oshxonaga yuborilgan edi: u o'chirilmadi.",
     'variant_not_found': 'Taom menyuda topilmadi (o\'chirilgan).',
     'discount_not_allowed': "Internetsiz berilgan chegirma serverda qabul qilinmadi (ruxsat yoki chegara): schyot to'liq summada qoldi. Menejer tekshirsin.",
     // (enforce mode after the S3 review: the sale itself is applied and shown to the manager; only a void or a
     // discount is refused)
-    'signature_invalid': "Amal imzosi tekshiruvdan o'tmadi: amal qo'llandi, menejer tekshirsin (taomni o'chirish yoki chegirma bo'lsa, u qo'llanmadi).",
+    'signature_invalid': "Yozuv tekshiruvdan o'tmadi, lekin qabul qilindi: menejer tekshirsin (taomni o'chirish yoki chegirma bo'lsa, u qabul qilinmadi).",
     'payment_unverified':
-        "To'lov imzosi tekshiruvdan o'tmadi: pul yozildi, menejer tekshirsin.",
-    'chain_gap':
-        "Kassa navbatidan amal yo'qolgan bo'lishi mumkin: menejer tekshirsin.",
-    'tender_not_offline': "Oflayn faqat naqd va karta to'lovi olinadi.",
+        "To'lov yozuvi tekshiruvdan o'tmadi: pul yozildi, menejer tekshirsin.",
+    'chain_gap': "Kassadagi yozuvlardan biri yo'qolgan bo'lishi mumkin: menejer tekshirsin.",
+    'tender_not_offline': "Internetsiz faqat naqd va karta to'lovi olinadi.",
   };
 
   /// [reason] (yoki belgi) uchun o'zbekcha matn (noma'lum — `null`).
@@ -537,7 +536,7 @@ class PosSyncPriceNotice {
 
   /// Kassirga: nima bo'ldi va nima qilish kerak.
   String get message =>
-      "${localNumber == null ? '' : '$localNumber: '}'$name' offlayn ${_som(devicePrice)} so'mdan sotilgan, serverda "
+      "${localNumber == null ? '' : '$localNumber: '}'$name' internetsiz ${_som(devicePrice)} so'mdan sotilgan, serverda "
       "${_som(serverPrice)} so'm qo'yildi. Buyurtma va schyot serverdan yangilandi — jami boshqacha bo'lishi mumkin.";
 
   static String _som(String v) =>

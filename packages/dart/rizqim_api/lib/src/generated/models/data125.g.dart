@@ -7,25 +7,19 @@ part of 'data125.dart';
 // **************************************************************************
 
 Data125 _$Data125FromJson(Map<String, dynamic> json) => Data125(
-  name: json['name'] as String,
-  quantity: (json['quantity'] as num).toInt(),
-  basePrice: json['base_price'] as String,
-  delta: json['delta'] as String,
-  price: json['price'] as String,
-  parts: (json['parts'] as List<dynamic>)
-      .map((e) => Parts.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  fiscalMode: ComboFiscalMode.fromJson(json['fiscal_mode'] as String),
-  fiscal: Fiscal.fromJson(json['fiscal'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  status: BranchStatus.fromJson(json['status'] as String),
+  isOpenNow: json['is_open_now'] as bool,
+  pause: json['pause'] == null
+      ? null
+      : Pause5.fromJson(json['pause'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
 );
 
 Map<String, dynamic> _$Data125ToJson(Data125 instance) => <String, dynamic>{
-  'name': instance.name,
-  'quantity': instance.quantity,
-  'base_price': instance.basePrice,
-  'delta': instance.delta,
-  'price': instance.price,
-  'parts': instance.parts,
-  'fiscal_mode': instance.fiscalMode,
-  'fiscal': instance.fiscal,
+  'branch_id': instance.branchId,
+  'status': instance.status,
+  'is_open_now': instance.isOpenNow,
+  'pause': instance.pause,
+  'server_time': instance.serverTime,
 };

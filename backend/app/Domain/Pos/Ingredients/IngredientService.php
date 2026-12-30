@@ -280,7 +280,7 @@ final class IngredientService
         $taken = Ingredient::where('store_id', $storeId)->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
             ->when($except !== null, fn ($query) => $query->whereKeyNot($except))->exists();
         if ($taken) {
-            throw ValidationException::withMessages(['name' => 'Bunday ingredient bor.']);
+            throw ValidationException::withMessages(['name' => 'Bunday masalliq bor.']);
         }
 
         return $name;

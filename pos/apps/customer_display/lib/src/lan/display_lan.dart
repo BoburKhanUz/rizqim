@@ -112,7 +112,7 @@ class DisplayLan extends ChangeNotifier {
     }
   }
 
-  /// Sozlamalardagi "Markaz manzili": xato matni yoki `null`.
+  /// Sozlamalardagi "Asosiy kassa manzili": xato matni yoki `null`.
   Future<String?> setManual(String? text) async {
     final String? error = link.setManual(text);
     if (error != null) return error;

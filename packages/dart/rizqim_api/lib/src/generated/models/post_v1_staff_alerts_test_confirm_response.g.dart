@@ -11,7 +11,7 @@ _$PostV1StaffAlertsTestConfirmResponseFromJson(Map<String, dynamic> json) =>
     PostV1StaffAlertsTestConfirmResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data527.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data537.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1StaffAlertsTestConfirmResponseToJson(

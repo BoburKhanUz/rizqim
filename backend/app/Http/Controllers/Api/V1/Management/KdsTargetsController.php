@@ -97,7 +97,7 @@ class KdsTargetsController extends ManagementController
         // A dish's target is store-wide (every branch reads it) and the module check is store-wide too: a caller bound to
         // one branch does not change it, whatever they were granted
         if ($this->permissions->actingBranchId($request->user()) !== null) {
-            return $this->error('Taom vaqt maqsadi butun do\'kon uchun: uni faqat egasi yoki butun do\'kon menejeri o\'zgartiradi.', [
+            return $this->error('Taom vaqt maqsadi butun restoran uchun: uni faqat egasi yoki butun restoran menejeri o\'zgartiradi.', [
                 'reason' => 'store_wide_only',
             ], 403);
         }

@@ -8,12 +8,12 @@ part of 'courier10.dart';
 
 Courier10 _$Courier10FromJson(Map<String, dynamic> json) => Courier10(
   id: (json['id'] as num).toInt(),
-  name: json['name'] as String?,
-  phone: json['phone'] as String?,
+  name: json['name'] as String,
+  active: json['active'] as bool,
 );
 
 Map<String, dynamic> _$Courier10ToJson(Courier10 instance) => <String, dynamic>{
   'id': instance.id,
   'name': instance.name,
-  'phone': instance.phone,
+  'active': instance.active,
 };

@@ -169,7 +169,7 @@ class PosSession {
   bool needsApproval(String permission) =>
       !can(permission) && PosPermissions.approvable.contains(permission);
 
-  /// Terminalni uzish faqat menejer va egaga (`devices.manage`).
+  /// Kassani uzish faqat menejer va egaga (`devices.manage`).
   /// M5 S6-a: never by a staff member resumed without a PIN.
   bool get canUnpair => !staffResumed && can(PosPermissions.devicesManage);
 
@@ -226,7 +226,7 @@ class PosSession {
   Future<void> lock({String reason = 'logout'}) =>
       auth.signOutStaff(reason: reason);
 
-  /// "Terminalni uzish" ([AuthSession.unpairTerminal]): `false` — server javob bermadi, qurilma baribir uzildi.
+  /// "Kassani uzish" ([AuthSession.unpairTerminal]): `false` — server javob bermadi, qurilma baribir uzildi.
   Future<bool> unpair() => auth.unpairTerminal();
 
   void _onAuth(AuthEvent e) {

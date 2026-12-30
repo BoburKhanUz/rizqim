@@ -4,20 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'shift9.dart';
-import 'report3.dart';
+import 'releases.dart';
 
 part 'data504.g.dart';
 
 @JsonSerializable()
 class Data504 {
-  const Data504({required this.shift, required this.report});
+  const Data504({required this.releases});
 
   factory Data504.fromJson(Map<String, Object?> json) =>
       _$Data504FromJson(json);
 
-  final Shift9 shift;
-  final Report3 report;
+  final List<Releases> releases;
 
   Map<String, Object?> toJson() => _$Data504ToJson(this);
 }

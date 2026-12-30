@@ -71,7 +71,7 @@ String refundEffect(
         "ikki marta oladi.",
   'card' =>
     "Bank terminalida «Qaytarish» amalini o'sha karta bilan bajaring: kassadan naqd chiqmaydi. "
-        "${earlierSale ? "Oldingi kungi to'lovni terminal «Bekor qilish» bilan qaytarmaydi. " : ''}"
+        "${earlierSale ? "Oldingi kungi to'lovni bank terminali «Bekor qilish» bilan qaytarmaydi. " : ''}"
         "${cashOffered ? "Karta yonida bo'lmasa — naqd qaytaring." : ''}",
   'qr' when inCash =>
     "Pulni kassadan naqd bering. To'lov tizimi kabinetida bu to'lovni qaytarmang: aks holda mijoz pulni ikki marta "
@@ -82,7 +82,7 @@ String refundEffect(
     "Hozir kassadan pul chiqmaydi: summa tadbir zakladiga qaytadi. Keyin uni «Tadbirlar» → tadbir → «Yakuniy hisob» "
         "sahifasida mijozga bering.",
   'prepayment' =>
-    "Kassadan pul chiqmaydi: summa bron avansiga qaytadi. Keyin uni boshqa schyotga ishlatish, mijozga qaytarish "
+    "Kassadan pul chiqmaydi: summa bron zakladiga qaytadi. Keyin uni boshqa schyotga ishlatish, mijozga qaytarish "
         "yoki ushlab qolish mumkin (Bronlar bo'limida).",
   'account' =>
     "Kassadan pul chiqmaydi: summa mijozning nasiya qarzidan ayiriladi.",
@@ -429,7 +429,7 @@ class _RefundDialogState extends State<_RefundDialog> {
     return switch (refund.method ?? p.tender) {
       'prepayment' when widget.bill.isBanquet && !widget.reversal =>
         '$sum tadbir zakladiga qaytdi. Mijozga «Tadbirlar» → tadbir → «Yakuniy hisob» sahifasida bering.',
-      'prepayment' => '$sum bron avansiga qaytdi: kassadan pul chiqmadi.',
+      'prepayment' => '$sum bron zakladiga qaytdi: kassadan pul chiqmadi.',
       'account' => 'Mijoz qarzi $sum ga kamaydi: kassadan pul chiqmadi.',
       // P6-43: back to the certificate, never cash
       'voucher' => '$sum sertifikatga qaytdi: kassadan pul chiqmadi.',
@@ -476,7 +476,7 @@ class _RefundDialogState extends State<_RefundDialog> {
                     : _earlierSale
                     ? "Bu schyot oldingi smenada to'langan. Pul bugungi ochiq smenadan qaytariladi; yopilgan smena va "
                           "uning Z hisoboti o'zgarmaydi. Qaytarish cheki asl sotuv chekiga bog'lanadi."
-                    : "Naqd, karta, QR, bron avansi yoki nasiya to'lovi qaytariladi. Qaytarish cheki asl sotuv "
+                    : "Naqd, karta, QR, bron zakladi yoki nasiya to'lovi qaytariladi. Qaytarish cheki asl sotuv "
                           "chekiga bog'lanadi.",
                 key: const ValueKey<String>('refund-intro'),
                 style: RzType.body.copyWith(color: c.fgMuted),
@@ -637,7 +637,7 @@ class _RefundDialogState extends State<_RefundDialog> {
 
 /// To'lov turining dialogdagi nomi (avans va nasiya — qaytarishda ma'nosi bilan).
 String _tenderName(String tender) => switch (tender) {
-  'prepayment' => 'Bron avansi',
+  'prepayment' => 'Bron zakladi',
   'account' => 'Nasiya',
   _ => tenderLabel(tender),
 };

@@ -14,7 +14,7 @@ import { areaPoint, cancelAreaDemand, fetchAreaDemand, fetchPickupStores, format
 
 // No store's delivery area covers the selected address: said the same way on every list, never an empty page.
 // Wave X7: with a pin, two ways on are offered under the message: the nearest stores to collect an order from, and
-// "Do'kon ochilsa xabar bering" (asked for the pin rounded to about 100 m, with the region and district as names of
+// "Restoran ochilsa xabar bering" (asked for the pin rounded to about 100 m, with the region and district as names of
 // GET /locations and never as text of the address; the server writes once on Telegram).
 export default function OutOfAreaState() {
   const navigate = useNavigate();
@@ -83,7 +83,7 @@ function PickupNearby({ lat, lng }: { lat: number; lng: number }) {
 // The server's own rule (User::hasTelegram): a sign-in by phone alone leaves none, or a made-up one
 const hasTelegram = (id: string | null | undefined): boolean => Boolean(id) && !String(id).startsWith('temp_');
 
-// "Do'kon ochilsa xabar bering": one request per pin, shown as sent once made, and the customer can take it back.
+// "Restoran ochilsa xabar bering": one request per pin, shown as sent once made, and the customer can take it back.
 // `lat` and `lng` are the rounded point (areaPoint), never the pin itself.
 function NotifyWhenOpen({ lat, lng, address }: { lat: number; lng: number; address: Parameters<typeof placeNamesOf>[0] }) {
   const t = useLanguageStore((state) => state.t);

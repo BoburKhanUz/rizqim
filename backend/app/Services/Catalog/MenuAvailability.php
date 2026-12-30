@@ -21,14 +21,16 @@ use Illuminate\Support\Collection;
 /**
  * What is unavailable on a store's branches right now (P1-21): the stop-list (products, variants, modifiers, until a
  * time or removed), the older per-branch variant switch (branch_product_variants.is_active), and batch stock: a
- * variant is "tugadi" while its open batch cannot give one more unit, or when its product is batch-tracked and the
- * branch has no open batch for it. Checkout (CreateOrderAction) enforces the same rules under row locks.
+ * variant is "tugadi" while none of its open batches can give one more unit, or when its product is batch-tracked and
+ * the branch has no open batch for it. For staff (the tills, the waiters, the panel) an open batch at 0 is still sold
+ * from: its number was a guess (OpenPots); they are told "tugadi" only without an open batch. Checkout (CreateOrderAction) enforces the same rules under row locks.
  */
 class MenuAvailability
 {
     /**
      * The availability of every active branch of the store (or just the one given), for the catalog API. The one given may
      * also be closed for a while (Phase 8, 6.8): its hall goes on selling during a pause, and the till reads its stop-list here.
+     * Without a branch the answer is the customers' (a batch at 0 is sold out), with one the staff's (it is on sale with 0 left).
      *
      * @return list<array<string, mixed>>
      */
@@ -78,7 +80,7 @@ class MenuAvailability
             ->all();
         $variants = $productIds === [] ? collect() : ProductVariant::query()
             ->whereIn('product_id', $productIds)
-            ->get(['id', 'product_id', 'batch_consumption']);
+            ->get(['id', 'product_id', 'batch_consumption', 'unit', 'min_quantity', 'quantity_step']);
         $tracked = Product::query()->whereIn('id', $productIds)->where('batch_tracked', true)->pluck('id')->flip();
 
         $result = [];
@@ -92,22 +94,11 @@ class MenuAvailability
                 $tracked,
                 $models->get($id),
                 $nextBatches[$id] ?? [],
+                $branchId !== null,
             );
         }
 
         return $result;
-    }
-
-    /**
-     * The open batch an order line of this variant takes from on the branch: one for the variant itself, else one
-     * for the whole product.
-     *
-     * @param  Collection<int, MenuBatch>  $openBatches  the branch's open batches of the variant's product
-     */
-    public static function batchFor(ProductVariant $variant, Collection $openBatches): ?MenuBatch
-    {
-        return $openBatches->first(fn (MenuBatch $batch) => (int) $batch->product_variant_id === (int) $variant->id)
-            ?? $openBatches->first(fn (MenuBatch $batch) => $batch->product_variant_id === null && (int) $batch->product_id === (int) $variant->product_id);
     }
 
     /**
@@ -121,28 +112,21 @@ class MenuAvailability
     }
 
     /**
-     * The variants a batch decides that cannot give one more unit now: the open batch has less left than one unit
-     * takes, or the product is batch-tracked and there is no open batch.
+     * The variants a batch decides that cannot be sold now: each open batch has less left than one unit takes ($staff: that
+     * stops nothing), or the product is batch-tracked and there is no open batch.
      *
      * @param  Collection<int, MenuBatch>  $batches  the branch's open batches
      * @param  Collection<int, ProductVariant>  $variants
      * @param  Collection<int|string, int>  $tracked  batch-tracked product ids (as keys)
      * @return list<int>
      */
-    private static function soldOutIn(Collection $batches, Collection $variants, Collection $tracked): array
+    private static function soldOutIn(Collection $batches, Collection $variants, Collection $tracked, bool $staff): array
     {
         $soldOut = [];
         foreach ($variants as $variant) {
-            $batch = self::batchFor($variant, $batches->where('product_id', $variant->product_id));
+            $pots = OpenPots::of($variant, $batches->where('product_id', $variant->product_id));
 
-            if ($batch === null) {
-                if ($tracked->has($variant->product_id)) {
-                    $soldOut[] = (int) $variant->id;
-                }
-                continue;
-            }
-
-            if ($batch->left()->isLessThan(self::consumptionOf($variant))) {
+            if ($pots->isEmpty() ? $tracked->has($variant->product_id) : !$staff && !OpenPots::canGive($variant, $pots)) {
                 $soldOut[] = (int) $variant->id;
             }
         }
@@ -156,7 +140,7 @@ class MenuAvailability
      *
      * @return list<int>
      */
-    public function soldOutVariantIds(Branch $branch): array
+    public function soldOutVariantIds(Branch $branch, bool $staff = false): array
     {
         $batches = MenuBatch::query()->where('branch_id', $branch->id)->open()->get();
         $productIds = Product::query()->where('store_id', $branch->store_id)->where('batch_tracked', true)->pluck('id')
@@ -170,7 +154,7 @@ class MenuAvailability
         $variants = ProductVariant::query()->whereIn('product_id', $productIds)->get(['id', 'product_id', 'batch_consumption']);
         $tracked = Product::query()->whereIn('id', $productIds)->where('batch_tracked', true)->pluck('id')->flip();
 
-        return self::soldOutIn($batches, $variants, $tracked);
+        return self::soldOutIn($batches, $variants, $tracked, $staff);
     }
 
     /**
@@ -182,7 +166,7 @@ class MenuAvailability
      * @param  list<array<string, mixed>>  $nextBatches  the branch's planned batches still ahead (BatchPlans::upcoming)
      * @return array<string, mixed>
      */
-    private function branchAvailability(int $branchId, Collection $entries, Collection $overrides, Collection $batches, Collection $variants, Collection $tracked, ?Branch $branch = null, array $nextBatches = []): array
+    private function branchAvailability(int $branchId, Collection $entries, Collection $overrides, Collection $batches, Collection $variants, Collection $tracked, ?Branch $branch = null, array $nextBatches = [], bool $staff = false): array
     {
         $stopped = ['products' => [], 'variants' => [], 'modifiers' => []];
         $list = [];
@@ -233,7 +217,7 @@ class MenuAvailability
             }
         }
 
-        $soldOut = self::soldOutIn($batches, $variants, $tracked);
+        $soldOut = self::soldOutIn($batches, $variants, $tracked, $staff);
 
         // P6-15: dishes off today's "Bugungi menyu", and kompleks with a stopped or sold-out part: stopped like the stop-list
         if ($branch !== null) {
@@ -269,16 +253,38 @@ class MenuAvailability
             'limited_products' => array_map(fn (int $productId, array $ids) => ['product_id' => $productId, 'ingredient_ids' => $ids], array_keys($ingredients['limited']), array_values($ingredients['limited'])),
             // P6-15: "keyingi partiya HH:MM", earliest first: {id, uuid, product_id, product_variant_id, planned_at, time, quantity, label}
             'next_batches' => $nextBatches,
-            'batches' => $batches->map(fn (MenuBatch $batch) => [
-                'id' => (int) $batch->id,
-                'uuid' => $batch->uuid,
-                'product_id' => (int) $batch->product_id,
-                'product_variant_id' => $batch->product_variant_id !== null ? (int) $batch->product_variant_id : null,
-                'label' => $batch->label,
-                'quantity_produced' => Quantity::normalize($batch->quantity_produced),
-                'quantity_left' => Quantity::normalize($batch->quantity_left),
-                'started_at' => $batch->started_at->toJSON(),
-            ])->values()->all(),
+            'batches' => self::dishRows($batches, $variants),
         ];
+    }
+
+    /**
+     * ONE row per dish (and variant), as the installed tills and phones know it, however many pots it has open: the pots'
+     * quantities added up, and the id, label and start of the oldest pot that still has food (else the oldest): an installed
+     * till writes off through this id. Each pot on its own: GET /owner/batches.
+     *
+     * @param  Collection<int, MenuBatch>  $batches  in id order
+     * @param  Collection<int, ProductVariant>  $variants  of these dishes at least
+     * @return list<array{id: int, uuid: string, product_id: int, product_variant_id: int|null, label: string|null, quantity_produced: int|float, quantity_left: int|float, started_at: string|null}>
+     */
+    private static function dishRows(Collection $batches, Collection $variants): array
+    {
+        $rows = [];
+        foreach ($batches->groupBy(fn (MenuBatch $batch) => $batch->product_id . '|' . $batch->product_variant_id) as $pots) {
+            /** @var MenuBatch $oldest */
+            $oldest = $pots->first(fn (MenuBatch $pot) => !OpenPots::isEmpty($pot, $variants->where('product_id', $pot->product_id))) ?? $pots->first();
+            $sum = fn (string $column) => $pots->reduce(fn (Quantity $sum, MenuBatch $pot) => $sum->plus((string) $pot->getAttribute($column)), Quantity::zero())->toNumber();
+            $rows[] = [
+                'id' => (int) $oldest->id,
+                'uuid' => (string) $oldest->uuid,
+                'product_id' => (int) $oldest->product_id,
+                'product_variant_id' => $oldest->product_variant_id !== null ? (int) $oldest->product_variant_id : null,
+                'label' => $oldest->label,
+                'quantity_produced' => $sum('quantity_produced'),
+                'quantity_left' => $sum('quantity_left'),
+                'started_at' => $oldest->started_at->toJSON(),
+            ];
+        }
+
+        return $rows;
     }
 }

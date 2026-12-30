@@ -285,7 +285,7 @@ class AdminStoreBillingController extends AdminController
         }
         $subscription = $this->subscriptions->current($store);
         if ($subscription === null) {
-            return $this->refuse("Bu ovqatxonada obuna yo'q.", 'no_subscription', 422);
+            return $this->refuse("Bu restoranda obuna yo'q.", 'no_subscription', 422);
         }
 
         return $this->change($request, $store, fn () => $change($subscription), $message);
@@ -334,6 +334,6 @@ class AdminStoreBillingController extends AdminController
 
     private function notFound(): JsonResponse
     {
-        return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
+        return $this->refuse('Restoran topilmadi.', 'not_found', 404);
     }
 }

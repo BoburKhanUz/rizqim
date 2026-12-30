@@ -200,7 +200,7 @@ describe('the page', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Tarix' }));
     // The history names the order, so nobody has to look for it
     fireEvent.click(await within(card).findByRole('button', { name: `${order.order_code}: Naqd emas, o'tkazma ekan` }));
-    type("Mijoz qanday to'lagan", "Do'kon kartasiga");
+    type("Mijoz qanday to'lagan", "Restoran kartasiga");
     press('Davom etish');
     press('Ha');
     expect(await screen.findByText(/^Yozildi\./)).toBeInTheDocument();
@@ -356,11 +356,11 @@ describe('a finished order', () => {
     fireEvent.click(await screen.findByRole('button', { name: "Naqd emas, o'tkazma ekan" }));
     press('Davom etish');
     expect(screen.getByRole('alert')).toHaveTextContent('Sababini yozing');
-    type('Mijoz qanday to\'lagan', "Do'kon kartasiga");
+    type('Mijoz qanday to\'lagan', "Restoran kartasiga");
     press('Davom etish');
     press('Ha');
     expect(await screen.findByText(/^Yozildi\./)).toBeInTheDocument();
-    expect(writes().map((call) => call.body)).toEqual([{ order_uuid: 'o-1', note: "Do'kon kartasiga" }]);
+    expect(writes().map((call) => call.body)).toEqual([{ order_uuid: 'o-1', note: "Restoran kartasiga" }]);
     expect(dispatch.account(41).balance).toBe(200_000_00);
   });
 

@@ -140,7 +140,7 @@ class PosFormatProfileTest extends TestCase
         $this->format(['modules' => ['kds' => false, 'phone_mode' => true]])->assertOk();
         $this->format(['profile' => 'somsaxona'])->assertOk()
             ->assertJsonPath('data.mode', 'counter')
-            ->assertJsonPath('message', "Format o'zgartirildi: Somsaxona.");
+            ->assertJsonPath('message', "Filial turi o'zgartirildi: Somsaxona.");
         $this->assertSame([], $this->branch->fresh()->pos_settings['modules']);
 
         $log = AuditLog::where('action', 'settings.pos_format_changed')->latest('id')->firstOrFail();

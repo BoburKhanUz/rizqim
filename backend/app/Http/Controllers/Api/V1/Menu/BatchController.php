@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Menu;
 
 use App\Domain\Pos\Billing\ManagerApprovalService;
+use App\Domain\Pos\Menu\LastYields;
 use App\Domain\Pos\Menu\WriteOffReason;
 use App\Domain\Pos\Setup\PosModule;
 use App\Domain\Pos\Setup\PosModules;
@@ -27,17 +28,18 @@ class BatchController extends MenuStaffController
     /**
      * A branch's batches
      *
-     * Open batches first (with what is left), then the latest closed ones. Branch-bound staff always get their own
-     * branch.
+     * Open batches first, oldest first (with what is left; a dish may have several), then the latest closed ones.
+     * Branch-bound staff always get their own branch. `last_yields`: what the last pot of each dish really gave
+     * (`actual`: sold and written off), to start a new pot's number with; only pots that ended empty and sold something.
      */
     #[QueryParameter('branch_id', description: 'Required unless the caller is bound to a branch.', type: 'int')]
     #[QueryParameter('include_closed', description: 'Also the last 50 closed batches.', type: 'bool')]
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, LastYields $yields): JsonResponse
     {
         $permission = $this->permissions->has($request->user(), Permission::BATCHES_MANAGE) ? Permission::BATCHES_MANAGE : Permission::MENU_VIEW;
         $branch = $this->branch($request, $permission);
 
-        $open = MenuBatch::where('branch_id', $branch->id)->open()->with(['product:id,name', 'variant:id,name,unit'])->orderBy('started_at')->get();
+        $open = MenuBatch::where('branch_id', $branch->id)->open()->with(['product:id,name', 'variant:id,name,unit'])->orderBy('started_at')->orderBy('id')->get();
         $closed = $request->boolean('include_closed')
             ? MenuBatch::where('branch_id', $branch->id)->whereNotNull('closed_at')->with(['product:id,name', 'variant:id,name,unit'])->latest('closed_at')->limit(50)->get()
             : collect();
@@ -45,6 +47,7 @@ class BatchController extends MenuStaffController
         return $this->success([
             'branch_id' => (int) $branch->id,
             'batches' => $open->concat($closed)->map(fn (MenuBatch $batch) => $this->present($batch))->values(),
+            'last_yields' => $yields->ofBranch((int) $branch->id),
         ]);
     }
 
@@ -52,8 +55,11 @@ class BatchController extends MenuStaffController
      * Open a batch
      *
      * What the branch cooked of a product (`product_variant_id` null: the batch serves every variant, each using its
-     * `batch_consumption` per unit, e.g. 0.7 for a "0.7 porsiya"). One open batch per branch and product/variant: 422
-     * otherwise.
+     * `batch_consumption` per unit, e.g. 0.7 for a "0.7 porsiya"). One pot is one cooking: a second one opens also while
+     * the first still has food. Opening closes the dish's empty batches (less left than its smallest portion) and those of
+     * an earlier business day started more than 12 hours ago (their counts stay). Send an Idempotency-Key so a retry does
+     * not open the same pot twice; without one, the same person's same pot within 60 seconds, nothing sold from it yet, is
+     * answered with the first one.
      */
     public function store(Request $request, BatchService $batches): JsonResponse
     {
@@ -71,19 +77,19 @@ class BatchController extends MenuStaffController
             ? ProductVariant::where('product_id', $product->id)->find((int) $data['product_variant_id'])
             : null;
         if (isset($data['product_variant_id']) && !$variant) {
-            throw ValidationException::withMessages(['product_variant_id' => 'Variant bu mahsulotga tegishli emas.']);
+            throw ValidationException::withMessages(['product_variant_id' => 'Tur bu mahsulotga tegishli emas.']);
         }
 
         $batch = $batches->open($branch, $product, $variant, $this->quantity($data['quantity'], 'quantity'), $data['label'] ?? null, $request->user());
 
-        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Partiya ochildi.', 201);
+        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Qozon ochildi.', 201);
     }
 
     /**
-     * Top up or correct a batch
+     * Correct a batch
      *
-     * `add`: more was cooked (produced and left both grow). `quantity_left`: set what is left (a recount). One of
-     * them is required.
+     * `quantity_left`: what is left now (a recount; it may be more than was written, `quantity_produced` stays). `add`:
+     * kept for installed apps (produced and left both grow; a new pot is a new batch). One of them is required.
      */
     public function adjust(Request $request, int $id, BatchService $batches): JsonResponse
     {
@@ -102,19 +108,36 @@ class BatchController extends MenuStaffController
             $request->user(),
         );
 
-        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Partiya yangilandi.');
+        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Qozon yangilandi.');
     }
 
     /**
      * Close a batch
      *
-     * A batch-tracked product is "tugadi" on the branch until a new batch opens. Closing a closed batch is a no-op.
+     * `empty: true` ("Tugadi"): the pot is empty whatever its count says: `quantity_left` becomes 0 and the batch closes
+     * in one step, nothing is written off. Without it the count stays. A batch-tracked product without another open
+     * batch is "tugadi" until a new one opens. Closing a closed batch is a no-op.
      */
     public function close(Request $request, int $id, BatchService $batches): JsonResponse
     {
-        $batch = $batches->close($this->batch($request, $id), $request->user());
+        $data = $request->validate(['empty' => 'nullable|boolean']);
+        $batch = $batches->close($this->batch($request, $id), $request->user(), (bool) ($data['empty'] ?? false));
 
-        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Partiya yopildi.');
+        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Qozon yopildi.');
+    }
+
+    /**
+     * Reopen a batch closed by mistake
+     *
+     * Undoes "Tugadi" or a closing of the same batch: it is sold from again with the count it had then, plus what canceled
+     * orders gave back to it since. Not a batch of an earlier business day started more than 12 hours ago (422 `errors.batch`). Reopening an
+     * open batch is a no-op. Audited (`menu.batch_reopened`).
+     */
+    public function reopen(Request $request, int $id, BatchService $batches): JsonResponse
+    {
+        $batch = $batches->reopen($this->batch($request, $id), $request->user());
+
+        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Qozon qayta ochildi.');
     }
 
     /**
@@ -196,7 +219,7 @@ class BatchController extends MenuStaffController
     {
         $batch = MenuBatch::where('store_id', $this->storeId($request))->find($id);
         if (!$batch) {
-            throw new \Illuminate\Http\Exceptions\HttpResponseException($this->error('Partiya topilmadi.', [], 404));
+            throw new \Illuminate\Http\Exceptions\HttpResponseException($this->error('Qozon topilmadi.', [], 404));
         }
 
         if ($authorize) {

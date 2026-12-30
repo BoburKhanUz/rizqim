@@ -11,7 +11,7 @@ PutV1PosBanquetsUuidStaffResponse _$PutV1PosBanquetsUuidStaffResponseFromJson(
 ) => PutV1PosBanquetsUuidStaffResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data382.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data392.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PutV1PosBanquetsUuidStaffResponseToJson(

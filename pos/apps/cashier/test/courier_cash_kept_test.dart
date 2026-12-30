@@ -315,7 +315,7 @@ void main() {
       await tester.pumpAndSettle();
       t.state.bootstrapExtras['store'] = <String, Object?>{
         'id': 99,
-        'name': "Boshqa do'kon",
+        'name': "Boshqa restoran",
       };
       await settle(tester, t.h.client.auth.pairTerminal('ABCD-EFGH'));
       await tester.pumpAndSettle();

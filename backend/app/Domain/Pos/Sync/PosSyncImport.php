@@ -109,7 +109,7 @@ final class PosSyncImport
             ->first();
         if ($device === null) {
             $this->refused('device_not_found', $file, null, $actor, $storeId);
-            throw new PosSyncImportException('device_not_found', "Kassa topilmadi: fayl bu do'konning kassasiniki emas.", 404);
+            throw new PosSyncImportException('device_not_found', "Kassa topilmadi: fayl bu restoranning kassasiniki emas.", 404);
         }
         if ($device->type !== DeviceType::POS) {
             $this->refused('not_a_till', $file, $device, $actor, $storeId);
@@ -119,7 +119,7 @@ final class PosSyncImport
         $verified = SyncSignature::verifiesFile($device, $file->kid, $file->signedBytes, $file->mac);
         if ($verified === null) {
             $this->refused('key_unavailable', $file, $device, $actor, $storeId);
-            throw new PosSyncImportException('key_unavailable', "Bu kassaning imzo kaliti serverda yo'q (kassa uzilganiga " . SyncSignature::KEEP_REVOKED_DAYS . " kundan oshgan yoki kalit yangilangan): faylni tekshirib bo'lmaydi. RIZQIM qo'llab-quvvatlashiga yozing.");
+            throw new PosSyncImportException('key_unavailable', "Bu kassaning imzo kaliti serverda yo'q (kassa uzilganiga " . SyncSignature::KEEP_REVOKED_DAYS . " kundan oshgan yoki kalit yangilangan): faylni tekshirib bo'lmaydi. RIZQIM yordamiga yozing.");
         }
         if (!$verified) {
             $this->refused('file_mac_invalid', $file, $device, $actor, $storeId);
@@ -256,7 +256,7 @@ final class PosSyncImport
             'device' => strtolower((string) $device->uuid),
             'first_seq' => $firstSeq,
             'server_last_seq' => $before,
-            'message' => "Fayl {$firstSeq}-amaldan boshlanadi, serverda esa bu kassaning " . ($before > 0 ? "{$before}-amalidan keyingilari" : 'oldingi amallari') . " yo'q. Fayldagi amallar qo'llandi. Shu kassaning boshqa (oldingi raqamli) fayli bo'lsa, uni ham yuklang; bo'lmasa menejer kassa sotuvlarini tekshirsin.",
+            'message' => "Fayl {$firstSeq}-yozuvdan boshlanadi, serverda esa bu kassaning " . ($before > 0 ? "{$before}-yozuvidan keyingilari" : 'oldingi yozuvlari') . " yo'q. Fayldagi yozuvlar qabul qilindi. Shu kassaning boshqa (oldingi raqamli) fayli bo'lsa, uni ham yuklang; bo'lmasa menejer kassa sotuvlarini tekshirsin.",
         ]];
     }
 
@@ -302,7 +302,7 @@ final class PosSyncImport
             $line = $k + 2;
             $sent = json_decode($text, true, 64);
             if (!is_array($sent) || array_is_list($sent)) {
-                $skipped[] = self::skip($line, null, null, null, 'invalid_payload', "Fayl qatori o'qilmadi. Amal qo'llanmadi.");
+                $skipped[] = self::skip($line, null, null, null, 'invalid_payload', "Fayl qatori o'qilmadi. Yozuv qabul qilinmadi.");
                 continue;
             }
             $dev = is_string($sent['dev'] ?? null) && Str::isUuid($sent['dev']) ? strtolower($sent['dev']) : (array_key_exists('dev', $sent) ? '' : $file->device);
@@ -334,7 +334,7 @@ final class PosSyncImport
             }
             $target = $devices[$dev];
             if ($target === null) {
-                $skipped[] = self::skip($line, $opId, $seq, $dev !== '' ? $dev : null, 'device_unknown', "Amal yozilgan qurilma bu kassaning avvalgi ulanishi emas (bu filialda uzilgan kassa topilmadi). Amal qo'llanmadi.");
+                $skipped[] = self::skip($line, $opId, $seq, $dev !== '' ? $dev : null, 'device_unknown', "Sotuv qilingan qurilma bu kassaning avvalgi ulanishi emas (bu filialda uzilgan kassa topilmadi). Yozuv qabul qilinmadi.");
                 continue;
             }
             if ($target !== $device) {
@@ -343,14 +343,14 @@ final class PosSyncImport
                 $chains[$dev] ??= SyncSignature::chainFor($target);
                 $status = $signature !== null && $seq !== null ? $chains[$dev]->check($signature, $seq) : SyncSignatureStatus::MISSING;
                 if (!in_array($status, [SyncSignatureStatus::OK, SyncSignatureStatus::CHAIN_GAP], true)) {
-                    $skipped[] = self::skip($line, $opId, $seq, $dev, SignaturePolicy::REASON_INVALID, "Avvalgi ulanishdagi amal shu kassaning imzosi bilan tasdiqlanmadi (imzosiz yoki imzo noto'g'ri). Amal qo'llanmadi.");
+                    $skipped[] = self::skip($line, $opId, $seq, $dev, SignaturePolicy::REASON_INVALID, "Avvalgi ulanishdagi yozuv shu kassaning imzosi bilan tasdiqlanmadi (imzosiz yoki imzo noto'g'ri). Yozuv qabul qilinmadi.");
                     continue;
                 }
             }
 
             $failed = Validator::make($operation, self::operationRules());
             if ($failed->fails()) {
-                $message = "Navbatdagi yozuv buzilgan: amal ma'lumotlari to'liq emas yoki noto'g'ri (" . implode(', ', $failed->errors()->keys()) . "). Amal qo'llanmadi.";
+                $message = "Yozuv buzilgan: ma'lumotlari to'liq emas yoki noto'g'ri (" . implode(', ', $failed->errors()->keys()) . "). Yozuv qabul qilinmadi.";
                 if ($opId === null || $seq === null) {
                     $skipped[] = self::skip($line, $opId, $seq, $dev, 'invalid_payload', $message);
                     continue;
@@ -369,7 +369,7 @@ final class PosSyncImport
             // (a number sent as text is the same number, as in a live batch)
             $seq = (int) $operation['seq'];
             if (isset($seen[$opId])) {
-                $skipped[] = self::skip($line, $opId, $seq, $dev, 'repeated_line', "Bu amal faylda ikki marta yozilgan ({$seen[$opId]}-qator): birinchisi olindi.");
+                $skipped[] = self::skip($line, $opId, $seq, $dev, 'repeated_line', "Bu yozuv faylda ikki marta uchraydi ({$seen[$opId]}-qator): birinchisi olindi.");
                 continue;
             }
             $seen[$opId] = $line;
@@ -380,10 +380,10 @@ final class PosSyncImport
             }
             if ($target->revoked_at !== null && !self::before($operation['occurred_at'] ?? null, $target->revoked_at)) {
                 // Applied and a conflict, a concession refused, a payment recorded (PosSyncApplier)
-                $operation['suspect'] = ['reason' => self::REASON_REVOKED, 'message' => "Amal kassa uzilganidan keyin yozilgan (yoki vaqti noma'lum)."];
+                $operation['suspect'] = ['reason' => self::REASON_REVOKED, 'message' => "Yozuv kassa uzilganidan keyin yozilgan (yoki vaqti noma'lum)."];
             } elseif (self::before($operation['occurred_at'] ?? null, $horizon)) {
                 // Its row may have been pruned: never applied a second time unseen
-                $operation['suspect'] = ['reason' => self::REASON_TOO_OLD, 'message' => 'Amal ' . self::HISTORY_MONTHS . " oydan eski: server uni avval olgan bo'lishi mumkin."];
+                $operation['suspect'] = ['reason' => self::REASON_TOO_OLD, 'message' => 'Yozuv ' . self::HISTORY_MONTHS . " oydan eski: server uni avval olgan bo'lishi mumkin."];
             }
             $targets[$dev] = $target;
             $entries[$dev][] = ['line' => $line, 'seq' => $seq, 'op' => $operation + ['index' => $line]];

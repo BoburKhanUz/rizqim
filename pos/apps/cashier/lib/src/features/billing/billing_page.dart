@@ -320,7 +320,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
       } else {
         showPosMessage(
           context,
-          r.bill.fiscal.isRefused ? refusedReceiptText(r.bill.fiscal) : "Chek hali kutilmoqda: provayder javob bermadi. Birozdan keyin qayta urinib ko'ring.",
+          r.bill.fiscal.isRefused ? refusedReceiptText(r.bill.fiscal) : "Chek hali kutilmoqda: soliq tizimi javob bermadi. Birozdan keyin qayta urinib ko'ring.",
         );
       }
     });
@@ -579,7 +579,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
       message: wasClosed
           ? "To'lovlar qaytarilgan. Yopilgan buyurtma bekor qilingan deb belgilanadi; qaytarish cheklari o'z joyida "
                 "qoladi. Menejer tasdig'i kerak."
-          : "To'lovlar qaytarilgan. Hamma taom o'chiriladi, oshxonaga yuborilganlari uchun «O'CHIRILDI» markasi chiqadi, "
+          : "To'lovlar qaytarilgan. Hamma taom o'chiriladi, oshxonaga yuborilganlari uchun «O'CHIRILDI» cheki chiqadi, "
                 "joy bo'shaydi.",
       presets: const <String>[
         'Mehmonlar ketdi',
@@ -1078,7 +1078,9 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
             ),
           if (!order.placeFeeAmount.isZero)
             AmountRow(
-              label: order.placeFeeIsCover ? 'Kuver' : 'Joy puli',
+              label: order.placeFeeIsCover
+                  ? 'Joy puli (hamma mehmon)'
+                  : 'Joy puli',
               amount: order.placeFeeAmount,
             ),
           if (order.hasDiscount)
@@ -1103,7 +1105,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
             ),
           if (_depositAvailable.isPositive)
             AmountRow(
-              label: 'Bron avansi (mavjud)',
+              label: 'Bron zakladi (mavjud)',
               amount: _depositAvailable,
               tone: StatusTone.success,
             ),
@@ -1289,7 +1291,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
       children: <Widget>[
         if (fiscalWaiting) ...<Widget>[
           NoticeBanner(
-            message: bill.fiscal.isRefused ? refusedReceiptText(bill.fiscal) : "Fiskal kutmoqda: pul olindi, sotuv cheki hali chiqmadi. Chek chiqmaguncha buyurtma yopilmaydi.",
+            message: bill.fiscal.isRefused ? refusedReceiptText(bill.fiscal) : "Fiskal chek kutilmoqda: pul olindi, sotuv cheki hali chiqmadi. Chek chiqmaguncha buyurtma yopilmaydi.",
             icon: bill.fiscal.isRefused
                 ? Icons.warning_amber_rounded
                 : Icons.hourglass_top_rounded,
@@ -1451,7 +1453,7 @@ PosMoney depositShare(List<PosBill> bills, PosBill bill, PosMoney deposit) {
     Icons.warning_amber_rounded,
   ),
   _ when b.awaitingReceipt => (
-    'Fiskal kutmoqda',
+    'Fiskal chek kutilmoqda',
     StatusTone.warning,
     Icons.hourglass_top_rounded,
   ),
@@ -1578,7 +1580,9 @@ class BillPreview extends StatelessWidget {
             AmountRow(label: 'Xizmat haqi', amount: bill.serviceChargeAmount),
           if (!bill.placeFeeAmount.isZero)
             AmountRow(
-              label: (order?.placeFeeIsCover ?? false) ? 'Kuver' : 'Joy puli',
+              label: (order?.placeFeeIsCover ?? false)
+                  ? 'Joy puli (hamma mehmon)'
+                  : 'Joy puli',
               amount: bill.placeFeeAmount,
             ),
           // P6-22: the service charge notice, as on the printed bill
@@ -1602,7 +1606,7 @@ class BillPreview extends StatelessWidget {
           AmountRow(label: 'Jami', amount: bill.total, bold: true, large: true),
           if (prepaid.isPositive)
             AmountRow(
-              label: 'Avans (bron)',
+              label: 'Zaklad (bron)',
               amount: prepaid,
               tone: StatusTone.success,
               negative: true,

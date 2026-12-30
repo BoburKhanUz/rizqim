@@ -38,7 +38,7 @@ class RefundOwedTest extends TestCase
         $this->customer->forceFill(['telegram_id' => '555001'])->save();
     }
 
-    #[TestWith(['STORE', 'Belgilandi: ovqatxona pulni mijozga qaytardi.', 'Ovqatxona pulingizni qaytardi'])]
+    #[TestWith(['STORE', 'Belgilandi: restoran pulni mijozga qaytardi.', 'Restoran pulingizni qaytardi'])]
     #[TestWith(['PLATFORM', 'Belgilandi: RIZQIM pulni mijozga qaytardi.', 'RIZQIM pulingizni qaytardi'])]
     public function test_the_account_is_let_go_once_the_money_was_returned(string $owner, string $said, string $heard): void
     {
@@ -93,8 +93,8 @@ class RefundOwedTest extends TestCase
     }
 
     #[TestWith(['click', 'PLATFORM', 'Pulni RIZQIM qaytaradi'])]
-    #[TestWith(['click', 'STORE', "Pulni ovqatxona o'z hisobidan qaytaradi"])]
-    #[TestWith(['cash', 'PLATFORM', 'Pulni ovqatxona naqd qaytaradi'])]
+    #[TestWith(['click', 'STORE', "Pulni restoran o'z hisobidan qaytaradi"])]
+    #[TestWith(['cash', 'PLATFORM', 'Pulni restoran naqd qaytaradi'])]
     public function test_a_rejected_paid_order_is_work_for_today_until_the_money_is_back(string $provider, string $owner, string $who): void
     {
         $member = $this->makeMember();
@@ -130,9 +130,9 @@ class RefundOwedTest extends TestCase
     /** L review, D2: a delivered order keeps its status when a part goes back, and the whole of it makes it `refunded` */
     #[TestWith(['click', 'PLATFORM', '20000', 'Pulni RIZQIM qaytaradi'])]
     #[TestWith(['click', 'PLATFORM', '50000', 'Pulni RIZQIM qaytaradi'])]
-    #[TestWith(['click', 'STORE', '20000', "Pulni ovqatxona o'z hisobidan qaytaradi"])]
-    #[TestWith(['cash', 'PLATFORM', '20000', 'Pulni ovqatxona naqd qaytaradi'])]
-    #[TestWith(['cash', 'PLATFORM', '50000', 'Pulni ovqatxona naqd qaytaradi'])]
+    #[TestWith(['click', 'STORE', '20000', "Pulni restoran o'z hisobidan qaytaradi"])]
+    #[TestWith(['cash', 'PLATFORM', '20000', 'Pulni restoran naqd qaytaradi'])]
+    #[TestWith(['cash', 'PLATFORM', '50000', 'Pulni restoran naqd qaytaradi'])]
     public function test_a_refund_approved_after_delivery_is_work_for_today_with_the_sum_still_owed(string $provider, string $owner, string $amount, string $who): void
     {
         $member = $this->makeMember();

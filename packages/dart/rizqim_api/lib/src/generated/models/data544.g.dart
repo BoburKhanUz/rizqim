@@ -7,17 +7,27 @@ part of 'data544.dart';
 // **************************************************************************
 
 Data544 _$Data544FromJson(Map<String, dynamic> json) => Data544(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  role: json['role'] as String,
-  staffCode: json['staff_code'] as String?,
-  photoUrl: json['photo_url'] as String?,
+  status: OrderStatus.fromJson(json['status'] as String),
+  allowed: json['allowed'] as bool,
+  reasons: (json['reasons'] as List<dynamic>)
+      .map((e) => Reasons.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  paidAmount: json['paid_amount'] as String,
+  refund: RefundRoute.fromJson(json['refund'] as String),
+  refunds: (json['refunds'] as List<dynamic>)
+      .map((e) => Refunds18.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  text: json['text'] as String,
+  holdRequired: json['hold_required'] as bool,
 );
 
 Map<String, dynamic> _$Data544ToJson(Data544 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'role': instance.role,
-  'staff_code': instance.staffCode,
-  'photo_url': instance.photoUrl,
+  'status': instance.status,
+  'allowed': instance.allowed,
+  'reasons': instance.reasons,
+  'paid_amount': instance.paidAmount,
+  'refund': instance.refund,
+  'refunds': instance.refunds,
+  'text': instance.text,
+  'hold_required': instance.holdRequired,
 };

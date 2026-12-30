@@ -418,7 +418,7 @@ class _BanquetEventPageState extends State<BanquetEventPage> {
           if (e.quoteCurrency != null && e.quoteTotal != null)
             _fact(
               c,
-              'Kotirovka',
+              'Kelishilgan narx',
               '${e.quoteTotal} ${e.quoteCurrency} (faqat ma\'lumot: hisob so\'mda)',
             ),
           if (e.note != null && e.note!.isNotEmpty) _fact(c, 'Izoh', e.note!),
@@ -550,7 +550,7 @@ class _BanquetEventPageState extends State<BanquetEventPage> {
                 ],
                 const SizedBox(height: 8),
                 Text(
-                  "Bank o'tkazmasi — boshqaruv panelida yoziladi.",
+                  "Bank o'tkazmasi — hamkor panelida yoziladi.",
                   style: RzType.footnote.copyWith(color: c.fgMuted),
                 ),
               ],

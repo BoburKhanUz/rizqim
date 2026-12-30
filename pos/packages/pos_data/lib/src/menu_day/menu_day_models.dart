@@ -70,7 +70,7 @@ class PosNextBatch {
   final String? label;
 
   /// Tugma ostidagi yozuv: "Keyingi partiya 12:30".
-  String get text => 'Keyingi partiya $time';
+  String get text => 'Yangisi $time da chiqadi';
 }
 
 /// Bootstrap'dagi `next_batches[]` elementi: filialning hali boshlanmagan rejalashtirilgan partiyasi.
@@ -288,6 +288,8 @@ class PosBatchInfo {
     this.productName,
     this.variantId,
     this.unit,
+    this.label,
+    this.startedAt,
     this.quantityProduced = PosQuantity.zero,
     this.writtenOff = PosQuantity.zero,
     this.isOpen = true,
@@ -299,6 +301,8 @@ class PosBatchInfo {
     productName: j.strOrNull('product_name'),
     variantId: j.intOrNull('product_variant_id'),
     unit: j.strOrNull('unit'),
+    label: j.strOrNull('label'),
+    startedAt: j.dateOrNull('started_at'),
     quantityProduced: j.quantity('quantity_produced'),
     quantityLeft: j.quantity('quantity_left'),
     writtenOff: j.quantity('written_off_quantity'),
@@ -310,6 +314,8 @@ class PosBatchInfo {
   final String? productName;
   final int? variantId;
   final String? unit;
+  final String? label;
+  final DateTime? startedAt;
   final PosQuantity quantityProduced;
   final PosQuantity quantityLeft;
   final PosQuantity writtenOff;

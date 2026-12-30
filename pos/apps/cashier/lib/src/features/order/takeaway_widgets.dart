@@ -120,7 +120,7 @@ Future<String?> askPackagingReason(BuildContext context, PosPackagingLine l) =>
     askReason(
       context,
       title: '«${l.name}» ni olib tashlash',
-      message: "Qadoq chekdan olinadi. Sabab auditda yoziladi.",
+      message: "Qadoq chekdan olinadi. Sababi jurnalga yoziladi.",
       presets: const <String>[
         "Mijoz o'z paketini olib keldi",
         'Paket kerak emas',

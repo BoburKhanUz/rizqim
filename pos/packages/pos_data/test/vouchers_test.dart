@@ -87,7 +87,7 @@ void main() {
         ),
       ),
     );
-    expect(off.toString(), contains("o'chiq"));
+    expect(off.toString(), contains("o'chirilgan"));
   });
 
   test('a bill paid partly with a certificate: the balance, the prepaid part of the receipt', () async {

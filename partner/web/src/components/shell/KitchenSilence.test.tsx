@@ -18,7 +18,7 @@ describe('kitchen tickets nobody prints', () => {
   it('says so in one line, for the branch asked about', async () => {
     const { calls } = mockFetch({ [PATH]: answer(['Chilonzor']) });
     renderPage(<KitchenSilence branchId={3} />);
-    expect(await screen.findByRole('status')).toHaveTextContent(/^Marka chiqmayapti: kassani tekshiring$/);
+    expect(await screen.findByRole('status')).toHaveTextContent(/^Oshxona cheki chiqmayapti: kassani tekshiring$/);
     expect(asked(calls).searchParams.get('branch_id')).toBe('3');
   });
 

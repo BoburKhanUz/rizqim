@@ -69,7 +69,7 @@ test('a phone that belongs to no member of staff is told so', async ({ page }) =
   await page.getByLabel('SMS kod').fill('123456')
   await page.getByRole('button', { name: 'Kirish' }).click()
 
-  await expect(page.getByText("Bu raqam hech qaysi do'kon xodimiga biriktirilmagan", { exact: false })).toBeVisible()
+  await expect(page.getByText("Bu raqam hech qaysi restoran xodimiga biriktirilmagan", { exact: false })).toBeVisible()
   await expect(page).toHaveURL(/\/login/)
 })
 

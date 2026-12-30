@@ -68,7 +68,7 @@ class DeliveryZone extends Model
     {
         static::saving(function (DeliveryZone $zone) {
             if ($zone->branch_id !== null && !Branch::whereKey($zone->branch_id)->where('store_id', $zone->store_id)->exists()) {
-                throw new InvalidArgumentException("Filial boshqa do'konga tegishli.");
+                throw new InvalidArgumentException("Filial boshqa restoranga tegishli.");
             }
 
             if ($zone->isDirty('polygon') || !$zone->exists || !array_key_exists('min_lat', $zone->getAttributes())) {

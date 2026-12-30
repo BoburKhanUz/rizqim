@@ -53,7 +53,7 @@ test.describe('stop-list', () => {
 })
 
 test.describe('batches', () => {
-  test('opens a batch, tops it up, sets what is left and closes it', async ({ page, api }) => {
+  test('a pot is counted again and ended with "Tugadi"; the next one starts with what it gave', async ({ page, api }) => {
     api.signInAs('manager')
     await page.goto('/admin/stoplist')
     await page.getByRole('button', { name: 'Qozon', exact: true }).click()
@@ -61,52 +61,63 @@ test.describe('batches', () => {
 
     await page.getByRole('button', { name: 'Yangi qozon ochish' }).click()
     await page.getByLabel('Taom', { exact: true }).selectOption({ label: 'Osh' })
-    await page.getByLabel(/Necha porsiya/).fill('40')
+    await page.getByLabel(/nechta porsiya chiqadi/).fill('100')
     await page.getByLabel(/Izoh/).fill('Tushlik')
     await page.getByRole('button', { name: 'Qozonni ochish' }).click()
 
-    const osh = page.getByRole('article', { name: 'Osh (Standart)' }).or(page.getByRole('article', { name: 'Osh' }))
-    await expect(osh.getByText('40 / 40 dona')).toBeVisible()
-    expect(api.callsTo('POST', '/owner/batches')[0].body).toEqual({ product_id: 5, quantity: 40, label: 'Tushlik' })
+    const osh = page.getByRole('article', { name: 'Osh' })
+    await expect(osh.getByText('100 / 100 dona')).toBeVisible()
+    expect(api.callsTo('POST', '/owner/batches')[0].body).toEqual({ product_id: 5, quantity: 100, label: 'Tushlik' })
 
-    // 40 + 10, then "what is left" = 12
-    await osh.getByRole('button', { name: /^To'ldirish/ }).click()
-    let dialog = page.getByRole('dialog')
-    await dialog.getByLabel("Qancha qo'shiladi").fill('10')
+    // 10 on the count
+    await osh.getByRole('button', { name: /^Sanash/ }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Hozirgi qoldiq').fill('10')
     await dialog.getByRole('button', { name: 'Saqlash' }).click()
-    await expect(osh.getByText('50 / 50 dona')).toBeVisible()
+    await expect(osh.getByText('10 / 100 dona')).toBeVisible()
 
-    await osh.getByRole('button', { name: /^To'ldirish/ }).click()
-    dialog = page.getByRole('dialog')
-    await dialog.getByRole('button', { name: 'Qoldiq', exact: true }).click()
-    await dialog.getByLabel('Hozirgi qoldiq').fill('12')
-    await dialog.getByRole('button', { name: 'Saqlash' }).click()
-    await expect(osh.getByText('12 / 50 dona')).toBeVisible()
-
-    await osh.getByRole('button', { name: /^Yopish/ }).click()
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Yopish', exact: true }).click()
+    // ... and the pot is empty
+    await osh.getByRole('button', { name: /^Tugadi/ }).click()
+    const question = page.getByRole('alertdialog')
+    await expect(question).toContainText("Qozon bo'shadimi?")
+    await expect(question).toContainText('"Osh" sotuvdan olinadi.')
+    await question.getByRole('button', { name: 'Tugadi', exact: true }).click()
     await expect(page.getByText("Ochiq qozon yo'q")).toBeVisible()
-    expect(api.staff.batches[0].is_open).toBe(false)
+    expect(api.callsTo('POST', `/owner/batches/${api.staff.batches[0].id}/close`)[0].body).toEqual({ empty: true })
+    expect(api.staff.batches[0]).toMatchObject({ is_open: false, quantity_left: 0 })
+
+    // the ready number: a tap selects it, typing replaces it
+    await page.getByRole('button', { name: 'Yangi qozon ochish' }).click()
+    await page.getByLabel('Taom', { exact: true }).selectOption({ label: 'Osh' })
+    const quantity = page.getByLabel(/nechta porsiya chiqadi/)
+    await expect(quantity).toHaveValue('90')
+    await expect(page.getByText('Oldingi qozondan 90 porsiya chiqqan')).toBeVisible()
+    await quantity.click()
+    await page.keyboard.type('95')
+    await expect(quantity).toHaveValue('95')
   })
 
-  test('waits for an amount, and shows the refusal of the backend under the field', async ({ page, api }) => {
+  test('waits for an amount; a second pot of the dish stands with the first under one sum', async ({ page, api }) => {
     api.signInAs('manager')
     await page.goto('/admin/stoplist')
     await page.getByRole('button', { name: 'Qozon', exact: true }).click()
-    await page.getByRole('button', { name: 'Yangi qozon ochish' }).click()
-    await page.getByLabel('Taom', { exact: true }).selectOption({ label: 'Osh' })
-    await page.getByLabel(/Necha porsiya/).fill('0')
+    const start = async (amount: string) => {
+      await page.getByRole('button', { name: 'Yangi qozon ochish' }).click()
+      await page.getByLabel('Taom', { exact: true }).selectOption({ label: 'Osh' })
+      await page.getByLabel(/nechta porsiya chiqadi/).fill(amount)
+    }
+    await start('0')
     await expect(page.getByRole('button', { name: 'Qozonni ochish' })).toBeDisabled() // zero is not an amount
 
-    await page.getByLabel(/Necha porsiya/).fill('20')
+    await page.getByLabel(/nechta porsiya chiqadi/).fill('20')
     await page.getByRole('button', { name: 'Qozonni ochish' }).click()
     await expect(page.getByText('20 / 20 dona')).toBeVisible()
 
-    // a second batch of the same dish in the branch
-    await page.getByRole('button', { name: 'Yangi qozon ochish' }).click()
-    await page.getByLabel('Taom', { exact: true }).selectOption({ label: 'Osh' })
-    await page.getByLabel(/Necha porsiya/).fill('10')
+    await start('10')
     await page.getByRole('button', { name: 'Qozonni ochish' }).click()
-    await expect(page.getByText("'Osh' uchun bu filialda qozon allaqachon ochiq.")).toBeVisible()
+    const osh = page.getByRole('article', { name: 'Osh' })
+    await expect(osh.getByText('30 / 30 dona')).toBeVisible()
+    await expect(osh.getByRole('listitem')).toHaveCount(2)
+    await expect(osh.getByText('10 / 10 dona')).toBeVisible()
   })
 })

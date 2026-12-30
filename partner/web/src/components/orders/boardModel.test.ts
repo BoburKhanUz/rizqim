@@ -72,7 +72,7 @@ describe('refusals in words', () => {
   const t = createTranslator('uz');
   it('says a 403, 404, 409 and 429 in its own words', () => {
     expect(actionErrorMessage(new StaffApiError(403, { success: false, message: 'Unauthorized.' }), t)).toBe("Bu amal uchun ruxsatingiz yo'q.");
-    expect(actionErrorMessage(new StaffApiError(403, { message: 'x', data: { reason: 'staff_session_not_allowed' } }), t)).toMatch(/Terminaldagi/);
+    expect(actionErrorMessage(new StaffApiError(403, { message: 'x', data: { reason: 'staff_session_not_allowed' } }), t)).toMatch(/kassadan qilib bo'lmaydi/);
     expect(actionErrorMessage(new StaffApiError(404, { message: 'Not found' }), t)).toMatch(/topilmadi/);
     expect(actionErrorMessage(new StaffApiError(409, {}), t)).toMatch(/boshqa joyda/);
     // The person carries the order themselves in a store that hands over by code

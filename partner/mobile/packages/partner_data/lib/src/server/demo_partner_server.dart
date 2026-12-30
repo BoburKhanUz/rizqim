@@ -77,7 +77,7 @@ class DemoPartnerServer implements PartnerServer {
       deviceUuid: _deviceUuid!,
       userName: 'Sinov menejeri',
       role: 'manager',
-      storeName: "Sinov do'koni",
+      storeName: "Sinov restorani",
       branchId: 1,
     );
   }

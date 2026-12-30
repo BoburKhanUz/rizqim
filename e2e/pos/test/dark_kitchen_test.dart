@@ -792,7 +792,11 @@ void main() {
     expect(x.statusCode, 200);
     expect(x.headers.value('content-type'), contains('spreadsheetml'));
     final XlsxFile file = XlsxFile.parse(x.data! as List<int>);
-    expect(file.sheetNames, <String>['Kanal va brend', 'Kanallar', 'Brendlar']);
+    expect(file.sheetNames, <String>[
+      'Qayerdan va qaysi brend',
+      "Qayerdan kelgani bo'yicha",
+      'Brendlar',
+    ]);
     for (final String name in <String>[
       'Burger Bro',
       'Lavash Lab',

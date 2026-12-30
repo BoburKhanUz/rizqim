@@ -58,7 +58,7 @@ const ALERTS = [
   alert({
     id: 3,
     kind: 'pos_device_offline',
-    kind_label: 'Ish vaqtida oflayn kassa',
+    kind_label: "Ish vaqtida aloqasi yo'q kassa",
     severity: 'warning',
     state: 'acknowledged',
     title: 'Lazzat Oshxona: Kassa 1 45 daqiqadan beri aloqada emas',
@@ -322,7 +322,7 @@ describe('Monitoring: Holat', () => {
     expect(await stale.findByText(/Zaxira xizmati 20 daqiqa davomida holatini yozmadi/)).toBeInTheDocument();
     expect(stale.getByText("Tashqi nusxa (S3): yo'q. Server yo'qolsa, nusxalar ham yo'qoladi.")).toBeInTheDocument();
     const drill = await tile('Tiklash mashqi');
-    expect(drill.getByText('Muvaffaqiyatsiz')).toBeInTheDocument();
+    expect(drill.getByText("O'tmadi")).toBeInTheDocument();
     expect(drill.getByText('Oxirgi mashq muvaffaqiyatsiz: zaxiradan tiklash ishlamasligi mumkin.')).toBeInTheDocument();
     expect(drill.getByText('probe token missing')).toBeInTheDocument();
     expect((await tile('Disk')).getByText(/Zaxira xizmati 20 daqiqa davomida disk holatini yozmadi/)).toBeInTheDocument();
@@ -376,7 +376,7 @@ describe('Monitoring: Ogohlantirishlar', () => {
     expect(third.getByText('Qabul qilingan')).toBeInTheDocument();
     expect(third.getByText(/Qabul qildi: Sardor Operator/)).toBeInTheDocument();
     expect(third.getByText(/Izoh: Egasiga qo'ng'iroq qildim/)).toBeInTheDocument();
-    expect(third.getByText('Ovqatxona: Lazzat Oshxona')).toBeInTheDocument();
+    expect(third.getByText('Restoran: Lazzat Oshxona')).toBeInTheDocument();
     expect(third.queryByRole('button', { name: /Qabul qilish/ })).toBeNull();
 
     await user.click(within(list.children[1] as HTMLElement).getByRole('button', { name: 'Tafsilot' }));

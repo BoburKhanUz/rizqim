@@ -110,7 +110,7 @@ class MenuWeightSalesTest extends TestCase
         $this->kg->update(['stock' => '0.4']);
 
         $response = $this->order([['variant_id' => $this->kg->uuid, 'quantity' => 0.5]])->assertStatus(422);
-        $this->assertStringContainsString('(mavjud: 0.4 kg)', $response->json('errors.items.0'));
+        $this->assertStringContainsString('(faqat 0.4 kg qoldi)', $response->json('errors.items.0'));
 
         $this->order([['variant_id' => $this->kg->uuid, 'quantity' => 0.4]])->assertCreated();
         $this->assertSame(0, $this->kg->fresh()->stock);

@@ -16,9 +16,9 @@ use OpenSpout\Writer\XLSX\Writer;
  */
 final class ChannelRevenueExport
 {
-    public const HEADERS = ['Kanal', 'Brend', 'Buyurtmalar', 'Yalpi tushum', 'Chegirmalar', 'Qaytarishlar', 'Komissiya', 'Komissiya %', 'Sof tushum'];
+    public const HEADERS = ['Qayerdan kelgan', 'Brend', 'Buyurtmalar', 'Yalpi tushum', 'Chegirmalar', 'Qaytarishlar', 'Komissiya', 'Komissiya %', 'Sof tushum'];
 
-    public const NOTE = "Telegram va mobil ilova: RIZQIM haqiqatda olgan komissiya; foiz faqat komissiyasi yozilmagan buyurtmaga, taom summasidan (yetkazish haqisiz) hisoblanadi. Boshqa kanallar: siz kiritgan foiz × to'lanadigan summa.";
+    public const NOTE = "Telegram va mobil ilova: RIZQIM haqiqatda olgan komissiya; foiz faqat komissiyasi yozilmagan buyurtmaga, taom summasidan (yetkazish haqisiz) hisoblanadi. Boshqalarida: siz kiritgan foiz × to'lanadigan summa.";
 
     /**
      * @param  array<string, mixed>  $report  ChannelRevenueReport::build()
@@ -29,8 +29,8 @@ final class ChannelRevenueExport
         $writer = new Writer();
         $writer->openToFile($path);
 
-        $title = "Kanal bo'yicha sof tushum: {$report['period']['from']} — {$report['period']['to']} (so'm)";
-        $writer->getCurrentSheet()->setName('Kanal va brend');
+        $title = "Sof tushum, buyurtma qayerdan kelgani bo'yicha: {$report['period']['from']} — {$report['period']['to']} (so'm)";
+        $writer->getCurrentSheet()->setName('Qayerdan va qaysi brend');
         $writer->addRow(self::row([$title], $bold));
         $writer->addRow(self::row(self::HEADERS, $bold));
         foreach ($report['rows'] as $row) {
@@ -38,7 +38,7 @@ final class ChannelRevenueExport
         }
         $writer->addRow(self::row(self::line('Jami', '', $report['totals'] + ['commission_percent' => null]), $bold));
 
-        $writer->addNewSheetAndMakeItCurrent()->setName('Kanallar');
+        $writer->addNewSheetAndMakeItCurrent()->setName('Qayerdan kelgani bo\'yicha');
         $writer->addRow(self::row(self::HEADERS, $bold));
         foreach ($report['by_channel'] as $row) {
             $writer->addRow(self::row(self::line((string) $row['channel_label'], '', $row)));

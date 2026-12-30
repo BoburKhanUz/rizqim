@@ -147,7 +147,7 @@ class PosOrderIntegrationFixesTest extends TestCase
 
         $this->assertSame('completed', $booking->refresh()->status->value);
         $this->assertSame('taken', $deposit->refresh()->status->value);
-        $this->assertStringContainsString("Bron avansi qoldi: 300 000 so'm", $this->ownerAlerts()[0]);
+        $this->assertStringContainsString("Bron zakladi qoldi: 300 000 so'm", $this->ownerAlerts()[0]);
     }
 
     public function test_the_open_orders_queue_holds_every_channel_of_the_branch(): void

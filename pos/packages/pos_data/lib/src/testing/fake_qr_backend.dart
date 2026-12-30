@@ -68,7 +68,7 @@ class FakeQrBackend {
         return _fail(
           409,
           'provider_not_configured',
-          "$provider do'konning o'z merchant hisobiga ulanmagan.",
+          "$provider restoranning o'z hisobiga ulanmagan.",
         );
       }
       for (final Map<String, Object?> old in qrs.values) {

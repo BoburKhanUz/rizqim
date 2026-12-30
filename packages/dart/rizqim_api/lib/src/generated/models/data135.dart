@@ -4,29 +4,38 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'prices3.dart';
-import 'rows2.dart';
-import 'modifiers5.dart';
-import 'summary3.dart';
+import 'parts.dart';
+import 'combo_fiscal_mode.dart';
+import 'fiscal.dart';
 
 part 'data135.g.dart';
 
 @JsonSerializable()
 class Data135 {
   const Data135({
-    required this.prices,
-    required this.rows,
-    required this.modifiers,
-    required this.summary,
+    required this.name,
+    required this.quantity,
+    required this.basePrice,
+    required this.delta,
+    required this.price,
+    required this.parts,
+    required this.fiscalMode,
+    required this.fiscal,
   });
 
   factory Data135.fromJson(Map<String, Object?> json) =>
       _$Data135FromJson(json);
 
-  final List<Prices3> prices;
-  final List<Rows2> rows;
-  final List<Modifiers5> modifiers;
-  final Summary3 summary;
+  final String name;
+  final int quantity;
+  @JsonKey(name: 'base_price')
+  final String basePrice;
+  final String delta;
+  final String price;
+  final List<Parts> parts;
+  @JsonKey(name: 'fiscal_mode')
+  final ComboFiscalMode fiscalMode;
+  final Fiscal fiscal;
 
   Map<String, Object?> toJson() => _$Data135ToJson(this);
 }

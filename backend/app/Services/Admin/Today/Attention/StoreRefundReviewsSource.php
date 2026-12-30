@@ -26,7 +26,7 @@ class StoreRefundReviewsSource extends TodayAttentionSource
 
     public function label(): string
     {
-        return "Ovqatxona kassasidan qaytarishlar";
+        return "Restoran kassasidan qaytarishlar";
     }
 
     public function severity(): string

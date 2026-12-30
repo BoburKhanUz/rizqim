@@ -6,7 +6,7 @@ import { expect, openSignedIn, test } from './fixtures'
 test('a choyxona sees no takeaway tabs', async ({ page, signIn, reverb }) => {
   void reverb
   await openSignedIn(page, signIn, '/pos-setup')
-  await expect(page.getByRole('tab', { name: 'Format', selected: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Filial turi', selected: true })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Qadoq qoidalari' })).toHaveCount(0)
   await expect(page.getByRole('tab', { name: 'Oldindan buyurtma' })).toHaveCount(0)
   await expect(page.getByRole('tab', { name: '24/7' })).toHaveCount(0)
@@ -111,12 +111,12 @@ test('a 24/7 branch reads its business days with their shifts', async ({ page, a
   await page.getByRole('tab', { name: '24/7' }).click()
   await expect(page.getByText(/23:59, 00:00 va 04:59 dagi buyurtmalar oldingi kunniki/)).toBeVisible()
 
-  const table = page.getByRole('table', { name: 'Biznes kunlar' })
+  const table = page.getByRole('table', { name: 'Savdo kunlari' })
   await expect(table.getByRole('row').filter({ hasText: '2026-10-22' })).toContainText('Z-7')
   await expect(table.getByRole('row').filter({ hasText: '2026-10-23' })).toContainText("Smena yo'q")
 
   await page.getByLabel('Dan').fill('2026-10-01')
   await page.getByLabel('Gacha').fill('2026-10-22')
-  await page.getByRole('button', { name: 'Biznes kunlar' }).click()
+  await page.getByRole('button', { name: 'Savdo kunlari' }).click()
   await expect.poll(() => api.callsTo('GET', '/v1/owner/branches/1/business-days').at(-1)!.query).toMatchObject({ from: '2026-10-01', to: '2026-10-22' })
 })

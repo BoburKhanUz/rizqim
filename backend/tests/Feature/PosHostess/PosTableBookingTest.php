@@ -213,7 +213,7 @@ class PosTableBookingTest extends TestCase
         $saved = $this->api($this->owner, 'PUT', $url, ['table_slot_minutes' => 100, 'room_min_advance_minutes' => 180, 'deposit_mode' => 'flat', 'deposit_amount' => '75000.50'])
             ->assertOk()->json('data');
         $this->assertTrue($saved['configured']);
-        $this->assertSame([100, 180, 'flat', '75000.50', "Bron uchun bir xil bo'nak"], [$saved['table_slot_minutes'], $saved['room_min_advance_minutes'], $saved['deposit_mode'], $saved['deposit_amount'], $saved['deposit_mode_label']]);
+        $this->assertSame([100, 180, 'flat', '75000.50', "Bron uchun bir xil zaklad"], [$saved['table_slot_minutes'], $saved['room_min_advance_minutes'], $saved['deposit_mode'], $saved['deposit_amount'], $saved['deposit_mode_label']]);
 
         // Only what is sent changes; null clears a nullable key
         $this->api($this->owner, 'PUT', $url, ['room_slot_minutes' => 240])->assertOk();

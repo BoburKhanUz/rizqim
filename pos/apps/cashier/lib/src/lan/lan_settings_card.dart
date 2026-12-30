@@ -10,9 +10,9 @@ import 'cashier_lan_hub.dart';
 import 'lan_indicator.dart' show LanPeersDialog;
 import 'windows_firewall.dart' show LanReachHint, WindowsFirewall;
 
-/// P6 B bosqichi: kassa sozlamalaridagi "Lokal tarmoq" bo'limi (docs/POS_SPEC.md 5.5): markaz ishlayaptimi, ulangan
+/// P6 B bosqichi: kassa sozlamalaridagi "Ichki Wi-Fi" bo'limi (docs/POS_SPEC.md 5.5): markaz ishlayaptimi, ulangan
 /// qurilmalar, qo'lda ulanish uchun IP, port va QR (`rizqim-lan://...`). Markazni ega boshqaruv panelida tanlaydi
-/// (Kassa sozlamalari → Lokal tarmoq); bu yerda faqat holat.
+/// (Kassa sozlamalari → Ichki Wi-Fi); bu yerda faqat holat.
 class LanSettingsCard extends StatelessWidget {
   const LanSettingsCard({super.key, required this.hub, this.firewall});
 
@@ -39,18 +39,18 @@ class LanSettingsCard extends StatelessWidget {
       if (!hub.configured) {
         children = <Widget>[
           Text(
-            "Lokal tarmoq bu kassada sozlanmagan: kassa filialga ulangan bo'lishi va internet bilan bir marta kirish "
+            "Ichki Wi-Fi bu kassada sozlanmagan: kassa filialga ulangan bo'lishi va internet bilan bir marta kirish "
             'kerak.',
             style: muted,
           ),
         ];
       } else if (!hub.isHub) {
         children = <Widget>[
-          _status(c, StatusTone.neutral, "O'chiq: bu kassa markaz emas"),
+          _status(c, StatusTone.neutral, "O'chiq: bu kassa asosiy emas"),
           const SizedBox(height: 8),
           Text(
-            'Filialning markaz kassasi: ${hub.hubName ?? "tanlanmagan"}. Markazni ega boshqaruv panelida tanlaydi '
-            "(Kassa sozlamalari → Lokal tarmoq).",
+            'Filialning asosiy kassasi: ${hub.hubName ?? "tanlanmagan"}. Asosiy kassani ega hamkor panelida tanlaydi '
+            "(Kassa sozlamalari → Ichki Wi-Fi).",
             style: muted,
           ),
         ];
@@ -66,7 +66,7 @@ class LanSettingsCard extends StatelessWidget {
         final List<LanPeerInfo> peers = hub.peers;
         final String? link = hub.link;
         children = <Widget>[
-          _status(c, StatusTone.success, 'Yoqilgan: bu kassa markaz'),
+          _status(c, StatusTone.success, 'Yoqilgan: bu — asosiy kassa'),
           const SizedBox(height: 8),
           Text(
             "Internet uzilsa, ofitsiant, oshxona ekrani va mijoz ekrani shu kassa orqali Wi-Fi'da ishlaydi. To'lov "
@@ -99,7 +99,7 @@ class LanSettingsCard extends StatelessWidget {
           if (link != null) ...<Widget>[
             const SizedBox(height: 12),
             Text(
-              "Qurilma markazni o'zi topmasa: uning sozlamalarida shu manzilni kiriting yoki QR'ni skanerlang.",
+              "Qurilma asosiy kassani o'zi topmasa: uning sozlamalarida shu manzilni kiriting yoki QR'ni skanerlang.",
               style: muted,
             ),
             const SizedBox(height: 8),
@@ -137,7 +137,7 @@ class LanSettingsCard extends StatelessWidget {
       }
       return PosCard(
         key: const ValueKey<String>('lan-settings'),
-        title: 'Lokal tarmoq',
+        title: 'Ichki Wi-Fi',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: children,

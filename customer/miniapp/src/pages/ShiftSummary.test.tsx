@@ -224,7 +224,7 @@ describe('ShiftSummary', () => {
 
     const card = screen.getByRole('group', { name: 'Ochiq smena: Kassa 1' });
     const row = (label: string) => within(card).getByText(label).closest('div') as HTMLElement;
-    expect(row('shundan mehmon hisobidan')).toHaveTextContent("45 000 so'm (1)");
+    expect(row('shundan restoran hisobidan')).toHaveTextContent("45 000 so'm (1)");
     expect(row("shundan oldingi smena to'lovlari")).toHaveTextContent("33 000 so'm (2)");
     expect(row('QR qaytarish kutilmoqda')).toHaveTextContent("17 000 so'm (1)");
     expect(row("Kechikib kelgan to'lovlar")).toHaveTextContent("260 000 so'm (3)");
@@ -239,7 +239,7 @@ describe('ShiftSummary', () => {
     renderPage();
     await flush();
 
-    for (const label of ['shundan mehmon hisobidan', "shundan oldingi smena to'lovlari", 'QR qaytarish kutilmoqda', "Kechikib kelgan to'lovlar"]) {
+    for (const label of ['shundan restoran hisobidan', "shundan oldingi smena to'lovlari", 'QR qaytarish kutilmoqda', "Kechikib kelgan to'lovlar"]) {
       expect(screen.queryByText(label)).toBeNull();
     }
   });

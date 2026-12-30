@@ -4,43 +4,55 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rows10.dart';
+import 'by_status2.dart';
+import 'alarm.dart';
 
 part 'data366.g.dart';
 
 @JsonSerializable()
 class Data366 {
   const Data366({
-    required this.daysBefore,
-    required this.rulePercent,
-    required this.paid,
-    required this.computedRetained,
-    required this.retained,
-    required this.refund,
-    required this.overridden,
-    required this.cashRefund,
-    required this.transferRefund,
-    required this.rows,
+    required this.date,
+    required this.branchId,
+    required this.ordersCount,
+    required this.deliveredCount,
+    required this.canceledCount,
+    required this.refundedCount,
+    required this.activeCount,
+    required this.revenue,
+    required this.averageCheck,
+    required this.byStatus,
+    required this.alarm,
+    required this.computedAt,
+    required this.serverTime,
   });
 
   factory Data366.fromJson(Map<String, Object?> json) =>
       _$Data366FromJson(json);
 
-  @JsonKey(name: 'days_before')
-  final int daysBefore;
-  @JsonKey(name: 'rule_percent')
-  final String rulePercent;
-  final String paid;
-  @JsonKey(name: 'computed_retained')
-  final String computedRetained;
-  final String retained;
-  final String refund;
-  final bool overridden;
-  @JsonKey(name: 'cash_refund')
-  final String cashRefund;
-  @JsonKey(name: 'transfer_refund')
-  final String transferRefund;
-  final List<Rows10> rows;
+  final String date;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  @JsonKey(name: 'orders_count')
+  final int ordersCount;
+  @JsonKey(name: 'delivered_count')
+  final int deliveredCount;
+  @JsonKey(name: 'canceled_count')
+  final int canceledCount;
+  @JsonKey(name: 'refunded_count')
+  final int refundedCount;
+  @JsonKey(name: 'active_count')
+  final int activeCount;
+  final String revenue;
+  @JsonKey(name: 'average_check')
+  final String averageCheck;
+  @JsonKey(name: 'by_status')
+  final List<ByStatus2> byStatus;
+  final Alarm alarm;
+  @JsonKey(name: 'computed_at')
+  final String computedAt;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data366ToJson(this);
 }

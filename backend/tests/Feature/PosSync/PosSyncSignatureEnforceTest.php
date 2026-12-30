@@ -247,7 +247,7 @@ class PosSyncSignatureEnforceTest extends TestCase
 
         $alerts = $this->ownerAlerts();
         $this->assertCount(1, $alerts);
-        $this->assertStringContainsString("kassa navbatidan amal yo'qolgan", $alerts[0]);
+        $this->assertStringContainsString("kassadagi internetsiz yozuvlardan ba'zilari yo'qolgan", $alerts[0]);
         $this->assertStringContainsString((string) $this->till['device']->name, $alerts[0]);
     }
 

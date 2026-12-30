@@ -126,7 +126,7 @@ class CourierInviteSeatTest extends TestCase
         $this->setStatus($delivery->order, $this->owner, 'canceled')->assertOk();
         $this->block();
 
-        $words = "(kuryer qo'lida 50 000 so'mlik buyurtma bor), shuning uchun bu taklif qabul qilinmadi. Avval o'sha do'kon qo'lingizdagi buyurtma nima bo'lganini belgilasin";
+        $words = "(kuryer qo'lida 50 000 so'mlik buyurtma bor), shuning uchun bu taklif qabul qilinmadi. Avval o'sha restoran qo'lingizdagi buyurtma nima bo'lganini belgilasin";
         $answer = $this->accept($way);
         $this->assertStays();
         if ($answer !== null) {
@@ -180,7 +180,7 @@ class CourierInviteSeatTest extends TestCase
     {
         $this->useCashBook();
         $this->block();
-        foreach (['70000.00' => 'kuryer do\'konga 70 000 so\'m qarz', '-15000.00' => 'do\'kon kuryerga 15 000 so\'m qarz'] as $balance => $words) {
+        foreach (['70000.00' => 'kuryer restoranga 70 000 so\'m qarz', '-15000.00' => 'restoran kuryerga 15 000 so\'m qarz'] as $balance => $words) {
             $this->balance($this->courier, $balance);
             foreach ([true, false] as $on) {
                 $this->courierApp($on);

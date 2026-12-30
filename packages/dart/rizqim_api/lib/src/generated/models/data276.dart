@@ -4,19 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'sold.dart';
+import 'redeemed.dart';
+import 'refunded.dart';
+import 'outstanding.dart';
+import 'blocked2.dart';
+import 'expired.dart';
+
 part 'data276.g.dart';
 
 @JsonSerializable()
 class Data276 {
-  const Data276({required this.productId, required this.modifierGroups});
+  const Data276({
+    required this.from,
+    required this.to,
+    required this.branchId,
+    required this.sold,
+    required this.redeemed,
+    required this.refunded,
+    required this.netChange,
+    required this.outstanding,
+    required this.blocked,
+    required this.expired,
+    required this.asOf,
+  });
 
   factory Data276.fromJson(Map<String, Object?> json) =>
       _$Data276FromJson(json);
 
-  @JsonKey(name: 'product_id')
-  final int productId;
-  @JsonKey(name: 'modifier_groups')
-  final String modifierGroups;
+  final String from;
+  final String to;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final Sold sold;
+  final Redeemed redeemed;
+  final Refunded refunded;
+  @JsonKey(name: 'net_change')
+  final String netChange;
+  final Outstanding outstanding;
+  final Blocked2 blocked;
+  final Expired expired;
+  @JsonKey(name: 'as_of')
+  final String asOf;
 
   Map<String, Object?> toJson() => _$Data276ToJson(this);
 }

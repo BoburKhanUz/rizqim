@@ -7,15 +7,13 @@ part of 'data444.dart';
 // **************************************************************************
 
 Data444 _$Data444FromJson(Map<String, dynamic> json) => Data444(
-  requestId: json['request_id'] as String,
-  claimed: json['claimed'] as bool,
-  ticket: json['ticket'] == null
-      ? null
-      : Ticket12.fromJson(json['ticket'] as Map<String, dynamic>),
+  channel: json['channel'] as String,
+  lastRemindedAt: json['last_reminded_at'] as String,
+  nextAllowedAt: json['next_allowed_at'] as String,
 );
 
 Map<String, dynamic> _$Data444ToJson(Data444 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
-  'claimed': instance.claimed,
-  'ticket': instance.ticket,
+  'channel': instance.channel,
+  'last_reminded_at': instance.lastRemindedAt,
+  'next_allowed_at': instance.nextAllowedAt,
 };

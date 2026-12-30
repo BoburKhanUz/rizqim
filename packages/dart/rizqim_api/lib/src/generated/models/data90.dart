@@ -4,36 +4,53 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'batches2.dart';
-import 'days2.dart';
-import 'write_offs2.dart';
+import 'period.dart';
+import 'summary.dart';
+import 'by_payment_method.dart';
+import 'by_order_type.dart';
+import 'by_channel.dart';
+import 'top_products.dart';
+import 'couriers2.dart';
+import 'times8.dart';
+import 'daily.dart';
 
 part 'data90.g.dart';
 
 @JsonSerializable()
 class Data90 {
   const Data90({
-    required this.branchId,
-    required this.from,
-    required this.to,
-    required this.batches,
-    required this.days,
-    required this.writeOffs,
-    required this.inSets,
+    required this.period,
+    required this.summary,
+    required this.byStatus,
+    required this.byPaymentMethod,
+    required this.byOrderType,
+    required this.byChannel,
+    required this.topProducts,
+    required this.couriers,
+    required this.times,
+    required this.daily,
+    required this.generatedAt,
   });
 
   factory Data90.fromJson(Map<String, Object?> json) => _$Data90FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String from;
-  final String to;
-  final List<Batches2> batches;
-  final List<Days2> days;
-  @JsonKey(name: 'write_offs')
-  final List<WriteOffs2> writeOffs;
-  @JsonKey(name: 'in_sets')
-  final List<dynamic> inSets;
+  final Period period;
+  final Summary summary;
+  @JsonKey(name: 'by_status')
+  final Map<String, int> byStatus;
+  @JsonKey(name: 'by_payment_method')
+  final List<ByPaymentMethod> byPaymentMethod;
+  @JsonKey(name: 'by_order_type')
+  final List<ByOrderType> byOrderType;
+  @JsonKey(name: 'by_channel')
+  final List<ByChannel> byChannel;
+  @JsonKey(name: 'top_products')
+  final List<TopProducts> topProducts;
+  final List<Couriers2> couriers;
+  final Times8 times;
+  final List<Daily> daily;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
 
   Map<String, Object?> toJson() => _$Data90ToJson(this);
 }

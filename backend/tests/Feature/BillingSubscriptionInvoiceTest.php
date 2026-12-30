@@ -66,7 +66,7 @@ class BillingSubscriptionInvoiceTest extends TestCase
         $this->assertSame(3, $quote['extra_terminals']);
         $this->assertSame([
             ['type' => 'base', 'label' => "Oylik asosiy to'lov", 'quantity' => 1, 'unit_price' => '100000.00', 'amount' => '100000.00'],
-            ['type' => 'terminals', 'label' => 'Terminallar: 5 ta, 2 tasi tarifga kiradi', 'quantity' => 3, 'unit_price' => '50000.00', 'amount' => '150000.00'],
+            ['type' => 'terminals', 'label' => 'Qurilmalar: 5 ta, 2 tasi tarifga kiradi', 'quantity' => 3, 'unit_price' => '50000.00', 'amount' => '150000.00'],
         ], $quote['lines']);
 
         // Only a per-terminal fee, to the tiyin: no float drift

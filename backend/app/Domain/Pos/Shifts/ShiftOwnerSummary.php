@@ -43,7 +43,7 @@ final class ShiftOwnerSummary
         $uzs = number_format(Money::of($refund->amount)->toFloat(), 0, '.', ' ') . " so'm";
         $order = Order::find($refund->order_id);
         $approver = $approvedBy !== null ? User::find($approvedBy) : null;
-        $methods = ['cash' => 'naqd', 'card' => 'karta', 'qr' => 'QR', 'prepayment' => 'avansga', 'account' => 'nasiyadan', 'voucher' => 'sertifikatga'];
+        $methods = ['cash' => 'naqd', 'card' => 'karta', 'qr' => 'QR', 'prepayment' => 'zakladga', 'account' => 'nasiyadan', 'voucher' => 'sertifikatga'];
 
         $this->notify((int) $refund->store_id, implode("\n", array_filter([
             "Pul qaytarildi: {$uzs} (" . ($methods[$refund->method] ?? $refund->method) . ')',
@@ -101,7 +101,7 @@ final class ShiftOwnerSummary
             $lines[] = 'Qarz qaytarildi: ' . (int) $repayments['count'] . ' ta, ' . $uzs($repayments['amount'] ?? 0) . ' (naqd ' . $plain($repayments['cash'] ?? 0) . '; tushum emas)';
         }
         if ((int) ($deposits['taken']['count'] ?? 0) > 0 || (int) ($deposits['refunded']['count'] ?? 0) > 0) {
-            $lines[] = 'Bron avanslari: olindi ' . $uzs($deposits['taken']['amount'] ?? 0) . ' (naqd ' . $plain($deposits['taken']['cash'] ?? 0) . '; tushum emas)'
+            $lines[] = 'Bron zakladlari: olindi ' . $uzs($deposits['taken']['amount'] ?? 0) . ' (naqd ' . $plain($deposits['taken']['cash'] ?? 0) . '; tushum emas)'
                 . ((int) ($deposits['refunded']['count'] ?? 0) > 0 ? ', qaytarildi ' . $plain($deposits['refunded']['amount'] ?? 0) : '');
         }
 
@@ -115,11 +115,11 @@ final class ShiftOwnerSummary
     {
         $uzs = fn (mixed $amount) => number_format(Money::of(is_numeric($amount) ? (string) $amount : 0)->toFloat(), 0, '.', ' ') . " so'm";
         $branch = Branch::find($shift->branch_id);
-        $tenders = ['cash' => 'Naqd', 'card' => 'Karta', 'qr' => 'QR', 'prepayment' => 'Avansdan', 'account' => 'Nasiya', 'voucher' => 'Sertifikatdan'];
+        $tenders = ['cash' => 'Naqd', 'card' => 'Karta', 'qr' => 'QR', 'prepayment' => 'Zakladdan', 'account' => 'Nasiya', 'voucher' => 'Sertifikatdan'];
 
         $lines = [
             "Z-hisobot #{$shift->z_number}" . ($shift->force_closed ? ' (majburan yopildi)' : ''),
-            ($branch->name ?? '') . ', biznes kun ' . $shift->business_date->format('d.m.Y'),
+            ($branch->name ?? '') . ', savdo kuni ' . $shift->business_date->format('d.m.Y'),
             '',
             'Tushum: ' . $uzs($report['sales']['received'] ?? 0) . ' (' . (int) ($report['sales']['bills'] ?? 0) . ' ta schyot)',
         ];
@@ -198,7 +198,7 @@ final class ShiftOwnerSummary
         // P6-53: banquet advances taken (not in the takings) and refunds of cancelled events
         $banquet = $report['banquets']['taken']['amount'] ?? 0;
         if (Money::of(is_numeric($banquet) ? (string) $banquet : 0)->isPositive() || (int) ($report['banquets']['refunded']['count'] ?? 0) > 0) {
-            $lines[] = 'Tadbir avanslari: ' . $uzs($banquet) . ', qaytarildi ' . $uzs($report['banquets']['refunded']['amount'] ?? 0);
+            $lines[] = 'Tadbir zakladlari: ' . $uzs($banquet) . ', qaytarildi ' . $uzs($report['banquets']['refunded']['amount'] ?? 0);
         }
         // Wave L (finding 6): the drawer, to be added up by hand. K2: cash given back to a courier is no expense (the
         // store owed it), nor is the money handed to the owner or collected

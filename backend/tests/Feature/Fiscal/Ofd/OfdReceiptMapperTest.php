@@ -294,13 +294,13 @@ class OfdReceiptMapperTest extends TestCase
     {
         $mapper = new OfdReceiptMapper();
 
-        [$advance, $document] = $this->receipt([$this->ofdLine('50000', 'Avans (bron)', unit: 'xizmat')], FiscalReceiptType::ADVANCE);
+        [$advance, $document] = $this->receipt([$this->ofdLine('50000', 'Zaklad (bron)', unit: 'xizmat')], FiscalReceiptType::ADVANCE);
         $info = $mapper->map($advance, $document, 3, $this->time());
         $this->assertSame([1, 0, str_replace('-', '', self::UUID)], [$info['ReceiptType'], $info['IsRefund'], $info['AdvanceContractID']]);
 
         // The refund of an advance: ReceiptType 1, the advance's contract id, RefundInfo without a fiscal sign
         $issuedAdvance = $this->issuedSale(FiscalReceiptType::ADVANCE, ['fiscal_sign' => null, 'provider_payload' => ['Code' => 0]]);
-        [$refund, $document] = $this->receipt([$this->ofdLine('50000', 'Avans (bron)', unit: 'xizmat')], FiscalReceiptType::REFUND, original: $issuedAdvance);
+        [$refund, $document] = $this->receipt([$this->ofdLine('50000', 'Zaklad (bron)', unit: 'xizmat')], FiscalReceiptType::REFUND, original: $issuedAdvance);
         $info = $mapper->map($refund, $document, 4, $this->time());
         $this->assertSame([1, 1, 'aaaaaaaabbbb4ccc8dddeeeeeeeeeeee'], [$info['ReceiptType'], $info['IsRefund'], $info['AdvanceContractID']]);
         // No DateTime in an advance answer: the receipt's own time (issued_at), in Tashkent time

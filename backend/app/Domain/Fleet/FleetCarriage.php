@@ -76,7 +76,8 @@ final class FleetCarriage
             return;
         }
         $refusal = $delivery->courier_pay !== null ? self::NOT_BY_RIZQIM : self::refusal(Order::query()->findOrFail($delivery->order_id));
-        if ($refusal !== null) {
+        // Paid online when they took it, and the money has gone back since: nobody can put the food back (FleetAssignments::takeAgain)
+        if ($refusal !== null && !($refusal === self::PREPAID_ONLY && $delivery->foodIsOut && $delivery->order?->payment_method !== 'cash')) {
             throw new OrderTransitionException($refusal === self::PREPAID_ONLY
                 ? "RIZQIM kuryeri faqat onlayn to'langan buyurtmani oladi. Buni restoran o'zi yetkazadi."
                 : "Bu buyurtmani restoran o'zi yetkazadi.", 409, $refusal);

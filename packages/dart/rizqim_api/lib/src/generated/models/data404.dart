@@ -4,19 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channel4.dart';
+import 'qr.dart';
 
 part 'data404.g.dart';
 
 @JsonSerializable()
 class Data404 {
-  const Data404({required this.channel, required this.queued});
+  const Data404({required this.qr});
 
   factory Data404.fromJson(Map<String, Object?> json) =>
       _$Data404FromJson(json);
 
-  final Channel4 channel;
-  final bool queued;
+  final Qr qr;
 
   Map<String, Object?> toJson() => _$Data404ToJson(this);
 }

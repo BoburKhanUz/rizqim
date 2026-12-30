@@ -454,6 +454,9 @@ class FakeKitchenState {
     _event('order.status_changed', uuid);
   }
 
+  /// `last_yields`: oxirgi qozonlardan chiqqani; `null` — eski server (maydon yo'q).
+  List<Map<String, Object?>>? lastYields;
+
   /// Ochiq qozon.
   int addBatch(
     String product,
@@ -899,22 +902,21 @@ class FakeKitchenState {
           for (final Map<String, Object?> b in batches)
             if (b['is_open'] == true || closed) b,
         ],
+        'last_yields': ?lastYields,
       });
     }
     if (method == 'POST' && p == '/v1/owner/batches') {
       final int productId = (data['product_id']! as num).toInt();
       final int? variantId = (data['product_variant_id'] as num?)?.toInt();
-      final bool dup = batches.any(
-        (Map<String, Object?> b) =>
-            b['is_open'] == true &&
+      // Bitta qozon — bitta pishirish: yangi qozon taomning bo'shagan qozonlarini yopadi, osh bori ochiq qoladi
+      for (final Map<String, Object?> b in batches) {
+        if (b['is_open'] == true &&
             b['product_id'] == productId &&
-            b['product_variant_id'] == variantId,
-      );
-      if (dup) {
-        return const FakeResponse(422, <String, Object?>{
-          'success': false,
-          'message': 'Bu taom uchun ochiq qozon bor.',
-        });
+            b['product_variant_id'] == variantId &&
+            (b['quantity_left']! as num) <= 0) {
+          b['is_open'] = false;
+          b['closed_at'] = now().toUtc().toIso8601String();
+        }
       }
       final Map<String, Object?> product = catalogProducts.firstWhere(
         (Map<String, Object?> pr) => pr['id'] == productId,
@@ -928,8 +930,9 @@ class FakeKitchenState {
       );
       return _ok(batches.firstWhere((Map<String, Object?> b) => b['id'] == id));
     }
-    final RegExpMatch? m = RegExp(r'^/v1/owner/batches/(\d+)/(adjust|close)$')
-        .firstMatch(p);
+    final RegExpMatch? m = RegExp(
+      r'^/v1/owner/batches/(\d+)/(adjust|close|reopen)$',
+    ).firstMatch(p);
     if (method == 'POST' && m != null) {
       final Map<String, Object?>? b = batches
           .where((Map<String, Object?> b) => b['id'] == int.parse(m[1]!))
@@ -938,11 +941,14 @@ class FakeKitchenState {
       if (m[2] == 'close') {
         b['is_open'] = false;
         b['closed_at'] = now().toUtc().toIso8601String();
-      } else if (data['add'] != null) {
-        b['quantity_produced'] =
-            (b['quantity_produced']! as num) + (data['add']! as num);
-        b['quantity_left'] =
-            (b['quantity_left']! as num) + (data['add']! as num);
+        if (data['empty'] == true) {
+          b['closed_left'] = b['quantity_left'];
+          b['quantity_left'] = 0;
+        }
+      } else if (m[2] == 'reopen') {
+        b['is_open'] = true;
+        b['closed_at'] = null;
+        b['quantity_left'] = b.remove('closed_left') ?? b['quantity_left'];
       } else if (data['quantity_left'] != null) {
         b['quantity_left'] = data['quantity_left'];
       }

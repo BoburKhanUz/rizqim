@@ -18,7 +18,7 @@ const DEFAULT_CHARGES: Record<ChargeKey, Charge> = {
   place_fee: { name: 'Joy puli', mxik: null, package_code: null, unit: 'xizmat' },
   min_spend_topup: { name: "Minimal summaga qo'shimcha", mxik: null, package_code: null, unit: 'xizmat' },
   service_charge: { name: 'Xizmat haqi', mxik: null, package_code: null, unit: 'xizmat' },
-  deposit: { name: 'Bron avansi', mxik: '10202002004000001', package_code: null, unit: 'xizmat' },
+  deposit: { name: 'Bron zakladi', mxik: '10202002004000001', package_code: null, unit: 'xizmat' },
   booking_fee: { name: 'Bron xizmati', mxik: '10202002003000002', package_code: null, unit: 'xizmat' },
   credit: { name: "Qarz to'lovi", mxik: '10202002004000001', package_code: null, unit: 'xizmat' },
   delivery: { name: 'Yetkazib berish', mxik: null, package_code: null, unit: 'xizmat' },

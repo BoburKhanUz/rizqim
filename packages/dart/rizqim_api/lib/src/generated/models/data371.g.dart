@@ -7,11 +7,25 @@ part of 'data371.dart';
 // **************************************************************************
 
 Data371 _$Data371FromJson(Map<String, dynamic> json) => Data371(
-  event: Event2.fromJson(json['event'] as Map<String, dynamic>),
-  settlement: Settlement2.fromJson(json['settlement'] as Map<String, dynamic>),
+  packages: (json['packages'] as List<dynamic>)
+      .map((e) => Packages2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  extras: (json['extras'] as List<dynamic>)
+      .map((e) => Extras3.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  halls: (json['halls'] as List<dynamic>)
+      .map((e) => Halls6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  settings: Settings8.fromJson(json['settings'] as Map<String, dynamic>),
+  eventTypes: (json['event_types'] as List<dynamic>)
+      .map((e) => EventTypes2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data371ToJson(Data371 instance) => <String, dynamic>{
-  'event': instance.event,
-  'settlement': instance.settlement,
+  'packages': instance.packages,
+  'extras': instance.extras,
+  'halls': instance.halls,
+  'settings': instance.settings,
+  'event_types': instance.eventTypes,
 };

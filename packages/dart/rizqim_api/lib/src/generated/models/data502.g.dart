@@ -7,17 +7,23 @@ part of 'data502.dart';
 // **************************************************************************
 
 Data502 _$Data502FromJson(Map<String, dynamic> json) => Data502(
-  received: json['received'] as String,
-  paidOut: json['paid_out'] as String,
-  prepaidUndelivered: json['prepaid_undelivered'] as String,
-  outstanding: (json['outstanding'] as List<dynamic>)
-      .map((e) => Outstanding2.fromJson(e as Map<String, dynamic>))
+  numbers: json['numbers'] as bool,
+  calling: json['calling'] as bool,
+  businessDate: json['business_date'] as String,
+  blockSize: (json['block_size'] as num).toInt(),
+  lowWater: (json['low_water'] as num).toInt(),
+  blocks: (json['blocks'] as List<dynamic>)
+      .map((e) => Blocks2.fromJson(e as Map<String, dynamic>))
       .toList(),
+  nextNumber: (json['next_number'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data502ToJson(Data502 instance) => <String, dynamic>{
-  'received': instance.received,
-  'paid_out': instance.paidOut,
-  'prepaid_undelivered': instance.prepaidUndelivered,
-  'outstanding': instance.outstanding,
+  'numbers': instance.numbers,
+  'calling': instance.calling,
+  'business_date': instance.businessDate,
+  'block_size': instance.blockSize,
+  'low_water': instance.lowWater,
+  'blocks': instance.blocks,
+  'next_number': instance.nextNumber,
 };

@@ -12,8 +12,8 @@ export const auth = defineSection({
     auth_login: 'Kirish',
     auth_invalidInput: 'Email va parolni kiriting.',
     auth_badCredentials: "Email yoki parol noto'g'ri.",
-    auth_sessionEnded: 'Seans tugadi. Qaytadan kiring.',
-    auth_sessionIdle: "Uzoq vaqt faol bo'lmaganingiz uchun seans tugadi. Qaytadan kiring.",
+    auth_sessionEnded: 'Kirish vaqti tugadi. Qaytadan kiring.',
+    auth_sessionIdle: "Uzoq vaqt ishlatmaganingiz uchun hisobdan chiqdingiz. Qaytadan kiring.",
 
     auth_codeTitle: 'Tasdiqlash kodi',
     auth_codeHint: "Telefondagi Google Authenticator (yoki shunga o'xshash) ilovadan 6 xonali kodni kiriting.",
@@ -64,7 +64,7 @@ export const auth = defineSection({
     auth_stepUpText: "Bu muhim amal. Davom etish uchun ilovadagi 6 xonali kodni kiriting; tasdiq 10 daqiqa amal qiladi. Hozirgina kirgan bo'lsangiz, ilovada yangi kod chiqquncha (30 soniya) kuting: bir kod ikki marta ishlamaydi.",
     auth_stepUpConfirm: 'Tasdiqlash',
 
-    auth_idleTitle: 'Seans tugayapti',
+    auth_idleTitle: 'Kirish vaqti tugayapti',
     auth_idleText: "Uzoq vaqt hech narsa qilmadingiz. Qolgan vaqt: {{time}}. Shundan keyin xavfsizlik uchun chiqarib yuboramiz.",
     auth_idleStay: 'Men shu yerdaman',
     auth_idleLogout: 'Chiqish',

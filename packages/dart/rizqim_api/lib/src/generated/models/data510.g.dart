@@ -7,17 +7,11 @@ part of 'data510.dart';
 // **************************************************************************
 
 Data510 _$Data510FromJson(Map<String, dynamic> json) => Data510(
-  serverTime: json['server_time'] as String,
-  device: Device27.fromJson(json['device'] as Map<String, dynamic>),
-  errors: (json['errors'] as List<dynamic>)
-      .map((e) => Errors2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  errorsCount: (json['errors_count'] as num).toInt(),
+  movement: Movement.fromJson(json['movement'] as Map<String, dynamic>),
+  shift: Shift11.fromJson(json['shift'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data510ToJson(Data510 instance) => <String, dynamic>{
-  'server_time': instance.serverTime,
-  'device': instance.device,
-  'errors': instance.errors,
-  'errors_count': instance.errorsCount,
+  'movement': instance.movement,
+  'shift': instance.shift,
 };

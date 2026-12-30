@@ -252,7 +252,7 @@ class DevicePairingTest extends TestCase
 
         $refused = $this->actingAs($this->owner, 'sanctum')->postJson("/api/v1/owner/devices/{$till->uuid}/revoke")->assertStatus(409)
             ->assertJsonPath('data.reason', 'pending_ops')->assertJsonPath('data.pending_ops', 5);
-        $this->assertStringContainsString('5 ta amal', (string) $refused->json('message'));
+        $this->assertStringContainsString('5 ta yozuv', (string) $refused->json('message'));
         $this->assertSame($till->fresh()->sync_oldest_op_at->toJSON(), $refused->json('data.oldest_op_at'));
         $this->actingAs($this->owner, 'sanctum')->postJson("/api/v1/owner/devices/{$till->uuid}/revoke", ['confirm_pending' => false])->assertStatus(409);
         $this->assertNull($till->fresh()->revoked_at);

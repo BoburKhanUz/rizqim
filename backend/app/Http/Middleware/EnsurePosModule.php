@@ -80,7 +80,7 @@ class EnsurePosModule
         if ($acting !== null) {
             if ($acting === PermissionService::NO_BRANCH || ($named !== null && $named !== $acting)) {
                 throw new HttpResponseException(self::refusal(
-                    $acting === PermissionService::NO_BRANCH ? "Bu terminal hech qaysi filialga ulanmagan." : "Siz faqat o'z filialingizda ishlaysiz.",
+                    $acting === PermissionService::NO_BRANCH ? "Bu qurilma hech qaysi filialga ulanmagan." : "Siz faqat o'z filialingizda ishlaysiz.",
                     403,
                     'branch_forbidden',
                 ));
