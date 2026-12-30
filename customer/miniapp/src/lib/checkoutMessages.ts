@@ -294,7 +294,7 @@ const ru: typeof uz = {
   quoteRetry: 'Повторить',
   quoteFee: 'Доставка: {{fee}}',
   quoteEta: '~{{n}} мин',
-  quoteMinOrder: 'Заказ от {{amount}}',
+  quoteMinOrder: 'Минимальный заказ: {{amount}}',
   pickupTimeLabel: 'Время самовывоза',
   pickupTimeNow: 'Сейчас (как только будет готово)',
   pickupTimeEarliest: 'Самое раннее: через {{n}} мин.',
