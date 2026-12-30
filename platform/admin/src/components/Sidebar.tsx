@@ -16,12 +16,14 @@ interface SidebarProps {
   roles: readonly string[];
   // Narrow windows: the sidebar is a drawer, open or closed
   open: boolean;
+  // A tap on the page that is already open: nothing navigates, so the drawer has to be told to close
+  onSamePage: () => void;
   onLogout: () => void;
 }
 
 // The sections in the order of docs/PHASE4_PLAN.md section 4, then "Tizim" with its four pages. Items the member may not open
 // are not in `items` at all.
-export function Sidebar({ items, userName, roles, open, onLogout }: SidebarProps) {
+export function Sidebar({ items, userName, roles, open, onSamePage, onLogout }: SidebarProps) {
   const t = useT();
   const pathname = usePathname();
   const active = sectionOf(pathname)?.key;
@@ -47,6 +49,7 @@ export function Sidebar({ items, userName, roles, open, onLogout }: SidebarProps
       <li key={item.key}>
         <Link
           href={item.href}
+          onClick={pathname === item.href ? onSamePage : undefined}
           aria-current={current ? 'page' : undefined}
           className={cx(
             'flex min-h-11 items-center gap-3 rounded-control px-3 text-body font-medium transition-colors',

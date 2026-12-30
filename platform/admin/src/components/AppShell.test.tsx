@@ -135,8 +135,33 @@ describe('AppShell', () => {
     await user.click(screen.getByTestId('menu-scrim'));
     expect(screen.getByRole('button', { name: 'Menyuni ochish' })).toHaveAttribute('aria-expanded', 'false');
     await user.click(screen.getByRole('button', { name: 'Menyuni ochish' }));
+    within(sidebar()).getByRole('link', { name: 'Buyurtmalar' }).focus();
     await user.keyboard('{Escape}');
     expect(screen.getByRole('button', { name: 'Menyuni ochish' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Menyuni ochish' })).toHaveFocus();
     expect(screen.queryByTestId('menu-scrim')).not.toBeInTheDocument();
+  });
+
+  it('closes the drawer on a tap on the page that is already open', async () => {
+    mockFetch({ 'GET /auth/me': () => json(meBody()) });
+    const user = userEvent.setup();
+    renderShell();
+    await screen.findByText('page content');
+    await user.click(screen.getByRole('button', { name: 'Menyuni ochish' }));
+    await user.click(within(sidebar()).getByRole('link', { name: 'Bugun' }));
+    expect(screen.getByRole('button', { name: 'Menyuni ochish' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('lets Escape close the search over the drawer first', async () => {
+    mockFetch({ 'GET /auth/me': () => json(meBody()) });
+    const user = userEvent.setup();
+    renderShell();
+    await screen.findByText('page content');
+    await user.click(screen.getByRole('button', { name: 'Menyuni ochish' }));
+    await user.keyboard('{Control>}k{/Control}');
+    await screen.findByRole('dialog', { name: 'Qidirish' });
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Menyuni yopish' })).toBeInTheDocument();
   });
 });
