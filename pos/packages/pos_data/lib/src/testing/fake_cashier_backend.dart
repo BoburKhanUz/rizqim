@@ -1557,19 +1557,21 @@ class FakeCashierBackend {
         for (final Map<String, Object?> p
             in (bill['payments']! as List<Object?>)
                 .cast<Map<String, Object?>>())
-          <String, Object?>{
-            'form': p['tender'] == 'card' || p['tender'] == 'qr'
-                ? p['tender']
-                : 'cash',
-            'amount': p['amount'],
-            // P6-43: a gift certificate part is prepaid like a deposit offset
-            'prepayment':
-                p['tender'] == 'prepayment' || p['tender'] == 'voucher',
-            'credit': p['tender'] == 'account',
-            'card_type': p['card_type'],
-            'transaction_id': p['transaction_id'],
-            'card_last4': p['card_last4'],
-          },
+          // BillFiscalizer::issue registers what is paid then: not a part given back on the open bill
+          if (type != 'sale' || p['status'] == 'paid')
+            <String, Object?>{
+              'form': p['tender'] == 'card' || p['tender'] == 'qr'
+                  ? p['tender']
+                  : 'cash',
+              'amount': p['amount'],
+              // P6-43: a gift certificate part is prepaid like a deposit offset
+              'prepayment':
+                  p['tender'] == 'prepayment' || p['tender'] == 'voucher',
+              'credit': p['tender'] == 'account',
+              'card_type': p['card_type'],
+              'transaction_id': p['transaction_id'],
+              'card_last4': p['card_last4'],
+            },
       ],
     };
   }

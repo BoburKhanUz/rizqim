@@ -427,7 +427,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
         ) ??
         false;
     if (again && mounted) {
-      await printSale(context, changed, _order, copy: true);
+      await _printCopy(changed);
     }
   }
 
@@ -645,10 +645,18 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
         : _shownBill;
     if (bill == null) return null;
     if (bill.isPaid) {
-      return () => unawaited(printSale(context, bill, _order, copy: true));
+      return () => unawaited(_printCopy(bill));
     }
     return _canPrintBill(bill) ? () => unawaited(_printBill(bill)) : null;
   }
+
+  Future<PrintJob?> _printCopy(PosBill bill) => printSale(
+    context,
+    bill,
+    _order,
+    copy: true,
+    refunds: _billing?.refunds ?? const <PosRefund>[],
+  );
 
   bool _canPrintBill(PosBill bill) {
     final PosSession session = _scope.session;
@@ -942,9 +950,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
                         spacing: 8,
                         children: <Widget>[
                           TextButton(
-                            onPressed: () => unawaited(
-                              printSale(context, b, _order, copy: true),
-                            ),
+                            onPressed: () => unawaited(_printCopy(b)),
                             child: const Text('Chek nusxasi'),
                           ),
                           if (!limitedMode(context) &&
@@ -1324,8 +1330,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
                   icon: Icons.receipt_long_outlined,
                   size: RzButtonSize.lg,
                   variant: RzButtonVariant.secondary,
-                  onPressed: () =>
-                      unawaited(printSale(context, bill, _order, copy: true)),
+                  onPressed: () => unawaited(_printCopy(bill)),
                 ),
               ),
             if (_canDiscount) ...<Widget>[
@@ -1613,10 +1618,13 @@ class BillPreview extends StatelessWidget {
 /// Sotuv chekini chop etadi: serverdagi chek bilan (fiskal belgi, raqam, QR, kassa — P3-26: to'lov javobidagi
 /// `fiscal.receipt`, bo'lmasa `GET /pos/fiscal-receipts/{uuid}`), u ham bo'lmasa schyotdan. Navbatga tushgan ish
 /// (chiqqanini `job.done` bilan bilish mumkin) yoki `null`.
+///
+/// [refunds] — the order's, where the sale may have been refunded since ([salePayments]).
 Future<PrintJob?> printSale(
   BuildContext context,
   PosBill bill,
   PosOrder? order, {
+  List<PosRefund> refunds = const <PosRefund>[],
   bool copy = false,
   bool openDrawer = false,
 }) async {
@@ -1643,6 +1651,7 @@ Future<PrintJob?> printSale(
     now: scope.services.now(),
     cashier: printer.cashier,
     copy: copy,
+    refunds: refunds,
   );
   return printer.submit(
     context,

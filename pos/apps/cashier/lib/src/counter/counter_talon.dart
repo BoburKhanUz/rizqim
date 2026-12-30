@@ -108,6 +108,7 @@ class CounterReceiptView extends StatelessWidget {
   Widget build(BuildContext context) {
     final RzColors c = context.rz;
     final PosBill bill = receipt.bill;
+    final List<PosPayment> payments = salePayments(bill);
     final PosFiscalReceiptDetail? fiscal = bill.fiscal.receipt;
     final String? link = fiscal?.qrUrl;
     final String store =
@@ -182,15 +183,15 @@ class CounterReceiptView extends StatelessWidget {
                 ),
             const Divider(height: 24),
             AmountRow(label: 'Jami', amount: bill.total, bold: true),
-            for (final PosPayment p in bill.payments)
+            for (final PosPayment p in payments)
               AmountRow(label: tenderLabel(p.tender), amount: p.amount),
-            if (bill.payments.any(
+            if (payments.any(
               (PosPayment p) => p.changeAmount?.isPositive ?? false,
             ))
               AmountRow(
                 label: 'Qaytim',
                 amount: PosMoney.sum(<PosMoney>[
-                  for (final PosPayment p in bill.payments) ?p.changeAmount,
+                  for (final PosPayment p in payments) ?p.changeAmount,
                 ]),
               ),
             const SizedBox(height: 12),
