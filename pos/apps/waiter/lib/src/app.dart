@@ -87,7 +87,6 @@ ThemeData waiterTheme(ThemeData base) {
         foregroundColor: c.fg,
         selectedBackgroundColor: chosen,
         selectedForegroundColor: c.brandSoftFg,
-        side: BorderSide(color: c.line),
       ),
     ),
   );

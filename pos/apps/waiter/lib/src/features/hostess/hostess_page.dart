@@ -623,7 +623,9 @@ Widget _fact(BuildContext context, IconData icon, String text, Color color) =>
       children: <Widget>[
         Icon(icon, size: 18, color: context.rz.fgMuted),
         const SizedBox(width: 5),
-        Text(text, style: RzType.body.copyWith(color: color)),
+        Flexible(
+          child: Text(text, style: RzType.body.copyWith(color: color)),
+        ),
       ],
     );
 
