@@ -168,9 +168,9 @@ class OrderAlertService
     public function bringItYourself(Order $order): void
     {
         [$displayAddress] = $this->addressAndKeyboard($order);
-        $text = TelegramText::markdown("🚚 *" . FleetLine::YOURS_TEXT . "!*\n\n"
+        $text = TelegramText::markdown("🚚 *{news}!*\n\n"
             . "🔢 *Buyurtma ID:* #{code}\n"
-            . "📍 *Manzil:* {address}\n", ['code' => $order->short_code, 'address' => $displayAddress]);
+            . "📍 *Manzil:* {address}\n", ['news' => FleetLine::YOURS_TEXT, 'code' => $order->short_code, 'address' => $displayAddress]);
         if (filled($order->user?->phone)) {
             $text->say("📞 *Telefon:* {phone}\n", ['phone' => (string) $order->user->phone]);
         }

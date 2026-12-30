@@ -56,7 +56,7 @@ class CustomerOrderResource extends JsonResource
         Features::enabledAmong(Features::COURIER_APP, $orders->filter(fn (Order $order): bool => self::mayHaveCode($order))->map(fn (Order $order): int => (int) $order->store_id)->all());
         FleetLine::prepare($orders);
         /** @var Collection<int, array<string, mixed>> $list */
-        $list = $orders->map(fn (Order $order): array => (new self($order))->toArray(null))->values();
+        $list = $orders->map(fn (Order $order): array => (new self($order))->resolve())->values();
 
         return $list;
     }
@@ -111,6 +111,7 @@ class CustomerOrderResource extends JsonResource
         $order = $this->resource;
         // Lists come with these eager loaded (OrderQueryService); the cancel answer loads what is missing
         $order->loadMissing(self::RELATIONS);
+        $fleet = FleetLine::forCustomer($order);
 
         return [
             'id' => $order->id,
@@ -206,9 +207,12 @@ class CustomerOrderResource extends JsonResource
              * @var string|null
              */
             'delivery_code' => self::deliveryCode($order),
-            // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: until the food leaves the store, who is to bring an order of RIZQIM's couriers:
-            // `searching`, `found` or `store`. No such key in any other order
-            ...(($fleet = FleetLine::forCustomer($order)) !== null ? ['fleet' => $fleet] : []),
+            /**
+             * Until the food leaves the store, who is to bring an order of RIZQIM's couriers; no such key in any other order
+             *
+             * @var array{state: 'searching'|'found'|'store', text: string}
+             */
+            'fleet' => $this->when($fleet !== null, $fleet),
         ];
     }
 
