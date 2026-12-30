@@ -36,27 +36,27 @@ const L10nTable confirmL10n = <String, L10nText>{
     en: 'Wrong code. Tries left: {count}.',
   ),
   'confirm.code.offline': L10nText(
-    uz: "Aloqa yo'q: kod keyin tekshiriladi. Kodsiz yoki noto'g'ri kod bilan topshirsangiz, do'kon buni tekshiradi.",
+    uz: "Aloqa yo'q: kod keyin tekshiriladi. Kodsiz yoki noto'g'ri kod bilan topshirsangiz, restoran buni tekshiradi.",
     ru: 'Нет связи: код проверится позже. Если вручить без кода или с неверным, заведение будет разбираться.',
     en: 'No connection: the code is checked later. Without a code or with a wrong one the store will look into it.',
   ),
   'confirm.code.unchecked': L10nText(
-    uz: "Kodni hozir tekshirib bo'lmaydi: keyin tekshiriladi. Kodsiz yoki noto'g'ri kod bilan topshirsangiz, do'kon buni tekshiradi.",
+    uz: "Kodni hozir tekshirib bo'lmaydi: keyin tekshiriladi. Kodsiz yoki noto'g'ri kod bilan topshirsangiz, restoran buni tekshiradi.",
     ru: 'Сейчас код не проверить: проверится позже. Если вручить без кода или с неверным, заведение будет разбираться.',
     en: 'The code cannot be checked now: it is checked later. Without a code or with a wrong one the store will look into it.',
   ),
   'confirm.locked': L10nText(
-    uz: "Kod 5 marta noto'g'ri kiritildi. Do'konga qo'ng'iroq qiling: topshirilganini do'kon tasdiqlaydi.",
+    uz: "Kod 5 marta noto'g'ri kiritildi. Restoranga qo'ng'iroq qiling: topshirilganini restoran tasdiqlaydi.",
     ru: 'Код 5 раз введён неверно. Позвоните в заведение: вручение подтвердят там.',
     en: 'The code was wrong 5 times. Call the store: they will confirm the delivery.',
   ),
   'confirm.unknown': L10nText(
-    uz: "Bu buyurtmani tasdiqlash usulini ilovaning ushbu versiyasi bilmaydi. Do'konga qo'ng'iroq qiling: topshirilganini do'kon tasdiqlaydi.",
+    uz: "Bu buyurtmani tasdiqlash usulini ilovaning ushbu versiyasi bilmaydi. Restoranga qo'ng'iroq qiling: topshirilganini restoran tasdiqlaydi.",
     ru: 'Эта версия приложения не знает, как подтвердить этот заказ. Позвоните в заведение: вручение подтвердят там.',
     en: 'This version of the app does not know how to confirm this order. Call the store: they will confirm the delivery.',
   ),
   'confirm.callStore': L10nText(
-    uz: "Do'konga qo'ng'iroq",
+    uz: "Restoranga qo'ng'iroq",
     ru: 'Позвонить в заведение',
     en: 'Call the store',
   ),
@@ -71,7 +71,7 @@ const L10nTable confirmL10n = <String, L10nText>{
     en: 'The customer code is wrong. Ask again and enter it once more.',
   ),
   'reason.code_locked': L10nText(
-    uz: "Kod juda ko'p marta noto'g'ri kiritildi. Do'konga qo'ng'iroq qiling: topshirilganini do'kon tasdiqlaydi.",
+    uz: "Kod juda ko'p marta noto'g'ri kiritildi. Restoranga qo'ng'iroq qiling: topshirilganini restoran tasdiqlaydi.",
     ru: 'Код слишком много раз введён неверно. Позвоните в заведение: вручение подтвердят там.',
     en: 'The code was wrong too many times. Call the store: they will confirm the delivery.',
   ),

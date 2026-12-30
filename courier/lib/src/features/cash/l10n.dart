@@ -7,22 +7,22 @@ import '../../l10n/l10n.dart';
 const L10nTable cashL10n = <String, L10nText>{
   'cash.title': L10nText(uz: 'Pul', ru: 'Деньги', en: 'Money'),
   'cash.owe': L10nText(
-    uz: "Do'konga berishingiz kerak",
+    uz: "Restoranga berishingiz kerak",
     ru: 'Вы должны заведению',
     en: 'You owe the store',
   ),
   'cash.owe.text': L10nText(
-    uz: "Bu do'konning puli. Uni kassaga topshiring.",
+    uz: "Bu restoranning puli. Uni kassaga topshiring.",
     ru: 'Это деньги заведения. Сдайте их в кассу.',
     en: "This is the store's money. Hand it in at the till.",
   ),
   'cash.owed': L10nText(
-    uz: "Do'konda sizning pulingiz bor",
+    uz: "Restoranda sizning pulingiz bor",
     ru: 'У заведения есть ваши деньги',
     en: 'The store has money of yours',
   ),
   'cash.owed.text': L10nText(
-    uz: "Mijozdan naqd olganingizda shu summa hisobga o'tadi, qolganini do'kon qaytaradi.",
+    uz: "Mijozdan naqd olganingizda shu summa hisobga o'tadi, qolganini restoran qaytaradi.",
     ru: 'Когда вы возьмёте наличные у клиента, эта сумма зачтётся, остаток заведение вернёт.',
     en: 'It is counted when you take cash from a customer; the store pays back what is left.',
   ),
@@ -32,7 +32,7 @@ const L10nTable cashL10n = <String, L10nText>{
     en: 'All settled',
   ),
   'cash.even.text': L10nText(
-    uz: "Siz do'konga qarz emassiz, do'kon ham sizga.",
+    uz: "Siz restoranga qarz emassiz, restoran ham sizga.",
     ru: 'Вы ничего не должны заведению, и оно вам тоже.',
     en: 'You owe the store nothing, and it owes you nothing.',
   ),
@@ -78,12 +78,12 @@ const L10nTable cashL10n = <String, L10nText>{
     en: 'Show more',
   ),
   'cash.after.owe': L10nText(
-    uz: "Shundan keyin do'konga berishingiz kerak: {sum}",
+    uz: "Shundan keyin restoranga berishingiz kerak: {sum}",
     ru: 'После этого вы должны заведению: {sum}',
     en: 'After this you owe the store: {sum}',
   ),
   'cash.after.owed': L10nText(
-    uz: "Shundan keyin do'konda sizning pulingiz: {sum}",
+    uz: "Shundan keyin restoranda sizning pulingiz: {sum}",
     ru: 'После этого у заведения ваших денег: {sum}',
     en: 'After this the store has of yours: {sum}',
   ),
@@ -98,12 +98,12 @@ const L10nTable cashL10n = <String, L10nText>{
     en: 'You took cash from the customer',
   ),
   'cash.type.handover': L10nText(
-    uz: "Do'konga pul berdingiz",
+    uz: "Restoranga pul berdingiz",
     ru: 'Вы отдали деньги заведению',
     en: 'You gave money to the store',
   ),
   'cash.type.payout': L10nText(
-    uz: "Do'kon sizga pul berdi",
+    uz: "Restoran sizga pul berdi",
     ru: 'Заведение отдало вам деньги',
     en: 'The store gave you money',
   ),
@@ -118,22 +118,22 @@ const L10nTable cashL10n = <String, L10nText>{
     en: 'For food that did not come back',
   ),
   'cash.type.shortage': L10nText(
-    uz: "Do'kon kamomadni yopdi",
+    uz: "Restoran kamomadni yopdi",
     ru: 'Заведение закрыло недостачу',
     en: 'The store wrote off a shortage',
   ),
   'cash.type.nonCash': L10nText(
-    uz: "Mijoz do'konga naqdsiz to'ladi",
+    uz: "Mijoz restoranga naqdsiz to'ladi",
     ru: 'Клиент заплатил заведению без наличных',
     en: 'The customer paid the store without cash',
   ),
   'cash.type.adjustment.more': L10nText(
-    uz: "Do'kon sizga qarz yozdi",
+    uz: "Restoran sizga qarz yozdi",
     ru: 'Заведение записало вам долг',
     en: 'The store added to what you owe',
   ),
   'cash.type.adjustment.less': L10nText(
-    uz: "Do'kon hisobni sizning foydangizga tuzatdi",
+    uz: "Restoran hisobni sizning foydangizga tuzatdi",
     ru: 'Заведение исправило расчёт в вашу пользу',
     en: 'The store corrected the account in your favour',
   ),

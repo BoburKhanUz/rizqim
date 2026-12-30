@@ -143,7 +143,7 @@ void main() {
     await _type(tester, 'login-phone', '901112233');
     await tapKey(tester, 'login-send');
     await _type(tester, 'login-code', '123456');
-    expect(find.text("Bu hisobda kuryer huquqi yo'q"), findsOneWidget);
+    expect(find.text("Bu hisob kuryer qilib qo'shilmagan"), findsOneWidget);
     await tapKey(tester, 'blocked-sign-out');
     expect(find.byKey(const Key('login-phone')), findsOneWidget);
     await closeApp(tester, w);

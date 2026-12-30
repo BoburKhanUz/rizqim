@@ -123,14 +123,14 @@ void main() {
       unawaited(w.store.delivered(uuid, cashCollected: true));
       await settle(tester);
       expect(_key('notice-offline'), findsOneWidget);
-      expect(find.textContaining('1 ta amal'), findsOneWidget);
+      expect(find.textContaining('1 ta yozuv'), findsOneWidget);
 
       await tapKey(tester, 'shell-settings');
       await tapKey(tester, 'settings-sign-out');
       await tapKey(tester, 'sign-out-yes');
       expect(w.session.phase, SessionPhase.active);
-      expect(find.text('Yuborilmagan amallar bor'), findsOneWidget);
-      expect(find.textContaining('1 ta amal'), findsOneWidget);
+      expect(find.text('Yuborilmagan yozuvlar bor'), findsOneWidget);
+      expect(find.textContaining('1 ta yozuv'), findsOneWidget);
       await tapKey(tester, 'sign-out-yes');
       expect(w.session.phase, SessionPhase.signedOut);
       expect(w.disk.lines.join(), contains(uuid));
@@ -563,7 +563,10 @@ void main() {
       unawaited(w.store.refresh(unconditional: true));
       await settle(tester);
       expect(_key('notice-refused'), findsOneWidget);
-      expect(find.textContaining("huquqingiz olib qo'yilgan"), findsOneWidget);
+      expect(
+        find.textContaining("kuryerlar ro'yxatida emassiz"),
+        findsOneWidget,
+      );
       await closeApp(tester, w);
     },
   );
@@ -592,7 +595,7 @@ void main() {
       expect(find.textContaining('Server javob bermayapti'), findsOneWidget);
       unawaited(w.store.pickedUp(uuid));
       await settle(tester);
-      expect(find.textContaining('1 ta amal'), findsOneWidget);
+      expect(find.textContaining('1 ta yozuv'), findsOneWidget);
       expect(find.textContaining("Aloqa yo'q"), findsNothing);
       w.server.faults.clear();
       await closeApp(tester, w);
@@ -633,7 +636,7 @@ void main() {
       ..diskError = const JournalInUseException('courier/journal');
     await _atWork(tester, world: w);
     expect(find.text('Ilova ikki marta ochilgan'), findsOneWidget);
-    expect(find.textContaining('Amallaringiz saqlangan'), findsOneWidget);
+    expect(find.textContaining('Yozuvlaringiz saqlangan'), findsOneWidget);
     expect(_key('storage-sign-in'), findsNothing);
     expect(w.errors, isEmpty);
     // Another reason the next time: that one is said

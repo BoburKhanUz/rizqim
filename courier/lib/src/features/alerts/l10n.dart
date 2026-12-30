@@ -36,7 +36,7 @@ const L10nTable alertsL10n = <String, L10nText>{
     en: 'Decline',
   ),
   'alerts.offer.over': L10nText(
-    uz: "Bu taklif tugadi: vaqti chiqdi yoki do'kon uni qaytarib oldi.",
+    uz: "Bu taklif tugadi: vaqti chiqdi yoki restoran uni qaytarib oldi.",
     ru: 'Предложение больше не действует: время вышло или заведение его забрало.',
     en: 'This offer is over: the time ran out or the store took it back.',
   ),
@@ -86,17 +86,17 @@ const L10nTable alertsL10n = <String, L10nText>{
     en: 'Too late: the offer has run out.',
   ),
   'reason.not_assigned': L10nText(
-    uz: "Bu buyurtma endi sizda emas. Ovqat qo'lingizda bo'lsa, do'konga qo'ng'iroq qiling.",
+    uz: "Bu buyurtma endi sizda emas. Ovqat qo'lingizda bo'lsa, restoranga qo'ng'iroq qiling.",
     ru: 'Этот заказ больше не ваш. Если еда у вас, позвоните в заведение.',
     en: 'This order is no longer yours. If you have the food, call the store.',
   ),
   'reason.decline_disabled': L10nText(
-    uz: "Bu do'konda buyurtmani rad etib bo'lmaydi. Do'konga qo'ng'iroq qiling.",
+    uz: "Bu restoranda buyurtmani rad etib bo'lmaydi. Restoranga qo'ng'iroq qiling.",
     ru: 'В этом заведении отказаться от заказа нельзя. Позвоните в заведение.',
     en: 'Orders cannot be declined in this store. Call the store.',
   ),
   'reason.already_picked_up': L10nText(
-    uz: "Ovqat allaqachon olingan, endi rad etib bo'lmaydi. Do'konga qo'ng'iroq qiling.",
+    uz: "Ovqat allaqachon olingan, endi rad etib bo'lmaydi. Restoranga qo'ng'iroq qiling.",
     ru: 'Еда уже получена, отказаться нельзя. Позвоните в заведение.',
     en: 'The food is already picked up, so it cannot be declined. Call the store.',
   ),

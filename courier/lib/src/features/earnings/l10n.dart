@@ -25,6 +25,16 @@ const L10nTable earningsL10n = <String, L10nText>{
     ru: 'Вручено заказов: {count}',
     en: 'Orders delivered: {count}',
   ),
+  'earnings.paid': L10nText(
+    uz: "To'langan: {sum}",
+    ru: 'Выплачено: {sum}',
+    en: 'Paid: {sum}',
+  ),
+  'earnings.unpaid': L10nText(
+    uz: "To'lanmagan: {sum}",
+    ru: 'Не выплачено: {sum}',
+    en: 'Not paid yet: {sum}',
+  ),
   'earnings.cash': L10nText(
     uz: 'Mijozlardan olingan naqd: {sum}',
     ru: 'Взято наличными у клиентов: {sum}',
@@ -41,7 +51,7 @@ const L10nTable earningsL10n = <String, L10nText>{
     en: 'No deliveries in these days',
   ),
   'earnings.noPay': L10nText(
-    uz: "Do'kon yetkazish haqini ilovada hisoblamaydi.",
+    uz: "Restoran yetkazish haqini ilovada hisoblamaydi.",
     ru: 'Заведение не считает оплату за доставку в приложении.',
     en: 'The store does not work out the pay for deliveries in the app.',
   ),

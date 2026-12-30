@@ -9,9 +9,9 @@ const L10nTable loginL10n = <String, L10nText>{
     en: 'Your phone number',
   ),
   'login.phone.text': L10nText(
-    uz: "Do'kon sizni xodim qilib qo'shgan raqamni yozing. Raqam ro'yxatda bo'lsa, SMS kod keladi.",
-    ru: 'Введите номер, на который заведение добавило вас как сотрудника. Если он есть в списке, придёт SMS с кодом.',
-    en: 'Enter the number the store added you with. If it is on the staff list, an SMS code will arrive.',
+    uz: "Restoran yoki RIZQIM sizni ro'yxatga qo'shgan raqamni yozing. Raqam ro'yxatda bo'lsa, SMS kod keladi.",
+    ru: 'Введите номер, с которым заведение или RIZQIM добавили вас в список. Если номер в списке, придёт код по SMS.',
+    en: 'Enter the number the store or RIZQIM has put on its list for you. If it is on the list, a code comes by SMS.',
   ),
   'login.phone.label': L10nText(
     uz: 'Telefon raqami',
@@ -61,17 +61,17 @@ const L10nTable loginL10n = <String, L10nText>{
     en: 'The code is wrong or too old. Type it again or get a new one.',
   ),
   'login.notStaff': L10nText(
-    uz: "{phone} raqami hech bir do'konning xodimlar ro'yxatida yo'q. Do'kon egasidan shu raqamni xodimlar ro'yxatiga qo'shishni so'rang, keyin qayta kiring.",
-    ru: 'Номера {phone} нет в списке сотрудников ни одного заведения. Попросите владельца добавить его в список сотрудников и войдите снова.',
-    en: '{phone} is not on the staff list of any store. Ask the store owner to add this number to the staff list, then sign in again.',
+    uz: "{phone} raqami ro'yxatda yo'q. Restoran kuryeri bo'lsangiz, restoran egasidan, RIZQIM kuryeri bo'lsangiz, RIZQIM yordamidan shu raqamni qo'shishni so'rang, keyin qayta kiring.",
+    ru: 'Номера {phone} нет в списке. Попросите добавить его: курьер заведения — владельца заведения, курьер RIZQIM — поддержку RIZQIM, затем войдите снова.',
+    en: "The number {phone} is on no list. Ask for it to be added: a store's courier asks the store's owner, a RIZQIM courier asks RIZQIM support. Then sign in again.",
   ),
   'login.platformAccount': L10nText(
-    uz: "Bu raqam Rizqim platformasining hisobiga tegishli. Kuryer ilovasiga do'kon xodimi raqami bilan kiriladi.",
+    uz: 'Bu raqam RIZQIM xodimlarining hisobiga tegishli. Kuryer ilovasiga kuryer raqami bilan kiriladi.',
     ru: 'Этот номер принадлежит учётной записи платформы Rizqim. В приложение курьера входят с номером сотрудника заведения.',
     en: 'This number belongs to a Rizqim platform account. The courier app is for the number of a store employee.',
   ),
   'login.accountBlocked': L10nText(
-    uz: "Hisobingiz bloklangan, unga kirib bo'lmaydi. Rizqim yordam xizmatiga murojaat qiling.",
+    uz: 'Hisobingiz bloklangan. RIZQIM yordamiga murojaat qiling.',
     ru: 'Ваша учётная запись заблокирована, войти в неё нельзя. Обратитесь в поддержку Rizqim.',
     en: 'Your account is blocked, so you cannot sign in to it. Contact Rizqim support.',
   ),
@@ -81,12 +81,12 @@ const L10nTable loginL10n = <String, L10nText>{
     en: 'The choice took too long. Get a new code and sign in again.',
   ),
   'login.account.title': L10nText(
-    uz: "Qaysi do'konda ishlaysiz?",
+    uz: "Qaysi restoranda ishlaysiz?",
     ru: 'В каком заведении вы работаете?',
     en: 'Which store do you work in?',
   ),
   'login.account.text': L10nText(
-    uz: "Raqamingiz bir nechta do'kon ro'yxatida bor.",
+    uz: "Raqamingiz bir nechta restoran ro'yxatida bor.",
     ru: 'Ваш номер есть в списках нескольких заведений.',
     en: 'Your number is on the lists of several stores.',
   ),
@@ -117,8 +117,18 @@ const L10nTable loginL10n = <String, L10nText>{
     ru: 'Ваша заявка рассматривается. Мы сообщим, когда её одобрят.',
     en: 'Your application is being reviewed. We will tell you when it is approved.',
   ),
+  'login.fleetBlocked.title': L10nText(
+    uz: 'Hisobingiz bloklangan',
+    ru: 'Ваш аккаунт заблокирован',
+    en: 'Your account is blocked',
+  ),
+  'login.fleetBlocked.text': L10nText(
+    uz: 'RIZQIM yordamiga murojaat qiling.',
+    ru: 'Обратитесь в поддержку RIZQIM.',
+    en: 'Contact RIZQIM support.',
+  ),
   'login.ended': L10nText(
-    uz: 'Sessiya tugadi, qayta kiring. Yuborilmagan amallaringiz telefonda saqlangan.',
+    uz: 'Kirish vaqti tugadi, qayta kiring. Yuborilmagan yozuvlaringiz telefonda saqlangan.',
     ru: 'Сеанс завершён, войдите снова. Неотправленные действия сохранены на телефоне.',
     en: 'The session has ended, please sign in again. Your unsent actions are kept on the phone.',
   ),
@@ -138,22 +148,22 @@ const L10nTable loginL10n = <String, L10nText>{
     en: 'Use another number',
   ),
   'login.notCourier.title': L10nText(
-    uz: "Bu hisobda kuryer huquqi yo'q",
+    uz: "Bu hisob kuryer qilib qo'shilmagan",
     ru: 'У этой записи нет прав курьера',
     en: 'This account is not a courier',
   ),
   'login.notCourier.text': L10nText(
-    uz: "Do'kon egasi yoki menejeri xodimlar ro'yxatida sizga kuryer huquqini berishi kerak. Berilgach, \"Qayta tekshirish\"ni bosing.",
+    uz: 'Restoran egasi yoki menejeri sizni xodimlar ro\'yxatiga kuryer qilib qo\'shishi kerak. Qo\'shgach, "Qayta tekshirish"ni bosing.',
     ru: 'Владелец или менеджер заведения должен дать вам права курьера в списке сотрудников. После этого нажмите «Проверить снова».',
     en: 'The store owner or manager has to give you the courier right in the staff list. Then press "Check again".',
   ),
   'login.appOff.title': L10nText(
-    uz: "Kuryer ilovasi bu do'konda yoqilmagan",
+    uz: "Kuryer ilovasi bu restoranda yoqilmagan",
     ru: 'Приложение курьера не включено в этом заведении',
     en: 'The courier app is off in this store',
   ),
   'login.appOff.text': L10nText(
-    uz: "Do'kon egasidan kuryer ilovasini yoqishni so'rang, keyin \"Qayta tekshirish\"ni bosing.",
+    uz: "Restoran egasidan kuryer ilovasini yoqishni so'rang, keyin \"Qayta tekshirish\"ni bosing.",
     ru: 'Попросите владельца заведения включить приложение курьера и нажмите «Проверить снова».',
     en: 'Ask the store owner to turn the courier app on, then press "Check again".',
   ),
