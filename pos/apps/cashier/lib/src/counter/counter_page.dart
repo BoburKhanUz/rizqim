@@ -991,15 +991,60 @@ class _CounterPageState extends State<CounterPage> {
     VoidCallback? onPay,
     VoidCallback? onCancel,
   }) {
-    final RzColors c = context.rz;
     if (ctl.stage == CounterStage.done) {
       return SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: _doneView(ctl, phone: phone),
       );
     }
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) => _openCart(
+        ctl,
+        phone: phone,
+        low: box.maxHeight < MediaQuery.textScalerOf(context).scale(_lowCart),
+        onPay: onPay,
+        onCancel: onCancel,
+      ),
+    );
+  }
+
+  /// Under this height the queue number and the note of a waiting sale scroll with its dishes: with the ready list
+  /// above, a 600 px till had no room left for the dishes.
+  static const double _lowCart = 480;
+
+  Widget _openCart(
+    CounterController ctl, {
+    required bool phone,
+    required bool low,
+    VoidCallback? onPay,
+    VoidCallback? onCancel,
+  }) {
+    final RzColors c = context.rz;
     final bool waiting = ctl.stage == CounterStage.awaitingPayment;
     final PosOrder? order = ctl.order;
+    // The list has 8 px of its own
+    final double side = low ? 8 : 16;
+    final List<Widget> head = <Widget>[
+      if (ctl.number != null)
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: side),
+          child: PosQueueNumberCard(
+            number: '${ctl.number}',
+            orderLabel: counterOrderLabel(
+              ctl.channel,
+              tableLabel: ctl.tableLabel,
+            ),
+            dense: true,
+          ),
+        ),
+      Padding(
+        padding: EdgeInsets.fromLTRB(side, 8, side, 0),
+        child: Text(
+          "Buyurtma ochildi va oshxonaga yuborildi. To'lovni oling yoki mijoz voz kechsa bekor qiling.",
+          style: RzType.footnote.copyWith(color: c.fgMuted),
+        ),
+      ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -1028,32 +1073,13 @@ class _CounterPageState extends State<CounterPage> {
             ],
           ),
         ),
-        if (waiting) ...<Widget>[
-          if (ctl.number != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: PosQueueNumberCard(
-                number: '${ctl.number}',
-                orderLabel: counterOrderLabel(
-                  ctl.channel,
-                  tableLabel: ctl.tableLabel,
-                ),
-                dense: true,
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              "Buyurtma ochildi va oshxonaga yuborildi. To'lovni oling yoki mijoz voz kechsa bekor qiling.",
-              style: RzType.footnote.copyWith(color: c.fgMuted),
-            ),
-          ),
-        ],
+        if (waiting && !low) ...head,
         Expanded(
           child: waiting && order != null
               ? ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   children: <Widget>[
+                    if (low) ...head,
                     for (final PosOrderItem i in order.activeItems)
                       PosOrderLineTile(
                         quantityLabel: i.quantity.label(i.unit),

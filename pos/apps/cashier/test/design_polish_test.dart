@@ -416,4 +416,26 @@ void main() {
       );
     });
   }
+
+  testWidgets('1024x600, a sale waits for its payment: its dishes have room', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = await till(counter: true);
+    await pumpHome(tester, p.h, size: cheap);
+    await section(tester, 'Tez kassa');
+    await tester.tap(menuTile(1));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'counter-pay');
+    // The wide test font pushes the counter's header out at 1024 px
+    tester.takeException();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text("To'lov kutilmoqda"), findsOneWidget);
+    tester.takeException();
+    final Finder list = find.ancestor(
+      of: find.byType(PosOrderLineTile, skipOffstage: false),
+      matching: find.byType(ListView),
+    );
+    expect(tester.getSize(list.first).height, greaterThan(80));
+  });
 }
