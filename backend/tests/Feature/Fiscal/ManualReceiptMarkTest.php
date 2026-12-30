@@ -210,6 +210,18 @@ class ManualReceiptMarkTest extends TestCase
         $this->assertSame([FiscalReceiptStatus::FAILED, 0], [$receipt->fresh()->status, FiscalManualMark::count()]);
     }
 
+    public function test_a_receipt_whose_registration_cannot_be_written_can_be_marked_by_hand(): void
+    {
+        $receipt = $this->refusedSale();
+        $this->gateway->status = fn () => ScriptedGateway::registered();
+        FiscalReceipt::updating(fn (FiscalReceipt $row) => $row->isDirty('status') && $row->status === FiscalReceiptStatus::ISSUED && $row->driver !== 'external'
+            ? throw new RuntimeException('Lock not available') : null);
+
+        $this->assertRefused(FiscalException::MAY_BE_REGISTERED, 409, fn () => $this->service()->recordManual($this->document(key: 'sale-1'), $this->mark()));
+        $marked = $this->service()->recordManual($this->document(key: 'sale-1'), $this->mark(confirmed: true));
+        $this->assertSame([$receipt->uuid, FiscalReceiptStatus::ISSUED, true], [$marked->uuid, $marked->status, FiscalManualMark::sole()->may_be_registered]);
+    }
+
     public function test_a_withdrawn_sale_and_a_refund(): void
     {
         $receipt = $this->refusedSale();

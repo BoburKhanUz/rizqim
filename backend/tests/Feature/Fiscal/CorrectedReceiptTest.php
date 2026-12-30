@@ -8,6 +8,7 @@ use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalReceiptType;
 use App\Domain\Fiscal\FiscalVat;
 use App\Domain\Fiscal\Gateways\FiscalGatewayException;
+use App\Domain\Fiscal\Gateways\FiscalProviderResponse;
 use App\Domain\Fiscal\ProviderAnswer;
 use App\Domain\Fiscal\ProviderWord;
 use App\Models\FiscalReceipt;
@@ -336,11 +337,8 @@ class CorrectedReceiptTest extends TestCase
             }
         });
 
-        try {
-            $this->service()->askProvider($asked);
-            $this->fail('the failure was swallowed');
-        } catch (RuntimeException) {
-        }
+        // No 500 for whoever asked: "no word", and the doubt stays
+        $this->assertSame(ProviderAnswer::UNKNOWN, $this->service()->askProvider($asked)->answer);
         $this->assertSame([FiscalReceiptStatus::FAILED, true], [$asked->fresh()->status, $asked->fresh()->may_be_registered]);
         $row = $this->service()->retryNow($retried);
         $this->assertSame([FiscalReceiptStatus::PENDING, true], [$row->status, $row->may_be_registered]);
@@ -348,6 +346,24 @@ class CorrectedReceiptTest extends TestCase
         $fails = false;
         $this->assertSame(ProviderAnswer::FOUND, $this->service()->askProvider($asked)->answer);
         $this->assertSame([FiscalReceiptStatus::ISSUED, false], [$asked->fresh()->status, $asked->fresh()->may_be_registered]);
+    }
+
+    public function test_an_answer_longer_than_our_columns_is_cut_and_kept_whole_beside_it(): void
+    {
+        $long = str_repeat('A1', 40);
+        $answer = fn () => new FiscalProviderResponse(fiscalSign: $long, receiptNumber: $long, qrUrl: 'https://example.test/' . str_repeat('q', 1000), terminalId: "VK\0-{$long}", payload: ['raw' => "a\0b\xff"]);
+        $check = function (FiscalReceipt $row) use ($long) {
+            $this->assertSame([FiscalReceiptStatus::ISSUED, substr($long, 0, 64), substr($long, 0, 64), null, substr("VK-{$long}", 0, 64)], [$row->status, $row->receipt_number, $row->fiscal_sign, $row->qr_url, $row->terminal_id]);
+            $this->assertSame([$long, 'ab?'], [$row->provider_payload['uncut']['receipt_number'], $row->provider_payload['raw']]);
+        };
+        // The answer to the send itself
+        $check($this->refusedSale($answer));
+
+        // Found by asking, before anything is sent again
+        $receipt = $this->refusedSale(document: $this->document(key: 'sale-2'));
+        $this->gateway->status = $answer;
+        $this->assertSame(ProviderAnswer::FOUND, $this->service()->askProvider($receipt)->answer);
+        $check($receipt->fresh());
     }
 
     public function test_a_registration_found_before_the_new_content_ever_left_is_of_the_old_one(): void

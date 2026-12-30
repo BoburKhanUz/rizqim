@@ -26,6 +26,7 @@ use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use RuntimeException;
 use Tests\Feature\AdminFixtures;
 use Tests\Feature\Fiscal\RefusedReceiptFixtures;
 use Tests\Feature\Fiscal\ScriptedGateway;
@@ -502,5 +503,38 @@ class PosReceiptRebuildTest extends TestCase
         $this->assertSame([self::RIGHT, '270000.00', '0.00', 'turnover', 1], [$now->lines[0]['mxik_code'], $now->total, $now->vat_total, $now->tax_regime, $now->revision]);
         $this->assertSame([(int) $member->id, 'paid'], [FiscalReceiptRevision::sole()->replaced_by_user, $this->billOf($receipt)->status->value]);
         $this->assertSame(1, AuditLog::where('action', 'admin.pos.fiscal_receipt_retried')->count());
+    }
+
+    /**
+     * The provider holds the receipt and our write of its answer fails (the number's lock is held, the database refuses).
+     */
+    public function test_an_answer_that_cannot_be_written_stops_neither_the_till_nor_the_shift(): void
+    {
+        $receipt = $this->refusedSale();
+        $this->gateway->status = fn () => ScriptedGateway::registered('55');
+        $fails = true;
+        FiscalReceipt::updating(function (FiscalReceipt $row) use (&$fails) {
+            if ($fails && $row->isDirty('status') && $row->status === FiscalReceiptStatus::ISSUED) {
+                throw new RuntimeException('SQLSTATE[55P03]: Lock not available');
+            }
+        });
+
+        $this->retryAtTill($receipt)->assertOk()->assertJsonPath('data.bill.status', 'open')->assertJsonPath('data.bill.fiscal.status', 'pending');
+        $this->retryInPanel($receipt)->assertOk()->assertJsonPath('data.status', 'pending');
+        $this->assertSame([true, 0], [$receipt->fresh()->may_be_registered, $receipt->fresh()->revision]);
+        $this->posAs($this->manager, 'POST', '/shifts/' . PosShift::value('uuid') . '/close', ['counted_breakdown' => ['100000' => 3, '50000' => 1, '20000' => 1], 'force' => true, 'accept_unreceipted' => true, 'reason' => 'Chek chiqmadi'])->assertOk();
+
+        $fails = false;
+        $this->retryAtTill($receipt)->assertOk()->assertJsonPath('data.bill.status', 'paid')->assertJsonPath('data.bill.fiscal.receipt.receipt_number', '55');
+        $this->assertCount(1, $this->registered(), 'never sent a second time');
+    }
+
+    public function test_a_failure_after_the_receipt_went_does_not_hold_the_bill(): void
+    {
+        $receipt = $this->refusedSale();
+        AuditLog::creating(fn (AuditLog $row) => $row->action === 'fiscal.receipt_rebuilt' ? throw new RuntimeException('no audit') : null);
+        $this->correctTheMenu();
+        // The till: the receipt went, only what came after it failed
+        $this->retryAtTill($receipt)->assertOk()->assertJsonPath('data.bill.status', 'paid');
     }
 }

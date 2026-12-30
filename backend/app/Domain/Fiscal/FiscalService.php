@@ -375,8 +375,8 @@ class FiscalService implements FiscalIssuer
 
     /**
      * Asks the provider whether it holds the receipt. One it holds becomes `issued` here and now, with the content that
-     * was sent last. An HTTP call: never inside a transaction. The word is what replaceContent() and withdraw() stand on;
-     * they check under the lock that nothing was sent since.
+     * was sent last; when that cannot be written the word is UNKNOWN. An HTTP call: never inside a transaction. The word
+     * is what replaceContent() and withdraw() stand on; they check under the lock that nothing was sent since.
      */
     public function askProvider(FiscalReceipt $receipt): ProviderWord
     {
@@ -417,7 +417,16 @@ class FiscalService implements FiscalIssuer
         // Known from here on, also when the write of the registration fails
         FiscalReceipt::whereKey($row->id)->whereIn('status', [FiscalReceiptStatus::PENDING->value, FiscalReceiptStatus::FAILED->value])
             ->where('may_be_registered', false)->update(['may_be_registered' => true, 'updated_at' => now()]);
-        $this->markIssued($row, $known, (int) $row->sent_revision);
+        try {
+            $this->markIssued($row, $known, (int) $row->sent_revision);
+        } catch (Throwable $e) {
+            // Its number's lock is held, the database refuses it: as good as no word, and the doubt above stays. Unless
+            // only somebody who listens to the change failed
+            report($e);
+            if (FiscalReceipt::whereKey($row->id)->where('status', FiscalReceiptStatus::ISSUED->value)->doesntExist()) {
+                return $word(ProviderAnswer::UNKNOWN);
+            }
+        }
 
         return $word(ProviderAnswer::FOUND);
     }
@@ -973,6 +982,7 @@ class FiscalService implements FiscalIssuer
      */
     private function markIssued(FiscalReceipt $receipt, FiscalProviderResponse $response, ?int $revision = null): void
     {
+        $response = $response->storable();
         $written = $this->settle($receipt, function (FiscalReceipt $row) use ($response, $revision): ?array {
             if (!in_array($row->status, [FiscalReceiptStatus::FAILED, FiscalReceiptStatus::PENDING], true)) {
                 return null;

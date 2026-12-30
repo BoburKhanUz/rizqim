@@ -156,20 +156,33 @@ final class BillFiscalizer
     }
 
     /**
+     * Only what a person must decide is thrown; any other failure is said on the bill, as at the first issue.
+     *
      * @throws FiscalException ReceiptRebuild::send
      */
     private function again(OrderBill $bill, FiscalReceipt $receipt, ?User $actor): OrderBill
     {
         try {
             $sent = $this->rebuild->send($receipt, $actor);
-        } catch (FiscalException $e) {
-            $this->apply($bill, $receipt->uuid, ($receipt->fresh() ?? $receipt)->status->value, $e->getMessage(), $actor);
+        } catch (Throwable $e) {
+            $bill = $this->apply($bill, $receipt->uuid, ($receipt->fresh() ?? $receipt)->status->value, self::said($e), $actor);
 
-            throw $e;
+            return $e instanceof FiscalException ? throw $e : $bill;
         }
 
         // Somebody else is sending it now: that one writes what comes of it
         return $sent->busy ? ($bill->fresh() ?? $bill) : $this->apply($bill, $receipt->uuid, $sent->receipt->status->value, $sent->error(), $actor);
+    }
+
+    /** What a failure says on the bill or the refund; one that is not ours to explain goes to the log */
+    private static function said(Throwable $e): string
+    {
+        if ($e instanceof FiscalException) {
+            return $e->getMessage();
+        }
+        report($e);
+
+        return "Fiskal chekni so'rab bo'lmadi.";
     }
 
     private static function saleKey(OrderBill $bill): string
@@ -240,8 +253,8 @@ final class BillFiscalizer
         if (($receipt = $this->written(PosRefund::FISCAL_SUBJECT, (int) $refund->id, self::refundKey($refund))) !== null) {
             try {
                 $sent = $this->rebuild->send($receipt);
-            } catch (FiscalException $e) {
-                return $this->applyRefund($refund, $receipt->uuid, ($receipt->fresh() ?? $receipt)->status->value, $e->getMessage());
+            } catch (Throwable $e) {
+                return $this->applyRefund($refund, $receipt->uuid, ($receipt->fresh() ?? $receipt)->status->value, self::said($e));
             }
 
             return $sent->busy ? ($refund->fresh() ?? $refund) : $this->applyRefund($refund, $receipt->uuid, $sent->receipt->status->value, $sent->error());
