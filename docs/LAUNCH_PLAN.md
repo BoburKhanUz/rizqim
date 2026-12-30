@@ -158,7 +158,9 @@ ikkinchi yil oxirida taxminan 1 TB ga yetadi, shuning uchun eski buyurtmalarni a
 | Yangi sayt (rizqim.uz) va ochiq narxlar | Bajarildi (PR #104, 30.12.2026): haqiqiy ekranlar, barcha ovqatlanish turlari, ilovalar va POS narxlari. Aloqa telefoni va Telegram egasidan kutilyapti |
 | Komissiya faqat taomdan | Bajarildi (PR #104, 30.12.2026): 10% yetkazish haqidan olinmaydi, eski buyurtmalar o'zgarmaydi. [BILLING.md](BILLING.md) |
 | Ofitsiant telefoni kassa hisoblanmaydi | Bajarildi (PR #104, 30.12.2026): telefon smena yoki to'lov ishini qilmaguncha qo'shimcha kassa puli olinmaydi |
-| Yetkazish, 1-bosqich: do'kon o'zi yetkazadi, kilometr narxi, qaytarish turlari | Bajarildi (PR #105, 30.12.2026), `self_delivery` va `delivery_by_distance` bayroqlari ortida, o'chiq: kuryersiz do'konda "Yo'lga chiqdi" ni bosgan xodim yetkazadi, naqd puli smena hisobotida ko'rinadi; yetkazish narxi masofaga qarab; RIZQIM taom yoki yetkazish pulini alohida qaytaradi. Yoqish: [OPERATIONS.md](OPERATIONS.md), 55. Qolgani: bitta do'konda sinov |
+| Yetkazish, 1-bosqich: restoran o'zi yetkazadi, kilometr narxi, qaytarish turlari | Bajarildi (PR #105, 30.12.2026), `self_delivery` va `delivery_by_distance` bayroqlari ortida, o'chiq: kuryersiz restoranda "Yo'lga chiqdi" ni bosgan xodim yetkazadi, naqd puli smena hisobotida ko'rinadi; yetkazish narxi masofaga qarab; RIZQIM taom yoki yetkazish pulini alohida qaytaradi. Yoqish: [OPERATIONS.md](OPERATIONS.md), 55. Qolgani: bitta restoranda sinov |
+| Qozon hayotdagidek | Bajarildi (30.12.2026): bir taomdan bir vaqtda bir nechta qozon; son taxminiy va bir marta yoziladi; "Tugadi" qozonni yopadi; kassa 0 da ham sotaveradi, Mini App to'xtaydi; hisobotda faqat chiqqan porsiya |
+| Hamma ilovada tushunarli so'zlar | Bajarildi (30.12.2026): joy doim "Restoran", bronga oldindan pul "Zaklad", oshpazga chiqadigan qog'oz "Oshxona cheki"; server xabarlari, sayt va qo'llanmalar ham |
 | Yetkazish, 2 va 3-bosqich: RIZQIM kuryerlari, tashqi xizmatlar | Reja tayyor ([PHASE8_COURIERS_PLAN.md](PHASE8_COURIERS_PLAN.md)), 1-bosqich sinovidan keyin |
 | L | Navbatda |
 

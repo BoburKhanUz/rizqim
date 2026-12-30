@@ -128,7 +128,7 @@ class OrderRestrictionsTest extends TestCase
             ]);
 
         $response->assertStatus(400);
-        $this->assertStringContainsString("olib ketish", $response->json('message'));
+        $this->assertStringContainsString("olib ketib", $response->json('message'));
     }
 
     protected function createFailedCashPickup(string $status, array $historyStatuses, ?string $reason, ?\DateTimeInterface $createdAt = null, array $attributes = []): Order
@@ -184,7 +184,7 @@ class OrderRestrictionsTest extends TestCase
         $response = $this->postCashPickupOrder();
 
         $response->assertStatus(400);
-        $this->assertStringContainsString("bekor qilish", $response->json('message'));
+        $this->assertStringContainsString("bekor bo'lgani", $response->json('message'));
     }
 
     public function test_customer_cancelling_a_new_order_does_not_ban_cash(): void
