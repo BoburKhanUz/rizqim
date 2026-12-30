@@ -309,11 +309,21 @@ class PosTotalsPanel extends StatelessWidget {
                       ),
                       child: Text(l.actionLabel!),
                     ),
-                  Text(
-                    l.negative ? '−${l.amount.format()}' : l.amount.format(),
-                    style: RzType.body.copyWith(
-                      color: l.waived ? c.fgSubtle : c.fg,
-                      decoration: l.waived ? TextDecoration.lineThrough : null,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 130),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        l.negative
+                            ? '−${l.amount.format()}'
+                            : l.amount.format(),
+                        style: RzType.body.copyWith(
+                          color: l.waived ? c.fgSubtle : c.fg,
+                          decoration: l.waived
+                              ? TextDecoration.lineThrough
+                              : null,
+                        ),
+                      ),
                     ),
                   ),
                 ],
