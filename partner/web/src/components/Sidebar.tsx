@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { LogOut } from 'lucide-react';
 import { Button, cx } from '@rizqim/ui';
 import { sectionOf, type NavItem, type NavKey } from '@/lib/permissions';
@@ -28,6 +28,16 @@ const BADGE_WORDS: Partial<Record<NavKey, MessageKey>> = { complaints: 'cmpl_wai
 export function Sidebar({ items, userName, role, open, onLogout, badges = {} }: SidebarProps) {
   const t = useT();
   const pathname = usePathname();
+  const nav = useRef<HTMLElement>(null);
+  // A long list: the current page's item is brought into view inside the list, never by moving the page
+  useEffect(() => {
+    const list = nav.current;
+    const items = list?.querySelectorAll<HTMLElement>('[aria-current="page"]');
+    const item = items?.[items.length - 1];
+    if (!list || !item) return;
+    const [box, spot] = [list.getBoundingClientRect(), item.getBoundingClientRect()];
+    if (spot.top < box.top || spot.bottom > box.bottom) list.scrollTop += spot.top - box.top - box.height / 3;
+  }, [pathname, open]);
   return (
     <aside
       className={cx(
@@ -42,7 +52,7 @@ export function Sidebar({ items, userName, role, open, onLogout, badges = {} }: 
         <p className="text-caption text-fg-muted">{t('appTagline')}</p>
       </div>
 
-      <nav aria-label={t('navAria')} className="flex flex-1 flex-col gap-1 overflow-y-auto">
+      <nav ref={nav} aria-label={t('navAria')} className="flex flex-1 flex-col gap-1 overflow-y-auto">
         {items.map((item) => {
           const active = sectionOf(pathname)?.key === item.key;
           const Icon = item.icon;
