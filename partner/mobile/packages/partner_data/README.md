@@ -142,7 +142,7 @@ await data.alertSettings.sendReceipts(channelEnabled: true, items: items);
 data.clock.now();                    // server vaqti; telefon soati bilan solishtirmang
 ```
 
-## H2-A5: filiallar ("Band", ish vaqti) va stop-list
+## H2-A5: filiallar ("Pauza", ish vaqti) va stop-list
 
 ```dart
 final StoreBranch b = data.branches.find(12)!;   // data.branches.all, loaded, problem, changes

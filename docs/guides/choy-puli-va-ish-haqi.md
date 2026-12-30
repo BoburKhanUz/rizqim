@@ -6,8 +6,8 @@ bo'linishini tanlash, ofitsiantlar ish haqi qoidalarini yozish, davr oxirida his
 Bu **kadrlar hisobi emas**: tabel, soliq va ijtimoiy to'lov yo'q. Faqat ofitsiant va xodimlarga qancha to'lash kerakligini
 hisoblaydi va to'langanini yozadi. Rasmiy hujjatlar uchun buxgalteringizga qarang.
 
-Kassirning choy pulini qanday olishi — [restoran.md](restoran.md#5-choy-puli-kassada). Format va modullarni yoqish —
-[ega-pos-sozlash.md](ega-pos-sozlash.md#filial-formati-birinchi-qadam). Xizmat haqining oddiy sozlamasi —
+Kassirning choy pulini qanday olishi — [restoran.md](restoran.md#5-choy-puli-kassada). Filial turi va imkoniyatlarni yoqish —
+[ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam). Xizmat haqining oddiy sozlamasi —
 [ega-pos-sozlash.md](ega-pos-sozlash.md#6-xizmat-haqi-va-oldindan-elon-qilish).
 
 ## Mundarija
@@ -27,13 +27,13 @@ Kassirning choy pulini qanday olishi — [restoran.md](restoran.md#5-choy-puli-k
 | Tushuncha | Ma'nosi |
 |---|---|
 | **Choy puli** | Mehmon o'z xohishi bilan beradigan pul. **Tushum emas**: fiskal chekka kirmaydi, savdo hisobotiga qo'shilmaydi. X va Z da alohida bo'lim |
-| **Xizmat haqi** | Schyotga kiritilgan foiz (yoki kuver). Bu tushum: chekda chiqadi. Choy pulidan farqli |
+| **Xizmat haqi** | Schyotga kiritilgan foiz (yoki joy puli). Bu tushum: chekda chiqadi. Choy pulidan farqli |
 | **Shaxsiy** choy puli | Buyurtmaning ofitsiantiga yoki kassir tanlagan xodimga |
 | **Umumiy qozon** | Hamma choy puli bir qozonga tushadi va kun yoki smena oxirida qoida bo'yicha bo'linadi |
-| **Ish haqi qoidasi** | Xodim yoki rol uchun bir yoki bir nechta **qism**dan iborat formula; qismlar qo'shiladi |
+| **Ish haqi qoidasi** | Xodim yoki lavozim uchun bir yoki bir nechta **qism**dan iborat formula; qismlar qo'shiladi |
 | **Hisob-kitob** | Davr (kun, hafta, yarim oy, oy) uchun hamma xodimning qancha olishi hisoblangan hujjat |
 
-Hamma summani **server** hisoblaydi: telefon yoki kassa o'zi hisoblamaydi, panel faqat ko'rsatadi.
+Hamma summani **Rizqim'ning o'zi** hisoblaydi: telefon yoki kassa hisoblamaydi, panel faqat ko'rsatadi.
 
 **Choy puli va ish haqi — alohida narsalar.** Choy puli standart bo'yicha ish haqiga **kirmaydi** (xodim uni baribir oladi);
 faqat siz ish haqi qoidasiga "Choy pulini qo'shish" qismini qo'shsangiz kiradi (3-bo'lim).
@@ -41,9 +41,9 @@ faqat siz ish haqi qoidasiga "Choy pulini qo'shish" qismini qo'shsangiz kiradi (
 **Choy puliga qaytarish tegmaydi.** Mehmonga pul qaytarilsa, choy puli o'zgarmaydi. Xato yozilgan bo'lsa, menejer sabab bilan
 **tuzatadi**.
 
-**Tarif va modullar.** Choy puli, xizmat haqi qoidalari va ish haqi — **Asosiy** tarifda. **Kassa sozlamalari → Format** da
-**Choy puli**, **Xizmat haqi qoidalari** va **Ofitsiant ish haqi** modullarini yoqing (**Restoran** va **Kafe** profillarida
-tegishlilari o'zi yoqiladi). Modul o'chiq bo'lsa, panel sozlamani o'zgartirishga ruxsat bermaydi va "moduli o'chiq" deydi, lekin
+**Tarif va imkoniyatlar.** Choy puli, xizmat haqi qoidalari va ish haqi — **Asosiy** tarifda. **Kassa sozlamalari → Filial turi** da
+**Choy puli**, **Xizmat haqi qoidalari** va **Ofitsiant ish haqi** imkoniyatlarini yoqing (**Restoran** va **Kafe** profillarida
+tegishlilari o'zi yoqiladi). Imkoniyat o'chiq bo'lsa, panel sozlamani o'zgartirishga ruxsat bermaydi va "bu filialda o'chirilgan" deydi, lekin
 to'lov, chek, smena va qaytarish baribir ishlayveradi.
 
 ## 2. Choy puli: sozlash
@@ -53,17 +53,17 @@ Panelda chap menyuda **Choy puli**. Sahifaning to'rt bo'limi bor: **Hisobot**, *
 
 ### 2.1. Sozlama
 
-**Choy puli sozlamasi** bo'limi (huquq: sozlamalarni boshqarish):
+**Choy puli sozlamasi** bo'limi (ruxsat: sozlamalarni boshqarish):
 
 1. **Choy puli kimga** ni tanlang:
    - **Shaxsiy (ofitsiantga)** — buyurtmaning ofitsiantiga yoki kassir to'lovda tanlagan xodimga.
    - **Umumiy qozon** — hamma choy puli bir qozonga. Qoida bo'yicha bo'linadi (pastda).
 2. **Umumiy qozon** da yana:
-   - **Bo'lish qoidasi**: **Teng**, **Ishlagan soatiga qarab**, **Savdosiga qarab**, **Rol ulushiga qarab**.
-   - **Davr**: **Biznes kun** (har kun alohida qozon) yoki **Smena** (har kassa smenasi alohida).
-   - **Qatnashadigan rollar**: qaysi rollar qozondan ulush oladi (ofitsiant, oshpaz, kassir, hostes ...). Standart — faqat ofitsiantlar.
+   - **Bo'lish qoidasi**: **Teng**, **Ishlagan soatiga qarab**, **Savdosiga qarab**, **Lavozim ulushiga qarab**.
+   - **Davr**: **Savdo kuni** (har kun alohida qozon) yoki **Smena** (har kassa smenasi alohida).
+   - **Qatnashadigan lavozimlar**: qaysi lavozimlar qozondan ulush oladi (ofitsiant, oshpaz, kassir, hostes ...). Standart — faqat ofitsiantlar.
      Ega qozonda qatnashmaydi.
-   - **Rol ulushiga qarab** da har rolga ulush (0,01 dan 100 gacha, standart 1), masalan ofitsiant 1, oshpaz 0,5.
+   - **Lavozim ulushiga qarab** da har lavozimga ulush (0,01 dan 100 gacha, standart 1), masalan ofitsiant 1, oshpaz 0,5.
 3. **Saqlash**.
 
 Sozlama o'zgarsa, **yangi** olingan choy pullari yangi rejimda yoziladi: har choy puli olingan paytdagi rejimini saqlaydi. Eski
@@ -75,15 +75,15 @@ Kassir to'lovda choy pulini yozadi; kimga ekani ko'rsatiladi (boshida — buyurt
 emas: har ofitsiantning choy puli **Hisobot** da o'z qatorida. Xodim tanlanmasa, choy puli **biriktirilmagan** bo'lib qoladi
 (**Hech kimga berilmagan** deb ko'rinadi): menejer **Tuzatish** bilan xodimga beradi.
 
-**Kimga yozish mumkin.** Faqat filialning choy puli rollaridagi xodimga (**Qatnashadigan rollar**, standart — ofitsiantlar). Choy pulini
+**Kimga yozish mumkin.** Faqat filialning choy puli lavozimlaridagi xodimga (**Qatnashadigan lavozimlar**, standart — ofitsiantlar). Choy pulini
 buyurtmaning ofitsiantidan **boshqa** xodimga yozish uchun menejer PIN'i (yoki **Choy pulini tuzatish va umumiy qozonni bo'lish**
-huquqi) kerak: kassa PIN so'raydi. Ruxsatsiz yoki noto'g'ri xodim bo'lsa, to'lov **olinishidan oldin** aniq xabar bilan rad etiladi
+ruxsati) kerak: kassa PIN so'raydi. Ruxsatsiz yoki noto'g'ri xodim bo'lsa, to'lov **olinishidan oldin** aniq xabar bilan rad etiladi
 (pul olinmaydi, choy puli ham yozilmaydi). Internetsiz olingan to'lov esa hech qachon rad etilmaydi: ruxsatsiz yoki noto'g'ri xodim
 tanlangan bo'lsa, choy puli buyurtmaning ofitsiantiga yoziladi.
 
 ### 2.3. Umumiy qozon: bo'lish qoidalari
 
-Qozonda **kimlar** ulush oladi: tanlangan rollardan davrda **ishlaganlar**. Ishlaganni shunday aniqlaydi:
+Qozonda **kimlar** ulush oladi: tanlangan lavozimlardan davrda **ishlaganlar**. Ishlaganni shunday aniqlaydi:
 
 1. Xodimning ish vaqti (**Ishga keldim / Ishdan ketdim**, 6-bo'lim), ochiq bo'lsa hozirgacha.
 2. Aks holda u ochgan kassa smenalari.
@@ -104,7 +104,7 @@ Shuning uchun ofitsiantlar **Ishga keldim** ni bossa, **Ishlagan soatiga qarab**
 | Dilnoza | 333 333 so'm |
 
 1 000 000 ni 3 ga bo'lsa, har biriga 333 333 so'm, **1 so'm ortadi**. Ortgan so'm (odamlar sonidan kam bo'ladi) bittadan
-**eng katta qoldiqqa** beriladi; teng bo'lsa kattaroq asosli, undan keyin ro'yxatdagi birinchi (kichik id) xodimga. Yig'indi **doim
+**eng katta qoldiqqa** beriladi; teng bo'lsa kattaroq asosli, undan keyin ro'yxatdagi birinchi xodimga. Yig'indi **doim
 qozonga teng**: 333 334 + 333 333 + 333 333 = 1 000 000.
 
 **2. Ishlagan soatiga qarab.** Qozon 900 000 so'm.
@@ -124,7 +124,7 @@ qozonga teng**: 333 334 + 333 333 + 333 333 = 1 000 000.
 | Botir | 3 000 000 | **150 000** |
 | Dilnoza | 1 000 000 | **50 000** |
 
-**4. Rol ulushiga qarab.** Qozon 1 000 000 so'm. Ulushlar: ofitsiant 1, oshpaz 0,5, hostes 0,5. Ishlaganlar: uch ofitsiant, ikki oshpaz,
+**4. Lavozim ulushiga qarab.** Qozon 1 000 000 so'm. Ulushlar: ofitsiant 1, oshpaz 0,5, hostes 0,5. Ishlaganlar: uch ofitsiant, ikki oshpaz,
 bir hostes. Jami ulush: 3 × 1 + 2 × 0,5 + 0,5 = 4,5.
 
 | Kim | Hisob | Ulush |
@@ -141,7 +141,7 @@ Yig'indi: 222 223 + 2 × 222 222 + 3 × 111 111 = 1 000 000.
 
 Qozon o'zi bo'linmaydi: siz yoki menejer bo'lasiz.
 
-1. **Qozonni bo'lish** bo'limi → **Biznes kun** ni tanlang. **Davr** (2.1) **Smena** bo'lsa, yoniga **Smena** tanlovi chiqadi
+1. **Qozonni bo'lish** bo'limi → **Savdo kuni** ni tanlang. **Davr** (2.1) **Smena** bo'lsa, yoniga **Smena** tanlovi chiqadi
    ("Smenani tanlang"): kunning **yopilgan** smenalaridan birini tanlaysiz (yo'q bo'lsa "Bu kunda yopilgan smena yo'q") va har smena
    alohida bo'linadi; smena tanlanmaguncha **Qozonni bo'lish** tugmasi o'chiq turadi.
 2. **Qozonni bo'lish** ni bosing. Jadvalda har xodimning **Asos** (soat, savdo yoki ulush) va ulushi chiqadi. Yig'indi qozonga teng.
@@ -150,19 +150,19 @@ Qozon o'zi bo'linmaydi: siz yoki menejer bo'lasiz.
 
 Qozon hisoblangandan keyin o'zgargan bo'lsa (masalan, choy puli tuzatilgan), yopish rad etiladi: avval **Qayta hisoblash**. Bu kun uchun
 ishlagan odam topilmasa, "bu davrda ishlagan xodim topilmadi" deydi va qozon hech kimga bo'linmaydi: ish vaqtini tuzating (6-bo'lim).
-Qozonda pul bor-u, ulushlar yig'indisi qozonga teng bo'lmasa (masalan, hech kim qatnashmagan), yopish rad etiladi (409): xodimlarni
+Qozonda pul bor-u, ulushlar yig'indisi qozonga teng bo'lmasa (masalan, hech kim qatnashmagan), qozonni yopib bo'lmaydi: xodimlarni
 tuzatib, qayta hisoblang.
 
 Eslab qoling:
 
-- **Davr qoidasi qat'iy.** **Biznes kun** davrida qozon butun kun uchun bitta bo'linadi (smena tanlanmaydi). **Smena** davrida har
+- **Davr qoidasi qat'iy.** **Savdo kuni** davrida qozon butun kun uchun bitta bo'linadi (smena tanlanmaydi). **Smena** davrida har
   smena alohida bo'linadi, butun kunni bitta qilib bo'lib bo'lmaydi. Kunning qozoni bilan o'sha kunning smena qozoni birga
   bo'lmaydi (aks holda choy puli ikki marta sanalardi): ilova ikkinchisini rad etadi.
-- **Ishtirokchilar** faqat shu filialning **Qatnashadigan rollar** dagi xodimlari bo'ladi (qo'lda ro'yxat berilganda ham; ega bo'lmagan bo'luvchi bunday ro'yxatga
+- **Ishtirokchilar** faqat shu filialning **Qatnashadigan lavozimlar** dagi xodimlari bo'ladi (qo'lda ro'yxat berilganda ham; ega bo'lmagan bo'luvchi bunday ro'yxatga
   o'zini qo'sha olmaydi). Ro'yxat va ulushlar harakatlar jurnaliga yoziladi.
 - **Ish haqiga qozon ulushi yopilgandan keyin kiradi.** Ish haqi hisob-kitobidagi **Choy pulini qo'shish** qismi qozon ulushini faqat
   qozon **yopilgan** bo'lsa hisoblaydi; qoralama bo'linish hisobga kirmaydi. Hisob-kitob tuzishdan oldin davrdagi qozonlarni yoping.
-- Ikki menejer bir vaqtda birinchi marta hisoblasa, ikkinchisi xato (500) emas, "band" (409) javobini oladi: sahifani yangilab,
+- Ikki menejer bir vaqtda birinchi marta hisoblasa, ikkinchisiga xato emas, "band" degan javob keladi: sahifani yangilab,
   **Qayta hisoblash** ni bosing.
 
 ### 2.5. Hisobot va tuzatish
@@ -171,7 +171,7 @@ Eslab qoling:
 kimga berilmaganlari, xodimlar bo'yicha (qozondan ulush: yopilgan summa alohida), va har choy puli (vaqti, usuli, kimga, "qaytimdan"
 belgisi). Choy puli tushum emasligini sahifaning o'zi eslatadi.
 
-**Tuzatish** (huquqi bor menejer yoki siz; kassada menejer PIN'i bilan):
+**Tuzatish** (ruxsati bor menejer yoki siz; kassada menejer PIN'i bilan):
 
 1. Qatordagi **Tuzatish** → yangi summa, kimga, **Sabab** (majburiy) → **Saqlash**.
 2. Asl yozuv **qoladi**; tuzatish ishorali alohida qator bo'lib yoziladi ("Tuzatilgan (1): sabab", "avval 50 000"). Shu sababli xodim
@@ -190,8 +190,8 @@ Panelda chap menyuda **Ish haqi**. Uch bo'lim: **Ish haqi qoidalari**, **Ish vaq
 
 **Ish haqi qoidalari** bo'limining tepasida **Hisob davri va sotuv** bloki:
 
-- **Davr**: **Kunlik**, **Haftalik (dushanba–yakshanba)**, **Yarim oylik (1–15, 16–oxiri)**, **Oylik**. Davrlar **biznes kunlar** bo'yicha,
-  Toshkent vaqti bilan (biznes kun ertalab 05:00 da boshlanadi).
+- **Davr**: **Kunlik**, **Haftalik (dushanba–yakshanba)**, **Yarim oylik (1–15, 16–oxiri)**, **Oylik**. Davrlar **savdo kunlari** bo'yicha,
+  Toshkent vaqti bilan (savdo kuni ertalab 05:00 da boshlanadi).
 - **Stol boshqa ofitsiantga o'tsa, sotuv** — pastda [alohida](#stol-boshqa-ofitsiantga-otsa-sotuv-kimga).
 
 Davrni o'zgartirish **keyingi** hisob-kitoblarga ta'sir qiladi; yopilganlar o'zgarmaydi.
@@ -200,9 +200,9 @@ Davrni o'zgartirish **keyingi** hisob-kitoblarga ta'sir qiladi; yopilganlar o'zg
 
 **Qoida qo'shish**:
 
-1. **Qoida kim uchun**: **Rol uchun** (hamma ofitsiant, hamma oshpaz ...) yoki **Bitta xodim uchun**. Xodimning **o'z** qoidasi roldagidan
+1. **Qoida kim uchun**: **Lavozim uchun** (hamma ofitsiant, hamma oshpaz ...) yoki **Bitta xodim uchun**. Xodimning **o'z** qoidasi lavozimdagidan
    **ustun**.
-2. **Kuchga kirish sanasi** (biznes kun). Shu kundan boshlab yangi qoida hisoblanadi.
+2. **Kuchga kirish sanasi** (savdo kuni). Shu kundan boshlab yangi qoida hisoblanadi.
 3. **Qism qo'shish** — kerakli qismlarni tanlang. Qismlar **qo'shiladi**.
 4. **Saqlash**.
 
@@ -211,7 +211,7 @@ Qoidani o'zgartirsangiz, **yangi versiya** yoziladi: eski kunlar eski qoida bila
 
 | Qism | Nima hisoblaydi |
 |---|---|
-| **Smena stavkasi** | Har ishlagan smena (biznes kun) uchun belgilangan summa |
+| **Smena stavkasi** | Har ishlagan smena (savdo kuni) uchun belgilangan summa |
 | **Soatbay stavka** | Ish vaqti (ishga keldim–ketdim va kassa smenasi), daqiqasigacha |
 | **Sotuvdan foiz** | Xodimning o'z sotuvidan foiz: to'langan schyotlar, taomlar summasi chegirma ayrilgan holda; xizmat haqi, xona puli, joy puli va choy puli kirmaydi; qaytarilgani ayriladi |
 | **Xizmat haqidan foiz** | Xodimning schyotlarida olingan xizmat haqidan foiz |
@@ -258,13 +258,13 @@ ayrilmaydi: kerak bo'lsa qoralamada **Tuzatish** bilan kiriting.
 **Garant, butun davr uchun.** Oylik davr (30 kun), garant 3 000 000, 4% sotuvdan, bitta qoida butun oy kuchda. Sotuv 60 000 000 →
 foiz 2 400 000. **Garant yoki foiz**: max(3 000 000; 2 400 000) = **3 000 000**; **Garant + foiz**: 3 000 000 + 2 400 000 = **5 400 000**. Garant
 **ishlagan smenalar soniga bog'liq emas**. Davr o'rtasida qoida o'zgarsa, garant qoida kuchda bo'lgan kunlar ulushida olinadi
-(masalan, yangi qoida 20 kun ishlasa: 3 000 000 × 20 / 30 = 2 000 000); [rol o'zgarsa](#davr-ortasida-roli-ozgargan-xodim) ham shunday. Xodim davr ichida ishdan ketsa, garant ham u xodim bo'lgan
+(masalan, yangi qoida 20 kun ishlasa: 3 000 000 × 20 / 30 = 2 000 000); [lavozim o'zgarsa](#davr-ortasida-lavozimi-ozgargan-xodim) ham shunday. Xodim davr ichida ishdan ketsa, garant ham u xodim bo'lgan
 kunlar ulushida: 10-kuni ketgan bo'lsa 3 000 000 × 10 / 30 = 1 000 000.
 
 **Choy pulini qo'shish.** Odatda choy puli xodimniki — kassadan alohida beriladi, ish haqiga kirmaydi. Agar siz choy pulini **ish haqi
 ichida** hisoblasangiz (ofitsiantga kassadan choy pulini alohida bermaysiz, hammasini davr oxirida to'laysiz), qoidaga **Choy pulini qo'shish**
 qismini qo'shing. Kassadan (smena ekranidagi **Choy pulini berish** bilan) berilgan choy puli bu holda ish haqidan **ayriladi**:
-hisob-kitob qatorida alohida summa (**Choy puli kassadan berilgan**, ma'lumotda `tips_paid`) bo'lib saqlanadi va **To'lanadi** dan
+hisob-kitob qatorida alohida summa (**Choy puli kassadan berilgan**) bo'lib saqlanadi va **To'lanadi** dan
 ayriladi, shuning uchun xodim ikki marta olmaydi (panel jadvalida hozircha alohida ustun yo'q: **To'lanadi** "Hisoblangan − Avans + Tuzatish"
 dan kam ko'rinsa, farq shu). Qoidada
 **Choy pulini qo'shish** qismi **yo'q** bo'lsa, kassadan berilgan choy puli ish haqi emas (u mehmonning xodimga bergani) va
@@ -319,8 +319,8 @@ To'lanadi = hisoblangan − avans − kassadan berilgan choy puli + tuzatish. **
 "Kunlik ish haqi" chiqimlari (to'lanadigan summadan ayriladi). **Mukofot** chiqimi ayrilmaydi. **Choy puli kassadan berilgan** faqat
 qoidada **Choy pulini qo'shish** qismi bo'lsa ayriladi (3.3 va 5-bo'lim).
 
-Hisob-kitob to'lovi (kategoriya **payroll**, "Ish haqi (hisob-kitob)") avans emas: uni kassada qo'lda yozib bo'lmaydi (ilova rad etadi),
-faqat **To'lash** (5-bo'lim) yozadi. Hisob-kitob qatoriga bog'lanmagan eski **payroll** chiqim bo'lsa, u **avans** sifatida ayriladi.
+Hisob-kitob to'lovi ("Ish haqi (hisob-kitob)") avans emas: uni kassada qo'lda yozib bo'lmaydi (ilova rad etadi),
+faqat **To'lash** (5-bo'lim) yozadi. Hisob-kitob qatoriga bog'lanmagan eski ish haqi chiqimi bo'lsa, u **avans** sifatida ayriladi.
 
 ### Holatlar
 
@@ -334,19 +334,19 @@ Yopilgan hisob-kitobni, hech bir qatori to'lanmagan bo'lsa, **Qayta ochish** mum
 
 ### Ishdan ketgan xodim
 
-Davrda ishlagan odam siz uni o'chirganingizdan keyin ham hisob-kitobda qoladi: ishlagan kunlari o'sha paytdagi roli bo'yicha
+Davrda ishlagan odam siz uni o'chirganingizdan keyin ham hisob-kitobda qoladi: ishlagan kunlari o'sha paytdagi lavozimi bo'yicha
 hisoblanadi, ismi ham o'sha paytdagidek turadi. Qatorini odatdagidek **To'lash** bilan yopasiz, kassadan ham. Umumiy qozon ham shunday:
 o'sha kuni ishlagan bo'lsa, ulushi bor. Shaxsiy naqd choy pulini ham kassadan berish mumkin.
 
-Ketgan odam qaytib kelsa, hamma kunlari bitta qatorda turadi: ketishidan oldingi kunlar oldingi roli bo'yicha, keyingilari
+Ketgan odam qaytib kelsa, hamma kunlari bitta qatorda turadi: ketishidan oldingi kunlar oldingi lavozimi bo'yicha, keyingilari
 hozirgisi bo'yicha. Butun davr garanti ham bitta: u xodim bo'lmagan oradagi kunlarsiz. Tizim uni ismidan emas, taklif havolasini **o'sha
 Telegram hisobi** bilan ochganidan (yoki telefon raqamini ikkala safar ham SMS kod bilan tasdiqlaganidan) taniydi. Boshqa Telegram bilan
 kirsa yoki faqat PIN bilan ishlasa, u yangi xodim bo'lib alohida qatorda turadi: qoralamada garantini **Tuzatish** bilan to'g'rilang. Unga
-shaxsiy qoida qo'yilgan bo'lsa, qaytganda qaytadan qo'ying. Endi boshqa do'konda ishlasa ham sizning hisob-kitobingiz o'zgarmaydi; do'konlar bir-birining yozuvini ko'rmaydi.
+shaxsiy qoida qo'yilgan bo'lsa, qaytganda qaytadan qo'ying. Endi boshqa restoranda ishlasa ham sizning hisob-kitobingiz o'zgarmaydi; restoranlar bir-birining yozuvini ko'rmaydi.
 
-### Davr o'rtasida roli o'zgargan xodim
+### Davr o'rtasida lavozimi o'zgargan xodim
 
-Har kun **o'sha kungi rol** bo'yicha hisoblanadi. Xodim bitta qatorda turadi; qatorni ochsangiz har rolning qismlari kunlari bilan
+Har kun **o'sha kungi lavozim** bo'yicha hisoblanadi. Xodim bitta qatorda turadi; qatorni ochsangiz har lavozimning qismlari kunlari bilan
 ko'rinadi.
 
 **Misol.** Aziz 9-noyabrgacha ofitsiant (sotuvdan 5%), 10-noyabrdan kassir (smenasi 100 000). Ofitsiantlikda sotuvi 10 000 000, kassada 12 smena:
@@ -357,24 +357,24 @@ ko'rinadi.
 | Smena stavkasi | Kassir, 10.11–30.11: 12 smena × 100 000 | 1 200 000 |
 | **Hisoblangan** | | **1 700 000** |
 
-**Rol o'zgargan kunning o'zi** rol almashtirilgan daqiqada bo'linadi:
+**Lavozim o'zgargan kunning o'zi** lavozim almashtirilgan daqiqada bo'linadi:
 
-- **Sotuv, xizmat haqi, soat** — o'sha paytda qaysi rolda bo'lsa, o'shaniki. Schyot **to'langan** vaqtiga qaraladi.
-- **Smena bitta.** U o'sha kuni ishlagan va qoidasi smena uchun to'laydigan rolga yoziladi. Ikkalasi ham smena uchun to'lasa — ko'proq
-  soat ishlaganiga; boshqa rolda qilgan sotuvining foizi baribir qo'shiladi.
-- **Butun davr garanti** kunlarga bo'linadi: 30 kunlik davrda 10 kun ofitsiant, 20 kun kassir bo'lsa, garantning 10/30 i va 20/30 i. Rol
-  o'zgargan kun bir marta sanaladi: garanti bor rolda, ikkalasida bo'lsa ko'proq ishlaganida, u kuni ishlamagan bo'lsa yangisida.
-- **Choy puli** (qoidada bo'lsa) va banketlar — qoidasi ular uchun to'laydigan rolga.
+- **Sotuv, xizmat haqi, soat** — o'sha paytda qaysi lavozimda bo'lsa, o'shaniki. Schyot **to'langan** vaqtiga qaraladi.
+- **Smena bitta.** U o'sha kuni ishlagan va qoidasi smena uchun to'laydigan lavozimga yoziladi. Ikkalasi ham smena uchun to'lasa — ko'proq
+  soat ishlaganiga; boshqa lavozimda qilgan sotuvining foizi baribir qo'shiladi.
+- **Butun davr garanti** kunlarga bo'linadi: 30 kunlik davrda 10 kun ofitsiant, 20 kun kassir bo'lsa, garantning 10/30 i va 20/30 i. Lavozim
+  o'zgargan kun bir marta sanaladi: garanti bor lavozimda, ikkalasida bo'lsa ko'proq ishlaganida, u kuni ishlamagan bo'lsa yangisida.
+- **Choy puli** (qoidada bo'lsa) va banketlar — qoidasi ular uchun to'laydigan lavozimga.
 
 Yana:
 
-- **Xato bilan almashtirib, bir soat ichida qaytarsangiz**, hech narsa o'zgarmaydi. Bir soatdan kam turgan rol hisobga olinmaydi.
-- Bir kunda bir necha marta, yoki borib-qaytib almashsa ham shu qoida; eski rolga qaytsa, uning kunlari bitta qismda qo'shiladi.
-- **Shaxsiy qoidasi** bor xodimga rol o'zgarishi ta'sir qilmaydi: hamma kunlari shaxsiy qoida bo'yicha.
-- Yangi rolning qoidasi bo'lmasa, o'sha kunlar hisoblanmaydi va "qoidasi yo'q" ogohlantirishi chiqadi.
-- Keyin qaytarilgan schyot uni **sotgan paytdagi** rolning foizidan ayriladi.
-- Umumiy qozonda u kuni bitta ulushi bor: qatnashadigan rollardagi soati bo'yicha.
-- Bu yangilanishdan **oldin** almashtirilgan rol yozib qo'yilmagan: butun davr hozirgi rol bo'yicha hisoblanadi, farqini **Tuzatish**
+- **Xato bilan almashtirib, bir soat ichida qaytarsangiz**, hech narsa o'zgarmaydi. Bir soatdan kam turgan lavozim hisobga olinmaydi.
+- Bir kunda bir necha marta, yoki borib-qaytib almashsa ham shu qoida; eski lavozimga qaytsa, uning kunlari bitta qismda qo'shiladi.
+- **Shaxsiy qoidasi** bor xodimga lavozim o'zgarishi ta'sir qilmaydi: hamma kunlari shaxsiy qoida bo'yicha.
+- Yangi lavozimning qoidasi bo'lmasa, o'sha kunlar hisoblanmaydi va "qoidasi yo'q" ogohlantirishi chiqadi.
+- Keyin qaytarilgan schyot uni **sotgan paytdagi** lavozimning foizidan ayriladi.
+- Umumiy qozonda u kuni bitta ulushi bor: qatnashadigan lavozimlardagi soati bo'yicha.
+- Bu yangilanishdan **oldin** almashtirilgan lavozim yozib qo'yilmagan: butun davr hozirgi lavozim bo'yicha hisoblanadi, farqini **Tuzatish**
   bilan qo'shing. Yopilgan va to'langan hisob-kitoblar o'zgarmaydi.
 
 ## 5. Kassadan to'lash va choy pulini berish
@@ -387,13 +387,13 @@ Yopilgan hisob-kitobda qator yonidagi **To'lash**:
 2. Kassadan bo'lsa, **Smena** ni tanlang: filialning ochiq smenasi ("… · kassada 3 400 000"). Ochiq smena yo'q bo'lsa, "avval smenani oching" deydi.
 3. **To'landi deb belgilash**.
 
-Kassadan to'langanda shu smenada **ish haqi chiqimi** yoziladi (kategoriya **payroll**, kim, izoh "Ish haqi 01.11–30.11.2026"). U **Ish
+Kassadan to'langanda shu smenada **ish haqi chiqimi** yoziladi (kim, izoh "Ish haqi 01.11–30.11.2026"). U **Ish
 haqi berildi** qatorida X va Z da chiqadi. Kassadagi naqddan **ko'p bo'lmaydi**. Katta chiqim egaga xabar yuboradi (odatdagidek).
 Qator **bir marta** to'lanadi.
 
 Boshqa yo'l bilan to'langan bo'lsa, faqat **To'landi** deb belgilanadi, kassaga tegilmaydi. Hammasi to'langach hisob-kitob **To'langan** bo'ladi.
 
-Bu amal **faqat panelda** (egada yoki **Ish haqi qoidalari va hisob-kitob** huquqi bor xodimda): kassadagi PIN sessiyasidan ish haqi sahifasi ochilmaydi.
+Buni **faqat panelda** qilasiz (ega yoki **Ish haqi qoidalari va hisob-kitob** ruxsati bor xodim): kassaga PIN bilan kirib ish haqi sahifasini ochib bo'lmaydi.
 
 ### Choy pulini ofitsiantga berish
 
@@ -402,23 +402,23 @@ Naqd choy puli **kassada turadi** (kutilgan naqdga qo'shiladi). Uni ofitsiantga:
 - **shaxsiy** rejimda — smena oxirida, har ofitsiantning **Hisobot** dagi o'z summasi bo'yicha;
 - **umumiy qozon** rejimida — qozon bo'lingach, har xodimning ulushi bo'yicha.
 
-Kassir buni kassa ilovasida **Smena** ekranidagi **Choy pulini berish** tugmasi bilan qiladi (tugma **Choy puli** moduli yoqilgan va
+Kassir buni kassa ilovasida **Smena** ekranidagi **Choy pulini berish** tugmasi bilan qiladi (tugma **Choy puli** imkoniyati yoqilgan va
 kassada naqd choy puli bor bo'lsa ko'rinadi, berilmagan qoldiq bo'lmasa o'chiq turadi; internetsiz rejimda ishlamaydi, kirim-chiqim kabi):
 
-1. Tugmani bosing. **Choy pulini boshqarish** huquqi (**Choy pulini tuzatish va umumiy qozonni bo'lish**, menejer standart) bo'lmasa,
+1. Tugmani bosing. **Choy pulini boshqarish** ruxsati (**Choy pulini tuzatish va umumiy qozonni bo'lish**, menejer standart) bo'lmasa,
    ilova **menejer PIN'ini** so'raydi: menejer ismini tanlab o'z PIN'ini teradi. Tasdiq bir marta ishlaydi.
 2. Oynada tepada: **Kassadagi naqd choy puli**, **Oldin berilgan** va **Berilmagan** (hali berilmagan qoldiq).
 3. **Kimga** — xodimni tanlang (ro'yxatda choy puli bo'lganlar summasi bilan birinchi turadi). **Summa** o'zi to'ldiriladi, **Izoh** ixtiyoriy.
 4. **Berish**. Kassa qutisi ochiladi, "Choy puli berildi" xabari chiqadi.
 
-Qoidalar (server tekshiradi):
+Qoidalar (Rizqim o'zi tekshiradi):
 
 - Berilgan summa smenadagi **naqd choy pulidan, undan oldin berilganini ayirib**, ortiq bo'lmaydi (aks holda "Bu smenada buncha naqd
   choy puli yo'q" deydi va berish mumkin bo'lgan summani aytadi).
-- Xodimga shu biznes kun uchun **unga tegishli** naqd choy pulidan ortiq berib bo'lmaydi. Tegishli summa = uning shaxsiy naqd choy puli
+- Xodimga shu savdo kuni uchun **unga tegishli** naqd choy pulidan ortiq berib bo'lmaydi. Tegishli summa = uning shaxsiy naqd choy puli
   (tuzatishlar bilan) + shu kunning **yopilgan** qozon bo'linishidagi ulushi − shu kuni kassalardan unga allaqachon berilgani. Qozon hali
   yopilmagan bo'lsa, ulush hali tegishli emas. Kassadan berilmagan qozon ulushi ish haqi hisob-kitobi bilan to'lanadi.
-- Huquq yoki menejer PIN'ini server ham tekshiradi (tasdiq bir martalik): faqat ilova so'ragani yetmaydi.
+- Ruxsat yoki menejer PIN'i har safar qayta tekshiriladi (tasdiq bir martalik).
 
 Bu chiqim yozuvda **Ish haqi** turi, kategoriya **Choy puli**. X va Z da u **Ish haqi** qatoriga **kirmaydi**: **Kassa (naqd)** bo'limida alohida
 **Choy puli berildi** qatorida (minus bilan) turadi, **Choy puli (naqd)** qatori esa kirim tomonida. Tepada alohida **Choy puli (tushum
@@ -433,24 +433,24 @@ to'lanadigan summasidan **ayriladi** (alohida summa **Choy puli kassadan berilga
 
 Soatbay stavka, **Ishlagan soatiga qarab** qozon va ish vaqtiga bog'liq hamma narsa ish vaqtidan olinadi.
 
-- Xodim o'z PIN sessiyasidan (kassa yoki ofitsiant ilovasi) tepadagi menyuda **Ishga keldim** va ketishda **Ishdan ketdim** ni bosadi. Bu
-  faqat **Ofitsiant ish haqi** moduli yoqilgan filialda ko'rinadi. Internet kerak (internetsiz belgilash hozircha yo'q).
-- Ish vaqti **boshlangan biznes kunniki**. Xodimda bir vaqtda bitta ochiq ish vaqti bo'ladi.
-- Xodim ketishni unutsa, ish vaqti **ochiq qoladi**. Keyingi biznes kunda xodim yana kelsa, eskisi **Unutilgan** deb chetga olinadi va
+- Xodim o'z PIN kodi bilan kirib (kassa yoki ofitsiant ilovasi) tepadagi menyuda **Ishga keldim** va ketishda **Ishdan ketdim** ni bosadi. Bu
+  faqat **Ofitsiant ish haqi** imkoniyati yoqilgan filialda ko'rinadi. Internet kerak (internetsiz belgilash hozircha yo'q).
+- Ish vaqti **boshlangan savdo kuniniki**. Xodimda bir vaqtda bitta ochiq ish vaqti bo'ladi.
+- Xodim ketishni unutsa, ish vaqti **ochiq qoladi**. Keyingi savdo kunida xodim yana kelsa, eskisi **Unutilgan** deb chetga olinadi va
   siz yoki menejer ketgan vaqtni kiritguncha hisobga kirmaydi. 24 soatdan uzun ish vaqti ham shunday.
 - Xodimni **Xodimlar** ro'yxatidan chiqarsangiz, uning shu kungi ochiq ish vaqti **o'sha daqiqada** o'zi yopiladi. Oldinroq ketgan bo'lsa,
   vaqtini tuzating.
 - Kassa smenasining vaqti ham kassirning ish vaqtiga qo'shiladi (ustma-ust qismi **bir marta** sanaladi, har biri ko'pi bilan 24 soat).
 
-**Ish vaqtini tuzatish.** **Ish haqi → Ish vaqti**: ro'yxatda **Xodim**, **Biznes kun**, **Keldi**, **Ketdi**, **Davomiyligi**, **Manba**
-(**Terminal (PIN)** yoki **Qo'lda**). **Ish vaqtini qo'shish** yoki qatorda **Tuzatish**: **Keldi** va **Ketdi** (ketdi bo'sh qoldirilsa, xodim hali
+**Ish vaqtini tuzatish.** **Ish haqi → Ish vaqti**: ro'yxatda **Xodim**, **Savdo kuni**, **Keldi**, **Ketdi**, **Davomiyligi**, **Manba**
+(**Qurilma (PIN)** yoki **Qo'lda**). **Ish vaqtini qo'shish** yoki qatorda **Tuzatish**: **Keldi** va **Ketdi** (ketdi bo'sh qoldirilsa, xodim hali
 ishda), **Sabab** (majburiy). Qoida: ko'pi bilan 24 soat, boshqa ish vaqti bilan ustma-ust tushmaydi, kelajakda bo'lmaydi. Har o'zgarish
 jurnalga yoziladi.
 
 ## 7. Xizmat haqi qoidalari
 
-**Choy puli → Xizmat haqi qoidalari** bo'limi (modul **Xizmat haqi qoidalari**, **Asosiy** tarifda). Bu — mehmonga schyotda ko'rinadigan
-xizmat haqining **variantlari**. Oddiy foiz va joy narxi — **Sozlamalar → Xizmat haqi** ([ega-pos-sozlash.md](ega-pos-sozlash.md#6-xizmat-haqi-va-oldindan-elon-qilish)).
+**Choy puli → Xizmat haqi qoidalari** bo'limi (imkoniyat **Xizmat haqi qoidalari**, **Asosiy** tarifda). Bu — mehmonga schyotda ko'rinadigan
+xizmat haqining **qo'shimcha qoidalari**. Oddiy foiz va joy puli — **Sozlamalar → Xizmat haqi** ([ega-pos-sozlash.md](ega-pos-sozlash.md#6-xizmat-haqi-va-oldindan-elon-qilish)).
 
 1. **Qaysi sozlama**: butun filial (hamma zallar) yoki bitta zal.
 2. **Buyurtma turi bo'yicha foiz**:
@@ -460,45 +460,45 @@ xizmat haqining **variantlari**. Oddiy foiz va joy narxi — **Sozlamalar → Xi
    Bo'sh qoldirilgan tur asosiy foizni oladi. **0** — shu turda xizmat haqi olinmaydi.
 3. **Katta guruh**: **necha mehmondan** va **foiz** ikkalasi birga. Shuncha va undan ko'p mehmonli zal yoki stolga olib kelish buyurtmasi
    butun buyurtmaga shu foizni oladi (boshqa foizga qo'shilmaydi). Olib ketishga tegmaydi.
-4. **Kuver (har mehmon uchun)**: zal va stolga olib kelishda har mehmon (kamida 1) uchun belgilangan summa; joy narxi qatori o'rniga.
+4. **Joy puli (har mehmon uchun)**: zal va stolga olib kelishda har mehmon (kamida 1) uchun belgilangan summa; odatdagi joy puli o'rniga.
 5. **Chekdagi e'lon matni**: o'zingiz yozasiz (300 belgigacha). Bo'sh qoldirsangiz, qoidalardan avtomatik tuziladi ("Xizmat haqi: zalda 15%,
-   stolga olib kelishda 12,5%. 8 va undan ko'p mehmonli stolga xizmat haqi 18%. Kuver: 5 000 so'm har bir mehmon uchun."). **Chekda ko'rinadi**
+   stolga olib kelishda 12,5%. 8 va undan ko'p mehmonli stolga xizmat haqi 18%. Joy puli: 5 000 so'm har bir mehmon uchun."). **Chekda ko'rinadi**
    blokida matnni oldindan ko'rasiz. U schyotda xizmat haqi qatori tagida chiqadi ([restoran.md](restoran.md#6-schyotdagi-xizmat-haqi-eloni)).
 
 **Stolovaya**: xizmat haqi qonun bo'yicha 0%; foizlar 0 bo'lishi kerak, aks holda saqlanmaydi. Foiz 0 dan 30 gacha, mehmonlar soni 2 dan 500 gacha.
-Modul o'chirilsa, qoidalar qo'llanmaydi (qatorning o'z foizi ishlaydi), saqlangani qoladi. **Oldindan e'lon qilish** majburiyati
+Imkoniyat o'chirilsa, qoidalar qo'llanmaydi (qatorning o'z foizi ishlaydi), saqlangani qoladi. **Oldindan e'lon qilish** majburiyati
 [ega-pos-sozlash.md](ega-pos-sozlash.md#6-xizmat-haqi-va-oldindan-elon-qilish) da yozilgan: xizmat haqini menyuda va zalda ham yozing.
 
 ## 8. Kim nimani ko'radi va qila oladi
 
-| Amal | Kim |
+| Ish | Kim |
 |---|---|
-| Choy puli hisoboti | **Hisobotlar** huquqi (ega, menejer) |
-| Choy puli sozlamasi, xizmat haqi qoidalari | **Do'kon sozlamalari** huquqi (ega) |
-| Choy pulini tuzatish, qozonni bo'lish va yopish | **Choy pulini tuzatish va umumiy qozonni bo'lish** huquqi (menejer standart, ega); kassada menejer PIN'i bilan |
-| Kassadan choy pulini berish; choy pulini buyurtma ofitsiantidan boshqa xodimga yozish | Xuddi shu huquq, yoki kassada **menejer PIN'i** (bir martalik tasdiq) |
+| Choy puli hisoboti | **Hisobotlar** ruxsati (ega, menejer) |
+| Choy puli sozlamasi, xizmat haqi qoidalari | **Restoran sozlamalari** ruxsati (ega) |
+| Choy pulini tuzatish, qozonni bo'lish va yopish | **Choy pulini tuzatish va umumiy qozonni bo'lish** ruxsati (menejer standart, ega); kassada menejer PIN'i bilan |
+| Kassadan choy pulini berish; choy pulini buyurtma ofitsiantidan boshqa xodimga yozish | Xuddi shu ruxsat, yoki kassada **menejer PIN'i** (bir martalik tasdiq) |
 | Ish haqi qoidalari, ish vaqti va hisob-kitobni **ko'rish** | **Ish haqi hisob-kitobini ko'rish** (ega, menejer) |
-| Qoidalar, davr, ish vaqtini tuzatish, hisob-kitob va to'lash | **Ish haqi qoidalari va hisob-kitob** (ega; boshqa rolga berish mumkin) |
+| Qoidalar, davr, ish vaqtini tuzatish, hisob-kitob va to'lash | **Ish haqi qoidalari va hisob-kitob** (ega; boshqa lavozimga berish mumkin) |
 | O'z choy pulini ko'rish | Ofitsiant ilovasida **Mening choy pulim** (faqat o'ziniki) |
 
-Huquqlarni **Huquqlar** sahifasida berasiz ([ega-pos-sozlash.md](ega-pos-sozlash.md#huquqlar-sahifasi-xodim-nimani-ozi-qiladi)). Ish haqi va choy
+Ruxsatlarni **Ruxsatlar** sahifasida berasiz ([ega-pos-sozlash.md](ega-pos-sozlash.md#ruxsatlar-sahifasi-xodim-nimani-ozi-qiladi)). Ish haqi va choy
 puli bo'yicha har o'zgarish harakatlar jurnaliga yoziladi.
 
 ## 9. Muammolar va yechimlar
 
 | Muammo | Nima qilish kerak |
 |---|---|
-| Choy puli sozlamasini saqlab bo'lmayapti: "moduli o'chiq" | **Kassa sozlamalari → Format** da **Choy puli** modulini yoqing (tarifda yo'q bo'lsa, **Asosiy** tarif kerak) |
-| Kassada choy puli maydoni yo'q | Xuddi shu: **Choy puli** moduli o'chiq (yoki tarifda yo'q) |
+| Choy puli sozlamasini saqlab bo'lmayapti: "bu filialda o'chirilgan" | **Kassa sozlamalari → Filial turi** da **Choy puli** ni yoqing (tarifda yo'q bo'lsa, **Asosiy** tarif kerak) |
+| Kassada choy puli maydoni yo'q | Xuddi shu: **Choy puli** imkoniyati o'chiq (yoki tarifda yo'q) |
 | **Hech kimga berilmagan** choy puli bor | Shaxsiy rejimda kassir xodim tanlamagan. **Tuzatish** bilan xodimga bering |
 | Qozon "Bu davrda ishlagan xodim topilmadi" | Ish vaqti belgilanmagan va smena ochilmagan. **Ish haqi → Ish vaqti** da qo'shing, keyin **Qayta hisoblash** |
 | Qozonni yopib bo'lmayapti | Hisoblangandan keyin choy puli o'zgargan. **Qayta hisoblash**, keyin **Yopish** |
 | Choy pulini tuzatib bo'lmayapti | Shu kunning qozoni yopilgan (yopilgan kunning choy pulini tuzatib bo'lmaydi) yoki yangi jami 0 dan asl summagacha oraliqdan chiqyapti |
 | **Choy pulini berish** tugmasi o'chiq yoki "berib bo'lmaydi" deydi | Kassada berilmagan naqd choy puli qolmagan, xodimga shu kun uchun shuncha naqd choy puli tegishli emas (qozon ulushi qozon yopilgach tegishli bo'ladi) yoki internet yo'q. Karta va QR choy pulini kassadan berib bo'lmaydi |
-| Kassir choy pulini boshqa xodimga yozolmayapti | Buyurtmaning ofitsiantidan boshqasiga yozish uchun menejer PIN'i kerak, xodim esa choy puli rollaridan bo'lishi kerak (2.2) |
+| Kassir choy pulini boshqa xodimga yozolmayapti | Buyurtmaning ofitsiantidan boshqasiga yozish uchun menejer PIN'i kerak, xodim esa choy puli lavozimlaridan bo'lishi kerak (2.2) |
 | Qozon ulushi ish haqida ko'rinmayapti | Qozon hali yopilmagan: yopilgan bo'linishgina ish haqiga kiradi. Qozonni yoping, hisob-kitobni **Qayta hisoblash** |
 | Hisob-kitobdan "choy puli kassadan berilgan" ayrildi, kerak emas edi | Qoidada **Choy pulini qo'shish** qismi bor. Qismi bo'lmasa, kassadan berilgan choy puli ayrilmaydi |
-| Hisob-kitobda "qoidasi yo'q" ogohlantirishi | **Ish haqi qoidalari** da shu xodim yoki roli uchun qoida qo'shing; kuchga kirish sanasi davr boshidan oldin bo'lsin; **Qayta hisoblash** |
+| Hisob-kitobda "qoidasi yo'q" ogohlantirishi | **Ish haqi qoidalari** da shu xodim yoki lavozimi uchun qoida qo'shing; kuchga kirish sanasi davr boshidan oldin bo'lsin; **Qayta hisoblash** |
 | Hisob-kitobda "ish vaqti yopilmagan" | **Ish vaqti** bo'limida ketgan vaqtni kiriting (sabab bilan) |
 | To'lanadigan summa kutilgandan kam | **Avans** ayrilgan bo'lishi mumkin (kassadan berilgan avans va kunlik ish haqi), yoki qoidada **Choy pulini qo'shish** qismi bo'lib, kassadan choy puli berilgan. Qatorni ochib qismlarni ko'ring |
 | Ofitsiant "sotuvim kam" deydi | Stol o'tkazilgan bo'lishi mumkin: **Stol boshqa ofitsiantga o'tsa, sotuv** sozlamasini tekshiring (3.3) |

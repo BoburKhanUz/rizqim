@@ -47,7 +47,7 @@ faqat haqiqiy qurilmada tekshiriladi (emulyator, CI yoki soxta printer bilan tek
 | **Android planshet (asosiy kassa — markaz)** | 8-10" ekran, doimiy quvvat, Wi-Fi 5 GHz, USB OTG (USB printer uchun), Bluetooth | 64 bit afzal; markaz bo'lgani uchun uyqu rejimi va quvvat tejash o'chiq; xotira va Wi-Fi barqarorligi **[HQ]** | 2, 3, 7, 8, 14 |
 | **Windows kassa (monoblok yoki kompyuter)** | Windows 10/11 **64 bit** (zip faqat `windows-x64`); USB portlar, ikkinchi monitor chiqishi (mijoz ekrani uchun) | Faqat CI'da yig'ilgan, haqiqiy kompyuterda hali sinalmagan **[HQ]**; uyqu va avtomatik qayta yuklash o'chiq (Faol soatlar); kompyuterda **OneDrive "Hujjatlar" zaxirasi o'chiq** (zaxira papkasi `Hujjatlar\RIZQIM`) | 5, 8, 14 |
 | **Ofitsiant telefoni** | Oddiy Android telefon (har ofitsiantga yoki umumiy), Wi-Fi; quvvat tejash ilova uchun o'chiq | 32/64 bit va Android versiyasi; Xiaomi/Samsung'da fon rejimi va multicast **[HQ]**; ilova internetsiz faqat ko'rish uchun, lokal tarmoq bo'lsa markazga ulanadi | 7, 8, 14 |
-| **Oshxona ekrani (KDS)** | 10" va undan katta planshet yoki monitor, devorga mahkamlanadi, doimiy quvvat | Ekran o'chmasligi; masofadan o'qiladigan shrift **[HQ]**; ilova yangilash xabari — kichik belgi | 4, 8, 12 |
+| **Oshxona ekrani** | 10" va undan katta planshet yoki monitor, devorga mahkamlanadi, doimiy quvvat | Ekran o'chmasligi; masofadan o'qiladigan shrift **[HQ]**; ilova yangilash xabari — kichik belgi | 4, 8, 12 |
 | **Mijoz ekrani** | Sunmi D2 ikkinchi ekrani, planshet, televizor yoki Windows'ning ikkinchi monitori | To'liq ekran, avtomatik ochilish, kassaga ulanish **[HQ]** | 1.4, 5.2, 8 |
 | **Chek printeri USB** | 80 mm termal (ESC/POS), avtokesgich, kassa qutisi porti; Android uchun USB OTG, Windows uchun drayver | Windows'da printer nomi panelda **aynan** bir xil; kabel uzilsa chek yo'qolmaydi **[HQ]** | 3, 5.1 |
 | **Chek printeri LAN** | 80 mm, port 9100, routerda doimiy IP | O'zi chop etadi: internet uzilsa ham marka chiqadi **[HQ]**; o'zbek harflari kod sahifasi (`cp866`/`cp1251` yoki "Matnni rasm sifatida") **[HQ]** | 4.1, 8 |
@@ -145,7 +145,7 @@ Qurilma: Sunmi V2 / V2 Pro / D2 (qaysi biri bo'lsa).
 ## 3. Android USB printer (OTG)
 
 - [ ] Printerni USB OTG kabel orqali ulang. Android "USB qurilmaga ruxsat" so'raydi — ruxsat bering ("Doim" tanlansa qulay).
-- [ ] Printer sozlamalarida USB printer ro'yxatda. Panelda uni shu kassa terminaliga biriktiring (**Ulanish: USB**, **Kassa terminali**). <!-- TEKSHIRILMAGAN: Android USB OTG drayveri hozir yozilmoqda -->
+- [ ] Printer sozlamalarida USB printer ro'yxatda. Panelda uni shu kassa terminaliga biriktiring (**Ulanish: USB**, **Kassa**). <!-- TEKSHIRILMAGAN: Android USB OTG drayveri hozir yozilmoqda -->
 - [ ] **Sinov cheki** chiqdi.
 - [ ] Kabelni uzib ulang: ilova qayta ruxsat so'ramasdan (yoki bir marta so'rab) davom etadi; chek yo'qolmaydi (navbatda turadi).
 - [ ] Planshetni quvvatga ulangan va ulanmagan holda sinang (OTG ba'zan quvvatni kamaytiradi).
@@ -166,7 +166,7 @@ Qurilma: Sunmi V2 / V2 Pro / D2 (qaysi biri bo'lsa).
 - [ ] **Onlayn buyurtma**ni bir marta kassada, bir marta panelda (yoki Telegram'da) qabul qiling: har safar bitta marka chiqdi ("Onlayn, …", mijoz izohi bilan). Kassadagi xabar marka qaysi kassadan chiqishini to'g'ri aytdi.
 - [ ] Yuborilgan taomni paneldan bekor qiling → **O'CHIRILDI** markasi. Buyurtmani telefondan boshqa stolga ko'chiring → **STOL O'ZGARDI** markasi, eski va yangi stol bilan. Yuborilgan 3 ta taomdan 1 tasini kassada, keyin yana 1 tasini telefonda boshqa stolga ko'chiring → har safar bitta **KO'CHIRILDI** markasi, 1 dona, eski va yangi stol bilan.
 - [ ] Printerdan qog'ozni oling, telefondan yuboring → bannerda "Chop etilmadi"; qog'oz qo'ying → **Qayta urinish** → bitta marka.
-- [ ] Kassani o'chirib, telefondan yuboring, 5 daqiqadan keyin yoqing: marka o'zi chiqdi. Yana o'chirib, 25 daqiqadan keyin yoqing: o'zi **chiqmadi**, "Oshxona markasi chiqmadi" lentasida **Chiqarish** / **Yopish** bor.
+- [ ] Kassani o'chirib, telefondan yuboring, 5 daqiqadan keyin yoqing: marka o'zi chiqdi. Yana o'chirib, 25 daqiqadan keyin yoqing: o'zi **chiqmadi**, "Oshxona cheki chiqmadi" lentasida **Chiqarish** / **Yopish** bor.
 - [ ] Ikki kassa (LAN printer): chop etuvchi kassani o'chiring, telefondan yuboring → 2–3 daqiqada ikkinchi kassada lenta chiqdi; **Chiqarish** → bitta marka. Birinchisini yoqing: marka takror chiqmadi.
 - [ ] Internetni uzing (routerdagi internet kabelini), Wi-Fi qolsin: sex markasi baribir chiqadi (chop etishni qurilmaning o'zi bajaradi).
 
@@ -196,7 +196,7 @@ ishlaydi) tekshirilgan, haqiqiy Windows kompyuterda **hali sinalmagan**. <!-- TE
 - [ ] Printerni tanlang → **Chek** → **Sinov cheki**: sahifa chiqdi (do'kon nomi, printer nomi, kod sahifasi qatori, QR, kesish).
   O'zbek harflari to'g'ri (aks holda **Matnni rasm sifatida**).
 - [ ] **Pul qutisini ochish**: printerga ulangan quti ochildi.
-- [ ] Sinov oynasidagi yozuvga qarab panelda printer qo'shing: **Ulanish: USB**, **Kassa terminali** = shu kompyuter, **Nomi** —
+- [ ] Sinov oynasidagi yozuvga qarab panelda printer qo'shing: **Ulanish: USB**, **Kassa** = shu kompyuter, **Nomi** —
   Windows'dagi nomi bilan **aynan bir xil** (masalan `XP-80C`). Nom boshqacha bo'lsa chek chiqmaydi: "Windows printeri topilmadi".
 - [ ] Haqiqiy sotuv va schyot chop etish. 20 ta ketma-ket chek: hammasi chiqdi, tartib to'g'ri.
 - [ ] Printer kabelini uzing → chek yuboring: "Chop etilmadi" banneri (yoki chek Windows navbatida turadi — qaysi biri bo'lganini
@@ -276,7 +276,7 @@ yuboriladi. Windows Defender Firewall buni standart holatda to'sadi. <!-- TEKSHI
 
 > Lokal ko'prik (LAN bridge) kodi yozilgan va avtomatik sinalgan (localhost), haqiqiy Wi-Fi va qurilmalarda hali sinalmagan. Bu bo'lim uni **birinchi marta** yoqqanda bajariladi. <!-- TEKSHIRILMAGAN: lokal ko'prik (markaz, beacon, ofitsiant/KDS/mijoz ekrani mijozlari) haqiqiy uskunada sinalmagan -->
 
-- [ ] Asosiy kassa (planshet yoki monoblok) **markaz** deb belgilangan (sozlamalar → **Lokal tarmoq**). Boshqa kassalar markaz emas.
+- [ ] Asosiy kassa (planshet yoki monoblok) **markaz** deb belgilangan (sozlamalar → **Ichki Wi-Fi**). Boshqa kassalar markaz emas.
 - [ ] Kassada **"Lokal tarmoq: N qurilma"** belgisi bor (internet bor paytda ham ko'rinadi, 0 yoki ulanganlar soni).
 - [ ] Ofitsiant telefonlari, oshxona planshet va mijoz ekrani **bitta Wi-Fi'da**. Har biri bir marta internet orqali kirgan (ulanish kaliti va
   vakolat bootstrap bilan keladi).
@@ -292,8 +292,8 @@ yuboriladi. Windows Defender Firewall buni standart holatda to'sadi. <!-- TEKSHI
 - [ ] Android telefon (ayniqsa Xiaomi/Samsung, ekran yoqiq, quvvat tejash yoqiq) internet uzilgach markazni **beacon orqali o'zi topadi**
   (qo'lda manzilsiz) — 10 soniyadan kam. Topmasa: qaysi model, Android versiyasi; keyin qo'lda manzil bilan sinang (Wi-Fi multicast qulfi
   ishlamagan bo'lishi mumkin).
-- [ ] Qo'lda manzil: ofitsiant — yuqoridagi aloqa belgisini bosing; oshxona — "Lokal tarmoq"/"Internet yo'q" belgisini bosing; mijoz ekrani —
-  pastki chap burchakni 2 soniya bosib turing → **Lokal tarmoq**. `192.168.1.20` yoki kassadagi `rizqim-lan://...` matni → **Ulanish**. Ilova
+- [ ] Qo'lda manzil: ofitsiant — yuqoridagi aloqa belgisini bosing; oshxona — "Ichki Wi-Fi"/"Internet yo'q" belgisini bosing; mijoz ekrani —
+  pastki chap burchakni 2 soniya bosib turing → **Ichki Wi-Fi**. `192.168.1.20` yoki kassadagi `rizqim-lan://...` matni → **Ulanish**. Ilova
   qayta ochilganda manzil saqlangan.
 - [ ] Mijoz ekrani **internetsiz qayta ishga tushirilsa** ham kassaga ulanadi (kaliti qurilmada saqlangan) va kassadagi chekni ko'rsatadi.
 - [ ] Oshxona planshetining soatini 5 daqiqa oldinga/orqaga suring: lokal rejimda chiptadagi kutish vaqti baribir to'g'ri (kassa soati bo'yicha).
@@ -314,7 +314,7 @@ bu bo'lim shular uchun.
 
 1. [ ] **Ofitsiant 1** bitta buyurtma ochadi va yuboradi (internet hali bor). Oshxona ekranida chipta chiqdi (oddiy rejim).
 2. [ ] **Internetni uzing**: routerdan internet (WAN) kabelini oling. Wi-Fi ishlab tursin. Vaqtni yozing.
-3. [ ] 30 soniya ichida hamma ilovada holat o'zgardi: ofitsiant va oshxona ilovasida **"Lokal tarmoq"** (yoki shunga o'xshash) belgisi, kassada
+3. [ ] 30 soniya ichida hamma ilovada holat o'zgardi: ofitsiant va oshxona ilovasida **"Ichki Wi-Fi"** (yoki shunga o'xshash) belgisi, kassada
    "internetsiz rejim" bildirishnomasi. Ilovalar qotmadi.
 4. [ ] **5 ta buyurtma** oling, **ikki ofitsiant telefonida** (taxminan 3 + 2):
    - [ ] har birida stol ochish, 2–4 taom qo'shish, **Yuborish**;
@@ -338,7 +338,7 @@ bu bo'lim shular uchun.
     - [ ] har buyurtmaning ofitsianti to'g'ri (telefon egasi), qurilmasi to'g'ri (ofitsiant telefoni, kassa emas);
     - [ ] taomlar, miqdorlar, og'irlik, narxlar to'g'ri; jami ofitsiant ko'rgan bilan teng (yoki farq ogohlantirish bilan aytilgan);
     - [ ] to'langan buyurtmalar yopilgan, to'lovlar smenada, fiskal chek holati (yuborildi/kutmoqda) mantiqiy;
-    - [ ] **Sinxronlash xatolari** bo'limi bo'sh (yoki har xato tushunarli sabab bilan);
+    - [ ] **Tekshiriladigan yozuvlar** bo'limi bo'sh (yoki har xato tushunarli sabab bilan);
     - [ ] jurnalda (audit) amallar to'g'ri xodim nomi bilan.
 16. [ ] Takrorlang, bu safar **kassa (markaz) o'chirilib**, internet ham yo'q ("yolg'iz" holat): ofitsiant telefonlari faqat ko'rishni ko'rsatadi, yangi buyurtma
     ochilmaydi va bu aniq aytiladi (yolg'on "yuborildi" yo'q).
@@ -451,7 +451,7 @@ Internetsiz 2 soatdan keyin (yoki oldinroq qo'lda).
   **Faylga saqlash** tugmasi; shu paytda **qisqa hisobot** chop etildi (printer sozlangan bo'lsa).
 - [ ] **Sozlamalar → Zaxira → Qisqa hisobotni chop etish**: chekda **QISQA HISOBOT — Internetsiz rejim**, uzilgan vaqt, chop etilgan vaqt,
   Buyurtmalar, To'lovlar, **Naqd**, **Karta**, **Jami**, (choy puli bo'lsa) **Kassadagi naqd** va **Terminal (karta)**, buyurtmalar ro'yxati,
-  pastda "Bu fiskal chek emas. Internet qaytgach navbat serverga yuboriladi." Raqamlar **kassadagi pul va terminal jami bilan mos**.
+  pastda "Bu fiskal chek emas. Internet qaytgach hamma yozuv serverga yuboriladi." Raqamlar **kassadagi pul va terminal jami bilan mos**.
   O'zbek harflari to'g'ri. Printer sozlanmagan bo'lsa (sinov uchun printerni o'chirib ko'ring): "chek printeri sozlanmagan" xabari.
 - [ ] **Navbatni faylga saqlash**: "Navbat faylga saqlandi (N ta amal, shundan M ta to'lov)" va fayl joyi; fayl nomi `rizqim-navbat-....rzq`.
   Faylning joyi: Android — kartadagi papka; Windows — `Hujjatlar\RIZQIM\<kassa uuid>\`. Tekshiring: fayl papkada **bor**.
@@ -478,11 +478,11 @@ Internet hali uzilgan, smena ochiq, kamida 2 ta ochiq (to'lanmagan) buyurtma bor
 
 ### 14.5. Internet qaytdi: navbat va hisobot
 
-- [ ] Kabelni ulang, vaqtni yozing. Lenta: **"Aloqa tiklandi: offlayn amallar serverga yuborilmoqda"**; kassa PIN ekraniga o'tdi (**"Internet tiklandi: PIN'siz davom etish tugadi. PIN bilan kiring."**).
+- [ ] Kabelni ulang, vaqtni yozing. Lenta: **"Aloqa tiklandi: internetsiz sotuvlar serverga yuborilmoqda"**; kassa PIN ekraniga o'tdi (**"Internet tiklandi: PIN'siz davom etish tugadi. PIN bilan kiring."**).
 - [ ] PIN bilan kiring. **Yuborish** bosing (yoki kuting): navbat bo'shaydi, lenta yo'qoladi.
 - [ ] Offlayn to'langan buyurtmalarning **sotuv cheklari kassada o'zi chiqdi**, har biri **bir marta**; ilovani qayta ochish ularni qayta chiqarmaydi.
 - [ ] **X hisobot**: **"PIN'siz davom etilgan"** bo'limi, to'lovlar soni va summasi 14.4 dagiga mos.
-- [ ] Panelda (business.rizqim.uz): hamma buyurtma bor, **takrori yo'q**, summalar mos; **Sinxronlash xatolari** bo'sh yoki har xato sababi tushunarli;
+- [ ] Panelda (business.rizqim.uz): hamma buyurtma bor, **takrori yo'q**, summalar mos; **Tekshiriladigan yozuvlar** bo'sh yoki har xato sababi tushunarli;
   "PIN'siz davom etilgan" to'lovlar (12 soatdan keyingilari) menejerga tekshirish uchun tushgan.
 - [ ] **Z hisobot** (smena yopildi): kassa farqi 0.
 
@@ -491,9 +491,9 @@ Internet hali uzilgan, smena ochiq, kamida 2 ta ochiq (to'lanmagan) buyurtma bor
 Bu qadam kassa **o'zi sinxronlamaydigan** holatni taqlid qiladi: sinov uchun yangi (sinov) kassa yoki panelda uzilgan sinov kassa; haqiqiy
 ishlab turgan kassaning faylini ham yuklab ko'rish mumkin — takroriy yozuvlar "Avval kelgan" bo'ladi.
 
-- [ ] Internetsiz (yoki internet bor holda ham) 14.3 dagi faylni oling. Menejer: **business.rizqim.uz → Qurilmalar → Navbat faylini yuklash**
+- [ ] Internetsiz (yoki internet bor holda ham) 14.3 dagi faylni oling. Menejer: **business.rizqim.uz → Qurilmalar → Kassadagi yozuvlar faylini yuklash**
   (`devices.manage` huquqi; kassa PIN sessiyasi emas). Faqat ega yoki shu filial menejeri ko'radi.
-- [ ] **Navbat fayli (.rzq)** → fayl → **Yuklash**. Natija: **Yozildi**, **Avval kelgan**, **Rad etilgan**, **Ziddiyat**, **O'tkazib yuborilgan** soni.
+- [ ] **Kassa fayli (.rzq)** → fayl → **Yuklash**. Natija: **Yozildi**, **Avval kelgan**, **Rad etilgan**, **Ziddiyat**, **O'tkazib yuborilgan** soni.
   Faylni **ikkinchi marta** yuklang: hammasi "Avval kelgan", yangi yozuv yo'q.
 - [ ] Fayl katta bo'lsa "Fayl to'liq o'qilmadi: N ta amal qoldi" → **Shu faylni yana yuklash** → 0 gacha.
 - [ ] **Buzilgan fayl**: nusxada bir belgini o'zgartiring (Bloknotda saqlang) va yuklang: rad etiladi (butun fayl, hech narsa yozilmaydi).
@@ -541,7 +541,7 @@ Har o'tmagan qadam uchun:
 5. **Printer ma'lumoti**: model, ulanish turi, qog'oz eni, kod sahifasi, ishlab chiqaruvchi dasturiy ta'minot versiyasi (printer o'z-o'zini
    sinash sahifasidan: tugmani bosib ulang).
 6. **Tarmoq**: router modeli, Wi-Fi diapazoni (2.4/5 GHz), qurilmalar soni, AP isolation holati.
-7. **Server tomoni**: buyurtma uuid'lari (sinxronlash xatosi bo'lsa) va panelning "Sinxronlash xatolari" bo'limi surati.
+7. **Server tomoni**: buyurtma uuid'lari (sinxronlash xatosi bo'lsa) va panelning "Tekshiriladigan yozuvlar" bo'limi surati.
 
 Natijalar jadvali:
 

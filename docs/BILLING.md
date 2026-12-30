@@ -365,7 +365,7 @@ Shunday qilib reja **faqat komissiya**, **faqat obuna** (komissiya 0 va oylik to
 
 Migratsiya uchta tarif qo'shadi. **Narxlar vaqtinchalik** — haqiqiy narxlarni ega boshqaruv markazida qo'yadi (POS va obunalar → Tariflar).
 
-| Kod | Nomi | Komissiya | Asosiy to'lov | Terminal narxi | Kirgan terminal | Sinov |
+| Kod | Nomi | Komissiya | Asosiy to'lov | Qo'shimcha qurilma narxi | Kirgan terminal | Sinov |
 |---|---|---|---|---|---|---|
 | `commission` | Faqat komissiya | do'kon foizi (hozirgi tartib, standart 10%) | — | — | 0 | 0 kun |
 | `pos` | POS obuna | 0% | — | 150 000 UZS | 0 | 14 kun |

@@ -9,7 +9,7 @@ yozilishini tushuntiradi (P1-12). Barcha endpointlar `/api/v1` ostida.
 |---|---|---|
 | Telegram Mini App | `POST /auth/telegram` (initData) | Bitta token, `SANCTUM_TOKEN_EXPIRATION` (30 kun). 401 bo'lsa initData bilan qayta kiradi |
 | Mobil ilova (mijoz, hamkor, kuryer) | `POST /auth/telegram` yoki `POST /auth/phone/verify`, `device` bilan | Qisqa access token (15 daqiqa) + refresh token (30 kun) |
-| Hamkor veb-panel (`partner/web`) | `POST /auth/phone/verify`, `account = staff`, `device.type = web`; so'rovni brauzer emas, panelning Next serveri yuboradi | Access token faqat brauzer xotirasida; refresh token httpOnly cookie'da (Next route handler), `localStorage` yo'q. [partner/web/README.md](../partner/web/README.md) |
+| Hamkor paneli (`partner/web`) | `POST /auth/phone/verify`, `account = staff`, `device.type = web`; so'rovni brauzer emas, panelning Next serveri yuboradi | Access token faqat brauzer xotirasida; refresh token httpOnly cookie'da (Next route handler), `localStorage` yo'q. [partner/web/README.md](../partner/web/README.md) |
 | POS/KDS terminal | `POST /devices/pair` (8 belgili kod, `ABCD-EFGH`) | Terminalning o'z tokeni (365 kun yoki o'chirilguncha) |
 | Terminaldagi xodim | `POST /devices/{device}/staff-session` (PIN) | Qisqa xodim sessiyasi (12 soat), terminalga bog'langan |
 | RIZQIM jamoasi (P4-11, Boshqaruv markazi) | `POST /admin/auth/login` (email + parol) → TOTP kod (2FA) | Alohida `admin` tokeni: 12 soat, 60 daqiqa harakatsizlikda tugaydi; faqat `/admin/*` da ishlaydi, boshqa tokenlar u yerda ishlamaydi. [API.md](API.md) "Admin API" |
@@ -419,7 +419,7 @@ superadmin uchun.
 | `orders.manage` | Buyurtma yaratish va holatini o'zgartirish | ✓ | ✓ | ✓ | ✓ |  |  |
 | `orders.cancel` | Buyurtmani bekor qilish yoki rad etish | ✓ | ✓ |  |  |  |  |
 | `orders.discount` | Chegirma berish (har qanday miqdorda). P3-37: kassir (`pos.take_payment`) bu ruxsatsiz ham filial sozlamasidagi `cashier_discount_max_percent` gacha (standart 10%) o'zi beradi, undan ko'pini va schyot chiqqandan keyingisini — menejer PIN tasdig'i bilan | ✓ | ✓ |  |  |  |  |
-| `orders.void_item` | Taomni chekdan o'chirish | ✓ | ✓ |  |  |  |  |
+| `orders.void_item` | Taomni buyurtmadan o'chirish | ✓ | ✓ |  |  |  |  |
 | `orders.assign_courier` | Kuryer biriktirish (`GET /couriers`, `POST /orders/{uuid}/assign-courier`) va biriktirilgan kuryer olib ketganini belgilash (`on_the_way`, P2-30) | ✓ | ✓ |  |  |  |  |
 | `orders.refund` | Pulni qaytarish |  |  |  |  |  |  |
 | `kitchen.manage` | Oshxona ekrani: taom qatorini "tayyor" deb belgilash va qaytarish, buyurtmani `accepted → preparing → ready` (P2-11); P2-30: tayyor bo'lgan buyurtmadan taomni qaytarish (`ready → preparing`, faqat `.../recall` orqali, kuryer biriktirilmaguncha) | ✓ | ✓ |  |  | ✓ |  |
@@ -428,16 +428,16 @@ superadmin uchun.
 | `menu.view` | Menyuni ko'rish (P2-30: `GET /owner/products`, `GET /owner/categories` ham) | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `menu.manage` | Menyu va narxlarni tahrirlash (P2-30: `/owner/products*` ham) | ✓ |  |  |  |  |  |
 | `stoplist.manage` | Stop-list (tugadi belgisi); P2-30: ro'yxatda kim qo'shgani (`created_by_name`) | ✓ | ✓ |  |  |  |  |
-| `batches.manage` | Qozon va partiya qoldig'i: ochish, to'ldirish, yopish (P1-21, docs/MENU.md) | ✓ | ✓ |  |  | ✓ |  |
+| `batches.manage` | Qozon qoldig'i: ochish, to'ldirish, yopish (P1-21, docs/MENU.md) | ✓ | ✓ |  |  | ✓ |  |
 | `staff.view` | Xodimlarni ko'rish | ✓ | ✓ |  |  |  |  |
-| `staff.manage` | Xodimlar va rollarni boshqarish | ✓ |  |  |  |  |  |
+| `staff.manage` | Xodimlar va lavozimlarni boshqarish | ✓ |  |  |  |  |  |
 | `staff.pin` | Xodim PIN kodini o'rnatish | ✓ | ✓ |  |  |  |  |
 | `devices.view` | Qurilmalarni ko'rish | ✓ | ✓ |  |  |  |  |
 | `devices.manage` | Qurilmalarni ulash va o'chirish | ✓ | ✓ |  |  |  |  |
 | `reports.view` | Hisobotlar | ✓ | ✓ |  |  |  |  |
 | `finance.view` | Moliyani ko'rish (P2-30: `GET /owner/finance` ham) | ✓ |  |  |  |  |  |
 | `finance.manage` | Pul yechish va to'ldirish | ✓ |  |  |  |  |  |
-| `settings.manage` | Do'kon sozlamalari | ✓ |  |  |  |  |  |
+| `settings.manage` | Restoran sozlamalari | ✓ |  |  |  |  |  |
 | `zones.manage` | Yetkazib berish hududlari va narxlari (docs/ZONES.md) | ✓ |  |  |  |  |  |
 | `branches.manage` | Filiallar: manzil, joylashuv, ish vaqti, ochiq/yopiq (P2-12; menejer — faqat o'z filiali) | ✓ | ✓ |  |  |  |  |
 | `audit.view` | Harakatlar jurnali | ✓ |  |  |  |  |  |
@@ -543,7 +543,7 @@ yoziladi (mijozning manzili saqlanmaydi) va faqat ega hamda superadminga ko'rsat
 | `delivery_zone.created`, `delivery_zone.updated`, `delivery_zone.deleted` | yetkazib berish hududi (panel yoki API; narx, filial, faollik; shakl o'zgarsa `polygon_changed`) (P2-12) |
 | `delivery_tariff.saved`, `store.delivery_pricing_changed` | km bo'yicha yetkazish narxining yangi versiyasi (filial, raqamlar, `meta.version`); do'kon yetkazish narxi usuli ([ZONES.md](ZONES.md)) |
 | `branch.created`, `branch.updated`, `branch.deleted` | filial API orqali yaratilsa, o'zgarsa yoki o'chirilsa (P2-12) |
-| `branch.paused` | filialga pauza («Band») qo'yilsa yoki uning vaqti almashtirilsa: `until`, `reason` (`minutes`/`until_close`) (8-bosqich, H2) |
+| `branch.paused` | filialga pauza («Pauza») qo'yilsa yoki uning vaqti almashtirilsa: `until`, `reason` (`minutes`/`until_close`) (8-bosqich, H2) |
 | `branch.pause_ended` | pauza tugasa: `end_reason` — `expired` (vaqti keldi, odam yozilmaydi), `resumed` (qo'lda ochildi), `status_changed` (filial holati qo'lda o'zgartirildi); `status` — filialda qolgan holat |
 | `branch.alert_sms_changed` | filialning javobsiz buyurtma SMS'i yoqilsa yoki o'chirilsa (`sms_enabled`) |
 | `branch.alert_phone_added`, `branch.alert_phone_removed` | SMS oladigan qo'shimcha raqam kod bilan tasdiqlanib qo'shilsa yoki o'chirilsa (`n` — nechanchi raqam, telefon niqoblangan) |

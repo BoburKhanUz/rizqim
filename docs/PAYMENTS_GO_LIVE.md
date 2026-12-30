@@ -25,7 +25,7 @@ bo'yicha ishlaydi.
 | Ovqatxona **«Platforma hisobi»** (`platform_account`) — standart | **RIZQIM'ning** Click servisi / Payme kassasi | Buyurtma yetkazilgach summa ovqatxonaga hisoblanadi: avval uning RIZQIM oldidagi qarzi yopiladi, qolgani hamyoniga tushadi; ovqatxona hamyondan pul yechib olishni so'raydi (to'lov so'rovi) |
 | Ovqatxona **«O'z hisobi»** (`own_account`) va shu tizim uchun barcha kalitlari to'liq | **Ovqatxonaning o'z** Click servisi / Payme kassasi | Pul to'g'ridan-to'g'ri ovqatxonaga tushadi. RIZQIM komissiyasi ovqatxona qarziga yoziladi, ovqatxona uni balansni to'ldirish orqali to'laydi |
 | «O'z hisobi», lekin kalitlari to'liq emas | RIZQIM'ning hisobi (xavfsiz zaxira) | Platforma hisobidagidek |
-| Balansni to'ldirish (ovqatxona RIZQIM'ga to'laydi) | Har doim **RIZQIM'ning** hisobi | Ovqatxona qarzi kamayadi |
+| Balansni to'ldirish (ovqatxona RIZQIM'ga to'laydi) | Har doim **RIZQIM'ning** hisobi | Restoran qarzi kamayadi |
 | Kassadagi QR (POS, Click/Payme) | Har doim **ovqatxonaning o'z** hisobi | Chekni RIZQIM kassasi chiqaradi, Click/Payme ikkinchi chek chiqarmaydi |
 | Naqd | Ovqatxonaga | Komissiya qarzga yoziladi |
 
@@ -203,12 +203,12 @@ Productionda, jonli kalitlar bilan, **o'zingizning kartangiz** bilan:
    bekor qiling — aks holda Payme rad javobi (`-31007`) oladi va pul ikki marta qaytmaydi.
    Ovqatxonaning **o'z Payme kassasi** (`own_account`) bo'lsa: yetkazilgan buyurtmani kabinetda bekor qilish Payme'dan
    o'tadi (javob `state -2`), mijoz va ovqatxona to'lovni «qaytarilgan» deb ko'radi, lekin RIZQIM komissiyasi
-   **qaytarilmaydi** — Bugun → «Diqqat talab qiladi» → «Ovqatxona kassasidan qaytarishlar» paydo bo'ladi. Menejer
+   **qaytarilmaydi** — Bugun → «Diqqat talab qiladi» → «Restoran kassasidan qaytarishlar» paydo bo'ladi. Menejer
    ovqatxona kabinetida pul qaytganini tekshirib, buyurtma kartasida tasdiqlashni taklif qiladi, **boshqa** xodim
    tasdiqlaydi (komissiya qaytariladi; taklif qilgan xodim o'zi tasdiqlay olmaydi — `four_eyes`), yoki bitta xodim rad
    etadi (komissiya qoladi). Shunday buyurtma keyin qayta to'lanmaydi (Payme `-31051`, Click `-9`). Sinovda: ikki xil
    xodim bilan tasdiqlang, kartadagi `store_refund_reviews` tarixini tekshiring. Sabab: o'z kassa kalitini ovqatxona biladi, `CancelTransaction` ni o'zi ham yubora oladi, Payme
-   Merchant API'da esa tranzaksiyani qayta so'rash yo'q (docs/API.md «Ovqatxona kassasidan qaytarish»).
+   Merchant API'da esa tranzaksiyani qayta so'rash yo'q (docs/API.md «Restoran kassasidan qaytarish»).
 5. Xuddi shuni Click bilan qiling. **Click qaytarishi** serverga xabar bermaydi: avval boshqaruv markazida qaytarishni
    tasdiqlang («qo'lda qaytarish» deb belgilanadi), keyin Click kabinetida to'lovni qaytaring (Click: faqat joriy oy
    to'lovlari, faqat onlayn karta).

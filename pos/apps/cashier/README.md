@@ -21,7 +21,7 @@ Soxta backend'da ulash kodi — istalgan 8 belgi, PIN: kassir 4827, menejer 5926
 2. **PIN** — xodim ismini tanlab PIN teradi (kassirlar birinchi). Ko'p xato — kutish vaqti ko'rsatiladi.
 3. **Ish ekrani** — bootstrap yuklanadi (filial, printerlar, zallar, smena; menyu fonda keshga olinadi). Yuqorida:
    do'kon va filial, smena belgisi (bosilsa — Smena), aloqa ("Jonli", "Har 15 soniyada", "Aloqa yo'q"), sinxronlash
-   nishoni, xodim menyusi (qulflash, mavzu, menejer va egaga — «Terminalni uzish») va qulf tugmasi.
+   nishoni, xodim menyusi (qulflash, mavzu, menejer va egaga — «Ekranni uzish») va qulf tugmasi.
 4. **Ekran qulfi** — filialning `screen_lock_minutes` (standart 5 daqiqa, 0 — qulflanmaydi) davomida tegilmasa PIN
    ekraniga qaytadi, ochiq oyna va sahifalar yopiladi.
 5. **Menejer tasdig'i** — `withApproval(context, (token) => ...)`: server tasdiq so'rasa menejer o'z PIN'ini teradi.
@@ -100,7 +100,7 @@ P3-21 da. Bog'liqliklar `PosScope.of(context)` dan: `data` (`PosData`), `session
   mehmonlar o'zi takrorlanadi, qolganlari uchun kassirga aytiladi. Tarmoq xatosidan keyin bosqich o'sha
   `Idempotency-Key` bilan qayta yuboriladi.
 - Sex markalari: yuborilgan qatorlar sex va bosqich bo'yicha `kitchenPrinterFor(stationId)` ga, o'chirilgan qator —
-  «O'CHIRILDI». Chop etilmasa — «Marka chop etilmadi» banneri («Qayta urinish», «Yopish»); sotuv to'xtamaydi.
+  «O'CHIRILDI». Chop etilmasa — «Oshxona cheki chop etilmadi» banneri («Qayta urinish», «Yopish»); sotuv to'xtamaydi.
 
 ## Schyot va to'lov (`features/billing`)
 
@@ -169,7 +169,7 @@ P3-21 da. Bog'liqliklar `PosScope.of(context)` dan: `data` (`PosData`), `session
 - Onlayn tuzilgan va chiqarilgan schyot internet uzilgach ham chiqariladi va to'lanadi (schyot nusxasidan).
 - Navbatda serverga yetmagan amal bo'lsa terminalni uzib bo'lmaydi (oyna sababini aytadi); uzilganda yoki server
   terminalni bekor qilganda navbat va nusxalar o'chiriladi (`PosOffline.forget`), `seq` esa davom etadi.
-- «Sinxronlash xatolari» — Sozlamalar (`orders.cancel`): rad etilgan va farq bilan qo'llangan amallar, «Hal qilindi»
+- «Tekshiriladigan yozuvlar» — Sozlamalar (`orders.cancel`): rad etilgan va farq bilan qo'llangan amallar, «Hal qilindi»
   yoki «Yopish». Server matni bo'lmasa sabab matni `PosSyncReasons` dan (`invalid_payload`, `modifier_not_found`, ...).
 - P3-35: sinxronlashda qator server narxida saqlansa (`offline_price_mismatch`) tepada «Narx serverda boshqacha» lentasi
   («Tushunarli» bosilguncha; `SyncPriceBanner`), ochiq buyurtma ekrani xabar beradi va buyurtmani, schyot ekrani

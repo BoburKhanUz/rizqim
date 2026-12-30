@@ -75,7 +75,7 @@ marta). Yangi Flutter ilovalar shu ro'yxatga qo'shiladi.
 |---|---|---|---|
 | Telegram Mini App (`customer/miniapp`) | mijoz; ega, menejer, kuryer, superadmin uchun ham ekranlar bor | Telegram `initData` | ishlayapti: yangi menyu (modifikator, kg, "tugadi", stop-list real-time), checkout'da hudud narxi, idempotent buyurtma. Xodim ekranlari Mini App'da **qoladi** (2-bosqichda web panelda ham quriladi, umumiy kod `packages/ts/staff`) |
 | RIZQIM boshqaruv markazi (`platform/admin`) | Rizqim jamoasi | email + parol + 2FA (TOTP) | ishlayapti (4-bosqich); eski Filament panellari P4-33 da olib tashlandi |
-| Hamkor veb-paneli (`partner/web`) | ega, menejer | telefon + SMS kod | skelet: xodimlar SMS bilan kiradi (bir nechta do'kon bo'lsa akkaunt tanlanadi), docker-compose'da `panel.<domen>`. To'liq ekranlar 2-bosqichda ([PHASE2_PLAN.md](PHASE2_PLAN.md)) |
+| Hamkor paneli (`partner/web`) | ega, menejer | telefon + SMS kod | skelet: xodimlar SMS bilan kiradi (bir nechta do'kon bo'lsa akkaunt tanlanadi), docker-compose'da `panel.<domen>`. To'liq ekranlar 2-bosqichda ([PHASE2_PLAN.md](PHASE2_PLAN.md)) |
 | Oshxona ekrani (`pos/apps/kds`) | oshpaz | terminal ulash kodi, keyin PIN | skelet: ulash ekrani va bo'sh ro'yxat |
 | Telegram bot | mijoz, xodimlar | webhook | ishlayapti: `/start` havolalari, buyurtma kartochkalari va tugmalari |
 | Kassa, ofitsiant (`pos/apps/cashier`, `waiter`) | kassir, ofitsiant | terminal + PIN | 3-bosqichda quriladi (choyxona birinchi), [POS_SPEC.md](POS_SPEC.md). Mijoz ekrani — keyin |
@@ -447,7 +447,7 @@ Avval `changes` job o'zgargan papkalarni aniqlaydi, keyin faqat kerakli joblar i
 | `reverb` | WebSocket serveri (`ext-uv`, `nofile` 65536) |
 | `frontend` | Mini App statikasi; `/api/`, `/storage/` → backend, `/app/` → reverb |
 | `backup` | Postgres zaxirasi (14 kun, ixtiyoriy S3) |
-| `partner-web` | Hamkor veb-paneli (Next.js), `panel.<domen>`; port faqat `127.0.0.1` ga ochiladi, tashqi proksi orqali |
+| `partner-web` | Hamkor paneli (Next.js), `panel.<domen>`; port faqat `127.0.0.1` ga ochiladi, tashqi proksi orqali |
 
 Staging — xuddi shu stek + `docker-compose.staging.yml` (alohida server, test bot, sandbox to'lov, SMS va e-pochta
 `log`). Batafsil: [DEPLOY.md](DEPLOY.md), monitoring va zaxira: [OPERATIONS.md](OPERATIONS.md).
