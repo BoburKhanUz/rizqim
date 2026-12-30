@@ -624,6 +624,148 @@ void main() {
     },
   );
 
+  /// The next payment is answered with what the server made of it.
+  void answered(P22 p, Map<String, Object?> made) {
+    p.h.adapter.respond = (RequestOptions o) {
+      if (o.method != 'POST' || !o.uri.path.endsWith('/payments')) return null;
+      p.h.adapter.respond = null;
+      final FakeResponse r = p.state.handle(
+        o.method,
+        o.uri.path,
+        o.uri.queryParameters,
+        o.data,
+        (o.headers['Authorization'] as String?)?.replaceFirst('Bearer ', ''),
+        idempotencyKey: o.headers['Idempotency-Key'] as String?,
+      );
+      final Map<Object?, Object?> data =
+          (r.body! as Map<Object?, Object?>)['data']! as Map<Object?, Object?>;
+      for (final Object? bill in <Object?>[data['bill'], bills(p).last]) {
+        final Object? payments = (bill! as Map<Object?, Object?>)['payments'];
+        ((payments! as List<Object?>).last! as Map<Object?, Object?>).addAll(
+          made,
+        );
+      }
+      return r;
+    };
+  }
+
+  /// The ordinary sale at one till: the change is what the answer says.
+  for (final (String name, String? given, Map<String, Object?> made, int change)
+      in <(String, String?, Map<String, Object?>, int)>[
+        ('plain', '10000', const <String, Object?>{}, 5000),
+        (
+          'a tip kept from it',
+          '10000',
+          const <String, Object?>{'change_amount': '3000.00'},
+          3000,
+        ),
+        ('no cash given entered', null, const <String, Object?>{}, 0),
+        (
+          'no cash given entered, the server counted some',
+          null,
+          const <String, Object?>{
+            'tendered_amount': '6000.00',
+            'change_amount': '1000.00',
+          },
+          1000,
+        ),
+        (
+          'the sum altered by the server',
+          '10000',
+          const <String, Object?>{
+            'amount': '4000.00',
+            'change_amount': '6000.00',
+          },
+          6000,
+        ),
+        (
+          'the cash given altered by the server',
+          '10000',
+          const <String, Object?>{
+            'tendered_amount': '9000.00',
+            'change_amount': '4000.00',
+          },
+          4000,
+        ),
+      ]) {
+    for (final FakeFiscalMode mode in <FakeFiscalMode>[
+      FakeFiscalMode.issued,
+      FakeFiscalMode.pending,
+    ]) {
+      testWidgets('one till, the change as answered: $name (${mode.name})', (
+        WidgetTester tester,
+      ) async {
+        final P22 p = await atPayment(tester, mode);
+        answered(p, made);
+        if (given != null) await enter(tester, 'tender-given', given);
+        await tapKey(tester, 'payment-submit');
+        if (mode == FakeFiscalMode.pending) {
+          // On the page that waits for the receipt, and after it
+          expect(
+            find.text('Qaytim'),
+            change > 0 ? findsOneWidget : findsNothing,
+          );
+          await esc(tester);
+        }
+        expect(find.textContaining("To'landi"), findsOneWidget);
+        if (change == 0) {
+          expect(key('paid-change'), findsNothing);
+        } else {
+          expect(tester.widget<Text>(key('paid-change')).data, uzs(change));
+        }
+      });
+    }
+  }
+
+  testWidgets('one till, the change as answered: paid offline', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = await atPayment(tester, FakeFiscalMode.issued);
+    p.h.adapter.offline = true;
+    await enter(tester, 'tender-given', '10000');
+    // No answer: the till goes offline, the same payment is taken by itself
+    await tapKey(tester, 'payment-submit');
+    await tapKey(tester, 'payment-submit');
+    expect(find.text("To'landi: ${uzs(5000)}"), findsOneWidget);
+    expect(tester.widget<Text>(key('paid-change')).data, uzs(5000));
+    expect(p.h.data.offline!.active, isTrue);
+    p.h.adapter.offline = false;
+    await online(tester);
+  });
+
+  for (final FakeFiscalMode mode in <FakeFiscalMode>[
+    FakeFiscalMode.issued,
+    FakeFiscalMode.pending,
+  ]) {
+    testWidgets(
+      'a part paid at another till while the page is open (${mode.name}): only the change of the part paid here',
+      (WidgetTester tester) async {
+        final P22 p = await atPayment(tester, mode);
+        await settle(
+          tester,
+          p.h.data.billing.pay(
+            '${bills(p).single['uuid']}',
+            tenders: const <PosTenderInput>[
+              PosTenderInput.cash(
+                PosMoney.som(2000),
+                tendered: PosMoney.som(10000),
+              ),
+            ],
+          ),
+        );
+        await enter(tester, 'tender-amount', '3000');
+        await enter(tester, 'tender-given', '5000');
+        await tapKey(tester, 'payment-add');
+        await enter(tester, 'tender-amount', '');
+        await tapKey(tester, 'payment-submit');
+        if (mode == FakeFiscalMode.pending) await esc(tester);
+        expect(find.text("To'landi: ${uzs(5000)}"), findsOneWidget);
+        expect(tester.widget<Text>(key('paid-change')).data, uzs(2000));
+        expect(bills(p).single['payments'], hasLength(2));
+      },
+    );
+  }
+
   testWidgets(
     'the lock key does not leave the page that waits for the receipt: the sale would be left unfinished',
     (WidgetTester tester) async {

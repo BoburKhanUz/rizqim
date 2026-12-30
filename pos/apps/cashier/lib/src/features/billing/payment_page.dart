@@ -44,13 +44,14 @@ class PaymentOutcome {
   bool get orderClosed => order.isClosed;
 }
 
-/// The change of a payment this till sent and got no answer to ([sent]), found on the bill read back from the server.
+/// The change of the payments this till sent ([sent]) and has not told, found on the bill as the server has it.
 /// The server does not say which request a payment came with: it is known by its sum and the cash given. Any other new
-/// payment was taken elsewhere (the bill's page, another till), and its change was told there.
+/// payment was taken elsewhere (the bill's page, another till), and its change was told there. Of two alike the newer
+/// one is ours.
 PosMoney lostChange(PosBill bill, Set<String> told, Iterable<CashGiven> sent) {
   final List<CashGiven> left = sent.toList();
   return PosMoney.sum(<PosMoney>[
-    for (final PosPayment p in bill.payments)
+    for (final PosPayment p in bill.payments.reversed)
       if (p.tenderKind == PosTender.cash &&
           p.tenderedAmount != null &&
           !told.contains(p.uuid) &&
@@ -121,10 +122,41 @@ class _PaymentPageState extends State<PaymentPage> {
       widget.told ??
       <String>{for (final PosPayment p in widget.bill.payments) p.uuid};
 
-  PosMoney _changeOf(PosBill bill) => PosMoney.sum(<PosMoney>[
-    for (final PosPayment p in bill.payments)
-      if (!_told.contains(p.uuid)) p.changeAmount ?? PosMoney.zero,
-  ]);
+  /// The change to hand over for the last answer: fixed when it comes ([_changeOf]).
+  PosMoney _change = PosMoney.zero;
+
+  /// The change of what this till was paid. Another till may have taken a part of the bill while the page was open, and
+  /// told its change there: only the payments [sent] from here count. [own] is the cash of the payment answered now;
+  /// if it is not on the bill as it was sent, whose change is whose is not known: all the new change is told, never
+  /// less than this payment's.
+  PosMoney _changeOf(
+    PosBill bill,
+    List<PosTenderInput> own,
+    List<CashGiven> sent,
+  ) {
+    final List<PosPayment> fresh = <PosPayment>[
+      for (final PosPayment p in bill.payments)
+        if (!_told.contains(p.uuid)) p,
+    ];
+    final List<PosPayment> left = fresh.toList();
+    for (final PosTenderInput t in own) {
+      if (t.tender != PosTender.cash) continue;
+      final int i = left.indexWhere(
+        (PosPayment p) =>
+            p.tenderKind == PosTender.cash &&
+            p.amount == t.amount &&
+            p.tenderedAmount == t.tendered,
+      );
+      if (i < 0) {
+        return PosMoney.sum(<PosMoney>[
+          for (final PosPayment p in fresh) p.changeAmount ?? PosMoney.zero,
+        ]);
+      }
+      left.removeAt(i);
+    }
+    return lostChange(bill, _told, sent);
+  }
+
   final List<_Part> _parts = <_Part>[];
   PosTender _tab = PosTender.cash;
   late TenderDraft _draft = TenderDraft(amount: _remaining);
@@ -596,8 +628,6 @@ class _PaymentPageState extends State<PaymentPage> {
         );
       }
       if (!mounted) return;
-      // Told by this page and its outcome
-      memory.cashTold(scope);
       _bill = r.bill;
       _parts.clear();
       _tip.clear();
@@ -610,7 +640,7 @@ class _PaymentPageState extends State<PaymentPage> {
       final bool cash = tenders.any(
         (PosTenderInput t) => t.tender == PosTender.cash,
       );
-      await _afterPayment(r, openDrawer: cash);
+      await _afterPayment(r, openDrawer: cash, own: tenders);
     } on PosNetworkException {
       if (mounted) {
         showPosMessage(
@@ -897,7 +927,7 @@ class _PaymentPageState extends State<PaymentPage> {
   }
 
   PaymentOutcome _outcome(PosBillResult r) =>
-      PaymentOutcome(bill: r.bill, order: r.order, change: _changeOf(r.bill));
+      PaymentOutcome(bill: r.bill, order: r.order, change: _change);
 
   /// Paid, the receipt is still on its way ("Keyinroq", Esc).
   PaymentOutcome get _later => _outcome(_pending!);
@@ -905,9 +935,15 @@ class _PaymentPageState extends State<PaymentPage> {
   Future<void> _afterPayment(
     PosBillResult r, {
     required bool openDrawer,
+    List<PosTenderInput> own = const <PosTenderInput>[],
   }) async {
     // Review P6 wave 4 (C11): once per bill — a QR confirmation and "To'lash" may both answer with the paid bill
     if (_finished) return;
+    final LostRequestMemory memory = _scope.services.lostRequests;
+    final String scope = LostRequest.billPayScope(r.bill.uuid);
+    _change = _changeOf(r.bill, own, memory.cashUntold(scope));
+    // Told by this page and its outcome
+    if (own.isNotEmpty || _change.isPositive) memory.cashTold(scope);
     final ReceiptPrinter printer = ReceiptPrinter.of(context);
     if (r.bill.fiscal.status == 'issued') {
       // Rebuilt: the back arrow is held too while the receipt is read ([_settling])
@@ -943,7 +979,7 @@ class _PaymentPageState extends State<PaymentPage> {
       });
       showChangeMessage(
         context,
-        _changeOf(r.bill),
+        _change,
         "Qisman to'landi. Qoldi: ${r.bill.dueAmount.format()}",
       );
       _told.addAll(<String>[
@@ -1157,11 +1193,11 @@ class _PaymentPageState extends State<PaymentPage> {
               textAlign: TextAlign.center,
               style: RzType.body.copyWith(color: c.fgMuted),
             ),
-            if (_changeOf(_bill).isPositive) ...<Widget>[
+            if (_change.isPositive) ...<Widget>[
               const SizedBox(height: 12),
               AmountRow(
                 label: 'Qaytim',
-                amount: _changeOf(_bill),
+                amount: _change,
                 bold: true,
                 large: true,
                 tone: StatusTone.success,
