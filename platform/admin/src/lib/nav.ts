@@ -57,13 +57,16 @@ export interface NavItem {
   built: boolean;
 }
 
+// Who sees what RIZQIM's couriers are paid
+export const SEE_PAY = ['finance.view', 'payouts.approve'] as const;
+
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'today', href: '/today', label: 'nav_today', anyOf: ['today.view'], icon: LayoutDashboard, built: true },
   // P4-31 Ko'rsatkichlar: MRR, churn, conversion; finance.view or stores.view
   { key: 'metrics', href: '/metrics', label: 'nav_metrics', anyOf: ['finance.view', 'stores.view'], icon: ChartLine, built: true },
   { key: 'orders', href: '/orders', label: 'nav_orders', anyOf: ['orders.view'], icon: ClipboardList, built: true },
   // PHASE8 2D: RIZQIM's own couriers; also by what the server says is open of it (canOpen)
-  { key: 'delivery', href: '/delivery', label: 'nav_delivery', anyOf: ['delivery.view', 'payouts.approve'], icon: Bike, built: true },
+  { key: 'delivery', href: '/delivery', label: 'nav_delivery', anyOf: ['delivery.view', ...SEE_PAY], icon: Bike, built: true },
   { key: 'stores', href: '/stores', label: 'nav_stores', anyOf: ['stores.view'], icon: Store, built: true },
   { key: 'pos', href: '/pos', label: 'nav_pos', anyOf: ['subscriptions.manage', 'finance.view', 'devices.view'], icon: MonitorSmartphone, built: true },
   { key: 'finance', href: '/finance', label: 'nav_finance', anyOf: ['finance.view'], icon: HandCoins, built: true },
@@ -96,8 +99,9 @@ export function hasPermission(granted: readonly string[], required: string): boo
 
 export const hasAny = (granted: readonly string[], required: readonly string[]): boolean => required.length === 0 || required.some((permission) => hasPermission(granted, permission));
 
-// Yetkazish is there only while the server says so (AdminMe.delivery): off, its routes answer 404
-export const canOpen = (item: NavItem, granted: readonly string[], delivery?: DeliveryAccess): boolean => hasAny(granted, item.anyOf) && (item.key !== 'delivery' || delivery !== undefined);
+// Yetkazish is there only while the server says so (AdminMe.delivery): off, its routes answer 404, or all but the payouts
+export const canOpen = (item: NavItem, granted: readonly string[], delivery?: DeliveryAccess): boolean =>
+  item.key !== 'delivery' ? hasAny(granted, item.anyOf) : delivery !== undefined && hasAny(granted, delivery === 'all' ? item.anyOf : SEE_PAY);
 
 export const visibleNav = (granted: readonly string[], delivery?: DeliveryAccess): NavItem[] => NAV_ITEMS.filter((item) => canOpen(item, granted, delivery));
 

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Domain\Fleet\Fleet;
+use App\Domain\Fleet\Payouts\FleetPayouts;
 use App\Http\Requests\Admin\AdminRules;
 use App\Models\AdminLoginChallenge;
 use App\Models\User;
@@ -186,9 +188,10 @@ class AdminAuthController extends AdminController
      * The signed-in member
      *
      * Who is signed in, their platform role and effective admin permissions (the admin app shows only the sections
-     * these allow), 2FA state and the current session (`reauthenticated_until`: the step-up confirmation, if any).
+     * these allow), 2FA state and the current session (`reauthenticated_until`: the step-up confirmation, if any). `delivery`:
+     * which of Yetkazish there is: `all`, or `payouts` alone (switched off with earnings on the books); left out: none of it.
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{member: array{id: int, name: string, email: string|null, platform_roles: list<string>, platform_role_labels: list<string>, platform_role: string|null, platform_role_label: string|null, permissions: list<string>, two_factor_enabled: bool, recovery_codes_left: int, last_login_at: string|null, delivery?: string}, platform_roles: list<string>, platform_role: string|null, permissions: list<string>, two_factor_enabled: bool, recovery_codes_left: int, last_login_at: string|null, session: array{id: int, ip: string|null, user_agent: string|null, created_at: string|null, last_used_at: string|null, expires_at: string|null, reauthenticated_until: string|null, current: bool}|null}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{member: array{id: int, name: string, email: string|null, platform_roles: list<string>, platform_role_labels: list<string>, platform_role: string|null, platform_role_label: string|null, permissions: list<string>, two_factor_enabled: bool, recovery_codes_left: int, last_login_at: string|null}, platform_roles: list<string>, platform_role: string|null, permissions: list<string>, two_factor_enabled: bool, recovery_codes_left: int, last_login_at: string|null, session: array{id: int, ip: string|null, user_agent: string|null, created_at: string|null, last_used_at: string|null, expires_at: string|null, reauthenticated_until: string|null, current: bool}|null, delivery?: string}}')]
     public function me(Request $request): JsonResponse
     {
         return $this->success($this->mePayload($request));
@@ -197,7 +200,7 @@ class AdminAuthController extends AdminController
     /**
      * The signed-in member (alias of GET /admin/auth/me)
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{member: array{id: int, name: string, email: string|null, platform_roles: list<string>, platform_role_labels: list<string>, platform_role: string|null, platform_role_label: string|null, permissions: list<string>, two_factor_enabled: bool, recovery_codes_left: int, last_login_at: string|null, delivery?: string}, platform_roles: list<string>, platform_role: string|null, permissions: list<string>, two_factor_enabled: bool, recovery_codes_left: int, last_login_at: string|null, session: array{id: int, ip: string|null, user_agent: string|null, created_at: string|null, last_used_at: string|null, expires_at: string|null, reauthenticated_until: string|null, current: bool}|null}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{member: array{id: int, name: string, email: string|null, platform_roles: list<string>, platform_role_labels: list<string>, platform_role: string|null, platform_role_label: string|null, permissions: list<string>, two_factor_enabled: bool, recovery_codes_left: int, last_login_at: string|null}, platform_roles: list<string>, platform_role: string|null, permissions: list<string>, two_factor_enabled: bool, recovery_codes_left: int, last_login_at: string|null, session: array{id: int, ip: string|null, user_agent: string|null, created_at: string|null, last_used_at: string|null, expires_at: string|null, reauthenticated_until: string|null, current: bool}|null, delivery?: string}}')]
     public function currentMember(Request $request): JsonResponse
     {
         return $this->success($this->mePayload($request));
@@ -241,7 +244,7 @@ class AdminAuthController extends AdminController
     }
 
     /**
-     * @return array{member: array<string, mixed>, platform_roles: list<string>, platform_role: string|null, permissions: list<string>, two_factor_enabled: bool, recovery_codes_left: int, last_login_at: string|null, session: array<string, mixed>|null}
+     * @return array{member: array<string, mixed>, platform_roles: list<string>, platform_role: string|null, permissions: list<string>, two_factor_enabled: bool, recovery_codes_left: int, last_login_at: string|null, session: array<string, mixed>|null, delivery?: 'all'|'payouts'}
      */
     private function mePayload(Request $request): array
     {
@@ -258,7 +261,8 @@ class AdminAuthController extends AdminController
             'recovery_codes_left' => $payload['recovery_codes_left'],
             'last_login_at' => $payload['last_login_at'],
             'session' => $token !== null ? $this->sessions->present($token, $token) : null,
-        ];
+            // Left out while there is nothing of Yetkazish to show
+        ] + (FleetPayouts::reachable() ? ['delivery' => Fleet::enabled() ? 'all' : 'payouts'] : []);
     }
 
     private function challengeAnswer(AdminLoginChallenge $challenge, string $message = ''): JsonResponse

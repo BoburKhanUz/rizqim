@@ -104,7 +104,8 @@ return new class extends Migration
                             = (OLD.id, OLD.list_id, OLD.courier_id, OLD.amount, OLD.deliveries, OLD.failed_trips) THEN
                             RETURN NEW;
                         END IF;
-                    ELSIF OLD.released_at IS NULL AND (NEW.id, NEW.payout_id, NEW.entry_id) = (OLD.id, OLD.payout_id, OLD.entry_id) THEN
+                    ELSIF OLD.released_at IS NULL AND (NEW.id, NEW.payout_id, NEW.entry_id) = (OLD.id, OLD.payout_id, OLD.entry_id)
+                        AND EXISTS (SELECT 1 FROM fleet_payouts p JOIN fleet_payout_lists l ON l.id = p.list_id WHERE p.id = OLD.payout_id AND l.state IN ('pending', 'rejected')) THEN
                         RETURN NEW;
                     END IF;
                 END IF;

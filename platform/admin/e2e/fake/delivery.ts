@@ -47,6 +47,7 @@ interface List {
   createdAt: string
 }
 
+const SEE_PAY = ['admin.finance.view', 'admin.payouts.approve']
 const COURIER_LABEL = { new: 'Yangi', approved: 'Ishlayapti', blocked: 'Bloklangan' }
 const LIST_LABEL = { pending: 'Tasdiq kutmoqda', approved: 'Tasdiqlangan', rejected: 'Rad etilgan' }
 const money = (tiyin: number) => (tiyin / 100).toFixed(2)
@@ -80,28 +81,33 @@ export class FakeDelivery {
   }
 
   /** What `/auth/me` says is open */
-  get access(): { delivery?: 'all' | 'payouts' } {
-    return this.enabled ? { delivery: 'all' } : this.entries.length > 0 ? { delivery: 'payouts' } : {}
+  get access(): 'all' | 'payouts' | undefined {
+    return this.enabled ? 'all' : this.entries.length > 0 ? 'payouts' : undefined
   }
 
   route(req: FakeRequest, path: string, body: Record<string, unknown>, can: (permission: string) => boolean, needsRecent: () => Reply | null, member: Person): Reply | null {
     if (path === '/exports/delivery/payouts') {
-      if (!can('admin.export')) return fail(403, "Bu amal uchun ruxsatingiz yo'q.")
+      if (!can('admin.export') || !this.seesPay(can)) return fail(403, "Bu amal uchun ruxsatingiz yo'q.")
       return { status: 200, raw: Buffer.from([80, 75, 3, 4, 20, 0]), headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename=rizqim-kuryer-tolovlari.xlsx', 'X-Export-Rows': '1', 'X-Export-Truncated': '0' } }
     }
     if (!path.startsWith('/delivery/')) return null
     const payouts = path.startsWith('/delivery/payouts')
     if (!this.enabled && !(payouts && this.entries.length > 0)) return fail(404, 'Topilmadi.')
     const write = req.method !== 'GET'
-    const needed = payouts ? (write ? ['admin.payouts.approve'] : ['admin.delivery.view', 'admin.payouts.approve']) : [write ? 'admin.couriers.manage' : 'admin.delivery.view']
+    const needed = payouts ? (write ? ['admin.payouts.approve'] : SEE_PAY) : [write ? 'admin.couriers.manage' : 'admin.delivery.view']
     if (!needed.some(can)) return fail(403, "Bu amal uchun ruxsatingiz yo'q.")
     const recent = write ? needsRecent() : null
     if (recent) return recent
     const [, , section, id, action] = path.split('/')
     if (section === 'today') return ok(this.today())
-    if (section === 'couriers') return this.courier(req, body, id ? Number(id) : null, action)
+    if (section === 'couriers') return this.courier(req, body, id ? Number(id) : null, action, this.seesPay(can))
     if (section === 'zones') return this.zone(req, body, id ? Number(id) : null, action)
     return this.payout(req, body, id ? Number(id) : null, action, member)
+  }
+
+  /** What others are paid is for who sees the finances */
+  private seesPay(can: (permission: string) => boolean): boolean {
+    return SEE_PAY.some(can)
   }
 
   private today() {
@@ -115,11 +121,11 @@ export class FakeDelivery {
 
   // --- Couriers
 
-  private row(courier: Courier) {
+  private row(courier: Courier, pay: boolean) {
     const zone = this.zones.find((one) => one.id === courier.zoneId)
     return {
-      id: courier.id, name: courier.name, phone: courier.phone, state: courier.state, state_label: COURIER_LABEL[courier.state], zone: zone ? { id: zone.id, name: zone.name } : null, on_shift: courier.onShift, finishing: false,
-      unpaid: money(sum(this.entries.filter((entry) => entry.courierId === courier.id && !this.isPaid(entry)))), created_at: '2026-10-20T09:00:00+05:00',
+      id: courier.id, name: courier.name, phone: courier.phone, state: courier.state, state_label: COURIER_LABEL[courier.state], zone: zone ? { id: zone.id, name: zone.name } : null, on_shift: courier.onShift, finishing: false, account_blocked: false,
+      unpaid: pay ? money(sum(this.entries.filter((entry) => entry.courierId === courier.id && !this.isPaid(entry)))) : null, created_at: '2026-10-20T09:00:00+05:00',
     }
   }
 
@@ -127,31 +133,34 @@ export class FakeDelivery {
     return this.lists.some((list) => list.state === 'approved' && list.payouts.some((payout) => payout.id === entry.payoutId && payout.paid !== null))
   }
 
-  private card(courier: Courier, from = lastWeek().from, to = lastWeek().to): Reply {
+  private card(courier: Courier, pay: boolean, from = lastWeek().from, to = lastWeek().to): Reply {
     const mine = this.entries.filter((entry) => entry.courierId === courier.id && entry.day >= from && entry.day <= to)
     const paid = mine.filter((entry) => this.isPaid(entry))
-    return ok({ ...this.row(courier), block_reason: courier.reason, earnings: { from, to, total: money(sum(mine)), paid: money(sum(paid)), unpaid: money(sum(mine) - sum(paid)), deliveries: mine.length } })
+    return ok({
+      ...this.row(courier, pay), block_reason: courier.reason,
+      earnings: { from, to, total: pay ? money(sum(mine)) : null, paid: pay ? money(sum(paid)) : null, unpaid: pay ? money(sum(mine) - sum(paid)) : null, deliveries: mine.length },
+    })
   }
 
-  private courier(req: FakeRequest, body: Record<string, unknown>, id: number | null, action: string | undefined): Reply {
+  private courier(req: FakeRequest, body: Record<string, unknown>, id: number | null, action: string | undefined, pay: boolean): Reply {
+    const phone = body.phone === undefined ? undefined : `+${String(body.phone).replace(/\D/g, '')}`
+    if (phone !== undefined && !/^\+998\d{9}$/.test(phone)) return validation('phone', "Telefon raqamini to'liq yozing.")
+    if (phone !== undefined && this.couriers.some((courier) => courier.phone === phone && courier.id !== id)) return fail(409, 'Bu raqamli kuryer bor.', { reason: 'courier_exists' })
     if (id === null) {
-      if (req.method === 'POST') {
-        const phone = `+${String(body.phone).replace(/\D/g, '')}`
-        if (!/^\+998\d{9}$/.test(phone)) return validation('phone', "Telefon raqamini to'liq yozing.")
-        if (this.couriers.some((courier) => courier.phone === phone)) return fail(409, 'Bu raqamli kuryer bor.', { reason: 'courier_exists' })
-        return this.card(this.addCourier({ name: String(body.name), phone }))
-      }
+      if (req.method === 'POST') return this.card(this.addCourier({ name: String(body.name), phone: phone! }), pay)
       const q = (req.query.q ?? '').toLowerCase()
+      if (q.length === 1) return validation('q', "Kamida 2 ta belgi yozing.")
       const found = this.couriers.filter((courier) => (!req.query.state || courier.state === req.query.state) && (courier.name.toLowerCase().includes(q) || courier.phone.includes(q)))
       const count = (state: Courier['state']) => this.couriers.filter((courier) => courier.state === state).length
-      return ok({ data: found.map((courier) => this.row(courier)), next_cursor: null, counts: { new: count('new'), approved: count('approved'), blocked: count('blocked') } })
+      return ok({ data: found.map((courier) => this.row(courier, pay)), next_cursor: null, counts: { new: count('new'), approved: count('approved'), blocked: count('blocked') } })
     }
     const courier = this.couriers.find((one) => one.id === id)
     if (!courier) return fail(404, 'Kuryer topilmadi.', { reason: 'not_found' })
+    if (req.method === 'PUT' && action === undefined) Object.assign(courier, { name: String(body.name), phone: phone ?? courier.phone })
     if (action === 'approve') Object.assign(courier, { state: 'approved', reason: null })
     if (action === 'block') Object.assign(courier, { state: 'blocked', reason: String(body.reason), onShift: false })
     if (action === 'zone') courier.zoneId = body.zone_id === null ? null : Number(body.zone_id)
-    return this.card(courier, req.query.from, req.query.to)
+    return this.card(courier, pay, req.query.from, req.query.to)
   }
 
   // --- Zones
@@ -172,7 +181,8 @@ export class FakeDelivery {
         } else Object.assign(zone, shape)
       }
     }
-    return ok({ zones: this.zones.map((zone) => ({ ...zone, couriers: this.couriers.filter((courier) => courier.zoneId === zone.id && courier.state === 'approved').length })) })
+    // The real server counts which zones it lies over
+    return ok({ ...(req.method !== 'GET' && action === undefined ? { overlaps: [] } : {}), zones: this.zones.map((zone) => ({ ...zone, couriers: this.couriers.filter((courier) => courier.zoneId === zone.id && courier.state === 'approved').length })) })
   }
 
   // --- Payouts

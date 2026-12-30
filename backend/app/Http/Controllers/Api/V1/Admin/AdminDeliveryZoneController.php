@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Domain\Fleet\Enums\FleetCourierState;
 use App\Domain\Fleet\FleetZones;
 use App\Domain\Fleet\Models\FleetCourier;
 use App\Domain\Fleet\Models\FleetTariff;
@@ -23,7 +24,13 @@ class AdminDeliveryZoneController extends AdminController
 {
     private const TARIFF = 'array{version: int, base_fee: string, included_km: string, per_km_fee: string, max_fee: string, busy_factor: string, busy_hours: list<array{from: string, to: string}>, courier_share: string, created_at: string|null}';
 
-    private const ZONES = 'array{success: true, message: string, data: array{zones: list<array{id: int, name: string, is_open: bool, center_lat: float|null, center_lng: float|null, radius_m: int|null, geometry: array<string, mixed>|null, couriers: int, tariffs: list<' . self::TARIFF . '>}>}}';
+    private const ZONE = 'array{id: int, name: string, is_open: bool, center_lat: float|null, center_lng: float|null, radius_m: int|null, geometry: array<string, mixed>|null, couriers: int, tariffs: list<' . self::TARIFF . '>}';
+
+    private const ZONES = 'array{success: true, message: string, data: array{zones: list<' . self::ZONE . '>}}';
+
+    private const SAVED = 'array{success: true, message: string, data: array{zones: list<' . self::ZONE . '>, overlaps: list<string>}}';
+
+    private const SHAPE = ['name', 'center_lat', 'center_lng', 'radius_m', 'geometry'];
 
     private const ERROR = 'array{success: false, message: string, code: string, data: array{reason: string}}';
 
@@ -44,26 +51,25 @@ class AdminDeliveryZoneController extends AdminController
     /**
      * New zone
      *
-     * `name` and a circle or a `geometry`, at most 3 km from its middle (422). Closed until it is opened.
+     * `name` and a circle or a `geometry`, at most 3 km from its middle (422). Closed until it is opened. `overlaps`: the names of the
+     * zones it lies over; saved all the same.
      */
-    #[ApiDocResponse(200, type: self::ZONES)]
+    #[ApiDocResponse(200, type: self::SAVED)]
     public function store(Request $request): JsonResponse
     {
-        $this->zones->save($request->only(['name', 'center_lat', 'center_lng', 'radius_m', 'geometry']));
-
-        return $this->saved($request);
+        return $this->saved($request, $this->zones->save($request->only(self::SHAPE)));
     }
 
     /**
      * Change a zone's name or shape
      *
-     * In force from the next order on.
+     * In force from the next order on. `overlaps` as for a new one.
      */
-    #[ApiDocResponse(200, type: self::ZONES)]
+    #[ApiDocResponse(200, type: self::SAVED)]
     #[ApiDocResponse(404, 'No such zone (not_found)', type: self::ERROR)]
     public function update(Request $request, int $id): JsonResponse
     {
-        return $this->change($request, $id, fn (FleetZone $zone) => $this->zones->save($request->only(['name', 'center_lat', 'center_lng', 'radius_m', 'geometry']), $zone));
+        return $this->change($request, $id, fn (FleetZone $zone) => $this->zones->save($request->only(self::SHAPE), $zone), true);
     }
 
     /**
@@ -92,7 +98,7 @@ class AdminDeliveryZoneController extends AdminController
     }
 
     /** @param  \Closure(FleetZone): mixed  $change */
-    private function change(Request $request, int $id, \Closure $change): JsonResponse
+    private function change(Request $request, int $id, \Closure $change, bool $shape = false): JsonResponse
     {
         $zone = FleetZone::query()->find($id);
         if ($zone === null) {
@@ -100,24 +106,25 @@ class AdminDeliveryZoneController extends AdminController
         }
         $change($zone);
 
-        return $this->saved($request);
+        return $this->saved($request, $shape ? $zone->refresh() : null);
     }
 
     /** App\Domain\Fleet\FleetZones has recorded it, with the values before and after. */
-    private function saved(Request $request): JsonResponse
+    private function saved(Request $request, ?FleetZone $shaped = null): JsonResponse
     {
         AdminAudit::for($request)->skip();
 
-        return $this->answer('Saqlandi.');
+        return $this->answer('Saqlandi.', $shaped === null ? [] : ['overlaps' => $this->zones->under($shaped)]);
     }
 
-    private function answer(string $message = ''): JsonResponse
+    /** @param  array{overlaps?: list<string>}  $with */
+    private function answer(string $message = '', array $with = []): JsonResponse
     {
-        $couriers = FleetCourier::query()->toBase()->where('state', 'approved')->whereNotNull('zone_id')->groupBy('zone_id')->selectRaw('zone_id, COUNT(*) AS couriers')->pluck('couriers', 'zone_id');
+        $couriers = FleetCourier::query()->inState(FleetCourierState::APPROVED)->toBase()->whereNotNull('zone_id')->groupBy('zone_id')->selectRaw('zone_id, COUNT(*) AS couriers')->pluck('couriers', 'zone_id');
 
         return $this->success(['zones' => array_map(fn (array $row) => $row['zone']->only(['id', 'name', 'is_open', 'center_lat', 'center_lng', 'radius_m', 'geometry']) + [
             'couriers' => (int) ($couriers[$row['zone']->id] ?? 0),
             'tariffs' => array_map(fn (FleetTariff $tariff) => ['version' => $tariff->version] + $tariff->numbers() + ['created_at' => $tariff->created_at->toIso8601String()], $row['tariffs']),
-        ], $this->zones->all())], $message);
+        ], $this->zones->all())] + $with, $message);
     }
 }

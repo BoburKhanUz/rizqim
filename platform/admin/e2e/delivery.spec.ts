@@ -31,6 +31,17 @@ test('a week: a courier, a zone with its prices, deliveries, the list, a second 
   const card = page.getByRole('dialog', { name: 'Bekzod Aliyev' })
   await card.getByRole('button', { name: 'Ishga ruxsat berish' }).click()
   await expect(card.getByText('Ishlayapti')).toBeVisible()
+
+  // The name was written wrong
+  await card.getByRole('button', { name: "Ism va telefonni o'zgartirish" }).click()
+  const edit = page.getByRole('dialog', { name: "Ism va telefonni o'zgartirish" })
+  await edit.getByLabel('Ism familiya').fill('Bekzod Valiyev')
+  await edit.getByRole('button', { name: 'Saqlash' }).click()
+  await expect(page.getByRole('dialog', { name: 'Bekzod Valiyev' })).toBeVisible()
+  await page.getByRole('dialog', { name: 'Bekzod Valiyev' }).getByRole('button', { name: "Ism va telefonni o'zgartirish" }).click()
+  await edit.getByLabel('Ism familiya').fill('Bekzod Aliyev')
+  await edit.getByRole('button', { name: 'Saqlash' }).click()
+  await expect(card).toBeVisible()
   await card.getByRole('button', { name: 'Yopish' }).click()
 
   // The zone: three points on the map, a name, the prices with their example, then open
@@ -93,6 +104,12 @@ test('a week: a courier, a zone with its prices, deliveries, the list, a second 
   expect((await file).suggestedFilename()).toBe('rizqim-kuryer-tolovlari.xlsx')
   await list.getByRole('button', { name: 'Yopish' }).click()
   await expect(page.getByText("1 / 1 kuryerga to'landi")).toBeVisible()
+  // The link opened the list once: elsewhere and back again, it stays closed
+  await page.getByRole('link', { name: 'Moliya' }).click()
+  await expect(page.getByRole('heading', { name: 'Moliya', level: 1 })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByText("1 / 1 kuryerga to'landi")).toBeVisible()
+  await expect(list).toHaveCount(0)
   await expect(page.getByText("Bu haftaning ro'yxati tuzilgan")).toBeVisible()
 })
 

@@ -183,7 +183,8 @@ Restoran egasi, menejeri va boshqa xodimlar uchun veb-panel ([partner/web/README
   so'rov bilan yangilanadi. Brauzer `Origin: https://panel.<domen>` yuboradi: `REVERB_ALLOWED_ORIGINS` da `panel.<domen>`
   bo'lmasa Reverb ulanishni rad etadi (4009) va doska jim, faqat polling bilan ishlaydi (9-bo'lim). Hududlar xaritasi plitkalari: `PARTNER_MAP_TILE_URL` (va `PARTNER_MAP_ATTRIBUTION`); bo'sh =
   ochiq OpenStreetMap serveri, u faqat sinov uchun — production'da hisobli provayder. Boshqaruv markazining xaritasi (Yetkazish →
-  Hudud va tarif) ham shu ikkisidan oladi; manzil `https://` bilan boshlansin, boshqasini markazning CSP'si ochmaydi. Hammasi runtime'da o'qiladi.
+  Hudud va tarif) ham shu ikkisidan oladi; manzil `https://` bilan boshlansin, boshqasini markazning CSP'si ochmaydi.
+  CSP'dagi `img-src https:` ataylab keng: plitka serverining nomi faqat ish paytida (env'dan) ma'lum, CSP esa build'da yoziladi. Hammasi runtime'da o'qiladi.
   `PARTNER_MAP_ATTRIBUTION` (va Mini App'ning `VITE_MAP_ATTRIBUTION`) xaritada **HTML** sifatida chiqadi (Leaflet uni
   escape qilmaydi, provayder havolasi `<a href="...">` yozish mumkin): u faqat administrator yozadigan ishonchli matn,
   foydalanuvchi kiritgan narsa bu yerga tushmasin.

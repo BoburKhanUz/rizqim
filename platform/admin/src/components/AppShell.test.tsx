@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { json, meBody, mockFetch, ok, refusal, renderPage } from '@/test/helpers';
+import { json, ME_ANSWER, meBody, mockFetch, ok, refusal, renderPage } from '@/test/helpers';
 import { AppShell } from './AppShell';
 
 const replace = vi.fn();
@@ -47,11 +47,19 @@ describe('AppShell', () => {
   });
 
   it('hides the sections the member may not open (from GET /auth/me)', async () => {
-    mockFetch({ 'GET /auth/me': () => json(meBody({ platform_role: 'operator', member: { id: 2, name: 'Sardor', email: 's@rizqim.uz', platform_role: 'operator' }, permissions: OPERATOR })) });
+    mockFetch({ 'GET /auth/me': () => json(meBody({ platform_role: 'operator', member: { id: 2, name: 'Sardor', email: 's@rizqim.uz', platform_role: 'operator', platform_roles: ['operator'] }, platform_roles: ['operator'], permissions: OPERATOR })) });
     renderShell();
     await screen.findByText('page content');
     expect(linkNames()).toEqual(['Bugun', "Ko'rsatkichlar", 'Buyurtmalar', 'Ovqatxonalar', 'POS va obunalar', 'Monitoring', 'Sessiyalarim']);
     expect(screen.getByText('Operator')).toBeInTheDocument();
+  });
+
+  // The server's own answer, not one made up here: where it names Yetkazish is where the shell must look
+  it('shows Yetkazish by the very answer the server gives', async () => {
+    mockFetch({ 'GET /auth/me': () => json(ME_ANSWER) });
+    renderShell();
+    await screen.findByText('page content');
+    expect(linkNames()).toContain('Yetkazish');
   });
 
   it('names every role of a member with several (their sections add up)', async () => {

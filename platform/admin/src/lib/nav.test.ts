@@ -63,6 +63,9 @@ describe('nav', () => {
     expect(canOpen(delivery, ['admin.delivery.view'])).toBe(false);
     expect(canOpen(delivery, ['admin.delivery.view'], 'all')).toBe(true);
     expect(canOpen(delivery, ['admin.payouts.approve'], 'payouts')).toBe(true);
+    expect(canOpen(delivery, ['admin.finance.view'], 'all')).toBe(true);
+    // Only the payouts are left, which this member does not see
+    expect(canOpen(delivery, ['admin.delivery.view'], 'payouts')).toBe(false);
     expect(canOpen(delivery, ['admin.orders.view'], 'all')).toBe(false);
     expect(visibleNav(['admin.delivery.view', 'admin.orders.view']).map((item) => item.key)).toEqual(['orders', 'sessions']);
     expect(homePath(['admin.delivery.view'], 'all')).toBe('/delivery');

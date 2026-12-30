@@ -27,20 +27,24 @@ export type CourierState = 'new' | 'approved' | 'blocked';
 export interface CourierRow {
   id: number;
   name: string;
+  // Masked without pii.view
   phone: string;
   state: CourierState;
   state_label: string;
+  // Blocked among the customers (Mijozlar), which makes the state `blocked` too: only there it is undone
+  account_blocked: boolean;
   zone: Named | null;
   on_shift: boolean;
   // Blocked with food in hand: finishes that delivery and is signed out then
   finishing: boolean;
-  unpaid: string;
+  // The sums are null without finance.view or payouts.approve
+  unpaid: string | null;
   created_at: string | null;
 }
 
 export interface CourierCard extends CourierRow {
   block_reason: string | null;
-  earnings: { from: string; to: string; total: string; paid: string; unpaid: string; deliveries: number };
+  earnings: { from: string; to: string; total: string | null; paid: string | null; unpaid: string | null; deliveries: number };
 }
 
 export interface CourierPage {
@@ -198,6 +202,8 @@ export const useZones = (enabled = true) => useQuery({ queryKey: KEYS.zones, que
 
 export type CourierChange =
   | { kind: 'add'; name: string; phone: string }
+  // Without `phone`: it stays as it is
+  | { kind: 'edit'; id: number; name: string; phone?: string }
   | { kind: 'approve'; id: number }
   | { kind: 'block'; id: number; reason: string }
   | { kind: 'zone'; id: number; zone_id: number | null };
@@ -208,6 +214,7 @@ export function useChangeCourier() {
   return useMutation({
     mutationFn: (change: CourierChange) => {
       if (change.kind === 'add') return post<CourierCard>('/delivery/couriers', { name: change.name, phone: change.phone });
+      if (change.kind === 'edit') return put<CourierCard>(`/delivery/couriers/${change.id}`, { name: change.name, phone: change.phone });
       if (change.kind === 'approve') return post<CourierCard>(`/delivery/couriers/${change.id}/approve`);
       if (change.kind === 'block') return post<CourierCard>(`/delivery/couriers/${change.id}/block`, { reason: change.reason });
       return put<CourierCard>(`/delivery/couriers/${change.id}/zone`, { zone_id: change.zone_id });
@@ -244,15 +251,17 @@ export type ZoneChange =
   | { kind: 'open'; id: number; is_open: boolean }
   | { kind: 'tariff'; id: number; input: TariffInput };
 
-// Every change answers all the zones
+// Every change answers all the zones; a new shape also the names of the zones it lies over
+type ZonesAnswer = { zones: FleetZone[]; overlaps?: string[] };
+
 export function useChangeZone() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (change: ZoneChange) => {
-      if (change.kind === 'create') return post<{ zones: FleetZone[] }>('/delivery/zones', change.input);
-      if (change.kind === 'update') return put<{ zones: FleetZone[] }>(`/delivery/zones/${change.id}`, change.input);
-      if (change.kind === 'open') return put<{ zones: FleetZone[] }>(`/delivery/zones/${change.id}/open`, { is_open: change.is_open });
-      return post<{ zones: FleetZone[] }>(`/delivery/zones/${change.id}/tariff`, change.input);
+      if (change.kind === 'create') return post<ZonesAnswer>('/delivery/zones', change.input);
+      if (change.kind === 'update') return put<ZonesAnswer>(`/delivery/zones/${change.id}`, change.input);
+      if (change.kind === 'open') return put<ZonesAnswer>(`/delivery/zones/${change.id}/open`, { is_open: change.is_open });
+      return post<ZonesAnswer>(`/delivery/zones/${change.id}/tariff`, change.input);
     },
     onSuccess: ({ zones }) => client.setQueryData(KEYS.zones, zones),
   });

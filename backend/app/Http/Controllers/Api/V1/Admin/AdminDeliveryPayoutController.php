@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Domain\Fleet\Enums\FleetPayoutState;
 use App\Domain\Fleet\Models\FleetPayoutList;
 use App\Domain\Fleet\Payouts\FleetPayoutPresenter;
 use App\Domain\Fleet\Payouts\FleetPayouts;
 use App\Http\Requests\Admin\AdminRules;
 use App\Services\Admin\AdminAudit;
 use App\Services\Finance\Payouts\PayoutException;
+use App\Support\Money;
 use App\Support\UzValidation;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
@@ -17,13 +19,16 @@ use Illuminate\Validation\Rule;
 
 /**
  * PHASE8 2D: Yetkazish → To'lovlar: what RIZQIM's couriers earned, paid once a week (App\Domain\Fleet\Payouts\FleetPayouts). Reads
- * need admin.delivery.view or admin.payouts.approve; every step admin.payouts.approve, a step-up and an Idempotency-Key. Reachable
+ * need admin.finance.view or admin.payouts.approve; every step admin.payouts.approve, a step-up and an Idempotency-Key. Reachable
  * with FLEET_ENABLED off while anything was ever earned.
  */
 #[Group('Admin')]
 class AdminDeliveryPayoutController extends AdminController
 {
     private const ERROR = 'array{success: false, message: string, code: string, data: array{reason: string}}';
+
+    /** @var array{state: string} what a list is before it is decided */
+    private const WAITING = ['state' => FleetPayoutState::PENDING->value];
 
     public function __construct(
         private readonly FleetPayouts $payouts,
@@ -73,7 +78,7 @@ class AdminDeliveryPayoutController extends AdminController
     #[ApiDocResponse(422, 'Nobody is owed anything (nothing_to_pay)', type: self::ERROR)]
     public function store(Request $request): JsonResponse
     {
-        return $this->step($request, fn () => ['list' => $this->payouts->make($this->member($request)), 'replayed' => false], "Ro'yxat tuzildi. Endi uni boshqa xodim tasdiqlashi kerak.");
+        return $this->step($request, fn () => ['list' => $this->payouts->make($this->member($request)), 'replayed' => false], [], "Ro'yxat tuzildi. Endi uni boshqa xodim tasdiqlashi kerak.");
     }
 
     /**
@@ -87,7 +92,7 @@ class AdminDeliveryPayoutController extends AdminController
     #[ApiDocResponse(409, 'Decided already (list_decided)', type: self::ERROR)]
     public function approve(Request $request, int $id): JsonResponse
     {
-        return $this->step($request, fn () => $this->payouts->approve($id, $this->member($request)), "Ro'yxat tasdiqlandi.");
+        return $this->step($request, fn () => $this->payouts->approve($id, $this->member($request)), self::WAITING, "Ro'yxat tasdiqlandi.");
     }
 
     /**
@@ -101,7 +106,7 @@ class AdminDeliveryPayoutController extends AdminController
     {
         $data = $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
 
-        return $this->step($request, fn () => $this->payouts->reject($id, $this->member($request), $data['reason']), "Ro'yxat rad etildi.");
+        return $this->step($request, fn () => $this->payouts->reject($id, $this->member($request), $data['reason']), self::WAITING, "Ro'yxat rad etildi.");
     }
 
     /**
@@ -123,16 +128,18 @@ class AdminDeliveryPayoutController extends AdminController
 
         return $this->step($request, function () use ($request, $id, $data) {
             $result = $this->payouts->pay($id, (int) $data['courier_id'], $this->member($request), $data['way'], trim($data['ref']));
-            AdminAudit::for($request)->meta(['courier_id' => $result['payout']->courier_id, 'amount' => $result['payout']->amount, 'way' => $data['way'], 'ref' => trim($data['ref'])]);
+            AdminAudit::for($request)->changes(['paid' => false], ['paid' => true])
+                ->meta(['courier_id' => $result['payout']->courier_id, 'amount' => $result['payout']->amount, 'way' => $data['way'], 'ref' => trim($data['ref'])]);
 
             return $result;
-        }, "To'langan deb belgilandi.");
+        }, null, "To'langan deb belgilandi.");
     }
 
     /**
      * @param  \Closure(): array{list: FleetPayoutList, replayed: bool}  $step
+     * @param  array{state?: string}|null  $before  of the list; null: the step has recorded its own change
      */
-    private function step(Request $request, \Closure $step, string $message): JsonResponse
+    private function step(Request $request, \Closure $step, ?array $before, string $message): JsonResponse
     {
         try {
             ['list' => $list, 'replayed' => $replayed] = $step();
@@ -140,7 +147,14 @@ class AdminDeliveryPayoutController extends AdminController
             return $this->refuse($e->getMessage(), $e->reason, $e->status, $e->data);
         }
         $audit = AdminAudit::for($request)->subject($list);
-        $replayed ? $audit->skip() : $audit->meta(['period_from' => $list->period_from, 'period_to' => $list->period_to]);
+        if ($replayed) {
+            $audit->skip();
+        } else {
+            $audit->meta(['period_from' => $list->period_from, 'period_to' => $list->period_to]);
+            if ($before !== null) {
+                $audit->changes($before, ['state' => $list->state->value])->meta(['amount' => Money::sum(...$list->payouts->pluck('amount'))->toString(), 'couriers' => $list->payouts->count()]);
+            }
+        }
 
         return $this->answer($request, $list, $message);
     }

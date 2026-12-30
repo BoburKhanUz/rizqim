@@ -343,7 +343,8 @@ o'rtacha qabul qilish va tayyorlash vaqti, bekor qilish ulushi va reyting. Eng z
 ## Yetkazish
 
 **Yetkazish** — RIZQIM'ning o'z kuryerlari. Bo'lim faqat RIZQIM kuryerlari yoqilgan paytda ko'rinadi. Ko'rish — "Yetkazishni ko'rish" ruxsati
-(Operator, Moliya, "Faqat ko'rish"); kuryer, hudud va narxni o'zgartirish — faqat Superadmin; to'lovlar — "Pul yechishni tasdiqlash" ruxsati.
+(Operator, Moliya, "Faqat ko'rish"); kuryer, hudud va narxni o'zgartirish — faqat Superadmin. Kuryerlar qancha topgani va **To'lovlar** —
+"Moliyani ko'rish" yoki "Pul yechishni tasdiqlash" ruxsati (Operatorga ko'rinmaydi); ro'yxat tuzish va tasdiqlash — faqat "Pul yechishni tasdiqlash".
 
 **Bugun.** Kim smenada, kim yo'lda, bugun nechta buyurtma RIZQIM kuryeriga, nechtasi restoranning o'ziga tushgan va nega.
 
@@ -353,11 +354,15 @@ o'rtacha qabul qilish va tayyorlash vaqti, bekor qilish ulushi va reyting. Eng z
 2. Kartasida hududini tanlang va **Ishga ruxsat berish** ni bosing. Shu paytgacha u buyurtma olmaydi.
 3. **Bloklash** (sabab bilan): kuryer hamma telefonlardan chiqariladi. Qo'lida ovqat bo'lsa, avval shuni yetkazadi, keyin chiqariladi.
 
+Ism yoki telefon xato yozilgan bo'lsa, kartadagi qalam tugmasi bilan to'g'rilang. Telefon o'zgarsa, kuryer hamma telefonlardan chiqariladi va
+yangi raqam bilan kiradi; eski raqam bo'shaydi. Ketgan kuryerning raqamini boshqa odamga berish uchun avval eski kartadagi telefonni o'zgartiring.
+
 Kartada tanlangan kunlar uchun haqi, yetkazishlari va to'lanmagan puli ham bor.
 
 **Hudud va tarif.** **Hudud qo'shish** → nomi → xaritada chegarasini nuqtama-nuqta bosing → **Chizib bo'ldim** → **Saqlash**. So'ng narxlarni
 yozing: asosiy narx va unga kiradigan km, keyingi har km, eng ko'p narx, tig'iz soat ustamasi, kuryer ulushi (85%). Pastdagi misol 3,5 km uchun
-mijoz qancha to'lashini va kuryer qancha olishini ko'rsatadi. Narxi yo'q hududni ochib bo'lmaydi. Yangi narx keyingi buyurtmadan amal qiladi.
+mijoz qancha to'lashini va kuryer qancha olishini ko'rsatadi. Narxi yo'q hududni ochib bo'lmaydi. Hudud boshqasi bilan
+ustma-ust tushsa, saqlagandan keyin shu aytiladi: ikkalasiga tushgan joyda avval qo'shilgan hududning narxi ishlaydi. Yangi narx keyingi buyurtmadan amal qiladi.
 
 **To'lovlar.** Haftada bir, dushanba kuni, o'tgan hafta uchun:
 
@@ -370,6 +375,7 @@ mijoz qancha to'lashini va kuryer qancha olishini ko'rsatadi. Narxi yo'q hududni
 |---|---|
 | Bo'limda faqat "To'lovlar" bor | RIZQIM kuryerlari o'chirilgan, lekin to'lanmagan haq qolishi mumkin: uni to'lang |
 | "Bu hafta uchun ro'yxat tuzilgan" | Ro'yxatni pastdan oching. Xato bo'lsa rad eting va qayta tuzing |
+| "Bu odam Mijozlar bo'limida bloklangan" | Kuryerning hisobi [Mijozlar](#mijozlar-va-yordam) bo'limida bloklangan: blokdan ham o'sha yerda chiqariladi |
 | Kuryer ro'yxatda yo'q | O'tgan haftada haqi yo'q yoki summasi 0 dan kam: keyingi ro'yxatga o'tadi |
 
 ## Ovqatxonalar
@@ -1195,7 +1201,7 @@ Kod bir marta ishlaydi: hozirgina ishlatilgan kodni qayta kiritsangiz, "keyingi 
 | Buyurtmalar | bekor qilish, holatni tuzatish, ovqatxona/mijozga yozish | ha | ha | |
 | Buyurtmalar | pulni qaytarishni so'rash / tasdiqlash / rad etish | ha | ha | tasdiqlovchi boshqa xodim |
 | Buyurtmalar | SLA chegaralarini o'zgartirish | ha | ha | |
-| Yetkazish | kuryer qo'shish, ruxsat berish, hududi; hudud va narx | ha | yo'q | faqat Superadmin |
+| Yetkazish | kuryer qo'shish, ismi va telefoni, ruxsat berish, hududi; hudud va narx | ha | yo'q | faqat Superadmin |
 | Yetkazish | kuryerni bloklash | ha | ha | faqat Superadmin |
 | Yetkazish | to'lov ro'yxati: tuzish, tasdiqlash, to'landi | ha | yo'q | tasdiqlovchi boshqa xodim |
 | Yetkazish | to'lov ro'yxatini rad etish | ha | ha | |

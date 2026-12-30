@@ -145,11 +145,16 @@ export interface PaymentsQuery extends HistoryQuery {
   branch_id?: number;
 }
 
+// Sent when RIZQIM's couriers are on or the store has a `delivery_service` row: the type is a filter only then
+interface RizqimDelivery {
+  rizqim_delivery?: true;
+}
+
 // GET /owner/finance/ledger: the debt ledger. A positive amount raises the debt.
-export type LedgerPage = OkData<'financeHistory.ledger'>;
+export type LedgerPage = OkData<'financeHistory.ledger'> & RizqimDelivery;
 export type LedgerEntry = LedgerPage['data'][number];
 // GET /owner/finance/wallet: the wallet (online payments settled to the store, payouts)
-export type WalletPage = OkData<'financeHistory.wallet'>;
+export type WalletPage = OkData<'financeHistory.wallet'> & RizqimDelivery;
 // GET /owner/payouts: payout requests; the card number is masked by the server
 export type PayoutsPage = OkData<'financeHistory.payouts'>;
 export type PayoutEntry = PayoutsPage['data'][number];

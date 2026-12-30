@@ -114,7 +114,7 @@ class AdminExportController extends AdminController
     /**
      * Export a week's courier payouts
      *
-     * `list_id` of GET /admin/delivery/payouts: a row a courier. Needs admin.export and admin.delivery.view or admin.payouts.approve.
+     * `list_id` of GET /admin/delivery/payouts: a row a courier. Needs admin.export and admin.finance.view or admin.payouts.approve.
      */
     #[ApiDocResponse(200, 'An .xlsx file: sheet "To\'lovlar" and the info sheet', type: 'string')]
     public function deliveryPayouts(Request $request, FleetPayoutsExport $dataset): BinaryFileResponse

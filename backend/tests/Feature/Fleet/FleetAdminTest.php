@@ -12,6 +12,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\AdminFixtures;
+use Tests\Support\CourierContract;
 use Tests\TestCase;
 
 /** Yetkazish in the control centre: today, the couriers, the zones and their prices. The payouts: FleetPayoutsTest. */
@@ -43,6 +44,109 @@ class FleetAdminTest extends TestCase
     private function recorded(string $like): array
     {
         return AuditLog::query()->where('action', 'like', $like)->orderBy('id')->pluck('action')->all();
+    }
+
+    /** The control centre shows the section by this field: the fixture its own tests answer with is the server's very shape. */
+    public function test_the_section_is_named_where_the_control_centre_reads_it(): void
+    {
+        $fixture = json_decode((string) file_get_contents(dirname(base_path()) . '/packages/api-spec/fixtures/admin/admin.me.json'), true, 32, JSON_THROW_ON_ERROR);
+        foreach (['/auth/me', '/me'] as $path) {
+            $answer = $this->adminJson('GET', $path, $this->root)->assertOk()->assertJsonPath('data.delivery', 'all')->json();
+            $this->assertNull(CourierContract::difference($fixture['response'], $answer));
+        }
+        config(['fleet.enabled' => false]);
+        unset($fixture['response']['data']['delivery']);
+        $this->assertNull(CourierContract::difference($fixture['response'], $this->adminJson('GET', '/auth/me', $this->root)->assertOk()->json()));
+    }
+
+    /** Blocked under Mijozlar (users.blocked_at): they work nowhere, so nothing here says they do. */
+    public function test_a_courier_blocked_among_the_customers_is_shown_as_blocked(): void
+    {
+        $zone = $this->zoneId();
+        $this->adminJson('PUT', "/delivery/couriers/{$this->rizqim->id}/zone", $this->root, ['zone_id' => $zone])->assertOk()
+            ->assertJsonPath('data.state_label', 'Ishlayapti')->assertJsonPath('data.account_blocked', false);
+        $this->adminJson('POST', "/users/{$this->rizqim->id}/block", $this->root, ['reason' => 'Shikoyat bor'])->assertOk();
+        $this->adminJson('GET', "/delivery/couriers/{$this->rizqim->id}", $this->root)->assertOk()
+            ->assertJsonPath('data.state', 'blocked')->assertJsonPath('data.state_label', 'Bloklangan')->assertJsonPath('data.account_blocked', true)->assertJsonPath('data.block_reason', null);
+        $list = $this->adminJson('GET', '/delivery/couriers?state=blocked', $this->root)->assertOk()->assertJsonCount(1, 'data.data')->json('data.counts');
+        $this->assertSame(['new' => 0, 'approved' => 0, 'blocked' => 1], $list);
+        $this->adminJson('GET', '/delivery/couriers?state=approved', $this->root)->assertOk()->assertJsonCount(0, 'data.data');
+        $this->adminJson('GET', '/delivery/zones', $this->root)->assertJsonPath('data.zones.0.couriers', 0);
+    }
+
+    public function test_a_name_and_a_phone_are_corrected(): void
+    {
+        $url = "/delivery/couriers/{$this->rizqim->id}";
+        $old = (string) $this->rizqim->phone;
+        // The name alone: the sessions stay
+        $this->adminJson('PUT', $url, $this->root, ['name' => 'Sardor Olimov'])->assertOk()->assertJsonPath('data.name', 'Sardor Olimov');
+        $this->fleet($this->rizqimPhone, 'GET', 'me')->assertOk();
+        $this->assertSame([['name' => 'Sardor Aliyev'], ['name' => 'Sardor Olimov']], array_values(AuditLog::query()->where('action', 'fleet.courier_saved')->sole()->only(['before', 'after'])));
+
+        $second = $this->fleetCourier(true, '+998935554433');
+        $this->adminJson('PUT', $url, $this->root, ['name' => 'Sardor Olimov', 'phone' => '93 555 44 33'])->assertStatus(409)->assertJsonPath('code', 'courier_exists')->assertJsonPath('data.courier_id', $second->id);
+        $this->adminJson('PUT', $url, $this->root, ['name' => 'Sardor Olimov', 'phone' => '12'])->assertStatus(422);
+        $this->adminJson('PUT', $url, $this->root, ['name' => ' '])->assertStatus(422);
+        $this->fleet($this->rizqimPhone, 'GET', 'me')->assertOk();
+
+        $this->adminJson('PUT', $url, $this->root, ['name' => 'Sardor Olimov', 'phone' => '90 700 11 22'])->assertOk();
+        $this->fleet($this->rizqimPhone, 'GET', 'me')->assertStatus(401);
+        $this->assertSame($this->rizqim->id, app(FleetCouriers::class)->accountOf('+998907001122')?->id);
+        $this->assertNull(app(FleetCouriers::class)->accountOf($old));
+        $row = AuditLog::query()->where('action', 'fleet.courier_saved')->latest('id')->first();
+        $this->assertSame([['phone'], ['phone']], [array_keys($row->before ?? []), array_keys($row->after ?? [])]);
+        $this->assertStringNotContainsString('7001122', (string) json_encode($row));
+        // Nothing new: nothing is written
+        $this->adminJson('PUT', $url, $this->root, ['name' => 'Sardor Olimov', 'phone' => '+998907001122'])->assertOk();
+        $this->assertCount(2, $this->recorded('fleet.courier_saved'));
+
+        // The number of a blocked courier, once their card has another one, is free for somebody else
+        $this->adminJson('POST', "{$url}/block", $this->root, ['reason' => 'Ketdi'])->assertOk();
+        $this->adminJson('PUT', $url, $this->root, ['name' => 'Sardor Olimov', 'phone' => '90 700 11 23'])->assertOk()->assertJsonPath('data.state', 'blocked');
+        $this->adminJson('POST', '/delivery/couriers', $this->root, ['name' => 'Yangi odam', 'phone' => '90 700 11 22'])->assertOk()->assertJsonPath('data.state', 'new');
+        $this->adminJson('PUT', "/delivery/couriers/{$this->owner->id}", $this->root, ['name' => 'Ali'])->assertNotFound();
+        $this->adminJson('PUT', $url, $this->confirmedSession($this->makeMember(PlatformRole::OPERATOR)), ['name' => 'Ali'])->assertStatus(403);
+    }
+
+    /** Another phone, with food in hand: a blocked courier could not sign in again, so their session lasts to the end of it. */
+    public function test_another_phone_does_not_strand_the_food(): void
+    {
+        $delivery = $this->carried($this->taken(), 'picked_up');
+        $url = "/delivery/couriers/{$this->rizqim->id}";
+        $this->adminJson('POST', "{$url}/block", $this->root, ['reason' => 'Shikoyat'])->assertOk()->assertJsonPath('data.finishing', true);
+        $this->adminJson('PUT', $url, $this->root, ['name' => 'Sardor Aliyev', 'phone' => '90 700 11 22'])->assertOk()->assertJsonPath('data.finishing', true);
+        $this->did($this->rizqimPhone, 'arrived', $delivery);
+        $this->travel(5)->seconds();
+        $this->assertSame('applied', $this->did($this->rizqimPhone, 'delivered', $delivery)['status']);
+        app(\App\Domain\Fleet\FleetShifts::class)->sweep();
+        $this->fleet($this->rizqimPhone, 'GET', 'me')->assertStatus(401);
+    }
+
+    /** What others are paid is for who sees the finances. */
+    public function test_the_sums_are_for_who_sees_the_finances(): void
+    {
+        FleetEntry::query()->create(['op_id' => 't:1', 'courier_id' => $this->rizqim->id, 'type' => 'delivery', 'amount' => '10200.10']);
+        $operator = $this->signIn($this->makeMember(PlatformRole::OPERATOR));
+        $this->adminJson('GET', '/delivery/couriers', $operator)->assertOk()->assertJsonPath('data.data.0.unpaid', null);
+        $card = $this->adminJson('GET', "/delivery/couriers/{$this->rizqim->id}", $operator)->assertOk()->assertJsonPath('data.unpaid', null)->json('data.earnings');
+        $this->assertSame([null, null, null, 1], [$card['total'], $card['paid'], $card['unpaid'], $card['deliveries']]);
+        $viewer = $this->signIn($this->makeMember(PlatformRole::VIEWER));
+        $this->adminJson('GET', '/delivery/couriers', $viewer)->assertOk()->assertJsonPath('data.data.0.unpaid', '10200.10');
+    }
+
+    public function test_two_zones_over_one_place_are_told(): void
+    {
+        $this->adminJson('POST', '/delivery/zones', $this->root, self::CIRCLE)->assertOk()->assertJsonPath('data.overlaps', []);
+        $square = fn (float $west, float $east) => ['type' => 'Polygon', 'coordinates' => [[[$west, 41.28], [$east, 41.28], [$east, 41.30], [$west, 41.30], [$west, 41.28]]]];
+        // Some 5 km east; then a neighbour that shares its border; then one over both the neighbour and the circle
+        $this->adminJson('POST', '/delivery/zones', $this->root, ['name' => 'Sharq', 'geometry' => $square(69.26, 69.28)])->assertOk()->assertJsonPath('data.overlaps', []);
+        $third = $this->adminJson('POST', '/delivery/zones', $this->root, ['name' => "Yo'lak", 'geometry' => $square(69.24, 69.26)])->assertOk()->assertJsonPath('data.overlaps', [])->json('data.zones.2.id');
+        $this->adminJson('PUT', "/delivery/zones/{$third}", $this->root, ['name' => "Yo'lak", 'geometry' => $square(69.21, 69.27)])->assertOk()->assertJsonPath('data.overlaps', ['Chilonzor', 'Sharq']);
+        // Saved all the same
+        $this->assertSame(69.21, FleetZone::query()->findOrFail($third)->geometry['coordinates'][0][0][0]);
+        // One inside another, and the same shape twice
+        $this->adminJson('POST', '/delivery/zones', $this->root, ['name' => 'Ichki', 'radius_m' => 300] + self::CIRCLE)->assertOk()->assertJsonPath('data.overlaps', ['Chilonzor']);
+        $this->adminJson('POST', '/delivery/zones', $this->root, ['name' => 'Sharq 2', 'geometry' => $square(69.26, 69.28)])->assertOk()->assertJsonPath('data.overlaps', ['Sharq', "Yo'lak"]);
     }
 
     public function test_a_courier_is_added_approved_and_blocked(): void
@@ -156,6 +260,12 @@ class FleetAdminTest extends TestCase
         $chained('store', 'nobody');
         $chained('store', 'late');
         $chained('rizqim', null);
+        // Over before anybody carried them, or not paid (yet): nobody is looked for
+        foreach ([OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED] as $over) {
+            $this->rizqimOrder(OrderStatus::PREPARING)->forceFill(['status' => $over])->saveQuietly();
+        }
+        $this->rizqimOrder(OrderStatus::NEW, attributes: ['payment_status' => 'pending']);
+        $this->rizqimOrder(OrderStatus::ACCEPTED, attributes: ['payment_status' => 'pending']);
         // Not RIZQIM's to bring, and one of yesterday
         $this->deliveryOrder(OrderStatus::PREPARING);
         $this->rizqimOrder(OrderStatus::PREPARING)->forceFill(['created_at' => now()->subDays(2)])->saveQuietly();

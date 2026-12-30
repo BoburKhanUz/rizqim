@@ -88,6 +88,53 @@ class FleetCouriers
         });
     }
 
+    /**
+     * The name and the phone put right; $phone null: as it is. Another phone is vouched for by whoever wrote it, frees the one before
+     * for somebody else, and ends every session: they sign in with the new one. But for a blocked courier with food, who could not
+     * sign in again: that session ends with the food, as in block(). `saved` false: another courier has the phone (`courier`).
+     *
+     * @return array{courier: User, saved: bool}
+     */
+    public function correct(User $courier, string $name, ?string $phone, User $by): array
+    {
+        if ($phone !== null && preg_match(StaffPhoneLoginService::PHONE_PATTERN, $phone) !== 1) {
+            throw new \InvalidArgumentException('A login phone is +998 and nine digits.');
+        }
+
+        $moved = DB::transaction(function () use ($courier, $name, $phone, $by): User|bool {
+            if ($phone !== null) {
+                self::lockPhone($phone);
+                $known = User::query()->where('phone', $phone)->where('role', UserRole::FLEET_COURIER->value)->whereKeyNot($courier->id)->orderBy('id')->first();
+                if ($known !== null) {
+                    return $known;
+                }
+            }
+            $row = User::query()->whereKey($courier->id)->lockForUpdate()->firstOrFail();
+            $before = ['name' => $row->name, 'phone' => $row->phone];
+            $after = ['name' => trim($name), 'phone' => $phone ?? $row->phone];
+            if ($before === $after) {
+                return false;
+            }
+            $row->forceFill($after)->save();
+            $moved = $before['phone'] !== $after['phone'];
+            if ($moved) {
+                // As in register(): after the save that sets it
+                $row->forceFill(['phone_verified_at' => now(), 'phone_verified_via' => User::PHONE_VIA_VOUCHED])->save();
+            }
+            $this->audit->record('fleet.courier_saved', $courier, $before, $after, [], ['actor' => $by]);
+
+            return $moved;
+        });
+        if ($moved instanceof User) {
+            return ['courier' => $moved, 'saved' => false];
+        }
+        if ($moved && !($this->state((int) $courier->id) === FleetCourierState::BLOCKED && Fleet::finishing((int) $courier->id))) {
+            $this->tokens->revokeAllForUser($courier);
+        }
+
+        return ['courier' => $courier, 'saved' => true];
+    }
+
     /** Where they work from now on; null: nowhere, and nothing is offered to them. What they carry already they bring. */
     public function setZone(User $courier, ?int $zoneId, User $by): void
     {

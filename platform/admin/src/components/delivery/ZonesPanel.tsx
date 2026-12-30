@@ -57,7 +57,7 @@ export function ZonesPanel({ canManage, tiles, onDone }: { canManage: boolean; t
       onSuccess: (answer) => {
         const saved = zone ? answer.zones.find((row) => row.id === zone.id) : answer.zones.reduce((last, row) => (row.id > last.id ? row : last));
         if (saved) choose(saved);
-        onDone(t('delivery_saved'));
+        onDone(answer.overlaps?.length ? t('delivery_savedOver', { names: answer.overlaps.map((name) => `«${name}»`).join(', ') }) : t('delivery_saved'));
       },
     });
   };

@@ -1204,6 +1204,8 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   (`type=referral_bonus` — 422); `GET /owner/finance` ning `ledger_transactions` ida ham. Undan oldin ovqatxonadan olingan
   bonus (`commission`, izohi `Referral cashback reward cost …`) avvalgidek ko'rinadi.
 - `GET /owner/finance/wallet?type=` — hamyon (`store_wallet_transactions`).
+  Ikkalasida ham `rizqim_delivery: true` — RIZQIM kuryerlari yoqilgan yoki `delivery_service` yozuvi bor; bo'lmasa kalit yo'q (panel filtrda
+  "RIZQIM yetkazish xizmati" ni faqat shunda ko'rsatadi).
 - `GET /owner/payouts?status=pending|completed|rejected` — karta raqami niqoblangan (`8600 **** **** 9012`), izohlardagi
   karta raqamlari ham.
 - `GET /owner/payments?status=&provider=&branch_id=` — onlayn to'lovlar (provayder tranzaksiya raqami bilan, xom
@@ -3853,7 +3855,7 @@ tegishli bo'lmagan email bilan urinishlar jurnalga emas, ilova logiga (daqiqasig
 
 | Endpoint | Nima |
 |---|---|
-| `GET /admin/me` (yoki `GET /admin/auth/me`) | `{member, platform_roles, platform_role, permissions, two_factor_enabled, recovery_codes_left, last_login_at, session}`; `member` da ham `platform_roles`, `platform_role_labels` va asosiy rol `platform_role` / `platform_role_label`; `permissions` — barcha rollarning birlashmasi. `delivery: "all"\|"payouts"` — Yetkazish bo'limi ochiq (`payouts`: RIZQIM kuryerlari o'chiq, faqat to'lovlar); yo'q bo'lsa bo'lim ko'rinmaydi |
+| `GET /admin/me` (yoki `GET /admin/auth/me`) | `{member, platform_roles, platform_role, permissions, two_factor_enabled, recovery_codes_left, last_login_at, session}`; `member` da ham `platform_roles`, `platform_role_labels` va asosiy rol `platform_role` / `platform_role_label`; `permissions` — barcha rollarning birlashmasi. Yuqori darajadagi `delivery: "all"\|"payouts"` (`member` ichida emas) — Yetkazish bo'limi ochiq (`payouts`: RIZQIM kuryerlari o'chiq, faqat to'lovlar); yo'q bo'lsa bo'lim ko'rinmaydi |
 | `POST /admin/auth/logout` | joriy sessiyani yopadi |
 | `GET /admin/auth/sessions` | mening jonli sessiyalarim (`current` — shu sessiya) |
 | `DELETE /admin/auth/sessions/{id}` | sessiyani yopadi; boshqasini yopish uchun step-up kerak |
@@ -5275,11 +5277,11 @@ Mijoz haqida hech narsa chiqmaydi. Telefonlar `pii.view` siz yashirin.
 | Endpoint | Ruxsat | Nima |
 |---|---|---|
 | `GET today` | `delivery.view` | `couriers[]` (smenadagilar, `state`), `deliveries[]` (yo'ldagilar), `counts {orders, courier, restaurant, searching}` (bugun), `reasons[]` (restoranga o'tganlar sababi) |
-| `GET couriers?q&state&cursor`, `GET couriers/{id}?from&to` | `delivery.view` | ro'yxat va `counts`; karta: `earnings {from, to, total, paid, unpaid, deliveries}`, `unpaid` (hammasi) |
-| `POST couriers {name, phone, zone_id?}`, `POST couriers/{id}/approve`, `POST couriers/{id}/block {reason}`, `PUT couriers/{id}/zone {zone_id}` | `couriers.manage` | javob — karta; 409 `courier_exists` |
+| `GET couriers?q&state&cursor`, `GET couriers/{id}?from&to` | `delivery.view` | ro'yxat va `counts` (`q` kamida 2 belgi); karta: `earnings {from, to, total, paid, unpaid, deliveries}`, `unpaid` (hammasi). Summalar `finance.view` **yoki** `payouts.approve` siz `null`. `account_blocked`: Mijozlar bo'limida bloklangan (`state` ham `blocked` bo'ladi) |
+| `POST couriers {name, phone, zone_id?}`, `PUT couriers/{id} {name, phone?}`, `POST couriers/{id}/approve`, `POST couriers/{id}/block {reason}`, `PUT couriers/{id}/zone {zone_id}` | `couriers.manage` | javob — karta; 409 `courier_exists`. `PUT`: `phone` yuborilmasa o'zgarmaydi; yangi telefon hamma sessiyani tugatadi, eskisi bo'shaydi. Bloklangan, lekin qo'lida ovqat bor kuryer uni topshirguncha chiqarilmaydi |
 | `GET zones` | `delivery.view` | `zones[]`, har birida `tariffs[]` (yangisi birinchi) |
-| `POST zones`, `PUT zones/{id}`, `PUT zones/{id}/open {is_open}`, `POST zones/{id}/tariff` | `couriers.manage` | javob — hamma hududlar |
-| `GET payouts`, `GET payouts/{id}` | `delivery.view` **yoki** `payouts.approve` | `next` (o'tgan hafta: necha kuryer, qancha, `made`) va ro'yxatlar; bittasida `payouts[]`, `can_approve` |
+| `POST zones`, `PUT zones/{id}`, `PUT zones/{id}/open {is_open}`, `POST zones/{id}/tariff` | `couriers.manage` | javob — hamma hududlar; `POST zones` va `PUT zones/{id}` da `overlaps[]`: ustma-ust tushgan hududlar nomi (saqlash to'xtamaydi) |
+| `GET payouts`, `GET payouts/{id}` | `finance.view` **yoki** `payouts.approve` | `next` (o'tgan hafta: necha kuryer, qancha, `made`) va ro'yxatlar; bittasida `payouts[]`, `can_approve` |
 | `POST payouts`, `POST payouts/{id}/approve`, `/reject {reason}`, `/paid {courier_id, way: card\|bank, ref}` | `payouts.approve` | `Idempotency-Key`. 409 `list_exists`, `list_decided`, `not_approved`, `already_paid`; 422 `nothing_to_pay`; 403 `four_eyes` (tuzgan odam tasdiqlay olmaydi) |
 | `GET /admin/exports/delivery/payouts?list_id=` | `export` + ro'yxatni ko'rish | `.xlsx` |
 

@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { ChevronRight, Plus, UserRound } from 'lucide-react';
-import { Button, Card, cx, Dialog, EmptyState, Field, fieldClass, FormError, Pill } from '@rizqim/ui';
-import { useChangeCourier, useCourier, useCouriers, useZones, type CourierCard, type CourierFilters, type CourierRow } from '@/lib/api/delivery';
+import { useEffect, useState, type FormEvent } from 'react';
+import { ChevronRight, Pencil, Plus, UserRound } from 'lucide-react';
+import { Button, Card, cx, Dialog, EmptyState, Field, fieldClass, FormError, IconButton, Pill } from '@rizqim/ui';
+import { useChangeCourier, useCourier, useCouriers, useZones, type CourierCard, type CourierFilters, type CourierRow, type Period } from '@/lib/api/delivery';
 import { errorText, fieldError } from '@/lib/errors';
 import { CHIP, chipTone } from '../chip';
 import { uzs } from '../finance/financeModel';
@@ -29,8 +29,15 @@ function StatePills({ row }: { row: CourierRow }) {
 export function CouriersPanel({ canManage, onDone }: { canManage: boolean; onDone: (message: string) => void }) {
   const t = useT();
   const [filters, setFilters] = useState<CourierFilters>({ q: '', state: '' });
+  const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
+  // Asked once the typing stops, and from two letters on: the server refuses fewer, and writes down whose phones it showed
+  useEffect(() => {
+    const q = search.trim().length < 2 ? '' : search.trim();
+    const timer = setTimeout(() => setFilters((previous) => (previous.q === q ? previous : { ...previous, q })), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
   const couriers = useCouriers(filters);
   const rows = couriers.data?.pages.flatMap((page) => page.data) ?? [];
   const counts = couriers.data?.pages[0]?.counts;
@@ -43,8 +50,8 @@ export function CouriersPanel({ canManage, onDone }: { canManage: boolean; onDon
           aria-label={t('delivery_search')}
           placeholder={t('delivery_search')}
           className={cx(fieldClass, 'sm:max-w-xs')}
-          value={filters.q}
-          onChange={(event) => setFilters({ ...filters, q: event.target.value })}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
         />
         <div role="group" aria-label={t('delivery_state')} className="flex flex-wrap gap-2">
           {STATES.map((state) => {
@@ -82,7 +89,7 @@ export function CouriersPanel({ canManage, onDone }: { canManage: boolean; onDon
                       <span>{row.zone?.name ?? t('delivery_noZone')}</span>
                     </span>
                   </span>
-                  <span className="text-right text-footnote text-fg-muted">{t('delivery_unpaidShort', { amount: uzs(row.unpaid) })}</span>
+                  {row.unpaid !== null && <span className="text-right text-footnote text-fg-muted">{t('delivery_unpaidShort', { amount: uzs(row.unpaid) })}</span>}
                   <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-muted" />
                 </button>
               </li>
@@ -96,9 +103,9 @@ export function CouriersPanel({ canManage, onDone }: { canManage: boolean; onDon
         </Button>
       )}
       {adding && (
-        <AddDialog
+        <PersonDialog
           onClose={() => setAdding(false)}
-          onAdded={(card) => {
+          onSaved={(card) => {
             setAdding(false);
             setOpen(card.id);
             onDone(t('delivery_added'));
@@ -110,28 +117,37 @@ export function CouriersPanel({ canManage, onDone }: { canManage: boolean; onDon
   );
 }
 
-function AddDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (card: CourierCard) => void }) {
+// A masked phone is shown, never written back
+const isMasked = (phone: string) => phone.includes('*');
+const digits = (phone: string) => phone.replace(/\D/g, '');
+
+// A new courier, or the name and phone of one ($card) put right
+function PersonDialog({ card, onClose, onSaved }: { card?: CourierCard; onClose: () => void; onSaved: (card: CourierCard) => void }) {
   const t = useT();
   const change = useChangeCourier();
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('+998');
+  const [name, setName] = useState(card?.name ?? '');
+  const [phone, setPhone] = useState(card ? (isMasked(card.phone) ? '' : card.phone) : '+998');
+  const title = t(card ? 'delivery_edit' : 'delivery_add');
+  const keepsPhone = card !== undefined && (digits(phone) === '' || digits(phone) === digits(card.phone));
   const problems = { name: fieldError(change.error, 'name'), phone: fieldError(change.error, 'phone') };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!change.isPending) change.mutate({ kind: 'add', name: name.trim(), phone: phone.trim() }, { onSuccess: onAdded });
+    if (change.isPending) return;
+    const person = { name: name.trim(), phone: phone.trim() };
+    change.mutate(card ? { kind: 'edit', id: card.id, name: person.name, ...(keepsPhone ? {} : { phone: person.phone }) } : { kind: 'add', ...person }, { onSuccess: onSaved });
   };
   return (
-    <Dialog open title={t('delivery_add')} description={t('delivery_addText')} busy={change.isPending} closeLabel={t('close')} onClose={onClose}>
+    <Dialog open title={title} description={t(card ? 'delivery_editText' : 'delivery_addText')} busy={change.isPending} closeLabel={t('close')} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <Field label={t('delivery_name')} error={problems.name}>
           {(control) => <input {...control} data-autofocus required maxLength={100} autoComplete="off" className={fieldClass} value={name} onChange={(event) => setName(event.target.value)} />}
         </Field>
         <Field label={t('delivery_phone')} error={problems.phone}>
-          {(control) => <input {...control} required type="tel" autoComplete="off" className={fieldClass} value={phone} onChange={(event) => setPhone(event.target.value)} />}
+          {(control) => <input {...control} required={!card} type="tel" autoComplete="off" placeholder={card?.phone} className={fieldClass} value={phone} onChange={(event) => setPhone(event.target.value)} />}
         </Field>
         <FormError message={change.error && !problems.name && !problems.phone ? errorText(change.error, t) : null} />
-        <Button type="submit" loading={change.isPending} disabled={name.trim() === '' || phone.replace(/\D/g, '').length < 9}>
-          {t('delivery_add')}
+        <Button type="submit" loading={change.isPending} disabled={name.trim() === '' || (!keepsPhone && digits(phone).length < 9)}>
+          {t(card ? 'delivery_save' : 'delivery_add')}
         </Button>
       </form>
     </Dialog>
@@ -145,13 +161,33 @@ function CourierDialog({ id, canManage, onClose, onDone }: { id: number; canMana
   const [typed, setTyped] = useState(() => thisWeek());
   // The last whole period: a date half typed asks for nothing
   const [period, setPeriod] = useState(typed);
-  const [blocking, setBlocking] = useState(false);
+  // The last period the server answered: one it refuses (over 90 days) leaves the card as it was, and the words go beside the dates
+  const [answered, setAnswered] = useState<Period | null>(null);
+  const [refused, setRefused] = useState<string>();
+  const [doing, setDoing] = useState<'edit' | 'block' | null>(null);
   const courier = useCourier(id, period);
   const zones = useZones(canManage);
   const change = useChangeCourier();
   const card = courier.data;
+  if (courier.isSuccess && !courier.isPlaceholderData && answered !== period) setAnswered(period);
+  if (courier.isError && answered && answered !== period) {
+    setRefused(fieldError(courier.error, 'from') ?? errorText(courier.error, t));
+    setPeriod(answered);
+  }
 
-  if (blocking && card) {
+  if (doing === 'edit' && card) {
+    return (
+      <PersonDialog
+        card={card}
+        onClose={() => setDoing(null)}
+        onSaved={() => {
+          setDoing(null);
+          onDone(t('delivery_saved'));
+        }}
+      />
+    );
+  }
+  if (doing === 'block' && card) {
     return (
       <ReasonDialog
         title={`${t('delivery_block')}: ${card.name}`}
@@ -161,13 +197,13 @@ function CourierDialog({ id, canManage, onClose, onDone }: { id: number; canMana
         busy={change.isPending}
         error={change.error ? errorText(change.error, t) : null}
         reasonError={fieldError(change.error, 'reason')}
-        onClose={() => setBlocking(false)}
+        onClose={() => setDoing(null)}
         onSubmit={(reason) =>
           change.mutate(
             { kind: 'block', id, reason },
             {
               onSuccess: (done) => {
-                setBlocking(false);
+                setDoing(null);
                 onDone(t(done.finishing ? 'delivery_blockedFinishing' : 'delivery_blocked'));
               },
             },
@@ -178,7 +214,7 @@ function CourierDialog({ id, canManage, onClose, onDone }: { id: number; canMana
   }
 
   const dates = (['from', 'to'] as const).map((edge) => (
-    <Field key={edge} label={t(`delivery_${edge}`)}>
+    <Field key={edge} label={t(`delivery_${edge}`)} error={edge === 'from' ? refused : undefined}>
       {(control) => (
         <input
           {...control}
@@ -191,12 +227,22 @@ function CourierDialog({ id, canManage, onClose, onDone }: { id: number; canMana
           onChange={(event) => {
             const next = { ...typed, [edge]: event.target.value };
             setTyped(next);
+            setRefused(undefined);
             if (next.from && next.to && next.from <= next.to) setPeriod(next);
           }}
         />
       )}
     </Field>
   ));
+
+  const sums = card
+    ? ([
+        ['delivery_earned', card.earnings.total, true],
+        ['delivery_paid', card.earnings.paid, false],
+        ['delivery_unpaid', card.earnings.unpaid, false],
+        ['delivery_unpaidAll', card.unpaid, true],
+      ] as const)
+    : [];
 
   return (
     <Dialog open title={card?.name ?? t('loading')} busy={change.isPending} closeLabel={t('close')} onClose={onClose}>
@@ -206,10 +252,16 @@ function CourierDialog({ id, canManage, onClose, onDone }: { id: number; canMana
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <StatePills row={card} />
-            <a href={`tel:${card.phone}`} className="text-body text-link">
-              {card.phone}
-            </a>
+            {isMasked(card.phone) ? (
+              <span className="text-body text-fg-muted">{card.phone}</span>
+            ) : (
+              <a href={`tel:${card.phone}`} className="text-body text-link">
+                {card.phone}
+              </a>
+            )}
+            {canManage && <IconButton icon={Pencil} label={t('delivery_edit')} onClick={() => setDoing('edit')} />}
           </div>
+          {card.account_blocked && <p className="text-footnote text-fg-muted">{t('delivery_accountBlocked')}</p>}
           {card.block_reason && <p className="break-words text-footnote text-fg-muted">{`${t('delivery_blockReason')}: ${card.block_reason}`}</p>}
           {canManage ? (
             <Field label={t('delivery_zone')}>
@@ -238,20 +290,17 @@ function CourierDialog({ id, canManage, onClose, onDone }: { id: number; canMana
           <div className="grid grid-cols-2 gap-3">{dates}</div>
           <dl className="divide-y divide-line">
             <Row label={t('delivery_deliveries')} value={t('delivery_count', { count: card.earnings.deliveries })} />
-            <Row label={t('delivery_earned')} value={uzs(card.earnings.total)} strong />
-            <Row label={t('delivery_paid')} value={uzs(card.earnings.paid)} />
-            <Row label={t('delivery_unpaid')} value={uzs(card.earnings.unpaid)} />
-            <Row label={t('delivery_unpaidAll')} value={uzs(card.unpaid)} strong />
+            {sums.map(([label, sum, strong]) => sum !== null && <Row key={label} label={t(label)} value={uzs(sum)} strong={strong} />)}
           </dl>
           <FormError message={change.error ? errorText(change.error, t) : null} />
-          {canManage && (
+          {canManage && !card.account_blocked && (
             <div className="flex gap-2 [&>*]:flex-1">
               {card.state !== 'blocked' && (
                 <Button
                   variant="secondary"
                   onClick={() => {
                     change.reset();
-                    setBlocking(true);
+                    setDoing('block');
                   }}
                 >
                   {t('delivery_block')}

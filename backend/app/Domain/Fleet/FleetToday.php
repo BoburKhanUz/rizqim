@@ -11,6 +11,7 @@ use App\Domain\Fleet\Models\FleetCourier;
 use App\Domain\Fleet\Models\FleetShift;
 use App\Domain\Fleet\Models\FleetTariff;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use App\Models\Order;
 
 /**
@@ -62,7 +63,8 @@ final class FleetToday
     }
 
     /**
-     * Of the orders placed today (Tashkent) that RIZQIM was to bring.
+     * Of the orders placed today (Tashkent) that RIZQIM was to bring: `searching` as FleetAssignments offers them (accepted by the
+     * restaurant, paid, not over). One not paid or not accepted, or over before anybody carried it, is in no number.
      *
      * @return array{counts: array{orders: int, courier: int, restaurant: int, searching: int}, reasons: list<array{reason: string, label: string, count: int}>}
      */
@@ -71,8 +73,8 @@ final class FleetToday
         $rows = Order::query()->toBase()->leftJoin('deliveries', 'deliveries.order_id', '=', 'orders.id')
             ->where('orders.delivery_by', FleetAssignments::BY_RIZQIM)->where('orders.created_at', '>=', now(FleetTariff::TIMEZONE)->startOfDay()->utc())
             // The restaurant's: its turn by the chain, or carried by somebody of its own
-            ->selectRaw('CASE WHEN deliveries.current_provider = ? OR (deliveries.courier_kind = ? AND (deliveries.courier_id IS NOT NULL OR deliveries.self)) THEN ? WHEN deliveries.courier_kind = ? AND deliveries.accepted_at IS NOT NULL THEN ? WHEN orders.status IN (?, ?) THEN ? ELSE ? END AS went',
-                ['store', CourierKind::OWN->value, 'restaurant', CourierKind::FLEET->value, 'courier', OrderStatus::CANCELED->value, OrderStatus::DELIVERED->value, 'over', 'searching'])
+            ->selectRaw('CASE WHEN deliveries.current_provider = ? OR (deliveries.courier_kind = ? AND (deliveries.courier_id IS NOT NULL OR deliveries.self)) THEN ? WHEN deliveries.courier_kind = ? AND deliveries.accepted_at IS NOT NULL THEN ? WHEN orders.status IN (?, ?, ?) AND orders.payment_status = ? AND orders.payment_method <> ? THEN ? END AS went',
+                ['store', CourierKind::OWN->value, 'restaurant', CourierKind::FLEET->value, 'courier', OrderStatus::ACCEPTED->value, OrderStatus::PREPARING->value, OrderStatus::READY->value, PaymentStatus::PAID->value, 'cash', 'searching'])
             ->selectRaw('deliveries.provider_reason AS reason, COUNT(*) AS orders')->groupByRaw('1, 2')->get();
         $of = fn (string $went) => (int) $rows->where('went', $went)->sum('orders');
 
@@ -85,7 +87,7 @@ final class FleetToday
         }
 
         return [
-            'counts' => ['orders' => (int) $rows->sum('orders'), 'courier' => $of('courier'), 'restaurant' => $of('restaurant'), 'searching' => $of('searching')],
+            'counts' => ['orders' => (int) $rows->whereNotNull('went')->sum('orders'), 'courier' => $of('courier'), 'restaurant' => $of('restaurant'), 'searching' => $of('searching')],
             'reasons' => $reasons,
         ];
     }

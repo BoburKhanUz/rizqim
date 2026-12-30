@@ -111,6 +111,12 @@ class FleetPayoutsTest extends TestCase
 
         $this->assertSame(['admin.delivery.payouts.created', 'admin.delivery.payouts.approved', 'admin.delivery.payouts.paid'],
             AuditLog::query()->where('action', 'like', 'admin.delivery.%')->orderBy('id')->pluck('action')->all());
+        $said = AuditLog::query()->where('action', 'like', 'admin.delivery.%')->orderBy('id')->get()->map(fn (AuditLog $log) => [$log->before, $log->after, array_intersect_key($log->payload_json ?? [], ['amount' => 1, 'couriers' => 1, 'ref' => 1])])->all();
+        $this->assertSame([
+            [null, ['state' => 'pending'], ['amount' => '25800.40', 'couriers' => 2]],
+            [['state' => 'pending'], ['state' => 'approved'], ['amount' => '25800.40', 'couriers' => 2]],
+            [['paid' => false], ['paid' => true], ['amount' => '18800.40', 'ref' => '77-1204']],
+        ], $said);
         $this->assertSame(4, FleetPayoutEntry::query()->count());
 
         // The same week again; the next week takes what is left
@@ -173,6 +179,8 @@ class FleetPayoutsTest extends TestCase
         $refused(fn () => FleetPayoutEntry::query()->create(['payout_id' => $payout->id, 'entry_id' => $entry->id]));
         $this->adminJson('POST', "/delivery/payouts/{$list}/approve", $this->approverToken)->assertOk();
         $refused(fn () => FleetPayoutList::query()->whereKey($list)->update(['state' => 'rejected']));
+        // Free again only while the list is not approved
+        $refused(fn () => $link->update(['released_at' => now()]));
         $this->pay($list, $this->ali)->assertOk();
         $refused(fn () => $payout->refresh()->update(['paid_ref' => 'boshqa']));
     }
@@ -189,8 +197,16 @@ class FleetPayoutsTest extends TestCase
         $root = $this->confirmedSession($this->makeMember());
         $list = $this->make($root)->assertOk()->json('data.id');
         $this->adminJson('POST', "/delivery/payouts/{$list}/approve", $root)->assertStatus(403);
-        $sales = $this->signIn($this->makeMember(PlatformRole::SALES));
-        $this->adminJson('GET', '/delivery/payouts', $sales)->assertStatus(403);
+        // What others are paid is not the operator's to read, though the rest of the section is
+        foreach ([PlatformRole::SALES, PlatformRole::OPERATOR] as $role) {
+            $token = $this->signIn($this->makeMember($role));
+            $this->adminJson('GET', '/delivery/payouts', $token)->assertStatus(403);
+            $this->adminJson('GET', "/delivery/payouts/{$list}", $token)->assertStatus(403);
+            $this->adminJson('GET', "/exports/delivery/payouts?list_id={$list}", $token)->assertStatus(403);
+        }
+        // With the right to export as well: still only with the finances
+        app(\App\Services\Admin\AdminPermissionService::class)->setOverride(PlatformRole::OPERATOR, \App\Enums\AdminPermission::EXPORT, true);
+        $this->adminJson('GET', "/exports/delivery/payouts?list_id={$list}", $this->signIn($this->makeMember(PlatformRole::OPERATOR)))->assertStatus(403);
     }
 
     public function test_the_way_and_the_number_of_the_transfer_are_asked(): void
@@ -213,7 +229,7 @@ class FleetPayoutsTest extends TestCase
             $this->adminJson('GET', $path, $this->makerToken)->assertNotFound();
         }
         $this->make()->assertNotFound();
-        $this->assertArrayNotHasKey('delivery', $this->adminJson('GET', '/me', $this->makerToken)->assertOk()->json('data.member'));
+        $this->assertArrayNotHasKey('delivery', $this->adminJson('GET', '/me', $this->makerToken)->assertOk()->json('data'));
 
         $this->entry($this->ali, '3000', '2027-01-26 12:00');
         $this->adminJson('GET', '/delivery/payouts', $this->makerToken)->assertOk();
@@ -221,9 +237,9 @@ class FleetPayoutsTest extends TestCase
         $this->adminJson('POST', "/delivery/payouts/{$list}/approve", $this->approverToken)->assertOk();
         $this->pay($list, $this->ali)->assertOk();
         $this->adminJson('GET', '/delivery/couriers', $this->confirmedSession($this->makeMember()))->assertNotFound();
-        $this->adminJson('GET', '/me', $this->makerToken)->assertJsonPath('data.member.delivery', 'payouts');
+        $this->adminJson('GET', '/me', $this->makerToken)->assertJsonPath('data.delivery', 'payouts');
         config(['fleet.enabled' => true]);
-        $this->adminJson('GET', '/me', $this->makerToken)->assertJsonPath('data.member.delivery', 'all');
+        $this->adminJson('GET', '/me', $this->makerToken)->assertJsonPath('data.delivery', 'all');
     }
 
     public function test_a_waiting_list_is_among_what_needs_attention(): void

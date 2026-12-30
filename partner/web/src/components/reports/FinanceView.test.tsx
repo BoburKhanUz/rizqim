@@ -72,6 +72,19 @@ describe('FinanceView balances', () => {
 });
 
 describe('FinanceView history', () => {
+  it('offers the type of RIZQIM\'s couriers only where the server names it', async () => {
+    let answer: object = pageOf(ledgerRows);
+    mockFetch(routes({ 'GET /api/v1/owner/finance/ledger': () => json(ok(answer)) }));
+    const option = { name: 'RIZQIM yetkazish xizmati' };
+    const { unmount } = renderPage(<FinanceView />);
+    await screen.findByRole('table', { name: 'Qarz hisobi' });
+    expect(screen.queryByRole('option', option)).not.toBeInTheDocument();
+    unmount();
+    answer = { ...answer, rizqim_delivery: true };
+    renderPage(<FinanceView />);
+    expect(await screen.findByRole('option', option)).toBeInTheDocument();
+  });
+
   it('filters the ledger by type and dates, and pages', async () => {
     const { calls } = mockFetch(
       routes({

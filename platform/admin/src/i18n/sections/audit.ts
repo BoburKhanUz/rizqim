@@ -45,6 +45,7 @@ export const audit = defineSection({
     audit_noChanges: "O'zgargan maydonlar haqida ma'lumot yo'q.",
     // Yetkazish: amallarning so'z bilan nomi (components/audit/auditWords.ts)
     audit_a_fleet_courier_registered: "RIZQIM kuryeri qo'shildi",
+    audit_a_fleet_courier_saved: "RIZQIM kuryerining ismi yoki telefoni o'zgardi",
     audit_a_fleet_courier_approved: 'RIZQIM kuryeriga ruxsat berildi',
     audit_a_fleet_courier_blocked: 'RIZQIM kuryeri bloklandi',
     audit_a_fleet_courier_zone: "RIZQIM kuryerining hududi o'zgardi",

@@ -13,7 +13,7 @@ import { FiscalPaymentCell } from './FiscalPaymentCell';
 import { HistoryFilters, SelectFilter, usableDates, type DateFilter } from './HistoryFilters';
 import { DataTable, Pager, Pill, Td, Th, type Tone } from './ui';
 
-const LEDGER_TYPES = ['commission', 'topup', 'refund', 'adjustment', 'subscription', 'settlement', 'payout', 'delivery_service'] as const;
+const LEDGER_TYPES = ['commission', 'topup', 'refund', 'adjustment', 'subscription', 'settlement', 'payout'] as const;
 const PAYMENT_STATUSES = ['pending', 'paid', 'failed', 'cancelled', 'expired', 'refunded'] as const;
 const PAYMENT_PROVIDERS = ['click', 'payme'] as const;
 const PAYOUT_STATUSES = ['pending', 'completed', 'rejected'] as const;
@@ -81,6 +81,7 @@ export function TransactionsPanel({ kind }: { kind: 'ledger' | 'wallet' }) {
   const ledger = useLedger(query, { enabled: kind === 'ledger' && !usable.reversed });
   const wallet = useWalletHistory(query, { enabled: kind === 'wallet' && !usable.reversed });
   const active = kind === 'ledger' ? ledger : wallet;
+  const types = active.data?.rizqim_delivery || type === 'delivery_service' ? [...LEDGER_TYPES, 'delivery_service'] : LEDGER_TYPES;
 
   return (
     <Card>
@@ -100,7 +101,7 @@ export function TransactionsPanel({ kind }: { kind: 'ledger' | 'wallet' }) {
             setType(value);
             setPage(1);
           }}
-          options={LEDGER_TYPES.map((value) => ({ value, label: labelFor(t, 'fin_t_', value) }))}
+          options={types.map((value) => ({ value, label: labelFor(t, 'fin_t_', value) }))}
         />
       </HistoryFilters>
       {kind === 'ledger' && <p className="mb-3 text-footnote text-fg-muted">{t('fin_ledgerHint')}</p>}

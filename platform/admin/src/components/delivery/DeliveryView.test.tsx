@@ -1,10 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ZoneMapProps } from '@rizqim/ui/map';
 import type { CourierCard, DeliveryToday, FleetZone, PayoutListCard } from '@/lib/api/delivery';
 import { DEFAULT_MAP_CONFIG } from '@/lib/map';
-import { json, meBody, mockFetch, ok, refusal, renderPage } from '@/test/helpers';
+import { json, ME_ANSWER, meBody, mockFetch, ok, refusal, renderPage } from '@/test/helpers';
 import { DeliveryView, type DeliveryInitial } from './DeliveryView';
 
 // Leaflet's own part is tested with the partner panel (ZoneMapCanvas.test.tsx): here the map is a button that puts a point
@@ -16,10 +16,10 @@ vi.mock('./ZoneMap', () => ({
   ),
 }));
 
-const ALL = ['delivery.view', 'couriers.manage', 'payouts.approve', 'export'].map((name) => `admin.${name}`);
+const ALL = ['delivery.view', 'finance.view', 'couriers.manage', 'payouts.approve', 'export'].map((name) => `admin.${name}`);
 
 const courier = (over: Partial<CourierCard> = {}): CourierCard => ({
-  id: 41, name: 'Bekzod Aliyev', phone: '+998901234567', state: 'new', state_label: 'Yangi', zone: null, on_shift: false, finishing: false, unpaid: '14450.00', created_at: '2026-10-26T09:00:00+05:00',
+  id: 41, name: 'Bekzod Aliyev', phone: '+998901234567', state: 'new', state_label: 'Yangi', zone: null, on_shift: false, finishing: false, account_blocked: false, unpaid: '14450.00', created_at: '2026-10-26T09:00:00+05:00',
   block_reason: null, earnings: { from: '2026-10-26', to: '2026-10-27', total: '28900.00', paid: '14450.00', unpaid: '14450.00', deliveries: 2 }, ...over,
 });
 
@@ -59,6 +59,14 @@ function setup(routes: Parameters<typeof mockFetch>[0] = {}, { permissions = ALL
 const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
 
 describe('DeliveryView: what is open', () => {
+  it('opens by the very answer the server gives', async () => {
+    mockFetch({ 'GET /auth/me': () => json(ME_ANSWER), 'GET /delivery/today': () => ok(today) });
+    renderPage(<DeliveryView initial={{ tab: null, list: null }} tiles={DEFAULT_MAP_CONFIG} />);
+    expect(await screen.findByText('Bekzod Aliyev')).toBeInTheDocument();
+    // Without the finances: no payouts, which are what others are paid
+    expect(tabs()).toEqual(['Bugun', 'Kuryerlar', 'Hudud va tarif']);
+  });
+
   it('starts on Bugun and says who carried the orders of today', async () => {
     setup();
     expect(await screen.findByText('Bekzod Aliyev')).toBeInTheDocument();
@@ -114,6 +122,85 @@ describe('DeliveryView: couriers', () => {
     await waitFor(() => expect(callsTo('GET', '/delivery/couriers/41').at(-1)!.query.get('from')).toBe('2026-10-01'));
   });
 
+  it('asks for a name once the typing stops, from two letters on', async () => {
+    const { user, callsTo } = setup({}, COURIERS);
+    await screen.findByRole('button', { name: /Bekzod Aliyev/ });
+    const asked = () => callsTo('GET', '/delivery/couriers').map((call) => call.query.get('q') ?? '');
+    const search = screen.getByRole('searchbox', { name: 'Ism yoki telefon' });
+    await user.type(search, 'b');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(asked()).toEqual(['']);
+    await user.type(search, 'ekz');
+    await waitFor(() => expect(asked()).toEqual(['', 'bekz']));
+  });
+
+  it('keeps the card when the server refuses a period, and says why beside the dates', async () => {
+    const tooLong = "Daromad bir so'rovda ko'pi bilan 90 kun uchun o'qiladi.";
+    const { user, callsTo } = setup(
+      { 'GET /delivery/couriers/41': (request) => (new URL(request.url).searchParams.get('from')! < '2026-01-01' ? refusal(422, tooLong, {}, { errors: { from: [tooLong] } }) : ok(courier())) },
+      COURIERS,
+    );
+    await user.click(await screen.findByRole('button', { name: /Bekzod Aliyev/ }));
+    const card = await screen.findByRole('dialog', { name: 'Bekzod Aliyev' });
+    const from = await within(card).findByLabelText('Sanadan');
+    fireEvent.change(from, { target: { value: '2025-01-01' } });
+    await waitFor(() => expect(within(card).getByLabelText('Sanadan')).toHaveAccessibleDescription(tooLong));
+    expect(within(card).getByLabelText('Sanadan')).toHaveValue('2025-01-01');
+    expect(within(card).getByText('Topgani', { selector: 'dt' }).nextSibling).toHaveTextContent(/28 900.so'm/);
+    fireEvent.change(within(card).getByLabelText('Sanadan'), { target: { value: '2026-10-01' } });
+    await waitFor(() => expect(callsTo('GET', '/delivery/couriers/41').at(-1)!.query.get('from')).toBe('2026-10-01'));
+    expect(within(card).queryByText(tooLong)).not.toBeInTheDocument();
+  });
+
+  it('corrects the name, and sends the phone only when it is another one', async () => {
+    const { user, callsTo } = setup({ 'PUT /delivery/couriers/41': () => ok(courier({ name: 'Bekzod Valiyev' })) }, COURIERS);
+    await user.click(await screen.findByRole('button', { name: /Bekzod Aliyev/ }));
+    const edit = async () => {
+      await user.click(await screen.findByRole('button', { name: "Ism va telefonni o'zgartirish" }));
+      return screen.findByRole('dialog', { name: "Ism va telefonni o'zgartirish" });
+    };
+    let form = await edit();
+    expect(within(form).getByLabelText('Telefon')).toHaveValue('+998901234567');
+    await user.clear(within(form).getByLabelText('Ism familiya'));
+    await user.type(within(form).getByLabelText('Ism familiya'), 'Bekzod Valiyev');
+    await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('Saqlandi')).toBeInTheDocument();
+    form = await edit();
+    await user.clear(within(form).getByLabelText('Telefon'));
+    await user.type(within(form).getByLabelText('Telefon'), '901112233');
+    await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(callsTo('PUT', '/delivery/couriers/41').map((call) => call.body)).toEqual([{ name: 'Bekzod Valiyev' }, { name: 'Bekzod Aliyev', phone: '901112233' }]));
+  });
+
+  it('does not send a masked phone back', async () => {
+    const masked = courier({ phone: '+998 ** *** ** 67' });
+    const { user, callsTo } = setup({ 'GET /delivery/couriers/41': () => ok(masked), 'PUT /delivery/couriers/41': () => ok(masked) }, COURIERS);
+    await user.click(await screen.findByRole('button', { name: /Bekzod Aliyev/ }));
+    await user.click(await screen.findByRole('button', { name: "Ism va telefonni o'zgartirish" }));
+    const form = await screen.findByRole('dialog', { name: "Ism va telefonni o'zgartirish" });
+    expect(within(form).getByLabelText('Telefon')).toHaveValue('');
+    await user.type(within(form).getByLabelText('Ism familiya'), 'ev');
+    await user.click(within(form).getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(callsTo('PUT', '/delivery/couriers/41')[0]!.body).toEqual({ name: 'Bekzod Aliyevev' }));
+  });
+
+  it('says that the account is blocked among the customers, and offers no button that would not help', async () => {
+    const { user } = setup({ 'GET /delivery/couriers/41': () => ok(courier({ state: 'blocked', state_label: 'Bloklangan', account_blocked: true })) }, COURIERS);
+    await user.click(await screen.findByRole('button', { name: /Bekzod Aliyev/ }));
+    const card = await screen.findByRole('dialog', { name: 'Bekzod Aliyev' });
+    expect(await within(card).findByText(/Mijozlar bo'limida bloklangan/)).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: /Bloklash|ruxsat/ })).not.toBeInTheDocument();
+  });
+
+  it('leaves the sums out for who does not see the finances', async () => {
+    const card = courier({ unpaid: null, earnings: { from: '2026-10-26', to: '2026-10-27', total: null, paid: null, unpaid: null, deliveries: 2 } });
+    const { user } = setup({ 'GET /delivery/couriers': () => ok({ data: [card], next_cursor: null, counts: { new: 1, approved: 0, blocked: 0 } }), 'GET /delivery/couriers/41': () => ok(card) }, COURIERS);
+    await user.click(await screen.findByRole('button', { name: /Bekzod Aliyev/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Bekzod Aliyev' });
+    expect(await within(dialog).findByText('2 ta')).toBeInTheDocument();
+    expect(screen.queryByText(/so'm|To'lanmagan|Topgani/)).not.toBeInTheDocument();
+  });
+
   it('blocks with a reason, and says that whoever has food finishes it', async () => {
     const approved = courier({ state: 'approved', state_label: 'Ishlayapti' });
     const { user, callsTo } = setup({ 'GET /delivery/couriers/41': () => ok(approved), 'POST /delivery/couriers/41/block': () => ok({ ...approved, state: 'blocked', state_label: 'Bloklangan', finishing: true }) }, COURIERS);
@@ -148,6 +235,8 @@ describe('DeliveryView: couriers', () => {
 
 describe('DeliveryView: payouts', () => {
   const PAYOUTS = { initial: { tab: 'payouts', list: null } as DeliveryInitial };
+  const LINKED = { initial: { tab: 'payouts', list: 7 } as DeliveryInitial };
+  beforeEach(() => window.history.replaceState(null, '', '/delivery?tab=payouts&list=7'));
 
   it('makes the list of the week, which its maker does not approve', async () => {
     const { user, callsTo } = setup({ 'POST /delivery/payouts': () => ok(list()) }, PAYOUTS);
@@ -160,15 +249,22 @@ describe('DeliveryView: payouts', () => {
   });
 
   it('opens the list a link names; the second person approves it', async () => {
-    const { user } = setup({ 'GET /delivery/payouts/7': () => ok(list({ can_approve: true })), 'POST /delivery/payouts/7/approve': () => ok(list({ state: 'approved', state_label: 'Tasdiqlandi' })) }, { initial: { tab: 'payouts', list: 7 } });
+    const { user } = setup({ 'GET /delivery/payouts/7': () => ok(list({ can_approve: true })), 'POST /delivery/payouts/7/approve': () => ok(list({ state: 'approved', state_label: 'Tasdiqlandi' })) }, LINKED);
     await user.click(await screen.findByRole('button', { name: 'Tasdiqlash' }));
     expect(await screen.findByText(/Ro'yxat tasdiqlandi/)).toBeInTheDocument();
+    // Once: back on the tab, it stays closed
+    await user.click(screen.getByRole('button', { name: 'Yopish' }));
+    await user.click(screen.getByRole('tab', { name: 'Bugun' }));
+    await user.click(screen.getByRole('tab', { name: "To'lovlar" }));
+    expect(await screen.findByRole('button', { name: "Ro'yxat tuzish" })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.location.search).toBe('?tab=payouts');
   });
 
   it('marks a courier as paid once: a repeated press has the same key, other words another', async () => {
     const approved = list({ state: 'approved', state_label: 'Tasdiqlandi' });
     let answer = () => refusal(500, 'Xato');
-    const { user, callsTo } = setup({ 'GET /delivery/payouts/7': () => ok(approved), 'POST /delivery/payouts/7/paid': () => answer() }, { initial: { tab: 'payouts', list: 7 } });
+    const { user, callsTo } = setup({ 'GET /delivery/payouts/7': () => ok(approved), 'POST /delivery/payouts/7/paid': () => answer() }, LINKED);
     await user.click(await screen.findByRole('button', { name: "Bekzod Aliyev: to'landi deb belgilash" }));
     const form = await screen.findByRole('dialog', { name: /Bekzod Aliyev: 14\s450,50\sso'm/ });
     await user.type(within(form).getByLabelText("O'tkazma raqami"), '88123');
@@ -192,17 +288,18 @@ describe('DeliveryView: zones and tariffs', () => {
   const ZONES = { initial: { tab: 'zones', list: null } as DeliveryInitial };
 
   it('renames a circle without making a polygon of it', async () => {
-    const { user, callsTo } = setup({ 'PUT /delivery/zones/3': () => ok({ zones: [zone({ name: 'Chilonzor 2' })] }) }, ZONES);
+    const { user, callsTo } = setup({ 'PUT /delivery/zones/3': () => ok({ zones: [zone({ name: 'Chilonzor 2' })], overlaps: ['Yunusobod', 'Sergeli'] }) }, ZONES);
     await user.click(await screen.findByRole('button', { name: /Chilonzor/ }));
     const save = screen.getByRole('button', { name: 'Saqlash' });
     expect(save).toBeDisabled();
     await user.type(screen.getByLabelText('Hudud nomi'), ' 2');
     await user.click(save);
     await waitFor(() => expect(callsTo('PUT', '/delivery/zones/3')[0]!.body).toEqual({ name: 'Chilonzor 2', center_lat: 41.28, center_lng: 69.2, radius_m: 2500 }));
+    expect(await screen.findByText('Saqlandi. Bu hudud «Yunusobod», «Sergeli» bilan ustma-ust tushadi.')).toBeInTheDocument();
   });
 
   it('draws a new zone on the map', async () => {
-    const { user, callsTo } = setup({ 'POST /delivery/zones': () => ok({ zones: [zone(), zone({ id: 4, name: 'Yunusobod', tariffs: [] })] }) }, ZONES);
+    const { user, callsTo } = setup({ 'POST /delivery/zones': () => ok({ zones: [zone(), zone({ id: 4, name: 'Yunusobod', tariffs: [] })], overlaps: [] }) }, ZONES);
     await user.click(await screen.findByRole('button', { name: "Hudud qo'shish" }));
     await user.type(screen.getByLabelText('Hudud nomi'), 'Yunusobod');
     for (let i = 0; i < 3; i++) await user.click(screen.getByTestId('map'));

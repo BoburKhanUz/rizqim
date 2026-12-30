@@ -20,7 +20,12 @@ export function PayoutsPanel({ canPay, initialList, onDone }: { canPay: boolean;
   const t = useT();
   const lists = usePayoutLists();
   const change = useChangePayouts();
-  const [open, setOpen] = useState<number | null>(initialList);
+  // The list a link names opens once: closing it takes it out of the address, which is asked again on every return
+  const [open, setOpen] = useState<number | null>(() => (new URLSearchParams(window.location.search).has('list') ? initialList : null));
+  const close = () => {
+    setOpen(null);
+    window.history.replaceState(null, '', '/delivery?tab=payouts');
+  };
   const next = lists.data?.pages[0]?.next;
   const rows = lists.data?.pages.flatMap((page) => page.data) ?? [];
 
@@ -87,7 +92,7 @@ export function PayoutsPanel({ canPay, initialList, onDone }: { canPay: boolean;
           )}
         </>
       )}
-      {open !== null && <ListDialog key={open} id={open} canPay={canPay} onClose={() => setOpen(null)} onDone={onDone} />}
+      {open !== null && <ListDialog key={open} id={open} canPay={canPay} onClose={close} onDone={onDone} />}
     </div>
   );
 }

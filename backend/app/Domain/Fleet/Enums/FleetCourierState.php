@@ -11,6 +11,15 @@ enum FleetCourierState: string
     /** Their tokens are dead and no sign-in opens a new one */
     case BLOCKED = 'blocked';
 
+    public function label(): string
+    {
+        return match ($this) {
+            self::NEW => 'Yangi',
+            self::APPROVED => 'Ishlayapti',
+            self::BLOCKED => 'Bloklangan',
+        };
+    }
+
     /**
      * @return list<string>
      */

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { EmptyState, Notice, PageHeader, Tabs } from '@rizqim/ui';
 import type { MapConfig } from '@/lib/map';
+import { SEE_PAY } from '@/lib/nav';
 import { useCan, useMe } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { TabStrip } from '../TabStrip';
@@ -29,7 +30,7 @@ export function DeliveryView({ initial, tiles }: { initial: DeliveryInitial; til
 
   if (!ready) return null;
   const all = me?.delivery === 'all' && can('delivery.view');
-  const open = DELIVERY_TABS.filter((id) => (id === 'payouts' ? me?.delivery !== undefined && can('delivery.view', 'payouts.approve') : all));
+  const open = DELIVERY_TABS.filter((id) => (id === 'payouts' ? me?.delivery !== undefined && can(...SEE_PAY) : all));
   const tab = open.find((id) => id === chosen) ?? open[0];
   if (tab === undefined) {
     return (

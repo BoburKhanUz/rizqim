@@ -2,6 +2,8 @@
 // server's proxy talks to it, so the app's own route handler runs for real. Enough of the rules are here to drive the screens:
 // email + password, TOTP (any member's code is VALID_CODE), recovery codes, lockout, challenge expiry and reuse, step-up
 // (`admin.recent`), team, roles, audit log, search, sessions.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fail, ok, validation, type FakeRequest, type RecordedCall, type Reply } from './types'
 import { FakeCustomers } from './customers'
 import { FakeDelivery } from './delivery'
@@ -15,6 +17,9 @@ import { FakePos } from './pos'
 import { FakeStores } from './stores'
 import { FakeSystem } from './system'
 import { FakeToday } from './today'
+
+// The server's own answer to GET /auth/me (FleetAdminTest holds it to the server, key for key)
+const ME = JSON.parse(readFileSync(join(__dirname, '../../../../packages/api-spec/fixtures/admin/admin.me.json'), 'utf8')).response.data as Record<string, unknown> & { member: Record<string, unknown> }
 
 export const VALID_CODE = '123456'
 /** The code of the next 30 s window: a good code too, so a test can "wait for the next one" */
@@ -390,14 +395,16 @@ export class FakeBackend {
 
     if (req.method === 'GET' && path === '/auth/me') {
       return ok({
-        member: { id: member.id, name: member.name, email: member.email, platform_role: member.platform_role, platform_roles: member.platform_roles },
+        ...ME,
+        member: { ...ME.member, id: member.id, name: member.name, email: member.email, platform_role: member.platform_role, platform_roles: member.platform_roles, permissions: this.permissionsOf(member) },
         platform_role: member.platform_role,
         platform_roles: member.platform_roles,
         permissions: this.permissionsOf(member),
         two_factor_enabled: member.twoFactor,
         recovery_codes_left: member.recoveryCodes.length,
         last_login_at: member.lastLoginAt,
-        ...this.delivery.access,
+        // Left out (JSON has no undefined) while there is nothing of it
+        delivery: this.delivery.access,
       })
     }
     if (req.method === 'POST' && path === '/auth/logout') {
