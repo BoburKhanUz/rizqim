@@ -130,6 +130,10 @@ class CounterController extends ChangeNotifier {
   PosBill? _bill;
   CounterReceipt? _receipt;
 
+  /// The branch gives numbers, as it was when the payment began: a till that locks itself on the payment page has no
+  /// bootstrap any more when the sale is finished.
+  bool _numbered = false;
+
   /// A part of the order is paid and no bill of the rest is known: what is still owed.
   PosMoney? _rest;
   StreamSubscription<PosCatalog>? _catalogSub;
@@ -637,6 +641,7 @@ class CounterController extends ChangeNotifier {
     if (_busy || _receipt != null) return null;
     if (_order == null && _lines.isEmpty) return null;
     _busy = true;
+    _numbered = data.session.queueNumbers;
     _notify();
     try {
       final PosOrder? order = _order ?? await _open(approve);
@@ -879,7 +884,9 @@ class CounterController extends ChangeNotifier {
           '${l.quantity.label(l.variant.unit)} x ${l.name}',
       ],
       paidAt: now(),
-      number: data.session.queueNumbers ? (ticket?.number ?? number) : null,
+      number: _numbered
+          ? (ticket?.number ?? _order?.queue?.number ?? _number)
+          : null,
       ticket: ticket,
       change: change,
     );

@@ -6,6 +6,7 @@ import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:pos_data/testing.dart';
 import 'package:rizqim_cashier/src/counter/counter_page.dart';
+import 'package:rizqim_cashier/src/shell/staff_sign_in_screen.dart';
 
 import 'support/harness.dart';
 import 'support/look.dart';
@@ -481,6 +482,48 @@ void main() {
       expect(key('paid-change'), findsNothing);
     },
   );
+
+  testWidgets(
+    'the lock key does not leave the page that waits for the receipt: the sale would be left unfinished',
+    (WidgetTester tester) async {
+      final P22 p = await paid(tester);
+      Future<void> lock() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+      }
+
+      await lock();
+      expect(find.byType(StaffSignInScreen), findsNothing);
+      expect(find.text('Fiskal kutmoqda'), findsOneWidget);
+      await esc(tester);
+      expect(tester.widget<Text>(key('paid-change')).data, uzs(5000));
+      expect(talons(p), 1);
+      // The sale is finished: the till locks as ever
+      await lock();
+      expect(find.byType(StaffSignInScreen), findsOneWidget);
+    },
+  );
+
+  for (final String reason in <String>['idle', 'expired']) {
+    testWidgets(
+      'signed out by itself ($reason) on the page that waits for the receipt: locked, and the talon is printed once',
+      (WidgetTester tester) async {
+        final P22 p = await paid(tester);
+        p.h.services.auth.signOutStaff(reason: reason).ignore();
+        await tester.pumpAndSettle();
+        expect(find.byType(StaffSignInScreen), findsOneWidget);
+        expect(key('paid-change'), findsNothing);
+        expect(talons(p), 1);
+        expect(
+          p.receipts.singleWhere((String r) => r.contains('Navbat raqamingiz')),
+          contains('Rohat choyxonasi'),
+        );
+        expect(bills(p).single['payments'], hasLength(1));
+      },
+    );
+  }
 
   testWidgets('phone: the same, with the next guest one tap away', (
     WidgetTester tester,

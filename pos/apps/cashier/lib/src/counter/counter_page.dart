@@ -420,10 +420,18 @@ class _CounterPageState extends State<CounterPage> with RefreshingState {
     final Set<String> told = <String>{
       for (final PosPayment p in bill.payments) p.uuid,
     };
-    final PaymentOutcome? outcome = await CashierRoutes.push<PaymentOutcome>(
+    // The till locked itself on the page that waits for the receipt: the sale is finished all the same (the talon)
+    PaymentOutcome? signedOut;
+    final PaymentOutcome? closed = await CashierRoutes.push<PaymentOutcome>(
       context,
-      PaymentPage(bill: bill, order: ctl.order, told: told),
+      PaymentPage(
+        bill: bill,
+        order: ctl.order,
+        told: told,
+        onSignedOut: (PaymentOutcome o) => signedOut = o,
+      ),
     );
+    final PaymentOutcome? outcome = closed ?? signedOut;
     if (!mounted) return;
     var change = PosMoney.zero;
     if (outcome == null) {

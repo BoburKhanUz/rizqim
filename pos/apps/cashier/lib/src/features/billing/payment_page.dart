@@ -77,6 +77,7 @@ class PaymentPage extends StatefulWidget {
     this.depositAvailable = PosMoney.zero,
     this.billsCount = 1,
     this.told,
+    this.onSignedOut,
   });
 
   static const String paidOffline =
@@ -95,6 +96,10 @@ class PaymentPage extends StatefulWidget {
   /// The payments whose change is already said, for a caller that reads the bill back itself when the page closes with
   /// no result (a lost answer): the page adds those it tells. `null`: the ones [bill] came with.
   final Set<String>? told;
+
+  /// The page was closed by a sign-out (the idle lock, an expired session) with the money taken and the receipt still
+  /// awaited: the page returns `null` then, this is what it would have returned.
+  final ValueChanged<PaymentOutcome>? onSignedOut;
 
   @override
   State<PaymentPage> createState() => _PaymentPageState();
@@ -1028,10 +1033,11 @@ class _PaymentPageState extends State<PaymentPage> {
       (_) => unawaited(showShortcutHelp(context)),
       enabled: () => !_inFlight,
     ),
-    // Locking closes the page: never under a payment request or while a known payment is closing the page
+    // Locking closes the page: never under a payment request, nor while a known payment is closing the page or waits
+    // for its receipt (the caller has not shown the change yet)
     PosLockIntent: PosShortcutAction<PosLockIntent>(
       (_) => unawaited(_scope.session.lock()),
-      enabled: () => !_busy && !_settling,
+      enabled: () => !_busy && !_settling && _pending == null,
     ),
   };
 
@@ -1039,9 +1045,14 @@ class _PaymentPageState extends State<PaymentPage> {
   Widget build(BuildContext context) => PopScope<Object?>(
     // The back arrow and the system back: the same rule as Esc once the payment is known ([_close] still leaves)
     canPop: !_settling && _pending == null,
-    onPopInvokedWithResult: (bool left, _) {
+    onPopInvokedWithResult: (bool left, Object? result) {
+      if (_pending == null) return;
       // Paid, the receipt is late: leaving tells the result (the change with it), as "Keyinroq" does
-      if (!left && _pending != null) _close(_later);
+      if (!left) {
+        _close(_later);
+      } else if (result == null) {
+        widget.onSignedOut?.call(_later);
+      }
     },
     child: PosShortcutPage(actions: _pageActions, child: _page(context)),
   );
