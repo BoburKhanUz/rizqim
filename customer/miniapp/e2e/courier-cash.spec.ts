@@ -49,7 +49,7 @@ test('the courier pays in first, takes the food, and sees the account and the ea
 
   await pickUp.click()
   const said = page.getByRole('alertdialog')
-  await expect(said).toContainText(/Avval do'konga 85\s000\sso'm to'lang/)
+  await expect(said).toContainText(/Avval restoranga 85\s000\sso'm to'lang/)
   await look(page, 'courier-refused')
   await said.getByRole('button').click()
   expect(order.status).toBe('courier_assigned')
@@ -116,7 +116,7 @@ test('the page of the couriers’ cash: pay back, write off, charge, history, is
 
   const jasur = page.getByRole('article', { name: JASUR.name })
   await expect(page.getByRole('article', { name: SARDOR.name })).toContainText('N502')
-  await expect(jasur).toContainText(/Do'konga qarzi 60\s000\sso'm/)
+  await expect(jasur).toContainText(/Restoranga qarzi 60\s000\sso'm/)
   await look(page, 'page')
   const act = async (action: string, amount: string, reason: string, answer: RegExp) => {
     await jasur.getByRole('button', { name: `${JASUR.name}: ${action}` }).click()
@@ -135,8 +135,8 @@ test('the page of the couriers’ cash: pay back, write off, charge, history, is
   await expect(dialog.getByRole('alert')).toHaveCount(2)
   await dialog.getByRole('button', { name: 'Yopish' }).click()
 
-  await act('Qarzdan kechish', '10000', 'Egasi qarori', /Do'konga qarzi 50\s000\sso'm/)
-  await act('Qarz yozish', '40 000', "Ovqat yo'qoldi", /Do'konga qarzi 90\s000\sso'm/)
+  await act('Qarzdan kechish', '10000', 'Egasi qarori', /Restoranga qarzi 50\s000\sso'm/)
+  await act('Qarz yozish', '40 000', "Ovqat yo'qoldi", /Restoranga qarzi 90\s000\sso'm/)
   await jasur.getByRole('button', { name: 'Tarix' }).click()
   await expect(page.getByRole('list', { name: `${JASUR.name}: pul tarixi` }).getByRole('listitem')).toHaveCount(3)
   await expect(jasur).toContainText('Egasi qarori')
@@ -211,7 +211,7 @@ test('somebody without the right sees what is due and no button for the money', 
   await page.goto('/manager')
   await page.getByRole('article', { name: /N505/ }).getByRole('button', { name: /Yo'lga chiqdi/ }).click()
   const dialog = page.locator('[role=dialog], [role=alertdialog]')
-  await expect(dialog).toContainText("do'kon egasini")
+  await expect(dialog).toContainText("restoran egasini")
   await expect(dialog.getByRole('button')).toHaveCount(1)
   await dialog.getByRole('button', { name: 'Yopish' }).click()
   await expect(page.getByRole('button', { name: 'Kuryerlar puli' })).toHaveCount(0)

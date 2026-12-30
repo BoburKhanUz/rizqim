@@ -181,7 +181,7 @@ describe('one language on every catalogue screen', () => {
 
 describe('the messages of adding to the cart', () => {
   const cases = [
-    ['the stock is reached', 'uz', 'Kechirasiz, omborda faqat 1 dona qolgan.'],
+    ['the stock is reached', 'uz', 'Kechirasiz, faqat 1 dona qolgan.'],
     ['the stock is reached', 'ru', 'Извините, в наличии только 1 шт.'],
     ['the stock is reached', 'en', 'Sorry, only 1 pcs left.'],
   ] as const;
@@ -212,7 +212,7 @@ describe('the sources of the catalogue', () => {
 });
 
 describe('what a delivery costs, before the address is known', () => {
-  it.each([['/stores', 'Yetkazish: 8 000 so\'mdan'], ['/store/store', 'Kuryer xizmati8 000 so\'mdan']])('%s: from the least price, where the store counts by the kilometre', async (path, words) => {
+  it.each([['/stores', 'Yetkazish: 8 000 so\'mdan'], ['/store/store', "Yetkazish8 000 so'mdan"]])('%s: from the least price, where the store counts by the kilometre', async (path, words) => {
     useLanguageStore.setState({ language: 'uz' });
     serve({ stores: [listed({ delivery_fee_from: '8000.00' })], store: { delivery_fee_from: '8000.00' } });
     await open(path);
@@ -228,7 +228,7 @@ describe('what a delivery costs, before the address is known', () => {
     expect(screen.queryByText(/Yetkazish/)).not.toBeInTheDocument();
     cleanup();
     await open('/store/store');
-    expect(document.body.textContent?.replace(/\s/g, ' ')).toContain("Kuryer xizmati7 000 so'm");
+    expect(document.body.textContent?.replace(/\s/g, ' ')).toContain("Yetkazish7 000 so'm");
     expect(document.body.textContent).not.toContain("so'mdan");
   });
 });

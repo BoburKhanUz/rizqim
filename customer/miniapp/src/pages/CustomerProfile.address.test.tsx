@@ -72,7 +72,7 @@ it('an address is read aloud whole: two of the same name can be told apart', asy
 
 async function addByLocation() {
   fireEvent.click(screen.getByRole('button', { name: 'Yangi manzil' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Sarlavha (masalan: Uyim, Ofis)' }), { target: { value: 'Uyi' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Manzil nomi (masalan: Uyim, Ofis)' }), { target: { value: 'Uyi' } });
   fireEvent.click(screen.getByRole('button', { name: 'Joylashuvimni aniqlash' }));
   await flush();
   fireEvent.click(screen.getByRole('button', { name: 'Manzilni saqlash' }));

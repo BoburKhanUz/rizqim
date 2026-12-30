@@ -408,7 +408,7 @@ export class FakeStaff {
 
   private createStaff(body: Record<string, unknown>): StaffReply {
     const phone = typeof body.phone === 'string' && body.phone !== '' ? body.phone : null
-    if (phone && this.staff.some((member) => member.phone === phone)) return fail(422, 'The given data was invalid.', { phone: ["Bu raqam do'koningizning boshqa xodimiga biriktirilgan."] })
+    if (phone && this.staff.some((member) => member.phone === phone)) return fail(422, 'The given data was invalid.', { phone: ["Bu raqam restoraningizning boshqa xodimiga biriktirilgan."] })
     const branch = this.branches.find((candidate) => candidate.id === Number(body.branch_id))
     const created_ = this.member({
       id: ++this.nextId,

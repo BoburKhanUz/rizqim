@@ -394,7 +394,7 @@ test.describe('before the app', () => {
     session.hold()
     session.deletion = { state: 'held', held_reason: 'courier_debt', execute_after: '2027-01-29T10:00:00Z' }
     await page.goto('/')
-    await expect(page.getByText('you owe money to the store you worked for as a courier', { exact: false })).toContainText('Jan 29')
+    await expect(page.getByText('you owe money to the restaurant you worked for as a courier', { exact: false })).toContainText('Jan 29')
   })
 
   test('outdated: update, or follow the orders; ordering stays closed', async ({ page, session, native }) => {

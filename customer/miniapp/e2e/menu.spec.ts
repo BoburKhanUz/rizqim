@@ -116,7 +116,7 @@ test.describe('modifiers', () => {
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
 
     const alert = page.getByRole('alertdialog')
-    await expect(alert).toContainText("Uzr, 'Pishloqli' hozir ushbu filialda mavjud emas")
+    await expect(alert).toContainText("Uzr, 'Pishloqli' bu filialda hozir sotilmaydi")
     await expect(alert).not.toContainText('given data')
     expect(api.orders).toHaveLength(0)
   })
@@ -204,7 +204,7 @@ test.describe('sold out', () => {
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
 
     const alert = page.getByRole('alertdialog')
-    await expect(alert).toContainText("Uzr, 'Cola (0.5 l)' hozir ushbu filialda mavjud emas (tugadi). Iltimos, savatni yangilang.")
+    await expect(alert).toContainText("Uzr, 'Cola (0.5 l)' bu filialda hozir sotilmaydi (tugadi). Savatdan olib tashlang.")
     await expect(alert).not.toContainText('given data')
     await alert.getByRole('button', { name: 'OK' }).click()
 
@@ -257,7 +257,7 @@ test.describe('the delivery quote', () => {
     await openCart(page)
 
     await expect(page.getByText(/Yetkazib berish: 12.000\sso'm/)).toBeVisible()
-    await expect(page.getByText(/Minimal buyurtma: 20.000\sso'm/)).toBeVisible()
+    await expect(page.getByText(/Eng kam buyurtma: 20.000\sso'm/)).toBeVisible()
     await expect(page.getByText(/~40 daqiqa/)).toBeVisible()
     await expect(page.getByRole('button', { name: /^Buyurtma berish · 37.000\sso'm/ })).toBeEnabled() // 25 000 + 12 000
   })
@@ -297,13 +297,13 @@ test.describe('the delivery quote', () => {
     await dish(page, 'Lavash').getByRole('button', { name: "Qo'shish: Lavash" }).click()
     await openCart(page)
 
-    await expect(page.getByText('Minimal buyurtma miqdori yetarli emas')).toBeVisible()
+    await expect(page.getByText('Buyurtma summasi yetmaydi')).toBeVisible()
     await expect(page.getByText(/kamida 30.000\sso'm/)).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Minimal buyurtma: 30.000\sso'm$/ })).toBeDisabled()
+    await expect(page.getByRole('button', { name: /^Eng kam buyurtma: 30.000\sso'm$/ })).toBeDisabled()
 
     // One more dish and the (re-asked) quote lets it through
     await page.getByRole('button', { name: 'Lavash (Standart): ko\'paytirish' }).click()
-    await expect(page.getByText('Minimal buyurtma miqdori yetarli emas')).toHaveCount(0)
+    await expect(page.getByText('Buyurtma summasi yetmaydi')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Buyurtma berish/ })).toBeEnabled()
   })
 

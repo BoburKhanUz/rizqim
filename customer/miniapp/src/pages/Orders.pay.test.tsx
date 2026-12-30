@@ -78,8 +78,8 @@ describe('Orders: paying an unpaid online order', () => {
     until.setHours(23, 0, 0, 0);
     await renderOrders([orderAt(1, { payment_expires_at: until.toISOString() }), orderAt(2, { payment_status: 'paid' }), orderAt(3, { payment_status: 'paid', status: 'accepted' })]);
 
-    expect(within(cardOf(1)).getByTestId('order-awaiting-payment')).toHaveTextContent("To'lov kutilmoqda. To'lovni soat 23:00 gacha amalga oshiring");
-    expect(within(cardOf(2)).getByTestId('order-paid-undecided')).toHaveTextContent("Do'kon buyurtmani hali tasdiqlamadi");
+    expect(within(cardOf(1)).getByTestId('order-awaiting-payment')).toHaveTextContent("To'lov kutilmoqda. Soat 23:00 gacha to'lang");
+    expect(within(cardOf(2)).getByTestId('order-paid-undecided')).toHaveTextContent("Restoran buyurtmani hali tasdiqlamadi");
     expect(within(cardOf(3)).queryByTestId('order-paid-undecided')).not.toBeInTheDocument();
   });
 

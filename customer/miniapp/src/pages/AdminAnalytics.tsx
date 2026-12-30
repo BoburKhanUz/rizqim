@@ -31,7 +31,7 @@ export default function AdminAnalytics() {
   // The server's figures for the timeframe: one request, refreshed every minute while the screen is visible
   const { data, isLoading, error, refetch, isRefetching } = useOwnerAnalytics(timeframe);
 
-  const title = uz ? 'Analitika' : 'Аналитика';
+  const title = uz ? 'Hisobot' : 'Аналитика';
   const subtitle = uz ? "Savdo va buyurtmalar ko'rsatkichlari" : 'Показатели продаж и заказов';
 
   // A failed background refresh keeps showing the last numbers; the error screen is only for "nothing to show"
@@ -84,7 +84,7 @@ export default function AdminAnalytics() {
         <p className="text-footnote font-medium">{revenueLabel[timeframe]}</p>
         <p className="text-display font-extrabold">{renderValue(formatMoney(totalRevenue, language), 'w-40')}</p>
         <p className="text-footnote">
-          {renderValue(uz ? `${deliveredCount} ta muvaffaqiyatli buyurtmadan` : `Из ${deliveredCount} успешных заказов`, 'w-32')}
+          {renderValue(uz ? `Yetkazilgan ${deliveredCount} ta buyurtmadan` : `Из ${deliveredCount} успешных заказов`, 'w-32')}
         </p>
       </section>
 
@@ -133,7 +133,7 @@ export default function AdminAnalytics() {
       <RankList
         icon={TrendingUp}
         title={uz ? "Eng ko'p sotilganlar" : 'Самые продаваемые'}
-        empty={uz ? 'Sotuvlar mavjud emas' : 'Нет продаж'}
+        empty={uz ? "Hali sotuv yo'q" : 'Нет продаж'}
         loading={loading}
         rows={(data?.top_products ?? []).slice(0, TOP_SHOWN).map((p) => ({ name: p.name, value: `${p.quantity} ${uz ? 'ta' : 'шт'}` }))}
       />

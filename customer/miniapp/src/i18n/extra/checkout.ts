@@ -3,13 +3,13 @@ import { defineTexts } from '../defineTexts';
 // C1-W5: the cart, the confirmation, the profile and notifications of the customer app, beside store/languageStore.ts
 export const checkoutTexts = defineTexts({
   uz: {
-    replaceTitle: "Boshqa oshxona",
-    replaceText: "Savatda boshqa oshxonaning taomlari bor. Savatni tozalab, shu taomni qo'shishni xohlaysizmi?",
+    replaceTitle: 'Boshqa restoran',
+    replaceText: "Savatda boshqa restoranning taomlari bor. Savatni tozalab, shu taomni qo'shishni xohlaysizmi?",
     replaceNo: "Yo'q, qaytish",
     replaceYes: "Ha, tozalash",
     notAccepting: "Hozir buyurtma qabul qilmayapti",
     mainBranch: "Asosiy filial",
-    mainNav: "Asosiy navigatsiya",
+    mainNav: 'Asosiy menyu',
     // What became of an order whose answer did not come
     attemptChecking: 'Buyurtmangiz yuborilganini tekshiryapmiz. Biroz kuting.',
     attemptWaiting: "Oldingi buyurtmangiz hali qabul qilinyapti. Yangisini yubormang, birozdan keyin tekshiring.",
@@ -31,7 +31,7 @@ export const checkoutTexts = defineTexts({
     paidTitle: "To'lov qabul qilindi",
     orderClosedTitle: 'Buyurtma bekor qilingan',
     // Paid while the store was closed: it has not said yes
-    paidUndecided: "Do'kon buyurtmani hali tasdiqlamadi. Bekor qilsa, pulingiz qaytariladi.",
+    paidUndecided: 'Restoran buyurtmani hali tasdiqlamadi. Bekor qilsa, pulingiz qaytariladi.',
     paidUndecidedCancel: "Kutmasangiz, buyurtmani o'zingiz bekor qilishingiz mumkin.",
     closedPaid: "To'lovingiz qaytariladi.",
     closedRefunded: "To'lovingiz qaytarildi.",

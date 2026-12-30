@@ -26,20 +26,20 @@ describe('DeliveryQuoteNote', () => {
 
     expect(screen.getByText(/Yetkazib berish: 12\s000\sso'm/)).toBeInTheDocument();
     expect(screen.getByText(/~40 daqiqa/)).toBeInTheDocument();
-    expect(screen.getByText(/Minimal buyurtma: 30\s000\sso'm/)).toBeInTheDocument();
+    expect(screen.getByText(/Eng kam buyurtma: 30\s000\sso'm/)).toBeInTheDocument();
   });
 
   it('says "Bepul" when the free-delivery rule applied', () => {
     note({ status: 'ready', quote: quote({ delivery_price: '0.00', free_delivery_applies: true, min_order_amount: '0.00' }) });
 
     expect(screen.getByText('Yetkazib berish: Bepul')).toBeInTheDocument();
-    expect(screen.queryByText(/Minimal buyurtma/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Eng kam buyurtma/)).not.toBeInTheDocument();
   });
 
   it('priced by the kilometre: the fee with the distance it was counted for, and no time', () => {
     const byKm = { zone: null, eta: null, pricing: 'distance', distance_km: 4.6 };
     const paid = note({ status: 'ready', quote: quote(byKm) });
-    expect(screen.getByRole('status')).toHaveTextContent(/^Yetkazish 12\s000\sso'm · taxminan 4,6\skmMinimal buyurtma: 30\s000\sso'm$/);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Yetkazish 12\s000\sso'm · taxminan 4,6\skmEng kam buyurtma: 30\s000\sso'm$/);
     paid.unmount();
 
     note({ status: 'ready', quote: quote({ ...byKm, delivery_price: '0.00', free_delivery_applies: true, min_order_amount: '0.00' }) });

@@ -92,7 +92,7 @@ describe('combo on the product sheet', () => {
     unmount();
 
     const drinksGone = availabilityView([{ branch_id: 1, stopped: { products: [4, 5], variants: [], modifiers: [] }, sold_out: { variants: [] } }], 1);
-    expect(comboProblem(combo, defaultComboSelection(combo, drinksGone), drinksGone)).toBe('"Ichimlik" hozir mavjud emas');
+    expect(comboProblem(combo, defaultComboSelection(combo, drinksGone), drinksGone)).toBe('"Ichimlik" hozir yo\'q');
   });
 
   it('keeps a slot of several within its maximum', () => {
@@ -108,7 +108,7 @@ describe('combo on the product sheet', () => {
     const onAdd = vi.fn<(choice: ProductChoice) => void>();
     render(<ProductSheet isOpen product={lavashKombo()} onAdd={onAdd} onClose={vi.fn()} />);
 
-    expect(screen.getByText("Odatiy tanlov belgilangan: xohlasangiz o'zgartiring")).toBeInTheDocument();
+    expect(screen.getByText("Odatdagi tanlov belgilangan: xohlasangiz o'zgartiring")).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Tasdiqlash/ }));
     expect(onAdd.mock.calls[0]![0].combo!.map((part) => part.label)).toEqual(['Asosiy — Lavash (Katta)', 'Ichimlik — 0,4 l Pepsi']);
   });
@@ -117,11 +117,11 @@ describe('combo on the product sheet', () => {
     render(<ProductSheet isOpen product={lavashKombo()} onAdd={vi.fn()} onClose={vi.fn()} />);
 
     const main = screen.getByRole('radiogroup', { name: 'Asosiy' });
-    expect(within(main).getByRole('radio', { name: /^Lavash/ })).toHaveTextContent('Narxda');
+    expect(within(main).getByRole('radio', { name: /^Lavash/ })).toHaveTextContent('Narxga kiradi');
     expect(within(main).getByRole('radio', { name: /Tovuq lavash/ })).toHaveTextContent("+5 000 so'm");
     // The sauces cost nothing: no "in the price" on every row
     const sauces = screen.getByRole('group', { name: 'Sous' });
-    expect(within(sauces).getByRole('checkbox', { name: /Achchiq sous/ })).not.toHaveTextContent('Narxda');
+    expect(within(sauces).getByRole('checkbox', { name: /Achchiq sous/ })).not.toHaveTextContent('Narxga kiradi');
   });
 
   it('keeps the confirm button pinned in the sheet while Telegram has no main button', () => {

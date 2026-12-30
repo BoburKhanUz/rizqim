@@ -598,7 +598,7 @@ export class FakeApi {
       const products = this.products.map((product) => ({ ...product, store: this.store }))
       return ok({ categories: [CATEGORY], products, promos: [], highlight_product: null })
     }
-    if (query.store_id !== this.store.uuid && query.store_id !== String(this.store.id)) return fail(404, 'Do\'kon topilmadi.')
+    if (query.store_id !== this.store.uuid && query.store_id !== String(this.store.id)) return fail(404, 'Restoran topilmadi.')
     return ok({
       store: { ...this.store, branches: this.branches(), ratings: [], ...this.feeFrom(), accepting_orders: this.acceptingOrders, seller: this.seller },
       categories: [CATEGORY],
@@ -696,11 +696,11 @@ export class FakeApi {
 
   // GET /delivery/quote?store=&lat=&lng=&subtotal= (docs/ZONES.md)
   private deliveryQuote(query: Record<string, string>): ApiReply {
-    if (query.store !== this.store.uuid && query.store !== String(this.store.id)) return fail(404, "Do'kon topilmadi.")
+    if (query.store !== this.store.uuid && query.store !== String(this.store.id)) return fail(404, "Restoran topilmadi.")
     const lat = Number(query.lat)
     const lng = Number(query.lng)
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return fail(422, 'The given data was invalid.', { lat: ['The lat field is required.'] })
-    if (!this.zonesConfigured) return reply(422, { success: false, message: "Bu do'kon uchun yetkazib berish hududlari hali sozlanmagan.", data: { reason: 'zones_not_configured' } })
+    if (!this.zonesConfigured) return reply(422, { success: false, message: "Bu restoran uchun yetkazib berish hududlari hali sozlanmagan.", data: { reason: 'zones_not_configured' } })
     if (!this.zoneCovers(lat, lng)) return reply(422, { success: false, message: 'Manzil yetkazib berish hududidan tashqarida.', data: { reason: 'outside_zone' } })
 
     const subtotal = query.subtotal === undefined ? null : Number(query.subtotal)
@@ -763,7 +763,7 @@ export class FakeApi {
       const name = `${product.name}${variant.name ? ` (${variant.name})` : ''}`
 
       if (this.stoppedVariantIds.includes(variant.id)) {
-        return fail(422, 'The given data was invalid.', { items: [`Uzr, '${name}' hozir ushbu filialda mavjud emas (tugadi). Iltimos, savatni yangilang.`] })
+        return fail(422, 'The given data was invalid.', { items: [`Uzr, '${name}' bu filialda hozir sotilmaydi (tugadi). Savatdan olib tashlang.`] })
       }
 
       // Pieces are whole; a weighed item moves in its step and is at least its minimum
@@ -784,9 +784,9 @@ export class FakeApi {
       for (const choice of chosen) {
         const group = groups.find((g) => g.modifiers.some((m) => m.uuid === choice.id))
         const modifier = group?.modifiers.find((m) => m.uuid === choice.id)
-        if (!group || !modifier) return fail(422, 'The given data was invalid.', { [`items.${index}.modifiers`]: [`Tanlangan qo'shimcha '${name}' taomiga tegishli emas yoki hozir sotilmaydi. Iltimos, savatni yangilang.`] })
+        if (!group || !modifier) return fail(422, 'The given data was invalid.', { [`items.${index}.modifiers`]: [`Tanlangan qo'shimcha '${name}' taomiga tegishli emas yoki hozir sotilmaydi. Savatdan olib tashlang.`] })
         if (this.stoppedModifierIds.includes(modifier.id)) {
-          return fail(422, 'The given data was invalid.', { [`items.${index}.modifiers`]: [`Uzr, '${modifier.name}' hozir ushbu filialda mavjud emas. Iltimos, boshqasini tanlang.`] })
+          return fail(422, 'The given data was invalid.', { [`items.${index}.modifiers`]: [`Uzr, '${modifier.name}' bu filialda hozir sotilmaydi. Boshqasini tanlang.`] })
         }
         modifiersTotal += Number(modifier.price_delta) * choice.quantity
         snapshot?.push({ id: modifier.id, uuid: modifier.uuid, group_id: group.id, group_name: group.name, name: modifier.name, price_delta: modifier.price_delta, quantity: choice.quantity, total: (Number(modifier.price_delta) * choice.quantity).toFixed(2) })
@@ -856,7 +856,7 @@ export class FakeApi {
     const subtotal = items.reduce((sum, item) => sum + Number(item.total_price), 0)
     const belowMinimum = isDelivery && this.zonesConfigured && subtotal < this.zoneMinOrder
     if (belowMinimum && !preview) {
-      return reply(422, { success: false, message: 'Bu hududda eng kam buyurtma summasi.', data: { reason: 'below_minimum_order', min_order_amount: this.zoneMinOrder.toFixed(2), subtotal: subtotal.toFixed(2) } })
+      return reply(422, { success: false, message: `Bu hududda eng kam buyurtma summasi: ${this.zoneMinOrder.toLocaleString('en-US').replaceAll(',', ' ')} so'm.`, data: { reason: 'below_minimum_order', min_order_amount: this.zoneMinOrder.toFixed(2), subtotal: subtotal.toFixed(2) } })
     }
     const byDistance = typeof body.latitude === 'number' && typeof body.longitude === 'number' ? this.byDistance(body.latitude, body.longitude) : null
     const deliveryPrice = isDelivery ? (byDistance?.fee ?? this.store.delivery_fee) : 0

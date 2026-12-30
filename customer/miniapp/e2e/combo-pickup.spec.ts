@@ -108,7 +108,7 @@ test('the default combo goes into the cart in two taps and the order carries the
   await expect(sheet.getByRole('radio', { name: /^Pepsi/ })).toHaveAttribute('aria-checked', 'true')
   // What a choice adds is said in words; the included one says it is in the price
   await expect(sheet.getByRole('radio', { name: /^Tovuq lavash/ })).toContainText("+5 000 so'm")
-  await expect(sheet.getByRole('radio', { name: /^Lavash/ })).toContainText('Narxda')
+  await expect(sheet.getByRole('radio', { name: /^Lavash/ })).toContainText('Narxga kiradi')
   await shot(page, 'combo-sheet-top')
 
   await sheet.getByRole('button', { name: /^Tasdiqlash · 45.000\sso'm/ }).click() // tap 2

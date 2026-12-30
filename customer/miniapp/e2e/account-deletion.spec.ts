@@ -76,7 +76,7 @@ test('held back: the reason is said', async ({ page, api }) => {
 test('held back by a courier’s debt: the day the account goes anyway is said', async ({ page, api }) => {
   installDeletion(api, '0.00').state = { state: 'held', held_reason: 'courier_debt', execute_after: '2027-01-29T10:00:00Z' }
   await page.goto('/')
-  await expect(page.getByText("kuryer bo'lib ishlagan do'koningizga pul berishingiz kerak", { exact: false })).toContainText('29')
+  await expect(page.getByText("kuryer bo'lib ishlagan restoraningizga pul berishingiz kerak", { exact: false })).toContainText('29')
   await look(page, 'tg-deletion-courier-debt')
 })
 

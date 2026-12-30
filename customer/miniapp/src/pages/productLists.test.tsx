@@ -110,7 +110,7 @@ describe.each([
     expect(showAlert).not.toHaveBeenCalled();
 
     fireEvent.click(addButton());
-    expect(showAlert).toHaveBeenCalledWith('Kechirasiz, omborda faqat 2 dona qolgan.');
+    expect(showAlert).toHaveBeenCalledWith('Kechirasiz, faqat 2 dona qolgan.');
     expect(cartQuantity()).toBe(2);
   });
 
@@ -196,7 +196,7 @@ describe('Home: wave M2 search', () => {
     );
     await flush();
 
-    fireEvent.change(screen.getByPlaceholderText('Taom yoki oshxona qidirish'), { target: { value: 'ichimlik' } });
+    fireEvent.change(screen.getByPlaceholderText('Taom yoki restoran qidirish'), { target: { value: 'ichimlik' } });
     await flush();
 
     expect(screen.getByText('Cola')).toBeInTheDocument();

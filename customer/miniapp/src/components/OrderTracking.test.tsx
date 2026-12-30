@@ -103,7 +103,7 @@ describe('what the customer reads in each state', () => {
 
   it('tells a screen reader what the map shows, once, and not again at every point', async () => {
     await show(reply(dataOf('delivering')));
-    expect(words()).toMatch(/Xaritada kuryer, do'kon va manzilingiz ko'rsatilgan\. Kuryer sizdan to'g'ri chiziq bo'yicha 700 metr uzoqda\./);
+    expect(words()).toMatch(/Xaritada kuryer, restoran va manzilingiz ko'rsatilgan\. Kuryer sizdan to'g'ri chiziq bo'yicha 700 metr uzoqda\./);
     expect(screen.getByRole('status')).not.toHaveTextContent(/daqiqa|metr|soniya/);
   });
 
