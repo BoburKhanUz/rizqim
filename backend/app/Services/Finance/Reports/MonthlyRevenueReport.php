@@ -63,7 +63,7 @@ class MonthlyRevenueReport
     }
 
     /**
-     * @return array{period: string, timezone: string, totals: array{orders: int, gmv: Money, commission: Money, commission_refunded: Money, subscription: Money, total: Money, referral_count: int, referral_bonuses: Money, delivery?: Money, net: Money}, channels: list<array{channel: string, label: string, orders: int, gmv: Money, commission: Money, commission_refunded: Money}>, subscriptions: array{invoices: int, invoiced: Money, paid: Money, outstanding: Money}, delivery?: array{deliveries: int, failed_trips: int, fees: Money, courier_pay: Money, platform_part: Money, refunded: Money, net: Money}, stores: list<array{store_id: int, store_name: string, orders: int, gmv: Money, commission: Money, commission_by_channel: array<string, Money>, subscription: Money, total: Money}>}
+     * @return array{period: string, timezone: string, totals: array{orders: int, gmv: Money, commission: Money, commission_refunded: Money, subscription: Money, total: Money, referral_count: int, referral_bonuses: Money, delivery?: Money, net: Money}, channels: list<array{channel: string, label: string, orders: int, gmv: Money, commission: Money, commission_refunded: Money}>, subscriptions: array{invoices: int, invoiced: Money, paid: Money, outstanding: Money}, delivery?: array{deliveries: int, failed_trips: int, fees: Money, courier_pay: Money, platform_part: Money, refunded: Money, commission_kept: Money, net: Money}, stores: list<array{store_id: int, store_name: string, orders: int, gmv: Money, commission: Money, commission_by_channel: array<string, Money>, subscription: Money, total: Money}>}
      */
     public function build(string $period): array
     {
@@ -206,16 +206,16 @@ class MonthlyRevenueReport
     /**
      * RIZQIM's side of its couriers' deliveries booked in [$start, $end) (App\Domain\Fleet\FleetEarnings,
      * LedgerService::reverseDelivery). `platform_part` is negative for a failed trip: the courier is paid, the customer paid
-     * nothing. `refunded`: what RIZQIM bore of refunds, less the commission it keeps of an order refunded whole, which the
-     * commission above does not count. Null: RIZQIM's couriers are off and carried nothing.
+     * nothing. `refunded`: what RIZQIM bore of refunds, as the ledger says it. `commission_kept`: the commission it keeps of an
+     * order refunded whole, its courier being at fault: the commission above does not count a refunded order. Null: RIZQIM's couriers are off and carried nothing.
      *
-     * @return array{deliveries: int, failed_trips: int, fees: Money, courier_pay: Money, platform_part: Money, refunded: Money, net: Money}|null
+     * @return array{deliveries: int, failed_trips: int, fees: Money, courier_pay: Money, platform_part: Money, refunded: Money, commission_kept: Money, net: Money}|null
      */
     private static function delivery(string $start, string $end): ?array
     {
-        $row = DB::query()->selectSub(DB::table('order_ledger_reversals')->where('created_at', '>=', $start)->where('created_at', '<', $end)->whereNotNull('components->platform')
-            ->selectRaw("SUM((components->>'platform')::numeric - COALESCE((components->>'commission_kept')::numeric, 0))"), 'refunded')
-            ->addSelect(['e.deliveries', 'e.failed_trips', 'e.fees', 'e.pay', 'e.platform'])
+        $row = DB::query()->select(['e.deliveries', 'e.failed_trips', 'e.fees', 'e.pay', 'e.platform', 'r.refunded', 'r.kept'])
+            ->crossJoinSub(DB::table('order_ledger_reversals')->where('created_at', '>=', $start)->where('created_at', '<', $end)->whereNotNull('components->platform')
+                ->selectRaw("SUM((components->>'platform')::numeric) AS refunded, SUM((components->>'commission_kept')::numeric) AS kept"), 'r')
             ->fromSub(DB::table('fleet_entries')->join('deliveries', 'deliveries.id', '=', 'fleet_entries.delivery_id')
                 ->where('fleet_entries.created_at', '>=', $start)->where('fleet_entries.created_at', '<', $end)
                 ->selectRaw("COUNT(*) FILTER (WHERE type = 'delivery') AS deliveries, COUNT(*) FILTER (WHERE type = 'failed_trip') AS failed_trips, "
@@ -233,7 +233,8 @@ class MonthlyRevenueReport
             'courier_pay' => $money('pay'),
             'platform_part' => $money('platform'),
             'refunded' => $money('refunded'),
-            'net' => $money('platform')->minus($money('refunded')),
+            'commission_kept' => $money('kept'),
+            'net' => $money('platform')->minus($money('refunded'))->plus($money('kept')),
         ];
     }
 

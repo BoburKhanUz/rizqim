@@ -5262,7 +5262,8 @@ ta — sof son: to'liq qaytarishda qaytarib olingan bonus (−5 000 yozuv) shu o
 `unknown` — kanal yozilmagan eski buyurtmalar), `subscriptions {invoices, invoiced, paid, outstanding}`, `stores[]` (eng
 kattasi birinchi, `commission_by_channel`). Komissiya: shu oyda yetkazilgan (birinchi `delivered` yozuvi) va hali yetkazilgan
 holatdagi buyurtmalarning `commission_amount` i, **qisman qaytarishlar ayirilgan** (`order_ledger_reversals`); to'liq
-qaytarilgan buyurtma kirmaydi. Obuna: oyning bekor qilinmagan hisob-fakturalari. `.../export` — xuddi shu `.xlsx`
+qaytarilgan buyurtma kirmaydi. Obuna: oyning bekor qilinmagan hisob-fakturalari. RIZQIM kuryerlari yoqilgan yoki
+yozuvi bor bo'lsa `delivery {deliveries, failed_trips, fees, courier_pay, platform_part, refunded, commission_kept, net}` va `totals.delivery` (BILLING.md). `.../export` — xuddi shu `.xlsx`
 ("Umumiy", "Ovqatxonalar"; summalar son, matnlar — ovqatxona nomi ham — doim matn katakchasi: `=` bilan boshlangan nom
 formula bo'lib qolmaydi).
 
@@ -7022,7 +7023,7 @@ discount` (yetkazish, xizmat, qadoq qatorlari bilan), `discounts = discount`, `r
 (`pos_refunds`) pul qaytarilgan smenaning biznes kunida: sotuv kunida qaytarilgani o'z buyurtmasi bilan, keyingi kundagisi o'sha kunda
 (`orders` va `gross` 0 bo'lgan qator), sotuv kuni o'zgarmaydi; qaytarishsiz `refunded` buyurtmada to'liq summa; `commission` — egasining kanal foizi × `total_price`, bo'lmasa
 buyurtmaning `commission_amount` (docs/BILLING.md); RIZQIM'ning o'z kanallarida (`telegram`, `mobile`) egasi foiz qo'ygan bo'lsa ham haqiqatda
-olingan `commission_amount`; foiz × (`total_price` − `delivery_price`) faqat snapshot'i yo'q buyurtmaga (`commission_rate` NULL va summa 0); `net = gross − discounts − refunds − commission`. Bir nechta brendli buyurtma
+olingan `commission_amount`; foiz × (`total_price` − `delivery_price`) faqat snapshot'i yo'q buyurtmaga (`commission_rate` NULL va summa 0); `net = gross − discounts − refunds − commission`. RIZQIM kuryeri yetkazgan buyurtmada yetkazish haqi `gross` ga, RIZQIM ko'targan qaytarish `refunds` ga kirmaydi (BILLING.md). Bir nechta brendli buyurtma
 brendlarning qator summasi ulushida bo'linadi (oxirgi brend yaxlitlash qoldig'ini oladi, brend qatorlari buyurtmaga aynan teng);
 `orders` buyurtmani har brendda bir marta, kanal va jami qatorlarida bir marta sanaydi.
 

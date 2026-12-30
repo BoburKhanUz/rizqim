@@ -956,8 +956,9 @@ class LedgerService
             }
 
             $reversedSomething = collect($delta)->contains(fn (Money $amount) => $amount->isPositive()) || $deltaInvoices !== [] || ($fleet !== null && $fleet['platform']->isPositive());
-            if ($reversedSomething) {
-                $kept = array_reduce(['commission_wallet', 'commission_debt'], fn (Money $sum, string $key) => $sum->plus($booked[$key])->minus($already[$key])->minus($delta[$key]), Money::zero());
+            $kept = $fleet === null || $share !== null || $reversals->contains(fn ($reversal) => isset($reversal->components['commission_kept'])) ? Money::zero()
+                : array_reduce(['commission_wallet', 'commission_debt'], fn (Money $sum, string $key) => $sum->plus($booked[$key])->minus($already[$key])->minus($delta[$key]), Money::zero());
+            if ($reversedSomething || $kept->isPositive()) {
                 \App\Models\OrderLedgerReversal::create([
                     'order_id' => $order->id,
                     'store_id' => $store->id,
@@ -972,7 +973,7 @@ class LedgerService
                         'invoices_reopened' => $reopened,
                     ] + ($fleet !== null ? ['platform' => $fleet['platform']->toString(), 'delivery_service' => $fleet['credit']->toString()]
                         // A refunded order's commission counts nowhere any more (MonthlyRevenueReport): what of it RIZQIM keeps
-                        + ($share === null && $kept->isPositive() ? ['commission_kept' => $kept->toString()] : []) : [])
+                        + ($kept->isPositive() ? ['commission_kept' => $kept->toString()] : []) : [])
                         + ($hasOwnRow ? ['catch_up_for_request' => $share['request']] : []),
                     'performed_by' => $performedBy,
                 ]);

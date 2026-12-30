@@ -183,10 +183,11 @@ bo'lgan buyurtma boshlanganidek tugaydi (`orders.delivery_by` — buyurtma beril
 - **Ledger**: yetkazilganda `delivery_service` ("RIZQIM yetkazish xizmati") yozuvi, buyurtmaga bir marta (qisman unikal
   indeks). RIZQIM yig'gan pul: hisob-kitob to'liq kiradi, haq hamyondan darhol chiqadi. Do'kon o'z Click/Payme hisobiga olgan
   pul: haq do'kon qarziga yoziladi (kredit limiti komissiyadagidek). Netting do'kon qarzini faqat taom puli bilan yopadi.
-- **Kuryer haqi**: haqning buyurtmadagi ulushi (standart 85%), tiyingacha, yarmi yuqoriga (`deliveries.courier_pay`); qolgani
-  `platform_part` — ayirma, alohida yaxlitlanmaydi. Kuryerning puli `fleet_entries` da (faqat qo'shiladi, `op_id` bir marta)
+- **Kuryer haqi**: to'liq tarifning (`delivery_price`) buyurtmadagi ulushi (standart 85%), tiyingacha, yarmi yuqoriga
+  (`deliveries.courier_pay`). `platform_part` = mijoz haqqa to'lagani − kuryer haqi: ayirma, alohida yaxlitlanmaydi. Kuryerning puli `fleet_entries` da (faqat qo'shiladi, `op_id` bir marta)
   va **hech qachon qaytarib olinmaydi**.
-- Haq — mijoz **haqiqatda to'lagani**: `min(delivery_price, total_price)`. Chegirma haqni ham yesa, kuryer ulushi qolganidan.
+- Do'kondan olinadigan haq — mijoz **haqiqatda to'lagani**: `min(delivery_price, total_price)`. Chegirma haqni ham yesa, kuryer
+  baribir to'liq tarifdan oladi, farqni RIZQIM ko'taradi: `platform_part` manfiy bo'lishi mumkin (jami 7 000: 0 / 10 200 / −3 200).
 - **Kuryer aybi** (`order_refund_requests.fault = courier`): qaytgan pulni RIZQIM ko'taradi, do'kon hisobi tegilmaydi,
   komissiya joyida. Faqat RIZQIM kuryeri yetkazgan buyurtmada (422 `not_by_fleet_courier`), hisob-kitobi yozilgandan keyin
   (409 `settlement_pending`).
@@ -198,7 +199,8 @@ mijozda qolgan to'lov (to'lagani − qaytgani):
 |---|---|---|---|---|
 | RIZQIM kuryeri yetkazdi | 90 000 | 10 200 | 11 800 | — |
 | Do'kon o'zi yetkazdi | 102 000 | — | 10 000 | — |
-| Eshikda olinmadi (`delivery_failed_*`), bekor qilindi | 0 | 10 200 | −10 200 | 112 000 |
+| Kuryer olib ketgach bekor qilindi (eshikda olinmadi yoki boshqa sabab) | 0 | 10 200 | −10 200 | 112 000 |
+| RIZQIM kuryeri qaytarib keldi, keyin do'kon o'zi yetkazdi | 102 000 | 10 200 | −200 | — |
 | Do'kon yetkazdi, eshikda olinmadi | 0 | — | 0 | 112 000 |
 | Hammasi qaytarildi (taom yomon) | 0 | 10 200 | −10 200 | 112 000 |
 | Taomning yarmi qaytarildi | 45 000 | 10 200 | 6 800 | 50 000 |
@@ -211,12 +213,16 @@ mijozda qolgan to'lov (to'lagani − qaytgani):
 - Do'kon pulni **o'z hisobiga** olgan bo'lsa natija aynan shu; u 112 000 ni o'zida ushlab, 22 000 qarzdor bo'ladi
   (haq + komissiya). Qaytarganda mijozga pulni o'zi beradi, RIZQIM ko'targan qismi qarzidan yechiladi (manfiy
   `delivery_service` yozuvi).
-- Eshikda olinmagan buyurtma hech qachon ledger'ga tushmaydi, `delivery_service` yozuvi ham yo'q. Yo'lda boshqa sabab bilan
-  bekor qilingan (eshikkacha bormagan) buyurtma uchun kuryerga haq yozilmaydi.
+- Olib ketilgandan keyin (`picked_up_at` bor) bekor qilingan buyurtma ledger'ga tushmaydi, `delivery_service` yozuvi ham yo'q;
+  sababi nima bo'lsa ham kuryer yo'lni bosgan: haqi `failed_trip` bo'lib yoziladi, RIZQIM hisobidan. Olib ketilmagan bo'lsa haq yo'q.
+- Olib ketilgan buyurtmani do'kon o'ziga ololmaydi (409 `fleet_courier`), ovqat do'konga qaytgunicha. Qaytgach do'kon o'zi
+  yetkazsa, haq do'konniki, birinchi kuryerga `failed_trip`. Do'konda kuryer ilovasi yoqilgan-yoqilmagani farq qilmaydi.
 - To'lov tizimining (Click, Payme) o'z ushlanmasi bu hisoblarda yo'q: hech bir ledger uni bilmaydi.
 - Qaytarishlarda RIZQIM ko'targani — `order_ledger_reversals.components.platform`; to'liq qaytarishda joyida qolgan
   komissiya — `commission_kept`. Oylik hisobotdagi `delivery` bloki (haqlar, kuryerlar haqi, `platform_part`, `refunded`,
-  `net`) shulardan yig'iladi va `totals.net` ga kiradi.
+  `commission_kept`, `net` = `platform_part` − `refunded` + `commission_kept`) shulardan yig'iladi va `totals.net` ga kiradi.
+- Do'konning kanal hisoboti (`/owner/reports/channel-revenue`): RIZQIM yetkazgan buyurtmada haq `gross` ga kirmaydi, RIZQIM
+  ko'targan qaytarish `refunds` ga kirmaydi: `net` 90 000, kuryer aybi bilan qaytganda ham.
 - Akt: `wallet_delivery_service`, `debt_delivery_service`, `debt_delivery_service_returned` qatorlari va xulosadagi
   `delivery_service` faqat yozuvi bor do'konda chiqadi. "Yetkazib berish haqi" (ma'lumot bloki) RIZQIM yetkazganlarini ham sanaydi.
 - Sinov: `tests/Feature/Fleet/FleetMoneyPropertyTest.php` — kim yetkazgani × pul kimda × narx × qaytarish, tiyinigacha.

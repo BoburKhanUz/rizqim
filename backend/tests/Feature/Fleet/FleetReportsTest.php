@@ -108,8 +108,8 @@ class FleetReportsTest extends TestCase
 
         $report = $this->month();
         $plain = array_map(fn ($value) => $value instanceof Money ? $value->toString() : $value, $report['delivery']);
-        // Refunds: the fee 12 000; food and fee 112 000 less the 10 000 of commission it keeps; the fee 12 000; 50 000
-        $this->assertSame(['deliveries' => 5, 'failed_trips' => 1, 'fees' => '60000.00', 'courier_pay' => '61200.00', 'platform_part' => '-1200.00', 'refunded' => '176000.00', 'net' => '-177200.00'], $plain);
+        // Refunds: the fee 12 000; food and fee 112 000, the commission of 10 000 kept; the fee 12 000; 50 000
+        $this->assertSame(['deliveries' => 5, 'failed_trips' => 1, 'fees' => '60000.00', 'courier_pay' => '61200.00', 'platform_part' => '-1200.00', 'refunded' => '186000.00', 'commission_kept' => '10000.00', 'net' => '-177200.00'], $plain);
         $this->assertSame($report['delivery']['net']->toString(), $report['totals']['delivery']->toString());
         // The month is what each order left RIZQIM, the own delivery's commission with them
         $sum = Money::sum(...array_map(fn (Order $order) => $order->is($failed) ? Money::of('-10200') : $this->platformOf($order), $orders))->plus('10000');
@@ -124,7 +124,7 @@ class FleetReportsTest extends TestCase
         $this->brought($this->store);
         $token = $this->confirmedSession($this->makeMember(PlatformRole::FINANCE));
         $data = $this->financeJson('GET', '/finance/reports/monthly?period=2027-01', $token)->assertOk()->json('data');
-        $this->assertSame(['deliveries' => 1, 'failed_trips' => 0, 'fees' => '12000.00', 'courier_pay' => '10200.00', 'platform_part' => '1800.00', 'refunded' => '0.00', 'net' => '1800.00'], $data['delivery']);
+        $this->assertSame(['deliveries' => 1, 'failed_trips' => 0, 'fees' => '12000.00', 'courier_pay' => '10200.00', 'platform_part' => '1800.00', 'refunded' => '0.00', 'commission_kept' => '0.00', 'net' => '1800.00'], $data['delivery']);
         $this->assertSame(['1800.00', '11800.00'], [$data['totals']['delivery'], $data['totals']['net']]);
         $file = $this->financeJson('GET', '/finance/reports/monthly/export?period=2027-01', $token)->assertOk()->baseResponse->getFile()->getPathname();
         $reader = new \OpenSpout\Reader\XLSX\Reader();
