@@ -12,6 +12,7 @@ use App\Domain\Fleet\FleetCouriers;
 use App\Domain\Fleet\Models\FleetAssignment;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\UserRole;
 use App\Services\Auth\TokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -197,6 +198,25 @@ class FleetAssignmentsTest extends TestCase
         // Cancelled by the store: theirs no more
         $this->setStatus($taken->order, $this->owner, 'canceled')->assertOk();
         $this->assertSame(['canceled'], $this->mirrored($taken));
+    }
+
+    /** "Give it to a courier" without a name: the store's own, with the app or without it, and RIZQIM's offer is withdrawn. */
+    #[DataProvider('stores')]
+    public function test_the_store_that_lets_the_server_choose_gets_its_own_courier(bool $elsewhere): void
+    {
+        $own = $elsewhere ? $this->makeStaff(UserRole::COURIER, $this->elsewhere, $this->other) : $this->courier;
+        $this->work()->assertOk();
+        $order = $this->rizqimOrder(OrderStatus::READY, $elsewhere);
+        $this->offer($order);
+        $owner = $elsewhere ? $this->otherOwner : $this->owner;
+        if (!$elsewhere) {
+            // Off shift: nobody of the store, and the offer stays
+            $this->setStatus($order, $owner, 'courier_assigned')->assertStatus(409);
+            $this->assertSame('offered', $this->deliveryOf($order)->state->value);
+            $this->startShift($this->phone($own))->assertOk();
+        }
+        $this->setStatus($order, $owner, 'courier_assigned')->assertOk();
+        $this->assertSame([(int) $own->id, 'own', ['released']], [(int) $order->refresh()->courier_id, $this->deliveryOf($order)->courier_kind->value, $this->mirrored($this->deliveryOf($order))]);
     }
 
     /** The store says that the food is back and sends it again with its own courier: the rest of the order is the store's. */

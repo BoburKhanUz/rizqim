@@ -72,7 +72,7 @@ class DeliveryPresenter
     {
         $delivery->loadMissing(self::RELATIONS);
         $order = $delivery->order;
-        $settings = $this->settings[$delivery->store_id . $delivery->courier_kind?->value] ??= CourierSettings::forDelivery($delivery);
+        $settings = $this->settings[$delivery->store_id . $delivery->courier_kind->value] ??= CourierSettings::forDelivery($delivery);
         $branch = $order->branch;
         $address = is_array($order->shipping_address) ? $order->shipping_address : [];
         $offered = $delivery->state === DeliveryState::OFFERED;

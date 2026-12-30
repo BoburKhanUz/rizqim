@@ -189,7 +189,7 @@ class FleetAssignments
     {
         $courierId = (int) $courier->id;
 
-        return $this->locked($this->ownOrder($delivery), function (Order $order) use ($courier, $courierId) {
+        return $this->locked($this->ownOrder($delivery), function (Order $order) use ($courierId) {
             $delivery = $this->adoption->adopt($order);
             if ($delivery === null || $delivery->courier_kind !== CourierKind::FLEET || $delivery->courier_id !== $courierId || $delivery->state === DeliveryState::CANCELED) {
                 throw CourierRefusal::notAssigned();

@@ -121,7 +121,7 @@ class Order extends Model
         'table_label', 'assembled_at', 'assembled_by', 'packaging_amount', 'packaging_lines', 'pickup_at',
         'kitchen_fire_at', 'kitchen_fired_at', 'promo_note', 'banquet_amount', 'banquet_lines', 'seller_snapshot',
         'fiscal_route', 'payment_due_at', 'store_decides_from', 'store_asked_at', 'ready_alert_at',
-        'delivery_fee_breakdown',
+        'delivery_fee_breakdown', 'delivery_by',
         'self_by', 'self_cash', 'self_cash_shift_id',
     ];
     

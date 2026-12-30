@@ -34,6 +34,7 @@ use App\Domain\Fleet\FleetCouriers;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\Permission;
+use App\Features\Features;
 use App\Models\TelegramAction;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;

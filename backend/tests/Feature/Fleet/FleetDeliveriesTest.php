@@ -148,7 +148,15 @@ class FleetDeliveriesTest extends TestCase
         $this->assertSame([null, 'released'], [$delivery->order->refresh()->courier_id, $delivery->refresh()->state->value]);
         $this->fleet($this->rizqimPhone, 'POST', 'shift/end')->assertOk()->assertJsonPath('data.shift.end_reason', 'manual');
         // A pickup said offline, after it went back
-        $this->assertSame(['rejected', 'not_assigned'], array_values(array_intersect_key($this->did($this->rizqimPhone, 'picked_up', $delivery, [], true), ['status' => 1, 'reason' => 1])));
+        $late = $this->did($this->rizqimPhone, 'picked_up', $delivery, [], true);
+        $this->assertSame(['rejected', 'not_assigned', null], [$late['status'], $late['reason'], $late['delivery']]);
+        // Nor with another courier's name on it by now
+        $colleague = $this->taken($delivery->order->refresh(), $this->phone($this->fleetCourier()));
+        $this->assertSame($delivery->uuid, $colleague->uuid);
+        foreach (['picked_up', 'delivered'] as $type) {
+            $this->assertNull($this->did($this->rizqimPhone, $type, $delivery)['delivery']);
+        }
+        $this->assertSame('accepted', $colleague->refresh()->state->value);
         $this->assertSame(0, CourierSyncIssue::query()->count());
     }
 
