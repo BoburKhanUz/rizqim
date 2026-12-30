@@ -87,7 +87,7 @@ class BillingV2InvoiceTest extends TestCase
         $this->assertSame('308000.00', $december->amount); // 249 000 + 59 000
     }
 
-    public function test_waiter_phones_and_personal_apps_are_not_billed(): void
+    public function test_personal_apps_are_not_billed(): void
     {
         $this->withoutTrials();
         $store = $this->v2Store();

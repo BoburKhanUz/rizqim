@@ -17,8 +17,8 @@ Bu bo'lim amaldagi qoidalar. Quyidagi 1–8-bo'limlar eski (P1-23) tariflar uchu
 | `asosiy` | 249 000 | 2 490 000 | 1 | 1 | bron, bo'nak, nasiya, KDS, xizmat haqi |
 | `pro` | 449 000 | 4 490 000 | 2 | 1 | + filiallar hisoboti, Yandex/Uzum buyurtmalari, banket |
 
-- Qo'shimcha kassa 59 000, qo'shimcha oshxona ekrani (KDS) 29 000 so'm/oy; ofitsiant telefonlari (shaxsiy ilovalar)
-  cheklanmagan va bepul. Sinov 14 kun (faqat do'konning birinchi obunasi).
+- Qo'shimcha kassa 59 000, qo'shimcha oshxona ekrani (KDS) 29 000 so'm/oy; ofitsiant telefonlari
+  cheklanmagan va bepul (4-bo'lim, "Ofitsiant telefoni"). Sinov 14 kun (faqat do'konning birinchi obunasi).
 - "2 terminal" Asosiyda 1 kassa + 1 KDS, "3 terminal" Pro'da 2 kassa + 1 KDS deb olindi (egasi boshqacha desa, admin
   katalogda `included_pos` / `included_kds` ni o'zgartiradi).
 - Katalog boshlang'ich qiymatlari `config/billing.php` (`catalog`) da; migratsiya `2026_11_04_100100` ularni `tariff_plans`
@@ -120,6 +120,31 @@ price_lock = migratsiyadan keyingi birinchi oy eski narxdan qimmat bo'lmasin (fa
 - Egasi qarori, 22.11.2026: olib ketish (`pickup`) komissiyasi 5% dan 10% ga, RIZQIM kuryeri (`rizqim_courier`) komissiyasi 15% dan 10% ga o'zgartirildi; o'z yetkazishi 10%, zal 0%, agregator 0% o'zgarmadi. Standart `config/billing.php` da; ochiq buyurtmalar snapshot'ini saqlaydi, do'kon stavkasi (`commission_overrides`) o'zgarmaydi, migratsiya kerak emas.
 - Egasi qarori, 30.12.2026: bozor bilan solishtirilgach (yiriklar 20–30%, [tahlil](research/reports/Agregatorlar%20komissiyasi.md)) 10% o'zgarmay qoldi.
 - Egasi qarori, 22.11.2026 (yetkazish haqi, hozircha kod yo'q): RIZQIM kuryeri yetkazganda mijoz alohida yetkazish haqini to'laydi; u RIZQIM'ga tushadi (keyin kuryerga beriladi) va **aralash usulda** narxlanadi: asosiy narx + har kilometr uchun qo'shimcha + gavjum vaqtlarda kichik ustama. Bu kuryer ilovasi bilan birga quriladi (ROADMAP, 7-bosqich). Do'konning o'z kuryeri yetkazsa, do'konning o'z yetkazish narxi hozirgidek qoladi.
+
+**Komissiya asosi** (egasi qarori, 30.12.2026): komissiya faqat **taomdan** olinadi, yetkazish haqidan **hech qachon** —
+do'kon kuryeri yetkazsa ham, RIZQIM kuryeri yetkazsa ham.
+
+```
+asos      = max(0, total_price − delivery_price)
+komissiya = asos × stavka        (tiyingacha, yarmi yuqoriga)
+```
+
+- Misol: taom 100 000 + yetkazish 12 000 → komissiya **10 000** (avval 11 200 edi: haq ham asosga kirardi).
+- Chegirma, promo-kod va qadoq avvalgidek: asos — chegirmadan **keyingi** summa, qadoq ichida. Promo-kod hamma taomni
+  yopsa, mijoz faqat yetkazish haqini to'laydi va komissiya 0. Bepul yetkazishda (haq 0) asos — butun summa.
+  Olib ketish, kassa va agregator buyurtmalarida yetkazish haqi yo'q: ularda hech narsa o'zgarmadi.
+- Bitta joyda: `CommissionPolicy::baseOf()` / `amountOf()`. Checkout shuni ishlatadi; yetkazilganda ledger qayta
+  hisoblamaydi, buyurtmadagi `commission_amount` ni oladi.
+- **Faqat yangi buyurtmalar.** Qarordan oldin berilgan buyurtma (keyin yetkazilsa ham, qaytarilsa ham) o'zining eski
+  `commission_amount` i bilan qoladi; orqaga qayta hisoblash (backfill) yo'q.
+- Mijoz to'lagan pul avvalgidek to'liq do'kon hisobiga o'tadi: do'kon ulushi + komissiya = to'langan summa, tiyinigacha.
+- **Qisman qaytarish** avvalgidek mutanosib: komissiya va hisob-kitobning `qaytarilgan / to'langan` ulushi qaytadi. So'rovda
+  faqat summa bor, u nima uchun ekani (taommi, yetkazishmi) yo'q: faqat 12 000 lik yetkazish haqi qaytarilsa ham
+  komissiyaning 12 000 / 112 000 qismi (1 071,43) qaytadi. To'liq qaytarishda komissiya to'liq qaytadi.
+- 1 000 000 so'mlik chegirma chegarasi va kredit limiti qoidasi o'zgarmadi (ular komissiyaning o'zini sanaydi); komissiya
+  kamaygani uchun chegaraga biroz kechroq yetiladi. Do'st taklifi bonusi ham o'sha qoida bilan (komissiya ≥ 5 000):
+  10% da **taomning o'zi** kamida 50 000 bo'lishi kerak (OPERATIONS.md 31-bo'lim).
+- Hisobotda komissiyani GMV ga bo'lib stavka chiqarilmaydi: GMV ichida yetkazish haqi bor.
 
 - Buyurtma yaratilganda (`CreateOrderAction`) kanal, foiz va summa buyurtmaga yoziladi (`commission_channel`,
   `commission_rate`, `commission_amount`); yetkazilganda ledger aynan shu summani oladi. Ochiq buyurtmalar o'z
@@ -223,7 +248,8 @@ har so'rovda qayta hisoblanadi; yozuv, qoldiq yoki to'lov yo'liga tegmaydi, hech
   yozuv hali yozilayotgan bo'lishi mumkin).
 - **Qatorlar**: har ledger yozuvi aniq bitta qatorga tushadi (`StatementLine::classify` — yagona joy). Summa —
   `balance_after − balance_before` (yozuvning `amount` i emas: platforma to'lagan do'st bonusi qoldiqni o'zgartirmaydi).
-  Komissiya buyurtmaning to'liq summasidan (`total_price`) olinadi — aktda shunday ko'rinadi.
+  Komissiya qatori — buyurtmada yozilgan komissiya: taomdan, yetkazish haqisiz (30.12.2026 gacha berilgan buyurtmalarda
+  haq ham asosda edi). Platforma yig'gan pul qatori esa to'liq summa (`total_price`), yetkazish haqi bilan.
 - **Aktda yo'q narsalar**: ledger'da yo'q pul uchun qator yo'q (naqd pulni ovqatxona o'zi olgan — u faqat "Ma'lumot
   uchun" blokida). "Ma'lumot uchun" bloki yetkazilgan buyurtmalarni yetkazilgan kuni bo'yicha sanaydi va qoldiqlarga
   qo'shilmaydi: buyurtma va uning ledger yozuvi turli davrga tushishi mumkin.
@@ -348,7 +374,7 @@ komissiya foizi = joriy tarifning commission_percent (agar belgilangan bo'lsa)
 
 P4-21: endi kanal bo'yicha (yuqoridagi "Komissiya kanal bo'yicha"); eski tarif va do'konning yagona foizi onlayn kanallarda
 avvalgidek amal qiladi. Kodda: `App\Services\Finance\Billing\CommissionPolicy` (`Store::commissionRate()` — o'z yetkazishi stavkasi). Buyurtma yaratilganda (`CreateOrderAction`) komissiya shu foizdan
-hisoblanib buyurtmaga yoziladi (`orders.commission_amount`), yetkazilganda `LedgerService` aynan shu summani oladi.
+(asosi — taom, yetkazish haqisiz: yuqoridagi "Komissiya asosi") hisoblanib buyurtmaga yoziladi (`orders.commission_amount`), yetkazilganda `LedgerService` aynan shu summani oladi.
 Ya'ni tarif yoki foiz o'zgarsa, faqat **yangi** buyurtmalarga ta'sir qiladi. Sinov davrida ham tarif komissiyasi
 amal qiladi (sinov faqat oylik to'lovni bekor qiladi). Tarifsiz do'kon uchun hech narsa o'zgarmagan.
 
@@ -404,6 +430,21 @@ Barcha hisob `App\Support\Money` bilan, tiyingacha aniq (float ishlatilmaydi).
 
 `devices` jadvalidagi do'konga ulangan `pos` (kassa) va `kds` (oshxona ekrani) turidagi qurilmalar. Xodimlarning
 shaxsiy ilovalari (kuryer, hamkor, mijoz ilovasi, brauzer) hisoblanmaydi.
+
+**Ofitsiant telefoni** ham "Kassa (POS)" kodi bilan ulanadi (`type = pos`, `app = waiter`), lekin kassa hisoblanmaydi va
+bepul: hisob-faktura, "tarifdan ortiq" soni, MRR, paneldagi va boshqaruv markazidagi kassalar soni, cheklangan do'kondagi
+qurilma chegarasi, do'kon salomatligi va oflayn ogohlantirish — hammasi bitta qoida bilan (`Device::scopeBillable`).
+
+- Ilova turini terminalning o'zi aytadi, shuning uchun u yolg'iz yetarli emas. Terminalda birinchi marta **kassa ishi**
+  qilinsa — smena ochilsa, to'lov yoki qaytarish olinsa, kassaga pul kirsa yoki chiqsa — server vaqtini `devices.till_since`
+  ga yozadi (`App\Services\Finance\TillWork`) va terminal **shu paytdan** kassa hisoblanadi (o'chirilguncha). Ish hech qachon
+  rad etilmaydi. Haqiqiy ofitsiant ilovasida bu ishlar yo'q.
+- Ilovasi yozilmagan eski terminal (`app = null`) kassa hisoblanadi, toki `GET /pos/bootstrap` da ofitsiant ilovasi ekanini
+  aytguncha (smena ochilgani aytsa ham kassa bo'lib qoladi).
+- Ilova almashsa, qurilma qayta ulanadi: yangi ulanish yangi ilova bo'yicha hisoblanadi. Eski **kassa** ulanishi o'chirilguncha
+  hisoblanadi — uni panelda o'chiring.
+- Cheklangan (`locked`) do'konda kassalar soni to'lgan bo'lsa, POS kodi berilmaydi: kod kassa uchunmi yoki ofitsiant
+  uchunmi, server hali bilmaydi. Shuning uchun bunday do'kon to'lagunicha yangi ofitsiant telefonini ham ulay olmaydi.
 
 Terminal ulangan paytdan (`created_at`) o'chirilgan paytgacha (`revoked_at`) faol. Hisobga **davr ichida bir vaqtning
 o'zida faol bo'lgan terminallarning eng ko'p soni** olinadi (`App\Services\Finance\TerminalCounter`):

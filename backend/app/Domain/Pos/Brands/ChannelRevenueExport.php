@@ -12,11 +12,13 @@ use OpenSpout\Writer\XLSX\Writer;
 /**
  * P6-55: the channel net revenue report as an Excel workbook (openspout, as VoucherExport): "Kanal va brend" — one row
  * per channel × brand, "Kanallar" and "Brendlar" — the subtotals, each with the totals row. Amounts are numbers, texts
- * string cells (a brand name is typed by the owner: never a formula).
+ * string cells (a brand name is typed by the owner: never a formula). "Kanallar" ends with how the commission is counted.
  */
 final class ChannelRevenueExport
 {
     public const HEADERS = ['Kanal', 'Brend', 'Buyurtmalar', 'Yalpi tushum', 'Chegirmalar', 'Qaytarishlar', 'Komissiya', 'Komissiya %', 'Sof tushum'];
+
+    public const NOTE = "Telegram va mobil ilova: RIZQIM haqiqatda olgan komissiya; foiz faqat komissiyasi yozilmagan buyurtmaga, taom summasidan (yetkazish haqisiz) hisoblanadi. Boshqa kanallar: siz kiritgan foiz × to'lanadigan summa.";
 
     /**
      * @param  array<string, mixed>  $report  ChannelRevenueReport::build()
@@ -42,6 +44,7 @@ final class ChannelRevenueExport
             $writer->addRow(self::row(self::line((string) $row['channel_label'], '', $row)));
         }
         $writer->addRow(self::row(self::line('Jami', '', $report['totals'] + ['commission_percent' => null]), $bold));
+        $writer->addRow(self::row([self::NOTE]));
 
         $writer->addNewSheetAndMakeItCurrent()->setName('Brendlar');
         $writer->addRow(self::row(self::HEADERS, $bold));

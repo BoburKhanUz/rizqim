@@ -254,8 +254,9 @@ class OrderIntegrityTest extends TestCase
         $this->assertEquals(100000, (float) $order->subtotal);
         $this->assertEquals(10000, (float) $order->discount);
         $this->assertEquals(100000, (float) $order->total_price);
-        $this->assertEquals(10000, (float) $order->commission_amount);
-        $this->assertEquals(round((float) $order->total_price * 10 / 100, 2), (float) $order->commission_amount);
+        // The food after its discount, without the delivery fee (owner decision 30.12.2026)
+        $this->assertEquals(9000, (float) $order->commission_amount);
+        $this->assertEquals(round(((float) $order->total_price - (float) $order->delivery_price) * 10 / 100, 2), (float) $order->commission_amount);
     }
 
     public function test_commission_is_rounded_to_column_precision(): void
@@ -300,7 +301,7 @@ class OrderIntegrityTest extends TestCase
         $order = Order::where('uuid', $response->json('data.order_uuid'))->firstOrFail();
         $this->assertSame('click', $order->payment_method);
         $this->assertEquals(60000, (float) $order->total_price);
-        $this->assertEquals(6000, (float) $order->commission_amount);
+        $this->assertEquals(5000, (float) $order->commission_amount); // of the food, not of the 10 000 delivery fee
     }
 
     public function test_unknown_payment_method_is_rejected(): void

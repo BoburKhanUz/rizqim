@@ -8,6 +8,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Brand;
 use App\Models\ChannelCommission;
 use App\Models\Store;
+use App\Services\Finance\Billing\CommissionPolicy;
 use App\Support\Money;
 use App\Support\StoreTimezone;
 use Carbon\CarbonImmutable;
@@ -23,7 +24,10 @@ use Illuminate\Support\Facades\DB;
  *    included); discounts = its discount; refunds = the POS refunds (pos_refunds), or the whole total of an order
  *    refunded without one; commission = the owner's percent for the channel × total_price when the owner set one
  *    (an aggregator's, ChannelCommissions), else the order's own RIZQIM commission snapshot (orders.commission_amount,
- *    docs/BILLING.md "Komissiya kanal bo'yicha"); net = gross − discounts − refunds − commission.
+ *    docs/BILLING.md "Komissiya kanal bo'yicha"). RIZQIM's own channels (Telegram, the mobile app) show what was really
+ *    charged, whatever percent is set: the percent is only for an order without a snapshot (no rate — placed before
+ *    Billing v2 — and no amount), of the food without the delivery fee (CommissionPolicy::baseOf).
+ *    net = gross − discounts − refunds − commission.
  *  - A refund belongs to the day the money went back (L review F2, as in the day and profit reports): the business day
  *    of its shift. One made by the end of the sale's own business day is taken off with its order; a later one off the
  *    day it was made, in its channel and brands, whatever the period of the sale (a row of refunds alone has `orders`
@@ -55,7 +59,7 @@ final class ChannelRevenueReport
             ->when($branchId !== null, fn ($query) => $query->where('orders.branch_id', $branchId))
             ->whereNull('orders.deleted_at')
             ->whereIn('orders.status', [OrderStatus::DELIVERED->value, OrderStatus::REFUNDED->value]);
-        $columns = ['orders.id', 'orders.channel', 'orders.status', 'orders.total_price', 'orders.discount', 'orders.commission_amount', 'orders.business_date', 'orders.created_at'];
+        $columns = ['orders.id', 'orders.channel', 'orders.status', 'orders.total_price', 'orders.discount', 'orders.delivery_price', 'orders.commission_amount', 'orders.commission_rate', 'orders.business_date', 'orders.created_at'];
         $orders = $sold()
             ->where('orders.created_at', '>=', $start)
             ->where('orders.created_at', '<', $end)
@@ -126,7 +130,14 @@ final class ChannelRevenueReport
             if (!$here && $refund->isZero()) {
                 continue;
             }
-            $commission = isset($percents[$channel]) ? $total->percent($percents[$channel]) : Money::of((string) ($order->commission_amount ?? '0'));
+            $percent = $percents[$channel] ?? null;
+            $ours = in_array($channel, OrderChannel::customerValues(), true);
+            $charged = Money::of((string) ($order->commission_amount ?? '0'));
+            $commission = match (true) {
+                $percent === null, $ours && ($order->commission_rate !== null || !$charged->isZero()) => $charged,
+                $ours => CommissionPolicy::amountOf($total, $order->delivery_price, $percent),
+                default => $total->percent($percent),
+            };
             $figures = ['gross' => $total->plus($discount), 'discounts' => $discount, 'refunds' => $refund, 'commission' => $commission];
             if (!$here) {
                 $figures = ['gross' => Money::zero(), 'discounts' => Money::zero(), 'refunds' => $refund, 'commission' => Money::zero()];

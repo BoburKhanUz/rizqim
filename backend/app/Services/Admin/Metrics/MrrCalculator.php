@@ -118,7 +118,7 @@ class MrrCalculator
     }
 
     /**
-     * Kassa and KDS terminals paired and not revoked at the moment.
+     * Kassa and KDS terminals paired and not revoked at the moment (a waiter's phone is no kassa: Device::scopeBillable).
      *
      * @param  list<array{type: string, from: int, until: int|null}>  $devices
      * @return array{pos: int, kds: int}
@@ -149,14 +149,14 @@ class MrrCalculator
         $byStore = [];
         Device::query()
             ->whereIn('store_id', $storeIds)
-            ->whereIn('type', array_map(fn (DeviceType $type) => $type->value, DeviceType::billable()))
+            ->billable()
             ->where('created_at', '<=', $latest)
             ->where(fn ($query) => $query->whereNull('revoked_at')->orWhere('revoked_at', '>', $earliest))
-            ->get(['id', 'store_id', 'type', 'created_at', 'revoked_at'])
+            ->get(['id', 'store_id', 'type', 'app', 'till_since', 'created_at', 'revoked_at'])
             ->each(function (Device $device) use (&$byStore) {
                 $byStore[(int) $device->store_id][] = [
                     'type' => $device->type->value,
-                    'from' => (int) $device->created_at?->getTimestamp(),
+                    'from' => (int) $device->billableSince()?->getTimestamp(),
                     'until' => $device->revoked_at?->getTimestamp(),
                 ];
             });

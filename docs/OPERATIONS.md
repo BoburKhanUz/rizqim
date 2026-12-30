@@ -1305,7 +1305,7 @@ Landing va "Hamkor bo'lish" sahifasi: statik sayt `infra/landing/` (nginx, build
 
 1. Serverda `.env` ga `LANDING_PORT` (standart 8091), `docker compose up -d --build landing`. Tashqi TLS proksi `rizqim.uz` (va `www`) ni shu portga yo'naltiradi. Tekshiring: `https://rizqim.uz/`, `https://rizqim.uz/hamkor`.
 2. Forma `POST /api/v1/store-applications` va `GET /api/v1/locations` ni bir xil origin orqali yuboradi: `landing` ichidagi nginx faqat shu ikki yo'lni va (sahifa ko'rishlari yoqilganda) `POST /api/v1/landing/visits` ni `backend` ga uzatadi (boshqa `/api/` yopiq). IP bo'yicha limit (429) ishlashi uchun tashqi proksi `X-Forwarded-For` ni uzatsin.
-3. **Egasi beradigan qiymatlar** (telefon, Telegram, manzil, bot havolasi, ijtimoiy tarmoqlar, FAQ javoblari, tariflar) hammasi bitta faylda: `infra/landing/site/site.config.js`. Matnlar: `site/i18n/uz.js` va `ru.js`. FAQ javobi `null` bo'lsa "Tez orada" ko'rinadi; tariflar `null` bo'lsa blok yashirin. Fayl o'zgargach `docker compose up -d --build landing`. Maxfiylik siyosati va foydalanish shartlari yakuniy matn (versiya 1.0, 23.11.2026; huquqiy asoslar: [legal/README.md](legal/README.md)); kompaniya rekvizitlari `site.config.js` dagi `legal.*` dan olinadi, bo'sh bo'lsa "[egasi kiritadi]" ko'rinadi.
+3. **Egasi beradigan qiymatlar** (telefon, Telegram, manzil, bot havolasi, ijtimoiy tarmoqlar, FAQ javoblari, tariflar) hammasi bitta faylda: `infra/landing/site/site.config.js`. Matnlar: `site/i18n/uz.js` va `ru.js`. Narxlar `prices` da va `backend/config/billing.php` bilan bir xil bo'lishi shart (`check.mjs` solishtiradi; o'zgargach `--sync`); `prices: null` bo'lsa narx bloki va narx savollari yashirin. FAQ javoblari matn fayllarida (`faq.a.*`), `faq.<kalit>` ga qiymat berilsa o'shaning o'rniga chiqadi. Ilovalar ekranlari `site/img/screens` da ([README](../infra/landing/site/img/photos/README.md)). Fayl o'zgargach `docker compose up -d --build landing`. Maxfiylik siyosati va foydalanish shartlari yakuniy matn (versiya 1.0, 23.11.2026; huquqiy asoslar: [legal/README.md](legal/README.md)); kompaniya rekvizitlari `site.config.js` dagi `legal.*` dan olinadi, bo'sh bo'lsa "[egasi kiritadi]" ko'rinadi.
 4. Tekshiruv: `node infra/landing/tests/check.mjs` (bog'liqliksiz; `--sync` o'zbekcha matnni `uz.js` dan HTML ga yozadi), brauzer testi `node infra/landing/tests/smoke.mjs` (partner/web dagi Playwright'dan foydalanadi), mahalliy ko'rish `node infra/landing/tests/serve.mjs`.
 5. Logo: `site/img/logo.svg`, `logo-light.svg`, `logo-mark.svg`, `favicon.svg` vaqtincha (konsept asosida); dizayner SVG'si bilan shu fayllar almashtiriladi.
 6. **HSTS va TLS.** `landing` ichidagi nginx oddiy HTTP (root bo'lmagan `nginx-unprivileged`, port 8080) beradi; `Strict-Transport-Security` sarlavhasini tashqi TLS proksi qo'shadi (`rizqim.uz` va `www`), landing konfigida HSTS yo'q. Maxfiylik va shartlar sahifalari indekslanadi va `sitemap.xml` da bor. Aloqa maydonlari (`phone`, `telegramHandle`, `social.*`, `address`) bo'sh yuboriladi: egasi to'ldirmaguncha sahifada ko'rinmaydi.
@@ -1449,11 +1449,12 @@ Migratsiya yo'q, kesh/Redis'ga tegilmaydi: hamma narsa mavjud ustunlardan (`orde
 **Qoida (bitta joyda: `App\Services\Auth\ReferralService::qualifiesForReferralBonus()`).** Taklif qilganga 5 000 ball
 do'stning **mos** yetkazilgan buyurtmasi uchun beriladi. Buyurtma mos, agar:
 
-1. summasi kamida **50 000** so'm (`ReferralService::MIN_ORDER`);
+1. summasi kamida **50 000** so'm (`ReferralService::MIN_ORDER`, jami summa bo'yicha); 10% stavkada 3-shart tufayli
+   amalda taom summasi, ya'ni **yetkazish haqisiz**, kamida 50 000 bo'lishi kerak;
 2. to'lovini **platformaning o'zi tasdiqlagan** (`paymentVerifiedByPlatform`, jadval quyida);
 3. **egasining A qoidasi:** buyurtmaning yozilgan komissiyasi (`orders.commission_amount`, checkout'da olingan va
-   yetkazishda yechiladigan snapshot) bonusdan (`ReferralService::BONUS` = 5 000) **kam emas** — bonus platforma shu
-   buyurtmadan oladigan puldan oshmaydi. 50 000 × 10% = 5 000 — beriladi; 50 000 × 9% = 4 500 — yo'q; 100 000 × 5% —
+   yetkazishda yechiladigan snapshot) bonusdan (`ReferralService::BONUS` = 5 000) **kam emas** (komissiya yetkazish
+   haqisiz summadan olinadi) — bonus platforma shu buyurtmadan oladigan puldan oshmaydi. 50 000 (yetkazish haqisiz) × 10% = 5 000 — beriladi; 50 000 × 9% = 4 500 — yo'q; 100 000 × 5% —
    beriladi; 0% kanal — hech qachon.
 
 Bundan tashqari, bonus berish paytida (qulflar ostida, `LedgerService::grantReferralReward`):
@@ -1811,7 +1812,7 @@ GROUP BY store_id ORDER BY charged DESC;
 
 Ularni ovqatxonaga qaytarish (masalan Moliya → tuzatish, ikki kishilik) — egasining qarori; kod buni o'zi qilmaydi.
 
-**Platforma buyurtmada zarar ko'rmaydi (A qoidasi).** Komissiya = buyurtma summasi × stavka (`orders.commission_amount`, buyurtma paytida `CommissionPolicy::rateFor` bilan olingan: tarif rejasidagi kanal stavkasi — kuryer, o'z yetkazishi, olib ketish — yoki ovqatxonaning o'z `commission_rate` i; docs/BILLING.md «Komissiya»). Bonus faqat komissiya ≥ 5 000 bo'lsa beriladi: S summali buyurtmada stavka ≥ 5 000 / S (50 000 da ≥ 10%, 100 000 da ≥ 5%, 200 000 da ≥ 2,5%); 0% kanal hech qachon bermaydi. Bunday buyurtma taklifni ishlatmaydi.
+**Platforma buyurtmada zarar ko'rmaydi (A qoidasi).** Komissiya = (buyurtma summasi − yetkazish haqi) × stavka (egasi qarori, 30.12.2026; undan oldingi buyurtmalarda haq ham ichida; `orders.commission_amount`, buyurtma paytida `CommissionPolicy::rateFor` bilan olingan: tarif rejasidagi kanal stavkasi — kuryer, o'z yetkazishi, olib ketish — yoki ovqatxonaning o'z `commission_rate` i; docs/BILLING.md «Komissiya»). Bonus faqat komissiya ≥ 5 000 bo'lsa beriladi: yetkazish haqisiz S summali buyurtmada stavka ≥ 5 000 / S (50 000 da ≥ 10%, 100 000 da ≥ 5%, 200 000 da ≥ 2,5%). Ya'ni 10% da taomning o'zi kamida 50 000 bo'lishi kerak: taom 45 000 + yetkazish 12 000 = 57 000 bonus bermaydi (Mini App'dagi taklif matni ham shunday: «yetkazish haqisiz kamida 50 000»); 0% kanal hech qachon bermaydi. Bunday buyurtma taklifni ishlatmaydi.
 
 ### 4-qaror: ovqatxona o'z hisobidan qaytaradigan pul
 

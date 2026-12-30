@@ -55,8 +55,8 @@ qator = yaxlitla( birlik narxi × miqdor + modifikatorlar × (dona bo'lsa miqdor
 
 Modifikatorlar donali taomda har bir donaga, vaznli taomda butun qatorga bir marta qo'shiladi. Misollar:
 33 333 × 0.5 = 16 666.5 → **16 667**; 12 345.67 × 0.333 = 4 111.108… → **4 111**; (50 000 + 3 000) × 2 = **106 000**.
-Buyurtma summasi qatorlar yig'indisi; chegirma, yetkazish, xizmat haqi va joy narxi alohida qo'shiladi. Komissiya avvalgidek
-`total_price` dan tiyingacha.
+Buyurtma summasi qatorlar yig'indisi; chegirma, yetkazish, xizmat haqi va joy narxi alohida qo'shiladi. Komissiya
+`total_price` dan yetkazish haqi ayirilgan summadan, tiyingacha (BILLING.md «Komissiya asosi»).
 
 ## 4. Qozon / partiya qoldig'i
 

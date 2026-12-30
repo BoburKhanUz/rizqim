@@ -18,6 +18,7 @@ use Laravel\Sanctum\HasApiTokens;
  *
  * @property DeviceType $type
  * @property DeviceApp|null $app P6 stage B: the POS app it runs, as sent at pairing (null: paired before)
+ * @property \Illuminate\Support\Carbon|null $till_since when it first did a till's work: a shift, a payment, a refund, cash (App\Services\Finance\TillWork)
  * @property \Illuminate\Support\Carbon|null $last_seen_at
  * @property \Illuminate\Support\Carbon|null $revoked_at
  * @property int $sync_last_seq P3-31: the offline queue as the till last reported it
@@ -70,6 +71,8 @@ class Device extends Model implements AuthenticatableContract
         'id',
         'push_token',
         'remember_token',
+        // Billing only (scopeBillable)
+        'till_since',
         // M5 S3: the queue signing keys never leave the server after they were issued
         'sync_key',
         'sync_key_prev',
@@ -92,6 +95,7 @@ class Device extends Model implements AuthenticatableContract
         return [
             'type' => DeviceType::class,
             'app' => DeviceApp::class,
+            'till_since' => 'datetime',
             'last_seen_at' => 'datetime',
             'revoked_at' => 'datetime',
             // P3-31: the offline queue as the till last reported it (App\Domain\Pos\Sync)
@@ -146,6 +150,32 @@ class Device extends Model implements AuthenticatableContract
     public function scopeActive(Builder $query): Builder
     {
         return $query->whereNull('revoked_at');
+    }
+
+    /**
+     * The terminals a plan counts and bills (docs/BILLING.md): tills and kitchen screens. A waiter's phone is a `pos`
+     * terminal too, and free until it does a till's work (`till_since`: the app is only the terminal's own word).
+     *
+     * @param  Builder<Device>  $query
+     * @param  list<DeviceType>|null  $types  only these of the billable types
+     * @return Builder<Device>
+     */
+    public function scopeBillable(Builder $query, ?array $types = null): Builder
+    {
+        return $query
+            ->whereIn('devices.type', array_map(fn (DeviceType $type) => $type->value, $types ?? DeviceType::billable()))
+            ->where(fn (Builder $till) => $till
+                ->whereNull('devices.app')
+                ->orWhere('devices.app', '!=', DeviceApp::WAITER->value)
+                ->orWhereNotNull('devices.till_since'));
+    }
+
+    /**
+     * Since when a terminal of scopeBillable() counts: its pairing; a waiter's phone, its first till's work.
+     */
+    public function billableSince(): ?\Carbon\CarbonInterface
+    {
+        return $this->app === DeviceApp::WAITER ? $this->till_since : $this->created_at;
     }
 
     /**

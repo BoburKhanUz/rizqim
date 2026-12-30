@@ -5,7 +5,7 @@
  * Konfiguratsiya kalitlari:
  *   siteUrl, botUrl, businessUrl, phone, phoneHref, telegramHandle, telegramUrl, address (uz/ru),
  *   legal.name, legal.stir, legal.address (uz/ru), legal.email (maxfiylik va shartlar sahifalaridagi rekvizitlar),
- *   social.telegram, social.instagram (bo'sh = ko'rinmaydi), faq.<id> (javob; null = "Tez orada"),
+ *   social.telegram, social.instagram (bo'sh = ko'rinmaydi), faq.<id> (javob; null = matn fayllaridagi javob),
  *   visits (true = sahifa ko'rishlari sanog'i va arizaga utm_*; hozircha false),
  *   tariffs.* (null = "Tariflar" bloki umuman ko'rinmaydi), photos.<nom> (true = img/photos/<nom>.webp va <nom>-1x.webp ishlatiladi).
  * Hech qachon o'ylab topilgan narx yozmang: faqat egasi bergan haqiqiy qiymat.
@@ -43,32 +43,49 @@ window.RZ_SITE = {
     instagram: '',
   },
 
-  // EGASI BERADI: savollarga javoblar. null = sahifada "Tez orada" ko'rsatiladi. Narx va muddat o'ylab topilmaydi.
-  // Kalitlar: price (ulanish narxi), commission, free (bepulmi), time (ishga tushirish muddati), devices, payments
+  // Savollarga javoblar: asosiy matn i18n/*.js da (faq.a.<kalit>), koddan va qo'llanmalardan tekshirilgan. Bu yerda qiymat
+  // berilsa, o'shaning o'rniga oddiy matn sifatida shu chiqadi. Narx savollari (price, commission, free) prices dan olinadi.
+  // Misol: time: { uz: "...", ru: "..." }
   faq: {
     price:      { uz: null, ru: null },
     commission: { uz: null, ru: null },
     free:       { uz: null, ru: null },
-    time:       { uz: null, ru: null },
-    devices:    { uz: null, ru: null },
+    pos:        { uz: null, ru: null },
     payments:   { uz: null, ru: null },
+    devices:    { uz: null, ru: null },
+    offline:    { uz: null, ru: null },
+    fiscal:     { uz: null, ru: null },
+    time:       { uz: null, ru: null },
+    data:       { uz: null, ru: null },
+    lang:       { uz: null, ru: null },
   },
 
-  // EGASI BERADI: tariflar (hamkor sahifasidagi ixtiyoriy blok). Hammasi null bo'lsa blok yashirin.
-  // Misol: marketplaceCommission: { uz: "Har buyurtmadan X%", ru: "X% с каждого заказа" }
-  tariffs: {
-    marketplaceCommission: null,
-    posMonthly: null,
+  // Narxlar (egasi 30.12.2026 da ochiq yozishga rozi bo'ldi). Manba: backend/config/billing.php (tests/check.mjs solishtiradi).
+  // Narx boshqaruv markazida o'zgarsa, shu yerda ham o'zgartiring va `node infra/landing/tests/check.mjs --sync` ishga tushiring:
+  // matnlardagi {plans.start.month} kabi joylar va jadval kataklari shu qiymatlardan to'ladi.
+  // prices: null bo'lsa narx bloki, narx savollari va narx yozilgan yorliqlar ko'rinmaydi.
+  prices: {
+    commission: 10,          // Telegram buyurtmasidan, foiz: Rizqim kuryeri, o'z kuryeri va olib ketish uchun bir xil; kassadagi savdo 0
+    trialDays: 14,
+    plans: {                 // so'm; pos, kds: tarifga kirgan kassa va oshxona ekranlari soni
+      start:  { month: 149000, year: 1490000, pos: 1, kds: 0 },
+      asosiy: { month: 249000, year: 2490000, pos: 1, kds: 1 },
+      pro:    { month: 449000, year: 4490000, pos: 2, kds: 1 },
+    },
+    extraPos: 59000,         // qo'shimcha kassa, oyiga
+    extraKds: 29000,         // qo'shimcha oshxona ekrani, oyiga
+    yearlyMonths: 10,        // yillik to'lov necha oy narxida
+    bonusOver: 1000000,      // bir oylik komissiya shundan oshsa,
+    bonusPercent: 50,        // keyingi oy asosiy narxga chegirma
   },
 
   // EGASI BERADI: rasmlar. site/img/photos/<nom>.webp (2x) va <nom>-1x.webp fayllari (o'lchamlari: img/photos/README.md).
-  // true = rasm ishlatiladi, false = hozirgi SVG chizma. Fayl topilmasa ham chizma qaytadi. Hozir egasi bergan 6 ta rasm.
+  // true = rasm ishlatiladi, false = hozirgi SVG chizma. Fayl topilmasa ham chizma qaytadi. 
+  // Ilovalarning haqiqiy ekranlari alohida: img/screens (sozlamasiz, img/photos/README.md oxirida).
   photos: {
-    'hero-phone': true,
     'hero-food': true,
     'storefront': true,
     'pos-devices': true,
-    'partner-panel': true,
     'scooter': true,
   },
 
