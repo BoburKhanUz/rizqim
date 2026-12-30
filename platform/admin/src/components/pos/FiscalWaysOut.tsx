@@ -133,7 +133,7 @@ export function FiscalHistory({ revisions }: { revisions: FiscalRevision[] }) {
                 {kept.failure_kind && <Pill tone={kept.failure_kind === 'unanswered' ? 'warning' : 'danger'}>{t(KIND[kept.failure_kind])}</Pill>}
               </span>
               <span className="text-footnote text-fg-muted">
-                {kept.replaced_by ? t('pos_fis_histReplacedBy', { at: when(kept.replaced_at), name: kept.replaced_by.name }) : t('pos_fis_histReplaced', { at: when(kept.replaced_at) })}
+                {kept.by_rizqim || kept.replaced_by ? t('pos_fis_histReplacedBy', { at: when(kept.replaced_at), name: kept.by_rizqim ? 'RIZQIM' : (kept.replaced_by?.name ?? '') }) : t('pos_fis_histReplaced', { at: when(kept.replaced_at) })}
               </span>
               {kept.error && <span className="break-words text-footnote text-fg">{kept.error}</span>}
               <ul className="flex flex-col gap-1 text-footnote">
@@ -158,28 +158,12 @@ export function FiscalHistory({ revisions }: { revisions: FiscalRevision[] }) {
   );
 }
 
-export function Agree({ label, checked, busy, onChange }: { label: string; checked: boolean; busy: boolean; onChange: (checked: boolean) => void }) {
+function Agree({ label, checked, busy, onChange }: { label: string; checked: boolean; busy: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body text-fg">
       <input type="checkbox" className="size-5 shrink-0 accent-[var(--color-brand)]" checked={checked} disabled={busy} onChange={(event) => onChange(event.target.checked)} />
       <span>{label}</span>
     </label>
-  );
-}
-
-const regimeName = (regime: unknown, t: Translate): string => {
-  const key = `pos_fis_regime_${String(regime)}`;
-  return isMessageKey(key) ? t(key) : typeof regime === 'string' ? regime : '—';
-};
-
-// 409 `tax_regime_changed`: the receipt goes under the new regime only on the member's yes
-export function RegimeQuestion({ error, agreed, busy, onChange }: { error: ApiError; agreed: boolean; busy: boolean; onChange: (agreed: boolean) => void }) {
-  const t = useT();
-  return (
-    <div role="note" className="rounded-control bg-warning-soft px-3 py-2.5 text-warning-soft-fg">
-      <p className="text-footnote font-bold">{t('pos_fis_regime', { stored: regimeName(error.data.stored, t), current: regimeName(error.data.current, t) })}</p>
-      <Agree label={t('pos_fis_regimeAgree')} checked={agreed} busy={busy} onChange={onChange} />
-    </div>
   );
 }
 

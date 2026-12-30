@@ -65,7 +65,7 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
     Number(cash[key] ?? 0) > 0 ? <Figure label={label} value={`${sign} ${money(cash[key] as string)}`} /> : null;
   const countLine = (line: { count: number; amount: string }) => `${money(line.amount)} (${line.count})`;
   // A sale whose money another shift took is counted here without a sum
-  const unreceiptedLine = (line: { count: number; amount: string }) =>
+  const byReceiptLine = (line: { count: number; amount: string }) =>
     Number(line.amount) === 0 ? t('shift_unreceiptedCount', { count: line.count }) : t('shift_unreceiptedLine', { count: line.count, amount: money(line.amount) });
   // A2: a bozorlik expense can be written into the stock from here
   const canReceive = useCan().can('stock.manage');
@@ -113,8 +113,11 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
             <Figure label={t('shift_refunded')} value={money(report.sales.refunded)} />
             <Figure label={t('shift_net')} value={money(report.sales.net)} strong />
             {/* The money is in, the fiscal receipt is not registered yet: it is made later */}
-            {extras.unreceiptedSales && <Figure label={t('shift_unreceiptedSales')} value={unreceiptedLine(extras.unreceiptedSales)} tone="warning" />}
-            {extras.unreceiptedRefunds && <Figure label={t('shift_unreceiptedRefunds')} value={unreceiptedLine(extras.unreceiptedRefunds)} tone="warning" />}
+            {extras.unreceiptedSales && <Figure label={t('shift_unreceiptedSales')} value={byReceiptLine(extras.unreceiptedSales)} tone="warning" />}
+            {extras.unreceiptedRefunds && <Figure label={t('shift_unreceiptedRefunds')} value={byReceiptLine(extras.unreceiptedRefunds)} tone="warning" />}
+            {/* Settled without a receipt of ours: nothing is left to do */}
+            {extras.manualReceipts && <Figure label={t('shift_manualReceipts')} value={byReceiptLine(extras.manualReceipts)} />}
+            {extras.refundedWithoutReceipt && <Figure label={t('shift_refundedWithoutReceipt')} value={byReceiptLine(extras.refundedWithoutReceipt)} />}
           </dl>
         </Section>
 

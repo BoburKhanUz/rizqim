@@ -396,6 +396,8 @@ export interface FiscalRevision {
   error: string | null;
   attempts: number;
   replaced_by: { id: number; name: string } | null;
+  // Someone of RIZQIM did it: `replaced_by` is null then, the audit log says who
+  by_rizqim: boolean;
   replaced_at: string;
 }
 
@@ -604,8 +606,8 @@ export const getShift = (uuid: string, signal?: AbortSignal) => data<ShiftCard>(
 export const listFiscal = (filters: FiscalFilters, signal?: AbortSignal) => data<FiscalPage>(call('GET', '/pos/fiscal-receipts', { query: { ...compact(filters), per_page: 30 }, signal }));
 export const getFiscal = (uuid: string, signal?: AbortSignal) => data<FiscalCard>(call('GET', `/pos/fiscal-receipts/${encodeURIComponent(uuid)}`, { signal }));
 // `message`: the server's word on what came of it; with the ways out it also says why today's lines could not be taken
-export async function retryFiscal(uuid: string, reason: string, acceptRegimeChange = false): Promise<{ receipt: FiscalCard; message: string }> {
-  const answer = await call('POST', `/pos/fiscal-receipts/${encodeURIComponent(uuid)}/retry`, { body: { reason, ...(acceptRegimeChange ? { accept_regime_change: true } : {}) } });
+export async function retryFiscal(uuid: string, reason: string): Promise<{ receipt: FiscalCard; message: string }> {
+  const answer = await call('POST', `/pos/fiscal-receipts/${encodeURIComponent(uuid)}/retry`, { body: { reason } });
   return { receipt: answer.data as FiscalCard, message: answer.message };
 }
 export const getFiscalPhoto = (uuid: string) => download(`/pos/fiscal-receipts/${encodeURIComponent(uuid)}/manual/photo`, undefined, 'chek');
@@ -727,6 +729,6 @@ export const useRevokeDevice = () => usePosWrite(({ uuid, reason, confirmPending
 export const useImportSyncFile = () => usePosWrite(({ file, reason }: { file: File | Blob; reason: string }) => importSyncFile(file, reason));
 // The photo never changes, and is not kept once its receipt is closed
 export const useFiscalPhoto = (uuid: string) => useQuery({ queryKey: POS_KEYS.fiscalPhoto(uuid), queryFn: () => getFiscalPhoto(uuid), staleTime: Infinity, gcTime: 0 });
-export const useRetryFiscal = () => usePosWrite(({ uuid, reason, acceptRegimeChange }: { uuid: string; reason: string; acceptRegimeChange?: boolean }) => retryFiscal(uuid, reason, acceptRegimeChange));
+export const useRetryFiscal = () => usePosWrite(({ uuid, reason }: { uuid: string; reason: string }) => retryFiscal(uuid, reason));
 export const useMarkFiscal = () => usePosWrite(({ uuid, input, key }: { uuid: string; input: FiscalMarkInput; key: string }) => markFiscal(uuid, input, key));
 export const useResolveSync = () => usePosWrite(({ opId, resolution, reason }: { opId: string; resolution: 'resolved' | 'dismissed'; reason: string }) => resolveSyncError(opId, { resolution, reason }));

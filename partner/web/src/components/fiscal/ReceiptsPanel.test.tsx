@@ -84,6 +84,7 @@ const preview = (over: Record<string, unknown> = {}) => ({
   tax_regime: { stored: 'vat', current: 'vat' },
   total: '77000.00',
   vat_total: { old: '8250.00', new: '8250.00' },
+  current_regime_vat_total: null,
   old_lines: [line(), service()],
   new_lines: [{ ...line({ mxik_code: GOOD }), product_id: 7 }, { ...service(), product_id: null }],
   ...over,
@@ -140,7 +141,7 @@ describe('what happened, in plain words', () => {
 
   it('says that a withdrawn receipt is never sent, and offers nothing', async () => {
     const { dialog } = await openReceipt({ now: receipt({ status: 'withdrawn', can_rebuild: false }) });
-    expect(dialog.getByText('Yuborilmaydi')).toBeInTheDocument();
+    expect(dialog.getByText('Chek chiqmasdan qaytarilgan')).toBeInTheDocument();
     expect(dialog.getByRole('note')).toHaveTextContent("Sotuv puli to'liq qaytarilgan");
     expect(dialog.queryByRole('button', { name: 'Qayta yuborish' })).not.toBeInTheDocument();
     expect(dialog.queryByRole('button', { name: 'Chek boshqa kassada chiqarilgan' })).not.toBeInTheDocument();
@@ -159,6 +160,7 @@ describe('what happened, in plain words', () => {
         revisions: [
           { revision: 0, lines: [line()], vat_total: '7500.00', tax_regime: 'vat', driver: 'sandbox', failure_kind: 'refused', error: REFUSAL, attempts: 2, replaced_by: { id: 3, name: 'Aziza' }, replaced_at: '2026-10-21T11:00:00+05:00' },
           { revision: 1, lines: [line({ name: 'Osh 2' })], vat_total: '7500.00', tax_regime: 'vat', driver: 'sandbox', failure_kind: null, error: null, attempts: 1, replaced_by: null, replaced_at: '2026-10-21T12:00:00+05:00' },
+          { revision: 2, lines: [line()], vat_total: '7500.00', tax_regime: 'vat', driver: 'sandbox', failure_kind: null, error: null, attempts: 1, replaced_by: null, by_rizqim: true, replaced_at: '2026-10-21T13:00:00+05:00' },
         ],
       }),
     });
@@ -166,6 +168,7 @@ describe('what happened, in plain words', () => {
     expect(history.getByText("1-ma'lumot")).toBeInTheDocument();
     expect(history.getByText('Rad etilgan')).toBeInTheDocument();
     expect(history.getByText(/^Almashtirilgan: .*, Aziza$/)).toBeInTheDocument();
+    expect(history.getByText(/^Almashtirilgan: .*, RIZQIM$/)).toBeInTheDocument();
     expect(history.getByText(REFUSAL)).toBeInTheDocument();
     expect(history.getByText('Osh 2')).toBeInTheDocument();
   });
@@ -182,7 +185,7 @@ describe('what happened, in plain words', () => {
     const { dialog } = await openReceipt({ now: old });
     expect(dialog.queryByRole('button', { name: 'Chek boshqa kassada chiqarilgan' })).not.toBeInTheDocument();
     expect(dialog.queryByText(/Pul olingan/)).not.toBeInTheDocument();
-    expect(within(screen.getByLabelText('Holati')).queryByRole('option', { name: 'Yuborilmaydi' })).not.toBeInTheDocument();
+    expect(within(screen.getByLabelText('Holati')).queryByRole('option', { name: 'Chek chiqmasdan qaytarilgan' })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -264,9 +267,12 @@ describe('Tuzatib qayta yuborish', () => {
     await waitFor(() => expect(dialog.getAllByRole('status').some((status) => status.textContent === said)).toBe(true));
   });
 
-  it('sends a receipt that is not made anew as it is, without a warning', async () => {
-    const { dialog, typing, posts } = await toPreview({ now: receipt() }, { [PREVIEW]: () => ok(blocked('not_rebuildable')), [RETRY]: () => ok(issued()) });
-    expect(dialog.getByRole('note')).toHaveTextContent(/^Bunday chek \(bo'nak, vaucher yoki nasiya to'lovi\) qayta tuzilmaydi: u avvalgi ma'lumoti bilan yuboriladi\.$/);
+  it.each([
+    ['not_rebuildable', /^Bunday chek \(bo'nak, vaucher yoki nasiya to'lovi\) qayta tuzilmaydi: u avvalgi ma'lumoti bilan yuboriladi\.$/],
+    ['only_unanswered', /^Fiskal xizmat bu chekni rad etmagan, faqat javob bermagan: u avvalgi ma'lumoti bilan qayta yuboriladi\.$/],
+  ])('sends a receipt that is not made anew as it is, without a warning: %s', async (reason, text) => {
+    const { dialog, typing, posts } = await toPreview({ now: receipt() }, { [PREVIEW]: () => ok(blocked(reason)), [RETRY]: () => ok(issued()) });
+    expect(dialog.getByRole('note')).toHaveTextContent(text);
     await typing.click(dialog.getByRole('button', { name: 'Qayta yuborish' }));
     expect(await dialog.findByText("Chek ro'yxatdan o'tdi.")).toBeInTheDocument();
     expect(posts()).toHaveLength(1);
@@ -323,8 +329,8 @@ describe('Tuzatib qayta yuborish', () => {
     expect(await posts()[0]!.json()).toEqual({ accept_regime_change: true });
   });
 
-  it('says nothing of the regime while it is the same', async () => {
-    const { dialog } = await toPreview({ now: receipt() }, { [PREVIEW]: () => ok(preview()) });
+  it('offers no regime when the server names no VAT of today\'s (a refund)', async () => {
+    const { dialog } = await toPreview({ now: receipt({ type: 'refund' }) }, { [PREVIEW]: () => ok(preview({ ...CHANGED, current_regime_vat_total: null })) });
     expect(dialog.queryByRole('radio')).not.toBeInTheDocument();
   });
 

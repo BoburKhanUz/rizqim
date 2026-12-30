@@ -51,13 +51,13 @@ export function RebuildStep({
   const data = preview.data;
   const lines = data?.can_rebuild ? data.new_lines : null;
   const blocked = data && !lines ? data.blocked_reason : null;
-  const { stored = null, current = null } = data?.can_rebuild ? data.tax_regime : {};
-  const seen = stored !== null && current !== null && stored !== current ? { stored, current } : null;
+  // No VAT of today's regime: there is nothing to choose (the same regime, or a refund, which keeps its sale's)
+  const seen = data?.can_rebuild && data.current_regime_vat_total ? data.tax_regime : null;
   const regime = regimeAsked ?? seen;
   const changed = data !== undefined && lines !== null && (lines.length !== data.old_lines.length || lines.some((line, index) => changesOf(data.old_lines[index]!, line, t, language).length > 0));
   const acceptToday = regime !== null && today;
-  // An advance, a voucher, a debt paid back: there is nothing to build anew, and nothing wrong with sending it as it is
-  const unchanged = blocked === 'not_rebuildable';
+  // An advance, a voucher, a debt paid back, or a receipt that only got no answer: nothing is wrong with sending it as it is
+  const unchanged = blocked === 'not_rebuildable' || blocked === 'only_unanswered';
   const sendable = !preview.isPending && !isFinalRefusal(blocked) && blocked !== 'receipt_busy';
 
   return (

@@ -179,7 +179,7 @@ export class FakeFiscal {
       tax_regime: { stored: receipt.tax_regime, current: this.taxRegime },
       total: receipt.total,
       vat_total: { old: receipt.vat_total, new: receipt.vat_total },
-      ...(receipt.tax_regime !== this.taxRegime ? { current_regime_vat_total: '0.00' } : {}),
+      current_regime_vat_total: receipt.tax_regime !== this.taxRegime ? '0.00' : null,
       old_lines: receipt.lines,
       new_lines: this.linesOfToday(receipt).map((line) => ({ ...line, product_id: this.backend.menu.products.find((product) => product.name === line.name)?.id ?? null })),
     }
@@ -239,7 +239,7 @@ export class FakeFiscal {
         if (receipt.status === 'issued') return fail(422, 'Chek allaqachon yuborilgan.', undefined, { reason: 'already_issued' })
         const agreed = req.body !== null && !(req.body instanceof FormData) && req.body.accept_regime_change === true
         if (receipt.can_rebuild) {
-          receipt.revisions = [...(receipt.revisions ?? []), { revision: receipt.revisions?.length ?? 0, lines: receipt.lines, vat_total: receipt.vat_total, tax_regime: receipt.tax_regime, driver: receipt.driver, failure_kind: receipt.failure_kind, error: receipt.error, attempts: receipt.attempts, replaced_by: { id: 1, name: 'Aziza' }, replaced_at: new Date().toISOString() }]
+          receipt.revisions = [...(receipt.revisions ?? []), { revision: receipt.revisions?.length ?? 0, lines: receipt.lines, vat_total: receipt.vat_total, tax_regime: receipt.tax_regime, driver: receipt.driver, failure_kind: receipt.failure_kind, error: receipt.error, attempts: receipt.attempts, replaced_by: { id: 1, name: 'Aziza' }, by_rizqim: false, replaced_at: new Date().toISOString() }]
           receipt.lines = this.linesOfToday(receipt)
           // The regime of the sale's day, unless the owner chose today's
           if (agreed) receipt.tax_regime = this.taxRegime

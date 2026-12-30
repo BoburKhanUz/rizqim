@@ -209,9 +209,9 @@ export const MANUAL_FISCAL_PROVIDER = 'manual';
 
 // GET /owner/fiscal/receipts/{uuid}/rebuild-preview (settings.manage): the lines as stored and as today's menu gives them;
 // nothing is sent. `can_rebuild` false: `blocked_reason` says why.
-// `new_lines` and `vat_total.new` are under the regime of the sale's day; `current_regime_vat_total` is there when today's is another
-// one (read here until the spec is regenerated with it)
-export type FiscalRebuildPreview = OkData<'fiscalRebuildPreview.show'> & { current_regime_vat_total?: string | null };
+// `new_lines` and `vat_total.new` are under the regime of the sale's day; `current_regime_vat_total` (today's regime) is null when
+// there is nothing to choose
+export type FiscalRebuildPreview = OkData<'fiscalRebuildPreview.show'>;
 
 export async function fetchFiscalRebuildPreview(api: StaffApi, uuid: string): Promise<FiscalRebuildPreview> {
   return unwrap(await api.client.GET('/v1/owner/fiscal/receipts/{uuid}/rebuild-preview', { params: { path: { uuid } } })).data;

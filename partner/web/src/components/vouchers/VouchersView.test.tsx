@@ -107,7 +107,7 @@ describe('Sertifikatlar', () => {
 
   it.each([
     ['issued', 'Chiqarildi'],
-    ['withdrawn', 'Yuborilmaydi'],
+    ['withdrawn', 'Chek chiqmasdan qaytarilgan'],
     ['brand_new', 'Holati aniqlanmagan'],
   ])('says the fiscal status in words, never its code: %s', async (status, word) => {
     const sold = voucher({ fiscal: { receipt_uuid: 'r1', status } });

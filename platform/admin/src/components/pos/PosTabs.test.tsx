@@ -250,7 +250,7 @@ describe('FiscalTab', () => {
     expect(screen.queryByRole('button', { name: 'Chek boshqa kassada chiqarilgan' })).not.toBeInTheDocument();
     renderPage(<FiscalTab selected={null} onSelect={() => {}} />);
     await screen.findByRole('list', { name: "Fiskal cheklar ro'yxati" });
-    expect(screen.queryByRole('button', { name: 'Yuborilmaydi' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Chek chiqmasdan qaytarilgan' })).not.toBeInTheDocument();
   });
 });
 

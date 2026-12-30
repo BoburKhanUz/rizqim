@@ -4,13 +4,12 @@ import { useEffect, useState } from 'react';
 import { ChevronRight, Receipt, Search } from 'lucide-react';
 import { Button, Card, CardSkeletons, cx, Field, fieldClass, FormError, InlineError, Notice, Pill, Section } from '@rizqim/ui';
 import { DEFAULT_FISCAL_FILTERS, FISCAL_STATUSES, useFiscal, useFiscalCard, useRetryFiscal, type FiscalFilters, type FiscalRow } from '@/lib/api/pos';
-import { ApiError } from '@/lib/api/client';
 import { errorText, fieldError } from '@/lib/errors';
 import { when } from '@/lib/format';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { FISCAL_LABEL, FISCAL_TONE, fiscalLabel, money } from './posModel';
-import { FiscalHistory, FiscalPills, fiscalRefusal, FiscalState, hasWaysOut, isFinal, isManual, isOpen, ManualMark, MarkDialog, RegimeQuestion, useMarkKeys } from './FiscalWaysOut';
+import { FiscalHistory, FiscalPills, fiscalRefusal, FiscalState, hasWaysOut, isFinal, isManual, isOpen, ManualMark, MarkDialog, useMarkKeys } from './FiscalWaysOut';
 import { BackButton, Chip, ChipRow, Facts, ListState, Pager, ReasonDialog } from './PosParts';
 
 // Fiskal cheklar (P4-24): failed and pending receipts of every store with the provider's reason, the errors per provider and
@@ -151,7 +150,6 @@ function FiscalCardView({ uuid, onBack }: { uuid: string; onBack: () => void }) 
   const [notice, setNotice] = useState<string | null>(null);
   const [marking, setMarking] = useState(false);
   const markKeys = useMarkKeys();
-  const [regimeAgreed, setRegimeAgreed] = useState(false);
   // What ended an action: the receipt is registered or taken back, so its dialog has nothing left to do
   const [refusal, setRefusal] = useState<string | null>(null);
 
@@ -159,11 +157,9 @@ function FiscalCardView({ uuid, onBack }: { uuid: string; onBack: () => void }) 
   if (!card.data) return <CardSkeletons count={2} lines={4} label={t('loading')} />;
   const receipt = card.data;
   const waysOut = hasWaysOut(receipt);
-  const regimeError = retry.error instanceof ApiError && retry.error.code === 'tax_regime_changed' ? retry.error : null;
 
   const openDialog = (open: (on: boolean) => void) => {
     retry.reset();
-    setRegimeAgreed(false);
     setRefusal(null);
     setNotice(null);
     open(true);
@@ -264,13 +260,12 @@ function FiscalCardView({ uuid, onBack }: { uuid: string; onBack: () => void }) 
           text={t(receipt.can_rebuild ? 'pos_fis_rebuildText' : 'pos_fis_retryText')}
           submitLabel={t('pos_fis_retryConfirm')}
           busy={retry.isPending}
-          canSubmit={!regimeError || regimeAgreed}
           error={retry.error ? (waysOut ? fiscalRefusal(retry.error, t) : errorText(retry.error, t)) : null}
           reasonError={fieldError(retry.error, 'reason')}
           onClose={() => setRetrying(false)}
           onSubmit={(reason) =>
             retry.mutate(
-              { uuid: receipt.uuid, reason, ...(regimeAgreed ? { acceptRegimeChange: true } : {}) },
+              { uuid: receipt.uuid, reason },
               {
                 onSuccess: ({ receipt: result, message }) => {
                   setRetrying(false);
@@ -280,9 +275,7 @@ function FiscalCardView({ uuid, onBack }: { uuid: string; onBack: () => void }) 
               },
             )
           }
-        >
-          {regimeError && <RegimeQuestion error={regimeError} agreed={regimeAgreed} busy={retry.isPending} onChange={setRegimeAgreed} />}
-        </ReasonDialog>
+        />
       )}
     </div>
   );

@@ -472,7 +472,7 @@ function FiscalSection({ order }: { order: OrderCard }) {
               <li key={receipt.uuid} className="flex flex-col gap-0.5">
                 <span className="text-fg">{t('orders_fiscalReceipt', { type: words(t, RECEIPT_TYPE, receipt.type), status: words(t, RECEIPT_STATUS, receipt.status), number: receipt.receipt_number ? ` · №${receipt.receipt_number}` : '' })}</span>
                 <span className="text-caption text-fg-muted">
-                  {[receipt.provider && providerName(receipt.provider), money(receipt.total), when(receipt.issued_at)].filter(Boolean).join(' · ')}
+                  {[receipt.provider && (receipt.provider === 'manual' ? t('pos_fis_manual') : providerName(receipt.provider)), money(receipt.total), when(receipt.issued_at)].filter(Boolean).join(' · ')}
                 </span>
                 {receipt.error && <span className="break-words text-caption text-danger-soft-fg">{receipt.error}</span>}
                 {receipt.qr_url && (

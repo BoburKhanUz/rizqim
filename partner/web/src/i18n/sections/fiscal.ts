@@ -199,7 +199,7 @@ export const fiscal = defineSection({
     fiscal_rc_retryHint: "Chek hali chiqmagan: «Qayta yuborish» uni darhol fiskal xizmatga yuboradi.",
 
     // Rad etilgan chekdan chiqish yo'llari
-    fiscal_rc_st_withdrawn: 'Yuborilmaydi',
+    fiscal_rc_st_withdrawn: 'Chek chiqmasdan qaytarilgan',
     fiscal_rc_st_waiting_sale: 'Sotuv chekini kutmoqda',
     fiscal_rc_st_error: 'Xato',
     fiscal_rc_st_not_required: 'Chek kerak emas',
@@ -299,6 +299,7 @@ export const fiscal = defineSection({
     fiscal_rc_no_not_implemented: "Bu amal hali tayyor emas. Keyinroq urinib ko'ring.",
     fiscal_rc_no_not_found: 'Chek topilmadi yoki bu amal hozircha yoqilmagan.',
     fiscal_rc_no_not_rebuildable: "Bunday chek (bo'nak, vaucher yoki nasiya to'lovi) qayta tuzilmaydi: u avvalgi ma'lumoti bilan yuboriladi.",
+    fiscal_rc_no_only_unanswered: "Fiskal xizmat bu chekni rad etmagan, faqat javob bermagan: u avvalgi ma'lumoti bilan qayta yuboriladi.",
     fiscal_rc_no_bill_not_covered: "Schyot hali to'liq to'lanmagan. Avval to'lovni oling, keyin chekni belgilang.",
     fiscal_rc_no_bill_void: 'Bu schyot bekor qilingan. Buyurtmaning hozirgi schyoti chekini oching.',
     fiscal_rc_no_original_receipt_invalid: "Bu qaytarish cheki: avval sotuvning o'z cheki ro'yxatdan o'tishi kerak.",
@@ -519,7 +520,7 @@ export const fiscal = defineSection({
     fiscal_rc_retryHint: 'Чек ещё не выдан: «Отправить повторно» сразу отправит его в фискальный сервис.',
 
     // Выходы из отклонённого чека
-    fiscal_rc_st_withdrawn: 'Не отправляется',
+    fiscal_rc_st_withdrawn: 'Возвращено без чека',
     fiscal_rc_st_waiting_sale: 'Ждёт чек продажи',
     fiscal_rc_st_error: 'Ошибка',
     fiscal_rc_st_not_required: 'Чек не нужен',
@@ -619,6 +620,7 @@ export const fiscal = defineSection({
     fiscal_rc_no_not_implemented: 'Это действие ещё не готово. Попробуйте позже.',
     fiscal_rc_no_not_found: 'Чек не найден или это действие пока не включено.',
     fiscal_rc_no_not_rebuildable: 'Такой чек (аванс, ваучер или оплата долга) не составляется заново: он уйдёт с прежними данными.',
+    fiscal_rc_no_only_unanswered: 'Фискальная служба не отклоняла этот чек, а только не ответила: он уйдёт с прежними данными.',
     fiscal_rc_no_bill_not_covered: 'Счёт ещё не оплачен полностью. Сначала примите оплату, затем отметьте чек.',
     fiscal_rc_no_bill_void: 'Этот счёт отменён. Откройте чек текущего счёта заказа.',
     fiscal_rc_no_original_receipt_invalid: 'Это чек возврата: сначала должен быть зарегистрирован чек самой продажи.',
@@ -838,7 +840,7 @@ export const fiscal = defineSection({
     fiscal_rc_retryHint: 'The receipt is not issued yet: "Send again" sends it to the fiscal service at once.',
 
     // The ways out of a refused receipt
-    fiscal_rc_st_withdrawn: 'Not sent',
+    fiscal_rc_st_withdrawn: 'Refunded without a receipt',
     fiscal_rc_st_waiting_sale: 'Waiting for the sale receipt',
     fiscal_rc_st_error: 'Failed',
     fiscal_rc_st_not_required: 'No receipt needed',
@@ -938,6 +940,7 @@ export const fiscal = defineSection({
     fiscal_rc_no_not_implemented: 'This action is not ready yet. Try again later.',
     fiscal_rc_no_not_found: 'The receipt was not found, or this action is not switched on yet.',
     fiscal_rc_no_not_rebuildable: 'A receipt like this (an advance, a voucher or a debt payment) is not made anew: it goes with the data it has.',
+    fiscal_rc_no_only_unanswered: 'The fiscal service did not refuse this receipt, it only did not answer: it goes again with the data it has.',
     fiscal_rc_no_bill_not_covered: 'The bill is not fully paid yet. Take the payment first, then mark the receipt.',
     fiscal_rc_no_bill_void: "This bill was cancelled. Open the receipt of the order's current bill.",
     fiscal_rc_no_original_receipt_invalid: "This is a refund's receipt: the sale's own receipt must be registered first.",

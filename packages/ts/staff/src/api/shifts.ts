@@ -60,6 +60,10 @@ export interface ShiftExtras {
   // server's ways out of a refused receipt). A sale's amount is what this shift took of it: "0.00" when another one did
   unreceiptedSales: ShiftCountAmount | null;
   unreceiptedRefunds: ShiftCountAmount | null;
+  // Settled without a receipt of ours: made on another till and marked by hand (the amount as above), or given back whole before
+  // any receipt was registered
+  manualReceipts: ShiftCountAmount | null;
+  refundedWithoutReceipt: ShiftCountAmount | null;
 }
 
 // A {count, amount} line with something in it; null for a missing, empty or malformed one
@@ -104,6 +108,8 @@ export function readShiftExtras(report: ShiftReport): ShiftExtras {
     onlineOrders: online ? { ...online, cash: typeof onlineCash === 'string' ? onlineCash : '0.00' } : null,
     unreceiptedSales: countAmount(report.unreceipted?.sales),
     unreceiptedRefunds: countAmount(report.unreceipted?.refunds),
+    manualReceipts: countAmount(report.manual_receipts),
+    refundedWithoutReceipt: countAmount(report.refunded_without_receipt),
   };
 }
 

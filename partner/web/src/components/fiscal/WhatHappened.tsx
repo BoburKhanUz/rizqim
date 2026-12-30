@@ -72,13 +72,14 @@ export function RevisionHistory({ revisions }: { revisions: FiscalRevision[] }) 
       <ol className="flex flex-col gap-2">
         {revisions.map((kept) => {
           const at = formatDateTime(kept.replaced_at, language);
+          const by = kept.by_rizqim ? 'RIZQIM' : kept.replaced_by?.name;
           return (
             <li key={kept.revision} className="flex flex-col gap-1.5 rounded-control border border-line p-3 text-footnote">
               <span className="flex flex-wrap items-center gap-2">
                 <span className="font-bold text-fg">{t('fiscal_rc_histItem', { n: kept.revision + 1 })}</span>
                 {kept.failure_kind && <Pill tone={kept.failure_kind === 'unanswered' ? 'warning' : 'danger'}>{t(`fiscal_rc_kind_${kept.failure_kind}`)}</Pill>}
               </span>
-              <span className="text-fg-muted">{kept.replaced_by ? t('fiscal_rc_histReplacedBy', { at, name: kept.replaced_by.name }) : t('fiscal_rc_histReplaced', { at })}</span>
+              <span className="text-fg-muted">{by ? t('fiscal_rc_histReplacedBy', { at, name: by }) : t('fiscal_rc_histReplaced', { at })}</span>
               {kept.error && <span className="break-words text-fg">{kept.error}</span>}
               <ul className="flex flex-col gap-1">
                 {kept.lines.map((line, index) => (

@@ -55,7 +55,7 @@ describe('what happened to the receipt', () => {
 
   it('a withdrawn receipt is never sent, and is not called a Payme/Click one', async () => {
     await openCard({ now: refused({ status: 'withdrawn', retryable: false }) });
-    expect(screen.getByText('Yuborilmaydi')).toBeInTheDocument();
+    expect(screen.getByText('Chek chiqmasdan qaytarilgan')).toBeInTheDocument();
     expect(screen.getByText(/Sotuv puli to'liq qaytarilgan/)).toBeInTheDocument();
     expect(screen.queryByText(/Payme yoki Click/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Qayta yuborish' })).not.toBeInTheDocument();
@@ -69,10 +69,10 @@ describe('what happened to the receipt', () => {
 
   it('keeps what was sent before', async () => {
     await openCard({
-      now: issued({ revisions: [{ revision: 0, lines: [{ name: 'Eski osh', mxik_code: '1', amount: '86000.00' }], vat_total: '9214.29', failure_kind: 'refused', error: "Kod noto'g'ri", attempts: 2, replaced_by: { id: 3, name: 'Aziza' }, replaced_at: '2026-11-10T14:00:00+05:00' }] }),
+      now: issued({ revisions: [{ revision: 0, lines: [{ name: 'Eski osh', mxik_code: '1', amount: '86000.00' }], vat_total: '9214.29', failure_kind: 'refused', error: "Kod noto'g'ri", attempts: 2, replaced_by: { id: 3, name: 'Aziza' }, by_rizqim: false, replaced_at: '2026-11-10T14:00:00+05:00' }, { revision: 1, lines: [], vat_total: '9214.29', failure_kind: null, error: null, attempts: 1, replaced_by: null, by_rizqim: true, replaced_at: '2026-11-10T15:00:00+05:00' }] }),
     });
     const history = screen.getByRole('list', { name: 'Avvalgi yuborishlar' });
-    for (const text of ["1-ma'lumot", 'Rad etilgan', "Kod noto'g'ri", 'Eski osh', 'Aziza']) expect(history).toHaveTextContent(text);
+    for (const text of ["1-ma'lumot", 'Rad etilgan', "Kod noto'g'ri", 'Eski osh', 'Aziza', ', RIZQIM']) expect(history).toHaveTextContent(text);
   });
 
   it('lists the kind of failure and offers the withdrawn filter', async () => {
@@ -84,7 +84,7 @@ describe('what happened to the receipt', () => {
     const list = await screen.findByRole('list', { name: "Fiskal cheklar ro'yxati" });
     expect(within(list).getByText('Rad etilgan')).toBeInTheDocument();
     expect(within(list).queryByText("Payme/Click ro'yxatdan o'tkazgan")).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Yuborilmaydi' }));
+    await user.click(screen.getByRole('button', { name: 'Chek chiqmasdan qaytarilgan' }));
     await waitFor(() => expect(callsTo('GET', '/pos/fiscal-receipts').at(-1)?.query.get('status')).toBe('withdrawn'));
   });
 
@@ -155,18 +155,14 @@ describe('Qayta yuborish', () => {
     return dialog;
   };
 
-  it('says that the lines come from today\'s menu, and asks for a yes to a new tax regime', async () => {
-    let asked = 0;
-    const opened = await openCard({ now: refused() }, { [`POST ${RETRY}`]: () => (asked++ === 0 ? refusal(409, 'x', { reason: 'tax_regime_changed', stored: 'vat', current: 'turnover' }) : ok(issued())) });
-    const dialog = await resend(opened);
-    expect(screen.getByText(/Chek bugungi menyudagi MXIK, QQS va nom bilan qayta tuziladi/)).toBeInTheDocument();
-    expect(await dialog.findByText("Sotuvdan keyin soliq rejimi o'zgargan. Sotuv paytida: QQS to'lovchi. Hozir: Aylanma soliq.")).toBeInTheDocument();
-    const go = dialog.getByRole('button', { name: 'Yuborish' });
-    expect(go).toBeDisabled();
-    await opened.user.click(dialog.getByRole('checkbox'));
-    await opened.user.click(go);
+  it('says that the lines come from today\'s menu under the regime of the sale\'s day, and sends the reason alone', async () => {
+    const opened = await openCard({ now: refused() }, { [`POST ${RETRY}`]: () => ok(issued()) });
+    await opened.user.click(screen.getByRole('button', { name: 'Qayta yuborish' }));
+    expect(await screen.findByText(/Chek bugungi menyudagi MXIK, QQS va nom bilan qayta tuziladi .* sotuv kunidagi soliq rejimi o'zgarmaydi/)).toBeInTheDocument();
+    await opened.user.keyboard('{Escape}');
+    await resend(opened);
     expect(await screen.findByText("Chek ro'yxatdan o'tdi.")).toBeInTheDocument();
-    expect(opened.callsTo('POST', RETRY).map((call) => call.body)).toEqual([{ reason: 'Kod tuzatildi' }, { reason: 'Kod tuzatildi', accept_regime_change: true }]);
+    expect(opened.callsTo('POST', RETRY).map((call) => call.body)).toEqual([{ reason: 'Kod tuzatildi' }]);
   });
 
   it('gives the server\'s words when the old lines went because the new ones could not be made', async () => {

@@ -233,7 +233,7 @@ describe('a booking', () => {
   });
 
   it.each([
-    ['withdrawn', 'Yuborilmaydi'],
+    ['withdrawn', 'Chek chiqmasdan qaytarilgan'],
     ['brand_new', 'Holati aniqlanmagan'],
   ])('says the fiscal status of a deposit in words, never its code: %s', async (status, word) => {
     const booking = detail();
