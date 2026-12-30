@@ -80,7 +80,7 @@ test.describe('batches', () => {
     await osh.getByRole('button', { name: /^Tugadi/ }).click()
     const question = page.getByRole('alertdialog')
     await expect(question).toContainText("Qozon bo'shadimi?")
-    await expect(question).toContainText('Bu Osh sotuvdan olinadi.')
+    await expect(question).toContainText('"Osh" sotuvdan olinadi.')
     await question.getByRole('button', { name: 'Tugadi', exact: true }).click()
     await expect(page.getByText("Ochiq qozon yo'q")).toBeVisible()
     expect(api.callsTo('POST', `/owner/batches/${api.staff.batches[0].id}/close`)[0].body).toEqual({ empty: true })

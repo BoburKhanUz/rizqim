@@ -94,7 +94,7 @@ void main() {
       await pumpBoard(tester, h);
       expect(find.textContaining("To'lov muddati"), findsNothing);
       expect(find.textContaining('tarifda bor'), findsNothing);
-      expect(find.text('1 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (1)'), findsOneWidget);
     });
 
     testWidgets(
@@ -134,7 +134,7 @@ void main() {
       h.state.addOrder();
       await pumpBoard(tester, h);
       expect(find.text("Sozlamalar yopiq — to'lov qiling"), findsOneWidget);
-      expect(find.text('1 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (1)'), findsOneWidget);
     });
 
     testWidgets(
@@ -152,7 +152,7 @@ void main() {
           find.textContaining('Ekran ishlashda davom etadi'),
           findsOneWidget,
         );
-        expect(find.text('1 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (1)'), findsOneWidget);
       },
     );
 
@@ -164,7 +164,7 @@ void main() {
       await pumpBoard(tester, h);
       expect(find.textContaining("To'lov muddati"), findsNothing);
       expect(find.textContaining('tarifda bor'), findsNothing);
-      expect(find.text('1 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (1)'), findsOneWidget);
     });
 
     testWidgets('the plan is read again: paying removes the bar', (

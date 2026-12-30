@@ -28,6 +28,17 @@ export function groupBatches(batches: readonly Batch[]): BatchGroup[] {
   return [...groups.values()];
 }
 
+// Another open pot gives the same dish: after this one ends the dish stays on sale. A pot without a variant serves them all.
+export function hasOtherPot(batches: readonly Batch[], pot: Batch): boolean {
+  return batches.some(
+    (other) =>
+      other.is_open &&
+      other.id !== pot.id &&
+      other.product_id === pot.product_id &&
+      ((other.product_variant_id ?? null) === null || other.product_variant_id === pot.product_variant_id),
+  );
+}
+
 // What the last pot of a dish (or of its picked variant) really gave, null when there was none. A dish with one variant is
 // one dish whether its pot was opened with the variant or without it.
 export function lastYieldOf(yields: readonly LastYield[], productId: number, variantId: number | null, onlyVariantId: number | null = null): LastYield | null {

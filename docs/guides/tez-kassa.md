@@ -69,7 +69,7 @@ tashlash (to'lovdan oldin).
 ## 4. Avval to'lov, keyin oshxona
 
 Tez kassada mijoz **avval to'laydi**. **To'lash** bosilganda buyurtma oshxonaga ketadi, to'lovdan keyin buyurtma
-yopiladi, lekin raqami **Tayyorlanmoqda** bo'lib turadi: oshxona ekranida chipta oddiy chipta kabi turaveradi, yonida
+yopiladi, lekin raqami **Tayyorlanmoqda** bo'lib turadi: oshxona ekranida oddiy buyurtma kabi turaveradi, yonida
 "To'langan" belgisi bor. Oshpaz taomni tayyor qilganda raqam **Tayyor** bo'ladi ([oshxona-ekrani.md](oshxona-ekrani.md)).
 
 To'lovni bekor qilish yoki pulni qaytarish — [kassa.md](kassa.md#14-pulni-qaytarish) (menejer tasdig'i kerak bo'lishi mumkin).

@@ -4,6 +4,7 @@ import {
   formatQuantity,
   formatQuantityNumber,
   groupBatches,
+  hasOtherPot,
   lastYieldOf,
   unitLabel,
   useAdjustBatch,
@@ -50,7 +51,8 @@ const TEXT = {
   count: { uz: 'Sanash', ru: 'Пересчитать' },
   finish: { uz: 'Tugadi', ru: 'Закончился' },
   finishTitle: { uz: "Qozon bo'shadimi?", ru: 'Котёл пуст?' },
-  finishAsk: { uz: 'Bu {{name}} sotuvdan olinadi.', ru: 'Блюдо «{{name}}» из этого котла уйдёт из продажи.' },
+  finishAsk: { uz: '"{{name}}" sotuvdan olinadi.', ru: '«{{name}}» уйдёт из продажи.' },
+  finishAskNext: { uz: '"{{name}}" keyingi qozondan sotiladi.', ru: '«{{name}}» будет продаваться из следующего котла.' },
   adjustTitle: { uz: '{{name}}: qoldiq', ru: '{{name}}: остаток' },
   setAmount: { uz: 'Hozirgi qoldiq', ru: 'Текущий остаток' },
   save: { uz: 'Saqlash', ru: 'Сохранить' },
@@ -351,7 +353,8 @@ export function BatchesPanel({ branchId, ready }: { branchId: number | undefined
 
   const askFinish = async (batch: Batch) => {
     hapticFeedback('light');
-    const confirmed = await showConfirm(tx('finishAsk', { name: batchName(batch) }), { title: tx('finishTitle'), confirmText: tx('finish'), destructive: true });
+    const ask = hasOtherPot(batches.data?.batches ?? [], batch) ? 'finishAskNext' : 'finishAsk';
+    const confirmed = await showConfirm(tx(ask, { name: batchName(batch) }), { title: tx('finishTitle'), confirmText: tx('finish'), destructive: true });
     if (!confirmed) return;
     setFinishing(batch.id);
     finishBatch.mutate(batch.id);

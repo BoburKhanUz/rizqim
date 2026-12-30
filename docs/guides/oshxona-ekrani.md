@@ -5,9 +5,9 @@ bitta doskada ko'rinadi. Oshpaz taom tayyor bo'lganda uni bosib belgilaydi, belg
 
 Choyxona va katta oshxonada ekran **sexlar** bo'yicha ishlaydi: osh, mangal, salat va bar, choy. Har sexning oshpazi faqat o'z
 taomlarini ko'radi. Mangal sexida taomlar six sanog'i bilan chiqadi. Oldindan buyurtmalar (nahor oshi, N kg osh) o'z vaqt
-navbatida turadi. Osh qoldig'i uchun **Qozon** paneli bor. Restoran va kafede chiptada yana **kurs**, **og'irlik kutilmoqda**, **mangal vaqti** va **stol raqami** chiqadi
+navbatida turadi. Osh qoldig'i uchun **Qozon** paneli bor. Restoran va kafede buyurtmada yana **kurs**, **og'irlik kutilmoqda**, **mangal vaqti** va **stol raqami** chiqadi
 ([14-bo'lim](#14-restoran-va-kafe-kurslar-ogirlik-mangal-vaqti-stol-raqami)).
-Dark kitchen'da chiptada **brend kodi** (rangli belgi) chiqadi va doska tepasida **"Ingredient tugadi"** tugmasi bor
+Dark kitchen'da buyurtmada **brend kodi** (rangli belgi) chiqadi va doska tepasida **"Ingredient tugadi"** tugmasi bor
 ([dark-kitchen.md](dark-kitchen.md#5-brend-oshxona-ekranida)). Banket tadbirining oshxona qog'ozi (ishlab chiqarish varag'i) —
 [toyxona.md](toyxona.md#8-ishlab-chiqarish-varagi-osh-kalkulyatori-bozorlik-royxati).
 Fast food va qahvaxonada: sex vaqti taymeri, kombo qismlari va yig'ish ekrani ([15-bo'lim](#15-fast-food-vaqt-maqsadi-kombo-va-yigish-ekrani)).
@@ -82,20 +82,20 @@ Agar hech kim kirmagan bo'lsa ham, yangi buyurtma kelsa ovoz chalinadi va "1 ta 
 
 ## 3. Doskani o'qish
 
-Doskada qabul qilingan va tayyorlanayotgan buyurtmalar (chiptalar) turadi.
+Doskada qabul qilingan va tayyorlanayotgan buyurtmalar turadi.
 
-- **Eng eski chipta eng boshida**: chap yuqorida. Keyin o'ngga, keyin pastga.
+- **Eng eski buyurtma eng boshida**: chap yuqorida. Keyin o'ngga, keyin pastga.
 - Ustunlar soni ekran kengligiga qarab o'zgaradi (planshetda 3, katta televizorda 5).
 - Ekran tepasida: filial nomi, soat, ismingiz, ovoz tugmasi, sozlamalar va **Chiqish**.
-- Chipta yo'q bo'lsa: "Hozircha buyurtma yo'q". Yangi buyurtma shu yerda o'zi chiqadi.
+- Buyurtma yo'q bo'lsa: "Hozircha buyurtma yo'q". Yangi buyurtma shu yerda o'zi chiqadi.
 - Pastroqda bo'limlar yorlig'i: **Buyurtmalar**, **Oldindan buyurtmalar** va (ruxsati borlarga) **Qozon**.
 
-### Chiptada nima yozilgan
+### Buyurtmada nima yozilgan
 
 | Qism | Ma'nosi |
 |---|---|
 | Raqam (`#E101`) | Buyurtma raqami. Mijoz va kassir ham shu raqamni biladi |
-| **Yangi** belgisi | Chipta hozirgina keldi (bir daqiqa turadi) |
+| **Yangi** belgisi | Buyurtma hozirgina keldi (bir daqiqa turadi) |
 | Soat va vaqt (masalan, `4:32`) | Buyurtma qabul qilinganiga necha daqiqa bo'ldi |
 | **Zal**, **Olib ketish**, **Yetkazish** | Buyurtma turi. Zalda stol raqami ham yoziladi (**Stol 5**) |
 | Kanal | Qayerdan kelgani: Telegram, ilova, kassa |
@@ -112,7 +112,7 @@ Narx va mijoz ma'lumoti oshxona ekranida ko'rsatilmaydi.
 
 ### Ranglar va taymer
 
-Chipta sarlavhasining rangi buyurtma qancha kutganini bildiradi. Rang bilan birga belgi va yozuv ham bor:
+Buyurtma sarlavhasining rangi buyurtma qancha kutganini bildiradi. Rang bilan birga belgi va yozuv ham bor:
 
 | Ko'rinish | Ma'nosi | Standart chegara |
 |---|---|---|
@@ -127,7 +127,7 @@ Chegaralarni sozlamalarda o'zgartirsa bo'ladi ([5. Sozlamalar](#5-sozlamalar)).
 ### Bitta taom
 
 1. Tayyor bo'lgan taom qatorini bosing.
-2. Qator darhol **✓** bilan belgilanadi va ustidan chiziladi. Chiptada `3/5 tayyor` ga o'zgaradi.
+2. Qator darhol **✓** bilan belgilanadi va ustidan chiziladi. Buyurtmada `3/5 tayyor` ga o'zgaradi.
 
 Belgi serverga yuboriladi va menejerning panelida ko'rinadi.
 
@@ -141,7 +141,7 @@ Bunday holda menejerga ayting.
 
 ### Hammasi tayyor
 
-Chiptadagi qolgan hamma taomni birdan belgilash uchun **Hammasi tayyor** tugmasini bosing.
+Buyurtmadagi qolgan hamma taomni birdan belgilash uchun **Hammasi tayyor** tugmasini bosing.
 
 - **Yetkazish** va **Olib ketish** buyurtmasi oxirgi taom tayyor bo'lganda o'zi tayyor bo'ladi va doskadan ketadi.
 - **Zal** buyurtmasi stol yopilguncha doskada qoladi. Hamma taom tayyor bo'lsa, **Buyurtma tayyor** tugmasi chiqadi.
@@ -159,11 +159,11 @@ hech kim ovozni yoki avtomatik chiqishni o'chira olmaydi. Sozlamalar shu planshe
 
 | Sozlama | Nima qiladi |
 |---|---|
-| **Yangi buyurtma ovozi** | Yangi chipta kelganda signal. Yoqish yoki o'chirish |
+| **Yangi buyurtma ovozi** | Yangi buyurtma kelganda signal. Yoqish yoki o'chirish |
 | **Qorong'i mavzu** | Qorong'i yoki yorug' ekran. Standart: qorong'i |
 | **Shrift** | **100%**, **120%**, **140%**. Televizorda kattaroq tanlang |
-| **Shoshiling (sariq)** | Necha daqiqadan keyin chipta sariq bo'lsin |
-| **Kechikdi (qizil)** | Necha daqiqadan keyin chipta qizil bo'lsin |
+| **Shoshiling (sariq)** | Necha daqiqadan keyin buyurtma sariq bo'lsin |
+| **Kechikdi (qizil)** | Necha daqiqadan keyin buyurtma qizil bo'lsin |
 | **Avtomatik chiqish** | Ekranga shuncha vaqt tegilmasa, PIN qayta so'raladi (5, 10, 15, 30, 60 daqiqa yoki o'chiq). Standart: 15 daqiqa |
 | **Osh: oldindan chiqish** | Oldindan buyurtma muddatidan necha daqiqa oldin osh doskaga chiqadi (standart 120) |
 | **Mangal: oldindan chiqish** | Xuddi shunday mangal uchun (standart 30) |
@@ -191,7 +191,7 @@ Tepada qizil **Aloqa yo'q** lentasi chiqsa, planshet serverga ulana olmayapti. L
 
 Nima qilish kerak:
 
-1. Ekrandagi chiptalar eski bo'lishi mumkin: yangi buyurtmalar kelmayapti, tayyor belgisi ham yetib bormasligi mumkin.
+1. Ekrandagi buyurtmalar eski bo'lishi mumkin: yangi buyurtmalar kelmayapti, tayyor belgisi ham yetib bormasligi mumkin.
 2. Planshetda Wi-Fi yoqilganini va internet borligini tekshiring.
 3. **Qayta urinish** tugmasini bosing.
 4. Aloqa tiklansa, lenta o'zi yo'qoladi va ro'yxat yangilanadi.
@@ -208,7 +208,7 @@ Doskaning eng tepasida rangli lenta chiqishi mumkin. U faqat xabar: **doska, "ta
 
 To'lovni ega qiladi; to'lov tushgach lenta o'zi yo'qoladi (taxminan 10 daqiqada). Siz hech narsa qilmaysiz, egaga ayting.
 
-**Internet uzilsa-yu Wi-Fi ishlasa** (lokal tarmoq): chiptalar asosiy kassa orqali kelaveradi va **Tayyor** ofitsiantga yetadi; internet qaytgach hammasi serverga o'zi o'tadi. Sozlash va belgilar — [uskunalar.md](uskunalar.md#9-lokal-tarmoq-internet-uzilsa-ham-zal-ishlaydi). <!-- TEKSHIRILMAGAN: oshxona ekrani lokal tarmoqqa hali ulanmagan (stage B) -->
+**Internet uzilsa-yu Wi-Fi ishlasa** (lokal tarmoq): buyurtmalar asosiy kassa orqali kelaveradi va **Tayyor** ofitsiantga yetadi; internet qaytgach hammasi serverga o'zi o'tadi. Sozlash va belgilar — [uskunalar.md](uskunalar.md#9-lokal-tarmoq-internet-uzilsa-ham-zal-ishlaydi). <!-- TEKSHIRILMAGAN: oshxona ekrani lokal tarmoqqa hali ulanmagan (stage B) -->
 
 ## 7. Chiqish
 
@@ -242,10 +242,10 @@ printeriga tushadi: ekrani bor, printeri yo'q sexga marka chiqmaydi, ikkalasi bo
 Tanlov planshetda **saqlanadi**: ekran qayta yoqilganda qayta so'ralmaydi. O'zgartirish uchun tepadagi **Sex: Mangal, Osh**
 tugmasini bosing (hech narsa tanlanmagan bo'lsa u **Sexlar** deb turadi).
 
-Doskada faqat tanlangan sexlarning qatorlari ko'rinadi. Chiptada boshqa sex qatorlari yo'q; **Hammasi tayyor** tugmasi ham faqat
+Doskada faqat tanlangan sexlarning qatorlari ko'rinadi. Buyurtmada boshqa sex qatorlari yo'q; **Hammasi tayyor** tugmasi ham faqat
 sizga ko'rinadigan qatorlarni belgilaydi.
 
-Filialda sex sozlanmagan bo'lsa, tanlash ekrani chiqmaydi va hamma chipta ko'rinadi.
+Filialda sex sozlanmagan bo'lsa, tanlash ekrani chiqmaydi va hamma buyurtma ko'rinadi.
 
 **Zal buyurtmasining xususiyatlari** (kassa yoki ofitsiant ochgan):
 
@@ -258,7 +258,7 @@ Filialda sex sozlanmagan bo'lsa, tanlash ekrani chiqmaydi va hamma chipta ko'rin
 Faqat **mangal** sexi tanlangan bo'lsa, doska o'zi **Mangal** ko'rinishiga o'tadi. Yuqoridagi **Oddiy / Mangal** tugmasi bilan
 qo'lda ham almashtirish mumkin (tanlov saqlanadi).
 
-Mangal chiptasida:
+Mangal buyurtmasida:
 
 - **Xona yoki stol** (katta harflar bilan: "Xona 3", "Stol 5") — six qayerga borishini darhol ko'rasiz.
 - Bosqich raqami va kutish vaqti. Ranglar oddiy doskadagidek: kulrang, sariq (**Shoshiling**), qizil (**Kechikdi**).
@@ -268,9 +268,9 @@ Mangal chiptasida:
 Kg bilan sotiladigan mangal taomi (masalan, lyulya kabob 1.5 kg) six bilan sanalmaydi: u alohida qatorda o'z miqdori bilan turadi.
 
 Qatorni bossangiz, shu taomning **hamma sixi** tayyor bo'ladi. Xato bosilgan bo'lsa, yana bosing — qaytadi. Pastda **Hammasi tayyor**
-tugmasi bor. Yangi chiptada **Yangi** belgisi bir daqiqa turadi.
+tugmasi bor. Yangi buyurtmada **Yangi** belgisi bir daqiqa turadi.
 
-Mangal chiptasida ham **O'CHIRILDI** va **Berildi** belgilari oddiy chiptadagidek ishlaydi.
+Mangal buyurtmasida ham **O'CHIRILDI** va **Berildi** belgilari oddiy buyurtmadagidek ishlaydi.
 
 ## 10. Oldindan buyurtmalar
 
@@ -293,24 +293,24 @@ server rad etadi.
 
 ## 11. O'chirilgan taom (O'CHIRILDI) va "Berildi"
 
-**O'CHIRILDI.** Kassir yoki menejer yuborilgan taomni o'chirsa (mehmon voz kechdi, xato kiritildi), chiptada:
+**O'CHIRILDI.** Kassir yoki menejer yuborilgan taomni o'chirsa (mehmon voz kechdi, xato kiritildi), buyurtmada:
 
 - qator ustidan chiziladi va qizil **O'CHIRILDI** belgisi chiqadi;
 - sababi yoziladi: **Sabab: Mehmon xohlamadi**;
-- ish paytida **alohida ovoz** chalinadi (yangi chiptanikidan boshqacha);
+- ish paytida **alohida ovoz** chalinadi (yangi buyurtmanikidan boshqacha);
 - belgi **2 daqiqa** turadi, keyin yo'qoladi.
 
 Bu — "**bu taomni pishirmang**" degani. Agar taom allaqachon pishgan bo'lsa, menejer bilan gaplashing: o'chirilgan taom hisobdan ketadi.
 Belgi rangdan tashqari yozuv va belgi bilan ham ko'rsatiladi.
 
-**Butun buyurtma bekor qilinsa**, u chiptalar ro'yxatidan ketadi, lekin ekranda qizil **O'CHIRILDI** chiptasi 2 daqiqa turadi: hamma
+**Butun buyurtma bekor qilinsa**, u ro'yxatdan ketadi, lekin ekranda qizil **O'CHIRILDI** kartochkasi 2 daqiqa turadi: hamma
 taomi chizilgan. Oshpazning o'z "tayyor" bosishi bekor qilish deb hisoblanmaydi.
 
 Sexning printeri bo'lsa, unga ham **O'CHIRILDI** markasi chiqadi. Buyurtma boshqa stolga ko'chirilsa — **STOL O'ZGARDI**, bitta taom ko'chirilsa — **KO'CHIRILDI** markasi:
 taom qaytadan pishirilmaydi, yangi stolga beriladi.
 
 **Berildi.** Ofitsiant taomni mehmonga olib borib "Berildi" bossa, qator doskada tugatilgan ko'rinishda turadi (**Berildi**, ✓✓).
-Bu ofitsiantning ishi: oshxona ekrani uni faqat ko'rsatadi, bosib qaytarib bo'lmaydi. Hamma qatori berilgan chipta doskadan ketadi.
+Bu ofitsiantning ishi: oshxona ekrani uni faqat ko'rsatadi, bosib qaytarib bo'lmaydi. Hamma qatori berilgan buyurtma doskadan ketadi.
 
 ## 12. Qozon paneli
 
@@ -330,7 +330,7 @@ bo'lmasa: "Server bilan aloqa yo'q. Qoldiq eskirgan bo'lishi mumkin."
 | Amal | Qachon | Qanday |
 |---|---|---|
 | **Yangi qozon** | Yangi osh qo'ydingiz (oldingi qozon hali tugamagan bo'lsa ham) | **Yangi qozon** → **Taom**ni tanlang → **Taxminan nechta porsiya chiqadi** → (ixtiyoriy) **Qozon nomi** → **Ochish**. Shu taomning oldingi qozoni bo'lgan bo'lsa, son tayyor turadi va ostida "Oldingi qozondan 90 porsiya chiqqan" deb yoziladi; boshqacha bo'lsa, o'zgartiring |
-| **Tugadi** | Qozon bo'shadi | **Tugadi** → "Qozon bo'shadimi? Bu Osh sotuvdan olinadi." → **Tugadi** |
+| **Tugadi** | Qozon bo'shadi | **Tugadi** → «Qozon bo'shadimi? "Osh" sotuvdan olinadi.» → **Tugadi**. Shu taomning boshqa qozoni ochiq bo'lsa: «"Osh" keyingi qozondan sotiladi.» |
 | **Sanash** | Qoldiq mos kelmayapti | **Sanash** → **Hozir qolgan miqdor**ni yozing → **Saqlash** |
 | **Qayta ochish** | **Tugadi** ni adashib bosdingiz | **Yaqinda yopilgan** ro'yxatida **Qayta ochish** → qozonda qolgan porsiyani yozing |
 
@@ -353,21 +353,21 @@ Qozonni panelda yoki Mini App'da ham boshqarish mumkin ([panel qo'llanmasi](hamk
 ## 13. Raqamli buyurtmalar (tez kassa: avval to'lov)
 
 Fast food, kafe, osh markazi va qahvaxonada mijoz avval kassada to'laydi va **raqam** oladi, taom keyin pishadi. Bunday buyurtma
-kassada yopilgan bo'lsa ham oshxona ekranida **oddiy chipta** bo'lib turadi, raqami tayyor bo'lguncha:
+kassada yopilgan bo'lsa ham oshxona ekranida **oddiy buyurtma** bo'lib turadi, raqami tayyor bo'lguncha:
 
-- Chiptaning sarlavhasida yirik **№ 17** (raqam). Buyurtma kodi pastki qatorda, unda "To'langan" belgisi.
+- Buyurtmaning sarlavhasida yirik **№ 17** (raqam). Buyurtma kodi pastki qatorda, unda "To'langan" belgisi.
 - Kutish soati to'lov paytida to'xtamaydi: mijoz to'lagan paytdan emas, buyurtma qabul qilinganidan hisoblanadi, raqam tayyor bo'lguncha.
 - Taomlarni avvalgidek bosib belgilaysiz (**Hammasi tayyor** ham ishlaydi). **Oxirgi taom tayyor bo'lsa**, raqam o'zi tayyor bo'ladi:
-  chipta doskadan ketadi, mijoz ekranida (televizorda) "17 raqam tayyor!" chiqadi va ovoz chalinadi.
+  buyurtma doskadan ketadi, mijoz ekranida (televizorda) "17 raqam tayyor!" chiqadi va ovoz chalinadi.
 - **Raqam 17 tayyor** tugmasi (yig'ish): barcha taomlar tayyor bo'lsa-yu, hali bir sexda belgilanmagan qatorlar qolgan bo'lsa yoki yig'uvchi
   hammasini bir bosishda tayyor qilmoqchi bo'lsa. U qolgan pishayotgan qatorlarni ham tayyor qiladi va raqamni e'lon qiladi.
 - Ko'rish huquqi bor xodimda (masalan, faqat ko'ra oladigan kassir) tugma yo'q: u faqat ko'radi.
 - Xato bosilgan bo'lsa, qatorni **Qaytarish** bilan qaytaring: raqam yana "Tayyorlanmoqda" bo'ladi.
-- Hamma taomi tayyor, lekin raqami berilmay qolgan to'langan chipta oxirgi taom tayyor bo'lganidan **4 soat** o'tgach
-  doskadan o'zi ketadi (mijoz taomni allaqachon olgan bo'ladi). Shunda unutilgan eski chiptalar yangi buyurtmalarni doskadan
-  siqib chiqarmaydi. Hali pishirilishi kerak bo'lgan taomi bor chipta (tayyor bosilmagan, qaytarilgan yoki keyinroq vaqtga
-  qo'yilgan taom) hech qachon o'zi ketmaydi: taomni tayyor qiling yoki kassada raqamni bering. Hali to'lanmagan buyurtma
-  chiptasi bu qoidaga kirmaydi: u avvalgidek tayyor bo'lguncha turadi. Muddatni server sozlamasi o'zgartiradi
+- Hamma taomi tayyor, lekin raqami berilmay qolgan to'langan buyurtma oxirgi taom tayyor bo'lganidan **4 soat** o'tgach
+  doskadan o'zi ketadi (mijoz taomni allaqachon olgan bo'ladi). Shunda unutilgan eski buyurtmalar yangilarini doskadan
+  siqib chiqarmaydi. Hali pishirilishi kerak bo'lgan taomi bor buyurtma (tayyor bosilmagan, qaytarilgan yoki keyinroq vaqtga
+  qo'yilgan taom) hech qachon o'zi ketmaydi: taomni tayyor qiling yoki kassada raqamni bering. Hali to'lanmagan
+  buyurtma bu qoidaga kirmaydi: u avvalgidek tayyor bo'lguncha turadi. Muddatni server sozlamasi o'zgartiradi
   (`ORDERS_KDS_CLOSED_COUNTER_MINUTES`).
 
 [Mijoz ekrani qo'llanmasi](mijoz-ekrani.md): raqamlar taxtasini qanday ulash va sozlash.
@@ -382,14 +382,14 @@ ularsiz oshxona ekrani yuqoridagidek ishlaydi. Ofitsiant va kassir tomoni — [r
 Kurs — taomlarning ketma-ketligi: 1-kurs salat, 2-kurs asosiy taom, 3-kurs shirinlik. Ofitsiant keyingi kursni mehmonlar oldingisini yeb
 bo'lgach **yuboradi**. Shuning uchun:
 
-- Oshxona ekrani faqat **yuborilgan** taomlarni ko'radi. Hali yuborilmagan kurs (masalan, 2-kurs) chiptada **yo'q**: u ofitsiant
+- Oshxona ekrani faqat **yuborilgan** taomlarni ko'radi. Hali yuborilmagan kurs (masalan, 2-kurs) buyurtmada **yo'q**: u ofitsiant
   yuborganda paydo bo'ladi. Oldindan pishirmang.
-- Kursli chiptada qatorlar kurslar bo'yicha guruhlangan. Har kursning sarlavhasi: **1-kurs** belgisi va **0/2 tayyor** (shu kursning nechta
+- Kursli buyurtmada qatorlar kurslar bo'yicha guruhlangan. Har kursning sarlavhasi: **1-kurs** belgisi va **0/2 tayyor** (shu kursning nechta
   taomi tayyor). Kurssiz taomlar (darhol yuborilgan) **Kurssiz** sarlavhasi ostida turadi.
 - Bosqichlar bo'lsa (**1-bosqich**, **2-bosqich**), avval bosqich, ichida kurs tartibida.
 
-**Kursni tayyor deb belgilash.** Taomlarni bittalab bosib ham belgilash mumkin (4-bo'lim). Chiptada **bir nechta kurs** bo'lsa, har kurs
-sarlavhasi ostida **2-kurs tayyor** tugmasi chiqadi: u shu kursning qolgan hamma taomini birdan belgilaydi (**Hammasi tayyor** esa chiptadagi
+**Kursni tayyor deb belgilash.** Taomlarni bittalab bosib ham belgilash mumkin (4-bo'lim). Buyurtmada **bir nechta kurs** bo'lsa, har kurs
+sarlavhasi ostida **2-kurs tayyor** tugmasi chiqadi: u shu kursning qolgan hamma taomini birdan belgilaydi (**Hammasi tayyor** esa buyurtmadagi
 hamma kursni). Bitta kurs bo'lsa, alohida tugma yo'q: **Hammasi tayyor** o'sha ish.
 
 Kursning oxirgi taomi tayyor bo'lganda **ofitsiantning telefoniga "2-kurs tayyor — 5-stol" xabari boradi** (oshxona buning uchun boshqa
@@ -417,14 +417,14 @@ sanaydi.
 | Sariq, oxirgi daqiqa | Tez orada olish kerak |
 | `Mangal 12 daq · vaqti o'tdi +1:20` (qizil, ogohlantirish belgisi) | Taom kerakli vaqtdan oshdi |
 
-Taymer taom tayyor deb belgilanganda yo'qoladi. U faqat eslatma: chipta rangi (**Shoshiling**, **Kechikdi**) avvalgidek buyurtma kutishiga qarab
+Taymer taom tayyor deb belgilanganda yo'qoladi. U faqat eslatma: buyurtma rangi (**Shoshiling**, **Kechikdi**) avvalgidek buyurtma kutishiga qarab
 o'zgaradi. Vaqt belgilanmagan taomda taymer yo'q. Mangal ko'rinishida ([9-bo'lim](#9-mangal-korinishi-six-sanogi)) taymer taom nomi ostida
 katta yozuvda chiqadi.
 
 ### Stol raqami (kafe)
 
-Kafeda mehmon kassada oldindan to'laydi, taom esa **stolga olib boriladi**. Kassir buyurtmaga stol tablichkasi raqamini yozsa, chipta
-sarlavhasida raqam yonida **Stol 12** belgisi chiqadi (mangal ko'rinishida chiptaning katta sarlavhasi — **Stol 12**). Taomni tayyor qilgach,
+Kafeda mehmon kassada oldindan to'laydi, taom esa **stolga olib boriladi**. Kassir buyurtmaga stol tablichkasi raqamini yozsa, uning
+sarlavhasida raqam yonida **Stol 12** belgisi chiqadi (mangal ko'rinishida buyurtmaning katta sarlavhasi — **Stol 12**). Taomni tayyor qilgach,
 yuguruvchi shu raqamli stolga olib boradi.
 
 ### Mangal ko'rinishida
@@ -451,13 +451,13 @@ Vaqt qator oshxonaga kelgan paytdan sanaladi (Telegram buyurtmasida — qabul qi
 
 ### Kombo
 
-Kombo (masalan, lavash kombo) chiptada bitta taom emas: uning har qismi **o'z sexiga** tushadi. Qismlar tepasida **Kombo: Lavash kombo**
+Kombo (masalan, lavash kombo) buyurtmada bitta taom emas: uning har qismi **o'z sexiga** tushadi. Qismlar tepasida **Kombo: Lavash kombo**
 sarlavhasi turadi, shunda bu ichimlik yoki fri qaysi komboniki ekanini bilasiz. Siz faqat o'z sexingiz qismini tayyor qilasiz; kombo
 hamma qismi tayyor bo'lganda tayyor hisoblanadi. Qismni alohida o'chirib bo'lmaydi: kombo bir butun o'chiriladi.
 
 ### Ichimliklar va barista
 
-Ichimliklar va barista sexida ko'p mayda chiptalar bo'ladi, shuning uchun ular **ixcham ro'yxat** bo'lib chiqadi: raqam, ichimlik,
+Ichimliklar va barista sexida ko'p mayda buyurtmalar bo'ladi, shuning uchun ular **ixcham ro'yxat** bo'lib chiqadi: raqam, ichimlik,
 hajm va qo'shimchalar, taymer.
 
 <!-- TEKSHIRILMAGAN: ixcham ko'rinish (barista, ichimliklar) hozir tayyorlanmoqda (stage B, M2): matnlar va tartib tekshirilsin. -->
@@ -485,13 +485,13 @@ tayyorlanadigan buyurtmalar yig'ish ekraniga tushmaydi: ular avvalgidek oshpaz "
 | **PIN noto'g'ri** | Qayta tering. 5 marta xato qilsangiz, bir daqiqa kutish kerak |
 | Planshet o'zi ulash ekraniga qaytdi | Panelda bu qurilma o'chirilgan. Yangi kod yarating va qayta ulang |
 | Linux kompyuterda ekran har ochilganda ulash kodini so'raydi va «Saqlangan ulanishni o'qib bo'lmadi» deb yozadi | Kompyuterda parollar ombori (`gnome-keyring` yoki KWallet) ishlamayapti. Uni o'rnating, kompyuterga oddiy foydalanuvchi sifatida kiring va yangi kod bilan qayta ulang. Android va Windows'da bu muammo yo'q |
-| Yangi chipta kelmayapti | Tepadagi aloqa belgisini va qizil **Aloqa yo'q** lentasini tekshiring. Wi-Fi'ni tekshiring |
-| "Server javobini o'qib bo'lmadi" yoki "N ta chiptani o'qib bo'lmadi" | Aloqa bor, lekin ilova eski bo'lishi mumkin. Menejerga ayting: ilovani yangilash kerak. Qolgan chiptalar bilan ishlashda davom eting |
+| Yangi buyurtma kelmayapti | Tepadagi aloqa belgisini va qizil **Aloqa yo'q** lentasini tekshiring. Wi-Fi'ni tekshiring |
+| "Server javobini o'qib bo'lmadi" yoki "N ta buyurtmani o'qib bo'lmadi" | Aloqa bor, lekin ilova eski bo'lishi mumkin. Menejerga ayting: ilovani yangilash kerak. Qolgan buyurtmalar bilan ishlashda davom eting |
 | Ovoz yo'q | Karnay belgisi yoqilganini tekshiring (**Ovozni yoqish**), **Sozlamalar** da **Yangi buyurtma ovozi** yoqilganini ko'ring, planshet ovozini balandlating |
 | Taom qatorini bosganda belgi qaytyapti | Server rad etdi yoki aloqa uzildi. Taom ostidagi sababni o'qing, aloqa tiklangach qayta bosing |
 | Hamma taomni bosdim, buyurtma doskada qoldi | Zal buyurtmasi stol yopilguncha qoladi. **Buyurtma tayyor** tugmasini bosing |
 | Yaqinda tayyor taomni qaytarib bo'lmadi | Buyurtma allaqachon tayyor bo'lib ketgan. Menejerga ayting |
-| Chiptalar juda kichik yoki juda katta | **Sozlamalar** → **Shrift** |
+| Buyurtmalar juda kichik yoki juda katta | **Sozlamalar** → **Shrift** |
 | Ekran o'chib qolyapti | Planshet yoki kompyuter sozlamalarida uyqu rejimini o'chiring |
 | Sex tanlash ekrani chiqmayapti | Filialda ekranda ko'rsatiladigan sex yo'q. Ega panelda **Kassa sozlamalari** → **Sexlar** da sex qo'shib, **Ekranda** belgisini yoqadi |
 | Doskada kerakli taomlar yo'q | Boshqa sex tanlangan bo'lishi mumkin: **Sex: …** tugmasi. Onlayn buyurtmalar uchun **Umumiy** ham belgilang |
@@ -504,12 +504,12 @@ tayyorlanadigan buyurtmalar yig'ish ekraniga tushmaydi: ular avvalgidek oshpaz "
 | Osh menyuda **tugadi** turibdi, lekin bor | Qozon yopilgan yoki ochilmagan. **Yangi qozon** yoki **Qayta ochish** |
 | Tepada sariq, qizil yoki ko'k lenta (**To'lov muddati o'tdi**, **Sozlamalar yopiq**, **KDS … tarifda bor**) | Tarif yoki hisob-faktura haqida xabar. Ekran ishlayveradi; egaga ayting ([lenta haqida](#tarif-va-tolov-lentasi)) |
 | Kod yaratilmayapti yoki planshet ulanmayapti: "Oshxona ekrani (KDS) Asosiy tarifda bor" yoki "tarifdagidan ortiq qurilma ulab bo'lmaydi" | Tarif oshxona ekranini o'z ichiga olmaydi yoki to'lanmagan hisob-faktura sababli limit to'lgan. Egaga ayting ([1-bo'lim](#1-planshetni-ulash-bir-marta)) |
-| Qizil **O'CHIRILDI** chipta chiqdi | Buyurtma yoki taom o'chirildi. Pishirmang; pishgan bo'lsa menejerga ayting |
-| 2-kurs chiptada yo'q | Ofitsiant hali yubormagan: u mehmonlar oldingi kursni yeb bo'lgach yuboradi ([14-bo'lim](#kurslar)) |
-| **2-kurs tayyor** tugmasi yo'q | Chiptada bitta kurs bor yoki sizda oshxona ruxsati yo'q (ekran faqat ko'rish uchun). Bitta kurs bo'lsa **Hammasi tayyor** ni bosing |
+| Qizil **O'CHIRILDI** kartochka chiqdi | Buyurtma yoki taom o'chirildi. Pishirmang; pishgan bo'lsa menejerga ayting |
+| 2-kurs buyurtmada yo'q | Ofitsiant hali yubormagan: u mehmonlar oldingi kursni yeb bo'lgach yuboradi ([14-bo'lim](#kurslar)) |
+| **2-kurs tayyor** tugmasi yo'q | Buyurtmada bitta kurs bor yoki sizda oshxona ruxsati yo'q (ekran faqat ko'rish uchun). Bitta kurs bo'lsa **Hammasi tayyor** ni bosing |
 | Qatorda **Og'irlik kutilmoqda** turibdi | Taom hali tortilmagan. Pishirishda davom eting; og'irlikni kassir yoki ofitsiant kiritadi, shuning uchun ularga ayting |
 | Taymer ko'rinmayapti | Taomga mangal vaqti belgilanmagan (ega menyuda **Mangal vaqti**ni yozadi) yoki taom hali yuborilmagan/tayyor |
 | Fast foodda taymer yo'q | Sex yoki taomga **Vaqt maqsadi** berilmagan (ega **Kassa sozlamalari** → **Sexlar** da yozadi) yoki qator hali yuborilmagan |
 | Yig'ish ekranida buyurtma yo'q | Filial "faqat 2 va undan ko'p sexli" rejimida va buyurtma bitta sexda pishadi, yoki hamma sex hali tayyor emas |
 | Raqam tayyor bo'lmayapti, buyurtma yig'ishda turibdi | **Yig'ildi** bosilmagan. Shoshilinch bo'lsa kassir **Tayyor** ni bosadi |
-| Chiptada **Stol 12** bor, zalda bunday stol yo'q | Bu kafe stol tablichkasi raqami, zal xaritasidagi stol emas. Taomni shu raqamli tablichkali stolga olib boring |
+| Buyurtmada **Stol 12** bor, zalda bunday stol yo'q | Bu kafe stol tablichkasi raqami, zal xaritasidagi stol emas. Taomni shu raqamli tablichkali stolga olib boring |

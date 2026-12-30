@@ -108,6 +108,7 @@ void main() {
 
       await tester.tap(find.byKey(ValueKey<String>('kazan-close-$second')));
       await tester.pumpAndSettle();
+      expect(find.text('"Osh" keyingi qozondan sotiladi.'), findsOneWidget);
       await tester.tap(
         find.byKey(const ValueKey<String>('kazan-close-confirm')),
       );
@@ -159,7 +160,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey<String>('kazan-close-1')));
       await tester.pumpAndSettle();
       expect(find.text("Qozon bo'shadimi?"), findsOneWidget);
-      expect(find.text('Bu Osh sotuvdan olinadi.'), findsOneWidget);
+      expect(find.text('"Osh" sotuvdan olinadi.'), findsOneWidget);
       await tester.tap(find.text('Bekor'));
       await tester.pumpAndSettle();
       expect(h.backend.to('POST', '/owner/batches/1/close'), isEmpty);

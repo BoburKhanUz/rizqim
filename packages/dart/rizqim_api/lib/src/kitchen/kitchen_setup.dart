@@ -248,6 +248,16 @@ class KitchenBatches {
   final List<KitchenBatch> batches;
   final List<LastYield> lastYields;
 
+  /// [pot] dan boshqa ochiq qozon ham shu taomni beradimi (variantsiz qozon — taomning hamma variantlariga).
+  bool hasOtherPot(KitchenBatch pot) => batches.any(
+    (KitchenBatch b) =>
+        b.isOpen &&
+        b.id != pot.id &&
+        b.productId == pot.productId &&
+        (b.productVariantId == null ||
+            b.productVariantId == pot.productVariantId),
+  );
+
   /// Taomning oxirgi qozoni. Yagona variantli taomda ([onlyVariant]) variant bilan ham, variantsiz ham — shu taom.
   LastYield? lastOf(int productId, int? variantId, {bool onlyVariant = false}) {
     LastYield? last;

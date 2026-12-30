@@ -152,7 +152,11 @@ class _KazanPanelState extends State<KazanPanel> {
       context: context,
       builder: (BuildContext context) => AlertDialog(
         title: const Text("Qozon bo'shadimi?"),
-        content: Text('Bu ${b.title} sotuvdan olinadi.'),
+        content: Text(
+          _data.hasOtherPot(b)
+              ? '"${b.title}" keyingi qozondan sotiladi.'
+              : '"${b.title}" sotuvdan olinadi.',
+        ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(context, false),

@@ -60,8 +60,7 @@ Restoran xodimlari uchun oddiy tilda yozilgan qo'llanmalar (o'zbekcha, lotin). T
 
 - **Hamkor paneli** — kompyuter yoki planshetdagi veb-sahifa (Rizqim Hamkor).
 - **Mini App** — Telegram ichida ochiladigan ilova.
-- **Oshxona ekrani (KDS)** — oshxonadagi planshet, unda buyurtmalar chiptalar bo'lib turadi.
-- **Chipta** — oshxona ekranidagi bitta buyurtma.
+- **Oshxona ekrani (KDS)** — oshxonadagi planshet, unda buyurtmalar kartochka bo'lib turadi.
 - **Stop-list** — hozir sotilmaydigan taomlar ro'yxati.
 - **Qozon** — bir marta pishirilib, porsiyalab sotiladigan taom (osh) va uning qoldig'i.
 - **Kirish raqami** — xodim SMS kod bilan kiradigan telefon raqami.

@@ -170,7 +170,7 @@ mehmonga topshirilgan hisoblanadi va buyurtma qulflanadi.
 Endi:
 
 - **Asosiy kassa — markaz.** Ofitsiant telefonlari, oshxona ekrani va mijoz ekrani unga bitta Wi-Fi orqali ulanadi.
-- Internet uzilsa: ofitsiantlar buyurtma oladi va yuboradi, **oshxona ekrani chiptalarni oladi**, oshpaz **Tayyor** bosadi va
+- Internet uzilsa: ofitsiantlar buyurtma oladi va yuboradi, **oshxona ekrani buyurtmalarni oladi**, oshpaz **Tayyor** bosadi va
   ofitsiant telefonida ko'rinadi, mijoz ekrani raqamlarni ko'rsatadi, schyot so'rash va avtomatik chop etish ishlaydi.
   Ofitsiant yuborgan taomlarning sex markasini ham markaz kassa chiqaradi.
 - **To'lov, chegirma, qaytarish va hisobni yopish faqat kassaning o'zida** (masofadan to'lov yo'q).
@@ -223,7 +223,7 @@ Texnik tavsif: [POS_SPEC.md](../POS_SPEC.md) 5.5 va [pos_lan README](../../pos/p
 | Schyot chiqmadi, ofitsiantga "so'raldi" dedi | printer/aloqa | kassadagi banner/xabarni o'qing; schyotni qo'lda chiqaring |
 | "Schyotni qayta chiqarish" menejer PIN'ini so'raydi | ofitsiantda huquq yo'q | menejer o'z PIN'ini kiritadi (to'g'ri ishlayapti) |
 | Lokal rejimda ofitsiant buyurtma ocha olmaydi ("yolg'iz") | markaz o'chiq yoki Wi-Fi yo'q | asosiy kassani yoqing, Wi-Fi'ni tekshiring |
-| Oshxona ekrani internet uzilganda chipta olmayapti | lokal tarmoq sozlanmagan | 9-bo'limdagi sozlashni bajaring (hozircha sinalmagan) |
+| Oshxona ekrani internet uzilganda buyurtma olmayapti | lokal tarmoq sozlanmagan | 9-bo'limdagi sozlashni bajaring (hozircha sinalmagan) |
 | Windows kassada qurilmalar markazga ulanmaydi | Windows xavfsizlik devori (firewall) | "Lokal tarmoq" belgisini bosing → **Ruxsat berish** yoki [11-bo'lim](#11-windows-kassa)dagi buyruq |
 | Windows kassada "Windows printeri topilmadi" | paneldagi nom Windows'dagidan farq qiladi | **Printerni qidirish** dagi nomni panelga aynan yozing |
 

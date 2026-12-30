@@ -295,7 +295,7 @@ tablichkasi** yoziladi:
    xaritasidagi stol shart emas; maydon ixtiyoriy).
 3. To'lang. Talonda ("Stol 12", "Taomingiz 12-stolga olib kelinadi."), schyotda va oshxona chiptasida **Stol 12** chiqadi.
 
-Oshxona ekranida chiptaning sarlavhasida **Stol 12** belgisi turadi: yuguruvchi taomni shu stolga olib boradi. Raqam **to'lashdan oldin**
+Oshxona ekranida buyurtmaning sarlavhasida **Stol 12** belgisi turadi: yuguruvchi taomni shu stolga olib boradi. Raqam **to'lashdan oldin**
 yoziladi; to'langandan keyin kassa ekranida uni o'zgartirish tugmasi yo'q (raqam ekranda **Stol 12** bo'lib turadi). Stol raqami
 tez kassa buyurtmasini **stolga olib kelish** turiga o'tkazadi, shuning uchun xizmat haqi shu tur uchun qoida bo'yicha olinadi
 (**Xizmat haqi qoidalari**, 6-bo'lim); raqam o'zgarsa yoki olib tashlansa, server xizmat haqini qayta hisoblaydi.

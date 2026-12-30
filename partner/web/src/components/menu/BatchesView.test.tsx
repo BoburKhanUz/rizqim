@@ -117,7 +117,9 @@ describe('the batches', () => {
     expect(within(second!).getByRole('button', { name: /Qoldiqni to'g'rilash/ })).toBeInTheDocument();
 
     await user.click(within(second!).getByRole('button', { name: /Tugadi/ }));
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Tugadi' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('"Osh" keyingi qozondan sotiladi.');
+    await user.click(within(dialog).getByRole('button', { name: 'Tugadi' }));
     await waitFor(() => expect(calls.some((call) => call.url.endsWith('/batches/45/close'))).toBe(true));
   });
 
@@ -206,7 +208,7 @@ describe('the batches', () => {
     await user.click(await screen.findByRole('button', { name: /Tugadi/ }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent("Qozon bo'shadimi?");
-    expect(dialog).toHaveTextContent('Bu Osh sotuvdan olinadi.');
+    expect(dialog).toHaveTextContent('"Osh" sotuvdan olinadi.');
     await user.click(within(dialog).getByRole('button', { name: 'Tugadi' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     const post = calls.find((call) => call.method === 'POST')!;

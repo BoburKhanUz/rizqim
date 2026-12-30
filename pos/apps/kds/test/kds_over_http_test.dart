@@ -125,7 +125,7 @@ void main() {
       await typePin(tester, kitchen.pin);
       await eventually(
         tester,
-        () => find.text('0 ta chipta').evaluate().isNotEmpty,
+        () => find.text('Buyurtmalar (0)').evaluate().isNotEmpty,
         reason: 'the board after the PIN',
       );
       expect(
@@ -147,7 +147,7 @@ void main() {
       );
       await eventually(
         tester,
-        () => find.text('1 ta chipta').evaluate().isNotEmpty,
+        () => find.text('Buyurtmalar (1)').evaluate().isNotEmpty,
         reason: 'the new ticket (pushed by the event, not polled)',
       );
       expect(find.text('#K101'), findsOneWidget);
@@ -168,7 +168,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Yaqinda tayyor'), findsOneWidget);
-      expect(find.text('1 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (1)'), findsOneWidget);
 
       await tester.tap(lineOf('Kompot'));
       await eventually(
@@ -180,7 +180,7 @@ void main() {
       // A pickup order that is ready is the server's to decide: it leaves the board (no more tickets)
       await eventually(
         tester,
-        () => find.text('0 ta chipta').evaluate().isNotEmpty,
+        () => find.text('Buyurtmalar (0)').evaluate().isNotEmpty,
         reason: 'the ready order leaving the board',
       );
       final List<String> bumps = kitchen.log

@@ -55,7 +55,7 @@ void main() {
       await typePin(tester, '305');
 
       expect(find.text('Kim ishlaydi?'), findsNothing);
-      expect(find.text('1 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (1)'), findsOneWidget);
       expect(
         find.text('Aziz Karimov'),
         findsOneWidget,
@@ -102,7 +102,7 @@ void main() {
       expect(key5().onPressed, isNotNull);
 
       await typePin(tester, h.state.pin);
-      expect(find.text('1 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (1)'), findsOneWidget);
     },
   );
 
@@ -153,13 +153,13 @@ void main() {
       final KdsHarness h = harness();
       h.settings.value = const KdsSettings(idleTimeout: Duration(minutes: 5));
       await pumpBoard(tester, h);
-      expect(find.text('1 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (1)'), findsOneWidget);
 
       await tester.pump(const Duration(minutes: 4));
-      await tester.tap(find.text('1 ta chipta'));
+      await tester.tap(find.text('Buyurtmalar (1)'));
       await tester.pump(const Duration(minutes: 4));
       expect(
-        find.text('1 ta chipta'),
+        find.text('Buyurtmalar (1)'),
         findsOneWidget,
         reason: 'the touch restarted the countdown',
       );
@@ -258,7 +258,7 @@ void main() {
     await pumpBoard(tester, h);
     await tester.pump(const Duration(hours: 2));
     await tester.pump();
-    expect(find.text('1 ta chipta'), findsOneWidget);
+    expect(find.text('Buyurtmalar (1)'), findsOneWidget);
     expect(find.byType(RzPinPad), findsNothing);
   });
 

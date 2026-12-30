@@ -31,7 +31,7 @@ class KdsLanBadge extends StatelessWidget {
       final Color color = viaHub ? c.warningSoftFg : c.dangerSoftFg;
       return Tooltip(
         message: viaHub
-            ? "Internet yo'q: chiptalar Wi-Fi orqali markaz kassadan keladi."
+            ? "Internet yo'q: buyurtmalar Wi-Fi orqali markaz kassadan keladi."
             : "Internet ham, markaz kassa ham yo'q.",
         child: InkWell(
           borderRadius: BorderRadius.circular(16),

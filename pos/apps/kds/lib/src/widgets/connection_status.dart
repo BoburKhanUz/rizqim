@@ -29,7 +29,7 @@ class ConnectionStatus extends StatelessWidget {
         RealtimeStatus.idle,
         polling: true,
         tooltip:
-            "Real-time sozlanmagan: chiptalar har $pollSeconds soniyada yangilanadi",
+            "Real-time sozlanmagan: buyurtmalar har $pollSeconds soniyada yangilanadi",
       );
     }
     return ListenableBuilder(
@@ -41,7 +41,7 @@ class ConnectionStatus extends StatelessWidget {
             rt.status.value,
             polling: true,
             tooltip:
-                "Real-time kanaliga ulanib bo'lmadi (qayta urinilmoqda): chiptalar har $pollSeconds soniyada yangilanadi",
+                "Real-time kanaliga ulanib bo'lmadi (qayta urinilmoqda): buyurtmalar har $pollSeconds soniyada yangilanadi",
           );
         }
         if (rt.subscribed && !rt.isLive) {
@@ -51,7 +51,7 @@ class ConnectionStatus extends StatelessWidget {
             rt.status.value,
             polling: true,
             tooltip:
-                "Real-time javob bermayapti: chiptalar har $pollSeconds soniyada yangilanadi",
+                "Real-time javob bermayapti: buyurtmalar har $pollSeconds soniyada yangilanadi",
           );
         }
         return _chip(context, rt.status.value, live: rt.isLive);

@@ -357,6 +357,7 @@ describe('StopListBatches: the batches', () => {
 
     fireEvent.click(within(pots[1]!).getByRole('button', { name: /^Tugadi: Osh/ }));
     await flush();
+    expect(showConfirm).toHaveBeenLastCalledWith('"Osh" keyingi qozondan sotiladi.', expect.anything());
     expect(callsTo(calls, '/owner/batches/7/close', 'POST')).toHaveLength(1);
   });
 
@@ -411,7 +412,7 @@ describe('StopListBatches: the batches', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Tugadi: Osh' }));
     await flush();
-    expect(showConfirm).toHaveBeenLastCalledWith('Bu Osh sotuvdan olinadi.', expect.objectContaining({ title: "Qozon bo'shadimi?", confirmText: 'Tugadi' }));
+    expect(showConfirm).toHaveBeenLastCalledWith('"Osh" sotuvdan olinadi.', expect.objectContaining({ title: "Qozon bo'shadimi?", confirmText: 'Tugadi' }));
     expect(callsTo(calls, '/owner/batches/5/close', 'POST')).toHaveLength(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'Tugadi: Osh' }));

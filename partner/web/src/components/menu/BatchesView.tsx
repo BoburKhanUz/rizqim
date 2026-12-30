@@ -7,6 +7,7 @@ import {
   formatQuantity,
   formatQuantityNumber,
   groupBatches,
+  hasOtherPot,
   lastYieldOf,
   type BatchGroup,
   type LastYield,
@@ -156,7 +157,7 @@ function BatchBranch({ branches, branchId, onChoose, canManage }: { branches: Ar
       {action?.kind === 'open' && <OpenBatchDialog branchId={branchId} lastYields={query.data?.lastYields ?? []} onClose={done} />}
       {action?.kind === 'writeoff' && <WriteOffDialog batch={action.batch} onClose={done} />}
       {action?.kind === 'set' && <AdjustDialog batch={action.batch} onClose={done} />}
-      {action?.kind === 'finish' && <FinishDialog batch={action.batch} onClose={done} />}
+      {action?.kind === 'finish' && <FinishDialog batch={action.batch} another={hasOtherPot(query.data?.batches ?? [], action.batch)} onClose={done} />}
     </div>
   );
 }
@@ -402,7 +403,7 @@ function AdjustDialog({ batch, onClose }: { batch: Batch; onClose: () => void })
 }
 
 // "Tugadi": the pot is empty, whatever the count still shows
-function FinishDialog({ batch, onClose }: { batch: Batch; onClose: () => void }) {
+function FinishDialog({ batch, another, onClose }: { batch: Batch; another: boolean; onClose: () => void }) {
   const { t } = useI18n();
   const finish = useFinishBatch({ onSuccess: onClose });
   return (
@@ -412,7 +413,7 @@ function FinishDialog({ batch, onClose }: { batch: Batch; onClose: () => void })
       variant="center"
       role="alertdialog"
       title={t('menu_batch_finish_title')}
-      description={t('menu_batch_finish_text', { name: `${batch.product_name}${batch.variant_name ? ` · ${batch.variant_name}` : ''}` })}
+      description={t(another ? 'menu_batch_finish_text_next' : 'menu_batch_finish_text', { name: `${batch.product_name}${batch.variant_name ? ` · ${batch.variant_name}` : ''}` })}
       busy={finish.isPending}
       closeLabel={t('menu_close')}
       footer={
