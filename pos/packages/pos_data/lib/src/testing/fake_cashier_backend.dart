@@ -2115,7 +2115,7 @@ class FakeCashierBackend {
             if (qrRefundFails) {
               return FakeResponse(409, <String, Object?>{
                 'success': false,
-                'message': "Provayder to'lovni qaytarmadi.",
+                'message': "Click pulni qaytarmadi. Qaytarish amalga oshmadi: keyinroq qayta urinib ko'ring.",
                 'data': <String, Object?>{
                   'reason': 'qr_refund_failed',
                   'provider': p['qr_provider'],
