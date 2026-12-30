@@ -157,7 +157,7 @@ function RulesForm({ branchId, data }: { branchId: number; data: BookingRules })
           <h2 className="text-headline font-bold text-fg">{t('hst_rules_slotTitle')}</h2>
           <p className="text-footnote text-fg-muted">{t('hst_rules_slotHint')}</p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <NumberField label={t('hst_rules_tableSlot')} hint={t('hst_rules_tableSlotHint')} value={draft.tableSlot} onChange={(tableSlot) => patch({ tableSlot })} inputMode="numeric" suffix="daq" error={local.tableSlot ?? serverError('table_slot_minutes')} />
           <NumberField label={t('hst_rules_roomSlot')} hint={t('hst_rules_slotEmptyHint')} value={draft.roomSlot} onChange={(roomSlot) => patch({ roomSlot })} inputMode="numeric" suffix="daq" error={local.roomSlot ?? serverError('room_slot_minutes')} />
           <NumberField label={t('hst_rules_tapchanSlot')} hint={t('hst_rules_slotEmptyHint')} value={draft.tapchanSlot} onChange={(tapchanSlot) => patch({ tapchanSlot })} inputMode="numeric" suffix="daq" error={local.tapchanSlot ?? serverError('tapchan_slot_minutes')} />
@@ -169,7 +169,7 @@ function RulesForm({ branchId, data }: { branchId: number; data: BookingRules })
           <h2 className="text-headline font-bold text-fg">{t('hst_rules_advanceTitle')}</h2>
           <p className="text-footnote text-fg-muted">{t('hst_rules_advanceHint')}</p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <NumberField label={t('hst_rules_tableAdvance')} value={draft.tableAdvance} onChange={(tableAdvance) => patch({ tableAdvance })} inputMode="numeric" suffix="daq" error={local.tableAdvance ?? serverError('table_min_advance_minutes')} />
           <NumberField label={t('hst_rules_roomAdvance')} value={draft.roomAdvance} onChange={(roomAdvance) => patch({ roomAdvance })} inputMode="numeric" suffix="daq" error={local.roomAdvance ?? serverError('room_min_advance_minutes')} />
           <NumberField label={t('hst_rules_tapchanAdvance')} value={draft.tapchanAdvance} onChange={(tapchanAdvance) => patch({ tapchanAdvance })} inputMode="numeric" suffix="daq" error={local.tapchanAdvance ?? serverError('tapchan_min_advance_minutes')} />
@@ -182,7 +182,7 @@ function RulesForm({ branchId, data }: { branchId: number; data: BookingRules })
           <h2 className="text-headline font-bold text-fg">{t('hst_rules_depositTitle')}</h2>
           <p className="text-footnote text-fg-muted">{t('hst_rules_depositHint')}</p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <SelectField
             label={t('hst_rules_depositMode')}
             value={draft.depositMode}

@@ -150,7 +150,7 @@ function BranchCard({ branch }: { branch: TerminalFlowBranch }) {
           {view.checklist_complete ? <Pill tone="success">{t('fterm_ready')}</Pill> : <Pill tone="warning">{t('fterm_notReady')}</Pill>}
         </div>
         <Notice message={saved} />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('fterm_mode')} hint={draft.mode ? t(`fterm_modeHint_${draft.mode}`) : t('fterm_modeHint_none_chosen')} error={errors.fields.card_mode}>
             {(props) => (
               <select {...props} value={draft.mode} onChange={(event) => patch({ mode: event.target.value as CardMode | '' })} className={fieldClass}>
@@ -407,7 +407,7 @@ function EntryForm({ shiftUuid, result, onResult, onDone }: { shiftUuid: string 
   return (
     <form onSubmit={submit} noValidate aria-label={t('fterm_entry')} className="flex flex-col gap-3 rounded-card border border-line p-3">
       <h3 className="text-body font-bold text-fg">{t('fterm_entry')}</h3>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label={t('fterm_shift')}>
           {(props) => (
             <select {...props} value={shift} onChange={(event) => setShift(event.target.value)} className={fieldClass}>

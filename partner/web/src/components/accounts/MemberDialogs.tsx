@@ -110,7 +110,7 @@ export function MemberDialog({
     <Dialog open title={member ? t('corp_memberEdit') : t('corp_memberNew')} busy={busy} closeLabel={t('mgmt_close')} onClose={onClose}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <TextField label={t('corp_memberName')} value={name} onChange={setName} maxLength={120} autoFocus error={error('name')} />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <PhoneField label={t('acct_phone')} value={phone} onChange={setPhone} error={error('phone')} />
           <TextField label={t('corp_code')} hint={t('corp_codeHint')} value={code} onChange={setCode} maxLength={32} disabled={regenerate} error={error('code')} />
           <NumberField label={t('corp_dailyLimit')} hint={t('corp_dailyLimitHint')} value={daily} onChange={setDaily} suffix="so'm" error={error('daily_limit')} />
@@ -190,7 +190,7 @@ export function BulkMembersDialog({ accountUuid, onClose, onImported }: { accoun
           )}
         </Field>
         <p className="text-footnote font-bold text-fg-muted">{t('corp_bulkDefaults')}</p>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <NumberField label={t('corp_dailyLimit')} value={daily} onChange={setDaily} suffix="so'm" error={error('daily_limit')} />
           <NumberField label={t('corp_mealsPerDay')} value={meals} onChange={setMeals} inputMode="numeric" error={error('meals_per_day')} />
         </div>

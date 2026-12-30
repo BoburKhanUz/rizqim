@@ -61,7 +61,7 @@ function HourlyBody({ report, language, dim }: { report: HourlyReport; language:
           </h2>
           <p className="text-footnote text-fg-muted">{t('dr_hr_subtitle', { from: formatDay(report.period.from, language), to: formatDay(report.period.to, language), days: report.period.days })}</p>
         </div>
-        <div role="group" aria-label={t('dr_hr_title')} className="flex gap-1 rounded-control bg-surface-2 p-1">
+        <div role="group" aria-label={t('dr_hr_title')} className="flex flex-wrap gap-1 rounded-control bg-surface-2 p-1">
           {(['chart', 'table'] as const).map((mode) => (
             <button
               key={mode}

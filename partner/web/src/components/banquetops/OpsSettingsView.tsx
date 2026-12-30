@@ -202,7 +202,7 @@ function SettingsForm({ settings, readOnly, onSaved, onEdit }: { settings: OpsSe
           <span className="text-footnote text-fg-muted">{t('bqo_portionWeightsHint')}</span>
           {draft.weights.map((weight, index) => (
             <div key={weight.product_id} className="flex flex-wrap items-end gap-2">
-              <span className="min-w-48 pb-2 text-body text-fg">{productName(weight.product_id)}</span>
+              <span className="min-w-[min(100%,12rem)] pb-2 text-body text-fg">{productName(weight.product_id)}</span>
               <TextField label={t('bqo_grams')} value={weight.grams} onChange={(grams) => patch({ weights: draft.weights.map((item, i) => (i === index ? { ...item, grams } : item)) })} inputMode="numeric" maxLength={6} className="max-w-36" />
               <IconButton icon={Trash2} label={t('bqo_remove')} onClick={() => patch({ weights: draft.weights.filter((_, i) => i !== index) })} />
             </div>

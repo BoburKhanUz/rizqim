@@ -209,7 +209,7 @@ function GroupForm({ group, canManage }: { group: ModifierGroup | null; canManag
       <fieldset disabled={!canManage || save.isPending} className="flex min-w-0 flex-col gap-4 border-0 p-0">
         <Card className="flex flex-col gap-4">
           <h2 className="text-headline font-bold text-fg">{t('menu_section_main')}</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label={t('menu_group_name')} error={errors.name}>
               {(control) => <input {...control} className={fieldClass} value={draft.name} maxLength={255} onChange={(event) => patch({ name: event.target.value })} />}
             </Field>
@@ -268,7 +268,7 @@ function GroupForm({ group, canManage }: { group: ModifierGroup | null; canManag
                 <h3 className="text-body font-bold text-fg">{t('menu_option_n', { n: index + 1 })}</h3>
                 <IconButton icon={Trash2} label={`${t('menu_remove_option')}: ${index + 1}`} onClick={() => patch({ options: draft.options.filter((_, i) => i !== index) })} />
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label={t('menu_option_name')} error={errors[`modifiers.${index}.name`]}>
                   {(control) => <input {...control} className={fieldClass} value={option.name} maxLength={255} onChange={(event) => patchOption(index, { name: event.target.value })} />}
                 </Field>

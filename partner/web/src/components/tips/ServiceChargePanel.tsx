@@ -93,7 +93,7 @@ function RulesForm({ branchId, hallId, page, row }: { branchId: number; hallId: 
       <p className="text-footnote text-fg-muted">
         {row ? t('tips_scBase', { percent: formatPercent(row.service_charge_percent, language), fee: formatMoney(row.place_fee_amount, language) }) : t('tips_scNoRow')}
       </p>
-      <fieldset className="grid gap-3 sm:grid-cols-3">
+      <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <legend className="mb-1 text-footnote font-bold text-fg-muted">{t('tips_scByType')}</legend>
         {page.order_types.map((type) => (
           <Field key={type.key} label={type.label} error={fieldError(`by_order_type.${type.key}`)} hint={t('tips_scTypeHint')}>
@@ -101,7 +101,7 @@ function RulesForm({ branchId, hallId, page, row }: { branchId: number; hallId: 
           </Field>
         ))}
       </fieldset>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label={t('tips_scGroupGuests')} error={fieldError('large_group_min_guests')}>
           {(control) => <input {...control} inputMode="numeric" className={fieldClass} disabled={disabled} value={minGuests} onChange={(event) => setMinGuests(event.target.value)} />}
         </Field>

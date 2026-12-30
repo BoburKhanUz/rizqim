@@ -35,7 +35,7 @@ export function NextBatchPanel({ branchId, plans, canManage }: { branchId: numbe
       {plans.plans.length === 0 ? (
         <p className="text-footnote text-fg-muted">{t('dm_nextEmpty')}</p>
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {plans.plans.map((plan) => (
             <li key={plan.id}>
               <Card className="flex items-center justify-between gap-3">

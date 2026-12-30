@@ -118,7 +118,7 @@ export function CampaignDialog({ campaign, limits, onClose, onDone }: { campaign
           </Field>
         )}
         <Field label={t('mk_fieldEnds')} hint={t('mk_fieldEndsHint')}>
-          {(control) => <input {...control} type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} className={cx(fieldClass, 'w-auto min-w-52')} />}
+          {(control) => <input {...control} type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} className={cx(fieldClass, 'w-auto min-w-[min(100%,13rem)]')} />}
         </Field>
         {mutation.isError && <FormError message={campaignErrorText(mutation.error, t, limits)} />}
       </div>

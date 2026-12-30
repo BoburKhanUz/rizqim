@@ -96,7 +96,7 @@ export function RoutesPanel({ branchId }: { branchId: number }) {
                   <TextField label={t('pos_routes_search')} value={search} onChange={setSearch} className="sm:min-w-56" />
                 </div>
 
-                <div className="grid gap-4 lg:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   <fieldset className="flex flex-col gap-1">
                     <legend className="mb-1 text-body font-bold text-fg">{t('pos_routes_categories')}</legend>
                     {shownCategories.length === 0 && <p className="text-footnote text-fg-muted">{t('pos_routes_none')}</p>}

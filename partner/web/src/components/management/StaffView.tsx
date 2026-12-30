@@ -103,7 +103,7 @@ export function StaffView() {
       ) : (
         <>
           <div className="mb-4 flex flex-wrap gap-3">
-            <label className="relative min-w-52 flex-1">
+            <label className="relative min-w-[min(100%,13rem)] flex-1">
               <span className="sr-only">{t('staff_search')}</span>
               <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-subtle" />
               <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('staff_search')} className={cx(fieldClass, 'pl-9')} />

@@ -141,7 +141,7 @@ export function BranchFormDialog({ branch, onClose, onSaved }: { branch: Managed
         <Field label={t('branches_address')} error={errors.address}>
           {(props) => <input {...props} type="text" maxLength={255} autoComplete="off" value={address} onChange={(event) => setAddress(event.target.value)} className={fieldClass} />}
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('branches_region')} error={errors.region_id}>
             {(props) => (
               <select
@@ -175,7 +175,7 @@ export function BranchFormDialog({ branch, onClose, onSaved }: { branch: Managed
             )}
           </Field>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <NumberField label={t('branches_latitude')} value={latitude} onChange={setLatitude} error={errors.latitude} placeholder="41.3111" />
           <NumberField label={t('branches_longitude')} value={longitude} onChange={setLongitude} error={errors.longitude} placeholder="69.2797" />
           <NumberField label={t('branches_radius')} value={radius} onChange={setRadius} error={errors.radius_km} suffix="km" />
@@ -186,7 +186,7 @@ export function BranchFormDialog({ branch, onClose, onSaved }: { branch: Managed
           <legend className="px-1 text-footnote font-bold text-fg-muted">{t('branches_hours')}</legend>
           <Check checked={allDay} onChange={setAllDay} label={t('branches_allDay')} hint={t('branches_allDayHint')} />
           {!allDay && (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label={t('branches_opens')} error={errors.open_time}>
                 {(props) => <input {...props} type="time" value={openTime} onChange={(event) => setOpenTime(event.target.value)} className={fieldClass} />}
               </Field>

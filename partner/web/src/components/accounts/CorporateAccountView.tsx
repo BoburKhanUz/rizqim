@@ -374,7 +374,7 @@ function Invoice({ data, money }: { data: CorporateStatement; money: (value: str
             </div>
           ))}
         </dl>
-        <dl className="grid gap-3 sm:grid-cols-4 print:grid-cols-4">
+        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-4 print:grid-cols-4">
           {[
             [t('corp_st_total'), money(data.total)],
             [t('corp_st_meals'), String(data.meals)],

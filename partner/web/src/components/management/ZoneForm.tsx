@@ -139,7 +139,7 @@ export function ZoneForm({
           </select>
         )}
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <NumberField label={t('zones_price')} value={price} onChange={setPrice} error={errors.delivery_price} suffix="so'm" placeholder="0" />
         <NumberField label={t('zones_minOrder')} value={minOrder} onChange={setMinOrder} error={errors.min_order_amount} suffix="so'm" placeholder="0" />
         <NumberField label={t('zones_freeFrom')} value={freeFrom} onChange={setFreeFrom} error={errors.free_delivery_from} suffix="so'm" hint={t('zones_freeFromHint')} />

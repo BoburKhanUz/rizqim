@@ -82,7 +82,7 @@ export function BanquetEventView({ uuid }: { uuid: string }) {
               </span>
             )}
           </div>
-          <dl className="grid gap-x-6 gap-y-2 text-body sm:grid-cols-3">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-body sm:grid-cols-3">
             <Info label={t('bq_customer')} value={event.customer_name} />
             <Info label={t('bq_phone')} value={event.customer_phone ?? '—'} />
             <Info label={t('bq_type')} value={event.event_type_label} />
@@ -163,7 +163,7 @@ export function BanquetEventView({ uuid }: { uuid: string }) {
             </tr>
           </tbody>
         </DataTable>
-        <Card className="grid gap-2 text-body sm:grid-cols-4">
+        <Card className="grid grid-cols-1 gap-2 text-body sm:grid-cols-4">
           <Info label={t('bq_packageTotal')} value={money(event.package_total)} />
           <Info label={t('bq_hallTotal')} value={money(event.hall_total)} />
           <Info label={t('bq_extrasTotal')} value={money(event.extras_total)} />

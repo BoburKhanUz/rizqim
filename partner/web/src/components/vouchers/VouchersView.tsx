@@ -109,7 +109,7 @@ export function VouchersView() {
         {report.isError ? (
           <InlineError title={t('loadErrorTitle')} message={errorText(report.error, t)} retryLabel={t('retry')} retrying={report.isFetching} onRetry={() => void report.refetch()} />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {cards
               ? cards.map((card) => (
                   <div key={card.label} className="flex flex-col gap-1 rounded-control border border-line p-3">

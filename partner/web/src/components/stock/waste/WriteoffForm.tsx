@@ -139,7 +139,7 @@ export function WriteoffForm({ branchId, onClose, onSaved }: Props) {
           const id = row.line.id;
           return (
             <li key={id} className="flex flex-wrap items-start gap-2 border-b border-line pb-3">
-              <Field label={t('sc_lineIngredient', { n })} error={fieldOf(id, 'ingredient_id')} className="min-w-52 flex-1">
+              <Field label={t('sc_lineIngredient', { n })} error={fieldOf(id, 'ingredient_id')} className="min-w-[min(100%,13rem)] flex-1">
                 {(control) => (
                   <select {...control} className={fieldClass} value={row.line.ingredientId ?? ''} onChange={(event) => change(id, { ingredientId: event.target.value ? Number(event.target.value) : null, unit: null })}>
                     <option value="">{ingredients.isPending ? t('loading') : t('sc_choose')}</option>

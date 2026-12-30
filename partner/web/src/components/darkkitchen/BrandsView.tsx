@@ -58,7 +58,7 @@ export function BrandsView() {
           {brands.data.brands.length === 0 ? (
             <EmptyState icon={Tags} title={t('dk_brandsEmpty')} text={t('dk_brandsEmptyText')} />
           ) : (
-            <ul className="grid gap-3 lg:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {brands.data.brands.map((brand) => (
                 <li key={brand.id}>
                   <Card className="flex flex-col gap-3">
@@ -373,12 +373,12 @@ function ProductBrands({ brands, canEdit, onDone }: { brands: Brand[]; canEdit: 
       <h2 className="text-headline font-extrabold text-fg">{t('dk_productsTitle')}</h2>
       <p className="text-footnote text-fg-muted">{t('dk_productsHint')}</p>
       <div className="flex flex-wrap items-end gap-3">
-        <Field label={t('dk_search')} className="min-w-56">
+        <Field label={t('dk_search')} className="min-w-[min(100%,14rem)]">
           {(control) => <input {...control} className={fieldClass} value={search} onChange={(event) => setSearch(event.target.value)} />}
         </Field>
         {canEdit && (
           <>
-            <Field label={t('dk_moveTo')} className="min-w-56">
+            <Field label={t('dk_moveTo')} className="min-w-[min(100%,14rem)]">
               {(control) => (
                 <select {...control} className={fieldClass} value={target} onChange={(event) => setTarget(event.target.value)}>
                   {brands.map((brand) => (

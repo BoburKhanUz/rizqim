@@ -48,7 +48,7 @@ function IngredientList({ canManage }: { canManage: boolean }) {
       <Notice message={notice} />
       <ErrorText message={restore.error ? describeError(restore.error, t).message : null} />
       <div className="flex flex-wrap items-end gap-2">
-        <Field label={t('cost_search')} className="min-w-56">
+        <Field label={t('cost_search')} className="min-w-[min(100%,14rem)]">
           {(control) => <input {...control} className={fieldClass} value={search} onChange={(event) => setSearch(event.target.value)} />}
         </Field>
         {canManage && !archived && (

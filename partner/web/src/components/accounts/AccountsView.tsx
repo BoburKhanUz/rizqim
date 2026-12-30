@@ -78,7 +78,7 @@ export function AccountsView() {
 
       <Card className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div role="group" aria-label={t('acct_filter')} className="flex gap-1 rounded-control border border-line bg-surface p-1">
+          <div role="group" aria-label={t('acct_filter')} className="flex flex-wrap gap-1 rounded-control border border-line bg-surface p-1">
             {(['all', 'debtors'] as const).map((id) => (
               <button
                 key={id}
@@ -94,7 +94,7 @@ export function AccountsView() {
               </button>
             ))}
           </div>
-          <div role="group" aria-label={t('corp_kindFilter')} className="flex gap-1 rounded-control border border-line bg-surface p-1">
+          <div role="group" aria-label={t('corp_kindFilter')} className="flex flex-wrap gap-1 rounded-control border border-line bg-surface p-1">
             {(['all', 'customer', 'corporate'] as const).map((id) => (
               <button
                 key={id}

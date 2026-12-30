@@ -18,7 +18,8 @@ export function Field({ label, hint, error, className, children }: FieldProps) {
   const noteId = `${id}-note`;
   const note = error ?? hint;
   return (
-    <div className={cx('flex flex-col gap-1.5', className)}>
+    // Never wider than its row: with the text at 200 % a set width would push the page sideways
+    <div className={cx('flex flex-col gap-1.5', !className?.includes('max-w-') && 'max-w-full', className)}>
       <label htmlFor={id} className="text-footnote font-bold text-fg-muted">
         {label}
       </label>

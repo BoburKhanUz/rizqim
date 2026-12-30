@@ -101,7 +101,7 @@ export function BanquetReportView() {
         {report.isError ? (
           <InlineError title={t('loadErrorTitle')} message={errorText(report.error, t)} retryLabel={t('retry')} retrying={report.isFetching} onRetry={() => void report.refetch()} />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {data
               ? [
                   { label: t('bqp_events'), amount: data.total, hint: t('bqp_eventsN', { n: data.events, guests: data.guests }) },

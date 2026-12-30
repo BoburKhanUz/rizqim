@@ -226,7 +226,7 @@ function PackageDialog({ pkg, onClose, onSaved }: { pkg: Package | null; onClose
   return (
     <Dialog open title={pkg ? t('bq_packageEdit') : t('bq_packageAdd')} busy={save.isPending} closeLabel={t('mgmt_close')} onClose={onClose}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <TextField label={t('bq_packageName')} value={name} onChange={setName} maxLength={120} autoFocus />
           <NumberField label={t('bq_perPersonPrice')} value={price} onChange={setPrice} suffix="so'm" />
           <TextField label={t('bq_minimumGuests')} value={minimum} onChange={setMinimum} inputMode="numeric" />
@@ -401,7 +401,7 @@ function ExtraDialog({ extra, onClose, onSaved }: { extra: Extra | null; onClose
     <Dialog open title={extra ? t('bq_extraEdit') : t('bq_extraAdd')} busy={save.isPending} closeLabel={t('mgmt_close')} onClose={onClose}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <TextField label={t('bq_extraName')} value={name} onChange={setName} maxLength={120} autoFocus />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <NumberField label={t('bq_price')} value={price} onChange={setPrice} suffix="so'm" />
           <SelectField
             label={t('bq_pricing')}
@@ -482,7 +482,7 @@ function HallRow({ hall, onNotice }: { hall: HallRates; onNotice: (message: stri
     <Card>
       <form noValidate onSubmit={submit} className="flex flex-col gap-3" aria-label={hall.hall_name}>
         <h3 className="text-headline font-bold">{hall.hall_name}</h3>
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           {SLOTS.map((slot) => (
             <NumberField
               key={slot}
@@ -559,7 +559,7 @@ function SettingsForm({ settings, onNotice, readOnly }: { settings: Settings; on
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         {/* A branch-bound manager reads the store-wide settings: every field disabled, no save */}
         <fieldset disabled={readOnly} className="contents">
-          <fieldset className="grid gap-3 sm:grid-cols-3">
+          <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <legend className="mb-1 text-footnote font-bold text-fg-muted">{t('bq_slotTimes')}</legend>
             {NAMED_SLOTS.map((slot) => (
               <div key={slot} className="flex gap-2">
@@ -577,7 +577,7 @@ function SettingsForm({ settings, onNotice, readOnly }: { settings: Settings; on
               </div>
             ))}
         </fieldset>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField label={t('bq_holdHours')} hint={t('bq_holdHoursHint')} value={hold} onChange={setHold} inputMode="numeric" />
           <TextField label={t('bq_thresholds')} hint={t('bq_thresholdsHint')} value={thresholds} onChange={setThresholds} />
           <TimeField label={t('bq_windowStart')} value={windowStart} onChange={setWindowStart} />

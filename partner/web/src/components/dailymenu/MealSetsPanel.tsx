@@ -42,7 +42,7 @@ export function MealSetsPanel() {
       {query.data.length === 0 ? (
         <EmptyState icon={Salad} title={t('dm_setsEmptyTitle')} text={t('dm_setsEmptyText')} />
       ) : (
-        <ul className="grid gap-3 lg:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {query.data.map((set) => (
             <li key={set.id}>
               <Card className="flex flex-col gap-3">
@@ -180,7 +180,7 @@ function SetDialog({ set, sets, onClose }: { set: MealSet | null; sets: MealSet[
       <fieldset className="flex flex-col gap-3">
         <legend className="text-body font-bold text-fg">{t('dm_setParts')}</legend>
         {parts.map((part, index) => (
-          <div key={index} className="grid gap-2 rounded-card border border-line p-3 sm:grid-cols-[1fr_6rem_8rem_auto]">
+          <div key={index} className="grid grid-cols-1 gap-2 rounded-card border border-line p-3 sm:grid-cols-[1fr_6rem_8rem_auto]">
             <Field label={t('dm_setPartDish')} error={failure?.fields[`parts.${index}.variant_id`]}>
               {(control) => (
                 <select {...control} className={fieldClass} value={part.variantId} onChange={(event) => update(index, { variantId: event.target.value })}>

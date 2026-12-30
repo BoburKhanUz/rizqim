@@ -15,7 +15,7 @@ export function TopProducts({ report, sort, onSort }: { report: TopProductsRepor
     <Section
       title={t('report_top')}
       action={
-        <div role="group" aria-label={t('report_top')} className="flex gap-1 rounded-control bg-surface-2 p-1">
+        <div role="group" aria-label={t('report_top')} className="flex flex-wrap gap-1 rounded-control bg-surface-2 p-1">
           {SORTS.map((option) => (
             <button
               key={option}

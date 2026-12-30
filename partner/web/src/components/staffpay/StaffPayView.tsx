@@ -33,7 +33,7 @@ export function StaffPayView() {
         <EmptyState icon={Wallet} title={t('menu_no_branches')} />
       ) : (
         <div className="flex flex-col gap-4">
-          <BranchSelect branches={choice.branches} value={choice.branchId} onChange={choice.choose} className="min-w-52 max-w-xs" />
+          <BranchSelect branches={choice.branches} value={choice.branchId} onChange={choice.choose} className="min-w-[min(100%,13rem)] max-w-xs" />
           <Tabs
             idPrefix="sp"
             label={t('sp_tabs')}

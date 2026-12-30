@@ -170,7 +170,7 @@ function SettingsForm({ view }: { view: FiscalSettingsView }) {
       <Notice message={saved} />
 
       <Card className="flex flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('fiscal_set_tin')} hint={t('fiscal_set_tinHint')} error={local.tin ?? serverError('tin')}>
             {(props) => <input {...props} inputMode="numeric" maxLength={9} value={draft.tin} onChange={(event) => patch({ tin: event.target.value })} className={fieldClass} />}
           </Field>
@@ -230,7 +230,7 @@ function SettingsForm({ view }: { view: FiscalSettingsView }) {
               <fieldset key={key} className="flex flex-col gap-2 rounded-card border border-line p-3">
                 <legend className="px-1 text-body font-bold text-fg">{title}</legend>
                 {NO_OFFICIAL_CODE.includes(key) && <p className="text-footnote text-fg-muted">{t('fiscal_charge_noOfficial')}</p>}
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <TextFieldInline label={`${title}: ${t('fiscal_charge_mxik')}`} shownLabel={t('fiscal_charge_mxik')} value={charge.mxik} inputMode="numeric" maxLength={17} onChange={(mxik) => patchCharge(key, { mxik })} error={local[`${key}.mxik`] ?? field('mxik')} />
                   <TextFieldInline label={`${title}: ${t('fiscal_charge_package')}`} shownLabel={t('fiscal_charge_package')} value={charge.packageCode} inputMode="numeric" maxLength={20} onChange={(packageCode) => patchCharge(key, { packageCode })} error={local[`${key}.package`] ?? field('package_code')} />
                   <TextFieldInline label={`${title}: ${t('fiscal_charge_unit')}`} shownLabel={t('fiscal_charge_unit')} value={charge.unit} maxLength={64} onChange={(unit) => patchCharge(key, { unit })} error={field('unit')} />
@@ -248,7 +248,7 @@ function SettingsForm({ view }: { view: FiscalSettingsView }) {
           <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {t('fiscal_set_accountantNote')}
         </p>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TriField label={t('fiscal_set_depositRefund')} value={draft.refund} onChange={(refund) => patch({ refund })} error={serverError('fiscal_settings.deposit_refund_receipt')} />
           <TriField label={t('fiscal_set_depositRetained')} value={draft.retained} onChange={(retained) => patch({ retained })} error={serverError('fiscal_settings.retained_deposit_receipt')} />
         </div>

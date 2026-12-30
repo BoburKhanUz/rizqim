@@ -121,7 +121,7 @@ function SettingsCard({ page, branchId, canManage }: { page: RulesPage; branchId
       <h2 className="text-headline font-bold text-fg">{t('sp_periodTitle')}</h2>
       <p className="text-footnote text-fg-muted">{t('sp_periodHint')}</p>
       <div className="flex flex-wrap items-end gap-3">
-        <Field label={t('sp_period')} className="min-w-52">
+        <Field label={t('sp_period')} className="min-w-[min(100%,13rem)]">
           {(control) => (
             <select {...control} className={fieldClass} value={period} disabled={!canManage} onChange={(event) => setPeriod(event.target.value as PayPeriod)}>
               {PERIODS.map((value) => (
@@ -132,7 +132,7 @@ function SettingsCard({ page, branchId, canManage }: { page: RulesPage; branchId
             </select>
           )}
         </Field>
-        <Field label={t('sp_salesAttribution')} hint={t(`sp_salesAttribution_${attribution}_hint`)} className="min-w-64">
+        <Field label={t('sp_salesAttribution')} hint={t(`sp_salesAttribution_${attribution}_hint`)} className="min-w-[min(100%,16rem)]">
           {(control) => (
             <select {...control} className={fieldClass} value={attribution} disabled={!canManage} onChange={(event) => setAttribution(event.target.value as SalesAttribution)}>
               {SALES_ATTRIBUTIONS.map((value) => (

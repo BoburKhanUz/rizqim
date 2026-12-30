@@ -44,7 +44,7 @@ export function TipsView() {
         <EmptyState icon={HandCoins} title={t('tips_noAccess')} />
       ) : (
         <div className="flex flex-col gap-4">
-          <BranchSelect branches={choice.branches} value={choice.branchId} onChange={choice.choose} className="min-w-52 max-w-xs" />
+          <BranchSelect branches={choice.branches} value={choice.branchId} onChange={choice.choose} className="min-w-[min(100%,13rem)] max-w-xs" />
           <Tabs idPrefix="tips" label={t('tips_tabs')} value={tab} onChange={setTab} tabs={tabs} />
           <div role="tabpanel" id={`tips-panel-${tab}`} aria-labelledby={`tips-tab-${tab}`}>
             {tab === 'report' ? (

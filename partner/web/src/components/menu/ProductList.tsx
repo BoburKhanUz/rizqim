@@ -81,7 +81,7 @@ export function ProductList({ canManage }: { canManage: boolean }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="relative min-w-52 flex-1">
+        <label className="relative min-w-[min(100%,13rem)] flex-1">
           <span className="sr-only">{t('menu_search')}</span>
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-fg-muted" />
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('menu_search')} className={`${fieldClass} pl-10`} />

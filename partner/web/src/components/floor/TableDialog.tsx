@@ -63,7 +63,7 @@ export function TableDialog({ halls, hall, table, onClose, onSaved }: { halls: H
     <Dialog open title={table ? t('floor_table_editTitle') : t('floor_table_newTitle')} busy={busy} closeLabel={t('mgmt_close')} onClose={onClose}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <TextField label={t('floor_table_name')} value={name} onChange={setName} maxLength={50} autoFocus error={error('name')} />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SelectField label={t('floor_table_kind')} value={kind} onChange={setKind} options={TABLE_KINDS.map((value) => ({ value, label: labelFor(t, 'floor_kind_', value) }))} error={error('kind')} />
           <SelectField label={t('floor_table_hall')} value={hallId} onChange={setHallId} options={halls.map((item) => ({ value: String(item.id), label: item.name }))} error={error('hall_id')} />
           <TextField label={t('floor_table_seats')} value={seats} inputMode="numeric" onChange={setSeats} error={error('seats')} />

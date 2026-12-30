@@ -68,7 +68,7 @@ export function WhatIfPanel({
           const chosen = ingredients.find((item) => String(item.id) === row.ingredientId);
           return (
             <div key={row.key} className="flex flex-wrap items-start gap-3">
-              <Field label={t('cr_wiIngredient')} className="min-w-56">
+              <Field label={t('cr_wiIngredient')} className="min-w-[min(100%,14rem)]">
                 {(props) => (
                   <select {...props} className={fieldClass} value={row.ingredientId} onChange={(event) => patch(row.key, { ingredientId: event.target.value })}>
                     <option value="">{t('cr_wiChoose')}</option>

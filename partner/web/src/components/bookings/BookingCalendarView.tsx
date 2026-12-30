@@ -82,7 +82,7 @@ export function BookingCalendarView({
           <p className="text-footnote text-fg-muted">{t('book_unassignedHint')}</p>
           <ul className="flex flex-wrap gap-2">
             {calendar.unassigned.map((booking) => (
-              <li key={booking.uuid} className="min-w-56 max-w-sm flex-1">
+              <li key={booking.uuid} className="min-w-[min(100%,14rem)] max-w-sm flex-1">
                 <BookingChip booking={booking} timeZone={zone} onOpen={onOpen} className="w-full" />
               </li>
             ))}

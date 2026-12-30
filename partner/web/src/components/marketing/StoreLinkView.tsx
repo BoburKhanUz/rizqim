@@ -206,7 +206,7 @@ function LinkRow({ label, url, onNotice }: { label: string; url: string; onNotic
   };
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="w-40 shrink-0 text-footnote text-fg-muted">{label}</span>
+      <span className="w-full text-footnote sm:w-40 sm:shrink-0 text-fg-muted">{label}</span>
       <input readOnly value={url} aria-label={label} onFocus={(event) => event.currentTarget.select()} className="min-w-0 flex-1 rounded-control border border-line bg-surface px-3 py-2 text-body text-fg" />
       <Button variant="secondary" icon={Copy} onClick={() => void copy()} aria-label={`${t('mk_copy')}: ${label}`}>
         {t('mk_copy')}

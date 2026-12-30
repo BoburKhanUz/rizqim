@@ -59,7 +59,7 @@ export function KitchenTimesView() {
                 setStation(ALL);
                 choice.choose(id);
               }}
-              className="min-w-52 max-w-xs"
+              className="min-w-[min(100%,13rem)] max-w-xs"
             />
             <DateField label={t('kds_report_from')} value={from} max={to || undefined} onChange={setFrom} />
             <DateField label={t('kds_report_to')} value={to} min={from || undefined} onChange={setTo} />
@@ -68,7 +68,7 @@ export function KitchenTimesView() {
                 label={t('kds_report_station')}
                 value={station}
                 onChange={setStation}
-                className="min-w-48"
+                className="min-w-[min(100%,12rem)]"
                 options={[{ value: ALL, label: t('kds_report_allStations') }, ...(stations.data?.stations ?? []).map((row) => ({ value: String(row.id), label: row.name }))]}
               />
             )}
@@ -99,7 +99,7 @@ function ReportPanel({ query }: { query: PrepQuery | null }) {
         {t('kds_report_legend')} {t('kds_report_period', { zone: data.timezone, start: data.day_starts_at })}
       </p>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <StatsCard title={t('kds_report_lines')} stats={data.summary} />
         <StatsCard title={t('kds_report_orders')} hint={t('kds_report_ordersHint')} stats={data.orders} />
         {data.expo && <StatsCard title={`${t('kds_report_expo')} · ${data.expo.name}`} hint={t('kds_report_expoHint')} stats={data.expo} target={data.expo.target_seconds} />}
