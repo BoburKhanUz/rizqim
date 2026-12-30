@@ -29,16 +29,18 @@ final readonly class FiscalDocument
         public ?int $subjectId = null,
         // P3-31: when the sale happened, when earlier than the receipt (an offline sale receipted at sync)
         public ?\DateTimeInterface $soldAt = null,
+        // The regime its lines are written in, when that is not the store's of now (the sale's day, a refund's sale)
+        public ?TaxRegime $taxRegime = null,
     ) {}
 
     /**
-     * The same receipt with other lines.
+     * The same receipt with other lines, written in $regime (null: as it is).
      *
      * @param  list<FiscalLine>  $lines
      */
-    public function withLines(array $lines): self
+    public function withLines(array $lines, ?TaxRegime $regime = null): self
     {
         return new self($this->type, $this->storeId, $this->branchId, $this->deviceId, $lines, $this->payments, $this->total,
-            $this->idempotencyKey, $this->originalReceiptUuid, $this->subjectType, $this->subjectId, $this->soldAt);
+            $this->idempotencyKey, $this->originalReceiptUuid, $this->subjectType, $this->subjectId, $this->soldAt, $regime ?? $this->taxRegime);
     }
 }

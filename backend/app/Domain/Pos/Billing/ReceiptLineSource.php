@@ -19,6 +19,7 @@ use App\Models\OrderBill;
 use App\Models\OrderBillItem;
 use App\Models\OrderItem;
 use App\Models\PosRefund;
+use App\Models\Product;
 use App\Models\Store;
 use App\Support\Money;
 use App\Support\Quantity;
@@ -30,7 +31,7 @@ use Closure;
 /**
  * Where the lines of a POS receipt come from: a bill's sale receipt from the bill's own shares and today's menu, a
  * refund's from the REGISTERED sale receipt it gives (part of) back. Sums, quantities and prices are always those of
- * the bill; only the fiscal data (MXIK, package code, unit, VAT) are read anew.
+ * the bill; only the fiscal data (MXIK, package code, unit, VAT rate) are read anew, in the tax regime of the sale's day.
  */
 final class ReceiptLineSource
 {
@@ -42,24 +43,43 @@ final class ReceiptLineSource
     public function __construct(private readonly FiscalLineBuilder $builder) {}
 
     /**
-     * The lines of the bill's sale receipt.
+     * The lines of the bill's sale receipt, in $regime (null: the store's of now).
      *
      * @return list<FiscalLine>
      *
      * @throws FiscalException 422 when a line cannot be receipted (no MXIK...)
      */
-    public function saleLines(OrderBill $bill): array
+    public function saleLines(OrderBill $bill, ?TaxRegime $regime = null): array
     {
-        return array_map(fn (array $part) => $part['line'](Money::fromTiyin($part['amount']), $part['quantity']), $this->parts($bill));
+        $lines = array_map(fn (array $part) => $part['line'](Money::fromTiyin($part['amount']), $part['quantity']), $this->parts($bill));
+
+        return self::under($regime, Store::findOrFail($bill->store_id), $lines);
+    }
+
+    /**
+     * Lines made in the store's regime of now, at the rates of $regime.
+     *
+     * @param  list<FiscalLine>  $lines
+     * @return list<FiscalLine>
+     */
+    private static function under(?TaxRegime $regime, Store $store, array $lines): array
+    {
+        if ($regime === null || $regime === TaxRegime::ofStore($store->tax_regime)) {
+            return $lines;
+        }
+        $rates = Product::withTrashed()->whereIn('id', array_filter(array_map(fn (FiscalLine $line) => $line->productId, $lines)))->pluck('vat_rate', 'id');
+
+        return array_map(fn (FiscalLine $line) => $line->atRate($regime->vatRateOf($line->productId !== null ? $rates->get($line->productId) : null)), $lines);
     }
 
     /**
      * The refunded share of the bill's lines: the amount spread over them in proportion (largest remainder), each
      * line's quantity in the same proportion (at least 0.001).
      *
-     * $sale: the registered receipt of the sale. The refund then says ITS codes, units, names and VAT rates: the menu may
-     * have been put right (or emptied) since. Without it, or when its lines carry no codes while the store must send them
-     * (sold before its fiscal mode was on), today's menu gives them.
+     * $sale: the registered receipt of the sale. The refund then says ITS codes, units, names and VAT rates, in its tax
+     * regime: the menu may have been put right (or emptied) since. When its lines carry no codes while the store must
+     * send them (sold before its fiscal mode was on), today's menu gives them, in the sale's regime still. Without it: all
+     * of today.
      *
      * @return list<FiscalLine>
      *
@@ -69,9 +89,11 @@ final class ReceiptLineSource
     {
         $parts = $this->parts($bill);
         $store = Store::findOrFail($bill->store_id);
+        $made = $sale !== null ? TaxRegime::ofStore($sale->tax_regime) : null;
         $registered = $sale !== null ? array_map(fn (array $row) => FiscalSnapshot::line($row), $sale->lines) : [];
         if ($sale !== null && $registered !== [] && !(FiscalSettings::of($store)->enabled() && array_filter($registered, fn (FiscalLine $line) => trim($line->mxikCode) === ''))) {
-            $parts = $this->registeredParts($registered, $parts, TaxRegime::ofStore($sale->tax_regime), TaxRegime::ofStore($store->tax_regime));
+            $parts = $this->registeredParts($registered, $parts);
+            $made = null; // at the sale's rates already
         }
         $shares = Allocation::proportional($amount->toTiyin(), array_column($parts, 'amount'));
 
@@ -87,7 +109,7 @@ final class ReceiptLineSource
             $lines[] = $part['line'](Money::fromTiyin($shares[$k]), BillableOrder::quantityOf(max(1, $quantity)));
         }
 
-        return $lines;
+        return self::under($made, $store, $lines);
     }
 
     /**
@@ -101,10 +123,10 @@ final class ReceiptLineSource
     }
 
     /**
-     * What a written receipt is of and the lines it would have today; null: nothing to build them from (another kind of
-     * receipt, or its bill is gone), it goes as it was written.
+     * What a written receipt is of and the lines it would have today in a tax regime (a refund: always its sale's); null:
+     * nothing to build them from (another kind of receipt, or its bill is gone), it goes as it was written.
      *
-     * @return array{total: Money, lines: Closure(): list<FiscalLine>}|null
+     * @return array{total: Money, lines: Closure(TaxRegime): list<FiscalLine>}|null
      */
     public function of(FiscalReceipt $receipt): ?array
     {
@@ -114,7 +136,7 @@ final class ReceiptLineSource
         if ($receipt->subject_type === OrderBill::FISCAL_SUBJECT) {
             $bill = OrderBill::where('store_id', $receipt->store_id)->find($receipt->subject_id);
 
-            return $bill !== null ? ['total' => Money::of($bill->total), 'lines' => fn () => $this->saleLines($bill)] : null;
+            return $bill !== null ? ['total' => Money::of($bill->total), 'lines' => fn (TaxRegime $regime) => $this->saleLines($bill, $regime)] : null;
         }
         if ($receipt->subject_type === PosRefund::FISCAL_SUBJECT) {
             $refund = PosRefund::where('store_id', $receipt->store_id)->find($receipt->subject_id);
@@ -124,7 +146,7 @@ final class ReceiptLineSource
                 return null;
             }
 
-            return ['total' => Money::of($refund->amount), 'lines' => fn () => $this->refundLines($bill, Money::of($refund->amount), $sale)];
+            return ['total' => Money::of($refund->amount), 'lines' => fn (TaxRegime $regime) => $this->refundLines($bill, Money::of($refund->amount), $sale)];
         }
 
         return null;
@@ -134,14 +156,11 @@ final class ReceiptLineSource
      * The registered sale's lines as parts. The bill's own parts say which line is a dish and which a fee; they are read
      * from the end, for a combo may have been written as one line then and as its parts now.
      *
-     * The VAT rate is the line's, or, when the store's regime is not that of the sale any more, the rate of the store's:
-     * the receipt is written, and checked, in the regime of its own day.
-     *
      * @param  list<FiscalLine>  $lines
      * @param  list<array{amount: int, quantity: Quantity, kind: string, line: Closure(Money, Quantity): FiscalLine}>  $parts
      * @return list<array{amount: int, quantity: Quantity, kind: string, line: Closure(Money, Quantity): FiscalLine}>
      */
-    private function registeredParts(array $lines, array $parts, TaxRegime $sold, TaxRegime $now): array
+    private function registeredParts(array $lines, array $parts): array
     {
         $kinds = array_fill(0, count($lines), self::ITEM);
         for ($i = count($lines) - 1, $k = count($parts) - 1; $i >= 0 && $k >= 0 && $lines[$i]->amount->toTiyin() === $parts[$k]['amount']; $i--, $k--) {
@@ -152,9 +171,7 @@ final class ReceiptLineSource
             'amount' => $line->amount->toTiyin(),
             'quantity' => $line->quantity,
             'kind' => $kind,
-            'line' => function (Money $money, Quantity $quantity) use ($line, $kind, $sold, $now): FiscalLine {
-                $rate = $sold === $now ? $line->vatRate : $now->defaultVatRate();
-
+            'line' => function (Money $money, Quantity $quantity) use ($line, $kind): FiscalLine {
                 return new FiscalLine(
                     name: $line->name,
                     mxikCode: $line->mxikCode,
@@ -167,8 +184,8 @@ final class ReceiptLineSource
                         default => $line->unitPrice,
                     },
                     amount: $money,
-                    vatRate: $rate,
-                    vatAmount: FiscalVat::included($money, $rate),
+                    vatRate: $line->vatRate,
+                    vatAmount: FiscalVat::included($money, $line->vatRate),
                     commissionerTin: $line->commissionerTin,
                     markingCode: $line->markingCode,
                 );

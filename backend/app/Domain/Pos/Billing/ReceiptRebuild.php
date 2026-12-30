@@ -4,8 +4,10 @@ namespace App\Domain\Pos\Billing;
 
 use App\Domain\Fiscal\FiscalDocumentValidator;
 use App\Domain\Fiscal\FiscalException;
+use App\Domain\Fiscal\FiscalFailureKind;
 use App\Domain\Fiscal\FiscalLine;
 use App\Domain\Fiscal\FiscalReceiptStatus;
+use App\Domain\Fiscal\FiscalReceiptType;
 use App\Domain\Fiscal\FiscalService;
 use App\Domain\Fiscal\FiscalSnapshot;
 use App\Domain\Fiscal\ReceiptContent;
@@ -26,13 +28,20 @@ use Illuminate\Support\Facades\Cache;
  *
  * Whether new lines may go at all is FiscalService::resend's to say (never while the provider may hold the first ones).
  * When new lines cannot be made (a dish without MXIK, a quantity that is not the sale's any more), the receipt goes with
- * the lines it has, as a retry always did: a sale is never kept from its receipt by what the menu says today. Two things
- * stop it: a total that is not the bill's, and a tax regime changed since the sale that nobody has said yes to.
+ * the lines it has, as a retry always did: a sale is never kept from its receipt by what the menu says today. One thing
+ * stops it: a total that is not the bill's.
+ *
+ * The tax regime is that of the day of the sale (FiscalReceipt::regimeToSend), whatever the store has changed to since;
+ * today's only when a person asks for it ($acceptRegimeChange). A receipt nobody refused, only left unanswered, has
+ * nothing to put right: it goes as it was.
  */
 final class ReceiptRebuild
 {
     /** blocked_reason of a receipt whose lines are not built from anything (an advance, a voucher, a nasiya repayment) */
     public const NOT_REBUILDABLE = 'not_rebuildable';
+
+    /** blocked_reason of a receipt the provider did not refuse: it did not answer */
+    public const ONLY_UNANSWERED = 'only_unanswered';
 
     public function __construct(
         private readonly FiscalService $fiscal,
@@ -45,8 +54,9 @@ final class ReceiptRebuild
      * Sends the receipt again. Two presses at once give one send: the second gets the receipt as it is (`busy`). An
      * HTTP call: never inside a transaction. An issued, external or withdrawn receipt is returned as it is.
      *
-     * @throws FiscalException 409 tax_regime_changed (unless $acceptRegimeChange), 409 sale_changed (another total):
-     *                         nothing was sent
+     * @param  bool  $acceptRegimeChange  a sale goes in the store's tax regime of today, not in that of its own day
+     *
+     * @throws FiscalException 409 sale_changed (another total): nothing was sent
      */
     public function send(FiscalReceipt $receipt, ?User $by = null, bool $acceptRegimeChange = false): ReceiptSent
     {
@@ -73,9 +83,10 @@ final class ReceiptRebuild
         if ($source !== null) {
             self::checkTotal($receipt, $source['total']);
         }
-        if ($source !== null && $this->fiscal->canRebuild($receipt)) {
+        $current = TaxRegime::ofStore(Store::find($receipt->store_id)?->tax_regime);
+        if ($source !== null && $this->fiscal->canRebuild($receipt) && !self::onlyUnanswered($receipt, $current, $acceptRegimeChange)) {
             try {
-                $lines = $source['lines']();
+                $lines = $source['lines']($receipt->regimeToSend($current, $acceptRegimeChange));
             } catch (FiscalException $e) {
                 $kept = $e;
             }
@@ -84,9 +95,6 @@ final class ReceiptRebuild
         try {
             $after = $this->fiscal->resend($receipt, $lines, $by, $acceptRegimeChange);
         } catch (FiscalException $e) {
-            if ($e->reason === FiscalException::TAX_REGIME_CHANGED) {
-                throw $e;
-            }
             $kept = $e;
             $after = $this->fiscal->resend($receipt, null, $by);
         }
@@ -103,28 +111,48 @@ final class ReceiptRebuild
     }
 
     /**
-     * What send() would put in the receipt, without asking the provider or writing anything.
+     * What send() would put in the receipt, without asking the provider or writing anything. `regime`: the one `lines`
+     * are in. `current_vat`: the VAT it would carry with $acceptRegimeChange; null when that changes nothing (a refund)
+     * or cannot be told.
      *
-     * @return array{can_rebuild: bool, blocked: FiscalException|null, lines: list<FiscalLine>|null, tax_regime: array{stored: string, current: string}}
+     * @return array{can_rebuild: bool, blocked: FiscalException|null, lines: list<FiscalLine>|null, regime: TaxRegime, tax_regime: array{stored: string, current: string}, current_vat: Money|null}
      */
     public function preview(FiscalReceipt $receipt): array
     {
         // Its own row: the caller's may have its original loaded in part (id, uuid)
         $receipt = $receipt->fresh() ?? $receipt;
         $store = Store::findOrFail($receipt->store_id);
-        $lines = $blocked = null;
+        $current = TaxRegime::ofStore($store->tax_regime);
+        $regime = $receipt->regimeToSend($current);
+        $lines = $blocked = $today = null;
         try {
-            $lines = $this->linesOf($receipt, $store);
+            $lines = $this->linesOf($receipt, $store, today: false);
         } catch (FiscalException $e) {
             $blocked = $e;
+        }
+        if ($receipt->type !== FiscalReceiptType::REFUND) {
+            try {
+                $today = $regime === $current ? $lines : $this->linesOf($receipt, $store, today: true);
+            } catch (FiscalException) {
+            }
         }
 
         return [
             'can_rebuild' => $blocked === null,
             'blocked' => $blocked,
             'lines' => $lines,
-            'tax_regime' => ['stored' => TaxRegime::ofStore($receipt->tax_regime)->value, 'current' => TaxRegime::ofStore($store->tax_regime)->value],
+            'regime' => $regime,
+            'tax_regime' => ['stored' => TaxRegime::ofStore($receipt->tax_regime)->value, 'current' => $current->value],
+            'current_vat' => $today !== null ? self::vatOf($today) : null,
         ];
+    }
+
+    /**
+     * Its last send was not answered, and nobody asks for another regime: there is no refusal to put right.
+     */
+    private static function onlyUnanswered(FiscalReceipt $receipt, TaxRegime $current, bool $today): bool
+    {
+        return $receipt->failure_kind === FiscalFailureKind::UNANSWERED && $receipt->regimeToSend($current, $today) === $receipt->regimeToSend($current);
     }
 
     /**
@@ -150,7 +178,7 @@ final class ReceiptRebuild
      *
      * @throws FiscalException
      */
-    private function linesOf(FiscalReceipt $receipt, Store $store): array
+    private function linesOf(FiscalReceipt $receipt, Store $store, bool $today): array
     {
         if (!$this->fiscal->canRebuild($receipt)) {
             throw match (true) {
@@ -164,14 +192,19 @@ final class ReceiptRebuild
         if ($receipt->isLeased()) {
             throw FiscalException::busy();
         }
+        $current = TaxRegime::ofStore($store->tax_regime);
+        if (self::onlyUnanswered($receipt, $current, $today)) {
+            throw new FiscalException(self::ONLY_UNANSWERED, "Provayder bu chekni rad etmagan, faqat javob bermagan: u avvalgi qatorlari bilan qayta yuboriladi.", status: 409);
+        }
+        $regime = $receipt->regimeToSend($current, $today);
         $source = $this->source->of($receipt) ?? throw self::notRebuildable();
         self::checkTotal($receipt, $source['total']);
-        $lines = $source['lines']();
+        $lines = $source['lines']($regime);
         $document = $receipt->toDocument();
         if (!ReceiptContent::sameSale($document->lines, $lines)) {
             throw FiscalException::saleChanged();
         }
-        $this->validator->validate($document->withLines($lines), $store, $receipt->originalReceipt);
+        $this->validator->validate($document->withLines($lines, $regime), $store, $receipt->originalReceipt);
 
         return $lines;
     }

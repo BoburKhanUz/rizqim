@@ -446,8 +446,8 @@ class FiscalService implements FiscalIssuer
      *
      * @param  list<FiscalLine>|null  $lines
      *
-     * @throws FiscalException 409 sale_changed, 409 tax_regime_changed (unless $acceptRegimeChange), 422 mxik_missing, invalid_document:
-     *                         the receipt stays as it was, nothing is sent
+     * @throws FiscalException 409 sale_changed, 422 mxik_missing, invalid_document: the receipt stays as it was, nothing
+     *                         is sent
      */
     public function resend(FiscalReceipt $receipt, ?array $lines, ?User $by = null, bool $acceptRegimeChange = false): FiscalReceipt
     {
@@ -476,7 +476,8 @@ class FiscalService implements FiscalIssuer
     }
 
     /**
-     * Puts the content of a receipt that was not registered right: $lines, their VAT and the store's tax regime of now.
+     * Puts the content of a receipt that was not registered right: $lines and their VAT, in the tax regime of the sale
+     * (FiscalReceipt::regimeToSend; the store's of now only with $acceptRegimeChange), which the caller wrote them in.
      * The same row, uuid, key and driver; the total, the payments and the time of the sale are not even asked for. What
      * is replaced goes to fiscal_receipt_revisions. The receipt is then `pending` and due: the caller sends it
      * (retryNow(); resend() does all of it). The same content as stored writes no revision.
@@ -484,7 +485,7 @@ class FiscalService implements FiscalIssuer
      * @param  list<FiscalLine>  $lines
      *
      * @throws FiscalException 409 already_issued, receipt_withdrawn, platform_receipt, receipt_busy, may_be_registered,
-     *                         sale_changed, tax_regime_changed (unless $acceptRegimeChange); 422 mxik_missing, invalid_document
+     *                         sale_changed; 422 mxik_missing, invalid_document
      */
     public function replaceContent(FiscalReceipt $receipt, array $lines, ProviderWord $word, ?User $by = null, bool $acceptRegimeChange = false): FiscalReceipt
     {
@@ -494,16 +495,13 @@ class FiscalService implements FiscalIssuer
             }
             $store = Store::findOrFail($row->store_id);
             $stored = TaxRegime::ofStore($row->tax_regime);
-            $regime = TaxRegime::ofStore($store->tax_regime);
-            if ($regime !== $stored && !$acceptRegimeChange) {
-                throw FiscalException::taxRegimeChanged($stored, $regime);
-            }
+            $regime = $row->regimeToSend(TaxRegime::ofStore($store->tax_regime), $acceptRegimeChange);
 
             $document = $row->toDocument();
             if (!ReceiptContent::sameSale($document->lines, $lines)) {
                 throw FiscalException::saleChanged();
             }
-            $this->validator->validate($document->withLines($lines), $store, $row->originalReceipt);
+            $this->validator->validate($document->withLines($lines, $regime), $store, $row->originalReceipt);
 
             $due = ['status' => FiscalReceiptStatus::PENDING, 'next_attempt_at' => now()];
             $new = FiscalSnapshot::lines($lines, $regime);
@@ -923,7 +921,7 @@ class FiscalService implements FiscalIssuer
      */
     private function create(FiscalDocument $document, Store $store, ?FiscalReceipt $original, array $attributes, ?\Closure $validate = null): FiscalReceipt
     {
-        $regime = TaxRegime::ofStore($store->tax_regime);
+        $regime = $document->taxRegime ?? TaxRegime::ofStore($store->tax_regime);
         $vatTotal = $this->vatOf($document->lines);
         $storeId = (int) $store->id;
 

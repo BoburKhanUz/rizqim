@@ -10,6 +10,7 @@ use App\Domain\Fiscal\FiscalPaymentForm;
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalReceiptType;
 use App\Domain\Fiscal\FiscalSnapshot;
+use App\Domain\Fiscal\TaxRegime;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -251,7 +252,21 @@ class FiscalReceipt extends Model
             subjectType: $this->subject_type,
             subjectId: $this->subject_id,
             soldAt: $this->sold_at,
+            taxRegime: TaxRegime::ofStore($this->tax_regime),
         );
+    }
+
+    /**
+     * The tax regime this receipt goes in when it is sent again: its own, that of the day of the sale, and for a refund
+     * that of the sale it gives back. The store's of today ($current) only where a person asked for it, never for a refund.
+     */
+    public function regimeToSend(TaxRegime $current, bool $today = false): TaxRegime
+    {
+        if ($this->type === FiscalReceiptType::REFUND && $this->originalReceipt !== null) {
+            return TaxRegime::ofStore($this->originalReceipt->tax_regime);
+        }
+
+        return $today && $this->type !== FiscalReceiptType::REFUND ? $current : TaxRegime::ofStore($this->tax_regime);
     }
 
     public function toResult(): FiscalIssueResult

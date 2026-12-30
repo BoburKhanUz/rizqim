@@ -33,6 +33,14 @@ enum TaxRegime: string
         };
     }
 
+    /**
+     * The rate of a menu product: `vat` takes the product's own when it has one, the other regimes ignore it.
+     */
+    public function vatRateOf(mixed $productRate): string
+    {
+        return $this === self::VAT && $productRate !== null && $productRate !== '' ? FiscalVat::normalizeRate((string) $productRate) : $this->defaultVatRate();
+    }
+
     public function chargesVat(): bool
     {
         return $this !== self::TURNOVER;

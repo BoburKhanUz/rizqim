@@ -6,6 +6,7 @@ use App\Domain\Fiscal\FiscalFailureKind;
 use App\Domain\Fiscal\FiscalIssuer;
 use App\Domain\Fiscal\FiscalLineBuilder;
 use App\Domain\Fiscal\FiscalReceiptStatus;
+use App\Domain\Fiscal\FiscalService;
 use App\Domain\Fiscal\Gateways\FiscalGatewayException;
 use App\Domain\Pos\Billing\ReceiptRebuild;
 use App\Domain\Pos\Tips\TipMode;
@@ -295,22 +296,66 @@ class PosReceiptRebuildTest extends TestCase
         $this->assertSame([1, 1], [count($this->accounts->charges), count($this->advances->applied)]);
     }
 
-    public function test_a_tax_regime_changed_since_the_sale_waits_for_the_owners_yes(): void
+    /**
+     * The tax is that of the day of the sale: today's codes under the receipt's own regime, on every road; the regime of
+     * today only when a person asks for it.
+     */
+    public function test_a_tax_regime_changed_since_the_sale_does_not_change_the_receipts(): void
+    {
+        $receipt = $this->refusedSale();
+        $this->correctTheMenu();
+        foreach (['vat_simplified', 'turnover'] as $regime) {
+            $this->store->forceFill(['tax_regime' => $regime])->save();
+            $preview = $this->preview($receipt)->assertOk()->assertJsonPath('data.can_rebuild', true)->assertJsonPath('data.tax_regime', ['stored' => 'vat', 'current' => $regime])->json('data');
+            $this->assertSame(self::RIGHT, $preview['new_lines'][0]['mxik_code']);
+            $this->assertSame([array_column($receipt->lines, 'vat_rate'), array_column($receipt->lines, 'no_vat')], [array_column($preview['new_lines'], 'vat_rate'), array_column($preview['new_lines'], 'no_vat')]);
+            $this->assertSame(['old' => $receipt->vat_total, 'new' => $receipt->vat_total], $preview['vat_total']);
+            $this->assertNotSame($receipt->vat_total, $preview['current_regime_vat_total']);
+        }
+        $this->assertSame('0.00', $preview['current_regime_vat_total']);
+
+        $this->retryAtTill($receipt)->assertOk()->assertJsonPath('data.bill.status', 'paid');
+        $now = $receipt->fresh();
+        $this->assertSame([self::RIGHT, 'vat', $receipt->vat_total, array_column($receipt->lines, 'vat_rate')], [$now->lines[0]['mxik_code'], $now->tax_regime, $now->vat_total, array_column($now->lines, 'vat_rate')]);
+    }
+
+    public function test_a_products_own_wrong_rate_is_put_right_under_the_receipts_regime(): void
+    {
+        $this->product->forceFill(['vat_rate' => '15'])->save();
+        $receipt = $this->refusedSale();
+        $this->assertSame('15', $receipt->lines[0]['vat_rate']);
+        $this->product->forceFill(['vat_rate' => '7.5'])->save();
+        $this->store->forceFill(['tax_regime' => 'turnover'])->save();
+
+        $this->retryInPanel($receipt)->assertOk()->assertJsonPath('data.status', 'issued')->assertJsonPath('data.tax_regime', 'vat')->assertJsonPath('data.lines.0.vat_rate', '7.5');
+        // The charges have no rate of their own: the regime's
+        $this->assertSame('12', $receipt->fresh()->lines[array_key_last($receipt->lines)]['vat_rate']);
+    }
+
+    public function test_todays_regime_is_taken_when_a_person_asks_for_it(): void
     {
         $receipt = $this->refusedSale();
         $this->correctTheMenu();
         $this->store->forceFill(['tax_regime' => 'vat_simplified'])->save();
-        $this->preview($receipt)->assertOk()->assertJsonPath('data.can_rebuild', true)->assertJsonPath('data.tax_regime', ['stored' => 'vat', 'current' => 'vat_simplified'])->assertJsonPath('data.new_lines.0.vat_rate', '6');
-
-        $this->retryAtTill($receipt)->assertConflict()->assertJsonPath('data.reason', 'tax_regime_changed');
-        $this->assertSame('failed', $this->billOf($receipt)->getAttribute('fiscal_status'));
-        $this->assertStringContainsString('soliq rejimi', (string) $this->billOf($receipt)->getAttribute('fiscal_error'));
-        $this->retryInPanel($receipt)->assertConflict()->assertJsonPath('data', ['reason' => 'tax_regime_changed', 'stored' => 'vat', 'current' => 'vat_simplified']);
+        $vat = $this->preview($receipt)->assertOk()->json('data.current_regime_vat_total');
         $this->retryInPanel($receipt, ['accept_regime_change' => 'nimadir'])->assertStatus(422)->assertJsonValidationErrors('accept_regime_change');
-        $this->assertSame(['register:' . self::WRONG], $this->registered());
 
-        $this->retryInPanel($receipt, ['accept_regime_change' => true])->assertOk()->assertJsonPath('data.status', 'issued')->assertJsonPath('data.tax_regime', 'vat_simplified')->assertJsonPath('data.lines.0.vat_rate', '6')->assertJsonPath('data.total', '270000.00');
+        $this->retryInPanel($receipt, ['accept_regime_change' => true])->assertOk()->assertJsonPath('data.status', 'issued')->assertJsonPath('data.tax_regime', 'vat_simplified')
+            ->assertJsonPath('data.lines.0.vat_rate', '6')->assertJsonPath('data.total', '270000.00')->assertJsonPath('data.vat_total', $vat);
         $this->assertSame('paid', $this->billOf($receipt)->status->value);
+    }
+
+    public function test_the_shifts_close_and_the_sweep_keep_the_receipts_regime(): void
+    {
+        $receipt = $this->refusedSale(answer: ScriptedGateway::silent());
+        $this->store->forceFill(['tax_regime' => 'turnover'])->save();
+        $this->gateway->answers[] = ScriptedGateway::refuse('Kod eskirgan');
+        app(FiscalService::class)->retryNow($receipt);
+        $this->assertSame([FiscalReceiptStatus::FAILED, 'vat', $receipt->lines], [$receipt->fresh()->status, $receipt->fresh()->tax_regime, $receipt->fresh()->lines]);
+
+        $this->correctTheMenu();
+        $this->posAs($this->manager, 'POST', '/shifts/' . PosShift::value('uuid') . '/close', ['counted_breakdown' => ['100000' => 3, '50000' => 1, '20000' => 1]])->assertOk();
+        $this->assertSame([FiscalReceiptStatus::ISSUED, 'vat', self::RIGHT, $receipt->vat_total], [$receipt->fresh()->status, $receipt->fresh()->tax_regime, $receipt->fresh()->lines[0]['mxik_code'], $receipt->fresh()->vat_total]);
     }
 
     public function test_a_dish_that_lost_its_code_does_not_hold_the_receipt(): void
@@ -346,9 +391,12 @@ class PosReceiptRebuildTest extends TestCase
         $this->retryInPanel($silent)->assertOk()->assertJsonPath('data.status', 'pending')->assertJsonPath('data.lines.0.mxik_code', self::WRONG);
         $this->assertNotContains('register:' . self::RIGHT, $this->registered());
 
-        // Its word that it has none: the new ones
+        // Its word that it has none: still nobody refused them, they go as they were
         $this->gateway->status = null;
-        $this->retryInPanel($silent)->assertOk()->assertJsonPath('data.status', 'issued')->assertJsonPath('data.lines.0.mxik_code', self::RIGHT);
+        $this->store->forceFill(['tax_regime' => 'turnover'])->save();
+        $this->preview($silent)->assertOk()->assertJsonPath('data.can_rebuild', false)->assertJsonPath('data.blocked_reason', 'only_unanswered')->assertJsonPath('data.current_regime_vat_total', '0.00');
+        $this->retryInPanel($silent)->assertOk()->assertJsonPath('data.status', 'issued')->assertJsonPath('data.lines', $silent->lines)->assertJsonPath('data.tax_regime', 'vat');
+        $this->assertSame(0, $silent->fresh()->revision);
     }
 
     public function test_another_total_is_never_sent(): void
@@ -453,13 +501,31 @@ class PosReceiptRebuildTest extends TestCase
         $this->assertSame('issued', $refund->fresh()->fiscal_status);
     }
 
-    public function test_a_refund_after_the_store_changed_its_regime_still_goes(): void
+    public function test_a_refund_is_in_the_regime_of_its_sale(): void
     {
-        $this->registeredSale();
+        $sale = $this->registeredSale();
         $this->store->forceFill(['tax_regime' => 'turnover'])->save();
         $this->assertSame('issued', $this->refund(Payment::sole(), '90000')->fiscal_status);
         $receipt = FiscalReceipt::where('type', 'refund')->sole();
-        $this->assertSame([['0'], '0.00', 'turnover'], [array_values(array_unique(array_column($receipt->lines, 'vat_rate'))), $receipt->vat_total, $receipt->tax_regime]);
+        $this->assertSame([array_column($sale->lines, 'vat_rate'), array_column($sale->lines, 'no_vat'), 'vat'], [array_column($receipt->lines, 'vat_rate'), array_column($receipt->lines, 'no_vat'), $receipt->tax_regime]);
+        $this->assertGreaterThan(0, (float) $receipt->vat_total);
+    }
+
+    public function test_a_refused_refund_in_another_regime_than_its_sale_is_put_right(): void
+    {
+        $sale = $this->registeredSale();
+        $this->store->forceFill(['tax_regime' => 'turnover'])->save();
+        config(['fiscal.refused_ways_out' => false]); // the store's regime, as before the ways out
+        $this->gateway->answers[] = ScriptedGateway::refuse('QQS asl chekdagidek emas');
+        $refund = $this->refund(Payment::sole(), '90000');
+        config(['fiscal.refused_ways_out' => true]);
+        $receipt = FiscalReceipt::where('type', 'refund')->sole();
+        $this->assertSame('turnover', $receipt->tax_regime);
+
+        // Nothing to choose: a refund is what its sale was
+        $this->preview($receipt)->assertOk()->assertJsonPath('data.can_rebuild', true)->assertJsonPath('data.new_lines.0.vat_rate', $sale->lines[0]['vat_rate'])->assertJsonPath('data.current_regime_vat_total', null);
+        $this->retryInPanel($receipt, ['accept_regime_change' => true])->assertOk()->assertJsonPath('data.status', 'issued')->assertJsonPath('data.tax_regime', 'vat')->assertJsonPath('data.lines.0.vat_rate', $sale->lines[0]['vat_rate']);
+        $this->assertSame('issued', $refund->fresh()->fiscal_status);
     }
 
     public function test_a_sale_of_before_the_fiscal_mode_is_refunded_with_the_menus_codes(): void
@@ -494,15 +560,16 @@ class PosReceiptRebuildTest extends TestCase
         $token = $this->confirmedSession($member);
         $uri = "/pos/fiscal-receipts/{$receipt->uuid}/retry";
 
-        $this->adminJson('POST', $uri, $token, ['reason' => 'MXIK tuzatildi'])->assertConflict()
-            ->assertJsonPath('code', 'tax_regime_changed')->assertJsonPath('data', ['reason' => 'tax_regime_changed', 'stored' => 'vat', 'current' => 'turnover']);
-        $this->assertCount(1, $this->registered());
-        $this->adminJson('POST', $uri, $token, ['reason' => 'MXIK tuzatildi', 'accept_regime_change' => true])->assertOk()->assertJsonPath('data.status', 'issued')->assertJsonPath('message', "Chek ro'yxatdan o'tdi.");
+        // Refused once more: the first in the regime of the sale, the second in today's, as the member asked
+        $this->gateway->answers[] = ScriptedGateway::refuse('Yana rad');
+        $this->adminJson('POST', $uri, $token, ['reason' => 'MXIK tuzatildi'])->assertOk()->assertJsonPath('data.status', 'failed');
+        $this->assertSame([self::RIGHT, $receipt->vat_total, 'vat'], [$receipt->fresh()->lines[0]['mxik_code'], $receipt->fresh()->vat_total, $receipt->fresh()->tax_regime]);
+        $this->adminJson('POST', $uri, $token, ['reason' => 'Rejim', 'accept_regime_change' => true])->assertOk()->assertJsonPath('data.status', 'issued')->assertJsonPath('message', "Chek ro'yxatdan o'tdi.");
 
         $now = $receipt->fresh();
-        $this->assertSame([self::RIGHT, '270000.00', '0.00', 'turnover', 1], [$now->lines[0]['mxik_code'], $now->total, $now->vat_total, $now->tax_regime, $now->revision]);
-        $this->assertSame([(int) $member->id, 'paid'], [FiscalReceiptRevision::sole()->replaced_by_user, $this->billOf($receipt)->status->value]);
-        $this->assertSame(1, AuditLog::where('action', 'admin.pos.fiscal_receipt_retried')->count());
+        $this->assertSame([self::RIGHT, '270000.00', '0.00', 'turnover', 2], [$now->lines[0]['mxik_code'], $now->total, $now->vat_total, $now->tax_regime, $now->revision]);
+        $this->assertSame([[(int) $member->id], 'paid'], [FiscalReceiptRevision::pluck('replaced_by_user')->unique()->values()->all(), $this->billOf($receipt)->status->value]);
+        $this->assertSame(2, AuditLog::where('action', 'admin.pos.fiscal_receipt_retried')->count());
     }
 
     /**

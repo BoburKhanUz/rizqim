@@ -87,13 +87,13 @@ class AdminPosFiscalController extends AdminController
      * `reason`. A pending or failed receipt is sent to the provider at once (a failed one becomes pending first). The
      * answer is the receipt afterwards; it stays failed or pending when the provider still refuses (the message says
      * why). An issued receipt, or one recorded from Payme/Click: 422 `already_issued`. With fiscal.refused_ways_out on:
-     * the same rebuild as the owner's retry; 409, nothing sent: `tax_regime_changed` (`stored`, `current`; again with
-     * `accept_regime_change: true`), `sale_changed`.
+     * the same rebuild as the owner's retry, in the tax regime of the day of the sale (today's with
+     * `accept_regime_change: true`); 409, nothing sent: `sale_changed`.
      */
-    #[BodyParameter('accept_regime_change', description: 'The tax regime changed since the sale and the lines may go in the new one (fiscal.refused_ways_out).', required: false, type: 'bool|null')]
+    #[BodyParameter('accept_regime_change', description: 'Send a sale in the store\'s tax regime of today, not in that of its own day; ignored for a refund (fiscal.refused_ways_out).', required: false, type: 'bool|null')]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array<string, mixed>}')]
     #[ApiDocResponse(422, 'Issued already (already_issued), or its sale was given back whole (receipt_withdrawn)', type: self::ERROR)]
-    #[ApiDocResponse(409, 'tax_regime_changed, sale_changed (fiscal.refused_ways_out)', type: 'array{success: false, message: string, code: string, data: array{reason: string, stored?: string, current?: string}}')]
+    #[ApiDocResponse(409, 'sale_changed (fiscal.refused_ways_out)', type: 'array{success: false, message: string, code: string, data: array{reason: string}}')]
     public function retry(Request $request, string $uuid): JsonResponse
     {
         $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());

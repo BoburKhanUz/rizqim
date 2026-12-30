@@ -38,7 +38,6 @@ class FiscalException extends RuntimeException
     /** A corrected content with another sum, quantity or price */
     public const SALE_CHANGED = 'sale_changed';
     /** The store's tax regime is not what it was at the sale: asked again with the person's yes (`stored`, `current`) */
-    public const TAX_REGIME_CHANGED = 'tax_regime_changed';
     /** The same terminal and number are written down for another receipt of the store (`receipt_uuid`) */
     public const RECEIPT_ALREADY_USED = 'receipt_already_used';
     /** The sum on the paper receipt is not the sale's (`expected`) */
@@ -151,16 +150,6 @@ class FiscalException extends RuntimeException
     public static function saleChanged(): self
     {
         return new self(self::SALE_CHANGED, "Tuzatilgan chekda summa, miqdor yoki narx o'zgargan: faqat soliq ma'lumotlarini tuzatish mumkin.", status: 409);
-    }
-
-    public static function taxRegimeChanged(TaxRegime $stored, TaxRegime $current): self
-    {
-        return new self(
-            self::TAX_REGIME_CHANGED,
-            "Sotuvdan keyin soliq rejimi o'zgargan ({$stored->label()} → {$current->label()}). Chekni yangi rejimda yuborishni tasdiqlang.",
-            ['stored' => $stored->value, 'current' => $current->value],
-            409,
-        );
     }
 
     public static function receiptAlreadyUsed(string $receiptUuid): self

@@ -10,6 +10,7 @@ use App\Domain\Fiscal\FiscalPayment;
 use App\Domain\Fiscal\FiscalPaymentForm;
 use App\Domain\Fiscal\FiscalReceiptType;
 use App\Domain\Fiscal\RefusedWaysOut;
+use App\Domain\Fiscal\TaxRegime;
 use App\Domain\Pos\Contracts\PosTender;
 use App\Events\Broadcast\BillChangedBroadcast;
 use App\Models\FiscalReceipt;
@@ -137,7 +138,7 @@ final class BillFiscalizer
      * issue() for a person who pressed "qayta urinish": what only a person may decide is thrown, not just written on
      * the bill.
      *
-     * @throws FiscalException 409 tax_regime_changed (the owner says yes in the panel), sale_changed: nothing was sent
+     * @throws FiscalException 409 sale_changed: nothing was sent
      */
     public function retry(OrderBill $bill, ?User $actor = null): OrderBill
     {
@@ -267,19 +268,21 @@ final class BillFiscalizer
             }
             $payment = Payment::findOrFail($refund->payment_id);
             $amount = Money::of($refund->amount);
+            $sale = RefusedWaysOut::on() ? $this->source->saleReceipt($bill) : null;
 
             $result = $this->issuer->reissue(new FiscalDocument(
                 type: FiscalReceiptType::REFUND,
                 storeId: (int) $refund->store_id,
                 branchId: $refund->branch_id !== null ? (int) $refund->branch_id : null,
                 deviceId: $refund->device_id !== null ? (int) $refund->device_id : null,
-                lines: $this->source->refundLines($bill, $amount, RefusedWaysOut::on() ? $this->source->saleReceipt($bill) : null),
+                lines: $this->source->refundLines($bill, $amount, $sale),
                 payments: [$this->refundPayment($bill, $payment, $amount)],
                 total: $amount,
                 idempotencyKey: self::refundKey($refund),
                 originalReceiptUuid: (string) $bill->getAttribute('fiscal_receipt_uuid'),
                 subjectType: PosRefund::FISCAL_SUBJECT,
                 subjectId: (int) $refund->id,
+                taxRegime: $sale !== null ? TaxRegime::ofStore($sale->tax_regime) : null,
             ));
         } catch (Throwable $e) {
             if (!$e instanceof FiscalException) {

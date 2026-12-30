@@ -129,13 +129,13 @@ class FiscalReceiptController extends ManagementController
      * first); the answer is the receipt afterwards. An issued receipt, or one recorded from Payme/Click: 422; one whose
      * sale was given back whole: 422 `receipt_withdrawn`.
      *
-     * With fiscal.refused_ways_out on the receipt of a bill or a refund goes with its fiscal data of today (the
+     * With fiscal.refused_ways_out on the refused receipt of a bill or a refund goes with its fiscal data of today (the
      * rebuild-preview shows them) unless the provider may hold the first one; the message says why when they could not be
-     * taken. 409, nothing sent: `tax_regime_changed` (`stored`, `current`): ask the person and send
-     * `accept_regime_change: true`; `sale_changed`: the bill's total is not the receipt's.
+     * taken. The tax regime stays that of the day of the sale; `accept_regime_change: true` sends a sale in the store's
+     * regime of today (ignored for a refund). 409, nothing sent: `sale_changed`: the bill's total is not the receipt's.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::RECEIPT . '}')]
-    #[ApiDocResponse(409, 'tax_regime_changed, sale_changed (fiscal.refused_ways_out)', type: 'array{success: false, message: string, data: array{reason: string, stored?: string, current?: string}}')]
+    #[ApiDocResponse(409, 'sale_changed (fiscal.refused_ways_out)', type: 'array{success: false, message: string, data: array{reason: string}}')]
     public function retry(Request $request, string $uuid, FiscalService $fiscal, AuditLogger $audit): JsonResponse
     {
         $receipt = $this->receipt($request, $uuid, Permission::SETTINGS_MANAGE);

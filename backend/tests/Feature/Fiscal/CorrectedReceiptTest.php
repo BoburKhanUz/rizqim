@@ -184,15 +184,16 @@ class CorrectedReceiptTest extends TestCase
     public function test_another_tax_regime_is_taken_only_with_a_yes(): void
     {
         $receipt = $this->refusedSale();
-        $this->store->forceFill(['tax_regime' => 'vat_simplified'])->save();
-        $lines = [$this->line('100000', self::NEW_MXIK, '6')];
+        $second = $this->refusedSale(document: $this->document(key: 'sale-2'));
+        $this->store->forceFill(['tax_regime' => 'turnover'])->save();
 
-        $e = $this->assertRefused(FiscalException::TAX_REGIME_CHANGED, 409, fn () => $this->service()->resend($receipt, $lines));
-        $this->assertSame(['stored' => 'vat', 'current' => 'vat_simplified'], $e->context);
-        $this->assertSame([FiscalReceiptStatus::FAILED, 'vat'], [$receipt->fresh()->status, $receipt->fresh()->tax_regime]);
+        // Checked and written in the regime of the sale's day
+        $again = $this->service()->resend($receipt, $this->corrected());
+        $this->assertSame([FiscalReceiptStatus::ISSUED, 'vat', self::NEW_MXIK, '10714.29', false], [$again->status, $again->tax_regime, $this->mxik($again), $again->vat_total, $again->lines[0]['no_vat']]);
 
-        $again = $this->service()->resend($receipt, $lines, acceptRegimeChange: true);
-        $this->assertSame([FiscalReceiptStatus::ISSUED, 'vat_simplified', '5660.38'], [$again->status, $again->tax_regime, $again->vat_total]);
+        $lines = [$this->line('100000', self::NEW_MXIK, '0')];
+        $again = $this->service()->resend($second, $lines, acceptRegimeChange: true);
+        $this->assertSame([FiscalReceiptStatus::ISSUED, 'turnover', '0.00', true], [$again->status, $again->tax_regime, $again->vat_total, $again->lines[0]['no_vat']]);
     }
 
     public function test_content_the_validator_refuses_changes_nothing(): void

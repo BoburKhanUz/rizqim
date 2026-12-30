@@ -264,12 +264,12 @@ class PosBillController extends PosBillingController
      * asks the fiscal provider again (same receipt, never a second one; P3-35: a receipt the provider refused is sent
      * again too); issued: the bill is paid and the order closed when every bill is. Needs pos.take_payment.
      *
-     * With fiscal.refused_ways_out on the receipt goes with today's fiscal data of the menu (MXIK, package code, unit,
-     * VAT); its total, payments and time are those of the sale. 409, nothing sent: `tax_regime_changed` (`stored`,
-     * `current`: the owner says yes in the panel), `sale_changed` (the bill's total is not the receipt's).
+     * With fiscal.refused_ways_out on a refused receipt goes with today's fiscal data of the menu (MXIK, package code,
+     * unit, a product's VAT rate); its total, payments, time and tax regime are those of the sale. 409, nothing sent:
+     * `sale_changed` (the bill's total is not the receipt's).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{bill: ' . BillPresenter::BILL . ', order: ' . BillPresenter::ORDER . '}}')]
-    #[ApiDocResponse(409, 'tax_regime_changed, sale_changed (fiscal.refused_ways_out)', type: 'array{success: false, message: string, data: array{reason: string, stored?: string, current?: string}}')]
+    #[ApiDocResponse(409, 'sale_changed (fiscal.refused_ways_out)', type: 'array{success: false, message: string, data: array{reason: string}}')]
     public function fiscalRetry(Request $request, BillFiscalizer $fiscalizer, BillPresenter $presenter, string $uuid): JsonResponse
     {
         $user = $this->staff($request);
