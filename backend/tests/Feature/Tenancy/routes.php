@@ -692,7 +692,7 @@ $owner = [
     'GET api/v1/owner/fiscal/receipts/{uuid}' => ['params' => $uuid('fiscal_receipt'), 'ok' => $o(200, 200, 403)],
     'POST api/v1/owner/fiscal/receipts/{uuid}/manual' => ['params' => $uuid('failed_receipt'), 'body' => $mark('failed_receipt'), 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/fiscal/receipts/{uuid}/manual/photo' => ['params' => $uuid('fiscal_receipt'), 'ok' => $o(200, 200, 403)],
-    'GET api/v1/owner/fiscal/receipts/{uuid}/rebuild-preview' => ['params' => $uuid('failed_receipt'), 'ok' => $o(501, 403, 403)],
+    'GET api/v1/owner/fiscal/receipts/{uuid}/rebuild-preview' => ['params' => $uuid('failed_receipt'), 'ok' => $o(200, 403, 403)],
     'POST api/v1/owner/fiscal/receipts/{uuid}/retry' => ['params' => $uuid('failed_receipt'), 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/fiscal/settings' => ['ok' => $o(200, 403, 403)],
     'PUT api/v1/owner/fiscal/settings' => ['body' => fn (array $s) => ['tax_regime' => 'vat'], 'ok' => $o(200, 403, 403)],
@@ -1216,7 +1216,6 @@ return [
     'not_tenant' => $notTenant,
     'known' => [],
     'uncovered' => [
-        'GET api/v1/owner/fiscal/receipts/{uuid}/rebuild-preview' => 'not built yet (501 not_implemented); another store\'s and another branch\'s receipt are refused in tests/Feature/PosBilling/FiscalManualRoutesTest.php. Whoever builds it removes this line',
         'POST api/v1/owner/categories' => 'the platform category tree: super_admin only (EnsureUserHasRole:super_admin), no store actor gets past it',
         'POST api/v1/owner/settings/upload' => 'a multipart file upload; the harness sends JSON only',
         'POST api/v1/owner/pos/sync/import' => 'a multipart file upload (a till\'s rescue file); the harness sends JSON only. The file names its till: another store\'s is 404 device_not_found (PosSyncImportTest::test_another_stores_till_is_not_found)',

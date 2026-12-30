@@ -18,7 +18,7 @@ use Tests\TestCase;
 /**
  * The contract of the new endpoints of config('fiscal.refused_ways_out') at the till and in the panel: not there while
  * it is off; on: who may call and what must be sent. What a mark does: ManualFiscalMarkTest; the admin's:
- * Tests\Feature\AdminPos\AdminPosFiscalManualTest. The rebuild preview answers 501 `not_implemented` until it is built.
+ * Tests\Feature\AdminPos\AdminPosFiscalManualTest. The rebuild preview: PosReceiptRebuildTest.
  */
 class FiscalManualRoutesTest extends TestCase
 {
@@ -127,7 +127,7 @@ class FiscalManualRoutesTest extends TestCase
     {
         $this->withBearer($this->pinSession($this->till, $this->manager, self::MANAGER_PIN))->withHeader('Idempotency-Key', (string) Str::uuid())
             ->postJson($this->owner('manual'), $this->mark())->assertForbidden();
-        $this->as($this->owner, 'GET', $this->owner('rebuild-preview'))->assertStatus(501)->assertJsonPath('data.reason', 'not_implemented');
+        $this->as($this->owner, 'GET', $this->owner('rebuild-preview'))->assertOk()->assertJsonPath('data.receipt.uuid', $this->receipt->uuid);
         $this->as($this->manager, 'GET', $this->owner('rebuild-preview'))->assertForbidden();
     }
 

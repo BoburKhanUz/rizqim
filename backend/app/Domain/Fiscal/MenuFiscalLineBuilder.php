@@ -56,6 +56,7 @@ class MenuFiscalLineBuilder implements FiscalLineBuilder
             amount: $amount,
             vatRate: $rate,
             vatAmount: FiscalVat::included($amount, $rate),
+            productId: $product?->id,
         );
     }
 

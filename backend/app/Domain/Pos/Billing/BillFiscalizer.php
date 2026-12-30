@@ -6,25 +6,19 @@ use App\Domain\Fiscal\FiscalDocument;
 use App\Domain\Fiscal\FiscalException;
 use App\Domain\Fiscal\FiscalIssuer;
 use App\Domain\Fiscal\FiscalLine;
-use App\Domain\Fiscal\ComboFiscalMode;
-use App\Domain\Fiscal\ComboFiscalSplit;
-use App\Domain\Fiscal\FiscalLineBuilder;
-use App\Domain\Fiscal\FiscalSettings;
 use App\Domain\Fiscal\FiscalPayment;
 use App\Domain\Fiscal\FiscalPaymentForm;
 use App\Domain\Fiscal\FiscalReceiptType;
+use App\Domain\Fiscal\RefusedWaysOut;
 use App\Domain\Pos\Contracts\PosTender;
 use App\Events\Broadcast\BillChangedBroadcast;
+use App\Models\FiscalReceipt;
 use App\Models\Order;
 use App\Models\OrderBill;
-use App\Models\OrderBillItem;
-use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\PosRefund;
-use App\Models\Store;
 use App\Models\User;
 use App\Support\Money;
-use App\Support\Quantity;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -50,6 +44,10 @@ use Throwable;
  *
  * Receipts are asked for outside any transaction (so the sandbox or a provider answers at once) and under a stable
  * idempotency key, so asking again returns the same receipt.
+ *
+ * With config('fiscal.refused_ways_out') on, a receipt that is written but not registered is asked for again through
+ * ReceiptRebuild: with its fiscal data of today, its total and payments as they were written at the sale (whatever was
+ * paid or given back on the bill since); and a refund says the lines of the REGISTERED sale receipt, not of the menu.
  */
 final class BillFiscalizer
 {
@@ -61,8 +59,9 @@ final class BillFiscalizer
 
     public function __construct(
         private readonly FiscalIssuer $issuer,
-        private readonly FiscalLineBuilder $builder,
         private readonly OrderCloser $closer,
+        private readonly ReceiptLineSource $source,
+        private readonly ReceiptRebuild $rebuild,
     ) {}
 
     /**
@@ -73,9 +72,7 @@ final class BillFiscalizer
      */
     public function lines(OrderBill $bill): array
     {
-        $parts = $this->parts($bill);
-
-        return array_map(fn (array $part) => $part['line'](Money::fromTiyin($part['amount']), $part['quantity']), $parts);
+        return $this->source->saleLines($bill);
     }
 
     /**
@@ -86,6 +83,14 @@ final class BillFiscalizer
         $bill = $bill->fresh() ?? $bill;
         if ($bill->status === BillStatus::PAID || $bill->status === BillStatus::VOID) {
             return $bill;
+        }
+        if (($receipt = $this->written(OrderBill::FISCAL_SUBJECT, (int) $bill->id, self::saleKey($bill))) !== null) {
+            try {
+                return $this->again($bill, $receipt, $actor);
+            } catch (FiscalException) {
+                // Said on the bill by again()
+                return $bill->fresh() ?? $bill;
+            }
         }
 
         $payments = Payment::where('bill_id', $bill->id)->where('status', 'paid')->orderBy('id')->get();
@@ -108,7 +113,7 @@ final class BillFiscalizer
                 lines: $this->lines($bill),
                 payments: $this->payments($bill, $payments->all()),
                 total: Money::of($bill->total),
-                idempotencyKey: "pos-bill:{$bill->uuid}:sale",
+                idempotencyKey: self::saleKey($bill),
                 subjectType: OrderBill::FISCAL_SUBJECT,
                 subjectId: (int) $bill->id,
                 // P3-31: a bill paid offline is receipted at sync; the receipt keeps when the money was taken
@@ -126,6 +131,55 @@ final class BillFiscalizer
         }
 
         return $this->apply($bill, $result->receiptUuid, $result->status, $result->error, $actor);
+    }
+
+    /**
+     * issue() for a person who pressed "qayta urinish": what only a person may decide is thrown, not just written on
+     * the bill.
+     *
+     * @throws FiscalException 409 tax_regime_changed (the owner says yes in the panel), sale_changed: nothing was sent
+     */
+    public function retry(OrderBill $bill, ?User $actor = null): OrderBill
+    {
+        $bill = $bill->fresh() ?? $bill;
+        $receipt = $bill->status->isPayable() ? $this->written(OrderBill::FISCAL_SUBJECT, (int) $bill->id, self::saleKey($bill)) : null;
+
+        return $receipt !== null ? $this->again($bill, $receipt, $actor) : $this->issue($bill, $actor);
+    }
+
+    /**
+     * The receipt written under the key, with the ways out on; null: none yet (or they are off): it is asked for as ever.
+     */
+    private function written(string $subjectType, int $subjectId, string $key): ?FiscalReceipt
+    {
+        return RefusedWaysOut::on() ? FiscalReceipt::forSubject($subjectType, $subjectId)->where('idempotency_key', $key)->first() : null;
+    }
+
+    /**
+     * @throws FiscalException ReceiptRebuild::send
+     */
+    private function again(OrderBill $bill, FiscalReceipt $receipt, ?User $actor): OrderBill
+    {
+        try {
+            $sent = $this->rebuild->send($receipt, $actor);
+        } catch (FiscalException $e) {
+            $this->apply($bill, $receipt->uuid, ($receipt->fresh() ?? $receipt)->status->value, $e->getMessage(), $actor);
+
+            throw $e;
+        }
+
+        // Somebody else is sending it now: that one writes what comes of it
+        return $sent->busy ? ($bill->fresh() ?? $bill) : $this->apply($bill, $receipt->uuid, $sent->receipt->status->value, $sent->error(), $actor);
+    }
+
+    private static function saleKey(OrderBill $bill): string
+    {
+        return "pos-bill:{$bill->uuid}:sale";
+    }
+
+    private static function refundKey(PosRefund $refund): string
+    {
+        return "pos-refund:{$refund->uuid}";
     }
 
     /**
@@ -183,6 +237,16 @@ final class BillFiscalizer
             return $refund;
         }
 
+        if (($receipt = $this->written(PosRefund::FISCAL_SUBJECT, (int) $refund->id, self::refundKey($refund))) !== null) {
+            try {
+                $sent = $this->rebuild->send($receipt);
+            } catch (FiscalException $e) {
+                return $this->applyRefund($refund, $receipt->uuid, ($receipt->fresh() ?? $receipt)->status->value, $e->getMessage());
+            }
+
+            return $sent->busy ? ($refund->fresh() ?? $refund) : $this->applyRefund($refund, $receipt->uuid, $sent->receipt->status->value, $sent->error());
+        }
+
         $bill = OrderBill::find($refund->bill_id);
         try {
             if ($bill === null || $bill->getAttribute('fiscal_receipt_uuid') === null) {
@@ -196,10 +260,10 @@ final class BillFiscalizer
                 storeId: (int) $refund->store_id,
                 branchId: $refund->branch_id !== null ? (int) $refund->branch_id : null,
                 deviceId: $refund->device_id !== null ? (int) $refund->device_id : null,
-                lines: $this->refundLines($bill, $amount),
+                lines: $this->source->refundLines($bill, $amount, RefusedWaysOut::on() ? $this->source->saleReceipt($bill) : null),
                 payments: [$this->refundPayment($bill, $payment, $amount)],
                 total: $amount,
-                idempotencyKey: "pos-refund:{$refund->uuid}",
+                idempotencyKey: self::refundKey($refund),
                 originalReceiptUuid: (string) $bill->getAttribute('fiscal_receipt_uuid'),
                 subjectType: PosRefund::FISCAL_SUBJECT,
                 subjectId: (int) $refund->id,
@@ -224,104 +288,6 @@ final class BillFiscalizer
         ])->save();
 
         return $refund;
-    }
-
-    /**
-     * The refunded share of the bill's lines: the amount spread over them in proportion (largest remainder), each
-     * line's quantity in the same proportion (at least 0.001).
-     *
-     * @return list<FiscalLine>
-     */
-    private function refundLines(OrderBill $bill, Money $amount): array
-    {
-        $parts = $this->parts($bill);
-        $shares = Allocation::proportional($amount->toTiyin(), array_column($parts, 'amount'));
-
-        $lines = [];
-        foreach ($parts as $k => $part) {
-            if ($shares[$k] === 0) {
-                continue;
-            }
-            $quantity = $part['amount'] > 0
-                ? \Brick\Math\BigInteger::of(BillableOrder::thousandths($part['quantity']->toString()))
-                    ->multipliedBy($shares[$k])->plus(intdiv($part['amount'], 2))->quotient($part['amount'])->toInt()
-                : 0;
-            $lines[] = $part['line'](Money::fromTiyin($shares[$k]), BillableOrder::quantityOf(max(1, $quantity)));
-        }
-
-        return $lines;
-    }
-
-    /**
-     * The bill's receipt parts: each line share (amount after discount, quantity) and each charge, with a maker.
-     *
-     * @return list<array{amount: int, quantity: Quantity, line: \Closure(Money, Quantity): FiscalLine}>
-     */
-    private function parts(OrderBill $bill): array
-    {
-        $parts = [];
-        $shares = OrderBillItem::where('bill_id', $bill->id)->orderBy('order_item_id')->get();
-        $items = OrderItem::withTrashed()->whereIn('id', $shares->pluck('order_item_id'))->get()->keyBy('id');
-        $store = Store::findOrFail($bill->store_id);
-        // P6-31: a combo is one line (its own MXIK) unless the store splits combos by their parts
-        $splitCombos = FiscalSettings::of($store)->comboFiscalMode() === ComboFiscalMode::SPLIT;
-
-        foreach ($shares as $share) {
-            $item = $items->get($share->order_item_id);
-            if (!$item instanceof OrderItem) {
-                continue;
-            }
-            $amount = Money::of($share->amount)->minus($share->discount_amount);
-            $quantity = BillableOrder::thousandths($share->quantity);
-            if ($quantity === 0 && $amount->isZero()) {
-                continue;
-            }
-            if ($splitCombos && $item->isComboLine()) {
-                foreach (ComboFiscalSplit::shares($item, $amount->toTiyin(), BillableOrder::quantityOf(max(1, $quantity))) as $part) {
-                    $parts[] = [
-                        'amount' => $part['amount'],
-                        'quantity' => $part['quantity'],
-                        'line' => fn (Money $money, Quantity $qty) => $this->builder->forOrderItem($part['item'], $qty, $money),
-                    ];
-                }
-
-                continue;
-            }
-            $parts[] = [
-                'amount' => $amount->toTiyin(),
-                'quantity' => BillableOrder::quantityOf(max(1, $quantity)),
-                'line' => fn (Money $money, Quantity $qty) => $this->builder->forOrderItem($item, $qty, $money),
-            ];
-        }
-
-        foreach (OrderBill::CHARGES as $charge => $column) {
-            $amount = Money::of($bill->getAttribute($column));
-            // P6-34: the packaging share as one receipt line per packaging line, each with its own MXIK
-            if ($charge === \App\Domain\Pos\Takeaway\PackagingFiscal::CHARGE) {
-                $order = Order::find($bill->order_id);
-                if ($order !== null) {
-                    array_push($parts, ...\App\Domain\Pos\Takeaway\PackagingFiscal::parts($store, $order, $amount->toTiyin()));
-                }
-                continue;
-            }
-            // P6-54: an event's package, hall rent and extras: one receipt line per part, each with its own MXIK
-            if ($charge === \App\Domain\Pos\Banquet\Ops\BanquetFiscal::CHARGE) {
-                $order = Order::find($bill->order_id);
-                if ($order !== null) {
-                    array_push($parts, ...\App\Domain\Pos\Banquet\Ops\BanquetFiscal::parts($store, $order, $amount->toTiyin()));
-                }
-                continue;
-            }
-            if ($amount->isPositive()) {
-                $parts[] = [
-                    'amount' => $amount->toTiyin(),
-                    'quantity' => Quantity::of(1),
-                    'line' => fn (Money $money, Quantity $qty) => $this->builder->forCharge($store, $charge, $money),
-                ];
-            }
-        }
-
-        return $parts;
     }
 
     /**

@@ -23,5 +23,7 @@ final readonly class FiscalLine
         public Money $vatAmount,
         public ?string $commissionerTin = null,
         public ?string $markingCode = null,
+        // The menu product the codes come from (where to put a wrong one right); never sent, never stored
+        public ?int $productId = null,
     ) {}
 }

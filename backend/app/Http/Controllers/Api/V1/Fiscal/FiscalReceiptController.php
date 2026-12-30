@@ -9,6 +9,7 @@ use App\Domain\Fiscal\FiscalReceiptType;
 use App\Domain\Fiscal\FiscalService;
 use App\Domain\Fiscal\RefusedReceiptView;
 use App\Domain\Fiscal\RefusedWaysOut;
+use App\Domain\Pos\Billing\ReceiptRebuild;
 use App\Domain\Pos\Billing\ReceiptTenderMarks;
 use App\Enums\Permission;
 use App\Http\Controllers\Api\V1\Management\ManagementController;
@@ -127,11 +128,19 @@ class FiscalReceiptController extends ManagementController
      * settings.manage. A pending or failed receipt is sent to the provider at once (a failed one becomes pending
      * first); the answer is the receipt afterwards. An issued receipt, or one recorded from Payme/Click: 422; one whose
      * sale was given back whole: 422 `receipt_withdrawn`.
+     *
+     * With fiscal.refused_ways_out on the receipt of a bill or a refund goes with its fiscal data of today (the
+     * rebuild-preview shows them) unless the provider may hold the first one; the message says why when they could not be
+     * taken. 409, nothing sent: `tax_regime_changed` (`stored`, `current`): ask the person and send
+     * `accept_regime_change: true`; `sale_changed`: the bill's total is not the receipt's.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::RECEIPT . '}')]
+    #[ApiDocResponse(409, 'tax_regime_changed, sale_changed (fiscal.refused_ways_out)', type: 'array{success: false, message: string, data: array{reason: string, stored?: string, current?: string}}')]
     public function retry(Request $request, string $uuid, FiscalService $fiscal, AuditLogger $audit): JsonResponse
     {
         $receipt = $this->receipt($request, $uuid, Permission::SETTINGS_MANAGE);
+        // Known to the flag only: off, it is ignored as any unknown field
+        $data = RefusedWaysOut::on() ? $request->validate(['accept_regime_change' => 'nullable|boolean'], UzValidation::messages()) : [];
 
         if ($receipt->status === FiscalReceiptStatus::ISSUED || $receipt->driver === 'external') {
             return $this->error("Chek allaqachon ro'yxatdan o'tgan.", ['reason' => 'already_issued'], 422);
@@ -143,12 +152,19 @@ class FiscalReceiptController extends ManagementController
         }
 
         $before = ['status' => $receipt->status->value, 'attempts' => $receipt->attempts];
-        $receipt = $fiscal->retryNow($receipt);
+        $sent = null;
+        if (RefusedWaysOut::on()) {
+            $user = $request->user();
+            $sent = app(ReceiptRebuild::class)->send($receipt, $user instanceof User ? $user : null, (bool) ($data['accept_regime_change'] ?? false));
+            $receipt = $sent->receipt;
+        } else {
+            $receipt = $fiscal->retryNow($receipt);
+        }
         $audit->record('fiscal.receipt_retried', $receipt, $before, ['status' => $receipt->status->value, 'attempts' => $receipt->attempts], [], ['store_id' => $receipt->store_id, 'branch_id' => $receipt->branch_id]);
 
-        return $this->success(self::present($receipt->load('originalReceipt:id,uuid')), $receipt->status === FiscalReceiptStatus::ISSUED
+        return $this->success(self::present($receipt->load('originalReceipt:id,uuid')), $sent?->message() ?? ($receipt->status === FiscalReceiptStatus::ISSUED
             ? "Chek ro'yxatdan o'tdi."
-            : "Chek hali ro'yxatdan o'tmadi: " . ($receipt->error ?? "provayder javob bermadi."));
+            : "Chek hali ro'yxatdan o'tmadi: " . ($receipt->error ?? "provayder javob bermadi.")));
     }
 
     /**

@@ -52,6 +52,41 @@ class ComboReceiptTest extends TestCase
         return FiscalReceipt::query()->where('subject_type', 'order_bill')->where('subject_id', \App\Models\OrderBill::where('uuid', $billUuid)->value('id'))->firstOrFail();
     }
 
+    /**
+     * Refused for one of the combo's codes, then the store writes combos the other way and the code is let through: the
+     * same receipt goes again, its lines written anew with the same sum.
+     */
+    public function test_a_refused_combo_goes_again_as_its_parts_and_the_other_way_round(): void
+    {
+        config(['fiscal.refused_ways_out' => true]);
+        foreach ([['single', 'split', '10202001009000001'], ['split', 'single', '10202001016000001']] as [$sold, $mode, $refused]) {
+            $this->store->forceFill(['fiscal_settings' => ['enabled' => true, 'combo_fiscal_mode' => $sold, 'sandbox' => ['reject_mxik' => [$refused]]]])->save();
+            [$order, $bill, $paid] = $this->soldCombo([['option_id' => $this->option($this->fanta)], ['option_id' => $this->option($this->hotSauce)]], 2);
+            $paid->assertJsonPath('data.bill.status', 'open')->assertJsonPath('data.bill.fiscal.status', 'failed');
+            $before = $this->receiptOf($bill['uuid']);
+            $this->store->forceFill(['fiscal_settings' => ['enabled' => true, 'combo_fiscal_mode' => $mode]])->save();
+
+            $this->tillAs('POST', "/pos/bills/{$bill['uuid']}/fiscal-retry")->assertOk()->assertJsonPath('data.bill.status', 'paid');
+            $after = $this->receiptOf($bill['uuid']);
+            $this->assertSame([$before->uuid, '90000.00', $before->payments, 1], [$after->uuid, $after->total, $after->payments, $after->revision]);
+            $this->assertSame([$sold === 'single' ? 1 : 3, $mode === 'single' ? 1 : 3], [count($before->lines), count($after->lines)]);
+            $this->assertSame('90000.00', Money::sum(...array_column($after->lines, 'amount'))->toString());
+            $this->assertSame($after->vat_total, Money::sum(...array_column($after->lines, 'vat_amount'))->toString());
+            $this->assertNotNull($order->refresh()->closed_at);
+        }
+
+        // Sold by its parts, given back by them, whatever the store does with combos today
+        $this->store->forceFill(['fiscal_settings' => ['enabled' => true, 'combo_fiscal_mode' => 'split']])->save();
+        [$order, $bill] = $this->soldCombo([['option_id' => $this->option($this->fanta)]]);
+        $this->store->forceFill(['fiscal_settings' => ['enabled' => true, 'combo_fiscal_mode' => 'single']])->save();
+        $this->tillAs('POST', '/pos/refunds', [
+            'payment_uuid' => Payment::where('order_id', $order->id)->sole()->uuid, 'amount' => '20000', 'reason' => 'Mijoz qaytardi', 'shift_uuid' => $this->shift->uuid,
+            'approval_token' => $this->managerApproval('pos.refund'),
+        ])->assertCreated()->assertJsonPath('data.fiscal.status', 'issued');
+        $refund = FiscalReceipt::where('type', 'refund')->sole();
+        $this->assertSame([array_column($this->receiptOf($bill['uuid'])->lines, 'mxik_code'), '20000.00'], [array_column($refund->lines, 'mxik_code'), $refund->total]);
+    }
+
     private function splitMode(): void
     {
         $this->store->forceFill(['fiscal_settings' => ['combo_fiscal_mode' => 'split'] + $this->store->fiscal_settings])->save();

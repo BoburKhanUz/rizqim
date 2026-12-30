@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Fiscal;
 
-use App\Domain\Courier\Http\NotImplemented;
+use App\Domain\Fiscal\FiscalLine;
+use App\Domain\Fiscal\TaxRegime;
+use App\Domain\Pos\Billing\ReceiptRebuild;
 use App\Enums\Permission;
 use App\Http\Controllers\Api\V1\Management\ManagementController;
 use Dedoc\Scramble\Attributes\Group;
@@ -26,17 +28,34 @@ class FiscalRebuildPreviewController extends ManagementController
     /**
      * A refused receipt with its fiscal data put right (preview)
      *
-     * settings.manage. The receipt's lines as stored and as today's menu gives them; nothing is sent or changed.
-     * `can_rebuild` false: `blocked_reason` says why (`already_issued`, `receipt_withdrawn`, `platform_receipt`,
-     * `receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`), and a retry sends the
-     * same lines. `tax_regime` with two different values: the retry asks for `accept_regime_change`. Another store's
-     * receipt: 404. Not built yet: 501 `not_implemented`.
+     * settings.manage. The receipt's lines as stored and as a retry would send them today: a bill's from the menu, a
+     * refund's from the registered sale receipt (`product_id` null). Nothing is sent or changed, and the provider is not
+     * asked: when it turns out to hold the receipt after all, the retry records that one, with its old lines.
+     * `can_rebuild` false (`new_lines` null): `blocked_reason` says why (`already_issued`, `receipt_withdrawn`,
+     * `platform_receipt`, `receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`,
+     * `original_receipt_invalid`; `not_rebuildable`: not the receipt of a bill or a refund), and a retry sends the same
+     * lines (`sale_changed` with another total: it answers 409). `tax_regime` with two different values: the retry asks
+     * for `accept_regime_change`. Another store's receipt: 404.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::PREVIEW . '}')]
     public function show(Request $request, string $uuid): JsonResponse
     {
-        $this->receipt($request, $uuid, Permission::SETTINGS_MANAGE);
+        $receipt = $this->receipt($request, $uuid, Permission::SETTINGS_MANAGE);
+        $preview = app(ReceiptRebuild::class)->preview($receipt);
+        $current = TaxRegime::from($preview['tax_regime']['current']);
+        $lines = $preview['lines'];
+        $card = FiscalReceiptController::present($receipt);
 
-        return NotImplemented::response();
+        return $this->success([
+            'receipt' => $card,
+            'can_rebuild' => $preview['can_rebuild'],
+            'blocked_reason' => $preview['blocked']?->reason,
+            'blocked_message' => $preview['blocked']?->getMessage(),
+            'tax_regime' => $preview['tax_regime'],
+            'total' => $card['total'],
+            'vat_total' => ['old' => $card['vat_total'], 'new' => $lines !== null ? ReceiptRebuild::vatOf($lines)->toString() : null],
+            'old_lines' => $card['lines'],
+            'new_lines' => $lines !== null ? array_map(fn (FiscalLine $line) => ReceiptRebuild::view($line, $current), $lines) : null,
+        ]);
     }
 }

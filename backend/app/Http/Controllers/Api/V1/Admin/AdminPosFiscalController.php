@@ -6,12 +6,15 @@ use App\Domain\Fiscal\FiscalException;
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalService;
 use App\Domain\Fiscal\RefusedWaysOut;
+use App\Domain\Pos\Billing\ReceiptRebuild;
 use App\Http\Requests\Admin\AdminRules;
 use App\Models\FiscalReceipt;
+use App\Models\User;
 use App\Services\Admin\AdminAudit;
 use App\Services\Admin\Pos\PosFiscal;
 use App\Services\Admin\Pos\PosPage;
 use App\Support\UzValidation;
+use Dedoc\Scramble\Attributes\BodyParameter;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\JsonResponse;
@@ -20,8 +23,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * P4-24 Fiskal cheklar: the failed and pending fiscal receipts of every store (admin.devices.view). Retrying one:
- * admin.stores.manage, a step-up and a `reason`; it goes through FiscalService::retryNow, the same code as the owner's
- * "Qayta yuborish".
+ * admin.stores.manage, a step-up and a `reason`; it goes through FiscalService::retryNow (ReceiptRebuild with
+ * fiscal.refused_ways_out on), the same code as the owner's "Qayta yuborish".
  */
 #[Group('Admin')]
 class AdminPosFiscalController extends AdminController
@@ -83,13 +86,19 @@ class AdminPosFiscalController extends AdminController
      *
      * `reason`. A pending or failed receipt is sent to the provider at once (a failed one becomes pending first). The
      * answer is the receipt afterwards; it stays failed or pending when the provider still refuses (the message says
-     * why). An issued receipt, or one recorded from Payme/Click: 422 `already_issued`.
+     * why). An issued receipt, or one recorded from Payme/Click: 422 `already_issued`. With fiscal.refused_ways_out on:
+     * the same rebuild as the owner's retry; 409, nothing sent: `tax_regime_changed` (`stored`, `current`; again with
+     * `accept_regime_change: true`), `sale_changed`.
      */
+    #[BodyParameter('accept_regime_change', description: 'The tax regime changed since the sale and the lines may go in the new one (fiscal.refused_ways_out).', required: false, type: 'bool|null')]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array<string, mixed>}')]
     #[ApiDocResponse(422, 'Issued already (already_issued), or its sale was given back whole (receipt_withdrawn)', type: self::ERROR)]
+    #[ApiDocResponse(409, 'tax_regime_changed, sale_changed (fiscal.refused_ways_out)', type: 'array{success: false, message: string, code: string, data: array{reason: string, stored?: string, current?: string}}')]
     public function retry(Request $request, string $uuid): JsonResponse
     {
         $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
+        // Known to the flag only: off, it is ignored as any unknown field
+        $data = RefusedWaysOut::on() ? $request->validate(['accept_regime_change' => 'nullable|boolean'], UzValidation::messages()) : [];
         $receipt = FiscalReceipt::where('uuid', strtolower($uuid))->first();
         if ($receipt === null) {
             return $this->notFound();
@@ -102,15 +111,26 @@ class AdminPosFiscalController extends AdminController
         }
 
         $before = ['status' => $receipt->status->value, 'attempts' => (int) $receipt->attempts];
-        $receipt = $this->service->retryNow($receipt);
+        $sent = null;
+        if (RefusedWaysOut::on()) {
+            $user = $request->user();
+            try {
+                $sent = app(ReceiptRebuild::class)->send($receipt, $user instanceof User ? $user : null, (bool) ($data['accept_regime_change'] ?? false));
+            } catch (FiscalException $e) {
+                return $this->refuse($e->getMessage(), $e->reason, $e->status, $e->context);
+            }
+            $receipt = $sent->receipt;
+        } else {
+            $receipt = $this->service->retryNow($receipt);
+        }
         $after = ['status' => $receipt->status->value, 'attempts' => (int) $receipt->attempts];
 
         AdminAudit::for($request)->subject($receipt)->store((int) $receipt->store_id)->changes($before, $after)
             ->meta(array_filter(['driver' => $receipt->driver, 'error' => $receipt->error !== null ? mb_substr((string) $receipt->error, 0, 200) : null]));
 
-        return $this->success($this->fiscal->detail($receipt->fresh() ?? $receipt), $receipt->status->value === 'issued'
+        return $this->success($this->fiscal->detail($receipt->fresh() ?? $receipt), $sent?->message() ?? ($receipt->status->value === 'issued'
             ? "Chek ro'yxatdan o'tdi."
-            : "Chek hali ro'yxatdan o'tmadi: " . ($receipt->error ?? 'provayder javob bermadi.'));
+            : "Chek hali ro'yxatdan o'tmadi: " . ($receipt->error ?? 'provayder javob bermadi.')));
     }
 
     private function notFound(): JsonResponse
