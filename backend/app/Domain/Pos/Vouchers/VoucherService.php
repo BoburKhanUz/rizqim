@@ -320,7 +320,7 @@ class VoucherService
     private function line(FiscalLine $line): FiscalLine
     {
         return new FiscalLine(
-            name: "Sovg'a sertifikati (avans)",
+            name: "Sovg'a sertifikati",
             mxikCode: $line->mxikCode,
             packageCode: $line->packageCode,
             unit: $line->unit,

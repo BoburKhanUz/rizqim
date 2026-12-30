@@ -286,7 +286,7 @@ Jurnal: `menu.batch_written_off`.
 **Qozondan qancha chiqdi** (`batches`). `GET /owner/batch-yield?branch_id=&from=&to=` (reports.view | batches.manage; 93 kungacha): har
 partiya uchun `sold` (qatorlar to'liq, sondan oshib sotilgani bilan; bekor qilingan/rad etilgan buyurtma va o'chirilgan
 qatorlarsiz), `written_off`, `left`. Odamga faqat qozondan chiqqani ko'rsatiladi: "90 porsiya", hisobdan chiqarilgani bo'lsa o'z
-qatorida, "Qoldi" faqat ochiq qozonda; Excel'dagi "Qozon hosili" varag'i ham shunday. `produced` (ochilganda yozilgan taxmin),
+qatorida, "Qoldi" faqat ochiq qozonda; Excel'dagi "Qozondan qancha chiqdi" varag'i ham shunday. `produced` (ochilganda yozilgan taxmin),
 `variance`, `oversold` va foizlar javobda qoladi, lekin hech qayerda ko'rsatilmaydi.
 `days` — kun va taom bo'yicha yig'indi; `write_offs` — sabab bo'yicha; `in_sets` — kompleks ichida sotilgan porsiyalar. Miqdorlar partiya
 birligida (porsiya, kg) son bilan.

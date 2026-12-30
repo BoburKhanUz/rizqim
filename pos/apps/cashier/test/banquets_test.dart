@@ -162,7 +162,7 @@ void main() {
       await tapKey(tester, 'banquet-pay-submit');
       expect(find.textContaining('Qaytim: ${uzs(100000)}'), findsOneWidget);
       expect(t.receipts.last, contains("BO'NAK CHEKI"));
-      expect(t.receipts.last, contains('Tadbir zakladi (avans)'));
+      expect(t.receipts.last, contains('Tadbir zakladi'));
       expect(t.p.drawerKicks, 1);
       expect(t.rows(a), hasLength(4));
       expect(t.rows(a)[0]['status'], 'paid');

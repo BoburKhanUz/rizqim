@@ -99,7 +99,7 @@ class AdminPosDevicesTest extends TestCase
         $this->adminJson('POST', "/pos/devices/{$device->uuid}/revoke", $token, [])->assertStatus(422)->assertJsonValidationErrors('reason');
 
         $this->adminJson('POST', "/pos/devices/{$device->uuid}/revoke", $token, ['reason' => "Kassa o'g'irlangan"])->assertOk()
-            ->assertJsonPath('data.state', 'revoked')->assertJsonPath('message', "Qurilma o'chirildi. Undagi hamma xodim hisobidan chiqarildi.");
+            ->assertJsonPath('data.state', 'revoked')->assertJsonPath('message', "Qurilma o'chirildi. Undagi xodimlar endi bu qurilmada ishlay olmaydi.");
         $device->refresh();
         $this->assertSame([true, $sales->id], [$device->isRevoked(), $device->revoked_by]);
 

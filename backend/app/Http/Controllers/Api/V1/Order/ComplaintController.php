@@ -160,7 +160,7 @@ class ComplaintController extends Controller
         }
 
         if (!$answered) {
-            return $this->error("Bu shikoyat RIZQIM yordam xizmatiga yuborilgan yoki yopilgan: javobni endi o'zgartirib bo'lmaydi.", ['reason' => 'complaint_not_open', 'status' => $complaint->status], 409);
+            return $this->error("Bu shikoyat RIZQIM yordamiga yuborilgan yoki yopilgan: javobni endi o'zgartirib bo'lmaydi.", ['reason' => 'complaint_not_open', 'status' => $complaint->status], 409);
         }
 
         // The same words again (a second tap) are no news

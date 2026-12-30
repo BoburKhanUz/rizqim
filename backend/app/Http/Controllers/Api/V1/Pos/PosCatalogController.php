@@ -73,7 +73,7 @@ class PosCatalogController extends MenuStaffController
         $request->validate([
             'branch_id' => 'nullable|integer|min:1|max:999999999999999999',
             'channel' => ['nullable', 'string', 'in:pos_hall,pos_takeaway'],
-        ], ['channel.in' => "Kanal noto'g'ri: pos_hall yoki pos_takeaway."]);
+        ], ['channel.in' => "Buyurtma turi noto'g'ri (zal yoki olib ketish)."]);
 
         $branch = $this->branch($request, Permission::MENU_VIEW);
 

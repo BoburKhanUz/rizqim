@@ -27,7 +27,7 @@ use OpenSpout\Writer\XLSX\Writer;
 /**
  * H wave (docs/H_DESIGN.md, section 6): the period for an accountant, as one Excel workbook (openspout, as
  * ChannelRevenueExport): "Kunlar" (the day report per branch and day), "Sotuv" (what was sold: dish, variant, MXIK,
- * with the totals block that adds up to the bills' total), "Chiqimlar" (cash taken out of the drawers), "Qozon hosili"
+ * with the totals block that adds up to the bills' total), "Chiqimlar" (cash taken out of the drawers), "Qozondan qancha chiqdi"
  * and "Hisobdan chiqarish" (only where a branch has the batches module) and "Ma'lumot" (store, period, limits).
  *
  * The day is the business day and the basis the shifts, as in the day report: a bill belongs to the shift it was paid
@@ -93,7 +93,7 @@ final class AccountingExport
         "Tushum — kassada olingan pul (qaytarishdan oldin): shu kunning smena hisobotlari (Z) yig'indisi; qaytarish alohida ustunda.",
         "Onlayn tushum — kassadan o'tmagan yetkazilgan buyurtmalar; Tushum ustuniga kirmaydi. Filiali yo'q onlayn buyurtmalar \"Filialsiz\" qatorida.",
         "Kechikkan to'lov — kassa internetsiz olgan, lekin serverga smenasi yopilgandan keyin yetib kelgan pul: kassaning keyingi smenasi kunida ko'rsatiladi, Tushum, Naqd va Karta ustunlariga kirmaydi (o'sha smenaning kutilgan naqdiga ham). Kunning umumiy daromadi = Tushum + Onlayn tushum + Kechikkan to'lov.",
-        "Qozondan qancha chiqqani va hisobdan chiqarish varaqlari faqat qozon bo'yicha sotadigan filiallar uchun.",
+        "«Qozondan qancha chiqdi» va «Hisobdan chiqarish» varaqlari faqat qozon bo'yicha sotadigan filiallar uchun.",
         "Ustunlar buxgalter namunasi kelgach o'zgarishi mumkin (1C formati hali noma'lum).",
     ];
 
@@ -204,7 +204,7 @@ final class AccountingExport
         }
 
         if ($data['has_batches']) {
-            $writer->addNewSheetAndMakeItCurrent()->setName('Qozon hosili');
+            $writer->addNewSheetAndMakeItCurrent()->setName('Qozondan qancha chiqdi');
             $writer->addRow(self::row(self::YIELD_HEADERS, $bold));
             foreach ($data['yield'] as $row) {
                 $writer->addRow(self::row([

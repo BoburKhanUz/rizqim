@@ -1312,7 +1312,7 @@ schyot, to'lov, chek, qaytarish va internetsiz rejim versiyaga qaramay ishlaydi.
 | **Yangi versiya mavjud** | Ko'k xabar: "X versiyasi chiqdi" (izoh bilan), tugmalar **Yangilash** va **Keyinroq**; Sozlamalardagi tinch qator | Qulay vaqtda (smenalar orasida) yangilang yoki **Keyinroq** |
 | **Ilovani yangilash kerak** | Qizil, yopilmaydigan xabar: "Bu versiya endi qo'llab-quvvatlanmaydi. Kassa ishlashda davom etadi: qulay vaqtda yangilang." Ilova ochilganda, smena yopilgach va smena ochish ekranida butun oyna chiqadi, **Davom etish** tugmasi bilan | **Davom etish** ni bosing va ishlang; yangilashni menejer/egaga ayting |
 
-- **Yangilash** tugmasi o'chiq bo'lsa, tagidagi sababni o'qing: **"Avval navbat serverga yetsin: internet qaytgach kuting."** yoki
+- **Yangilash** tugmasi o'chiq bo'lsa, tagidagi sababni o'qing: **"Avval yuborilmagan yozuvlar serverga yetsin: internet qaytishini kuting."** yoki
   **"Avval joriy to'lovni yakunlang."** Yangilash pulga tegmasligi uchun shunday. Tugma yangilash havolasini ochadi; o'rnatishni
   menejer yoki ega bajaradi (ulanish va yuborilmagan yozuvlar saqlanadi).
 - **Davom etish** doim ishlaydi.

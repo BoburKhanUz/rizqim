@@ -63,7 +63,7 @@ class BankTotalController extends ChangeNotifier {
 /// "Bank terminali kunlik jami" (Z oynasida): `terminal_card_flow` moduli yoqilgan va filial `ask_bank_total` desa
 /// ko'rinadi; hech narsa bloklanmaydi. Kassir jamni terminal chekidan teradi: Rizqim'dagi karta pul bilan farqni
 /// server Z yozilgach hisoblaydi va Z natijasida ko'rsatadi (review P6 S#5 — oldindan taxmin ham, chegara ham
-/// ko'rsatilmaydi). Umumiy terminalda kunlik jam kunning oxirgi Z ida kiritiladi. Smart-kassada "Bankdan olish"
+/// ko'rsatilmaydi). Umumiy terminalda kunlik jam kunning oxirgi Z ida kiritiladi. Smart-kassada "Hisobotni olish"
 /// tugmasi (sandbox) karta jamini provayderdan oladi.
 class BankTotalSection extends StatefulWidget {
   const BankTotalSection({
@@ -193,7 +193,7 @@ class _BankTotalSectionState extends State<BankTotalSection> {
               alignment: Alignment.centerLeft,
               child: RzButton(
                 key: const ValueKey<String>('bank-provider'),
-                label: 'Bankdan olish',
+                label: 'Hisobotni olish',
                 icon: Icons.cloud_download_outlined,
                 variant: RzButtonVariant.secondary,
                 onPressed: _busy ? null : () => unawaited(_fromProvider()),

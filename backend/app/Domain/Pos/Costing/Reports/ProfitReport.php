@@ -123,7 +123,7 @@ final class ProfitReport
         "Retsept kiritilishidan oldingi sotuvlar \"retseptsiz\" bo'lib qoladi: eski sotuvlarga orqaga qarab tannarx yozilmaydi. Ular uchun \"bugungi narxda\" ko'rinishi bor — u taxminiy.",
         "\"Bugungi narxda\" (taxminiy): sotilgan miqdor × bugungi retsept va bugungi narxdagi tannarx; qo'shimchalar hisobga olinmaydi, kombo va komplekslar qamrovga kirmaydi.",
         "Chegirma taomlar bo'yicha ko'rsatilmaydi: qatordagi foyda — chegirmadan oldin. Jami blokida foydadan faqat tannarxi ma'lum sotuvlarga to'g'ri kelgan chegirma bir marta ayiriladi; tannarxi noma'lum sotuvlarning chegirmasi foydaga ta'sir qilmaydi.",
-        "Yandex va Uzum komissiyasi, ish haqi, ijara va boshqa xarajatlar ayirilmagan: bu taom tannarxidan keyingi foyda.",
+        "RIZQIM, Yandex va Uzum komissiyasi, ish haqi, ijara va boshqa xarajatlar ayirilmagan: bu taom tannarxidan keyingi foyda.",
         "Qaytarilgan to'lovlar (vozvrat) ayirilmagan: to'langan schyot sotuv bo'lib qoladi, chunki taom berilgan. Qaytarilgan summa alohida qatorda ko'rsatiladi; oldingi kunda sotilgan schyot uchun qaytarilgan pul qaytarilgan kunga yoziladi, sotuv kuni o'zgarmaydi. Qaytarilgan schyot keyin yana to'lansa, taom ikkinchi marta sotilgan hisoblanmaydi: sotuv va tannarx birinchi to'langan kunida qoladi. To'lovdan keyin, o'sha smena yopilmasdan bekor qilinib o'chirilgan taomlar bu hisobotga kirmaydi.",
         "Xizmat haqi, xona va joy puli, qadoq hamda banket paketlari tushumga kirmaydi: bu yerda faqat taom qatorlari.",
         "Kun — savdo kuni (filialning kun boshi bo'yicha): kassadagi sotuv to'langan smena kuniga, onlayn buyurtma berilgan kuniga yoziladi.",

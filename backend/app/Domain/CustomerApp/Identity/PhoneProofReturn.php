@@ -100,7 +100,7 @@ class PhoneProofReturn
         $days = IdentityRefusal::days($wait);
 
         throw new IdentityRefusal('new_account_limit', 429, "Bu raqam uchun yaqinda bir necha marta yangi hisob ochilgan. {$days} kundan keyin qayta urinib ko'ring"
-            . " yoki qo'llab-quvvatlash xizmatiga murojaat qiling.", $wait);
+            . " yoki RIZQIM yordamiga murojaat qiling.", $wait);
     }
 
     /**

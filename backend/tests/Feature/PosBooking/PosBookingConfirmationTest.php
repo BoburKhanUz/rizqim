@@ -143,15 +143,15 @@ class PosBookingConfirmationTest extends TestCase
     {
         DB::table('dining_tables')->where('id', $this->roomA)->update(['min_spend' => '100000', 'min_spend_mode' => 'per_person']);
         $uuid = $this->booked();
-        $this->assertSame("Eng kam buyurtma: 100 000 so'm kishi boshiga (jami 1 200 000 so'm)", $this->lines($this->confirmation($uuid))['min_spend']);
+        $this->assertSame("Minimal summa: 100 000 so'm kishi boshiga (jami 1 200 000 so'm)", $this->lines($this->confirmation($uuid))['min_spend']);
 
         DB::table('dining_tables')->where('id', $this->roomA)->update(['min_spend' => '900000', 'min_spend_mode' => 'per_table']);
-        $this->assertSame("Eng kam buyurtma: 900 000 so'm", $this->lines($this->confirmation($uuid))['min_spend']);
+        $this->assertSame("Minimal summa: 900 000 so'm", $this->lines($this->confirmation($uuid))['min_spend']);
 
         // Agreed with the guest on the booking: that one
         $this->api($this->cashier, 'PATCH', "/api/v1/pos/bookings/{$uuid}", ['min_spend' => '1500000'])->assertOk();
         $lines = $this->lines($this->confirmation($uuid)->assertOk()->assertJsonPath('data.room_fee', null));
-        $this->assertSame("Eng kam buyurtma: 1 500 000 so'm", $lines['min_spend']);
+        $this->assertSame("Minimal summa: 1 500 000 so'm", $lines['min_spend']);
         $this->assertArrayNotHasKey('room_fee', $lines);
     }
 

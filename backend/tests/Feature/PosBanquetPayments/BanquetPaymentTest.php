@@ -58,7 +58,7 @@ class BanquetPaymentTest extends TestCase
         $receipt = FiscalReceipt::where('subject_type', 'banquet_payment_entry')->sole();
         $this->assertSame(FiscalReceiptType::ADVANCE, $receipt->type);
         $this->assertSame('3000000.00', Money::of($receipt->total)->toString());
-        $this->assertSame('Tadbir zakladi (avans)', $receipt->lines[0]['name']);
+        $this->assertSame('Tadbir zakladi', $receipt->lines[0]['name']);
         $this->assertSame('10305001001000000', $receipt->lines[0]['mxik_code'] ?? $receipt->lines[0]['mxik'] ?? null);
 
         $event->refresh();

@@ -167,7 +167,7 @@ Shartnoma kuni tadbir kartasida **Narxlarni muzlatish** ni bosing: paket va narx
 1. Kassada **Tadbirlar** → tadbirni oching. Kartada **To'lov jadvali**: har qatorda to'langan, kutilayotgan yoki muddati o'tgan holati, tepada muddati o'tganlar soni.
 2. Qator yonidagi **To'lash** ni bosing: oynada **To'lov summasi** (qatorning hammasi yoki **qismi**) va to'lov turi: **naqd**, **karta** yoki doimiy **QR**. Qism to'lansa, qolgani o'sha sanaga yangi qator bo'lib qoladi. Bank o'tkazmasi kassada yozilmaydi: "hamkor panelida yoziladi" deb ko'rsatiladi. Dinamik Click/Payme QR jadval qatori uchun hozircha yo'q.
 3. **To'lovni olish**. Pul kassaning **ochiq smenasiga** tushadi (smena yopiq bo'lsa "Smena ochilmagan: to'lov olish uchun avval smenani oching" deydi, [kassa.md](kassa.md#4-smenani-ochish)).
-4. Darhol **bo'nak (avans) cheki** chop etiladi ("To'lov qabul qilindi, bo'nak cheki chop etildi"); naqdda kassa qutisi ochiladi, qaytim ko'rsatiladi. Bu tushum emas, oldindan to'lov.
+4. Darhol **bo'nak cheki** chop etiladi ("To'lov qabul qilindi, bo'nak cheki chop etildi"); naqdda kassa qutisi ochiladi, qaytim ko'rsatiladi. Bu tushum emas, oldindan to'lov.
 5. Chek chiqmay qolsa yoki aloqa uzilsa: xabar chiqadi, **xuddi shu to'lovni qayta yuborish xavfsiz**, ikki marta yozilmaydi. Chekni qayta chiqarish: qatorda **Bo'nak chekini qayta chop etish** (nusxa sifatida). Xato bergan bo'nak va qaytarish cheklari har soatda o'zi qayta yuboriladi (ikkinchi chek chiqmaydi).
 
 **Zaklad** qatori to'liq to'langanda tadbir **Tasdiqlangan** bo'ladi va zal muddatsiz band qoladi.

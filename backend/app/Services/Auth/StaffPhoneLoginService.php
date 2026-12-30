@@ -218,7 +218,7 @@ class StaffPhoneLoginService
 
         return $provenElsewhere
             ? "Bu raqam egasi uni boshqa restorandagi xodim hisobida SMS kod bilan tasdiqlagan. Xodimni raqamsiz qo'shing: "
-                . "u taklif havolasi orqali kirib, raqamini o'zi tasdiqlaydi, yoki qo'llab-quvvatlash xizmatiga murojaat qiling."
+                . "u taklif havolasi orqali kirib, raqamini o'zi tasdiqlaydi, yoki RIZQIM yordamiga murojaat qiling."
             : null;
     }
 

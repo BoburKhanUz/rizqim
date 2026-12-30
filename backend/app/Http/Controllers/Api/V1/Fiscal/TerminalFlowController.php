@@ -349,7 +349,7 @@ class TerminalFlowController extends ManagementController
         try {
             $belongs = $routing->belongs((string) $kassaId, $store);
         } catch (FiscalGatewayException $e) {
-            throw ValidationException::withMessages(['fiscal_kassa_id' => "Soliq cheki xizmati kassani tekshira olmadi: {$e->getMessage()}"]);
+            throw ValidationException::withMessages(['fiscal_kassa_id' => "Soliq tizimi kassani tekshira olmadi: {$e->getMessage()}"]);
         }
         if (!$belongs) {
             throw ValidationException::withMessages(['fiscal_kassa_id' => "Bu kassa restoran STIRiga tegishli emas (soliq tizimida boshqa soliq to'lovchi nomida yoki topilmadi)."]);

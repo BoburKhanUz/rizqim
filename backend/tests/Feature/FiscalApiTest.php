@@ -71,7 +71,7 @@ class FiscalApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.fiscal_settings.enabled', true)
             ->assertJsonPath('data.fiscal_settings.charges.room_fee.mxik', self::ROOM_MXIK)
-            ->assertJsonPath('data.fiscal_settings.charges.deposit.name', 'Avans (bron)');
+            ->assertJsonPath('data.fiscal_settings.charges.deposit.name', 'Zaklad (bron)');
 
         // The booking deposit receipt choices P3-17 reads (null: its default)
         $this->as($this->owner, 'PUT', '/api/v1/owner/fiscal/settings', ['fiscal_settings' => ['deposit_refund_receipt' => true]])

@@ -1177,7 +1177,7 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   `.xlsx` (openspout), ko'pi bilan 93 kun. Varaqlar: "Kunlar" (filial va kun bo'yicha; filialsiz to'lovlar "Filialsiz" qatorida),
   "Sotuv" (taomlar buyurtma vaqtidagi MXIK, qadoq kodi va QQS stavkasi bilan — `order_items` dagi nusxa; chekdagi kod
   to'lov paytida olinadi, oraliqda o'zgargan bo'lsa farq qilishi mumkin; kodsiz sotilgan qator `mxik_code = ''` — kodsiz; nusxasi
-  yo'q (NULL) eski qatorlarda taomning bugungi kodi — va chek jami bilan tugaydigan jami bloki), "Chiqimlar", "Qozon hosili", "Hisobdan chiqarish",
+  yo'q (NULL) eski qatorlarda taomning bugungi kodi — va chek jami bilan tugaydigan jami bloki), "Chiqimlar", "Qozondan qancha chiqdi", "Hisobdan chiqarish",
   "Ma'lumot" (do'kon, davr, cheklovlar). Matn katakchalari formula sifatida o'qilmaydi. Audit: `reports.accounting_exported`.
 - `GET /owner/reports/daily-settings` (`settings.manage`) — kechki Telegram hisobot sozlamalari: `enabled`, `send_time` (standart
   `23:30`), `recipients` (`owners` — egalarning shaxsiy chati, `store_chat` — do'kon guruhi), `branch_ids` (`null` — hamma
@@ -1834,7 +1834,7 @@ Bahor choyxonasi, Chilonzor 9-kvartal
 📅 Shanba, 31-oktabr, 19:00–23:00
 🚪 Xona: "Katta xona" (20 kishilik) · 12 kishi
 💵 Xona puli: 300 000 so'm (dam olish kuni narxi)
-💵 Eng kam buyurtma: 1 500 000 so'm
+💵 Minimal summa: 1 500 000 so'm
 💵 Xizmat haqi: 10%
 💵 Joy narxi: 5 000 so'm kishi boshiga (jami 60 000 so'm)
 🍽 Oldindan buyurtma: Osh 3 kg, Qozon kabob 2 kg
@@ -1862,7 +1862,7 @@ haqi" bo'limi):
   `pos_settings.holidays`, dam olish kunlari; kun boshlanishi 05:00 — shanba 01:00 dagi bron jumaniki). Bayramga o'z
   tarifi bo'lmasa dam olish, u ham bo'lmasa hafta ichi narxi; `day_type` va qavsdagi so'z — **kunning** turi.
   Xona belgilanmagan bo'lsa: "Xona: keyin belgilanadi", xona puli qatori va `room_fee` yo'q.
-- **Eng kam buyurtma** — bronning o'z `min_spend` i (mehmon bilan kelishilgan), bo'lmasa xonaniki
+- **Minimal summa** — bronning o'z `min_spend` i (mehmon bilan kelishilgan), bo'lmasa xonaniki
   (`dining_tables.min_spend`; `per_person` — "kishi boshiga (jami …)", `guests_planned` ga ko'paytirilib). Buyurtma
   ham xuddi shu qoida bilan hisoblaydi ("Xona puli, minimal summa va xizmat haqi"): bronning summasi buyurtmaga tushadi.
 - **Xizmat haqi** va **joy narxi** — xona zalining sozlamasi, bo'lmasa filial yoki do'konniki
@@ -2757,7 +2757,7 @@ jami              = chegirmadan keyin + xizmat haqi + joy narxi + xona puli + qo
 - **Minimal summa** — buyurtma brondan ochilgan bo'lsa (`orders.booking_id`: "Keldi", yoki birlashtirishda bron shu
   buyurtmaga o'tgan), mehmon bilan kelishilgan **bronning o'z `min_spend` i** (butun bron uchun, mehmonga
   ko'paytirilmaydi) — joyniki undan katta yoki kichik bo'lsa ham. Bronda yo'q (yoki 0) bo'lsa — joyniki
-  (`dining_tables.min_spend`, `per_person` bo'lsa × buyurtmadagi mehmon). Bu bron tasdig'idagi "Eng kam buyurtma"
+  (`dining_tables.min_spend`, `per_person` bo'lsa × buyurtmadagi mehmon). Bu bron tasdig'idagi "Minimal summa"
   bilan bitta qoida (`DiningFeeCalculator::minimumSpend`): mehmonga aytilgani hisobga tushadi. `charges.min_spend` —
   amaldagi summa; farq qatori fiskal chekda "Minimal summaga qo'shimcha" bo'lib chiqadi.
 - Xona puli va joyning minimal summasi faqat `pos_hall` va stol bilan (bronning minimal summasi `pos_hall` da stolsiz
@@ -5602,7 +5602,7 @@ yordam xizmati** (`support_status`): `new` (Yangi) → `in_progress` (Ko'rib chi
 - Yordam tomoni (`support_status`, `support_status_changed_at`, `answered_at`, `resolved_at`, `assigned_to`) mijoz va
   ovqatxonaning shikoyat API'larida (`GET /complaints`, `POST /complaints`, `.../reply`, `.../escalate`) ko'rinmaydi.
 - `POST .../reply {text, canned_reply_id?}` — 1–1000 belgi oddiy matn mijozning Telegramiga RIZQIM boti orqali, navbat
-  bilan (buyurtma aralashuvlaridagi yo'l): "📣 RIZQIM yordam xizmati / Shikoyatingiz bo'yicha (buyurtma #KOD): ...".
+  bilan (buyurtma aralashuvlaridagi yo'l): "📣 RIZQIM yordami / Shikoyatingiz bo'yicha (buyurtma #KOD): ...".
   Ilovasi bor mijozga push ham boradi. Javob saqlanadi (`complaint_replies`), holat `answered`; mijoz uni o'z ro'yxatida
   o'qiydi (`GET /complaints` → `replies[]`: `id`, `body`, `created_at`; kim yozgani ko'rsatilmaydi, ovqatxonaga umuman
   berilmaydi). Telegrami yo'q mijozga ham javob beriladi: `channel` `app`, push va ilovadagi ro'yxat. Telegrami bor

@@ -90,7 +90,7 @@ final FiscalReceipt advanceReceipt = FiscalReceipt(
   cashier: 'Dilnoza',
   customerName: 'Jasur (+998 90 ***-**-17)',
   lines: <ReceiptLine>[
-    dish('Avans (bron)', pcs(1), 1000000, mxik: '10202002004000001', vat: '0'),
+    dish('Zaklad (bron)', pcs(1), 1000000, mxik: '10202002004000001', vat: '0'),
   ],
   payments: const <ReceiptPayment>[
     ReceiptPayment(

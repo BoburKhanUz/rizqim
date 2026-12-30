@@ -178,9 +178,9 @@ const L10nTable hoursL10n = <String, L10nText>{
     en: 'Careful: with these hours the branch is closed right now, no new orders come.',
   ),
   'hours.paused': L10nText(
-    uz: "Filial {time} gacha band. Ish vaqti o'zgarsa ham bu vaqt o'zgarmaydi.",
+    uz: "Filial {time} gacha pauzada. Ish vaqti o'zgarsa ham bu vaqt o'zgarmaydi.",
     ru: 'Филиал на паузе до {time}. Смена часов работы это время не меняет.',
-    en: 'The branch is busy until {time}. Changing the hours does not change that.',
+    en: 'The branch is paused until {time}. Changing the hours does not change that.',
   ),
   'hours.changed': L10nText(
     uz: "Boshqa odam ish vaqtini o'zgartirdi: {hours}. Saqlasangiz, sizniki qoladi.",
@@ -201,7 +201,7 @@ const L10nTable hoursL10n = <String, L10nText>{
     en: 'Checked: it was not saved, try again.',
   ),
   'reason.branch_not_open': L10nText(
-    uz: "Filial allaqachon yopiq, Band qo'yib bo'lmaydi.",
+    uz: "Filial allaqachon yopiq, pauza qo'yib bo'lmaydi.",
     ru: 'Филиал уже закрыт, паузу поставить нельзя.',
     en: 'The branch is closed already, it cannot be paused.',
   ),

@@ -17,7 +17,7 @@ class PosUpdateGate {
 /// Reason texts (Uzbek).
 abstract final class PosUpdateReasons {
   static const String queued =
-      "Avval navbat serverga yetsin: internet qaytgach kuting.";
+      "Avval yuborilmagan yozuvlar serverga yetsin: internet qaytishini kuting.";
   static const String paying = "Avval joriy to'lovni yakunlang.";
 }
 

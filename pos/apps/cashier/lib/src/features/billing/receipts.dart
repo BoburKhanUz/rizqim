@@ -519,7 +519,7 @@ FiscalReceipt advanceReceiptOf({
       _linesOf(detail) ??
       <ReceiptLine>[
         ReceiptLine(
-          name: 'Avans (bron)',
+          name: 'Zaklad (bron)',
           quantity: const ItemQuantity(PosQuantity.one),
           unitPrice: payment.amount,
           amount: payment.amount,
@@ -562,7 +562,7 @@ FiscalReceipt voucherAdvanceReceiptOf({
       _linesOf(detail) ??
       <ReceiptLine>[
         ReceiptLine(
-          name: "Sovg'a sertifikati (avans)",
+          name: "Sovg'a sertifikati",
           quantity: const ItemQuantity(PosQuantity.one),
           unitPrice: voucher.faceValue,
           amount: voucher.faceValue,

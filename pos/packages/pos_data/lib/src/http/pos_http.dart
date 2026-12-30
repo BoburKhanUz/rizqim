@@ -149,7 +149,7 @@ class PosHttp {
       rethrow;
     } on Object catch (e) {
       throw PosException(
-        message: "Server javobini o'qib bo'lmadi. Ilovani yangilang yoki administratorga ayting.",
+        message: "Server javobini o'qib bo'lmadi. Ilovani yangilang yoki RIZQIM yordamiga ayting.",
         statusCode: response.statusCode,
         reason: ApiException.unexpectedResponse,
         cause: e,

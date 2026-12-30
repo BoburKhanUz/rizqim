@@ -84,7 +84,7 @@ class PosFormatController extends ManagementController
         ], UzValidation::messages([
             'profile.in' => "Filial turi noto'g'ri tanlangan.",
             'mode.in' => "Rejim counter, table yoki hybrid bo'lishi kerak.",
-        ]), ['profile' => 'Format', 'mode' => 'Rejim', 'modules' => 'Imkoniyatlar']);
+        ]), ['profile' => 'Filial turi', 'mode' => 'Rejim', 'modules' => 'Imkoniyatlar']);
 
         $branch = $this->branch($request, Permission::SETTINGS_MANAGE);
         $entitlements->assertSettingsUnlocked((int) $branch->store_id);
@@ -164,7 +164,7 @@ class PosFormatController extends ManagementController
             'profile' => ['sometimes', 'string', Rule::in(FormatProfile::values())],
             'stations' => ['sometimes', 'boolean'],
             'menu' => ['sometimes', 'boolean'],
-        ], UzValidation::messages(['profile.in' => "Filial turi noto'g'ri tanlangan."]), ['profile' => 'Format']);
+        ], UzValidation::messages(['profile.in' => "Filial turi noto'g'ri tanlangan."]), ['profile' => 'Filial turi']);
 
         $branch = $this->branch($request, Permission::SETTINGS_MANAGE);
         $entitlements->assertSettingsUnlocked((int) $branch->store_id);
