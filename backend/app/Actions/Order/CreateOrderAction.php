@@ -774,10 +774,14 @@ class CreateOrderAction
     {
         $name = $variant->product->name . ($variant->name ? " ({$variant->name})" : '');
         $unit = $variant->unit->isMeasured() ? $variant->unit->label() : 'ta';
-        $availableText = $available !== null ? " (mavjud: " . Quantity::of(max(0, $available))->format() . " {$unit})" : '';
+        $left = $available !== null ? Quantity::of(max(0, $available)) : null;
 
         return ValidationException::withMessages([
-            'items' => "Uzr, '{$name}' yetmaydi{$availableText}. Savatdagi sonini kamaytiring.",
+            'items' => match (true) {
+                $left === null => "Uzr, '{$name}' kam qoldi. Savatdagi sonini kamaytiring.",
+                $left->isPositive() => "Uzr, '{$name}' yetmaydi (faqat {$left->format()} {$unit} qoldi). Savatdagi sonini kamaytiring.",
+                default => "Uzr, '{$name}' tugadi. Savatdan olib tashlang.",
+            },
         ]);
     }
 

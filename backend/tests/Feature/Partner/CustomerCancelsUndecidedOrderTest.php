@@ -110,7 +110,7 @@ class CustomerCancelsUndecidedOrderTest extends TestCase
     {
         $order = $this->paid(owner: 'STORE');
         $this->cancel($order)->assertOk();
-        $this->assertStringContainsString("Pulni ovqatxona o'z hisobidan qaytaradi", array_slice($this->telegramTo('5009'), -1)[0]);
+        $this->assertStringContainsString("Pulni restoran o'z hisobidan qaytaradi", array_slice($this->telegramTo('5009'), -1)[0]);
         $this->assertStringContainsString("mijozga o'zingiz qaytaring", array_slice($this->telegramTo('-100123'), -1)[0]);
     }
 

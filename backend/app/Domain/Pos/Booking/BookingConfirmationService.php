@@ -162,12 +162,10 @@ class BookingConfirmationService
             // the cover per guest, a stolovaya's lock
             $rules = $this->modules->enabled($branch, PosModule::SERVICE_CHARGE_RULES) ? ServiceChargeRules::of($settings) : new ServiceChargeRules();
             $locked = $this->modules->serviceChargeLocked((int) $branch->id);
-            $cover = false;
             $largeGroup = false;
             if (!$rules->isEmpty()) {
                 $resolved = $rules->resolve($settings, ServiceOrderType::HALL, OrderChannel::POS_HALL, $guests, $locked);
                 $settings = $resolved['settings'];
-                $cover = $resolved['cover'];
                 $largeGroup = $resolved['rule'] === ServiceChargeRule::LARGE_GROUP;
             }
             $announced = $this->fees->announced($settings, OrderChannel::POS_HALL, $guests);
@@ -176,7 +174,7 @@ class BookingConfirmationService
                     . ($largeGroup ? " ({$rules->largeGroupMinGuests} va undan ko'p mehmon)" : ''));
             }
             if ($announced['place_fee']->isPositive()) {
-                $add('place_fee', $cover ? 'Joy puli (kishi boshiga)' : 'Joy puli', $settings->place_fee_mode === PlaceFeeMode::PER_TABLE
+                $add('place_fee', 'Joy puli', $settings->place_fee_mode === PlaceFeeMode::PER_TABLE
                     ? self::money($announced['place_fee'])
                     : self::money(Money::of($settings->place_fee_amount)->roundTo(0)) . ' kishi boshiga (jami ' . self::money($announced['place_fee']) . ')');
             }

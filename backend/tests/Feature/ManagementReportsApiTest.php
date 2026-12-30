@@ -220,7 +220,7 @@ class ManagementReportsApiTest extends TestCase
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);
         $rows = array_map('str_getcsv', array_values(array_filter(explode("\n", substr($csv, 3)))));
         $this->assertSame('Buyurtma', $rows[0][0]);
-        $this->assertSame('Jami (UZS)', $rows[0][13]);
+        $this->assertSame("Jami (so'm)", $rows[0][13]);
         $this->assertCount(7, $rows); // header + the store's 6 orders of the period; not the 19th's, not the foreign one
 
         // Newest first (the last placed); times in Tashkent; money with two decimals
@@ -241,7 +241,7 @@ class ManagementReportsApiTest extends TestCase
 
         $sales = $this->as($this->owner, 'GET', '/api/v1/owner/reports/export?report=sales&from=2026-10-20&to=2026-10-21')->assertOk()->streamedContent();
         $rows = array_map('str_getcsv', array_values(array_filter(explode("\n", substr($sales, 3)))));
-        $this->assertSame(['Davr', 'Buyurtmalar', 'Yetkazilgan', 'Tushum (UZS)'], $rows[0]);
+        $this->assertSame(['Davr', 'Buyurtmalar', 'Yetkazilgan', "Tushum (so'm)"], $rows[0]);
         $this->assertSame(['2026-10-20', '5', '4', '261000.00'], $rows[1]);
         $this->assertSame(['Jami', '6', '4', '261000.00'], end($rows));
 

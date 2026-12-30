@@ -261,7 +261,7 @@ class PosSyncConflictsTest extends TestCase
             ->assertJsonPath('data.device.pending_ops', 2)
             ->assertJsonPath('data.errors_count', 1)
             ->assertJsonPath('data.errors.0.reason', 'order_not_found')
-            ->assertJsonPath('data.errors.0.type_label', "Bosqich qo'shildi");
+            ->assertJsonPath('data.errors.0.type_label', "Taom qo'shildi");
 
         // The queue drained (nothing left to send): the till says so
         $this->withBearer($this->till['token']);

@@ -83,7 +83,7 @@ class FinanceReportTest extends TestCase
         $this->assertSame('2500.00', $channels['pickup']['commission']);
         $this->assertSame('0.00', $channels['own_delivery']['commission']);
         $this->assertSame('1000.00', $channels['unknown']['commission']);
-        $this->assertSame('Kanal yozilmagan', $channels['unknown']['label']);
+        $this->assertSame('Qayerdan kelgani yozilmagan', $channels['unknown']['label']);
         $this->assertSame(['invoices' => 1, 'invoiced' => '149000.00', 'paid' => '100000.00', 'outstanding' => '49000.00'], $report['subscriptions']);
 
         $this->assertSame([$b->id, $a->id], array_map(fn (array $row) => $row['store']['id'], $report['stores']));
@@ -115,12 +115,12 @@ class FinanceReportTest extends TestCase
         }
         $reader->close();
 
-        $this->assertSame(['Umumiy', 'Ovqatxonalar'], array_keys($sheets));
+        $this->assertSame(['Umumiy', 'Restoranlar'], array_keys($sheets));
         $summary = array_column(array_filter($sheets['Umumiy'], fn (array $row) => count($row) === 2), 1, 0);
         $this->assertSame([177500, 28500, 149000], [(int) $summary['Jami daromad'], (int) $summary['Komissiya'], (int) $summary['Obuna']]);
         // Owner decision 3's addition: the platform's referral cost and what is left after it
         $this->assertSame([5000, 1, 172500], [(int) $summary["Do'st taklifi bonuslari (RIZQIM to'lagan)"], (int) $summary['Bonuslar soni'], (int) $summary['Bonuslardan keyingi daromad']]);
-        $this->assertSame(['Beta', 149000], [$sheets['Ovqatxonalar'][1][1], (int) end($sheets['Ovqatxonalar'][1])]);
+        $this->assertSame(['Beta', 149000], [$sheets['Restoranlar'][1][1], (int) end($sheets['Restoranlar'][1])]);
 
         $entry = AuditLog::where('action', 'admin.finance.report_exported')->sole();
         $this->assertSame($finance->id, (int) $entry->user_id);
@@ -152,7 +152,7 @@ class FinanceReportTest extends TestCase
         $reader->open($path);
         $names = [];
         foreach ($reader->getSheetIterator() as $sheet) {
-            if ($sheet->getName() === 'Ovqatxonalar') {
+            if ($sheet->getName() === 'Restoranlar') {
                 foreach ($sheet->getRowIterator() as $row) {
                     $names[] = $row->toArray()[1];
                 }

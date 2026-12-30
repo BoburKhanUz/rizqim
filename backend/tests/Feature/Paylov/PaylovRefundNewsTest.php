@@ -46,7 +46,7 @@ class PaylovRefundNewsTest extends TestCase
         Bus::fake([RefundPaylovPayment::class]);
     }
 
-    #[TestWith(['STORE', "o'z Paylov hisobingizdan avtomatik qaytariladi", "ovqatxonaning Paylov hisobidan qaytariladi"])]
+    #[TestWith(['STORE', "o'z Paylov hisobingizdan avtomatik qaytariladi", "restoranning Paylov hisobidan qaytariladi"])]
     #[TestWith(['PLATFORM', 'Pulni RIZQIM qaytaradi', "pul qaytariladi"])]
     public function test_the_store_and_the_customer_are_told_whose_money_goes_back(string $owner, string $store, string $customer): void
     {
@@ -65,7 +65,7 @@ class PaylovRefundNewsTest extends TestCase
     {
         $order = $this->paid('STORE', OrderStatus::NEW);
         app(OrderStatusService::class)->transition($order, OrderStatus::CANCELED, $this->manager, ['cancel_reason' => CancelReason::STORE_CLOSED]);
-        $this->assertStringContainsString('ovqatxonaning Paylov hisobidan qaytariladi', $this->lastTo('555001'));
+        $this->assertStringContainsString('restoranning Paylov hisobidan qaytariladi', $this->lastTo('555001'));
 
         $this->assertSame('refunded', app(PaylovPayments::class)->refund((int) Payment::where('order_id', $order->id)->sole()->id));
         $this->assertStringContainsString("To'lovingiz qaytarildi.", app(OrderPushMessages::class)->forCustomer($order->fresh())->body);
@@ -94,7 +94,7 @@ class PaylovRefundNewsTest extends TestCase
             $this->assertStringContainsString("50 000 so'mni o'z Paylov kabinetingizdan qaytaring", $this->lastTo('777001'));
             $this->assertStringNotContainsString((string) $this->customer->phone, $this->lastTo('777001'));
         }
-        $this->assertStringContainsString($owner === 'STORE' ? "50 000 so'mni ovqatxona o'z to'lov hisobidan qaytaradi" : "50 000 so'mni RIZQIM to'lagan usulingizga qaytaradi", $this->lastTo('555001'));
+        $this->assertStringContainsString($owner === 'STORE' ? "50 000 so'mni restoran o'z to'lov hisobidan qaytaradi" : "50 000 so'mni RIZQIM to'lagan usulingizga qaytaradi", $this->lastTo('555001'));
         $today = collect(app(AttentionCollector::class)->collect($this->makeMember(), 5))->firstWhere('kind', 'refund_owed');
         $this->assertSame([1, "/orders/{$order->uuid}"], [$today['count'] ?? 0, $today['items'][0]['href'] ?? null]);
 

@@ -121,8 +121,8 @@ class ReportExportTest extends TestCase
 
         $delivered = $orders->filter(fn (Order $order) => $order->status === OrderStatus::DELIVERED);
         $revenue = number_format($delivered->sum(fn (Order $order) => (float) $order->total_price), 0, '.', ' ');
-        $this->assertStringContainsString("Jami tushum:* {$revenue} UZS", $sent);
-        $this->assertStringContainsString("Muvaffaqiyatli:* {$delivered->count()} ta", $sent);
+        $this->assertStringContainsString("Jami tushum:* {$revenue} so'm", $sent);
+        $this->assertStringContainsString("Yetkazilgan:* {$delivered->count()} ta", $sent);
         $this->assertStringContainsString('Bekor qilingan:* 150 ta', $sent);
     }
 

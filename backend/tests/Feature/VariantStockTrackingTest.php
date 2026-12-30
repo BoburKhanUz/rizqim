@@ -137,7 +137,7 @@ class VariantStockTrackingTest extends TestCase
             $checkout(2);
             $this->fail('A tracked dish was sold beyond its stock');
         } catch (\Illuminate\Validation\ValidationException $e) {
-            $this->assertStringContainsString('yetarli miqdorda qolmagan (mavjud: 1 ta)', $e->errors()['items'][0]);
+            $this->assertStringContainsString('yetmaydi (faqat 1 ta qoldi)', $e->errors()['items'][0]);
         }
         $this->setStatus($online, $this->manager, 'canceled')->assertOk();
         $this->assertSame('5.000', $this->rawStock($somsa));

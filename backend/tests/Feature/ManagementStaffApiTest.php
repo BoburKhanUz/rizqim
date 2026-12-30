@@ -67,7 +67,7 @@ class ManagementStaffApiTest extends TestCase
         $this->as($this->manager, 'POST', '/api/v1/owner/staff', ['name' => 'Kuryer', 'role' => 'courier', 'branch_id' => $this->branch->id])
             ->assertCreated()->assertJsonPath('data.staff.branch.id', $this->branch->id);
         $this->as($this->manager, 'POST', '/api/v1/owner/staff', ['name' => 'Boss', 'role' => 'manager', 'branch_id' => $this->branch->id])
-            ->assertStatus(422)->assertJsonPath('errors.role.0', 'Bu rolni bera olmaysiz.');
+            ->assertStatus(422)->assertJsonPath('errors.role.0', 'Bu lavozimni bera olmaysiz.');
         $this->as($this->manager, 'POST', '/api/v1/owner/staff', ['name' => 'Kuryer', 'role' => 'courier', 'branch_id' => $this->otherBranch->id])
             ->assertStatus(422)->assertJsonValidationErrors('branch_id');
 
@@ -96,7 +96,7 @@ class ManagementStaffApiTest extends TestCase
 
         // One staff account per phone in a store; a bad format is refused
         $this->as($this->owner, 'POST', '/api/v1/owner/staff', ['name' => 'Twin', 'role' => 'cook', 'branch_id' => $this->branch->id, 'phone' => '+998901110000'])
-            ->assertStatus(422)->assertJsonPath('errors.phone.0', "Bu raqam do'koningizning boshqa xodimiga biriktirilgan.");
+            ->assertStatus(422)->assertJsonPath('errors.phone.0', "Bu raqam restoraningizning boshqa xodimiga biriktirilgan.");
         $this->as($this->owner, 'POST', '/api/v1/owner/staff', ['name' => 'Bad', 'role' => 'cook', 'branch_id' => $this->branch->id, 'phone' => '90 111 22 33'])
             ->assertStatus(422)->assertJsonPath('errors.phone.0', "Raqam +998XXXXXXXXX ko'rinishida bo'lsin.");
     }

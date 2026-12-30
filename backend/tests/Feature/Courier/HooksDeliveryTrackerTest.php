@@ -375,7 +375,7 @@ class HooksDeliveryTrackerTest extends TestCase
         $this->assertSame(OrderStatus::CANCELED, $order->refresh()->status);
         $this->assertSame(CancelReason::OTHER, $order->cancel_reason);
         $this->assertSame(8.0, (float) $this->variant->fresh()->stock);
-        $this->assertStringContainsString('isrof', (string) OrderStatusHistory::where('order_id', $order->id)->orderByDesc('id')->value('notes'));
+        $this->assertStringContainsString('qoldiqqa qaytarilmadi', (string) OrderStatusHistory::where('order_id', $order->id)->orderByDesc('id')->value('notes'));
         $log = \App\Models\AuditLog::where('action', 'order.cancelled')->where('model_id', $order->id)->sole();
         $this->assertSame('other', $log->payload_json['reason']);
         $this->assertTrue($log->payload_json['no_restock']);
@@ -391,7 +391,7 @@ class HooksDeliveryTrackerTest extends TestCase
         $this->setStatus($order, $this->courier, 'on_the_way')->assertOk();
 
         $this->assertSame(8.0, (float) $this->variant->fresh()->stock);
-        $this->assertStringNotContainsString('isrof', (string) OrderStatusHistory::where('order_id', $order->id)->orderByDesc('id')->value('notes'));
+        $this->assertStringNotContainsString('qoldiqqa qaytarilmadi', (string) OrderStatusHistory::where('order_id', $order->id)->orderByDesc('id')->value('notes'));
     }
 
     // ---- second review, N2: the staff status endpoint ---------------------------------------------------------------

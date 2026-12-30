@@ -79,7 +79,7 @@ class FiscalCreditAndNonFiscalTest extends TestCase
 
         $this->expectReason(FiscalException::INVALID_DOCUMENT, fn () => $this->issuer()->issue($this->document(
             payments: [new FiscalPayment(FiscalPaymentForm::CASH, Money::of(100000), prepayment: true, credit: true)],
-        )), 'ham avans hisobidan, ham nasiyaga');
+        )), "ham bo'nak hisobidan, ham nasiyaga");
     }
 
     public function test_the_receipt_api_shows_the_credit_flag(): void

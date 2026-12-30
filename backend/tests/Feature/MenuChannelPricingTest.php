@@ -104,7 +104,7 @@ class MenuChannelPricingTest extends TestCase
         // Phase 9 (C0-S2): hidden in the Mini App is hidden in the customer app
         $this->assertSame(['Regular'], array_column($catalog('&channel=mobile')['variants'], 'name'));
         $response = $this->order([['variant_id' => $second->uuid, 'quantity' => 1]])->assertStatus(422);
-        $this->assertSame("Uzr, 'Cheeseburger (Katta)' bu kanal orqali sotilmaydi. Iltimos, savatni yangilang.", $response->json('errors.items.0'));
+        $this->assertSame("Uzr, 'Cheeseburger (Katta)' bu yerda sotilmaydi. Savatdan olib tashlang.", $response->json('errors.items.0'));
         $this->assertSame($response->json('errors.items.0'), $this->mobileOrder([['variant_id' => $second->uuid, 'quantity' => 1]])->assertStatus(422)->json('errors.items.0'));
 
         // The whole product

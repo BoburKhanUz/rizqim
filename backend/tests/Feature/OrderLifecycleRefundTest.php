@@ -102,7 +102,7 @@ class OrderLifecycleRefundTest extends TestCase
         $history = OrderStatusHistory::where('order_id', $order->id)->where('status', 'refunded')->sole();
         $this->assertSame($this->admin->id, $history->user_id);
         $this->assertStringContainsString('Taom sifatsiz edi', $history->notes);
-        $this->assertStringContainsString('komissiya 5 000 UZS qaytarildi', $history->notes);
+        $this->assertStringContainsString("komissiya 5 000 so'm qaytarildi", $history->notes);
     }
 
     public function test_refund_takes_a_platform_settlement_back_and_flags_the_click_payment_for_a_manual_refund(): void

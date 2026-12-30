@@ -105,13 +105,13 @@ class DiningFeeTest extends TestCase
         ]);
 
         [$card] = app(TelegramNotificationService::class)->buildMessageAndKeyboard($order->fresh(['items', 'user']));
-        $this->assertStringContainsString('🧾 Xizmat haqi: 15 000 UZS', $card);
-        $this->assertStringContainsString('🪑 Joy narxi: 20 000 UZS', $card);
+        $this->assertStringContainsString("🧾 Xizmat haqi: 15 000 so'm", $card);
+        $this->assertStringContainsString("🪑 Joy puli: 20 000 so'm", $card);
 
         $plain = $this->makeOrder(\App\Enums\OrderStatus::NEW);
         [$card] = app(TelegramNotificationService::class)->buildMessageAndKeyboard($plain->fresh(['items', 'user']));
         $this->assertStringNotContainsString('Xizmat haqi', $card);
-        $this->assertStringNotContainsString('Joy narxi', $card);
+        $this->assertStringNotContainsString('Joy puli', $card);
     }
 
     public function test_the_owner_sets_the_fees(): void
