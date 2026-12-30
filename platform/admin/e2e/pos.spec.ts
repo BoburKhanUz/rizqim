@@ -27,7 +27,7 @@ test('a superadmin sees every tab with the numbers that need a person', async ({
   await expect(tabs.getByRole('tab', { name: 'Hisob-fakturalar (1)' })).toBeVisible()
   await expect(tabs.getByRole('tab', { name: /^Qurilmalar/ })).toBeVisible()
   await expect(tabs.getByRole('tab', { name: 'Fiskal cheklar (4)' })).toBeVisible()
-  await expect(tabs.getByRole('tab', { name: 'Sinxron xatolari (2)' })).toBeVisible()
+  await expect(tabs.getByRole('tab', { name: 'Tekshiriladigan yozuvlar (2)' })).toBeVisible()
 
   const list = page.getByRole('list', { name: "Obunalar ro'yxati" })
   await expect(list.getByRole('button', { name: 'Lazzat Express obunasini ochish' })).toContainText('Sinovga 2 kun qoldi')
@@ -140,7 +140,7 @@ test('the tariff catalog: a price change with a reason reaches the plan card', a
 
 test('a failed receipt is retried; one with a wrong MXIK says why it stays failed', async ({ page, api, signIn }) => {
   await openSignedIn(page, signIn, '/pos?tab=fiscal')
-  const providers = page.getByRole('list', { name: "Provayder bo'yicha xatolar" })
+  const providers = page.getByRole('list', { name: "Xizmatlar bo'yicha xatolar" })
   await expect(providers).toContainText('didox')
   await expect(providers).toContainText('Yiqilgan: 1, kutilayotgan: 0')
   await page.getByRole('list', { name: "Fiskal cheklar ro'yxati" }).getByRole('button', { name: /Lazzat Oshxona chekini ochish, 45/ }).click()
@@ -166,7 +166,7 @@ test('a device is revoked with a reason and an offline sync error is resolved', 
   const dialog = page.getByRole('dialog', { name: "Qurilmani o'chirish" })
   await dialog.getByLabel('Sabab', { exact: true }).fill("Kassa o'g'irlangan")
   await dialog.getByRole('button', { name: "Ha, o'chirish" }).click()
-  await expect(page.getByText("Qurilma o'chirildi. Undagi barcha sessiyalar yopildi.")).toBeVisible()
+  await expect(page.getByText("Qurilma o'chirildi. Undagi hamma xodim hisobidan chiqarildi.")).toBeVisible()
   expect(api.pos.devices.find((device) => device.uuid === '7a1b0000-0000-4000-8000-000000000001')?.revoked).toBe(true)
 
   await page.goto('/pos?sync=0b5f0000-0000-4000-8000-000000000001')
@@ -197,16 +197,16 @@ test('a refused receipt made on another till is marked by hand with a photo, a r
   const row = api.pos.fiscal.find((receipt) => receipt.uuid === '5f0c2a10-0000-4000-8000-000000000002')!
   row.failure_kind = 'refused'
   await openSignedIn(page, signIn, `/pos?fiscal=${row.uuid}`)
-  await expect(page.getByText('Provayder chekni rad etdi.')).toBeVisible()
+  await expect(page.getByText('Soliq tizimi chekni rad etdi.')).toBeVisible()
   await noHorizontalScroll(page)
   await page.getByRole('button', { name: 'Chek boshqa kassada chiqarilgan' }).click()
   const dialog = page.getByRole('dialog', { name: 'Chek boshqa kassada chiqarilgan' })
-  await dialog.getByLabel('Kassa (terminal) raqami').fill('EP000111')
+  await dialog.getByLabel('Kassa raqami').fill('EP000111')
   await dialog.getByLabel('Chek raqami').fill('4217')
   await dialog.getByLabel('Chek vaqti').fill('2026-12-01T10:30')
   await dialog.getByLabel('Chek summasi').fill('120 000')
   await dialog.getByLabel('Chek rasmi').setInputFiles({ name: 'chek.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpg') })
-  await dialog.getByLabel('Sabab', { exact: true }).fill("Do'kon rasmini yubordi")
+  await dialog.getByLabel('Sabab', { exact: true }).fill("Restoran rasmini yubordi")
   await dialog.getByRole('checkbox').check()
   await noHorizontalScroll(page)
   await dialog.getByRole('button', { name: 'Belgilash' }).click()
@@ -215,7 +215,7 @@ test('a refused receipt made on another till is marked by hand with a photo, a r
   await expect(page.getByText("Qo'lda belgilangan", { exact: true })).toBeVisible()
   expect(row).toMatchObject({ status: 'issued', provider: 'manual' })
   const facts = page.getByRole('region', { name: 'Boshqa kassadagi chek' })
-  for (const text of ['EP000111', '4217', 'RIZQIM jamoasi', "Do'kon rasmini yubordi"]) await expect(facts).toContainText(text)
+  for (const text of ['EP000111', '4217', 'RIZQIM jamoasi', "Restoran rasmini yubordi"]) await expect(facts).toContainText(text)
   await expect(facts.getByRole('img', { name: 'Chek rasmi' })).toBeVisible()
   await noHorizontalScroll(page)
 })
@@ -225,7 +225,7 @@ test.describe('phone width', () => {
 
   test('every tab fits without sideways scrolling', async ({ page, signIn }) => {
     await openSignedIn(page, signIn, '/pos')
-    for (const name of [/^Obunalar/, /^Tariflar/, /^Hisob-fakturalar/, /^Qurilmalar/, /^Smenalar/, /^Fiskal cheklar/, /^Sinxron xatolari/]) {
+    for (const name of [/^Obunalar/, /^Tariflar/, /^Hisob-fakturalar/, /^Qurilmalar/, /^Smenalar/, /^Fiskal cheklar/, /^Tekshiriladigan yozuvlar/]) {
       await page.getByRole('tab', { name }).click()
       await expect(page.getByRole('tab', { name, selected: true })).toBeVisible()
       await page.waitForLoadState('networkidle')

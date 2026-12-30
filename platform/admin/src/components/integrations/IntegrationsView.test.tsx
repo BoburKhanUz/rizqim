@@ -79,7 +79,7 @@ describe('IntegrationsView', () => {
     await user.click(screen.getByRole('tab', { name: 'Hodisalar jurnali' }));
     expect(await screen.findByText("Jurnal bo'sh")).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Menyu xaritasi' }));
-    expect(screen.getByText('Menyu xaritasi 5-bosqichda')).toBeInTheDocument();
+    expect(screen.getByText("Menyu xaritasi keyinroq qo'shiladi")).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Qotib qolganlar' }));
     expect(await screen.findByText("Qotib qolgan buyurtma yo'q")).toBeInTheDocument();
     expect(window.location.search).toBe('?tab=stuck');

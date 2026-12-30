@@ -10,11 +10,11 @@ async function noHorizontalScroll(page: Page) {
   expect(scroll, 'the page scrolls sideways').toBeLessThanOrEqual(client)
 }
 
-const list = (page: Page) => page.getByRole('list', { name: "Ovqatxonalar ro'yxati" })
+const list = (page: Page) => page.getByRole('list', { name: "Restoranlar ro'yxati" })
 
 test('the list: health in words, a filter, and the card with its reasons', async ({ page, api, signIn }) => {
   await openSignedIn(page, signIn, '/stores', 'sardor@rizqim.uz')
-  await expect(page.getByRole('heading', { name: 'Ovqatxonalar', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Restoranlar', level: 1 })).toBeVisible()
   const risky = list(page).getByRole('link', { name: 'Qarzdor kafe kartasini ochish' })
   await expect(risky).toContainText('Ketish xavfi · 45 ball')
   await expect(risky).toContainText('Qarz kredit limitidan oshgan')
@@ -31,13 +31,13 @@ test('the list: health in words, a filter, and the card with its reasons', async
   // The operator looks, does not act
   await expect(page.getByRole('group', { name: 'Amallar' })).toHaveCount(0)
   await page.getByRole('tab', { name: 'Qurilmalar va fiskal' }).click()
-  await expect(page.getByText('Oflayn')).toBeVisible()
+  await expect(page.getByText("Aloqa yo'q")).toBeVisible()
 })
 
 test('suspending a store asks for a reason and a fresh 2FA code, and lands in the status history', async ({ page, api, signIn }) => {
   await openSignedIn(page, signIn, '/stores/12', 'aziza@rizqim.uz')
   await page.getByRole('button', { name: "To'xtatish" }).click()
-  const dialog = page.getByRole('dialog', { name: "Ovqatxonani to'xtatish" })
+  const dialog = page.getByRole('dialog', { name: "Restoranni to'xtatish" })
   await expect(dialog).toContainText('Kassa ishlashda davom etadi')
   const confirm = dialog.getByRole('button', { name: "Ha, to'xtatish" })
   await expect(confirm).toBeDisabled()
@@ -48,7 +48,7 @@ test('suspending a store asks for a reason and a fresh 2FA code, and lands in th
   await expect(stepUp).toBeVisible()
   await stepUp.getByLabel('6 xonali kod').fill(VALID_CODE)
   await stepUp.getByRole('button', { name: 'Tasdiqlash' }).click()
-  await expect(page.getByText("Ovqatxona to'xtatildi.")).toBeVisible()
+  await expect(page.getByText("Restoran to'xtatildi.")).toBeVisible()
   await expect(page.getByRole('button', { name: 'Faollashtirish' })).toBeVisible()
   expect(api.stores.stores.find((store) => store.id === 12)?.status).toBe('suspended')
 
@@ -75,7 +75,7 @@ test("P4-32: the payment account and reserve, and the owner's login phone, each 
   await expect(page.getByText("To'lov hisobi sozlamalari saqlandi.")).toBeVisible()
   expect(api.callsTo('PUT', '/stores/12/payment-account').at(-1)?.body).toEqual({ payment_account_type: 'own_account', min_payout_reserve: '50000', reason: "O'z Payme kassasi" })
   await page.getByRole('tab', { name: 'Moliya' }).click()
-  await expect(page.getByText("Ovqatxonaning o'z hisobi")).toBeVisible()
+  await expect(page.getByText("Restoranning o'z hisobi")).toBeVisible()
 
   await page.getByRole('button', { name: 'Kirish raqami' }).click()
   const phone = page.getByRole('dialog', { name: 'Egasining kirish raqami' })
@@ -103,8 +103,8 @@ test('the pipeline: checklist, the next stage, creating the store and its owner 
   await page.getByRole('button', { name: 'Keyingi bosqich: Tekshiruv' }).click()
   await expect(page.getByText("Ariza «Tekshiruv» bosqichiga o'tdi.")).toBeVisible()
 
-  await page.getByRole('button', { name: 'Ovqatxonani yaratish' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Arizadan ovqatxona yaratish' })
+  await page.getByRole('button', { name: 'Restoranni yaratish' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Arizadan restoran yaratish' })
   await dialog.getByLabel('Tuman').selectOption('Chilonzor tumani')
   await dialog.getByLabel('Filial manzili').fill('Chilonzor 9-kvartal')
   await dialog.getByLabel('Kenglik (lat)').fill('41.285')
@@ -112,11 +112,11 @@ test('the pipeline: checklist, the next stage, creating the store and its owner 
   await dialog.getByLabel('Ochilish vaqti').fill('10:00')
   await dialog.getByLabel('Yopilish vaqti').fill('22:00')
   await dialog.getByLabel('Sabab', { exact: true }).fill('Hujjatlar tekshirildi')
-  await dialog.getByRole('button', { name: 'Ovqatxonani yaratish' }).click()
+  await dialog.getByRole('button', { name: 'Restoranni yaratish' }).click()
   const link = page.getByRole('dialog', { name: 'Havola tayyor' })
   await expect(link.getByRole('textbox')).toHaveValue(/start=invite_new-/)
   expect(api.callsTo('POST', '/store-applications/7a7a7a7a-0000-4000-8000-000000000007/convert').at(-1)?.body).toMatchObject({ branch_district_id: 11, branch_region_id: 1, branch_open_time: '10:00', branch_close_time: '22:00', reason: 'Hujjatlar tekshirildi' })
-  await link.getByRole('link', { name: 'Ovqatxona kartasi' }).click()
+  await link.getByRole('link', { name: 'Restoran kartasi' }).click()
   await expect(page.getByRole('heading', { name: "Choyxona Navro'z", level: 1 })).toBeVisible()
   await expect(page.getByText("Marketpleysda ko'rinmaydi")).toBeVisible()
 })
@@ -127,7 +127,7 @@ test('an announcement goes to the count its preview showed', async ({ page, api,
   await page.getByLabel('Matn').fill('Bugun 23:00 da texnik ishlar')
   await page.getByLabel('Sabab', { exact: true }).fill('Server yangilanishi')
   await page.getByRole('button', { name: "Ko'rib chiqish" }).click()
-  await expect(page.getByText("3 ta ovqatxona, 2 ta egaga boradi. Telegramsiz: 1.")).toBeVisible()
+  await expect(page.getByText("3 ta restoran, 2 ta egaga boradi. Telegramsiz: 1.")).toBeVisible()
   await page.getByRole('button', { name: '2 ta egaga yuborish' }).click()
   await expect(page.getByText("E'lon navbatga qo'yildi: 2 ta egaga yuboriladi.")).toBeVisible()
   await expect(page.getByRole('list', { name: "Ommaviy e'lonlar" })).toContainText('Bugun 23:00 da texnik ishlar')
@@ -138,9 +138,9 @@ test('an announcement goes to the count its preview showed', async ({ page, api,
 test('Buyurtmalar filters by a store picked by name, not by id', async ({ page, api, signIn }) => {
   await openSignedIn(page, signIn, '/orders', 'sardor@rizqim.uz')
   await page.getByRole('button', { name: "Qo'shimcha filtrlar" }).click()
-  await page.getByRole('combobox', { name: 'Ovqatxona' }).fill('express')
+  await page.getByRole('combobox', { name: 'Restoran' }).fill('express')
   await page.getByRole('option', { name: /Lazzat Express/ }).click()
-  await expect(page.getByRole('textbox', { name: 'Ovqatxona' })).toHaveValue('Lazzat Express')
+  await expect(page.getByRole('textbox', { name: 'Restoran' })).toHaveValue('Lazzat Express')
   await expect.poll(() => api.callsTo('GET', '/orders').at(-1)?.query.store_id).toBe('13')
 })
 

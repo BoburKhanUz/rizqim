@@ -108,7 +108,7 @@ describe('OrdersView', () => {
     await user.click(within(section).getByRole('button', { name: "Ro'yxatni ochish" }));
     expect(within(section).getByRole('button', { name: 'Avval qaytarilgan deb belgilash (0)' })).toBeDisabled();
     await user.click(within(section).getByRole('checkbox', { name: /ORD-A1 · Lazzat Oshxona · 50.000.so'm · RIZQIM qaytaradi · 1-mar/ }));
-    await user.click(within(section).getByRole('checkbox', { name: /ORD-A2 .*ovqatxona o'z hisobidan qaytaradi/ }));
+    await user.click(within(section).getByRole('checkbox', { name: /ORD-A2 .*restoran o'z hisobidan qaytaradi/ }));
     await user.click(within(section).getByRole('button', { name: 'Avval qaytarilgan deb belgilash (2)' }));
     const dialog = await screen.findByRole('dialog', { name: 'Avval qaytarilgan: 2 ta buyurtma' });
     expect(within(dialog).getByText(/Jami 100 000.so'm.*Mijozlarga xabar YUBORILMAYDI/)).toBeInTheDocument();

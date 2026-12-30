@@ -26,12 +26,12 @@ test('the tabs open Mijozlar, Kogorta and Voronka; the overview stays the first'
   await expect(ltv).not.toContainText("so'm")
   await expect(page.getByRole('table', { name: 'Mijoz qayerdan kelgan' })).toContainText('Do\'st taklifi')
 
-  await tabs.getByRole('tab', { name: 'Kogorta' }).click()
+  await tabs.getByRole('tab', { name: 'Mijozlar qaytishi' }).click()
   const table = page.getByRole('table', { name: /^Qaytish/ })
   await expect(table.getByRole('row', { name: /okt 2026/ })).toContainText('100,0%')
   await expect(table.getByRole('row', { name: /sen 2026/ })).toContainText('37,5%')
 
-  await tabs.getByRole('tab', { name: 'Voronka' }).click()
+  await tabs.getByRole('tab', { name: "Buyurtmagacha yo'l" }).click()
   const steps = page.getByRole('list', { name: 'Voronka bosqichlari' })
   await expect(steps.getByRole('listitem')).toHaveCount(7)
   await expect(steps.getByRole('listitem').nth(2)).toContainText('oldingidan 50,0% · birinchidan 40,0%')
@@ -40,7 +40,7 @@ test('the tabs open Mijozlar, Kogorta and Voronka; the overview stays the first'
 
 test('a tab opens straight from the address', async ({ page, signIn }) => {
   await openSignedIn(page, signIn, '/metrics?tab=funnel')
-  await expect(page.getByRole('tab', { name: 'Voronka' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: "Buyurtmagacha yo'l" })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('list', { name: 'Voronka bosqichlari' })).toBeVisible()
 })
 

@@ -3,7 +3,7 @@ import { defineSection } from './define';
 // Integratsiyalar (P4-31; the adapters come in phase 5): Ulanishlar, Hodisalar jurnali, Menyu xaritasi, Qotib qolganlar
 export const integrations = defineSection({
   uz: {
-    integrations_subtitle: "Ovqatxonalarning tashqi tizimlarga ulanishi (iiko, Alipos, Yandex Eats, Uzum Tezkor, Partner API). Ulagichlar 5-bosqichda keladi; hozir bu yer bo'sh turadi.",
+    integrations_subtitle: "Restoranlarning tashqi tizimlarga ulanishi (iiko, Alipos, Yandex Eats, Uzum Tezkor, Partner API). Ulagichlar keyinroq qo'shiladi; hozir bu yer bo'sh turadi.",
     integrations_forbidden: "Integratsiyalarni ko'rish uchun ruxsat kerak.",
     integrations_tabsLabel: "Integratsiyalar bo'limlari",
     integrations_tab_connections: 'Ulanishlar',
@@ -17,9 +17,9 @@ export const integrations = defineSection({
     integrations_never: "hali bo'lmagan",
     integrations_more: "Ko'proq",
     integrations_actions: 'Amallar',
-    integrations_store: 'Ovqatxona',
+    integrations_store: 'Restoran',
     integrations_branch: 'Filial',
-    integrations_wholeStore: 'Butun ovqatxona',
+    integrations_wholeStore: 'Butun restoran',
     integrations_direction: "Yo'nalish",
     integrations_mode: 'Rejim',
 
@@ -35,12 +35,12 @@ export const integrations = defineSection({
 
     // Ulanishlar
     integrations_con_none: "Hali hech qanday ulanish yo'q",
-    integrations_con_noneText: "Ovqatxona iiko, Alipos, Yandex Eats yoki Uzum Tezkor bilan ulanganda shu yerda ko'rinadi: holati, sog'lig'i, oxirgi so'rov va xatolar. Ulagichlar 5-bosqichda qo'shiladi.",
+    integrations_con_noneText: "Restoran iiko, Alipos, Yandex Eats yoki Uzum Tezkor bilan ulanganda shu yerda ko'rinadi: holati, sog'lig'i, oxirgi so'rov va xatolar. Ulagichlar keyinroq qo'shiladi.",
     integrations_con_empty: 'Bu filtr bo\'yicha ulanish yo\'q',
     integrations_con_listLabel: 'Ulanishlar',
     integrations_con_statusFilter: 'Holat',
     integrations_con_search: 'Qidiruv',
-    integrations_con_searchPlaceholder: 'Ovqatxona yoki filial nomi',
+    integrations_con_searchPlaceholder: 'Restoran yoki filial nomi',
     integrations_con_open: '{{provider}} · {{store}}: ochish',
     integrations_con_lastSuccess: "Oxirgi muvaffaqiyatli so'rov: {{time}}",
     integrations_con_errorsToday: 'Bugun {{count}} ta xato',
@@ -76,7 +76,7 @@ export const integrations = defineSection({
 
     // Hodisalar jurnali
     integrations_ev_none: "Jurnal bo'sh",
-    integrations_ev_noneText: "Tashqi tizimga har bir so'rov va undan kelgan har bir webhook shu yerga yoziladi: tanasi, javobi, urinishlar. Ulagichlar 5-bosqichda keladi.",
+    integrations_ev_noneText: "Tashqi tizimga har bir so'rov va undan kelgan har bir webhook shu yerga yoziladi: tanasi, javobi, urinishlar. Ulagichlar keyinroq qo'shiladi.",
     integrations_ev_empty: "Bu filtr bo'yicha hodisa yo'q",
     integrations_ev_listLabel: 'Hodisalar',
     integrations_ev_statusFilter: 'Holat',
@@ -111,13 +111,13 @@ export const integrations = defineSection({
     integrations_ev_redactedHint: "Maxfiy ko'rinadigan maydonlar [redacted] bilan, telefon raqamlari qisman yashirilgan.",
 
     // Menyu xaritasi
-    integrations_menu_title: "Menyu xaritasi 5-bosqichda",
+    integrations_menu_title: "Menyu xaritasi keyinroq qo'shiladi",
     integrations_menu_text: "Tashqi tizimdagi taom ↔ RIZQIM taomi bog'lanishlari, bog'lanmagan taomlar va narxi o'zgarganlar shu yerda bo'ladi. Ma'lumot modeli tayyor; ulagichlar menyuni import qilganda to'ladi.",
 
     // Qotib qolganlar
     integrations_stuck_intro: "Tashqi POS'ga yuborilgan, lekin {{minutes}} daqiqada tasdiqlanmagan ochiq buyurtmalar. «Bugun → Diqqat talab qiladi»da ham chiqadi.",
     integrations_stuck_none: "Qotib qolgan buyurtma yo'q",
-    integrations_stuck_noneText: "Hamma yuborilgan buyurtmalar tasdiqlangan (ulagichlar 5-bosqichda keladi).",
+    integrations_stuck_noneText: "Hamma yuborilgan buyurtmalar tasdiqlangan (ulagichlar keyinroq qo'shiladi).",
     integrations_stuck_listLabel: 'Qotib qolgan buyurtmalar',
     integrations_stuck_more: "{{count}} tadan {{shown}} tasi ko'rsatilmoqda (eng eskilari).",
     integrations_stuck_order: 'Buyurtma {{code}}',

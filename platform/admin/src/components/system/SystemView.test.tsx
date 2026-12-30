@@ -469,7 +469,7 @@ describe('SystemView', () => {
     });
     renderPage(<SystemView initialTab="flags" />);
 
-    expect(await screen.findByText("1 ta ovqatxonada yoqilgan, 1 tasida o'chiq (jami 2)")).toBeInTheDocument();
+    expect(await screen.findByText("1 ta restoranda yoqilgan, 1 tasida o'chiq (jami 2)")).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Pilot Store: standartga qaytarish' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Other Store: standartga qaytarish' })).not.toBeInTheDocument();
 
@@ -541,7 +541,7 @@ describe('SystemView', () => {
       const refused = await within(dialog).findByRole('alert');
       expect(refused).toHaveTextContent("O'chirib bo'lmadi: hisob-kitob yopilmagan");
       const rows = within(refused).getAllByRole('listitem').map((row) => row.textContent?.replace(/\s/g, ' '));
-      expect(rows).toEqual(["Karimov Sardor: do'konga 70 000 so'm qarz, qo'lida 50 000 so'mlik buyurtma bor", "Aliyev Bekzod: do'kon unga 15 000 so'm qarz"]);
+      expect(rows).toEqual(["Karimov Sardor: restoranga 70 000 so'm qarz, qo'lida 50 000 so'mlik buyurtma bor", "Aliyev Bekzod: restoran unga 15 000 so'm qarz"]);
 
       // The reason alone is not enough: the forced way is chosen
       const off = within(dialog).getByRole('button', { name: "Majburan o'chirish" });

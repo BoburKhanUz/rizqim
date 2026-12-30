@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { isCardTab } from '@/components/stores/cardTabs';
 import { StoreCardView } from '@/components/stores/StoreCardView';
 
-export const metadata: Metadata = { title: 'Ovqatxona' };
+export const metadata: Metadata = { title: 'Restoran' };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

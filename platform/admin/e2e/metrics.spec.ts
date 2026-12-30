@@ -18,7 +18,7 @@ test('the page shows MRR, churn, the movement and the funnel from the server, an
   await expect(cards.getByRole('listitem').filter({ hasText: 'MRR (oylik obuna daromadi)' })).toContainText(/831\s167\sso'm/)
   await expect(cards.getByRole('listitem').filter({ hasText: 'MRR (oylik obuna daromadi)' })).toContainText(/Oy boshidan 100\s000\sso'm ko'p \(13,7%\)/)
   await expect(cards.getByRole('listitem').filter({ hasText: 'Ketish (oxirgi oy)' })).toContainText('50,0%')
-  await expect(cards.getByRole('listitem').filter({ hasText: 'Pullik ovqatxonalar' })).toContainText('Sinovda: 1 ta')
+  await expect(cards.getByRole('listitem').filter({ hasText: 'Pullik restoranlar' })).toContainText('Sinovda: 1 ta')
 
   // The chart reads out a bar, the table has the same figures
   const chart = page.getByRole('group', { name: /^MRR oylar bo'yicha: 12 oy$/ })
@@ -29,7 +29,7 @@ test('the page shows MRR, churn, the movement and the funnel from the server, an
   await movement.getByRole('button', { name: 'Jadval' }).click()
   await expect(movement.getByRole('row', { name: /sen 2026/ })).toContainText(/249\s000/)
 
-  const funnel = page.getByRole('heading', { name: 'Arizadan faol ovqatxonagacha' }).locator('xpath=ancestor::div[contains(@class,"rounded-card")][1]')
+  const funnel = page.getByRole('heading', { name: 'Arizadan faol restorangacha' }).locator('xpath=ancestor::div[contains(@class,"rounded-card")][1]')
   await expect(funnel.getByText('25,0%', { exact: true })).toBeVisible()
   await expect(funnel.getByRole('list', { name: 'Ariza bosqichlari' }).getByRole('listitem')).toHaveCount(7)
 
@@ -84,7 +84,7 @@ test('the page and its charts fit a phone', async ({ page, signIn }) => {
 
 const LISTS: Array<{ path: string; heading: string; list: string; ready: (page: Page) => Promise<void> }> = [
   { path: '/orders', heading: 'Buyurtmalar', list: 'orders', ready: async (page) => void (await expect(page.getByRole('list', { name: "Buyurtmalar ro'yxati" })).toBeVisible()) },
-  { path: '/stores', heading: 'Ovqatxonalar', list: 'stores', ready: async (page) => void (await expect(page.getByRole('list', { name: "Ovqatxonalar ro'yxati" })).toBeVisible()) },
+  { path: '/stores', heading: 'Restoranlar', list: 'stores', ready: async (page) => void (await expect(page.getByRole('list', { name: "Restoranlar ro'yxati" })).toBeVisible()) },
   { path: '/stores/applications', heading: 'Ulash jarayoni', list: 'store_applications', ready: async (page) => void (await expect(page.getByRole('region', { name: 'Ariza' }).first()).toBeVisible()) },
   { path: '/finance', heading: 'Moliya', list: 'finance_payouts', ready: async (page) => void (await expect(page.getByRole('list', { name: "Pul yechish so'rovlari" })).toBeVisible()) },
   { path: '/finance?tab=topups', heading: 'Moliya', list: 'finance_topups', ready: async (page) => void (await expect(page.getByRole('tab', { name: /^To'ldirishlar/ })).toHaveAttribute('aria-selected', 'true')) },
@@ -131,7 +131,7 @@ test('the filters on screen go to the file', async ({ page, api, signIn }) => {
 test('a list cut at the cap, too many exports and a member without the permission', async ({ page, api, signIn }) => {
   api.metrics.truncated = true
   await openSignedIn(page, signIn, '/stores')
-  await expect(page.getByRole('list', { name: "Ovqatxonalar ro'yxati" })).toBeVisible()
+  await expect(page.getByRole('list', { name: "Restoranlar ro'yxati" })).toBeVisible()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Excel yuklab olish' }).click()
   await download
@@ -144,6 +144,6 @@ test('a list cut at the cap, too many exports and a member without the permissio
   // The operator has no export: no button
   await page.context().clearCookies()
   await openSignedIn(page, signIn, '/stores', 'sardor@rizqim.uz')
-  await expect(page.getByRole('list', { name: "Ovqatxonalar ro'yxati" })).toBeVisible()
+  await expect(page.getByRole('list', { name: "Restoranlar ro'yxati" })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Excel yuklab olish' })).toHaveCount(0)
 })

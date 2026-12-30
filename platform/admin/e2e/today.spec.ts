@@ -28,8 +28,8 @@ test('the numbers, the attention list and a row that opens its card', async ({ p
   await expect(groups.nth(1)).toContainText("Pul yechish so'rovlari")
   await expect(groups.nth(1)).toContainText('Yana 2 ta bor')
 
-  await expect(page.getByRole('list', { name: "Kanallar bo'yicha" })).toContainText('GMV ga kirmaydi')
-  await expect(page.getByRole('list', { name: "Viloyatlar bo'yicha" }).getByRole('listitem').first()).toContainText('38 faol ovqatxona')
+  await expect(page.getByRole('list', { name: "Qayerdan kelgani bo'yicha" })).toContainText('GMV ga kirmaydi')
+  await expect(page.getByRole('list', { name: "Viloyatlar bo'yicha" }).getByRole('listitem').first()).toContainText('38 faol restoran')
   expect(api.callsTo('GET', '/today/attention')[0]?.query.limit).toBe('5')
 
   await groups.nth(0).getByRole('link', { name: /Lazzat Oshxona · Chilonzor/ }).click()

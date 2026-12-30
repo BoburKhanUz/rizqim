@@ -176,9 +176,9 @@ describe('Davr akti tab', () => {
     await open({ 'GET /finance/stores/12/statement': () => ok(statement({ info: { ...statement().info, by_method } })) });
     const rows = within(await screen.findByRole('list', { name: "To'lov usuli bo'yicha" })).getAllByRole('listitem');
     expect(within(rows[0]!).getByText('RIZQIM')).toBeInTheDocument();
-    expect(within(rows[1]!).getByText('Ovqatxona')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Restoran')).toBeInTheDocument();
     expect(within(rows[2]!).getByText('courier')).toBeInTheDocument();
-    expect(within(rows[2]!).queryByText('Ovqatxona')).toBeNull();
+    expect(within(rows[2]!).queryByText('Restoran')).toBeNull();
   });
 
   it("shows when the statement was computed on the clock of the period's zone", async () => {

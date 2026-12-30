@@ -42,7 +42,7 @@ describe('CampaignsTab', () => {
     await waitFor(() => expect(callsTo('GET', '/marketing/campaigns').at(-1)?.query.get('search')).toBe('flayer'));
     await user.click(screen.getByRole('button', { name: "O'chirilgan" }));
     await waitFor(() => expect(callsTo('GET', '/marketing/campaigns').at(-1)?.query.get('status')).toBe('inactive'));
-    await user.selectOptions(screen.getByLabelText("Kanal bo'yicha"), 'flyer');
+    await user.selectOptions(screen.getByLabelText("Reklama joyi bo'yicha"), 'flyer');
     await waitFor(() => expect(callsTo('GET', '/marketing/campaigns').at(-1)?.query.get('channel')).toBe('flyer'));
   });
 
@@ -78,7 +78,7 @@ describe('CampaignsTab', () => {
     await user.click(await screen.findByRole('button', { name: 'Yangi kampaniya' }));
     const dialog = await screen.findByRole('dialog', { name: 'Yangi kampaniya' });
     await user.type(within(dialog).getByLabelText('Nomi'), 'Bloger yanvar');
-    await user.selectOptions(within(dialog).getByLabelText('Kanal'), 'influencer');
+    await user.selectOptions(within(dialog).getByLabelText('Reklama joyi'), 'influencer');
     await user.type(within(dialog).getByLabelText('Kod'), 'Yanvar_1');
     await user.type(within(dialog).getByLabelText('Sabab'), 'Yanvar reklamasi');
     await user.click(within(dialog).getByRole('button', { name: 'Saqlash' }));

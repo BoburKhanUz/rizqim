@@ -195,10 +195,10 @@ describe('OfdTab', () => {
     const user = userEvent.setup();
     renderPage(<OfdTab />);
 
-    await user.click(await screen.findByRole('button', { name: 'Ovqatxonalar' }));
-    const list = await screen.findByRole('list', { name: "OFD ovqatxonalari ro'yxati" });
+    await user.click(await screen.findByRole('button', { name: 'Restoranlar' }));
+    const list = await screen.findByRole('list', { name: "OFD restoranlari ro'yxati" });
     expect(within(list).getByText('Komitent: tekshirilmagan')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Hamma ovqatxonalar' }));
+    await user.click(screen.getByRole('button', { name: 'Hamma restoranlar' }));
     await waitFor(() => expect(callsTo('GET', '/pos/ofd/stores').at(-1)?.query.get('scope')).toBe('all'));
 
     await user.click(await screen.findByRole('button', { name: 'Lazzat Oshxona tayyorgarligini ochish' }));
@@ -207,7 +207,7 @@ describe('OfdTab', () => {
     expect(screen.getByText('Masalan: Somsa, Choy')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Yoqish' }));
-    await reasonDialog(user, 'Ovqatxonani OFD cheklariga yoqish', 'Shartnoma imzolandi', 'Yoqish');
+    await reasonDialog(user, 'Restoranni OFD cheklariga yoqish', 'Shartnoma imzolandi', 'Yoqish');
     await waitFor(() => expect(callsTo('POST', '/pos/ofd/stores/12/switch').at(-1)?.body).toEqual({ enabled: true, reason: 'Shartnoma imzolandi' }));
     expect(await screen.findByText('Yoqildi: yangi onlayn buyurtmalar chekini RIZQIM chiqaradi.')).toBeInTheDocument();
 
@@ -228,9 +228,9 @@ describe('OfdTab', () => {
     });
     const user = userEvent.setup();
     renderPage(<OfdTab />);
-    await user.click(await screen.findByRole('button', { name: 'Ovqatxonalar' }));
+    await user.click(await screen.findByRole('button', { name: 'Restoranlar' }));
     await user.click(await screen.findByRole('button', { name: 'Lazzat Oshxona tayyorgarligini ochish' }));
-    expect(await screen.findByText(/STIR yoki JShShIR ko'rsatilmagan ovqatxonani yoqib bo'lmaydi/)).toBeInTheDocument();
+    expect(await screen.findByText(/STIR yoki JShShIR ko'rsatilmagan restoranni yoqib bo'lmaydi/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Yoqish' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hozir tekshirish' })).not.toBeInTheDocument();
   });
@@ -275,7 +275,7 @@ describe('OfdTab', () => {
       'POST /pos/ofd/sales/91/rebuild': () => {
         if (refused) {
           refused = false;
-          return refusal(422, "Chekni hali ham tuzib bo'lmaydi: ovqatxona ma'lumotlari to'liq emas.", { reason: 'still_blocked', problems: [{ code: 'mxik_missing', text: "Buyurtmadagi taomda MXIK kodi yo'q." }] }, { code: 'still_blocked' });
+          return refusal(422, "Chekni hali ham tuzib bo'lmaydi: restoran ma'lumotlari to'liq emas.", { reason: 'still_blocked', problems: [{ code: 'mxik_missing', text: "Buyurtmadagi taomda MXIK kodi yo'q." }] }, { code: 'still_blocked' });
         }
         return ok({ receipt_uuid: RECEIPT, status: 'issued', error: null, rebuilt: 0, rows: [] }, { message: "Chek qayta tuzildi va ro'yxatdan o'tdi." });
       },
@@ -351,7 +351,7 @@ describe('OfdTab', () => {
 
     await user.click(within(list).getByRole('button', { name: 'Lazzat Oshxona sotuvi uchun qaytarish chekini chiqarish' }));
     const dialog = await screen.findByRole('dialog', { name: 'Qaytarish chekini chiqarish' });
-    expect(within(dialog).getByText(/provayder \(Click\/Payme\) kabinetida tekshiring/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/to'lov tizimi \(Click\/Payme\) kabinetida tekshiring/)).toBeInTheDocument();
     await reasonDialog(user, 'Qaytarish chekini chiqarish', 'Click kabinetida qaytarildi', 'Chekni chiqarish');
     await waitFor(() => expect(callsTo('POST', '/pos/ofd/sales/95/manual-refund').at(-1)?.body).toEqual({ reason: 'Click kabinetida qaytarildi' }));
     expect(await screen.findByText("Qaytarish cheki ro'yxatdan o'tdi.")).toBeInTheDocument();

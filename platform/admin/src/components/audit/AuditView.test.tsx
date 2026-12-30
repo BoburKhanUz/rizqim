@@ -57,7 +57,7 @@ describe('Harakatlar jurnali', () => {
     expect(callsTo('GET', '/audit-logs')).toHaveLength(1);
 
     await user.click(screen.getByRole('button', { name: "Qo'shimcha filtrlar" }));
-    await user.type(screen.getByLabelText('Ovqatxona (ID)'), '12');
+    await user.type(screen.getByLabelText('Restoran (ID)'), '12');
     await user.type(screen.getByLabelText('Obyekt turi'), 'order');
     await user.type(screen.getByLabelText('Obyekt ID'), 'ab12');
     await user.type(screen.getByLabelText('Xodim (ID)'), '5');
@@ -87,7 +87,7 @@ describe('Harakatlar jurnali', () => {
   it('shows the store of an entry by name', async () => {
     setup(() => page([entry(3, { action: 'admin.stores.suspended', store: { id: 12, name: 'Lazzat Oshxona' } })]));
     const row = await screen.findByRole('button', { name: 'admin.stores.suspended: batafsil' });
-    expect(row).toHaveTextContent('Ovqatxona: Lazzat Oshxona');
+    expect(row).toHaveTextContent('Restoran: Lazzat Oshxona');
   });
 
   it('opens an entry with what changed: before and after, and who, from where', async () => {

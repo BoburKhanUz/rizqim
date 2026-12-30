@@ -157,14 +157,14 @@ test('regions: add one, a region in use cannot be deleted, the order is saved as
 
 test('a feature flag is switched for one store', async ({ page, api, signIn }) => {
   await openSignedIn(page, signIn, '/system?tab=flags', undefined, { confirmed: true })
-  await expect(page.getByText("1 ta ovqatxonada yoqilgan, 2 tasida o'chiq (jami 3)")).toBeVisible()
+  await expect(page.getByText("1 ta restoranda yoqilgan, 2 tasida o'chiq (jami 3)")).toBeVisible()
   await page.getByRole('switch', { name: 'Yangi buyurtma matni: Shirin Qandolat' }).click()
   const dialog = page.getByRole('dialog', { name: 'Shirin Qandolat: «Yangi buyurtma matni» yoqilsinmi?' })
   await dialog.getByLabel('Sabab').fill('Pilot kengaydi')
   await dialog.getByRole('button', { name: 'Yoqish' }).click()
   await expect(page.getByText('Shirin Qandolat: «Yangi buyurtma matni» yoqildi.')).toBeVisible()
   expect(api.system.flagValues.get(14)).toBe(true)
-  await expect(page.getByText("2 ta ovqatxonada yoqilgan, 1 tasida o'chiq (jami 3)")).toBeVisible()
+  await expect(page.getByText("2 ta restoranda yoqilgan, 1 tasida o'chiq (jami 3)")).toBeVisible()
 })
 
 test('switching the courier app off says first what the couriers have in hand', async ({ page, api, signIn }) => {
@@ -201,7 +201,7 @@ test('a courier app with unsettled cash goes off by force only', async ({ page, 
   const dialog = page.getByRole('dialog', { name: "Lazzat Oshxona: «Kuryer ilovasi» o'chirilsinmi?" })
   await dialog.getByLabel('Sabab').fill('Ilovada xato')
   await dialog.getByRole('button', { name: "O'chirish" }).click()
-  await expect(dialog.getByRole('list', { name: 'Hisobi yopilmagan kuryerlar' })).toContainText("Karimov Sardor: do'konga 70\u00a0000\u00a0so'm qarz")
+  await expect(dialog.getByRole('list', { name: 'Hisobi yopilmagan kuryerlar' })).toContainText("Karimov Sardor: restoranga 70\u00a0000\u00a0so'm qarz")
   expect(api.system.courierApp.get(12)).toBe(true)
   const force = dialog.getByRole('button', { name: "Majburan o'chirish" })
   await expect(force).toBeDisabled()

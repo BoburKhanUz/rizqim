@@ -25,7 +25,7 @@ describe('DevicesTab: queue signatures', () => {
     const list = await screen.findByRole('list', { name: "Qurilmalar ro'yxati" });
     const first = within(list).getByRole('button', { name: 'Kassa 1 qurilmasini ochish' });
     expect(within(first).getByText("Imzo noto'g'ri: 2")).toBeInTheDocument();
-    expect(within(first).getByText("Navbatdan yo'qolgan: 1")).toBeInTheDocument();
+    expect(within(first).getByText("Yo'qolgan yozuv: 1")).toBeInTheDocument();
     const second = within(list).getByRole('button', { name: 'Kassa 2 qurilmasini ochish' });
     expect(within(second).queryByText(/Imzo noto'g'ri/)).not.toBeInTheDocument();
     expect(within(second).getByText('Imzosiz: 5')).toBeInTheDocument();
@@ -37,27 +37,27 @@ describe('DevicesTab: queue signatures', () => {
     mockFetch({ ...ME, [`GET /pos/devices/${DEVICE}`]: () => ok(deviceRow({ sync: { ...sync, signatures: { days: 7, ok: 40, missing: 3, bad: 2, chain_gap: 1, key_id: 2, enforce: true } } })) });
     renderPage(<DevicesTab selected={DEVICE} onSelect={() => {}} />);
 
-    const facts = await screen.findByRole('group', { name: 'Navbat imzosi (oxirgi 7 kun)' });
+    const facts = await screen.findByRole('group', { name: 'Yozuvlar imzosi (oxirgi 7 kun)' });
     const value = (name: string) => within(facts).getByText(name).nextElementSibling?.textContent;
     expect(value("To'g'ri imzolangan")).toBe('40');
     expect(value('Imzosiz')).toBe('3');
     expect(value("Imzosi noto'g'ri")).toBe('2');
-    expect(value("Navbatdan yo'qolgan (uzilish)")).toBe('1');
+    expect(value("Yo'qolgan yozuv")).toBe('1');
     expect(value('Kalit raqami')).toBe('2');
-    expect(value("Do'kon rejimi")).toBe("Qat'iy");
+    expect(value("Restoran rejimi")).toBe("Qat'iy");
   });
 
   it('says so when the till has no key, and shows no section for an older server', async () => {
     mockFetch({ ...ME, [`GET /pos/devices/${DEVICE}`]: () => ok(deviceRow({ sync: { ...sync, signatures: { days: 7, ok: 0, missing: 0, bad: 0, chain_gap: 0, key_id: null, enforce: false } } })) });
     const first = renderPage(<DevicesTab selected={DEVICE} onSelect={() => {}} />);
-    const facts = await screen.findByRole('group', { name: 'Navbat imzosi (oxirgi 7 kun)' });
+    const facts = await screen.findByRole('group', { name: 'Yozuvlar imzosi (oxirgi 7 kun)' });
     expect(within(facts).getByText('Kalit raqami').nextElementSibling?.textContent).toBe("kalit yo'q");
-    expect(within(facts).getByText("Do'kon rejimi").nextElementSibling?.textContent).toBe('Kuzatish');
+    expect(within(facts).getByText("Restoran rejimi").nextElementSibling?.textContent).toBe('Kuzatish');
     first.unmount();
 
     mockFetch({ ...ME, [`GET /pos/devices/${DEVICE}`]: () => ok(deviceRow()) });
     renderPage(<DevicesTab selected={DEVICE} onSelect={() => {}} />);
     await screen.findByRole('heading', { name: 'Kassa 1' });
-    expect(screen.queryByRole('group', { name: /Navbat imzosi/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Yozuvlar imzosi/ })).not.toBeInTheDocument();
   });
 });

@@ -115,13 +115,13 @@ describe('DevicesTab', () => {
 
     const list = await screen.findByRole('list', { name: "Qurilmalar ro'yxati" });
     const row = within(list).getByRole('button', { name: 'Kassa 1 qurilmasini ochish' });
-    expect(within(row).getByText('Oflayn')).toBeInTheDocument();
+    expect(within(row).getByText("Aloqa yo'q")).toBeInTheDocument();
     expect(within(row).getByText('Eski versiya')).toBeInTheDocument();
-    expect(within(row).getByText('Navbatda 3 ta amal')).toBeInTheDocument();
+    expect(within(row).getByText('Yuborilmagan: 3 ta yozuv')).toBeInTheDocument();
     expect(within(row).getByText('oxirgi aloqa 25 daqiqa oldin')).toBeInTheDocument();
     expect(screen.getByText('Eng yangi versiyalar: Kassa 1.6.2')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Oflayn (1)' }));
+    await user.click(screen.getByRole('button', { name: "Aloqa yo'q (1)" }));
     await waitFor(() => expect(callsTo('GET', '/pos/devices').at(-1)?.query.get('state')).toBe('offline'));
     await user.click(screen.getByRole('button', { name: 'Eski versiya (1)' }));
     await waitFor(() => expect(callsTo('GET', '/pos/devices').at(-1)?.query.get('outdated')).toBe('1'));
@@ -138,7 +138,7 @@ describe('DevicesTab', () => {
     expect(within(list).getByText('Mijoz ekrani')).toBeInTheDocument();
     expect(screen.getByText('Eng yangi versiyalar: Mijoz ekrani 0.1.0')).toBeInTheDocument();
     const type = screen.getByLabelText('Turi');
-    expect(within(type).getAllByRole('option').map((option) => option.textContent)).toEqual(['Hammasi', 'Mijoz ekrani', 'Oshxona ekrani (KDS)', 'Kassa']);
+    expect(within(type).getAllByRole('option').map((option) => option.textContent)).toEqual(['Hammasi', 'Mijoz ekrani', 'Oshxona ekrani', 'Kassa']);
     await user.selectOptions(type, 'Mijoz ekrani');
     await waitFor(() => expect(callsTo('GET', '/pos/devices').at(-1)?.query.get('type')).toBe('display'));
   });
@@ -157,7 +157,7 @@ describe('DevicesTab', () => {
     await user.click(await screen.findByRole('button', { name: "Qurilmani o'chirish" }));
     await reasonDialog(user, "Qurilmani o'chirish", "Kassa o'g'irlangan", "Ha, o'chirish");
     await waitFor(() => expect(callsTo('POST', `/pos/devices/${DEVICE}/revoke`)[0]?.body).toEqual({ reason: "Kassa o'g'irlangan" }));
-    expect(await screen.findByText("Qurilma o'chirildi. Undagi barcha sessiyalar yopildi.")).toBeInTheDocument();
+    expect(await screen.findByText("Qurilma o'chirildi. Undagi hamma xodim hisobidan chiqarildi.")).toBeInTheDocument();
   });
 
   it('asks a second time before revoking a till with unsent operations, then resends with confirm_pending', async () => {
@@ -168,7 +168,7 @@ describe('DevicesTab', () => {
         const body = (await request.clone().json()) as { confirm_pending?: boolean };
         return body.confirm_pending
           ? ok(deviceRow({ state: 'revoked', revoked_at: '2026-11-10T14:00:00+05:00' }))
-          : refusal(409, "Kassada 4 ta yuborilmagan amal bor.", { reason: 'pending_ops', pending_ops: 4, oldest_op_at: '2026-11-10T09:00:00+05:00' }, { code: 'pending_ops' });
+          : refusal(409, "Kassada 4 ta yuborilmagan yozuv bor.", { reason: 'pending_ops', pending_ops: 4, oldest_op_at: '2026-11-10T09:00:00+05:00' }, { code: 'pending_ops' });
       },
     });
     const user = userEvent.setup();
@@ -176,13 +176,13 @@ describe('DevicesTab', () => {
 
     await user.click(await screen.findByRole('button', { name: "Qurilmani o'chirish" }));
     const dialog = await reasonDialog(user, "Qurilmani o'chirish", "Kassa almashtirildi", "Ha, o'chirish");
-    expect(await within(dialog).findByText(/Qurilmada yuborilmagan amallar bor: 4 ta/)).toBeInTheDocument();
-    expect(within(dialog).getByText('Kassada 4 ta yuborilmagan amal bor.')).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Qurilmada yuborilmagan yozuvlar bor: 4 ta/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Kassada 4 ta yuborilmagan yozuv bor.')).toBeInTheDocument();
     expect(callsTo('POST', `/pos/devices/${DEVICE}/revoke`)[0]?.body).toEqual({ reason: 'Kassa almashtirildi' });
 
     await user.click(within(dialog).getByRole('button', { name: 'Baribir uzish' }));
     await waitFor(() => expect(callsTo('POST', `/pos/devices/${DEVICE}/revoke`)[1]?.body).toEqual({ reason: 'Kassa almashtirildi', confirm_pending: true }));
-    expect(await screen.findByText("Qurilma o'chirildi. Undagi barcha sessiyalar yopildi.")).toBeInTheDocument();
+    expect(await screen.findByText("Qurilma o'chirildi. Undagi hamma xodim hisobidan chiqarildi.")).toBeInTheDocument();
   });
 
   it('does not offer to revoke to a member who only reads', async () => {
@@ -204,7 +204,7 @@ describe('FiscalTab', () => {
     const user = userEvent.setup();
     renderPage(<FiscalTab selected={null} onSelect={() => {}} />);
 
-    const providers = await screen.findByRole('list', { name: "Provayder bo'yicha xatolar" });
+    const providers = await screen.findByRole('list', { name: "Xizmatlar bo'yicha xatolar" });
     expect(providers).toHaveTextContent('sandbox');
     expect(providers).toHaveTextContent('Yiqilgan: 2, kutilayotgan: 1');
     const list = screen.getByRole('list', { name: "Fiskal cheklar ro'yxati" });
@@ -266,7 +266,7 @@ describe('SyncTab', () => {
     const user = userEvent.setup();
     renderPage(<SyncTab selected={null} onSelect={() => {}} />);
 
-    const list = await screen.findByRole('list', { name: "Sinxron xatolari ro'yxati" });
+    const list = await screen.findByRole('list', { name: "Tekshiriladigan yozuvlar ro'yxati" });
     expect(within(list).getByText('Buyurtma bekor qilingan')).toBeInTheDocument();
     expect(within(list).getByText('Qabul qilinmadi')).toBeInTheDocument();
     expect(within(list).getByText('Farq bilan qabul qilindi')).toBeInTheDocument();
@@ -282,7 +282,7 @@ describe('SyncTab', () => {
     });
     renderPage(<SyncTab selected={null} onSelect={() => {}} />);
 
-    const list = await screen.findByRole('list', { name: "Sinxron xatolari ro'yxati" });
+    const list = await screen.findByRole('list', { name: "Tekshiriladigan yozuvlar ro'yxati" });
     expect(within(list).getAllByText("PIN'siz")).toHaveLength(1);
   });
 

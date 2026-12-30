@@ -10,7 +10,7 @@ const iso = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).t
 const mask = (phone: string) => `${phone.slice(0, 4)} ${phone.slice(4, 6)} *** ** ${phone.slice(-2)}`
 const SUPPORT_LABEL: Record<string, string> = { new: 'Yangi', in_progress: "Ko'rib chiqilmoqda", answered: 'Javob berildi', resolved: 'Hal qilindi' }
 const TYPE_LABEL: Record<string, string> = { QUALITY_ISSUE: 'Sifat muammosi', ORDER_NOT_RECEIVED: 'Buyurtma kelmadi', COURIER_ISSUE: 'Kuryer muammosi' }
-const FLOW_LABEL: Record<string, string> = { pending: 'Ovqatxona javobini kutmoqda', owner_replied: 'Ovqatxona javob berdi', in_review: 'Mijoz RIZQIMga yubordi', closed: 'Yopilgan' }
+const FLOW_LABEL: Record<string, string> = { pending: 'Restoran javobini kutmoqda', owner_replied: 'Restoran javob berdi', in_review: 'Mijoz RIZQIMga yubordi', closed: 'Yopilgan' }
 
 export interface FakeUser {
   id: number
@@ -88,7 +88,7 @@ export class FakeCustomers {
         // Without pii.view only the whole number finds anybody
         rows = rows.filter((user) => user.name.toLowerCase().includes(q) || (digits.length >= 9 && user.phone.endsWith(digits.slice(-9))))
       }
-      return ok({ data: rows.map((user) => this.row(user)), next_cursor: null, per_page: 30, roles: { customer: 'Mijoz', courier: 'Kuryer', staff: 'Ovqatxona xodimlari (barchasi)' } })
+      return ok({ data: rows.map((user) => this.row(user)), next_cursor: null, per_page: 30, roles: { customer: 'Mijoz', courier: 'Kuryer', staff: 'Restoran xodimlari (barchasi)' } })
     }
     const user = /^\/users\/(\d+)(?:\/(block|unblock|close-sessions|forget-analytics))?$/.exec(path)
     if (user) {

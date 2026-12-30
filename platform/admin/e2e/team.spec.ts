@@ -89,7 +89,7 @@ test('invite: the link is shown once, a new browser accepts it, sets a password 
   await fresh.getByRole('button', { name: "Boshqaruv markaziga o'tish" }).click()
 
   // A sales member: the stores and nothing of the team's pages (Sessiyalarim is for everyone)
-  await expect(fresh.getByRole('navigation', { name: 'Asosiy menyu' }).getByRole('link', { name: 'Ovqatxonalar' })).toBeVisible()
+  await expect(fresh.getByRole('navigation', { name: 'Asosiy menyu' }).getByRole('link', { name: 'Restoranlar' })).toBeVisible()
   await expect(fresh.getByRole('link', { name: 'Jamoa' })).toHaveCount(0)
   await expect(fresh.getByRole('link', { name: 'Sessiyalarim' })).toBeVisible()
   expect(api.member('nodira@rizqim.uz').disabled).toBe(true)
