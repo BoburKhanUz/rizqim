@@ -1,4 +1,4 @@
-/* rizqim.uz: til (uz/ru), menyu, sozlama (site.config.js) va FAQ javoblari. Kutubxonasiz, build qadamisiz. */
+/* rizqim.uz: til (uz/ru), menyu, sozlama (site.config.js), ekranlar qatori va FAQ javoblari. Kutubxonasiz, build qadamisiz. */
 (function () {
   'use strict';
   var DEFAULT = 'uz';
@@ -16,11 +16,13 @@
     return LANGS.indexOf(s) >= 0 ? s : DEFAULT;
   }
   function dict(l) { return (window.RZ_I18N && window.RZ_I18N[l]) || {}; }
+  // {plans.start.month} in a text: the value from prices of site.config.js, thousands apart ("149 000")
+  function money(v) { return String(v).replace(/\B(?=(\d{3})+$)/g, '\u00a0'); }
+  function price(path) { var v = get('prices.' + path); return v == null ? '' : money(v); }
   function t(key) {
-    var d = dict(lang);
-    if (d[key] != null) return d[key];
-    var u = dict(DEFAULT);
-    return u[key] != null ? u[key] : key;
+    var d = dict(lang), u = dict(DEFAULT);
+    var s = d[key] != null ? d[key] : (u[key] != null ? u[key] : key);
+    return s.indexOf('{') < 0 ? s : s.replace(/\{([\w.]+)\}/g, function (m, path) { return price(path); });
   }
   function get(path) { return path.split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, CFG); }
   function localised(v) { return v && typeof v === 'object' ? (v[lang] || v[DEFAULT] || '') : (v || ''); }
@@ -117,21 +119,14 @@
       var foot = ul.closest('.site-footer');
       if (foot) foot.classList.toggle('no-contacts', !has);
     });
-    // FAQ: the owner's answer, or a neutral "Tez orada"
+    // Prices: every number of the table; without prices in the config the block, the questions and the tags about them are hidden
+    document.querySelectorAll('[data-price]').forEach(function (el) { el.textContent = price(el.getAttribute('data-price')).replace(/^0$/, '—'); });
+    document.querySelectorAll('[data-needs-prices]').forEach(function (el) { el.hidden = !CFG.prices; });
+    // FAQ: an answer in the config wins over the text of the dictionary (data-i18n-html, already applied)
     document.querySelectorAll('[data-faq-ans]').forEach(function (el) {
       var a = localised(get('faq.' + el.getAttribute('data-faq-ans')));
-      el.textContent = a || t('faq.soon');
-      el.classList.toggle('soon', !a);
+      if (a) { el.textContent = a; el.parentNode.hidden = false; }
     });
-    // Tariffs: shown only when the owner gave at least one real value
-    var shown = 0;
-    document.querySelectorAll('[data-tariff]').forEach(function (el) {
-      var v = localised(get('tariffs.' + el.getAttribute('data-tariff')));
-      el.hidden = !v;
-      if (v) { el.querySelector('dd').textContent = v; shown++; }
-    });
-    var sec = document.getElementById('tariffs');
-    if (sec) sec.hidden = shown === 0;
   }
 
   function setLang(l) {
@@ -150,6 +145,44 @@
     btn.addEventListener('click', function () { set(!nav.classList.contains('open')); });
     nav.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) set(false); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && nav.classList.contains('open')) { set(false); btn.focus(); } });
+  }
+
+  // The row of POS screens: a plain scroll row with anchor links, so it works without this script. Here a link moves only the
+  // row (the page keeps its place), and the link of the screen in view is marked while the row is scrolled by hand.
+  function initSlides() {
+    var shows = document.querySelector('.shows');
+    if (shows && shows.scrollWidth > shows.clientWidth) shows.tabIndex = 0; // keyboard scrolling on a narrow screen
+    var row = document.getElementById('slides');
+    if (!row) return;
+    var slides = [].slice.call(row.querySelectorAll('.slide'));
+    var tabs = [].slice.call(document.querySelectorAll('.tabs a'));
+    var bar = tabs[0] && tabs[0].parentNode;
+    var current = 0, waiting = false;
+    function left(s) { return s.offsetLeft - slides[0].offsetLeft; }
+    function mark(i) {
+      if (i === current) return;
+      current = i;
+      tabs.forEach(function (a, n) { if (n === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+      bar.scrollLeft = tabs[i].offsetLeft - bar.offsetLeft - (bar.clientWidth - tabs[i].offsetWidth) / 2;
+    }
+    tabs.forEach(function (a, i) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        row.scrollLeft = left(slides[i]);
+        slides[i].focus({ preventScroll: true });
+      });
+    });
+    row.addEventListener('scroll', function () {
+      if (waiting) return;
+      waiting = true;
+      requestAnimationFrame(function () {
+        waiting = false;
+        var x = row.scrollLeft, best = 0;
+        slides.forEach(function (s, i) { if (Math.abs(left(s) - x) < Math.abs(left(slides[best]) - x)) best = i; });
+        if (x + row.clientWidth >= row.scrollWidth - 2) best = slides.length - 1;
+        mark(best);
+      });
+    }, { passive: true });
   }
 
   // Photo slots: <img src="/img/x.svg" data-photo="name">. When photos.name is true in site.config.js, the owner's files
@@ -183,6 +216,7 @@
     document.querySelectorAll('[data-lang]').forEach(function (b) { b.addEventListener('click', function () { setLang(b.getAttribute('data-lang')); }); });
     initMenu();
     initPhotos();
+    initSlides();
     applyI18n();
     document.documentElement.setAttribute('data-ready', '1');
     sendVisit();

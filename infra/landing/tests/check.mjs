@@ -4,7 +4,7 @@
 //   node tests/check.mjs --sync   first rewrite the default Uzbek text in the HTML from site/i18n/uz.js (the single source), then validate
 // Checks: uz/ru dictionaries have the same keys, every data-i18n key exists, the HTML's Uzbek text equals uz.js, internal links,
 // #anchors, ids, asset paths, sitemap, config keys used by data-cfg*, FAQ ids, no inline style/script (CSP), photo slots, fonts.
-import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -38,6 +38,34 @@ for (const [k, v] of Object.entries(uz)) {
   if (tags(v) !== tags(ru[k])) err(`key ${k}: html tags differ between uz and ru`);
 }
 
+// prices of site.config.js inside the texts ({plans.start.month}) and the table cells (data-price), as js/app.js fills them
+const priceOf = (path) => {
+  const v = path.split('.').reduce((o, k) => (o == null ? o : o[k]), cfg.prices);
+  if (typeof v !== 'number') { err(`site.config.js: prices.${path} is not a number`); return ''; }
+  return String(v).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
+};
+const fill = (s) => s.replace(/\{([\w.]+)\}/g, (m, path) => priceOf(path));
+for (const k of Object.keys(uz)) {
+  const holes = (s) => (String(s).match(/\{[\w.]+\}/g) || []).sort().join('');
+  if (holes(uz[k]) !== holes(ru[k])) err(`key ${k}: {prices} differ between uz and ru`);
+}
+// the same numbers as the backend's catalog (inside the repository; the Docker image has no backend)
+const billing = join(SITE, '../../../backend/config/billing.php');
+if (existsSync(billing)) {
+  const php = readFileSync(billing, 'utf8');
+  const num = (src, key) => { const m = src.match(new RegExp(`'${key}' => '?(\\d+)`)); if (!m) err(`billing.php: ${key} not found`); return m ? Number(m[1]) : null; };
+  const same = (path, want) => { if (Number(priceOf(path).replace(/\u00a0/g, '')) !== want) err(`site.config.js: prices.${path} is not ${want} as in backend/config/billing.php`); };
+  for (const plan of ['start', 'asosiy', 'pro']) {
+    const part = php.slice(php.indexOf(`'${plan}' => [`), php.indexOf("'description'", php.indexOf(`'${plan}' => [`)));
+    for (const [key, name] of [['month', 'monthly_fee'], ['year', 'yearly_fee'], ['pos', 'included_pos'], ['kds', 'included_kds']]) same(`plans.${plan}.${key}`, num(part, name));
+    same('extraPos', num(part, 'extra_pos_fee')); same('extraKds', num(part, 'extra_kds_fee')); same('trialDays', num(part, 'trial_days'));
+  }
+  for (const ch of ['rizqim_courier', 'own_delivery', 'pickup']) same('commission', num(php, ch));
+  same('yearlyMonths', num(php, 'yearly_months_charged'));
+  const bonus = php.slice(php.indexOf("'commission_discount' => ["));
+  same('bonusOver', num(bonus, 'threshold')); same('bonusPercent', num(bonus, 'percent'));
+}
+
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const escAttr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const pages = readdirSync(SITE).filter((f) => f.endsWith('.html'));
@@ -47,7 +75,7 @@ const html = {};
 
 for (const p of pages) {
   let src = readFileSync(join(SITE, p), 'utf8');
-  const need = (k) => { used.add(k); if (!(k in uz)) { err(`${p}: unknown i18n key ${k}`); return null; } return uz[k]; };
+  const need = (k) => { used.add(k); if (!(k in uz)) { err(`${p}: unknown i18n key ${k}`); return null; } return fill(uz[k]); };
   src = src.replace(/(<(\w+)\b[^>]*\bdata-i18n(-html)?="([^"]+)"[^>]*>)([\s\S]*?)(<\/\2>)/g, (m, open, tag, isHtml, key, inner, close) => {
     const v = need(key);
     if (v === null) return m;
@@ -71,6 +99,11 @@ for (const p of pages) {
       } else out = out.replace(/\s*\/?>$/, ` ${name}="${escAttr(v)}">`);
     }
     return out;
+  });
+  src = src.replace(/(<(\w+)\b[^>]*\bdata-price="([^"]+)"[^>]*>)([^<]*)(<\/\2>)/g, (m, open, tag, path, inner, close) => {
+    const next = priceOf(path).replace(/^0$/, '—');
+    if (!sync && inner !== next) err(`${p}: price ${path} differs from site.config.js (run --sync)`);
+    return open + next + close;
   });
   if (sync) writeFileSync(join(SITE, p), src);
   html[p] = src;
@@ -110,7 +143,6 @@ for (const [p, src] of Object.entries(html)) {
   const get = (path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), cfg);
   for (const m of src.matchAll(/data-cfg(?:-href|-show|-host|-i18n|-mailto)?="([^"]+)"/g)) if (get(m[1]) === undefined) err(`${p}: config key ${m[1]} missing in site.config.js`);
   for (const m of src.matchAll(/data-faq-ans="([^"]+)"/g)) if (!cfg.faq || !(m[1] in cfg.faq)) err(`${p}: faq answer key ${m[1]} not in config faq`);
-  for (const m of src.matchAll(/data-tariff="([^"]+)"/g)) if (!(m[1] in (cfg.tariffs || {}))) err(`${p}: tariff key ${m[1]} not in config`);
   if (!/<img\b[^>]*\balt=/.test(src) && /<img\b/.test(src)) err(`${p}: img without alt`);
 }
 // nginx.conf knows every page: /page.html and /page/ both lead to the clean address /page (a new page with a dash or
@@ -132,7 +164,7 @@ for (const f of ['js/form.js', 'js/app.js']) for (const m of readFileSync(join(S
 const js = readFileSync(join(SITE, 'js/form.js'), 'utf8') + readFileSync(join(SITE, 'js/app.js'), 'utf8');
 for (const m of js.matchAll(/RZ\.t\('([^']+)'\)/g)) { used.add(m[1]); if (!(m[1] in uz)) err(`form.js: unknown key ${m[1]}`); }
 for (const k of Object.keys(uz)) if (/^(err|fmt)\./.test(k)) used.add(k);
-['faq.soon', 'nav.close', 'nav.menu'].forEach((k) => used.add(k));
+['nav.close', 'nav.menu'].forEach((k) => used.add(k));
 for (const k of Object.keys(uz)) if (!used.has(k)) warn.push(`unused dictionary key ${k}`);
 
 // sitemap
@@ -140,6 +172,27 @@ const sm = readFileSync(join(SITE, 'sitemap.xml'), 'utf8');
 for (const m of sm.matchAll(/<loc>([^<]+)<\/loc>/g)) { const path = m[1].replace(cfg.siteUrl, ''); if (!pageOf[path]) err(`sitemap: ${m[1]} is not a page`); }
 if (!/Sitemap:/.test(readFileSync(join(SITE, 'robots.txt'), 'utf8'))) err('robots.txt: no Sitemap line');
 for (const f of ['img/favicon.svg', 'img/logo.svg', 'img/logo-light.svg', 'img/logo-mark.svg']) if (!existsSync(join(SITE, f))) err(`missing ${f}`);
+
+// every picture has alt and a fixed size (no layout shift); screens of the apps (img/screens) exist in 1x and 2x, are lazy
+// except the one of the hero, and stay small
+for (const [p, src] of Object.entries(html)) for (const [tag] of src.matchAll(/<img\b[^>]*>/g)) {
+  if (!/\balt="/.test(tag)) err(`${p}: img without alt: ${tag.slice(0, 90)}`);
+  if (!/\bwidth="\d+"/.test(tag) || !/\bheight="\d+"/.test(tag)) err(`${p}: img without width/height: ${tag.slice(0, 90)}`);
+  if (tag.includes('/img/screens/') && !tag.includes('loading="lazy"') && !tag.includes('fetchpriority="high"')) err(`${p}: screen should be lazy: ${tag.slice(0, 90)}`);
+}
+const usedScreens = new Set(Object.values(html).flatMap((src) => [...src.matchAll(/\/img\/screens\/([\w-]+\.webp)/g)].map((m) => m[1])));
+const SCREENS = join(SITE, 'img/screens');
+for (const f of usedScreens) {
+  if (!existsSync(join(SCREENS, f))) err(`img/screens/${f} is missing`);
+  else if (statSync(join(SCREENS, f)).size > 120 * 1024) err(`img/screens/${f} is over 120 KB`);
+}
+for (const f of readdirSync(SCREENS)) if (!usedScreens.has(f)) err(`img/screens/${f} is not used`);
+
+// FAQ: every question has an answer in the dictionary; the ones with prices in it are marked data-needs-prices
+for (const [p, src] of Object.entries(html)) for (const m of src.matchAll(/<details class="faq-item" data-faq="([^"]+)"([^>]*)>[\s\S]*?<div class="ans"[^>]*?(?:data-i18n-html="([^"]+)")?>/g)) {
+  if (!m[3]) err(`${p}: faq ${m[1]} has no answer`);
+  else if (/\{/.test(uz[m[3]] || '') !== m[2].includes('data-needs-prices')) err(`${p}: faq ${m[1]}: data-needs-prices goes with prices in the answer`);
+}
 
 // photo slots: data-photo names exist in config photos and in img/photos/README.md; enabled ones need the file
 const photoReadme = existsSync(join(SITE, 'img/photos/README.md')) ? readFileSync(join(SITE, 'img/photos/README.md'), 'utf8') : '';

@@ -33,7 +33,7 @@ async function newPage(width, mock = {}) {
 }
 
 // 1. both pages, both widths
-for (const width of [375, 1440]) {
+for (const width of [360, 768, 1440]) {
   for (const path of ['/', '/hamkor', '/maxfiylik', '/shartlar', '/hisobni-ochirish', '/no-such-page']) {
     const { ctx, page, problems } = await newPage(width);
     const resp = await page.goto(base + path);
@@ -62,15 +62,20 @@ for (const width of [375, 1440]) {
   await page.goto(base + '/hamkor');
   await page.waitForSelector('html[data-ready]');
   assert.match(await page.locator('h1').innerText(), /Станьте партнёром/);
-  // FAQ shows the neutral "soon" text while the owner has not given answers
-  await page.locator('#faq summary').first().click();
-  assert.match(await page.locator('#faq .ans').first().innerText(), /Скоро/);
-  // tariffs block hidden without owner values
-  assert.equal(await page.locator('#tariffs').isHidden(), true);
+  // FAQ: answers come from the dictionary, prices in them from site.config.js
+  await page.locator('[data-faq="commission"] summary').click();
+  assert.match(await page.locator('[data-faq-ans="commission"]').innerText(), /^10% от полной суммы/);
+  await page.locator('[data-faq="fiscal"] summary').click();
+  assert.match(await page.locator('[data-faq-ans="fiscal"]').innerText(), /^Скоро/);
+  // prices: a real table, the same numbers in both languages
+  const cells = (row) => page.locator('.plans tbody tr').nth(row).locator('td').allInnerTexts();
+  assert.deepEqual((await cells(0)).map((x) => x.replace(/\s/g, ' ')), ['149 000', '249 000', '449 000']);
+  assert.deepEqual(await cells(3), ['—', '1', '1']);
+  assert.equal(await page.locator('.plans thead th').count(), 3);
   await page.locator('.hdr-actions [data-lang="uz"]').click();
   assert.match(await page.locator('h1').innerText(), /hamkor bo'ling/);
   await ctx.close();
-  ok('language switch uz/ru, persistence, FAQ "Tez orada", hidden tariffs');
+  ok('language switch uz/ru, persistence, FAQ answers, price table');
 }
 
 // 3. mobile menu
@@ -235,7 +240,7 @@ async function step2(page) {
 //    a disabled slot keeps the drawing; a missing file falls back to the drawing
 {
   const { ctx, page } = await newPage(1440);
-  await page.route('**/site.config.js', async (r) => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()) + "\nwindow.RZ_SITE.photos['hero-phone'] = false; window.RZ_SITE.photos['pos-devices'] = true;\n" }); });
+  await page.route('**/site.config.js', async (r) => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()) + "\nwindow.RZ_SITE.photos['scooter'] = false; window.RZ_SITE.photos['pos-devices'] = true;\n" }); });
   await page.route('**/img/photos/pos-devices*', (r) => r.fulfill({ status: 404, body: '' }));
   await page.goto(base + '/');
   await page.waitForSelector('html[data-ready]');
@@ -246,8 +251,8 @@ async function step2(page) {
   assert.match(await sf.getAttribute('srcset'), /storefront-1x\.webp 1x, \/img\/photos\/storefront\.webp 2x/);
   const box = await sf.boundingBox();
   assert.ok(Math.abs(box.width / box.height - 300 / 230) < 0.02, 'photo keeps the slot aspect ratio');
-  assert.match(await page.locator('img[data-photo="hero-phone"]').getAttribute('src'), /\/img\/phone\.svg$/);
-  await page.locator('#pos').scrollIntoViewIfNeeded();
+  assert.match(await page.locator('img[data-photo="scooter"]').getAttribute('src'), /\/img\/scooter\.svg$/);
+  await page.locator('#restaurants').scrollIntoViewIfNeeded();
   await page.waitForFunction(() => [...document.querySelectorAll('img[data-photo="pos-devices"]')].every((i) => /pos\.svg$/.test(i.getAttribute('src')) && !i.hasAttribute('srcset')));
   await ctx.close();
   ok('photo slots: owner files replace drawings, disabled slot keeps the SVG, missing file falls back');
@@ -329,6 +334,69 @@ async function withVisits(page, on) {
   assert.equal(posts[0].utm_campaign, 'ab');
   await ctx.close();
   ok('visits: a failing beacon is harmless; a short code does not rewrite the bot links');
+}
+
+// 7. the row of POS screens: tabs move only the row, the current tab follows the scroll; without JS the same links work
+for (const width of [390, 1440]) {
+  const { ctx, page } = await newPage(width);
+  await page.goto(base + '/');
+  await page.waitForSelector('html[data-ready]');
+  await page.locator('.tabs').scrollIntoViewIfNeeded();
+  const y = await page.evaluate(() => scrollY);
+  const names = ['till', 'waiter', 'kitchen', 'board', 'panel'];
+  for (const n of ['kitchen', 'panel', 'till']) {
+    await page.evaluate((h) => document.querySelector(`.tabs a[href="${h}"]`).click(), '#s-' + n);
+    await page.waitForFunction((h) => document.querySelector('.tabs [aria-current]').getAttribute('href') === h, '#s-' + n);
+    assert.equal(await page.locator('.tabs [aria-current]').count(), 1);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 's-' + n);
+  }
+  assert.equal(await page.evaluate(() => scrollY), y, 'the page keeps its place');
+  assert.deepEqual(await page.locator('.slide').evaluateAll((l) => l.map((s) => s.id)), names.map((n) => 's-' + n));
+  await page.waitForFunction(() => { const i = document.querySelector('#s-till img'); return i.complete && i.naturalWidth > 0; });
+  assert.match(await page.locator('#s-till img').evaluate((i) => i.currentSrc), width < 900 ? /till-m/ : /till(-1x)?\.webp$/);
+  await ctx.close();
+}
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false });
+  const page = await ctx.newPage();
+  await page.goto(base + '/#s-board');
+  assert.match(await page.locator('.plans').innerText(), /149\s000/, 'prices are in the HTML itself');
+  assert.match(await page.locator('#t-board').textContent(), /Mijoz raqamini/);
+  await page.locator('#t-board').waitFor({ state: 'visible' });
+  let box; // the row scrolls smoothly: give it a moment
+  for (let i = 0; i < 30 && !(box && box.x > 0 && box.x < 1440); i++) { await page.waitForTimeout(100); box = await page.locator('#t-board').boundingBox(); }
+  assert.ok(box.x > 0 && box.x < 1440, 'the anchor scrolls the row without JS: x=' + box.x);
+  await ctx.close();
+  ok('POS screens: tabs, current mark, focus, mobile crops; anchors work without JS');
+}
+
+// 8. values of site.config.js: a changed price, an answer and the phone appear by themselves; prices: null hides all of them
+{
+  const { ctx, page } = await newPage(360);
+  let extra = "S.phone = '+998 00 000 00 00'; S.phoneHref = 'tel:+998000000000'; S.prices.plans.start.month = 987654; S.prices.commission = 7; S.faq.time = { uz: 'SINOV-5', ru: 'ТЕСТ-5' };";
+  await page.route('**/site.config.js', async (r) => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()) + '\nvar S = window.RZ_SITE; ' + extra }); });
+  for (const path of ['/', '/hamkor']) {
+    await page.goto(base + path + '?lang=uz');
+    await page.waitForSelector('html[data-ready]');
+    assert.equal(await page.locator('.plans [data-price="plans.start.month"]').innerText(), '987\u00a0654');
+    assert.match(await page.locator('.price-big').innerText(), /^7%/);
+    assert.match(await page.locator('[data-faq-ans="commission"]').textContent(), /7%/);
+    assert.equal(await page.locator('[data-faq-ans="time"]').textContent(), 'SINOV-5');
+    assert.ok(await page.locator('a[href="tel:+998000000000"]').count() > 0);
+    const over = await page.evaluate(() => { const t = document.querySelector('.plans'); return [t.getBoundingClientRect().right - innerWidth, ...[...t.querySelectorAll('td,th')].map((c) => c.scrollWidth - c.clientWidth)]; });
+    assert.ok(over.every((x) => x <= 1), 'the table fits 360px: ' + over);
+    await page.evaluate(() => window.RZ.setLang('ru'));
+    assert.equal(await page.locator('[data-faq-ans="time"]').textContent(), 'ТЕСТ-5');
+  }
+  extra = 'S.prices = null;';
+  for (const path of ['/', '/hamkor']) {
+    await page.goto(base + path);
+    await page.waitForSelector('html[data-ready]');
+    assert.equal(await page.locator('[data-needs-prices]:visible').count(), 0);
+    assert.ok(await page.locator('#faq details:visible').count() > 4);
+  }
+  await ctx.close();
+  ok('site.config.js: prices, answers and phone fill the pages in both languages; prices: null hides everything about them');
 }
 
 await browser.close();
