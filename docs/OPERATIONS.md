@@ -1811,7 +1811,7 @@ GROUP BY store_id ORDER BY charged DESC;
 
 Ularni ovqatxonaga qaytarish (masalan Moliya → tuzatish, ikki kishilik) — egasining qarori; kod buni o'zi qilmaydi.
 
-**Platforma buyurtmada zarar ko'rmaydi (A qoidasi).** Komissiya = buyurtma summasi × stavka (`orders.commission_amount`, buyurtma paytida `CommissionPolicy::rateFor` bilan olingan: tarif rejasidagi kanal stavkasi — kuryer, o'z yetkazishi, olib ketish — yoki ovqatxonaning o'z `commission_rate` i; docs/BILLING.md «Komissiya»). Bonus faqat komissiya ≥ 5 000 bo'lsa beriladi: S summali buyurtmada stavka ≥ 5 000 / S (50 000 da ≥ 10%, 100 000 da ≥ 5%, 200 000 da ≥ 2,5%); 0% kanal hech qachon bermaydi. Bunday buyurtma taklifni ishlatmaydi.
+**Platforma buyurtmada zarar ko'rmaydi (A qoidasi).** Komissiya = (buyurtma summasi − yetkazish haqi) × stavka (egasi qarori, 30.12.2026; undan oldingi buyurtmalarda haq ham ichida; `orders.commission_amount`, buyurtma paytida `CommissionPolicy::rateFor` bilan olingan: tarif rejasidagi kanal stavkasi — kuryer, o'z yetkazishi, olib ketish — yoki ovqatxonaning o'z `commission_rate` i; docs/BILLING.md «Komissiya»). Bonus faqat komissiya ≥ 5 000 bo'lsa beriladi: yetkazish haqisiz S summali buyurtmada stavka ≥ 5 000 / S (50 000 da ≥ 10%, 100 000 da ≥ 5%, 200 000 da ≥ 2,5%). Ya'ni 10% da taomning o'zi kamida 50 000 bo'lishi kerak: taom 45 000 + yetkazish 12 000 = 57 000 bonus bermaydi (Mini App'dagi taklif matni ham shunday: «yetkazish haqisiz kamida 50 000»); 0% kanal hech qachon bermaydi. Bunday buyurtma taklifni ishlatmaydi.
 
 ### 4-qaror: ovqatxona o'z hisobidan qaytaradigan pul
 

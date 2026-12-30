@@ -153,6 +153,7 @@ yangilash. Hamma vaqtlar **Toshkent vaqti** bo'yicha, kun 00:00 da boshlanadi.
   kirmaydi. Kassada (zalda, olib ketishda) sotilgani GMV ga kirmaydi — u "Kanallar bo'yicha"da alohida ko'rinadi.
 - **Buyurtmalar** — shu buyurtmalar soni; ostida bugun nechtasi bekor qilingani.
 - **Komissiya** — shu buyurtmalardan RIZQIM oladigan komissiya (buyurtma yetkazilganda ovqatxona hisobidan yechiladi).
+  Faqat taomdan olinadi, yetkazish haqidan emas: shuning uchun GMV ning 10% idan kamroq chiqishi mumkin.
 - **Obuna daromadi** — bugun to'langan POS obuna hisob-fakturalari.
 
 Har bir raqam ostida ikki solishtirma bor: **kechagi shu vaqtga** va **o'tgan haftaning shu kuniga** (xuddi shu soat va
@@ -472,6 +473,7 @@ Amallar ("Obunalar, tariflar va hisob-fakturalar" ruxsati — Savdo, Moliya, Sup
   chek chiqarishda davom etadi.**
 - **Komissiyani o'zgartirish** — kanal bo'yicha ovqatxonaning o'z stavkasi (RIZQIM kuryeri, o'z yetkazishi, olib ketish, zal, agregator).
   Bo'sh qoldirsangiz, kanal odatdagi stavkasini oladi. **Faqat yangi buyurtmalarga ta'sir qiladi**: buyurtma yaratilgandagi stavkani saqlaydi.
+  Foiz taom summasidan (chegirmadan keyin) olinadi, yetkazish haqidan olinmaydi.
 
 **Tariflar** yorlig'i — tariflar katalogi: oylik va yillik narx, tarifga kiritilgan kassa va oshxona ekrani soni, ortiqcha qurilma narxi,
 sinov kunlari, imkoniyatlar. Tarifni tahrirlash faqat "Tizim sozlamalari" ruxsati bilan (Superadmin): yangi narx shu o'zgarishdan keyin

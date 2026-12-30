@@ -102,7 +102,7 @@ class DeliveryZoneCheckoutTest extends TestCase
         $this->assertSame('50000.00', $order->subtotal);
         $this->assertSame('12000.00', $order->delivery_price);
         $this->assertSame('62000.00', $order->total_price);
-        $this->assertSame('6200.00', $order->commission_amount);
+        $this->assertSame('5000.00', $order->commission_amount); // 10% of the food, not of the fee
         $this->assertSame($zone->id, $order->delivery_zone_id);
         $this->assertSame('Markaz', $order->delivery_zone_name);
         $this->assertSame('12000.00', $order->delivery_zone_price);
@@ -398,8 +398,8 @@ class DeliveryZoneCheckoutTest extends TestCase
         $this->assertSame('99999.00', $order->subtotal);
         $this->assertSame('12345.67', $order->delivery_price);
         $this->assertSame('112344.67', $order->total_price);
-        // 10% of 112 344.67 = 11 234.467, half-up
-        $this->assertSame('11234.47', $order->commission_amount);
+        // 10% of the food, 99 999; the fee bears no commission
+        $this->assertSame('9999.90', $order->commission_amount);
         $this->assertSame('12345.67', $this->quote(['store' => $this->store->uuid, 'lat' => self::INSIDE['latitude'], 'lng' => self::INSIDE['longitude'], 'subtotal' => '99999'])->json('data.delivery_price'));
 
         // A tiyin below the minimum is below it
@@ -442,7 +442,7 @@ class DeliveryZoneCheckoutTest extends TestCase
                 ...StoreTransaction::where('order_id', $order->id)->where('type', StoreTransactionType::COMMISSION->value)->pluck('amount')->all(),
                 ...StoreWalletTransaction::where('order_id', $order->id)->where('type', StoreTransactionType::COMMISSION->value)->pluck('amount')->map(fn ($amount) => Money::of($amount)->abs())->all(),
             );
-            $this->assertSame('6200.00', $commission->toString());
+            $this->assertSame('5000.00', $commission->toString());
             // P4-23 (netting): the full total is credited, the store's debt (here the first order's own commission) first
             $credited = Money::sum(
                 ...StoreWalletTransaction::where('order_id', $order->id)->where('type', StoreTransactionType::SETTLEMENT->value)->pluck('amount')->all(),

@@ -28,6 +28,8 @@ describe('the translation table', () => {
     expect(translations.en.inviteText).toContain('paid online through RIZQIM');
     for (const language of ['uz', 'ru', 'en'] as const) {
       expect(translations[language].inviteText).toContain('{{min}}');
+      // The delivery fee bears no commission, so it does not count towards the sum that earns the bonus
+      expect(translations[language].inviteText).toMatch(/yetkazish haqisiz|без учёта доставки|before the delivery fee/);
       expect(translations[language].inviteText).toContain('{{amount}}');
       expect(translations[language].inviteText).toMatch(/10/);
       expect(translations[language].inviteText).not.toMatch(/muvaffaqiyatli|успешного|successful|har bir|каждый|every/);

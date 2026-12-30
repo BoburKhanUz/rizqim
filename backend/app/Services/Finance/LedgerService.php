@@ -290,10 +290,7 @@ class LedgerService
     public function bookCommissionAndSettlement(\App\Models\Order $order, ?int $performedBy = null): array
     {
         $store = $order->store;
-        // Charge the snapshot taken at order time as-is (0 is valid); the rate is only a fallback for an in-memory order without the attribute.
-        $commissionAmount = isset($order->commission_amount)
-            ? Money::of($order->commission_amount)
-            : Money::of($order->total_price)->percent($this->commissionRateOf($order, $store)); // the same resolved rate as checkout
+        $commissionAmount = $this->commissionOf($order, $store);
 
         // 1. Always deduct commission for every order to log the commission transaction
         $commission = false;
@@ -1043,15 +1040,25 @@ class LedgerService
     // --- end P1-23 ---
 
     /**
-     * P4-21: the rate of an order without a commission snapshot (only an in-memory order): its channel's rate.
-     *
-     * @return numeric-string
+     * What delivery charges for the order: the snapshot checkout stored, as it is (0 is valid), whatever the rate or the
+     * base (CommissionPolicy::baseOf) has become since. A stored order read without the column has it read from its row,
+     * never worked out anew by today's rule. Only an order this very process built without a snapshot has none (checkout
+     * and the till always store one): its channel's rate, by checkout's own rule.
      */
-    private function commissionRateOf(\App\Models\Order $order, Store $store): string
+    private function commissionOf(\App\Models\Order $order, Store $store): Money
     {
-        $policy = app(\App\Services\Finance\Billing\CommissionPolicy::class);
+        $snapshot = $order->getAttributes()['commission_amount'] ?? null;
+        if ($snapshot === null && $order->exists && !$order->wasRecentlyCreated) {
+            $snapshot = DB::table($order->getTable())->where('id', $order->getKey())->value('commission_amount');
+        }
+        if ($snapshot !== null) {
+            return Money::of((string) $snapshot);
+        }
 
-        return $policy->rateFor($store, $policy->channelOfOrder($order, $store));
+        $policy = app(\App\Services\Finance\Billing\CommissionPolicy::class);
+        $attributes = $order->getAttributes();
+
+        return $policy::amountOf($order->total_price, $attributes['delivery_price'] ?? null, $policy->rateFor($store, $policy->channelOfOrder($order, $store)));
     }
 
     private function minPayoutReserve(Store $store): Money

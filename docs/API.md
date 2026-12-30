@@ -3968,7 +3968,7 @@ Boshqaruv markazining bosh sahifasi: bugungi raqamlar va "Diqqat talab qiladi". 
 | Hisoblanadigan buyurtma | o'chirilmagan, holati `canceled`, `rejected`, `refunded` emas va **to'lovini kutayotgan onlayn buyurtma emas** (holati `new`, to'lov usuli `config/orders.php` → `online_payment_methods` — click, payme, uzum, paynet — dan biri, `payment_status` esa `paid` emas: mijoz hali to'lamagan, ovqatxona uni ko'rmagan; to'lanmasa `CancelUnpaidOnlineOrdersJob` uni bekor qiladi). Jarayondagi (qabul qilinishi kerak bo'lgan yangi, tayyorlanayotgan, yo'ldagi) buyurtmalar kiradi; keyin to'lansa, bekor qilinsa yoki pul qaytarilsa, keyingi yangilanishda kiradi yoki chiqib ketadi (pastga qarang) |
 | **GMV** | hisoblanadigan marketpleys buyurtmalarining `total_price` yig'indisi — mijoz to'laydigan summa (chegirmadan keyingi taom + yetkazish + xizmat haqi va joy puli) |
 | **Buyurtmalar** | shu buyurtmalar soni |
-| **Komissiya** | shu buyurtmalarning `commission_amount` yig'indisi — checkout paytida yozilgan va yetkazilganda ledger aynan shu summani oladigan komissiya. Ya'ni bugungi buyurtmalar olib keladigan komissiya; "Rizqim daromadi" oylik hisoboti esa uni **yetkazilgan kuni** bo'yicha yozadi, shuning uchun kun chegarasida ikkisi biroz farq qilishi mumkin |
+| **Komissiya** | shu buyurtmalarning `commission_amount` yig'indisi — checkout paytida yozilgan va yetkazilganda ledger aynan shu summani oladigan komissiya: taomdan, yetkazish haqisiz (BILLING.md «Komissiya asosi»), shuning uchun GMV × stavkadan kichik bo'lishi mumkin. Ya'ni bugungi buyurtmalar olib keladigan komissiya; "Rizqim daromadi" oylik hisoboti esa uni **yetkazilgan kuni** bo'yicha yozadi, shuning uchun kun chegarasida ikkisi biroz farq qilishi mumkin |
 | **Obuna daromadi** | holati `paid` bo'lgan obuna hisob-fakturalarining `amount` yig'indisi, to'langan vaqti (`paid_at`) bo'yicha |
 | Bekor qilinganlar | `canceled` va `rejected` marketpleys buyurtmalari soni (qo'shimcha ko'rsatkich) |
 
@@ -5476,7 +5476,8 @@ qoida); `pii.view` bilan istalgan 4+ raqam. Qator: `id`, `name`, `role`, `role_l
   {uuid, short_code}|null, unverified_deliveries}`, boshqalarda `null`. `pending` sabablari (`reason`):
   `no_qualifying_order` (platforma to'lovini tasdiqlagan, 50 000 dan kam bo'lmagan yetkazilgan buyurtma hali yo'q; naqd,
   keshbek va ovqatxonaning o'z Click/Payme/Uzum/Paynet hisobiga to'langanlar hisobga olinmaydi — `unverified_deliveries`
-  shunday yetkazilganlar soni), `below_minimum`, `commission_below_bonus` (buyurtma komissiyasi bonusdan kam),
+  shunday yetkazilganlar soni), `below_minimum`, `commission_below_bonus` (buyurtma komissiyasi bonusdan kam; komissiya yetkazish haqisiz
+  hisoblanadi, ya'ni 10% da taomning o'zi 50 000 dan kam),
   `referrer_cap` (taklif qiluvchining oylik chegarasi — 10 ta — to'lgan), `taken_back` (bonus to'liq qaytarishda qaytarib
   olingan, keyingi mos buyurtmada beriladi), `booking_pending` (hisob-kitobi qayta urinishda), `not_granted`; `label` —
   kartadagi o'zbekcha izoh. `referral_month` — kimnidir taklif qilgan foydalanuvchida `{count, cap, label: "Bu oy: N/10"}`
@@ -7002,7 +7003,8 @@ Kanal tushumi qoidalari: buyurtmalar — `delivered` yoki keyin `refunded`, joyl
 discount` (yetkazish, xizmat, qadoq qatorlari bilan), `discounts = discount`, `refunds` — POS qaytarishlari
 (`pos_refunds`) pul qaytarilgan smenaning biznes kunida: sotuv kunida qaytarilgani o'z buyurtmasi bilan, keyingi kundagisi o'sha kunda
 (`orders` va `gross` 0 bo'lgan qator), sotuv kuni o'zgarmaydi; qaytarishsiz `refunded` buyurtmada to'liq summa; `commission` — egasining kanal foizi × `total_price`, bo'lmasa
-buyurtmaning `commission_amount` (docs/BILLING.md); `net = gross − discounts − refunds − commission`. Bir nechta brendli buyurtma
+buyurtmaning `commission_amount` (docs/BILLING.md); egasi foizni RIZQIM'ning o'z kanaliga (`telegram`, `mobile`) qo'ysa — foiz ×
+(`total_price` − `delivery_price`), buyurtma aynan shu stavkada berilgan bo'lsa uning `commission_amount` i; `net = gross − discounts − refunds − commission`. Bir nechta brendli buyurtma
 brendlarning qator summasi ulushida bo'linadi (oxirgi brend yaxlitlash qoldig'ini oladi, brend qatorlari buyurtmaga aynan teng);
 `orders` buyurtmani har brendda bir marta, kanal va jami qatorlarida bir marta sanaydi.
 

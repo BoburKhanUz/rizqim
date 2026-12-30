@@ -98,6 +98,30 @@ class ChannelRevenueReportTest extends TestCase
         $this->actingAs($this->owner, 'sanctum')->getJson('/api/v1/owner/reports/channel-revenue?from=2024-01-01&to=2026-01-01')->assertStatus(422);
     }
 
+    /**
+     * Owner decision 30.12.2026: RIZQIM's commission is not taken of the delivery fee, so neither is a percent the owner
+     * sets for RIZQIM's own channel; an order already charged at that rate shows what it was charged. An aggregator's
+     * percent stays on the whole total.
+     */
+    public function test_an_owners_percent_leaves_the_delivery_fee_out_on_rizqims_channels_only(): void
+    {
+        $day = fn (string $channel, array $attributes) => $this->sold($channel, OrderStatus::DELIVERED, '112000', '0', $attributes['commission_amount'] ?? '10000', [[$this->burger, '100000']], ['delivery_price' => '12000'] + $attributes);
+        $day('telegram', ['commission_rate' => '10.00']);
+        $rates = fn (string $telegram) => $this->actingAs($this->owner, 'sanctum')->putJson('/api/v1/owner/channel-commissions', ['rates' => [
+            ['channel' => 'telegram', 'percent' => $telegram], ['channel' => 'aggregator', 'percent' => '25'],
+        ]])->assertOk();
+        $commissions = fn () => array_column($this->actingAs($this->owner, 'sanctum')->getJson('/api/v1/owner/reports/channel-revenue')->assertOk()->json('data.by_channel'), 'commission', 'channel');
+
+        $rates('5');
+        $this->assertSame(['telegram' => '5000.00'], $commissions());
+
+        // Placed under the old rule, the fee inside: 11 200 was charged
+        $rates('10');
+        $day('telegram', ['commission_rate' => '10.00', 'commission_amount' => '11200']);
+        $day('aggregator', ['commission_amount' => '0']);
+        $this->assertSame(['aggregator' => '28000.00', 'telegram' => '21200.00'], $commissions());
+    }
+
     public function test_the_excel_workbook_and_its_audit(): void
     {
         $this->fixedOrders();

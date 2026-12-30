@@ -131,7 +131,8 @@ class ReferralService
 
     /**
      * Owner's rule A: the bonus never exceeds what the platform earns on the order: its commission as booked
-     * (orders.commission_amount, the snapshot taken at checkout and charged at delivery) is at least BONUS. A 0 %
+     * (orders.commission_amount, the snapshot taken at checkout and charged at delivery) is at least BONUS. The
+     * delivery fee bears no commission (CommissionPolicy::baseOf), so at 10 % the food alone has to reach 50 000. A 0 %
      * channel never qualifies; neither does an order without a commission snapshot.
      */
     public static function commissionCoversBonus(Order $order): bool

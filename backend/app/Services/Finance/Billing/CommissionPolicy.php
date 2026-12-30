@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Store;
 use App\Models\StoreSubscription;
 use App\Models\TariffPlan;
+use App\Support\Money;
 
 /**
  * P4-21: RIZQIM's commission on an order, by channel (docs/BILLING.md, "Komissiya"; owner decision 24.10.2026):
@@ -21,11 +22,34 @@ use App\Models\TariffPlan;
  *    before Billing v2 has one until `billing:migrate-plans` moves it to the channel rates);
  * 3. config('billing.commission') for the channel.
  *
+ * What the rate is taken of is baseOf(): the food, never the delivery fee (owner decision 30.12.2026).
+ *
  * CreateOrderAction snapshots the channel, rate and amount on the order; the ledger charges that amount on delivery,
- * so a change only reaches new orders.
+ * so a change (of a rate, or of the base) only reaches new orders.
  */
 class CommissionPolicy
 {
+    /**
+     * What RIZQIM's commission on an order is a percent of (docs/BILLING.md, "Komissiya asosi"; owner decision
+     * 30.12.2026): everything the customer pays for the order but the delivery fee, whoever delivers it — the food
+     * after its discount, the packaging, the hall's charges. A discount larger than the food eats into the fee
+     * (CreateOrderAction), so never below zero. The one definition: checkout and everything that works a commission out
+     * of an order's sums use it. Orders placed before keep their orders.commission_amount (the fee was inside), which is
+     * therefore not always total × rate, nor this base × rate.
+     */
+    public static function baseOf(Money|string|int $totalPrice, Money|string|int|null $deliveryPrice): Money
+    {
+        return Money::max(Money::zero(), Money::of($totalPrice)->minus($deliveryPrice ?? 0));
+    }
+
+    /**
+     * The commission at $rate percent of baseOf(), to the tiyin.
+     */
+    public static function amountOf(Money|string|int $totalPrice, Money|string|int|null $deliveryPrice, string $rate): Money
+    {
+        return self::baseOf($totalPrice, $deliveryPrice)->percent($rate);
+    }
+
     /**
      * Which channel an order placed through CreateOrderAction pays: a POS order the store's till rate, an aggregator's
      * its rate, a pickup the pickup rate, a delivery the RIZQIM courier rate when the store's deliveries go to the
@@ -180,7 +204,7 @@ class CommissionPolicy
             return null;
         }
 
-        $value = \App\Support\Money::of((string) $rate);
+        $value = Money::of((string) $rate);
         if ($value->isNegative() || $value->isGreaterThan(100)) {
             return null;
         }

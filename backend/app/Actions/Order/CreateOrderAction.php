@@ -522,13 +522,13 @@ class CreateOrderAction
                 throw new \App\Services\Order\OrderTotalChangedException($totalPrice);
             }
 
-            // Same base and rounding the ledger settles on, so the stored snapshot is exactly what gets charged.
-            // P4-21: the rate of the order's channel (courier, own delivery, pickup; docs/BILLING.md "Komissiya"),
-            // snapshotted with the channel, so a later rate change never reaches this order
+            // The stored snapshot is exactly what the ledger charges at delivery. P4-21: the rate of the order's channel
+            // (courier, own delivery, pickup; docs/BILLING.md "Komissiya"), snapshotted with the channel, so a later
+            // rate change never reaches this order. Of the food, never of the delivery fee (CommissionPolicy::baseOf)
             $commissionPolicy = app(\App\Services\Finance\Billing\CommissionPolicy::class);
             $commissionChannel = $commissionPolicy->channelFor($store, $channel, (string) $payload['type']);
             $commissionRate = $commissionPolicy->rateFor($store, $commissionChannel);
-            $commissionAmount = $totalPrice->percent($commissionRate);
+            $commissionAmount = $commissionPolicy::amountOf($totalPrice, $deliveryFee, $commissionRate);
 
             $paymentStatus = PaymentStatus::PENDING;
             if ($paymentMethod === 'keshbek') {
