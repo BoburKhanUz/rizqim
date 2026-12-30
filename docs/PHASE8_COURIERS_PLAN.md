@@ -618,6 +618,9 @@ Qonun: O'RQ-792 ning yangi 23-moddasi https://lex.uz/ru/docs/6213428 , sharhi ht
 
 ## 15. Egasiga savollar
 
+**Egasi qarori (30.12.2026): 2-bosqich boshlanadi, tavsiyalar bo'yicha.** 1: avval RIZQIM kuryerlari, Noor va Yandex keyinroq (3-bosqich, joyi interfeysda qoldiriladi). 2: o'z kuryerdan 15%. 3: mijoz topilmasa kuryer haqini RIZQIM to'laydi.
+4: boshida faqat onlayn to'langan buyurtma, naqdini do'kon o'zi yetkazadi. 5 (hudud va odamlar) hali ochiq: kod unga bog'liq emas, hudud markazda chiziladi. Yurist va buxgalter javobigacha `FLEET_ENABLED` yoqilmaydi. 12-bo'limdagi "3–4 hafta o'lchash" yoqishga tegishli, qurishga emas.
+
 **1. RIZQIM kuryerlari oldinmi yoki Noor va Yandex oldinmi?**
 - a) **Ikkalasidan hozir yozma javob so'raymiz; biri rozi bo'lsa avval o'shani ulaymiz, bo'lmasa RIZQIM kuryerlaridan boshlaymiz** (tavsiya). Natija: arzonroq yo'l ochiq bo'lsa foydalanamiz, "yo'q" desa vaqt yo'qotmaymiz.
 - b) Avval RIZQIM kuryerlari. Natija: hech kimga bog'liq emasmiz; 4 to'lqin ish, kuryer topish va kuniga 60 ga yaqin buyurtma kerak.
