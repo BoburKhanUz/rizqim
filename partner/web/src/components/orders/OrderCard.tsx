@@ -112,12 +112,12 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
         </p>
       )}
 
-      {(order.customer?.name || showBranch) && (
-        <p className="truncate text-footnote text-fg">
-          {order.customer?.name}
-          {order.customer?.name && showBranch && order.branch_name ? ' · ' : ''}
-          {showBranch && order.branch_name ? <span className="text-fg-muted">{order.branch_name}</span> : null}
-        </p>
+      {(order.customer?.name || (showBranch && order.branch_name)) && (
+        <div className="text-footnote text-fg">
+          {order.customer?.name && <p className="truncate">{order.customer.name}</p>}
+          {/* Whose order it is has to be read whole */}
+          {showBranch && order.branch_name && <p className="text-fg-muted [overflow-wrap:anywhere]">{order.branch_name}</p>}
+        </div>
       )}
 
       <ul className="flex flex-col gap-0.5 text-footnote text-fg">

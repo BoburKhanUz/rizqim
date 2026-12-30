@@ -181,3 +181,15 @@ for (const language of ['uz', 'ru', 'en'] as const) {
     }
   })
 }
+
+test('the branch of an order is read whole on its card', async ({ page, api, signIn, reverb }) => {
+  void reverb
+  await page.setViewportSize(DESKTOP)
+  api.orders.add({ short_code: 'A101', status: 'new', customer: { name: 'Dilnoza Rahimova-Abdurahmonova', phone: '+998901112233' } })
+  await openSignedIn(page, signIn, '/orders')
+  const branch = page.getByRole('article', { name: '#A101' }).getByText('Chilonzor')
+  await expect(branch).toBeVisible()
+  const card = (await page.getByRole('article', { name: '#A101' }).boundingBox())!
+  const box = (await branch.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width)
+})
