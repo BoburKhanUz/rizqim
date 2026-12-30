@@ -115,6 +115,8 @@ to'lansa to'langan zahoti. Naqd buyurtmani boshidan restoran yetkazadi.
 | `found` | RIZQIM kuryeri: Ism, telefon | kuryerniki (mijoz telefonini ko'rmaydigan xodimga `null`) |
 | `yours` | Kuryer topilmadi, o'zingiz yetkazing | `null` |
 
+Botning buyurtma kartasi yuborilgach o'zi yangilanmaydi: unda qidiruv paytida "RIZQIM kuryeri chaqirildi" turadi (kuryer topilgach ham to'g'ri).
+
 `yours` bo'lganda menejer va egaga bitta xabar (Telegram, push) boradi: manzil va telefon bilan. **Mijoz ko'radi** (o'z buyurtmasida, ovqat chiqquncha):
 `fleet: {state, text}`: `searching` "Kuryer qidirilmoqda", `found` "Kuryer kelmoqda", `store` "Buyurtmani restoran o'zi yetkazadi". Narx o'zgarmaydi.
 
