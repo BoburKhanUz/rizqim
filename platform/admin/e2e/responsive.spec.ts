@@ -78,3 +78,57 @@ test('the role matrix scrolls inside its own card and a team dialog fits the scr
   expect(box.x).toBeGreaterThanOrEqual(0)
   expect(box.x + box.width).toBeLessThanOrEqual(360)
 })
+
+test('page tabs are one row on a phone, with the open one in sight', async ({ page, signIn }) => {
+  await openSignedIn(page, signIn, '/pos?tab=sync')
+  for (const [url, name] of [['/pos?tab=sync', /^Sinxron xatolari/], ['/stores/broadcasts', "E'lonlar"], ['/finance', /^Payoutlar/]] as const) {
+    await page.goto(url)
+    const row = url.startsWith('/stores') ? page.getByRole('navigation', { name: "Ovqatxonalar bo'limi" }) : page.getByRole('tablist').first()
+    const open = row.getByRole(url.startsWith('/stores') ? 'link' : 'tab', { name })
+    await expect(open).toBeVisible()
+    await expect(open).toBeInViewport({ ratio: 1 })
+    const box = (await row.boundingBox())!
+    expect(box.height, `${url}: the tabs wrap`).toBeLessThanOrEqual(56)
+    await noHorizontalScroll(page)
+  }
+})
+
+test('the first store is on the first screen of a phone, the other filters one tap away', async ({ page, signIn }) => {
+  await openSignedIn(page, signIn, '/stores')
+  const first = page.getByRole('list', { name: "Ovqatxonalar ro'yxati" }).getByRole('link').first()
+  await expect(first).toBeVisible()
+  await expect(first).toBeInViewport()
+  const chip = (await page.getByRole('button', { name: /^Hammasi/ }).boundingBox())!
+  expect(chip.height).toBeGreaterThanOrEqual(44)
+  await expect(page.getByLabel('Qarz', { exact: true })).toBeHidden()
+  await page.getByRole('button', { name: 'Filtrlar' }).click()
+  await page.getByLabel('Qarz', { exact: true }).selectOption('has_debt')
+  await expect(page.getByRole('button', { name: 'Filtrlar (1)' })).toHaveAttribute('aria-expanded', 'true')
+  await noHorizontalScroll(page)
+})
+
+test('the numbers of a two-column table are on the screen of a phone', async ({ page, signIn }) => {
+  await openSignedIn(page, signIn, '/marketing?tab=landing')
+  const number = page.getByRole('table', { name: "Sahifalar bo'yicha" }).getByRole('cell').first()
+  await expect(number).toBeInViewport({ ratio: 1 })
+})
+
+test('a tap beside the open menu closes it', async ({ page, signIn }) => {
+  await openSignedIn(page, signIn, '/today')
+  await page.getByRole('button', { name: 'Menyuni ochish' }).click()
+  const nav = page.getByRole('navigation', { name: 'Asosiy menyu' })
+  await expect(nav).toBeVisible()
+  await page.mouse.click(340, 400)
+  await expect(nav).toBeHidden()
+})
+
+test.describe('a 1360x900 window', () => {
+  test.use({ viewport: { width: 1360, height: 900 } })
+
+  test('the whole menu is in sight, down to its last page', async ({ page, signIn }) => {
+    await openSignedIn(page, signIn, '/today')
+    const last = page.getByRole('navigation', { name: 'Asosiy menyu' }).getByRole('link', { name: 'Sessiyalarim' })
+    await expect(last).toBeVisible()
+    await expect(last).toBeInViewport({ ratio: 1 })
+  })
+})
