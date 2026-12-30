@@ -187,7 +187,7 @@ function Report({ data, money }: { data: ChannelRevenue; money: (value: string) 
           </tbody>
         </DataTable>
       </Card>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
         <Card>
           <h2 className="mb-2 text-headline font-extrabold text-fg">{t('dk_byChannel')}</h2>
           <DataTable caption={t('dk_byChannel')}>
