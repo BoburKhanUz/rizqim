@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { Children, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Button, cx, fieldClass, IconButton, InlineError, Skeleton, PageHeader } from '@rizqim/ui';
@@ -429,7 +429,7 @@ function BoardColumn({ id, title, count, countLabel, emptyText, collapsed, onTog
         </span>
         {onToggle && <IconButton icon={ChevronRight} label={toggleLabel} aria-expanded onClick={onToggle} />}
       </header>
-      {count === 0 ? <p className="px-1 py-6 text-center text-footnote text-fg-muted">{emptyText}</p> : <ul className="flex flex-col gap-2">{children}</ul>}
+      {Children.count(children) === 0 ? <p className="px-1 py-6 text-center text-footnote text-fg-muted">{emptyText}</p> : <ul className="flex flex-col gap-2">{children}</ul>}
       {footer}
     </section>
   );

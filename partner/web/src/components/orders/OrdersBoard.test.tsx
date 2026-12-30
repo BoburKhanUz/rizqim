@@ -171,6 +171,16 @@ describe('the orders board', () => {
     expect(within(cards[0]).getByRole('button', { name: 'Qabul qilish' })).toBeInTheDocument();
   });
 
+  it('shows an unpaid online order that stands alone in its column, not "empty"', async () => {
+    const unpaid = makeOrder({ payment_method: 'click', awaits_payment: true });
+    mockFetch({ ...signIn(OWNER), 'GET /api/v1/staff/orders': serveOrders([unpaid]) });
+    renderBoard();
+
+    expect(await screen.findByRole('article', { name: `#${unpaid.short_code}` })).toBeInTheDocument();
+    expect(within(column('Yangi')).queryByText("Bo'sh")).not.toBeInTheDocument();
+    expect(within(column('Yangi')).getByLabelText('0 ta')).toBeInTheDocument();
+  });
+
   it('lays the orders out in columns, oldest first, with today’s finished ones last', async () => {
     const late = makeOrder({ created_at: new Date(Date.now() - 12 * 60_000).toISOString() });
     const fresh = makeOrder();
