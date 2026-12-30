@@ -127,7 +127,7 @@ class ContractSchemaTest extends TestCase
             $this->assertNotNull($store);
             $this->assertFalse((bool) $store['nullable'], "{$table}.store_id must be NOT NULL");
         }
-        $this->assertCount(57, TenantRls::TABLES, 'the two of the refused receipts make 57, staff_departures 55; wave K1 takes the tables under row-level security from 37 to 45, H0 (the order alarm) to 48, K2 (CashSchemaTest) to 52');
+        $this->assertCount(58, TenantRls::TABLES, 'the kilometre prices (branch_delivery_tariffs) make 58, the two of the refused receipts 57, staff_departures 55; wave K1 takes the tables under row-level security from 37 to 45, H0 (the order alarm) to 48, K2 (CashSchemaTest) to 52');
 
         if (DB::getDriverName() !== 'pgsql') {
             return;
