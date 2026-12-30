@@ -834,7 +834,11 @@ class _OrderPageState extends State<OrderPage> {
     final PosOrder? o = ctl.order;
     final DateTime now = _scope.services.now();
     final String title =
-        widget.placeTitle ?? (o != null ? orderPlaceLabel(o) : 'Tez kassa');
+        widget.placeTitle ??
+        (o != null
+            ? orderPlaceLabel(o)
+            // An order that did not load is not a new quick sale
+            : (ctl.uuid != null ? 'Buyurtma' : 'Tez kassa'));
     final List<String> facts = <String>[
       if (o?.hall != null && o?.table != null) ?o!.hall!.name,
       if (o?.shortCode != null) '#${o!.shortCode}',
@@ -1017,9 +1021,14 @@ class _OrderPageState extends State<OrderPage> {
   Widget _body(OrderController ctl) {
     final PosException? error = ctl.loadError;
     if (error != null && ctl.catalog == null) {
-      return InlineError(
-        message: posErrorText(error),
-        onRetry: () => unawaited(ctl.load()),
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: InlineError(
+            message: posErrorText(error),
+            onRetry: () => unawaited(ctl.load()),
+          ),
+        ),
       );
     }
     final PosCatalog? cat = ctl.catalog;
