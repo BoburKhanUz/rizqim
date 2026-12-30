@@ -17,5 +17,7 @@ export default defineConfig({
     css: false,
     restoreMocks: true,
     unstubGlobals: true,
+    // A whole form filled in and sent takes over 5 s on a loaded machine
+    testTimeout: 15_000,
   },
 });
