@@ -39,10 +39,11 @@ final class DeliveryPricingSettings
     {
         return DB::transaction(function () use ($store, $mode, $branches) {
             // The branches first, then the store: the order a checkout and a branch's deletion take them in. One deleted
-            // since the caller read it is not found here, and one held here is deleted after this save, with its numbers
+            // since the caller read it is not found here, and one held here is deleted after this save, with its numbers.
+            // All of the store's: the others may get numbers too (below)
             $ids = array_map(fn (array $row) => (int) $row['branch']->id, $branches);
-            $held = $ids === [] ? [] : Branch::query()->where('store_id', $store->id)->whereKey($ids)->orderBy('id')->lock('for key share')->pluck('id')->all();
-            if (count($held) !== count($ids)) {
+            $held = $ids === [] ? [] : Branch::query()->where('store_id', $store->id)->orderBy('id')->lock('for key share')->get()->all();
+            if (array_diff($ids, array_map(fn (Branch $branch) => (int) $branch->id, $held)) !== []) {
                 return self::BRANCH_GONE;
             }
 
@@ -51,11 +52,14 @@ final class DeliveryPricingSettings
                 return self::TARIFF_REQUIRED;
             }
 
+            $own = $branches === [] ? [] : $this->tariffs->ofStore((int) $store->id);
             foreach ($branches as $row) {
-                // The threshold is no part of the four numbers: left out, it stays as it is
-                $kept = $this->tariffs->ofStore((int) $store->id)[(int) $row['branch']->id]->free_delivery_from ?? null;
+                // The threshold is no part of the four numbers: left out, it stays as it was in force before this save, by
+                // the branch's own numbers or by those it went by
+                $kept = DistanceTariffs::for((int) $row['branch']->id, $own)->free_delivery_from ?? null;
                 $this->tariffs->save($row['branch'], $row['numbers'] + ['free_delivery_from' => $kept]);
             }
+            $this->tariffs->keepOthers(array_values(array_filter($held, fn (Branch $branch) => !in_array((int) $branch->id, $ids, true))), $own);
 
             $before = $this->pricing->chosenBy($locked);
             if ($mode !== null && $mode !== $before) {

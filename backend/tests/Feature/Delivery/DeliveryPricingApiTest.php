@@ -81,13 +81,51 @@ class DeliveryPricingApiTest extends TestCase
         $put(['base_fee' => 8500])->assertJsonPath('data.branches.0.tariff.version', 2)->assertJsonPath('data.branches.0.tariff.free_delivery_from', '150000.00')
             ->assertJsonPath('data.mode', 'single');
         $put(['base_fee' => 8500, 'free_delivery_from' => null])->assertJsonPath('data.branches.0.tariff.free_delivery_from', null);
-        $this->assertSame([[1, '8000.00'], [2, '8500.00'], [3, '8500.00']], BranchDeliveryTariff::query()->orderBy('version')->get()->map(fn ($t) => [$t->version, $t->base_fee])->all());
+        $this->assertSame([[1, '8000.00'], [2, '8500.00'], [3, '8500.00']], BranchDeliveryTariff::query()->where('branch_id', $this->branch->id)->orderBy('version')->get()->map(fn ($t) => [$t->version, $t->base_fee])->all());
         $log = AuditLog::where('action', 'delivery_tariff.saved')->orderBy('id')->get()[1];
         $this->assertSame([['base_fee' => '8000.00'], ['base_fee' => '8500.00']], [$log->before, $log->after]);
 
         $this->expectException(QueryException::class);
         $this->expectExceptionMessage('never changed');
         DB::transaction(fn () => BranchDeliveryTariff::query()->first()->update(['base_fee' => 1000]));
+    }
+
+    public function test_a_branch_on_anothers_numbers_keeps_its_threshold_when_it_gets_its_own(): void
+    {
+        $this->byDistance(['free_delivery_from' => 100000]);
+        $this->as($this->owner, 'PUT', self::URL, ['branches' => [$this->numbers(['branch_id' => $this->otherBranch->id, 'base_fee' => 9000])]])->assertOk()
+            ->assertJsonPath('data.branches.1.tariff.own', true)->assertJsonPath('data.branches.1.tariff.free_delivery_from', '100000.00');
+
+        // Both at once: each from what was in force before the save, whatever the order
+        $third = $this->makeBranch($this->store, 'Third');
+        $this->as($this->owner, 'PUT', self::URL, ['branches' => [
+            $this->numbers(['base_fee' => 7000, 'free_delivery_from' => null]), $this->numbers(['branch_id' => $third->id, 'base_fee' => 6000]),
+        ]])->assertOk()->assertJsonPath('data.branches.0.tariff.free_delivery_from', null)->assertJsonPath('data.branches.2.tariff.free_delivery_from', '100000.00');
+    }
+
+    public function test_a_save_of_one_branch_changes_no_price_of_another(): void
+    {
+        $this->distanceFlag();
+        $third = $this->makeBranch($this->store, 'Third');
+        $fourth = $this->makeBranch($this->store, 'Fourth');
+        $prices = fn () => array_map(fn (array $branch) => $branch['tariff']['base_fee'] ?? null, array_column($this->as($this->owner, 'GET', self::URL)->assertOk()->json('data.branches'), null, 'id'));
+        $put = fn (int $branch, int $base) => $this->as($this->owner, 'PUT', self::URL, ['branches' => [$this->numbers(['branch_id' => $branch, 'base_fee' => $base])]])->assertOk();
+
+        $put($this->otherBranch->id, 9000);
+        $this->assertSame(['9000.00'], array_values(array_unique($prices())), 'the first numbers of the store are everybody\'s');
+        $this->assertSame(1, BranchDeliveryTariff::query()->count());
+        // The lowest id gets numbers of its own: the others went by the second branch's
+        $put($this->branch->id, 5000);
+        $expected = [$this->branch->id => '5000.00', $this->otherBranch->id => '9000.00', $third->id => '9000.00', $fourth->id => '9000.00'];
+        $this->assertSame($expected, $prices());
+
+        // The branch they go by is changed itself
+        BranchDeliveryTariff::query()->whereIn('branch_id', [$third->id, $fourth->id, $this->otherBranch->id])->delete();
+        $before = BranchDeliveryTariff::query()->count();
+        $put($this->branch->id, 5000);
+        $this->assertSame($before, BranchDeliveryTariff::query()->count(), 'the same numbers: nobody needs any of their own');
+        $put($this->branch->id, 6000);
+        $this->assertSame([$this->branch->id => '6000.00', $this->otherBranch->id => '5000.00', $third->id => '5000.00', $fourth->id => '5000.00'], $prices());
     }
 
     public function test_the_table_of_typed_numbers_is_what_the_calculator_says_and_saves_nothing(): void

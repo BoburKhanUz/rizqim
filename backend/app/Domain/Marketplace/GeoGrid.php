@@ -57,13 +57,33 @@ final class GeoGrid
     }
 
     /**
+     * The point of a request's `lat` and `lng`; null when they are none (one is missing, or is no number of the earth).
+     *
+     * @return array{0: float, 1: float}|null
+     */
+    public static function point(mixed $lat, mixed $lng): ?array
+    {
+        if (!$lat || !$lng || !is_numeric($lat) || !is_numeric($lng)) {
+            return null;
+        }
+        [$lat, $lng] = [(float) $lat, (float) $lng];
+
+        return abs($lat) <= 90 && abs($lng) <= 180 ? [$lat, $lng] : null;
+    }
+
+    /**
      * The same great-circle distance the SQL of the old queries computed (spherical law of cosines, R = 6371 km),
-     * with the cosine clamped so a point on the branch itself is 0 km, not NaN.
+     * with the cosine clamped so a point on the branch itself is 0 km, not NaN. A point that is none (INF, NaN) is
+     * infinitely far: no radius reaches it.
      */
     public static function distanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float
     {
         $cos = cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * cos(deg2rad($lng2) - deg2rad($lng1))
             + sin(deg2rad($lat1)) * sin(deg2rad($lat2));
+
+        if (!is_finite($cos)) {
+            return INF;
+        }
 
         return self::EARTH_RADIUS_KM * acos(max(-1.0, min(1.0, $cos)));
     }

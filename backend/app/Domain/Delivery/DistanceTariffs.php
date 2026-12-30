@@ -65,6 +65,29 @@ final class DistanceTariffs
     }
 
     /**
+     * After numbers were saved for some branches: the $others without numbers of their own that would now go by other ones
+     * (the branch they went by got new ones, or one with a lower id got its first) get the ones they went by as their
+     * own. A price never changes because of a save for another branch.
+     *
+     * @param  list<Branch>  $others  the store's branches nothing was saved for, locked by the caller with the store
+     * @param  array<int, BranchDeliveryTariff>  $before  ofStore() of before the save
+     */
+    public function keepOthers(array $others, array $before): void
+    {
+        $others = array_filter($others, fn (Branch $branch) => !isset($before[(int) $branch->id]));
+        if ($before === [] || $others === []) {
+            return;
+        }
+        $numbers = $before[min(array_keys($before))]->numbers();
+        $after = $this->ofStore((int) $others[array_key_first($others)]->store_id);
+        if ($after[min(array_keys($after))]->numbers() !== $numbers) {
+            foreach ($others as $branch) {
+                $this->save($branch, $numbers);
+            }
+        }
+    }
+
+    /**
      * Before the branch, locked by the caller, is deleted with its tariffs (BranchService::delete): the branches that went by its tariff get it as
      * their own, so that no price of theirs changes, nor does the store fall back to its one fee, because of it.
      */

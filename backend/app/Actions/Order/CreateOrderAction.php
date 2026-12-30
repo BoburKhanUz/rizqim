@@ -25,6 +25,7 @@ use App\Domain\Delivery\DeliveryQuoter;
 use App\Domain\Delivery\DeliveryUnavailableException;
 use App\Domain\Delivery\ZoneResolver;
 use App\Domain\Marketplace\BranchHours;
+use App\Domain\Marketplace\ListedBranches;
 use App\Domain\Marketplace\StoreSchedule;
 use App\Domain\Marketplace\WorkingBranches;
 use App\Services\Catalog\BatchService;
@@ -238,13 +239,12 @@ class CreateOrderAction
                 $lat = $payload['latitude'] ?? null;
                 $lng = $payload['longitude'] ?? null;
                 
-                $branches = \App\Models\Branch::where('store_id', $storeId)
-                    ->where('status', \App\Enums\BranchStatus::ACTIVE->value)
+                [$branches, $paused] = ListedBranches::only(Branch::query()->where('store_id', $storeId))
                     // Two branches at the same distance: the lower id, as ZoneResolver::nearestOpenBranch
                     ->orderBy('id')
                     ->get()
-                    ->filter(fn (Branch $b) => BranchHours::works($b));
-                    
+                    ->partition(fn (Branch $b) => BranchHours::works($b));
+
                 if ($branches->isEmpty()) {
                     // Nobody works: closed, in the words of a store closed at this hour (with zones: DeliveryQuoter)
                     throw new Exception("Uzr, ushbu restoran hozir yopiq yoki ish vaqtidan tashqari.");
@@ -276,6 +276,11 @@ class CreateOrderAction
                     // Fallback to the first branch only if coordinates are missing
                     $closestBranch = $branches->first(fn (Branch $b) => $this->zones->isBranchOpen($b, $now, $store));
                     $closedBranch = $branches->first();
+                }
+                if (!$closestBranch && !$closedBranch) {
+                    // A paused one in reach: closed now, not too far
+                    $closedBranch = $paused->first(fn (Branch $b) => $b->latitude && $b->longitude && $b->radius_km
+                        && $this->calculateDistance($lat, $lng, $b->latitude, $b->longitude) <= $b->radius_km);
                 }
 
                 if (!$closestBranch) {
@@ -759,7 +764,9 @@ class CreateOrderAction
     /** Phase 8 (H2-F): the branch does not take orders at this hour, and the hours it does. */
     private static function branchClosed(Branch $branch, \App\Models\Store $store, \Carbon\CarbonImmutable $now): Exception
     {
-        return new Exception('Uzr, filial hozir yopiq. Filial ' . BranchHours::whenClosed($branch, $store, $now) . ' ishlaydi.');
+        $hours = BranchHours::whenClosed($branch, $store, $now);
+
+        return new Exception('Uzr, filial hozir yopiq.' . ($hours !== null ? " Filial {$hours} ishlaydi." : ''));
     }
 
     private function outOfStock(ProductVariant $variant, int|float|null $available = null): ValidationException

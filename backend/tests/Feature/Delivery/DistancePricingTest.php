@@ -236,6 +236,137 @@ class DistancePricingTest extends TestCase
         $this->quote()->assertJsonPath('data.branch.id', $this->branch->id);
     }
 
+    public function test_a_point_that_is_no_point_is_refused_everywhere(): void
+    {
+        $this->byDistance();
+        foreach (['1e999', '181', '-1e999'] as $longitude) {
+            foreach (['/api/v1/orders', '/api/v1/orders/preview'] as $path) {
+                $this->send($path, more: ['longitude' => $longitude])->assertStatus(422)->assertJsonValidationErrors('longitude');
+                $this->send($path, more: ['latitude' => '1e999'])->assertStatus(422)->assertJsonValidationErrors('latitude');
+            }
+            $this->postJson('/api/v1/addresses', ['title' => 'Uy', 'address' => 'Ko\'cha', 'latitude' => 41.3, 'longitude' => $longitude])->assertStatus(422)->assertJsonValidationErrors('longitude');
+        }
+        $address = $this->customer->addresses()->create(['title' => 'Uy', 'address' => 'Ko\'cha', 'latitude' => 41.3, 'longitude' => 69.2]);
+        $this->putJson("/api/v1/addresses/{$address->id}", ['latitude' => '1e999'])->assertStatus(422)->assertJsonValidationErrors('latitude');
+        $this->assertSame(0, Order::query()->count());
+        $this->actingAs($this->owner, 'sanctum')->getJson('/api/v1/staff/orders')->assertOk();
+
+        foreach ([DeliveryPricingMode::DISTANCE, DeliveryPricingMode::ZONES] as $mode) {
+            $this->makeZone();
+            $this->choose($mode);
+            foreach ([[41.3111, INF], [NAN, 69.2797]] as [$lat, $lng]) {
+                try {
+                    app(\App\Domain\Delivery\DeliveryQuoter::class)->quote($this->store->refresh(), $lat, $lng);
+                    $this->fail('priced a point that is none');
+                } catch (\App\Domain\Delivery\DeliveryUnavailableException $e) {
+                    $this->assertSame('outside_zone', $e->data()['reason']);
+                }
+            }
+        }
+        foreach ([true, false] as $readModel) {
+            config(['marketplace.read_model' => $readModel]);
+            foreach (['/api/v1/stores', '/api/v1/catalog'] as $path) {
+                $this->actingAs($this->customer, 'sanctum')->getJson("{$path}?lat=41.3&lng=1e999")->assertOk();
+            }
+        }
+    }
+
+    public function test_a_paused_branch_in_reach_is_closed_now_and_not_too_far(): void
+    {
+        // The other branch is open and out of reach
+        $this->otherBranch->update(['latitude' => 40.0, 'longitude' => 65.0]);
+        $this->byDistance();
+        $this->branch->update(['status' => BranchStatus::TEMPORARILY_CLOSED]);
+        $this->quote()->assertStatus(422)->assertJsonPath('data.reason', 'branch_closed')->assertJsonMissingPath('data.hours');
+        $this->send('/api/v1/orders')->assertStatus(422)->assertJsonPath('data.reason', 'branch_closed');
+        $this->quote(38.0, 66.0)->assertStatus(422)->assertJsonPath('data.reason', 'outside_zone');
+        $this->choose(null);
+        $this->assertSame('Uzr, filial hozir yopiq.', $this->send('/api/v1/orders')->assertStatus(400)->json('message'), 'one fee: the same answer');
+        $this->assertStringContainsString('hududidan tashqarida', $this->send('/api/v1/orders', 38.0, 66.0)->assertStatus(400)->json('message'));
+
+        // Switched off for good, it reaches nobody
+        foreach ([['status' => BranchStatus::INACTIVE], ['status' => BranchStatus::ACTIVE, 'is_active' => false]] as $off) {
+            $this->branch->update($off);
+            $this->choose(DeliveryPricingMode::DISTANCE);
+            $this->quote()->assertStatus(422)->assertJsonPath('data.reason', 'outside_zone');
+            $this->choose(null);
+            $this->assertStringContainsString('hududidan tashqarida', $this->send('/api/v1/orders')->assertStatus(400)->json('message'));
+        }
+    }
+
+    public function test_a_branch_switched_off_brings_no_store_to_the_list(): void
+    {
+        $far = $this->makeBranch($this->store, 'Uzoq');
+        $far->update(['latitude' => 40.0, 'longitude' => 65.0, 'region_id' => null]);
+        $this->otherBranch->delete();
+        foreach ([true, false] as $readModel) {
+            config(['marketplace.read_model' => $readModel]);
+            foreach ([['status' => BranchStatus::INACTIVE], ['is_active' => false]] as $off) {
+                $this->assertNotNull($this->card());
+                $this->branch->update($off);
+                $this->assertNull($this->card(), 'checkout says outside_zone there');
+                $this->assertSame([$far->id], array_column($this->listed()['branches'], 'id'));
+                $far->update($off);
+                $this->assertNull($this->listed(), 'every branch is off');
+                $this->branch->update(['status' => BranchStatus::ACTIVE, 'is_active' => true]);
+                $far->update(['status' => BranchStatus::ACTIVE, 'is_active' => true]);
+            }
+            // The nearest branch is the nearest of those that are on
+            $near = $this->makeBranch($this->store, 'Yonida');
+            $near->update(['latitude' => self::LAT, 'longitude' => self::LNG, 'status' => BranchStatus::INACTIVE]);
+            $this->assertEqualsWithDelta(0.306, (float) $this->card()['min_distance'], 0.001);
+            $near->delete();
+
+            // Paused, or outside its hours: on the list, closed
+            $this->branch->update(['status' => BranchStatus::TEMPORARILY_CLOSED]);
+            $this->assertNotNull($this->card());
+            $this->branch->update(['status' => BranchStatus::ACTIVE, 'open_time' => '09:00:00', 'close_time' => '18:00:00']);
+            $this->travelTo(now('Asia/Tashkent')->setTime(3, 0));
+            $this->assertFalse(collect($this->card()['branches'])->firstWhere('id', $this->branch->id)['is_open']);
+            $this->travelBack();
+            $this->branch->update(['open_time' => null, 'close_time' => null]);
+        }
+    }
+
+    /** The store in the list without a location. */
+    private function listed(): ?array
+    {
+        $this->app['auth']->forgetGuards();
+
+        return collect($this->actingAs($this->customer, 'sanctum')->getJson('/api/v1/stores')->assertOk()->json('data'))->firstWhere('id', $this->store->id);
+    }
+
+    public function test_the_carts_store_list_asks_once_for_all_the_stores(): void
+    {
+        $this->byDistance();
+        $ask = function (): array {
+            $this->app['auth']->forgetGuards();
+            $this->actingAs($this->customer, 'sanctum');
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $rows = $this->getJson('/api/v1/stores?for=checkout&lat=' . self::LAT . '&lng=' . self::LNG)->assertOk()->json('data');
+            DB::disableQueryLog();
+
+            return [count(DB::getQueryLog()), array_column($rows, 'delivery_fee_from', 'id')];
+        };
+        $ask();
+        [$one] = $ask();
+        $expected = [$this->store->id => '8000.00'];
+        foreach ([1, 2, 3] as $i) {
+            $store = $this->makeStore("Yana {$i}");
+            $branch = $this->makeBranch($store, "Yana {$i}");
+            $this->distanceFlag(true, $store);
+            $this->choose(DeliveryPricingMode::DISTANCE, $store);
+            $this->tariff($branch, ['base_fee' => 5000 + $i * 500]);
+            $expected[$store->id] = (5000 + $i * 500) . '.00';
+        }
+        $ask();
+        [$four, $fees] = $ask();
+        ksort($fees);
+        $this->assertSame($expected, $fees);
+        $this->assertSame($one, $four);
+    }
+
     public function test_a_branch_without_a_point_or_a_radius_delivers_nowhere(): void
     {
         $this->byDistance();

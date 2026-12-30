@@ -3,6 +3,8 @@
 namespace App\Domain\Delivery;
 
 use App\Features\Features;
+use App\Models\BranchDeliveryTariff;
+use App\Models\DeliveryZone;
 use App\Models\Store;
 use App\Support\Money;
 
@@ -66,6 +68,35 @@ final class DeliveryPricing
         $ids = $ids === [] ? [] : Features::enabledAmong(Features::DELIVERY_BY_DISTANCE, $ids);
 
         return $ids === [] ? [] : $this->tariffs->lowestFees($ids);
+    }
+
+    /**
+     * What the stores that chose kilometres, and have numbers for them, charge once the flag is off: their one fee; null
+     * where the prices of the zones apply. For the warning on the flag's switch.
+     *
+     * @param  list<int>  $storeIds
+     * @return array<int, Money|null> by store id, of those stores alone
+     */
+    public function feesWithoutFlag(array $storeIds): array
+    {
+        if ($storeIds === []) {
+            return [];
+        }
+        $stores = Store::query()->whereKey($storeIds)->where('delivery_pricing_mode', DeliveryPricingMode::DISTANCE->value)
+            ->whereIn('id', BranchDeliveryTariff::query()->select('store_id'))->get(['id', 'payment_settings']);
+        if ($stores->isEmpty()) {
+            return [];
+        }
+        $zoned = DeliveryZone::query()->whereIn('store_id', $stores->modelKeys())->where('active', true)->distinct()->pluck('store_id')->all();
+
+        $fees = [];
+        foreach ($stores as $store) {
+            $fee = $store->payment_settings['delivery_fee'] ?? 0;
+            // What is no number costs nothing at checkout either (CreateOrderAction)
+            $fees[(int) $store->id] = in_array((int) $store->id, $zoned, true) ? null : Money::of(is_numeric($fee) ? $fee : 0);
+        }
+
+        return $fees;
     }
 
     /**

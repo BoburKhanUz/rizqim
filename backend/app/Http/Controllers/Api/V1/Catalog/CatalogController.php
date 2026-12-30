@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Catalog;
 
+use App\Domain\Delivery\DeliveryPricing;
+use App\Domain\Marketplace\GeoGrid;
+use App\Domain\Marketplace\ListedBranches;
 use App\Domain\Marketplace\StoreCards;
 use App\Domain\Marketplace\StoreSchedule;
 use App\Domain\Marketplace\WorkingBranches;
@@ -76,6 +79,8 @@ class CatalogController extends Controller
                 }
             }
 
+            [$lat, $lng] = GeoGrid::point($lat, $lng) ?? [null, null];
+
             $query = Product::with(['store' => fn ($q) => WorkingBranches::mark($q->getQuery()), 'variants' => function($q) {
                 $q->where('is_active', true);
             }])
@@ -93,7 +98,7 @@ class CatalogController extends Controller
 
                 if ($lat && $lng) {
                     $sq->whereHas('branches', function ($bq) use ($lat, $lng) {
-                        $bq->whereRaw("
+                        ListedBranches::only($bq)->whereRaw("
                             (6371 * acos(
                                 cos(radians(?)) * cos(radians(latitude)) * 
                                 cos(radians(longitude) - radians(?)) + 
@@ -104,11 +109,11 @@ class CatalogController extends Controller
                 } else {
                     if ($districtId) {
                         $sq->whereHas('branches', function ($bq) use ($districtId) {
-                            $bq->where('district_id', $districtId);
+                            ListedBranches::only($bq)->where('district_id', $districtId);
                         });
                     } elseif ($regionId) {
                         $sq->whereHas('branches', function ($bq) use ($regionId) {
-                            $bq->where('region_id', $regionId);
+                            ListedBranches::only($bq)->where('region_id', $regionId);
                         });
                     }
                 }
@@ -230,7 +235,7 @@ class CatalogController extends Controller
 
         $payload = [
             // Wave P (receipts): with the seller's details (App\Domain\Receipts\SellerDetails), as the read model
-            'store' => StoreCards::ofStore($store) + ['seller' => \App\Domain\Receipts\SellerDetails::forStorePage($store, $store->branches->first()?->phone)],
+            'store' => StoreCards::ofStore($store, app(DeliveryPricing::class)->fromPrices([$store])[(int) $store->id] ?? null) + ['seller' => \App\Domain\Receipts\SellerDetails::forStorePage($store, $store->branches->first()?->phone)],
             'categories' => $categories,
             'products' => $products,
             // P1-21: what is unavailable on each branch now (stop-list, sold-out batches); GET /catalog/availability

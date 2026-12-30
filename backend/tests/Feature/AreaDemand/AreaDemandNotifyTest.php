@@ -129,6 +129,21 @@ class AreaDemandNotifyTest extends TestCase
         $this->assertSame('fulfilled', $request->fresh()->status);
     }
 
+    public function test_a_branch_switched_off_covers_nobody_and_a_paused_one_does(): void
+    {
+        $request = $this->ask($this->customer('5051', '+998901110056'), 40.783, 72.344);
+        $store = $this->marketStore('Yopiq osh', 41.5, 60.5, 5);
+        $branch = Branch::where('store_id', $store->id)->firstOrFail();
+        $second = Branch::create(['store_id' => $store->id, 'name' => 'Ikkinchi', 'latitude' => 40.784, 'longitude' => 72.345, 'radius_km' => 5, 'status' => 'inactive']);
+        $second->update(['radius_km' => 6]);
+        $second->update(['status' => 'active', 'is_active' => false]);
+        $branch->update(['radius_km' => 6]);
+        $this->artisan('area-demand:sweep')->assertSuccessful();
+        $this->assertSame(['open', []], [$request->fresh()->status, $this->sent()]);
+        $second->update(['status' => 'temporarily_closed', 'is_active' => true]);
+        $this->assertSame('fulfilled', $request->fresh()->status);
+    }
+
     public function test_a_store_with_zones_covers_only_what_its_zones_contain(): void
     {
         $request = $this->ask($this->customer('7009', '+998901110089'), 40.800, 72.300);

@@ -254,8 +254,13 @@ class BranchService
 
         try {
             DB::transaction(function () use ($branch, $snapshot) {
-                // A pause or a setting being written this moment (it holds the row) is committed before the look below
+                // A pause or a setting being written this moment (it holds the row) is committed before the look below.
+                // The store's other branches, which may get this one's delivery numbers (handOver), in id order around
+                // it: two deletions at once would otherwise wait for each other
+                $others = fn (string $side) => Branch::query()->where('store_id', $branch->store_id)->where('id', $side, $branch->id)->orderBy('id')->lock('for key share')->pluck('id');
+                $others('<');
                 Branch::query()->whereKey($branch->id)->lockForUpdate()->first(['id']);
+                $others('>');
                 $this->tariffs->handOver($branch);
                 // Phase 8: who gets the alarm of this branch's orders is a setting, not history: it goes with the branch;
                 // so do its SMS settings, its pauses (the availability journal keeps when it was closed) and its delivery

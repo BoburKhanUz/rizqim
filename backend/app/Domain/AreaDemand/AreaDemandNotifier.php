@@ -6,6 +6,7 @@ use App\Domain\Delivery\DeliveryPricing;
 use App\Domain\Delivery\DeliveryPricingMode;
 use App\Domain\Delivery\ZoneResolver;
 use App\Domain\Marketplace\GeoGrid;
+use App\Domain\Marketplace\ListedBranches;
 use App\Domain\Marketplace\StoreDirectory;
 use App\Enums\NotificationChannel;
 use App\Enums\NotificationType;
@@ -76,7 +77,8 @@ final class AreaDemandNotifier
         $closed = 0;
         /** @var array<int, true> $told customers written to in this run */
         $told = [];
-        $branches = Branch::query()
+        // The branches the store list goes by: one out of business serves nobody
+        $branches = ListedBranches::only(Branch::query())
             ->where('store_id', $store->id)
             ->whereNotNull('latitude')->whereNotNull('longitude')
             ->where('radius_km', '>', 0)

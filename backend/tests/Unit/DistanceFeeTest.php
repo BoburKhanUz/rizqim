@@ -85,7 +85,15 @@ class DistanceFeeTest extends TestCase
 
     public function test_a_distance_that_is_none_is_refused(): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        DistanceFee::between($this->tariff(), NAN);
+        // A point that is no point is no 0 km either: it is out of every radius
+        $this->assertSame([INF, INF], [\App\Domain\Marketplace\GeoGrid::distanceKm(41.3, INF, 41.3, 69.2), \App\Domain\Marketplace\GeoGrid::distanceKm(NAN, 69.2, 41.3, 69.2)]);
+        foreach ([NAN, INF, -1.0] as $km) {
+            try {
+                DistanceFee::between($this->tariff(), $km);
+                $this->fail("{$km} km has no fee");
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 }

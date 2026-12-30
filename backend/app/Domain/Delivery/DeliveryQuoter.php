@@ -4,6 +4,7 @@ namespace App\Domain\Delivery;
 
 use App\Domain\Marketplace\BranchHours;
 use App\Domain\Marketplace\GeoGrid;
+use App\Domain\Marketplace\ListedBranches;
 use App\Models\Branch;
 use App\Models\BranchDeliveryTariff;
 use App\Models\DeliveryZone;
@@ -44,12 +45,16 @@ class DeliveryQuoter
         }
 
         $mode ??= $this->pricing->modeOf($store);
-        if ($mode === DeliveryPricingMode::DISTANCE) {
-            return $this->byDistance($store, $lat, $lng, $subtotal, $at ?? now());
-        }
         if ($mode === DeliveryPricingMode::SINGLE) {
             // The store's one fee: the clients know it, and price by it on this answer
             throw DeliveryUnavailableException::noZones();
+        }
+        if (!is_finite($lat) || !is_finite($lng)) {
+            // No point at all (requests are checked at the door): never the price of 0 km
+            throw DeliveryUnavailableException::outsideZone();
+        }
+        if ($mode === DeliveryPricingMode::DISTANCE) {
+            return $this->byDistance($store, $lat, $lng, $subtotal, $at ?? now());
         }
 
         $zone = $this->zones->resolve($store, $lat, $lng, $branch?->id);
@@ -95,15 +100,17 @@ class DeliveryQuoter
     /**
      * By the kilometre: the nearest open branch whose radius reaches the point, the lower id of two as near, priced by its
      * tariff. Whether the radius reaches is asked with the store list's own distance (StoreDirectory::stores), so a store
-     * listed for an address is never "too far" for it at checkout, to the last bit of the edge.
+     * listed for an address is never "too far" for it at checkout, to the last bit of the edge. Nor when all in reach are
+     * closed now, by their hours or by hand (a pause).
      *
      * @throws DeliveryUnavailableException
      */
     private function byDistance(Store $store, float $lat, float $lng, Money|string|int|float|null $subtotal, CarbonInterface $at): DeliveryQuote
     {
         $open = $closed = null;
+        $paused = false;
         foreach (Branch::query()->where('store_id', $store->id)->orderBy('id')->get() as $branch) {
-            if (!BranchHours::works($branch) || $branch->latitude === null || $branch->longitude === null || $branch->getRawOriginal('radius_km') === null) {
+            if (!ListedBranches::has($branch) || $branch->latitude === null || $branch->longitude === null || $branch->getRawOriginal('radius_km') === null) {
                 continue;
             }
             $distance = GeoGrid::distanceKm($lat, $lng, $branch->latitude, $branch->longitude);
@@ -112,14 +119,17 @@ class DeliveryQuoter
             }
             if ($this->zones->isBranchOpen($branch, $at, $store)) {
                 $open = $open === null || $distance < $open->distanceKm ? new NearestBranch($branch, $distance) : $open;
+            } elseif (!BranchHours::works($branch)) {
+                $paused = true;
             } else {
                 $closed = $closed === null || $distance < $closed->distanceKm ? new NearestBranch($branch, $distance) : $closed;
             }
         }
         if ($open === null) {
-            throw $closed === null
+            // The hours of one closed by them are told; of a paused one there is nothing to tell
+            throw $closed === null && !$paused
                 ? DeliveryUnavailableException::outsideZone()
-                : DeliveryUnavailableException::branchClosed(BranchHours::whenClosed($closed->branch, $store, $at));
+                : DeliveryUnavailableException::branchClosed($closed !== null ? BranchHours::whenClosed($closed->branch, $store, $at) : null);
         }
 
         // None: the last tariff went (with its branch) since the mode was asked; the store is back at its one fee

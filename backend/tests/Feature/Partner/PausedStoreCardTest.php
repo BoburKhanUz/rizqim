@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Partner;
 
+use App\Domain\Marketplace\MarketplaceEtag;
 use App\Domain\Partner\Models\BranchPause;
 use App\Enums\BranchStatus;
 use App\Models\Branch;
@@ -103,14 +104,16 @@ class PausedStoreCardTest extends TestCase
         $this->withReadModel($on);
         $this->assertShown(true);
         $this->branch->update($closed);
-        $this->assertShown(false);
+        // Out of business for good, it is on no list, as the checkout delivers from it to nobody; closed by hand, it is
+        $listed = $closed === ['status' => BranchStatus::TEMPORARILY_CLOSED];
+        $this->assertShown(false, listed: $listed);
         $this->assertSame(0, BranchPause::query()->count());
 
         // Another branch works: open; and the pickup list has that one only
         $this->otherBranch->refresh()->update(['is_active' => true]);
         $this->assertShown(true, $this->otherBranch);
         $this->otherBranch->update(['status' => BranchStatus::INACTIVE]);
-        $this->assertShown(false);
+        $this->assertShown(false, listed: $listed);
 
         // The branch is back
         $this->branch->update(['status' => BranchStatus::ACTIVE, 'is_active' => true]);
@@ -203,6 +206,10 @@ class PausedStoreCardTest extends TestCase
                 $this->branch->update($closed);
                 $shut = (string) $this->read($uri, $open)->assertOk()->headers->get('ETag');
                 $this->branch->update(['status' => BranchStatus::ACTIVE, 'is_active' => true]);
+                if (str_starts_with($uri, '/stores')) {
+                    // The store had left the list: it is a new one there, and a list's ETag knows of those within its age
+                    $this->travel(MarketplaceEtag::AREA_MAX_AGE + 1)->seconds();
+                }
                 $this->read($uri, $shut)->assertOk();
             }
         }
@@ -234,13 +241,17 @@ class PausedStoreCardTest extends TestCase
     }
 
     /** @param Branch|null $pickup where the open store's orders are collected; null: at its own branch */
-    private function assertShown(bool $open, ?Branch $pickup = null): void
+    private function assertShown(bool $open, ?Branch $pickup = null, bool $listed = true): void
     {
-        $listed = collect($this->read(self::PICKUP)->assertOk()->json('data'))->pluck('pickup_branch_id', 'id');
-        $this->assertSame($open ? ($pickup ?? $this->branch)->id : null, $listed->get($this->store->id), 'the pickup list');
-        $this->assertCount($open ? 2 : 1, $listed);
+        $pickups = collect($this->read(self::PICKUP)->assertOk()->json('data'))->pluck('pickup_branch_id', 'id');
+        $this->assertSame($open ? ($pickup ?? $this->branch)->id : null, $pickups->get($this->store->id), 'the pickup list');
+        $this->assertCount($open ? 2 : 1, $pickups);
         foreach (['/stores?' . self::POINT, '/stores', '/stores?for=checkout&' . self::POINT] as $uri) {
             $card = collect($this->read($uri)->assertOk()->json('data'))->firstWhere('id', $this->store->id);
+            $this->assertSame($listed, $card !== null, $uri);
+            if ($card === null) {
+                continue;
+            }
             $this->assertSame($open, $card['is_open'], $uri);
             $this->assertSame($open, $card['accepting_orders'] ?? $open, $uri);
         }

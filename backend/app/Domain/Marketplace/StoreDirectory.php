@@ -54,10 +54,9 @@ final class StoreDirectory
      */
     public function areaOf(mixed $lat, mixed $lng, mixed $regionId, mixed $districtId): Area
     {
-        if ($lat && $lng && is_numeric($lat) && is_numeric($lng)) {
-            $grid = GeoGrid::make();
-
-            return new Area($grid->cellOf((float) $lat, (float) $lng), (float) $lat, (float) $lng);
+        $point = GeoGrid::point($lat, $lng);
+        if ($point !== null) {
+            return new Area(GeoGrid::make()->cellOf(...$point), ...$point);
         }
         if ($districtId) {
             return new Area('d:'.(int) $districtId);
@@ -208,7 +207,7 @@ final class StoreDirectory
             ->select([...self::CARD_COLUMNS, ...self::READ_COLUMNS])
             ->where('is_active', true)
             ->where('status', '!=', StoreStatus::PAYMENT_REQUIRED->value)
-            ->with(['branches' => fn ($q) => $q->select(self::BRANCH_COLUMNS)->orderBy('id')])
+            ->with(['branches' => fn ($q) => ListedBranches::only($q->select(self::BRANCH_COLUMNS))->orderBy('id')])
             ->orderBy('id');
 
         $this->whereArea($query, $area);
@@ -263,15 +262,17 @@ final class StoreDirectory
         if ($area->isCell()) {
             $geometry = GeoGrid::make()->geometry($area->key);
             $query->whereHas('branches', function ($q) use ($geometry) {
-                $q->whereNotNull('latitude')->whereNotNull('longitude')->whereRaw(
+                ListedBranches::only($q)->whereNotNull('latitude')->whereNotNull('longitude')->whereRaw(
                     '(6371 * acos(least(1, greatest(-1, cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?)) + sin(radians(?)) * sin(radians(latitude)))))) <= radius_km + ?',
                     [$geometry['lat'], $geometry['lng'], $geometry['lat'], $geometry['half_diagonal_km']],
                 );
             });
         } elseif (str_starts_with($area->key, 'd:')) {
-            $query->whereHas('branches', fn ($q) => $q->where('district_id', (int) substr($area->key, 2)));
+            $query->whereHas('branches', fn ($q) => ListedBranches::only($q)->where('district_id', (int) substr($area->key, 2)));
         } elseif (str_starts_with($area->key, 'r:')) {
-            $query->whereHas('branches', fn ($q) => $q->where('region_id', (int) substr($area->key, 2)));
+            $query->whereHas('branches', fn ($q) => ListedBranches::only($q)->where('region_id', (int) substr($area->key, 2)));
+        } else {
+            ListedBranches::anyOf($query);
         }
     }
 }

@@ -64,6 +64,27 @@ class DeliveryPricingConcurrencyTest extends TestCase
         }
     }
 
+    public function test_two_branches_deleted_at_once_both_go_and_leave_their_numbers(): void
+    {
+        for ($round = 0; $round < 4; $round++) {
+            $store = $this->store;
+            [$first, $second] = [$this->makeBranch($store, "First {$round}"), $this->makeBranch($store, "Second {$round}")];
+            BranchDeliveryTariff::query()->where('store_id', $store->id)->delete();
+            $this->tariff($first, ['base_fee' => 9000]);
+            $doomed = $round % 2 === 0 ? [$first, $second] : [$second, $first];
+            $results = $this->race(3, function (int $i) use ($doomed) {
+                usleep($i * 60_000);
+
+                // The third: numbers saved for a branch that went by those of the one deleted
+                return $i === 2 ? $this->save($this->otherBranch, 7000) : (string) app(BranchService::class)->delete(Branch::query()->findOrFail($doomed[$i]->id));
+            });
+            $this->assertSame(['', '', '200'], $results);
+            $this->assertSame(0, Branch::query()->whereKey([$first->id, $second->id])->count());
+            $own = app(\App\Domain\Delivery\DistanceTariffs::class)->ofStore((int) $store->id);
+            $this->assertSame(['9000.00', '7000.00'], [\App\Domain\Delivery\DistanceTariffs::for($this->branch->id, $own)?->base_fee, \App\Domain\Delivery\DistanceTariffs::for($this->otherBranch->id, $own)?->base_fee]);
+        }
+    }
+
     private function save(Branch $branch, int $base): int
     {
         return $this->actingAs($this->owner, 'sanctum')->putJson('/api/v1/owner/delivery-pricing', ['mode' => 'distance', 'branches' => [

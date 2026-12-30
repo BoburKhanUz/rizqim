@@ -505,7 +505,7 @@ Barchasi `/api/v1` ostida. To'liq ro'yxat, parametrlar va javob shakllari — Op
 | Terminal | `POST /devices/pair`, `GET /terminal`, `GET /terminal/staff`, `POST/DELETE /devices/{uuid}/staff-session`, `DELETE /terminal`, `POST /terminal/sync-key` (M5 S3: navbat imzo kaliti, "Imzolangan navbat") | POS/KDS ulash va xodim PIN kirishi; `GET /terminal` da `branches` — terminal obuna bo'la oladigan filiallar, `GET /terminal/staff?role=cook,manager` — rol bo'yicha (P2-30); `DELETE /terminal` — terminal o'z tokeni bilan o'zini uzadi (P2-33, [AUTH.md](AUTH.md) 4-bo'lim) |
 | Xabar sozlamalari | `GET/PUT /me/notification-preferences`, `GET /notifications`, `POST /notifications/read` | qaysi xabar qaysi kanaldan, ilova ichidagi xabarlar |
 | Do'konlar va katalog | `GET /stores`, `GET /catalog`, `GET /catalog/availability`, `POST /stores/{id}/rate` | mijoz uchun do'konlar, menyu (kanal narxi bilan), mavjudlik, baho |
-| Manzil va xarita | `GET/POST/PUT/DELETE /addresses`, `GET /locations`, `GET /geocode/reverse`, `/geocode/search` | mijoz manzillari, viloyat/tuman, geokodlash proksisi |
+| Manzil va xarita | `GET/POST/PUT/DELETE /addresses`, `GET /locations`, `GET /geocode/reverse`, `/geocode/search` | mijoz manzillari (`latitude` −90…90, `longitude` −180…180, `POST /orders` dagidek; boshqasi 422), viloyat/tuman, geokodlash proksisi |
 | Yetkazish hududlari | `GET /stores/{store}/zones`, `GET /delivery/quote` | ochiq: hududlar va yetkazish narxi |
 | Buyurtmalar | `GET/POST /orders`, `POST /orders/{uuid}/status`, `/cancel`, `/complete`, `/assign-courier`, `GET /couriers` | yaratish (Idempotency-Key), ro'yxat, holat o'zgartirish, kuryer |
 | Xodim buyurtmalari (P2-11) | `GET /staff/orders`, `GET /staff/orders/{uuid}`, `POST /staff/orders/{uuid}/status` | filial doskasi (filtrlar, kursor), tafsilot, rolga qarab holat o'zgartirish |
@@ -973,7 +973,8 @@ o'zgarish jurnalga (`delivery_zone.created/updated/deleted`; shakl o'zgarsa `pol
 **Yetkazib berish narxi usuli** (`GET` / `PUT /owner/delivery-pricing`, `GET /owner/delivery-pricing/table`; `zones.manage`,
 terminal PIN sessiyasidan emas; `delivery_by_distance` bayrog'i, o'chiq bo'lsa 403 `delivery_by_distance_off`). `mode`:
 `single`, `zones`, `distance`; har filialga to'rt raqam: `base_fee`, `included_km`, `per_km_fee`, `max_fee`; har filialning
-1, 3, 5, 10 km jadvali. `distance` tanlansa-yu, hech bir filialda raqam bo'lmasa — 422 `tariff_required`. Qoidalar, maydonlar
+1, 3, 5, 10 km jadvali. `distance` tanlansa-yu, hech bir filialda raqam bo'lmasa — 422 `tariff_required`. Bir filialga
+saqlash boshqasining narxini o'zgartirmaydi. Qoidalar, maydonlar
 va formula: [ZONES.md](ZONES.md), «Km bo'yicha narx».
 
 **Filiallar.** Maydonlar: `name`, `phone`, `address`, `region_id`, `district_id` (shu viloyatniki), `latitude`,
@@ -6005,7 +6006,7 @@ Jurnal yozuvida qiymatning o'zi yo'q: faqat qaysi kalit, avval kiritilganmi va o
 | `PATCH /admin/system/districts/{id}` | `name`, `is_active`, `region_id` (boshqa viloyatga ko'chirish — faqat hech narsa ishlatmayotgan tuman, aks holda 422 `in_use`) + `reason` |
 | `DELETE /admin/system/districts/{id}` | `reason`. Filial yoki manzil ishlatayotgan tuman 422 `in_use` |
 | `GET /admin/system/feature-flags` | Kodda e'lon qilingan funksiyalar (`App\Features\Features`): `name`, `label`, `description`, `default`, `stores_on`, `stores_off`, `stores_total` |
-| `GET /admin/system/feature-flags/stores?q=&page=&per_page=` | Ovqatxonalar (nom bo'yicha) va har funksiya uchun `active` hamda `stored` (o'z qiymati bormi; `false` — standartga amal qiladi). O'qish hech narsa saqlamaydi |
+| `GET /admin/system/feature-flags/stores?q=&page=&per_page=` | Ovqatxonalar (nom bo'yicha) va har funksiya uchun `active` hamda `stored` (o'z qiymati bormi; `false` — standartga amal qiladi). O'qish hech narsa saqlamaydi. `warning` (ixtiyoriy, matn; yoqish va qaytarish javobida ham): signal umumiy navbatda ishlayapti; yoki do'kon km bo'yicha narx tanlagan, `delivery_by_distance` esa o'chiq — hozir qaysi narx amal qilishi (hududlar, umumiy narx yoki bepul). Ikkalasi bo'lsa ketma-ket |
 | `PUT /admin/system/feature-flags/{flag}/stores/{storeId}` | `active` (true / false) + `reason`. Pennant orqali (eski sahifadagi kabi). `courier_app` ni o'chirishda kuryerlar bilan hisob yopilmagan bo'lsa 409 `courier_cash_outstanding` (`couriers[{courier_id, name, balance, held}]`); `force: true` bilan baribir o'chadi: summalar auditga va do'kon egasiga boradi, balanslar o'zgarmaydi |
 | `DELETE /admin/system/feature-flags/stores/{storeId}` | `reason`. Ovqatxonaning o'z qiymatlari unutiladi (eski «Standartga qaytarish»). `courier_app` shu bilan o'chadigan bo'lsa yuqoridagi 409 va `force` |
 
@@ -7052,6 +7053,9 @@ ochiq/pauza/qarz holati jonli jadvallardan tekshiriladi (`MarketplaceCheckoutTes
   do'konniki). `opens_at` (`"09:00"` yoki `null`): yopiq do'konning eng yaqin ochilishi, do'kon vaqt mintaqasida. `branches[].is_open` va
   `/catalog/availability` (`branch_id` siz) dagi `branches[].is_open`: shu filial hozir oladimi. Olib ketish ro'yxatida
   `pickup_branch_id` — eng yaqin **ochiq** filial.
+- `branches[]`, masofa (`min_distance`) va joylashuv filtri faol emas yoki o'chirilgan (`is_active = false`) filialni
+  hisobga olmaydi; hamma filiali shunday do'kon `GET /stores` va lentada yo'q. Pauzadagi yoki yopiqlari bor (`is_open: false`).
+- `lat` va `lng` haqiqiy nuqta bo'lmasa (−90…90, −180…180), koordinata yuborilmagandek javob beriladi.
 - `GET /stores?page=1&per_page=20`: `page` yoki `per_page` yuborilsa bitta sahifa (standart 20, ko'pi bilan 50, eng
   yaqini birinchi) va `meta: {page, per_page, total, last_page}`. Ularsiz — avvalgidek hamma do'kon, `meta` siz.
   `for=checkout` (savat) avvalgidek jonli bazadan; savat manzil nuqtasi bo'lsa `lat` va `lng` ni ham yuboradi.
@@ -7662,7 +7666,7 @@ kengaydi, qayta yoqildi; hudud chizildi yoki o'zgardi; do'kon faollashdi), `Noti
 Telegram orqali bir marta yozadi: "Hududingizda yangi do'kon ochildi: {do'kon}. Buyurtma berish uchun bosing."
 (do'kon sahifasini ochadigan Mini App tugmasi bilan) va so'rovni `fulfilled` qiladi. "Qoplaydi" — do'konlar
 ro'yxatining o'z qoidasi (ro'yxatdagi do'kon, filial radiusi nuqtaga yetadi), hududlari (zonalari) bor do'kon uchun
-esa nuqta faol hudud ichida ham bo'lishi kerak. Xabar `NotificationRouter` orqali "Buyurtma holati" turi bilan
+esa nuqta faol hudud ichida ham bo'lishi kerak. Faol emas yoki o'chirilgan filial hisobga olinmaydi. Xabar `NotificationRouter` orqali "Buyurtma holati" turi bilan
 ketadi: bloklangan, Telegram'i yo'q yoki shu xabarlarni o'chirgan mijozga yozilmaydi (so'rov baribir yopiladi). Bot
 sozlanmagan bo'lsa so'rov kutadi. Har kecha 03:40 da (`area-demand:sweep`) barcha ochiq so'rovlar qayta tekshiriladi.
 Bir ishga tushishda bir mijozga **bitta** xabar ketadi: uning shu safar qoplangan boshqa so'rovlari xabarsiz yopiladi.
