@@ -120,6 +120,125 @@ class UnpaidBillReversalTest extends TestCase
         $this->assertNotNull($order->refresh()->closed_at);
     }
 
+    /**
+     * The till collects `due_amount`: money given back on an open bill is owed again. It was counted as paid still, so the
+     * till took 3 000 of the 6 000 due and showed a sale 3 000 short as waiting for its receipt.
+     */
+    public function test_a_payment_reversed_on_an_open_bill_is_due_again_in_every_answer(): void
+    {
+        [$order, $bill, $reversed] = $this->reversedInPart();
+
+        $this->assertMoney($order, $bill, paid: '4000.00', due: '6000.00', orderPaid: '4000.00');
+        // What came before the reversal stays listed
+        $this->assertSame([['4000.00', 'paid'], ['3000.00', 'refunded']], $this->paymentsOf($order, $bill));
+
+        $this->pay($bill, [['tender' => 'cash', 'amount' => '3000']])->assertOk()
+            ->assertJsonPath('data.bill.status', 'open')
+            ->assertJsonPath('data.bill.paid_amount', '7000.00')
+            ->assertJsonPath('data.bill.due_amount', '3000.00')
+            ->assertJsonPath('data.order.paid_amount', '7000.00');
+        $this->pay($bill, [['tender' => 'cash', 'amount' => '3000']])->assertOk()
+            ->assertJsonPath('data.bill.status', 'paid')
+            ->assertJsonPath('data.bill.paid_amount', '10000.00')
+            ->assertJsonPath('data.bill.due_amount', '0.00')
+            ->assertJsonPath('data.order.paid_amount', '10000.00');
+        $this->assertNotNull($order->refresh()->closed_at);
+
+        // Paid, the bill is not said to hold more than its total either: what was reversed was never its money
+        $this->assertMoney($order, $bill, paid: '10000.00', due: '0.00', orderPaid: '10000.00');
+        $this->assertSame(['4000.00', '3000.00', '3000.00'], array_map(fn ($payment) => $payment->amount->toString(), $this->fiscal->document('pos-bill:' . $bill . ':sale')->payments));
+        $this->assertSame(PaymentStatus::REFUNDED, $reversed->refresh()->status);
+    }
+
+    public function test_the_whole_rest_after_a_reversal_closes_the_bill_while_its_receipt_is_awaited(): void
+    {
+        [$order, $bill] = $this->reversedInPart();
+        $this->fiscal->mode = 'pending';
+
+        $this->pay($bill, [['tender' => 'cash', 'amount' => '6000']])->assertOk()
+            ->assertJsonPath('data.bill.status', 'open')
+            ->assertJsonPath('data.bill.fiscal.status', 'pending')
+            ->assertJsonPath('data.bill.paid_amount', '10000.00')
+            ->assertJsonPath('data.bill.due_amount', '0.00')
+            ->assertJsonPath('data.order.fiscal_pending', true);
+        $this->assertMoney($order, $bill, paid: '10000.00', due: '0.00', orderPaid: '10000.00');
+    }
+
+    public function test_money_refunded_from_a_paid_bill_keeps_the_bill_paid(): void
+    {
+        $order = $this->posOrder([['Choy', '2', '10000']]);
+        $bill = $this->bill($order)->json('data.bills.0.uuid');
+        $this->pay($bill, [['tender' => 'cash', 'amount' => '4000'], ['tender' => 'cash', 'amount' => '6000']])->assertOk()->assertJsonPath('data.bill.status', 'paid');
+
+        // One payment, then the other: the closed sale stays 10 000 paid with nothing due, the refunds say the rest
+        foreach (Payment::where('order_id', $order->id)->orderBy('id')->get() as $payment) {
+            $this->giveBack($payment);
+            $this->assertMoney($order, $bill, paid: '10000.00', due: '0.00', orderPaid: '10000.00');
+        }
+    }
+
+    public function test_a_refund_after_a_reversal_keeps_the_paid_bill_at_its_total(): void
+    {
+        [$order, $bill] = $this->reversedInPart();
+        $this->pay($bill, [['tender' => 'cash', 'amount' => '6000']])->assertOk()->assertJsonPath('data.bill.status', 'paid');
+
+        foreach (Payment::where('order_id', $order->id)->where('status', 'paid')->orderBy('id')->get() as $payment) {
+            $this->giveBack($payment);
+            $this->assertMoney($order, $bill, paid: '10000.00', due: '0.00', orderPaid: '10000.00');
+        }
+    }
+
+    public function test_a_reversal_on_one_split_bill_is_due_on_that_bill_only(): void
+    {
+        $order = $this->posOrder([['Choy', '2', '10000']]);
+        $bills = $this->bill($order, 'equal', ['parts' => 2])->assertCreated()->json('data.bills');
+        $this->pay($bills[0]['uuid'], [['tender' => 'cash', 'amount' => '5000']])->assertOk()->assertJsonPath('data.bill.status', 'paid');
+        $this->pay($bills[1]['uuid'], [['tender' => 'cash', 'amount' => '1000'], ['tender' => 'cash', 'amount' => '2000']])->assertOk();
+        // The first bill's money is a refund of a paid bill, the second's is reversed on an open one
+        $this->giveBack(Payment::where('order_id', $order->id)->where('amount', '5000')->sole());
+        $this->giveBack(Payment::where('order_id', $order->id)->where('amount', '2000')->sole());
+
+        $this->assertMoney($order, $bills[0]['uuid'], paid: '5000.00', due: '0.00', orderPaid: '6000.00');
+        $this->assertMoney($order, $bills[1]['uuid'], paid: '1000.00', due: '4000.00', orderPaid: '6000.00');
+    }
+
+    /**
+     * A bill of 10 000 paid by 4 000 + 3 000, the 3 000 given back while it is open.
+     *
+     * @return array{0: Order, 1: string, 2: Payment}
+     */
+    private function reversedInPart(): array
+    {
+        $order = $this->posOrder([['Choy', '2', '10000']]);
+        $bill = $this->bill($order)->json('data.bills.0.uuid');
+        $this->pay($bill, [['tender' => 'cash', 'amount' => '4000']])->assertOk();
+        $this->pay($bill, [['tender' => 'cash', 'amount' => '3000']])->assertOk()->assertJsonPath('data.bill.due_amount', '3000.00');
+        $payment = Payment::where('order_id', $order->id)->where('amount', '3000')->sole();
+        $this->giveBack($payment);
+
+        return [$order, $bill, $payment];
+    }
+
+    private function giveBack(Payment $payment): void
+    {
+        $this->posAs($this->manager, 'POST', '/refunds', ['payment_uuid' => $payment->uuid, 'amount' => $payment->amount, 'reason' => 'Xato', 'shift_uuid' => $this->shift->uuid])->assertCreated();
+    }
+
+    private function assertMoney(Order $order, string $bill, string $paid, string $due, string $orderPaid): void
+    {
+        $data = $this->pos('GET', "/orders/{$order->uuid}/bills")->assertOk()->json('data');
+        $shown = collect($data['bills'])->firstWhere('uuid', $bill);
+        $this->assertSame([$paid, $due, $orderPaid], [$shown['paid_amount'], $shown['due_amount'], $data['order']['paid_amount']]);
+    }
+
+    /** @return list<array{0: string, 1: string}> */
+    private function paymentsOf(Order $order, string $bill): array
+    {
+        $shown = collect($this->pos('GET', "/orders/{$order->uuid}/bills")->assertOk()->json('data.bills'))->firstWhere('uuid', $bill);
+
+        return array_map(fn (array $payment) => [$payment['amount'], $payment['status']], $shown['payments']);
+    }
+
     public function test_a_covered_bill_waiting_for_its_receipt_is_still_not_reversed(): void
     {
         $order = $this->posOrder([['Osh', '1.5', '120000'], ['Choy', '2', '10000']]);
