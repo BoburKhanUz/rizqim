@@ -405,7 +405,11 @@ class _CounterPageState extends State<CounterPage> {
     if (outcome == null) {
       await ctl.refreshSale();
     } else {
-      ctl.paymentFinished(outcome.bill, orderClosed: outcome.orderClosed);
+      ctl.paymentFinished(
+        outcome.bill,
+        orderClosed: outcome.orderClosed,
+        change: outcome.change,
+      );
     }
     final CounterReceipt? r = ctl.receipt;
     if (r == null || !mounted) return;
@@ -1114,10 +1118,10 @@ class _CounterPageState extends State<CounterPage> {
                     ),
                   ),
               ],
-              AmountRow(
-                label: waiting ? "To'lanadi" : 'Jami (taxminan)',
-                amount: ctl.total,
-                bold: true,
+              PosTotalsPanel(
+                lines: const <PosTotalsLine>[],
+                totalLabel: waiting ? "To'lanadi" : 'Jami (taxminan)',
+                total: ctl.total,
               ),
               const SizedBox(height: 12),
               Tooltip(
@@ -1224,6 +1228,7 @@ class _CounterPageState extends State<CounterPage> {
         ? l.modifierLabels
         : l.dialogModifierLabels,
     amount: l.estimate,
+    amountBelow: true,
     onTap: l.combo != null && ctl.editable
         ? () => unawaited(_editCombo(l))
         : null,
@@ -1274,6 +1279,27 @@ class _CounterPageState extends State<CounterPage> {
             ),
           ],
         ),
+        if (r.change.isPositive)
+          Row(
+            children: <Widget>[
+              Text('Qaytim', style: RzType.headline.copyWith(color: c.fgMuted)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    r.change.format(),
+                    key: const ValueKey<String>('paid-change'),
+                    style: RzType.display.copyWith(
+                      color: c.successSoftFg,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         const SizedBox(height: 12),
         if (r.number != null)
           PosQueueNumberCard(

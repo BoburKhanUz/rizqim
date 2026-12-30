@@ -85,7 +85,12 @@ class PosOrderLineTile extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.onLongPress,
+    this.amountBelow = false,
   });
+
+  /// The sum stands under the name, not beside it: for a line with buttons ([leading], [trailing]), which leave the
+  /// name too little width.
+  final bool amountBelow;
 
   /// "2", "1.5 kg (guruch)".
   final String quantityLabel;
@@ -120,6 +125,20 @@ class PosOrderLineTile extends StatelessWidget {
       ...parts.map((String p) => '· $p'),
       ...modifiers.map((String m) => '+ $m'),
     ];
+    final Widget? sum = amount == null
+        ? null
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: amountBelow ? Alignment.topLeft : Alignment.topRight,
+            child: Text(
+              amount!.format(),
+              style: RzType.body.copyWith(
+                color: fg,
+                decoration: strike,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              ),
+            ),
+          );
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -175,6 +194,7 @@ class PosOrderLineTile extends StatelessWidget {
                         'Sabab: $voidReason',
                         style: RzType.footnote.copyWith(color: c.dangerSoftFg),
                       ),
+                    if (amountBelow) ?sum,
                     if (status != null) ...<Widget>[
                       const SizedBox(height: 4),
                       status!,
@@ -182,24 +202,11 @@ class PosOrderLineTile extends StatelessWidget {
                   ],
                 ),
               ),
-              if (amount != null) ...<Widget>[
+              if (sum != null && !amountBelow) ...<Widget>[
                 const SizedBox(width: 8),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 130),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.topRight,
-                    child: Text(
-                      amount!.format(),
-                      style: RzType.body.copyWith(
-                        color: fg,
-                        decoration: strike,
-                        fontFeatures: const <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
-                      ),
-                    ),
-                  ),
+                  child: sum,
                 ),
               ],
               ?trailing,
@@ -253,7 +260,9 @@ class PosTotalsPanel extends StatelessWidget {
   });
 
   final List<PosTotalsLine> lines;
-  final PosMoney total;
+
+  /// `null`: only the lines (the total stands elsewhere).
+  final PosMoney? total;
   final String totalLabel;
 
   @override
@@ -311,18 +320,29 @@ class PosTotalsPanel extends StatelessWidget {
               ),
             ),
           ),
-        Divider(color: c.line, height: 16),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                totalLabel,
-                style: RzType.title.copyWith(color: c.fg),
+        if (total != null) ...<Widget>[
+          if (lines.isNotEmpty) Divider(color: c.line, height: 16),
+          Row(
+            children: <Widget>[
+              Text(totalLabel, style: RzType.title.copyWith(color: c.fg)),
+              const SizedBox(width: 12),
+              // Read from a step away; a long sum is drawn smaller, never cut
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    total!.format(),
+                    style: RzType.display.copyWith(
+                      color: c.fg,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
               ),
-            ),
-            Text(total.format(), style: RzType.title.copyWith(color: c.fg)),
-          ],
-        ),
+            ],
+          ),
+        ],
       ],
     );
   }

@@ -27,7 +27,7 @@ class PosQuickQuantityBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final RzColors c = context.rz;
-    final double h = compact ? RzTouch.min : RzTouch.large;
+    final double h = compact ? 48 : RzTouch.large;
     Widget chip(int n) {
       final bool selected = value == n;
       return Padding(
