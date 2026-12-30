@@ -143,6 +143,15 @@ describe('OwnerSettings: who delivers', () => {
     expect(await save()).toMatchObject({ delivery_by: 'none', delivery_enabled: false, pickup_enabled: true });
   });
 
+  it("offers RIZQIM's couriers only where the server does, with what it means", async () => {
+    await renderSettings({ delivery_enabled: true, pickup_enabled: false, delivery_by: 'store', delivery_by_options: ['store', 'rizqim', 'none'] });
+    expect(within(choice()).getAllByRole('button').map((one) => one.textContent)).toEqual(["O'zim yetkazaman", 'RIZQIM yetkazadi', 'Faqat olib ketish']);
+
+    fireEvent.click(within(choice()).getByRole('button', { name: 'RIZQIM yetkazadi' }));
+    expect(screen.getByText(/naqd bo'lsa, o'zingiz yetkazasiz va yetkazish haqi sizda qoladi\.$/)).toBeInTheDocument();
+    expect(await save()).toMatchObject({ delivery_by: 'rizqim', delivery_enabled: true });
+  });
+
   it('leaves the switch, and sends no such key, elsewhere', async () => {
     await renderSettings({ delivery_enabled: true });
     expect(screen.queryByRole('group', { name: 'Kim yetkazadi' })).not.toBeInTheDocument();

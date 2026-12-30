@@ -139,6 +139,21 @@ describe('SettingsView: the store tab', () => {
     expect((await calls.find((call) => call.method === 'POST')!.json()).payment_settings).toMatchObject({ delivery_by: 'none', delivery_enabled: false, pickup_enabled: true });
   });
 
+  it("offers RIZQIM's couriers only where the server does, with what it means", async () => {
+    const own = { ...SETTINGS, payment_settings: { ...SETTINGS.payment_settings, delivery_by: 'store', delivery_by_options: ['store', 'rizqim', 'none'] } };
+    const { calls } = base({ 'GET /api/v1/owner/settings': () => ok(own), 'POST /api/v1/owner/settings': () => ok(null) });
+    const typing = userEvent.setup();
+    renderPage(<SettingsView />);
+    const choice = await screen.findByRole('group', { name: 'Kim yetkazadi' });
+    expect(within(choice).getAllByRole('radio')).toHaveLength(3);
+    const rizqim = within(choice).getByRole('radio', { name: /^RIZQIM yetkazadi.*naqd bo'lsa, o'zingiz yetkazasiz va yetkazish haqi sizda qoladi\.$/ });
+
+    await typing.click(rizqim);
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Sozlamalar saqlandi.');
+    expect((await calls.find((call) => call.method === 'POST')!.json()).payment_settings).toMatchObject({ delivery_by: 'rizqim', delivery_enabled: true });
+  });
+
   it('toggles payment methods, keeps the not-yet-available ones off and shows the server refusal of a timezone', async () => {
     const { calls } = base({ 'POST /api/v1/owner/settings': () => refusal('Xato', 422, { errors: { timezone: ["Vaqt mintaqasi noto'g'ri (masalan Asia/Tashkent)."] } }) });
     const typing = userEvent.setup();

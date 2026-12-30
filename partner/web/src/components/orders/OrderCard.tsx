@@ -2,7 +2,7 @@
 
 import { Bike, CalendarClock, Clock, ShoppingBag, Utensils } from 'lucide-react';
 import { Button, cx, formatMoney, formatOrderCode, StatusBadge, type ButtonVariant } from '@rizqim/ui';
-import { actionLabel, isTillUnpaid, pickupForLaterWords, type OrderAction, type OrderActionId, type SeenAlert, type StaffOrder } from '@rizqim/staff';
+import { actionLabel, fleetLine, isTillUnpaid, pickupForLaterWords, type OrderAction, type OrderActionId, type SeenAlert, type StaffOrder } from '@rizqim/staff';
 import { orderTypeLabel, statusLabel } from '@/lib/labels';
 import { useI18n } from '../I18nProvider';
 import { channelLabel, waitingOf, type WaitTone } from './boardModel';
@@ -46,6 +46,8 @@ export function OrderCard({ order, now, steps, quiet, busyAction, showBranch, se
   const code = formatOrderCode(order);
   const waiting = waitingOf(order, now);
   const later = pickupForLaterWords(order, language, now);
+  // The card does not show the address: once the store brings it itself, it comes with the line
+  const fleet = fleetLine(order.fleet, language, [order.delivery?.address, order.customer?.phone]);
   const TypeIcon = TYPE_ICON[order.type as keyof typeof TYPE_ICON] ?? ShoppingBag;
   const extra = order.items.length - ITEMS_SHOWN;
   const inKitchen = order.status === 'accepted' || order.status === 'preparing';
@@ -143,7 +145,11 @@ export function OrderCard({ order, now, steps, quiet, busyAction, showBranch, se
           {order.items_total > 0 && <span>{t('board_kitchenProgress', { ready: order.items_ready, total: order.items_total })}</span>}
         </p>
       )}
-      {order.courier?.name && <p className="text-caption text-fg-muted">{t('board_courier', { name: order.courier.name })}</p>}
+      {fleet ? (
+        <p className={cx('text-caption [overflow-wrap:anywhere]', order.fleet?.state === 'yours' ? 'font-bold text-warning-soft-fg' : 'text-fg-muted')}>{fleet}</p>
+      ) : (
+        order.courier?.name && <p className="text-caption text-fg-muted">{t('board_courier', { name: order.courier.name })}</p>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-bold text-fg">{formatMoney(order.total_price, language)}</span>

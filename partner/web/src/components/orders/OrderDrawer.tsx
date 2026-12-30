@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Phone, X } from 'lucide-react';
 import { Button, cx, FOCUSABLE, formatDateTime, formatKm, formatMoney, formatOrderCode, formatTime, IconButton, InlineError, keepTabInside, parseAmount, Skeleton, StatusBadge } from '@rizqim/ui';
-import { actionLabel, cancelReasonLabel, isTillUnpaid, paymentMethodLabel, pickupForLaterWords, type OrderAction, type OrderActionId, type StaffOrder, type StaffOrderDetail } from '@rizqim/staff';
+import { actionLabel, cancelReasonLabel, fleetLine, isTillUnpaid, paymentMethodLabel, pickupForLaterWords, type OrderAction, type OrderActionId, type StaffOrder, type StaffOrderDetail } from '@rizqim/staff';
 import type { MessageKey } from '@/i18n';
 import { orderTypeLabel, statusLabel } from '@/lib/labels';
 import { useI18n } from '../I18nProvider';
@@ -62,6 +62,7 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
   const code = formatOrderCode(shown);
   const waiting = waitingOf(shown, now);
   const later = pickupForLaterWords(shown, language, now);
+  const fleet = fleetLine(shown.fleet, language);
   const money = (value: string) => formatMoney(value, language);
   const nonZero = (value: string) => (parseAmount(value) ?? 0) !== 0;
 
@@ -188,11 +189,15 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
                 {shown.delivery.distance_km !== undefined && <span className="whitespace-nowrap text-fg-muted"> · {formatKm(shown.delivery.distance_km, language)}</span>}
               </p>
               {shown.delivery.zone_name && <p className="text-footnote text-fg-muted">{t('board_zone', { name: shown.delivery.zone_name })}</p>}
-              {shown.courier?.name && (
-                <p className="text-footnote text-fg">
-                  {t('board_courier', { name: shown.courier.name })}
-                  {shown.courier.phone ? ` · ${shown.courier.phone}` : ''}
-                </p>
+              {fleet !== null ? (
+                <p className={cx('text-footnote', shown.fleet?.state === 'yours' ? 'font-bold text-warning-soft-fg' : 'text-fg')}>{fleet}</p>
+              ) : (
+                shown.courier?.name && (
+                  <p className="text-footnote text-fg">
+                    {t('board_courier', { name: shown.courier.name })}
+                    {shown.courier.phone ? ` · ${shown.courier.phone}` : ''}
+                  </p>
+                )
               )}
             </DrawerSection>
           )}

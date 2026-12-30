@@ -42,6 +42,7 @@ export {
   waitingToneOf,
   type WaitTone,
 } from './orders/waiting';
+export { fleetLine, RIZQIM_DELIVERS, RIZQIM_DELIVERS_HINT, type OrderFleet } from './orders/fleet';
 export { pickupForLaterWords, type PickupForLater, type PickupWords } from './orders/pickup';
 export {
   applyFinishedOrderChange,

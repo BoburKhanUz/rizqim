@@ -24,6 +24,7 @@ import {
   type DeliveryCodeProblem,
   type OrderAction,
   type StaffOrderDetail as StaffOrderDetailData,
+  fleetLine,
 } from '@rizqim/staff';
 import { useAuthStore } from '../store/authStore';
 import { useLanguageStore } from '../store/languageStore';
@@ -37,7 +38,7 @@ import { useMainButton } from '../hooks/useMainButton';
 import { useNow } from '../hooks/useNow';
 import { useSeenOrders } from '../hooks/useSeenOrders';
 import { useStaffText } from '../hooks/useStaffText';
-import { Button, Card, CardSkeletons, EmptyState, InlineError, PageHeader, Section, StatusBadge } from '../components/ui';
+import { Button, Card, CardSkeletons, EmptyState, InlineError, PageHeader, Section, StatusBadge, cx } from '../components/ui';
 import { Pill } from '../components/staff/Pill';
 import { OrderLines } from '../components/staff/OrderLines';
 import { CancelCourierWarning } from '../components/staff/CancelCourierWarning';
@@ -76,6 +77,7 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
   const tx = useStaffText(ORDER_TEXT);
   const now = useNow();
   const code = formatOrderCode(order);
+  const fleet = fleetLine(order.fleet, language);
   const money = (value: string | number | null | undefined) => formatMoney(toAmount(value), language);
 
   const { on: courierApp, sees, delivery, permissions, failed: deliveryFailed } = useDeliveryOfOrder(order);
@@ -232,9 +234,13 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
                 )}
               </div>
             )}
-            <p className="text-footnote text-fg-muted">
-              {tx('courier')}: <span className="font-bold text-fg">{order.courier ? order.courier.name || staffText('courierFallback', language) : tx('noCourier')}</span>
-            </p>
+            {fleet !== null ? (
+              <p className={cx('text-footnote', order.fleet?.state === 'yours' ? 'font-bold text-warning-soft-fg' : 'text-fg')}>{fleet}</p>
+            ) : (
+              <p className="text-footnote text-fg-muted">
+                {tx('courier')}: <span className="font-bold text-fg">{order.courier ? order.courier.name || staffText('courierFallback', language) : tx('noCourier')}</span>
+              </p>
+            )}
           </Card>
         </Section>
       ) : (

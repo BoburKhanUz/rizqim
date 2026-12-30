@@ -63,6 +63,8 @@ function OrdersSkeleton() {
   );
 }
 
+const FLEET_KEYS: Record<string, 'fleetSearching' | 'fleetFound' | 'fleetStore' | undefined> = { searching: 'fleetSearching', found: 'fleetFound', store: 'fleetStore' };
+
 const chipClasses = (tone: 'neutral' | 'danger' | 'brand') =>
   cx(
     'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-card px-4 text-body font-bold',
@@ -250,6 +252,8 @@ export default function Orders() {
           ['orderRefundApproved', partKnown ? moneyDue : partOf],
           ['orderRefundReturned', moneyBack],
         ] as const);
+    // Who brings it; the price is the same whoever does. A state this version does not know is not shown
+    const fleetKey = order.fleet && FLEET_KEYS[order.fleet.state];
     // What the status alone would say wrongly: a refund still to come, and a pickup nobody "delivered"
     const badgeKey =
       (refundByStore || moneyDue) && order.status === 'refunded' ? 'status_refundByStore' : order.status === 'delivered' && order.type !== 'delivery' ? 'status_handedOver' : undefined;
@@ -301,6 +305,12 @@ export default function Orders() {
           <p className="mt-3 rounded-control bg-info-soft p-3 text-footnote font-medium text-info-soft-fg" data-testid="order-paid-undecided">
             {tx('paidUndecided')}
             {isCancellableByCustomer(order) && ` ${tx('paidUndecidedCancel')}`}
+          </p>
+        )}
+
+        {fleetKey && (
+          <p className="mt-3 text-footnote font-medium text-fg" data-testid="order-fleet">
+            {t(fleetKey)}
           </p>
         )}
 

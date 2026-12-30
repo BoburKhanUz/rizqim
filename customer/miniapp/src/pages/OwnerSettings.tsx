@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
-import { uploadSettingsFile, useOwnerSettings, useSaveOwnerSettings, type OwnerPaymentSettings, type OwnerSettings as OwnerStoreSettings, type OwnerSettingsInput, type PaymentProviderSettings } from '@rizqim/staff';
+import { localize, RIZQIM_DELIVERS, RIZQIM_DELIVERS_HINT, uploadSettingsFile, useOwnerSettings, useSaveOwnerSettings, type OwnerPaymentSettings, type OwnerSettings as OwnerStoreSettings, type OwnerSettingsInput, type PaymentProviderSettings } from '@rizqim/staff';
 import { staffApi } from '../services/staffApi';
 import { getApiErrorMessage, getApiFieldError, logApiError } from '../lib/apiError';
 import { hapticFeedback } from '../lib/telegram';
@@ -137,6 +137,7 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
   const [deliveryEnabled, setDeliveryEnabled] = useState(paySettings.delivery_enabled !== false);
   // Delivery stage 1: who carries the orders, in a store the server says it of; elsewhere the switch above alone
   const [deliveryBy, setDeliveryBy] = useState(paySettings.delivery_by);
+  const byRizqim = paySettings.delivery_by_options?.includes('rizqim') === true;
   const [pickupEnabled, setPickupEnabled] = useState(paySettings.pickup_enabled !== false);
 
   const isMethodAllowed = (method: string) => {
@@ -426,8 +427,11 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
                 <h3 className="text-body font-bold text-fg">{uz ? 'Kim yetkazadi' : 'Кто доставляет'}</h3>
                 <SegmentedControl
                   label={uz ? 'Kim yetkazadi' : 'Кто доставляет'}
+                  // Three of them are wider than a phone
+                  className={byRizqim ? 'flex-col' : undefined}
                   segments={[
                     { value: 'store', label: uz ? "O'zim yetkazaman" : 'Доставляю сам' },
+                    ...(byRizqim ? [{ value: 'rizqim' as const, label: localize(RIZQIM_DELIVERS, language) }] : []),
                     { value: 'none', label: uz ? 'Faqat olib ketish' : 'Только самовывоз' },
                   ]}
                   value={deliveryBy}
@@ -438,9 +442,11 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
                   }}
                 />
                 <p className="text-footnote text-fg-muted">
-                  {deliveryBy === 'store'
-                    ? uz ? 'Buyurtmani kuryeringiz yoki xodimingiz olib boradi.' : 'Заказ везёт ваш курьер или сотрудник.'
-                    : uz ? "Yetkazish yo'q: mijoz o'zi oladi yoki taksi yuboradi." : 'Доставки нет: клиент забирает сам или присылает такси.'}
+                  {deliveryBy === 'rizqim'
+                    ? localize(RIZQIM_DELIVERS_HINT, language)
+                    : deliveryBy === 'store'
+                      ? uz ? 'Buyurtmani kuryeringiz yoki xodimingiz olib boradi.' : 'Заказ везёт ваш курьер или сотрудник.'
+                      : uz ? "Yetkazish yo'q: mijoz o'zi oladi yoki taksi yuboradi." : 'Доставки нет: клиент забирает сам или присылает такси.'}
                 </p>
               </div>
             ) : (

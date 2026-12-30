@@ -62,7 +62,8 @@ export interface PaymentSettings {
   paylov?: boolean | PaymentProviderSettings;
   delivery_fee?: Amount; // a JSON column: whatever the owner's form saved
   delivery_enabled?: boolean;
-  delivery_by?: 'store' | 'none'; // delivery stage 1, a store with `self_delivery` only: delivery_enabled in other words
+  delivery_by?: 'store' | 'rizqim' | 'none'; // delivery stage 1, a store with `self_delivery` only: delivery_enabled in other words
+  delivery_by_options?: string[]; // stage 2: only where RIZQIM's couriers may be chosen
   pickup_enabled?: boolean;
   working_hours?: { open?: string; close?: string };
   allowed_methods?: string[];
