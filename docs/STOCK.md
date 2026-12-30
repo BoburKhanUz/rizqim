@@ -183,6 +183,10 @@ nothing.
   is written; from then on the batch, and every later top-up, follows the **first recipe version written after it
   was started**, priced by the book of that version's first moment. `occurred_at` stays `started_at`.
 
+**A sale without its receipt** (`FISCAL_REFUSED_WAYS_OUT`). A bill that is all paid and waits only for its fiscal
+receipt is deducted (and costed) once its shift is closed, or when the receipt comes. In the open shift its money given
+back whole still voids the bill, and its lines may then be changed, moved or voided like any unpaid ones.
+
 **Returns.** A line that was deducted, then voided with `fire_mode IS NOT NULL` and `sent_at IS NULL` (a till line
 that never reached the kitchen), and is on a paid bill of the swept shifts, gets the exact negation of its `sale`
 rows, once. A line that was sent keeps its `sale` rows (also with `restock: true`), and so does a line without a `fire_mode` (an online order's line is

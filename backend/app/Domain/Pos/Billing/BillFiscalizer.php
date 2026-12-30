@@ -380,8 +380,11 @@ final class BillFiscalizer
         if ($this->waitsForHand($refund)) {
             return $refund;
         }
+        $bill = OrderBill::find($refund->bill_id);
+        $sale = $bill !== null && RefusedWaysOut::on() ? $this->source->saleReceipt($bill) : null;
+        $hand = $sale?->markedByHand() === true;
 
-        if (($receipt = $this->written(PosRefund::FISCAL_SUBJECT, (int) $refund->id, self::refundKey($refund))) !== null) {
+        if (!$hand && ($receipt = $this->written(PosRefund::FISCAL_SUBJECT, (int) $refund->id, self::refundKey($refund))) !== null) {
             try {
                 $sent = $this->rebuild->send($receipt);
             } catch (Throwable $e) {
@@ -391,16 +394,14 @@ final class BillFiscalizer
             return $sent->busy ? ($refund->fresh() ?? $refund) : $this->applyRefund($refund, $receipt->uuid, $sent->receipt->status->value, $sent->error());
         }
 
-        $bill = OrderBill::find($refund->bill_id);
         try {
             if ($bill === null || $bill->getAttribute('fiscal_receipt_uuid') === null) {
                 throw FiscalException::originalReceipt("Asl sotuv cheki topilmadi.");
             }
             $payment = Payment::findOrFail($refund->payment_id);
             $amount = Money::of($refund->amount);
-            $sale = RefusedWaysOut::on() ? $this->source->saleReceipt($bill) : null;
 
-            $result = $this->issuer->reissue(new FiscalDocument(
+            $document = new FiscalDocument(
                 type: FiscalReceiptType::REFUND,
                 storeId: (int) $refund->store_id,
                 branchId: $refund->branch_id !== null ? (int) $refund->branch_id : null,
@@ -413,7 +414,9 @@ final class BillFiscalizer
                 subjectType: PosRefund::FISCAL_SUBJECT,
                 subjectId: (int) $refund->id,
                 taxRegime: $sale !== null ? TaxRegime::ofStore($sale->tax_regime) : null,
-            ));
+            );
+            // Of a sale made on another device: only written down, to be made there and marked too
+            $result = $hand ? app(FiscalService::class)->recordForHand($document) : $this->issuer->reissue($document);
         } catch (Throwable $e) {
             if (!$e instanceof FiscalException) {
                 report($e);

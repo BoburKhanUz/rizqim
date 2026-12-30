@@ -7,6 +7,7 @@ use App\Domain\Pos\Menu\Combos;
 use App\Domain\Pos\Contracts\AdvanceLedger;
 use App\Domain\Pos\Orders\PickupQueue;
 use App\Domain\Pos\Tips\TipPresenter;
+use App\Enums\PaymentStatus;
 use App\Models\Booking;
 use App\Models\FiscalReceipt;
 use App\Models\Order;
@@ -120,10 +121,11 @@ final class BillPresenter
     }
 
     /**
-     * What can be done now about a bill that waits only for its receipt (CoveredOrders), also when it has none at all;
-     * no key for any other bill or with the ways out off. `mark`: the receipt was made on another device and may be
-     * marked so (POST /pos/bills/{uuid}/fiscal-manual). `refund`: its money, or what is left of it, can be given back
-     * though the receipt never came. Who may, and with whose PIN, is asked when it is done.
+     * What can be done now about a bill that waits only for its receipt (CoveredOrders), also when it has none at all, and
+     * about one given back whole whose receipt nobody can answer for (CoveredOrders::waitsForWord: only the mark); no key
+     * for any other bill or with the ways out off. `mark`: the receipt was made on another device and may be marked so
+     * (POST /pos/bills/{uuid}/fiscal-manual). `refund`: its money, or what is left of it, can be given back though the
+     * receipt never came. Who may, and with whose PIN, is asked when it is done.
      *
      * @param  Collection<int, Payment>  $payments  the bill's
      * @return array{}|array{ways_out: array{mark: bool, refund: bool}}
@@ -131,7 +133,7 @@ final class BillPresenter
     private static function waysOut(OrderBill $bill, Collection $payments): array
     {
         if (!CoveredOrders::isWaiting($bill)) {
-            return [];
+            return $payments->contains('status', PaymentStatus::REFUNDED->value) && CoveredOrders::waitsForWord($bill) ? ['ways_out' => ['mark' => true, 'refund' => false]] : [];
         }
         $receipt = FiscalReceipt::forSubject(OrderBill::FISCAL_SUBJECT, (int) $bill->id)->orderByDesc('id')->first();
 

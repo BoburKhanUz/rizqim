@@ -78,8 +78,8 @@ final class ReceiptLineSource
      *
      * $sale: the registered receipt of the sale. The refund then says ITS codes, units, names and VAT rates, in its tax
      * regime: the menu may have been put right (or emptied) since. When its lines carry no codes while the store must
-     * send them (sold before its fiscal mode was on), today's menu gives them, in the sale's regime still. Without it: all
-     * of today.
+     * send them (sold before its fiscal mode was on), today's menu gives them, in the sale's regime still. A sale marked by
+     * hand keeps its lines also without codes: its refund is never sent by us. Without it: all of today.
      *
      * @return list<FiscalLine>
      *
@@ -87,11 +87,17 @@ final class ReceiptLineSource
      */
     public function refundLines(OrderBill $bill, Money $amount, ?FiscalReceipt $sale = null): array
     {
-        $parts = $this->parts($bill);
+        $hand = $sale?->markedByHand() === true;
+        try {
+            $parts = $this->parts($bill);
+        } catch (FiscalException $e) {
+            // They only say which registered line is a fee
+            $parts = $hand ? [] : throw $e;
+        }
         $store = Store::findOrFail($bill->store_id);
         $made = $sale !== null ? TaxRegime::ofStore($sale->tax_regime) : null;
         $registered = $sale !== null ? array_map(fn (array $row) => FiscalSnapshot::line($row), $sale->lines) : [];
-        if ($sale !== null && $registered !== [] && !(FiscalSettings::of($store)->enabled() && array_filter($registered, fn (FiscalLine $line) => trim($line->mxikCode) === ''))) {
+        if ($sale !== null && $registered !== [] && ($hand || !FiscalSettings::of($store)->enabled() || !array_filter($registered, fn (FiscalLine $line) => trim($line->mxikCode) === ''))) {
             $parts = $this->registeredParts($registered, $parts);
             $made = null; // at the sale's rates already
         }

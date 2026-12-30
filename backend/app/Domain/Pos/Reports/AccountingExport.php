@@ -323,8 +323,6 @@ final class AccountingExport
                     // Paid again after an earlier bill was given back: the receipt is here, the cost is on the day it was sold
                     ->leftJoinSub(SoldOnce::lines((int) $store->id), 'again', 'again.bill_item_id', '=', 'bi.id')
                     ->leftJoin('order_item_costs as c', fn ($join) => $join->on('c.order_item_id', '=', 'oi.id')->where('c.store_id', '=', $store->id)
-                        // As the profit report: a bill's cost once its receipt is here (SoldOnce knows the paid bills only)
-                        ->where('b.status', '=', 'paid')
                         ->whereRaw(SoldOnce::SOLD))
                     ->selectRaw(sprintf(ProfitReport::COSTED_AMOUNT, SoldOnce::AMOUNT) . ' as costed_amount, ' . sprintf(ProfitReport::COST_SHARE, SoldOnce::QUANTITY) . " as cost, count(*) filter (where c.status = 'costed') as costed_lines"))
                 ->get();

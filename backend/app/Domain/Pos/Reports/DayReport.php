@@ -2,8 +2,6 @@
 
 namespace App\Domain\Pos\Reports;
 
-use App\Domain\Fiscal\RefusedWaysOut;
-use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Billing\HandOver;
 use App\Domain\Pos\Billing\SoldOnce;
@@ -739,8 +737,7 @@ final class DayReport
      * The dishes the paid bills of the day's shifts sold (SoldOnce: a dish split over two days counts on each by its part,
      * one paid again on the day it was sold first) and those of the online orders. By the bill, not by what became of the
      * order since: a closed day's list stays. A combo counts as the combo. A bill that waits only for its receipt counts as
-     * a paid one (CoveredOrders), unless an earlier bill of its order was given back: SoldOnce, which says what such a
-     * bill repeats, knows the paid bills only, so it joins once it is paid.
+     * a paid one (CoveredOrders::sold).
      *
      * @param  list<Branch>  $branches
      * @param  list<int>  $shiftIds
@@ -757,10 +754,7 @@ final class DayReport
                 ->leftJoinSub(SoldOnce::lines((int) $store->id), 'again', 'again.bill_item_id', '=', 'bi.id')
                 ->where('b.store_id', $store->id)
                 ->whereIn('b.shift_id', $shiftIds)
-                ->where(fn (Builder $query) => $query->where('b.status', BillStatus::PAID->value)
-                    ->when(RefusedWaysOut::on(), fn (Builder $query) => $query->orWhere(fn (Builder $query) => $query
-                        ->where(fn (Builder $query) => CoveredOrders::waiting($query, 'b'))
-                        ->whereNotExists(fn (Builder $bills) => $bills->selectRaw('1')->from('order_bills as given')->whereColumn('given.order_id', 'b.order_id')->whereNotNull('given.reopened_at')))))
+                ->tap(fn (Builder $query) => CoveredOrders::sold($query, 'b'))
                 ->whereRaw(SoldOnce::SOLD)
                 ->whereNull('oi.deleted_at')
                 ->whereNull('oi.combo_parent_id')

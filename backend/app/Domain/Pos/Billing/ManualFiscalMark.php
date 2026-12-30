@@ -62,8 +62,9 @@ final class ManualFiscalMark
         $bill = $bill->fresh() ?? $bill;
         $uuid = $bill->getAttribute('fiscal_receipt_uuid');
         $receipt = $uuid !== null ? FiscalReceipt::where('store_id', $bill->store_id)->where('uuid', $uuid)->first() : null;
-        // A bill given back whole is void too: its withdrawn receipt says so better (recordManual)
-        if ($bill->status === BillStatus::VOID && $receipt?->status !== FiscalReceiptStatus::WITHDRAWN) {
+        // A bill given back whole is void too: its withdrawn receipt says so better (recordManual), and one the provider may
+        // hold is marked: the bill stays void, its refunds are then to be made on that device as well (BillFiscalizer)
+        if ($bill->status === BillStatus::VOID && $receipt?->status !== FiscalReceiptStatus::WITHDRAWN && !CoveredOrders::waitsForWord($bill)) {
             throw PosActionException::conflict('bill_void', "Bu schyot bekor qilingan: buyurtmaning joriy schyotini oling.");
         }
         if ($receipt === null && $bill->status === BillStatus::PAID) {
@@ -254,7 +255,8 @@ final class ManualFiscalMark
         }
         if ($receipt->subject_type === OrderBill::FISCAL_SUBJECT) {
             $bill = OrderBill::find($receipt->subject_id);
-            if ($bill !== null && $bill->status->isPayable()) {
+            // Of a bill that is over only the refunds that waited for this receipt go on
+            if ($bill !== null) {
                 $this->fiscalizer->apply($bill, $receipt->uuid, FiscalReceiptStatus::ISSUED->value, null, $by->user);
             }
         } elseif ($receipt->subject_type === PosRefund::FISCAL_SUBJECT) {

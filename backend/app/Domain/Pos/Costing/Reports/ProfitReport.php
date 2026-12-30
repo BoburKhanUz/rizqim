@@ -2,7 +2,10 @@
 
 namespace App\Domain\Pos\Costing\Reports;
 
+use App\Domain\Fiscal\RefusedWaysOut;
+use App\Domain\Pos\Billing\BillFiscalizer;
 use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Billing\HandOver;
 use App\Domain\Pos\Billing\LateRefundLines;
 use App\Domain\Pos\Billing\SoldOnce;
@@ -23,23 +26,25 @@ use App\Support\StoreTimezone;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Wave A1 (tannarx kartasi, design 3.3): the profit of a period — what was sold, what it cost, what is left.
  *
  * The line set is the accountant's workbook's (AccountingExport) plus the online part of the day report: the lines
- * on the PAID bills of the shifts whose business day is in the period (quantity and amount as billed), and the lines
- * of the delivered online orders that did not pass the till (DayReport::onlineScopes: business days of the store's
- * time zone, compared in UTC). The kitchen lines of a combo's parts are not lines of their own: the combo line
+ * on the bills SOLD on the shifts whose business day is in the period (CoveredOrders::sold, the rule of the X and the
+ * day's report: the paid ones and, with the ways out of a refused receipt on, those that wait only for their receipt;
+ * quantity and amount as billed), and the lines of the delivered online orders that did not pass the till
+ * (DayReport::onlineScopes: business days of the store's time zone, compared in UTC). The kitchen lines of a combo's parts are not lines of their own: the combo line
  * carries the money and the cost.
  *
  * `basis`:
  * - recorded (default): order_item_costs, what each line cost WHEN IT WAS SOLD (CostSweeper). Only a line with the
  *   status `costed` has a cost. Everything else is "not covered": sold before the dish had a recipe (`no_recipe`),
  *   an ingredient without a price (`price_missing`), or not costed yet (`pending`: the sweeper runs every five
- *   minutes). `pending` is only what a run of the sweeper will still cost: a line without a cost row that lies
- *   outside the sweeper's catch-up window (CostSweeper::CATCH_UP_DAYS), that is deleted, or that belongs to a store
+ *   minutes; a sale that waits for its receipt is costed once its shift is closed). `pending` is only what a run of
+ *   the sweeper will still cost: a line without a cost row that lies outside the sweeper's catch-up window (CostSweeper::CATCH_UP_DAYS), that is deleted, or that belongs to a store
  *   without any recipe (never swept) is counted as `no_recipe`, never "pending" for ever. The revenue of lines that
  *   are not covered is shown apart and is NEVER part of the profit or of a percent: profit = costed revenue - cost;
  *   coverage % = costed revenue / revenue. Nothing is costed backwards.
@@ -125,6 +130,9 @@ final class ProfitReport
         "Masalliq narxi: omborga kirim qilingan masalliqlar sotuv paytidagi filialning o'rtacha xarid narxida, kirim qilinmaganlari qo'lda yozilgan narxda hisoblanadi. \"Haqiqiy xarid narxida\" ulushi — tannarxning to'liq o'rtacha xarid narxidan chiqqan qismi.",
         "Tannarx sotuvdan keyin bir necha daqiqa ichida yoziladi: eng so'nggi sotuvlar qisqa vaqt \"kutilmoqda\" bo'lib turishi mumkin. " . CostSweeper::CATCH_UP_DAYS . " kundan eski, tannarxi yozilmagan sotuvlar \"retseptsiz\" deb ko'rsatiladi.",
     ];
+
+    /** One more of them with config('fiscal.refused_ways_out') on */
+    private const WAITING_LIMIT = "Puli olingan, cheki hali chiqmagan sotuv ham tushumga kiradi. Uning tannarxi chek chiqqanda yoki smena yopilgach yoziladi, ungacha \"kutilmoqda\" bo'lib turadi va foydaga qo'shilmaydi.";
 
     public function __construct(
         private readonly DayReport $days,
@@ -223,7 +231,7 @@ final class ProfitReport
             ],
             'refunds' => $this->refunds($store, $branches->pluck('id')->all(), $from, $to),
             'rows' => $rows,
-            'limits' => self::LIMITS,
+            'limits' => RefusedWaysOut::on() ? [...self::LIMITS, self::WAITING_LIMIT] : self::LIMITS,
             'generated_at' => CarbonImmutable::now($zone)->format('Y-m-d H:i'),
         ];
     }
@@ -231,8 +239,9 @@ final class ProfitReport
     /**
      * Review L (LH 4): the refunds of the period's shifts, and of them those of bills sold on an earlier business day:
      * they belong to the day the money went back, never to the day of the sale. Not a refund this report's sales do not know
-     * of: of a bill voided since (given back and billed again within its shift), and of money that was taken again by the
-     * period's end (SoldOnce: that payment is no sale of this report either). Taken again on a later day, the refund stays in
+     * of: of a bill voided since (given back and billed again within its shift; a sale whose receipt never came
+     * has no paid_at, but its refund, unlike a payment reversed on an unpaid bill, was due a receipt), and of money that
+     * was taken again by the period's end (SoldOnce: that payment is no sale of this report either). Taken again on a later day, the refund stays in
      * the closed day it was made, and that later day says `taken_again`: so revenue - amount + taken_again is what the dishes
      * brought in, of one day and of the days added up.
      *
@@ -251,7 +260,7 @@ final class ProfitReport
             ->leftJoin('pos_shifts as sold', 'sold.id', '=', 'p.shift_id')
             ->whereIn('s.branch_id', $branchIds)
             ->whereBetween('s.business_date', [$from, $to])
-            ->whereRaw('not (b.id is not null and b.status = ? and b.paid_at is not null)', [BillStatus::VOID->value])
+            ->whereRaw('not (b.id is not null and b.status = ? and (b.paid_at is not null or coalesce(r.fiscal_status, ?) <> ?))', [BillStatus::VOID->value, BillFiscalizer::NO_RECEIPT, BillFiscalizer::NO_RECEIPT])
             ->orderByDesc('r.id')
             ->selectRaw('r.id, r.amount, (sold.business_date < s.business_date) as earlier')
             ->get();
@@ -394,7 +403,7 @@ final class ProfitReport
     }
 
     /**
-     * The lines on the paid bills of the period's shifts, summed per dish as sold (and per business day when asked).
+     * The lines on the sold bills of the period's shifts, summed per dish as sold (and per business day when asked).
      *
      * @param  list<Branch>  $branches
      * @return list<array<string, mixed>>
@@ -430,7 +439,7 @@ final class ProfitReport
             // The store is named on the cost rows too (the tenant policy does the same for a tenant transaction)
             ->leftJoin('order_item_costs as c', fn ($join) => $join->on('c.order_item_id', '=', 'oi.id')->where('c.store_id', '=', $store->id))
             ->where('b.store_id', $store->id)
-            ->where('b.status', BillStatus::PAID->value)
+            ->tap(fn (Builder $query) => CoveredOrders::sold($query, 'b'))
             ->whereIn('b.shift_id', array_keys($shifts))
             // The parts of a combo are zero-priced kitchen lines: the combo line carries the money and the cost
             ->whereNull('oi.combo_parent_id')
@@ -645,7 +654,7 @@ final class ProfitReport
 
     /**
      * Every discount of the same sales (`discount` of the totals; the part on the covered lines comes with the
-     * lines: sums()): of the paid bills of the period's shifts, and of the online orders.
+     * lines: sums()): of the sold bills of the period's shifts, and of the online orders.
      *
      * @param  list<Branch>  $branches
      */
@@ -656,7 +665,7 @@ final class ProfitReport
             $discount = $discount->plus(DB::table('order_bills as b')
                 ->join('pos_shifts as s', 's.id', '=', 'b.shift_id')
                 ->where('b.store_id', $store->id)
-                ->where('b.status', BillStatus::PAID->value)
+                ->tap(fn (Builder $query) => CoveredOrders::sold($query, 'b'))
                 ->where('s.store_id', $store->id)
                 ->whereIn('s.branch_id', array_map(fn (Branch $branch) => (int) $branch->id, $branches))
                 ->whereBetween('s.business_date', [$from, $to])

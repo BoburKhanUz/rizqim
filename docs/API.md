@@ -2439,7 +2439,10 @@ xulosada ham qator).
 Qaytarishdan keyin ham schyot `paid_amount` = jami, `due_amount` = 0 (qayta to'lov 409 `bill_awaiting_fiscal`).
 Javobsiz qolgan va «bormi» so'rovini bilmaydigan provayderga ikkala chek yuboriladi;
 `config('fiscal.full_refund_without_receipts') = false` da ham (buxgalter shuni talab qilsa). Kassaning
-`GET /pos/orders/{uuid}/bills` schyotida (faqat cheki kutilayotganida) `ways_out: {mark, refund}`. Cheksiz sotilib
+`GET /pos/orders/{uuid}/bills` schyotida (faqat cheki kutilayotganida) `ways_out: {mark, refund}`. Hammasi qaytib,
+sotuv cheki haqida provayderdan aniq javob olib bo'lmasa (`waiting_sale` da qolgan, schyoti `void`), chek qo'lda belgilanadi
+(`ways_out: {mark: true, refund: false}`; odatda `confirm_may_be_registered` so'raladi): schyot `void` ligicha qoladi, pul va
+smena o'zgarmaydi, qaytarish cheki esa o'sha kassada chiqarilib alohida belgilanadi. Cheksiz sotilib
 smenasi yopilgan buyurtma bekor qilinmaydi: 409 `sale_shift_closed`, `cancel_after_refund: false`.
 
 
@@ -7471,6 +7474,8 @@ shakllari OpenAPI spetsifikatsiyasida ("Owner: stock").
   `replayed: true`). 422 `price_jump` — foydalanuvchi tasdiqlasa, o'sha tana va o'sha kalit `confirm: true` bilan qayta
   yuboriladi. 409 `stock_busy` — birozdan keyin qayta urinish; 409 `idempotency_key_reused`.
 - Bekor qilishni takrorlash xavfsiz (`already: true`).
+- `GET /owner/reports/profit` (`FISCAL_REFUSED_WAYS_OUT`): puli olingan, cheki kutilayotgan sotuv X va kun hisobotidagidek tushumga
+  kiradi, qaytarishlari ham u bilan birga. Tannarxi chek chiqqanda yoki smena yopilgach yoziladi, ungacha `uncosted.pending`.
 - `GET /owner/reports/profit` javobida `totals.cost_sources` qo'shildi (`ledger_average`, `mixed`, `recipe_price`).
 - `GET /owner/reports/profit` javobida `refunds.taken_again` (o'nlik satr): davrdan oldin qaytarilib, shu davrda yana olingan pul. Taom
   ikkinchi marta sotilgan hisoblanmaydi (sotuv va tannarx birinchi to'langan kunida), shuning uchun kunlar bo'yicha

@@ -48,6 +48,9 @@ class FiscalService implements FiscalIssuer
     /** fiscal_receipts.provider of a receipt made on another device and marked by hand (driver `external`) */
     public const MANUAL_PROVIDER = 'manual';
 
+    /** Why the refund of a sale marked by hand is not sent, and what to do about it */
+    private const SALE_MADE_ELSEWHERE = "Sotuv cheki boshqa kassada chiqarilgan: qaytarish chekini ham o'sha kassada chiqaring va shu yerda qo'lda belgilang.";
+
     /** How far the other device's clock may be from ours */
     private const CLOCK_LEEWAY_MINUTES = 5;
 
@@ -220,6 +223,34 @@ class FiscalService implements FiscalIssuer
     }
 
     /**
+     * The refund of a sale that was marked by hand (recordManual), written down as `failed` and never sent: our provider
+     * does not know that sale. It is there to be marked too once it was made on the other device, so whatever its lines
+     * lack (a missing MXIK) is no reason to refuse it. One already stored under the key is returned as it is.
+     *
+     * @throws FiscalException 422 original_receipt_invalid
+     */
+    public function recordForHand(FiscalDocument $document): FiscalIssueResult
+    {
+        $store = $this->store($document);
+        $original = $this->original($document);
+        if ($document->type !== FiscalReceiptType::REFUND || $original?->markedByHand() !== true) {
+            throw FiscalException::originalReceipt("Asl sotuv cheki qo'lda belgilanmagan.");
+        }
+
+        $receipt = $this->create($document, $store, $original, [
+            'driver' => FiscalSettings::of($store)->driverFor($document->deviceId !== null ? \App\Models\Device::find($document->deviceId) : null, $store),
+            'status' => FiscalReceiptStatus::FAILED,
+            'failure_kind' => FiscalFailureKind::INTERNAL,
+            'error' => self::SALE_MADE_ELSEWHERE,
+        ]);
+        if ($receipt->wasRecentlyCreated) {
+            FiscalReceiptUpdatedBroadcast::dispatch($receipt);
+        }
+
+        return $receipt->toResult();
+    }
+
+    /**
      * @param  array{fiscal_sign: string|null, receipt_number: string|null, qr_url: string|null, terminal_id: string|null}  $data
      * @param  array<string, mixed>  $providerData
      */
@@ -291,7 +322,7 @@ class FiscalService implements FiscalIssuer
         }
         // Our provider does not know a sale made on another device: it is not even asked for the refund of it
         if ($receipt->type === FiscalReceiptType::REFUND && $receipt->originalReceipt?->markedByHand() === true) {
-            $this->markFailed($receipt, "Sotuv cheki boshqa kassada chiqarilgan: qaytarish chekini ham o'sha kassada chiqaring va shu yerda qo'lda belgilang.", $token, FiscalFailureKind::INTERNAL, $doubt);
+            $this->markFailed($receipt, self::SALE_MADE_ELSEWHERE, $token, FiscalFailureKind::INTERNAL, $doubt);
 
             return $receipt->fresh();
         }

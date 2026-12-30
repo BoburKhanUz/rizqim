@@ -7,6 +7,7 @@ use App\Domain\Fiscal\RefusedWaysOut;
 use App\Domain\Pos\Shifts\OrderStamp;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Models\FiscalReceipt;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Support\Money;
@@ -131,6 +132,18 @@ final class CoveredOrders
         return RefusedWaysOut::on() && RefusedWaysOut::fullRefundWithoutReceipts()
             && PosRefund::where('bill_id', $bill->id)->whereIn('fiscal_status', [FiscalReceiptStatus::WAITING_SALE, FiscalReceiptStatus::WITHDRAWN->value])->exists()
             && !Payment::where('bill_id', $bill->id)->where('status', PaymentStatus::PAID->value)->exists();
+    }
+
+    /**
+     * Whether the bill of a sale given back whole is over (void, or paid on its closed shift) while its receipt is still
+     * open: the provider may hold it, so it was not withdrawn, and the refunds wait for a word that may never come. The mark
+     * by hand is then the way out (ManualFiscalMark); the bill and its money stay as they are.
+     */
+    public static function waitsForWord(OrderBill $bill): bool
+    {
+        return RefusedWaysOut::on() && in_array($bill->status, [BillStatus::VOID, BillStatus::PAID], true)
+            && PosRefund::where('bill_id', $bill->id)->where('fiscal_status', FiscalReceiptStatus::WAITING_SALE)->exists()
+            && FiscalReceipt::forSubject(OrderBill::FISCAL_SUBJECT, (int) $bill->id)->whereIn('status', [FiscalReceiptStatus::PENDING->value, FiscalReceiptStatus::FAILED->value])->exists();
     }
 
     /**

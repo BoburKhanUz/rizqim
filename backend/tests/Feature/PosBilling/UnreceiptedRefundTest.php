@@ -8,6 +8,7 @@ use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalService;
 use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Billing\MissingReceipts;
+use App\Domain\Pos\Costing\Reports\ProfitReport;
 use App\Domain\Pos\Reports\AccountingExport;
 use App\Domain\Pos\Reports\DayReport;
 use App\Domain\Pos\Reports\HourlySales;
@@ -29,6 +30,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Fiscal\RefusedReceiptFixtures;
@@ -45,6 +47,8 @@ class UnreceiptedRefundTest extends TestCase
 {
     use PosQrFixtures;
     use RefreshDatabase;
+
+    private const ELSEWHERE = "Sotuv cheki boshqa kassada chiqarilgan: qaytarish chekini ham o'sha kassada chiqaring va shu yerda qo'lda belgilang.";
 
     private ScriptedGateway $gateway;
 
@@ -317,7 +321,8 @@ class UnreceiptedRefundTest extends TestCase
         $this->assertSame(['withdrawn', 'withdrawn', $sends], [PosRefund::sole()->fiscal_status, $bill->refresh()->getAttribute('fiscal_status'), $this->sends()]);
     }
 
-    public function test_a_provider_that_cannot_be_asked_gets_both_receipts_after_a_lost_answer(): void
+    /** A provider that takes receipts and cannot be asked whether it holds one. */
+    private function muteProvider(): void
     {
         $mute = new class($this->gateway) implements \App\Domain\Fiscal\Gateways\FiscalGateway {
             public function __construct(private readonly ScriptedGateway $inner) {}
@@ -335,6 +340,11 @@ class UnreceiptedRefundTest extends TestCase
         $this->app->instance('mute-gateway', $mute);
         config(['fiscal.drivers.mute' => 'mute-gateway']);
         $this->store->forceFill(['fiscal_settings' => ['enabled' => true, 'driver' => 'mute']])->save();
+    }
+
+    public function test_a_provider_that_cannot_be_asked_gets_both_receipts_after_a_lost_answer(): void
+    {
+        $this->muteProvider();
         $bill = $this->sale(ScriptedGateway::silent());
         $this->giveBack($bill)->assertCreated()->assertJsonPath('data.fiscal.status', 'waiting_sale');
 
@@ -498,8 +508,7 @@ class UnreceiptedRefundTest extends TestCase
             ->assertJsonPath('data.bill.fiscal.receipt.provider', 'manual');
         $asked = $this->gateway->asked;
 
-        $text = "Sotuv cheki boshqa kassada chiqarilgan: qaytarish chekini ham o'sha kassada chiqaring va shu yerda qo'lda belgilang.";
-        $this->giveBack($bill, '30000')->assertCreated()->assertJsonPath('data.fiscal.status', 'failed')->assertJsonPath('data.fiscal.error', $text)
+        $this->giveBack($bill, '30000')->assertCreated()->assertJsonPath('data.fiscal.status', 'failed')->assertJsonPath('data.fiscal.error', self::ELSEWHERE)
             ->assertJsonPath('data.fiscal.receipt.failure_kind', 'internal')->assertJsonPath('data.fiscal.receipt.may_be_registered', false);
 
         $this->retryAll();
@@ -519,6 +528,147 @@ class UnreceiptedRefundTest extends TestCase
         $refund = PosRefund::sole();
         $this->assertSame('failed', $refund->fiscal_status);
         $this->assertStringContainsString('boshqa kassada', (string) $refund->fiscal_error);
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function markAsOwner(FiscalReceipt $receipt, string $number, string $amount, array $data = []): TestResponse
+    {
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+
+        return $this->actingAs($this->owner, 'sanctum')->postJson("/api/v1/owner/fiscal/receipts/{$receipt->uuid}/manual",
+            $data + ['terminal' => 'kassa-7', 'number' => $number, 'issued_at' => now()->toIso8601String(), 'amount' => $amount, 'reason' => "Boshqa kassada urildi"], ['Idempotency-Key' => (string) Str::uuid()]);
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function markers(): array
+    {
+        return ['at the till' => [true], 'in the panel' => [false]];
+    }
+
+    #[DataProvider('markers')]
+    public function test_a_sale_given_back_whole_that_nobody_can_answer_for_is_marked_by_hand(bool $till): void
+    {
+        $this->muteProvider();
+        $bill = $this->sale(ScriptedGateway::silent());
+        $this->giveBack($bill)->assertCreated()->assertJsonPath('data.fiscal.status', 'waiting_sale');
+        // The provider refuses now, but nobody knows what became of the first send
+        $this->gateway->answers = [ScriptedGateway::refuse(), ScriptedGateway::refuse()];
+        app(FiscalService::class)->retryNow($this->saleReceipt($bill));
+        $this->assertSame([FiscalReceiptStatus::FAILED, true], [$this->saleReceipt($bill)->status, $this->saleReceipt($bill)->mayBeRegistered()]);
+        $this->assertSame([BillStatus::VOID, 'waiting_sale'], [$bill->refresh()->status, PosRefund::sole()->fiscal_status]);
+
+        $path = "/orders/{$this->orderOf($bill)->uuid}/bills?all=1";
+        $this->pos('GET', $path)->assertOk()->assertJsonPath('data.bills.0.ways_out', ['mark' => true, 'refund' => false]);
+        $x = fn () => $this->pos('GET', "/shifts/{$this->shift->uuid}/x-report")->assertOk()->json('data.report');
+        $was = $x();
+        $mark = fn (array $data = []) => $till
+            ? $this->posAs($this->manager, 'POST', "/bills/{$bill->uuid}/fiscal-manual", $data + ['terminal' => 'kassa-7', 'number' => '123', 'issued_at' => now()->toIso8601String(), 'amount' => '100000', 'reason' => "Boshqa kassada urildi"])
+            : $this->markAsOwner($this->saleReceipt($bill), '123', '100000', $data);
+
+        $mark()->assertStatus(409)->assertJsonPath('data.reason', 'may_be_registered');
+        $mark(['confirm_may_be_registered' => true])->assertOk();
+
+        $this->assertSame([FiscalReceiptStatus::ISSUED, true], [$this->saleReceipt($bill)->status, $this->saleReceipt($bill)->markedByHand()]);
+        $this->assertSame([BillStatus::VOID, 'issued', null], [$bill->refresh()->status, $bill->getAttribute('fiscal_status'), $bill->paid_at]);
+        $this->assertSame([PaymentStatus::PENDING, null], [$this->orderOf($bill)->payment_status, $this->orderOf($bill)->closed_at]);
+        $refund = PosRefund::sole();
+        $this->assertSame(['failed', self::ELSEWHERE], [$refund->fiscal_status, $refund->fiscal_error]);
+        $this->pos('GET', $path)->assertOk()->assertJsonMissingPath('data.bills.0.ways_out');
+        // The money and the sales of the shift are what they were
+        $now = $x();
+        foreach (['sales', 'by_tender', 'refunds', 'cash', 'manual_receipts', 'refunded_without_receipt'] as $part) {
+            $this->assertSame($was[$part], $now[$part], $part);
+        }
+
+        // And the refund's own receipt, made there too
+        $sends = $this->sends();
+        $this->retryAll();
+        $this->assertSame($sends, $this->sends());
+        $this->markAsOwner(FiscalReceipt::where('type', 'refund')->sole(), '124', '100000')->assertOk();
+        $this->assertSame('issued', $refund->refresh()->fiscal_status);
+        $this->assertSame(['count' => 0, 'amount' => '0.00'], $x()['unreceipted']['refunds']);
+        $this->cancel($bill)->assertOk();
+    }
+
+    public function test_a_void_bill_that_waits_for_nothing_is_not_marked(): void
+    {
+        $mark = fn (OrderBill $bill) => $this->posAs($this->manager, 'POST', "/bills/{$bill->uuid}/fiscal-manual", ['terminal' => 'kassa-7', 'number' => '123', 'issued_at' => now()->toIso8601String(), 'amount' => '100000', 'reason' => "Boshqa kassada urildi"]);
+        $withdrawn = $this->sale();
+        $this->giveBack($withdrawn)->assertCreated();
+        $mark($withdrawn)->assertStatus(409)->assertJsonPath('data.reason', 'receipt_withdrawn');
+
+        $bill = $this->sale();
+        OrderBill::whereKey($bill->id)->update(['status' => BillStatus::VOID->value]);
+        $mark($bill)->assertStatus(409)->assertJsonPath('data.reason', 'bill_void');
+        $this->pos('GET', "/orders/{$this->orderOf($bill)->uuid}/bills?all=1")->assertOk()->assertJsonMissingPath('data.bills.0.ways_out');
+    }
+
+    public function test_the_refund_of_a_marked_sale_without_an_mxik_can_be_marked_too(): void
+    {
+        $bill = $this->refusedByUs();
+        $this->product->forceFill(['mxik_code' => null])->save();
+        $this->posAs($this->manager, 'POST', "/bills/{$bill->uuid}/fiscal-manual", ['terminal' => 'kassa-7', 'number' => '123', 'issued_at' => now()->toIso8601String(), 'amount' => '100000', 'reason' => "MXIK yo'q"])->assertOk();
+        $this->assertSame('', $this->saleReceipt($bill)->lines[0]['mxik_code'] ?? '');
+
+        $this->giveBack($bill, '30000')->assertCreated()->assertJsonPath('data.fiscal.status', 'failed')->assertJsonPath('data.fiscal.error', self::ELSEWHERE)
+            ->assertJsonPath('data.fiscal.receipt.failure_kind', 'internal')->assertJsonPath('data.fiscal.receipt.may_be_registered', false);
+
+        $back = FiscalReceipt::where('type', 'refund')->sole();
+        $this->assertSame([FiscalReceiptStatus::FAILED, '30000.00', (int) $this->saleReceipt($bill)->id, 'Osh'], [$back->status, $back->total, (int) $back->original_receipt_id, $back->lines[0]['name']]);
+        $this->retryAll();
+        $this->assertSame([], $this->gateway->asked);
+        $this->markAsOwner($back, '124', '30000')->assertOk();
+        $this->assertSame('issued', PosRefund::sole()->fiscal_status);
+    }
+
+    /** @return array{0: string, 1: string, 2: string} revenue, refunds, taken again */
+    private function profit(string $from = '2026-12-14', string $to = '2026-12-14'): array
+    {
+        $report = app(ProfitReport::class)->build($this->store->refresh(), null, $from, $to);
+
+        return [$report['totals']['revenue'], $report['refunds']['amount'], $report['refunds']['taken_again']];
+    }
+
+    public function test_the_profit_report_counts_a_sale_and_its_refunds_together(): void
+    {
+        $bill = $this->sale();
+        $this->assertSame(['100000.00', '0.00', '0.00'], $this->profit(), 'sold, as the X says');
+        $this->giveBack($bill, '30000')->assertCreated();
+        $this->assertSame(['100000.00', '30000.00', '0.00'], $this->profit());
+        $this->giveBack($bill, '70000')->assertCreated()->assertJsonPath('data.fiscal.status', 'withdrawn');
+        $this->assertSame(['0.00', '0.00', '0.00'], $this->profit(), 'neither the sale nor its refunds');
+
+        $again = (string) $this->bill($this->orderOf($bill))->assertCreated()->json('data.bills.0.uuid');
+        $this->pay($again, [['tender' => 'cash', 'amount' => '100000']])->assertOk()->assertJsonPath('data.bill.status', 'paid');
+        $this->assertSame(['100000.00', '0.00', '0.00'], $this->profit());
+
+        config(['fiscal.refused_ways_out' => false]);
+        $this->sale();
+        $this->assertSame(['100000.00', '0.00', '0.00'], $this->profit(), 'off: a bill counts once its receipt is here');
+    }
+
+    public function test_a_pickup_of_a_closed_day_paid_again_without_a_receipt_is_no_second_sale(): void
+    {
+        [$order, $bill] = $this->pickup();
+        $this->pos('POST', "/bills/{$bill->uuid}/fiscal-retry")->assertOk()->assertJsonPath('data.bill.status', 'paid');
+        $this->closeShift()->assertOk();
+        $this->travelTo('2026-12-15 07:00:00');
+        $this->cashierToken = $this->pinSession($this->till, $this->cashier);
+        $this->shift = $this->openShift('500000');
+        $this->giveBack($bill)->assertCreated();
+        $again = (string) $this->bill($order->refresh())->assertCreated()->json('data.bills.0.uuid');
+        $this->gateway->answers[] = ScriptedGateway::refuse();
+        $this->pay($again, [['tender' => 'cash', 'amount' => '100000']])->assertOk()->assertJsonPath('data.bill.status', 'open');
+
+        $day = fn () => app(DayReport::class)->build($this->store->refresh(), [$this->branch], '2026-12-15', true)['top_products'];
+        foreach (['waiting', 'issued'] as $receipt) {
+            $this->assertSame(['100000.00', '0.00', '0.00'], $this->profit(), $receipt);
+            // Its money went back and came again on this day
+            $this->assertSame(['0.00', '0.00', '0.00'], $this->profit('2026-12-15', '2026-12-15'), $receipt);
+            $this->assertSame([], $day(), $receipt);
+            $this->pos('POST', "/bills/{$again}/fiscal-retry")->assertOk()->assertJsonPath('data.bill.status', 'paid');
+        }
     }
 
     public function test_the_till_is_told_what_can_be_done(): void
