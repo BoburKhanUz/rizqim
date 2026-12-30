@@ -172,7 +172,7 @@ class CourierDeliveryTracker implements DeliveryTracker
         $byStore = $move->release && $move->actor?->store_id !== null;
         $back = $delivery->state === DeliveryState::FAILED && $delivery->returned_at !== null && $delivery->cash_held_by === null;
         if (($taken || $byStore) && $delivery->state !== DeliveryState::OFFERED && !$back) {
-            throw $delivery->state === DeliveryState::FAILED ? FleetAssignments::notBackYet() : FleetAssignments::isRizqims();
+            throw $delivery->state === DeliveryState::FAILED && $delivery->returned_at !== null ? FleetAssignments::notBackYet() : FleetAssignments::isRizqims();
         }
         // Nor does the food leave with them, whoever says so, when its payment was taken back meanwhile; food that has left is brought
         $op = DeliveryOp::in($move->options);

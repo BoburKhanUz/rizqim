@@ -54,7 +54,7 @@ ro'yxatni `ETag` bilan 15 soniyada bir so'raydi. Joylashuv yo'q ekan, mijoz kart
 | `data.reason` | HTTP | Matn |
 |---|---|---|
 | `fleet_not_approved` | 403 | Arizangiz ko'rib chiqilmoqda. Tasdiqlangach xabar beramiz. (faqat `GET me` ochiq) |
-| `return_not_confirmed` | 409 | Avval ovqat qaytganini tasdiqlang. (yetkazilmagan ovqat qaytgani tasdiqlanmay turib do'kon o'z kuryeriga bersa) |
+| `return_not_confirmed` | 409 | Avval ovqat qaytganini tasdiqlang. (kuryer ovqatni qaytardi, do'kon tasdiqlamay turib o'z kuryeriga bersa) |
 | `payment_canceled` | 409 | Buyurtma to'lovi bekor bo'lgan. Olib ketmang. (do'kon kuryer nomidan "Oldi" ni bossa) |
 | `store_shift_open` | 409 | Do'kondagi smenangiz ochiq. Avval uni tugating. |
 | `fleet_shift_open` | 409 | RIZQIM kuryeri smenangiz ochiq. Avval uni tugating. (`POST /courier/shift/start` da) |
