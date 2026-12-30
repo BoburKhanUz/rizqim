@@ -114,4 +114,21 @@ describe("the cart's button", () => {
   it('says nothing of the delivery quote when the order is picked up', async () => {
     expect(await show({ type: 'pickup', quote: 'error' })).toEqual({ text: "Buyurtma berish · 35 000 so'm", colour: 'orange', enabled: true });
   });
+
+  it("names the store's minimum only where the zone cannot have another", async () => {
+    const note = () => screen.queryByText('Minimal buyurtma miqdori yetarli emas');
+    // The store's 40 000 is over the cart, the zone's is not known yet
+    expect((await show({ quote: 'loading', preview: 'loading' })).text).toBe('Buyurtma berish');
+    expect(note()).toBeNull();
+    cleanup();
+    expect((await show({ quote: 'error', preview: 'error' })).text).not.toMatch(/40 000/);
+    expect(note()).toBeNull();
+    cleanup();
+    // A store without zones: its own minimum it is
+    expect(await show({ quote: 'unconfigured', preview: 'loading' })).toEqual({ text: "Minimal buyurtma: 40 000 so'm", colour: 'grey', enabled: false });
+    expect(note()).toBeInTheDocument();
+    cleanup();
+    expect((await show({ below: true })).text).toBe("Minimal buyurtma: 30 000 so'm");
+    expect(screen.getByText(/kamida 30\s000\sso'm/)).toBeInTheDocument();
+  });
 });

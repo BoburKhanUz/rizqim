@@ -528,6 +528,9 @@ export default function Cart() {
   const isBelowPreviewMinimum = priced !== null && priced.meets_min_order === false;
   const minOrderLimit = isBelowPreviewMinimum ? toAmount(priced.min_order_amount) : deliveryMethod === 'delivery' && quoted ? toAmount(quoted.min_order_amount) : storeMinOrder;
   const isMinOrderNotMet = isBelowPreviewMinimum || (deliveryMethod === 'delivery' && quoted ? quoted.meets_min_order === false : subtotal < storeMinOrder);
+  // The sum may be named: the server's for this very cart, or the store's once no zone can have another. While the quote
+  // is asked for, or failed, the zone's minimum is not known (and the order waits for the quote anyway)
+  const isMinOrderKnown = isBelowPreviewMinimum || !isQuoteBlocking;
 
   // Dishes of the same restaurant offered below the list; the product sheet opens for the ones with choices
   const upsell = useAddToCart({ storeInfoOf: () => getStoreInfo({ name: storeName, address: storeAddress }), availability });
@@ -936,9 +939,11 @@ export default function Cart() {
           ? t('cartChooseAddressButton')
           : deliveryMethod === 'delivery' && !hasDeliveryLocation
           ? t('cartMarkAddressButton')
-          : isMinOrderNotMet && minOrderLimit > 0
+          : isQuoteBlocking && quote.status === 'error'
+          ? t('cartTotalFailedButton')
+          : isMinOrderNotMet && isMinOrderKnown && minOrderLimit > 0
           ? t('cartMinOrderButton', { amount: formatMoney(minOrderLimit) })
-          : (isQuoteBlocking && quote.status === 'error') || preview.status === 'error'
+          : preview.status === 'error'
           ? t('cartTotalFailedButton')
           // The total is only ever the server's: without it the button names no sum (and cannot be pressed)
           : total === null ? t('cartOrderButtonPlain') : t('cartOrderButton', { total: formatMoney(total) }),
@@ -1526,7 +1531,7 @@ export default function Cart() {
 
       {/* Total (the checkout button is the MainButton) */}
       <Card className="flex flex-col gap-3">
-        {isMinOrderNotMet && (
+        {isMinOrderNotMet && isMinOrderKnown && (
           <div role="alert" className="flex items-start gap-3 rounded-control bg-warning-soft p-3 text-warning-soft-fg">
             <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
             <div>
