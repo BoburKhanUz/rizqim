@@ -212,3 +212,21 @@ test('the filters of a phone stay open while one is set, and close by their butt
   await button.click()
   await expect(type).toBeHidden()
 })
+
+test('a button with two lines of words keeps air above and below them', async ({ page, context, api, signIn, reverb }) => {
+  void reverb
+  await context.addCookies([{ name: 'rz_lang', value: 'ru', domain: '127.0.0.1', path: '/' }])
+  await page.setViewportSize(DESKTOP)
+  api.orders.add({ short_code: 'A101', status: 'ready', type: 'delivery' })
+  await openSignedIn(page, signIn, '/orders')
+  const button = page.getByRole('article', { name: '#A101' }).getByRole('button').last()
+  await expect(button).toBeVisible()
+  const air = await button.evaluate((el) => {
+    const words = document.createRange()
+    words.selectNodeContents(el)
+    const [box, text] = [el.getBoundingClientRect(), words.getBoundingClientRect()]
+    return { above: text.top - box.top, below: box.bottom - text.bottom, lines: Math.round(text.height / parseFloat(getComputedStyle(el).lineHeight)) }
+  })
+  expect(air.lines).toBe(2)
+  expect(Math.min(air.above, air.below)).toBeGreaterThanOrEqual(5)
+})

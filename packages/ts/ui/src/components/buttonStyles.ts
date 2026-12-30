@@ -15,10 +15,10 @@ const VARIANT: Record<ButtonVariant, string> = {
 const OFF = 'disabled:cursor-not-allowed disabled:aria-busy:opacity-50 not-aria-busy:disabled:text-fg-muted';
 const OFF_GROUND = 'not-aria-busy:disabled:bg-surface-2 not-aria-busy:disabled:outline not-aria-busy:disabled:-outline-offset-1 not-aria-busy:disabled:outline-line';
 
-// md: 44px (the minimum touch target), lg: 52px (the one main action of a screen)
+// md: 44px (the minimum touch target), lg: 52px (the one main action of a screen). The padding shows only when the words wrap.
 const SIZE: Record<ButtonSize, string> = {
-  md: 'min-h-11 px-4 text-body gap-2',
-  lg: 'min-h-13 px-5 text-headline gap-2.5',
+  md: 'min-h-11 px-4 py-1.5 text-body gap-2',
+  lg: 'min-h-13 px-5 py-1.5 text-headline gap-2.5',
 };
 
 // The classes of a Button, for a <Link>/<a> that has to look like one: <Link className={buttonClasses()} />.
