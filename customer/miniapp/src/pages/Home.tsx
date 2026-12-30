@@ -131,7 +131,7 @@ export default function Home() {
   return (
     <div className="flex flex-col gap-5 px-4 pb-4 pt-2 animate-fade-in">
       {/* Brand and delivery address */}
-      <header className="flex items-center gap-3">
+      <header className="-mb-3 flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="flex">
             <BrandLogo />
