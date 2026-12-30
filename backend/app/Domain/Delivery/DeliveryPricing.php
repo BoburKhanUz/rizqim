@@ -2,6 +2,7 @@
 
 namespace App\Domain\Delivery;
 
+use App\Domain\Fleet\FleetDelivery;
 use App\Features\Features;
 use App\Models\BranchDeliveryTariff;
 use App\Models\DeliveryZone;
@@ -18,6 +19,7 @@ final class DeliveryPricing
     public function __construct(
         private readonly ZoneResolver $zones,
         private readonly DistanceTariffs $tariffs,
+        private readonly FleetDelivery $fleet,
     ) {}
 
     /**
@@ -68,10 +70,10 @@ final class DeliveryPricing
     }
 
     /**
-     * The lowest fee of each store that prices by the kilometre, for its card ("8 000 so'mdan"). A list without such a
-     * store asks the database nothing.
+     * The lowest fee of each store that prices by the kilometre, for its card ("8 000 so'mdan"); RIZQIM's where RIZQIM
+     * delivers. A list without such a store asks the database nothing.
      *
-     * @param  iterable<Store>  $stores  read with `delivery_pricing_mode`
+     * @param  iterable<Store>  $stores  read with `delivery_pricing_mode` and `delivery_by`
      * @return array<int, Money> by store id
      */
     public function fromPrices(iterable $stores): array
@@ -84,7 +86,7 @@ final class DeliveryPricing
         }
         $ids = $ids === [] ? [] : Features::enabledAmong(Features::DELIVERY_BY_DISTANCE, $ids);
 
-        return $ids === [] ? [] : $this->tariffs->lowestFees($ids);
+        return $this->fleet->fromPrices($stores) + ($ids === [] ? [] : $this->tariffs->lowestFees($ids));
     }
 
     /**

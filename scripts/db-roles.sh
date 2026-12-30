@@ -186,12 +186,17 @@ done
 failed=$(wc -l < "$retry" | tr -d ' ')
 
 # 3. Rights on what exists now, and on what the owner creates later (migrations, new monthly partitions)
-# The tenant role gets exactly the app's rights: a statement that works as the app works inside a tenant transaction
+# The tenant role gets exactly the app's rights, but for RIZQIM's own tables: a statement that works as the app works inside a tenant transaction
 q -v owner="$OWNER" -v app="$APP" -v tenant="$TENANT" <<'SQL'
 SET client_min_messages = warning;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"app", :"tenant";
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"app", :"tenant";
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO :"app", :"tenant";
+-- RIZQIM's own tables (TenantRls::PLATFORM_ONLY): nothing for the tenant role
+SELECT format('REVOKE ALL ON %s %I FROM %I', CASE c.relkind WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END, c.relname, :'tenant')
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+ WHERE n.nspname = 'public' AND c.relname IN ('fleet_zones', 'fleet_zones_id_seq', 'fleet_tariffs', 'fleet_tariffs_id_seq', 'fleet_entries', 'fleet_entries_id_seq')
+\gexec
 ALTER DEFAULT PRIVILEGES FOR ROLE :"owner" IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"app", :"tenant";
 ALTER DEFAULT PRIVILEGES FOR ROLE :"owner" IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO :"app", :"tenant";
 ALTER DEFAULT PRIVILEGES FOR ROLE :"owner" IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO :"app", :"tenant";

@@ -3,12 +3,12 @@
 namespace App\Domain\Courier\Enums;
 
 /**
- * Phase 7: whose courier carries the delivery. 7A knows the store's own couriers only; the column also accepts
- * `fleet` (RIZQIM's network, 7B), which nothing writes yet.
+ * Whose courier carries the delivery: the store's own, or RIZQIM's (`fleet`, docs/PHASE8_COURIERS_PLAN.md stage 2).
  */
 enum CourierKind: string
 {
     case OWN = 'own';
+    case FLEET = 'fleet';
 
     /**
      * @return list<string>

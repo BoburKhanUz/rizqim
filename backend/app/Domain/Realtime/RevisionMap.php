@@ -297,6 +297,10 @@ final class RevisionMap
         'features' => [[self::FEATURE_SCOPE, 'scope']],
         'tariff_plans' => [[self::ALL_STORES]],
         'payment_providers' => [[self::ALL_STORES]],
+        // RIZQIM's couriers (config/fleet.php, off by default): the settings page offers them, the store cards say their price
+        'fleet_zones' => [[self::ALL_STORES]],
+        'fleet_tariffs' => [[self::ALL_STORES]],
+        'fleet_entries' => [[self::NONE, "what RIZQIM's couriers earned: read when a report opens"]],
 
         // Not shown on any polled or live screen of a store, branch or customer
         'admin_login_challenges' => [[self::NONE, 'RIZQIM team sign-in challenges']],

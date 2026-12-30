@@ -233,6 +233,10 @@ class TenantRlsInventoryTest extends TestCase
                 'app/Domain/Account/Deletion/ErasedAccountMarkers.php' => 3, // the customer's no-show pickups and promo uses at every store; clear-marker reads the account's keshbek movements at every store
                 // Phase 7, K2: what is open between a former courier and every store, asked when their account is to be deleted
                 'app/Domain/Courier/Staff/OpenCash.php' => 1,
+                // RIZQIM's own tables (PLATFORM_ONLY), on which the tenant role has no right: what an order's RIZQIM courier
+                // earned, booked with the order's own ledger; the zones and prices, no store's data
+                'app/Domain/Fleet/FleetEarnings.php' => 1,
+                'app/Domain/Fleet/FleetZones.php' => 4,
                 // Phase 8 (plan 5.3): whether a person's own other accounts hear their stores' alarm: on or off, nothing else
                 'app/Domain/Partner/Alerts/LinkedPhones.php' => 1,
                 // T3 Q5: a row of the availability journal, for the store whose own row was just saved; it must never

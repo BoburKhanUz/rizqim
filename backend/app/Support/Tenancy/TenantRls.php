@@ -100,6 +100,16 @@ final class TenantRls
         'branch_delivery_tariffs',
     ];
 
+    /**
+     * RIZQIM's own tables, on which the tenant role has no right at all (their migrations and scripts/db-roles.sh take it
+     * away): no store's row is in them, and what a store's request needs of them it reads through asApp(). No store_id,
+     * no policy.
+     */
+    public const PLATFORM_ONLY = [
+        // RIZQIM's couriers (migration 2027_01_19_100210): where they work, for how much, and what each earned
+        'fleet_zones', 'fleet_tariffs', 'fleet_entries',
+    ];
+
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */
     public const POLICY = "store_id = nullif(current_setting('app.store_id', true), '')::bigint";
 
@@ -259,7 +269,7 @@ final class TenantRls
 
     /**
      * Tables, views, sequences and functions of the schema (partitions left out: never named by a statement) that the
-     * login role may use and the tenant role may not, and the schema itself.
+     * login role may use and the tenant role may not, and the schema itself. PLATFORM_ONLY are meant to be so.
      *
      * @return list<object{name: string}>
      */
@@ -267,7 +277,7 @@ final class TenantRls
     {
         return DB::select(
             "SELECT c.relname::text AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-              WHERE n.nspname = current_schema() AND NOT c.relispartition AND (
+              WHERE n.nspname = current_schema() AND NOT c.relispartition AND NOT (c.relname::text = ANY(?::text[])) AND (
                     (c.relkind IN ('r', 'p', 'v', 'm') AND EXISTS (SELECT 1 FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p
                         WHERE has_table_privilege(current_user, c.oid, p) AND NOT has_table_privilege(?, c.oid, p)))
                  OR (c.relkind = 'S' AND has_sequence_privilege(current_user, c.oid, 'USAGE') AND NOT has_sequence_privilege(?, c.oid, 'USAGE')))
@@ -277,7 +287,7 @@ final class TenantRls
              UNION ALL
              SELECT 'schema ' || current_schema() WHERE NOT has_schema_privilege(?, current_schema(), 'USAGE')
              ORDER BY 1",
-            [$role, $role, $role, $role],
+            ['{' . implode(',', array_merge(...array_map(fn (string $table) => [$table, "{$table}_id_seq"], self::PLATFORM_ONLY))) . '}', $role, $role, $role, $role],
         );
     }
 
@@ -352,7 +362,7 @@ final class TenantRls
      * The uses (TenantRlsInventoryTest lists them: a new one is a decision, not a habit): the referral's "does the
      * customer's bonus stand at any store, and how many has the referrer this month" (LedgerService::grantReferralReward) an audit line for no store
      * (AuditLog::performInsert) and a row of the availability journal (AvailabilityJournal::record: it must never fail the save it records), and "is this short code taken by an order of
-     * any store" (Order::shortCodeTaken: the unique index spans every store), and whether a person's own other accounts
+     * any store" (Order::shortCodeTaken: the unique index spans every store), RIZQIM's own tables (PLATFORM_ONLY: FleetZones, FleetEarnings), and whether a person's own other accounts
      * hear their stores' alarm (LinkedPhones::hearing). Every use carries a comment saying which rows it needs and why that is safe. Keep the
      * callback to the statements that need it and load their results inside it (a lazy cursor read later runs as the tenant role
      * again). Outside a tenant transaction, and with TENANT_RLS off, it only calls $callback (in reads mode a select
