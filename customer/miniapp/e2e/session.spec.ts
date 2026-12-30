@@ -63,7 +63,7 @@ test('the same Telegram user keeps the stored session when a re-sign-in fails', 
 
   const active = page.getByRole('region', { name: 'Faol buyurtmalar' })
   await expect(active.getByText(`#${order.short_code}`, { exact: true })).toBeVisible()
-  await expect(page.getByText('Kirish amalga oshmadi')).toHaveCount(0)
+  await expect(page.getByText("Kirib bo'lmadi")).toHaveCount(0)
   // The re-sign-in was tried and failed
   expect(api.callsTo('POST', '/auth/telegram').map((call) => call.status)).toEqual([500])
   expect(api.callsTo('GET', '/orders').every((call) => call.authorization === 'Bearer own-token')).toBe(true)
@@ -132,7 +132,7 @@ test('A was signed out with a cart and addresses on the device: B sees none of i
   api.loginFailureStatus = 500
   await page.reload()
   const alert = page.getByRole('alert')
-  await expect(alert.getByText('Kirish amalga oshmadi')).toBeVisible()
+  await expect(alert.getByText("Kirib bo'lmadi")).toBeVisible()
   await expect(alert.getByRole('button', { name: 'Qayta urinish' })).toBeVisible()
   expect(await readStored(page, userStorageKey('auth-storage', A_ID))).toMatchObject({ token: null, user: null, isAuthenticated: false })
 
@@ -321,7 +321,7 @@ test.describe('the stored user loses its telegram_id', () => {
 
     await expect.poll(() => api.callsTo('POST', '/auth/telegram').map((call) => call.status)).toContain(200)
     await expect(page.getByText(B_OFFICE.address)).toBeVisible()
-    await expect(page.getByText('Kirish amalga oshmadi')).toHaveCount(0)
+    await expect(page.getByText("Kirib bo'lmadi")).toHaveCount(0)
     await expect.poll(() => readStored(page, userStorageKey('auth-storage'))).toMatchObject({ user: { telegram_id: TELEGRAM_ID }, isAuthenticated: true })
     expect(await readStored(page, userStorageKey('cart-storage'))).toMatchObject({ specialInstructions: 'Ali: ofis' })
     expect(await readStored(page, userStorageKey('address-storage'))).toMatchObject({ addresses: [B_OFFICE] })
@@ -332,7 +332,7 @@ test.describe('the stored user loses its telegram_id', () => {
     await openWithUnlinkedRefresh(page, api)
 
     const alert = page.getByRole('alert')
-    await expect(alert.getByText('Kirish amalga oshmadi')).toBeVisible()
+    await expect(alert.getByText("Kirib bo'lmadi")).toBeVisible()
     await expect(alert.getByRole('button', { name: 'Qayta urinish' })).toBeVisible()
     expect(await readStored(page, userStorageKey('auth-storage'))).toMatchObject({ token: null, isAuthenticated: false })
     expect(await readStored(page, userStorageKey('cart-storage'))).toMatchObject({ specialInstructions: 'Ali: ofis' })
@@ -354,13 +354,13 @@ for (const [name, path, role] of [['a customer screen (axios)', '/orders', 'cust
     await page.goto(path)
 
     const alert = page.getByRole('alert')
-    await expect(alert.getByText('Kirish amalga oshmadi')).toBeVisible()
+    await expect(alert.getByText("Kirib bo'lmadi")).toBeVisible()
     await expect(page.getByText(`#${order.short_code}`)).toHaveCount(0)
     expect(await readStored(page, userStorageKey('auth-storage'))).toMatchObject({ token: null, isAuthenticated: false })
 
     api.loginFailureStatus = null
     await alert.getByRole('button', { name: 'Qayta urinish' }).click()
-    await expect(page.getByText('Kirish amalga oshmadi')).toHaveCount(0)
+    await expect(page.getByText("Kirib bo'lmadi")).toHaveCount(0)
     await expect.poll(() => readStored(page, userStorageKey('auth-storage'))).toMatchObject({ isAuthenticated: true })
   })
 }

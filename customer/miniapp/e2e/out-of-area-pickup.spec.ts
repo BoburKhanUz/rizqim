@@ -18,7 +18,7 @@ test('an address nobody delivers to: the nearest store, then a pickup order plac
 
   // Home: nothing is delivered here, but the store can be collected from
   await page.goto('/')
-  const nearby = page.getByRole('list', { name: 'Yaqin do\'konlardan olib ketish' })
+  const nearby = page.getByRole('list', { name: 'Yaqin restoranlardan olib ketish' })
   await expect(nearby.getByRole('link')).toHaveCount(1)
   await expect(nearby.getByRole('link')).toContainText('Evos')
   await expect(nearby.getByRole('link')).toContainText('12 km')
@@ -35,7 +35,7 @@ test('an address nobody delivers to: the nearest store, then a pickup order plac
   await expect(orderType.getByRole('button', { name: /^Yetkazib berish/ })).toBeDisabled()
   await expect(orderType.getByRole('button', { name: /^Yetkazib berish/ })).toContainText('Bu manzilga yetkazilmaydi')
   await expect(orderType.getByRole('button', { name: /^Olib ketish/ })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByTestId('cart-out-of-area-note')).toContainText("Bu do'kon tanlangan manzilingizga yetkazib bermaydi")
+  await expect(page.getByTestId('cart-out-of-area-note')).toContainText("Bu restoran tanlangan manzilingizga yetkazib bermaydi")
   await expect(page.getByLabel('Filialni tanlang')).toHaveValue('2')
   await expect(page.getByText('Sergeli, 7-mavze')).toBeVisible()
   // The server's own delivery rule was asked too, and refused the address

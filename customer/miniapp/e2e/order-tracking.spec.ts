@@ -108,7 +108,7 @@ test('every state in plain words, the map only where the server gives a place', 
   }
   // The picture is not read out; the words say what is on it
   await expect(map.locator('.leaflet-map-pane')).toHaveAttribute('aria-hidden', 'true')
-  await expect(block).toContainText("Xaritada kuryer, do'kon va manzilingiz ko'rsatilgan.")
+  await expect(block).toContainText("Xaritada kuryer, restoran va manzilingiz ko'rsatilgan.")
   await expect(page.getByRole('button', { name: 'Kattalashtirish' })).toBeVisible()
   await look(page, 'delivering')
 

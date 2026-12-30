@@ -87,7 +87,7 @@ test('a dish shows its unit, weight and modifiers read only, with a pointer to t
   await page.goto('/admin/catalog/edit/4')
   await expect(page.getByLabel('Faqat ko\'rish')).toContainText('Kilogramm')
   await expect(page.getByLabel('Faqat ko\'rish')).toContainText(/Qadam: 0,5\skg/)
-  await expect(page.getByText('Web panelda tahrirlash')).toBeVisible()
+  await expect(page.getByText("Hamkor panelida o'zgartirish")).toBeVisible()
 
   await page.goto('/admin/catalog/edit/3')
   await expect(page.getByRole('heading', { name: 'Sous', level: 3 })).toBeVisible()

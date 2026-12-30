@@ -167,7 +167,7 @@ test('after five wrong codes the courier is sent to the store', async ({ page, a
     await page.getByRole('button', { name: 'Topshirdim' }).click()
     if (left > 0) await expect(page.getByRole('alert').filter({ hasText: `Yana ${left} marta` })).toBeVisible()
   }
-  await expect(page.getByRole('alertdialog')).toContainText("Do'konga qo'ng'iroq qiling")
+  await expect(page.getByRole('alertdialog')).toContainText("Restoranga qo'ng'iroq qiling")
   await look(page, 'locked')
 })
 
