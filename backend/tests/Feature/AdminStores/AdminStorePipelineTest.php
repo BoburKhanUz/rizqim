@@ -301,6 +301,8 @@ class AdminStorePipelineTest extends TestCase
         $storeId = $this->adminJson('POST', "/store-applications/{$application->uuid}/convert", $token, $this->convertPayload($district->id, ['branch_open_time' => '10:00', 'branch_close_time' => '22:00']))
             ->assertCreated()->json('data.store_id');
 
+        // A waiter's phone is not a till: "Kassa ulandi" stays open
+        Device::forceCreate(['store_id' => $storeId, 'type' => DeviceType::POS->value, 'app' => 'waiter', 'name' => 'Ofitsiant']);
         $items = collect($this->adminJson('GET', "/store-applications/{$application->uuid}", $token)->json('data.checklist'))->pluck('items')->flatten(1)->keyBy('key');
         $this->assertTrue($items['working_hours']['detected']);
         foreach (['pos_paired', 'first_order', 'tariff'] as $item) {

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\PosBrands;
 
+use App\Domain\Pos\Brands\ChannelRevenueExport;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Models\AuditLog;
@@ -98,6 +99,38 @@ class ChannelRevenueReportTest extends TestCase
         $this->actingAs($this->owner, 'sanctum')->getJson('/api/v1/owner/reports/channel-revenue?from=2024-01-01&to=2026-01-01')->assertStatus(422);
     }
 
+    /**
+     * Owner decision 30.12.2026: RIZQIM's commission is not taken of the delivery fee. On RIZQIM's own channels an order
+     * shows what it was really charged, whatever percent the owner sets; only one without a snapshot takes that percent,
+     * of the food. An aggregator's percent stays on the whole total.
+     */
+    public function test_rizqims_own_channels_show_what_was_charged_and_a_percent_leaves_the_delivery_fee_out(): void
+    {
+        $day = fn (string $channel, string $charged, ?string $rate) => $this->sold($channel, OrderStatus::DELIVERED, '112000', '0', $charged, [[$this->burger, '100000']], ['delivery_price' => '12000', 'commission_rate' => $rate]);
+        $commissions = function (string $percent): array {
+            $this->actingAs($this->owner, 'sanctum')->putJson('/api/v1/owner/channel-commissions', ['rates' => [
+                ['channel' => 'telegram', 'percent' => $percent], ['channel' => 'mobile', 'percent' => $percent], ['channel' => 'aggregator', 'percent' => '25'],
+            ]])->assertOk();
+
+            return array_column($this->actingAs($this->owner, 'sanctum')->getJson('/api/v1/owner/reports/channel-revenue')->assertOk()->json('data.by_channel'), 'commission', 'channel');
+        };
+
+        // Before Billing v2 (no rate), the delivery fee inside: 11 200 was charged
+        $day('telegram', '11200', null);
+        $this->assertSame(['telegram' => '11200.00'], $commissions('10'));
+        $this->assertSame(['telegram' => '11200.00'], $commissions('5'));
+
+        // Placed at 10 % of the food, and at a 0 % rate
+        $day('telegram', '10000', '10.00');
+        $day('telegram', '0', '0.00');
+        $this->assertSame(['telegram' => '21200.00'], $commissions('5'));
+
+        // Nothing recorded: the owner's percent of the food; an aggregator's of the whole total
+        $day('mobile', '0', null);
+        $day('aggregator', '0', null);
+        $this->assertEqualsCanonicalizing(['aggregator' => '28000.00', 'mobile' => '5000.00', 'telegram' => '21200.00'], $commissions('5'));
+    }
+
     public function test_the_excel_workbook_and_its_audit(): void
     {
         $this->fixedOrders();
@@ -120,6 +153,8 @@ class ChannelRevenueReportTest extends TestCase
         $this->assertSame(['Agregator', '[BB] Burger Bro', 1, 50000, 0, 0, 12500, 25, 37500], $sheets['Kanal va brend'][2]);
         $this->assertSame('Asosiy brend', $sheets['Kanal va brend'][3][1]);
         $this->assertSame(['Jami', '', 3, 170000, 10000, 20000, 23500, '', 116500], end($sheets['Kanal va brend']));
+        $this->assertSame([ChannelRevenueExport::NOTE], end($sheets['Kanallar']));
+        $this->assertStringContainsString('yetkazish haqisiz', ChannelRevenueExport::NOTE);
         $this->assertSame(1, AuditLog::where('action', 'report.channel_revenue_exported')->where('store_id', $this->store->id)->count());
     }
 

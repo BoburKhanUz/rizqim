@@ -9,7 +9,8 @@ use Carbon\CarbonInterface;
 /**
  * P1-23: how many terminals a store is billed for in a period (docs/BILLING.md): the most POS/KDS terminals that were
  * paired and not revoked at the same moment within [from, to). A terminal replaced by revoking the old one first
- * counts once; one revoked on the last day still counts for the month it was used in.
+ * counts once; one revoked on the last day still counts for the month it was used in. A waiter's phone does not count
+ * (Device::scopeBillable); one that did a till's work counts from then on.
  */
 class TerminalCounter
 {
@@ -28,15 +29,19 @@ class TerminalCounter
 
         $devices = Device::query()
             ->where('store_id', $storeId)
-            ->whereIn('type', array_map(fn (DeviceType $type) => $type->value, $types ?? DeviceType::billable()))
+            ->billable($types)
             ->where('created_at', '<', $to)
             ->where(fn ($query) => $query->whereNull('revoked_at')->orWhere('revoked_at', '>', $from))
-            ->get(['id', 'created_at', 'revoked_at']);
+            ->get(['id', 'app', 'till_since', 'created_at', 'revoked_at']);
 
         // +1 when a terminal becomes active within the period, -1 when it is revoked before the period ends
         $events = [];
         foreach ($devices as $device) {
-            $start = max($device->created_at?->getTimestamp() ?? $from->getTimestamp(), $from->getTimestamp());
+            $since = $device->billableSince();
+            if ($since !== null && $since->greaterThanOrEqualTo($to)) {
+                continue;
+            }
+            $start = max($since?->getTimestamp() ?? $from->getTimestamp(), $from->getTimestamp());
             $end = $device->revoked_at !== null && $device->revoked_at->lessThan($to) ? $device->revoked_at->getTimestamp() : null;
 
             if ($end !== null && $end <= $start) {
@@ -64,15 +69,14 @@ class TerminalCounter
 
     /**
      * Terminals paired and not revoked right now.
-     */
-    /**
+     *
      * @param  list<DeviceType>|null  $types
      */
     public function activeNow(int $storeId, ?array $types = null): int
     {
         return Device::query()
             ->where('store_id', $storeId)
-            ->whereIn('type', array_map(fn (DeviceType $type) => $type->value, $types ?? DeviceType::billable()))
+            ->billable($types)
             ->whereNull('revoked_at')
             ->count();
     }

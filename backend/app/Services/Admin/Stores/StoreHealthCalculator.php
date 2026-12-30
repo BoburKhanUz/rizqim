@@ -2,11 +2,11 @@
 
 namespace App\Services\Admin\Stores;
 
-use App\Enums\DeviceType;
 use App\Enums\StoreHealthLevel;
 use App\Enums\StoreStatus;
 use App\Enums\SubscriptionInvoiceStatus;
 use App\Enums\UserRole;
+use App\Models\Device;
 use App\Models\Store;
 use App\Models\StoreHealthScore;
 use App\Models\User;
@@ -141,13 +141,12 @@ class StoreHealthCalculator
             ->pluck('last_at', 'store_id');
 
         $silentBefore = $at($now->subDays(self::DEVICE_SILENT_DAYS));
-        $devices = DB::table('devices')
+        $devices = Device::query()->billable()
             ->whereIn('store_id', $ids)
             ->whereNull('revoked_at')
-            ->whereIn('type', array_map(fn (DeviceType $type) => $type->value, DeviceType::billable()))
             ->groupBy('store_id')
             ->selectRaw('store_id, count(*) as terminals, count(*) filter (where coalesce(last_seen_at, created_at) < ?) as silent, max(last_seen_at) as last_seen_at', [$silentBefore])
-            ->get()->keyBy('store_id');
+            ->toBase()->get()->keyBy('store_id');
 
         $fiscal = DB::table('fiscal_receipts')
             ->whereIn('store_id', $ids)

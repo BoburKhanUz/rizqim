@@ -81,7 +81,8 @@ return [
 
     /*
     | P4-21: RIZQIM's commission on an order, by channel, in percent (owner decision 24.10.2026). A store may get its own
-    | rate per channel (admin, audited: stores.commission_overrides). docs/BILLING.md, "Komissiya".
+    | rate per channel (admin, audited: stores.commission_overrides). Of the food, never of the delivery fee (owner decision
+    | 30.12.2026, CommissionPolicy::baseOf). docs/BILLING.md, "Komissiya".
     */
     'commission' => [
         'rizqim_courier' => '10.00',  // delivered by a RIZQIM fleet courier

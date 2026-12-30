@@ -209,9 +209,9 @@ hozir nima deydi ([API.md](API.md), 12-bo'lim).
    (hudud bazadan qayta o'qilmaydi): yetkazib berish narxi hududniki (bepul chegaraga yetsa 0), minimal buyurtma
    hududniki. Do'konning umumiy `min_order_amount` va `payment_settings.delivery_fee` bu buyurtmaga **qo'llanmaydi**.
    Mijoz yuborgan narx (`delivery_price`, `delivery_fee` va h.k.) o'qilmaydi.
-3. Yetkazib berish narxi buyurtma summasiga, to'lovga va komissiya asosiga avvalgi yetkazib berish narxi qanday
-   kirgan bo'lsa, xuddi shunday kiradi (`orders.delivery_price` → `total_price` → `commission_amount`, ledger).
-   Komissiya hisobi o'zgarmagan.
+3. Yetkazib berish narxi buyurtma summasiga va to'lovga avvalgi yetkazib berish narxi qanday kirgan bo'lsa, xuddi
+   shunday kiradi (`orders.delivery_price` → `total_price`, ledger). Komissiya asosiga **kirmaydi**: u hududniki
+   bo'lsa ham, do'konning umumiy narxi bo'lsa ham (egasi qarori, 30.12.2026; BILLING.md «Komissiya asosi»).
 4. Buyurtmaga hududning o'sha paytdagi holati yoziladi: `delivery_zone_id`, `delivery_zone_name`,
    `delivery_zone_price` (hududning asl narxi), `delivery_min_order_amount`. Ega keyin hududni o'zgartirsa yoki
    o'chirsa, eski buyurtma o'zgarmaydi (o'chirilsa faqat `delivery_zone_id` bo'shaydi). Narx, minimal buyurtma

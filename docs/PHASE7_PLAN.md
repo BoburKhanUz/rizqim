@@ -18,7 +18,7 @@ tasdiqlanadi, **[TEL]** faqat haqiqiy telefonda tekshiriladi.
 | **7B** | iPhone; RIZQIM kuryer tarmog'i: ariza, taklif tarqatish, yetkazish haqi formulasi, kuryer hisobi va to'lovlari | RIZQIM kuryer yollashga tayyor bo'lganda (9-bo'lim) |
 
 O'zgarmaydi: Flutter, `courier/`, bitta ilova ikkala tur kuryer uchun; RIZQIM kuryeri komissiyasi 10% **[T]**
-(`backend/config/billing.php:87`); Mini App kuryer ekrani ishlashda davom etadi; kassa hech qachon kuryer kodini
+(`backend/config/billing.php:87`; 30.12.2026 dan faqat taomdan, yetkazish haqisiz); Mini App kuryer ekrani ishlashda davom etadi; kassa hech qachon kuryer kodini
 kutmaydi.
 
 **Kichik do'kon birinchi darajali**: veb-paneli ham, RIZQIM kassasi ham yo'q, Mini App va Telegram bilan ishlaydigan
@@ -386,8 +386,8 @@ sonlardan hisoblaydi.
 **K1 va K2**: K1 da pul jadvali yo'q: `me.cash = null`, `due_at_pickup = "0"`, tekshiruv yo'q, lekin `cash_held_*` va
 `pay_mode` olib ketishda yoziladi, shunda K2 yoqilganda yo'ldagi buyurtmalar H ga to'g'ri kiradi.
 
-Komissiya o'zgarmaydi **[T]**: faqat `delivered` da, buyurtma suratidan. `delivery_fee` rejimida ham 10% butun
-summadan olinadi, yetkazish haqi ichida; do'kon qo'liga esa summa − haq tegadi (egasi bilsin).
+Komissiya o'zgarmaydi **[T]**: faqat `delivered` da, buyurtma suratidan. 10% taomdan olinadi, yetkazish haqidan emas
+(egasi qarori, 30.12.2026); `delivery_fee` rejimida do'kon qo'liga summa − haq tegadi, komissiya ham aynan shundan.
 
 Huquqiy eslatma: O'RQ-1173 (12.12.2026 dan) o'zini o'zi band qilgan kuryerdan alohida bank hisobi yoki elektron hamyonni
 talab qiladi; mijoz naqdini do'konga **shu hisobdan** o'tkazgan summa doirasida o'zida qoldiradi. 7A kuryeri do'kon
@@ -888,7 +888,7 @@ faqat nomzod tanlash va taklif muddati ishi almashadi; saqlanadigan marshrut va 
 
 | Bugun [T] | 7B da (faqat `delivery_fee_owner = platform`) |
 |---|---|
-| Komissiya = `total_price × stavka`, haq ichida (`CreateOrderAction.php:493`) | asos = `total_price − delivery_price`, 10% |
+| Komissiya asosi = `total_price − delivery_price`, 10% (`CommissionPolicy::baseOf`; egasi qarori, 30.12.2026, avval haq ichida edi) | xuddi shu: asos ikkala tur kuryer uchun bir xil, 7B da o'zgarmaydi |
 | Platforma olgan to'lovda do'konga butun `total_price` (`LedgerService::settlePlatformOrder`) | do'konga `total_price − delivery_price` |
 | Naqd: hech narsa yozilmaydi | Yandex kabi: narx kuryerning ilova balansidan yechiladi, yetmasa ishonch limitidan (egasi yo'nalishi, 27.12.2026); do'konga `total − haq`. Balansni to'ldirish va O'RQ-1173 dagi alohida hisob: F4 da loyihalanadi |
 

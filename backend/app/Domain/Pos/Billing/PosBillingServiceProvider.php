@@ -8,6 +8,7 @@ use App\Events\Broadcast\FiscalReceiptUpdatedBroadcast;
 use App\Models\Order;
 use App\Models\OrderBill;
 use App\Models\PosRefund;
+use App\Services\Finance\TillWork;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -20,6 +21,7 @@ use Throwable;
  *
  *  - ManagerApprovals (the contract other POS areas consume) is ManagerApprovalService;
  *  - a new POS order gets its business day, queue number and shift (OrderStamp, on Order `creating`);
+ *  - a terminal's first till's work is kept (TillWork: a waiter's phone is free until then);
  *  - a receipt the provider confirms (or fails) after a retry finishes its bill or refund (fiscal.receipt_updated);
  *  - POST /pos/approvals is limited per user and terminal (`pos-approvals`), on top of the PIN lockout.
  */
@@ -33,6 +35,7 @@ class PosBillingServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Order::creating(fn (Order $order) => app(OrderStamp::class)->stamp($order));
+        TillWork::listen();
 
         Event::listen(FiscalReceiptUpdatedBroadcast::class, function (FiscalReceiptUpdatedBroadcast $event) {
             try {

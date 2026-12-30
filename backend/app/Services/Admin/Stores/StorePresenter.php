@@ -396,7 +396,8 @@ class StorePresenter
             'terminals' => count($terminals),
             'terminals_online' => count(array_filter($terminals, fn (array $row) => $row['online'])),
             'by_type' => [
-                DeviceType::POS->value => count(array_filter($terminals, fn (array $row) => $row['type'] === DeviceType::POS->value)),
+                // Tills, as the plan counts them: a waiter's phone is in `terminals` and `items` only
+                DeviceType::POS->value => $devices->filter(fn (Device $device) => $device->type === DeviceType::POS && $device->billableSince() !== null)->count(),
                 DeviceType::KDS->value => count(array_filter($terminals, fn (array $row) => $row['type'] === DeviceType::KDS->value)),
             ],
             'items' => $rows,

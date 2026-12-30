@@ -3,7 +3,6 @@
 namespace App\Services\Admin\Monitoring;
 
 use App\Domain\Delivery\ZoneResolver;
-use App\Enums\DeviceType;
 use App\Enums\StoreStatus;
 use App\Models\Device;
 use App\Models\Store;
@@ -31,7 +30,8 @@ class TerminalBusinessHours
     ) {}
 
     /**
-     * Narrows a device query to paired POS / KDS terminals of active, switched-on stores and loads what window() reads.
+     * Narrows a device query to paired tills and kitchen screens (no waiters' phones: they go home with the waiter) of
+     * active, switched-on stores and loads what window() reads.
      *
      * @param  Builder<Device>  $devices
      * @return Builder<Device>
@@ -41,7 +41,7 @@ class TerminalBusinessHours
         return $devices
             ->whereNull('revoked_at')
             ->whereNotNull('store_id')
-            ->whereIn('type', array_map(fn (DeviceType $type) => $type->value, DeviceType::billable()))
+            ->billable()
             ->whereHas('store', fn ($store) => $store->where('status', StoreStatus::ACTIVE->value)->where('is_open', true))
             ->with(['store:' . self::STORE_COLUMNS, 'branch:' . self::BRANCH_COLUMNS]);
     }

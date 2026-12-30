@@ -160,7 +160,8 @@ class PromoCodeTest extends TestCase
         $order = Order::where('uuid', $response->json('data.order_uuid'))->firstOrFail();
         $this->assertEquals(100000, (float) $order->discount);
         $this->assertEquals(10000, (float) $order->total_price);
-        $this->assertEquals(1000, (float) $order->commission_amount);
+        // Only the delivery fee is left to pay: no commission on it (owner decision 30.12.2026)
+        $this->assertEquals(0, (float) $order->commission_amount);
     }
 
     public function test_unknown_promo_code_returns_422_with_promo_code_error_and_no_side_effects(): void

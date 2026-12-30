@@ -30,7 +30,9 @@ use Illuminate\Support\Facades\DB;
  *   every channel. Summed over all time and all orders the two are equal (PlatformCustomerRollupTest).
  * - It is NET of refunds (a partial refund gives its share back), while the rollups' GMV / revenue / LTV next to it
  *   are GROSS: `total_price` of the orders that are `delivered` now, a partial refund not taken off (as
- *   OwnerAnalyticsService). So commission / GMV of a partly refunded order is lower than the store's rate.
+ *   OwnerAnalyticsService), the delivery fee inside, on which no commission is taken since 30.12.2026
+ *   (CommissionPolicy::baseOf). So commission / GMV is lower than the store's rate for an order with a delivery fee or
+ *   a partial refund: never read a rate out of the two.
  *
  * How it is read (review B 1): one probe per order of each ledger's (order_id, type) index — a LATERAL subquery
  * correlated on the order's id, so the plan is a nested loop of index scans whatever the planner thinks of the

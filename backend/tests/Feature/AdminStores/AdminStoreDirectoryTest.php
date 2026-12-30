@@ -5,6 +5,7 @@ namespace Tests\Feature\AdminStores;
 use App\Enums\PlatformRole;
 use App\Enums\StoreStatus;
 use App\Models\AuditLog;
+use App\Models\Device;
 use App\Models\StoreHealthScore;
 use App\Models\StoreStatusLog;
 use App\Models\TariffPlan;
@@ -94,8 +95,14 @@ class AdminStoreDirectoryTest extends TestCase
         $this->makeOwner($store, '+998907654321', '555');
         StoreStatusLog::create(['store_id' => $store->id, 'from_status' => 'pending', 'to_status' => 'active', 'comment' => 'Ulandi']);
 
+        foreach ([null, 'cashier', 'waiter'] as $app) {
+            Device::forceCreate(['store_id' => $store->id, 'type' => 'pos', 'app' => $app, 'name' => 'Terminal']);
+        }
+
         $support = $this->makeMember(PlatformRole::SUPPORT);
         $card = $this->adminJson('GET', "/stores/{$store->id}", $this->signIn($support))->assertOk();
+        // Two tills and a waiter's phone, which is no till
+        $this->assertSame([3, 2], [$card->json('data.devices.terminals'), $card->json('data.devices.by_type.pos')]);
         foreach (['profile', 'application', 'contacts', 'branches', 'status_history', 'plan', 'devices', 'fiscal', 'finance', 'orders', 'complaints', 'health', 'crm', 'audit', 'actions', 'links'] as $section) {
             $this->assertArrayHasKey($section, $card->json('data'), $section);
         }

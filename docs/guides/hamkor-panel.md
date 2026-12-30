@@ -695,6 +695,8 @@ Moliya bo'limi egaga ochiq (menejerga ega ruxsat bersa). Balans, pul yechish va 
 
 - **Hamyon** — Rizqim sizga to'laydigan mablag'. Hamyonda doim **minimal qoldiq** qolishi kerak (sahifada yozilgan).
 - **Qarz hisobi** — Rizqim oldidagi qarz (komissiya, obuna). Manfiy bo'lsa, oldindan to'langan. **Kredit limiti** va **Komissiya** foizi ham shu yerda.
+- **Komissiya nimadan olinadi:** faqat taomdan, yetkazish haqidan emas. Masalan taom 100 000 + yetkazish 12 000: 10% komissiya **10 000** so'm.
+  Chegirma bergan bo'lsangiz, chegirmadan keyingi summadan. Bu qoida 2026-yil 30-dekabrda qabul qilingan: undan oldingi buyurtmalarda yetkazish haqi ham hisobga kirgan, ular o'zgarmaydi.
 - Qarz kredit limitidan oshsa, qizil xabar chiqadi: "Buyurtma qabul qilish hozir bloklangan". Balansni to'ldiring.
 
 ### Pul yechish
