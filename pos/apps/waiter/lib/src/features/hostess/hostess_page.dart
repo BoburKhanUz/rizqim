@@ -464,7 +464,7 @@ class _EntryCard extends StatelessWidget {
     final String? phone = e.guestPhone ?? e.guestPhoneMasked;
     final String wait = e.quotedWaitMinutes == null
         ? '${e.waitedMinutes} daq kutmoqda'
-        : '${e.waitedMinutes} / ${e.quotedWaitMinutes} daq';
+        : "${e.waitedMinutes} daq kutmoqda, va'da ${e.quotedWaitMinutes} daq";
     return Material(
       color: c.surface,
       shape: RoundedRectangleBorder(
