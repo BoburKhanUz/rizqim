@@ -190,6 +190,33 @@ class MenuConcurrencyTest extends TestCase
         $this->assertSame('1.000', (string) DB::table('order_items')->where('batch_id', $pot->id)->sum('batch_quantity'));
     }
 
+    public function test_a_cancel_that_waited_for_a_reopening_gives_its_portions_back(): void
+    {
+        [$osh, [$pot]] = $this->pots('Osh', '10');
+        $this->assertSame([201], $this->race($this->buyers(1), fn (User $buyer) => $this->order([['variant_id' => $osh->uuid, 'quantity' => 3]], [], $buyer), fn () => null));
+        $batches = app(\App\Services\Catalog\BatchService::class);
+        $batches->close($pot, $this->owner, true);
+
+        // The cancel reads the pot as closed while its reopening is not committed yet
+        $order = Order::where('store_id', $this->store->id)->firstOrFail();
+        $statuses = $this->race([$this->owner], fn () => $this->setStatus($order, $this->owner, 'canceled'), fn () => $batches->reopen($pot, $this->owner));
+
+        $this->assertSame([200], $statuses);
+        $this->assertNull($pot->fresh()->closed_at);
+        $this->assertSame('10.000', $pot->fresh()->getRawOriginal('quantity_left'));
+    }
+
+    public function test_one_new_pot_sent_twice_at_the_same_moment_is_one_pot(): void
+    {
+        [$osh] = $this->pots('Osh');
+        $statuses = $this->race([$this->owner, $this->owner, $this->owner], fn (User $actor) => $this->actingAs($actor, 'sanctum')->postJson('/api/v1/owner/batches', [
+            'branch_id' => $this->branch->id, 'product_id' => $osh->product_id, 'quantity' => 40,
+        ]), fn () => \App\Models\Product::whereKey($osh->product_id)->lockForUpdate()->first());
+
+        $this->assertSame([201, 201, 201], $statuses);
+        $this->assertSame(1, MenuBatch::where('product_id', $osh->product_id)->count());
+    }
+
     public function test_concurrent_duplicates_with_one_idempotency_key_create_one_order(): void
     {
         $customer = $this->users[] = $this->makeCustomer();

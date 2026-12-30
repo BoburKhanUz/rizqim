@@ -194,6 +194,7 @@ class SeveralPotsTest extends TestCase
     public function test_the_dish_is_on_sale_while_any_pot_holds_enough_and_the_menus_hear_only_the_real_end(): void
     {
         $first = $this->pot(1);
+        Carbon::setTestNow(now()->addHour());
         $second = $this->pot(1);
         Event::fake([MenuAvailabilityChangedBroadcast::class]);
 
@@ -256,8 +257,8 @@ class SeveralPotsTest extends TestCase
         $this->sell(10);
         $this->assertSame('0', $this->left($friday));
 
-        // Saturday 06:00: a new day
-        Carbon::setTestNow(Carbon::parse('2026-11-14 01:00:00', 'UTC'));
+        // Saturday 14:00: a new day, and the night's pot is more than 12 hours old
+        Carbon::setTestNow(Carbon::parse('2026-11-14 09:00:00', 'UTC'));
         $this->assertSame([$friday->id, $night->id], array_column($this->board()['batches'], 'id'));
         $today = $this->pot(20);
 
@@ -270,19 +271,170 @@ class SeveralPotsTest extends TestCase
         $this->assertSame($today->id, $this->sell(3)->items()->value('batch_id'));
     }
 
-    public function test_a_new_pot_of_one_variant_leaves_the_other_dishes_pots_alone(): void
+    public function test_a_pot_of_the_night_is_of_an_earlier_day_only_after_twelve_hours(): void
+    {
+        // 04:30 in Tashkent: the business day turns in half an hour, the osh does not
+        Carbon::setTestNow(Carbon::parse('2026-11-13 23:30:00', 'UTC'));
+        $food = $this->pot(10);
+        $sold = $this->pot(2);
+        $this->till(2, $this->portion);
+        $this->recount($sold, 0)->assertOk();
+
+        Carbon::setTestNow(Carbon::parse('2026-11-14 00:07:00', 'UTC')); // 05:07
+        $this->artisan('menu:close-empty-pots')->assertSuccessful();
+        $this->assertNull($sold->fresh()->closed_at);
+        $this->empty($food)->assertOk();
+        $this->reopen($food)->assertOk()->assertJsonPath('data.quantity_left', 8);
+        $this->pot(20); // ends the one at 0, not the one with food
+        $this->assertNotNull($sold->fresh()->closed_at);
+        $this->assertNull($food->fresh()->closed_at);
+
+        Carbon::setTestNow(Carbon::parse('2026-11-14 11:30:00', 'UTC')); // 16:30: twelve hours, not more
+        $this->recount($food, 0)->assertOk();
+        $this->artisan('menu:close-empty-pots')->assertSuccessful();
+        $this->assertNull($food->fresh()->closed_at);
+
+        Carbon::setTestNow(Carbon::parse('2026-11-14 11:31:00', 'UTC'));
+        $this->artisan('menu:close-empty-pots')->assertSuccessful();
+        $this->assertNotNull($food->fresh()->closed_at);
+        $this->reopen($food)->assertStatus(422)->assertJsonValidationErrors('batch');
+    }
+
+    public function test_a_leftover_smaller_than_the_smallest_portion_is_an_empty_pot(): void
+    {
+        $pot = $this->pot(10, $this->small);
+        $this->sell(14, $this->small); // 9.8
+        $this->assertSame('0.200', $this->left($pot));
+        Carbon::setTestNow(now()->addHour());
+        $next = $this->pot(10, $this->small);
+
+        // Ended as empty: its yield is known; reopened, it has its 0.2 again
+        $pot->refresh();
+        $this->assertNotNull($pot->closed_at);
+        $this->assertNotNull($pot->sold_out_at);
+        $this->assertSame([10, 9.8], [$this->board()['last_yields'][0]['quantity_produced'], $this->board()['last_yields'][0]['actual']]);
+        $this->assertSame(0, MenuBatchWriteOff::count());
+        $this->reopen($pot)->assertOk()->assertJsonPath('data.quantity_left', 0.2);
+
+        // The hourly command, the next day; 0.7 of a pot of the whole dish is still a small portion
+        $whole = $this->pot(1);
+        $this->recount($whole, '0.7')->assertOk();
+        $this->recount($next, '0.6')->assertOk();
+        Carbon::setTestNow(now()->addDay());
+        $this->artisan('menu:close-empty-pots')->assertSuccessful();
+        $this->assertNotNull($pot->fresh()->closed_at);
+        $this->assertNotNull($next->fresh()->sold_out_at);
+        $this->assertNull($whole->fresh()->closed_at);
+        $this->recount($whole, '0.6')->assertOk();
+        $this->artisan('menu:close-empty-pots')->assertSuccessful();
+        $this->assertNotNull($whole->fresh()->closed_at);
+    }
+
+    public function test_half_a_kilo_is_food_where_a_tenth_is_sold(): void
+    {
+        $kabob = $this->makeProduct('Tandir', ['batch_tracked' => true]);
+        $kg = $this->makeVariant($kabob, '90000', ['name' => 'kg', 'unit' => 'kg', 'min_quantity' => '0.2', 'quantity_step' => '0.1', 'stock' => null]);
+        $pot = MenuBatch::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'product_id' => $kabob->id, 'product_variant_id' => $kg->id, 'quantity_produced' => '5', 'quantity_left' => '0.2', 'started_at' => now()]);
+
+        Carbon::setTestNow(now()->addDay());
+        $this->artisan('menu:close-empty-pots')->assertSuccessful();
+        $this->assertNull($pot->fresh()->closed_at);
+        $pot->forceFill(['quantity_left' => '0.1'])->save();
+        $this->artisan('menu:close-empty-pots')->assertSuccessful();
+        $this->assertNotNull($pot->fresh()->closed_at);
+    }
+
+    public function test_the_one_row_of_the_old_tills_names_the_oldest_pot_that_still_has_food(): void
+    {
+        $first = $this->pot(2);
+        $second = $this->pot(30);
+        $row = fn (): array => array_values(array_intersect_key($this->availability(staff: true)['batches'][0], array_flip(['id', 'uuid', 'quantity_left'])));
+        $this->assertSame([$first->id, $first->uuid, 32], $row());
+
+        // 0.6 is no portion any more: a write-off of 5 goes where there are 5
+        $this->sell(2, $this->small);
+        $this->assertSame([$second->id, $second->uuid, 30.6], $row());
+        $this->sell(1);
+        $this->owner('POST', "/batches/{$row()[0]}/write-off", ['quantity' => 5, 'reason' => 'unsold'])->assertCreated();
+        $this->assertSame([$second->id, $second->uuid, 24.6], $row());
+
+        // None has food: the oldest
+        $this->recount($first, 0)->assertOk();
+        $this->recount($second, 0)->assertOk();
+        $this->assertSame([$first->id, $first->uuid, 0], $row());
+    }
+
+    public function test_the_same_pot_sent_twice_within_a_minute_is_one_pot(): void
+    {
+        $first = $this->pot(10);
+        Carbon::setTestNow(now()->addSeconds(60));
+        $this->assertSame($first->id, $this->pot('10.0')->id);
+        $this->assertSame([1, 1], [MenuBatch::count(), \App\Models\AuditLog::where('action', 'menu.batch_opened')->count()]);
+
+        // Another number, variant, label or person is another pot
+        $this->pot(11);
+        $this->pot(10, $this->portion);
+        $body = ['branch_id' => $this->branch->id, 'product_id' => $this->osh->id, 'quantity' => 10];
+        $this->owner('POST', '/batches', $body + ['label' => '2-qozon'])->assertCreated();
+        app(\App\Services\Catalog\BatchService::class)->open($this->branch, $this->osh, null, \App\Support\Quantity::of(10), null, $this->cashier);
+        $this->assertSame(5, MenuBatch::count());
+
+        // A second later it is a new cooking
+        Carbon::setTestNow(now()->addSecond());
+        $second = $this->pot(10);
+        $this->assertNotSame($first->id, $second->id);
+
+        // It sold already (also a sale given back since): a new one
+        $this->empty($first)->assertOk();
+        $this->setStatus($this->sell(3), $this->owner, 'canceled')->assertOk();
+        $order = OrderItem::latest('id')->firstOrFail();
+        MenuBatch::where('id', '!=', $order->batch_id)->update(['closed_at' => now()]);
+        $sold = MenuBatch::findOrFail($order->batch_id);
+        $again = $this->owner('POST', '/batches', ['quantity' => $sold->quantity_produced, 'product_variant_id' => $sold->product_variant_id, 'label' => $sold->label] + $body)->assertCreated()->json('data.id');
+        $this->assertNotSame($sold->id, $again);
+
+        // Closed at once: opened again on purpose
+        $closed = $this->pot(77);
+        $this->empty($closed)->assertOk();
+        $this->assertNotSame($closed->id, $this->pot(77)->id);
+    }
+
+    public function test_a_new_pot_of_one_variant_ends_yesterdays_pot_of_the_whole_dish_and_leaves_the_other_variants(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-13 06:00:00', 'UTC'));
-        $whole = $this->pot(5);
-        $small = $this->pot(5, $this->small);
+        $yesterday = $this->pot(5);
         Carbon::setTestNow(Carbon::parse('2026-11-14 06:00:00', 'UTC'));
-
+        $today = $this->pot(6);
+        $yesterday->forceFill(['closed_at' => null])->save();
+        $small = $this->pot(5, $this->small);
+        $this->assertNotNull($yesterday->fresh()->closed_at);
+        // Today's pot of the whole dish and another variant's stay
         $this->pot(4, $this->portion);
-        $this->assertSame([null, null], [$whole->fresh()->closed_at, $small->fresh()->closed_at]);
-        // A pot of the whole dish serves every variant: yesterday's of any variant end
+        $this->assertSame([null, null], [$today->fresh()->closed_at, $small->fresh()->closed_at]);
+
+        // The next day: the whole dish's ends, the other variant's stays; who sold from it only hears it is over
+        Carbon::setTestNow(Carbon::parse('2026-11-15 06:00:00', 'UTC'));
+        $this->empty($small)->assertOk();
+        $this->recount($today, '0.2')->assertOk(); // less than any portion: it ended empty
+        Event::fake([MenuAvailabilityChangedBroadcast::class]);
+        $new = $this->pot(4, $this->portion);
+        $this->assertNotNull($today->fresh()->closed_at);
+        $this->assertNotNull($today->fresh()->sold_out_at);
+        $this->assertSame($new->id, $this->sell(1)->items()->value('batch_id'));
+        $told = [];
+        Event::assertDispatched(MenuAvailabilityChangedBroadcast::class, function ($event) use (&$told) {
+            foreach ($event->items as $item) {
+                $told[$item['id']] = $item['available'];
+            }
+
+            return true;
+        });
+        $this->assertSame([$this->portion->id => true, $this->small->id => false], [$this->portion->id => $told[$this->portion->id], $this->small->id => $told[$this->small->id]]);
+
+        // A pot of the whole dish serves every variant: an earlier day's of any variant end
+        Carbon::setTestNow(Carbon::parse('2026-11-16 06:00:00', 'UTC'));
         $this->pot(9);
-        $this->assertNotNull($whole->fresh()->closed_at);
-        $this->assertNotNull($small->fresh()->closed_at);
+        $this->assertNotNull($new->fresh()->closed_at);
     }
 
     public function test_an_empty_pot_leaves_the_board_with_the_next_business_day(): void

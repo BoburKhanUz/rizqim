@@ -56,8 +56,10 @@ class BatchController extends MenuStaffController
      *
      * What the branch cooked of a product (`product_variant_id` null: the batch serves every variant, each using its
      * `batch_consumption` per unit, e.g. 0.7 for a "0.7 porsiya"). One pot is one cooking: a second one opens also while
-     * the first still has food. Opening closes the dish's batches that are at 0 and those of an earlier business day
-     * (their counts stay). Send an Idempotency-Key so a retry does not open the same pot twice.
+     * the first still has food. Opening closes the dish's empty batches (less left than its smallest portion) and those of
+     * an earlier business day started more than 12 hours ago (their counts stay). Send an Idempotency-Key so a retry does
+     * not open the same pot twice; without one, the same person's same pot within 60 seconds, nothing sold from it yet, is
+     * answered with the first one.
      */
     public function store(Request $request, BatchService $batches): JsonResponse
     {
@@ -128,7 +130,7 @@ class BatchController extends MenuStaffController
      * Reopen a batch closed by mistake
      *
      * Undoes "Tugadi" or a closing of the same batch: it is sold from again with the count it had then, plus what canceled
-     * orders gave back to it since. Only a batch of the current business day (422 `errors.batch` otherwise). Reopening an
+     * orders gave back to it since. Not a batch of an earlier business day started more than 12 hours ago (422 `errors.batch`). Reopening an
      * open batch is a no-op. Audited (`menu.batch_reopened`).
      */
     public function reopen(Request $request, int $id, BatchService $batches): JsonResponse

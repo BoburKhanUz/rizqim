@@ -80,7 +80,7 @@ class MenuAvailability
             ->all();
         $variants = $productIds === [] ? collect() : ProductVariant::query()
             ->whereIn('product_id', $productIds)
-            ->get(['id', 'product_id', 'batch_consumption']);
+            ->get(['id', 'product_id', 'batch_consumption', 'unit', 'min_quantity', 'quantity_step']);
         $tracked = Product::query()->whereIn('id', $productIds)->where('batch_tracked', true)->pluck('id')->flip();
 
         $result = [];
@@ -253,23 +253,25 @@ class MenuAvailability
             'limited_products' => array_map(fn (int $productId, array $ids) => ['product_id' => $productId, 'ingredient_ids' => $ids], array_keys($ingredients['limited']), array_values($ingredients['limited'])),
             // P6-15: "keyingi partiya HH:MM", earliest first: {id, uuid, product_id, product_variant_id, planned_at, time, quantity, label}
             'next_batches' => $nextBatches,
-            'batches' => self::dishRows($batches),
+            'batches' => self::dishRows($batches, $variants),
         ];
     }
 
     /**
-     * ONE row per dish (and variant), as the installed tills and phones know it, however many pots it has open: the oldest
-     * pot's id, label and start, the pots' quantities added up. Each pot on its own: GET /owner/batches.
+     * ONE row per dish (and variant), as the installed tills and phones know it, however many pots it has open: the pots'
+     * quantities added up, and the id, label and start of the oldest pot that still has food (else the oldest): an installed
+     * till writes off through this id. Each pot on its own: GET /owner/batches.
      *
      * @param  Collection<int, MenuBatch>  $batches  in id order
+     * @param  Collection<int, ProductVariant>  $variants  of these dishes at least
      * @return list<array{id: int, uuid: string, product_id: int, product_variant_id: int|null, label: string|null, quantity_produced: int|float, quantity_left: int|float, started_at: string|null}>
      */
-    private static function dishRows(Collection $batches): array
+    private static function dishRows(Collection $batches, Collection $variants): array
     {
         $rows = [];
         foreach ($batches->groupBy(fn (MenuBatch $batch) => $batch->product_id . '|' . $batch->product_variant_id) as $pots) {
             /** @var MenuBatch $oldest */
-            $oldest = $pots->first();
+            $oldest = $pots->first(fn (MenuBatch $pot) => !OpenPots::isEmpty($pot, $variants->where('product_id', $pot->product_id))) ?? $pots->first();
             $sum = fn (string $column) => $pots->reduce(fn (Quantity $sum, MenuBatch $pot) => $sum->plus((string) $pot->getAttribute($column)), Quantity::zero())->toNumber();
             $rows[] = [
                 'id' => (int) $oldest->id,

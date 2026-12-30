@@ -429,7 +429,7 @@ class PosLineBuilder
      * device's price, so nothing that could have changed meanwhile refuses it: the device's unit price (and modifier
      * prices) are kept (`price_source = offline_snapshot`), the stop-list, a hidden variant and the quantity rules are not
      * checked again, the variant stock and the kazan give what they still have (never below zero). Portions sold with
-     * no kazan open any more are recorded (menu_batches.oversold_quantity) and flagged, missing stock is flagged. Only a
+     * no kazan open any more go to the last closed one (menu_batches.oversold_quantity) and are flagged, missing stock is flagged. Only a
      * variant that is not this store's at all is refused (PosSyncException `variant_not_found`). Each line keeps the
      * device's id (`client_line_id`).
      *
@@ -578,10 +578,18 @@ class PosLineBuilder
                     $taken = Quantity::zero();
                 }
             } elseif ($variant->product->batch_tracked) {
-                // No kazan open any more: the portions came from one that was closed meanwhile
-                $last = MenuBatch::where('branch_id', $branch->id)->where('product_id', $variant->product_id)->latest('id')->first();
+                // No kazan open any more: the portions came from one that was closed meanwhile. The line is its (the yield
+                // counts it), takes nothing from its count, and is not on the count again if it is reopened
+                $last = MenuBatch::where('branch_id', $branch->id)->where('product_id', $variant->product_id)
+                    ->where(fn ($query) => $query->whereNull('product_variant_id')->orWhere('product_variant_id', $variant->id))
+                    ->latest('id')->lock(\App\Services\Catalog\StockLocks::mode())->first();
                 if ($last !== null) {
-                    MenuBatch::whereKey($last->id)->increment('oversold_quantity', $need->toString()); // @phpstan-ignore argument.type
+                    $rest = Quantity::of($last->closed_left ?? 0)->minus($need);
+                    $last->forceFill([
+                        'oversold_quantity' => Quantity::of($last->oversold_quantity ?? 0)->plus($need)->toString(),
+                        'closed_left' => $last->closed_left === null ? null : ($rest->isPositive() ? $rest : Quantity::zero())->toString(),
+                    ])->save();
+                    [$batch, $taken] = [$last, Quantity::zero()];
                 }
                 $flags[] = ['flag' => 'oversold', 'line_id' => $line['client_line_id'] ?? null, 'name' => $name, 'batch_id' => $last !== null ? (int) $last->id : null, 'quantity' => $need->toString()];
             }

@@ -61,6 +61,22 @@ final class OpenPots
         return self::of($variant, $open)->contains(fn (MenuBatch $batch) => !$batch->left()->isLessThan($unit));
     }
 
+    /**
+     * Whether the pot has no portion left to sell: less than the smallest one it serves takes (0.2 where a portion is 0.7;
+     * for a measured unit the least a line may take). At 0 it is empty whatever it serves.
+     *
+     * @param  Collection<int, ProductVariant>  $variants  of the pot's dish at least (batch_consumption, unit, min_quantity, quantity_step)
+     */
+    public static function isEmpty(MenuBatch $batch, Collection $variants): bool
+    {
+        $left = $batch->left();
+        $served = $variants->filter(fn (ProductVariant $variant) => self::of($variant, collect([$batch]))->isNotEmpty());
+
+        return !$left->isPositive() || ($served->isNotEmpty() && $served->every(
+            fn (ProductVariant $variant) => $left->isLessThan($variant->minimumQuantity()->times(MenuAvailability::consumptionOf($variant))),
+        ));
+    }
+
     public function serve(ProductVariant $variant): bool
     {
         return self::of($variant, $this->open)->isNotEmpty();

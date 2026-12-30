@@ -75,9 +75,33 @@ class PosSyncPotsTest extends TestCase
 
         [$order, $response] = $this->sale('2');
         $response->assertJsonPath('data.results.0.status', 'conflict')->assertJsonPath('data.results.0.reason', 'oversold');
-        $this->assertNull($order->items()->value('batch_id'));
+        // The line is that pot's, and took nothing from its count
+        $line = $order->items()->firstOrFail();
+        $this->assertSame([$this->kazan->id, '2.000', '0.000'], [$line->batch_id, (string) $line->batch_quantity, (string) $line->batch_taken]);
         $kazan = $this->kazan->fresh();
         $this->assertSame(['0.000', '2.000'], [(string) $kazan->quantity_left, (string) $kazan->oversold_quantity]);
         $this->assertNotNull($kazan->closed_at);
+    }
+
+    public function test_a_sale_that_arrives_after_tugadi_counts_in_what_the_pot_gave(): void
+    {
+        $this->sale('5');
+        app(BatchService::class)->close($this->kazan, $this->owner, true);
+        // Another variant's pot, closed later: not where this portion came from
+        $other = $this->makeVariant($this->plov->product, '20000', ['name' => 'Bolalar', 'stock' => null]);
+        $service = app(BatchService::class);
+        $service->close($service->open($this->branch, $this->plov->product, $other, Quantity::of(3), null, $this->owner), $this->owner, true);
+
+        [$order] = $this->sale('4');
+        $yields = array_column(app(\App\Domain\Pos\Menu\LastYields::class)->ofBranch($this->branch->id), 'actual', 'quantity_produced');
+        $this->assertSame([10 => 9], $yields);
+        $today = now()->format('Y-m-d');
+        $report = collect(app(\App\Domain\Pos\Menu\BatchYieldReport::class)->build($this->branch, $today, $today)['batches'])->firstWhere('id', $this->kazan->id);
+        $this->assertSame([9, 0, 1, 4], [$report['sold'], $report['left'], $report['variance'], $report['oversold']]);
+
+        // Ended by mistake: what was sold meanwhile is not on sale again
+        $this->assertSame('1.000', (string) $service->reopen($this->kazan, $this->owner)->quantity_left);
+        app(\App\Services\Catalog\BatchService::class)->restore([$this->kazan->id => $order->items()->firstOrFail()->takenFromBatch()]);
+        $this->assertSame('1.000', (string) $this->kazan->fresh()->quantity_left);
     }
 }
