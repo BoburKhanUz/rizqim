@@ -32,10 +32,15 @@ void main() {
   group('dock buttons', () {
     const String send = 'Yuborish (2)';
     const String bill = "Schyot so'rash";
-    FitButton button(String label) =>
-        FitButton(label: label, icon: Icons.send_rounded, onPressed: () {});
+    RzButton button(String label) => RzButton(
+      label: label,
+      icon: Icons.send_rounded,
+      size: RzButtonSize.lg,
+      fullWidth: true,
+      onPressed: () {},
+    );
     final Widget pair = FitButtonRow(
-      buttons: <FitButton>[button(send), button(bill)],
+      buttons: <RzButton>[button(send), button(bill)],
     );
     // The test font is 17 px a letter: the longer label is 238 px, 286 with the button's padding
 
@@ -47,7 +52,7 @@ void main() {
         tester.getTopLeft(find.text(send)).dy,
         tester.getTopLeft(find.text(bill)).dy,
       );
-      expect(find.byIcon(Icons.send_rounded), findsNWidgets(2));
+      expect(find.byIcon(Icons.send_rounded).hitTestable(), findsNWidgets(2));
     });
 
     testWidgets('the icon goes before the label is cut', (
@@ -58,7 +63,7 @@ void main() {
         tester.getTopLeft(find.text(send)).dy,
         tester.getTopLeft(find.text(bill)).dy,
       );
-      expect(find.byIcon(Icons.send_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.send_rounded).hitTestable(), findsOneWidget);
       expect(cut(tester, send), isFalse);
       expect(cut(tester, bill), isFalse);
     });

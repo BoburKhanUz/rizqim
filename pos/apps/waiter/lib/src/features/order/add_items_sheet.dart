@@ -6,7 +6,6 @@ import 'package:pos_data/pos_data.dart';
 import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
-import '../../common/fit_button.dart';
 import '../../common/modules.dart';
 import '../../common/sheet.dart';
 import 'cart_sheet.dart';
@@ -484,7 +483,9 @@ class _AddItemsSheetState extends State<AddItemsSheet> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: FitButton(
+                  child: RzButton(
+                    size: RzButtonSize.lg,
+                    fullWidth: true,
                     label: sendLabel,
                     icon: Icons.send_rounded,
                     loading: _sending,

@@ -644,9 +644,11 @@ class _OrderPageState extends State<OrderPage> {
               ),
               const SizedBox(height: 8),
               FitButtonRow(
-                buttons: <FitButton>[
+                buttons: <RzButton>[
                   if (pending > 0)
-                    FitButton(
+                    RzButton(
+                      size: RzButtonSize.lg,
+                      fullWidth: true,
                       label: 'Yuborish ($pending)',
                       icon: Icons.send_rounded,
                       variant: RzButtonVariant.success,
@@ -654,7 +656,9 @@ class _OrderPageState extends State<OrderPage> {
                           ? () => unawaited(_ctl.sendPending(_approving))
                           : null,
                     ),
-                  FitButton(
+                  RzButton(
+                    size: RzButtonSize.lg,
+                    fullWidth: true,
                     label: _ctl.billRequested
                         ? "Schyot so'ralgan"
                         : "Schyot so'rash",
