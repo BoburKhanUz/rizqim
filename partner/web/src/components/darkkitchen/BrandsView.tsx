@@ -419,20 +419,23 @@ function ProductBrands({ brands, canEdit, onDone }: { brands: Brand[]; canEdit: 
                 <tr key={product.id}>
                   {canEdit && (
                     <Td>
-                      <input
-                        type="checkbox"
-                        className="size-5"
-                        aria-label={t('dk_pickNamed', { name: product.name })}
-                        checked={picked.has(product.id)}
-                        onChange={(event) =>
-                          setPicked((current) => {
-                            const next = new Set(current);
-                            if (event.target.checked) next.add(product.id);
-                            else next.delete(product.id);
-                            return next;
-                          })
-                        }
-                      />
+                      {/* The label is the target: 44 px around the box */}
+                      <label className="-my-2.5 -ml-3 inline-flex size-11 cursor-pointer items-center justify-center">
+                        <input
+                          type="checkbox"
+                          className="size-5"
+                          aria-label={t('dk_pickNamed', { name: product.name })}
+                          checked={picked.has(product.id)}
+                          onChange={(event) =>
+                            setPicked((current) => {
+                              const next = new Set(current);
+                              if (event.target.checked) next.add(product.id);
+                              else next.delete(product.id);
+                              return next;
+                            })
+                          }
+                        />
+                      </label>
                     </Td>
                   )}
                   <Td>{product.name}</Td>

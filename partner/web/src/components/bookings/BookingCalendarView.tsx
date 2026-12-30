@@ -120,7 +120,7 @@ function DayLine({ calendar, day, onOpen, onAdd, all }: { calendar: BookingCalen
                 {room.hall_name ?? ''}
                 {room.seats ? ` · ${t('book_seats', { n: room.seats })}` : ''}
               </span>
-              <button type="button" onClick={() => onAdd(room.id, day)} aria-label={t('book_addRoomAria', { name: room.name })} className="inline-flex min-h-8 w-fit items-center gap-1 text-caption font-bold text-brand focus-visible:outline-2 focus-visible:outline-brand">
+              <button type="button" onClick={() => onAdd(room.id, day)} aria-label={t('book_addRoomAria', { name: room.name })} className="inline-flex min-h-11 w-fit items-center gap-1 pr-3 text-footnote font-bold text-brand focus-visible:outline-2 focus-visible:outline-brand">
                 <Plus aria-hidden="true" className="size-3.5" />
                 {t('book_addShort')}
               </button>
@@ -191,7 +191,7 @@ function WeekGrid({ calendar, from, onOpen, onAdd, language }: { calendar: Booki
                         type="button"
                         onClick={() => onAdd(room.id, item)}
                         aria-label={t('book_addCellAria', { room: room.name, date: item })}
-                        className="inline-flex min-h-8 items-center justify-center rounded-control text-fg-muted hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand"
+                        className="inline-flex min-h-11 items-center justify-center rounded-control text-fg-muted hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand"
                       >
                         <Plus aria-hidden="true" className="size-4" />
                       </button>
