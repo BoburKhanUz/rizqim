@@ -89,8 +89,8 @@ export function Sidebar({ items, userName, roles, open, onLogout }: SidebarProps
         )}
       </nav>
 
-      <div className="flex flex-col gap-3 border-t border-line pt-3">
-        <div className="px-3">
+      <div className="flex gap-3 border-t border-line pt-3 max-md:items-center md:flex-col">
+        <div className="min-w-0 flex-1 px-3">
           <p className="truncate text-body font-bold text-fg">{userName || t('signedInAs')}</p>
           <p className="text-caption text-fg-muted">{rolesLabel(roles)}</p>
         </div>
