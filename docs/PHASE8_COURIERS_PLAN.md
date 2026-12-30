@@ -398,6 +398,9 @@ Mijozga kechirim sifatida faqat haq qaytarilsa, oddiy qisman qaytarish **noto'g'
 - **Fiskal chek**: sotuv chekida yetkazish alohida qator (Click) yoki `shipping` (Payme) **[T]**, demak aynan shu qatorga qaytarish cheki kerak. RIZQIM o'zi chek chiqaradigan yo'lda (`OfdMarketplaceOrders`) qaytarish cheki bor, qator nomi qo'shiladi. Click va Payme qisman qaytarishda chekni o'zi tuzatadimi:
   topilmadi, **ulardan so'raladi**.
 
+- **Qurildi (1E)**: komissiya ulushi har so'rovning turiga qarab (`RefundRequestService::commissionShare`), eski qoidadagi buyurtma o'z yozuvi bo'yicha (BILLING.md "Komissiya asosi"). Oynada tanlov: hammasi (sukutda, avvalgidek), faqat taom, faqat yetkazish haqi. Jadvaldagi
+  "RIZQIM kuryeri yetkazgan" ustuni (haq RIZQIM hisobidan) 2-bosqichda: bugun haqni ham do'kon oladi, demak u do'kondan qaytadi.
+
 ### 8.4. RIZQIM kuryerining naqd puli (keyinroq)
 
 Egasi yo'nalishi (27.12.2026): buyurtma narxi kuryerning ilovadagi balansidan yechiladi. Yandex Pro Toshkent sahifasi ham shunday: naqd buyurtma uchun musbat balans kerak **[V]**.

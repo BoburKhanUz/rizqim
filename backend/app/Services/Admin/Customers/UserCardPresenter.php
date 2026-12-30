@@ -287,11 +287,12 @@ class UserCardPresenter
             ->whereIn('order_id', Order::query()->select('id')->where('user_id', $user->id))
             ->orderByDesc('id')
             ->limit(self::RECENT)
-            ->get(['id', 'uuid', 'order_id', 'amount', 'status', 'reason', 'created_at', 'decided_at'])
+            ->get(['id', 'uuid', 'order_id', 'amount', 'kind', 'status', 'reason', 'created_at', 'decided_at'])
             ->map(fn (OrderRefundRequest $refund) => [
                 'uuid' => (string) $refund->uuid,
                 'order' => $refund->order ? ['uuid' => (string) $refund->order->uuid, 'short_code' => $refund->order->short_code] : null,
                 'amount' => CustomerFormat::money($refund->amount),
+                'kind' => $refund->kind,
                 'status' => $refund->status,
                 'status_label' => match ($refund->status) {
                     OrderRefundRequest::APPROVED => 'Tasdiqlangan',

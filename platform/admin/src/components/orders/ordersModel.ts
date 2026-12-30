@@ -1,7 +1,7 @@
 import { formatMoney, formatNumber, NBSP } from '@rizqim/ui';
 import type { PillTone } from '@rizqim/ui';
 import type { Translate } from '@/i18n';
-import type { OrderSla, SlaStage, StatusGroup } from '@/lib/api/orders';
+import type { OrderSla, RefundRequest, SlaStage, StatusGroup } from '@/lib/api/orders';
 
 // Words and tones of the Buyurtmalar screens: the SLA said in plain Uzbek ("12 daqiqa kechikdi"), never by colour alone.
 
@@ -18,6 +18,10 @@ export function exactMoney(value: string | number | null | undefined): string {
   if (tiyin === '00') return money(`${sign}${whole}`);
   return `${sign}${formatNumber(whole, 'uz')},${tiyin}${NBSP}so'm`;
 }
+
+// A refund request's amount, with what it is for when that is the delivery fee alone (else it is the food, or all of it)
+export const refundAmount = (request: Pick<RefundRequest, 'amount' | 'kind'>, t: Translate): string =>
+  request.kind === 'delivery_fee' ? `${exactMoney(request.amount)} (${t('orders_refundIsFee').toLowerCase()})` : exactMoney(request.amount);
 
 export const GROUP_LABEL: Record<StatusGroup, Parameters<Translate>[0]> = {
   active: 'orders_group_active',

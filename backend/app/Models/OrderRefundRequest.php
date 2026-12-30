@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property numeric-string $amount
  * @property string $status pending | approved | rejected
+ * @property string|null $kind goods | delivery_fee; null: a share of the whole order (requests made before the kind
+ *                             existed, and those of an order that was not delivered)
  * @property array<string, mixed>|null $execution
  * @property \Illuminate\Support\Carbon|null $decided_at
  */
@@ -25,6 +27,14 @@ class OrderRefundRequest extends Model
     public const APPROVED = 'approved';
 
     public const REJECTED = 'rejected';
+
+    /** For the food (everything but the delivery fee); of the whole of what is left: the fee with it */
+    public const KIND_GOODS = 'goods';
+
+    /** For the delivery fee alone: RIZQIM's commission is not taken from it, so none of it goes back */
+    public const KIND_DELIVERY_FEE = 'delivery_fee';
+
+    public const KINDS = [self::KIND_GOODS, self::KIND_DELIVERY_FEE];
 
     protected $guarded = ['id'];
 

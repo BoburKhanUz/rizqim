@@ -109,10 +109,15 @@ export interface RefundExecution {
 /** Owner decision 4: who gives the money back — the store: from its own provider account, or the cash of its till (RIZQIM holds none of it) */
 export type RefundBy = 'store_own_account' | 'store_cash';
 
+/** What the money of a refund is for: the food (RIZQIM's commission goes back with it) or the delivery fee alone (none does) */
+export type RefundKind = 'goods' | 'delivery_fee';
+
 export interface RefundRequest {
   id: number;
   uuid: string;
   amount: string;
+  /** null: a request made before the kinds, or of an order that was not delivered */
+  kind?: RefundKind | null;
   status: 'pending' | 'approved' | 'rejected';
   status_label: string;
   reason: string;
@@ -221,7 +226,8 @@ export interface OrderCard extends Omit<OrderRow, 'store' | 'branch' | 'courier'
     refunded_manually?: { by: Actor | null; at: string | null; amount?: string; via?: 'platform' | 'till' | 'store' } | null;
     created_at: string | null;
   }[];
-  refunds: { paid: string; refunded: string; refundable: string; requests: RefundRequest[] };
+  /** `goods_refundable`, `delivery_fee_refundable`: the most a request of that kind may ask ("0.00" for the fee: nothing to choose) */
+  refunds: { paid: string; refunded: string; refundable: string; goods_refundable?: string; delivery_fee_refundable?: string; requests: RefundRequest[] };
   history: { status: string; status_label: string; from_status: string | null; at: string | null; actor: Actor | null; notes: string | null }[];
   sla_timeline: SlaTimelineStage[];
   sla_events: { stage: SlaStage; stage_label: string; state: 'warning' | 'late'; limit_minutes: number; crossed_at: string }[];
@@ -313,7 +319,7 @@ export const messageOrder = (uuid: string, input: { to: 'store' | 'customer'; te
   data<{ recipients: number }>(call('POST', `/orders/${encodeURIComponent(uuid)}/message`, { body: input }));
 
 // Money actions carry an Idempotency-Key: one per dialog, so a retried click never runs twice (docs/API.md section 5)
-export const requestRefund = (uuid: string, input: { amount: string; reason: string }, key: string) =>
+export const requestRefund = (uuid: string, input: { amount: string; kind?: RefundKind; reason: string }, key: string) =>
   data<RefundRequest>(call('POST', `/orders/${encodeURIComponent(uuid)}/refund-requests`, { body: input, headers: { 'Idempotency-Key': key } }));
 
 export const decideRefund = (id: number, decision: 'approve' | 'reject', reason: string, key: string) =>
@@ -414,7 +420,7 @@ export const useFixStatus = () => useOrderWrite(({ uuid, ...body }: { uuid: stri
 export const useMessageOrder = () =>
   useOrderWrite(({ uuid, ...body }: { uuid: string; to: 'store' | 'customer'; text: string; reason: string }) => messageOrder(uuid, body), (input) => input.uuid);
 export const useRequestRefund = () =>
-  useOrderWrite(({ uuid, key, ...body }: { uuid: string; amount: string; reason: string; key: string }) => requestRefund(uuid, body, key), (input) => input.uuid);
+  useOrderWrite(({ uuid, key, ...body }: { uuid: string; amount: string; kind?: RefundKind; reason: string; key: string }) => requestRefund(uuid, body, key), (input) => input.uuid);
 export const useDecideRefund = () =>
   useOrderWrite((input: { id: number; decision: 'approve' | 'reject'; reason: string; key: string; uuid?: string }) => decideRefund(input.id, input.decision, input.reason, input.key), (input) => input.uuid ?? null);
 

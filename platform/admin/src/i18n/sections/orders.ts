@@ -243,6 +243,12 @@ export const orders = defineSection({
     orders_messageSent: 'Xabar yuborildi.',
     orders_refundTitle: "Pulni qaytarishni so'rash",
     orders_refundText: "Qaytarish mumkin: {{amount}}. So'rovni boshqa xodim (moliya) tasdiqlaydi.",
+    // What the money is for (docs/BILLING.md): the food gives RIZQIM's commission back with it, the delivery fee does not
+    orders_refundFor: 'Nima uchun',
+    orders_refundFor_all: 'Hammasi (taom va yetkazish haqi)',
+    orders_refundFor_goods: 'Faqat taom',
+    orders_refundFor_delivery_fee: 'Faqat yetkazish haqi',
+    orders_refundIsFee: 'Yetkazish haqi',
     orders_refundAmount: "Summa (so'm)",
     orders_refundSend: "So'rov yuborish",
     orders_refundSent: "So'rov yuborildi. Tasdiq kutilmoqda.",

@@ -11,6 +11,8 @@ use App\Enums\PaymentStatus;
 use App\Enums\StoreStatus;
 use App\Enums\StoreTransactionType;
 use App\Support\Money;
+use Brick\Math\BigRational;
+use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Exception;
@@ -692,12 +694,16 @@ class LedgerService
      * delivery booked (commission, settlement, debt payoff), pro-rata — $refunded is what has been given back of the
      * order in all, this part included, of $paid. Each request at most once; parts that add up to everything paid
      * reverse exactly what a full refund would, and the order's refund afterwards only the rest.
+     * $commissionShare: how much of the commission goes back in all, when it is not that same ratio: the commission is
+     * taken from the food alone, so it follows the food given back (RefundRequestService::deliveryShareOf). With it the
+     * settlement taken back is exactly the money given back, to the tiyin, however many rows the booking has. Null: a
+     * request without a kind, reversed row by row as it always was.
      *
      * @return array{commission: Money, settlement: Money, added_to_debt: Money}
      */
-    public function reverseDeliveredOrderShare(\App\Models\Order $order, int $refundRequestId, Money $refunded, Money $paid, ?int $performedBy = null): array
+    public function reverseDeliveredOrderShare(\App\Models\Order $order, int $refundRequestId, Money $refunded, Money $paid, ?int $performedBy = null, ?BigRational $commissionShare = null): array
     {
-        return $this->reverseDelivery($order, ['request' => $refundRequestId, 'refunded' => $refunded, 'paid' => $paid, 'catch_up' => false], $performedBy);
+        return $this->reverseDelivery($order, ['request' => $refundRequestId, 'refunded' => $refunded, 'paid' => $paid, 'commission' => $commissionShare, 'catch_up' => false], $performedBy);
     }
 
     /**
@@ -713,13 +719,13 @@ class LedgerService
      *
      * @return array{commission: Money, settlement: Money, added_to_debt: Money}
      */
-    public function reverseOutstandingShare(\App\Models\Order $order, int $refundRequestId, Money $refunded, Money $paid, ?int $performedBy = null): array
+    public function reverseOutstandingShare(\App\Models\Order $order, int $refundRequestId, Money $refunded, Money $paid, ?int $performedBy = null, ?BigRational $commissionShare = null): array
     {
-        return $this->reverseDelivery($order, ['request' => $refundRequestId, 'refunded' => $refunded, 'paid' => $paid, 'catch_up' => true], $performedBy);
+        return $this->reverseDelivery($order, ['request' => $refundRequestId, 'refunded' => $refunded, 'paid' => $paid, 'commission' => $commissionShare, 'catch_up' => true], $performedBy);
     }
 
     /**
-     * @param  array{request: int, refunded: Money, paid: Money, catch_up: bool}|null  $share  null: the whole order
+     * @param  array{request: int, refunded: Money, paid: Money, commission: BigRational|null, catch_up: bool}|null  $share  null: the whole order
      * @return array{commission: Money, settlement: Money, added_to_debt: Money}
      */
     private function reverseDelivery(\App\Models\Order $order, ?array $share, ?int $performedBy): array
@@ -784,6 +790,20 @@ class LedgerService
                 if ($take->isPositive()) {
                     $deltaInvoices[$invoiceId] = $take;
                 }
+            }
+            if (!$isFull && $share['commission'] !== null) {
+                // A request with a kind: the commission by its own share, the settlement exactly the money given back
+                $delta = array_replace($delta, self::shareOut(
+                    array_intersect_key($booked, ['commission_wallet' => true, 'commission_debt' => true]), $already, $share['commission'],
+                ));
+                $invoiceKeys = array_map(fn (int $id) => "invoice:{$id}", array_keys($bookedInvoices));
+                $settled = self::shareOut(
+                    array_intersect_key($booked, ['settlement_wallet' => true, 'payoff_commission' => true]) + array_combine($invoiceKeys, array_values($bookedInvoices)),
+                    $already + array_combine(array_map(fn (int $id) => "invoice:{$id}", array_keys($alreadyInvoices)), array_values($alreadyInvoices)),
+                    BigRational::of($share['refunded']->toString())->dividedBy($share['paid']->toString()),
+                );
+                $delta = array_replace($delta, array_intersect_key($settled, $booked));
+                $deltaInvoices = array_filter(array_combine(array_keys($bookedInvoices), array_map(fn (string $key) => $settled[$key], $invoiceKeys)), fn (Money $amount) => $amount->isPositive());
             }
 
             $debtBefore = Money::of($store->debt_balance);
@@ -883,6 +903,42 @@ class LedgerService
         return Money::of(\Brick\Math\BigDecimal::of($amount->toString())
             ->multipliedBy($refunded->toString())
             ->dividedBy($paid->toString(), Money::SCALE, \Brick\Math\RoundingMode::HalfUp));
+    }
+
+    /**
+     * What to take back now of the rows of one booked sum so that, with what was taken back before, it is $share of
+     * their total, rounded half-up once: each row's own share, and the tiyin the rows' roundings are off goes to the
+     * row with the most room. Never more than what is left of a row, never below nothing.
+     *
+     * @param  array<string, Money>  $booked
+     * @param  array<string, Money>  $already  by the same keys (others are not read)
+     * @return array<string, Money> by $booked's keys
+     */
+    private static function shareOut(array $booked, array $already, BigRational $share): array
+    {
+        $part = fn (Money $amount) => Money::of(BigRational::of($amount->toString())->multipliedBy($share)->toScale(Money::SCALE, RoundingMode::HalfUp));
+        $before = $left = $take = [];
+        foreach ($booked as $key => $amount) {
+            $before[$key] = $already[$key] ?? Money::zero();
+            $left[$key] = Money::max(Money::zero(), $amount->minus($before[$key]));
+            $take[$key] = Money::min($left[$key], Money::max(Money::zero(), $part($amount)->minus($before[$key])));
+        }
+
+        $off = Money::max(Money::zero(), $part(Money::sum(...array_values($booked)))->minus(Money::sum(...array_values($before))))
+            ->minus(Money::sum(...array_values($take)));
+        while (!$off->isZero()) {
+            $room = array_map(fn (string $key) => $off->isPositive() ? $left[$key]->minus($take[$key]) : $take[$key], array_combine(array_keys($take), array_keys($take)));
+            uasort($room, fn (Money $a, Money $b) => $b->compareTo($a));
+            $key = array_key_first($room);
+            if ($key === null || !$room[$key]->isPositive()) {
+                break;
+            }
+            $step = Money::min($room[$key], $off->abs());
+            $take[$key] = $off->isPositive() ? $take[$key]->plus($step) : $take[$key]->minus($step);
+            $off = $off->isPositive() ? $off->minus($step) : $off->plus($step);
+        }
+
+        return $take;
     }
 
     /**

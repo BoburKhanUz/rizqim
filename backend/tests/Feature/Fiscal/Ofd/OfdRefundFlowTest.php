@@ -55,12 +55,12 @@ class OfdRefundFlowTest extends TestCase
         return $order->refresh();
     }
 
-    private function approveRefund(Order $order, string $amount): OrderRefundRequest
+    private function approveRefund(Order $order, string $amount, ?string $kind = null): OrderRefundRequest
     {
         static $sequence = 0;
         $sequence++;
         $service = app(RefundRequestService::class);
-        $request = $service->request($order, $this->platformMember("Asker{$sequence}"), $amount, 'Qisman qaytarish');
+        $request = $service->request($order, $this->platformMember("Asker{$sequence}"), $amount, 'Qisman qaytarish', $kind);
 
         return $service->approve($request, $this->platformMember("Approver{$sequence}"), null)['request'];
     }
@@ -104,6 +104,49 @@ class OfdRefundFlowTest extends TestCase
         $this->assertCount(1, $this->refundsOf($order));
         $this->assertSame(2, $this->registeredAtOfd());
         $this->assertSame(2, (int) $this->terminal->fresh()->last_receipt_seq);
+    }
+
+    /**
+     * PHASE8 8.3: 100 000 of food + 12 000 of delivery, delivered; what goes back for the fee is on the delivery's line of
+     * the refund receipt, what goes back for the food on the dish's.
+     */
+    public function test_a_refund_of_the_delivery_fee_is_on_the_delivery_line(): void
+    {
+        $settings = $this->store->fiscal_settings;
+        $settings['charges']['delivery'] = ['mxik' => '10112006002000000', 'package_code' => '1541880', 'unit' => 'xizmat'];
+        $this->store->forceFill(['fiscal_settings' => $settings, 'payment_settings' => ['delivery_fee' => 12000] + $this->store->payment_settings])->save();
+        $order = function (string $transaction): Order {
+            $order = $this->checkout($this->customer, 2, 'click', 'delivery');
+            $this->completeClick($order, $transaction)->assertJsonPath('error', 0);
+            DB::table('orders')->where('id', $order->id)->update(['status' => OrderStatus::DELIVERED->value]);
+            $this->assertSame(['100000.00', '12000.00'], $this->lines($this->receiptsOf($order, 'sale')->sole()));
+
+            return $order->refresh();
+        };
+
+        $first = $order('1946296773');
+        $this->approveRefund($first, '12000', 'delivery_fee');
+        $this->assertSame([['0.00', '12000.00']], $this->refundsOf($first)->map(fn (FiscalReceipt $receipt) => $this->lines($receipt))->all());
+        $info = $this->registered(2);
+        $this->assertSame([1, 1200000, '10112006002000000'], [count($info['Items']), $info['ReceivedCard'], $info['Items'][0]['SPIC']]);
+        $this->approveRefund($first, '50000', 'goods');
+        $this->approveRefund($first, '50000');
+        $this->assertSame([['0.00', '12000.00'], ['50000.00', '0.00'], ['50000.00', '0.00']], $this->refundsOf($first)->map(fn (FiscalReceipt $receipt) => $this->lines($receipt))->all());
+
+        // The food's share, a request made before the kinds (spread over both lines, as then), then everything left
+        $second = $order('1946296774');
+        $this->approveRefund($second, '40000');
+        $old = app(RefundRequestService::class)->request($second, $this->platformMember('EskiA'), '14400', 'Eski');
+        $old->forceFill(['kind' => null])->save();
+        app(RefundRequestService::class)->approve($old, $this->platformMember('EskiB'), null);
+        $this->approveRefund($second, '57600');
+        $this->assertSame([['40000.00', '0.00'], ['12000.00', '2400.00'], ['48000.00', '9600.00']], $this->refundsOf($second)->map(fn (FiscalReceipt $receipt) => $this->lines($receipt))->all());
+    }
+
+    /** @return list<string> the amount of each line */
+    private function lines(FiscalReceipt $receipt): array
+    {
+        return array_map(fn (\App\Domain\Fiscal\FiscalLine $line) => $line->amount->toString(), $receipt->toDocument()->lines);
     }
 
     public function test_partial_refunds_are_cumulative_and_add_up_to_exactly_the_sale(): void

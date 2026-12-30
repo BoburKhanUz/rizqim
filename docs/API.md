@@ -4146,7 +4146,8 @@ commission, payment_owner), `cancel {reason, reason_label, note}`, `payments[]` 
 `manual_refund_approved[]` — shu to'lovga tushgan tasdiqlar va summalari; wave P, faqat Paylov'da, boshqalarda `null`:
 `confirmation` — `unconfirmed` | `confirmed` | `rejected` | `mismatch` | `cancelled`, `provider_refund` — Paylov orqali
 to'liq qaytarish: `requested` | `retrying` | `done` | `failed`), `refunds {paid, refunded, refundable,
-requests[]}`, `history[]`
+goods_refundable, delivery_fee_refundable, requests[]}` (oxirgi ikkitasi — taomdan va yetkazish haqidan qaytarish mumkin
+bo'lgani; haq `0.00` bo'lsa tanlaydigan narsa yo'q: haqsiz, yetkazilmagan yoki Paylov buyurtmasi), `history[]`
 (holat, vaqt, `actor {id, name, role, team}` — `team: true` RIZQIM jamoasi a'zosi, null — tizim, `notes`),
 `sla_timeline[]` (bosqich, boshlanishi, tugashi, necha daqiqa, kechikdimi), `sla_events[]`, `fiscal_receipts[]`,
 `audit[]` (oxirgi 50) va `actions` — shu a'zo hozir nima qila oladi: `can_cancel`, `cancel_reasons[]`, `transitions[]`,
@@ -4175,10 +4176,15 @@ o'z nomidan ishlaydi: `OrderPolicy` `platform` rolidagi a'zoga `orders.intervene
 
 ### Pulni qaytarish: so'rov va ikki kishilik tasdiq
 
-1. `POST /admin/orders/{uuid}/refund-requests {amount, reason}` (`Idempotency-Key` ixtiyoriy) — faqat yakunlangan
+1. `POST /admin/orders/{uuid}/refund-requests {amount, reason, kind?}` (`Idempotency-Key` ixtiyoriy) — faqat yakunlangan
    buyurtma (`delivered`, `canceled`, `rejected`, `refunded`; aks holda 422 `order_active`), summa 0 dan katta va
    **to'langan − qaytarilgan** dan oshmaydi (422 `amount_exceeds_refundable`, `data.refundable`), bir buyurtmada bir vaqtda
    bitta kutilayotgan so'rov (409 `refund_request_pending`). Holat `pending` ("Tasdiq kutilmoqda").
+   `kind` — yetkazilgan buyurtmada pul nima uchun: `goods` (taom; yuborilmasa ham shu) yoki `delivery_fee` (faqat yetkazish
+   haqi: komissiya qaytmaydi). Har biri o'zidan qolganidan oshmaydi, `goods` esa qolganning **hammasiga** ham teng bo'lishi
+   mumkin (haq bilan birga); aks holda 422 `amount_exceeds_kind` (`data.kind`, `refundable`, `goods_refundable`,
+   `delivery_fee_refundable`), tasdiqda ham qayta tekshiriladi. Faqat haq qolgan va hammasi so'ralsa, `kind` o'zi
+   `delivery_fee` bo'ladi. Javobdagi `kind` yetkazilmagan buyurtmada va eski so'rovlarda null.
 2. `POST /admin/refund-requests/{id}/approve {reason}` yoki `/reject {reason}` — **so'ragan a'zo emas** (403
    `four_eyes`, superadmin ham). `Idempotency-Key` yuboring: takror so'rov o'sha javobni qaytaradi va hech narsa ikki marta
    bajarilmaydi (jurnal ham ikki marta yozilmaydi). Bir xil qaror qayta yuborilsa ham shunday; boshqa qaror — 409
@@ -4359,8 +4365,9 @@ so'rov tasdiqlanayotganda ham qayta tekshiriladi (422 `amount_exceeds_refundable
 to'lov alohida hisoblanadi. Xabarlar va kartadagi summalar tiyin bo'lsa uni ham ko'rsatadi ("50 000,50 so'm").
 
 **Qismlarga bo'lib qaytarish va ledger (P4-23):** yetkazilgan buyurtmaning bir qismi tasdiqlanganda ovqatxona
-komissiyasi, o'tkazilgan pul va qarz yopilgani ham **shu ulushda** qaytariladi (`LedgerService::reverseDeliveredOrderShare`,
-tiyingacha half-up), `execution.ledger_reversal {commission, settlement, added_to_debt}`. Security review F1: ulush =
+komissiyasi, o'tkazilgan pul va qarz yopilgani ham qaytariladi (`LedgerService::reverseDeliveredOrderShare`, tiyingacha
+half-up): pul — quyidagi ulushda, komissiya — `kind` bo'yicha (BILLING.md "Komissiya asosi": taomniki taom ulushida, haqniki 0;
+`kind` = null eski so'rovda ikkalasi ham shu ulushda), `execution.ledger_reversal {commission, settlement, added_to_debt}`. Security review F1: ulush =
 yetkazilgandan keyin tasdiqlangan so'rovlar jami (shu so'rov bilan) / yetkazishda to'langan summa
 (`RefundRequestService::deliveryShareOf`: hali `paid` to'lovlar + yetkazilgandan keyin qaytarilganlar). Buyurtma
 yetkazilmasdan oldin to'lanib bekor qilingan to'lov (Payme/Paylov bekor qilishi, `payload.refunded_before_delivery`; bu

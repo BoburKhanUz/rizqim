@@ -16,6 +16,7 @@ use App\Models\FiscalReceipt;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Services\Admin\Orders\RefundRequestService;
+use App\Services\Finance\Billing\CommissionPolicy;
 use App\Services\Payment\Fiscal\OnlineFiscalReceiptBuilder;
 use App\Services\Payment\Fiscal\OnlineFiscalRecorder;
 use App\Support\Money;
@@ -394,10 +395,13 @@ class OfdMarketplaceOrders
             }
 
             try {
+                $saleLines = $sale->toDocument()->lines;
                 $lines = OfdRefundLines::forAmount(
-                    $sale->toDocument()->lines,
+                    $saleLines,
                     $amount,
                     $earlier->map(fn (FiscalReceipt $receipt) => $receipt->toDocument()->lines)->values()->all(),
+                    self::deliveryLineOf($order, $saleLines),
+                    $this->refundedFor($order, $paymentId, $covered, $refunded),
                 );
                 $result = $this->fiscal->issueWith(new FiscalDocument(
                     type: FiscalReceiptType::REFUND,
@@ -421,6 +425,43 @@ class OfdMarketplaceOrders
 
             return FiscalReceipt::where('store_id', $sale->store_id)->where('uuid', $result->receiptUuid)->first();
         });
+    }
+
+    /**
+     * The index of the delivery's line on a sale receipt: the last one, of the fee the customer paid
+     * (OnlineFiscalReceipt::linesWithDelivery). Null when the order had no fee or the receipt's last line is not it.
+     *
+     * @param  list<\App\Domain\Fiscal\FiscalLine>  $lines
+     */
+    private static function deliveryLineOf(Order $order, array $lines): ?int
+    {
+        $fee = CommissionPolicy::feeOf($order);
+        $last = array_key_last($lines);
+
+        return $last !== null && $last > 0 && $fee->isPositive() && $lines[$last]->amount->equals($fee) ? $last : null;
+    }
+
+    /**
+     * What the money between $covered (on the earlier refund receipts) and $refunded was given back for: receipts cover
+     * the approved requests in their order, so this one is for the part of each that lies between the two.
+     *
+     * @return array{goods?: Money, delivery_fee?: Money}
+     */
+    private function refundedFor(Order $order, int $paymentId, Money $covered, Money $refunded): array
+    {
+        $for = [];
+        $at = Money::zero();
+        $approved = RefundRequestService::approvedRequests([(int) $order->id])->where('store_id', $order->store_id)->get();
+        foreach (RefundRequestService::partsOf($approved, $paymentId) as $part) {
+            $end = $at->plus($part['amount']);
+            $here = Money::min($refunded, $end)->minus(Money::max($covered, $at));
+            if ($part['kind'] !== null && $here->isPositive()) {
+                $for[$part['kind']] = ($for[$part['kind']] ?? Money::zero())->plus($here);
+            }
+            $at = $end;
+        }
+
+        return $for;
     }
 
     /**

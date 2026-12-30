@@ -27,7 +27,7 @@ import { ExportButton } from '../ExportButton';
 import { useT } from '../I18nProvider';
 import { RegionSelect, StorePicker } from '../stores/StorePicker';
 import { SlaSettingsDialog } from './OrderDialogs';
-import { clockSkew, exactMoney, GROUP_LABEL, money, orderStatusLabel } from './ordersModel';
+import { clockSkew, GROUP_LABEL, money, orderStatusLabel, refundAmount } from './ordersModel';
 import { RefundsOwedSection } from './RefundsOwedSection';
 import { SlaBadge } from './SlaBadge';
 import { StoreQualityPanel } from './StoreQualityPanel';
@@ -165,7 +165,7 @@ export function OrdersView({ initial }: { initial?: Partial<Pick<OrderFilters, '
                       {t('orders_refundQueueItem', {
                         code: request.order ? formatOrderCode(request.order) : `#${request.id}`,
                         store: request.store?.name ?? '—',
-                        amount: exactMoney(request.amount),
+                        amount: refundAmount(request, t),
                         name: request.requested_by?.name ?? '—',
                       })}
                     </span>
