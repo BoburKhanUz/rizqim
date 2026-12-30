@@ -24,7 +24,11 @@
       "lucide-react": ["./node_modules/lucide-react"],
       "@tanstack/react-query": ["./node_modules/@tanstack/react-query"],
       "@rizqim/api-client": ["./node_modules/@rizqim/api-client"],
-      "@rizqim/ui": ["./node_modules/@rizqim/ui/src/index.ts"]
+      "@rizqim/ui": ["./node_modules/@rizqim/ui/src/index.ts"],
+      "@rizqim/ui/map": ["./node_modules/@rizqim/ui/src/map/index.ts"],
+      "@rizqim/ui/polygon": ["./node_modules/@rizqim/ui/src/map/polygon.ts"],
+      "leaflet": ["./node_modules/@types/leaflet"],
+      "react-leaflet": ["./node_modules/react-leaflet"]
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],

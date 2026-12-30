@@ -13,7 +13,7 @@ import { FiscalPaymentCell } from './FiscalPaymentCell';
 import { HistoryFilters, SelectFilter, usableDates, type DateFilter } from './HistoryFilters';
 import { DataTable, Pager, Pill, Td, Th, type Tone } from './ui';
 
-const LEDGER_TYPES = ['commission', 'topup', 'refund', 'adjustment', 'subscription', 'settlement', 'payout'] as const;
+const LEDGER_TYPES = ['commission', 'topup', 'refund', 'adjustment', 'subscription', 'settlement', 'payout', 'delivery_service'] as const;
 const PAYMENT_STATUSES = ['pending', 'paid', 'failed', 'cancelled', 'expired', 'refunded'] as const;
 const PAYMENT_PROVIDERS = ['click', 'payme'] as const;
 const PAYOUT_STATUSES = ['pending', 'completed', 'rejected'] as const;

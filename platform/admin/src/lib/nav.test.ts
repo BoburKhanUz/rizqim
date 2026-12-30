@@ -3,7 +3,7 @@ import { canOpen, hasPermission, homePath, NAV_ITEMS, sectionOf, SYSTEM_KEYS, vi
 
 describe('nav', () => {
   it('lists the sections in the order of the plan, "Tizim" last', () => {
-    expect(NAV_ITEMS.map((item) => item.key)).toEqual(['today', 'metrics', 'orders', 'stores', 'pos', 'finance', 'customers', 'marketing', 'monitoring', 'integrations', 'system', 'team', 'roles', 'audit', 'sessions']);
+    expect(NAV_ITEMS.map((item) => item.key)).toEqual(['today', 'metrics', 'orders', 'delivery', 'stores', 'pos', 'finance', 'customers', 'marketing', 'monitoring', 'integrations', 'system', 'team', 'roles', 'audit', 'sessions']);
     expect(SYSTEM_KEYS).toEqual(['system', 'team', 'roles', 'audit', 'sessions']);
   });
 
@@ -56,6 +56,16 @@ describe('nav', () => {
     const marketing = NAV_ITEMS.find((item) => item.key === 'marketing')!;
     expect(canOpen(marketing, ['admin.marketing.view'])).toBe(true);
     expect(canOpen(marketing, ['admin.marketing.manage'])).toBe(false);
+  });
+
+  it('shows Yetkazish only while the server says it is open, to who may see it or pay for it', () => {
+    const delivery = NAV_ITEMS.find((item) => item.key === 'delivery')!;
+    expect(canOpen(delivery, ['admin.delivery.view'])).toBe(false);
+    expect(canOpen(delivery, ['admin.delivery.view'], 'all')).toBe(true);
+    expect(canOpen(delivery, ['admin.payouts.approve'], 'payouts')).toBe(true);
+    expect(canOpen(delivery, ['admin.orders.view'], 'all')).toBe(false);
+    expect(visibleNav(['admin.delivery.view', 'admin.orders.view']).map((item) => item.key)).toEqual(['orders', 'sessions']);
+    expect(homePath(['admin.delivery.view'], 'all')).toBe('/delivery');
   });
 
   it('finds the section of a path, including the search targets', () => {

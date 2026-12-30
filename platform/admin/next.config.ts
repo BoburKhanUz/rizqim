@@ -15,7 +15,8 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  // https: the tiles of the zone map (Yetkazish), whose host (MAP_TILE_URL) is known only at runtime, as REVERB_HOST below
+  "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "connect-src 'self' ws: wss:",
   "worker-src 'self' blob:",
@@ -44,6 +45,11 @@ const config: NextConfig = {
       '@tanstack/react-query': './node_modules/@tanstack/react-query',
       '@rizqim/api-client': './node_modules/@rizqim/api-client',
       '@rizqim/ui': './node_modules/@rizqim/ui/src/index.ts',
+      // The zone map of @rizqim/ui: its own entries, and the two libraries it draws with
+      '@rizqim/ui/map': './node_modules/@rizqim/ui/src/map/index.ts',
+      '@rizqim/ui/polygon': './node_modules/@rizqim/ui/src/map/polygon.ts',
+      leaflet: './node_modules/leaflet',
+      'react-leaflet': './node_modules/react-leaflet',
     },
   },
   poweredByHeader: false,
