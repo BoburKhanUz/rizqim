@@ -30,11 +30,15 @@ class OrderDelivery {
     this.latitude,
     this.longitude,
     this.zoneName,
+    this.distanceKm,
   });
   final String? address;
   final double? latitude;
   final double? longitude;
   final String? zoneName;
+
+  /// The km the delivery price was counted from; `null` where the store does not price by the kilometre.
+  final double? distanceKm;
 }
 
 /// A pickup for later: when the customer comes, and when the kitchen starts.
@@ -263,6 +267,7 @@ class PartnerOrder {
               latitude: doubleOf(delivery['latitude']),
               longitude: doubleOf(delivery['longitude']),
               zoneName: stringOf(delivery['zone_name']),
+              distanceKm: doubleOf(delivery['distance_km']),
             ),
       courier: intOf(courier?['id']) == null
           ? null

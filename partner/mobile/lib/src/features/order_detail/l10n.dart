@@ -146,6 +146,11 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     ru: 'Доставка',
     en: 'Delivery',
   ),
+  'orderDetail.km': L10nText(
+    uz: '{km}\u00a0km',
+    ru: '{km}\u00a0км',
+    en: '{km}\u00a0km',
+  ),
   'orderDetail.zone': L10nText(
     uz: 'Hudud: {name}',
     ru: 'Зона: {name}',

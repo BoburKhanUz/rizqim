@@ -213,6 +213,9 @@ class FakeOrder {
   /// `till_refund_due`: what the store's till still gives back of the money it took; `null`: an older server.
   String? tillRefundDue;
 
+  /// `delivery.distance_km`: only where the store prices by the kilometre.
+  num? distanceKm;
+
   bool get paid => paymentStatus == 'paid';
   bool get awaitsPayment =>
       status == OrderStatus.newOrder &&
@@ -2146,6 +2149,7 @@ class FakePartnerServer {
               'latitude': 41.311081,
               'longitude': 69.240562,
               'zone_name': null,
+              if (o.distanceKm case final num km) 'distance_km': km,
             }
           : null,
       'courier': o.courier == null

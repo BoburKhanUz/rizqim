@@ -993,4 +993,30 @@ void main() {
       expect(byKey('detail-till-unpaid'), findsNothing);
     },
   );
+
+  testWidgets(
+    'priced by the kilometre: the km beside the address; otherwise none',
+    (WidgetTester tester) async {
+      for (final (AppLanguage language, num? km, String text)
+          in <(AppLanguage, num?, String)>[
+            (AppLanguage.uz, 4.6, 'Amir Temur 1 \u00b7\u00a04,6\u00a0km'),
+            (
+              AppLanguage.ru,
+              4.6,
+              'Amir Temur 1 \u00b7\u00a04,6\u00a0\u043a\u043c',
+            ),
+            (AppLanguage.en, 4.6, 'Amir Temur 1 \u00b7\u00a04.6\u00a0km'),
+            (AppLanguage.uz, 5, 'Amir Temur 1 \u00b7\u00a05\u00a0km'),
+            (AppLanguage.uz, null, 'Amir Temur 1'),
+          ]) {
+        final OrdersWorld w = OrdersWorld(language: language);
+        final FakeOrder o = w.server.addOrder()..distanceKm = km;
+        await open(tester, w);
+        await openDetail(tester, o.uuid);
+        expect(textIn(tester, 'detail-address'), text);
+        await back(tester);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
 }
