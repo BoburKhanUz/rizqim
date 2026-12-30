@@ -53,6 +53,9 @@ class FleetAssignments
     /** `orders.delivery_by` of an order placed as one RIZQIM brings */
     public const BY_RIZQIM = 'rizqim';
 
+    /** For the courier at the counter, and for the store */
+    public const UNPAID = "Buyurtma to'lovi bekor bo'lgan. Olib ketmang.";
+
     public function __construct(
         private readonly OrderStatusService $orders,
         private readonly DeliveryWriter $writer,
@@ -129,13 +132,19 @@ class FleetAssignments
 
     /**
      * What the clock does, every minute (`fleet:tick`): the offers that ran out, the orders whose kitchen began meanwhile, and
-     * the deliveries whose order ended without them (the store's app was off).
+     * the deliveries whose order ended without them (the store's app was off). An order whose payment was taken back goes back to its
+     * store, and so does, once RIZQIM's couriers are switched off, everything that nobody has picked up.
      *
-     * @return array{expired: int, attached: int, closed: int}
+     * @return array{expired: int, attached: int, closed: int, dropped: int}
      */
     public function tick(): array
     {
-        $done = ['expired' => 0, 'attached' => 0, 'closed' => 0];
+        $done = ['expired' => 0, 'attached' => 0, 'closed' => 0, 'dropped' => 0];
+        if (!Fleet::enabled()) {
+            foreach (FleetAssignment::query()->whereIn('state', [FleetAssignmentState::OFFERED->value, FleetAssignmentState::ACCEPTED->value])->orderBy('id')->lazyById(200) as $row) {
+                $done['dropped'] += rescue(fn () => $this->dropRow($row), false) ? 1 : 0;
+            }
+        }
         foreach (FleetAssignment::query()->where('state', FleetAssignmentState::OFFERED->value)->where('expires_at', '<=', now())->orderBy('id')->limit(500)->get() as $row) {
             $done['expired'] += rescue(fn () => $this->expire($row), false) ? 1 : 0;
         }
@@ -146,7 +155,9 @@ class FleetAssignments
                     if ($order === null) {
                         return;
                     }
-                    if ($row->state === FleetAssignmentState::ACCEPTED && $order->courier_id === null && self::attaches($order)) {
+                    if ($row->state === FleetAssignmentState::ACCEPTED && !self::isPaid($order) && $this->locked($order, fn (Order $locked) => $this->freeUnpaid($locked))) {
+                        $done['dropped']++;
+                    } elseif ($row->state === FleetAssignmentState::ACCEPTED && $order->courier_id === null && self::attaches($order) && Fleet::enabled()) {
                         $done['attached'] += $this->attach($order) ? 1 : 0;
                     } elseif (in_array($order->status, [OrderStatus::DELIVERED, OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED], true) && $row->state !== FleetAssignmentState::RETURNING) {
                         $this->orders->locked($order, fn (Order $locked) => $this->adoption->adopt($locked));
@@ -250,13 +261,26 @@ class FleetAssignments
     {
         $rows = TenantRls::asApp(fn () => FleetAssignment::query()->where('courier_id', $courierId)->whereIn('state', [FleetAssignmentState::OFFERED->value, FleetAssignmentState::ACCEPTED->value])->orderBy('id')->get());
         foreach ($rows as $row) {
-            $this->tenant->runAs($row->store_id, function () use ($row, $courierId) {
-                $order = $this->orderOf($row);
-                if ($order !== null) {
-                    $this->drop($order, $courierId);
-                }
-            });
+            $this->dropRow($row);
         }
+    }
+
+    private function dropRow(FleetAssignment $row): bool
+    {
+        return $this->tenant->runAs($row->store_id, function () use ($row) {
+            $order = $this->orderOf($row);
+
+            return $order !== null && $this->drop($order, $row->courier_id);
+        });
+    }
+
+    /**
+     * The payment was taken back after the courier had accepted (Payme's CancelTransaction, Paylov): nobody pays for this food, and it is
+     * not carried. True: it was so, and the order is its store's again. Under the order's lock, in its store.
+     */
+    public function freeUnpaid(Order $order): bool
+    {
+        return !self::isPaid($order) && $this->takeBack($order, [DeliveryState::OFFERED, DeliveryState::ACCEPTED], DeliveryEventType::RELEASED, null);
     }
 
     // --- the order
@@ -273,7 +297,7 @@ class FleetAssignments
     /** attach() of an order whose lock is held, in its store. True: it has them now. */
     public function attachLocked(Order $order): bool
     {
-        if (!self::attaches($order) || $order->courier_id !== null) {
+        if (!self::attaches($order) || $order->courier_id !== null || $this->freeUnpaid($order)) {
             return false;
         }
         $delivery = $this->writer->of($order);
@@ -313,8 +337,31 @@ class FleetAssignments
     {
         return $order->order_type === OrderType::DELIVERY && !$order->channel->isPos()
             && in_array($order->status, [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY], true)
-            && $order->payment_method !== 'cash' && $order->payment_status === PaymentStatus::PAID
+            && self::isPaid($order)
             && $order->self_by === null && $order->getAttribute('delivery_by') === self::BY_RIZQIM;
+    }
+
+    private static function isPaid(Order $order): bool
+    {
+        return $order->payment_method !== 'cash' && $order->payment_status === PaymentStatus::PAID;
+    }
+
+    /**
+     * Whoever takes the food for a RIZQIM courier now: not when its payment was taken back.
+     *
+     * @throws OrderTransitionException
+     */
+    public static function refuseUnpaid(Order $order): void
+    {
+        if (!self::isPaid($order)) {
+            throw new OrderTransitionException(self::UNPAID, 409, 'payment_canceled');
+        }
+    }
+
+    /** The refusal of a store that would give the order to its own courier while it has not said that the food is back. */
+    public static function notBackYet(): OrderTransitionException
+    {
+        return new OrderTransitionException("Avval ovqat qaytganini tasdiqlang.", 409, 'return_not_confirmed');
     }
 
     /** The refusal of a store that would give the order to somebody else (CourierDeliveryTracker). */
@@ -325,7 +372,7 @@ class FleetAssignments
 
     // --- whose it is
 
-    /** The store of a delivery that is, or was, this courier's; null: it never was, or there is none (404 either way). */
+    /** The store of a delivery that is, or was, this courier's (FleetAssignment::scopeReachable); null: it never was, or there is none (404 either way). */
     public function storeOf(int $courierId, string $deliveryUuid): ?int
     {
         return $this->storesOf($courierId, [$deliveryUuid])[strtolower($deliveryUuid)] ?? null;
@@ -337,7 +384,7 @@ class FleetAssignments
      */
     public function storesOf(int $courierId, array $deliveryUuids): array
     {
-        return TenantRls::asApp(fn () => FleetAssignment::query()->where('courier_id', $courierId)->whereIn('delivery_uuid', array_map(strtolower(...), $deliveryUuids))
+        return TenantRls::asApp(fn () => FleetAssignment::query()->reachable()->where('courier_id', $courierId)->whereIn('delivery_uuid', array_map(strtolower(...), $deliveryUuids))
             ->pluck('store_id', 'delivery_uuid')->all());
     }
 

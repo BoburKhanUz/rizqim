@@ -162,8 +162,9 @@ class FleetShifts
     }
 
     /**
-     * Shifts nobody ends: past their hours, or of a phone nobody is signed in on (a session that ran out). One with an order
-     * waits for it; what its courier may not carry any more goes back.
+     * Shifts nobody ends: past their hours, of a phone nobody is signed in on (a session that ran out), of a blocked courier, and
+     * every one while RIZQIM's couriers are switched off. One with an order waits for it; what its courier may not carry any more
+     * goes back.
      *
      * @return int the shifts that ended
      */
@@ -173,10 +174,16 @@ class FleetShifts
         $late = now()->subHours((int) config('fleet.shift.max_hours'));
         foreach (FleetShift::query()->open()->orderBy('id')->lazyById(200) as $shift) {
             $ended += rescue(function () use ($shift, $late) {
-                if ($this->signedOut($shift) || $this->couriers->state($shift->courier_id) !== FleetCourierState::APPROVED) {
+                $approved = $this->couriers->state($shift->courier_id) === FleetCourierState::APPROVED;
+                if (!$approved || !Fleet::enabled() || $this->signedOut($shift)) {
                     app(FleetAssignments::class)->letGo($shift->courier_id);
+                    $closed = $this->close($shift, CourierShiftEndReason::SIGNED_OUT) !== null;
+                    if ($closed && !$approved) {
+                        // Blocked with food in hand (FleetCouriers::block): it is off their hands now
+                        app(TokenService::class)->revokeAllForUser(User::query()->findOrFail($shift->courier_id));
+                    }
 
-                    return $this->close($shift, CourierShiftEndReason::SIGNED_OUT) !== null;
+                    return $closed;
                 }
 
                 return $shift->started_at->lte($late) && $this->close($shift, CourierShiftEndReason::MAX) !== null;

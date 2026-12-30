@@ -43,8 +43,10 @@ class DeliveryPresenter
         $left = !$history && $delivery->isLeftWith((int) $viewer->id);
         // A RIZQIM courier's before the order is: it gets its courier with the acceptance, or once the kitchen has begun
         $waits = $delivery->courier_kind === CourierKind::FLEET && $delivery->order->courier_id === null && $delivery->state->isBeforePickup();
+        // Back at the store it is over for a RIZQIM courier, however long the store takes to decide what becomes of the order
+        $over = $delivery->ended_at ?? ($delivery->courier_kind === CourierKind::FLEET && $delivery->state === DeliveryState::FAILED ? $delivery->returned_at : null);
         $open = $theirs && !$left && ($waits || (int) $delivery->order->courier_id === (int) $viewer->id) && !$history && $delivery->state !== DeliveryState::CANCELED
-            && ($delivery->ended_at === null || $delivery->ended_at->copy()->addHours($hours)->isFuture());
+            && ($over === null || $over->copy()->addHours($hours)->isFuture());
 
         $shape = $this->shape($delivery, $open && $delivery->state !== DeliveryState::OFFERED, $open, $this->handover($delivery, $theirs));
         if ($shape['food_lost_at'] !== null) {

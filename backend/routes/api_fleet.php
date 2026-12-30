@@ -4,7 +4,7 @@
 | Stage 2 of docs/PHASE8_COURIERS_PLAN.md: RIZQIM's own couriers, people without a store who carry the orders of any store that
 | were paid online. Required from routes/api.php inside its /v1 prefix group; contract: docs/FLEET_API.md.
 |
-| `fleet.enter` comes before everything (bootstrap/app.php): 404 while config('fleet.enabled') is off, else the whole request
+| `fleet.enter` comes before everything (bootstrap/app.php): 404 while config('fleet.enabled') is off (unless food is still out: FleetWall::finishes), else the whole request
 | runs with every store shut (TenantContext::closed()). A handler opens the one store of the delivery it found among the
 | caller's own. The token of a RIZQIM courier opens these routes and its own session's, no other (Fleet\FleetWall): a route added
 | here needs nothing, a route of a store must never be added here.

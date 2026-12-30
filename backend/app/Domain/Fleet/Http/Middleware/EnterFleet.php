@@ -10,7 +10,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * `fleet.enter`, the first middleware of /fleet/courier/* (bootstrap/app.php puts it ahead of every other, the sign-in and the
- * rate limit included). Off (config/fleet.php): the route does not exist. On: the whole request, its answer as well, runs with
+ * rate limit included). Off (config/fleet.php): the route does not exist, unless food is still out with a courier: then the sign-in
+ * and `fleet.courier` say whose it is, and everybody else is refused by them. On: the whole request, its answer as well, runs with
  * every store shut (TenantContext::closed()): what forgets to name a store finds nothing.
  */
 class EnterFleet
@@ -22,7 +23,7 @@ class EnterFleet
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (!Fleet::enabled()) {
+        if (!Fleet::enabled() && !$this->tenant->closed(fn () => Fleet::finishing())) {
             return response()->json(['success' => false, 'message' => 'Topilmadi.', 'data' => ['reason' => 'not_found']], 404);
         }
 

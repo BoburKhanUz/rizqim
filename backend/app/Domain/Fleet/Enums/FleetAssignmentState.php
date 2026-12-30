@@ -34,6 +34,16 @@ enum FleetAssignmentState: string
         return [self::OFFERED->value, self::ACCEPTED->value, self::CARRYING->value, self::RETURNING->value];
     }
 
+    /**
+     * The food is with the courier.
+     *
+     * @return list<string>
+     */
+    public static function food(): array
+    {
+        return [self::CARRYING->value, self::RETURNING->value];
+    }
+
     public function isLive(): bool
     {
         return in_array($this->value, self::live(), true);

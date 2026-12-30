@@ -93,10 +93,10 @@ class CourierSignOut
         }));
     }
 
-    /** The phone may be a RIZQIM courier's: the shift that is open on it. No query while RIZQIM's couriers are switched off. */
+    /** The phone may be a RIZQIM courier's: the shift that is open on it. While they are switched off, only of a phone that is no store's. */
     private function fleet(Device $device): void
     {
-        if (Fleet::enabled() && $device->user_id !== null) {
+        if ($device->user_id !== null && (Fleet::enabled() || ($device->store_id === null && $device->user?->role === UserRole::FLEET_COURIER))) {
             $userId = (int) $device->user_id;
             $deviceId = (int) $device->id;
             DB::afterCommit(fn () => rescue(fn () => app(FleetShifts::class)->signOut($userId, $deviceId)));

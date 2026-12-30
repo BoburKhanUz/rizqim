@@ -467,7 +467,7 @@ class CourierSync
         };
     }
 
-    private function pickedUp(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): SyncOutcome
+    protected function pickedUp(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): SyncOutcome
     {
         if ($delivery->handover_pending) {
             $this->moves->takeOver($order, $delivery, $courier, $op);

@@ -5,6 +5,7 @@ namespace App\Domain\Fleet\Sync;
 use App\Domain\Courier\Deliveries\DeliveryAdoption;
 use App\Domain\Courier\Deliveries\DeliveryFoods;
 use App\Domain\Courier\Deliveries\DeliveryMoves;
+use App\Domain\Courier\Deliveries\DeliveryOp;
 use App\Domain\Courier\Deliveries\DeliveryPresenter;
 use App\Domain\Courier\Deliveries\SyncIssues;
 use App\Domain\Courier\Confirmation\HandoverCode;
@@ -16,10 +17,12 @@ use App\Domain\Courier\Enums\CourierSyncStatus;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Models\SyncOp;
 use App\Domain\Courier\Sync\CourierSync;
+use App\Domain\Courier\Sync\SyncOutcome;
 use App\Domain\Fleet\FleetAssignments;
 use App\Domain\Fleet\FleetDeliveries;
 use App\Domain\Fleet\Models\FleetOp;
 use App\Models\Device;
+use App\Models\Order;
 use App\Models\User;
 use App\Services\Order\OrderStatusService;
 use App\Support\Tenancy\TenantContext;
@@ -88,6 +91,19 @@ class FleetSync extends CourierSync
         $shape = parent::readable($courier, $delivery, $reason);
 
         return $shape !== null && $delivery !== null ? FleetDeliveries::told($shape, $delivery) : null;
+    }
+
+    /**
+     * Its payment was taken back while they were on their way to the store: the order goes back, and they are told not to take it.
+     * A word sent offline is of food that has left: it goes on (the store reads `unpaid_online`).
+     */
+    protected function pickedUp(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): SyncOutcome
+    {
+        if (!$op->offline && $this->assignments->freeUnpaid($order)) {
+            return SyncOutcome::rejected(CourierSyncRejectReason::NOT_ASSIGNED, ['message' => FleetAssignments::UNPAID]);
+        }
+
+        return parent::pickedUp($order, $delivery, $courier, $op);
     }
 
     /**

@@ -196,12 +196,13 @@ class TokenService
 
     /**
      * P4-25: a superadmin / platform account; and the store reviewers' once the review is over (StaffReview); and a RIZQIM
-     * courier who was blocked, or while RIZQIM's couriers are switched off.
+     * courier who was blocked, or while RIZQIM's couriers are switched off, unless they still have food to bring.
      */
     private function holdsNoAppSession(User $user): bool
     {
         return $user->isPlatformAccount() || app(StaffReview::class)->isClosed($user)
-            || ($user->role === \App\Enums\UserRole::FLEET_COURIER && !app(\App\Domain\Fleet\FleetCouriers::class)->maySignIn((int) $user->id));
+            || ($user->role === \App\Enums\UserRole::FLEET_COURIER && !app(\App\Domain\Fleet\FleetCouriers::class)->maySignIn((int) $user->id)
+                && !\App\Domain\Fleet\Fleet::finishing((int) $user->id));
     }
 
     /**

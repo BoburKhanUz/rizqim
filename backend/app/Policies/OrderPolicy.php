@@ -62,8 +62,10 @@ class OrderPolicy
     {
         $order = $arguments[0] ?? null;
         $tenant = app(\App\Support\Tenancy\TenantContext::class);
-        if (!$order instanceof Order || !\App\Domain\Fleet\Fleet::enabled() || !$tenant->isClosed() || $tenant->storeId() !== (int) $order->store_id
-            || $order->courier_id === null || (int) $order->courier_id !== (int) $user->id) {
+        if (!$order instanceof Order || !$tenant->isClosed() || $tenant->storeId() !== (int) $order->store_id
+            || $order->courier_id === null || (int) $order->courier_id !== (int) $user->id
+            // Switched off: what they have in hand is still theirs to finish
+            || !(\App\Domain\Fleet\Fleet::enabled() || \App\Domain\Fleet\Fleet::finishing((int) $user->id))) {
             return false;
         }
 

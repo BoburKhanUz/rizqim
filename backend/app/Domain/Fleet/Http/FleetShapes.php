@@ -19,7 +19,7 @@ final class FleetShapes
     public const DELIVERIES = 'array{deliveries: list<' . self::DELIVERY . '>, rev: string|null, next_cursor: string|null}';
 
     private const SYNC_RESULT = 'array{op_id: string, status: \App\Domain\Courier\Enums\CourierSyncStatus, reason: \App\Domain\Courier\Enums\CourierSyncRejectReason|null, '
-        . 'data: array{attempts_left?: int, wait_s?: int}|null, delivery: ' . self::DELIVERY . '|null}';
+        . 'data: array{attempts_left?: int, wait_s?: int, message?: string}|null, delivery: ' . self::DELIVERY . '|null}';
 
     public const SYNC = 'array{results: list<' . self::SYNC_RESULT . '>, rev: string, server_time: string}';
 }
