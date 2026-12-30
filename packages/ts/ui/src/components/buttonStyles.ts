@@ -11,6 +11,10 @@ const VARIANT: Record<ButtonVariant, string> = {
   success: 'bg-success text-on-success',
 };
 
+// A button that is off stays readable: muted words on a neutral ground. One that is loading keeps its colour, dimmed.
+const OFF = 'disabled:cursor-not-allowed disabled:aria-busy:opacity-50 not-aria-busy:disabled:text-fg-muted';
+const OFF_GROUND = 'not-aria-busy:disabled:bg-surface-2 not-aria-busy:disabled:outline not-aria-busy:disabled:-outline-offset-1 not-aria-busy:disabled:outline-line';
+
 // md: 44px (the minimum touch target), lg: 52px (the one main action of a screen)
 const SIZE: Record<ButtonSize, string> = {
   md: 'min-h-11 px-4 text-body gap-2',
@@ -28,7 +32,9 @@ export function buttonClasses({
     'inline-flex items-center justify-center rounded-card font-bold select-none cursor-pointer',
     'transition-[transform,opacity,background-color] duration-150 motion-safe:active:scale-[0.98]',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-    'disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:opacity-50',
+    'not-disabled:aria-disabled:opacity-50',
+    OFF,
+    variant !== 'ghost' && OFF_GROUND,
     VARIANT[variant],
     SIZE[size],
     fullWidth && 'w-full',

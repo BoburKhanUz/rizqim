@@ -100,7 +100,7 @@ Hamkor paneli, 1024px va undan keng ekran: kompyuterga uzoqroqdan qaraladi, shun
 
 | Komponent | Qachon |
 |---|---|
-| `Button` | Har qanday tugma. `variant`: `primary` (ekran/kartochkaning bitta asosiy amali), `secondary` (boshqa amallar), `ghost` (past urg'u), `danger` (o'chirish, rad etish), `success` (ijobiy holat o'zgarishi). `size`: `md` 44px, `lg` 52px. `loading`, `icon`, `fullWidth`. Link uchun: `buttonClasses()` |
+| `Button` | Har qanday tugma. `variant`: `primary` (ekran/kartochkaning bitta asosiy amali), `secondary` (boshqa amallar), `ghost` (past urg'u), `danger` (o'chirish, rad etish), `success` (ijobiy holat o'zgarishi). `size`: `md` 44px, `lg` 52px. `loading`, `icon`, `fullWidth`. O'chiq (`disabled`) tugma: `surface-2` fon, `fg-muted` matn, sabab o'qiladi; `loading` paytida rangi qoladi. Link uchun: `buttonClasses()` |
 | `IconButton` | Faqat ikonka. `label` majburiy (aria-label). Hit area 44×44 |
 | `StatusBadge` | Buyurtma holati. `audience="staff"` — xodim so'zlari ("Yangi") |
 | `InlineError` | Ma'lumot yuklanmadi: sahifa ichida, nav ishlab turadi, "Qayta urinish" (`onRetry={refetch}`) |
