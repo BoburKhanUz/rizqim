@@ -81,15 +81,15 @@ describe('SettingsView: the store tab', () => {
     const typing = userEvent.setup();
     renderPage(<SettingsView />);
 
-    expect(await screen.findByLabelText("Do'kon nomi")).toHaveValue('Osh markazi');
+    expect(await screen.findByLabelText("Restoran nomi")).toHaveValue('Osh markazi');
     expect(screen.getByLabelText('Vaqt mintaqasi')).toHaveValue('Asia/Tashkent');
-    expect(screen.getByLabelText("Do'kon telefoni")).toHaveValue('71 200 00 00');
+    expect(screen.getByLabelText("Restoran telefoni")).toHaveValue('71 200 00 00');
     expect(screen.getByLabelText('Yetkazish narxi')).toHaveValue('12000');
     expect(screen.getByLabelText('Ochilish vaqti')).toHaveValue('09:00');
     expect(screen.getByRole('checkbox', { name: /^Olib ketish/ })).not.toBeChecked();
 
-    await typing.clear(screen.getByLabelText("Do'kon nomi"));
-    await typing.type(screen.getByLabelText("Do'kon nomi"), 'Yangi nom');
+    await typing.clear(screen.getByLabelText("Restoran nomi"));
+    await typing.type(screen.getByLabelText("Restoran nomi"), 'Yangi nom');
     await typing.clear(screen.getByLabelText('Vaqt mintaqasi'));
     await typing.type(screen.getByLabelText('Vaqt mintaqasi'), 'Asia/Samarkand');
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
@@ -143,7 +143,7 @@ describe('SettingsView: the store tab', () => {
     const { calls } = base({ 'POST /api/v1/owner/settings': () => refusal('Xato', 422, { errors: { timezone: ["Vaqt mintaqasi noto'g'ri (masalan Asia/Tashkent)."] } }) });
     const typing = userEvent.setup();
     renderPage(<SettingsView />);
-    await screen.findByLabelText("Do'kon nomi");
+    await screen.findByLabelText("Restoran nomi");
 
     expect(screen.getByRole('checkbox', { name: 'Uzum Bank' })).toBeDisabled();
     expect(screen.getByRole('checkbox', { name: 'Paynet' })).toBeDisabled();
@@ -160,7 +160,7 @@ describe('SettingsView: the store tab', () => {
   it("P4-32: says when RIZQIM switched a provider off, and shows the store's Telegram group link", async () => {
     base({ 'GET /api/v1/owner/settings': () => ok({ ...SETTINGS, payment_settings: { ...SETTINGS.payment_settings, payme: { enabled: false, available: false, unavailable_reason: 'switched_off' } } }) });
     renderPage(<SettingsView />);
-    await screen.findByLabelText("Do'kon nomi");
+    await screen.findByLabelText("Restoran nomi");
     expect(screen.getByRole('checkbox', { name: 'Payme' })).toBeDisabled();
     expect(screen.getByText("RIZQIM vaqtincha o'chirgan")).toBeInTheDocument();
     expect(screen.getAllByText('Tez orada')).toHaveLength(2);
@@ -357,11 +357,11 @@ describe('SettingsView: the store tab', () => {
     const { calls } = base();
     const typing = userEvent.setup();
     renderPage(<SettingsView />);
-    await typing.clear(await screen.findByLabelText("Do'kon nomi"));
+    await typing.clear(await screen.findByLabelText("Restoran nomi"));
     await typing.clear(screen.getByLabelText('Eng kam buyurtma'));
     await typing.type(screen.getByLabelText('Eng kam buyurtma'), 'ko\'p');
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
-    expect(screen.getByText("Do'kon nomini kiriting.")).toBeInTheDocument();
+    expect(screen.getByText("Restoran nomini kiriting.")).toBeInTheDocument();
     expect(screen.getByText('Son kiriting (masalan, 12000).')).toBeInTheDocument();
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
   });
@@ -376,7 +376,7 @@ describe('SettingsView: the store tab', () => {
   it('shows only the tabs the permissions open', async () => {
     base({ 'GET /api/v1/owner/devices': () => ok([]) }, ['devices.view']);
     renderPage(<SettingsView />);
-    await waitFor(() => expect(screen.queryByRole('tab', { name: "Do'kon" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('tab', { name: "Restoran" })).not.toBeInTheDocument());
     expect(screen.getByRole('tab', { name: 'Qurilmalar' })).toHaveAttribute('aria-selected', 'true');
   });
 });
@@ -528,15 +528,15 @@ describe('SettingsView: devices', () => {
         const body = (text ? JSON.parse(text) : {}) as { confirm_pending?: boolean };
         return body.confirm_pending
           ? ok(makeDevice({ revoked_at: '2026-10-21T10:00:00+05:00' }))
-          : json({ success: false, message: 'Kassada 3 ta yuborilmagan amal bor.', data: { reason: 'pending_ops', pending_ops: 3, oldest_op_at: '2026-10-21T08:00:00+05:00' } }, 409);
+          : json({ success: false, message: 'Kassada 3 ta yuborilmagan yozuv bor.', data: { reason: 'pending_ops', pending_ops: 3, oldest_op_at: '2026-10-21T08:00:00+05:00' } }, 409);
       },
     });
     const typing = await open();
     await typing.click(await screen.findByRole('button', { name: "Kassa 1: o'chirish" }));
     let dialog = within(await screen.findByRole('alertdialog'));
     await typing.click(dialog.getByRole('button', { name: "O'chirish" }));
-    expect(await dialog.findByText(/Kassada 3 ta yuborilmagan amal bor\./)).toBeInTheDocument();
-    expect(dialog.getByText(/Yuborilmagan amallar: 3 ta/)).toBeInTheDocument();
+    expect(await dialog.findByText(/Kassada 3 ta yuborilmagan yozuv bor\./)).toBeInTheDocument();
+    expect(dialog.getByText(/Yuborilmagan yozuvlar: 3 ta/)).toBeInTheDocument();
     expect(screen.queryByText("Kassa 1 o'chirildi.")).not.toBeInTheDocument();
 
     dialog = within(screen.getByRole('alertdialog'));

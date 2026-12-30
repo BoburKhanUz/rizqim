@@ -47,7 +47,7 @@ describe('the shift list', () => {
   it("links to the tills' sync errors with how many are unsettled, read once", async () => {
     const { calls } = base({ 'GET /api/v1/pos/sync/errors': () => ok({ errors: [], meta: { current_page: 1, last_page: 1, per_page: 50, total: 3 } }) });
     renderPage(<ShiftsView />);
-    const link = await screen.findByRole('link', { name: /Sinxronlash xatolari/ });
+    const link = await screen.findByRole('link', { name: /Tekshiriladigan yozuvlar/ });
     expect(link).toHaveAttribute('href', '/shifts/sync-errors');
     await waitFor(() => expect(within(link).getByText('3')).toBeInTheDocument());
     expect(calls.filter((call) => new URL(call.url).pathname === '/api/v1/pos/sync/errors')).toHaveLength(1);
@@ -57,7 +57,7 @@ describe('the shift list', () => {
     const { calls } = base({}, ['reports.view']);
     renderPage(<ShiftsView />);
     await screen.findByRole('table', { name: 'Smenalar' });
-    expect(screen.queryByRole('link', { name: /Sinxronlash xatolari/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Tekshiriladigan yozuvlar/ })).not.toBeInTheDocument();
     expect(calls.some((call) => new URL(call.url).pathname === '/api/v1/pos/sync/errors')).toBe(false);
   });
 
@@ -151,11 +151,11 @@ describe('the Z report', () => {
     // tenders and cards
     const tenders = within(article).getByRole('table', { name: "To'lov turlari" });
     expect(within(tenders).getByText('Naqd')).toBeInTheDocument();
-    expect(within(tenders).getByText('Avans hisobidan')).toBeInTheDocument();
+    expect(within(tenders).getByText('Zaklad hisobidan')).toBeInTheDocument();
     expect(within(tenders).getByText('Nasiyaga')).toBeInTheDocument();
     expect(within(tenders).getByText('↳ karta: uzcard')).toBeInTheDocument();
     // channels and waiters
-    expect(within(within(article).getByRole('table', { name: 'Kanallar' })).getByText('Zal')).toBeInTheDocument();
+    expect(within(within(article).getByRole('table', { name: 'Qayerdan kelgan' })).getByText('Zal')).toBeInTheDocument();
     expect(within(within(article).getByRole('table', { name: 'Ofitsiantlar' })).getByText('Ofitsiant Vali')).toBeInTheDocument();
     // deposits, credit
     expect(within(article).getByText("400 000 so'm (2)")).toBeInTheDocument();

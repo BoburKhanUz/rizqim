@@ -63,7 +63,7 @@ describe('Kunlik', () => {
     const report = within(await screen.findByTestId('day-report'));
     const apart = report.getByRole('region', { name: 'Olingan pul, lekin tushum emas' });
     expect(apart).toHaveTextContent("Qarz qaytarildi2 ta · 360 000 so'm (shundan naqd: 300 000 so'm)");
-    expect(apart).toHaveTextContent("Bron avanslari olindi3 ta · 280 000 so'm (shundan naqd: 190 000 so'm)");
+    expect(apart).toHaveTextContent("Bron zakladlari olindi3 ta · 280 000 so'm (shundan naqd: 190 000 so'm)");
     const block = report.getByRole('region', { name: 'Naqd pul hisobi' });
     expect(block).toHaveTextContent("Egasiga berildi, xarajat emas− 250 000 so'm");
     expect(block).toHaveTextContent("Boshqa chiqim: 8 000 so'm");
@@ -115,7 +115,7 @@ describe('Kunlik', () => {
 
     const report = within(await screen.findByTestId('day-report'));
     expect(params(callsTo(calls, 'owner/reports/day')[0]!)).toEqual({ date: '2026-10-20' });
-    expect(screen.getByLabelText('Biznes kun')).toHaveValue('2026-10-20');
+    expect(screen.getByLabelText('Savdo kuni')).toHaveValue('2026-10-20');
     expect(report.getByText("14 380 000 so'm")).toBeInTheDocument(); // revenue
     expect(report.getByText('212')).toBeInTheDocument(); // bills
     expect(report.getByText("67 830 so'm")).toBeInTheDocument(); // average
@@ -144,7 +144,7 @@ describe('Kunlik', () => {
     renderPage(<ReportsView />);
     await openTab('Kunlik');
     await screen.findByTestId('day-report');
-    fireEvent.change(screen.getByLabelText('Biznes kun'), { target: { value: '2026-10-18' } });
+    fireEvent.change(screen.getByLabelText('Savdo kuni'), { target: { value: '2026-10-18' } });
     await waitFor(() => expect(callsTo(calls, 'owner/reports/day')).toHaveLength(2));
     expect(params(callsTo(calls, 'owner/reports/day')[0]!)).toEqual({ date: '2026-10-20', branch_id: '2' });
     expect(params(callsTo(calls, 'owner/reports/day')[1]!)).toEqual({ date: '2026-10-18', branch_id: '2' });
@@ -170,7 +170,7 @@ describe('Kunlik', () => {
     const card = within(await screen.findByRole('region', { name: 'Kunlik hisobot Telegramga' }));
     const toggle = card.getByRole('switch', { name: 'Foyda xabarini ham yuborish' });
     expect(toggle).not.toBeChecked();
-    expect(card.getByText(/Faqat shaxsiy chatga yuboriladi: egalarga va tannarxni ko'rish huquqi berilgan menejerlarga/)).toBeInTheDocument();
+    expect(card.getByText(/Faqat shaxsiy chatga yuboriladi: egalarga va tannarxni ko'rish ruxsati berilgan menejerlarga/)).toBeInTheDocument();
 
     await userEvent.click(toggle);
     await userEvent.click(card.getByRole('button', { name: 'Saqlash' }));

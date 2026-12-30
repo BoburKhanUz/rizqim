@@ -63,7 +63,7 @@ describe('SyncErrorsView', () => {
   it('shows the time, till, operation, order, reason, the money outside a bill and that it is settled at the till', async () => {
     base(() => page([error()]));
     renderPage(<SyncErrorsView />);
-    const list = await screen.findByRole('list', { name: 'Sinxronlash xatolari' });
+    const list = await screen.findByRole('list', { name: 'Tekshiriladigan yozuvlar' });
     expect(within(list).getByText('Kassa 1')).toBeInTheDocument();
     expect(within(list).getByText("To'lov olindi")).toBeInTheDocument();
     expect(within(list).getByText('A-17')).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe('SyncErrorsView', () => {
   it('has no button that settles anything, and only reads', async () => {
     const { calls } = base(() => page([error()]));
     renderPage(<SyncErrorsView />);
-    const list = await screen.findByRole('list', { name: 'Sinxronlash xatolari' });
+    const list = await screen.findByRole('list', { name: 'Tekshiriladigan yozuvlar' });
     expect(within(list).queryByRole('button')).not.toBeInTheDocument();
     expect(calls.every((call) => call.method === 'GET')).toBe(true);
   });
@@ -89,10 +89,10 @@ describe('SyncErrorsView', () => {
   it("falls back to the server's words and the operation's label for codes it does not know", async () => {
     base(() => page([error({ type: 'new.kind', type_label: 'Yangi amal', status: 'rejected', reason: 'brand_new', message: null, order: null, device: null, unallocated_payments: [] })]));
     renderPage(<SyncErrorsView />);
-    const list = await screen.findByRole('list', { name: 'Sinxronlash xatolari' });
+    const list = await screen.findByRole('list', { name: 'Tekshiriladigan yozuvlar' });
     expect(within(list).getByText('Yangi amal')).toBeInTheDocument();
     expect(within(list).getByText('brand_new')).toBeInTheDocument();
-    expect(within(list).getByText("Qo'llanmadi")).toBeInTheDocument();
+    expect(within(list).getByText("Yozilmadi")).toBeInTheDocument();
     expect(within(list).queryByRole('list')).not.toBeInTheDocument();
   });
 
@@ -119,7 +119,7 @@ describe('SyncErrorsView', () => {
   it('has an empty state', async () => {
     base(() => page([]));
     renderPage(<SyncErrorsView />);
-    expect(await screen.findByText("Sinxronlash xatosi yo'q")).toBeInTheDocument();
+    expect(await screen.findByText("Tekshiriladigan yozuv yo'q")).toBeInTheDocument();
   });
 
   it('shows loading, then the server error with a retry', async () => {

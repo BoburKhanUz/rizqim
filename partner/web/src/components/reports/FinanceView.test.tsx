@@ -126,7 +126,7 @@ describe('FinanceView history', () => {
     const table = within(await screen.findByRole('table', { name: "Onlayn to'lovlar" }));
     expect(table.getByText('CLK-998877')).toBeInTheDocument();
     expect(table.getByText("To'langan")).toBeInTheDocument();
-    expect(table.getByText('Muvaffaqiyatsiz')).toBeInTheDocument();
+    expect(table.getByText("O'tmadi")).toBeInTheDocument();
     expect(table.getByText('Payme')).toBeInTheDocument();
     expect(table.getByText('#CCCCCCCC')).toBeInTheDocument(); // an order without a short code
 
@@ -181,7 +181,7 @@ describe('FinanceView plan', () => {
     expect(await screen.findByText('Aralash')).toBeInTheDocument();
     expect(screen.getByText('Faol')).toBeInTheDocument();
     expect(screen.getByText('Amaldagi komissiya: 5%')).toBeInTheDocument();
-    expect(screen.getByText('Terminallar: hozir 2, hisoblangan 2')).toBeInTheDocument();
+    expect(screen.getByText('Qurilmalar: hozir 2, hisoblangan 2')).toBeInTheDocument();
     expect(screen.getByText("Qo'shimcha terminal")).toBeInTheDocument();
     expect(screen.getByText("200 000 so'm")).toBeInTheDocument();
 
@@ -230,7 +230,7 @@ describe('FinanceView payout', () => {
   });
 
   it('shows the server\'s own refusal, as it came', async () => {
-    const message = "Yechib olingandan so'ng hamyonda kamida 100 000 UZS qolishi shart. Kutilayotgan so'rovlarni hisobga olganda siz ko'pi bilan 400 000 UZS yechishingiz mumkin.";
+    const message = "Pul yechilgandan keyin hamyonda kamida 100 000 so'm qolishi kerak. Hali bajarilmagan so'rovlarni hisobga olsak, ko'pi bilan 400 000 so'm yechsangiz bo'ladi.";
     mockFetch(routes({ 'POST /api/v1/owner/payouts': () => json({ success: false, message, data: [] }, 422) }));
     renderPage(<FinanceView />);
     const dialog = within(await openPayout());

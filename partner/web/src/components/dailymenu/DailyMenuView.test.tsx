@@ -138,9 +138,9 @@ describe('Bugungi menyu', () => {
   });
 
   it("shows the server's words when the module is off", async () => {
-    mockFetch(routes({ 'GET /api/v1/owner/daily-menu': () => json({ success: false, message: '"Bugungi menyu" moduli bu filialda o\'chirilgan. Uni hamkor panelidagi "Format" sahifasida yoqish mumkin.', code: 'module_disabled' }, 403) }));
+    mockFetch(routes({ 'GET /api/v1/owner/daily-menu': () => json({ success: false, message: '"Bugungi menyu" bu filialda o\'chirilgan. Uni hamkor panelidagi "Filial turi" sahifasida yoqish mumkin.', code: 'module_disabled' }, 403) }));
     renderPage(<DailyMenuView />);
-    expect(await screen.findByText(/moduli bu filialda o'chirilgan/)).toBeInTheDocument();
+    expect(await screen.findByText(/bu filialda o'chirilgan/)).toBeInTheDocument();
   });
 
   it('only shows the menu to someone who may not change it', async () => {

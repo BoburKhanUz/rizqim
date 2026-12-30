@@ -11,7 +11,7 @@ test('a wage rule is added for a role and shown in words', async ({ page, api, s
 
   await page.getByRole('button', { name: "Qoida qo'shish" }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Rol', { exact: true }).selectOption('waiter')
+  await dialog.getByLabel('Lavozim', { exact: true }).selectOption('waiter')
   await dialog.getByLabel('Kuchga kirish sanasi').fill('2026-11-01')
   await dialog.getByLabel("Smena uchun (so'm)").fill('100000')
   await dialog.getByRole('button', { name: "Qism qo'shish" }).click()
@@ -21,7 +21,7 @@ test('a wage rule is added for a role and shown in words', async ({ page, api, s
 
   await expect(dialog).toHaveCount(0)
   const row = page.getByRole('table', { name: 'Qoidalar' }).getByRole('row').nth(1)
-  await expect(row).toContainText('Rol: Ofitsiant')
+  await expect(row).toContainText('Lavozim: Ofitsiant')
   await expect(row).toContainText('har smena')
   await expect(row).toContainText('Sotuvdan 5%')
   expect(api.callsTo('POST', '/v1/owner/staff-pay/rules')[0].body).toEqual({

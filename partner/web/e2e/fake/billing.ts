@@ -14,9 +14,9 @@ const REQUIRED: Record<Gated, string> = { bookings: 'asosiy', deposits: 'asosiy'
 const PLAN_NAMES: Record<string, string> = { start: 'Start', asosiy: 'Asosiy', pro: 'Pro' }
 const FEATURE_LABELS: Record<Gated, string> = {
   bookings: 'Bron',
-  deposits: "Bo'nak (avans)",
+  deposits: "Zaklad",
   customer_accounts: 'Nasiya',
-  kds: 'Oshxona ekrani (KDS)',
+  kds: 'Oshxona ekrani',
   service_charge: 'Xizmat haqi',
   multi_branch_reports: 'Filiallar hisoboti',
   aggregator_orders: 'Yandex va Uzum buyurtmalari',

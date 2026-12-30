@@ -148,7 +148,7 @@ describe('Mijozlar', () => {
   it('explains a PIN session refusal', async () => {
     mockFetch(customerRoutes({ 'GET /api/v1/owner/reports/customers': () => refusal(403, 'staff_session_not_allowed') }));
     renderPage(<CustomersView storeToday={TODAY} branchId={null} />);
-    expect(await screen.findByText(/PIN sessiyada/)).toBeInTheDocument();
+    expect(await screen.findByText(/PIN bilan kirilganda/)).toBeInTheDocument();
   });
 
   it('downloads a file with the customers export query', async () => {
@@ -189,7 +189,7 @@ describe('Mijozlar: branch and cohort files', () => {
     const { calls } = mockFetch(customerRoutes({ 'GET /api/v1/owner/reports/export': () => new Response('a', { status: 200, headers: { 'Content-Type': 'text/csv' } }) }));
     renderPage(<CustomersView storeToday={TODAY} branchId={null} />);
     await screen.findByTestId('cohorts');
-    await userEvent.click(screen.getByRole('button', { name: 'Kogorta jadvali XLSX' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mijozlar qaytishi XLSX' }));
     await waitFor(() => expect(saveBlob).toHaveBeenCalled());
     expect(Object.fromEntries(new URL(calls.find((c) => new URL(c.url).pathname.endsWith('/export'))!.url).searchParams)).toEqual({ report: 'cohorts', format: 'xlsx', months: '12' });
   });

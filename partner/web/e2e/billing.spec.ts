@@ -30,7 +30,7 @@ test('the plan page shows the plan, the trial, the devices, the locked features 
   await expect(devices.getByText('Cheksiz va bepul')).toBeVisible()
 
   // What the plan does not have says which plan does
-  const features = main.getByRole('heading', { name: 'Funksiyalar' }).locator('xpath=ancestor::section[1]')
+  const features = main.getByRole('heading', { name: 'Imkoniyatlar' }).locator('xpath=ancestor::section[1]')
   await expect(features.getByText('Asosiy tarifda bor')).toHaveCount(5)
   await expect(features.getByText('Pro tarifda bor')).toHaveCount(3)
 

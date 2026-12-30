@@ -7,15 +7,15 @@ test('the format page shows the profile, the modules with their locks and the te
   void reverb
   await openSignedIn(page, signIn, '/pos-setup')
 
-  await expect(page.getByRole('tab', { name: 'Format', selected: true })).toBeVisible()
-  const group = page.getByRole('radiogroup', { name: 'Formatni tanlang' })
+  await expect(page.getByRole('tab', { name: 'Filial turi', selected: true })).toBeVisible()
+  const group = page.getByRole('radiogroup', { name: 'Filial turini tanlang' })
   await expect(group.getByRole('radio', { name: /Choyxona/ })).toHaveAttribute('aria-checked', 'true')
   await expect(group.getByRole('radio', { name: /Stolovaya/ })).toContainText('Xizmat haqi 0% (qonun)')
   await expect(group.getByRole('radio', { name: /Osh markazi/ })).toContainText('Tavsiya: Start tarifi')
   await expect(page.getByText('Kassa ochilganda: zal xaritasi')).toBeVisible()
 
   // The plan has no KDS: off, cannot be switched on, and says which plan has it
-  const kds = page.getByRole('switch', { name: 'Oshxona ekrani (KDS): yoqilgan' })
+  const kds = page.getByRole('switch', { name: 'Oshxona ekrani: yoqilgan' })
   await expect(kds).not.toBeChecked()
   await expect(kds).toBeDisabled()
   await expect(page.getByText('Asosiy tarifda bor')).toBeVisible()
@@ -30,11 +30,11 @@ test('a module is switched on and put back to the format default', async ({ page
   await openSignedIn(page, signIn, '/pos-setup')
 
   await page.getByRole('switch', { name: 'Buyurtma raqami: yoqilgan' }).click()
-  await expect(page.getByText('Modullar saqlandi.')).toBeVisible()
+  await expect(page.getByText('Imkoniyatlar saqlandi.')).toBeVisible()
   expect(api.callsTo('PUT', '/v1/owner/pos/format')[0].body).toEqual({ branch_id: 1, modules: { queue_numbers: true } })
   await expect(page.getByRole('switch', { name: 'Buyurtma raqami: yoqilgan' })).toBeChecked()
 
-  await page.getByRole('button', { name: 'Buyurtma raqami: formatnikiga qaytarish' }).click()
+  await page.getByRole('button', { name: 'Buyurtma raqami: filial turidagidek qilish' }).click()
   await expect(page.getByRole('switch', { name: 'Buyurtma raqami: yoqilgan' })).not.toBeChecked()
   expect(api.callsTo('PUT', '/v1/owner/pos/format')[1].body).toEqual({ branch_id: 1, modules: { queue_numbers: null } })
 })
@@ -45,12 +45,12 @@ test('the profile is changed only after the owner confirms, and the first screen
 
   await page.getByRole('radio', { name: /Osh markazi/ }).click()
   const dialog = page.getByRole('alertdialog')
-  await expect(dialog).toContainText('«Osh markazi» formatiga')
+  await expect(dialog).toContainText('«Osh markazi» turiga')
   // Nothing is sent until the answer
   expect(api.callsTo('PUT', '/v1/owner/pos/format')).toHaveLength(0)
   await dialog.getByRole('button', { name: "O'zgartirish" }).click()
 
-  await expect(page.getByText("Format o'zgartirildi: Osh markazi.")).toBeVisible()
+  await expect(page.getByText("Filial turi o'zgartirildi: Osh markazi.")).toBeVisible()
   expect(api.callsTo('PUT', '/v1/owner/pos/format')[0].body).toEqual({ branch_id: 1, profile: 'osh_markazi' })
   await expect(page.getByRole('radio', { name: /Osh markazi/ })).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByText('Kassa ochilganda: tez kassa')).toBeVisible()
@@ -73,7 +73,7 @@ test('switching to a stolovaya warns that the service charge becomes 0% when a c
   await expect(page.getByRole('alertdialog').getByRole('note')).toContainText("Xizmat haqi 0% bo'ladi")
   await page.getByRole('alertdialog').getByRole('button', { name: "O'zgartirish" }).click()
 
-  await expect(page.getByText("Format o'zgartirildi: Stolovaya (oshxona-liniya).")).toBeVisible()
+  await expect(page.getByText("Filial turi o'zgartirildi: Stolovaya (oshxona-liniya).")).toBeVisible()
   // The law's lock: the service charge module is off and cannot be switched on
   const charge = page.getByRole('switch', { name: 'Xizmat haqi: yoqilgan' })
   await expect(charge).not.toBeChecked()

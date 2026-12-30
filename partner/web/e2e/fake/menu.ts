@@ -295,7 +295,7 @@ export class FakeMenu {
     const maxSelect = 'max_select' in input ? (input.max_select as number | null) : (existing?.max_select ?? null)
     if (displayMode === 'size' && maxSelect !== 1) return fail(422, 'The given data was invalid.', { display_mode: ["Hajm tanlash faqat bitta tanlov (eng ko'pi 1) bo'lgan guruhda ishlaydi."] })
     const hintsOn = displayMode !== (existing?.display_mode ?? 'dialog') && displayMode !== 'dialog'
-    if (hintsOn && !this.backend.format.has('quick_modifiers')) return fail(403, "«Tez modifikatorlar» moduli bu filialda o'chiq.", undefined, { reason: 'module_disabled', module: 'quick_modifiers' })
+    if (hintsOn && !this.backend.format.has('quick_modifiers')) return fail(403, "«Tez qo'shimchalar» bu filialda o'chirilgan.", undefined, { reason: 'module_disabled', module: 'quick_modifiers' })
     const id = existing?.id ?? ++this.counter
     const group: FakeGroup = {
       id,

@@ -39,7 +39,7 @@ test('the pool is set up, split equally to the so\'m and closed', async ({ page,
 
   await page.getByRole('tab', { name: "Qozonni bo'lish" }).click()
   await expect(page.getByText("Bo'linish yo'q")).toBeVisible()
-  await page.getByLabel('Biznes kun').first().fill('2026-11-16')
+  await page.getByLabel('Savdo kuni').first().fill('2026-11-16')
   await page.getByRole('button', { name: "Qozonni bo'lish" }).click()
   await expect(page.getByText("Qozon bo'lindi.")).toBeVisible()
   const split = page.getByRole('table', { name: /bo'linishi$/ })
@@ -62,7 +62,7 @@ test('with a pool per shift the day\'s closed shift is picked and split', async 
   api.shifts.shifts.push(shift)
   await openSignedIn(page, signIn, '/tips')
   await page.getByRole('tab', { name: "Qozonni bo'lish" }).click()
-  await page.getByLabel('Biznes kun').first().fill('2026-11-16')
+  await page.getByLabel('Savdo kuni').first().fill('2026-11-16')
   const button = page.getByRole('button', { name: "Qozonni bo'lish" })
   await expect(button).toBeDisabled()
   // Only the closed shifts of that day are offered
@@ -83,7 +83,7 @@ test('the service charge variants are saved and the bill notice is shown', async
   await page.getByLabel('Stolga olib kelish').fill('10')
   await page.getByLabel('Katta guruh: necha mehmondan').fill('8')
   await page.getByLabel('Katta guruh foizi').fill('18')
-  await page.getByLabel("Kuver (har mehmon uchun, so'm)").fill('5000')
+  await page.getByLabel("Joy puli (har mehmon uchun, so'm)").fill('5000')
   await page.getByRole('button', { name: 'Saqlash' }).click()
   await expect(page.getByText('Xizmat haqi qoidalari saqlandi.')).toBeVisible()
   expect(api.callsTo('PUT', '/v1/owner/pos/service-charge-rules')[0].body).toEqual({

@@ -77,7 +77,7 @@ describe('Tarif va to\'lov', () => {
     expect(within(devices).getByText('Cheksiz va bepul')).toBeInTheDocument();
     expect(within(devices).getByText('Asosiy tarifda bor')).toBeInTheDocument();
 
-    const features = screen.getByRole('heading', { name: 'Funksiyalar' }).closest('section')!;
+    const features = screen.getByRole('heading', { name: 'Imkoniyatlar' }).closest('section')!;
     expect(within(features).getAllByText('Asosiy tarifda bor').length).toBe(5);
     expect(within(features).getAllByText('Pro tarifda bor').length).toBe(3);
   });
@@ -85,7 +85,7 @@ describe('Tarif va to\'lov', () => {
   it('shows the features an Asosiy store has as included, and Pro ones as locked', async () => {
     mockFetch(routes(asosiyPlan()));
     renderPage(<BillingView />);
-    const features = (await screen.findByRole('heading', { name: 'Funksiyalar' })).closest('section')!;
+    const features = (await screen.findByRole('heading', { name: 'Imkoniyatlar' })).closest('section')!;
     expect(within(features).getAllByText('Bor')).toHaveLength(5);
     expect(within(features).getAllByText('Pro tarifda bor')).toHaveLength(3);
   });

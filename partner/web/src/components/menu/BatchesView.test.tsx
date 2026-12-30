@@ -76,7 +76,7 @@ describe('the batches', () => {
     expect(await within(dialog).findAllByText("Maydonni to'ldiring.")).toHaveLength(2);
 
     await user.selectOptions(within(dialog).getByLabelText('Taom'), "Lag'mon");
-    await user.selectOptions(within(dialog).getByLabelText('Variant'), 'Katta');
+    await user.selectOptions(within(dialog).getByLabelText('Turi'), 'Katta');
     await user.type(within(dialog).getByLabelText('Taxminan nechta porsiya chiqadi'), '25,5');
     await user.type(within(dialog).getByLabelText('Izoh (ixtiyoriy)'), 'Kechki qozon');
     await user.click(within(dialog).getByRole('button', { name: 'Qozon ochish' }));
@@ -288,7 +288,7 @@ describe('the batches', () => {
       const { calls } = mockFetch(routes({ ...withPlans({ batches: true, batch_writeoff: false }, [plan()]), 'DELETE /api/v1/owner/batch-plans/5': () => ok(null) }));
       renderPage(<BatchesView />);
       const user = userEvent.setup();
-      const section = await screen.findByRole('region', { name: 'Keyingi partiya' });
+      const section = await screen.findByRole('region', { name: "Keyingisi qachon tayyor bo'ladi" });
       expect(await within(section).findByText('12:30')).toBeInTheDocument();
       expect(section).toHaveTextContent('12 porsiya');
       await user.click(within(section).getByRole('button', { name: 'Rejani bekor qilish' }));
@@ -299,7 +299,7 @@ describe('the batches', () => {
       const { calls } = mockFetch(routes({ ...withPlans({ batches: true, batch_writeoff: false }), 'POST /api/v1/owner/batch-plans': () => json({ success: true, message: 'ok', data: plan() }, 201) }));
       renderPage(<BatchesView />);
       const user = userEvent.setup();
-      await user.click(await screen.findByRole('button', { name: 'Keyingi partiya vaqti' }));
+      await user.click(await screen.findByRole('button', { name: "Keyingisi tayyor bo'ladigan vaqt" }));
       const dialog = await screen.findByRole('dialog');
       await user.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
       expect((await within(dialog).findAllByText("Maydonni to'ldiring.")).length).toBe(2);
@@ -323,7 +323,7 @@ describe('the batches', () => {
       await user.type(within(dialog).getByLabelText('Qancha chiqariladi'), '13');
       await user.selectOptions(within(dialog).getByLabelText('Sabab'), 'Boshqa sabab');
       await user.click(within(dialog).getByRole('button', { name: 'Hisobdan chiqarish' }));
-      expect(await within(dialog).findByText('Partiyada faqat 12 qolgan.')).toBeInTheDocument();
+      expect(await within(dialog).findByText('Qozonda faqat 12 qolgan.')).toBeInTheDocument();
       expect(within(dialog).getByText('«Boshqa sabab» tanlansa, izoh yozing.')).toBeInTheDocument();
       expect(calls.some((call) => call.method === 'POST')).toBe(false);
 
@@ -360,7 +360,7 @@ describe('the batches', () => {
       mockFetch(routes({ 'GET /api/v1/owner/batch-plans': () => json({ success: false, message: 'Modul o\'chirilgan', code: 'module_disabled' }, 403) }));
       renderPage(<BatchesView />);
       await screen.findAllByText('Osh');
-      expect(screen.queryByRole('region', { name: 'Keyingi partiya' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: "Keyingisi qachon tayyor bo'ladi" })).not.toBeInTheDocument();
     });
   });
 });

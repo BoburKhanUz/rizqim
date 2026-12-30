@@ -75,10 +75,10 @@ const settings = {
       { key: 'equal', label: 'Teng' },
       { key: 'hours', label: 'Ishlagan soatiga qarab' },
       { key: 'sales', label: 'Savdosiga qarab' },
-      { key: 'role_weights', label: 'Rol ulushiga qarab' },
+      { key: 'role_weights', label: 'Lavozim ulushiga qarab' },
     ],
     pool_periods: [
-      { key: 'day', label: 'Biznes kun' },
+      { key: 'day', label: 'Savdo kuni' },
       { key: 'shift', label: 'Smena' },
     ],
     roles: [
@@ -241,7 +241,7 @@ describe('Choy puli', () => {
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
     expect(await screen.findByText("Mehmonlar soni va foizni birga kiriting.")).toBeInTheDocument();
     await typing.type(screen.getByLabelText('Katta guruh foizi'), '18');
-    await typing.type(screen.getByLabelText("Kuver (har mehmon uchun, so'm)"), '5000');
+    await typing.type(screen.getByLabelText("Joy puli (har mehmon uchun, so'm)"), '5000');
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
     expect(await screen.findByText("Modul o'chirilgan.")).toBeInTheDocument();
     expect(await last(calls, 'PUT').json()).toEqual({ branch_id: 1, by_order_type: { hall: '15' }, large_group_min_guests: 8, large_group_percent: '18', cover_amount: '5000', notice: null });

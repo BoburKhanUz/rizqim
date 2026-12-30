@@ -44,7 +44,7 @@ export class FakeBanquetPay {
       row(ROWS[1], 'interim', '2026-11-10', '4000000.00', { overdue: true }),
       row(ROWS[2], 'final', '2027-01-20', '3000000.00'),
     ]
-    this.entries = [{ uuid: 'be-1', type: 'payment', type_label: "To'lov (avans)", payment_uuid: ROWS[0], amount: '3000000.00', tender: 'cash', card_type: null, reference: null, business_date: '2026-11-01', shift_id: 1, user: KASSIR, approved_by: null, reason: null, transfer_pending: false, fiscal: { receipt_uuid: 'r-1', status: 'issued' }, original_receipt_uuid: null, created_at: '2026-11-01T10:00:00+05:00' }]
+    this.entries = [{ uuid: 'be-1', type: 'payment', type_label: "To'lov (zaklad)", payment_uuid: ROWS[0], amount: '3000000.00', tender: 'cash', card_type: null, reference: null, business_date: '2026-11-01', shift_id: 1, user: KASSIR, approved_by: null, reason: null, transfer_pending: false, fiscal: { receipt_uuid: 'r-1', status: 'issued' }, original_receipt_uuid: null, created_at: '2026-11-01T10:00:00+05:00' }]
   }
 
   private sum(rows: Row[]): string {

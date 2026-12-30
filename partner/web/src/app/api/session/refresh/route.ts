@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   const result = await refreshOnce(refreshToken, deviceUuid, request);
 
   if (result.status === 401 || result.status === 403 || result.status === 422) {
-    const response = failure({ ...result, status: 401 }, 'Seans tugagan. Qaytadan kiring.');
+    const response = failure({ ...result, status: 401 }, 'Kirish vaqti tugadi. Qaytadan kiring.');
     clearRefreshCookie(response);
     return response;
   }

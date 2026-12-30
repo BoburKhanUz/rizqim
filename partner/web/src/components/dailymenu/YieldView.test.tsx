@@ -78,7 +78,7 @@ describe('Hosil hisoboti', () => {
     const headers = (table: HTMLElement) => within(table).getAllByRole('columnheader').map((cell) => cell.textContent);
     expect(headers(days)).toEqual(['Kun', 'Taom', 'Sotildi', 'Hisobdan chiqarildi']);
 
-    const batches = screen.getByRole('table', { name: 'Partiyalar' });
+    const batches = screen.getByRole('table', { name: 'Qozonlar' });
     expect(headers(batches)).toEqual(['Boshlandi', 'Taom', 'Sotildi', 'Hisobdan chiqarildi', 'Qoldi', 'Holati']);
     expect(within(batches).getByText('1-qozon')).toBeInTheDocument();
     expect(within(batches).getByText('Ochiq')).toBeInTheDocument();
@@ -111,7 +111,7 @@ describe('Hosil hisoboti', () => {
   it('says so when there was no batch', async () => {
     mockFetch(routes({ 'GET /api/v1/owner/batch-yield': () => ok(report({ batches: [], days: [], write_offs: [], in_sets: [] })) }));
     renderPage(<YieldView />);
-    expect(await screen.findByText("Bu davrda partiya yo'q")).toBeInTheDocument();
+    expect(await screen.findByText("Bu davrda qozon yo'q")).toBeInTheDocument();
   });
 
   it('lists the write-offs with their reasons and who did them', async () => {
@@ -127,9 +127,9 @@ describe('Hosil hisoboti', () => {
   });
 
   it("shows the server's message when the module is off", async () => {
-    mockFetch(routes({ 'GET /api/v1/owner/batch-yield': () => json({ success: false, message: '"Partiya va qozon" moduli bu filialda o\'chirilgan.', code: 'module_disabled' }, 403) }));
+    mockFetch(routes({ 'GET /api/v1/owner/batch-yield': () => json({ success: false, message: '"Qozon" bu filialda o\'chirilgan.', code: 'module_disabled' }, 403) }));
     renderPage(<YieldView />);
-    expect(await screen.findByText(/moduli bu filialda o'chirilgan/)).toBeInTheDocument();
+    expect(await screen.findByText(/bu filialda o'chirilgan/)).toBeInTheDocument();
   });
 });
 

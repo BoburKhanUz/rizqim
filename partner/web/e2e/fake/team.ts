@@ -102,7 +102,7 @@ export class FakeTeam {
     const phone = typeof body.phone === 'string' && body.phone !== '' ? body.phone : null
     if (name === '') return fail(422, 'The given data was invalid.', { name: ['Ismini kiriting.'] })
     if (phone && this.members.some((member) => member.phone === phone)) {
-      return fail(422, 'The given data was invalid.', { phone: ["Bu raqam do'koningizning boshqa xodimiga biriktirilgan."] })
+      return fail(422, 'The given data was invalid.', { phone: ["Bu raqam restoraningizning boshqa xodimiga biriktirilgan."] })
     }
     const branch = this.branches.find((candidate) => candidate.id === Number(body.branch_id))
     if (body.role !== 'owner' && !branch && this.bound() === null && body.branch_id !== null && body.branch_id !== undefined) {

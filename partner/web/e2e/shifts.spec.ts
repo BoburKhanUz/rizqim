@@ -25,7 +25,7 @@ test('the Z report of a closed shift is read and printed', async ({ page, api, s
   // sales and cash, tenders, waiters, deposits, credit, the cash difference
   await expect(report.getByText('Sof tushum')).toBeVisible()
   await expect(report.getByText(/3\s150\s000\sso'm/).first()).toBeVisible()
-  await expect(report.getByRole('table', { name: "To'lov turlari" }).getByText('Avans hisobidan')).toBeVisible()
+  await expect(report.getByRole('table', { name: "To'lov turlari" }).getByText('Zaklad hisobidan')).toBeVisible()
   await expect(report.getByRole('table', { name: 'Ofitsiantlar' }).getByText('Ofitsiant Vali')).toBeVisible()
   await expect(report.getByText(/400\s000\sso'm\s\(2\)/)).toBeVisible()
   await expect(report.getByText(/80\s000\sso'm\s\(1\)/)).toBeVisible()
@@ -58,9 +58,9 @@ test('a person who may not read shifts is told so', async ({ page, signIn, rever
 test("the tills' sync errors are read from the shifts page, on a phone and in the dark theme too", async ({ page, signIn, reverb }) => {
   void reverb
   await openSignedIn(page, signIn, '/shifts')
-  await page.getByRole('link', { name: /Sinxronlash xatolari/ }).click()
+  await page.getByRole('link', { name: /Tekshiriladigan yozuvlar/ }).click()
 
-  const list = page.getByRole('list', { name: 'Sinxronlash xatolari' })
+  const list = page.getByRole('list', { name: 'Tekshiriladigan yozuvlar' })
   await expect(list.getByText('Pul olindi, lekin schyotga yozilmadi')).toBeVisible()
   await expect(list.getByText('Kassada hal qilinadi')).toBeVisible()
 

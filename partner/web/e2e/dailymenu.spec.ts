@@ -26,8 +26,8 @@ test('the dishes of the day are ticked and saved for the branch', async ({ page,
 test('the yield report opens for the chosen days', async ({ page, api, signIn, reverb }) => {
   void reverb
   await openSignedIn(page, signIn, '/yield')
-  await expect(page.getByRole('heading', { name: 'Hosil hisoboti', level: 1 })).toBeVisible()
-  await expect(page.getByText("Bu davrda partiya yo'q")).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Qozondan qancha chiqdi', level: 1 })).toBeVisible()
+  await expect(page.getByText("Bu davrda qozon yo'q")).toBeVisible()
   expect(api.callsTo('GET', '/v1/owner/batch-yield')[0].query).toMatchObject({ branch_id: '1' })
 })
 
@@ -86,7 +86,7 @@ test('the yield report shows what came out of each batch', async ({ page, api, s
   const days = page.getByRole('table', { name: "Kunlar bo'yicha" })
   await expect(days.getByText('Osh')).toBeVisible()
   await expect(days.getByText('30 porsiya')).toBeVisible()
-  const batches = page.getByRole('table', { name: 'Partiyalar' })
+  const batches = page.getByRole('table', { name: 'Qozonlar' })
   await expect(batches.getByText('1-qozon')).toBeVisible()
   await expect(page.getByRole('columnheader', { name: 'Farq' })).toHaveCount(0)
   await expect(page.getByText('Kompleks ichida sotilgan')).toBeVisible()

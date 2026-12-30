@@ -134,7 +134,7 @@ describe('signing in when the phone is staff in two stores', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ access_token: 'access-token', user: { id: 9, role: 'manager' } });
     expect(calls[0]?.path).toBe('/api/v1/auth/phone/select-account');
-    expect(calls[0]?.body).toEqual({ selection_token: 'sel_ticket', user_id: 9, device: { type: 'web', uuid: DEVICE, name: 'Hamkor veb-panel', platform: 'web' } });
+    expect(calls[0]?.body).toEqual({ selection_token: 'sel_ticket', user_id: 9, device: { type: 'web', uuid: DEVICE, name: 'Hamkor paneli', platform: 'web' } });
     expect(response.cookies.get('rz_refresh')?.value).toBe('refresh-secret');
     expect(response.cookies.get('rz_select')).toMatchObject({ value: '', maxAge: 0 });
   });
@@ -170,10 +170,10 @@ describe('signing in when the phone is staff in two stores', () => {
   });
 
   it('passes on that the phone belongs to no staff account', async () => {
-    stubBackend(() => reply({ success: false, message: "Bu raqam hech qaysi do'kon xodimiga biriktirilmagan.", data: { reason: 'staff_account_not_found' } }, 403));
+    stubBackend(() => reply({ success: false, message: "Bu raqam hech qaysi restoran xodimiga biriktirilmagan.", data: { reason: 'staff_account_not_found' } }, 403));
     const response = await login(post('login', { phone: '+998901234567', code: '123456' }));
     expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({ message: "Bu raqam hech qaysi do'kon xodimiga biriktirilmagan.", reason: 'staff_account_not_found' });
+    expect(await response.json()).toEqual({ message: "Bu raqam hech qaysi restoran xodimiga biriktirilmagan.", reason: 'staff_account_not_found' });
   });
 });
 

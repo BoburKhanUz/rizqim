@@ -200,7 +200,7 @@ describe('deliveries', () => {
   });
 
   it.each([
-    { food: 'back', food_lost_at: null, card: "Ovqat do'konda", said: "o'shaning o'zi yana jo'natiladi", unsaid: 'qayta tayyorlanadi' },
+    { food: 'back', food_lost_at: null, card: "Ovqat restoranda", said: "o'shaning o'zi yana jo'natiladi", unsaid: 'qayta tayyorlanadi' },
     { food: 'lost', food_lost_at: CASH_FAILED.fail!.failed_at, card: "Ovqat yo'qolgan", said: 'qayta tayyorlanadi', unsaid: "o'shaning o'zi" },
   ])('sends the order again with the same courier once the food is off their hands: $food', async ({ food_lost_at, card, said, unsaid }) => {
     const lost: Delivery = { ...CASH_FAILED, times: { ...CASH_FAILED.times, returned_at: CASH_FAILED.fail!.failed_at }, food_lost_at };
@@ -269,7 +269,7 @@ describe('deliveries', () => {
     await userEvent.click(within(card).getByRole('button', { name: 'Buyurtmani bekor qilish' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog.textContent?.replace(/\u00a0/g, ' ')).toContain(money);
-    expect(dialog).toHaveTextContent("Ovqat kuryerda: u do'konga qaytarishi kerak");
+    expect(dialog).toHaveTextContent("Ovqat kuryerda: u restoranga qaytarishi kerak");
     expect(writes(calls)).toHaveLength(0);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Buyurtmani bekor qilish' }));
     await waitFor(() => expect(writes(calls)).toHaveLength(1));

@@ -62,8 +62,8 @@ const last = (calls: Request[], method: string) => calls.filter((call) => call.m
 describe('the Stiker va yorliq tab', () => {
   it('is not on the page without the labels module', async () => {
     await open(['quick_counter']);
-    await screen.findByRole('tab', { name: 'Format' });
-    await waitFor(() => expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Format', 'Sexlar', "Yo'naltirish", 'Printerlar', 'Kassa sozlamalari', 'Lokal tarmoq', 'Navbat imzosi']));
+    await screen.findByRole('tab', { name: 'Filial turi' });
+    await waitFor(() => expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Filial turi', 'Sexlar', "Yo'naltirish", 'Printerlar', 'Kassa sozlamalari', 'Ichki Wi-Fi', 'Internetsiz yozuvlarni tekshirish']));
   });
 
   it('comes with the module and shows the defaults', async () => {

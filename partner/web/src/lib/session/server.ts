@@ -208,7 +208,7 @@ export function webDevice(request: NextRequest): Record<string, string> {
   return {
     type: 'web',
     uuid: known && UUID.test(known) ? known : randomUUID(),
-    name: 'Hamkor veb-panel',
+    name: 'Hamkor paneli',
     platform: 'web',
   };
 }

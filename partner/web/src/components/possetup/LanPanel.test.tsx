@@ -46,7 +46,7 @@ const open = async (over: Parameters<typeof mockFetch>[0] = {}) => {
   });
   const typing = userEvent.setup();
   renderPage(<PosSetupView />);
-  await typing.click(await screen.findByRole('tab', { name: 'Lokal tarmoq' }));
+  await typing.click(await screen.findByRole('tab', { name: 'Ichki Wi-Fi' }));
   return { ...mocked, typing };
 };
 
@@ -57,7 +57,7 @@ describe('Lokal tarmoq (P6)', () => {
     const { calls } = await open();
     expect(await screen.findByTestId('lan-hub')).toHaveTextContent('Hozir: Kassa 1');
     expect(screen.getByTestId('lan-hub')).toHaveTextContent('Avtomatik');
-    const picker = screen.getByLabelText('Markaz');
+    const picker = screen.getByLabelText('Asosiy kassa');
     expect(picker).toHaveValue('');
     const options = within(picker).getAllByRole('option').map((option) => option.textContent);
     expect(options[0]).toMatch(/^Avtomatik/);
@@ -71,13 +71,13 @@ describe('Lokal tarmoq (P6)', () => {
 
   it('picks another till as the hub and sends only that, then shows it as chosen', async () => {
     const { calls, typing } = await open({ 'PUT /api/v1/owner/pos/lan': () => ok(lan({ hub: { device: 'till-2', name: 'Kassa 2', chosen: true } })) });
-    await typing.selectOptions(await screen.findByLabelText('Markaz'), 'till-2');
+    await typing.selectOptions(await screen.findByLabelText('Asosiy kassa'), 'till-2');
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
-    expect(await screen.findByText('Lokal tarmoq sozlamalari saqlandi.')).toBeInTheDocument();
+    expect(await screen.findByText('Ichki Wi-Fi sozlamalari saqlandi.')).toBeInTheDocument();
     expect(await last(calls, 'PUT').json()).toEqual({ branch_id: 1, hub_device_id: 'till-2' });
     expect(screen.getByTestId('lan-hub')).toHaveTextContent('Hozir: Kassa 2');
     expect(screen.getByTestId('lan-hub')).toHaveTextContent('Siz tanlagansiz');
-    expect(screen.getByLabelText('Markaz')).toHaveValue('till-2');
+    expect(screen.getByLabelText('Asosiy kassa')).toHaveValue('till-2');
   });
 
   it('goes back to the automatic hub with null and checks the port before saving', async () => {
@@ -85,7 +85,7 @@ describe('Lokal tarmoq (P6)', () => {
       'GET /api/v1/owner/pos/lan': () => ok(lan({ hub: { device: 'till-2', name: 'Kassa 2', chosen: true } })),
       'PUT /api/v1/owner/pos/lan': () => ok(lan({ port: 18500 })),
     });
-    await typing.selectOptions(await screen.findByLabelText('Markaz'), '');
+    await typing.selectOptions(await screen.findByLabelText('Asosiy kassa'), '');
     await typing.clear(screen.getByLabelText('Port'));
     await typing.type(screen.getByLabelText('Port'), '80');
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
@@ -100,11 +100,11 @@ describe('Lokal tarmoq (P6)', () => {
 
   it("shows the server's refusal of the hub under its field", async () => {
     const { typing } = await open({
-      'PUT /api/v1/owner/pos/lan': () => json({ success: false, message: 'Xato', errors: { hub_device_id: ['Markaz kassa filialning faol kassasi emas.'] } }, 422),
+      'PUT /api/v1/owner/pos/lan': () => json({ success: false, message: 'Xato', errors: { hub_device_id: ['Asosiy kassa filialning faol kassasi emas.'] } }, 422),
     });
-    await typing.selectOptions(await screen.findByLabelText('Markaz'), 'till-2');
+    await typing.selectOptions(await screen.findByLabelText('Asosiy kassa'), 'till-2');
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
-    expect(await screen.findByText('Markaz kassa filialning faol kassasi emas.')).toBeInTheDocument();
+    expect(await screen.findByText('Asosiy kassa filialning faol kassasi emas.')).toBeInTheDocument();
   });
 
   it('changes the key only after the confirmation, and says when devices take it', async () => {
@@ -128,6 +128,6 @@ describe('Lokal tarmoq (P6)', () => {
   it('says to pair a till first when the branch has none', async () => {
     await open({ 'GET /api/v1/owner/pos/lan': () => ok(lan({ hub: null, candidates: [] })) });
     expect(await screen.findByText("Filialda faol kassa yo'q: avval kassani ulang (Sozlamalar → Qurilmalar).")).toBeInTheDocument();
-    expect(screen.queryByLabelText('Markaz')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Asosiy kassa')).not.toBeInTheDocument();
   });
 });

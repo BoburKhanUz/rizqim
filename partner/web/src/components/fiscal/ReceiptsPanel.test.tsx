@@ -203,7 +203,7 @@ describe('what a person may do', () => {
   it('a manager who may refund marks by hand but does not send', async () => {
     const { dialog } = await openReceipt({ now: receipt() }, {}, ['menu.view', 'reports.view', 'pos.refund']);
     expect(dialog.queryByRole('button', { name: 'Qayta yuborish' })).not.toBeInTheDocument();
-    expect(dialog.getByText("Qayta yuborishni faqat do'kon egasi bajaradi.")).toBeInTheDocument();
+    expect(dialog.getByText("Qayta yuborishni faqat restoran egasi bajaradi.")).toBeInTheDocument();
     expect(dialog.getByRole('button', { name: 'Chek boshqa kassada chiqarilgan' })).toBeInTheDocument();
   });
 
@@ -261,7 +261,7 @@ describe('Tuzatib qayta yuborish', () => {
   });
 
   it('gives the server\'s words when the old lines went because the new ones could not be made', async () => {
-    const said = "Chek hali ro'yxatdan o'tmadi: Provayder rad etdi. \"Osh\" uchun MXIK kodi yo'q.";
+    const said = "Chek hali ro'yxatdan o'tmadi: Soliq tizimi rad etdi. \"Osh\" uchun MXIK kodi yo'q.";
     const { dialog, typing } = await toPreview({ now: receipt() }, { [PREVIEW]: () => ok(blocked('mxik_missing')), [RETRY]: () => json({ success: true, message: said, data: receipt({ attempts: 2 }) }) });
     await typing.click(dialog.getByRole('button', { name: 'Qayta yuborish' }));
     await waitFor(() => expect(dialog.getAllByRole('status').some((status) => status.textContent === said)).toBe(true));
@@ -460,7 +460,7 @@ describe('Chek boshqa kassada chiqarilgan', () => {
   };
   type Opened = Awaited<ReturnType<typeof toForm>>;
   const fill = async ({ dialog, typing }: Opened) => {
-    await typing.type(dialog.getByLabelText('Kassa (terminal) raqami'), 'EP000111');
+    await typing.type(dialog.getByLabelText('Kassa raqami'), 'EP000111');
     await typing.type(dialog.getByLabelText('Chek raqami'), '4217');
     fireEvent.change(dialog.getByLabelText('Chek vaqti'), { target: { value: '2026-10-21T10:30' } });
     await typing.type(dialog.getByLabelText('Chek summasi'), '77 000');
@@ -560,7 +560,7 @@ describe('Chek boshqa kassada chiqarilgan', () => {
     [409, 'bill_not_covered', {}, "Schyot hali to'liq to'lanmagan. Avval to'lovni oling"],
     [409, 'bill_void', {}, 'Bu schyot bekor qilingan.'],
     [422, 'original_receipt_invalid', {}, "avval sotuvning o'z cheki ro'yxatdan o'tishi kerak. Server matni."],
-    [403, 'owner_only', {}, "faqat do'kon egasi belgilay oladi"],
+    [403, 'owner_only', {}, "faqat restoran egasi belgilay oladi"],
     [501, 'not_implemented', {}, 'Bu amal hali tayyor emas.'],
     [404, 'x', {}, 'Chek topilmadi yoki bu amal hozircha yoqilmagan.'],
   ])('a refusal has its own sentence: %i %s', async (status, reason, data, text) => {

@@ -36,7 +36,7 @@ const RULES = {
   tapchan_min_advance_minutes: 0,
   max_advance_days: null,
   deposit_mode: 'off',
-  deposit_mode_label: "Bo'nak olinmaydi",
+  deposit_mode_label: "Zaklad olinmaydi",
   deposit_amount: '0.00',
   deposit_from_guests: 1,
   deposit_required_to_confirm: false,
@@ -87,8 +87,8 @@ const last = (calls: Request[], method: string) => calls.filter((call) => call.m
 describe('the restaurant floor tabs', () => {
   it('are not there for a choyxona: its page keeps its six tabs', async () => {
     await open(['rooms', 'bookings']);
-    await screen.findByRole('tab', { name: 'Format' });
-    await waitFor(() => expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Format', 'Sexlar', "Yo'naltirish", 'Printerlar', 'Kassa sozlamalari', 'Lokal tarmoq', 'Navbat imzosi']));
+    await screen.findByRole('tab', { name: 'Filial turi' });
+    await waitFor(() => expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Filial turi', 'Sexlar', "Yo'naltirish", 'Printerlar', 'Kassa sozlamalari', 'Ichki Wi-Fi', 'Internetsiz yozuvlarni tekshirish']));
   });
 
   it('come with their modules', async () => {
@@ -128,17 +128,17 @@ describe('Stol broni qoidalari', () => {
     });
     await typing.click(await screen.findByRole('tab', { name: 'Stol broni' }));
 
-    expect(await screen.findByRole('textbox', { name: "Bo'nak summasi" })).toBeDisabled();
-    expect(screen.getByRole('checkbox', { name: /Bo'nak olinmaguncha tasdiqlanmasin/ })).toBeDisabled();
+    expect(await screen.findByRole('textbox', { name: "Zaklad summasi" })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: /Zaklad olinmaguncha tasdiqlanmasin/ })).toBeDisabled();
 
-    await typing.selectOptions(screen.getByRole('combobox', { name: "Bo'nak turi" }), 'per_guest');
-    const amount = screen.getByRole('textbox', { name: "Bo'nak summasi" });
+    await typing.selectOptions(screen.getByRole('combobox', { name: "Zaklad turi" }), 'per_guest');
+    const amount = screen.getByRole('textbox', { name: "Zaklad summasi" });
     await typing.clear(amount);
     await typing.type(amount, '50 000');
     const guests = screen.getByRole('textbox', { name: "Necha kishidan boshlab" });
     await typing.clear(guests);
     await typing.type(guests, '6');
-    await typing.click(screen.getByRole('checkbox', { name: /Bo'nak olinmaguncha tasdiqlanmasin/ }));
+    await typing.click(screen.getByRole('checkbox', { name: /Zaklad olinmaguncha tasdiqlanmasin/ }));
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
 
     await screen.findByText('Stol broni sozlamalari saqlandi.');

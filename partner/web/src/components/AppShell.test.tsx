@@ -98,7 +98,7 @@ describe('AppShell', () => {
     renderShell();
 
     // reports.view also opens the shifts (X and Z reports) and the fiscal receipts
-    expect(await navLabels()).toEqual(['Boshqaruv paneli', 'Buyurtmalar', 'Shikoyatlar', 'Menyu', 'Stop-list', 'Kombo', 'Bugungi menyu', 'Hosil hisoboti', 'Tayyorlash vaqti', 'Smenalar', 'Choy puli', 'Sertifikatlar', 'Brendlar', 'Kanal tushumi', 'Tadbirlar hisoboti', 'Xodimlar', 'Filiallar', 'Fiskal', 'Hisobotlar', 'Marketing']);
+    expect(await navLabels()).toEqual(['Bosh sahifa', 'Buyurtmalar', 'Shikoyatlar', 'Menyu', 'Stop-list', 'Kombo', 'Bugungi menyu', 'Qozondan qancha chiqdi', 'Tayyorlash vaqti', 'Smenalar', 'Choy puli', 'Sertifikatlar', 'Brendlar', 'Qayerdan qancha tushum', 'Tadbirlar hisoboti', 'Xodimlar', 'Filiallar', 'Fiskal', 'Hisobotlar', 'Marketing']);
     expect(screen.getByText('page content')).toBeInTheDocument();
     expect(screen.getByText('Menejer')).toBeInTheDocument();
   });
@@ -115,7 +115,7 @@ describe('AppShell', () => {
     const { calls } = serve(() => json({ success: false, message: "O'chirilgan", data: { reason: 'courier_app_off' }, errors: {} }, 403));
     const off = renderShell();
     await waitFor(() => expect(calls.some((call) => call.url.includes('/dispatch/issues'))).toBe(true));
-    expect(await navLabels()).toEqual(['Boshqaruv paneli', 'Buyurtmalar', 'Shikoyatlar']);
+    expect(await navLabels()).toEqual(['Bosh sahifa', 'Buyurtmalar', 'Shikoyatlar']);
     off.unmount();
 
     serve(() => ok({ issues: [], next_cursor: null }));
@@ -157,7 +157,7 @@ describe('AppShell', () => {
     });
     renderShell();
     expect(await navLabels()).toEqual([
-      'Boshqaruv paneli', 'Buyurtmalar', 'Shikoyatlar', 'Bronlar', 'Zal va xonalar', 'Menyu', 'Stop-list', 'Qozon', 'Kombo', 'Bugungi menyu', 'Hosil hisoboti', 'Tayyorlash vaqti', 'Smenalar', 'Choy puli', 'Nasiya', 'Sertifikatlar', 'Brendlar', 'Kanal tushumi', 'Tadbirlar hisoboti', 'Xodimlar', 'Filiallar', 'Yetkazish zonalari', 'Sozlamalar',
+      'Bosh sahifa', 'Buyurtmalar', 'Shikoyatlar', 'Bronlar', 'Zal va xonalar', 'Menyu', 'Stop-list', 'Qozon', 'Kombo', 'Bugungi menyu', 'Qozondan qancha chiqdi', 'Tayyorlash vaqti', 'Smenalar', 'Choy puli', 'Nasiya', 'Sertifikatlar', 'Brendlar', 'Qayerdan qancha tushum', 'Tadbirlar hisoboti', 'Xodimlar', 'Filiallar', 'Yetkazish hududlari', 'Sozlamalar',
       'Kassa sozlamalari', 'Fiskal', 'Hisobotlar', 'Marketing', 'Moliya', "Tarif va to'lov",
     ]);
   });
@@ -180,7 +180,7 @@ describe('AppShell', () => {
 
     const cashier = serve('cashier');
     renderShell();
-    expect(await navLabels()).toEqual(['Boshqaruv paneli', 'Buyurtmalar']);
+    expect(await navLabels()).toEqual(['Bosh sahifa', 'Buyurtmalar']);
     expect(cashier.calls.some((call) => call.url.includes('/complaints'))).toBe(false);
   });
 
@@ -246,7 +246,7 @@ describe('AppShell', () => {
       'GET /api/v1/staff/orders': noOrders,
     });
     renderShell();
-    expect(await navLabels()).toEqual(['Boshqaruv paneli', 'Buyurtmalar', 'Menyu', 'Qozon', 'Kombo', 'Brendlar']);
+    expect(await navLabels()).toEqual(['Bosh sahifa', 'Buyurtmalar', 'Menyu', 'Qozon', 'Kombo', 'Brendlar']);
     expect(screen.getByText('page content')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Qozon' })).toHaveAttribute('aria-current', 'page');
     expect(replace).not.toHaveBeenCalled();
