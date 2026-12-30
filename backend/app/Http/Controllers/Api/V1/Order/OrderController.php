@@ -11,6 +11,7 @@ use App\Domain\Courier\Confirmation\HandoverCode;
 use App\Domain\CustomerApp\Orders\CheckoutRefusal;
 use App\Domain\CustomerApp\Orders\KeshbekHold;
 use App\Domain\Delivery\DeliveryUnavailableException;
+use App\Domain\Delivery\SelfDelivery;
 use App\Enums\CancelReason;
 use App\Enums\DeviceType;
 use App\Enums\OrderChannel;
@@ -599,6 +600,8 @@ class OrderController extends Controller
      *
      * Only the transitions the order's state machine allows; cancelling or rejecting needs a `reason`. Answers 200
      * with the unchanged order when it is already in that status; 403/422 when the transition is not allowed.
+     * Delivery stage 1, in a store with `self_delivery`: `on_the_way` without `courier_id` for a delivery order that has no
+     * courier: whoever asks carries it; without the flag the server picks a courier.
      * A courier's answer is the courier shape of GET /orders (wave X, X8). For staff `user` and `courier` are
      * {id, name, phone} (round 2).
      */
@@ -641,6 +644,7 @@ class OrderController extends Controller
                 'cancel_note' => $status->isCancellation() ? $request->input('note') : null,
                 'notes' => "Order status updated via Manager App to: {$status->value} by {$user->name}",
                 'staff_request' => true,
+                SelfDelivery::OPTION => $request->input('courier_id') === null && app(SelfDelivery::class)->asks($order, $user, $status),
             ]);
         } catch (OrderTransitionException $e) {
             // A reason the order does not allow (no_show before the store accepted it) is a 422 on the reason field
@@ -661,7 +665,7 @@ class OrderController extends Controller
             CourierOrderPresenter::appliesTo($user)
                 ? app(CourierOrderPresenter::class)->present($result->order)
                 : OrderQueryService::staffAnswer($result->order),
-            $result->changed ? 'Order status updated successfully.' : 'Buyurtma allaqachon shu holatda.'
+            $result->changed ? 'Order status updated successfully.' : (SelfDelivery::takenText($result->order, $user) ?? 'Buyurtma allaqachon shu holatda.')
         );
     }
 

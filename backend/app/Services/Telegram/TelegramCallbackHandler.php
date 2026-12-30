@@ -2,6 +2,7 @@
 
 namespace App\Services\Telegram;
 
+use App\Domain\Delivery\SelfDelivery;
 use App\Domain\Pos\Accounts\DebtReminderService;
 use App\Enums\CancelReason;
 use App\Enums\NotificationChannel;
@@ -12,6 +13,7 @@ use App\Models\Order;
 use App\Models\TelegramAction;
 use App\Models\User;
 use App\Services\Notifications\NotificationPreferenceService;
+use App\Services\Notifications\OrderAlertService;
 use App\Services\Notifications\TelegramNotificationService;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\OrderTransitionException;
@@ -28,7 +30,7 @@ use Illuminate\Support\Facades\Gate;
 class TelegramCallbackHandler
 {
     /** The buttons of the order's own card. */
-    private const CARD_ACTIONS = ['accept', 'prepare', 'deliver', 'take', 'complete', 'ready', 'handover', 'cancel', 'abort'];
+    private const CARD_ACTIONS = ['accept', 'prepare', 'deliver', SelfDelivery::BUTTON, 'take', 'complete', 'ready', 'handover', 'cancel', 'abort'];
 
     public function __construct(
         protected TelegramMessenger $telegram,
@@ -76,7 +78,7 @@ class TelegramCallbackHandler
 
         if ($telegramAction->used_at) {
             $this->refreshCard($telegramAction, $fromUser['id'] ?? null, $chatId, $messageId);
-            $this->telegram->answerCallbackQuery($callbackQuery['id'], 'Bu amal allaqachon bajarilgan!', true);
+            $this->telegram->answerCallbackQuery($callbackQuery['id'], $this->takenText($telegramAction, $fromUser['id'] ?? null) ?? 'Bu amal allaqachon bajarilgan!', true);
             return ['status' => 'error', 'message' => 'Already used'];
         }
 
@@ -111,7 +113,7 @@ class TelegramCallbackHandler
             'accept' => OrderStatus::ACCEPTED,
             'prepare' => OrderStatus::PREPARING,
             'deliver' => OrderStatus::COURIER_ASSIGNED,
-            'take' => OrderStatus::ON_THE_WAY,
+            'take', SelfDelivery::BUTTON => OrderStatus::ON_THE_WAY,
             // L1-3: cards sent before `ready` had a button of its own carry `complete` under "Olib ketishga tayyor"
             'complete' => $order->type === 'delivery' ? OrderStatus::DELIVERED : OrderStatus::READY,
             'ready' => OrderStatus::READY,
@@ -130,10 +132,28 @@ class TelegramCallbackHandler
         }
 
         // The button only proves the message reached some chat: the presser must be staff allowed to make this change
-        $actor = $this->staffActor($fromUser['id'] ?? null, $order);
+        $actor = $this->staffActor($fromUser['id'] ?? null, $order, (string) $telegramAction->action);
         if (!$actor) {
             $this->telegram->answerCallbackQuery($callbackQuery['id'], "Sizda bu buyurtma bo'yicha amal bajarishga ruxsat yo'q!", true);
             return ['status' => 'forbidden'];
+        }
+
+        // Delivery stage 1 (SelfDelivery): "Yo'lga chiqdi" of an order without a courier is pressed by whoever carries it. A
+        // button from before the store was switched back is drawn anew: the system would pick somebody
+        $self = $telegramAction->action === SelfDelivery::BUTTON;
+        if ($self && !SelfDelivery::on((int) $order->store_id)) {
+            $this->refreshCard($telegramAction, $fromUser['id'] ?? null, $chatId, $messageId);
+            $this->telegram->answerCallbackQuery($callbackQuery['id'], 'Karta yangilandi. Qaytadan bosing.', true);
+            return ['status' => 'invalid_transition'];
+        }
+        if ($telegramAction->action === 'take') {
+            $self = app(SelfDelivery::class)->asks($order, $actor, OrderStatus::ON_THE_WAY);
+            // A courier's pick-up is not a cashier's or a waiter's to mark, as in the panel (orders.assign_courier)
+            if (!$self && $this->isHand($actor) && $order->courier_id !== null && (int) $order->courier_id !== (int) $actor->id) {
+                $this->refreshCard($telegramAction, $fromUser['id'] ?? null, $chatId, $messageId);
+                $this->telegram->answerCallbackQuery($callbackQuery['id'], SelfDelivery::takenText($order, $actor) ?? "Buyurtma kuryerga biriktirilgan: {$order->courier?->name}.", true);
+                return ['status' => 'forbidden'];
+            }
         }
 
         // "Rad etish" is offered on new orders only: an old button must not cancel an accepted order
@@ -141,7 +161,7 @@ class TelegramCallbackHandler
             'cancel' => [OrderStatus::NEW],
             'abort' => [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY],
             // Called back to the kitchen since (a line recalled): not handed over from a card that says it is ready
-            'handover' => [OrderStatus::READY],
+            'handover', SelfDelivery::BUTTON => [OrderStatus::READY],
             default => null,
         };
         $reason = null;
@@ -166,6 +186,7 @@ class TelegramCallbackHandler
                 'cancel_reason' => $reason,
                 'notes' => "Status updated via Telegram Webhook by: {$actorName}",
                 'staff_request' => true,
+                SelfDelivery::OPTION => $self,
             ]);
         } catch (OrderTransitionException $e) {
             if ($e->reason === 'forbidden') {
@@ -190,8 +211,13 @@ class TelegramCallbackHandler
         if (!$result->changed) {
             // Answered at the till, in the panel or on another phone: this card still offered the old button
             $this->refreshCard($telegramAction, $fromUser['id'] ?? null, $chatId, $messageId);
-            $this->telegram->answerCallbackQuery($callbackQuery['id'], "Buyurtma allaqachon bu holatda!");
+            $this->telegram->answerCallbackQuery($callbackQuery['id'], SelfDelivery::takenText($result->order, $actor) ?? "Buyurtma allaqachon bu holatda!");
             return ['status' => 'no_change'];
+        }
+
+        // Delivery stage 1: ready from the bot: the couriers on shift hear of it, or the others who may carry it
+        if ($newStatus === OrderStatus::READY && $result->order->type === 'delivery' && SelfDelivery::on((int) $result->order->store_id)) {
+            app(OrderAlertService::class)->statusChanged($result->order, OrderStatus::READY->value, except: (int) $actor->id);
         }
 
         // Update the Telegram message visually
@@ -221,7 +247,7 @@ class TelegramCallbackHandler
     {
         // The other notices with buttons (a delivery that failed, a courier's cash) are not the order's card
         $order = in_array($telegramAction->action, self::CARD_ACTIONS, true) ? $telegramAction->order?->fresh() : null;
-        $actor = $order !== null ? $this->staffActor($telegramUserId, $order) : null;
+        $actor = $order !== null ? $this->staffActor($telegramUserId, $order, (string) $telegramAction->action) : null;
         if ($order === null || $actor === null || !$chatId || !$messageId || Gate::forUser($actor)->denies('view', $order)) {
             return false;
         }
@@ -229,6 +255,21 @@ class TelegramCallbackHandler
         $this->telegramService->updateOrderTelegramMessage($order, null, (string) $messageId, (string) $chatId, $this->inOwnCourierChat($actor, $telegramUserId, $chatId));
 
         return true;
+    }
+
+    /** Delivery stage 1: who has the order the pressed "Yo'lga chiqdi" was about, for the staff of its store only. */
+    private function takenText(TelegramAction $telegramAction, mixed $telegramUserId): ?string
+    {
+        $action = (string) $telegramAction->action;
+        $order = in_array($action, [SelfDelivery::BUTTON, 'take'], true) ? $telegramAction->order?->fresh() : null;
+        $actor = $order !== null ? $this->staffActor($telegramUserId, $order, $action) : null;
+
+        return $actor !== null && Gate::forUser($actor)->allows('view', $order) ? SelfDelivery::takenText($order, $actor) : null;
+    }
+
+    private function isHand(User $actor): bool
+    {
+        return in_array($actor->role, [UserRole::CASHIER, UserRole::WAITER], true);
     }
 
     /** A courier's private chat with the bot (its id is the user's), never the store's group they may also be in. */
@@ -334,10 +375,14 @@ class TelegramCallbackHandler
 
     /**
      * The staff account behind a Telegram user for this order: their account in the order's store, else a super admin.
-     * Whether it may make the change is decided by OrderPolicy inside OrderStatusService.
+     * Whether it may make the change is decided by OrderPolicy inside OrderStatusService. Delivery stage 1: a cashier or a
+     * waiter may carry a delivery order themself (SelfDelivery): their buttons, and no others.
      */
-    protected function staffActor(mixed $telegramUserId, Order $order): ?User
+    protected function staffActor(mixed $telegramUserId, Order $order, string $action): ?User
     {
+        $hands = in_array($action, [SelfDelivery::BUTTON, 'take', 'complete'], true) && $order->type === 'delivery' && SelfDelivery::on((int) $order->store_id)
+            ? [UserRole::CASHIER->value, UserRole::WAITER->value] : [];
+
         if (!is_scalar($telegramUserId) || (string) $telegramUserId === '') {
             return null;
         }
@@ -345,7 +390,7 @@ class TelegramCallbackHandler
         return User::where('telegram_id', (string) $telegramUserId)
             // P4-31: a blocked staff account no longer moves orders from the Telegram cards
             ->whereNull('blocked_at')
-            ->whereIn('role', [UserRole::OWNER->value, UserRole::MANAGER->value, UserRole::COURIER->value, UserRole::SUPER_ADMIN->value])
+            ->whereIn('role', [UserRole::OWNER->value, UserRole::MANAGER->value, UserRole::COURIER->value, UserRole::SUPER_ADMIN->value, ...$hands])
             ->where(function ($query) use ($order) {
                 $query->where('store_id', $order->store_id)
                     ->orWhere('role', UserRole::SUPER_ADMIN->value);

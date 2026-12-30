@@ -79,7 +79,7 @@ class CourierCash implements CourierCashBook
         $storeId = (int) $delivery->store_id;
         $settings = CourierSettings::forStore($storeId);
         $goods = CashOfDelivery::goods($order, $settings->pay_mode);
-        if (!$goods->isPositive() || $this->cash->keepsTheCash(User::query()->find($courierId), $storeId)) {
+        if (!$goods->isPositive() || $this->cash->keepsTheCashOf($delivery, $courierId)) {
             return;
         }
         try {

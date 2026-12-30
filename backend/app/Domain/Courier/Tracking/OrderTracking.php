@@ -53,6 +53,10 @@ class OrderTracking
             // On the road without the app there will be nothing to follow; before that a courier may still be given one
             return $order->status->isOnTheWay() ? $this->answer($order, TrackingState::UNAVAILABLE) : $this->waiting($order);
         }
+        // The store's own staff carry it: they have no courier app to follow
+        if ($delivery->self && $order->status->isOnTheWay() && (int) $order->courier_id === $delivery->courier_id) {
+            return $this->answer($order, TrackingState::UNAVAILABLE);
+        }
         // The order's courier is the one who counts: the delivery may be a step behind
         if (!in_array($delivery->state, [DeliveryState::PICKED_UP, DeliveryState::AT_CUSTOMER], true) || $delivery->handover_pending
             || $delivery->courier_id === null || (int) $order->courier_id !== $delivery->courier_id) {

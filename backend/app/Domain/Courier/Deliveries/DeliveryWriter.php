@@ -114,7 +114,7 @@ class DeliveryWriter
      * What a pickup writes: who holds the food and what it is worth in cash (S of 5.4: the cash to collect, without the
      * delivery fee where the fee is the courier's), and the pay rule of the moment. K2 reads them. The sum of a `per_delivery`
      * rule has no column: the pickup's line of the journal, written next, carries it. And which food it is: the one in the holder's hands
-     * where there is a holder, else what leaves the store now.
+     * where there is a holder, else what leaves the store now. Whoever carries it themself (`self`) holds nothing of the store's cash.
      *
      * @return array<string, mixed>
      */
@@ -131,7 +131,7 @@ class DeliveryWriter
             $held = Money::max($held->minus($order->delivery_price), 0);
         }
 
-        return ['cash_held_by' => $courierId, 'cash_held_amount' => $held->toString(), 'pay_mode' => $payMode, 'cash_to_collect' => self::cashToCollect($order)->toString()]
+        return ['cash_held_by' => $courierId, 'cash_held_amount' => ($delivery->self ? Money::zero() : $held)->toString(), 'pay_mode' => $payMode, 'cash_to_collect' => self::cashToCollect($order)->toString()]
             + ($delivery->cash_held_by !== null ? ['food_no' => DeliveryFoods::last($delivery)] : ['food_no' => DeliveryFoods::next($delivery), 'food_gone_at' => null]);
     }
 
@@ -144,6 +144,7 @@ class DeliveryWriter
     {
         return [
             'courier_id' => $courierId,
+            'self' => false,
             'state' => DeliveryState::PICKED_UP,
             'offers_count' => 0,
             'code_attempts' => 0,

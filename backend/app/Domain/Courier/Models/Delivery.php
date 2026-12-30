@@ -39,6 +39,7 @@ use Illuminate\Support\Carbon;
  * @property int $order_id
  * @property int|null $courier_id
  * @property CourierKind $courier_kind
+ * @property bool $self whoever of the staff sent the order off carries it (App\Domain\Delivery\SelfDelivery): no debt, no limit, no pay, no code
  * @property DeliveryState $state
  * @property \Illuminate\Support\Carbon|null $offer_expires_at
  * @property int $offers_count
@@ -88,7 +89,7 @@ class Delivery extends Model
     use HasPublicUuid;
 
     protected $fillable = [
-        'uuid', 'store_id', 'branch_id', 'order_id', 'courier_id', 'courier_kind', 'state', 'offer_expires_at', 'offers_count',
+        'uuid', 'store_id', 'branch_id', 'order_id', 'courier_id', 'courier_kind', 'self', 'state', 'offer_expires_at', 'offers_count',
         'assigned_by', 'sequence', 'assigned_at', 'accepted_at', 'picked_up_at', 'arrived_at', 'failed_at', 'completed_at', 'returned_at', 'ended_at',
         'handover_pending', 'return_pending', 'cash_to_collect', 'cash_booked_at', 'cash_booking', 'cash_held_by', 'cash_held_amount', 'food_no', 'food_gone_at', 'pay_mode',
         'confirm_mode', 'confirm_result', 'code_attempts', 'disputed', 'unpaid_online', 'arrived_lat', 'arrived_lng', 'arrived_distance_m', 'arrived_far', 'done_lat',
@@ -104,6 +105,7 @@ class Delivery extends Model
             'order_id' => 'integer',
             'courier_id' => 'integer',
             'courier_kind' => CourierKind::class,
+            'self' => 'boolean',
             'state' => DeliveryState::class,
             'offer_expires_at' => 'datetime',
             'offers_count' => 'integer',

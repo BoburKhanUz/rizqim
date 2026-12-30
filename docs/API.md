@@ -628,6 +628,7 @@ Kim nima qila oladi:
 | `kitchen.manage` (oshpaz; ega va menejerda ham bor) | faqat `accepted → preparing` va `preparing → ready` |
 | `orders.cancel` (ega, menejer) | bekor qilish va rad etish (`reason` majburiy, `POST /orders/{uuid}/status` dagidek) |
 | `orders.assign_courier` (ega, menejer) | P2-30: biriktirilgan kuryer buyurtmani olib ketdi — `courier_assigned → on_the_way`. Kuryer biriktirilmagan buyurtma — 422 `courier_required` (avval `POST /orders/{uuid}/assign-courier`) |
+| `orders.manage`, do'konda `self_delivery` yoqiq | Yetkazish 1A: `ready` va kuryersiz buyurtma → `on_the_way`: so'ragan odamning o'zi yetkazadi (`courier` u bo'ladi), `delivered` ni ham u bosadi. Tugma `can_send_out` bo'yicha chiziladi (flag o'chiq do'konda bu kalit yo'q). Boshqasi olib ketgan bo'lsa o'zgarmagan 200, `message` da ismi; shu orada kuryer biriktirilgan bo'lsa 409 `stale`. `GET /owner/settings` da `payment_settings.delivery_by` (`store`\|`none`) — `delivery_enabled` ning o'zi, POST ikkalasini ham tushunadi (`rizqim` hozircha 422). X/Z hisobotda `self_delivery_cash` (o'qish uchun, hech bir jamiga kirmaydi) |
 
 Ruxsat yo'q — 403, holat mashinasi ruxsat bermasa — 422, xuddi shu holat — 200 (o'zgarishsiz). P2-33: buyurtma
 oshxonadan chiqsa (`on_the_way`, `delivery`, `delivered`) uning hali `pending` qatorlari ham `ready` bo'ladi (taom

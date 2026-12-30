@@ -2,6 +2,7 @@
 
 namespace App\Services\Order;
 
+use App\Domain\Delivery\SelfDelivery;
 use App\Domain\Partner\Orders\NextStatuses;
 use App\Domain\Pos\Billing\OnlineTillPayment;
 use App\Domain\Pos\Kitchen\KitchenAssembly;
@@ -108,6 +109,9 @@ class StaffOrderPresenter
             ]
             // By the kilometre: the km the fee was counted from, beside the address the customer typed
             + (isset($order->delivery_fee_breakdown['km']) ? ['distance_km' => (float) $order->delivery_fee_breakdown['km']] : []) : null,
+            // Delivery stage 1: draw "Yo'lga chiqdi": this viewer may carry the ready order themself (POST .../status `on_the_way`).
+            // No such key in a store without `self_delivery`
+            ...(SelfDelivery::on((int) $order->store_id) ? ['can_send_out' => app(SelfDelivery::class)->offers($order, $viewer)] : []),
             'courier' => $contact && $order->courier ? ['id' => (int) $order->courier->id, 'name' => $order->courier->name, 'phone' => $order->courier->phone] : null,
             // P3-12: a voided POS line is not counted; a served one is done
             'items_total' => $items->reject(fn (OrderItem $item) => $item->isVoid())->count(),

@@ -243,7 +243,7 @@ class DeliveryMoves
      */
     public function giveAgain(Delivery $delivery, User $staff): void
     {
-        $this->writer->save($delivery, ['handover_pending' => true] + $this->writer->given((int) $delivery->courier_id, (int) $staff->id));
+        $this->writer->save($delivery, ['handover_pending' => true, 'self' => $delivery->self] + $this->writer->given((int) $delivery->courier_id, (int) $staff->id));
         app(CustomerCourier::class)->certain($delivery);
         $this->writer->journal($delivery, DeliveryEventType::ASSIGNED, DeliveryEventSource::DISPATCH, (int) $staff->id);
         event(new DeliveryUpdated($delivery));

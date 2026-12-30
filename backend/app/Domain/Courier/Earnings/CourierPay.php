@@ -43,11 +43,12 @@ final class CourierPay
 
     /**
      * Whether the store pays the courier of this delivery at all: its own courier, and not somebody who answers for the
-     * couriers' cash (courier_cash.manage: an owner or a manager who delivers earns nothing and keeps no fee, 5.4).
+     * couriers' cash (courier_cash.manage: an owner or a manager who delivers earns nothing and keeps no fee, 5.4), nor of the
+     * staff who carried it themself (`self`).
      */
     public static function paid(Delivery $delivery): bool
     {
-        $courier = self::isOwn($delivery) && $delivery->courier_id !== null ? User::query()->find($delivery->courier_id) : null;
+        $courier = self::isOwn($delivery) && !$delivery->self && $delivery->courier_id !== null ? User::query()->find($delivery->courier_id) : null;
 
         return $courier !== null && !app(PermissionService::class)->has($courier, Permission::COURIER_CASH_MANAGE);
     }
