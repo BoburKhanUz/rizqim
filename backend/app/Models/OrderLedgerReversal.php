@@ -11,7 +11,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * reverseDeliveredOrderShare). `components` holds what this reversal took back of each thing delivery booked
  * (decimal strings): commission_wallet, commission_debt, settlement_wallet, payoff_commission, payoff_invoices
  * {invoice id: amount}; and, for information, added_to_debt (the settlement the wallet no longer held) and
- * invoices_reopened {invoice id: amount}. The next reversal takes only the difference to its target.
+ * invoices_reopened {invoice id: amount}. Of an order a RIZQIM courier brought also `platform` (what RIZQIM bears of the
+ * money given back), `delivery_service` (that much of it written off the debt of a store that collected the money itself)
+ * and, of a whole order, `commission_kept` (RIZQIM's commission that stays, its courier being at fault). The next reversal takes only the difference to its target.
  *
  * @property int $id
  * @property int $order_id

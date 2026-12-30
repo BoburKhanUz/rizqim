@@ -4,6 +4,7 @@ namespace App\Services\Admin\Orders;
 
 use App\Domain\Pos\Billing\TillMoney;
 use App\Enums\AdminPermission;
+use App\Domain\Fleet\FleetCarriage;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
@@ -153,7 +154,7 @@ class RefundRequestService
             ->whereIn('order_id', $orderIds)
             ->where('status', OrderRefundRequest::APPROVED)
             ->orderBy('id')
-            ->select(['id', 'order_id', 'amount', 'kind', 'status', 'execution']);
+            ->select(['id', 'order_id', 'amount', 'kind', 'fault', 'status', 'execution']);
     }
 
     /**
@@ -383,12 +384,13 @@ class RefundRequestService
      * @param  string|null  $kind  what the money is for (OrderRefundRequest::KINDS). Not said: the food, the safe side:
      *                             the commission goes back to the store with it, and a fee taken for food costs RIZQIM
      *                             a tenth of the fee, where food taken for a fee would cost the store its commission
+     * @param  bool  $courierFault  the RIZQIM courier who brought it is to blame: the store bears nothing of this refund
      *
      * @throws AdminOrderException
      */
-    public function request(Order $order, User $requester, string $amount, string $reason, ?string $kind = null): OrderRefundRequest
+    public function request(Order $order, User $requester, string $amount, string $reason, ?string $kind = null, bool $courierFault = false): OrderRefundRequest
     {
-        return DB::transaction(function () use ($order, $requester, $amount, $reason, $kind) {
+        return DB::transaction(function () use ($order, $requester, $amount, $reason, $kind, $courierFault) {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
             if (!$this->canRequest($order)) {
@@ -424,8 +426,11 @@ class RefundRequestService
             // Only the fee is left and all of it goes back: it is for the fee, whatever was said
             $kind = !$left['goods']->isPositive() && $money->equals($left['delivery_fee']) ? OrderRefundRequest::KIND_DELIVERY_FEE : $kind ?? OrderRefundRequest::KIND_GOODS;
             self::assertKindLeft($kind, $money, $refundable, $left);
+            if ($courierFault && ($order->status !== OrderStatus::DELIVERED || FleetCarriage::of($order) === null)) {
+                throw new AdminOrderException("Bu buyurtmani RIZQIM kuryeri yetkazmagan: kuryer aybi bilan qaytarib bo'lmaydi.", 'not_by_fleet_courier');
+            }
 
-            return OrderRefundRequest::create([
+            return OrderRefundRequest::create(($courierFault ? ['fault' => OrderRefundRequest::FAULT_COURIER] : []) + [
                 'order_id' => $order->id,
                 'store_id' => $order->store_id,
                 'amount' => $money->toString(),
@@ -486,6 +491,11 @@ class RefundRequestService
                 self::assertKindLeft($refund->kind, $amount, $balance['refundable'], self::leftByKind($order, $payments, $approvedBefore, $balance['refundable']));
             }
 
+            // Who bears it is decided on what delivery booked: with nothing on the ledger yet the store would bear it after all
+            if ($refund->isCourierFault() && $order->settlement_failed_at !== null) {
+                throw new AdminOrderException("Bu buyurtmaning hisob-kitobi hali yozilmagan. Bir necha daqiqadan keyin qayta urinib ko'ring.", 'settlement_pending', 409);
+            }
+
             $statusBefore = $order->status;
             $now = now();
             $ledgerReversal = null;
@@ -500,7 +510,7 @@ class RefundRequestService
                 $paidBefore = $payments->filter(fn (Payment $payment) => $payment->status === PaymentStatus::PAID)->keyBy('id');
                 try {
                     // Owner decision 4: asked by one member, approved by another (lockForDecision): the two-person check
-                    $this->orders->refund($order, $approver, "Boshqaruv markazi, qaytarish so'rovi #{$refund->id}: {$refund->reason}", false, "refund_request:{$refund->id}");
+                    $this->orders->refund($order, $approver, "Boshqaruv markazi, qaytarish so'rovi #{$refund->id}: {$refund->reason}", false, "refund_request:{$refund->id}", $refund->isCourierFault());
                 } catch (OrderTransitionException $e) {
                     throw new AdminOrderException($e->getMessage(), 'refund_failed', $e->status === 403 ? 403 : 422);
                 }
@@ -529,7 +539,8 @@ class RefundRequestService
                 // commission by what the money is for
                 if ($statusBefore === OrderStatus::DELIVERED) {
                     $share = self::deliveryShareOf($order, $payments, $approvedBefore, $amount, $refund->kind);
-                    $reversed = $this->ledger->reverseDeliveredOrderShare($order, (int) $refund->id, $share['refunded'], $share['paid'], (int) $approver->id, $share['commission']);
+                    $reversed = $this->ledger->reverseDeliveredOrderShare($order, (int) $refund->id, $share['refunded'], $share['paid'], (int) $approver->id, $share['commission'],
+                        FleetCarriage::storePart($order, $share['paid'], $approvedBefore, ['amount' => $amount, 'kind' => $refund->kind, 'fault' => $refund->isCourierFault()]));
                     $ledgerReversal = array_map(fn (Money $value) => $value->toString(), $reversed);
                 }
             }

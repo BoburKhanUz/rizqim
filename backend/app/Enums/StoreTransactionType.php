@@ -15,4 +15,9 @@ enum StoreTransactionType: string
     // store's money (balance_before = balance_after); `amount` is what the platform paid the referrer. It is the
     // exactly-once marker of the bonus (LedgerService::grantReferralReward), never shown to the store as a charge
     case REFERRAL_BONUS = 'referral_bonus';
+    // The delivery fee of an order a RIZQIM courier delivered (docs/BILLING.md "RIZQIM kuryeri"): out of the wallet
+    // (negative) when RIZQIM collected the order, onto the debt (positive) when the store did. Once per order. The
+    // opposite sign gives back what RIZQIM bears of a refund the store paid out of its own account; never a REFUND
+    // row, which every report reads as commission by its sign
+    case DELIVERY_SERVICE = 'delivery_service';
 }
