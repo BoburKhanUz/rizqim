@@ -1426,6 +1426,16 @@ class BillPreview extends StatelessWidget {
   final int billsCount;
   final PosMoney prepaid;
 
+  static Widget _quantity(
+    RzColors c,
+    PosBillItem i, {
+    TextAlign? align,
+  }) => Text(
+    '${i.quantity.label(i.unit)} × ${unitPriceOf(i.amount, i.quantity).formatAmount()}',
+    textAlign: align,
+    style: RzType.footnote.copyWith(color: c.fgMuted),
+  );
+
   @override
   Widget build(BuildContext context) {
     final RzColors c = context.rz;
@@ -1434,6 +1444,7 @@ class BillPreview extends StatelessWidget {
     final PosMoney? each =
         bill.perGuestAmount ??
         (guests != null && guests > 1 ? perPerson(bill.total, guests) : null);
+    final bool narrow = MediaQuery.sizeOf(context).width < 600;
     return PosCard(
       title:
           (billsCount > 1 ? 'Schyot ${bill.number}/$billsCount' : 'Schyot') +
@@ -1452,21 +1463,25 @@ class BillPreview extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Expanded(
-                    child: Text(
-                      i.variantName == null || i.variantName!.isEmpty
-                          ? i.productName
-                          : '${i.productName} (${i.variantName})',
-                      style: RzType.body.copyWith(color: c.fg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          i.variantName == null || i.variantName!.isEmpty
+                              ? i.productName
+                              : '${i.productName} (${i.variantName})',
+                          style: RzType.body.copyWith(color: c.fg),
+                        ),
+                        // On a phone a column of its own would leave the name a word per line
+                        if (narrow) _quantity(c, i),
+                      ],
                     ),
                   ),
-                  SizedBox(
-                    width: 120,
-                    child: Text(
-                      '${i.quantity.label(i.unit)} × ${unitPriceOf(i.amount, i.quantity).formatAmount()}',
-                      textAlign: TextAlign.right,
-                      style: RzType.footnote.copyWith(color: c.fgMuted),
+                  if (!narrow)
+                    SizedBox(
+                      width: 120,
+                      child: _quantity(c, i, align: TextAlign.right),
                     ),
-                  ),
                   SizedBox(
                     width: 110,
                     child: Text(
