@@ -2433,7 +2433,7 @@ xulosada ham qator).
 | Holat | `fiscal.status` | Keyin |
 |---|---|---|
 | Hamma to'lov qaytdi va sotuv provayderda aniq yo'q | `withdrawn` | sotuv cheki ham, qaytarishlar ham hech qachon yuborilmaydi. Buyurtma ochiq va sotuv shu smenaniki bo'lsa schyot `void` (qayta schyot yoki bekor qilish mumkin), aks holda `paid` bo'lib yopiladi |
-| Bir qismi qaytdi, yoki javob yo'qolgan | `waiting_sale` | sotuv cheki ketadi, keyin qaytarish cheki o'zi. Javob yo'qolgan bo'lib, provayder «yo'q» desa — `withdrawn` |
+| Bir qismi qaytdi, yoki javob yo'qolgan | `waiting_sale` | sotuv cheki ketadi, keyin qaytarish cheki o'zi. Javob yo'qolgan bo'lib, provayder «yo'q» desa — `withdrawn`; «bor» desa — sotuv ham, qaytarish cheki ham chiqadi, buyurtma ochiq qoladi va bekor qilinadi |
 | Sotuv cheki qo'lda belgilangan | `failed` (`failure_kind: internal`) | bizdan yuborilmaydi: o'sha kassada chiqarib, qaytarish cheki qo'lda belgilanadi |
 
 Qaytarishdan keyin ham schyot `paid_amount` = jami, `due_amount` = 0 (qayta to'lov 409 `bill_awaiting_fiscal`).
