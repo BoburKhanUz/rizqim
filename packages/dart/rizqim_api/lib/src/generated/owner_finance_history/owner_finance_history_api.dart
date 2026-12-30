@@ -28,7 +28,8 @@ abstract class OwnerFinanceHistoryApi {
   /// The store's debt balance movements (store_transactions): commission (debt up), top-up (debt down),.
   /// subscription invoices and their voids, refunds and adjustments. A positive `amount` raises the debt. A referral.
   /// bonus is the platform's own cost and never listed (owner decision 3); one charged to the store before that (a.
-  /// `commission` row with the note "Referral cashback reward cost ...") still is.
+  /// `commission` row with the note "Referral cashback reward cost ...") still is. `rizqim_delivery` is there when RIZQIM's.
+  /// couriers are on or the store has a `delivery_service` row: only then is the type worth offering as a filter.
   ///
   /// [type] - commission | topup | refund | adjustment | subscription | settlement | payout.
   ///
@@ -102,7 +103,7 @@ abstract class OwnerFinanceHistoryApi {
   /// Wallet.
   ///
   /// The store's wallet movements (store_wallet_transactions): customers' online payments settled to the store.
-  /// (wallet up) and payouts (wallet down).
+  /// (wallet up) and payouts (wallet down). `rizqim_delivery` as in the ledger.
   ///
   /// [type] - settlement | payout | ...
   ///

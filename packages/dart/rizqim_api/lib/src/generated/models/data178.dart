@@ -18,6 +18,7 @@ class Data178 {
     required this.total,
     required this.from,
     required this.to,
+    this.rizqimDelivery,
   });
 
   factory Data178.fromJson(Map<String, Object?> json) =>
@@ -33,6 +34,8 @@ class Data178 {
   final int total;
   final int? from;
   final int? to;
+  @JsonKey(name: 'rizqim_delivery')
+  final bool? rizqimDelivery;
 
   Map<String, Object?> toJson() => _$Data178ToJson(this);
 }

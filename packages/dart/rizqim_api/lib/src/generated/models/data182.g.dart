@@ -16,6 +16,7 @@ Data182 _$Data182FromJson(Map<String, dynamic> json) => Data182(
   total: (json['total'] as num).toInt(),
   from: (json['from'] as num?)?.toInt(),
   to: (json['to'] as num?)?.toInt(),
+  rizqimDelivery: json['rizqim_delivery'] as bool?,
 );
 
 Map<String, dynamic> _$Data182ToJson(Data182 instance) => <String, dynamic>{
@@ -26,4 +27,5 @@ Map<String, dynamic> _$Data182ToJson(Data182 instance) => <String, dynamic>{
   'total': instance.total,
   'from': instance.from,
   'to': instance.to,
+  'rizqim_delivery': instance.rizqimDelivery,
 };

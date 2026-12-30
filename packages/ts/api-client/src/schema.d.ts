@@ -265,7 +265,8 @@ export interface paths {
         /**
          * The signed-in member
          * @description Who is signed in, their platform role and effective admin permissions (the admin app shows only the sections
-         *     these allow), 2FA state and the current session (`reauthenticated_until`: the step-up confirmation, if any).
+         *     these allow), 2FA state and the current session (`reauthenticated_until`: the step-up confirmation, if any). `delivery`:
+         *     which of Yetkazish there is: `all`, or `payouts` alone (switched off with earnings on the books); left out: none of it.
          */
         get: operations["admin.auth.me"];
         put?: never;
@@ -620,6 +621,337 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/delivery/couriers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * RIZQIM's couriers
+         * @description Newest first, cursor pages (`per_page` 1–100, default 30). `state`: new, approved, blocked; `q`: a part of the name, or a phone
+         *     (without admin.pii.view only the whole number). `unpaid`: earned and not transferred yet. `finishing`: blocked, and still
+         *     bringing the food they had with them. `account_blocked`: blocked under Mijozlar, which makes `state` blocked too. `counts`: couriers
+         *     by state.
+         */
+        get: operations["admin.delivery.couriers"];
+        put?: never;
+        /**
+         * Add a courier
+         * @description `name`, `phone` (however typed) and, if it is known, `zone_id`. Not approved yet. 409 `courier_exists` with `courier_id`: the phone
+         *     has a RIZQIM courier already.
+         */
+        post: operations["admin.delivery.couriers.added"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/delivery/couriers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One courier
+         * @description The row, why they are blocked, and `earnings` of the Tashkent days `from`..`to` (left out: the last 30; 90 at most: 422).
+         */
+        get: operations["admin.delivery.couriers.courier"];
+        /**
+         * Correct a courier's name and phone
+         * @description `name`; `phone` left out: as it is (a masked one is never sent back). Another phone signs them out everywhere, and the one before is
+         *     free. 409 `courier_exists` as for a new courier.
+         */
+        put: operations["admin.delivery.couriers.saved"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/delivery/couriers/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a courier
+         * @description New, or blocked (which lets them in again). From now on they sign in and take orders of their zone.
+         */
+        post: operations["admin.delivery.couriers.approved"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/delivery/couriers/{id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block a courier
+         * @description `reason` required. They are signed out of every phone at once and what they had not picked up goes back to its restaurant. Whoever
+         *     has food with them brings it first (`finishing`), and is signed out then.
+         */
+        post: operations["admin.delivery.couriers.blocked"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/delivery/couriers/{id}/zone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Where a courier works
+         * @description `zone_id`, or null: nowhere, and no order is offered to them.
+         */
+        put: operations["admin.delivery.couriers.zone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/delivery/payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Courier payouts: the lists
+         * @description Newest first, 20 a page (`cursor`). `next`: what the list of the week before would hold now; `made`: that week has its list.
+         */
+        get: operations["admin.delivery.payouts"];
+        put?: never;
+        /**
+         * Make the week's list
+         * @description Of the week before (Monday to Sunday, Tashkent), with what older weeks left unpaid. A courier who is owed nothing is not on it.
+         *     One list a week: 409 `list_exists` with `list_id`; 422 `nothing_to_pay`.
+         */
+        post: operations["admin.delivery.payouts.created"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/delivery/payouts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Courier payouts: one list
+         * @description A row a courier. `can_approve`: false for whoever made it.
+         */
+        get: operations["admin.delivery.payouts.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/delivery/payouts/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a list
+         * @description Another person than the one who made it, always (403 `four_eyes`, a superadmin too). A decided list: 409 `list_decided`; the same
+         *     person repeating it gets the same answer.
+         */
+        post: operations["admin.delivery.payouts.approved"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/delivery/payouts/{id}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a courier as paid
+         * @description After the transfer was made by hand in the bank: `way` card or bank, `ref` the number of the transfer (never a card number).
+         *     409 `not_approved`, 409 `already_paid`: a mark is not changed.
+         */
+        post: operations["admin.delivery.payouts.paid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/delivery/payouts/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a list
+         * @description `reason` required. Its earnings are free for the next list. Whoever made it may take it back this way.
+         */
+        post: operations["admin.delivery.payouts.rejected"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/delivery/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yetkazish: today
+         * @description `couriers`: RIZQIM's couriers on shift, `state` free, offered, accepted, carrying or returning. `deliveries`: what is on its way,
+         *     without anything of the customer. `counts`: of the orders placed today (Tashkent) that RIZQIM was to bring, how many a
+         *     RIZQIM courier took, how many fell to the restaurant (`reasons`: why) and how many still wait for a courier; `orders` counts
+         *     the cancelled as well. Needs admin.delivery.view.
+         */
+        get: operations["admin.delivery.today"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/delivery/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zones and tariffs
+         * @description A zone is a circle (`center_lat`, `center_lng`, `radius_m`) or a GeoJSON polygon (`geometry`). `tariffs`: every version, the one in
+         *     force first; `couriers`: how many approved couriers work there.
+         */
+        get: operations["admin.delivery.zones"];
+        put?: never;
+        /**
+         * New zone
+         * @description `name` and a circle or a `geometry`, at most 3 km from its middle (422). Closed until it is opened. `overlaps`: the names of the
+         *     zones it lies over; saved all the same.
+         */
+        post: operations["admin.delivery.zones.created"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/delivery/zones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a zone's name or shape
+         * @description In force from the next order on. `overlaps` as for a new one.
+         */
+        put: operations["admin.delivery.zones.saved"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/delivery/zones/{id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Open or close a zone
+         * @description `is_open`. A zone without a tariff does not open (422). Orders placed before keep their price and their courier.
+         */
+        put: operations["admin.delivery.zones.opened"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/delivery/zones/{id}/tariff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New prices
+         * @description `base_fee` for the first `included_km`, `per_km_fee` after them, `max_fee` at most; `busy_factor` in `busy_hours`; `courier_share`, percent
+         *     of the fee (85 when left out). A new version, in force from the next order on.
+         */
+        post: operations["admin.delivery.zones.tariff_saved"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/exports/audit-logs": {
         parameters: {
             query?: never;
@@ -676,6 +1008,26 @@ export interface paths {
          *     counts and sums only, no personal data. Needs admin.export and admin.finance.view or admin.stores.view.
          */
         get: operations["admin.exports.cohorts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exports/delivery/payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a week's courier payouts
+         * @description `list_id` of GET /admin/delivery/payouts: a row a courier. Needs admin.export and admin.finance.view or admin.payouts.approve.
+         */
+        get: operations["admin.exports.delivery_payouts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6927,7 +7279,8 @@ export interface paths {
          * Daromadim: what the courier earned
          * @description The shape of GET /courier/earnings, of all stores together: the days `from`..`to` in Tashkent (left out: the last 30; 90 at
          *     most: 422), `total` and `days[].amount` with the trips that ended without a hand-over, `deliveries` without them. A day
-         *     is here when something was earned on it. `cash_collected` is always "0.00".
+         *     is here when something was earned on it. `cash_collected` is always "0.00". Besides: `paid` and `unpaid`, what of `total` RIZQIM
+         *     has transferred to the courier and what it has not yet (it pays once a week).
          */
         get: operations["fleetCourier.earnings"];
         put?: never;
@@ -9470,7 +9823,8 @@ export interface paths {
          * @description The store's debt balance movements (store_transactions): commission (debt up), top-up (debt down),
          *     subscription invoices and their voids, refunds and adjustments. A positive `amount` raises the debt. A referral
          *     bonus is the platform's own cost and never listed (owner decision 3); one charged to the store before that (a
-         *     `commission` row with the note "Referral cashback reward cost ...") still is.
+         *     `commission` row with the note "Referral cashback reward cost ...") still is. `rizqim_delivery` is there when RIZQIM's
+         *     couriers are on or the store has a `delivery_service` row: only then is the type worth offering as a filter.
          */
         get: operations["financeHistory.ledger"];
         put?: never;
@@ -9575,7 +9929,7 @@ export interface paths {
         /**
          * Wallet
          * @description The store's wallet movements (store_wallet_transactions): customers' online payments settled to the store
-         *     (wallet up) and payouts (wallet down).
+         *     (wallet up) and payouts (wallet down). `rizqim_delivery` as in the ledger.
          */
         get: operations["financeHistory.wallet"];
         put?: never;
@@ -18475,7 +18829,7 @@ export interface components {
          * @description P4-11: what a RIZQIM team member may do in the Boshqaruv markazi (admin API /api/v1/admin, `admin.can:` middleware). Separate from the store-level App\Enums\Permission: an admin permission never lets anyone act inside a store as its staff. Defaults per platform role: App\Services\Admin\PlatformRolePermissions; the superadmin may change them. Stage B sections (Bugun, Buyurtmalar, Monitoring...) use the entries that are already here.
          * @enum {string}
          */
-        AdminPermission: "admin.today.view" | "admin.orders.view" | "admin.orders.intervene" | "admin.orders.refund_request" | "admin.orders.refund_approve" | "admin.stores.view" | "admin.stores.manage" | "admin.stores.impersonate" | "admin.reviews.moderate" | "admin.finance.view" | "admin.finance.manage" | "admin.payouts.approve" | "admin.subscriptions.manage" | "admin.devices.view" | "admin.monitoring.view" | "admin.monitoring.manage" | "admin.support.view" | "admin.support.manage" | "admin.users.view" | "admin.marketing.view" | "admin.marketing.manage" | "admin.integrations.view" | "admin.integrations.manage" | "admin.system.manage" | "admin.team.manage" | "admin.audit.view" | "admin.pii.view" | "admin.export";
+        AdminPermission: "admin.today.view" | "admin.orders.view" | "admin.orders.intervene" | "admin.orders.refund_request" | "admin.orders.refund_approve" | "admin.stores.view" | "admin.stores.manage" | "admin.stores.impersonate" | "admin.reviews.moderate" | "admin.finance.view" | "admin.finance.manage" | "admin.payouts.approve" | "admin.subscriptions.manage" | "admin.devices.view" | "admin.monitoring.view" | "admin.monitoring.manage" | "admin.delivery.view" | "admin.couriers.manage" | "admin.support.view" | "admin.support.manage" | "admin.users.view" | "admin.marketing.view" | "admin.marketing.manage" | "admin.integrations.view" | "admin.integrations.manage" | "admin.system.manage" | "admin.team.manage" | "admin.audit.view" | "admin.pii.view" | "admin.export";
         /**
          * AlertDeviceRequest
          * @description The body of POST /staff/alerts/{id}/mute and POST /staff/alerts/test/confirm: the phone it is about.
@@ -19907,6 +20261,17 @@ export interface components {
          * @enum {string}
          */
         FleetCourierState: "new" | "approved" | "blocked";
+        /**
+         * FleetPayoutState
+         * @description Where a week's list of payouts stands (fleet_payout_lists.state).
+         *     | |
+         *     |---|
+         *     | `pending` <br/> Made, and waiting for another person |
+         *     | `approved` <br/>  |
+         *     | `rejected` <br/> Its earnings are free again for the next list |
+         * @enum {string}
+         */
+        FleetPayoutState: "pending" | "approved" | "rejected";
         /**
          * FunnelStep
          * @description T4 step 16 (docs/ANALYTICS_PLAN.md 4.1): the steps of the Mini App funnel, in order. A session "did" a step when it has at least one event of it; the last three are read from the order the session's `order_placed` event names.
@@ -21897,6 +22262,7 @@ export interface operations {
                                 two_factor_enabled: boolean;
                                 recovery_codes_left: number;
                                 last_login_at: string | null;
+                                delivery?: string;
                             };
                             recovery_codes: string[];
                         };
@@ -22058,6 +22424,7 @@ export interface operations {
                                 two_factor_enabled: boolean;
                                 recovery_codes_left: number;
                                 last_login_at: string | null;
+                                delivery?: string;
                             };
                         };
                     };
@@ -22320,6 +22687,7 @@ export interface operations {
                                 reauthenticated_until: string | null;
                                 current: boolean;
                             } | null;
+                            delivery?: string;
                         };
                     };
                 };
@@ -23323,6 +23691,1281 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.delivery.couriers": {
+        parameters: {
+            query?: {
+                q?: string | null;
+                state?: components["schemas"]["FleetCourierState"] | null;
+                per_page?: number | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            data: {
+                                id: number;
+                                name: string;
+                                phone: string | null;
+                                state: components["schemas"]["FleetCourierState"];
+                                state_label: string;
+                                account_blocked: boolean;
+                                zone: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                on_shift: boolean;
+                                finishing: boolean;
+                                unpaid: string | null;
+                                created_at: string | null;
+                            }[];
+                            next_cursor: string | null;
+                            counts: {
+                                new: number;
+                                approved: number;
+                                blocked: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.delivery.couriers.added": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            name: string;
+                            phone: string | null;
+                            state: components["schemas"]["FleetCourierState"];
+                            state_label: string;
+                            account_blocked: boolean;
+                            zone: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            on_shift: boolean;
+                            finishing: boolean;
+                            unpaid: string | null;
+                            created_at: string | null;
+                            block_reason: string | null;
+                            earnings: {
+                                from: string;
+                                to: string;
+                                total: string | null;
+                                paid: string | null;
+                                unpaid: string | null;
+                                deliveries: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The phone has a courier (courier_exists) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.delivery.couriers.courier": {
+        parameters: {
+            query?: {
+                /** @description The first day (YYYY-MM-DD, the store's time zone). Left out: 30 days up to `to`. */
+                from?: string | null;
+                /** @description The last day, included; at most 90 days after `from`. Left out: today. */
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            name: string;
+                            phone: string | null;
+                            state: components["schemas"]["FleetCourierState"];
+                            state_label: string;
+                            account_blocked: boolean;
+                            zone: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            on_shift: boolean;
+                            finishing: boolean;
+                            unpaid: string | null;
+                            created_at: string | null;
+                            block_reason: string | null;
+                            earnings: {
+                                from: string;
+                                to: string;
+                                total: string | null;
+                                paid: string | null;
+                                unpaid: string | null;
+                                deliveries: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such courier (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.delivery.couriers.saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            name: string;
+                            phone: string | null;
+                            state: components["schemas"]["FleetCourierState"];
+                            state_label: string;
+                            account_blocked: boolean;
+                            zone: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            on_shift: boolean;
+                            finishing: boolean;
+                            unpaid: string | null;
+                            created_at: string | null;
+                            block_reason: string | null;
+                            earnings: {
+                                from: string;
+                                to: string;
+                                total: string | null;
+                                paid: string | null;
+                                unpaid: string | null;
+                                deliveries: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Another courier has the phone (courier_exists) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.delivery.couriers.approved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            name: string;
+                            phone: string | null;
+                            state: components["schemas"]["FleetCourierState"];
+                            state_label: string;
+                            account_blocked: boolean;
+                            zone: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            on_shift: boolean;
+                            finishing: boolean;
+                            unpaid: string | null;
+                            created_at: string | null;
+                            block_reason: string | null;
+                            earnings: {
+                                from: string;
+                                to: string;
+                                total: string | null;
+                                paid: string | null;
+                                unpaid: string | null;
+                                deliveries: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.delivery.couriers.blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            name: string;
+                            phone: string | null;
+                            state: components["schemas"]["FleetCourierState"];
+                            state_label: string;
+                            account_blocked: boolean;
+                            zone: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            on_shift: boolean;
+                            finishing: boolean;
+                            unpaid: string | null;
+                            created_at: string | null;
+                            block_reason: string | null;
+                            earnings: {
+                                from: string;
+                                to: string;
+                                total: string | null;
+                                paid: string | null;
+                                unpaid: string | null;
+                                deliveries: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.delivery.couriers.zone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    zone_id: number | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            name: string;
+                            phone: string | null;
+                            state: components["schemas"]["FleetCourierState"];
+                            state_label: string;
+                            account_blocked: boolean;
+                            zone: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            on_shift: boolean;
+                            finishing: boolean;
+                            unpaid: string | null;
+                            created_at: string | null;
+                            block_reason: string | null;
+                            earnings: {
+                                from: string;
+                                to: string;
+                                total: string | null;
+                                paid: string | null;
+                                unpaid: string | null;
+                                deliveries: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.delivery.payouts": {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            next: {
+                                period_from: string;
+                                period_to: string;
+                                couriers: number;
+                                amount: string;
+                                made: boolean;
+                            };
+                            data: {
+                                id: number;
+                                period_from: string;
+                                period_to: string;
+                                state: components["schemas"]["FleetPayoutState"];
+                                state_label: string;
+                                couriers: number;
+                                paid_couriers: number;
+                                amount: string;
+                                paid_amount: string;
+                                created_by: {
+                                    id: number;
+                                    name: string;
+                                };
+                                created_at: string;
+                            }[];
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.delivery.payouts.created": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            period_from: string;
+                            period_to: string;
+                            state: components["schemas"]["FleetPayoutState"];
+                            state_label: string;
+                            couriers: number;
+                            paid_couriers: number;
+                            amount: string;
+                            paid_amount: string;
+                            created_by: {
+                                id: number;
+                                name: string;
+                            };
+                            created_at: string;
+                            approved_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            approved_at: string | null;
+                            rejected_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            reject_reason: string | null;
+                            can_approve: boolean;
+                            payouts: {
+                                courier: {
+                                    id: number;
+                                    name: string;
+                                };
+                                amount: string;
+                                deliveries: number;
+                                failed_trips: number;
+                                paid_at: string | null;
+                                paid_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                paid_way: string | null;
+                                paid_ref: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The week has its list (list_exists) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nobody is owed anything (nothing_to_pay) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.delivery.payouts.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            period_from: string;
+                            period_to: string;
+                            state: components["schemas"]["FleetPayoutState"];
+                            state_label: string;
+                            couriers: number;
+                            paid_couriers: number;
+                            amount: string;
+                            paid_amount: string;
+                            created_by: {
+                                id: number;
+                                name: string;
+                            };
+                            created_at: string;
+                            approved_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            approved_at: string | null;
+                            rejected_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            reject_reason: string | null;
+                            can_approve: boolean;
+                            payouts: {
+                                courier: {
+                                    id: number;
+                                    name: string;
+                                };
+                                amount: string;
+                                deliveries: number;
+                                failed_trips: number;
+                                paid_at: string | null;
+                                paid_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                paid_way: string | null;
+                                paid_ref: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such list (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.delivery.payouts.approved": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            period_from: string;
+                            period_to: string;
+                            state: components["schemas"]["FleetPayoutState"];
+                            state_label: string;
+                            couriers: number;
+                            paid_couriers: number;
+                            amount: string;
+                            paid_amount: string;
+                            created_by: {
+                                id: number;
+                                name: string;
+                            };
+                            created_at: string;
+                            approved_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            approved_at: string | null;
+                            rejected_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            reject_reason: string | null;
+                            can_approve: boolean;
+                            payouts: {
+                                courier: {
+                                    id: number;
+                                    name: string;
+                                };
+                                amount: string;
+                                deliveries: number;
+                                failed_trips: number;
+                                paid_at: string | null;
+                                paid_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                paid_way: string | null;
+                                paid_ref: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Made by the same person (four_eyes) or step-up needed (reauth_required) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Decided already (list_decided) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.delivery.payouts.paid": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    courier_id: number;
+                    /** @enum {string} */
+                    way: "card" | "bank";
+                    /** @description 16 digits in a row, with or without blanks: a card, which has no business here */
+                    ref: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            period_from: string;
+                            period_to: string;
+                            state: components["schemas"]["FleetPayoutState"];
+                            state_label: string;
+                            couriers: number;
+                            paid_couriers: number;
+                            amount: string;
+                            paid_amount: string;
+                            created_by: {
+                                id: number;
+                                name: string;
+                            };
+                            created_at: string;
+                            approved_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            approved_at: string | null;
+                            rejected_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            reject_reason: string | null;
+                            can_approve: boolean;
+                            payouts: {
+                                courier: {
+                                    id: number;
+                                    name: string;
+                                };
+                                amount: string;
+                                deliveries: number;
+                                failed_trips: number;
+                                paid_at: string | null;
+                                paid_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                paid_way: string | null;
+                                paid_ref: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The list is not approved (not_approved), or paid already (already_paid) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.delivery.payouts.rejected": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            period_from: string;
+                            period_to: string;
+                            state: components["schemas"]["FleetPayoutState"];
+                            state_label: string;
+                            couriers: number;
+                            paid_couriers: number;
+                            amount: string;
+                            paid_amount: string;
+                            created_by: {
+                                id: number;
+                                name: string;
+                            };
+                            created_at: string;
+                            approved_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            approved_at: string | null;
+                            rejected_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            reject_reason: string | null;
+                            can_approve: boolean;
+                            payouts: {
+                                courier: {
+                                    id: number;
+                                    name: string;
+                                };
+                                amount: string;
+                                deliveries: number;
+                                failed_trips: number;
+                                paid_at: string | null;
+                                paid_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                paid_way: string | null;
+                                paid_ref: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Decided already (list_decided) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.delivery.today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            couriers: {
+                                id: number;
+                                name: string;
+                                zone: string | null;
+                                since: string;
+                                state: string;
+                                state_label: string;
+                            }[];
+                            deliveries: {
+                                order: {
+                                    uuid: string;
+                                    short_code: string | null;
+                                };
+                                restaurant: string;
+                                courier: {
+                                    id: number;
+                                    name: string;
+                                };
+                                state: string;
+                                state_label: string;
+                                since: string | null;
+                            }[];
+                            counts: {
+                                orders: number;
+                                courier: number;
+                                restaurant: number;
+                                searching: number;
+                            };
+                            reasons: {
+                                reason: string;
+                                label: string;
+                                count: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "admin.delivery.zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            zones: {
+                                id: number;
+                                name: string;
+                                is_open: boolean;
+                                center_lat: number | null;
+                                center_lng: number | null;
+                                radius_m: number | null;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                                couriers: number;
+                                tariffs: {
+                                    version: number;
+                                    base_fee: string;
+                                    included_km: string;
+                                    per_km_fee: string;
+                                    max_fee: string;
+                                    busy_factor: string;
+                                    busy_hours: {
+                                        from: string;
+                                        to: string;
+                                    }[];
+                                    courier_share: string;
+                                    created_at: string | null;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "admin.delivery.zones.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            zones: {
+                                id: number;
+                                name: string;
+                                is_open: boolean;
+                                center_lat: number | null;
+                                center_lng: number | null;
+                                radius_m: number | null;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                                couriers: number;
+                                tariffs: {
+                                    version: number;
+                                    base_fee: string;
+                                    included_km: string;
+                                    per_km_fee: string;
+                                    max_fee: string;
+                                    busy_factor: string;
+                                    busy_hours: {
+                                        from: string;
+                                        to: string;
+                                    }[];
+                                    courier_share: string;
+                                    created_at: string | null;
+                                }[];
+                            }[];
+                            overlaps: string[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.delivery.zones.saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            zones: {
+                                id: number;
+                                name: string;
+                                is_open: boolean;
+                                center_lat: number | null;
+                                center_lng: number | null;
+                                radius_m: number | null;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                                couriers: number;
+                                tariffs: {
+                                    version: number;
+                                    base_fee: string;
+                                    included_km: string;
+                                    per_km_fee: string;
+                                    max_fee: string;
+                                    busy_factor: string;
+                                    busy_hours: {
+                                        from: string;
+                                        to: string;
+                                    }[];
+                                    courier_share: string;
+                                    created_at: string | null;
+                                }[];
+                            }[];
+                            overlaps: string[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such zone (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.delivery.zones.opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    is_open: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            zones: {
+                                id: number;
+                                name: string;
+                                is_open: boolean;
+                                center_lat: number | null;
+                                center_lng: number | null;
+                                radius_m: number | null;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                                couriers: number;
+                                tariffs: {
+                                    version: number;
+                                    base_fee: string;
+                                    included_km: string;
+                                    per_km_fee: string;
+                                    max_fee: string;
+                                    busy_factor: string;
+                                    busy_hours: {
+                                        from: string;
+                                        to: string;
+                                    }[];
+                                    courier_share: string;
+                                    created_at: string | null;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.delivery.zones.tariff_saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            zones: {
+                                id: number;
+                                name: string;
+                                is_open: boolean;
+                                center_lat: number | null;
+                                center_lng: number | null;
+                                radius_m: number | null;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                                couriers: number;
+                                tariffs: {
+                                    version: number;
+                                    base_fee: string;
+                                    included_km: string;
+                                    per_km_fee: string;
+                                    max_fee: string;
+                                    busy_factor: string;
+                                    busy_hours: {
+                                        from: string;
+                                        to: string;
+                                    }[];
+                                    courier_share: string;
+                                    created_at: string | null;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "admin.exports.audit_logs": {
         parameters: {
             query?: {
@@ -23404,6 +25047,32 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description An .xlsx file: sheet "Mijozlar qaytishi" and the info sheet */
+            200: {
+                headers: {
+                    /** @example attachment; filename=.xlsx */
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                    "application/json": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "admin.exports.delivery_payouts": {
+        parameters: {
+            query: {
+                list_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An .xlsx file: sheet "To'lovlar" and the info sheet */
             200: {
                 headers: {
                     /** @example attachment; filename=.xlsx */
@@ -28028,6 +29697,7 @@ export interface operations {
                                 reauthenticated_until: string | null;
                                 current: boolean;
                             } | null;
+                            delivery?: string;
                         };
                     };
                 };
@@ -42093,6 +43763,8 @@ export interface operations {
                         message: string;
                         data: {
                             total: string;
+                            paid: string;
+                            unpaid: string;
                             deliveries: number;
                             cash_collected: string;
                             days: {
@@ -49460,6 +51132,7 @@ export interface operations {
                             total: number;
                             from: number | null;
                             to: number | null;
+                            rizqim_delivery?: boolean;
                         };
                     };
                 };
@@ -49744,6 +51417,7 @@ export interface operations {
                             total: number;
                             from: number | null;
                             to: number | null;
+                            rizqim_delivery?: boolean;
                         };
                     };
                 };
