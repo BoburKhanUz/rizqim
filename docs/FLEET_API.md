@@ -98,7 +98,8 @@ to'lansa to'langan zahoti. Naqd buyurtmani boshidan restoran yetkazadi.
 - Ketma-ket 2 taklifga javob bermagan kuryerga taklif bormaydi, ilovasi serverga murojaat qilguncha.
 - Restoranga **bir marta va butunlay** o'tadi (`deliveries.current_provider: store`, `provider_reason`): `nobody` (topilmadi), `gone` (kuryer olishdan
   oldin tushib qoldi), `late` ("Tayyor" va "qabul + 15 daqiqa" ning keyingisidan 5 daqiqa o'tdi), `debt` (o'z hisobiga pul oladigan restoran qarz
-  chegarasida: qidiruv boshlanmaydi), `own` (restoranning o'zi oldi yoki "Kim yetkazadi" ni o'zgartirdi: xabar yo'q).
+  chegarasida: qidiruv boshlanmaydi), `own` ("Kim yetkazadi" o'zgartirildi:
+  xabar yo'q); restoranning o'zi olgan bo'lsa bo'sh.
 - Restoran xodimi qidiruv paytida "Yo'lga chiqdi" ni bossa buyurtma uniki, taklif qaytarib olinadi.
 
 **Restoran ko'radi.** `GET /staff/orders`, `/staff/orders/{uuid}` va kassadagi onlayn buyurtmada `fleet` (boshqa buyurtmada kalitning o'zi yo'q):

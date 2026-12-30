@@ -4,6 +4,7 @@ namespace Tests\Feature\Fleet;
 
 use App\Domain\Fleet\Chain\DeliveryChain;
 use App\Domain\Fleet\Models\FleetAssignment;
+use App\Enums\BranchStatus;
 use App\Enums\OrderStatus;
 use App\Events\PaymentPaid;
 use App\Models\Order;
@@ -180,5 +181,26 @@ class FleetSearchConcurrencyTest extends TestCase
                 $this->fleet($phone, 'POST', 'shift/end')->assertOk();
             }
         }
+    }
+
+    /** A paused branch takes no new orders; the one it has accepted is looked after as ever, and the search is not begun again. */
+    public function test_a_pause_of_the_branch_and_the_next_offer(): void
+    {
+        $first = $this->onShift();
+        $second = $this->onShift();
+        $order = $this->accepted();
+        $ends = $this->deliveryOf($order)->search_ends_at;
+        $results = $this->race(2, function (int $i) use ($order, $first) {
+            if ($i === 0) {
+                $this->branch->fresh()->update(['status' => BranchStatus::TEMPORARILY_CLOSED]);
+
+                return 'paused';
+            }
+
+            return (string) $this->fleet($first, 'POST', "deliveries/{$this->deliveryOf($order)->uuid}/decline", ['reason' => 'too_far'])->getStatusCode();
+        }, fn () => $this->lock($order));
+        $this->assertSame(['paused', '200'], $results);
+        $this->assertSame([['rizqim', null, 'offered'], $second['user']->id], [$this->turn($order), $this->with($order)]);
+        $this->assertTrue($ends->equalTo($this->deliveryOf($order)->search_ends_at));
     }
 }
