@@ -48,3 +48,9 @@ it('a key press has no spot: nothing is ignored after it', () => {
   press(next, 0, 0, 0);
   expect(pressed).toHaveBeenCalledTimes(1);
 });
+
+it('ends quietly when the page has gone before the moment is over', () => {
+  ignoreSecondPress(press(strip.querySelector('button')!, 100, 200), strip);
+  vi.stubGlobal('window', undefined);
+  expect(() => vi.runAllTimers()).not.toThrow();
+});

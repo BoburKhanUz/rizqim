@@ -11,6 +11,7 @@ export function ignoreSecondPress(first: MouseEvent, part: HTMLElement | null): 
     event.stopPropagation();
     event.preventDefault();
   };
-  window.addEventListener('click', stop, true);
-  setTimeout(() => window.removeEventListener('click', stop, true), DOUBLE_PRESS_MS);
+  const page = window;
+  page.addEventListener('click', stop, true);
+  setTimeout(() => page.removeEventListener('click', stop, true), DOUBLE_PRESS_MS);
 }
