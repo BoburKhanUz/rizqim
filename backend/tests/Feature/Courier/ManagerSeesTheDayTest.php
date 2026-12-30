@@ -101,8 +101,9 @@ class ManagerSeesTheDayTest extends TestCase
         $this->assertSame(['handover:-100000.00', 'collected:50000.00', 'goods_lost:20000.00', 'payout:30000.00'], $this->lines());
         $this->proven();
         // Paid for the one that reached the customer
-        $day = now('Asia/Tashkent')->toDateString();
-        $couriers = collect($this->dispatch($this->manager, 'GET', "earnings?from={$day}&to={$day}")->assertOk()->json('data.couriers'));
+        // From an hour ago: the ten minutes waited above may have passed midnight
+        [$from, $day] = [now('Asia/Tashkent')->subHour()->toDateString(), now('Asia/Tashkent')->toDateString()];
+        $couriers = collect($this->dispatch($this->manager, 'GET', "earnings?from={$from}&to={$day}")->assertOk()->json('data.couriers'));
         // Every courier of the store is listed: only one of them delivered
         $earned = $couriers->sole(fn (array $row) => $row['deliveries'] > 0);
         $this->assertSame([$this->courier->id, '0.00'], [$earned['courier']['id'], (string) $couriers->reject(fn (array $row) => $row['deliveries'] > 0)->sole()['total']]);
