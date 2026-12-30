@@ -1922,7 +1922,16 @@ class FakeCourierServer {
     final Json payload = jsonOf(op['payload']) ?? <String, Object?>{};
     final bool offline = op['offline'] == true;
     if (d == null || d.courierId != me.id) {
-      return result('rejected', reason: 'not_assigned');
+      return result(
+        'rejected',
+        reason: 'not_assigned',
+        // RIZQIM's courier at the counter of an order that went back to its store: late, or taken from them
+        data: me.fleet && type == 'picked_up'
+            ? <String, Object?>{
+                'message': "Bu buyurtma endi sizda emas. Ovqatni olmang.",
+              }
+            : null,
+      );
     }
     final DateTime assigned = timeOf(d.times['assigned_at']) ?? pressed;
     DateTime at = pressed.isBefore(assigned) ? assigned : pressed;
