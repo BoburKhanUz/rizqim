@@ -79,7 +79,7 @@ const uz = {
   cnt_colOpening: 'Boshida',
   cnt_colReceipts: 'Kirim',
   cnt_colTheoretical: "Me'yor bo'yicha sarf",
-  cnt_colWaste: 'Chiqit',
+  cnt_colWaste: 'Hisobdan chiqarildi',
   cnt_colClosing: 'Oxirida',
   cnt_colActual: 'Haqiqiy sarf',
   cnt_colVariance: 'Farq',

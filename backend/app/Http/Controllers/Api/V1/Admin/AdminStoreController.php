@@ -91,7 +91,7 @@ class AdminStoreController extends AdminController
     {
         $store = Store::query()->find($id);
         if ($store === null) {
-            return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
+            return $this->refuse('Restoran topilmadi.', 'not_found', 404);
         }
 
         return $this->success($this->presenter->card($store, $this->member($request)));

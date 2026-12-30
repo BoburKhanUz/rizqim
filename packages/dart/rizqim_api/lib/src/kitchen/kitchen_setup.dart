@@ -196,8 +196,8 @@ class KitchenBatch {
         : '$productName ($variant)';
   }
 
-  /// Ochiq, lekin hech narsa qolmagan: "tugadi".
-  bool get isSoldOut => isOpen && (quantityLeft ?? 0) <= 0;
+  /// Ochiq, lekin taxmindagi son sotilgan. Qozonda osh qolgan bo'lishi mumkin: xodimlar "Tugadi" gacha sotaveradi.
+  bool get isGuessSold => isOpen && (quantityLeft ?? 0) <= 0;
 
   /// Qolgan ulush 0..1 (ishlab chiqarilgan miqdor noma'lum bo'lsa `null`).
   double? get fractionLeft {
@@ -207,8 +207,72 @@ class KitchenBatch {
     return (left / produced).clamp(0, 1).toDouble();
   }
 
-  /// Shu taom/variantga yangi qozon ochish uchun kalit.
+  /// Bir taom (variant) qozonlarini birga ko'rsatish uchun kalit.
   String get productKey => '$productId/${productVariantId ?? 0}';
+}
+
+/// Taomning oxirgi qozonidan haqiqatda chiqqan miqdor (`last_yields[]`: sotilgani va hisobdan chiqarilgani): yangi
+/// qozonning taxmini shu sondan boshlanadi.
+class LastYield {
+  const LastYield({
+    required this.productId,
+    required this.actual,
+    this.productVariantId,
+    this.unit,
+    this.startedAt,
+  });
+
+  factory LastYield.fromJson(Map<String, Object?> json) => LastYield(
+    productId: (json['product_id']! as num).toInt(),
+    productVariantId: (json['product_variant_id'] as num?)?.toInt(),
+    actual: json['actual']! as num,
+    unit: json['unit'] as String?,
+    startedAt: _date(json['started_at']),
+  );
+
+  final int productId;
+  final int? productVariantId;
+  final num actual;
+  final String? unit;
+  final DateTime? startedAt;
+}
+
+/// `GET /owner/batches`: qozonlar (bir taomda bir nechta bo'lishi mumkin, eskisi birinchi) va oxirgi qozonlardan
+/// chiqqani (eski server yubormaydi — bo'sh).
+class KitchenBatches {
+  const KitchenBatches({
+    this.batches = const <KitchenBatch>[],
+    this.lastYields = const <LastYield>[],
+  });
+
+  final List<KitchenBatch> batches;
+  final List<LastYield> lastYields;
+
+  /// [pot] dan boshqa ochiq qozon ham shu taomni beradimi (variantsiz qozon — taomning hamma variantlariga).
+  bool hasOtherPot(KitchenBatch pot) => batches.any(
+    (KitchenBatch b) =>
+        b.isOpen &&
+        b.id != pot.id &&
+        b.productId == pot.productId &&
+        (b.productVariantId == null ||
+            b.productVariantId == pot.productVariantId),
+  );
+
+  /// Taomning oxirgi qozoni. Yagona variantli taomda ([onlyVariant]) variant bilan ham, variantsiz ham — shu taom.
+  LastYield? lastOf(int productId, int? variantId, {bool onlyVariant = false}) {
+    LastYield? last;
+    for (final LastYield y in lastYields) {
+      if (y.productId != productId || y.actual <= 0) continue;
+      if (!onlyVariant && y.productVariantId != variantId) continue;
+      final DateTime? at = y.startedAt;
+      if (last == null ||
+          (at != null &&
+              (last.startedAt == null || at.isAfter(last.startedAt!)))) {
+        last = y;
+      }
+    }
+    return last;
+  }
 }
 
 /// Qozon bo'yicha sotiladigan taom (`products.batch_tracked`): yangi qozon ochish uchun tanlanadi.
@@ -301,7 +365,7 @@ class KitchenSetupService {
   }
 
   /// `GET /owner/batches`: ochiq qozonlar, [includeClosed] bilan oxirgi yopilganlari ham.
-  Future<List<KitchenBatch>> batches({
+  Future<KitchenBatches> batches({
     int? branchId,
     bool includeClosed = false,
   }) async {
@@ -312,7 +376,10 @@ class KitchenSetupService {
         if (includeClosed) 'include_closed': true,
       },
     );
-    return _list(data['batches'], KitchenBatch.fromJson);
+    return KitchenBatches(
+      batches: _list(data['batches'], KitchenBatch.fromJson),
+      lastYields: _list(data['last_yields'], LastYield.fromJson),
+    );
   }
 
   /// `GET /catalog?channel=pos_hall`: qozon bo'yicha sotiladigan taomlar (`batch_tracked`).
@@ -348,27 +415,21 @@ class KitchenSetupService {
     return out;
   }
 
-  /// `POST /owner/batches`: yangi qozon (filialda taom/variant uchun bitta ochiq qozon bo'ladi, aks holda 422).
+  /// `POST /owner/batches`: yangi qozon. Javobi yo'qolgan so'rov o'sha [idempotencyKey] bilan qaytarilsa, qozon bitta bo'ladi. Taomning oldingi qozoni ochiq bo'lsa ham mumkin; bo'shaganini server yopadi.
   Future<KitchenBatch?> openBatch({
     int? branchId,
     required int productId,
     int? productVariantId,
     required num quantity,
     String? label,
+    String? idempotencyKey,
   }) => _post(_batchesPath, <String, Object?>{
     'branch_id': ?branchId,
     'product_id': productId,
     'product_variant_id': ?productVariantId,
     'quantity': quantity,
     if (label != null && label.trim().isNotEmpty) 'label': label.trim(),
-  });
-
-  /// `POST /owner/batches/{id}/adjust {add}`: yana pishirildi (ishlab chiqarilgan ham, qolgan ham oshadi).
-  Future<KitchenBatch?> refill(int id, num add, {String? reason}) =>
-      _post('$_batchesPath/$id/adjust', <String, Object?>{
-        'add': add,
-        if (reason != null && reason.isNotEmpty) 'reason': reason,
-      });
+  }, idempotencyKey: idempotencyKey);
 
   /// `POST /owner/batches/{id}/adjust {quantity_left}`: qayta sanash, qolgan miqdorni o'rnatish.
   Future<KitchenBatch?> setLeft(int id, num left, {String? reason}) =>
@@ -377,9 +438,14 @@ class KitchenSetupService {
         if (reason != null && reason.isNotEmpty) 'reason': reason,
       });
 
-  /// `POST /owner/batches/{id}/close`: qozonni yopish (taom keyingi qozon ochilguncha "tugadi").
-  Future<KitchenBatch?> closeBatch(int id) =>
-      _post('$_batchesPath/$id/close', const <String, Object?>{});
+  /// `POST /owner/batches/{id}/close {empty}`: "Tugadi" — qozon bo'shadi, taom keyingi qozongacha sotuvda bo'lmaydi.
+  Future<KitchenBatch?> finishBatch(int id) =>
+      _post('$_batchesPath/$id/close', const <String, Object?>{'empty': true});
+
+  /// `POST /owner/batches/{id}/reopen`: adashib bosilgan "Tugadi" qaytadi — o'sha qozon, o'sha paytdagi soni bilan.
+  /// Avvalgi kunning qozoni — 422 (tayyor gap); eski serverda bu yo'l yo'q: 404/405.
+  Future<KitchenBatch?> reopenBatch(int id) =>
+      _post('$_batchesPath/$id/reopen', null);
 
   /// Javobning `data` qismi (xarita).
   Future<Map<String, Object?>> _get(
@@ -399,10 +465,22 @@ class KitchenSetupService {
   }
 
   /// O'zgartirish: HTTP xatosi [ApiException]; 2xx javobni o'qib bo'lmasa — amal bajarilgan, natija `null`.
-  Future<KitchenBatch?> _post(String path, Map<String, Object?> body) async {
+  Future<KitchenBatch?> _post(
+    String path,
+    Map<String, Object?>? body, {
+    String? idempotencyKey,
+  }) async {
     final Response<Object?> response;
     try {
-      response = await _dio.post<Object?>(path, data: body);
+      response = await _dio.post<Object?>(
+        path,
+        data: body,
+        options: idempotencyKey == null
+            ? null
+            : Options(
+                headers: <String, Object?>{'Idempotency-Key': idempotencyKey},
+              ),
+      );
     } on DioException catch (e) {
       throw ApiException.from(e);
     }

@@ -44,12 +44,12 @@ describe('a new modifier group', () => {
     await user.type(screen.getByLabelText('Eng ko\'p tanlov'), '2');
     await user.click(screen.getByRole('switch', { name: 'Majburiy tanlov' }));
 
-    const first = screen.getByRole('group', { name: '1-variant' });
+    const first = screen.getByRole('group', { name: '1-tanlov' });
     await user.type(within(first).getByLabelText('Nomi'), 'Achchiq');
     await user.type(within(first).getByLabelText('Nomi (ruscha)'), 'Острый');
-    await user.type(within(first).getByLabelText("Narx qo'shimchasi (so'm)"), '3000');
-    await user.click(screen.getByRole('button', { name: "Variant qo'shish" }));
-    await user.type(within(screen.getByRole('group', { name: '2-variant' })).getByLabelText('Nomi'), 'Qatiq');
+    await user.type(within(first).getByLabelText("Qo'shimcha narxi (so'm)"), '3000');
+    await user.click(screen.getByRole('button', { name: "Tanlov qo'shish" }));
+    await user.type(within(screen.getByRole('group', { name: '2-tanlov' })).getByLabelText('Nomi'), 'Qatiq');
 
     await user.click(screen.getByRole('button', { name: 'Yaratish' }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/menu/groups/10'));
@@ -77,7 +77,7 @@ describe('a new modifier group', () => {
     renderPage(<ModifierGroupEditor id="new" />);
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText('Guruh nomi'), 'Sous');
-    await user.type(within(screen.getByRole('group', { name: '1-variant' })).getByLabelText('Nomi'), 'Achchiq');
+    await user.type(within(screen.getByRole('group', { name: '1-tanlov' })).getByLabelText('Nomi'), 'Achchiq');
     await user.click(screen.getByRole('button', { name: 'Yaratish' }));
     await waitFor(() => expect(screen.getByLabelText("Eng ko'p tanlov")).toHaveAttribute('aria-invalid', 'true'));
     expect(screen.getAllByText("Eng ko'p tanlov eng kamidan kichik bo'lmasligi kerak.").length).toBeGreaterThan(0);
@@ -92,8 +92,8 @@ describe('an existing modifier group', () => {
 
     expect(await screen.findByLabelText('Guruh nomi')).toHaveValue('Sous tanlang');
     expect(screen.getByLabelText('Guruh nomi (ruscha)')).toHaveValue('Выберите соус');
-    expect(within(screen.getByRole('group', { name: '1-variant' })).getByLabelText("Narx qo'shimchasi (so'm)")).toHaveValue('3000');
-    await user.click(screen.getByRole('button', { name: "Variantni o'chirish: 2" }));
+    expect(within(screen.getByRole('group', { name: '1-tanlov' })).getByLabelText("Qo'shimcha narxi (so'm)")).toHaveValue('3000');
+    await user.click(screen.getByRole('button', { name: "Tanlovni o'chirish: 2" }));
     await user.click(screen.getByRole('button', { name: 'Saqlash' }));
 
     expect(await screen.findByText('Saqlandi.')).toBeInTheDocument();
@@ -119,11 +119,11 @@ describe('an existing modifier group', () => {
     renderPage(<ModifierGroupEditor id="3" />);
     const user = userEvent.setup();
 
-    expect(await screen.findByLabelText("Variantlar qayerda ko'rinadi")).toHaveValue('size');
+    expect(await screen.findByLabelText("Qo'shimchalar qayerda ko'rinadi")).toHaveValue('size');
     expect(screen.getByRole('switch', { name: 'Standart (oldindan belgilanadi): Achchiq' })).not.toBeChecked();
     expect(screen.getByRole('switch', { name: 'Standart (oldindan belgilanadi): Qatiq' })).toBeChecked();
 
-    await user.selectOptions(screen.getByLabelText("Variantlar qayerda ko'rinadi"), 'inline');
+    await user.selectOptions(screen.getByLabelText("Qo'shimchalar qayerda ko'rinadi"), 'inline');
     await user.click(screen.getByRole('switch', { name: 'Standart (oldindan belgilanadi): Achchiq' }));
     // one pick per guest: choosing a new default clears the old one
     expect(screen.getByRole('switch', { name: 'Standart (oldindan belgilanadi): Qatiq' })).not.toBeChecked();
@@ -140,7 +140,7 @@ describe('an existing modifier group', () => {
     renderPage(<ModifierGroupEditor id="3" />);
     const user = userEvent.setup();
 
-    await user.selectOptions(await screen.findByLabelText("Variantlar qayerda ko'rinadi"), 'size');
+    await user.selectOptions(await screen.findByLabelText("Qo'shimchalar qayerda ko'rinadi"), 'size');
     await user.click(screen.getByRole('button', { name: 'Saqlash' }));
     expect(await screen.findByText("Hajm tanlash uchun «Eng ko'p tanlov» 1 bo'lishi kerak.")).toBeInTheDocument();
     expect(calls.some((call) => call.method === 'PUT')).toBe(false);
@@ -155,14 +155,14 @@ describe('an existing modifier group', () => {
   it("shows the server's refusal when the store has no quick modifiers module", async () => {
     mockFetch({
       ...base,
-      'PUT /api/v1/owner/modifier-groups/3': () => json({ success: false, message: "«Tez modifikatorlar» moduli bu formatda o'chiq.", code: 'module_disabled', data: { reason: 'module_disabled' } }, 403),
+      'PUT /api/v1/owner/modifier-groups/3': () => json({ success: false, message: "«Tez qo'shimchalar» bu filialda o'chirilgan.", code: 'module_disabled', data: { reason: 'module_disabled' } }, 403),
     });
     renderPage(<ModifierGroupEditor id="3" />);
     const user = userEvent.setup();
 
-    await user.selectOptions(await screen.findByLabelText("Variantlar qayerda ko'rinadi"), 'inline');
+    await user.selectOptions(await screen.findByLabelText("Qo'shimchalar qayerda ko'rinadi"), 'inline');
     await user.click(screen.getByRole('button', { name: 'Saqlash' }));
-    expect(await screen.findByText(/moduli bu formatda o'chiq/)).toBeInTheDocument();
+    expect(await screen.findByText(/bu filialda o'chirilgan/)).toBeInTheDocument();
   });
 
   it('attaches the group to dishes, sending each changed dish its whole list', async () => {

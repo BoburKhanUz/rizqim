@@ -31,6 +31,7 @@ use App\Domain\Marketplace\WorkingBranches;
 use App\Services\Catalog\BatchService;
 use App\Services\Catalog\ChannelMenu;
 use App\Services\Catalog\MenuAvailability;
+use App\Services\Catalog\OpenPots;
 use App\Services\Order\DiningFeeCalculator;
 use App\Services\Order\OrderLineBuilder;
 use App\Support\Quantity;
@@ -138,13 +139,13 @@ class CreateOrderAction
                 throw new Exception("Restoran hozircha buyurtma qabul qilmayapti.");
             }
             if ($storeStatus === \App\Enums\StoreStatus::PAYMENT_REQUIRED->value) {
-                throw new Exception("Restoran vaqtincha to'lov qabul qilmayapti (Qarz limitidan oshgan).");
+                throw new Exception("Restoran hozir buyurtma qabul qilmayapti. Boshqasini tanlang.");
             }
             if ($storeStatus === \App\Enums\StoreStatus::FINANCE_HOLD->value) {
-                throw new Exception("Restoran faoliyati moliyaviy tekshiruv tufayli to'xtatilgan.");
+                throw new Exception("Restoran hozir buyurtma qabul qilmayapti. Boshqasini tanlang.");
             }
             if ($store->exceedsCreditLimit()) {
-                throw new Exception("Restoran vaqtincha to'lov qabul qilmayapti (Meyordagi qarz limitidan oshgan).");
+                throw new Exception("Restoran hozir buyurtma qabul qilmayapti. Boshqasini tanlang.");
             }
 
             // Phase 8 (H2-F): the hours are the branch's (BranchHours), asked where the branch is known; a store switched
@@ -177,7 +178,7 @@ class CreateOrderAction
                 throw new Exception("Ushbu restoranda yetkazib berish xizmati vaqtincha to'xtatilgan.");
             }
             if ($orderType === 'pickup' && !$pickupEnabled) {
-                throw new Exception("Ushbu restoranda olib ketish (takeaway) xizmati vaqtincha to'xtatilgan.");
+                throw new Exception("Bu restorandan hozircha olib ketib bo'lmaydi.");
             }
 
             if ($paymentMethod === 'cash') {
@@ -187,7 +188,7 @@ class CreateOrderAction
 
                 // Check for recent uncollected/customer-canceled cash pickup orders
                 if (Order::cashPickupBanApplies($user->id)) {
-                    throw new Exception("Sizda olib ketish buyurtmasini bekor qilish holatlari aniqlanganligi sababli, naqd pulda buyurtma berish taqiqlangan. Iltimos, onlayn to'lov turlaridan foydalaning.");
+                    throw new Exception("Oldingi olib ketish buyurtmalaringiz bekor bo'lgani uchun naqd to'lov yopilgan. Karta yoki onlayn to'lov bilan buyurtma bering.");
                 }
             }
             if ($paymentMethod === 'click' && !$acceptClick) {
@@ -361,7 +362,7 @@ class CreateOrderAction
 
                 if ($branchOverride && !$branchOverride->is_active) {
                     $reason = $branchOverride->hidden_reason ? " ({$branchOverride->hidden_reason})" : "";
-                    throw new Exception("Uzr, '{$variant->product->name} ({$variant->name})' mahsuloti ushbu filialda vaqtincha mavjud emas{$reason}.");
+                    throw new Exception("Uzr, '{$variant->product->name} ({$variant->name})' bu filialda hozir sotilmaydi{$reason}.");
                 }
 
                 $this->assertSellable($variant, $channelMenu, $stopList);
@@ -449,7 +450,7 @@ class CreateOrderAction
                 }
             } elseif ($minOrderAmount->isPositive() && $totalAmount->isLessThan($minOrderAmount)) {
                 if (!$preview) {
-                    throw new Exception("Eng kam buyurtma summasi: " . number_format($minOrderAmount->toFloat(), 0, '.', ' ') . " UZS.");
+                    throw new Exception("Eng kam buyurtma summasi: " . number_format($minOrderAmount->toFloat(), 0, '.', ' ') . " so'm.");
                 }
                 $meetsMinOrder = false;
             }
@@ -548,7 +549,7 @@ class CreateOrderAction
                 // insert below then takes FOR KEY SHARE on the store, which the ledger's store lock (FOR NO KEY UPDATE,
                 // Store::ledgerLock) does not block, so a referral grant waiting on this users row cannot deadlock it
                 $balance = Money::of(User::whereKey($user->id)->lockForUpdate()->value('balance'));
-                $insufficientBalance = "Keshbek balansi yetarli emas (Mavjud: " . number_format($balance->toFloat(), 0, '.', ' ') . " ball, Kerak: " . number_format($totalPrice->toFloat(), 0, '.', ' ') . " UZS).";
+                $insufficientBalance = "Keshbek balansi yetarli emas (Mavjud: " . number_format($balance->toFloat(), 0, '.', ' ') . " ball, Kerak: " . number_format($totalPrice->toFloat(), 0, '.', ' ') . " so'm).";
                 if ($balance->isLessThan($totalPrice)) {
                     throw new Exception($insufficientBalance);
                 }
@@ -773,10 +774,14 @@ class CreateOrderAction
     {
         $name = $variant->product->name . ($variant->name ? " ({$variant->name})" : '');
         $unit = $variant->unit->isMeasured() ? $variant->unit->label() : 'ta';
-        $availableText = $available !== null ? " (mavjud: " . Quantity::of(max(0, $available))->format() . " {$unit})" : '';
+        $left = $available !== null ? Quantity::of(max(0, $available)) : null;
 
         return ValidationException::withMessages([
-            'items' => "Uzr, '{$name}' mahsulotidan yetarli miqdorda qolmagan{$availableText}. Iltimos, savatni yangilang.",
+            'items' => match (true) {
+                $left === null => "Uzr, '{$name}' kam qoldi. Savatdagi sonini kamaytiring.",
+                $left->isPositive() => "Uzr, '{$name}' yetmaydi (faqat {$left->format()} {$unit} qoldi). Savatdagi sonini kamaytiring.",
+                default => "Uzr, '{$name}' tugadi. Savatdan olib tashlang.",
+            },
         ]);
     }
 
@@ -791,7 +796,7 @@ class CreateOrderAction
 
         if ($channelMenu->isVariantHidden($variant)) {
             throw ValidationException::withMessages([
-                'items' => "Uzr, '{$name}' bu kanal orqali sotilmaydi. Iltimos, savatni yangilang.",
+                'items' => "Uzr, '{$name}' bu yerda sotilmaydi. Savatdan olib tashlang.",
             ]);
         }
 
@@ -801,15 +806,16 @@ class CreateOrderAction
             $reason = $variants[(int) $variant->id] ?? $product[(int) $variant->product_id] ?? null;
 
             throw ValidationException::withMessages([
-                'items' => "Uzr, '{$name}' hozir ushbu filialda mavjud emas" . ($reason ? " ({$reason})" : '') . ". Iltimos, savatni yangilang.",
+                'items' => "Uzr, '{$name}' bu filialda hozir sotilmaydi" . ($reason ? " ({$reason})" : '') . ". Savatdan olib tashlang.",
             ]);
         }
     }
 
     /**
-     * The batches the order takes from (P1-21): for each line, the branch's open batch of its variant (else of its
-     * product), locked in id order after the variants; refused ("tugadi") when a batch-tracked product has no open
-     * batch or a batch has less left than its lines need. The decrement itself is conditional (BatchService::consume).
+     * The batches the order takes from (P1-21): for each line, the oldest of the branch's open batches of its variant
+     * (else of its product) that holds all of it (OpenPots), locked in id order after the variants; refused ("tugadi")
+     * when a batch-tracked product has no open batch or none holds the line. The decrement itself is conditional
+     * (BatchService::consume).
      *
      * @param  list<array{index: int, variant_uuid: string, quantity: Quantity, modifiers: array<string, int>}>  $lines
      * @param  Collection<string, ProductVariant>  $variants
@@ -842,39 +848,22 @@ class CreateOrderAction
             ->when($lock, fn ($query) => $query->lock(\App\Services\Catalog\StockLocks::mode()))
             ->get();
 
+        $pots = new OpenPots($open);
         $lineBatches = [];
-        $needs = [];
         foreach ($lines as $line) {
             $variant = $variants->get($line['variant_uuid']);
-            $batch = MenuAvailability::batchFor($variant, $open->where('product_id', $variant->product_id));
-
-            if ($batch === null) {
+            if (!$pots->serve($variant)) {
                 if ($variant->product->batch_tracked) {
                     throw $this->soldOut($variant);
                 }
                 continue;
             }
 
-            $lineBatches[$line['index']] = $batch;
-            $needs[$batch->id] ??= ['batch' => $batch, 'quantity' => Quantity::zero(), 'variants' => collect()];
-            $needs[$batch->id]['quantity'] = $needs[$batch->id]['quantity']->plus($line['quantity']->times(MenuAvailability::consumptionOf($variant)));
-            $needs[$batch->id]['variants']->push($variant);
+            $lineBatches[$line['index']] = $pots->take($variant, $line['quantity']->times(MenuAvailability::consumptionOf($variant)))
+                ?? throw $this->soldOut($variant, $pots->fullest($variant));
         }
 
-        ksort($needs);
-        foreach ($needs as $need) {
-            if ($need['batch']->left()->isLessThan($need['quantity'])) {
-                throw $this->soldOut($need['variants']->first(), $need['batch']);
-            }
-
-            // Every variant the batch serves, for the "now sold out" announcement
-            $need['variants'] = $need['batch']->product_variant_id !== null
-                ? $need['variants']->unique('id')->values()
-                : ProductVariant::where('product_id', $need['batch']->product_id)->get(['id', 'product_id', 'batch_consumption']);
-            $needs[$need['batch']->id] = $need;
-        }
-
-        return ['line_batches' => $lineBatches, 'batches' => array_values($needs)];
+        return ['line_batches' => $lineBatches, 'batches' => $pots->needs()];
     }
 
     private function soldOut(ProductVariant $variant, ?MenuBatch $batch = null): ValidationException
@@ -893,8 +882,8 @@ class CreateOrderAction
 
         return ValidationException::withMessages([
             'items' => $units > 0 || ($variant->unit->isMeasured() && $left->isPositive())
-                ? "Uzr, '{$name}' yetarli emas{$text}. Iltimos, savatni yangilang."
-                : "Uzr, '{$name}' tugadi. Iltimos, savatni yangilang.",
+                ? "Uzr, '{$name}' yetmaydi{$text}. Savatdagi sonini kamaytiring."
+                : "Uzr, '{$name}' tugadi. Savatdan olib tashlang.",
         ]);
     }
 

@@ -37,7 +37,7 @@ final class ApplicationsExport extends ExportDataset
 
     public function label(): string
     {
-        return "Ovqatxona arizalari (ulash jarayoni)";
+        return "Restoran arizalari (ulash jarayoni)";
     }
 
     public function rules(): array
@@ -52,7 +52,7 @@ final class ApplicationsExport extends ExportDataset
 
     public function headers(): array
     {
-        return ['ID', 'Nomi', 'Format', 'Viloyat', 'Shahar', 'Egasi', 'Telefon', 'STIR', 'Manba', 'Bosqich', "Bosqichga o'tgan", "Mas'ul", 'Muddat', 'Kechikkan', 'Ovqatxona', 'Yaratilgan'];
+        return ['ID', 'Nomi', 'Format', 'Viloyat', 'Shahar', 'Egasi', 'Telefon', 'STIR', 'Manba', 'Bosqich', "Bosqichga o'tgan", "Mas'ul", 'Muddat', 'Kechikkan', 'Restoran', 'Yaratilgan'];
     }
 
     public function query(array $filters, User $viewer): Builder

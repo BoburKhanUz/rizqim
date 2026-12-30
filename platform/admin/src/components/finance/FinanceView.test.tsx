@@ -105,7 +105,7 @@ describe('FinanceView', () => {
     const viewOnly = payoutCard({ actions: { can_approve: false, can_reject: false, approve_completes: true } });
     setup({ 'GET /finance/payouts/12': () => ok(viewOnly) }, { permissions: ['admin.finance.view'], initial: { ...START, payout: 12 } });
     const dialog = await screen.findByRole('dialog', { name: "Pul yechish so'rovi #12" });
-    expect(await within(dialog).findByText('Ovqatxona hozir')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Restoran hozir')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Tasdiqlash' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Ikkinchi tasdiq kutilmoqda' })).not.toBeInTheDocument();
   });
@@ -122,7 +122,7 @@ describe('FinanceView', () => {
     );
     await user.click(await screen.findByRole('button', { name: 'Yangi tuzatish' }));
     const dialog = await screen.findByRole('dialog', { name: "Qo'lda tuzatish" });
-    await user.type(within(dialog).getByRole('combobox', { name: 'Ovqatxona' }), 'Lazzat');
+    await user.type(within(dialog).getByRole('combobox', { name: 'Restoran' }), 'Lazzat');
     await user.click(await within(dialog).findByRole('option', { name: /Lazzat Oshxona/ }));
     await user.selectOptions(within(dialog).getByLabelText("Nima o'zgaradi"), 'wallet_credit');
     const amount = within(dialog).getByLabelText("Summa, so'm");
@@ -159,7 +159,7 @@ describe('FinanceView', () => {
 
   it('lists the stores over their credit limit with the debt split', async () => {
     const { user, callsTo } = setup({ 'GET /finance/balances': () => ok(balances()) }, { initial: { ...START, tab: 'balances' } });
-    const list = await screen.findByRole('list', { name: 'Ovqatxonalar balansi' });
+    const list = await screen.findByRole('list', { name: 'Restoranlar balansi' });
     expect(within(list).getByText('Limitdan oshgan')).toBeInTheDocument();
     expect(within(list).getByText('Buyurtmalar yopiq')).toBeInTheDocument();
     expect(screen.getByText(/faqat komissiya qarzi kiradi/)).toBeInTheDocument();
@@ -174,7 +174,7 @@ describe('FinanceView', () => {
     // Owner decision 3: the referral bonuses the platform paid are its cost
     expect(screen.getByTestId('report-referral')).toHaveTextContent(/Do'st taklifi bonuslari \(RIZQIM to'lagan\): 5 000.so'm \(1 ta\)/);
     expect(screen.getByTestId('report-referral')).toHaveTextContent(/Bonuslardan keyin: 172 500.so'm/);
-    expect(screen.getByRole('region', { name: "Komissiya kanal bo'yicha" })).toHaveTextContent('RIZQIM kuryeri');
+    expect(screen.getByRole('region', { name: "Komissiya: qayerdan kelgani bo'yicha" })).toHaveTextContent('RIZQIM kuryeri');
     expect(screen.getByRole('button', { name: 'Excel yuklab olish' })).toBeInTheDocument();
   });
 

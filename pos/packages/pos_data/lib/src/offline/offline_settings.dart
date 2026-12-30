@@ -106,7 +106,7 @@ class PosOfflineSettings {
   final int? signingKid;
 
   /// M5 S4: the server imports the till's rescue file (`offline.export: true`, only while it signs). Only then does
-  /// the till offer "Navbatni faylga saqlash" (`SyncExporter`). An older server does not say so: nothing is offered.
+  /// the till offer "Yozuvlarni faylga saqlash" (`SyncExporter`). An older server does not say so: nothing is offered.
   /// (The restore from the mirror copy does not depend on it: it is read from the folder the copy replaces.)
   final bool export;
 

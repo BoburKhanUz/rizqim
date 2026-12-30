@@ -182,7 +182,7 @@ void main() {
     expect(text, startsWith('Bron tasdiqlandi ✅'));
     expect(text, contains("💵 Xona puli: 300 000 so'm (hafta ichi narxi)"));
     expect(text, contains('🍽 Oldindan buyurtma: Osh (Choyxona oshi) 2 kg'));
-    expect(text, contains("💳 Bo'nak olindi: 200 000 so'm"));
+    expect(text, contains("💳 Zaklad olindi: 200 000 so'm"));
     expect(text, contains('Bron raqami: '));
     expect(confirmation.channels.telegram, isFalse);
     expect(confirmation.channels.sms, isFalse);

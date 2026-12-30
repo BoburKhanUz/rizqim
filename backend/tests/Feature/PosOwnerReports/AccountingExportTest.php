@@ -94,7 +94,7 @@ class AccountingExportTest extends TestCase
 
         $this->assertSame(['Kunlar', 'Sotuv', 'Chiqimlar', "Ma'lumot"], array_keys($sheets));
         $info = array_column($sheets["Ma'lumot"], 1, 0);
-        $this->assertSame($this->store->name, $info["Do'kon"]);
+        $this->assertSame($this->store->name, $info['Restoran']);
         $this->assertSame('123456789', $info['STIR']);
         $this->assertStringContainsString('2026-12-14', $info['Davr']);
         $this->assertContains('Cheklovlar', array_column($sheets["Ma'lumot"], 0));
@@ -111,7 +111,7 @@ class AccountingExportTest extends TestCase
 
         $rows = $this->workbook('from=2026-12-14&to=2026-12-16')['Kunlar'];
 
-        $this->assertSame(['Sana', 'Filial', 'Cheklar', 'Tushum', 'Naqd', 'Karta', 'QR', 'Nasiya', 'Avansdan', 'Sertifikatdan', 'Qaytarish', 'Chegirma', 'Xizmat haqi', 'Onlayn tushum', "Kechikkan to'lov"], $rows[0]);
+        $this->assertSame(['Sana', 'Filial', 'Cheklar', 'Tushum', 'Naqd', 'Karta', 'QR', 'Nasiya', 'Zakladdan', 'Sertifikatdan', 'Qaytarish', 'Chegirma', 'Xizmat haqi', 'Onlayn tushum', "Kechikkan to'lov"], $rows[0]);
         $this->assertCount(4, $rows); // header; the 14th of both branches; the 15th of the first; nothing on the 16th
         $this->assertSame(['2026-12-14', $this->branch->name, 2, 203000, 121000, 82000, 0, 0, 0, 0, 0, 5000, 11000, 70000, 0], $rows[1]);
         $this->assertSame(['2026-12-14', $this->otherBranch->name, 1, 41000, 0, 0, 41000, 0, 0, 0, 0, 0, 0, 0, 0], $rows[2]);
@@ -131,7 +131,7 @@ class AccountingExportTest extends TestCase
 
         $rows = $this->workbook()['Sotuv'];
 
-        $this->assertSame(['Filial', 'Taom', 'Variant', 'MXIK kodi', 'Qadoq kodi', 'Birlik', 'Miqdor', 'Summa', 'QQS stavkasi'], $rows[0]);
+        $this->assertSame(['Filial', 'Taom', 'Turi', 'MXIK kodi', 'Qadoq kodi', 'Birlik', 'Miqdor', 'Summa', 'QQS stavkasi'], $rows[0]);
         // Dishes with today's MXIK, quantity and amount added up over the bills
         $burger = array_values(array_filter($rows, fn (array $row) => ($row[1] ?? null) === 'Cheeseburger'));
         $this->assertCount(1, $burger);
@@ -241,11 +241,18 @@ class AccountingExportTest extends TestCase
 
         $sheets = $this->workbook('from=2026-11-14&to=2026-11-14');
 
-        $this->assertSame(['Kunlar', 'Sotuv', 'Chiqimlar', 'Qozon hosili', 'Hisobdan chiqarish', "Ma'lumot"], array_keys($sheets));
-        $this->assertSame(['Sana', 'Filial', 'Taom', 'Birlik', 'Pishirildi', 'Sotildi', 'Hisobdan chiqarildi', 'Qoldi', 'Farq'], $sheets['Qozon hosili'][0]);
-        $this->assertSame(['2026-11-14', $this->branch->name, 'Osh', 'piece', 10, 0, 3, 7, 0], $sheets['Qozon hosili'][1]);
+        $this->assertSame(['Kunlar', 'Sotuv', 'Chiqimlar', 'Qozondan qancha chiqdi', 'Hisobdan chiqarish', "Ma'lumot"], array_keys($sheets));
+        $this->assertSame(['Sana', 'Filial', 'Taom', 'Birlik', 'Sotildi', 'Hisobdan chiqarildi', 'Qoldi'], $sheets['Qozondan qancha chiqdi'][0]);
+        $this->assertSame(['2026-11-14', $this->branch->name, 'Osh', 'piece', 0, 3, 7], $sheets['Qozondan qancha chiqdi'][1]);
         $this->assertSame(['Sana', 'Filial', 'Taom', 'Miqdor', 'Birlik', 'Sabab', 'Kim'], $sheets['Hisobdan chiqarish'][0]);
         $this->assertSame(['2026-11-14', $this->branch->name, 'Osh', 3, 'piece', 'Sotilmay qoldi', $this->owner->name], $sheets['Hisobdan chiqarish'][1]);
+
+        // "Qoldi" is of the pots still open: a closed one is what came out of it
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->owner, 'sanctum')->postJson("/api/v1/owner/batches/{$batch->id}/close")->assertOk();
+        $closed = $this->workbook('from=2026-11-14&to=2026-11-14')['Qozondan qancha chiqdi'][1];
+        $this->assertSame([0, 3], array_slice($closed, 4, 2));
+        $this->assertContains($closed[6] ?? '', ['', null]);
         Carbon::setTestNow();
     }
 

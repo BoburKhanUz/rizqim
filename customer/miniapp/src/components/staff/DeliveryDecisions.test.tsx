@@ -170,7 +170,7 @@ describe('DeliveryDecisions', () => {
     fireEvent.change(within(lost).getByRole('textbox'), { target: { value: 'Tushib ketgan' } });
     press("Ovqat yo'qoldi", lost);
     expect(await screen.findByText("Ovqat yo'qolgan")).toBeInTheDocument();
-    expect(screen.queryByText("Ovqat do'konda")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ovqat restoranda")).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: "Yana jo'natish" }));
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Ovqat yo\'qolgan, u qayta tayyorlanadi');
     expect(screen.getByRole('alertdialog')).not.toHaveTextContent("o'shaning o'zi");

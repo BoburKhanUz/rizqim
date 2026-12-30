@@ -334,10 +334,10 @@ describe('Orders: why an order was canceled', () => {
   it.each([
     ['customer_request', "Sizning so'rovingizga ko'ra"],
     ['no_show', 'Buyurtma olib ketilmadi'],
-    ['store_closed', "Do'kon hozir ishlamayapti"],
+    ['store_closed', "Restoran hozir ishlamayapti"],
     ['courier_unavailable', "Bo'sh kuryer topilmadi"],
     ['payment_timeout', "To'lov belgilangan vaqtda amalga oshirilmadi"],
-    ['out_of_stock', 'Mahsulot qolmagan'],
+    ['out_of_stock', 'Taom qolmagan'],
     ['other', 'Boshqa sabab'],
   ] as const)('tells the customer "%s" as "%s"', async (reason, label) => {
     serveOrders([ordersAt(1, { status: 'canceled', cancel_reason: reason })]);
@@ -352,7 +352,7 @@ describe('Orders: why an order was canceled', () => {
 
     renderOrders();
 
-    expect(await screen.findByText('Mahsulot qolmagan')).toBeInTheDocument();
+    expect(await screen.findByText('Taom qolmagan')).toBeInTheDocument();
     expect(screen.getByText('"Lavash tugadi"')).toBeInTheDocument();
   });
 

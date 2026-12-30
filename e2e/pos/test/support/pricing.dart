@@ -11,7 +11,7 @@ abstract final class Rules {
     'Hovli': 5,
   };
 
-  /// "Joy narxi" per guest per hall.
+  /// "Joy puli" per guest per hall.
   static const Map<String, int> placeFeePerGuest = <String, int>{
     'Asosiy zal': 0,
     'Hovli': 5000,

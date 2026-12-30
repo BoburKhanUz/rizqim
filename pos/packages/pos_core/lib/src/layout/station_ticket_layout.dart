@@ -40,7 +40,7 @@ PrintLayout layoutStationTicket(StationTicket t, PaperWidth paper) {
     );
   }
   if (t.tableLabel != null && t.orderLabel != null) w.text(t.orderLabel!);
-  w.spread(t.round == null ? '' : 'Bosqich: ${t.round}', t.orderCode ?? '');
+  w.spread(t.round == null ? '' : '${t.round}-yuborish', t.orderCode ?? '');
   w.spread(
     t.waiter == null ? '' : 'Ofitsiant: ${t.waiter}',
     formatReceiptTime(t.sentAt),
@@ -113,7 +113,7 @@ PrintLayout layoutStationTicket(StationTicket t, PaperWidth paper) {
             ? "O'CHIRILDI"
             : movedFrom != null
             ? movedTitle
-            : 'Marka'}: ${t.stationName}'
+            : 'Oshxona cheki'}: ${t.stationName}'
         '${t.tableLabel == null ? '' : ', ${t.tableLabel}'}',
   );
 }

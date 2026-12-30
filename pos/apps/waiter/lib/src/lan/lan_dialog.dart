@@ -21,9 +21,9 @@ class LanDialog extends StatefulWidget {
 
   static String describe(LanMode mode) => switch (mode) {
     LanMode.cloud => 'Internet bor: odatdagi ish.',
-    LanMode.lan => "Internet yo'q: buyurtmalar Wi-Fi orqali markaz kassaga boradi. Schyot va to'lov faqat kassada.",
+    LanMode.lan => "Internet yo'q: buyurtmalar Wi-Fi orqali asosiy kassaga boradi. Schyot va to'lov faqat kassada.",
     LanMode.alone =>
-      "Internet ham, markaz kassa ham yo'q: faqat ko'rish mumkin.",
+      "Internet ham, asosiy kassa ham yo'q: faqat ko'rish mumkin.",
   };
 
   @override
@@ -65,7 +65,7 @@ class _LanDialogState extends State<LanDialog> {
       final LanLink link = widget.lan.link;
       final String? hub = link.hubName;
       return AlertDialog(
-        title: const Text('Lokal tarmoq'),
+        title: const Text('Ichki Wi-Fi'),
         content: SizedBox(
           width: 420,
           child: Column(
@@ -76,18 +76,18 @@ class _LanDialogState extends State<LanDialog> {
               const SizedBox(height: 8),
               if (!link.available)
                 const Text(
-                  "Bu telefon uchun lokal tarmoq sozlanmagan (filialda markaz kassa yo'q yoki internet bilan qayta kiring).",
+                  "Bu telefon uchun ichki Wi-Fi sozlanmagan (filialda asosiy kassa yo'q yoki internet bilan qayta kiring).",
                 )
               else ...<Widget>[
                 Text(
                   link.connected
-                      ? 'Markaz: ${hub ?? 'kassa'} (${link.endpoint})'
-                      : 'Markaz: ${hub ?? 'kassa'} — ulanmagan',
+                      ? 'Asosiy kassa: ${hub ?? 'kassa'} (${link.endpoint})'
+                      : 'Asosiy kassa: ${hub ?? 'kassa'} — ulanmagan',
                   style: RzType.body.copyWith(color: c.fg),
                 ),
                 if (link.connected && link.hubPending > 0)
                   Text(
-                    'Kassada serverga yuborilmagan amallar: ${link.hubPending}',
+                    'Kassadan serverga hali yuborilmagan: ${link.hubPending} ta yozuv',
                     style: RzType.footnote.copyWith(color: c.fgMuted),
                   ),
                 if (link.lastError != null && !link.connected) ...<Widget>[
@@ -102,7 +102,7 @@ class _LanDialogState extends State<LanDialog> {
                   controller: _address,
                   keyboardType: TextInputType.url,
                   decoration: InputDecoration(
-                    labelText: 'Markaz manzili (ixtiyoriy)',
+                    labelText: 'Asosiy kassa manzili (ixtiyoriy)',
                     hintText: '192.168.1.20 yoki rizqim-lan://…',
                     errorText: _error,
                   ),

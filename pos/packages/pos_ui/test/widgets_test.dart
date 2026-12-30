@@ -379,7 +379,7 @@ void main() {
       expect(find.text(som(-1000000)), findsOneWidget);
       expect(find.text('18:05 dan, 2:35'), findsOneWidget);
       expect(find.text('12/15 mehmon'), findsOneWidget);
-      expect(find.text('3 bosqich'), findsOneWidget);
+      expect(find.text('3 ta yuborish'), findsOneWidget);
 
       await tester.pumpWidget(
         host(

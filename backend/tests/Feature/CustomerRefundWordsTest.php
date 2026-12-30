@@ -87,7 +87,7 @@ class CustomerRefundWordsTest extends TestCase
         $this->assertStringContainsString("To'lovingiz qaytariladi.", $this->push($rejected));
 
         $keshbek = $this->order('keshbek');
-        $this->assertStringContainsString("Mablag' keshbek balansingizga qaytarildi.", $this->close($keshbek));
+        $this->assertStringContainsString("Pul keshbek balansingizga qaytarildi.", $this->close($keshbek));
         $this->assertStringContainsString('keshbek balansingizga qaytarildi.', $this->push($keshbek));
     }
 
@@ -130,14 +130,14 @@ class CustomerRefundWordsTest extends TestCase
         $this->assertStringContainsString("20 000 so'm keshbek balansingizga qaytarildi.", $this->lastIn(self::CUSTOMER_CHAT)['text']);
 
         $this->approve($this->order('click', 'STORE', OrderStatus::DELIVERED), '20000');
-        $this->assertStringContainsString("ni ovqatxona o'z to'lov hisobidan qaytaradi.", $this->lastIn(self::CUSTOMER_CHAT)['text']);
+        $this->assertStringContainsString("ni restoran o'z to'lov hisobidan qaytaradi.", $this->lastIn(self::CUSTOMER_CHAT)['text']);
     }
 
     public function test_a_part_of_an_order_paid_in_cash_is_told_and_shown_too(): void
     {
         $order = $this->order('cash', status: OrderStatus::DELIVERED);
         $this->approve($order, '20000');
-        $this->assertStringContainsString("20 000 so'mni ovqatxona naqd qaytaradi", $this->lastIn(self::CUSTOMER_CHAT)['text']);
+        $this->assertStringContainsString("20 000 so'mni restoran naqd qaytaradi", $this->lastIn(self::CUSTOMER_CHAT)['text']);
         $this->assertSame('20000.00', $this->inTheirList($order)['refund_amount']);
     }
 
@@ -190,7 +190,7 @@ class CustomerRefundWordsTest extends TestCase
         $order = $this->order('cash', status: OrderStatus::DELIVERED);
         $this->approve($order, '50000');
         $text = $this->lastIn(self::CUSTOMER_CHAT)['text'];
-        $this->assertStringContainsString('Pulni ovqatxona naqd qaytaradi: buyurtma raqamini ayting.', $text);
+        $this->assertStringContainsString('Pulni restoran naqd qaytaradi: buyurtma raqamini ayting.', $text);
         $this->assertStringContainsString('712000000', $text);
     }
 

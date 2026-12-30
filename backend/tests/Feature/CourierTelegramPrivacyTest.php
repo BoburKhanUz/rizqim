@@ -80,7 +80,7 @@ class CourierTelegramPrivacyTest extends TestCase
         $messages = $this->sentTo($this->courier);
         $this->assertCount(1, $messages);
         $this->assertStringContainsString("#{$order->short_code}", $messages[0]);
-        $this->assertStringContainsString('Kuryer biriktirilmagan', $messages[0]);
+        $this->assertStringContainsString("kuryeri yo'q", $messages[0]);
         $this->assertStringContainsString('Chilonzor zonasi', $messages[0]);
         // About 2.2 km from the branch: a distance, never a direction or a point
         $this->assertMatchesRegularExpression('/filialdan taxminan \d+(,\d)? km/u', $messages[0]);
@@ -95,7 +95,7 @@ class CourierTelegramPrivacyTest extends TestCase
 
         $messages = $this->sentTo($this->courier);
         $this->assertCount(1, $messages);
-        $this->assertStringContainsString('Kuryer biriktirilmagan', $messages[0]);
+        $this->assertStringContainsString("kuryeri yo'q", $messages[0]);
         $this->assertNoDeliveryPoint($messages[0]);
     }
 

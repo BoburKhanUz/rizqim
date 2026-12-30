@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data355.dart';
+import 'data356.dart';
 
 part 'delete_v1_partner_alert_settings_sms_phones_n_response.g.dart';
 
@@ -22,7 +22,7 @@ class DeleteV1PartnerAlertSettingsSmsPhonesNResponse {
 
   final bool success;
   final String message;
-  final Data355 data;
+  final Data356 data;
 
   Map<String, Object?> toJson() =>
       _$DeleteV1PartnerAlertSettingsSmsPhonesNResponseToJson(this);

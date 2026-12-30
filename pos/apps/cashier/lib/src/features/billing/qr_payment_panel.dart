@@ -43,7 +43,7 @@ class QrPaymentPanel extends StatefulWidget {
   /// Provayder tasdiqladi: schyot va buyurtma serverdan qayta o'qilgan.
   final ValueChanged<PosBillResult> onPaid;
 
-  /// "Statik QR (qo'lda)": avvalgi oqim.
+  /// "Doimiy QR (qo'lda)": avvalgi oqim.
   final VoidCallback onManual;
 
   /// Kutilayotgan QR bor/yo'q (to'lov sahifasi "To'lash" ni shunga qarab tushuntiradi).
@@ -269,7 +269,7 @@ class _QrPaymentPanelState extends State<QrPaymentPanel> {
       // The same key next time: the server makes the QR once
       if (mounted) {
         setState(
-          () => _error = "Aloqa yo'q: QR yaratilmadi. Qayta urinish xavfsiz yoki statik QR'ni qo'lda tasdiqlang.",
+          () => _error = "Aloqa yo'q: QR yaratilmadi. Qayta urinish xavfsiz yoki doimiy QR'ni qo'lda tasdiqlang.",
         );
       }
     } on PosException catch (e) {
@@ -477,7 +477,7 @@ class _QrPaymentPanelState extends State<QrPaymentPanel> {
             key: const ValueKey<String>('qr-manual'),
             onPressed: _pending ? null : widget.onManual,
             icon: const Icon(Icons.edit_note_rounded),
-            label: const Text("Statik QR (qo'lda tasdiqlash)"),
+            label: const Text("Doimiy QR (qo'lda tasdiqlash)"),
           ),
         ),
       ],
@@ -501,7 +501,7 @@ class _QrPaymentPanelState extends State<QrPaymentPanel> {
         PosQrStatus.cancelled when qr.cancelReason == 'bill_changed' =>
           "Schyot o'zgardi: QR bekor qilindi. Yangisini yarating.",
         PosQrStatus.cancelled => 'QR bekor qilindi.',
-        _ => 'QR holati: ${qr.status.wire}',
+        _ => 'QR holati hali noma\'lum. Birozdan keyin qarang yoki boshqa usulda oling.',
       },
     ),
   );
@@ -556,7 +556,7 @@ class _QrPaymentPanelState extends State<QrPaymentPanel> {
                   widget.offline
                       ? "Aloqa yo'q — to'lov tizimi hali tasdiqlashi mumkin"
                       : qr.held
-                      ? "Mijoz to'lamoqda (provayder tasdiqlashini kuting)"
+                      ? "Mijoz to'lamoqda (to'lov tizimi tasdiqlashini kuting)"
                       : "Mijoz to'lashini kutmoqda · ${_left(qr)}",
                   key: const ValueKey<String>('qr-status'),
                   textAlign: TextAlign.center,

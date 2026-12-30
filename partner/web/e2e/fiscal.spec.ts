@@ -82,12 +82,12 @@ test('the fiscal settings show the driver as a test one and save a charge code',
 
 test('a failed receipt is opened and sent again', async ({ page, api, signIn, reverb }) => {
   void reverb
-  const receipt = api.fiscal.addReceipt({ status: 'failed', error: 'Provayder javob bermadi', attempts: 3 })
+  const receipt = api.fiscal.addReceipt({ status: 'failed', error: 'Soliq tizimi javob bermadi', attempts: 3 })
   await openSignedIn(page, signIn, '/fiscal')
   await page.getByRole('tab', { name: 'Fiskal cheklar' }).click()
   await page.getByRole('button', { name: /Chekni ochish/ }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByText('Provayder javob bermadi')).toBeVisible()
+  await expect(dialog.getByText('Soliq tizimi javob bermadi')).toBeVisible()
   await dialog.getByRole('button', { name: 'Qayta yuborish' }).click()
   await expect(dialog.getByText('Chek qayta yuborildi.')).toBeVisible()
   expect(receipt.status).toBe('issued')
@@ -158,7 +158,7 @@ test('a receipt made on another till is marked by hand, with a second yes when o
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText("Fiskal xizmatdan hali javob yo'q.")).toBeVisible()
   await dialog.getByRole('button', { name: 'Chek boshqa kassada chiqarilgan' }).click()
-  await dialog.getByLabel('Kassa (terminal) raqami').fill('EP000111')
+  await dialog.getByLabel('Kassa raqami').fill('EP000111')
   await dialog.getByLabel('Chek raqami').fill('4217')
   await dialog.getByLabel('Chek vaqti').fill('2026-12-01T10:30')
   await dialog.getByLabel('Chek summasi').fill('70 000')

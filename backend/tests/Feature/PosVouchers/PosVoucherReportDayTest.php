@@ -60,7 +60,7 @@ class PosVoucherReportDayTest extends TestCase
         // The export's report sheet follows the same day
         $sheet = $this->exportReportSheet();
         $this->assertSame('Sertifikatlar hisoboti: 2026-11-17 — 2026-11-17', $sheet[0][0]);
-        $this->assertSame(['Sotildi (avans)', 2, 150000], $sheet[2]);
+        $this->assertSame(['Sotildi', 2, 150000], $sheet[2]);
         // Each one was sold when the store's own clock said so, the newest first
         $this->assertSame(['Sotilgan', '18.11.2026 00:30', '17.11.2026 23:30'], array_column($this->exportReportSheet('Sertifikatlar'), 4));
 

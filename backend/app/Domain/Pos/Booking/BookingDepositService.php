@@ -64,10 +64,10 @@ class BookingDepositService
     public function take(Booking $booking, Money $amount, PosTender $tender, ?string $cardType, ?string $transactionId, ?string $key, User $actor, ?int $deviceId, ?string $approvalToken = null): BookingPayment
     {
         if (!in_array($tender, [PosTender::CASH, PosTender::CARD, PosTender::QR], true)) {
-            throw new BookingException("Avans faqat naqd, karta yoki QR bilan olinadi.", 'invalid_tender');
+            throw new BookingException("Zaklad faqat naqd, karta yoki QR bilan olinadi.", 'invalid_tender');
         }
         if (!$amount->isPositive() || $amount->isGreaterThan(self::MAX_AMOUNT)) {
-            throw new BookingException("Avans summasi noto'g'ri.", 'invalid_amount');
+            throw new BookingException("Zaklad summasi noto'g'ri.", 'invalid_amount');
         }
 
         $store = Store::findOrFail($booking->store_id);
@@ -83,7 +83,7 @@ class BookingDepositService
             }
 
             if (!in_array($booking->status, [BookingStatus::REQUESTED, BookingStatus::CONFIRMED], true)) {
-                throw new BookingException("Bron \"{$booking->status->label()}\" holatida: avans olib bo'lmaydi.", 'booking_not_editable');
+                throw new BookingException("Bron \"{$booking->status->label()}\" holatida: zaklad olib bo'lmaydi.", 'booking_not_editable');
             }
 
             // P6 review S4: cash goes into a drawer, so a cash deposit is taken on a terminal with its shift open (the
@@ -165,7 +165,7 @@ class BookingDepositService
             ->lockForUpdate()
             ->value('id');
         if ($shiftId === null) {
-            throw new BookingException("Bo'nakni kassada oling: naqd bo'nak ochiq smenali kassada olinadi.", 'deposit_needs_shift', 409);
+            throw new BookingException("Zakladni kassada oling: naqd zaklad ochiq smenali kassada olinadi.", 'deposit_needs_shift', 409);
         }
 
         return (int) $shiftId;
@@ -206,7 +206,7 @@ class BookingDepositService
             ));
         }
 
-        $this->alerts->send((int) $booking->store_id, "↩️ Avans qaytarildi: " . PosOwnerAlerts::sum($amount)
+        $this->alerts->send((int) $booking->store_id, "↩️ Zaklad qaytarildi: " . PosOwnerAlerts::sum($amount)
             . "\nBron: {$this->describe($booking)}\nSabab: {$reason}\nTasdiqladi: " . $this->nameOf($payment->approved_by));
 
         return $payment->refresh();
@@ -234,7 +234,7 @@ class BookingDepositService
             ));
         }
 
-        $this->alerts->send((int) $booking->store_id, "⚠️ Avans ushlab qolindi: " . PosOwnerAlerts::sum($amount)
+        $this->alerts->send((int) $booking->store_id, "⚠️ Zaklad ushlab qolindi: " . PosOwnerAlerts::sum($amount)
             . "\nBron: {$this->describe($booking)}\nSabab: {$reason}\nTasdiqladi: " . $this->nameOf($payment->approved_by));
 
         return $payment->refresh();
@@ -270,13 +270,13 @@ class BookingDepositService
                 : [BookingStatus::CANCELED, BookingStatus::NO_SHOW, BookingStatus::COMPLETED];
             if (!in_array($booking->status, $allowed, true)) {
                 throw new BookingException($to === BookingPaymentStatus::REFUNDED
-                    ? "Bron \"{$booking->status->label()}\" holatida: avansni qaytarib bo'lmaydi."
-                    : "Avans faqat bekor qilingan, kelmagan yoki yopilgan bron uchun ushlab qolinadi.", 'invalid_deposit_state');
+                    ? "Bron \"{$booking->status->label()}\" holatida: zakladni qaytarib bo'lmaydi."
+                    : "Zaklad faqat bekor qilingan, kelmagan yoki yopilgan bron uchun ushlab qolinadi.", 'invalid_deposit_state');
             }
 
             $amount = $payment->remaining();
             if ($payment->status !== BookingPaymentStatus::TAKEN || !$amount->isPositive()) {
-                throw new BookingException("Bu avansdan qaytaradigan yoki ushlab qoladigan summa qolmagan.", 'deposit_settled');
+                throw new BookingException("Bu zakladdan qaytaradigan yoki ushlab qoladigan summa qolmagan.", 'deposit_settled');
             }
 
             $approver = $this->approvals->approver(

@@ -140,7 +140,7 @@ test.describe('the dish sheet', () => {
 
 test('the "Search" key puts the keyboard away and keeps what was found', async ({ page, native }) => {
   await page.goto('/')
-  const field = page.getByPlaceholder('Taom yoki oshxona qidirish')
+  const field = page.getByPlaceholder('Taom yoki restoran qidirish')
   await expect(field).toHaveAttribute('enterkeyhint', 'search')
   await field.click()
   await native.keyboard(300)
@@ -185,7 +185,7 @@ test('long lists draw what is near the screen, and back from a store the dishes 
 
 test.describe('one language', () => {
   const SCREENS = ['/', '/stores', '/stores/ranking', '/category/1', '/store']
-  for (const [locale, foreign] of [['en-US', /\p{Script=Cyrillic}|qo'sh|ko'r|oshxona|buyurtma|taom/iu], ['uz-UZ', /\p{Script=Cyrillic}/u], ['ru-RU', /qo'sh|ko'r|oshxona|buyurtma|taom/iu]] as const) {
+  for (const [locale, foreign] of [['en-US', /\p{Script=Cyrillic}|qo'sh|ko'r|oshxona|restoran|buyurtma|taom/iu], ['uz-UZ', /\p{Script=Cyrillic}/u], ['ru-RU', /qo'sh|ko'r|oshxona|restoran|buyurtma|taom/iu]] as const) {
     test.describe(locale, () => {
       test.use({ locale })
       test('no other language is mixed in, on the screens and in what is read aloud', async ({ page, api }) => {

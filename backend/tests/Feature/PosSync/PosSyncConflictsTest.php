@@ -58,23 +58,23 @@ class PosSyncConflictsTest extends TestCase
             ->assertJsonPath('data.results.0.reason', 'stale_menu');
     }
 
-    public function test_an_oversold_kazan_keeps_the_sale_never_goes_below_zero_and_records_the_shortfall(): void
+    public function test_a_sale_past_the_kazans_count_is_no_conflict_and_the_count_never_goes_below_zero(): void
     {
         $this->kazan->forceFill(['quantity_left' => '1'])->save();
         $order = (string) Str::uuid();
 
         $this->sync([$this->op('order.open', [
             'order' => $order, 'local_number' => 'K1-003', 'channel' => 'pos_takeaway', 'items' => [$this->line($this->plov, '3')],
-        ])])->assertOk()->assertJsonPath('data.results.0.status', 'conflict')
-            ->assertJsonPath('data.results.0.reason', 'oversold')
-            ->assertJsonPath('data.results.0.refs.flags.0.quantity', '2.000');
+        ])])->assertOk()->assertJsonPath('data.results.0.status', 'applied');
 
+        // The count is a guess: an open kazan is sold on (docs/MENU.md §4)
         $kazan = MenuBatch::findOrFail($this->kazan->id);
         $this->assertSame('0.000', (string) $kazan->quantity_left);
-        $this->assertSame('2.000', (string) $kazan->oversold_quantity);
+        $this->assertSame('0.000', (string) $kazan->oversold_quantity);
         $this->assertNotNull($kazan->sold_out_at);
         $this->assertSame('360000.00', (string) Order::where('external_id', $order)->value('total_price'));
-        $this->assertSame('1.000', (string) OrderItem::where('client_line_id', Order::where('external_id', $order)->firstOrFail()->items()->value('client_line_id'))->value('batch_quantity'));
+        $line = Order::where('external_id', $order)->firstOrFail()->items()->firstOrFail();
+        $this->assertSame(['3.000', '1.000'], [(string) $line->batch_quantity, (string) $line->batch_taken]);
     }
 
     public function test_an_offline_sale_of_an_untracked_dish_is_no_shortfall_and_a_tracked_one_records_it(): void
@@ -261,7 +261,7 @@ class PosSyncConflictsTest extends TestCase
             ->assertJsonPath('data.device.pending_ops', 2)
             ->assertJsonPath('data.errors_count', 1)
             ->assertJsonPath('data.errors.0.reason', 'order_not_found')
-            ->assertJsonPath('data.errors.0.type_label', "Bosqich qo'shildi");
+            ->assertJsonPath('data.errors.0.type_label', "Taom qo'shildi");
 
         // The queue drained (nothing left to send): the till says so
         $this->withBearer($this->till['token']);

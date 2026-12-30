@@ -7,13 +7,15 @@ part of 'data443.dart';
 // **************************************************************************
 
 Data443 _$Data443FromJson(Map<String, dynamic> json) => Data443(
-  silent: json['silent'] as bool,
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches9.fromJson(e as Map<String, dynamic>))
+  requests: (json['requests'] as List<dynamic>)
+      .map((e) => Requests2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  missed: (json['missed'] as List<dynamic>)
+      .map((e) => Missed.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data443ToJson(Data443 instance) => <String, dynamic>{
-  'silent': instance.silent,
-  'branches': instance.branches,
+  'requests': instance.requests,
+  'missed': instance.missed,
 };

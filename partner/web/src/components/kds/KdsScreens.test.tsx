@@ -156,7 +156,7 @@ describe('Sexlar: KDS v2 time targets', () => {
     const { typing } = open({}, ['kds']);
     await typing.click(await screen.findByRole('button', { name: "Yig'ish: sexni tahrirlash" }));
     expect(screen.queryByLabelText('Vaqt maqsadi')).not.toBeInTheDocument();
-    expect(screen.getByText(/Vaqt maqsadi "Yig'ish ekrani va sex vaqtlari" moduli bilan ishlaydi/)).toBeInTheDocument();
+    expect(screen.getByText(/Vaqt maqsadi "Yig'ish ekrani va sex vaqtlari" imkoniyati bilan ishlaydi/)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: "Taomning o'z vaqti" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Yig'ishdan o'tadigan buyurtmalar")).not.toBeInTheDocument();
   });
@@ -209,7 +209,7 @@ describe('Tayyorlash vaqti', () => {
   });
 
   it('shows the server refusal', async () => {
-    open({ 'GET /api/v1/owner/reports/kitchen-times': () => json({ success: false, message: "Oshxona ekrani (KDS) bu filial formatida o'chirilgan.", data: { reason: 'module_disabled' } }, 403) });
+    open({ 'GET /api/v1/owner/reports/kitchen-times': () => json({ success: false, message: "Oshxona ekrani bu filial formatida o'chirilgan.", data: { reason: 'module_disabled' } }, 403) });
     expect(await screen.findByText(/bu filial formatida o'chirilgan/)).toBeInTheDocument();
   });
 

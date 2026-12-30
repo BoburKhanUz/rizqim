@@ -64,8 +64,9 @@ use Throwable;
  *  - the same operation twice (op_id) or the same order twice (external_id): applied once;
  *  - an offline price is kept and the order flagged `offline_price`; a menu snapshot older than 24 h makes it a
  *    conflict for the manager (`stale_menu`);
- *  - a kazan or stock that ran short: the sale is kept, the quantity never goes below zero, the shortfall is recorded
- *    (menu_batches.oversold_quantity) and shown (`oversold`, conflict);
+ *  - a kazan or stock that ran short: the sale is kept, the quantity never goes below zero. Past the count of an OPEN
+ *    kazan it is a sale like any other (OpenPots::takeForStaff); with none open any more it is recorded
+ *    (menu_batches.oversold_quantity) and shown (`oversold`, conflict), as is a stock shortfall (`stock_short`);
  *  - an order that changed on the server so the operation no longer fits (closed or cancelled, a line sent or voided
  *    meanwhile, a room taken): rejected into "Sinxronlash xatolari" (a room taken: the order is opened without it and
  *    flagged instead, the guests were served);
@@ -161,7 +162,7 @@ final class PosSyncApplier
         $suspect = is_array($op['suspect'] ?? null) ? $op['suspect'] : null;
         try {
             if ($type === null) {
-                throw new PosSyncException('type_unknown', "Amal turi noma'lum: ilovani yangilang.");
+                throw new PosSyncException('type_unknown', "Kassa ilovasi eskirgan: uni yangilang.");
             }
             if (is_string($op['invalid'] ?? null)) {
                 // A signed journal line that no longer holds a whole operation: kept for the manager, never applied,
@@ -171,7 +172,7 @@ final class PosSyncApplier
             if ($verdict === SignatureVerdict::REJECT) {
                 // ...a concession (SignaturePolicy::CONCESSIONS): never applied, for the manager to look at. What the
                 // sale is built of is applied below whatever its signature and flagged afterwards (PosSyncService)
-                throw new PosSyncException(SignaturePolicy::REASON_INVALID, SignaturePolicy::message($sigStatus) . ' Amal qo\'llanmadi.');
+                throw new PosSyncException(SignaturePolicy::REASON_INVALID, SignaturePolicy::message($sigStatus) . ' Yozuv qabul qilinmadi.');
             }
             // P6: a relayed operation is the origin terminal's (who signed in there, the order's device)
             $acting = $this->origin($device, $origin, $type, $happenedAt);
@@ -189,7 +190,7 @@ final class PosSyncApplier
             }
             if ($suspect !== null && in_array($type, SignaturePolicy::CONCESSIONS, true)) {
                 // ...a concession is refused, as enforce mode refuses an unverified one
-                throw new PosSyncException($suspect['reason'], $suspect['message'] . " Amal qo'llanmadi.");
+                throw new PosSyncException($suspect['reason'], $suspect['message'] . " Yozuv qabul qilinmadi.");
             }
             try {
                 $staff = $this->staff($acting, $base['staff_id'], $type, $happenedAt);
@@ -293,7 +294,7 @@ final class PosSyncApplier
                 throw $e;
             }
             report($e);
-            $message = "Amal ma'lumotlari serverda qo'llanmadi (noto'g'ri yoki juda katta qiymat).";
+            $message = "Yozuv ma'lumotlari serverda qo'llanmadi (noto'g'ri yoki juda katta qiymat).";
             if ($type === PosSyncOperationType::ORDER_DISCOUNT) {
                 return $this->discountRefused($device, $base, 'invalid_payload', $message);
             }
@@ -326,7 +327,7 @@ final class PosSyncApplier
         if (($outcome['status'] ?? PosSyncStatus::APPLIED) === PosSyncStatus::APPLIED) {
             $outcome['status'] = PosSyncStatus::CONFLICT;
             $outcome['reason'] = $suspect['reason'];
-            $outcome['error'] = $suspect['message'] . " Amal qo'llandi, menejer tekshirsin.";
+            $outcome['error'] = $suspect['message'] . " Yozuv qabul qilindi, menejer tekshirsin.";
         }
 
         return $outcome;
@@ -385,7 +386,7 @@ final class PosSyncApplier
         $attributed = $this->attributable($device, $claimed);
         // The row links (and "Sinxronlash xatolari" names) only a person who passes that check; so does the message
         $base['staff_id'] = $attributed?->id;
-        $message = $signature !== null || $attributed !== null || $e->reason === 'staff_invalid' ? $e->getMessage() : "Amalda ko'rsatilgan xodim bu kassada PIN bilan kirmagan.";
+        $message = $signature !== null || $attributed !== null || $e->reason === 'staff_invalid' ? $e->getMessage() : "Yozuvda ko'rsatilgan xodim bu kassada PIN bilan kirmagan.";
         $unverified = ['claimed_staff_id' => $claimed] + ($signature !== null ? ['sig_status' => $signature->value] : []);
         $flag = $signature !== null ? SignaturePolicy::REASON_PAYMENT : 'staff_unverified';
 
@@ -443,7 +444,7 @@ final class PosSyncApplier
                     'status' => PosSyncStatus::CONFLICT,
                     'reason' => $flag,
                     'error' => $signature !== null
-                        ? "To'lov ({$amount} so'm) imzo tekshiruvidan o'tmadi: {$message} Pul schyotga yozildi: menejer tekshirsin."
+                        ? "To'lov ({$amount} so'm) tekshiruvdan o'tmadi: {$message} Pul schyotga yozildi: menejer tekshirsin."
                         : "To'lov ({$amount} so'm) xodim tekshiruvidan o'tmadi: {$message} Pul schyotga yozildi: menejer tekshirsin.",
                     'result' => ['flags' => $flags] + $outcome['result'],
                     'order' => $order,
@@ -632,18 +633,18 @@ final class PosSyncApplier
             throw new PosSyncException('relay_not_allowed', "Bu amal faqat kassaning o'zida bajariladi (to'lov, schyot, yopish).");
         }
         if (!app(BranchLan::class)->acceptsRelayFrom($device, $occurredAt)) {
-            throw new PosSyncException('relay_not_hub', "Boshqa qurilmaning amalini faqat filialning markaz kassasi yuboradi.");
+            throw new PosSyncException('relay_not_hub', "Boshqa qurilmaning yozuvini faqat filialning asosiy kassasi yuboradi.");
         }
 
         $source = Str::isUuid($origin) ? Device::where('uuid', $origin)->first() : null;
         if ($source === null || !$source->isTerminal() || (int) $source->store_id !== (int) $device->store_id) {
-            throw new PosSyncException('origin_unknown', 'Amal qilingan qurilma topilmadi.');
+            throw new PosSyncException('origin_unknown', 'Bu ish qilingan qurilma topilmadi.');
         }
         if ($source->branch_id === null || (int) $source->branch_id !== (int) $device->branch_id) {
-            throw new PosSyncException('origin_wrong_branch', 'Amal qilingan qurilma boshqa filialniki.');
+            throw new PosSyncException('origin_wrong_branch', 'Bu ish qilingan qurilma boshqa filialniki.');
         }
         if ($source->revoked_at !== null) {
-            throw new PosSyncException('origin_revoked', 'Amal qilingan qurilma uzilgan.');
+            throw new PosSyncException('origin_revoked', 'Bu ish qilingan qurilma uzilgan.');
         }
 
         return $source;
@@ -705,7 +706,7 @@ final class PosSyncApplier
         $clientId = $this->uuidOf($payload['order'] ?? null, 'order');
         $channel = OrderChannel::tryFrom((string) ($payload['channel'] ?? ''));
         if (!in_array($channel, OrderStamp::CHANNELS, true)) {
-            throw new PosSyncException('channel_invalid', "Buyurtma kanali noto'g'ri (zal yoki olib ketish).");
+            throw new PosSyncException('channel_invalid', "Buyurtma turi noto'g'ri (zal yoki olib ketish).");
         }
         $branch = $this->branch($device);
 
@@ -805,7 +806,7 @@ final class PosSyncApplier
         $order = $this->openOrder($device, $payload);
         $items = $this->lineInputs($payload['items'] ?? [], self::roundFire($payload));
         if ($items === []) {
-            throw new PosSyncException('items_required', "Bosqichda taom yo'q.");
+            throw new PosSyncException('items_required', "Yuboriladigan taom yo'q.");
         }
 
         $round = $this->orders->offlineRound($order, $staff, $items, (bool) ($payload['send'] ?? false), null, self::time($payload['menu_taken_at'] ?? null));
@@ -1478,11 +1479,11 @@ final class PosSyncApplier
                 'status' => PosSyncStatus::CONFLICT,
                 'reason' => $flag,
                 'error' => match (true) {
-                    $signatureFailed => "To'lov ({$amount->toString()} so'm) imzo tekshiruvidan o'tmadi: {$message} Pul yozildi, schyotga tushmadi: menejer tekshirsin."
+                    $signatureFailed => "To'lov ({$amount->toString()} so'm) tekshiruvdan o'tmadi: {$message} Pul yozildi, schyotga tushmadi: menejer tekshirsin."
                         . ($canceled ? ' Buyurtma bekor qilingan: mijozga qaytarish kerak.' : ''),
                     $staffUnverified => "To'lov ({$amount->toString()} so'm) xodim tekshiruvidan o'tmadi: {$message} Pul yozildi, schyotga tushmadi: menejer tekshirsin."
                         . ($canceled ? ' Buyurtma bekor qilingan: mijozga qaytarish kerak.' : ''),
-                    $canceled => "Buyurtma bekor qilingan, lekin offlayn {$amount->toString()} so'm olingan: pul yozildi, mijozga qaytarish kerak.",
+                    $canceled => "Buyurtma bekor qilingan, lekin internetsiz {$amount->toString()} so'm olingan: pul yozildi, mijozga qaytarish kerak.",
                     default => "To'lov ({$amount->toString()} so'm) schyotga tushmadi: {$message} Pul yozildi, menejer tekshirsin.",
                 },
                 'result' => $this->refs($order) + ['payments' => array_map(fn (Payment $payment) => $payment->uuid, $created), 'flags' => $flags],
@@ -1649,7 +1650,7 @@ final class PosSyncApplier
         return match ($flag['flag']) {
             'oversold' => "Ortiqcha sotilgan: '{$flag['name']}' — {$flag['quantity']} (qozonda yetmagan). Qoldiq 0 da qoldi.",
             'stock_short' => "Qoldiqdan ko'p sotilgan: '{$flag['name']}' — {$flag['quantity']}.",
-            'sold_while_unavailable' => "'{$flag['name']}' offlayn sotilgan, lekin serverda u hozir sotilmaydi (stop-list yoki yashirilgan).",
+            'sold_while_unavailable' => "'{$flag['name']}' internetsiz sotilgan, lekin serverda u hozir sotilmaydi (stop-list yoki yashirilgan).",
             'item_unavailable' => "'{$flag['name']}' oshxonaga yuborilmadi: {$flag['message']} Qolgan taomlar yuborildi; bu qatorni menejer hal qilsin (almashtirish yoki o'chirish).",
             'line_moved' => match (true) {
                 $flag['voided'] ?? false => "To'liq o'chirilmadi: {$flag['message']} Qolgani o'chirildi.",
@@ -1664,7 +1665,7 @@ final class PosSyncApplier
             'underpaid' => "Schyot serverda {$flag['server_total']} so'm: {$flag['amount']} so'm kam to'langan.",
             'overpaid' => "Schyot serverda {$flag['server_total']} so'm: {$flag['amount']} so'm ortiqcha olingan.",
             'offline_price_mismatch' => "'{$flag['name']}' kassada {$flag['device_price']} so'mdan sotilgan, lekin menyu nusxasi vaqtida bunday narx bo'lmagan: server narxi ({$flag['server_price']} so'm) qo'yildi. Menejer tekshirsin.",
-            default => 'Offlayn amal serverda farq bilan qo\'llandi: menejer tekshirsin.',
+            default => 'Internetsiz yozuv serverda farq bilan yozildi: menejer tekshirsin.',
         };
     }
 
@@ -1684,7 +1685,7 @@ final class PosSyncApplier
 
         $lines = array_map(fn (array $flag) => "• {$flag['name']}: kassada " . PosOwnerAlerts::sum((string) $flag['device_price'])
             . ', menyuda ' . PosOwnerAlerts::sum((string) $flag['server_price']), $lower);
-        $this->alerts->send((int) $order->store_id, "⚠️ Offlayn sotuvda narx menyudagidan past: buyurtma {$order->short_code}"
+        $this->alerts->send((int) $order->store_id, "⚠️ Internetsiz sotuvda narx menyudagidan past: buyurtma {$order->short_code}"
             . ($order->local_number ? " ({$order->local_number})" : '') . "\n" . implode("\n", $lines)
             . "\nServer narxi qo'yildi, menejer tekshirsin.");
     }
@@ -2043,7 +2044,7 @@ final class PosSyncApplier
             }
             $kind = (string) ($tender['tender'] ?? '');
             if (!in_array($kind, [PosTender::CASH->value, PosTender::CARD->value], true)) {
-                throw new PosSyncException('tender_not_offline', "Offlayn faqat naqd va karta (alohida terminal) qabul qilinadi.");
+                throw new PosSyncException('tender_not_offline', "Internetsiz faqat naqd va karta (bank terminali) qabul qilinadi.");
             }
             $amount = self::money((string) ($tender['amount'] ?? ''));
             if ($amount === null || !$amount->isPositive()) {

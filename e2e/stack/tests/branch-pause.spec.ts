@@ -39,7 +39,7 @@ const order = () => customer.getByRole('button', { name: /^Buyurtma berish/ })
 
 async function pause(minutes: string): Promise<void> {
   await branchRow().getByRole('button', { name: `${seed.branch.name}: pauza qo'yish` }).click()
-  const dialog = web.getByRole('dialog', { name: `${seed.branch.name}: pauza (band)` })
+  const dialog = web.getByRole('dialog', { name: `${seed.branch.name}: pauza` })
   await dialog.getByRole('radio', { name: minutes }).check()
   await dialog.getByRole('button', { name: "Pauza qo'yish" }).click()
   await expect(dialog).toHaveCount(0)

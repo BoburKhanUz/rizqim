@@ -869,7 +869,7 @@ class OrderController extends Controller
             return $this->error('Xatolik yuz berdi: ' . $e->getMessage(), [], 500);
         }
 
-        return $this->success(null, 'Hisobot Telegramingizga muvaffaqiyatli yuborildi! 🚀');
+        return $this->success(null, 'Hisobot Telegramingizga yuborildi! 🚀');
     }
 
     /**
@@ -902,7 +902,7 @@ class OrderController extends Controller
 
         $feed->markAllRead($user);
 
-        return $this->success(null, 'Barcha xabarnomalar o\'qildi deb belgilandi.');
+        return $this->success(null, 'Hamma bildirishnoma o\'qilgan deb belgilandi.');
     }
 
     /**

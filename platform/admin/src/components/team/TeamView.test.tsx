@@ -43,7 +43,7 @@ describe('Jamoa', () => {
     expect(within(within(card('Dilnoza Moliya')).getByRole('list', { name: 'Rollari' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Moliya']);
     expect(sardor.getByText('2FA yoqilgan')).toBeInTheDocument();
     expect(sardor.getByText('Faol')).toBeInTheDocument();
-    expect(sardor.getByText('Faol seanslar').nextSibling).toHaveTextContent('2');
+    expect(sardor.getByText('Faol sessiyalar').nextSibling).toHaveTextContent('2');
 
     const dilnoza = within(card('Dilnoza Moliya'));
     expect(dilnoza.getByText('2FA yoqilmagan')).toBeInTheDocument();
@@ -173,7 +173,7 @@ describe('Jamoa', () => {
     await screen.findByRole('heading', { name: 'Sardor Operator' });
     await user.click(within(card('Sardor Operator')).getByRole('button', { name: /Hisobni o'chirish/ }));
     const ask = await screen.findByRole('alertdialog', { name: "Sardor Operator hisobini o'chirasizmi?" });
-    expect(ask).toHaveTextContent('barcha seanslari tugaydi');
+    expect(ask).toHaveTextContent('barcha sessiyalari tugaydi');
     await user.click(within(ask).getByRole('button', { name: 'Bekor qilish' }));
     expect(callsTo('PATCH', '/team/2')).toHaveLength(0);
 

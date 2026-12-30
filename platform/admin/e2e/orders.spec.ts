@@ -36,8 +36,8 @@ test('the live list: SLA in words, chips with counts, a filter, and a row that o
 
 test('an intervention asks for a reason and a fresh 2FA code, then goes through', async ({ page, api, signIn }) => {
   await openSignedIn(page, signIn, '/orders/ab12cd34-1111-4222-8333-444455556666', 'sardor@rizqim.uz')
-  await page.getByRole('button', { name: 'Ovqatxonaga yozish' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Ovqatxonaga xabar' })
+  await page.getByRole('button', { name: 'Restoranga yozish' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Restoranga xabar' })
   await dialog.getByLabel('Xabar matni').fill('Buyurtmani qabul qiling, iltimos')
   const send = dialog.getByRole('button', { name: 'Yuborish' })
   await expect(send).toBeDisabled()
@@ -55,11 +55,11 @@ test('an intervention asks for a reason and a fresh 2FA code, then goes through'
   await page.getByRole('button', { name: 'Bekor qilish', exact: true }).click()
   const cancel = page.getByRole('dialog', { name: 'Buyurtmani bekor qilish' })
   await cancel.getByLabel('Bekor qilish sababi').selectOption('store_closed')
-  await cancel.getByLabel('Sabab', { exact: true }).fill('Ovqatxona javob bermadi')
+  await cancel.getByLabel('Sabab', { exact: true }).fill('Restoran javob bermadi')
   await cancel.getByRole('button', { name: 'Ha, bekor qilish' }).click()
   await expect(page.getByText('Buyurtma bekor qilindi.', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Buyurtma #AB12CD' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Holatlar tarixi' })).toContainText('Boshqaruv markazi: Ovqatxona javob bermadi')
+  await expect(page.getByRole('region', { name: 'Holatlar tarixi' })).toContainText('Boshqaruv markazi: Restoran javob bermadi')
   await expect(page.getByRole('button', { name: 'Bekor qilish', exact: true })).toHaveCount(0)
 })
 
@@ -134,7 +134,7 @@ test("a refund from the store's own cashbox: one member proposes, another confir
   const held = heldStoreRefundOrder()
   api.orders.orders.push(held)
   api.addMember({ name: 'Feruza Moliya', email: 'feruza@rizqim.uz', platform_role: 'finance', twoFactor: true })
-  const block = page.getByRole('region', { name: 'Ovqatxona kassasidan qaytarish' })
+  const block = page.getByRole('region', { name: 'Restoran kassasidan qaytarish' })
 
   // The finance member proposes it, with a reason and a fresh 2FA code
   await openSignedIn(page, signIn, `/orders/${held.uuid}`, 'feruza@rizqim.uz')
@@ -175,12 +175,12 @@ test('a review decided meanwhile answers 409 in words and the card refreshes', a
   const held = heldStoreRefundOrder()
   api.orders.orders.push(held)
   await openSignedIn(page, signIn, `/orders/${held.uuid}`, 'aziza@rizqim.uz', { confirmed: true })
-  const block = page.getByRole('region', { name: 'Ovqatxona kassasidan qaytarish' })
+  const block = page.getByRole('region', { name: 'Restoran kassasidan qaytarish' })
   await block.getByRole('button', { name: 'Rad etish' }).click()
   // Someone else dismisses it meanwhile
   held.storeRefunds![0]!.status = 'dismissed'
   const dismiss = page.getByRole('dialog', { name: 'Qaytarishni rad etish' })
-  await dismiss.getByLabel('Sabab', { exact: true }).fill("Ovqatxona o'zi yuborgan")
+  await dismiss.getByLabel('Sabab', { exact: true }).fill("Restoran o'zi yuborgan")
   await dismiss.getByRole('button', { name: 'Rad etish' }).click()
   await expect(dismiss).toContainText("Bu qaytarish bo'yicha qaror allaqachon chiqarilgan")
   await dismiss.getByRole('button', { name: 'Bekor qilish' }).click()
@@ -196,9 +196,9 @@ test("a refund from the store's own Paylov cabinet is named Paylov and dismissin
   held.storeRefunds![0] = { ...held.storeRefunds![0]!, provider: 'paylov', reason_code: null, reported_amount: '20000.00', paylov_amount: '20000.00', amount_mismatch: true, reported_before_delivery: true }
   api.orders.orders.push(held)
   await openSignedIn(page, signIn, `/orders/${held.uuid}`, 'aziza@rizqim.uz', { confirmed: true })
-  const block = page.getByRole('region', { name: 'Ovqatxona kassasidan qaytarish' })
+  const block = page.getByRole('region', { name: 'Restoran kassasidan qaytarish' })
   await expect(block).toContainText("o'zining Paylov kabinetidan mijozga qaytardi")
-  await expect(block).toContainText('Paylov · ovqatxona qaytardi')
+  await expect(block).toContainText('Paylov · restoran qaytardi')
   await expect(block).not.toContainText('Payme')
   // Review: Paylov's own text (Paylov confirmed the money went back; only the commission is decided), and the amount warning
   await expect(block).toContainText("Pul mijozga qaytganini Paylov o'zi tasdiqlagan")
@@ -208,7 +208,7 @@ test("a refund from the store's own Paylov cabinet is named Paylov and dismissin
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/admin-store-refund-paylov.png`, fullPage: false })
   await block.getByRole('button', { name: 'Rad etish' }).click()
   const dismiss = page.getByRole('dialog', { name: 'Qaytarishni rad etish' })
-  await dismiss.getByLabel('Sabab', { exact: true }).fill("Ovqatxona o'z hisobidan qaytargan")
+  await dismiss.getByLabel('Sabab', { exact: true }).fill("Restoran o'z hisobidan qaytargan")
   await dismiss.getByRole('button', { name: 'Rad etish' }).click()
   await expect(page.getByText('Qaytarish rad etildi: komissiya saqlanadi.')).toBeVisible()
   await expect(block).toContainText('Rad etildi')

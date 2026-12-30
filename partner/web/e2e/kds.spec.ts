@@ -58,7 +58,7 @@ test('without the module a station has no target field and the dishes panel is h
   await openSignedIn(page, signIn, '/pos-setup')
   await page.getByRole('tab', { name: 'Sexlar' }).click()
   await page.getByRole('button', { name: "Sex qo'shish" }).click()
-  await expect(page.getByText(/Vaqt maqsadi "Yig'ish ekrani va sex vaqtlari" moduli bilan ishlaydi/)).toBeVisible()
+  await expect(page.getByText(/Vaqt maqsadi "Yig'ish ekrani va sex vaqtlari" imkoniyati bilan ishlaydi/)).toBeVisible()
   await expect(page.getByLabel('Vaqt maqsadi')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: "Taomning o'z vaqti" })).toHaveCount(0)
   await expect(page.getByLabel("Yig'ishdan o'tadigan buyurtmalar")).toHaveCount(0)
@@ -91,5 +91,5 @@ test('the prep time report shows the figures per station, dish and hour and narr
 test('a branch without the kitchen display gets the server refusal on the report', async ({ page, signIn, reverb }) => {
   void reverb
   await openSignedIn(page, signIn, '/kitchen-times')
-  await expect(page.getByText("Oshxona ekrani (KDS) bu filial formatida o'chirilgan.")).toBeVisible()
+  await expect(page.getByText("Oshxona ekrani bu filial formatida o'chirilgan.")).toBeVisible()
 })

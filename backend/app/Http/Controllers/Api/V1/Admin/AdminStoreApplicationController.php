@@ -329,7 +329,7 @@ class AdminStoreApplicationController extends AdminController
             'application' => $this->presenter->applicationCard($result['application'], $this->member($request)),
             'store_id' => (int) $result['store']->id,
             'invite_link' => $result['invite_link'],
-        ], 'Ovqatxona yaratildi. Telegram havolani egasiga yuboring.', 201);
+        ], 'Restoran yaratildi. Telegram havolani egasiga yuboring.', 201);
     }
 
     /**
@@ -394,7 +394,7 @@ class AdminStoreApplicationController extends AdminController
             }
             $member = User::query()->whereKey((int) $value)->whereNotNull('platform_role')->whereNull('platform_disabled_at')->first();
             if ($member === null || !$this->permissions->has($member, AdminPermission::STORES_MANAGE)) {
-                $fail("Mas'ul — ovqatxonalarni boshqarish ruxsati bor jamoa a'zosi bo'lsin.");
+                $fail("Mas'ul — restoranlarni boshqarish ruxsati bor jamoa a'zosi bo'lsin.");
             }
         };
     }

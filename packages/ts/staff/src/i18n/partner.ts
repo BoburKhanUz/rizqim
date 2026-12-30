@@ -25,8 +25,8 @@ export const PARTNER_TEXTS = {
     en: 'Branches: {{branches}}. A new order there may go unanswered.',
   },
   noPhoneDo: {
-    uz: "Nima qilish kerak: telefonda «Rizqim Hamkor» ilovasini ochib, shu do'konga kiring. «Signalni sinash»ni bosing, signal chalinganda «Eshitdim» deb javob bering. Ilovada «Ishga qaytdim» tugmasi ko'rinsa, uni ham bosing.",
-    ru: 'Что сделать: откройте на телефоне приложение «Rizqim Hamkor» и войдите в этот магазин. Нажмите «Проверить сигнал», а когда он прозвучит, ответьте «Слышу». Если в приложении видна кнопка «Я на работе», нажмите и её.',
+    uz: "Nima qilish kerak: telefonda «Rizqim Hamkor» ilovasini ochib, shu restoranga kiring. «Signalni sinash»ni bosing, signal chalinganda «Eshitdim» deb javob bering. Ilovada «Ishga qaytdim» tugmasi ko'rinsa, uni ham bosing.",
+    ru: 'Что сделать: откройте на телефоне приложение «Rizqim Hamkor» и войдите в этот ресторан. Нажмите «Проверить сигнал», а когда он прозвучит, ответьте «Слышу». Если в приложении видна кнопка «Я на работе», нажмите и её.',
     en: 'What to do: open the "Rizqim Hamkor" app on a phone and sign in to this store. Press "Test the alarm" and, when it rings, answer "I heard it". If the app shows "I am back at work", press that too.',
   },
 } satisfies Record<string, Required<Localized>>;

@@ -42,7 +42,7 @@ describe('idle logout warning', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
 
     await act(async () => void vi.advanceTimersByTime(MIN + 2_000));
-    const dialog = screen.getByRole('alertdialog', { name: 'Seans tugayapti' });
+    const dialog = screen.getByRole('alertdialog', { name: 'Kirish vaqti tugayapti' });
     expect(dialog).toHaveTextContent(/Qolgan vaqt: 4:5\d/);
 
     await act(async () => void vi.advanceTimersByTime(5 * MIN));

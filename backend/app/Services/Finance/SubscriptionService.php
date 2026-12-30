@@ -378,7 +378,7 @@ class SubscriptionService
         if ($perTerminal->isPositive()) {
             $lines[] = [
                 'type' => 'terminals',
-                'label' => "Terminallar: {$terminals} ta, {$included} tasi tarifga kiradi",
+                'label' => "Qurilmalar: {$terminals} ta, {$included} tasi tarifga kiradi",
                 'quantity' => $extra,
                 'unit_price' => $perTerminal->toString(),
                 'amount' => $terminalFee->toString(),

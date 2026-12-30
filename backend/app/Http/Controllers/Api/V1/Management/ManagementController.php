@@ -23,7 +23,7 @@ abstract class ManagementController extends MenuStaffController
     {
         $store = Store::find($this->storeId($request));
         if (!$store instanceof Store) {
-            throw new HttpResponseException($this->error("Do'kon topilmadi.", [], 404));
+            throw new HttpResponseException($this->error("Restoran topilmadi.", [], 404));
         }
 
         return $store;

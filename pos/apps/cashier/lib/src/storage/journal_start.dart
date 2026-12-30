@@ -40,7 +40,7 @@ class JournalFailedBanner extends StatelessWidget {
 
   static const String text =
       "Disk to'lgan yoki jurnal o'qilmayapti: internetsiz rejim ishlamaydi. Sotuv faqat internet bilan davom etadi. "
-      "Yuborilmagan amallar diskda saqlanib turibdi: diskda joy oching va kassani qayta ishga tushiring.";
+      "Yuborilmagan yozuvlar diskda saqlanib turibdi: diskda joy oching va kassani qayta ishga tushiring.";
 
   @override
   Widget build(BuildContext context) {

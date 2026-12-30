@@ -31,7 +31,7 @@ class KitchenTicketRepository {
   }
 
   /// `GET /pos/kitchen-tickets/silent` (xodim sessiyasi bilan): filial markalarini 2 daqiqadan beri hech bir kassa
-  /// chiqarmayapti ("Marka chiqmayapti: kassani tekshiring"). Javob bo'lmasa, internetsiz va eski serverda — `false`.
+  /// chiqarmayapti ("Oshxona cheki chiqmayapti: kassani tekshiring"). Javob bo'lmasa, internetsiz va eski serverda — `false`.
   Future<bool> silent() async {
     if (offline?.active ?? false) return false;
     try {

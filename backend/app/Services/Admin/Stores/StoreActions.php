@@ -50,7 +50,7 @@ class StoreActions
         return DB::transaction(function () use ($store, $member, $reason) {
             $store = $this->lock($store);
             if ($store->status === StoreStatus::SUSPENDED && !$store->is_active) {
-                throw new StoreAdminException("Ovqatxona allaqachon to'xtatilgan.", 'already_suspended', 409);
+                throw new StoreAdminException("Restoran allaqachon to'xtatilgan.", 'already_suspended', 409);
             }
 
             return $this->setStatus($store, StoreStatus::SUSPENDED, false, $member, $reason);
@@ -69,15 +69,15 @@ class StoreActions
 
             if (in_array($store->status, [StoreStatus::PAYMENT_REQUIRED, StoreStatus::FINANCE_HOLD], true)) {
                 throw new StoreAdminException(
-                    "Bu holatni moliya qoidalari boshqaradi: qarz to'lansa yoki kredit limiti o'zgartirilsa, ovqatxona o'zi faollashadi.",
+                    "Bu holatni moliya qoidalari boshqaradi: qarz to'lansa yoki kredit limiti o'zgartirilsa, restoran o'zi faollashadi.",
                     'finance_status',
                 );
             }
             if (!$fromPipeline && self::openApplication($store) !== null) {
-                throw new StoreAdminException("Ovqatxona hali ulash jarayonida: arizani «Faol» bosqichiga o'tkazing.", 'use_pipeline');
+                throw new StoreAdminException("Restoran hali ulash jarayonida: arizani «Faol» bosqichiga o'tkazing.", 'use_pipeline');
             }
             if ($store->status === StoreStatus::ACTIVE && $store->is_active) {
-                throw new StoreAdminException('Ovqatxona allaqachon faol.', 'already_active', 409);
+                throw new StoreAdminException('Restoran allaqachon faol.', 'already_active', 409);
             }
 
             return $this->setStatus($store, StoreStatus::ACTIVE, true, $member, $reason);
@@ -157,7 +157,7 @@ class StoreActions
                     ->exists();
                 if ($waiting) {
                     throw new StoreAdminException(
-                        "Ovqatxonada to'lovi kutilayotgan onlayn buyurtma bor: to'lov hisobini u yakunlangach (yoki bekor bo'lgach) o'zgartiring.",
+                        "Restoranda to'lovi kutilayotgan onlayn buyurtma bor: to'lov hisobini u yakunlangach (yoki bekor bo'lgach) o'zgartiring.",
                         'payments_in_flight',
                         409,
                     );
@@ -190,7 +190,7 @@ class StoreActions
     {
         $owner = self::owner($store);
         if ($owner === null) {
-            throw new StoreAdminException("Ovqatxonaning egasi topilmadi.", 'no_owner');
+            throw new StoreAdminException("Restoranning egasi topilmadi.", 'no_owner');
         }
 
         $phone = trim($phone);
@@ -226,7 +226,7 @@ class StoreActions
     {
         $owner = self::owner($store);
         if ($owner === null) {
-            throw new StoreAdminException("Ovqatxonaning egasi topilmadi.", 'no_owner');
+            throw new StoreAdminException("Restoranning egasi topilmadi.", 'no_owner');
         }
         if (self::telegramChat($owner) !== null) {
             throw new StoreAdminException(
@@ -284,7 +284,7 @@ class StoreActions
         $owner = self::owner($store);
         $chat = $owner !== null ? self::telegramChat($owner) : null;
         if ($owner === null || $chat === null) {
-            throw new StoreAdminException("Ovqatxona egasining Telegram akkaunti ulanmagan. Telegram havolasini yuboring.", 'no_recipient');
+            throw new StoreAdminException("Restoran egasining Telegram akkaunti ulanmagan. Telegram havolasini yuboring.", 'no_recipient');
         }
 
         // Plain text (no parse mode): whatever the member typed reaches the chat as it is

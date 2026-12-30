@@ -4,19 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branches9.dart';
+import 'requests2.dart';
+import 'missed.dart';
 
 part 'data443.g.dart';
 
 @JsonSerializable()
 class Data443 {
-  const Data443({required this.silent, required this.branches});
+  const Data443({required this.requests, required this.missed});
 
   factory Data443.fromJson(Map<String, Object?> json) =>
       _$Data443FromJson(json);
 
-  final bool silent;
-  final List<Branches9> branches;
+  final List<Requests2> requests;
+  final List<Missed> missed;
 
   Map<String, Object?> toJson() => _$Data443ToJson(this);
 }

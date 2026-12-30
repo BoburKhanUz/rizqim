@@ -21,7 +21,7 @@ import 'support/harness.dart';
 
 /// P6 lokal ko'prik, mijoz ekrani: haqiqiy markaz (localhost) va uning soxta kassa tomoni. Kalitlar `GET /pos/lan`
 /// dan (qurilmada saqlanadi); internet uziladi — chek (`cart.display`) va raqamlar (`queue.*`, `order.changed`)
-/// markazdan, burchakda "Lokal tarmoq"; markaz navbati serverga yetgach odatdagi rejim va server holati.
+/// markazdan, burchakda "Ichki Wi-Fi"; markaz navbati serverga yetgach odatdagi rejim va server holati.
 void main() {
   final Uint8List secret = Uint8List.fromList(
     List<int>.generate(32, (int i) => 40 + i),
@@ -160,7 +160,7 @@ void main() {
     adapter.offline = true;
     await until(() => lan.viaHub);
     expect(c.link, DisplayLink.lan);
-    expect(describeLink(c.link), 'Lokal tarmoq');
+    expect(describeLink(c.link), 'Ichki Wi-Fi');
     expect(hub.peers.single.app, LanApp.display);
 
     // The till's cart
@@ -276,7 +276,7 @@ void main() {
   });
 
   testWidgets(
-    'the corner says "Lokal tarmoq"; the settings take the hub\'s address and refuse nonsense',
+    'the corner says "Ichki Wi-Fi"; the settings take the hub\'s address and refuse nonsense',
     (WidgetTester tester) async {
       late DisplayLan lan;
       late DisplayController c;
@@ -301,7 +301,7 @@ void main() {
       );
       await tester.pump();
       expect(find.byKey(const ValueKey<String>('link-lan')), findsOneWidget);
-      expect(find.text('Lokal tarmoq'), findsOneWidget);
+      expect(find.text('Ichki Wi-Fi'), findsOneWidget);
       expect(find.text("Aloqa yo'q"), findsNothing);
 
       await tester.pumpWidget(
@@ -313,9 +313,9 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Lokal tarmoq'), findsOneWidget);
+      expect(find.text('Ichki Wi-Fi'), findsOneWidget);
       expect(
-        find.textContaining('Markaz: Kassa 1 (127.0.0.1:'),
+        find.textContaining('Asosiy kassa: Kassa 1 (127.0.0.1:'),
         findsOneWidget,
       );
       await tester.enterText(

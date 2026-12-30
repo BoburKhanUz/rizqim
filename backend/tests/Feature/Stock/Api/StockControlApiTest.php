@@ -192,9 +192,9 @@ class StockControlApiTest extends TestCase
         // Harakatlar: the kind, the reason and the write-off's uuid
         $moves = collect($this->stock('GET', "/movements?{$query}&kind=waste")->assertOk()->json('data.movements'));
         $this->assertCount(5, $moves);
-        $this->assertSame(['Chiqit'], $moves->pluck('kind_label')->unique()->values()->all());
+        $this->assertSame(['Hisobdan chiqarildi'], $moves->pluck('kind_label')->unique()->values()->all());
         $this->assertSame(['writeoff'], $moves->pluck('source_type')->unique()->values()->all());
-        $this->assertEqualsCanonicalizing(['Chiqit: Boshqa sabab', 'Chiqit: Xodimlar ovqati (bekor qilingan)'], $moves->pluck('source_label')->unique()->values()->all());
+        $this->assertEqualsCanonicalizing(['Hisobdan chiqarildi: Boshqa sabab', 'Hisobdan chiqarildi: Xodimlar ovqati (bekor qilingan)'], $moves->pluck('source_label')->unique()->values()->all());
         $this->assertEqualsCanonicalizing([(string) $first->uuid, (string) $second->uuid], $moves->pluck('source_uuid')->unique()->values()->all());
     }
 

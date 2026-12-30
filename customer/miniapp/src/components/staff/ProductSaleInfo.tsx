@@ -17,19 +17,19 @@ const TEXT = {
   min: { uz: 'Eng kami: {{value}}', ru: 'Минимум: {{value}}' },
   consumption: { uz: 'Qozondan: {{value}} porsiya', ru: 'Из котла: {{value}} порц.' },
   batchTracked: { uz: "Qozon bo'yicha sotiladi", ru: 'Продаётся из котла' },
-  groups: { uz: 'Modifikator guruhlari', ru: 'Группы модификаторов' },
-  noGroups: { uz: "Bu taomga modifikator ulanmagan", ru: 'К блюду не подключены модификаторы' },
+  groups: { uz: "Qo'shimchalar guruhlari", ru: 'Группы добавок' },
+  noGroups: { uz: "Bu taomga qo'shimcha ulanmagan", ru: 'К блюду не подключены добавки' },
   required: { uz: 'Majburiy', ru: 'Обязательно' },
   optional: { uz: 'Ixtiyoriy', ru: 'По желанию' },
   pickRange: { uz: '{{min}}–{{max}} ta', ru: '{{min}}–{{max}} шт.' },
   pickUpTo: { uz: "ko'pi bilan {{max}} ta", ru: 'не более {{max}}' },
   inactive: { uz: 'Faol emas', ru: 'Неактивно' },
-  editOnWeb: { uz: 'Web panelda tahrirlash', ru: 'Редактировать в веб-панели' },
-  editOnWebHint: { uz: 'Vazn, modifikatorlar va kanal narxlari faqat web panelda tahrirlanadi.', ru: 'Вес, модификаторы и цены по каналам редактируются только в веб-панели.' },
+  editOnWeb: { uz: "Hamkor panelida o'zgartirish", ru: 'Изменить в панели партнёра' },
+  editOnWebHint: { uz: "Vazn, qo'shimchalar va zal, Telegram, Yandex uchun alohida narxlar faqat hamkor panelida o'zgartiriladi.", ru: 'Вес, добавки и отдельные цены для зала, Telegram, Yandex меняются только в панели партнёра.' },
   readOnly: { uz: "Faqat ko'rish", ru: 'Только просмотр' },
 } satisfies Record<string, Localized>;
 
-// "Web panelda tahrirlash": where the full editor of a dish lives. A link when the panel's address is configured
+// "Hamkor panelida o'zgartirish": where the full editor of a dish lives. A link when the panel's address is configured
 // (VITE_PARTNER_WEB_URL), the words alone otherwise.
 export function WebEditHint() {
   const tx = useStaffText(TEXT);

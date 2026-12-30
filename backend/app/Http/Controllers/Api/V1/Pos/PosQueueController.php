@@ -113,7 +113,7 @@ class PosQueueController extends PosHallController
         $this->requireIdempotencyKey($request);
         $device = $this->permissions->terminalOf($user);
         if ($device === null || $device->branch_id === null) {
-            return $this->error("Raqam oralig'ini faqat kassa (terminal) oladi.", ['reason' => 'terminal_required'], 422);
+            return $this->error("Raqam oralig'ini faqat kassa oladi.", ['reason' => 'terminal_required'], 422);
         }
         $branch = $this->branchFor($request, $user, Permission::ORDERS_MANAGE);
         if ((int) $branch->id !== (int) $device->branch_id) {

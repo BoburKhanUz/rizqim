@@ -93,6 +93,130 @@ class MenuConcurrencyTest extends TestCase
         $this->assertSame('4.000', (string) DB::table('order_items')->where('batch_id', $batch->id)->sum('batch_quantity'));
     }
 
+    /** @return array{0: ProductVariant, 1: list<MenuBatch>} a "qozon bo'yicha" dish with these open pots */
+    private function pots(string $name, string ...$quantities): array
+    {
+        $dish = $this->makeProduct($name, ['batch_tracked' => true]);
+
+        return [$this->makeVariant($dish, '55000', ['name' => '1 porsiya', 'stock' => null]), array_map(fn (string $quantity) => MenuBatch::create([
+            'store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'product_id' => $dish->id,
+            'quantity_produced' => $quantity, 'quantity_left' => $quantity, 'started_at' => now(),
+        ]), $quantities)];
+    }
+
+    private function buyers(int $count): array
+    {
+        return array_map(fn () => $this->users[] = $this->makeCustomer(), range(1, $count));
+    }
+
+    public function test_the_last_portions_of_two_pots_are_sold_once_and_carts_in_any_order_do_not_deadlock(): void
+    {
+        [$osh, [$osh1, $osh2]] = $this->pots('Osh', '2', '2');
+        [$somsa, [$somsa1, $somsa2]] = $this->pots('Somsa', '2', '2');
+
+        $statuses = $this->race($this->buyers(7), fn (User $buyer, int $i) => $this->order($i % 2
+            ? [['variant_id' => $osh->uuid, 'quantity' => 1], ['variant_id' => $somsa->uuid, 'quantity' => 1]]
+            : [['variant_id' => $somsa->uuid, 'quantity' => 1], ['variant_id' => $osh->uuid, 'quantity' => 1]], [], $buyer),
+            fn () => MenuBatch::whereKey($somsa1->id)->lockForUpdate()->first());
+
+        sort($statuses);
+        $this->assertSame([201, 201, 201, 201, 422, 422, 422], $statuses);
+        foreach ([$osh1, $osh2, $somsa1, $somsa2] as $pot) {
+            $this->assertSame('0.000', $pot->fresh()->getRawOriginal('quantity_left'));
+            $this->assertSame('2.000', (string) DB::table('order_items')->where('batch_id', $pot->id)->sum('batch_quantity'));
+        }
+    }
+
+    public function test_sales_new_pots_and_tugadi_at_once_keep_every_pots_count_and_do_not_deadlock(): void
+    {
+        [$osh, [$first, $second]] = $this->pots('Osh', '3', '3');
+        $actors = [...$this->buyers(5), $this->owner, $this->owner];
+
+        $statuses = $this->race($actors, fn (User $actor, int $i) => match ($i) {
+            5 => $this->actingAs($actor, 'sanctum')->postJson("/api/v1/owner/batches/{$first->id}/close", ['empty' => true]),
+            6 => $this->actingAs($actor, 'sanctum')->postJson('/api/v1/owner/batches', ['branch_id' => $this->branch->id, 'product_id' => $osh->product_id, 'quantity' => 2]),
+            default => $this->order([['variant_id' => $osh->uuid, 'quantity' => 1]], [], $actor),
+        }, fn () => MenuBatch::whereKey($second->id)->lockForUpdate()->first());
+
+        $this->assertSame([200, 201], array_slice($statuses, 5));
+        $this->assertSame([], array_diff($statuses, [200, 201, 422]), implode(',', $statuses));
+        $pots = MenuBatch::where('product_id', $osh->product_id)->orderBy('id')->get();
+        $this->assertCount(3, $pots);
+        $sold = fn (MenuBatch $pot) => \App\Support\Quantity::of((string) DB::table('order_items')->where('batch_id', $pot->id)->sum('batch_quantity'));
+        $this->assertSame(count(array_filter(array_slice($statuses, 0, 5), fn (int $status) => $status === 201)), $pots->sum(fn (MenuBatch $pot) => $sold($pot)->toNumber()));
+        foreach ($pots as $pot) {
+            if ($pot->id !== $first->id) {
+                $this->assertSame((string) $pot->quantity_produced, $sold($pot)->plus($pot->left())->toString());
+            }
+        }
+        $this->assertSame('0.000', $first->fresh()->getRawOriginal('quantity_left'));
+        $this->assertNotNull($first->fresh()->closed_at);
+    }
+
+    public function test_customers_and_a_till_racing_for_the_last_portions_never_take_the_same_one(): void
+    {
+        [$osh, [$pot]] = $this->pots('Osh', '2');
+        $actors = [...$this->buyers(4), $this->owner, $this->owner, $this->owner];
+
+        $statuses = $this->race($actors, fn (User $actor, int $i) => $i < 4
+            ? $this->order([['variant_id' => $osh->uuid, 'quantity' => 1]], [], $actor)
+            : $this->actingAs($actor, 'sanctum')->postJson('/api/v1/pos/orders', [
+                'branch_id' => $this->branch->id, 'channel' => 'pos_takeaway', 'items' => [['variant_id' => $osh->uuid, 'quantity' => 1]],
+            ], ['Idempotency-Key' => (string) \Illuminate\Support\Str::uuid()]),
+            fn () => MenuBatch::whereKey($pot->id)->lockForUpdate()->first());
+
+        // The till always sells; customers only what the count still held for them
+        $this->assertSame([201, 201, 201], array_slice($statuses, 4));
+        $customers = count(array_filter(array_slice($statuses, 0, 4), fn (int $status) => $status === 201));
+        $this->assertLessThanOrEqual(2, $customers);
+        $this->assertSame([], array_diff($statuses, [201, 422]));
+        $lines = DB::table('order_items')->where('batch_id', $pot->id)->get(['batch_quantity', 'batch_taken']);
+        $this->assertCount(3 + $customers, $lines);
+        $this->assertEquals(2, $lines->sum(fn (object $line) => (float) ($line->batch_taken ?? $line->batch_quantity)));
+        $this->assertSame('0.000', $pot->fresh()->getRawOriginal('quantity_left'));
+    }
+
+    public function test_a_sale_that_waited_for_tugadi_is_refused_and_one_before_it_is_kept(): void
+    {
+        [$osh, [$pot]] = $this->pots('Osh', '10');
+        $sell = fn (User $buyer) => $this->order([['variant_id' => $osh->uuid, 'quantity' => 1]], [], $buyer);
+        $this->assertSame([201], $this->race($this->buyers(1), $sell, fn () => null));
+
+        // Tugadi holds the pot; the sales wait for it and find no pot
+        $statuses = $this->race($this->buyers(2), $sell, fn () => app(\App\Services\Catalog\BatchService::class)->close($pot, $this->owner, true));
+
+        $this->assertSame([422, 422], $statuses);
+        $this->assertSame('0.000', $pot->fresh()->getRawOriginal('quantity_left'));
+        $this->assertSame('1.000', (string) DB::table('order_items')->where('batch_id', $pot->id)->sum('batch_quantity'));
+    }
+
+    public function test_a_cancel_that_waited_for_a_reopening_gives_its_portions_back(): void
+    {
+        [$osh, [$pot]] = $this->pots('Osh', '10');
+        $this->assertSame([201], $this->race($this->buyers(1), fn (User $buyer) => $this->order([['variant_id' => $osh->uuid, 'quantity' => 3]], [], $buyer), fn () => null));
+        $batches = app(\App\Services\Catalog\BatchService::class);
+        $batches->close($pot, $this->owner, true);
+
+        // The cancel reads the pot as closed while its reopening is not committed yet
+        $order = Order::where('store_id', $this->store->id)->firstOrFail();
+        $statuses = $this->race([$this->owner], fn () => $this->setStatus($order, $this->owner, 'canceled'), fn () => $batches->reopen($pot, $this->owner));
+
+        $this->assertSame([200], $statuses);
+        $this->assertNull($pot->fresh()->closed_at);
+        $this->assertSame('10.000', $pot->fresh()->getRawOriginal('quantity_left'));
+    }
+
+    public function test_one_new_pot_sent_twice_at_the_same_moment_is_one_pot(): void
+    {
+        [$osh] = $this->pots('Osh');
+        $statuses = $this->race([$this->owner, $this->owner, $this->owner], fn (User $actor) => $this->actingAs($actor, 'sanctum')->postJson('/api/v1/owner/batches', [
+            'branch_id' => $this->branch->id, 'product_id' => $osh->product_id, 'quantity' => 40,
+        ]), fn () => \App\Models\Product::whereKey($osh->product_id)->lockForUpdate()->first());
+
+        $this->assertSame([201, 201, 201], $statuses);
+        $this->assertSame(1, MenuBatch::where('product_id', $osh->product_id)->count());
+    }
+
     public function test_concurrent_duplicates_with_one_idempotency_key_create_one_order(): void
     {
         $customer = $this->users[] = $this->makeCustomer();

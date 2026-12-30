@@ -34,7 +34,7 @@ export const banquetpay = defineSection({
     bqp_transfer: "Bank o'tkazmasi",
     bqp_transferAria: "{{kind}} uchun bank o'tkazmasini yozish",
     bqp_transferTitle: "Bank o'tkazmasini yozish",
-    bqp_transferText: "Mijoz bank orqali o'tkazgan pul. Smenaga tushmaydi va chek chiqmaydi (hisob-faktura tizimdan tashqarida); yakuniy chekda avans sifatida ayiriladi.",
+    bqp_transferText: "Mijoz bank orqali o'tkazgan pul. Smenaga tushmaydi va chek chiqmaydi (hisob-faktura tizimdan tashqarida); yakuniy chekdan zaklad sifatida ayiriladi.",
     bqp_reference: "To'lov topshirig'i raqami",
     bqp_paidOn: "O'tkazma sanasi",
     bqp_amountOptional: "Summa (bo'sh — qatorning hammasi)",

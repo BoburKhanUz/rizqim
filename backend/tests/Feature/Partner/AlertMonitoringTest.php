@@ -62,7 +62,7 @@ class AlertMonitoringTest extends TestCase
         $this->expired();
         $alert = $this->open(AlertKind::ALERTS_EXPIRED_SPIKE);
         $this->assertSame(['expired', 'warning'], [$alert?->subject_key, $alert?->severity]);
-        $this->assertSame("Oxirgi 60 daqiqada 3 ta yangi buyurtma signaliga hech kim javob bermadi (1 ta ovqatxona)", $alert->title);
+        $this->assertSame("Oxirgi 60 daqiqada 3 ta yangi buyurtma signaliga hech kim javob bermadi (1 ta restoran)", $alert->title);
         $this->assertSame([3, 1, [['store_id' => $this->store->id, 'name' => 'Lifecycle Burger', 'alerts' => 3]]], [$alert->details['count'], $alert->details['store_count'], array_map(fn (array $row) => ['store_id' => $row['store_id'], 'name' => $row['name'], 'alerts' => $row['alerts']], $alert->details['stores'])]);
 
         foreach (['Ikkinchi', 'Uchinchi'] as $name) {

@@ -125,9 +125,9 @@ final class SignaturePolicy
     public static function message(SyncSignatureStatus $status): string
     {
         return match ($status) {
-            SyncSignatureStatus::MISSING => "Amal imzosiz keldi (kassa ilovasi eski yoki kassada imzo kaliti yo'q).",
-            SyncSignatureStatus::BAD => "Amal imzosi noto'g'ri: kassa navbatidagi yozuv o'zgartirilgan yoki kalit bu kassaniki emas.",
-            SyncSignatureStatus::CHAIN_GAP => "Bu amaldan oldingi amal(lar) serverga kelmagan: kassa navbatidan amal yo'qolgan. Amal qo'llandi, menejer tekshirsin.",
+            SyncSignatureStatus::MISSING => "Yozuv imzosiz keldi (kassa ilovasi eski yoki kassada imzo kaliti yo'q).",
+            SyncSignatureStatus::BAD => "Yozuv imzosi noto'g'ri: kassadagi yozuv o'zgartirilgan yoki kalit bu kassaniki emas.",
+            SyncSignatureStatus::CHAIN_GAP => "Bundan oldingi bir yoki bir nechta yozuv serverga kelmagan: kassadan yozuv yo'qolgan bo'lishi mumkin. Bu yozuv qabul qilindi, menejer tekshirsin.",
             SyncSignatureStatus::OK => '',
         };
     }
@@ -150,7 +150,7 @@ final class SignaturePolicy
         $operation->forceFill([
             'status' => PosSyncStatus::CONFLICT->value,
             'reason' => $reason,
-            'error' => self::message($status) . ($verdict === SignatureVerdict::APPLY_UNVERIFIED ? " Amal qo'llandi, menejer tekshirsin." : ''),
+            'error' => self::message($status) . ($verdict === SignatureVerdict::APPLY_UNVERIFIED ? " Yozuv qabul qilindi, menejer tekshirsin." : ''),
         ])->save();
 
         return $operation;
@@ -184,9 +184,9 @@ final class SignaturePolicy
 
             $name = trim((string) $device->name) !== '' ? (string) $device->name : 'Kassa';
             $seqs = implode(', ', array_map(fn (PosSyncOperation $op) => '№' . $op->seq, array_slice($gaps, 0, 5)));
-            $this->alerts->send((int) $device->store_id, "⚠️ «{$name}»: kassa navbatidan amal yo'qolgan.\n"
-                . "Internetsiz paytda yozilgan amallar serverga ketma-ket kelmadi: {$seqs} amaldan oldingi yozuv(lar) yetishmayapti.\n"
-                . "Kelgan amallar qo'llandi. Shu kassaning sotuvlari va smena pulini tekshiring; sababi noma'lum bo'lsa RIZQIM qo'llab-quvvatlashiga yozing.");
+            $this->alerts->send((int) $device->store_id, "⚠️ «{$name}»: kassadagi internetsiz yozuvlardan ba'zilari yo'qolgan.\n"
+                . "Internetsiz paytda yozilgan yozuvlar serverga ketma-ket kelmadi: {$seqs} yozuvdan oldingi yozuv(lar) yetishmayapti.\n"
+                . "Kelgan yozuvlar qabul qilindi. Shu kassaning sotuvlari va smena pulini tekshiring; sababi noma'lum bo'lsa RIZQIM yordamiga yozing.");
             // Only now: a message that could not be handed over does not silence the next one. Kept in the audit log,
             // not in the cache (a deploy or a Redis restart must not send it twice): numbers only
             $this->audit->record(self::AUDIT_OWNER_TOLD, $device, [], [], [

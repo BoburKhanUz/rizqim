@@ -257,7 +257,7 @@ final class BranchLan
                 $uuid = $data['hub_device_id'];
                 $hub = $uuid === null ? null : $this->candidates($branch)->firstWhere('uuid', strtolower((string) $uuid));
                 if ($uuid !== null && $hub === null) {
-                    throw ValidationException::withMessages(['hub_device_id' => "Markaz shu filialning faol kassasi bo'lishi kerak."]);
+                    throw ValidationException::withMessages(['hub_device_id' => "Asosiy kassa shu filialning ishlab turgan kassasi bo'lishi kerak."]);
                 }
                 $settings->hub_device_id = $hub?->id;
             }

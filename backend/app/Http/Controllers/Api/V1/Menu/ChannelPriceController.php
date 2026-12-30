@@ -59,15 +59,15 @@ class ChannelPriceController extends MenuStaffController
         foreach ($data['prices'] as $position => $row) {
             $variantId = isset($row['product_variant_id']) ? (int) $row['product_variant_id'] : null;
             if ($variantId !== null && !in_array($variantId, $variantIds, true)) {
-                throw ValidationException::withMessages(["prices.{$position}.product_variant_id" => 'Variant bu mahsulotga tegishli emas.']);
+                throw ValidationException::withMessages(["prices.{$position}.product_variant_id" => 'Tur bu mahsulotga tegishli emas.']);
             }
             if ($variantId === null && isset($row['price'])) {
-                throw ValidationException::withMessages(["prices.{$position}.price" => "Narx variant uchun beriladi (product_variant_id)."]);
+                throw ValidationException::withMessages(["prices.{$position}.price" => "Narx taomning turiga beriladi."]);
             }
 
             $key = $row['channel'] . ':' . ($variantId ?? 0);
             if (isset($seen[$key])) {
-                throw ValidationException::withMessages(["prices.{$position}" => 'Bir kanal va variant uchun bitta qator bo\'lishi kerak.']);
+                throw ValidationException::withMessages(["prices.{$position}" => 'Bitta tur uchun har savdo yo\'lida bitta narx bo\'ladi.']);
             }
             $seen[$key] = true;
 
@@ -103,7 +103,7 @@ class ChannelPriceController extends MenuStaffController
             $audit->record('product.channel_prices_changed', $product, ['prices' => $before], ['prices' => $after], ['product' => $product->name]);
         }
 
-        return $this->success(['product_id' => (int) $product->id, 'prices' => $after], 'Kanal narxlari saqlandi.');
+        return $this->success(['product_id' => (int) $product->id, 'prices' => $after], 'Savdo yo\'li narxlari saqlandi.');
     }
 
     /**

@@ -85,14 +85,14 @@ describe('CourierDashboard: the code of the customer', () => {
     answer = (code) => refuse(code === undefined ? 'confirmation_required' : 'code_locked');
     await deliver();
     enter(await screen.findByRole('dialog'), '1111');
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent(/5 marta noto'g'ri.*topshirilganini do'kon tasdiqlaydi/);
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(/5 marta noto'g'ri.*topshirilganini restoran tasdiqlaydi/);
     expect(screen.queryByLabelText('Kod')).not.toBeInTheDocument();
   });
 
   it('says what to do when the customer has no app to read a code from', async () => {
     answer = () => refuse('confirmation_required');
     await deliver();
-    expect(await screen.findByRole('dialog')).toHaveTextContent(/telefon yoki kassa orqali.*Do'konga qo'ng'iroq qiling/);
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/telefon yoki kassa orqali.*Restoranga qo'ng'iroq qiling/);
   });
 
   it.each([

@@ -43,7 +43,7 @@ class PromoCodeController extends Controller
 
         $description = $promo->type === 'percentage' 
             ? "Buyurtmaga {$promo->value}% chegirma" 
-            : "Buyurtmaga " . number_format($promo->value, 0, '.', ' ') . " UZS chegirma";
+            : "Buyurtmaga " . number_format($promo->value, 0, '.', ' ') . " so'm chegirma";
 
         return $this->success([
             'id' => $promo->id,
@@ -52,6 +52,6 @@ class PromoCodeController extends Controller
             'amount' => $promo->value,
             'discount_amount' => $discountAmount,
             'description' => $description,
-        ], "Promo-kod muvaffaqiyatli qo'llanildi");
+        ], "Promo-kod qo'llanildi");
     }
 }

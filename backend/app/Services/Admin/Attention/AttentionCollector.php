@@ -26,7 +26,7 @@ class AttentionCollector
         'payout_pending' => "Pul yechish so'rovlari",
         'topup_pending' => "To'lanmay qolgan to'ldirishlar",
         'invoice_overdue' => "Muddati o'tgan hisob-fakturalar",
-        'device_offline' => "Ish vaqtida oflayn kassalar",
+        'device_offline' => "Ish vaqtida aloqasi yo'q kassalar",
         'fiscal_failed' => "Yiqilgan fiskal cheklar",
         'order_unaccepted' => "Qabul qilinmagan buyurtmalar",
         'order_late' => "Kechikayotgan buyurtmalar",

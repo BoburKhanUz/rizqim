@@ -351,7 +351,8 @@ void main() {
     (WidgetTester tester) async {
       final Restaurant r = Restaurant();
       final String uuid = r.order();
-      r.restaurant.serviceChargeNotice = "Xizmat haqi: zalda 10%. Kuver yo'q.";
+      r.restaurant.serviceChargeNotice =
+          "Xizmat haqi: zalda 10%. Joy puli yo'q.";
       await pumpHome(tester, r.p.h);
       await openBilling(tester, uuid);
       await tapButton(tester, 'Schyot tuzish');

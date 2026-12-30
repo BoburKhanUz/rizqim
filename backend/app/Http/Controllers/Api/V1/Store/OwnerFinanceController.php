@@ -39,7 +39,7 @@ class OwnerFinanceController extends Controller
         $store = $user->store;
 
         if (!$store) {
-            return $this->error('Do\'kon topilmadi.', [], 404);
+            return $this->error('Restoran topilmadi.', [], 404);
         }
 
         // Get recent ledger transactions (debt/commission)
@@ -97,7 +97,7 @@ class OwnerFinanceController extends Controller
         $store = $user->store;
 
         if (!$store) {
-            return $this->error('Do\'kon topilmadi.', [], 404);
+            return $this->error('Restoran topilmadi.', [], 404);
         }
 
         if (is_string($request->input('card_number'))) {
@@ -126,7 +126,7 @@ class OwnerFinanceController extends Controller
             return $this->error($e->getMessage(), [], 422);
         }
 
-        return $this->success(PayoutView::presentLegacy($payout), 'Pul yechish so\'rovi muvaffaqiyatli yuborildi.');
+        return $this->success(PayoutView::presentLegacy($payout), 'Pul yechish so\'rovi yuborildi.');
     }
 
     /**
@@ -148,7 +148,7 @@ class OwnerFinanceController extends Controller
         $store = $user->store;
 
         if (!$store) {
-            return $this->error('Do\'kon topilmadi.', [], 404);
+            return $this->error('Restoran topilmadi.', [], 404);
         }
 
         // Audit au1: the amount columns hold 12 digits: more (or a fraction of a tiyin) is a 422, never a server error

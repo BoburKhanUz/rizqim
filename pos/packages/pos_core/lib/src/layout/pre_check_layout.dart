@@ -53,7 +53,7 @@ PrintLayout layoutPreCheck(PreCheck c, PaperWidth paper) {
   w.divider('=');
   w.pair('JAMI:', paperAmount(c.total), bold: true, size: PrintTextSize.tall);
   if (!c.prepaid.isZero) {
-    w.pair('Avans:', '-${paperAmount(c.prepaid)}');
+    w.pair('Zaklad:', '-${paperAmount(c.prepaid)}');
     w.pair(
       "TO'LASH KERAK:",
       paperAmount(c.toPay),

@@ -315,7 +315,7 @@ void main() {
                 .having(
                   (PosSyncKeyRefused e) => e.message,
                   'message',
-                  "Navbatda yuborilmagan amallar bor: kalit navbat bo'shagandan keyin almashtiriladi.",
+                  "Yuborilmagan yozuvlar bor: kalit hammasi yuborilgandan keyin almashtiriladi.",
                 ),
           ),
         );

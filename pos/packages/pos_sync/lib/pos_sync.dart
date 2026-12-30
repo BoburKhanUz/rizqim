@@ -7,7 +7,7 @@
 /// * [OfflineLimits], [OfflineStatus] — 15 daqiqa / 2 soat ogohlantirish, 500 buyurtma chegarasi, 24 soatlik menyu va
 ///   aloqa sharti, fiskal navbatning 24 / 40 / 48 soatlik ogohlantirishi;
 /// * [MirroredSyncStorage] — jurnalning ikkinchi nusxasi ilova papkasidan tashqarida (M5 S4), ishga tushganda
-///   yo'qolgan amallarni imzosi tekshirilib tiklaydi; [SyncExporter] — "Navbatni faylga saqlash" (`.rzq` fayli).
+///   yo'qolgan amallarni imzosi tekshirilib tiklaydi; [SyncExporter] — "Yozuvlarni faylga saqlash" (`.rzq` fayli).
 ///
 /// Serverga ulanish (`SyncTransport`) va buyurtmalarning lokal ko'rinishi — `pos_data` da.
 library;

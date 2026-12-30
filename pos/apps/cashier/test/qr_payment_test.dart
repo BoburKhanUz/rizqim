@@ -64,10 +64,7 @@ void main() {
 
       // "To'lash" never takes a manual QR while the dynamic one is shown
       await tapKey(tester, 'payment-submit');
-      expect(
-        find.textContaining('QR to\'lovni provayder tasdiqlaydi'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('o\'zi tasdiqlaydi'), findsOneWidget);
       expect(p.backend.bills[order]!.single['payments'], isEmpty);
 
       // The provider's webhook: realtime qr.paid → the till reads the bill again → receipt, back to the floor
@@ -209,7 +206,7 @@ void main() {
       await pickTender(tester, 'QR');
       await tapKey(tester, 'qr-create');
       expect(
-        find.textContaining("do'konning o'z merchant hisobiga ulanmagan"),
+        find.textContaining("hisobi restoranga ulanmagan"),
         findsOneWidget,
       );
       await tapKey(tester, 'qr-manual');

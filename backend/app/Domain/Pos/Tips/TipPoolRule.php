@@ -20,7 +20,7 @@ enum TipPoolRule: string
             self::EQUAL => 'Teng',
             self::HOURS => 'Ishlagan soatiga qarab',
             self::SALES => 'Savdosiga qarab',
-            self::ROLE_WEIGHTS => "Rol ulushiga qarab",
+            self::ROLE_WEIGHTS => "Lavozim ulushiga qarab",
         };
     }
 

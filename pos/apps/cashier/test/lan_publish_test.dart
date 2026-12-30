@@ -619,8 +619,8 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Lokal tarmoq'), findsOneWidget);
-      expect(find.text('Yoqilgan: bu kassa markaz'), findsOneWidget);
+      expect(find.text('Ichki Wi-Fi'), findsOneWidget);
+      expect(find.text('Yoqilgan: bu — asosiy kassa'), findsOneWidget);
       expect(find.text('127.0.0.1'), findsOneWidget);
       expect(find.text('${hub.port}'), findsOneWidget);
       expect(find.text('1 ta'), findsOneWidget);
@@ -661,7 +661,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Yoqilgan: bu kassa markaz'), findsOneWidget);
+      expect(find.text('Yoqilgan: bu — asosiy kassa'), findsOneWidget);
       expect(find.text("Hozircha yo'q"), findsOneWidget);
       expect(
         find.byKey(const ValueKey<String>('lan-reach-hint')),
@@ -700,7 +700,7 @@ void main() {
         home: Scaffold(body: LanSettingsCard(hub: hub)),
       ),
     );
-    expect(find.text("O'chiq: bu kassa markaz emas"), findsOneWidget);
+    expect(find.text("O'chiq: bu kassa asosiy emas"), findsOneWidget);
     expect(find.textContaining('Kassa 2'), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('lan-qr')), findsNothing);
   });

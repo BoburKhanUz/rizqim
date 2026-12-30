@@ -12,7 +12,7 @@ _$PostV1StaffOrdersUuidCashRefundedResponseFromJson(
 ) => PostV1StaffOrdersUuidCashRefundedResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data535.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data536.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1StaffOrdersUuidCashRefundedResponseToJson(

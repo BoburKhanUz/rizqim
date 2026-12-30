@@ -152,7 +152,7 @@ class BillPrintService {
     if (printer == null) {
       _seen.forget(request);
       onProblem?.call(
-        "Schyot chiqmadi: chek printeri sozlanmagan. Boshqaruv panelida Printerlar bo'limidan qo'shing.",
+        "Schyot chiqmadi: chek printeri sozlanmagan. Hamkor panelida Printerlar bo'limidan qo'shing.",
       );
       return BillPrintOutcome.noPrinter;
     }

@@ -11,7 +11,7 @@ _$GetV1PosBanquetsUuidWarningsResponseFromJson(Map<String, dynamic> json) =>
     GetV1PosBanquetsUuidWarningsResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data385.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data386.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1PosBanquetsUuidWarningsResponseToJson(

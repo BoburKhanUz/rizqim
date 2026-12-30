@@ -18,7 +18,7 @@ test('Ctrl+K opens the search; results come grouped by type, masked, and Enter o
 
   await box.pressSequentially('lazzat')
   await expect(palette.getByRole('option', { name: /^Lazzat Oshxona/ })).toBeVisible()
-  await expect(palette.getByRole('group', { name: 'Ovqatxonalar' }).getByRole('option')).toHaveCount(2)
+  await expect(palette.getByRole('group', { name: 'Restoranlar' }).getByRole('option')).toHaveCount(2)
   // Phones are masked by the backend and shown as they come
   await expect(palette.getByRole('option', { name: /^Lazzat Oshxona/ })).toContainText('+998 90 *** ** 67')
   // One request for the word, not one per key

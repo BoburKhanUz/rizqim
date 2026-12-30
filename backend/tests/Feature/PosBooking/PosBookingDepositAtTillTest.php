@@ -46,7 +46,7 @@ class PosBookingDepositAtTillTest extends TestCase
         // Even with the manager's approval: cash goes into a drawer, and no shift is open on her terminal
         $token = $this->approvals->grant((int) $this->manager->id, 'pos.take_payment', $session['device_id']);
         $this->apiToken($session['token'], 'POST', "/api/v1/pos/bookings/{$uuid}/deposits", ['amount' => '500000', 'tender' => 'cash', 'approval_token' => $token], ['Idempotency-Key' => 'h-2'])
-            ->assertStatus(409)->assertJsonPath('data.reason', 'deposit_needs_shift')->assertJsonPath('message', "Bo'nakni kassada oling: naqd bo'nak ochiq smenali kassada olinadi.");
+            ->assertStatus(409)->assertJsonPath('data.reason', 'deposit_needs_shift')->assertJsonPath('message', "Zakladni kassada oling: naqd zaklad ochiq smenali kassada olinadi.");
         $this->assertSame(0, BookingPayment::count());
         $this->assertSame([], $this->approvals->consumed, 'a refused deposit leaves the approval unused');
 

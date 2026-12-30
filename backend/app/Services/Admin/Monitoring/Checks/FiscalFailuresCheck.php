@@ -90,7 +90,7 @@ class FiscalFailuresCheck implements AlertCheck
         $names = Store::query()->whereIn('id', array_column($worst, 'store_id'))->pluck('name', 'id');
         $what = implode(' va ', array_filter([$bills > 0 ? "{$bills} ta to'langan schyot" : null, $refunds > 0 ? "{$refunds} ta qaytarish" : null]));
 
-        return [new AlertFinding('never_asked', "{$what} bir kundan beri cheksiz: chek provayderga umuman yuborilmagan (ko'pincha taomning MXIK kodi yo'q). Do'kon kodlarni to'ldirsa, chek o'zi chiqadi", [
+        return [new AlertFinding('never_asked', "{$what} bir kundan beri cheksiz: chek soliq tizimiga umuman yuborilmagan (ko'pincha taomning MXIK kodi yo'q). Restoran kodlarni to'ldirsa, chek o'zi chiqadi", [
             'bills' => $bills,
             'refunds' => $refunds,
             'stores' => array_map(fn (array $row) => ['store_id' => $row['store_id'], 'name' => $names[$row['store_id']] ?? null, 'count' => $row['bills'] + $row['refunds']], $worst),

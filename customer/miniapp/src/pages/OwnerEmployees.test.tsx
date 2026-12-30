@@ -279,7 +279,7 @@ describe('OwnerEmployees: adding, moving and removing', () => {
   });
 
   it('shows the 422 messages under the fields', async () => {
-    writeAnswer = reply(422, { success: false, message: 'The given data was invalid.', errors: { phone: ["Bu raqam do'koningizning boshqa xodimiga biriktirilgan."] } });
+    writeAnswer = reply(422, { success: false, message: 'The given data was invalid.', errors: { phone: ["Bu raqam restoraningizning boshqa xodimiga biriktirilgan."] } });
     renderStaff();
     await flush();
 
@@ -288,7 +288,7 @@ describe('OwnerEmployees: adding, moving and removing', () => {
     fireEvent.click(screen.getByRole('button', { name: "Xodim qo'shish" }));
     await flush();
 
-    expect(screen.getByText("Bu raqam do'koningizning boshqa xodimiga biriktirilgan.")).toBeInTheDocument();
+    expect(screen.getByText("Bu raqam restoraningizning boshqa xodimiga biriktirilgan.")).toBeInTheDocument();
   });
 
   it('moves a member to another branch with PATCH', async () => {

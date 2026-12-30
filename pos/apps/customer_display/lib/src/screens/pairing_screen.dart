@@ -115,7 +115,7 @@ class _PairingScreenState extends State<PairingScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    "Boshqaruv panelida Sozlamalar → Qurilmalar → «Ulash kodini yaratish» ni bosing, turini «Mijoz ekrani» qilib filialni tanlang va 8 belgili kodni shu yerga kiriting. Bu ekran bepul: qurilmalar soniga kirmaydi.",
+                    "Hamkor panelida Sozlamalar → Qurilmalar → «Ulash kodini yaratish» ni bosing, turini «Mijoz ekrani» qilib filialni tanlang va 8 belgili kodni shu yerga kiriting. Bu ekran bepul: qurilmalar soniga kirmaydi.",
                     style: RzType.body.copyWith(color: c.fgMuted),
                     textAlign: TextAlign.center,
                   ),

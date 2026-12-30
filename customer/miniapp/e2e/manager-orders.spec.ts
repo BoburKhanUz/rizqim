@@ -104,10 +104,14 @@ test("a ready order without a courier goes with whoever presses \"Yo'lga chiqdi\
   await expect(card).toHaveCount(0)
   expect(api.callsTo('POST', `/staff/orders/${order.uuid}/status`).map((call) => call.body)).toEqual([{ status: 'on_the_way' }, { status: 'delivered' }])
 
-  // Somebody else was faster, and this screen has not heard of it
+  // Somebody else was faster, and this screen has not heard of it: the list's next answer waits for the press
+  let pressed = () => {}
+  const press = new Promise<void>((resolve) => { pressed = resolve })
+  await page.route((url) => url.pathname.endsWith('/staff/orders'), async (route) => { await press; await route.fallback() })
   taken.status = 'on_the_way'
   api.staff.extras[taken.uuid] = { courier: { id: 77, name: 'Dilshod', phone: null } }
   const other = page.getByRole('article', { name: 'Buyurtma #S600' })
   await other.getByRole('button', { name: "Yo'lga chiqdi" }).click()
+  pressed()
   await expect(page.getByText('Buyurtmani Dilshod olib ketdi.')).toBeVisible()
 })

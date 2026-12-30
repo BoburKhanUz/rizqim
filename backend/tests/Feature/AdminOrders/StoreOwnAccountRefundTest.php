@@ -24,7 +24,7 @@ use Tests\TestCase;
 /**
  * Owner decision 4: a paid order whose money went into the store's own provider account (payment_owner STORE) is
  * refunded by the store from that account — RIZQIM holds none of it and cannot send it back. Such a refund is labelled
- * `refund_by: store_own_account` ("Pulni ovqatxona o'z hisobidan qaytaradi") on the admin order card, the refund
+ * `refund_by: store_own_account` ("Pulni restoran o'z hisobidan qaytaradi") on the admin order card, the refund
  * request, the partner order detail and the customer's order (until the money is seen back); and RIZQIM's commission on
  * a delivered store-owned order is reversed only after a two-person check (a refund request asked by one member and
  * approved by another, or StoreRefundReview's proposal + confirmation): no single admin, no store action.
@@ -206,7 +206,7 @@ class StoreOwnAccountRefundTest extends TestCase
             $approved->assertJsonPath('data.refund_by', StoreOwnRefund::REFUND_BY)
                 ->assertJsonPath('data.execution.refund_by', StoreOwnRefund::REFUND_BY)
                 ->assertJsonPath('data.execution.mode', 'order_refunded');
-            $this->assertStringContainsString("ovqatxona o'z hisobidan qaytaradi", $approved->json('message'));
+            $this->assertStringContainsString("restoran o'z hisobidan qaytaradi", $approved->json('message'));
             $this->assertSame('0.00', $this->debt(), $provider);
             $this->assertSame(1, $this->reversals($order), $provider);
 
@@ -238,11 +238,11 @@ class StoreOwnAccountRefundTest extends TestCase
         $text = Queue::pushed(SendTelegramRequest::class)->map(fn (SendTelegramRequest $job) => (string) ($job->params['text'] ?? ''))
             ->first(fn (string $text) => str_contains($text, $order->short_code) && str_contains($text, 'pul'));
         $this->assertNotNull($text);
-        $this->assertStringContainsString("ovqatxona o'z hisobidan qaytaradi", mb_strtolower($text));
+        $this->assertStringContainsString("restoran o'z hisobidan qaytaradi", mb_strtolower($text));
         $this->assertStringNotContainsString('qaytarildi', $text);
         // ...and so does the app push
         $push = app(\App\Services\Push\OrderPushMessages::class)->forCustomer($order->fresh());
-        $this->assertSame('Pulni ovqatxona qaytaradi', $push->title);
+        $this->assertSame('Pulni restoran qaytaradi', $push->title);
         $this->assertStringNotContainsString('qaytarildi', $push->body);
 
         // The store refunds in its Payme cabinet: Payme's cancel arrives, the payment is refunded
@@ -511,7 +511,7 @@ class StoreOwnAccountRefundTest extends TestCase
         $token = $this->confirmedSession($member);
         $response = $this->adminJson('POST', "/orders/{$order->uuid}/store-own-refund/returned", $token, ['reason' => "Ovqatxona Click kabinetidan qaytardi, chek bor"])
             ->assertOk();
-        $this->assertSame("Belgilandi: ovqatxona pulni mijozga qaytardi.", $response->json('message'));
+        $this->assertSame("Belgilandi: restoran pulni mijozga qaytardi.", $response->json('message'));
         $card = $response->json('data');
         $this->assertSame([StoreOwnRefund::REFUND_BY, true, true], [$card['refund_by'], $card['refund_returned'], $card['payments'][0]['refund_returned']]);
         $this->assertSame($member->id, $card['payments'][0]['refunded_manually']['by']['id']);
@@ -534,7 +534,7 @@ class StoreOwnAccountRefundTest extends TestCase
 
         // Idempotent: a second mark changes nothing
         $this->adminJson('POST', "/orders/{$order->uuid}/store-own-refund/returned", $token, ['reason' => 'Yana bir bor'])
-            ->assertOk()->assertJsonPath('message', "Allaqachon belgilangan: ovqatxona pulni qaytargan.");
+            ->assertOk()->assertJsonPath('message', "Allaqachon belgilangan: restoran pulni qaytargan.");
         $this->assertSame($payment->payload, $payment->fresh()->payload);
         $this->assertSame('0.00', $this->debt());
     }

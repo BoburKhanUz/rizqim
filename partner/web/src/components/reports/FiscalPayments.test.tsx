@@ -35,7 +35,7 @@ describe('the fiscal status of online payments', () => {
     const row = within(table).getAllByRole('row')[1]!;
     expect(within(row).getByText("To'xtagan (tuzatish kerak)")).toBeInTheDocument();
     expect(within(row).getByText("Taomda MXIK kodi yo'q. Menyuda kodni kiriting.")).toBeInTheDocument();
-    expect(within(row).getByText("Do'kon STIRi kiritilmagan. Soliq sozlamalarida yozing.")).toBeInTheDocument();
+    expect(within(row).getByText("Restoran STIRi kiritilmagan. Soliq sozlamalarida yozing.")).toBeInTheDocument();
     expect(within(row).getByRole('link', { name: "Fiskal bo'limiga o'tish" })).toHaveAttribute('href', '/fiscal');
   });
 

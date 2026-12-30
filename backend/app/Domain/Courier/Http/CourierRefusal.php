@@ -82,7 +82,7 @@ class CourierRefusal extends RuntimeException implements ShouldntReport
 
     public static function declineDisabled(): self
     {
-        return new self("Do'kon rad etishni o'chirgan. Do'konga qo'ng'iroq qiling.", 403, 'decline_disabled');
+        return new self("Restoran rad etishni o'chirgan. Restoranga qo'ng'iroq qiling.", 403, 'decline_disabled');
     }
 
     public static function alreadyPickedUp(): self
@@ -105,13 +105,13 @@ class CourierRefusal extends RuntimeException implements ShouldntReport
      */
     public static function activeDeliveries(array $deliveries): self
     {
-        return new self("Yo'lda buyurtma bor: avval uni topshiring yoki do'konga qaytaring.", 409, 'active_deliveries', ['deliveries' => $deliveries]);
+        return new self("Yo'lda buyurtma bor: avval uni topshiring yoki restoranga qaytaring.", 409, 'active_deliveries', ['deliveries' => $deliveries]);
     }
 
     /** K2, only in a store that ends no shift with its cash out (`end_shift_with_cash: block`). */
     public static function cashInHand(string $balance): self
     {
-        return new self("Qo'lingizda do'kon puli bor: avval topshiring.", 409, 'cash_in_hand', ['balance' => $balance]);
+        return new self("Qo'lingizda restoran puli bor: avval topshiring.", 409, 'cash_in_hand', ['balance' => $balance]);
     }
 
     public static function shiftOnOtherDevice(): self
@@ -125,12 +125,12 @@ class CourierRefusal extends RuntimeException implements ShouldntReport
      */
     public static function shiftInAnotherStore(): self
     {
-        return self::start(ShiftStartRefusal::SHIFT_ON_OTHER_DEVICE, "Smenangiz boshqa do'konda ochiq qolgan. O'sha do'kon uni tugatishi kerak.", ['takeover' => false]);
+        return self::start(ShiftStartRefusal::SHIFT_ON_OTHER_DEVICE, "Smenangiz boshqa restoranda ochiq qolgan. O'sha restoran uni tugatishi kerak.", ['takeover' => false]);
     }
 
     public static function trackingRequired(): self
     {
-        return self::start(ShiftStartRefusal::TRACKING_REQUIRED, "Do'kon joylashuvni kuzatishni talab qiladi. Joylashuv ruxsatini yoqing.");
+        return self::start(ShiftStartRefusal::TRACKING_REQUIRED, "Restoran joylashuvni kuzatishni talab qiladi. Joylashuv ruxsatini yoqing.");
     }
 
     public static function notificationsRequired(): self

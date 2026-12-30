@@ -80,7 +80,7 @@ describe('findCartIssues: changes of the menu since the line was added', () => {
     const withoutSauce = makeProduct({ id: 1, variants: burger('30000.00', '3000.00').variants, modifier_groups: [] });
     const issues = findCartIssues([burgerLine], [withoutSauce], view);
     expect(issues[0]).toMatchObject({ problem: 'modifier_stopped' });
-    expect(issues[0].message).toContain('"Pishloqli" endi taklif qilinmaydi');
+    expect(issues[0].message).toContain('"Pishloqli" endi yo\'q');
   });
 
   it('a sold-out line is flagged as sold out, whatever its price did', () => {

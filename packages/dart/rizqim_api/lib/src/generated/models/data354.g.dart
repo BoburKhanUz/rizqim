@@ -7,17 +7,13 @@ part of 'data354.dart';
 // **************************************************************************
 
 Data354 _$Data354FromJson(Map<String, dynamic> json) => Data354(
-  branchId: (json['branch_id'] as num).toInt(),
-  smsEnabled: json['sms_enabled'] as bool,
-  smsPhones: (json['sms_phones'] as List<dynamic>)
-      .map((e) => SmsPhones3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  maxSmsPhones: (json['max_sms_phones'] as num).toInt(),
+  phone: json['phone'] as String,
+  expiresIn: (json['expires_in'] as num).toInt(),
+  resendIn: (json['resend_in'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data354ToJson(Data354 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'sms_enabled': instance.smsEnabled,
-  'sms_phones': instance.smsPhones,
-  'max_sms_phones': instance.maxSmsPhones,
+  'phone': instance.phone,
+  'expires_in': instance.expiresIn,
+  'resend_in': instance.resendIn,
 };

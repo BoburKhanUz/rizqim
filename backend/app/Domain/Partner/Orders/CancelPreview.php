@@ -79,14 +79,14 @@ final class CancelPreview
             $sum = number_format($part['amount']->toFloat(), 0, '.', ' ') . " so'm";
 
             if (isset($part['till'])) {
-                return "{$sum} kassada olingan: uni ovqatxona kassadan qaytaradi.";
+                return "{$sum} kassada olingan: uni restoran kassadan qaytaradi.";
             }
 
             // Paylov is asked after the cancellation and may refuse for good (RefundPaylovPayment): no promise here
             return match ($part['route']) {
                 RefundRoute::BALANCE => "{$sum} mijozning keshbek balansiga qaytadi.",
                 RefundRoute::PROVIDER_AUTO => "{$sum} uchun Paylov'ga qaytarish so'rovi yuboriladi. Paylov rad etsa, pulni qo'lda qaytarish kerak bo'ladi.",
-                RefundRoute::STORE_OWN => "{$sum} mijozga qaytarilishi kerak: pulni ovqatxona o'z hisobidan qaytaradi.",
+                RefundRoute::STORE_OWN => "{$sum} mijozga qaytarilishi kerak: pulni restoran o'z hisobidan qaytaradi.",
                 default => "{$sum} mijozga qo'lda qaytarilishi kerak.",
             };
         }, $parts));

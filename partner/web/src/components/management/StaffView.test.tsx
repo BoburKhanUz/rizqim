@@ -43,7 +43,7 @@ describe('StaffView: the list', () => {
     // The second member has no login number and an unused invite
     expect(table().getByText("Kirish raqami yo'q")).toBeInTheDocument();
     expect(table().getByText('Taklif kutilmoqda')).toBeInTheDocument();
-    expect(table().getByText("Butun do'kon")).toBeInTheDocument();
+    expect(table().getByText("Butun restoran")).toBeInTheDocument();
   });
 
   it('filters by name, phone digits and role', async () => {
@@ -61,7 +61,7 @@ describe('StaffView: the list', () => {
     expect(table().getByText('Vali Karimov')).toBeInTheDocument();
 
     await typing.clear(screen.getByRole('searchbox'));
-    await typing.selectOptions(screen.getByRole('combobox', { name: 'Roli' }), 'cashier');
+    await typing.selectOptions(screen.getByRole('combobox', { name: 'Lavozimi' }), 'cashier');
     expect(table().getByText('Ali Valiyev')).toBeInTheDocument();
     expect(table().queryByText('Vali Karimov')).not.toBeInTheDocument();
   });
@@ -92,7 +92,7 @@ describe('StaffView: what the person may do', () => {
     await (await ready()).findByText('Ali Valiyev');
     await waitFor(() => expect(table().getByRole('button', { name: 'Ali Valiyev: PIN kod' })).toBeInTheDocument());
     expect(table().getByRole('button', { name: 'Ali Valiyev: tahrirlash' })).toBeInTheDocument();
-    expect(table().queryByRole('button', { name: /rolni o'zgartirish/ })).not.toBeInTheDocument();
+    expect(table().queryByRole('button', { name: /lavozimni o'zgartirish/ })).not.toBeInTheDocument();
     expect(table().queryByRole('button', { name: /o'chirish/ })).not.toBeInTheDocument();
   });
 
@@ -123,7 +123,7 @@ describe('StaffView: add', () => {
 
     const dialog = within(await screen.findByRole('dialog'));
     await typing.type(dialog.getByLabelText('Ismi'), 'Yangi Xodim');
-    await typing.selectOptions(dialog.getByLabelText('Roli'), 'cook');
+    await typing.selectOptions(dialog.getByLabelText('Lavozimi'), 'cook');
     await typing.selectOptions(dialog.getByLabelText('Filial'), 'Yunusobod');
     await typing.type(dialog.getByLabelText('Kirish telefoni'), '935551122');
     await typing.click(dialog.getByRole('button', { name: "Xodim qo'shish" }));
@@ -141,7 +141,7 @@ describe('StaffView: add', () => {
       'GET /api/v1/me/permissions': () => permissions(),
       'GET /api/v1/owner/branches': () => ok(BRANCHES),
       'GET /api/v1/owner/staff': () => ok([]),
-      'POST /api/v1/owner/staff': () => refusal('Xato', 422, { errors: { role: ['Bu rolni bera olmaysiz.'] } }),
+      'POST /api/v1/owner/staff': () => refusal('Xato', 422, { errors: { role: ['Bu lavozimni bera olmaysiz.'] } }),
     });
     const typing = userEvent.setup();
     renderPage(<StaffView />);
@@ -161,7 +161,7 @@ describe('StaffView: add', () => {
 
     await typing.clear(dialog.getByLabelText('Kirish telefoni'));
     await typing.click(dialog.getByRole('button', { name: "Xodim qo'shish" }));
-    expect(await dialog.findByText('Bu rolni bera olmaysiz.')).toBeInTheDocument();
+    expect(await dialog.findByText('Bu lavozimni bera olmaysiz.')).toBeInTheDocument();
   });
 });
 
@@ -219,7 +219,7 @@ describe('StaffView: edit and the login phone', () => {
       'GET /api/v1/me/permissions': () => permissions(),
       'GET /api/v1/owner/branches': () => ok(BRANCHES),
       'GET /api/v1/owner/staff': () => ok([makeMember()]),
-      'PATCH /api/v1/owner/staff/1': () => refusal('Xato', 422, { errors: { phone: ["Bu raqam do'koningizning boshqa xodimiga biriktirilgan."] } }),
+      'PATCH /api/v1/owner/staff/1': () => refusal('Xato', 422, { errors: { phone: ["Bu raqam restoraningizning boshqa xodimiga biriktirilgan."] } }),
     });
     const typing = userEvent.setup();
     renderPage(<StaffView />);
@@ -230,7 +230,7 @@ describe('StaffView: edit and the login phone', () => {
     await typing.type(phone, '935559999');
     await typing.click(dialog.getByRole('button', { name: 'Saqlash' }));
 
-    expect(await dialog.findByText("Bu raqam do'koningizning boshqa xodimiga biriktirilgan.")).toBeInTheDocument();
+    expect(await dialog.findByText("Bu raqam restoraningizning boshqa xodimiga biriktirilgan.")).toBeInTheDocument();
     expect(phone).not.toHaveAttribute('readonly');
     await typing.click(dialog.getByRole('button', { name: 'Eski raqamni qaytarish' }));
     expect(phone).toHaveValue('90 123 45 67');
@@ -251,32 +251,32 @@ describe('StaffView: role, PIN, remove', () => {
     const { calls } = routes({ 'PUT /api/v1/owner/staff/1/role': () => ok({ id: 1, name: 'Ali Valiyev', role: 'manager', branch_id: 2 }) });
     const typing = userEvent.setup();
     renderPage(<StaffView />);
-    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: rolni o'zgartirish" }));
+    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: lavozimni o'zgartirish" }));
     const dialog = within(await screen.findByRole('dialog'));
-    await typing.selectOptions(dialog.getByLabelText('Roli'), 'manager');
+    await typing.selectOptions(dialog.getByLabelText('Lavozimi'), 'manager');
     await typing.selectOptions(dialog.getByLabelText('Filial'), 'Yunusobod');
     await typing.click(dialog.getByRole('button', { name: 'Saqlash' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await calls.find((call) => call.method === 'PUT')!.json()).toEqual({ role: 'manager', branch_id: 2 });
-    expect(screen.getByRole('status')).toHaveTextContent("Ali Valiyev roli o'zgartirildi.");
+    expect(screen.getByRole('status')).toHaveTextContent("Ali Valiyev lavozimi o'zgartirildi.");
   });
 
   it('shows the server message when the role is refused', async () => {
-    routes({ 'PUT /api/v1/owner/staff/1/role': () => refusal("Ega o'z rolini o'zgartira olmaydi.", 403) });
+    routes({ 'PUT /api/v1/owner/staff/1/role': () => refusal("Ega o'z lavozimini o'zgartira olmaydi.", 403) });
     const typing = userEvent.setup();
     renderPage(<StaffView />);
-    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: rolni o'zgartirish" }));
+    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: lavozimni o'zgartirish" }));
     const dialog = within(await screen.findByRole('dialog'));
     await typing.click(dialog.getByRole('button', { name: 'Saqlash' }));
-    expect(await dialog.findByRole('alert')).toHaveTextContent("Ega o'z rolini o'zgartira olmaydi.");
+    expect(await dialog.findByRole('alert')).toHaveTextContent("Ega o'z lavozimini o'zgartira olmaydi.");
   });
 
   it('says in the language of the panel that a courier with food in hand keeps the role', async () => {
     routes({ 'PUT /api/v1/owner/staff/1/role': () => refusal('Kuryerda yakunlanmagan yetkazish bor.', 409, { data: { reason: 'courier_has_deliveries' } }) });
     const typing = userEvent.setup();
     renderPage(<StaffView />);
-    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: rolni o'zgartirish" }));
+    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: lavozimni o'zgartirish" }));
     const dialog = within(await screen.findByRole('dialog'));
     await typing.click(dialog.getByRole('button', { name: 'Saqlash' }));
     expect(await dialog.findByRole('alert')).toHaveTextContent('Kuryerda yakunlanmagan yetkazish bor. Avval uni boshqa kuryerga bering yoki yakunlang.');
@@ -286,7 +286,7 @@ describe('StaffView: role, PIN, remove', () => {
     routes({ 'PUT /api/v1/owner/staff/1/role': () => refusal('x', 409, { data: { reason: 'courier_has_deliveries', cause: 'handover_pending', courier: 'Sardor' } }) });
     const typing = userEvent.setup();
     renderPage(<StaffView />);
-    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: rolni o'zgartirish" }));
+    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: lavozimni o'zgartirish" }));
     const dialog = within(await screen.findByRole('dialog'));
     await typing.click(dialog.getByRole('button', { name: 'Saqlash' }));
     const alert = await dialog.findByRole('alert');
@@ -391,7 +391,7 @@ describe('StaffView: role, PIN, remove', () => {
     const dialog = within(await screen.findByRole('alertdialog'));
     await typing.click(dialog.getByRole('button', { name: "O'chirish" }));
     const alert = await dialog.findByRole('alert');
-    expect(alert).toHaveTextContent("uni o'chirib bo'lmaydi. Do'konga qarzi 60 000 so'm. Avval «Kuryerlar» sahifasining «Pul» bo'limida hisobini yoping.");
+    expect(alert).toHaveTextContent("uni o'chirib bo'lmaydi. Restoranga qarzi 60 000 so'm. Avval «Kuryerlar» sahifasining «Pul» bo'limida hisobini yoping.");
   });
 
   it('says to sort the food out first when that is what the courier still has', async () => {

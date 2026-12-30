@@ -17,7 +17,7 @@
   "status": 422,
   "response": {
     "success": false,
-    "message": "Do'kon joylashuvni kuzatishni talab qiladi. Joylashuv ruxsatini yoqing.",
+    "message": "Restoran joylashuvni kuzatishni talab qiladi. Joylashuv ruxsatini yoqing.",
     "data": {
       "reason": "tracking_required"
     }

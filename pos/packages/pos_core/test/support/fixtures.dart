@@ -90,7 +90,7 @@ final FiscalReceipt advanceReceipt = FiscalReceipt(
   cashier: 'Dilnoza',
   customerName: 'Jasur (+998 90 ***-**-17)',
   lines: <ReceiptLine>[
-    dish('Avans (bron)', pcs(1), 1000000, mxik: '10202002004000001', vat: '0'),
+    dish('Zaklad (bron)', pcs(1), 1000000, mxik: '10202002004000001', vat: '0'),
   ],
   payments: const <ReceiptPayment>[
     ReceiptPayment(
@@ -223,7 +223,7 @@ ShiftReport shiftReport(ShiftReportKind kind) {
       ReportAmount('Naqd', PosMoney.som(12650000), count: 21),
       ReportAmount('Karta', PosMoney.som(7300000), count: 12),
       ReportAmount('QR orqali', PosMoney.som(1200000), count: 3),
-      ReportAmount('Avans hisobidan', PosMoney.som(2500000), count: 3),
+      ReportAmount('Zaklad hisobidan', PosMoney.som(2500000), count: 3),
       ReportAmount('Nasiyaga', PosMoney.som(500000), count: 1),
     ],
     advancesReceived: const PosMoney.som(3000000),

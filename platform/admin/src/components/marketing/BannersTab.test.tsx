@@ -29,7 +29,7 @@ describe('BannersTab', () => {
     const first = within(list).getAllByRole('listitem')[0]!;
     expect(within(first).getByText('Dekabr aksiyasi')).toBeInTheDocument();
     expect(within(first).getByText("Ko'rinmoqda")).toBeInTheDocument();
-    expect(within(first).getByText('Ovqatxonani ochadi: Lazzat Oshxona')).toBeInTheDocument();
+    expect(within(first).getByText('Restoranni ochadi: Lazzat Oshxona')).toBeInTheDocument();
     const second = within(list).getAllByRole('listitem')[1]!;
     expect(within(second).getByText('Rejalashtirilgan')).toBeInTheDocument();
     expect(within(second).getByText(/dan cheklovsiz gacha/)).toBeInTheDocument();

@@ -50,7 +50,7 @@ class OfdReadiness
     private const MXIK_LIMIT = 300;
 
     /** The komitent API answered with an empty list while stores were known to be registered */
-    public const EMPTY_LIST_TEXT = "Soliq qo'mitasi komitentlar ro'yxatini bo'sh qaytardi, holbuki ovqatxonalar ro'yxatda edi: javob hisobga olinmadi, holat o'zgartirilmadi.";
+    public const EMPTY_LIST_TEXT = "Soliq qo'mitasi komitentlar ro'yxatini bo'sh qaytardi, holbuki restoranlar ro'yxatda edi: javob hisobga olinmadi, holat o'zgartirilmadi.";
 
     /** How long the route decision trusts its last look at the VFM's key file (canRegister()) */
     private const KEY_CHECK_SECONDS = 60;
@@ -298,7 +298,7 @@ class OfdReadiness
         $notChecked = fn (string $detail): array => ['status' => 'not_checked', 'payer' => null, 'tax_regime' => $regime->value, 'detail' => $detail];
         $id = self::komitentId($store);
         if ($id === null) {
-            return $notChecked("Ovqatxonaning STIRi (yoki JShShIR) ko'rsatilmagan.");
+            return $notChecked("Restoranning STIRi (yoki JShShIR) ko'rsatilmagan.");
         }
 
         try {
@@ -477,12 +477,12 @@ class OfdReadiness
     {
         $id = self::komitentId($store);
         if ($id === null) {
-            return [self::KOMITENT_MISSING, "Ovqatxonaning STIRi (yoki JShShIR) ko'rsatilmagan."];
+            return [self::KOMITENT_MISSING, "Restoranning STIRi (yoki JShShIR) ko'rsatilmagan."];
         }
 
         $rows = array_values(array_filter($commitents, fn (array $row) => ($row['tin'] ?? null) === $id || ($row['pinfl'] ?? null) === $id));
         if ($rows === []) {
-            return [self::KOMITENT_MISSING, "Soliq qo'mitasi ro'yxatida bu ovqatxona RIZQIM komitenti sifatida yo'q: my.soliq.uz da RIZQIMni komissioner qilib ro'yxatdan o'tkazsin."];
+            return [self::KOMITENT_MISSING, "Soliq qo'mitasi ro'yxatida bu restoran RIZQIM komitenti sifatida yo'q: my.soliq.uz da RIZQIMni komissioner qilib ro'yxatdan o'tkazsin."];
         }
         foreach ($rows as $row) {
             /** @var array{begins_at: CarbonImmutable|null, ends_at: CarbonImmutable|null, deleted_at: CarbonImmutable|null} $row */

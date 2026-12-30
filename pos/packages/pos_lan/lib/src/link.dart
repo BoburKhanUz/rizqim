@@ -285,7 +285,7 @@ class LanLink {
     final LanClient? c = client;
     if (c == null) {
       return Future<LanOpResult>.error(
-        const LanUnreachable('not_connected', 'Markaz kassaga ulanmagan.'),
+        const LanUnreachable('not_connected', 'Asosiy kassaga ulanmagan.'),
       );
     }
     return c.send(type, payload, opId: opId);
@@ -296,7 +296,7 @@ class LanLink {
     final LanClient? c = client;
     if (c == null) {
       return Future<Map<String, Object?>>.error(
-        const LanUnreachable('not_connected', 'Markaz kassaga ulanmagan.'),
+        const LanUnreachable('not_connected', 'Asosiy kassaga ulanmagan.'),
       );
     }
     return c.state();
@@ -309,7 +309,7 @@ class LanLink {
   }) async {
     final LanClient? c = client;
     if (c == null) {
-      throw const LanUnreachable('not_connected', 'Markaz kassaga ulanmagan.');
+      throw const LanUnreachable('not_connected', 'Asosiy kassaga ulanmagan.');
     }
     final String id = ref.toLowerCase();
     final Completer<Map<String, Object?>?> done =
@@ -328,7 +328,7 @@ class LanLink {
       c.requestOrder(ref);
       return await done.future.timeout(timeout);
     } on TimeoutException {
-      throw const LanUnreachable('timeout', 'Markaz kassa javob bermadi.');
+      throw const LanUnreachable('timeout', 'Asosiy kassa javob bermadi.');
     } finally {
       await sub.cancel();
     }
@@ -409,8 +409,8 @@ class LanLink {
         return;
       }
       _error ??= beacons.isEmpty
-          ? "Markaz kassa topilmadi: kassa ilovasi ochiq va shu Wi-Fi'da ekanini tekshiring (yoki manzilni qo'lda kiriting)."
-          : "Markaz kassaga ulanib bo'lmadi.";
+          ? "Asosiy kassa topilmadi: kassa ilovasi ochiq va shu Wi-Fi'da ekanini tekshiring (yoki manzilni qo'lda kiriting)."
+          : "Asosiy kassaga ulanib bo'lmadi.";
       _failed();
     } finally {
       _connecting = false;
@@ -478,7 +478,7 @@ class LanLink {
       ..add(
         c.connection.listen((bool up) {
           if (!up) {
-            _error = "Markaz kassa bilan aloqa uzildi.";
+            _error = "Asosiy kassa bilan aloqa uzildi.";
             _failed();
           }
           _recompute();
@@ -496,12 +496,12 @@ class LanLink {
   }
 
   static String _describe(LanUnreachable e) => switch (e.reason) {
-    'unknown_device' => "Markaz bu qurilmani tanimadi: kassada internet bilan ilovani qayta oching (qurilmalar ro'yxati yangilanadi).",
+    'unknown_device' => "Asosiy kassa bu qurilmani tanimadi: kassada internet bilan ilovani qayta oching (qurilmalar ro'yxati yangilanadi).",
     'key_mismatch' =>
-      "Lokal tarmoq kaliti yangilangan: internet bilan qayta kiring.",
-    'bad_sig' => "Markaz kassa imzoni rad etdi.",
-    'no_hub' => "Filialda markaz kassa tanlanmagan.",
-    _ => e.message ?? "Markaz kassaga ulanib bo'lmadi.",
+      "Ichki Wi-Fi kaliti yangilangan: internet bilan qayta kiring.",
+    'bad_sig' => "Asosiy kassa imzoni rad etdi.",
+    'no_hub' => "Filialda asosiy kassa tanlanmagan.",
+    _ => e.message ?? "Asosiy kassaga ulanib bo'lmadi.",
   };
 
   void _recompute() {

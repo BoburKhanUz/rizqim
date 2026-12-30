@@ -178,9 +178,9 @@ class AdminTodayAttentionTest extends TestCase
 
         $group = $this->attentionGroups()['device_offline'];
         $this->assertSame(3, $group['count']);
-        $this->assertSame('Ish vaqtida oflayn kassalar', $group['label']);
+        $this->assertSame("Ish vaqtida aloqasi yo'q kassalar", $group['label']);
         $this->assertSame(['/pos?device=' . $kds->uuid, '/pos?device=' . $offline->uuid, '/pos?device=' . $storeLevel->uuid], array_column($group['items'], 'href'));
-        $this->assertStringContainsString('Oshxona ekrani (KDS)', $group['items'][0]['subtitle']);
+        $this->assertStringContainsString('Oshxona ekrani', $group['items'][0]['subtitle']);
         $this->assertStringContainsString('oxirgi aloqa 10.11 13:30', $group['items'][0]['subtitle']);
 
         // After closing time only the round-the-clock store-level terminal is still expected online

@@ -48,7 +48,7 @@ describe('PosView', () => {
     expect(within(tabs).getByRole('tab', { name: 'Qurilmalar (2)' })).toBeInTheDocument();
     expect(within(tabs).getByRole('tab', { name: 'Smenalar (3)' })).toBeInTheDocument();
     expect(within(tabs).getByRole('tab', { name: 'Fiskal cheklar (3)' })).toBeInTheDocument();
-    expect(within(tabs).getByRole('tab', { name: 'Sinxron xatolari (2)' })).toBeInTheDocument();
+    expect(within(tabs).getByRole('tab', { name: 'Tekshiriladigan yozuvlar (2)' })).toBeInTheDocument();
   });
 
   it('shows only the till side to a member with devices.view only', async () => {

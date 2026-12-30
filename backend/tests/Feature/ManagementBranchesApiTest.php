@@ -207,7 +207,7 @@ class ManagementBranchesApiTest extends TestCase
 
         // The foreign store's only branch
         $this->as($this->foreignOwner, 'DELETE', "/api/v1/owner/branches/{$this->foreignBranch->id}")
-            ->assertStatus(422)->assertJsonPath('message', "Do'konning yagona filialini o'chirib bo'lmaydi.");
+            ->assertStatus(422)->assertJsonPath('message', "Restoranning yagona filialini o'chirib bo'lmaydi.");
 
         $spare = $this->makeBranch($this->store, 'Spare');
         $this->as($this->owner, 'DELETE', "/api/v1/owner/branches/{$spare->id}")->assertOk();

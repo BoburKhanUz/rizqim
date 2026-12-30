@@ -110,7 +110,7 @@ describe('Ish haqi qoidalari', () => {
 
     const table = await screen.findByRole('table', { name: 'Qoidalar' });
     const row = within(table).getAllByRole('row')[1]!;
-    expect(row).toHaveTextContent('Rol: Ofitsiant');
+    expect(row).toHaveTextContent('Lavozim: Ofitsiant');
     expect(row).toHaveTextContent("100 000 so'm har smena");
     expect(row).toHaveTextContent("Garant 150 000 so'm har smena yoki 10% sotuvdan (qaysi katta)");
 

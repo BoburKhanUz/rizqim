@@ -140,22 +140,22 @@ export class FakeDarkKitchen {
     if (req.method === 'POST' && path === '/v1/owner/ingredients') {
       const ingredient: Ingredient = { id: this.next++, uuid: `i0000000-0000-4000-8000-00000000000${this.next}`, name: String(body?.name ?? ''), unit: (body?.unit as string | null) ?? null, links: [], stopped: [] }
       this.ingredients.push(ingredient)
-      return { status: 201, body: { success: true, message: "Ingredient qo'shildi.", data: this.ingredientView(ingredient, null) } }
+      return { status: 201, body: { success: true, message: "Masalliq qo'shildi.", data: this.ingredientView(ingredient, null) } }
     }
     const ingredientMatch = /^\/v1\/owner\/ingredients\/(\d+)(\/stop|\/products|\/link-categories)?$/.exec(path)
     if (ingredientMatch) {
       const ingredient = this.ingredients.find((row) => row.id === Number(ingredientMatch[1]))
-      if (!ingredient) return fail(404, 'Ingredient topilmadi.')
+      if (!ingredient) return fail(404, 'Masalliq topilmadi.')
       const action = ingredientMatch[2]
       if (req.method === 'POST' && action === '/stop') {
         const branchId = Number(body?.branch_id)
         ingredient.stopped = [...ingredient.stopped.filter((stop) => stop.branch_id !== branchId), { branch_id: branchId, entry_id: 50, reason: (body?.reason as string | undefined) ?? null, until: (body?.until as string | undefined) ?? null }]
         const closed = ingredient.links.filter((link) => link.is_critical).map((link) => link.product_id)
-        return { status: 201, body: { success: true, message: "Ingredient stop-listga qo'shildi.", data: { entry_id: 50, branch_id: branchId, ingredient_id: ingredient.id, reason: body?.reason ?? null, until: body?.until ?? null, closed_product_ids: closed } } }
+        return { status: 201, body: { success: true, message: "Masalliq stop-listga qo'shildi.", data: { entry_id: 50, branch_id: branchId, ingredient_id: ingredient.id, reason: body?.reason ?? null, until: body?.until ?? null, closed_product_ids: closed } } }
       }
       if (req.method === 'DELETE' && action === '/stop') {
         const branchId = Number(req.query.branch_id)
-        if (!ingredient.stopped.some((stop) => stop.branch_id === branchId)) return fail(404, 'Bu ingredient filialda stop-listda emas.')
+        if (!ingredient.stopped.some((stop) => stop.branch_id === branchId)) return fail(404, 'Bu masalliq filialda stop-listda emas.')
         ingredient.stopped = ingredient.stopped.filter((stop) => stop.branch_id !== branchId)
         return ok({ branch_id: branchId, ingredient_id: ingredient.id })
       }

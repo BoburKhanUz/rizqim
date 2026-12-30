@@ -349,7 +349,7 @@ class ComplaintInbox
         if ($byTelegram) {
             $this->telegram->sendMessage(
                 (string) $user->telegram_id,
-                "📣 RIZQIM yordam xizmati\nShikoyatingiz bo'yicha" . ($code ? " (buyurtma #{$code})" : '') . ":\n\n" . $text,
+                "📣 RIZQIM yordami\nShikoyatingiz bo'yicha" . ($code ? " (buyurtma #{$code})" : '') . ":\n\n" . $text,
                 [],
                 ['user_id' => $user->id, 'order_id' => $complaint->order_id, 'type' => ComplaintNotices::TEAM_ANSWERED],
             );

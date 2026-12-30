@@ -164,7 +164,7 @@ class PrinterController extends ManagementController
             if (array_key_exists('device_id', $data) && $data['device_id'] !== null) {
                 $data['device_id'] = $this->terminalId($branch, (string) $data['device_id']);
             } elseif (array_key_exists('device_id', $data) || $current?->device_id === null || !$current->connection->isDeviceBound()) {
-                throw ValidationException::withMessages(['device_id' => 'USB yoki ichki printer uchun terminalni tanlang (device_id).']);
+                throw ValidationException::withMessages(['device_id' => 'USB yoki ichki printer uchun kassani tanlang.']);
             }
             $data['address'] = null;
             $data['port'] = null;
@@ -180,7 +180,7 @@ class PrinterController extends ManagementController
 
         if ($stationId !== null) {
             if ($purpose === PrinterPurpose::RECEIPT) {
-                throw ValidationException::withMessages(['station_id' => "Sexga faqat oshxona markasi yoki yorliq printeri biriktiriladi."]);
+                throw ValidationException::withMessages(['station_id' => "Sexga faqat oshxona cheki yoki yorliq printeri biriktiriladi."]);
             }
             if (!KitchenStation::where('branch_id', $branch->id)->whereKey((int) $stationId)->exists()) {
                 throw ValidationException::withMessages(['station_id' => "Sex topilmadi (u shu filialniki bo'lishi kerak)."]);
@@ -207,7 +207,7 @@ class PrinterController extends ManagementController
             ->first();
 
         if (!$device instanceof Device) {
-            throw ValidationException::withMessages(['device_id' => 'Kassa terminali topilmadi (u shu filialniki bo\'lishi kerak).']);
+            throw ValidationException::withMessages(['device_id' => 'Kassa topilmadi (u shu filialniki bo\'lishi kerak).']);
         }
 
         return (int) $device->id;
@@ -234,7 +234,7 @@ class PrinterController extends ManagementController
             'address.regex' => "Manzil faqat harf, raqam, nuqta, ikki nuqta va chiziqchadan iborat bo'lishi kerak.",
             'paper_width.in' => "Qog'oz kengligi 58 yoki 80 mm bo'lishi kerak.",
             'encoding.regex' => "Kodlash nomi noto'g'ri.",
-            'device_id.uuid' => "Terminal identifikatori noto'g'ri.",
+            'device_id.uuid' => "Kassa noto'g'ri tanlangan.",
         ];
     }
 
@@ -243,6 +243,6 @@ class PrinterController extends ManagementController
      */
     private function attributes(): array
     {
-        return ['name' => 'Nomi', 'purpose' => 'Vazifasi', 'connection' => 'Ulanish turi', 'address' => 'Manzil', 'port' => 'Port', 'paper_width' => "Qog'oz kengligi", 'station_id' => 'Sex', 'device_id' => 'Terminal', 'encoding' => 'Kodlash'];
+        return ['name' => 'Nomi', 'purpose' => 'Vazifasi', 'connection' => 'Ulanish turi', 'address' => 'Manzil', 'port' => 'Port', 'paper_width' => "Qog'oz kengligi", 'station_id' => 'Sex', 'device_id' => 'Kassa', 'encoding' => 'Kodlash'];
     }
 }

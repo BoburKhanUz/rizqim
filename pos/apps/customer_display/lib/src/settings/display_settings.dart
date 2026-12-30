@@ -12,7 +12,7 @@ enum DisplayMode {
   cart('cart', 'Ikkinchi ekran'),
 
   /// "Tayyorlanmoqda / Tayyor" raqamlar taxtasi (televizor).
-  board('board', 'Raqamlar taxtasi');
+  board('board', 'Tayyor raqamlar ekrani');
 
   const DisplayMode(this.wire, this.label);
 

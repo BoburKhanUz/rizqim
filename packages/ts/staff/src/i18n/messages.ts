@@ -85,8 +85,8 @@ export function paymentMethodLabel(method: string | null | undefined, language: 
 export const CANCEL_REASON_LABELS: Record<CancelReason, Required<Localized>> = {
   customer_request: { uz: "Mijoz so'rovi", ru: 'По просьбе клиента', en: 'Customer request' },
   no_show: { uz: 'Mijoz kelmadi', ru: 'Клиент не пришёл', en: 'Customer did not show up' },
-  out_of_stock: { uz: 'Mahsulot qolmagan', ru: 'Нет в наличии', en: 'Out of stock' },
-  store_closed: { uz: "Do'kon yopiq", ru: 'Магазин закрыт', en: 'Store closed' },
+  out_of_stock: { uz: 'Taom qolmagan', ru: 'Нет в наличии', en: 'Out of stock' },
+  store_closed: { uz: "Restoran yopiq", ru: 'Ресторан закрыт', en: 'Store closed' },
   courier_unavailable: { uz: "Kuryer yo'q", ru: 'Нет курьера', en: 'No courier available' },
   payment_timeout: { uz: "To'lov muddati o'tdi", ru: 'Время оплаты истекло', en: 'Payment timed out' },
   other: { uz: 'Boshqa sabab', ru: 'Другая причина', en: 'Other' },
@@ -112,7 +112,7 @@ export const STAFF_MESSAGES = {
   paidSuffix: { uz: " · To'langan", ru: ' · Оплачено' },
   paid: { uz: "To'langan", ru: 'Оплачено' },
   tillUnpaid: { uz: 'Puli kassada olinmagan', ru: 'Деньги на кассе не приняты', en: 'Not paid at the till yet' },
-  gpsLocation: { uz: 'GPS lokatsiya', ru: 'GPS локация' },
+  gpsLocation: { uz: 'Xaritadagi joylashuv', ru: 'Место на карте' },
   truncatedOrders: {
     uz: "Faol buyurtmalar juda ko'p: faqat eng yangi 200 tasi ko'rsatilmoqda.",
     ru: 'Активных заказов очень много: показаны только 200 самых новых.',
@@ -144,7 +144,7 @@ export const STAFF_MESSAGES = {
   cancelFailed: { uz: 'Bekor qilishda xatolik yuz berdi!', ru: 'Ошибка при отмене заказа!' },
 
   // Courier
-  courierSubtitle: { uz: 'Kuryer kabineti', ru: 'Кабинет курьера' },
+  courierSubtitle: { uz: 'Kuryer sahifasi', ru: 'Страница курьера' },
   currentMark: { uz: 'Hozirgi', ru: 'Текущий' },
   noPhone: { uz: 'Telefon kiritilmagan', ru: 'Телефон не указан' },
   call: { uz: "Qo'ng'iroq qilish", ru: 'Позвонить' },

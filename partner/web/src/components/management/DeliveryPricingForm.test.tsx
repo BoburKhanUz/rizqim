@@ -18,7 +18,7 @@ afterEach(() => setSession(null));
 
 const NBSP = ' ';
 const som = (text: string) => `${text.replace(/ /g, NBSP)}${NBSP}so'm`;
-const WAY = { single: /^Bitta narx/, zones: /^Zonalar/, distance: /^Km bo'yicha/ };
+const WAY = { single: /^Bitta narx/, zones: /^Hududlar/, distance: /^Km bo'yicha/ };
 
 // The server keeps what is saved, and counts 1 000 so'm a km in the table: enough to see whose prices are shown
 function open(start: DeliveryPricing, over: Parameters<typeof mockFetch>[0] = {}) {
@@ -74,7 +74,7 @@ describe('the way deliveries are priced', () => {
   it('is changed only by saving, says the zones are kept, and can be taken back', async () => {
     const { typing, sent } = open(makePricing({ mode: 'zones' }), { 'GET /api/v1/owner/delivery-zones': () => ok([makeZone()]) });
     await typing.click(await screen.findByRole('radio', { name: WAY.single }));
-    expect(screen.getByText("Chizilgan zonalar o'chib ketmaydi, faqat ishlatilmaydi.")).toBeInTheDocument();
+    expect(screen.getByText("Chizilgan hududlar o'chib ketmaydi, faqat ishlatilmaydi.")).toBeInTheDocument();
     await typing.click(screen.getByRole('button', { name: 'Bekor qilish' }));
     expect(screen.getByRole('radio', { name: WAY.zones })).toBeChecked();
     expect(await sent()).toEqual([]);

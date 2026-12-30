@@ -80,7 +80,7 @@ class CustomerOrderAlertTest extends TestCase
             'handed to a courier in the app' => [
                 fn () => $this->actingAs($this->manager, 'sanctum')
                     ->postJson("/api/v1/orders/{$order->uuid}/assign-courier", ['courier_id' => $this->courier->id])->assertOk(),
-                "🚴 *Kuryer biriktirildi!*\n🆔 ID: #{$order->short_code}",
+                "🚴 *Kuryer biriktirildi!*\n🔢 Raqami: #{$order->short_code}",
             ],
             // The courier line used to come only with the second, Mini App message
             'on the way, set by the courier' => [
@@ -89,12 +89,12 @@ class CustomerOrderAlertTest extends TestCase
             ],
             'delivered, from the courier app' => [
                 fn () => $this->actingAs($this->courier, 'sanctum')->postJson("/api/v1/orders/{$order->uuid}/complete")->assertOk(),
-                'Buyurtmangiz muvaffaqiyatli yetkazildi!',
+                'Buyurtmangiz yetkazildi!',
             ],
             'refunded by the platform' => [
                 fn () => app(OrderStatusService::class)->refund($order, null, 'Sifatsiz mahsulot'),
                 // Cash: the store still has to give it back
-                "Buyurtmangiz bo'yicha pul qaytariladi*\n🆔 ID: #{$order->short_code}\n💰 Summa: *50 000 UZS*",
+                "Buyurtmangiz bo'yicha pul qaytariladi*\n🔢 Raqami: #{$order->short_code}\n💰 Summa: *50 000 so'm*",
             ],
         ];
 
@@ -157,10 +157,10 @@ class CustomerOrderAlertTest extends TestCase
 
         $code = fn (string $label) => $orders[$label]->short_code;
         $this->assertSame([
-            "💸 *Buyurtmangiz bo'yicha pul qaytarildi*\n🆔 ID: #{$code('keshbek')}\n💰 Summa: *42 500 UZS*\n👛 Mablag' keshbek balansingizga qaytarildi.",
-            "💸 *Buyurtmangiz bo'yicha pul qaytarildi*\n🆔 ID: #{$code('payme refunded by payme')}\n💰 Summa: *50 000 UZS*",
-            "💸 *Buyurtmangiz bo'yicha pul qaytariladi*\n🆔 ID: #{$code('click awaiting a manual refund')}\n💰 Summa: *50 000 UZS*",
-            "💸 *Buyurtmangiz bo'yicha pul qaytariladi*\n🆔 ID: #{$code('cash')}",
+            "💸 *Buyurtmangiz bo'yicha pul qaytarildi*\n🔢 Raqami: #{$code('keshbek')}\n💰 Summa: *42 500 so'm*\n👛 Pul keshbek balansingizga qaytarildi.",
+            "💸 *Buyurtmangiz bo'yicha pul qaytarildi*\n🔢 Raqami: #{$code('payme refunded by payme')}\n💰 Summa: *50 000 so'm*",
+            "💸 *Buyurtmangiz bo'yicha pul qaytariladi*\n🔢 Raqami: #{$code('click awaiting a manual refund')}\n💰 Summa: *50 000 so'm*",
+            "💸 *Buyurtmangiz bo'yicha pul qaytariladi*\n🔢 Raqami: #{$code('cash')}",
         ], array_values($this->customerMessages()));
         // The feed keeps one row of each, as true as the message (L review, D5)
         $this->assertSame(['refund_to_balance', 'refund_returned', 'refund_promised', 'refund_promised'], NotificationLog::orderBy('id')->pluck('type')->all());

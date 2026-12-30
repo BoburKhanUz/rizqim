@@ -131,7 +131,7 @@ class ComboController extends MenuStaffController
         /** @var ProductVariant|null $variant */
         $variant = $product->variants->first();
         if ($variant === null) {
-            throw new HttpResponseException($this->error("Kombo mahsulotida narx (variant) yo'q.", [], 422));
+            throw new HttpResponseException($this->error("Kombo mahsulotida narx yo'q.", [], 422));
         }
         $variant->setRelation('product', $product);
         $channel = OrderChannel::tryFrom((string) ($data['channel'] ?? '')) ?? OrderChannel::POS_TAKEAWAY;

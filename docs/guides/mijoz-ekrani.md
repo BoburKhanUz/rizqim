@@ -5,7 +5,7 @@ Mijoz ekrani — mijozga qaragan ekran. U ikki ish qiladi, ikkalasini ham xodims
 1. **Kassaning ikkinchi ekrani.** Kassir taom qo'shganda mijoz buyurtmasini, jami summani va to'lov usulini ko'radi. QR bilan
    to'lansa, ekranda QR chiqadi (telefon kamerasi bilan skanerlanadi). To'langandan keyin **"Rahmat!"** va, agar raqam berilgan
    bo'lsa, **"Raqamingiz: 17"** chiqadi.
-2. **"Tayyorlanmoqda / Tayyor" taxtasi.** Devordagi televizor yoki alohida planshet: chapda pishayotgan raqamlar, o'ngda tayyorlari,
+2. **"Tayyorlanmoqda / Tayyor" ekrani.** Devordagi televizor yoki alohida planshet: chapda pishayotgan raqamlar, o'ngda tayyorlari,
    yirik raqamlar. Raqam tayyor bo'lganda ovoz chalinadi va "17 raqam tayyor!" yozuvi chiqadi.
 
 **Mijoz ekrani bepul.** U tarifdagi kassa va oshxona ekrani sonlariga kirmaydi, qo'shimcha to'lov yo'q, to'lanmagan hisob-faktura uni
@@ -15,34 +15,34 @@ ulashga to'sqinlik qilmaydi (ofitsiant telefonlari kabi).
 
 ## Mundarija
 
-1. [Ekran qachon kerak va qaysi modul yoqiladi](#1-ekran-qachon-kerak-va-qaysi-modul-yoqiladi)
+1. [Ekran qachon kerak va qaysi imkoniyat yoqiladi](#1-ekran-qachon-kerak-va-qaysi-imkoniyat-yoqiladi)
 2. [Ekranni ulash (bir marta)](#2-ekranni-ulash-bir-marta)
 3. [Ikkinchi ekran rejimi: mijoz nimani ko'radi](#3-ikkinchi-ekran-rejimi-mijoz-nimani-koradi)
-4. [Raqamlar taxtasi rejimi](#4-raqamlar-taxtasi-rejimi)
+4. [Tayyor raqamlar ekrani rejimi](#4-tayyor-raqamlar-ekrani-rejimi)
 5. [Ekran sozlamalari](#5-ekran-sozlamalari)
 6. [Aloqa uzilsa](#6-aloqa-uzilsa)
 7. [Ekranni o'chirish yoki almashtirish](#7-ekranni-ochirish-yoki-almashtirish)
 8. [Muammolar va yechimlar](#8-muammolar-va-yechimlar)
 
-## 1. Ekran qachon kerak va qaysi modul yoqiladi
+## 1. Ekran qachon kerak va qaysi imkoniyat yoqiladi
 
-Ekran filial **formati**ga qarab ishlaydi ([ega qo'llanmasi](ega-pos-sozlash.md#filial-formati-birinchi-qadam)):
+Ekran **filial turi**ga qarab ishlaydi ([ega qo'llanmasi](ega-pos-sozlash.md#filial-turi-birinchi-qadam)):
 
-| Format | Ikkinchi ekran (`Mijoz ekrani` moduli) | Raqamlar taxtasi (`Raqamni chaqirish` moduli) |
+| Filial turi | Ikkinchi ekran (`Mijoz ekrani` imkoniyati) | Tayyor raqamlar ekrani (`Raqamni chaqirish` imkoniyati) |
 |---|---|---|
 | Fast food, kafe, qahvaxona | yoqilgan | yoqilgan |
 | Stolovaya | yoqilgan | yo'q (raqam berilmaydi) |
 | Osh markazi, lag'monxona | ixtiyoriy (egasi yoqadi) | yoqilgan |
 | Choyxona, restoran | yo'q | yo'q |
 
-Modulni egasi panelda **Sozlamalar** → **Format** sahifasida yoqadi yoki o'chiradi. Ekran ulanayotganda filialda kamida bitta
-modul yoqilgan bo'lishi kerak. Modul yoqilmagan bo'lsa, ekran sababini yozadi: "Egasi hamkor panelida Sozlamalar → Format
+Imkoniyatni egasi panelda **Sozlamalar** → **Filial turi** sahifasida yoqadi yoki o'chiradi. Ekran ulanayotganda filialda kamida bitta
+imkoniyat yoqilgan bo'lishi kerak. Imkoniyat yoqilmagan bo'lsa, ekran sababini yozadi: "Egasi hamkor panelida Sozlamalar → Filial turi
 sahifasidan yoqadi".
 
 ## 2. Ekranni ulash (bir marta)
 
 Ekran uchun planshet, Windows kompyuter yoki televizorga ulangan kompyuter kerak. Android planshetda ilova yoki Windows/Linux
-kompyuterda `customer_display` ilovasi ishlaydi.
+kompyuterda Mijoz ekrani ilovasi ishlaydi.
 
 **Panelda (kompyuterda):**
 
@@ -60,7 +60,7 @@ kompyuterda `customer_display` ilovasi ishlaydi.
 1. Mijoz ekrani ilovasini oching. **Mijoz ekranini ulash** oynasi chiqadi.
 2. **Ulash kodi** maydoniga kodni yozing (chiziqcha shart emas, kichik harf ham bo'ladi).
 3. **Ulash** ni bosing.
-4. Ulandi. Filialda chek bo'lmasa, ekranda do'kon nomi va "Xush kelibsiz!" yoki raqamlar taxtasi chiqadi.
+4. Ulandi. Filialda chek bo'lmasa, ekranda restoran nomi va "Xush kelibsiz!" yoki tayyor raqamlar ekrani chiqadi.
 
 Bir filialda bir nechta kassa bo'lsa, **Qaysi kassaning ekrani** maydonidan shu ekran qaysi kassaning chekini ko'rsatishini
 tanlang (filialda kassalar ro'yxati chiqadi). Tanlamasangiz, ekran filialning oxirgi cheki bilan ishlaydi: bitta kassa
@@ -72,16 +72,16 @@ Planshetni ulagach, ilovani o'chirib-yoqsangiz ham qayta ulash shart emas.
 
 Kassir buyurtma olayotganda mijoz ekranda:
 
-- **Buyurtma ro'yxati**: har bir taom, miqdori (yoki og'irligi, masalan "0.75 kg"), modifikatorlari ("+ Achchiq") va qator summasi;
+- **Buyurtma ro'yxati**: har bir taom, miqdori (yoki og'irligi, masalan "0.75 kg"), qo'shimchalari ("+ Achchiq") va qator summasi;
   yangi taom qo'shilganda ro'yxat pastga suriladi.
-- **Jami summa** juda katta shriftda; chegirma bo'lsa "Jami", "Chegirma" va "To'lash kerak".
-- **Navbat raqami** ("Raqam 17"), agar format raqam beradigan bo'lsa.
+- **Jami summa** juda katta raqamlarda; chegirma bo'lsa "Jami", "Chegirma" va "To'lash kerak".
+- **Navbat raqami** ("Raqam 17"), agar filial turi raqam beradigan bo'lsa.
 
 Kassir **To'lash**ni bosganda ekran to'lov rejimiga o'tadi:
 
 - **To'lash kerak** summasi va to'lov usuli: *Naqd pul*, *Karta*, *QR orqali*.
 - Naqdda: *Berildi* va *Qaytim* summalari.
-- QR bilan to'lashda kassir QR ko'rsatsa, ekranda katta QR, **summa** va provayder nomi ("Click orqali to'lash uchun skanerlang": Click, Payme yoki UzQR) turadi. QR bekor qilinsa yoki muddati o'tsa, ekrandan **o'zi yo'qoladi**. Dinamik QR haqida: [tolov-va-chek.md](tolov-va-chek.md#3-qr-tolov-kassada).
+- QR bilan to'lashda kassir QR ko'rsatsa, ekranda katta QR, **summa** va to'lov tizimi nomi ("Click orqali to'lash uchun skanerlang": Click, Payme yoki UzQR) turadi. QR bekor qilinsa yoki muddati o'tsa, ekrandan **o'zi yo'qoladi**. Dinamik QR haqida: [tolov-va-chek.md](tolov-va-chek.md#3-qr-tolov-kassada).
 
 To'lov tugagach (QR bilan — mijoz to'lagan zahoti, kassir hech narsa bosmaydi): **"Rahmat!"**, **"To'landi"** va to'langan summa, qaytim va **"Raqamingiz: 17"** (ekranda raqami chiqqach oladi). "Rahmat" 8 soniya
 turadi yoki kassir **"Keyingi mijoz"** ni bosganda o'zi tozalanadi. Kassir unutib qo'ysa ham, "Rahmat" o'zi ketadi; tugatilmagan chek
@@ -89,7 +89,7 @@ turadi yoki kassir **"Keyingi mijoz"** ni bosganda o'zi tozalanadi. Kassir unuti
 
 Ekranda **narx tarkibi, mijozning ismi yoki telefoni** ko'rinmaydi: faqat u tanlagan taomlar va summa.
 
-## 4. Raqamlar taxtasi rejimi
+## 4. Tayyor raqamlar ekrani rejimi
 
 Devordagi televizor yoki planshet:
 
@@ -97,17 +97,17 @@ Devordagi televizor yoki planshet:
 - **Tayyor** (o'ngda): tayyor bo'lgan raqamlar, eng yangisi birinchi. Mijoz o'z raqamini ko'rib, kassadan oladi.
 - Raqam tayyor bo'lganda: **ovoz** ("ding-dong"), tepada **"17 raqam tayyor!"** yozuvi va raqam yorqin ajralib turadi (8 soniya).
 - Kassir raqamni **"Qayta chaqirish"** bilan yana chaqirsa: "17 raqam, buyurtmangizni oling!" va ovoz yana chalinadi.
-- Mijoz buyurtmasini olgach ("Berildi"), raqam taxtadan ketadi.
+- Mijoz buyurtmasini olgach ("Berildi"), raqam ekrandan ketadi.
 - Raqamlar ko'p bo'lib sig'masa, ro'yxat o'zi sekin pastga suriladi va oxirida boshiga qaytadi.
 
-Taxta oshxona ekranidagi (KDS) "tayyor" tugmasi bosilishi bilan, odatda **1–2 soniyada** yangilanadi.
+Ekran oshxona ekranidagi "tayyor" tugmasi bosilishi bilan, odatda **1–2 soniyada** yangilanadi.
 
 **Fast food: yig'ish va oldindan buyurtma** ([fast-food.md](fast-food.md#10-oshxona-sexlar-vaqt-maqsadi-va-yigish-ekrani)):
 
 - Filialda **Yig'ish** sexi (yig'ish ekrani) bo'lsa, buyurtmaning raqami **Tayyor** ga oxirgi sex tayyor bo'lganda emas, yig'uvchi
   oshxonada **Yig'ildi** ni bosganda o'tadi: shunda ovoz chalinadi va "17 raqam tayyor!" chiqadi. Standart — har bir buyurtma;
   egasi "faqat 2 va undan ko'p sexli" ni tanlasa, bitta sexli buyurtma oshpaz "tayyor" bosganda tayyor bo'ladi.
-- **Oldindan buyurtma** (mijoz olib ketish vaqtini tanlagan): raqam taxtada olib ketish vaqtigacha ko'rinmaydi. Buyurtma oshxonaga
+- **Oldindan buyurtma** (mijoz olib ketish vaqtini tanlagan): raqam ekranda olib ketish vaqtigacha ko'rinmaydi. Buyurtma oshxonaga
   chiqqach (vaqtdan tayyorlash vaqti oldin) raqam **Tayyorlanmoqda** ga tushadi.
 
 <!-- TEKSHIRILMAGAN: mijoz ekrani ilovasida yig'ish va oldindan buyurtma ko'rinishi stage B (M2) da tekshirilmoqda. -->
@@ -119,26 +119,26 @@ ochiladi:
 
 | Sozlama | Nima |
 |---|---|
-| **Nima ko'rsatiladi** | **Avto**: chek bor paytda chek, qolgan paytda tayyor raqamlar. **Ikkinchi ekran**: faqat chek va to'lov. **Raqamlar taxtasi**: faqat raqamlar (televizor) |
+| **Nima ko'rsatiladi** | **Avto**: chek bor paytda chek, qolgan paytda tayyor raqamlar. **Ikkinchi ekran**: faqat chek va to'lov. **Tayyor raqamlar ekrani**: faqat raqamlar (televizor) |
 | **Tayyor raqam ovozi** | ovozni o'chirish (yozuv va raqam baribir chiqadi) |
 | **Qorong'i mavzu** | standart qorong'i (zalda ko'zni qamashtirmaydi); yorug' ham bor |
 | **Shrift** | 100%, 125%, 150% (uzoqdan o'qiladigan televizor uchun kattaroq) |
 
-Sozlama ekranning o'zida saqlanadi. Ikkala modul yoqilgan fast food'da **Avto** tavsiya etiladi: kassir ishlayotganda mijoz
-chekni, bo'sh paytda raqamlarni ko'radi. Devordagi alohida televizorga **Raqamlar taxtasi** qo'ying.
+Sozlama ekranning o'zida saqlanadi. Ikkala imkoniyat yoqilgan fast food'da **Avto** tavsiya etiladi: kassir ishlayotganda mijoz
+chekni, bo'sh paytda raqamlarni ko'radi. Devordagi alohida televizorga **Tayyor raqamlar ekrani** qo'ying.
 
 ## 6. Aloqa uzilsa
 
 - Ekran oxirgi bilgan chek va raqamlarni ko'rsatishda davom etadi, burchakda qizil **"Aloqa yo'q"** belgisi chiqadi.
 - Aloqa tiklanishi bilan ekran o'zi yangilanadi, hech narsa qilish shart emas.
 - Kassa internet uzilsa ham ishlayveradi (internetsiz rejim): mijoz ekranining yangilanishi to'xtashi kassadagi sotuvga
-  ta'sir qilmaydi. Real-time (jonli) ulanish bo'lmasa ham ekran har 5 soniyada o'zi so'raydi.
+  ta'sir qilmaydi. Tezkor aloqa ishlamasa ham ekran har 5 soniyada o'zi so'raydi.
 
 ## 7. Ekranni o'chirish yoki almashtirish
 
 Ekranda xodim yo'q, shuning uchun uni **panelda** o'chirasiz: **Sozlamalar** → **Qurilmalar** → ekran qatoridagi **O'chirish**.
 Ekran o'zi ulash oynasiga qaytadi. Yangi ekranni ulash uchun yangi kod yarating. O'chirilgan ekran hech narsa ko'rsatmaydi va
-haqiqatan o'chiq: tokeni yaroqsiz bo'ladi.
+haqiqatan o'chiq: eski ulanishi endi ishlamaydi.
 
 ## 8. Muammolar va yechimlar
 
@@ -146,12 +146,12 @@ haqiqatan o'chiq: tokeni yaroqsiz bo'ladi.
 |---|---|---|
 | Kodni kiritganda "Kod noto'g'ri yoki muddati o'tgan" | kod 10 daqiqadan eski yoki ishlatilgan | panelda yangi kod yarating |
 | Panelda kod yaratilmaydi, "Mijoz ekrani uchun filialni tanlang" | filial tanlanmagan | **Filial**ni tanlang |
-| Panelda "…moduli bu filialda o'chirilgan" | filial formatida mijoz ekrani ham, raqamni chaqirish ham yoqilmagan | **Sozlamalar** → **Format**: **Mijoz ekrani** (yoki **Raqamni chaqirish**) ni yoqing |
-| Ekranda "Bu ekran hozircha o'chirilgan" | tanlangan rejim uchun modul yoqilmagan | modulni yoqing yoki sozlamada rejimni o'zgartiring |
+| Panelda "… bu filialda o'chirilgan" | filial turida mijoz ekrani ham, raqamni chaqirish ham yoqilmagan | **Sozlamalar** → **Filial turi**: **Mijoz ekrani** (yoki **Raqamni chaqirish**) ni yoqing |
+| Ekranda "Bu ekran hozircha o'chirilgan" | tanlangan rejim uchun imkoniyat yoqilmagan | imkoniyatni yoqing yoki sozlamada rejimni o'zgartiring |
 | Ekranda "Ekran sozlanmagan: Bu qurilma filialga ulanmagan" | ekran filial tanlanmasdan ulangan | panelda o'chirib, filialni tanlab qayta ulang |
-| Kassir taom qo'shyapti, ekran bo'sh | ekran boshqa kassaga bog'langan yoki modul o'chiq | ekran sozlamalarida rejim **Avto**/**Ikkinchi ekran**; kassa qaysi ekran bilan ishlashini egasi tekshirsin |
+| Kassir taom qo'shyapti, ekran bo'sh | ekran boshqa kassaga bog'langan yoki imkoniyat o'chiq | ekran sozlamalarida rejim **Avto**/**Ikkinchi ekran**; kassa qaysi ekran bilan ishlashini egasi tekshirsin |
 | Raqam tayyor, lekin ovoz yo'q | ovoz o'chirilgan yoki qurilma ovozi pastda | ekran sozlamalarida **Tayyor raqam ovozi**ni yoqing, qurilma ovozini oshiring |
 | Ekran uxlab qolyapti (Windows/Linux) | tizim uyqu rejimi | uyqu va ekran saqlovchini o'chiring (Android'da ilova ekranni o'zi yoqiq tutadi) |
-| Burchakda "Aloqa yo'q" | internet yoki server | ekran o'zi tiklanadi; uzoq davom etsa qurilmaning internetini tekshiring |
+| Burchakda "Aloqa yo'q" | internet uzilgan yoki Rizqim vaqtincha javob bermayapti | ekran o'zi tiklanadi; uzoq davom etsa qurilmaning internetini tekshiring |
 | Hamma taom tayyor, lekin raqam **Tayyorlanmoqda** da turibdi | filialda yig'ish ekrani bor: raqam oshxonada **Yig'ildi** bosilganda tayyor bo'ladi | yig'uvchiga ayting; shoshilinch bo'lsa kassir **Tayyor** ni bosadi |
-| Oldindan buyurtma raqami taxtada yo'q | buyurtma hali oshxonaga chiqmagan: olib ketish vaqtidan tayyorlash vaqti oldin chiqadi | kutish kerak; vaqti kelganda raqam o'zi chiqadi |
+| Oldindan buyurtma raqami ekranda yo'q | buyurtma hali oshxonaga chiqmagan: olib ketish vaqtidan tayyorlash vaqti oldin chiqadi | kutish kerak; vaqti kelganda raqam o'zi chiqadi |

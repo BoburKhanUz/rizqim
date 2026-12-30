@@ -1,11 +1,13 @@
 /// P6-19 "Osh markazi tushligi" against the real stack: an osh markazi (profile `osh_markazi`, its own store in the seed)
 /// at lunch. Two tills sell over the counter, pay first and then the kitchen cooks (A4); every order gets a number from
 /// its till's own block and a talon; the cook bumps the lines on the kitchen display, the "ready numbers" board on the
-/// wall shows the number and the till hands it over (one is called again first). The first kazan runs out in the middle:
-/// the dish is refused and shows the next batch, the cook opens the second kazan; part of the rush is sold on the
-/// second till while it is offline and syncs afterwards. At the end the cashier writes the leftover off with the
-/// manager's PIN, both tills close Z with the bank terminal's day total (one with a difference over the threshold), and
-/// the yield report adds up (produced = sold + written off + left, variance 0).
+/// wall shows the number and the till hands it over (one is called again first). Part of the rush is sold on the second
+/// till while it is offline and syncs afterwards. A kazan's number is a guess: the first one reaches its 30 in the middle,
+/// the customers' Mini App stops there, the tills sell the 4 portions it still gave. The cook presses "Tugadi": now the
+/// tills are refused too and show the next batch. The second kazan opens with the number the first really gave (34), a
+/// third one beside it; a line bigger than what the second holds goes whole to the third. At the end the cashier writes
+/// off what each of the two still holds with the manager's PIN, both tills close Z with the bank terminal's day total (one
+/// with a difference over the threshold), and the yield report says what came out of every kazan.
 ///
 /// The plan's load figure is "300 orders in 3 hours"; the run keeps its shape (two tills at once, a kazan running out,
 /// an offline till) at 60 orders, which takes a few minutes. Everything goes through pos_data, the apps' own data layer.
@@ -24,14 +26,23 @@ import 'package:test/test.dart';
 
 import 'support/kitchen.dart';
 import 'support/menu.dart';
+import 'support/mini_app.dart';
 import 'support/stack.dart';
 
 const String oshName = "To'y oshi";
 
-/// Portions of the two kazans; the till sells at most [kazan2Sold] of the second (the rest is written off at the end).
+/// What the cook wrote on the first kazan, and what it really gave: the tills sell the rest past the written number.
 const int kazan1 = 30;
-const int kazan2 = 40;
+const int kazan1Gave = 34;
+
+/// The last portions of that number, kept from the rush for the moment the kazan reaches it.
+const int kazan1Last = 4;
+
+/// The second kazan is opened with the number the first gave; the rush sells at most [kazan2Sold] of it. The third stands
+/// beside it. What both still hold is written off at the end.
+const int kazan2 = kazan1Gave;
 const int kazan2Sold = 28;
+const int kazan3 = 20;
 
 /// The run: 60 counter orders; the second till is offline for [offlineOrders] of its own.
 const int totalOrders = 60;
@@ -255,10 +266,14 @@ void main() {
   final Random random = Random(619);
   final List<Sale> all = <Sale>[];
   var made = 0;
-  // The portions the tills may still sell from the open kazan (what the cashier sees on the button)
-  var oshLeft = kazan1;
+  // The portions the plan may still sell from the open kazan
+  var oshLeft = kazan1 - kazan1Last;
   late int kazan1Id;
   late int kazan2Id;
+  late int kazan3Id;
+  // The one order that took from the third kazan
+  late int fromKazan3;
+  late MiniApp app;
   late String plan2Time;
   final List<Duration> boardDelays = <Duration>[];
 
@@ -277,19 +292,77 @@ void main() {
     return asMap(asMap(r.data)['data']);
   }
 
-  /// The cook's own calls (PIN session on the kitchen display): kazans and plans.
+  /// The cook's own calls (PIN session on the kitchen display): kazans and plans. The whole rush is one minute here, so
+  /// the cook's 300 requests a minute may be spent: a 429 waits for the time it names.
   Future<Map<String, Object?>> cookCall(
     String method,
     String path, [
     Map<String, Object?>? body,
   ]) async {
-    final Response<Object?> r = await kds.client.dio.request<Object?>(
-      path,
-      data: body,
-      options: Options(method: method),
-    );
-    return asMap(asMap(r.data)['data']);
+    try {
+      final Response<Object?> r = await kds.client.dio.request<Object?>(
+        path,
+        data: body,
+        options: Options(method: method),
+      );
+      return asMap(asMap(r.data)['data']);
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 429) rethrow;
+      final String? wait = e.response?.headers.value('retry-after');
+      await Future<void>.delayed(Duration(seconds: int.parse(wait!) + 1));
+      return cookCall(method, path, body);
+    }
   }
+
+  /// What [till] knows of the dish now: on sale or not, and the kazans' numbers added up in its one row.
+  Future<({bool available, PosProduct dish, PosCatalog catalog})> oshAt(
+    Till till,
+  ) async {
+    await till.pos.catalog.refreshAvailability(
+      storeId: seed.storeId,
+      branchId: seed.branchId,
+    );
+    final PosCatalog catalog = till.pos.catalog.cached(PosChannel.takeaway)!;
+    final PosProduct dish = catalog.products.firstWhere(
+      (PosProduct p) => p.name == oshName,
+    );
+    return (
+      available: catalog.isProductAvailable(dish),
+      dish: dish,
+      catalog: catalog,
+    );
+  }
+
+  /// The second till hears the dish [available] (or not) over the branch channel after [act], not from before it.
+  Future<T> heardAfter<T>(
+    Future<T> Function() act, {
+    required bool available,
+    required String what,
+  }) async {
+    final EventLog log = till2.terminal.log!;
+    final Set<PosEvent> before = Set<PosEvent>.identity()
+      ..addAll(log.events.map((HeardEvent h) => h.event));
+    final T done = await act();
+    await log.waitFor(
+      (PosEvent e) =>
+          !before.contains(e) &&
+          e is PosMenuAvailabilityChanged &&
+          e.items.any(
+            (i) =>
+                i.id == product(oshName).variantId && i.available == available,
+          ),
+      what: '$what (menu.availability_changed)',
+    );
+    return done;
+  }
+
+  /// The cook's kitchen screen: the open kazans, `id => left`, oldest first.
+  Future<Map<int, num>> kazans() async => <int, num>{
+    for (final Map<String, Object?> b in asList(
+      (await cookCall('GET', '/v1/owner/batches'))['batches'],
+    ))
+      (b['id']! as num).toInt(): b['quantity_left']! as num,
+  };
 
   /// The next planned sale (deterministic): osh from the open kazan while it has portions, salads, mastava, bread and
   /// tea; a card (Uzcard or Humo, the terminal's RRN and mostly the last 4 digits) about every third sale.
@@ -462,6 +535,7 @@ void main() {
     // One after the other: the first till to load its bootstrap gets the first block of the day
     till1 = await openTill('till1', 'cashier1');
     till2 = await openTill('till2', 'cashier2');
+    app = MiniApp(config, seed);
     kds = await Terminal.open(config, 'kds');
     await kds.signIn('cook');
     display = await Terminal.open(config, 'display');
@@ -480,6 +554,7 @@ void main() {
       await t.close();
     }
     owner.close();
+    app.close();
     if (boardDelays.isNotEmpty) {
       final List<Duration> sorted = List<Duration>.of(boardDelays)..sort();
       stdout.writeln(
@@ -610,6 +685,7 @@ void main() {
       );
       kazan1Id = (first['id']! as num).toInt();
       expect(first['quantity_left'], kazan1);
+      expect(await app.soldOut(oshName), isFalse);
       // The kazan took the nearest plan: only the second one is still ahead
       final Map<String, Object?> plans = await cookCall(
         'GET',
@@ -682,7 +758,7 @@ void main() {
       expect(
         oshLeft,
         greaterThanOrEqualTo(0),
-        reason: 'the tills never planned more than the kazan has',
+        reason: 'the rush keeps within the number written on the kazan',
       );
       await handOver(online);
 
@@ -737,79 +813,98 @@ void main() {
       await handOver(offline);
     });
 
-    test('the first kazan runs out: the dish is refused and shows the next batch; the cook opens the second kazan', () async {
-      // The till sells the last portions of the first kazan
+    test('the first kazan reaches its number: the Mini App stops, the tills sell on past it', () async {
+      // The till sells the last portions the count holds
       final List<Sale> last = <Sale>[];
-      while (oshLeft > 0) {
-        final Sale s = plan(wantOsh: min(2, oshLeft));
-        last.add(s);
-        all.add(await till1.sell(s));
-      }
-      await handOver(last);
+      oshLeft += kazan1Last;
+      await heardAfter(
+        () async {
+          while (oshLeft > 0) {
+            final Sale s = plan(wantOsh: min(2, oshLeft));
+            last.add(s);
+            all.add(await till1.sell(s));
+          }
+        },
+        available: false,
+        what: 'the kazan is at 0 for the customers',
+      );
       expect(all.fold<int>(0, (int n, Sale s) => n + s.osh), kazan1);
+      expect(await kazans(), <int, num>{kazan1Id: 0});
 
-      // Every till heard the dish sell out over the branch channel
-      final ({int productId, int variantId}) osh = product(oshName);
-      await till2.terminal.log!.waitFor(
-        (PosEvent e) =>
-            e is PosMenuAvailabilityChanged &&
-            e.items.any((i) => i.id == osh.variantId && !i.available),
-        what: 'the kazan sold out (menu.availability_changed)',
-      );
-      // One more portion is refused ("tugadi")...
-      Object? refused;
-      try {
-        await till1.pos.orders.open(
-          channel: PosChannel.takeaway,
-          items: till1.menu.inputs(<Dish>[Dish.of(oshName, 1)]),
-          send: true,
-        );
-      } on Object catch (e) {
-        refused = e;
+      // The customers' channel ends at the number...
+      expect(await app.soldOut(oshName), isTrue);
+      await app.refused(till1.menu.variant(oshName).uuid, 1, message: 'tugadi');
+      // ... the staff's does not: on sale with 0 left, and what the kazan still gives is sold on both tills
+      for (final Till t in <Till>[till1, till2]) {
+        expect((await oshAt(t)).available, isTrue, reason: t.label);
+        oshLeft = 2;
+        final Sale s = plan(wantOsh: 2);
+        last.add(s);
+        all.add(await t.sell(s));
       }
-      expect(
-        refused,
-        isA<PosException>().having(
-          (PosException e) => e.statusCode,
-          'status',
-          422,
+      expect(all.fold<int>(0, (int n, Sale s) => n + s.osh), kazan1Gave);
+      expect(await kazans(), <int, num>{
+        kazan1Id: 0,
+      }, reason: 'the count never goes below zero');
+      await handOver(last);
+    });
+
+    test('the cook presses "Tugadi": the tills are refused too and show the next batch; the second kazan opens with what the first gave', () async {
+      await heardAfter(
+        () => cookCall(
+          'POST',
+          '/v1/owner/batches/$kazan1Id/close',
+          <String, Object?>{'empty': true},
         ),
+        available: false,
+        what: '"Tugadi"',
       );
-      expect((refused! as PosException).message, contains('tugadi'));
+      for (final Till t in <Till>[till1, till2]) {
+        await expectLater(
+          t.pos.orders.open(
+            channel: PosChannel.takeaway,
+            items: t.menu.inputs(<Dish>[Dish.of(oshName, 1)]),
+            send: true,
+          ),
+          throwsA(
+            isA<PosException>()
+                .having((PosException e) => e.statusCode, 'status', 422)
+                .having(
+                  (PosException e) => e.message,
+                  'message',
+                  contains('tugadi'),
+                ),
+          ),
+          reason: t.label,
+        );
+      }
       // ... and the menu shows when the next one comes
-      await till1.pos.catalog.refreshAvailability(
-        storeId: seed.storeId,
-        branchId: seed.branchId,
-      );
-      final PosCatalog catalog = till1.pos.catalog.cached(PosChannel.takeaway)!;
-      final PosProduct dish = catalog.products.firstWhere(
-        (PosProduct p) => p.name == oshName,
-      );
-      expect(catalog.isProductAvailable(dish), isFalse);
+      final ended = await oshAt(till1);
+      expect(ended.available, isFalse);
       expect(
-        catalog.nextBatchOf(dish)?.time,
+        ended.catalog.nextBatchOf(ended.dish)?.time,
         plan2Time,
         reason: '"keyingi partiya $plan2Time"',
       );
 
-      // The cook closes the empty kazan and opens the second: the dish is back on both tills
-      await cookCall('POST', '/v1/owner/batches/$kazan1Id/close');
-      final Map<String, Object?> second = await cookCall(
-        'POST',
-        '/v1/owner/batches',
-        <String, Object?>{
-          'product_id': osh.productId,
-          'quantity': '$kazan2',
+      // The new kazan's window starts with the number the last one really gave, not the one written on it
+      final int osh = product(oshName).productId;
+      final ({num written, num gave}) last = lastYield(
+        await cookCall('GET', '/v1/owner/batches'),
+        osh,
+      );
+      expect(last, (written: kazan1, gave: kazan1Gave));
+      final Map<String, Object?> second = await heardAfter(
+        () => cookCall('POST', '/v1/owner/batches', <String, Object?>{
+          'product_id': osh,
+          'quantity': '${last.gave}',
           'label': '2-qozon',
-        },
+        }),
+        available: true,
+        what: 'the second kazan opened',
       );
       kazan2Id = (second['id']! as num).toInt();
-      await till2.terminal.log!.waitFor(
-        (PosEvent e) =>
-            e is PosMenuAvailabilityChanged &&
-            e.items.any((i) => i.id == osh.variantId && i.available),
-        what: 'the second kazan opened (menu.availability_changed)',
-      );
+      expect(second['quantity_left'], kazan2);
       final Map<String, Object?> plans = await cookCall(
         'GET',
         '/v1/owner/batch-plans',
@@ -819,37 +914,67 @@ void main() {
         isEmpty,
         reason: 'the second kazan took the second plan',
       );
-      await till1.pos.catalog.refreshAvailability(
-        storeId: seed.storeId,
-        branchId: seed.branchId,
-      );
-      expect(
-        till1.pos.catalog.cached(PosChannel.takeaway)!.isProductAvailable(dish),
-        isTrue,
-      );
+      expect((await oshAt(till1)).available, isTrue);
+      expect(await app.soldOut(oshName), isFalse);
       oshLeft = kazan2Sold;
     });
 
-    test(
-      'the rest of the rush is sold from the second kazan on both tills',
-      () async {
-        final int left = totalOrders - all.length;
-        expect(left, greaterThan(10));
-        final List<Sale> d = <Sale>[for (var i = 0; i < left; i++) plan()];
-        await rush(
-          <Sale>[for (var i = 0; i < d.length; i += 2) d[i]],
-          <Sale>[for (var i = 1; i < d.length; i += 2) d[i]],
-        );
-        await handOver(d);
-        expect(all, hasLength(totalOrders));
+    test('the rest of the rush is sold from the second kazan on both tills, the last order from a third one beside it', () async {
+      // One order is kept for the third kazan
+      final int left = totalOrders - all.length - 1;
+      expect(left, greaterThan(10));
+      final List<Sale> d = <Sale>[for (var i = 0; i < left; i++) plan()];
+      await rush(
+        <Sale>[for (var i = 0; i < d.length; i += 2) d[i]],
+        <Sale>[for (var i = 1; i < d.length; i += 2) d[i]],
+      );
+      await handOver(d);
 
-        // The board is empty again: every number was handed over
-        final PosQueueBoard end = await display.pos.display.queue();
-        expect(end.ready, isEmpty);
-        expect(end.preparing, isEmpty);
-        expect(cook.refused, isEmpty);
-      },
-    );
+      // The third kazan opens while the second still has food: both are sold from, the till sees one row with the sum
+      final int second =
+          kazan2 -
+          (all.fold<int>(0, (int n, Sale s) => n + s.osh) - kazan1Gave);
+      expect(second, greaterThanOrEqualTo(kazan2 - kazan2Sold));
+      expect(await kazans(), <int, num>{kazan2Id: second});
+      final Map<String, Object?> third = await cookCall(
+        'POST',
+        '/v1/owner/batches',
+        <String, Object?>{
+          'product_id': product(oshName).productId,
+          'quantity': '$kazan3',
+          'label': '3-qozon',
+        },
+      );
+      kazan3Id = (third['id']! as num).toInt();
+      expect(await kazans(), <int, num>{kazan2Id: second, kazan3Id: kazan3});
+      final now = await oshAt(till2);
+      final PosBatch row = now.catalog.availability.batches.singleWhere(
+        (PosBatch b) => b.productId == now.dish.id,
+      );
+      expect(row.id, kazan2Id);
+      expect(row.quantityLeft, PosQuantity.whole(second + kazan3));
+
+      // One portion more than the second holds: the whole line comes from the third
+      fromKazan3 = second + 1;
+      expect(fromKazan3, lessThan(kazan3));
+      made++;
+      final Sale big = Sale(made, <Dish>[
+        Dish.of(oshName, fromKazan3),
+      ], card: false);
+      all.add(await till2.sell(big));
+      await handOver(<Sale>[big]);
+      expect(await kazans(), <int, num>{
+        kazan2Id: second,
+        kazan3Id: kazan3 - fromKazan3,
+      });
+      expect(all, hasLength(totalOrders));
+
+      // The board is empty again: every number was handed over
+      final PosQueueBoard end = await display.pos.display.queue();
+      expect(end.ready, isEmpty);
+      expect(end.preparing, isEmpty);
+      expect(cook.refused, isEmpty);
+    });
 
     test('no number twice: each till numbered from its own block, all on today\'s business day', () async {
       final List<int> numbers = <int>[for (final Sale s in all) s.number];
@@ -883,10 +1008,9 @@ void main() {
       expect(today.businessDate, till1.queueState.businessDate);
     });
 
-    test('the cashier writes the leftover of the second kazan off with the manager\'s PIN', () async {
-      final int sold2 = all.fold<int>(0, (int n, Sale s) => n + s.osh) - kazan1;
-      final int leftover = kazan2 - sold2;
-      expect(leftover, greaterThanOrEqualTo(kazan2 - kazan2Sold));
+    test('the cashier writes off what each kazan still holds with the manager\'s PIN', () async {
+      final Map<int, num> left = await kazans();
+      expect(left.keys, <int>[kazan2Id, kazan3Id]);
       expect(
         till1.pos.session.can(PosPermissions.batchesManage),
         isFalse,
@@ -897,7 +1021,7 @@ void main() {
       await expectLater(
         till1.pos.batches.writeOff(
           kazan2Id,
-          quantity: PosQuantity.whole(leftover),
+          quantity: PosQuantity.whole(left[kazan2Id]!.toInt()),
           reason: PosWriteOffReason.unsold,
           close: true,
         ),
@@ -909,30 +1033,35 @@ void main() {
           ),
         ),
       );
-      // The manager types the PIN on the till: written off once, the kazan closed, on the cashier's shift
-      var prompts = 0;
-      final PosBatchWriteOff done = await runWithApproval<PosBatchWriteOff>(
-        (String? token) => till1.pos.batches.writeOff(
-          kazan2Id,
-          quantity: PosQuantity.whole(leftover),
-          reason: PosWriteOffReason.unsold,
-          close: true,
-          approvalToken: token,
-        ),
-        approve: (String permission, PosException cause) {
-          prompts++;
-          return till1.pos.approvals.request(
-            permission: permission,
-            userId: manager.id,
-            pin: manager.pin!,
-          );
-        },
-      );
-      expect(prompts, 1);
-      expect(done.approvedBy, manager.id);
-      expect(done.quantity, PosQuantity.whole(leftover));
-      expect(done.shiftId, isNotNull);
-      expect(done.batch!.quantityLeft, PosQuantity.zero);
+      // The manager types the PIN on the till for each kazan: written off once, that kazan closed, on the cashier's shift
+      for (final MapEntry<int, num> kazan in left.entries) {
+        final PosQuantity leftover = PosQuantity.whole(kazan.value.toInt());
+        var prompts = 0;
+        final PosBatchWriteOff done = await runWithApproval<PosBatchWriteOff>(
+          (String? token) => till1.pos.batches.writeOff(
+            kazan.key,
+            quantity: leftover,
+            reason: PosWriteOffReason.unsold,
+            close: true,
+            approvalToken: token,
+          ),
+          approve: (String permission, PosException cause) {
+            prompts++;
+            return till1.pos.approvals.request(
+              permission: permission,
+              userId: manager.id,
+              pin: manager.pin!,
+            );
+          },
+        );
+        expect(prompts, 1);
+        expect(done.approvedBy, manager.id);
+        expect(done.quantity, leftover);
+        expect(done.shiftId, isNotNull);
+        expect(done.batch!.id, kazan.key);
+        expect(done.batch!.quantityLeft, PosQuantity.zero);
+      }
+      expect(await kazans(), isEmpty);
     });
 
     test('Z on each till with the bank terminal\'s day total; the second one is short and warned', () async {
@@ -990,60 +1119,70 @@ void main() {
         if (t == till1) {
           expect(
             z.summary!.batchWriteoffs.count,
-            1,
-            reason: 'the write-off is on the first till\'s Z',
+            2,
+            reason: 'both write-offs are on the first till\'s Z',
           );
         }
         t.pos.session.updateShift(null);
       }
     });
 
-    test('the yield report adds up: produced = sold + written off + left, no variance', () async {
-      final String date = till1.queueState.businessDate!;
-      final Response<Object?> r = await owner.get<Object?>(
-        '/v1/owner/batch-yield',
-        queryParameters: <String, Object?>{
-          'branch_id': seed.branchId,
-          'from': date,
-          'to': date,
-        },
-      );
-      final Map<String, Object?> data = asMap(asMap(r.data)['data']);
-      final List<Map<String, Object?>> batches = asList(data['batches']);
-      expect(batches, hasLength(2));
-      final int sold = all.fold<int>(0, (int n, Sale s) => n + s.osh);
-      num n(Object? v) => v! as num;
-      final Map<int, Map<String, Object?>> byId = <int, Map<String, Object?>>{
-        for (final Map<String, Object?> b in batches)
-          n(b['batch_id'] ?? b['id']).toInt(): b,
-      };
-      final Map<String, Object?> first = byId[kazan1Id]!;
-      final Map<String, Object?> second = byId[kazan2Id]!;
-      expect(n(first['produced']), kazan1);
-      expect(n(first['sold']), kazan1);
-      expect(n(first['written_off']), 0);
-      expect(n(first['left']), 0);
-      expect(n(second['produced']), kazan2);
-      expect(n(second['sold']), sold - kazan1);
-      expect(n(second['written_off']), kazan2 - (sold - kazan1));
-      expect(n(second['left']), 0);
-      for (final Map<String, Object?> b in batches) {
-        expect(n(b['variance']), 0, reason: 'variance of $b');
-        expect(n(b['oversold']), 0);
-        expect(
-          n(b['produced']),
-          n(b['sold']) + n(b['written_off']) + n(b['left']) + n(b['variance']),
+    test(
+      'the yield report: what came out of each kazan, to the portion',
+      () async {
+        final String date = till1.queueState.businessDate!;
+        final Response<Object?> r = await owner.get<Object?>(
+          '/v1/owner/batch-yield',
+          queryParameters: <String, Object?>{
+            'branch_id': seed.branchId,
+            'from': date,
+            'to': date,
+          },
         );
-      }
-      final List<Map<String, Object?>> days = asList(data['days']);
-      final Map<String, Object?> day = days.single;
-      expect(n(day['produced']), kazan1 + kazan2);
-      expect(n(day['sold']), sold);
-      expect(
-        n(day['written_off']) + n(day['sold']) + n(day['left']),
-        kazan1 + kazan2,
-      );
-      expect(n(day['variance']), 0);
-    });
+        final Map<String, Object?> data = asMap(asMap(r.data)['data']);
+        final List<Map<String, Object?>> batches = asList(data['batches']);
+        expect(batches, hasLength(3));
+        final int sold = all.fold<int>(0, (int n, Sale s) => n + s.osh);
+        final int sold2 = sold - kazan1Gave - fromKazan3;
+        num n(Object? v) => v! as num;
+        final Map<int, Map<String, Object?>> byId = <int, Map<String, Object?>>{
+          for (final Map<String, Object?> b in batches)
+            n(b['batch_id'] ?? b['id']).toInt(): b,
+        };
+        // Written on it, sold, written off: the first gave more than its number, the others were sold or written off whole
+        for (final (int id, int written, int gave, int off)
+            in <(int, int, int, int)>[
+              (kazan1Id, kazan1, kazan1Gave, 0),
+              (kazan2Id, kazan2, sold2, kazan2 - sold2),
+              (kazan3Id, kazan3, fromKazan3, kazan3 - fromKazan3),
+            ]) {
+          final Map<String, Object?> b = byId[id]!;
+          expect(n(b['produced']), written);
+          expect(n(b['sold']), gave, reason: 'sold of $b');
+          expect(n(b['written_off']), off, reason: 'written off of $b');
+          expect(n(b['left']), 0);
+          expect(b['is_open'], isFalse);
+          expect(
+            n(b['oversold']),
+            0,
+            reason: 'past the number of an open kazan is a sale like any other',
+          );
+          expect(n(b['variance']), written - gave - off);
+        }
+        final List<Map<String, Object?>> days = asList(data['days']);
+        final Map<String, Object?> day = days.single;
+        expect(n(day['batches']), 3);
+        expect(n(day['produced']), kazan1 + kazan2 + kazan3);
+        expect(n(day['sold']), sold);
+        expect(n(day['written_off']), kazan2 - sold2 + kazan3 - fromKazan3);
+        expect(n(day['left']), 0);
+        expect(
+          n(day['sold']) + n(day['written_off']),
+          kazan1Gave + kazan2 + kazan3,
+          reason: 'everything that came out was sold or written off',
+        );
+        expect(n(day['variance']), kazan1 - kazan1Gave);
+      },
+    );
   });
 }

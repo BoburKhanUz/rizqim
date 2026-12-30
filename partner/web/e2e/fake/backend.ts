@@ -43,7 +43,7 @@ export const OWNER_PERMISSIONS = [
   'menu.view', 'menu.manage', 'stoplist.manage', 'batches.manage',
   'staff.view', 'staff.manage', 'staff.pin', 'branches.manage', 'settings.manage', 'zones.manage', 'devices.view', 'devices.manage',
   'reports.view', 'finance.view', 'finance.manage',
-  // P3-37: the "Huquqlar" page
+  // P3-37: the "Ruxsatlar" page
   'permissions.manage',
   // P4-32: the store's audit log
   'audit.view',
@@ -223,7 +223,7 @@ export class FakeBackend {
       token_expires_at: new Date(expiresAt).toISOString(),
       refresh_token: refresh,
       refresh_token_expires_at: new Date(Date.now() + 30 * DAY_MS).toISOString(),
-      device: { uuid: deviceUuid, type: 'web', name: 'Hamkor veb-panel', platform: 'web', user: withDeviceUser ? { id: account.id, name: account.name, role: account.role } : null },
+      device: { uuid: deviceUuid, type: 'web', name: 'Hamkor paneli', platform: 'web', user: withDeviceUser ? { id: account.id, name: account.name, role: account.role } : null },
     }
   }
 
@@ -269,7 +269,7 @@ export class FakeBackend {
         if (body.code !== VALID_CODE) return fail(422, "Tasdiqlash kodi noto'g'ri.")
         const accounts = this.accounts.get(String(body.phone)) ?? []
         if (accounts.length === 0) {
-          return fail(403, "Bu raqam hech qaysi do'kon xodimiga biriktirilmagan. Do'kon egasidan raqamingizni xodimlar ro'yxatiga kiritishni so'rang.", undefined, { reason: 'staff_account_not_found' })
+          return fail(403, "Bu raqam hech qaysi restoran xodimiga biriktirilmagan. Restoran egasidan raqamingizni xodimlar ro'yxatiga kiritishni so'rang.", undefined, { reason: 'staff_account_not_found' })
         }
         if (accounts.length > 1) {
           const ticket = `sel_${++this.counter}`

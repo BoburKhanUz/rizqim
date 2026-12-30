@@ -6,14 +6,14 @@ import { expect, openSignedIn, test, type Account, OWNER } from './fixtures'
 test('the owner changes a cashier permission, confirms a risky one and resets it', async ({ page, api, signIn, reverb }) => {
   void reverb
   await openSignedIn(page, signIn, '/permissions')
-  await expect(page.getByRole('heading', { name: 'Huquqlar', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ruxsatlar', level: 1 })).toBeVisible()
 
   // The roles an owner can change; the cashier's defaults are the owner's decision of 24 October 2026
   await expect(page.getByRole('tab')).toHaveText(['Menejer', 'Kassir', 'Ofitsiant', 'Oshpaz', 'Kuryer'])
   await page.getByRole('tab', { name: 'Kassir' }).click()
   await expect(page.getByRole('switch', { name: 'Chekni qayta chiqarish' })).toBeChecked()
   await expect(page.getByRole('switch', { name: 'Kassaga pul kiritish va chiqarish' })).toBeChecked()
-  await expect(page.getByRole('switch', { name: 'Qaytim qilish' })).not.toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Pulni qaytarish' })).not.toBeChecked()
   await expect(page.getByRole('switch', { name: 'Buyurtmani bekor qilish' })).not.toBeChecked()
 
   // A safe permission is saved at once
@@ -22,24 +22,24 @@ test('the owner changes a cashier permission, confirms a risky one and resets it
   await expect(page.getByRole('switch', { name: 'Chekni qayta chiqarish' })).not.toBeChecked()
 
   // A risky one asks first; backing out sends nothing
-  await page.getByRole('switch', { name: 'Qaytim qilish' }).click()
-  const ask = page.getByRole('alertdialog', { name: '"Qaytim qilish" ruxsatini berasizmi?' })
+  await page.getByRole('switch', { name: 'Pulni qaytarish' }).click()
+  const ask = page.getByRole('alertdialog', { name: '"Pulni qaytarish" ruxsatini berasizmi?' })
   await expect(ask).toContainText("menejer PIN kodisiz o'zi bajaradi")
   await ask.getByRole('button', { name: 'Bekor qilish' }).click()
-  await expect(page.getByRole('switch', { name: 'Qaytim qilish' })).not.toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Pulni qaytarish' })).not.toBeChecked()
   expect(api.callsTo('PUT', '/v1/owner/permissions')).toHaveLength(1)
 
-  await page.getByRole('switch', { name: 'Qaytim qilish' }).click()
+  await page.getByRole('switch', { name: 'Pulni qaytarish' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Ruxsat berish' }).click()
-  await expect(page.getByText('Kassir: "Qaytim qilish" ruxsati berildi.')).toBeVisible()
-  const refund = page.getByRole('switch', { name: 'Qaytim qilish' }).locator('xpath=ancestor::li')
+  await expect(page.getByText('Kassir: "Pulni qaytarish" ruxsati berildi.')).toBeVisible()
+  const refund = page.getByRole('switch', { name: 'Pulni qaytarish' }).locator('xpath=ancestor::li')
   await expect(refund).toContainText("O'zgartirilgan")
   await expect(refund).toContainText("Standart: ruxsat yo'q")
 
   // Back to the default: null removes the store's override
-  await page.getByRole('button', { name: 'Qaytim qilish: standartga qaytarish' }).click()
-  await expect(page.getByText('Kassir: "Qaytim qilish" standartga qaytarildi.')).toBeVisible()
-  await expect(page.getByRole('switch', { name: 'Qaytim qilish' })).not.toBeChecked()
+  await page.getByRole('button', { name: 'Pulni qaytarish: standartga qaytarish' }).click()
+  await expect(page.getByText('Kassir: "Pulni qaytarish" standartga qaytarildi.')).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Pulni qaytarish' })).not.toBeChecked()
 
   expect(api.callsTo('PUT', '/v1/owner/permissions').map((call) => call.body)).toEqual([
     { role: 'cashier', permission: 'pos.reprint_bill', allowed: false },
@@ -60,7 +60,7 @@ test('a manager has no Huquqlar page', async ({ page, api, signIn, reverb }) => 
   const manager: Account = { ...OWNER, id: 9, name: 'Dilshod', role: 'manager', branchId: 1, branchName: 'Chilonzor', permissions: ['orders.view', 'staff.view'] }
   await openSignedIn(page, signIn, '/orders', manager)
   await expect(page.getByRole('link', { name: 'Xodimlar' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Huquqlar' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Ruxsatlar' })).toHaveCount(0)
 
   // Typing the address does not open it either: the shell sends the person to a section they have
   await page.goto('/permissions')

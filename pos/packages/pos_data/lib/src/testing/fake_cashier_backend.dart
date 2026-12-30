@@ -155,6 +155,9 @@ class FakeCashierBackend {
       return _onlineDecision(x!.group(1)!, x.group(2)!, r);
     }
     if (m == 'GET' && p == '/v1/pos/shifts/current') return _current();
+    if (m == 'GET' && p == '/v1/owner/batches') {
+      return _ok(<String, Object?>{'batches': _pots});
+    }
     if (m == 'POST' &&
         (x = _match(r'^/v1/owner/batches/(\d+)/write-off$', p)) != null) {
       return _writeOff(int.parse(x!.group(1)!), r);
@@ -297,7 +300,7 @@ class FakeCashierBackend {
     if (modules is List && modules.contains(module)) return null;
     return FakeResponse(403, <String, Object?>{
       'success': false,
-      'message': "Bu modul filialda o'chirilgan.",
+      'message': "Bu imkoniyat filialda o'chirilgan.",
       'code': 'module_disabled',
       'module': module,
       'data': <String, Object?>{
@@ -1203,7 +1206,7 @@ class FakeCashierBackend {
       }
       return _ok(<String, Object?>{'request_id': x.group(1)});
     }
-    return _fail(404, 'request_not_found', "Marka so'rovi topilmadi.");
+    return _fail(404, 'request_not_found', "Oshxona cheki so'rovi topilmadi.");
   }
 
   Map<String, Object?> _ticketEntry(Map<String, Object?> row) =>
@@ -1348,7 +1351,7 @@ class FakeCashierBackend {
             return _fail(
               422,
               'transaction_id_required',
-              'Terminal tranzaksiya raqamini kiriting.',
+              'Bank terminali chekidagi tranzaksiya raqamini kiriting.',
             );
           }
           // P6-16: the last four digits are optional, but not four digits is refused
@@ -1370,7 +1373,7 @@ class FakeCashierBackend {
           if (_t(t['amount']) > available) {
             return FakeResponse(422, <String, Object?>{
               'success': false,
-              'message': "Avans yetarli emas: mavjud ${_m(available)} so'm.",
+              'message': "Zaklad yetarli emas: mavjud ${_m(available)} so'm.",
               'data': <String, Object?>{
                 'reason': 'advance_insufficient',
                 'available': _m(available),
@@ -1482,7 +1485,7 @@ class FakeCashierBackend {
         ? null
         : fiscalMode == FakeFiscalMode.refused
         ? refusalReason
-        : "Provayder javob bermadi.";
+        : "Soliq tizimi javob bermadi.";
     bill['fiscal'] = <String, Object?>{
       'status': issued
           ? 'issued'
@@ -1880,7 +1883,7 @@ class FakeCashierBackend {
       return refuse(
         409,
         'may_be_registered',
-        "Bu chek soliqqa allaqachon ketgan bo'lishi mumkin: provayder javob bermagan.",
+        "Bu chek soliqqa allaqachon ketgan bo'lishi mumkin: soliq tizimi javob bermagan.",
       );
     }
     final String paper = '${r.data['terminal']}|${r.data['number']}';
@@ -2112,7 +2115,7 @@ class FakeCashierBackend {
             if (qrRefundFails) {
               return FakeResponse(409, <String, Object?>{
                 'success': false,
-                'message': "Provayder to'lovni qaytarmadi.",
+                'message': "Click pulni qaytarmadi. Qaytarish amalga oshmadi: keyinroq qayta urinib ko'ring.",
                 'data': <String, Object?>{
                   'reason': 'qr_refund_failed',
                   'provider': p['qr_provider'],
@@ -2572,7 +2575,7 @@ class FakeCashierBackend {
       return FakeResponse(409, <String, Object?>{
         'success': false,
         'message':
-            "Bu schyotga avansdan ${_m(applied)} so'm ayirilgan: undan ko'pini qaytarib bo'lmaydi.",
+            "Bu schyotga zakladdan ${_m(applied)} so'm ayirilgan: undan ko'pini qaytarib bo'lmaydi.",
         'data': <String, Object?>{
           'reason': 'reverse_exceeds_applied',
           'applied': _m(applied),
@@ -3354,7 +3357,7 @@ class FakeCashierBackend {
       return _fail(
         403,
         'courier_app_off',
-        "Kuryerlar bo'limi do'konda o'chirilgan.",
+        "Kuryerlar bo'limi restoranda o'chirilgan.",
       );
     }
     return state.permissionsOf(r.member).any(permissions.contains)
@@ -3656,7 +3659,7 @@ class FakeCashierBackend {
         'success': false,
         'message': openOrders.isNotEmpty
             ? 'Ochiq buyurtmalar bor: avval ularni yoping yoki menejer smenani majburan yopsin.'
-            : "Fiskal cheki chiqmagan to'lovlar bor (fiskal kutmoqda). Chekni qayta yuboring yoki menejer smenani majburan yopsin.",
+            : "Fiskal cheki chiqmagan to'lovlar bor. Chekni qayta yuboring yoki menejer smenani majburan yopsin.",
         'data': <String, Object?>{
           'reason': openOrders.isNotEmpty
               ? 'shift_has_open_orders'
@@ -3829,7 +3832,11 @@ class FakeCashierBackend {
     final Map<String, Object?>? flow =
         state.bootstrapExtras['terminal_flow'] as Map<String, Object?>?;
     if (flow == null) {
-      return _fail(403, 'module_disabled', "Bu modul filialda o'chirilgan.");
+      return _fail(
+        403,
+        'module_disabled',
+        "Bu imkoniyat filialda o'chirilgan.",
+      );
     }
     final String source = '${r.data['source'] ?? 'manual'}';
     int total;
@@ -3865,6 +3872,12 @@ class FakeCashierBackend {
   }
 
   /// `POST /owner/batches/{id}/write-off` (P6-15): `batches.manage` + `batch_writeoff` moduli.
+  /// Har qozon alohida (`GET /owner/batches`); `null` — menyudagi qoldiqning o'zi (u bir taomga bitta qator beradi).
+  List<Map<String, Object?>>? pots;
+
+  List<Object?> get _pots =>
+      pots ?? state.availability['batches']! as List<Object?>;
+
   FakeResponse _writeOff(int batchId, FakeRequest r) {
     final Map<String, Object?>? format = state.format;
     if (format != null) {
@@ -3872,7 +3885,7 @@ class FakeCashierBackend {
       if (modules is! List || !modules.contains('batch_writeoff')) {
         return const FakeResponse(403, <String, Object?>{
           'success': false,
-          'message': "Bu modul filialda o'chirilgan.",
+          'message': "Bu imkoniyat filialda o'chirilgan.",
           'code': 'module_disabled',
           'module': 'batch_writeoff',
           'data': <String, Object?>{
@@ -3886,13 +3899,11 @@ class FakeCashierBackend {
     if (key != null && _writeOffByKey.containsKey(key)) {
       return _ok(_writeOffByKey[key]!, status: 201);
     }
-    final List<Object?> batches =
-        state.availability['batches']! as List<Object?>;
     Map<String, Object?>? batch;
-    for (final Object? b in batches) {
+    for (final Object? b in _pots) {
       if (b is Map<String, Object?> && b['id'] == batchId) batch = b;
     }
-    if (batch == null) return _fail(404, null, 'Partiya topilmadi.');
+    if (batch == null) return _fail(404, null, 'Qozon topilmadi.');
     final double quantity = double.tryParse('${r.data['quantity']}') ?? 0;
     final double left = (batch['quantity_left']! as num).toDouble();
     final String reason = '${r.data['reason']}';
@@ -4194,7 +4205,7 @@ class FakeCashierBackend {
       b['min_spend'] ?? (rooms.isEmpty ? null : rooms.first['min_spend']),
     );
     if (minSpend > 0) {
-      lines.add(('min_spend', 'Minimal buyurtma', _som(minSpend), '💵'));
+      lines.add(('min_spend', 'Minimal summa', _som(minSpend), '💵'));
     }
     if (rooms.isNotEmpty) {
       lines.add(('service_charge', 'Xizmat haqi', '10%', '💵'));
@@ -4224,7 +4235,7 @@ class FakeCashierBackend {
           s + _t(p['amount']) - _t(p['refunded_amount']),
     );
     if (deposits > 0) {
-      lines.add(('deposit', "Bo'nak olindi", _som(deposits), '💳'));
+      lines.add(('deposit', "Zaklad olindi", _som(deposits), '💳'));
     }
     final Object? policy = state.bookingConfirmation['cancel_policy'];
     if (policy != null && '$policy'.trim().isNotEmpty) {
@@ -4307,7 +4318,10 @@ class FakeCashierBackend {
     }
     final String wanted = '${r.data['channel'] ?? 'auto'}';
     if (!const <String>['auto', 'telegram', 'sms'].contains(wanted)) {
-      return _validation('channel', "Kanal noto'g'ri.");
+      return _validation(
+        'channel',
+        "Buyurtma turi noto'g'ri (zal yoki olib ketish).",
+      );
     }
     final String? channel = _channelFor(b, wanted);
     if (channel == null) {
@@ -4749,7 +4763,7 @@ class FakeCashierBackend {
       receipt,
       'advance',
       amount,
-      'Avans (bron)',
+      'Zaklad (bron)',
       tender,
       prepayment: false,
     );
@@ -4765,7 +4779,7 @@ class FakeCashierBackend {
         'fiscal': _fiscalOf(receipt),
       },
       status: 201,
-      message: 'Avans qabul qilindi.',
+      message: 'Zaklad qabul qilindi.',
     );
   }
 
@@ -4833,7 +4847,7 @@ class FakeCashierBackend {
       if (p['uuid'] != paymentUuid) continue;
       final int left = _t(p['remaining']);
       if (left <= 0) {
-        return _fail(422, 'deposit_settled', 'Avans qoldig\'i yo\'q.');
+        return _fail(422, 'deposit_settled', 'Zaklad qoldig\'i yo\'q.');
       }
       if (op == 'refund' &&
           p['tender'] == 'cash' &&
@@ -4865,7 +4879,7 @@ class FakeCashierBackend {
         'fiscal': _fiscalOf(null),
       });
     }
-    return _fail(404, null, 'Avans topilmadi.');
+    return _fail(404, null, 'Zaklad topilmadi.');
   }
 
   // --- nasiya ----------------------------------------------------------------------------------------------------------
@@ -5538,7 +5552,7 @@ class FakeCashierBackend {
       debt: '320000.00',
     );
     seedAccount(
-      name: "Bekzod (qo'shni do'kon)",
+      name: "Bekzod (qo'shni restoran)",
       phone: '+998977001122',
       debt: '145000.00',
     );
@@ -5601,7 +5615,7 @@ class FakeCashierBackend {
   FakeResponse _moduleDisabled(String module) =>
       FakeResponse(403, <String, Object?>{
         'success': false,
-        'message': "Bu modul filialda o'chirilgan.",
+        'message': "Bu imkoniyat filialda o'chirilgan.",
         'code': 'module_disabled',
         'module': module,
         'data': <String, Object?>{
@@ -5974,7 +5988,7 @@ class FakeCashierBackend {
       return _refusal(
         422,
         'transaction_id_required',
-        'Terminal tranzaksiya raqamini kiriting.',
+        'Bank terminali chekidagi tranzaksiya raqamini kiriting.',
       );
     }
     final FakeResponse? res = next?.call(r);
@@ -5986,7 +6000,7 @@ class FakeCashierBackend {
       receipt,
       'advance',
       value,
-      "Sovg'a sertifikati (avans)",
+      "Sovg'a sertifikati",
       tender,
       prepayment: false,
     );

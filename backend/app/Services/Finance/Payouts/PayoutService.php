@@ -185,7 +185,7 @@ class PayoutService
             $wallet = Money::of($store->wallet_balance);
 
             if ($wallet->isLessThan($amount)) {
-                throw new PayoutException("Hamyonda yetarli mablag' yo'q: " . self::uzs($wallet) . '.', 'insufficient_wallet', 422, ['wallet_balance' => $wallet->toString()]);
+                throw new PayoutException("Hamyonda pul yetmaydi: " . self::uzs($wallet) . '.', 'insufficient_wallet', 422, ['wallet_balance' => $wallet->toString()]);
             }
 
             $netting = $this->netting->payDebt(

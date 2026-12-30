@@ -30,8 +30,8 @@ String? cardLast4Error(String text) {
 /// RRN maydonining yorlig'i.
 String cardReferenceLabel(PosTerminalFlow? flow) =>
     flow != null && flow.asksCardReference
-    ? 'RRN (terminal chekidagi tranzaksiya raqami)'
-    : 'Tranzaksiya raqami (terminal chekidan)';
+    ? 'RRN (bank terminali chekidagi tranzaksiya raqami)'
+    : 'Tranzaksiya raqami (bank terminali chekidan)';
 
 /// Kartaning oxirgi 4 raqami (ixtiyoriy).
 class CardLast4Field extends StatelessWidget {
@@ -69,7 +69,7 @@ class SmartKassaCardHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const NoticeBanner(
     key: ValueKey<String>('smart-kassa-hint'),
-    message: "Smart-kassa: kartani qurilmada oling, chekdagi RRN'ni pastga kiriting. Chek provayderning shu qurilmaga bog'langan kassasi orqali chiqadi.",
+    message: "Smart-kassa: kartani qurilmada oling, chekdagi RRN'ni pastga kiriting. Chek shu qurilmaga bog'langan kassa nomidan chiqadi.",
     tone: StatusTone.info,
     icon: Icons.point_of_sale_rounded,
   );

@@ -201,7 +201,7 @@ class _BanquetCancelDialogState extends State<BanquetCancelDialog> {
                   const SizedBox(height: 8),
                   NoticeBanner(
                     message:
-                        "Naqd ${q.cashRefund.format()} shu kassadan beriladi (ochiq smena). Qaytarish huquqi bo'lmasa — menejer PIN'i so'raladi.",
+                        "Naqd ${q.cashRefund.format()} shu kassadan beriladi (ochiq smena). Qaytarish ruxsati bo'lmasa — menejer PIN'i so'raladi.",
                     icon: Icons.payments_outlined,
                   ),
                 ],

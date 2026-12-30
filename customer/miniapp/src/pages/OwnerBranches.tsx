@@ -21,7 +21,7 @@ const TEXT = {
   closedNow: { uz: 'Hozir yopiq', ru: 'Сейчас закрыт' },
   inactive: { uz: 'Faol emas', ru: 'Не активен' },
   tempClosed: { uz: 'Vaqtincha yopiq', ru: 'Временно закрыт' },
-  allDay: { uz: "Sutka bo'yi", ru: 'Круглосуточно' },
+  allDay: { uz: 'Kechayu kunduz', ru: 'Круглосуточно' },
   hours: { uz: 'Ish vaqti', ru: 'Часы работы' },
   overnight: { uz: 'Tungi smena', ru: 'Ночная смена' },
   edit: { uz: 'Tahrirlash', ru: 'Изменить' },
@@ -29,10 +29,10 @@ const TEXT = {
   cancel: { uz: 'Bekor qilish', ru: 'Отмена' },
   save: { uz: 'Saqlash', ru: 'Сохранить' },
   hoursHint: {
-    uz: "Mijoz faqat shu vaqtda buyurtma bera oladi. Ikkala vaqtni bo'sh qoldirsangiz, filial do'kon ish vaqti bo'yicha ishlaydi.",
-    ru: 'Клиент может заказать только в это время. Если оставить оба поля пустыми, филиал работает по часам заведения.',
+    uz: "Mijoz faqat shu vaqtda buyurtma bera oladi. Ikkala vaqtni bo'sh qoldirsangiz, filial restoran ish vaqti bo'yicha ishlaydi.",
+    ru: 'Клиент может заказать только в это время. Если оставить оба поля пустыми, филиал работает по часам ресторана.',
   },
-  allDaySwitch: { uz: "Sutka bo'yi ochiq", ru: 'Открыт круглосуточно' },
+  allDaySwitch: { uz: 'Kechayu kunduz ochiq', ru: 'Открыт круглосуточно' },
   opens: { uz: 'Ochilish vaqti', ru: 'Время открытия' },
   closes: { uz: 'Yopilish vaqti', ru: 'Время закрытия' },
   tempSwitch: { uz: 'Vaqtincha yopiq', ru: 'Временно закрыт' },
@@ -45,7 +45,7 @@ const TEXT = {
   },
   failed: { uz: "Filialni saqlab bo'lmadi", ru: 'Не удалось сохранить филиал' },
   loading: { uz: 'Filiallar yuklanmoqda', ru: 'Загрузка филиалов' },
-  webHint: { uz: 'Manzil, hudud va radiusni web panelda tahrirlang.', ru: 'Адрес, зону и радиус меняйте в веб-панели.' },
+  webHint: { uz: 'Manzil, hudud va radiusni hamkor panelida tahrirlang.', ru: 'Адрес, зону и радиус меняйте в панели партнёра.' },
 } satisfies Record<string, Localized>;
 
 const hhmm = (value: string | null | undefined) => (value ? value.slice(0, 5) : '');

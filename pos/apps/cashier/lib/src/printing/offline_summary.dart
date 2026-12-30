@@ -213,7 +213,7 @@ PrintLayout layoutOfflineSummary(
   w.pair('Chop etildi:', formatReceiptDateTime(s.printedAt.toStoreTime()));
   w.divider();
   if (s.isEmpty) {
-    w.center("Navbatda hech narsa yo'q", bold: true);
+    w.center("Hammasi serverga yuborilgan", bold: true);
   } else {
     w.pair('Buyurtmalar:', '${s.orders}');
     w.pair("To'lovlar:", '${s.payments}');
@@ -234,7 +234,7 @@ PrintLayout layoutOfflineSummary(
         w.pair('boshqa', paperAmount(s.tipsOther), indent: 2);
       }
       w.pair('Kassadagi naqd:', paperAmount(s.drawerCash));
-      w.pair('Terminal (karta):', paperAmount(s.terminalCard));
+      w.pair('Karta (bank terminali):', paperAmount(s.terminalCard));
     }
     if (s.lines.isNotEmpty) {
       w.divider();
@@ -246,7 +246,7 @@ PrintLayout layoutOfflineSummary(
   }
   w.divider();
   w.center(
-    "Bu fiskal chek emas. Internet qaytgach navbat serverga yuboriladi.",
+    "Bu fiskal chek emas. Internet qaytgach hamma yozuv serverga yuboriladi.",
   );
   w.cut();
   return w.build(title: 'Qisqa hisobot');
@@ -270,7 +270,7 @@ Future<SummaryPrintOutcome> printOfflineSummary(
     if (base == null) {
       return (
         ok: false,
-        text: "Qisqa hisobot chiqmadi: chek printeri sozlanmagan. Boshqaruv panelida Printerlar bo'limidan qo'shing.",
+        text: "Qisqa hisobot chiqmadi: chek printeri sozlanmagan. Hamkor panelida Printerlar bo'limidan qo'shing.",
       );
     }
     final PrinterConfig printer = CashierPrefs.instance.apply(base);

@@ -15,7 +15,7 @@ final class DeliveryPlace
     ) {}
 
     /** @param array<string, mixed>|null $shipping the order's shipping_address */
-    public static function of(?string $address, ?array $shipping, string $pin = 'GPS lokatsiya'): self
+    public static function of(?string $address, ?array $shipping, string $pin = 'Xaritadagi joylashuv'): self
     {
         $address = trim((string) $address);
         $lat = $shipping['latitude'] ?? null;
@@ -28,7 +28,7 @@ final class DeliveryPlace
             return new self(null, null);
         }
         if (preg_match('~https?://\S+~', $address, $link) === 1 && self::opens($link[0])) {
-            $words = trim((string) preg_replace('/\s+/', ' ', str_replace(['📍 Lokatsiya:', 'Lokatsiya:', $link[0]], '', $address)));
+            $words = trim((string) preg_replace('/\s+/', ' ', str_replace(['📍 Joylashuv:', 'Joylashuv:', '📍 Lokatsiya:', 'Lokatsiya:', $link[0]], '', $address)));
 
             return new self($words !== '' ? $words : $pin, $link[0]);
         }

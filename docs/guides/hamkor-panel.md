@@ -7,20 +7,20 @@ Telefondan ishlash kerak bo'lsa, [Telegram Mini App qo'llanmasiga](mini-app-xodi
 Oshxona planshetini ulash — shu qo'llanmaning 8-bo'limida; oshpaz ishi — [oshxona ekrani qo'llanmasida](oshxona-ekrani.md).
 Kassa tizimini (zal xaritasi, xona narxi, fiskal chek, printerlar) sozlash — [ega-pos-sozlash.md](ega-pos-sozlash.md); kassir ishi — [kassa.md](kassa.md).
 To'yxona va banket (**Tadbirlar**, paket va narxlar, to'lov qoidalari, hisobot) — [toyxona.md](toyxona.md). Dark kitchen (**Brendlar**,
-**Ingredientlar**, **Kanal tushumi**) — [dark-kitchen.md](dark-kitchen.md).
+**Masalliqlar**, **Qayerdan qancha tushum**) — [dark-kitchen.md](dark-kitchen.md).
 
 ## Mundarija
 
 1. [Kim nimani ko'radi](#1-kim-nimani-koradi)
 2. [Panelga kirish](#2-panelga-kirish)
 3. [Yuqori panel va filial tanlash](#3-yuqori-panel-va-filial-tanlash)
-4. [Buyurtmalar doskasi](#4-buyurtmalar-doskasi)
+4. [Buyurtmalar sahifasi](#4-buyurtmalar-sahifasi)
 5. [Menyu](#5-menyu)
 6. [Stop-list va qozon](#6-stop-list-va-qozon)
 7. [Xodimlar](#7-xodimlar)
 8. [Sozlamalar va qurilmalar](#8-sozlamalar-va-qurilmalar)
 9. [Filiallar va ish vaqti](#9-filiallar-va-ish-vaqti)
-10. [Yetkazish zonalari](#10-yetkazish-zonalari)
+10. [Yetkazish hududlari](#10-yetkazish-hududlari)
 11. [Hisobotlar va CSV](#11-hisobotlar-va-csv)
 12. [Moliya](#12-moliya)
 13. [Marketing](#13-marketing)
@@ -33,19 +33,19 @@ Ruxsatni ega beradi.
 
 | Bo'lim | Ega | Menejer |
 |---|:-:|:-:|
-| Boshqaruv paneli | ha | ha |
+| Bosh sahifa | ha | ha |
 | Buyurtmalar | ha | ha |
 | Shikoyatlar | ha | ha |
 | Menyu | ko'radi va o'zgartiradi | faqat ko'radi |
 | Stop-list | ha | ha |
 | Qozon | ha | ha |
-| Xodimlar | ha | ha, o'zidan past rollar bilan |
+| Xodimlar | ha | ha, o'zidan past lavozimlar bilan |
 | Filiallar | ha, hammasi | faqat o'z filiali |
-| Yetkazish zonalari | ha | yo'q |
-| Sozlamalar: Do'kon, Xizmat haqi | ha | yo'q |
+| Yetkazish hududlari | ha | yo'q |
+| Sozlamalar: Restoran, Xizmat haqi | ha | yo'q |
 | Sozlamalar: Qurilmalar | ha | ha |
 | Kassa sozlamalari | ha | yo'q |
-| Huquqlar | ha | yo'q |
+| Ruxsatlar | ha | yo'q |
 | Hisobotlar | ha | ha |
 | Moliya | ha | yo'q |
 
@@ -53,8 +53,8 @@ Muhim:
 
 - Menejer filialga biriktirilgan bo'lsa, u faqat o'z filialidagi buyurtmalar, xodimlar va qurilmalarni ko'radi.
 - Panel ega va menejer uchun mo'ljallangan. Kassir, ofitsiant, oshpaz va kuryer uchun alohida ilovalar bor.
-- Ruxsatlar rolga qarab beriladi. Ega ularni **Huquqlar** bo'limida o'zgartirishi mumkin (masalan, menejerga Moliyani ko'rishni berish).
-  Shunda menyuda yangi bo'lim paydo bo'ladi. [Huquqlar](#huquqlar-xodim-nimani-ozi-qiladi) haqida pastda.
+- Ruxsatlar lavozimga qarab beriladi. Ega ularni **Ruxsatlar** bo'limida o'zgartirishi mumkin (masalan, menejerga Moliyani ko'rishni berish).
+  Shunda menyuda yangi bo'lim paydo bo'ladi. [Ruxsatlar](#ruxsatlar-xodim-nimani-ozi-qiladi) haqida pastda.
 - Menyuni menejer hozircha faqat ko'radi (keyinchalik o'zgarishi mumkin).
 
 ## 2. Panelga kirish
@@ -70,16 +70,16 @@ Parol yo'q. Telefon raqamingizga SMS kod keladi.
 Kod kelmasa, 60 soniya kuting va **Kodni qayta yuborish** tugmasini bosing. Raqam xato yozilgan bo'lsa, **Raqamni o'zgartirish** ni bosing.
 Juda ko'p urinsangiz, "Juda ko'p urinish" xabari chiqadi. Biroz kutib, qayta urining.
 
-**Qaysi raqam bilan kirasiz?** Faqat "kirish raqami" sifatida yozilgan raqam bilan. Ega uchun bu — do'kon ochilganda yozilgan raqam.
+**Qaysi raqam bilan kirasiz?** Faqat "kirish raqami" sifatida yozilgan raqam bilan. Ega uchun bu — restoran ochilganda yozilgan raqam.
 Boshqa xodimlar uchun — [Xodimlar](#7-xodimlar) bo'limida egasi yozgan raqam. Raqamingiz xodim sifatida topilmasa,
 panel sababini yozadi. Ega bilan bog'laning.
 
-**Ikki do'konda ishlasangiz.** Bitta raqam bir nechta do'konda bo'lsa, kodni kiritgandan keyin **Qaysi hisobga kirasiz?**
-ro'yxati chiqadi. Do'kon nomi, rol va filialga qarab kerakli qatorni bosing. Notanish do'konni tanlamang.
+**Ikki restoranda ishlasangiz.** Bitta raqam bir nechta restoranda bo'lsa, kodni kiritgandan keyin **Qaysi hisobga kirasiz?**
+ro'yxati chiqadi. Restoran nomi, lavozim va filialga qarab kerakli qatorni bosing. Notanish restoranni tanlamang.
 
 **Chiqish.** Yon menyuning pastidagi **Chiqish** tugmasi sizni tizimdan chiqaradi. Umumiy kompyuterda ishlagan bo'lsangiz, albatta chiqing.
-Panel bir nechta brauzer varag'ida ochiq bo'lsa, ular bitta sessiyada ishlaydi: bittasida chiqsangiz, hammasidan chiqasiz (uzoq
-turib qolgan varaqdan chiqqanda ham sessiya serverda yopiladi).
+Panel brauzerning bir nechta varag'ida ochiq bo'lsa, ular bitta kirish bilan ishlaydi: bittasida chiqsangiz, hammasidan chiqasiz (uzoq
+turib qolgan varaqdan chiqsangiz ham).
 
 **Til.** Menyudagi **Til** orqali o'zbekcha, ruscha yoki inglizcha tanlanadi.
 
@@ -97,10 +97,10 @@ Sahifaning yuqorisida:
 - Karnay belgisi — yangi buyurtma ovozini o'chiradi va yoqadi (**Yangi buyurtma ovozini o'chirish** / **yoqish**).
 - Menyudagi **Buyurtmalar** yonida va brauzer sarlavhasida yangi buyurtmalar soni ko'rinadi, masalan `(3)`.
 
-## 4. Buyurtmalar doskasi
+## 4. Buyurtmalar sahifasi
 
-**Boshqaruv paneli** — bugungi qisqa xulosa: buyurtmalar soni, tushum, o'rtacha chek, faol, yetkazilgan va bekor qilingan
-buyurtmalar, eng ko'p sotilgan taomlar. Yuqorida **Hozir** bloki bor: doskadagi holat va **Doskani ochish** tugmasi.
+**Bosh sahifa** — bugungi qisqa xulosa: buyurtmalar soni, tushum, o'rtacha chek, faol, yetkazilgan va bekor qilingan
+buyurtmalar, eng ko'p sotilgan taomlar. Yuqorida **Hozir** bloki bor: ekrandagi holat va **Buyurtmalarni ochish** tugmasi.
 
 **Buyurtmalar** bo'limi — asosiy ish joyi. Sahifani ochiq qoldirsangiz, yangi buyurtmalar o'zi paydo bo'ladi.
 
@@ -133,7 +133,7 @@ qabul qiling, pishirishni o'sha vaqtda boshlang: kutish vaqti ham shundan sanala
 
 **Yopilgandan keyin to'langan buyurtma.** Mijoz to'lov sahifasini ochiq qoldirib, siz yopilgach to'lashi mumkin. Bunday buyurtma
 o'zi qabul bo'lmaydi: **Yangi** ustunida "To'langan" bo'lib turadi. Pishira olsangiz, **Qabul qilish**ni bosing. Bo'lmasa, **Rad etish**ni
-bosing. Mijozga do'kon yopiqligi aytilgan. Xabar sizga darhol keladi, lekin kechasi javob berish shart emas: do'kon ochilganda
+bosing. Mijozga restoran yopiqligi aytilgan. Xabar sizga darhol keladi, lekin kechasi javob berish shart emas: restoran ochilganda
 Telegram va telefon yana bir marta eslatadi, hamkor ilovasining signali ham shunda chaladi.
 Mijoz keyinroq olib ketishga buyurtma berib, o'sha vaqt o'tgach to'lasa ham shunday bo'ladi: unga olib ketish vaqti o'tgani aytilgan.
 Siz javob bermasingizdan Payme yoki Paylov pulni mijozga qaytarsa, buyurtma o'zi bekor bo'ladi va sizga xabar keladi: tayyorlamang.
@@ -142,7 +142,7 @@ Pul to'g'ridan-to'g'ri o'zingizning hisobingizga tushgan bo'lsa, uni mijozga siz
 
 ### Buyurtma kartochkasi
 
-Kartochkada: raqam (`#E101`), turi (**Yetkazish**, **Olib ketish**, **Zalda**), kanal (**Telegram**, **Mobil ilova**, **Zal (POS)**,
+Kartochkada: raqam (`#E101`), turi (**Yetkazish**, **Olib ketish**, **Zalda**), qayerdan kelgani (**Telegram**, **Mobil ilova**, **Zal (POS)**,
 **Olib ketish (POS)**, **Agregator**), mijoz ismi, birinchi 3 ta taom, summa va **kutish vaqti**.
 Oshxonada bo'lgan buyurtmada **Oshxona: 2/5** yozuvi bor — 5 ta taomdan 2 tasi tayyor.
 Kartochka tagidagi tugma — keyingi qadam. Kartochkani bossangiz, yon tomondan to'liq ma'lumot ochiladi.
@@ -155,14 +155,14 @@ olmagan (kassada **Pulni olish**). Topshirishni to'xtatmaydi. Kassasi yo'q yoki 
 - **Kutish vaqti** (soat belgisi bilan): kulrang — hammasi joyida. **Sariq** — shoshiling. **Qizil** — kechikdi.
   Yangi buyurtma uchun sariq 5 daqiqadan, qizil 10 daqiqadan boshlanadi. Qolganlari uchun — 20 va 40 daqiqadan.
 - **Yangi** buyurtmaning chap cheti sariq chiziq bilan ajratilgan.
-- **Boshqaruv paneli**da "10 daqiqadan ortiq qabul qilinmagan" buyurtmalar soni yozilgan, **Doskani ochish** tugmasi doskaga olib boradi.
+- **Bosh sahifa**da "10 daqiqadan ortiq qabul qilinmagan" buyurtmalar soni yozilgan, **Buyurtmalarni ochish** tugmasi o'sha sahifaga olib boradi.
 - Holat belgisi: sariq — qabul kutmoqda; ko'k — jarayonda; yashil — yetkazildi; qizil — bekor qilindi yoki rad etildi;
   kulrang — qaytarildi. Rang bilan birga yozuv ham bor.
 
 ### Qidirish va filtrlar
 
-Doska tepasida: **Buyurtma raqami** (masalan, `A105`), **Turi** va **Kanal**. Hammasini qaytarish uchun **Filtrlarni tozalash**.
-Doskada eng so'nggi 500 ta faol buyurtma ko'rsatiladi.
+Ekran tepasida: **Buyurtma raqami** (masalan, `A105`), **Turi** va **Qayerdan kelgan**. Hammasini qaytarish uchun **Filtrlarni tozalash**.
+Ekranda eng so'nggi 500 ta faol buyurtma ko'rsatiladi.
 
 ### Buyurtmani qabul qilish va keyingi qadamlar
 
@@ -179,7 +179,7 @@ Kartochkadagi tugma buyurtma holatiga qarab o'zgaradi:
 | Kuryer kutilmoqda | **Yo'lga chiqdi** | Kuryer yo'lga chiqdi |
 | Yo'lda | **Yetkazib berildi** | Buyurtma yakunlanadi |
 
-Oshxonada KDS ekrani bo'lsa, oshpaz o'zi taomlarni "tayyor" deb belgilaydi. Buyurtma ham shunga qarab o'zgaradi.
+Oshxonada oshxona ekrani bo'lsa, oshpaz o'zi taomlarni "tayyor" deb belgilaydi. Buyurtma ham shunga qarab o'zgaradi.
 
 ### Buyurtmani rad etish yoki bekor qilish
 
@@ -188,7 +188,7 @@ Bu tugmalar kartochkada emas, kartochkani ochganda **Amallar** bo'limida turadi 
 1. Buyurtma kartochkasini bosib oching.
 2. **Amallar** bo'limida **Rad etish** (yangi buyurtma uchun) yoki **Bekor qilish** (qabul qilingan buyurtma uchun) tugmasini bosing.
 3. **Sababni tanlang** ro'yxatidan sababni belgilang. Sabablar: **Mijoz so'rovi**, **Mijoz kelmadi** (faqat olib ketish uchun),
-   **Mahsulot qolmagan**, **Do'kon yopiq**, **Kuryer yo'q** (faqat yetkazish uchun), **To'lov muddati o'tdi**, **Boshqa sabab**.
+   **Taom qolmagan**, **Restoran yopiq**, **Kuryer yo'q** (faqat yetkazish uchun), **To'lov muddati o'tdi**, **Boshqa sabab**.
 4. Xohlasangiz **Izoh (ixtiyoriy)** yozing.
 5. **Rad etish** yoki **Bekor qilish** tugmasi bilan tasdiqlang. Fikringiz o'zgarsa — **Orqaga**.
 
@@ -200,27 +200,27 @@ Mijoz naqd to'lagan pul sizda, shuning uchun uni siz qaytarasiz. RIZQIM qaytaris
 ichida **Mijozga ... naqd qaytaring** yozuvi chiqadi.
 
 - **Kassangiz bo'lsa**: pulni kassadan bering — **Smena → Mijozga qaytariladigan pul**. Shunda kassadagi hisob to'g'ri qoladi.
-- **Kassangiz bo'lmasa**: pulni mijozga bering, keyin shu yerda **Pul qaytarildi** ni bosing. Tugma pul qaytarish huquqi bor xodimda
+- **Kassangiz bo'lmasa**: pulni mijozga bering, keyin shu yerda **Pul qaytarildi** ni bosing. Tugma pul qaytarish ruxsati bor xodimda
   ko'rinadi.
 
-- **Puli kassada olingan bo'lsa** (olib ketish, naqd yoki karta): buyurtmada "Bu buyurtmaning puli kassada olingan: uni ovqatxona
+- **Puli kassada olingan bo'lsa** (olib ketish, naqd yoki karta): buyurtmada "Bu buyurtmaning puli kassada olingan: uni restoran
   kassadan qaytaradi." yoziladi. Kassada **Smena → Mijozga qaytariladigan pul → Schyotni ochish** ni bosib qaytaring. Panelda belgi
   qo'yilmaydi; kassa qaytargach "Pul mijozga kassadan qaytarildi" chiqadi.
 
-Belgi bir marta qo'yiladi va qaytarib olinmaydi. Mijozga "ovqatxona pulingizni naqd qaytardi" degan xabar boradi.
+Belgi bir marta qo'yiladi va qaytarib olinmaydi. Mijozga "restoran pulingizni naqd qaytardi" degan xabar boradi.
 
 ### Kuryer biriktirish
 
 1. Yetkazish buyurtmasi **Tayyor** ustuniga o'tgach, **Kuryerni biriktirish** tugmasini bosing.
 2. **Kuryerni biriktirish** oynasida ro'yxatdan kuryerni tanlang.
-3. **Tayinlash** ni bosing.
+3. **Biriktirish** ni bosing.
 
 "Bu filialda bo'sh kuryer yo'q" chiqsa, kuryer hali qo'shilmagan yoki boshqa filialda. [Xodimlar](#7-xodimlar) bo'limida kuryerni qo'shing.
 Buyurtma tafsilotida kuryer ismi ko'rinadi.
 
 ### Kuryeringiz bo'lmasa
 
-*Yangi imkoniyat yoqilgan do'konda.* Kuryer shart emas: buyurtmani o'zingiz yoki xodimingiz olib boradi.
+*Yangi imkoniyat yoqilgan restoranda.* Kuryer shart emas: buyurtmani o'zingiz yoki xodimingiz olib boradi.
 
 1. Buyurtma tayyor bo'lgach, olib boradigan odam o'z telefonida **Yo'lga chiqdi** ni bosadi. Buyurtma uning nomiga yoziladi.
 2. Mijozga berib, naqd bo'lsa pulini olib, **Yetkazib berildi** ni bosadi.
@@ -229,37 +229,37 @@ Buyurtma tafsilotida kuryer ismi ko'rinadi.
 - Kuryeringiz bo'lsa, **Kuryerni biriktirish** oldingidek ishlaydi.
 - Olingan naqd pul smenaning X va Z hisobotida alohida yoziladi: "Yetkazishdan naqd: Dilshod, 112 000 so'm". Bu pul kassa hisobiga
   kirmagan: uni xodimdan o'zingiz oling.
-- Umuman yetkazmasangiz: **Sozlamalar → Do'kon → Kim yetkazadi → Faqat olib ketish**. Mijoz o'zi olib ketadi yoki taksi yuboradi;
+- Umuman yetkazmasangiz: **Sozlamalar → Restoran → Kim yetkazadi → Faqat olib ketish**. Mijoz o'zi olib ketadi yoki taksi yuboradi;
   taksi pulini RIZQIM hisoblamaydi.
 
 ### Kuryerlar haqi
 
-Kuryer ilovasi yoqilgan do'konda **Kuryerlar** → **Pul** sahifasining pastida **Kuryerlar haqi** bor. Kunlarni tanlang: har kuryer nechta buyurtma yetkazgani va
+Kuryer ilovasi yoqilgan restoranda **Kuryerlar** → **Pul** sahifasining pastida **Kuryerlar haqi** bor. Kunlarni tanlang: har kuryer nechta buyurtma yetkazgani va
 qancha haq yig'gani chiqadi, kuryer o'z ilovasida ham shu raqamni ko'radi. Pulni berib, **To'landi deb belgilash** ni bosing. Bu faqat belgi: kassadan pul
 yozilmaydi. Belgi bir marta qo'yiladi va qaytarilmaydi.
 
 ### Buyurtma ma'lumoti (yon oyna)
 
 Kartochkani bossangiz: taomlar (har birining oshxonadagi holati: **Kutmoqda** / **Tayyor**), mijoz izohi, mijoz ismi va
-telefoni (bosib qo'ng'iroq qilasiz), yetkazish manzili va zona, to'lov usuli va holati, hisob (**Taomlar**, **Chegirma**, **Yetkazish**,
-**Xizmat haqi**, **Joy narxi**, **Jami**) va **Holatlar tarixi**. **Yopish** oynani yopadi.
+telefoni (bosib qo'ng'iroq qilasiz), yetkazish manzili va hududi, to'lov usuli va holati, hisob (**Taomlar**, **Chegirma**, **Yetkazish**,
+**Xizmat haqi**, **Joy puli**, **Jami**) va **Holatlar tarixi**. **Yopish** oynani yopadi.
 
-### Amal bajarilmasa
+### Buyurtma o'zgarmay qolsa
 
 Qizil xabar sababini yozadi. Eng ko'p uchraydigani: **Buyurtma holati allaqachon o'zgargan** — boshqa qurilma yoki oshxona
 buyurtmani o'zgartirgan. Ro'yxat o'zi yangilanadi, qayta urining.
 
 ### Shikoyatlar
 
-Mijoz buyurtma ustidan shikoyat yuborsa, ovqatxonaning buyurtmalar chatiga va menejerlarga xabar keladi (menejer bo'lmasa — egaga),
+Mijoz buyurtma ustidan shikoyat yuborsa, restoranning buyurtmalar chatiga va menejerlarga xabar keladi (menejer bo'lmasa — egaga),
 panel menyusida esa **Shikoyatlar** yonida javob kutayotganlar soni ko'rinadi. Bo'limni oching: javobsizlari tepada turadi. Javobni
 yozib **Javob yuborish**ni bosing — u mijozga darhol boradi. Mijoz javobdan qoniqmasa, shikoyatni RIZQIM'ga yuborishi mumkin; shundan
 keyin javob yozib bo'lmaydi, RIZQIM qarori shu yerda ko'rinadi. Javob yozish uchun buyurtmalarni boshqarish ruxsati kerak.
 
 ## 5. Menyu
 
-**Menyu** bo'limida ikkita ro'yxat bor: **Taomlar** va **Modifikatorlar**. Menyuni faqat ega o'zgartiradi.
-O'zgartirish huquqi bo'lmasa, tepada "Sizda menyuni o'zgartirish huquqi yo'q: faqat ko'rish mumkin." yozuvi chiqadi.
+**Menyu** bo'limida ikkita ro'yxat bor: **Taomlar** va **Qo'shimchalar**. Menyuni faqat ega o'zgartiradi.
+O'zgartirish ruxsati bo'lmasa, tepada "Sizda menyuni o'zgartirish ruxsati yo'q: faqat ko'rish mumkin." yozuvi chiqadi.
 
 ### Taom qo'shish
 
@@ -267,20 +267,20 @@ O'zgartirish huquqi bo'lmasa, tepada "Sizda menyuni o'zgartirish huquqi yo'q: fa
 2. **Asosiy ma'lumotlar**: **Nomi**, **Kategoriya**, **Tavsif**, **Tartib raqami** (kichik raqam oldinroq turadi), **Rasm tanlash**
    (JPG, PNG yoki WebP, 5 MB gacha).
 3. **Faol (mijozlarga ko'rinadi)** belgisi yoqilgan bo'lsin. O'chirsangiz, taom mijozlarga ko'rinmaydi.
-4. **Variantlar va narxlar** bo'limida kamida bitta variant bo'lsin: **Variant nomi** (masalan, "Mini", "Katta", "1 litr") va **Narxi (so'm)**.
-   Yana variant kerak bo'lsa — **Variant qo'shish**. Ortiqchasini **Variantni o'chirish** bilan olib tashlaysiz.
+4. **Turlari va narxlari** bo'limida kamida bitta tur bo'lsin: **Tur nomi** (masalan, "Mini", "Katta", "1 litr") va **Narxi (so'm)**.
+   Yana tur kerak bo'lsa — **Tur qo'shish**. Ortiqchasini **Turni o'chirish** bilan olib tashlaysiz.
 5. **Saqlash**.
 
-Taom saqlangandan keyin pastda yana bo'limlar ochiladi: **Modifikator guruhlari**, **Kanal narxlari va ko'rinishi**, **Filiallar**.
+Taom saqlangandan keyin pastda yana bo'limlar ochiladi: **Qo'shimchalar guruhlari**, **Savdo yo'li narxlari va ko'rinishi**, **Filiallar**.
 
-### Variantlar
+### Taom turlari
 
-Variant — bir taomning o'lchami yoki turi: kichik va katta porsiya, 0,5 litr va 1 litr. Har birining o'z narxi bor.
-Bitta narxli taomda faqat bitta (**Standart**) variant bo'ladi.
+Tur — bir taomning o'lchami yoki xili: kichik va katta porsiya, 0,5 litr va 1 litr. Har birining o'z narxi bor.
+Bitta narxli taomda faqat bitta (**Standart**) tur bo'ladi.
 
 ### Kilogrammda sotiladigan taom
 
-1. Variantda **O'lchov birligi** ni **kg** (yoki **litr**) qiling. Birlik **Dona** bo'lsa — odatiy taom.
+1. Turning **O'lchov birligi** ni **kg** (yoki **litr**) qiling. Birlik **Dona** bo'lsa — odatiy taom.
 2. **1 kg narxi (so'm)** maydoniga bir kilogramm narxini yozing.
 3. **Qadam (kg)**: mijoz miqdorni shu qadam bilan o'zgartiradi. Bo'sh qoldirsangiz, 0,1.
 4. **Eng kam miqdor (kg)**: qadamga karrali bo'lsin. Bo'sh qoldirsangiz, bitta qadam.
@@ -288,49 +288,49 @@ Bitta narxli taomda faqat bitta (**Standart**) variant bo'ladi.
 Masalan: narx 80 000, qadam 0,1, eng kam 0,5 — mijoz kamida 0,5 kg (40 000 so'm) buyurtma qiladi.
 Qoldiq bu yerda o'zgartirilmaydi: **qozon** yoki **stop-list**dan foydalaning.
 
-### Modifikatorlar (sous, qo'shimcha)
+### Qo'shimchalar (sous, qo'shimcha)
 
-Modifikator — taomga qo'shiladigan tanlov: "Sous tanlang", "Qo'shimchalar".
+Qo'shimcha — taomga qo'shiladigan tanlov: "Sous tanlang", "Qo'shimchalar".
 
-1. **Menyu** → **Modifikatorlar** → **Guruh qo'shish**.
+1. **Menyu** → **Qo'shimchalar** → **Guruh qo'shish**.
 2. **Guruh nomi** (masalan, "Sous tanlang"), kerak bo'lsa ruscha nomi.
 3. Qoidalar: **Eng kam tanlov**, **Eng ko'p tanlov** (bo'sh — cheklanmagan), **Majburiy tanlov** (mijoz kamida bittasini tanlashi shart).
-4. **Variantlar** bo'limida har bir tanlovga **Nomi** va **Narx qo'shimchasi (so'm)** yozing (bo'sh — bepul).
+4. **Tanlovlar** bo'limida har bir tanlovga **Nomi** va **Qo'shimcha narxi (so'm)** yozing (bo'sh — bepul).
    Donali taomda qo'shimcha har bir donaga, kilogrammli taomda butun qatorga bir marta qo'shiladi.
 5. **Saqlash**. Guruh saqlangach, **Qaysi taomlarda taklif qilinadi** bo'limida taomlarni belgilab, **Taomlarni saqlash** ni bosing.
 
-Yoki taom oynasidagi **Modifikator guruhlari** bo'limidan **Taomda taklif qilinadi** ni belgilab, **Guruhlarni saqlash** ni bosing
+Yoki taom oynasidagi **Qo'shimchalar guruhlari** bo'limidan **Taomda taklif qilinadi** ni belgilab, **Guruhlarni saqlash** ni bosing
 (saqlangach **Saqlandi.** yozuvi chiqadi).
-Guruh yo'q bo'lsa, avval **Modifikatorlar** bo'limida yarating.
+Guruh yo'q bo'lsa, avval **Qo'shimchalar** bo'limida yarating.
 
-### Kanal narxlari
+### Savdo yo'li narxlari
 
 Bitta taom Telegramda va mobil ilovada har xil narxda sotilishi mumkin.
 
-1. Taomni oching → **Kanal narxlari va ko'rinishi**.
-2. **Telegram** va **Mobil ilova** uchun alohida **Kanal narxi** yozing. Bo'sh qoldirsangiz, asosiy narx ishlaydi.
-3. Taomni (yoki bitta variantni) kanalda ko'rsatmaslik uchun **Taomni butunlay yashirish** yoki **Yashirilgan** belgisini qo'ying.
-   Yashirilgan taom o'sha kanalda ko'rinmaydi va buyurtma qilinmaydi.
-4. **Kanal narxlarini saqlash**.
+1. Taomni oching → **Savdo yo'li narxlari va ko'rinishi**.
+2. **Telegram** va **Mobil ilova** uchun alohida **Savdo yo'li narxi** yozing. Bo'sh qoldirsangiz, asosiy narx ishlaydi.
+3. Taomni (yoki bitta turini) biror savdo yo'lida ko'rsatmaslik uchun **Taomni butunlay yashirish** yoki **Yashirilgan** belgisini qo'ying.
+   Yashirilgan taom o'sha savdo yo'lida ko'rinmaydi va buyurtma qilinmaydi.
+4. **Savdo yo'li narxlarini saqlash**.
 
-### Filialda sotilmaydigan variant
+### Filialda sotilmaydigan tur
 
 Taom oynasining **Filiallar** bo'limida (yuqori panelda tanlangan filial; **Barcha filiallar** bo'lsa, shu yerda filialni tanlang)
-u yerda sotilmaydigan variantni o'chiring. Bu stop-listda ham ko'rinadi.
+u yerda sotilmaydigan turini o'chiring. Bu stop-listda ham ko'rinadi.
 
 ### "Qozon bo'yicha sotiladi"
 
 Osh kabi qozonda pishadigan taomlar uchun **Qozon bo'yicha sotiladi** ni yoqing. Filialda ochiq qozon bo'lmasa, taom **tugadi** deb ko'rsatiladi.
 **Qozon bo'yicha** yorlig'i ro'yxatda ko'rinadi. [Stop-list va qozon](#6-stop-list-va-qozon) bo'limiga qarang.
 
-### Kombo va tez modifikatorlar (fast food, qahvaxona)
+### Kombo va tez qo'shimchalar (fast food, qahvaxona)
 
 - **Kombo**: oddiy taom qo'shing (masalan, "Lavash kombo", narxi — komboning asosiy narxi), keyin **Menyu** → **Kombo** →
-  **Kombo qo'shish**: slotlar (Asosiy, Ichimlik, Sous), har slotda tanlovlar, narx farqi va bitta standart tanlov. Chek va
+  **Kombo qo'shish**: qismlar (Asosiy, Ichimlik, Sous), har qismda tanlovlar, narx farqi va bitta standart tanlov. Chek va
   fiskal chek qanday chiqishi, kassada va Mini App'da qanday ishlashi: [fast-food.md](fast-food.md#2-kombo-panelda-sozlash).
-  Modul yoqilmagan filialda bu bo'lim ishlamaydi (**Sozlamalar** → **Format**).
-- **Tez tanlov**: modifikator guruhida **Kassada tez tanlash** bo'limi — variantlar menyu tugmasi yonida yoki hajm bir bosishda,
-  standart variant oldindan belgilangan ([fast-food.md](fast-food.md#5-tez-modifikatorlar-hajm-bir-bosishda)).
+  Imkoniyat yoqilmagan filialda bu bo'lim ishlamaydi (**Sozlamalar** → **Filial turi**).
+- **Tez tanlov**: qo'shimchalar guruhida **Kassada tez tanlash** bo'limi — turlari menyu tugmasi yonida yoki hajm bir bosishda,
+  standart turi oldindan belgilangan ([fast-food.md](fast-food.md#5-tez-qoshimchalar-hajm-bir-bosishda)).
 
 ### Taomni o'chirish
 
@@ -350,12 +350,12 @@ sahifaning o'zida **Filial** ro'yxati chiqadi: avval to'g'ri filialni tanlang. M
 3. **Tugadi** tugmasini bosing. Taom shu zahoti mijozlarga sotilmaydi.
 4. Qaytarish uchun: **Sotuvga qaytarish**.
 
-Faqat bitta variant yoki qo'shimcha tugagan bo'lsa ham shu yerdan belgilanadi. Ro'yxat turlari: **Taom**, **Variant**, **Qo'shimcha**.
+Faqat bitta turi yoki qo'shimcha tugagan bo'lsa ham shu yerdan belgilanadi. Ro'yxat turlari: **Taom**, **Turi**, **Qo'shimcha**.
 
 Vaqtincha to'xtatish: taom qatoridagi soat belgisini bosing (**Sabab va vaqt bilan to'xtatish**), **Sabab (ixtiyoriy)** va
 **Qachongacha (ixtiyoriy)** ni yozing. Vaqt o'tgach taom o'zi sotuvga qaytadi.
 
-Tepada **Hozir stop-listda: 3** deb nechta taom to'xtatilgani yoziladi. Hamkor ilovasi yoqilgan do'konda masalliq to'xtatilsa, usiz
+Tepada **Hozir stop-listda: 3** deb nechta taom to'xtatilgani yoziladi. Hamkor ilovasi yoqilgan restoranda masalliq to'xtatilsa, usiz
 qilinmaydigan taomlar ro'yxatda **Sotilmaydi, stopda: Go'sht** deb turadi: masalliqni qaytarsangiz ular ham qaytadi.
 
 ### Qozon
@@ -364,27 +364,40 @@ Qozon — bir marta pishirilgan va porsiyalab sotiladigan taom (osh, sho'rva). Q
 Sahifa har 5 soniyada yangilanadi.
 
 1. **Qozon** bo'limida **Qozon ochish** ni bosing.
-2. **Taom** va kerak bo'lsa **Variant** ni tanlang (variant tanlanmasa, taomning hamma variantlari shu qozondan oladi).
-3. **Qancha tayyorlandi** — porsiya yoki kg hisobida.
+2. **Taom** va kerak bo'lsa **Turi** ni tanlang (turi tanlanmasa, taomning hamma turi shu qozondan oladi).
+3. **Taxminan nechta porsiya chiqadi** — bu taxmin. Shu taomning oldingi qozoni bo'lgan bo'lsa, son tayyor turadi va ostida
+   "Oldingi qozondan 90 porsiya chiqqan" deb yoziladi; boshqacha bo'lsa, o'zgartiring.
 4. **Izoh (ixtiyoriy)**: masalan, "Tushlik qozoni". Qozonni ochish bilan tasdiqlang.
 
-Qozon ochilgach, kartochkada **Qoldiq** va holati (**Ochiq**, **Tugadi**, **Yopilgan**) ko'rinadi. Tugmalar:
+Bitta qozon — bitta pishirish: yana osh pishirilsa, yangi qozon oching (oldingisi hali tugamagan bo'lsa ham). Bir taomning ikki
+qozoni ochiq bo'lsa, ular bitta kartochkada: tepada jami, ostida har qozonning o'z soni va tugmalari.
 
-- **To'ldirish** — yana pishirilganda **Qancha qo'shildi** ni yozing.
+Kartochkada qoldiq va holati (**Ochiq**, **Yopilgan**) ko'rinadi. Tugmalar:
+
+- **Tugadi** — qozon bo'shadi, taom sotuvdan olinadi. Shu taomning boshqa qozoni ochiq bo'lsa, taom o'sha qozondan sotiladi.
 - **Qoldiqni to'g'rilash** — haqiqiy qoldiq boshqacha bo'lsa, **Haqiqiy qoldiq** ni yozing.
-- **Yopish** — qozon tugadi. Qolgan miqdor sotilmaydi.
+- **Hisobdan chiqarish** — osh sotilmay qolgan yoki buzilgan bo'lsa (restoranda shu imkoniyat yoqilgan bo'lsa).
 
-Qozon tugasa, taom o'zi "tugadi" bo'ladi. **Yopilganlarni ko'rsatish** eski qozonlarni ko'rsatadi.
-Oshpaz ham qozonni ocha va yopa oladi.
+Misollar:
+
+- **100 yozildi, 90 chiqdi:** qozon bo'shaganda **Tugadi** ni bosing. Hisobotda 90 porsiya bo'ladi.
+- **100 yozildi, 104 chiqdi: hech narsa qilinmaydi.** Qoldiq 0 bo'lgach "Taxmindagi son sotildi. Qozon bo'shasa, Tugadi ni bosing" deb
+  turadi, kassa va ofitsiant sotaveradi. Hisobotda 104 porsiya bo'ladi. Telegram va QR menyu 0 da to'xtaydi; osh hali ko'p bo'lsa,
+  **Qoldiqni to'g'rilash** bilan qolganini yozing.
+
+**Qozondan qancha chiqdi** hisobotida har qozondan nechta porsiya chiqqani (**Sotildi**) va hisobdan chiqarilgani yoziladi.
+
+**Yopilganlarni ko'rsatish** eski qozonlarni ko'rsatadi. Oshpaz ham qozonni ocha va tugata oladi. **Tugadi** adashib
+bosilgan bo'lsa, shu kunning o'zida oshxona ekranida **Qayta ochish** bosiladi: qozon o'sha paytdagi soni bilan qaytadi.
 
 ## 7. Xodimlar
 
-**Xodimlar** bo'limida har bir xodimning ismi, roli, filiali, kirish usuli va PIN holati ko'rinadi.
-Qidiruv: ism, telefon yoki xodim kodi. **Barcha rollar** ro'yxati rol bo'yicha saralaydi.
+**Xodimlar** bo'limida har bir xodimning ismi, lavozimi, filiali, kirish usuli va PIN holati ko'rinadi.
+Qidiruv: ism, telefon yoki xodim kodi. **Barcha lavozimlar** ro'yxati lavozim bo'yicha saralaydi.
 
-### Rollar
+### Lavozimlar
 
-| Rol | Nima qiladi |
+| Lavozim | Nima qiladi |
 |---|---|
 | **Ega** | Hamma narsa. Egani o'zgartirib bo'lmaydi |
 | **Menejer** | Buyurtmalar, stop-list, qozon, xodimlar PIN'i, qurilmalar, hisobotlar |
@@ -393,13 +406,13 @@ Qidiruv: ism, telefon yoki xodim kodi. **Barcha rollar** ro'yxati rol bo'yicha s
 | **Oshpaz** | Oshxona ekrani, qozon |
 | **Kuryer** | Yetkazish |
 
-Rolni faqat o'zingizdan past darajada bera olasiz. Ega menejer qo'sha oladi, menejer esa kassir, ofitsiant, oshpaz va kuryer qo'shadi.
-Bo'lmasa server rad etadi.
+Lavozimni faqat o'zingizdan past darajada bera olasiz. Ega menejer qo'sha oladi, menejer esa kassir, ofitsiant, oshpaz va kuryer qo'shadi.
+Boshqacha qilib bo'lmaydi.
 
 ### Xodim qo'shish
 
 1. **Xodimlar** → **Xodim qo'shish**.
-2. **Ismi**, **Roli**, **Filial** ni tanlang. Yangi xodimga filial shart; **Butun do'kon** keyin, [rolni o'zgartirish](#rolni-ozgartirish) oynasida tanlanadi.
+2. **Ismi**, **Lavozimi**, **Filial** ni tanlang. Yangi xodimga filial shart; **Butun restoran** keyin, [lavozimni o'zgartirish](#lavozimni-ozgartirish) oynasida tanlanadi.
 3. **Kirish telefoni** — ixtiyoriy. Raqam yozsangiz, xodim shu raqamga kelgan SMS kod bilan panelga va ilovalarga kiradi.
    Bo'sh qoldirsangiz, xodim faqat taklif havolasi orqali ulanadi.
 4. Saqlang. **Taklif havolasi** oynasi chiqadi. **Nusxalash** ni bosib, havolani xodimga yuboring (Telegram'da bosganda ulanadi).
@@ -408,19 +421,19 @@ Havola faqat hozir ko'rsatiladi, keyin xodimlar ro'yxatida chiqmaydi: nusxalab o
 orqali xodimga **Kirish telefoni** yozing: u SMS kod bilan kiradi.
 
 Ro'yxatdagi belgilar: **SMS bilan kiradi** yoki **Kirish raqami yo'q**; **PIN bor** yoki **PIN yo'q**; **Telegram ulangan**;
-**Taklif kutilmoqda** (xodim havolani hali bosmagan); **Faqat ko'rish** (bu xodim bilan ishlash huquqingiz yo'q).
+**Taklif kutilmoqda** (xodim havolani hali bosmagan); **Faqat ko'rish** (bu xodim bilan ishlash ruxsatingiz yo'q).
 
-### Rolni o'zgartirish
+### Lavozimni o'zgartirish
 
-Faqat ega qila oladi: qator ichidagi rol tugmasini (qalqon belgisi) bosing, yangi rol va filialni tanlang. Ega o'z rolini o'zgartira olmaydi.
+Faqat ega qila oladi: qator ichidagi lavozim tugmasini (qalqon belgisi) bosing, yangi lavozim va filialni tanlang. Ega o'z lavozimini o'zgartira olmaydi.
 
-Ish haqi har kun o'sha kungi rol bo'yicha hisoblanadi, rol davr o'rtasida o'zgarsa ham:
-[Choy puli va ish haqi](choy-puli-va-ish-haqi.md#davr-ortasida-roli-ozgargan-xodim).
+Ish haqi har kun o'sha kungi lavozim bo'yicha hisoblanadi, lavozim davr o'rtasida o'zgarsa ham:
+[Choy puli va ish haqi](choy-puli-va-ish-haqi.md#davr-ortasida-lavozimi-ozgargan-xodim).
 
-Kuryerda yakunlanmagan yetkazish yoki qaytarilmagan taom bo'lsa, roli o'zgarmaydi: avval uni boshqa kuryerga bering yoki yakunlang (bekor qilingan
+Kuryerda yakunlanmagan yetkazish yoki qaytarilmagan taom bo'lsa, lavozimi o'zgarmaydi: avval uni boshqa kuryerga bering yoki yakunlang (bekor qilingan
 buyurtma taomini esa «Kuryerlar» sahifasida "qaytdi" yoki "yo'qoldi" deb belgilang). Buyurtma allaqachon boshqa kuryerga berilgan bo'lsa, o'sha kuryer
-taomni olib, ilovada «Ovqatni oldim»ni bosguncha ham kutiladi. Rol
-o'zgarganda kuryer smenasi tugaydi. Kuryerning do'konga qarzi bo'lsa, u «Pul» sahifasida qoladi va o'sha yerda qabul qilinadi.
+taomni olib, ilovada «Ovqatni oldim»ni bosguncha ham kutiladi. Lavozim
+o'zgarganda kuryer smenasi tugaydi. Kuryerning restoranga qarzi bo'lsa, u «Pul» sahifasida qoladi va o'sha yerda qabul qilinadi.
 
 ### PIN kod (oshxona ekrani va kassa uchun)
 
@@ -431,8 +444,8 @@ PIN — 4 dan 6 gacha raqam. Xodim kassa yoki oshxona planshetiga shu PIN bilan 
 3. **PIN o'rnatish** (yoki **PINni almashtirish**).
 4. **PIN saqlandi** oynasida **Xodim kodi** chiqadi. PIN'ni xodimning o'ziga ayting. Boshqalarga bildirmang.
 
-PIN'ni olib tashlash: **PINni o'chirish** → **Ha, o'chirish**. Xodim yangi PIN qo'yilguncha terminalga kira olmaydi.
-PIN almashsa yoki o'chirilsa, xodimning terminaldagi sessiyasi darhol yopiladi.
+PIN'ni olib tashlash: **PINni o'chirish** → **Ha, o'chirish**. Xodim yangi PIN qo'yilguncha qurilmaga kira olmaydi.
+PIN almashsa yoki o'chirilsa, xodim kassadan darhol chiqariladi.
 
 PIN faqat ega, menejer, kassir, ofitsiant va oshpaz uchun. Menejer PIN'ni o'z filialidagi o'zidan past xodimlarga va o'ziga qo'ya oladi.
 
@@ -455,51 +468,51 @@ Raqam almashishi kerak bo'lsa:
 1. Xodim yangi raqamini ilovada SMS kod bilan tasdiqlaydi; yoki
 2. Ishdan ketgan xodimni o'chirib, yangisini qo'shing.
 
-Siz yozgan raqamni o'zgartirsangiz yoki o'chirsangiz, xodimning ilovalardagi barcha sessiyalari yopiladi va u qayta kirishi kerak bo'ladi.
+Siz yozgan raqamni o'zgartirsangiz yoki o'chirsangiz, xodim hamma ilovadan chiqarib yuboriladi va qayta kirishi kerak bo'ladi.
 Har bir o'zgarish harakatlar jurnaliga yoziladi.
 
 ### Xodimni o'chirish
 
-Qatordagi chiqindi savat belgisi → **O'chirish**. Xodim do'kondan olib tashlanadi va ilovalarga kira olmaydi. Buni faqat ega qiladi.
+Qatordagi chiqindi savat belgisi → **O'chirish**. Xodim restorandan olib tashlanadi va ilovalarga kira olmaydi. Buni faqat ega qiladi.
 
 Xodimga to'lanmagan ish haqi bo'lsa, oyna buni aytadi: yopilgan hisob-kitobdagi to'lanmagan summa va hali yopilgan hisob-kitobga
-kirmagan ishlagan kunlari, kuryerning to'lanmagan yetkazish haqi. O'chirishga bu xalaqit bermaydi: ishlagan kunlari hisob-kitobda va choy puli qozonida o'sha paytdagi
-ismi va roli bilan qoladi, pulini keyin ham to'laysiz (qarang: [Choy puli va ish haqi](choy-puli-va-ish-haqi.md)).
+kirmagan ishlagan kunlari, kuryerning to'lanmagan yetkazish haqi. O'chirishga bu xalaqit bermaydi: ishlagan kunlari hisob-kitobda va umumiy choy pulini bo'lishda o'sha paytdagi
+ismi va lavozimi bilan qoladi, pulini keyin ham to'laysiz (qarang: [Choy puli va ish haqi](choy-puli-va-ish-haqi.md)).
 
-### Huquqlar: xodim nimani o'zi qiladi
+### Ruxsatlar: xodim nimani o'zi qiladi
 
-Faqat ega ko'radi. **Huquqlar** bo'limida har bir lavozim (Menejer, Kassir, Ofitsiant, Oshpaz, Kuryer) uchun oddiy tilda yozilgan ro'yxat turadi, masalan
-"Qaytim qilish — mijozga pulni qaytaradi". Tugmani yoqsangiz, xodim bu ishni o'zi qiladi; o'chirsangiz, kassa menejer PIN'ini so'raydi.
-O'zgarish darhol saqlanadi. Pul bilan bog'liq ishlar (qaytim, bekor qilish, chegirma, kassadan pul chiqarish) alohida belgilangan va ruxsat berishdan
+Faqat ega ko'radi. **Ruxsatlar** bo'limida har bir lavozim (Menejer, Kassir, Ofitsiant, Oshpaz, Kuryer) uchun oddiy tilda yozilgan ro'yxat turadi, masalan
+"Pulni qaytarish — mijozga pulni qaytaradi". Tugmani yoqsangiz, xodim bu ishni o'zi qiladi; o'chirsangiz, kassa menejer PIN'ini so'raydi.
+O'zgarish darhol saqlanadi. Pul bilan bog'liq ishlar (pulni qaytarish, bekor qilish, chegirma, kassadan pul chiqarish) alohida belgilangan va ruxsat berishdan
 oldin tizim so'raydi. O'zgargan qator **O'zgartirilgan** deb belgilanadi, **Standartga qaytarish** tugmasi uni Rizqim'ning standart holatiga qaytaradi.
-To'liq tushuntirish va kassirning standart qoidalari — [Kassa sozlash qo'llanmasi](ega-pos-sozlash.md#huquqlar-sahifasi-xodim-nimani-ozi-qiladi).
+To'liq tushuntirish va kassirning standart qoidalari — [Kassa sozlash qo'llanmasi](ega-pos-sozlash.md#ruxsatlar-sahifasi-xodim-nimani-ozi-qiladi).
 
 ## 8. Sozlamalar va qurilmalar
 
-**Sozlamalar** da uchta ichki bo'lim: **Do'kon**, **Xizmat haqi**, **Qurilmalar**. Menejerga faqat **Qurilmalar** ochiq.
+**Sozlamalar** da uchta ichki bo'lim: **Restoran**, **Xizmat haqi**, **Qurilmalar**. Menejerga faqat **Qurilmalar** ochiq.
 
-### Do'kon
+### Restoran
 
-- **Do'kon ma'lumotlari**: **Do'kon nomi**, **Vaqt mintaqasi** (masalan, `Asia/Tashkent`; hisobotlar va ish vaqti shu bo'yicha),
-  **Do'kon telefoni**, **Tavsif**, **Manzil**, **Xarita havolasi**.
-- **Buyurtma qabul qilish**: **Do'kon ochiq** (o'chirilsa, buyurtma qabul qilinmaydi), **Yetkazib berish**, **Olib ketish**,
+- **Restoran ma'lumotlari**: **Restoran nomi**, **Vaqt mintaqasi** (masalan, `Asia/Tashkent`; hisobotlar va ish vaqti shu bo'yicha),
+  **Restoran telefoni**, **Tavsif**, **Manzil**, **Xarita havolasi**.
+- **Buyurtma qabul qilish**: **Restoran ochiq** (o'chirilsa, buyurtma qabul qilinmaydi), **Yetkazib berish**, **Olib ketish**,
   **Yetkazish narxi**, **Eng kam buyurtma**, **Ochilish vaqti**, **Yopilish vaqti**.
-  Yangi imkoniyat yoqilgan do'konda **Yetkazib berish** o'rnida **Kim yetkazadi** turadi: **O'zim yetkazaman** yoki **Faqat olib ketish**.
-  Yetkazish zonasi chizilgan bo'lsa, narx va eng kam buyurtma zonadan olinadi; narx km bo'yicha bo'lsa, eng kam buyurtma shu yerdan olinadi.
+  Yangi imkoniyat yoqilgan restoranda **Yetkazib berish** o'rnida **Kim yetkazadi** turadi: **O'zim yetkazaman** yoki **Faqat olib ketish**.
+  Yetkazish hududi chizilgan bo'lsa, narx va eng kam buyurtma hududdan olinadi; narx km bo'yicha bo'lsa, eng kam buyurtma shu yerdan olinadi.
 - **To'lov usullari**: **Naqd pul**, **Click**, **Payme**. **Tez orada** deb yozilganlari hali ulanmagan.
 
 O'zgartirgach **Saqlash** ni bosing.
 
-**Kassada QR to'lov** uchun shu yerda do'konning **o'z** Click/Payme kalitlari kiritiladi, provayderni yoqish esa **Kassa sozlamalari** → **QR to'lov** da: [tolov-va-chek.md](tolov-va-chek.md#2-qr-tolov-panelda-sozlash). Sovg'a sertifikatlari alohida **Sertifikatlar** sahifasida, korxona hisoblari (stolovaya) **Nasiya** sahifasida: [tolov-va-chek.md](tolov-va-chek.md#5-sovga-sertifikati), [tolov-va-chek.md](tolov-va-chek.md#7-korxona-hisobi-va-talon-panelda-sozlash).
+**Kassada QR to'lov** uchun shu yerda restoranning **o'z** Click/Payme kalitlari kiritiladi, to'lov tizimini yoqish esa **Kassa sozlamalari** → **QR to'lov** da: [tolov-va-chek.md](tolov-va-chek.md#2-qr-tolov-panelda-sozlash). Sovg'a sertifikatlari alohida **Sertifikatlar** sahifasida, korxona hisoblari (stolovaya) **Nasiya** sahifasida: [tolov-va-chek.md](tolov-va-chek.md#5-sovga-sertifikati), [tolov-va-chek.md](tolov-va-chek.md#7-korxona-hisobi-va-talon-panelda-sozlash).
 
 ### Xizmat haqi
 
-Zal buyurtmalari uchun: **Xizmat haqi** (hisobdan foiz, 0 dan 30 gacha) va **Joy narxi** (**Har bir mehmon uchun** yoki **Har bir stol uchun**).
+Zal buyurtmalari uchun: **Xizmat haqi** (hisobdan foiz, 0 dan 30 gacha) va **Joy puli** (**Har bir mehmon uchun** yoki **Har bir stol uchun**).
 Telegram orqali kelgan buyurtmalarga qo'llanmaydi. Filialga alohida sozlash uchun **Qaysi uchun** ro'yxatidan filialni tanlang.
 
 ### Qurilmalar: oshxona planshetini ulash
 
-Bu yerda do'konga ulangan kassa (**Kassa (POS)**) va **Oshxona ekrani** planshetlari ko'rinadi.
+Bu yerda restoranga ulangan kassa (**Kassa (POS)**) va **Oshxona ekrani** planshetlari ko'rinadi.
 Har bir qurilmada nomi, holati (**Faol** / **O'chirilgan**) va **Oxirgi faollik** yoziladi.
 
 Yangi planshetni ulash:
@@ -514,38 +527,38 @@ Yangi planshetni ulash:
 7. Planshetda oshxona ilovasini oching, kodni kiriting va **Ulash** ni bosing (batafsil: [oshxona ekrani qo'llanmasi](oshxona-ekrani.md)).
 8. Planshet ulangach, u **Qurilmalar** ro'yxatida paydo bo'ladi.
 
-Kod muddati tugasa, **Yangi kod** ni bosing. Bir do'konda bir vaqtda ko'pi bilan 5 ta faol kod bo'ladi.
+Kod muddati tugasa, **Yangi kod** ni bosing. Bir restoranda bir vaqtda ko'pi bilan 5 ta faol kod bo'ladi.
 
-Qurilma bilan boshqa amallar (qalam va to'siq belgilari):
+Qurilma bilan qilinadigan boshqa ishlar (qalam va to'siq belgilari):
 
 - **Nomini o'zgartirish**.
 - **O'chirish**: qurilma darhol tizimdan chiqariladi, qayta ulash uchun yangi kod kerak. Planshet yo'qolsa yoki almashtirilsa, shunday qiling.
 - **O'chirilganlarni ham ko'rsatish** — eski qurilmalarni ko'rsatadi.
 
-Eslatma: kassa va oshxona ekrani terminallari soni oylik to'lovga ta'sir qilishi mumkin (tarifga qarang, [Moliya](#12-moliya)).
+Eslatma: kassa va oshxona ekrani qurilmalari soni oylik to'lovga ta'sir qilishi mumkin (tarifga qarang, [Moliya](#12-moliya)).
 Oshxona ekrani **Asosiy** tarifdan boshlab bor; Start tarifda **Kod yaratish** o'chiq turadi. Tarifdagidan ortiq qurilma har oy
 qo'shimcha to'lanadi; to'lanmagan hisob-faktura sababli sozlamalar yopilganda esa ortiqcha qurilma ulanmaydi.
 
 ### Fast food: qadoq, oldindan buyurtma, stiker va 24/7
 
-Fast food va qahvaxona formatida **Kassa sozlamalari** da qo'shimcha yorliqlar bor (modul yoqilgan bo'lsa; faqat ega):
+Fast food va qahvaxona turidagi filialda **Kassa sozlamalari** da qo'shimcha yorliqlar bor (imkoniyat yoqilgan bo'lsa; faqat ega):
 
 - **Qadoq qoidalari** — olib ketish va yetkazishda paket yoki idish qatorini o'zi qo'shish (nomi, narxi, MXIK);
 - **Oldindan buyurtma** — mijoz olib ketish vaqtini tanlashi: eng kam muddat, vaqt qadami, necha kun oldin, tayyorlash vaqti;
 - **Stiker va yorliq** — rulon o'lchami (40 × 30 yoki 58 × 40 mm), qaysi taomlarga stiker, paketga yorliq;
-- **24/7** — kechayu kunduz ishlaydigan filial uchun biznes kunlar hisoboti;
+- **24/7** — kechayu kunduz ishlaydigan filial uchun savdo kunlari hisoboti;
 - **Sexlar** da yangi turlar (**Grill**, **Fritur**, **Ichimliklar**, **Barista**, **Yig'ish**) va **Vaqt maqsadi**.
 
-Hammasi qadamma-qadam: [fast-food.md](fast-food.md). Modullarni **Format** sahifasida yoqasiz
-([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-formati-birinchi-qadam)).
+Hammasi qadamma-qadam: [fast-food.md](fast-food.md). Imkoniyatlarni **Filial turi** sahifasida yoqasiz
+([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam)).
 
 ### Nasiya eslatmasi
 
 Ega **Kassa sozlamalari** da filialni tanlab, **Nasiya eslatmasi (Telegram)** ni yoqadi (standart: o'chiq) va
 **Eslatmalar oralig'i (kun)** ni belgilaydi (1 dan 30 gacha, standart 3). Keyin **Nasiya** sahifasida qarzdor qatorida
-**Eslatma yuborish** ni bosing (ega va menejer; kassirga **Huquqlar** sahifasida ruxsat beriladi): matn ko'rinadi,
+**Eslatma yuborish** ni bosing (ega va menejer; kassirga **Ruxsatlar** sahifasida ruxsat beriladi): matn ko'rinadi,
 **Telegramga yuborish** yuboradi. Telegrami yo'q yoki faqat telefoni bor qarzdorga **Matndan nusxa olish** bilan matnni
-o'zingiz yuborasiz; pullik SMS yuborilmaydi. Eslatma faqat qo'lda, 09:00-21:00 da yuboriladi, do'konga kuniga 50 tagacha.
+o'zingiz yuborasiz; pullik SMS yuborilmaydi. Eslatma faqat qo'lda, 09:00-21:00 da yuboriladi, restoranga kuniga 50 tagacha.
 Filialda o'chirilgan bo'lsa, yuborish tugmasi chiqmaydi, nusxa olish qoladi. Mijoz xabardagi tugma bilan eslatmalarni
 o'zi o'chirishi mumkin.
 
@@ -558,22 +571,22 @@ o'zi o'chirishi mumkin.
 1. Filial kartochkasidagi qalam belgisini bosing.
 2. **Ish vaqti** bo'limida **Ochilish** va **Yopilish** vaqtini yozing.
 3. Kechasi ishlaydigan filial uchun yopilish vaqtini ochilishdan oldingi vaqt qiling (masalan, 18:00 – 02:00). Panel **tungi** deb belgilaydi.
-4. Sutkasiga ochiq filial uchun **24 soat** ni belgilang. Ikkala vaqt bo'sh bo'lsa, filial do'kon ish vaqti bo'yicha ishlaydi.
-   **Mijoz faqat shu vaqtda buyurtma bera oladi** (do'kon vaqti boshqacha bo'lsa ham); kassa va zal soatga qaramaydi.
+4. Kechayu kunduz ochiq filial uchun **24 soat** ni belgilang. Ikkala vaqt bo'sh bo'lsa, filial restoran ish vaqti bo'yicha ishlaydi.
+   **Mijoz faqat shu vaqtda buyurtma bera oladi** (restoran vaqti boshqacha bo'lsa ham); kassa va zal soatga qaramaydi.
 5. **Holati**: **Faol**, **Faol emas**, **Vaqtincha yopiq**. Vaqtincha yopiq yoki faol bo'lmagan filialga buyurtma tushmaydi.
    Bu holatlar **o'zi tugamaydi**: ochish uchun yana **Faol** ni tanlaysiz. Bir-ikki soatga kerak bo'lsa pauza qo'ying (pastda).
 6. **Saqlash**.
 
-### Pauza: oshxona ulgurmayapti («Band»)
+### Pauza: oshxona ulgurmayapti
 
-Do'koningizda hamkor ilovasi yoqilgan bo'lsa, filial kartochkasida **Pauza qo'yish** tugmasi bor (telefondagi ilovada: **Band**).
+Restoraningizda hamkor ilovasi yoqilgan bo'lsa, filial kartochkasida **Pauza qo'yish** tugmasi bor (telefondagi ilovada: **Pauza**).
 Vaqtni tanlaysiz: 15 daqiqa, 30 daqiqa, 1 soat, 2 soat yoki **Filial yopilguncha**. Vaqti tugagach filial **o'zi ochiladi**
 (bir daqiqagacha kechikishi mumkin). Ertaroq ochish: **Hozir ochish**.
 
 | Pauza paytida to'xtaydi | Pauza paytida davom etadi |
 |---|---|
 | shu filialga Telegram va ilovadan yangi buyurtma | kassa va zal: sotuv, to'lov, chek, smena |
-| boshqa ochiq filialingiz bo'lmasa, do'kon mijozga **yopiq** ko'rinadi | qabul qilingan buyurtmalar: ularni pishirib, topshirasiz |
+| boshqa ochiq filialingiz bo'lmasa, restoran mijozga **yopiq** ko'rinadi | qabul qilingan buyurtmalar: ularni pishirib, topshirasiz |
 | | pauzadan oldin tushgan, hali javob berilmagan buyurtma: unga baribir javob bering |
 | | stop-list: ilovada, panelda va kassada |
 
@@ -605,25 +618,25 @@ Yangi buyurtmaga 3 daqiqa hech kim javob bermasa, SMS boradi: avval **egaga**, k
 ### Filial qo'shish va o'chirish (faqat ega)
 
 - **Filial qo'shish** — yangi filial formasi.
-- Chiqindi savat belgisi — filialni o'chiradi. Buyurtmalari bor filial yoki do'konning yagona filialini o'chirib bo'lmaydi.
+- Chiqindi savat belgisi — filialni o'chiradi. Buyurtmalari bor filial yoki restoranning yagona filialini o'chirib bo'lmaydi.
   Bunday holda **Faol emas qilish** tugmasi chiqadi: filial o'chmaydi, lekin buyurtma qabul qilmaydi.
 - **Faol emas** qilishdan oldin oyna filialga nima bog'langanini aytadi: ochiq buyurtmalar, yetkazish hududlari, xodimlar, kassalar. Faol emas
   filialning hududi ishlamaydi: u yerga boshqa filial yetkazsin desangiz, hududni o'sha filialga biriktiring.
 
 Menejer faqat o'z filialining ma'lumotlarini va ish vaqtini o'zgartiradi.
 
-## 10. Yetkazish zonalari
+## 10. Yetkazish hududlari
 
-Faqat ega uchun. Zona — xaritada chizilgan hudud, uning o'z yetkazish narxi va shartlari bor.
-Zona chizilmaguncha yetkazish filial radiusi va do'kon narxi bilan ishlaydi. Birinchi zona chizilgan zahoti zonalar rejimiga o'tadi.
+Faqat ega uchun. Hudud — xaritada chizib belgilangan joy, uning o'z yetkazish narxi va shartlari bor.
+Hudud chizilmaguncha yetkazish filial radiusi va restoran narxi bilan ishlaydi. Birinchi hududni chizgan zahoti narx hududlar bo'yicha hisoblana boshlaydi.
 
 ### Yetkazish narxi usuli
 
 Sahifaning boshida **Yetkazish narxi qanday hisoblansin?** degan tanlov bor, sahifa nomi ham **Yetkazish narxi** bo'ladi
-(ko'rinmasa, do'koningizda hali yoqilmagan — RIZQIM bilan bog'laning):
+(ko'rinmasa, restoraningizda hali yoqilmagan — RIZQIM bilan bog'laning):
 
 - **Bitta narx** — hamma manzilga bir xil narx, u **Sozlamalar** dan olinadi.
-- **Zonalar** — har bir hududning o'z narxi (pastda "Zona chizish").
+- **Hududlar** — har bir hududning o'z narxi (pastda "Hudud chizish").
 - **Km bo'yicha** — manzil uzoqroq bo'lsa, narx ko'proq; tizim o'zi hisoblaydi.
 
 **Km bo'yicha** uchun to'rtta raqam yoziladi. Masalan: **Boshlang'ich narx** 8 000 so'm, **Shu narxga kiradigan masofa** 2 km,
@@ -633,25 +646,25 @@ Narx 500 so'mgacha yaxlitlanadi. **Saqlash** ni bosmaguningizcha hech narsa o'zg
 
 Bir nechta filial bo'lsa, birinchi marta yozilgan narx hammasiga yetadi; boshqasiga boshqa narx kerak bo'lsa, **Alohida narx qo'yish**
 ni bosing. Alohida narxi yo'q filiallar narxni o'sha filialdan oladi: u o'zgarsa, ularniki ham o'zgaradi. Jadvalda **Yetkazilmaydi** deb chiqsa, masofa filialning yetkazish radiusidan uzoq (**Filiallar** da o'zgartiriladi).
-Filial xaritada belgilanmagan bo'lsa, undan yetkazilmaydi. Usulni almashtirsangiz, chizilgan zonalar o'chib ketmaydi.
+Filial xaritada belgilanmagan bo'lsa, undan yetkazilmaydi. Usulni almashtirsangiz, chizilgan hududlar o'chib ketmaydi.
 
-### Zona chizish
+### Hudud chizish
 
-1. **Yetkazish zonalari** → **Yangi hudud**.
+1. **Yetkazish hududlari** → **Yangi hudud**.
 2. Formada: **Nomi** (masalan, "Markaz"), kerak bo'lsa **Filial** (tanlansa, bu hududdagi buyurtmani faqat shu filial qabul qiladi;
    bo'sh bo'lsa — **Eng yaqin ochiq filial**).
 3. Narx va shartlar: **Yetkazish narxi**, **Eng kam buyurtma**, **Bepul yetkazish chegarasi**, **Taxminiy vaqt**.
    Bepul chegara bo'sh bo'lsa — hech qachon bepul emas; 0 bo'lsa — doim bepul.
-4. **Ustuvorlik**: zonalar ustma-ust tushsa, kattasi tanlanadi.
+4. **Ustuvorlik**: hududlar ustma-ust tushsa, kattasi tanlanadi.
 5. Xaritada **Yangi shakl** ni bosing, nuqtalarni birma-bir bosib chizing, so'ng birinchi nuqtani bosing yoki **Shaklni yopish**.
    Xato nuqtani **Oxirgi nuqtani olib tashlash** bilan qaytaring, **Hammasini tozalash** — qaytadan boshlash.
 6. **Hududni saqlash**.
 
-Xaritada qizil nuqtalar — filiallar; yashil hudud — faol zona; kulrang — faol emas; to'q sariq — tanlangan zona.
+Xaritada qizil nuqtalar — filiallar; yashil — faol hudud; kulrang — faol emas; to'q sariq — tanlangan hudud.
 
-Zona shaklini o'zgartirish: ro'yxatdan zonani oching, nuqtani sudrab joyini o'zgartiring, shakl chetini bosib nuqta qo'shing,
-nuqtani o'ng tugma bilan bosib (telefonda uzoq bosib) o'chiring. **Hudud faol** belgisini olib tashlasangiz, zonaga yetkazilmaydi.
-O'chirish: **Hududni o'chirish**. Eski buyurtmalarda zona nusxasi qoladi.
+Hudud shaklini o'zgartirish: ro'yxatdan hududni oching, nuqtani sudrab joyini o'zgartiring, shakl chetini bosib nuqta qo'shing,
+nuqtani o'ng tugma bilan bosib (telefonda uzoq bosib) o'chiring. **Hudud faol** belgisini olib tashlasangiz, u yerga yetkazilmaydi.
+O'chirish: **Hududni o'chirish**. Eski buyurtmalarda hudud o'sha paytdagidek qoladi.
 
 Xarita yuklanmasa, **GeoJSON** maydoniga tayyor shaklni qo'yib **Xaritaga qo'llash** ni bosish mumkin.
 
@@ -665,18 +678,18 @@ Xarita yuklanmasa, **GeoJSON** maydoniga tayyor shaklni qo'yib **Xaritaga qo'lla
 3. Filial — yuqori paneldagi tanlovdan olinadi. Hisobot sarlavhasida qaysi filial va qaysi vaqt mintaqasi ekani yoziladi.
 
 Sahifada: **Tushum**, **Buyurtmalar**, **O'rtacha chek**, **Bekor qilingan**; **Tushum dinamikasi** grafigi (**Grafik** / **Jadval**);
-**Kanal bo'yicha**, **Filial bo'yicha**, **To'lov usuli bo'yicha**, **Buyurtma turi bo'yicha**; **Eng ko'p sotilgan taomlar**
+**Qayerdan kelgani bo'yicha**, **Filial bo'yicha**, **To'lov usuli bo'yicha**, **Buyurtma turi bo'yicha**; **Eng ko'p sotilgan taomlar**
 (**Soni bo'yicha** / **Tushum bo'yicha**). Tushum faqat yetkazilgan buyurtmalardan hisoblanadi.
 
 ### Tayyorlash vaqti
 
-**Tayyorlash vaqti** bo'limi (hisobot huquqi bor xodimga): oshxona qanchada tayyorlayapti. Filial, davr (ko'pi bilan 31 kun) va sex
+**Tayyorlash vaqti** bo'limi (hisobot ruxsati bor xodimga): oshxona qanchada tayyorlayapti. Filial, davr (ko'pi bilan 31 kun) va sex
 tanlanadi; sahifada mediana va 90% vaqt, maqsaddan oshganlar soni, sex, taom va soat bo'yicha jadvallar. Tushlik soatida qaysi
 sex ortda qolayotganini shu yerdan ko'rasiz: [fast-food.md](fast-food.md#11-tayyorlash-vaqti-hisoboti).
 
 ### Tahlil: band vaqt, solishtirish, filiallar, bekor qilishlar, sifat
 
-**Hisobotlar** → **Tahlil** yorlig'i (restoran egasi va hisobot huquqi bor menejer uchun). Davrni tanlaysiz (ko'pi bilan 93 kun), pastdagi bloklar shu davr va yuqori paneldagi filial bo'yicha chiqadi. Filialga biriktirilgan menejer faqat o'z filialini ko'radi.
+**Hisobotlar** → **Tahlil** yorlig'i (restoran egasi va hisobot ruxsati bor menejer uchun). Davrni tanlaysiz (ko'pi bilan 93 kun), pastdagi bloklar shu davr va yuqori paneldagi filial bo'yicha chiqadi. Filialga biriktirilgan menejer faqat o'z filialini ko'radi.
 
 - **Solishtirish**: **Yo'q**, **Oldingi davr** yoki **O'tgan yil**. Jadvalda tushum, buyurtmalar, yetkazilgan, o'rtacha chek va bekor qilinganlar uchun hozirgi va oldingi davr, hamda farqi ("+150 000 so'm · +12%") chiqadi. Oldingi davrda 0 bo'lsa, foiz o'rniga **—** yoziladi (0 dan foiz hisoblanmaydi).
 - **Hafta kunlari bo'yicha**: dushanbadan yakshanbagacha tushum va buyurtmalar. Eng kuchli kun boshqa rangda.
@@ -685,33 +698,33 @@ sex ortda qolayotganini shu yerdan ko'rasiz: [fast-food.md](fast-food.md#11-tayy
 - **Bekor qilishlar**: bekor qilingan buyurtmalar soni, yo'qotilgan tushum, sabablar (sodir bo'lganlari), kim bekor qilgani, to'lanmay o'zi bekor bo'lgan onlayn buyurtmalar va qisman qaytarishlar.
 - **Xizmat sifati** (faqat Telegram va mobil buyurtmalar): qabul qilish ulushi va vaqti, **Tayyor bo'lguncha** (qabul qilingandan tayyor bo'lgunga qadar), baho. "Restoran yopiq turgan vaqt" qatori daqiqalarni ikkiga bo'lib ko'rsatadi: shundan **egasi tomonidan** (ochiq/yopiq tugmasi, filial pauzasi) va **platforma tomonidan** (to'xtatish, qarz bloki). Hisob jurnal boshlanishidan keyin boshlangan bo'lsa, tagida "Hisob shu kundan boshlab: ..." yoziladi. Davr jurnaldan oldin tugagan bo'lsa, qatorda **Ma'lumot yo'q** turadi.
 
-Har blok tagida **Asos** yozilgan: raqamlar qaysi sanaga qarab hisoblangani. Buyurtma bloklari buyurtma joylashtirilgan sana va soat (do'kon vaqti) bo'yicha; qisman qaytarishlar — qaror qilingan sana bo'yicha va tushumdan ayirilmaydi; **Soatlik** va **Kunlik** bo'limlari — to'lov/kassa smenasi bo'yicha. Shu sababli bu bo'limlardagi tushum raqami bir-biriga aynan teng bo'lmasligi mumkin: ularni bir narsa deb solishtirmang.
+Har blok tagida **Asos** yozilgan: raqamlar qaysi sanaga qarab hisoblangani. Buyurtma bloklari buyurtma joylashtirilgan sana va soat (restoran vaqti) bo'yicha; qisman qaytarishlar — qaror qilingan sana bo'yicha va tushumdan ayirilmaydi; **Soatlik** va **Kunlik** bo'limlari — to'lov/kassa smenasi bo'yicha. Shu sababli bu bo'limlardagi tushum raqami bir-biriga aynan teng bo'lmasligi mumkin: ularni bir narsa deb solishtirmang.
 
 Har blokda **CSV** va **XLSX** tugmalari: fayl shu davr va filial bo'yicha yuklanadi (**Filiallar** — tanlangan solishtirish bilan). **Soatlik** bo'limida ham shu ikkita tugma bor. Juda tez-tez yuklasangiz, biroz kutish kerak.
 
-### Mijozlar: yangi va qaytgan mijozlar, kogortalar, doimiy mijozlar
+### Mijozlar: yangi va qaytgan mijozlar, qaytish jadvali, doimiy mijozlar
 
 **Hisobotlar** → **Mijozlar** yorlig'i. Davrni tanlaysiz; pastda:
 
 - **Davr natijalari**: faol mijozlar, yangi (restoranda birinchi buyurtmasi shu davrda) va qaytgan (birinchi buyurtmasi avval bo'lgan) mijozlar, qaytganlar ulushi, bir mijozga to'g'ri keladigan buyurtmalar, tushum va uning yangi / qaytgan mijozlarga bo'linishi. Kassada yoki agregatordan kelgan buyurtmaning mijozi yo'q: ular alohida satrda ("Mijozsiz buyurtmalar") aytiladi, mijoz sonlariga kirmaydi, tushumga kiradi.
 - **Oylar**: har oy uchun yangi va qaytgan mijozlar (ustunlar va jadval) hamda "30 kunda qaytgan" — oyning yangi mijozlaridan 30 kun ichida yana buyurtma berganlar ulushi. Oy tugagach 30 kun o'tmaguncha bu son **—** turadi.
 - **Mijozlar nechta buyurtma bergan**: 1, 2, 3–4, 5–9 va 10+ buyurtma bergan mijozlar soni.
-- **Kogortalar**: qator — restoranda birinchi buyurtma oyi, ustun — shundan keyingi oy, katak — o'sha oyda yana buyurtma bergan mijozlar foizi (rang to'qroq bo'lsa, ko'proq qaytgan). Oylar sonini 6 dan 24 gacha tanlash mumkin. Mijozi kam qatorda foiz keskin o'zgaradi: bitta mijoz ham katta farq qiladi.
+- **Yangi mijozlar keyingi oylarda qaytadimi** (jadval): qator — restoranda birinchi buyurtma oyi, ustun — shundan keyingi oy, katak — o'sha oyda yana buyurtma bergan mijozlar foizi (rang to'qroq bo'lsa, ko'proq qaytgan). Oylar sonini 6 dan 24 gacha tanlash mumkin. Mijozi kam qatorda foiz keskin o'zgaradi: bitta mijoz ham katta farq qiladi.
 - **Doimiy mijozlar**: butun vaqt bo'yicha eng ko'p buyurtma bergan 20 tagacha mijoz (kamida 2 ta buyurtma): qisqartirilgan ism ("Aziz R."), yashirilgan telefon, buyurtmalar, tushum, oxirgi buyurtma. Yuqori paneldan bitta filial tanlansa, bu jadval chiqmaydi (u butun restoranniki). Yuklab olinadigan faylda telefon umuman yo'q.
 
-**—** (chiziqcha) degani "bu son hisoblanmagan yoki ko'rsatib bo'lmaydi": 0 emas. Chiziqcha ikki holatda chiqadi: (1) tungi hisob hali bir marta ham bajarilmagan (yangi va qaytgan mijozlar ertasiga chiqadi), (2) siz bitta filialga biriktirilgan menejersiz: yangi va qaytgan mijoz butun restoranning birinchi buyurtmasiga qarab aniqlanadi, shuning uchun bu sonlar sizga ko'rsatilmaydi. Ega yuqori paneldan filial tanlasa, chiziqcha chiqmaydi: raqamlar shu filial bo'yicha, yangi va qaytgan mijoz esa baribir butun restoran bo'yicha aniqlanadi, doimiy mijozlar ro'yxati yashirin turadi. "30 kunda qaytgan" ustunidagi chiziqcha — 30 kun hali o'tmagan yoki yangi mijoz yo'q. Kogortalar va voronka butun restoran uchun: filialga biriktirilgan menejer "Bu hisobot butun restoran uchun: uni faqat egasi yoki butun restoran menejeri ko'ra oladi." izohini ko'radi (filial tanlovi voronkaga ta'sir qilmaydi). Terminaldagi PIN sessiyada bu hisobotlar berilmaydi: o'z hisobingiz bilan kiring.
+**—** (chiziqcha) degani "bu son hisoblanmagan yoki ko'rsatib bo'lmaydi": 0 emas. Chiziqcha ikki holatda chiqadi: (1) tungi hisob hali bir marta ham bajarilmagan (yangi va qaytgan mijozlar ertasiga chiqadi), (2) siz bitta filialga biriktirilgan menejersiz: yangi va qaytgan mijoz butun restoranning birinchi buyurtmasiga qarab aniqlanadi, shuning uchun bu sonlar sizga ko'rsatilmaydi. Ega yuqori paneldan filial tanlasa, chiziqcha chiqmaydi: raqamlar shu filial bo'yicha, yangi va qaytgan mijoz esa baribir butun restoran bo'yicha aniqlanadi, doimiy mijozlar ro'yxati yashirin turadi. "30 kunda qaytgan" ustunidagi chiziqcha — 30 kun hali o'tmagan yoki yangi mijoz yo'q. Qaytish jadvali va **Buyurtmagacha yo'l** butun restoran uchun: filialga biriktirilgan menejer "Bu hisobot butun restoran uchun: uni faqat egasi yoki butun restoran menejeri ko'ra oladi." izohini ko'radi (**Buyurtmagacha yo'l**ga filial tanlovi ta'sir qilmaydi). Kassaga PIN bilan kirilganda bu hisobotlar ko'rinmaydi: panelga o'z hisobingiz bilan kiring.
 
-Mijoz hisobi har tunda yangilanadi, shuning uchun bugungi buyurtmalar ertasiga qo'shiladi. Bu ma'lumot **statistika yoqilgandan keyingina** paydo bo'ladi: undan oldin **"Statistika hali yig'ilmayapti"** yozuvi turadi, bu xato emas. **CSV** va **XLSX** tugmalari hisobotni (davr bo'yicha) va kogorta jadvalini yuklaydi.
+Mijoz hisobi har tunda yangilanadi, shuning uchun bugungi buyurtmalar ertasiga qo'shiladi. Bu ma'lumot **statistika yoqilgandan keyingina** paydo bo'ladi: undan oldin **"Statistika hali yig'ilmayapti"** yozuvi turadi, bu xato emas. **CSV** va **XLSX** tugmalari hisobotni (davr bo'yicha) va qaytish jadvalini yuklaydi.
 
-### Voronka: mijoz Mini Appda qayergacha yetib boradi
+### Buyurtmagacha yo'l: mijoz Mini Appda qayergacha yetib boradi
 
-**Hisobotlar** → **Voronka** yorlig'i. Mini App ochgan mijozlar qadamma-qadam: restoranni ko'rdi → savatga qo'shdi → buyurtmani rasmiylashtirdi → buyurtma berdi → tasdiqlandi → yetkazildi. Har qadam yonida sessiyalar soni, **boshidan** (birinchi qadamga nisbatan) va **oldingisidan** foiz, ustunning uzunligi ham shuni ko'rsatadi. Qadamlar jamlanuvchi: keyingi qadamga yetgan mijoz oldingilarida ham sanaladi.
+**Hisobotlar** → **Buyurtmagacha yo'l** yorlig'i. Mini App ochgan mijozlar qadamma-qadam: restoranni ko'rdi → savatga qo'shdi → buyurtmani rasmiylashtirdi → buyurtma berdi → tasdiqlandi → yetkazildi. Har qadam yonida kirishlar soni, **boshidan** (birinchi qadamga nisbatan) va **oldingisidan** foiz, ustunning uzunligi ham shuni ko'rsatadi. Keyingi qadamga yetgan mijoz oldingilarida ham sanaladi.
 
 - **Faqat tugagan haftalar va kamida 5 mijoz kirgan haftalar ko'rsatiladi.** Davom etayotgan hafta ko'rsatilmaydi, qisman ham emas. Mijoz kam kirgan haftaning sonlari yashirilgan: ularda bir-ikki kishining harakati ko'rinib qolishi mumkin. Bunday hafta jadvalda sanasi va sababi bilan turadi: **"Hafta tugamagan"** yoki **"Kam tashrif: ko'rsatilmaydi"**; uning sonlari yo'q (0 emas).
-- **Haftalar** jadvali: har hafta bo'yicha ko'rdi, savat, rasmiylashtirish, buyurtma, tasdiqlandi, yetkazildi va **Sessiyasiz buyurtma** (Mini App yoki mobil ilovadan kelgan, lekin harakati yozilmagan buyurtmalar: savdo hisobotida bor, voronka qadamlarida yo'q).
-- **Menyu konversiyasi**: har taomni nechta mijoz ko'rgan, nechtasi savatga qo'shgan, nechta buyurtma berilgan va savat ulushi. Taom menyudan to'g'ridan-to'g'ri ham qo'shilishi mumkin, shuning uchun ulush 100% dan oshishi mumkin. Faqat ko'rsatilgan haftalar qo'shiladi.
+- **Haftalar** jadvali: har hafta bo'yicha ko'rdi, savat, rasmiylashtirish, buyurtma, tasdiqlandi, yetkazildi va **Kirishi yozilmagan buyurtma** (Mini App yoki mobil ilovadan kelgan, lekin harakati yozilmagan buyurtmalar: savdo hisobotida bor, yuqoridagi qadamlarda yo'q).
+- **Ko'rilgan va savatga solingan taomlar**: har taomni nechta mijoz ko'rgan, nechtasi savatga qo'shgan, nechta buyurtma berilgan va savat ulushi. Taom menyudan to'g'ridan-to'g'ri ham qo'shilishi mumkin, shuning uchun ulush 100% dan oshishi mumkin. Faqat ko'rsatilgan haftalar qo'shiladi.
 
-Voronka butun restoran uchun: filialga biriktirilgan menejer uni ko'rmaydi. Ma'lumot **statistika yoqilgandan keyingina** yig'ila boshlaydi; shu vaqtgacha **"Statistika hali yig'ilmayapti"** turadi. Birinchi haftalar ko'rinishi uchun statistika yoqilgandan keyin kamida bir hafta tugashi kerak. **CSV** va **XLSX** tugmalari voronkani va menyu konversiyasini yuklaydi.
+Bu hisobot butun restoran uchun: filialga biriktirilgan menejer uni ko'rmaydi. Ma'lumot **statistika yoqilgandan keyingina** yig'ila boshlaydi; shu vaqtgacha **"Statistika hali yig'ilmayapti"** turadi. Birinchi haftalar ko'rinishi uchun statistika yoqilgandan keyin kamida bir hafta tugashi kerak. **CSV** va **XLSX** tugmalari shu qadamlarni va taomlar jadvalini yuklaydi.
 
 ### CSV yuklab olish
 
@@ -752,8 +765,8 @@ Hammasida **Turi**, **Holati** bo'yicha filtr va sahifalash bor.
 
 **Davr akti.** Moliya → **Davr akti** tabi (shuningdek `/finance/statement` sahifasi). Davrni tanlang: **O'tgan oy** (boshida shu),
 **Shu oy**, **Oxirgi 3 oy**, **Shu yil** yoki **Boshqa davr** (ko'pi bilan 366 kun, boshlanish sanasi kelajakda
-bo'lmasin; kunlar ovqatxona vaqtida, ikkalasi ham kiradi). Ekranda: ovqatxona nomi, yuridik nomi, STIR, davr va vaqt
-mintaqasi; ikki hisob — **Hamyon** (RIZQIM ovqatxonaga beradigan pul) va **Qarz** (ovqatxona RIZQIM'ga beradigan pul) —
+bo'lmasin; kunlar restoran vaqtida, ikkalasi ham kiradi). Ekranda: restoran nomi, yuridik nomi, STIR, davr va vaqt
+mintaqasi; ikki hisob — **Hamyon** (RIZQIM restoranga beradigan pul) va **Qarz** (restoran RIZQIM'ga beradigan pul) —
 har birida davr boshidagi qoldiq, qatorlar (nomi, soni, summasi) va davr oxiridagi qoldiq; **Xulosa**; **Sof holat**
 (hamyon − qarz: boshida, o'zgarish, oxirida). Summasi nol qatorlar yashirin — **nollarni ko'rsatish** ularni ochadi.
 **Ma'lumot uchun** bloki (yetkazilgan buyurtmalar, tushum, kim yig'gani, to'lov usullari, chegirmalar, yetkazish haqi,
@@ -766,16 +779,16 @@ bilan CSV — 200 000, XLSX — 100 000 yozuvni sig'diradi, ko'p bo'lsa davrni q
 toza ko'rinishi, **Chop etish** tugmasi bilan. Agar yozuvlar o'zini isbotlamasa, akt raqamsiz "Bu davr uchun akt
 tayyorlanmadi" xabarini beradi — RIZQIM jamoasi o'zi xabardor bo'ladi. Akt ma'lumot uchun, rasmiy solishtirma dalolatnoma
 emas. Uni ega va ega Moliya ruxsatini bergan, filialga biriktirilmagan menejer ko'radi; filialga biriktirilgan xodimga
-"Davr akti faqat butun ovqatxona uchun" deb yoziladi (panelda tab ko'rinmaydi).
+"Davr akti faqat butun restoran uchun" deb yoziladi (panelda tab ko'rinmaydi).
 
 ### Tarif va hisob-fakturalar
 
-- **Joriy tarif**, davr, sinov muddati tugashi, amaldagi komissiya, terminallar soni, asosiy oylik to'lov va terminal narxi.
+- **Joriy tarif**, davr, sinov muddati tugashi, amaldagi komissiya, qurilmalar soni, asosiy oylik to'lov va qurilma narxi.
 - **Joriy davr uchun taxminiy hisob-faktura** — hozirgi hisob.
 - **Hisob-fakturalar**: **Raqam**, **Davr**, **Summa**, **To'lov muddati** va holati (**To'lanmagan**, **To'langan**, **Bekor qilingan**).
   Hisob-faktura oy tugagach, keyingi oyning 1-sanasida chiqadi. Summa qarz hisobiga yoziladi va balansni to'ldirib to'lanadi.
   Sinov davrida hisob-faktura chiqmaydi.
-- "Tarif biriktirilmagan" yozuvi bo'lsa, oylik to'lov yo'q, komissiya do'konning o'z foizida olinadi.
+- "Tarif biriktirilmagan" yozuvi bo'lsa, oylik to'lov yo'q, komissiya restoranning o'z foizida olinadi.
   Tarifni Rizqim jamoasi biriktiradi.
 
 ### Tarif va to'lov sahifasi
@@ -788,7 +801,7 @@ Chap menyuda **Tarif va to'lov** (Moliya ruxsati bor xodimga ko'rinadi). Bu sahi
 - **Qurilmalar** — kassa va oshxona ekrani: tarifga nechta kiradi, hozir nechta faol (`1 / 1 ta`). Tarifdan ortiqlari uchun
   oyiga qo'shimcha narx: **qo'shimcha kassa 59 000 so'm**, **qo'shimcha oshxona ekrani 29 000 so'm**. Ofitsiant telefonlari
   **cheksiz va bepul**.
-- **Funksiyalar** — tarifga nima kirgani: **Bron**, **Bo'nak (avans)**, **Nasiya**, **Oshxona ekrani (KDS)**, **Xizmat haqi**,
+- **Imkoniyatlar** — tarifga nima kirgani: **Bron**, **Zaklad**, **Nasiya**, **Oshxona ekrani**, **Xizmat haqi**,
   **Filiallar hisoboti**, **Yandex va Uzum buyurtmalari**, **Banket**. Tarifda yo'qlari yonida qaysi tarifda borligi yoziladi:
   **Asosiy tarifda bor** yoki **Pro tarifda bor**. Zal, xona puli, choy-non, smena va RIZQIM buyurtmalari har tarifda bor.
 - **Hisob-fakturalar** — raqam, davr, summa, **Qoldiq** (hali to'lanmagani), to'lov muddati va holati; muddati o'tganiga
@@ -804,8 +817,8 @@ Tarifda yo'q imkoniyat o'z sahifasida xato bilan emas, tushuntirish bilan ko'rin
   bronlar ochiq qoladi.
 - **Nasiya** sahifasida **Hisob ochish** o'chiq; mavjud hisoblar, ko'chirma va qarzdorlar ro'yxati ishlayveradi.
 - **Sozlamalar → Xizmat haqi**da **Foiz** maydoni o'chiq (**Xizmat haqi Asosiy tarifda bor. Hozir faqat joy puli sozlanadi.**);
-  joy narxini o'zgartirish mumkin. Xuddi shunday zalning o'z xizmat haqi oynasida.
-- **Qurilmalar → Ulash kodini yaratish**da **Turi: Oshxona ekrani** tanlansa, "Oshxona ekrani (KDS) Asosiy tarifda bor" yoziladi
+  joy pulini o'zgartirish mumkin. Xuddi shunday zalning o'z xizmat haqi oynasida.
+- **Qurilmalar → Ulash kodini yaratish**da **Turi: Oshxona ekrani** tanlansa, "Oshxona ekrani Asosiy tarifda bor" yoziladi
   va **Kod yaratish** o'chiq turadi.
 
 Sahifa eskirib qolgan bo'lsa-yu, server baribir rad etsa, shu gap qizil xabar bilan chiqadi: "Bron Asosiy tarifda bor. Hozirgi
@@ -824,7 +837,7 @@ Lentada hisob-faktura raqami, qoldiq va **To'lash** tugmasi (Tarif va to'lov sah
 
 **Yopilganda nima o'zgarmaydi:** kassa to'lov qabul qiladi, schyot yopadi, chek (fiskal ham) chiqaradi, smena va pulni qaytarishni
 bajaradi; menyu, stop-list, xodimlar, printerlar va filialning kassa sozlamalari ham ochiq qoladi. **Nima yopiladi:** xizmat haqi
-va joy narxi, zal va stollar, xona narxlari, choy-non sozlamalari, sexlar, tarifdagidan ortiq yangi qurilma (buzilgan qurilmani
+va joy puli, zal va stollar, xona narxlari, choy-non sozlamalari, sexlar, tarifdagidan ortiq yangi qurilma (buzilgan qurilmani
 o'chirib, o'rniga yangisini ulash mumkin). To'lov tushishi bilan hammasi darhol ochiladi.
 
 ## 13. Marketing
@@ -832,19 +845,19 @@ o'chirib, o'rniga yangisini ulash mumkin). To'lov tushishi bilan hammasi darhol 
 **Marketing** bo'limi (chap menyuda **Hisobotlar** dan keyin) restoraningizning mijozlar uchun havolasini, uning QR kodini va o'z
 kampaniyalaringizni ko'rsatadi. Ko'rish uchun hisobotlarni ko'rish ruxsati kerak, o'zgartirish uchun **Sozlamalar** ruxsati
 (PIN bilan kirgan xodim o'zgartira olmaydi). Bo'lim butun restoran uchun: bitta filialga biriktirilgan menejer o'rniga
-"butun do'kon uchun" degan izoh ko'radi.
+"butun restoran uchun" degan izoh ko'radi.
 
 - **Restoran havolasi.** Mini App va bot havolalari, yonida **Nusxa olish**. Telegram bot hali sozlanmagan bo'lsa, havola o'rniga izoh turadi.
 - **Sonlar.** Jami (havola va hamma kampaniyalar) va faqat restoran havolasi bo'yicha: ro'yxatdan o'tganlar, buyurtma berganlar, buyurtmalar
   va tushum. Faqat sonlar, mijozning ismi yoki raqami ko'rsatilmaydi; buyurtma va tushum — faqat shu restoranning yetkazilgan buyurtmalari, mijoz Mini App yoki mobil ilovada o'zi bergan (kassadagi buyurtmalar kirmaydi).
   Tepada **"Statistika hali yoqilmagan"** degan izoh tursa, havola ishlaydi, lekin sonlar hozircha 0 bo'lib turadi.
 - **QR kod.** Rasm shu yerning o'zida ko'rinadi; **PNG yuklab olish**, **SVG yuklab olish** va **Chop etish** (SVG bosmaxona uchun qulay).
-- **Kampaniyalar.** Instagram, varaqa, bloger kabi har kanal uchun alohida havola. Har birining soni, holati (faol, kutilmoqda, tugagan, o'chiq),
-  tugash sanasi va o'z QR kodi (PNG/SVG) bor. **Yangi kampaniya** — nomi, kanal va ixtiyoriy tugash vaqti; kod va havolani server beradi va u
+- **Kampaniyalar.** Instagram, varaqa, bloger kabi har reklama joyi uchun alohida havola. Har birining soni, holati (faol, kutilmoqda, tugagan, o'chiq),
+  tugash sanasi va o'z QR kodi (PNG/SVG) bor. **Yangi kampaniya** — nomi, reklama joyi va ixtiyoriy tugash vaqti; kod va havolani server beradi va u
   o'zgarmaydi. **O'zgartirish** nom va tugash vaqtini o'zgartiradi, **O'chirib qo'yish** havolani sanashdan to'xtatadi (sonlar saqlanadi).
   Kampaniya o'chirilmaydi. Bir vaqtda ko'pi bilan 20 ta kampaniya yoqiq bo'lishi mumkin, restoranda jami 200 tagacha; chegaraga yetsa, panel buni aytadi
   (keraksizini o'chirib qo'ying yoki mavjudidan foydalaning).
-- **Kampaniya hisoboti.** Kampaniya qatoridagi **Hisobot** tugmasi shu kampaniyaning davr bo'yicha hisobotini ochadi (davrni tanlaysiz, ko'pi bilan 93 kun). Tepada jami: **Mini App kirishlar**, ro'yxatdan o'tganlar, buyurtma bergan mijozlar, buyurtmalar va tushum; pastda kunma-kun ustunlar va jadval. Kirishlar — sessiyalar soni, odamlar emas, va ular Toshkent kuni bo'yicha sanaladi (boshqa vaqt zonasidagi restoranda ham): kunlar bir necha soatga siljib ko'rinishi mumkin. Buyurtma va tushum — faqat shu restoranning yetkazilgan buyurtmalari, mijoz Mini App yoki mobil ilovada o'zi bergan (kassadagi buyurtmalar kirmaydi). Mijozning ismi yoki raqami, platforma komissiyasi va boshqa restoranlar ko'rsatilmaydi. Ma'lumot **statistika yoqilgandan keyingina** paydo bo'ladi; undan oldin **"Statistika hali yig'ilmayapti"** turadi.
+- **Kampaniya hisoboti.** Kampaniya qatoridagi **Hisobot** tugmasi shu kampaniyaning davr bo'yicha hisobotini ochadi (davrni tanlaysiz, ko'pi bilan 93 kun). Tepada jami: **Mini App kirishlar**, ro'yxatdan o'tganlar, buyurtma bergan mijozlar, buyurtmalar va tushum; pastda kunma-kun ustunlar va jadval. Kirishlar — ilova necha marta ochilgani, odamlar soni emas, va ular Toshkent kuni bo'yicha sanaladi (boshqa vaqt mintaqasidagi restoranda ham): kunlar bir necha soatga siljib ko'rinishi mumkin. Buyurtma va tushum — faqat shu restoranning yetkazilgan buyurtmalari, mijoz Mini App yoki mobil ilovada o'zi bergan (kassadagi buyurtmalar kirmaydi). Mijozning ismi yoki raqami, platforma komissiyasi va boshqa restoranlar ko'rsatilmaydi. Ma'lumot **statistika yoqilgandan keyingina** paydo bo'ladi; undan oldin **"Statistika hali yig'ilmayapti"** turadi.
 
 ## 14. Xatolar va yechimlar
 
@@ -853,7 +866,7 @@ kampaniyalaringizni ko'rsatadi. Ko'rish uchun hisobotlarni ko'rish ruxsati kerak
 | **Ma'lumot yuklanmadi** | Internetni tekshiring, **Qayta urinish** ni bosing |
 | **Xatolik yuz berdi. Qayta urinib ko'ring.** (butun sahifa o'rnida) | Sahifa ochilmay qoldi. **Qayta urinish** ni bosing. Panel shu xatoni (ism, telefon va tokensiz) platforma jamoasiga o'zi yuboradi, siz hech narsa yozishingiz shart emas |
 | **Serverga ulanib bo'lmadi** | Internetni tekshiring. Biroz kutib qayta urining |
-| **Bu amal uchun ruxsatingiz yo'q** | Bu amalni sizning rolingiz qila olmaydi. Ega bilan gaplashing |
+| **Bu amal uchun ruxsatingiz yo'q** | Bu ishni sizning lavozimingiz qila olmaydi. Ega bilan gaplashing |
 | **Bu hisob uchun panelga kirish yo'q** | Panel faqat ega va menejer uchun. Boshqa raqam bilan kiring |
 | **Juda ko'p urinish** | 1–2 daqiqa kuting |
 | SMS kelmayapti | 60 soniya kuting, **Kodni qayta yuborish**. Raqam kirish raqami sifatida yozilganini egadan so'rang |

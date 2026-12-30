@@ -152,9 +152,9 @@ export class FakeTips {
       return ok({
         settings: { branch_id: 1, enabled: true, ...this.settings },
         options: {
-          modes: [option('personal', 'Shaxsiy (ofitsiantga)'), option('pool', 'Umumiy qozon')],
-          pool_rules: [option('equal', 'Teng'), option('hours', 'Ishlagan soatiga qarab'), option('sales', 'Savdosiga qarab'), option('role_weights', 'Rol ulushiga qarab')],
-          pool_periods: [option('day', 'Biznes kun'), option('shift', 'Smena')],
+          modes: [option('personal', 'Shaxsiy (ofitsiantga)'), option('pool', 'Umumiy choy puli')],
+          pool_rules: [option('equal', 'Teng'), option('hours', 'Ishlagan soatiga qarab'), option('sales', 'Savdosiga qarab'), option('role_weights', 'Lavozim ulushiga qarab')],
+          pool_periods: [option('day', 'Savdo kuni'), option('shift', 'Smena')],
           roles: [option('manager', 'Menejer'), option('cashier', 'Kassir'), option('waiter', 'Ofitsiant'), option('cook', 'Oshpaz'), option('hostess', 'Hostes')],
         },
       })
@@ -165,8 +165,8 @@ export class FakeTips {
     if (req.method === 'POST' && path === '/distributions') {
       // The branch's pool period is enforced like the server does (one split per day, or one per shift)
       const shiftUuid = typeof body?.shift_uuid === 'string' ? body.shift_uuid : null
-      if (this.settings.pool_period === 'day' && shiftUuid !== null) return fail(422, "Qozon biznes kun bo'yicha bo'linadi: smenani tanlamang.", undefined, { reason: 'tips_pool_period_day' })
-      if (this.settings.pool_period === 'shift' && shiftUuid === null) return fail(422, "Qozon smena bo'yicha bo'linadi: smenani tanlang.", undefined, { reason: 'tips_pool_period_shift' })
+      if (this.settings.pool_period === 'day' && shiftUuid !== null) return fail(422, "Umumiy choy puli savdo kuni bo'yicha bo'linadi: smenani tanlamang.", undefined, { reason: 'tips_pool_period_day' })
+      if (this.settings.pool_period === 'shift' && shiftUuid === null) return fail(422, "Umumiy choy puli smena bo'yicha bo'linadi: smenani tanlang.", undefined, { reason: 'tips_pool_period_shift' })
       if (this.split?.status === 'closed') return fail(409, "Bu choy puli bo'linishi yopilgan: qayta hisoblab bo'lmaydi.", undefined, { reason: 'tips_distribution_closed' })
       this.split ??= { uuid: 'dddddddd-0000-4000-8000-000000000001', status: 'open', shift_uuid: shiftUuid }
       return ok(this.distribution())

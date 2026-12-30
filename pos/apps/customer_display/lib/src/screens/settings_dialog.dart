@@ -115,7 +115,7 @@ class DisplaySettingsDialog extends StatelessWidget {
   }
 }
 
-/// "Lokal tarmoq": holat, markaz kassa va qo'lda manzil (IP yoki kassadagi `rizqim-lan://` havolasi).
+/// "Ichki Wi-Fi": holat, markaz kassa va qo'lda manzil (IP yoki kassadagi `rizqim-lan://` havolasi).
 class _LanSection extends StatefulWidget {
   const _LanSection({required this.lan});
 
@@ -155,20 +155,20 @@ class _LanSectionState extends State<_LanSection> {
       final String status = switch (link.mode) {
         LanMode.cloud => 'Internet bor: odatdagi ish.',
         LanMode.lan => "Internet yo'q: chek va raqamlar Wi-Fi orqali kassadan.",
-        LanMode.alone => "Internet ham, markaz kassa ham yo'q.",
+        LanMode.alone => "Internet ham, asosiy kassa ham yo'q.",
       };
       return Padding(
         padding: const EdgeInsets.only(top: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text('Lokal tarmoq', style: RzType.headline.copyWith(color: c.fg)),
+            Text('Ichki Wi-Fi', style: RzType.headline.copyWith(color: c.fg)),
             const SizedBox(height: 6),
             Text(status, style: RzType.body.copyWith(color: c.fg)),
             Text(
               link.connected
-                  ? 'Markaz: $hub (${link.endpoint})'
-                  : 'Markaz: $hub',
+                  ? 'Asosiy kassa: $hub (${link.endpoint})'
+                  : 'Asosiy kassa: $hub',
               style: RzType.footnote.copyWith(color: c.fgMuted),
             ),
             if (link.lastError != null && !link.connected)
@@ -186,7 +186,7 @@ class _LanSectionState extends State<_LanSection> {
                     controller: _address,
                     keyboardType: TextInputType.url,
                     decoration: InputDecoration(
-                      labelText: 'Markaz manzili (ixtiyoriy)',
+                      labelText: 'Asosiy kassa manzili (ixtiyoriy)',
                       hintText: '192.168.1.20 yoki rizqim-lan://…',
                       errorText: _error,
                     ),

@@ -22,7 +22,7 @@ class ShiftRepository {
     if (o == null || !o.active) return;
     throw PosOfflineUnavailable(
       o.store.hasPending
-          ? "Oflayn navbatda ${o.store.pendingCount} ta amal serverga yetmagan: $what navbat bo'shagach."
+          ? "${o.store.pendingCount} ta yozuv hali serverga yuborilmagan: $what hammasi yuborilgach."
           : "Internet yo'q: $what faqat internet tiklangach.",
       reason: 'offline_queue_not_empty',
     );

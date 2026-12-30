@@ -79,9 +79,9 @@ describe('StoreBillingPanel', () => {
     expect(screen.getByText('Komissiya qarzi kredit limitidan oshgan: Mini App buyurtmalari yopiq.')).toBeInTheDocument();
     const rates = screen.getByRole('list', { name: 'Komissiya' });
     expect(within(rates).getByText('3%')).toBeInTheDocument();
-    expect(within(rates).getByText('ovqatxonaniki')).toBeInTheDocument();
+    expect(within(rates).getByText('restoranniki')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Oxirgi hisob-fakturalar' })).toHaveTextContent('OB-202610-000015');
-    expect(screen.getByRole('link', { name: 'Ovqatxona kartasi' })).toHaveAttribute('href', '/stores/12');
+    expect(screen.getByRole('link', { name: 'Restoran kartasi' })).toHaveAttribute('href', '/stores/12');
   });
 
   it('names every device row of the plan, the free customer display included (P6-14)', async () => {
@@ -94,7 +94,7 @@ describe('StoreBillingPanel', () => {
     setup(['subscriptions.manage'], storeBilling({ entitlements: entitlements({ devices }) }));
     const list = await screen.findByRole('list', { name: 'Qurilmalar' });
     const rows = within(list).getAllByRole('listitem').map((row) => row.querySelector('.font-bold')?.textContent);
-    expect(rows).toEqual(['Kassa', 'Oshxona ekrani (KDS)', 'Mijoz ekrani', 'Ofitsiant telefonlari']);
+    expect(rows).toEqual(['Kassa', 'Oshxona ekrani', 'Mijoz ekrani', 'Ofitsiant telefonlari']);
     expect(within(list).getAllByText('Cheksiz va bepul')).toHaveLength(2);
   });
 
@@ -143,8 +143,8 @@ describe('StoreBillingPanel', () => {
     await screen.findByRole('heading', { name: 'Lazzat Oshxona' });
     expect(screen.queryByRole('button', { name: 'Sinovni uzaytirish' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Obunani bekor qilish' }));
-    await reasonDialog(user, 'Obunani bekor qilish', 'Ovqatxona yopildi', 'Obunani bekor qilish');
-    await waitFor(() => expect(callsTo('POST', '/billing/stores/12/subscription/cancel')[0]?.body).toEqual({ immediately: false, reason: 'Ovqatxona yopildi' }));
+    await reasonDialog(user, 'Obunani bekor qilish', 'Restoran yopildi', 'Obunani bekor qilish');
+    await waitFor(() => expect(callsTo('POST', '/billing/stores/12/subscription/cancel')[0]?.body).toEqual({ immediately: false, reason: 'Restoran yopildi' }));
     expect(await screen.findByText('Obuna davr oxirida tugaydi.')).toBeInTheDocument();
   });
 
@@ -177,7 +177,7 @@ describe('StoreBillingPanel', () => {
       }),
     );
     expect(await screen.findByText('Sozlamalar yopiq')).toBeInTheDocument();
-    expect(screen.getByText('Bu ovqatxona eski tarifda: hamma imkoniyat yoqilgan.')).toBeInTheDocument();
+    expect(screen.getByText('Bu restoran eski tarifda: hamma imkoniyat yoqilgan.')).toBeInTheDocument();
     expect(screen.getByText("Sozlamalar yopiq — to'lov qiling")).toBeInTheDocument();
     expect(screen.getByText('POS (eski) (eski tarif)')).toBeInTheDocument();
   });

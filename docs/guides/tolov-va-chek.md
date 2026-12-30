@@ -12,7 +12,7 @@ Kassaning umumiy ishi alohida qo'llanmalarda:
 - panel: [hamkor-panel.md](hamkor-panel.md); eganing birinchi sozlashi: [ega-pos-sozlash.md](ega-pos-sozlash.md).
 
 > **Muhim.** Bu imkoniyatlar faqat yangi to'lov usullarini ochadi. **Naqd va karta bilan to'lash, schyot, chek, smena, Z va
-> qaytarish hech qachon to'xtamaydi.** Modul o'chirilsa yoki internet uzilsa ham kassa oddiy ishlayveradi.
+> qaytarish hech qachon to'xtamaydi.** Imkoniyat o'chirilsa yoki internet uzilsa ham kassa oddiy ishlayveradi.
 >
 > **Chek summasi = schyot summasi.** Qaysi usulda to'lanmasin, sotuv cheki schyotning **to'liq summasiga** chiqadi va uni
 > **Rizqim** chiqaradi. Click yoki Payme o'zlari alohida chek chiqarmaydi (ikki marta hisoblanmasligi uchun) —
@@ -20,7 +20,7 @@ Kassaning umumiy ishi alohida qo'llanmalarda:
 
 ## Mundarija
 
-1. [Qaysi modul nimani yoqadi](#1-qaysi-modul-nimani-yoqadi)
+1. [Qaysi imkoniyat nimani yoqadi](#1-qaysi-imkoniyat-nimani-yoqadi)
 2. [QR to'lov: panelda sozlash](#2-qr-tolov-panelda-sozlash)
 3. [QR to'lov kassada](#3-qr-tolov-kassada)
 4. [QR to'lovni qaytarish](#4-qr-tolovni-qaytarish)
@@ -33,31 +33,31 @@ Kassaning umumiy ishi alohida qo'llanmalarda:
 11. [X va Z hisobotda](#11-x-va-z-hisobotda)
 12. [Muammolar va yechimlar](#12-muammolar-va-yechimlar)
 
-## 1. Qaysi modul nimani yoqadi
+## 1. Qaysi imkoniyat nimani yoqadi
 
-Egasi filial formatini **Kassa sozlamalari** → **Format** da tanlaydi ([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-formati-birinchi-qadam)).
-Modullarni keyin ham alohida yoqish yoki o'chirish mumkin.
+Egasi filial turini **Kassa sozlamalari** → **Filial turi** da tanlaydi ([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam)).
+Imkoniyatlarni keyin ham alohida yoqish yoki o'chirish mumkin.
 
-| Modul (panelda nomi) | Nima qiladi | Qaysi formatda o'zi yoqiladi | Tarif |
+| Imkoniyat (panelda nomi) | Nima qiladi | Qaysi filial turida o'zi yoqiladi | Tarif |
 |---|---|---|---|
 | **Click, Payme va UzQR kassada** | dinamik QR to'lov | kafe, restoran, qahvaxona, fast food | har tarifda |
 | **Sovg'a sertifikati va vaucher** | sertifikat sotish va promo-kod | kafe, restoran, qahvaxona | Asosiy va undan yuqori |
 | **Korxona hisobi va talon** | korxona hisobi, xodimlar, talon | stolovaya | Asosiy va undan yuqori |
 
-Tarifda yo'q modul yonida **"Asosiy tarifda bor"** yozuvi turadi ([hamkor-panel.md](hamkor-panel.md#tarif-va-tolov-sahifasi)).
-Modul faqat **yangi narsani yaratishni** to'sadi: sertifikat bilan to'lash, mavjud QR'ni bekor qilish, to'langan QR'ni qaytarish
-va korxona tushligini yozish modul o'chiq bo'lsa ham to'xtamaydi.
+Tarifda yo'q imkoniyat yonida **"Asosiy tarifda bor"** yozuvi turadi ([hamkor-panel.md](hamkor-panel.md#tarif-va-tolov-sahifasi)).
+Imkoniyat faqat **yangi narsani yaratishni** to'sadi: sertifikat bilan to'lash, mavjud QR'ni bekor qilish, to'langan QR'ni qaytarish
+va korxona tushligini yozish imkoniyat o'chiq bo'lsa ham to'xtamaydi.
 
 ## 2. QR to'lov: panelda sozlash
 
-Pul **do'konning o'z** Click yoki Payme hisobiga tushadi (platforma hisobi orqali emas). Shuning uchun avval o'z merchant hisobingiz
+Pul **restoranning o'z** Click yoki Payme hisobiga tushadi (platforma hisobi orqali emas). Shuning uchun avval o'z merchant hisobingiz
 bo'lishi kerak.
 
 ### O'z merchant hisobini ulash
 
-1. Click yoki Payme bilan do'kon uchun merchant shartnomasi tuzing; kabinetdan kalitlarni oling.
-2. Panelda **Sozlamalar** → **Do'kon** → **To'lov usullari**. To'lovlar **do'konning o'z hisobiga** tushadigan rejim yoqilgan
-   bo'lishi kerak ("To'lovlar do'konning o'z hisobiga tushadi").
+1. Click yoki Payme bilan restoran uchun merchant shartnomasi tuzing; kabinetdan kalitlarni oling.
+2. Panelda **Sozlamalar** → **Restoran** → **To'lov usullari**. To'lovlar **restoranning o'z hisobiga** tushadigan rejim yoqilgan
+   bo'lishi kerak ("To'lovlar restoranning o'z hisobiga tushadi").
 3. Click uchun **service_id**, **merchant_id**, **merchant_user_id** va **maxfiy kalit**; Payme uchun **Merchant ID** va **maxfiy
    kalit** kiriting. Maxfiy kalit saqlangandan keyin ko'rinmaydi: bo'sh qoldirsangiz saqlangani qoladi, yangisini yozsangiz almashadi.
 4. **Saqlash**.
@@ -69,9 +69,9 @@ Click va Payme kabinetida to'lov xabarlari yuboriladigan manzilni yozing (domen 
 - Click: `https://<domen>/api/v1/payments/click/webhook`
 - Payme: `https://<domen>/api/v1/payments/payme/webhook`
 
-Manzillar Mini App buyurtmalari bilan **bir xil**; server kassa QR'ini hisob nomidan (`pos_qr_…`) ajratadi va do'konning **o'z
+Manzillar Mini App buyurtmalari bilan **bir xil**; Rizqim kassa QR'ini hisob nomidan (`pos_qr_…`) ajratadi va restoranning **o'z
 kaliti** bilan tekshiradi. Domenni va kabinetdagi sozlashni RIZQIM jamoasi bilan birga tekshiring.
-<!-- TEKSHIRILMAGAN: haqiqiy Click/Payme merchant kabinetida webhook manzilini kiritish va sinov to'lovi; Payme `receipts.cancel` id si birinchi do'kon ulanganda Payme bilan tasdiqlanadi -->
+<!-- TEKSHIRILMAGAN: haqiqiy Click/Payme merchant kabinetida webhook manzilini kiritish va sinov to'lovi; Payme `receipts.cancel` id si birinchi restoran ulanganda Payme bilan tasdiqlanadi -->
 
 ### Kassa uchun sozlash
 
@@ -79,7 +79,7 @@ kaliti** bilan tekshiradi. Domenni va kabinetdagi sozlashni RIZQIM jamoasi bilan
 
 | Maydon | Nima |
 |---|---|
-| **Provayderlar** | kassada taklif qilinadiganlar: Click, Payme, UzQR. Yonida **Ulangan** yoki **Ulanmagan** turadi: merchant hisobi kiritilmagan provayder ishlamaydi |
+| **To'lov tizimlari** | kassada taklif qilinadiganlar: Click, Payme, UzQR. Yonida **Ulangan** yoki **Ulanmagan** turadi: hisobi kiritilmagan to'lov tizimi ishlamaydi |
 | **Birinchi taklif qilinadigan** | kassa avval shuni tanlaydi |
 | **QR amal qilish vaqti** | 1 dan 30 daqiqagacha (standart 5). Mijoz to'lashni boshlagan bo'lsa, QR yana 10 daqiqa kutadi |
 
@@ -89,11 +89,11 @@ Kimdir sozlamani o'zgartirsa, jurnalda qoladi.
 
 ## 3. QR to'lov kassada
 
-1. Schyotni oching → **To'lash** → **QR** yorlig'i. Modul yoqiq, provayder ulangan va internet bor bo'lsa, provayderni tanlaysiz
+1. Schyotni oching → **To'lash** → **QR** yorlig'i. Imkoniyat yoqiq, to'lov tizimi ulangan va internet bor bo'lsa, to'lov tizimini tanlaysiz
    (birinchisi avvaldan tanlangan: Click, Payme yoki UzQR). **QR summasi** schyot qarziga teng turadi; kamroq yozsangiz, qolgani
    boshqa usulda to'lanadi (aralash to'lov, masalan sertifikat + QR).
 2. **QR yaratish**. Kassa QR kodni **katta** ko'rsatadi, amal qilish vaqti sanaladi va holat o'zi yangilanadi.
-3. QR **mijoz ekrani**da ham chiqadi: summa va provayder nomi bilan ([mijoz-ekrani.md](mijoz-ekrani.md#3-ikkinchi-ekran-rejimi-mijoz-nimani-koradi)).
+3. QR **mijoz ekrani**da ham chiqadi: summa va to'lov tizimi nomi bilan ([mijoz-ekrani.md](mijoz-ekrani.md#3-ikkinchi-ekran-rejimi-mijoz-nimani-koradi)).
 4. Mijoz telefoni bilan skanerlab to'laydi. To'lov kelishi bilan kassa **o'zi** tasdiqlaydi: schyot to'langan bo'ladi, chek chiqadi,
    mijoz ekranida **"To'landi"**. **Kassir hech narsa bosmaydi.**
 
@@ -101,35 +101,35 @@ Kutish paytidagi tugmalar:
 
 - **Schyotga chop etish** — QR schyot qog'ozida ham chiqadi (mijoz qog'ozdan skanerlaydi).
 - **Bekor qilish** — QR'ni qaytarib oladi; keyin kelgan to'lov **rad etiladi** (pul olinmaydi).
-- **Yangi QR** — eskisi tugagan yoki boshqa provayder kerak bo'lsa. Schyotga bir vaqtda **bitta** kutilayotgan QR bo'ladi: yangisi
-  eskisini bekor qiladi. Mijoz to'lashni allaqachon boshlagan bo'lsa (provayder pulni olayotgan), **Yangi QR** va **Bekor qilish**
+- **Yangi QR** — eskisi tugagan yoki boshqa to'lov tizimi kerak bo'lsa. Schyotga bir vaqtda **bitta** kutilayotgan QR bo'ladi: yangisi
+  eskisini bekor qiladi. Mijoz to'lashni allaqachon boshlagan bo'lsa (to'lov tizimi pulni olayotgan), **Yangi QR** va **Bekor qilish**
   o'chiq turadi: bir oz kuting.
-- **Statik QR (qo'lda tasdiqlash)** — do'konning doimiy QR kodi: mijoz unga to'laydi, **pul kelganini kassir o'zi tekshirib**
+- **Doimiy QR (qo'lda tasdiqlash)** — restoranning doimiy QR kodi: mijoz unga to'laydi, **pul kelganini kassir o'zi tekshirib**
   qo'lda tasdiqlaydi (avvalgi usul). Dinamik QR kutilayotganda bu tugma o'chiq.
 
-Dinamik QR o'chiq yoki ulanmagan bo'lsa, **QR** yorlig'i oldingi statik qo'lda tasdiqlash shaklida ishlaydi.
+Dinamik QR o'chiq yoki ulanmagan bo'lsa, **QR** yorlig'i avvalgidek ishlaydi: doimiy QR, qo'lda tasdiqlash.
 
 Muhim qoidalar:
 
 - **Summa tiyiniga qadar mos** kelishi shart; boshqa summa rad etiladi.
 - **Schyot o'zgarsa** (qayta tuzish, bo'lish, chegirma, boshqa to'lov), kutilayotgan QR **bekor bo'ladi**: yangisini chiqaring.
 - QR amal qilish vaqti o'tgach u **ekrandan ham yo'qoladi** va kelgan to'lov rad etiladi.
-- Bir to'lov ikki marta yozilmaydi: provayder xabarni takrorlasa, hech narsa o'zgarmaydi.
+- Bir to'lov ikki marta yozilmaydi: to'lov tizimi xabarni takrorlasa, hech narsa o'zgarmaydi.
 - Pul QR **yaratilgan smenaga** tushadi; smena yopilgan bo'lsa — kassaning hozirgi ochiq smenasiga. Smena yo'q bo'lsa, QR bekor
   bo'ladi va pul olinmaydi.
 
 ## 4. QR to'lovni qaytarish
 
 Qaytarish odatdagidek ([kassa.md](kassa.md#14-pulni-qaytarish), sabab bilan), lekin QR bilan to'langan pul
-**provayder orqali** qaytadi: Click to'lovni bekor qiladi, Payme chekni bekor qiladi, UzQR — shlyuz.
+**to'lov tizimi orqali** qaytadi: Click to'lovni bekor qiladi, Payme chekni bekor qiladi, UzQR — shlyuz.
 
 - Click va Payme **faqat to'liq** qaytaradi. Qisman qaytarish so'ralsa: "QR to'lovni qisman qaytarib bo'lmaydi" xabari chiqadi.
-- Provayder rad etsa, qaytarish **qilinmaydi** va oddiy xabar chiqadi. QR to'lovni **hech qachon jimgina naqd bilan
+- To'lov tizimi rad etsa, qaytarish **qilinmaydi** va oddiy xabar chiqadi. QR to'lovni **hech qachon jimgina naqd bilan
   qaytarmaydi**. Biroz kutib qayta urining yoki menejerga ayting.
 - To'lov tizimi **javob bermasa**, "To'lov tizimi javob bermadi — holat tekshirilmoqda" xabari chiqadi va **Holatni tekshirish**
   tugmasi paydo bo'ladi. Birozdan so'ng uni bosing: kassa xuddi shu qaytarishni qayta tekshiradi (ikki marta qaytarilmaydi).
   Pul mijozga qaytgan bo'lsa, qaytarish o'zi yoziladi. **Naqd bilan qaytarmang.**
-- Qo'lda tasdiqlangan **statik QR** (internetsiz yoki modul yo'q) avvalgidek qaytariladi.
+- Qo'lda tasdiqlangan **doimiy QR** (internetsiz yoki imkoniyat yo'q) avvalgidek qaytariladi.
 
 
 ## 5. Sovg'a sertifikati
@@ -140,10 +140,10 @@ Sertifikat — oldindan sotib olingan summa: egasi keyin shu summa bilan to'layd
 
 1. Kassada **Smena** sahifasida **Sertifikat sotish** (sotish faqat shu yerda; pul shu smenaga tushadi). Qiymatni yozing (tez summalar ham bor) (1 000 dan 100 000 000 so'mgacha, butun so'm).
 2. To'lov turi: **naqd**, **karta** (karta turi va tranzaksiya raqami majburiy) yoki **QR**.
-3. Xohlasangiz xaridor ismi va telefonini yozing. Amal qilish muddati — standart **1 yil**.
-4. Kassa **sertifikatni chop etadi** (do'kon, kod, QR, qiymat, muddat) va **avans cheki**ni chiqaradi. **Qayta chop etish** sertifikatning **NUSXA** yozuvli nusxasini beradi.
+3. Xohlasangiz mijoz ismi va telefonini yozing. Amal qilish muddati — standart **1 yil**.
+4. Kassa **sertifikatni chop etadi** (restoran, kod, QR, qiymat, muddat) va **bo'nak cheki**ni chiqaradi. **Qayta chop etish** sertifikatning **NUSXA** yozuvli nusxasini beradi.
 
-Sertifikat sotuv emas, **avans** (bo'nak): pul smenaga tushadi, lekin savdo tushumiga kirmaydi. Sotuv tushumi sertifikat bilan
+Sertifikat sotish hali savdo emas, bu **oldindan to'lov** (zaklad): pul smenaga tushadi, lekin savdo tushumiga kirmaydi. Sotuv tushumi sertifikat bilan
 **to'langanda** hisoblanadi. Naqd sotilgan sertifikat pulli Z dagi **kutilgan naqd**ga qo'shiladi.
 
 ### To'lovda ishlatish
@@ -154,7 +154,7 @@ Sertifikat sotuv emas, **avans** (bo'nak): pul smenaga tushadi, lekin savdo tush
 
 Qoidalar: bitta sertifikat bitta schyotda **bir marta**; qoldiq saqlanadi va keyingi schyotda ishlatiladi; **bloklangan**, to'liq
 ishlatilgan yoki **muddati o'tgan** sertifikat to'lamaydi. Ikki kassa bir paytda ishlatsa, faqat biri o'tadi, ikkinchisiga "qoldiq
-yetmaydi" chiqadi. Sotuv cheki baribir **to'liq summaga**, sertifikat qismi "oldindan to'langan" deb belgilanadi (bron avansidek).
+yetmaydi" chiqadi. Sotuv cheki baribir **to'liq summaga**, sertifikat qismi "oldindan to'langan" deb belgilanadi (bron zakladidek).
 
 ### Qaytarish
 
@@ -164,30 +164,30 @@ Sertifikat bilan to'langan schyotni qaytarsangiz, pul **sertifikatga qaytadi** (
   mijoz pulini yo'qotmaydi.
 - Sertifikat **bloklangan** bo'lsa, summa unga yoziladi, lekin u bloklangan qoladi: blokdan chiqarishni menejer hal qiladi.
 
-Avans cheki darhol chiqmasa (provayder javob bermadi), sertifikat baribir sotilgan bo'ladi; tizim chekni 3 kun davomida har
+Bo'nak cheki darhol chiqmasa (soliq tizimi javob bermadi), sertifikat baribir sotilgan bo'ladi; Rizqim chekni 3 kun davomida har
 soatda o'zi qayta yuboradi (ikkinchi chek chiqmaydi).
 
 ### Panelda: ro'yxat, hisobot, bloklash
 
 Panelda **Sertifikatlar** sahifasi:
 
-- **Davr** bo'yicha: **Sotildi (avans)**, **To'lovda ishlatildi**, **Qolgan majburiyat** (hali to'lay oladigan qoldiq),
+- **Davr** bo'yicha: **Sotildi (oldindan to'lov)**, **To'lovda ishlatildi**, **Qolgan majburiyat** (hali to'lay oladigan qoldiq),
   **Bloklangan / muddati o'tgan**.
-- Ro'yxat: kod, holat (**Faol**, **Ishlatilgan**, **Bloklangan**, **Muddati o'tgan**), qiymat, qoldiq, kim sotgan; kod, xaridor
-  yoki telefon bo'yicha qidirish. Xaridor telefoni niqoblangan ko'rinadi.
-- Kod — pulning o'zi: faqat hisobot ko'rish huquqi bor xodim (sertifikatlarni boshqarmaydigan) kodni yashirilgan ko'radi
+- Ro'yxat: kod, holat (**Faol**, **Ishlatilgan**, **Bloklangan**, **Muddati o'tgan**), qiymat, qoldiq, kim sotgan; kod, mijoz
+  yoki telefon bo'yicha qidirish. Mijoz telefoni yulduzchalar bilan ko'rinadi.
+- Kod — pulning o'zi: faqat hisobot ko'rish ruxsati bor xodim (sertifikatlarni boshqarmaydigan) kodni yashirilgan ko'radi
   (`K7QM-****-9HTR`, Excelda ham) va sertifikatni faqat to'liq kod bilan qidira oladi. To'liq kodni ega va menejer ko'radi.
-- **Qolgan majburiyat** biznes kun bo'yicha: tungi 00:00–05:00 hali kechagi kun (shu soatda kechagacha amal qiladigan
+- **Qolgan majburiyat** savdo kuni bo'yicha: tungi 00:00–05:00 hali kechagi kun (shu soatda kechagacha amal qiladigan
   sertifikat hali to'laydi va majburiyatda turadi).
 - **Tarix** — sertifikatning har bir harakati (sotildi, to'landi, qaytarildi, bloklandi).
 - **Bloklash** — yo'qolgan yoki o'g'irlangan sertifikatni to'xtatadi (sabab yoziladi; qoldiq saqlanadi). **Blokdan chiqarish** uni
-  qaytaradi. Faqat sertifikatlarni boshqarish huquqi bor xodim (menejer, ega) qila oladi.
+  qaytaradi. Faqat sertifikatlarni boshqarish ruxsati bor xodim (menejer, ega) qila oladi.
 - **Excel yuklab olish** — sertifikatlar va davr hisoboti.
 
 ## 6. Promo-kod
 
-Promo-kod — do'konning o'z chegirma kodi (Mini App buyurtmalarida ishlaydigan shu kod). Kassada u buyurtma chegirmasi bo'ladi.
-Kodni hozircha RIZQIM jamoasi (marketing) do'kon uchun yaratadi: panelda kod yaratish sahifasi yo'q.
+Promo-kod — restoranning o'z chegirma kodi (Mini App buyurtmalarida ishlaydigan shu kod). Kassada u buyurtma chegirmasi bo'ladi.
+Kodni hozircha RIZQIM jamoasi (marketing) restoran uchun yaratadi: panelda kod yaratish sahifasi yo'q.
 <!-- TEKSHIRILMAGAN: egasi promo-kodni o'zi yarata oladimi — panelda hozircha yo'q, faqat boshqaruv markazida -->
 
 - **Kassada:** buyurtma ekranida **Promo-kod** tugmasi → kodni yozing yoki skanerlang. Chegirma qatori kod bilan ko'rinadi
@@ -230,8 +230,8 @@ korxonani oddiy nasiyaga qaytarib bo'lmaydi.
 
 Korxona qatorida **Xodimlar va hisobot**. **Xodimlar** tabi:
 
-- **Xodim qo'shish**: **Ismi va familiyasi**, telefon (ixtiyoriy; do'kon xodimlari orasida takrorlanmasin), **Talon kodi** (bo'sh
-  qoldirsangiz 10 xonali kod beriladi; o'zingiz yozsangiz 4–32 ta lotin harfi, raqam yoki "-"; do'konda yagona), **Kunlik limit**
+- **Xodim qo'shish**: **Ismi va familiyasi**, telefon (ixtiyoriy; restoran xodimlari orasida takrorlanmasin), **Talon kodi** (bo'sh
+  qoldirsangiz 10 xonali kod beriladi; o'zingiz yozsangiz 4–32 ta lotin harfi, raqam yoki "-"; restoranda yagona), **Kunlik limit**
   (bo'sh — cheksiz), **Kuniga ovqat soni** (1–20).
 - **Ro'yxatdan qo'shish** (ko'plab xodim): har qatorga bitta — `Ism Familiya;90 123 45 67`. Telefon ixtiyoriy; uchinchi ustun —
   o'z talon kodingiz. Limit va ovqat soni hammaga bir xil beriladi (500 qatorgacha). **Hammasi yoki hech biri**: bitta qator xato
@@ -242,9 +242,9 @@ Korxona qatorida **Xodimlar va hisobot**. **Xodimlar** tabi:
 ### Talonni chop etish
 
 Talon — xodimning kodi (QR kartochka yoki beydj). Kassada **Nasiya** bo'limida korxona hisobini tanlab **Talon chop etish**: xodimlar ro'yxati chiqadi, talonni bittalab yoki
-**Hammasini chop etish** bilan chop etasiz. Hisoblarni boshqarish huquqi bo'lmagan kassir ro'yxatni ko'rmaydi: **Talon kodi** (yoki telefon)
-ni yozib bitta talon chop etadi. Xodim talonni skaner qilganda yoki kodni yozganda topiladi. Talon "ishlatilib tugamaydi": limitlar
-serverda sanaladi.
+**Hammasini chop etish** bilan chop etasiz. Hisoblarni boshqarish ruxsati bo'lmagan kassir ro'yxatni ko'rmaydi: **Talon kodi** (yoki telefon)
+ni yozib bitta talon chop etadi. Xodim talonni skaner qilganda yoki kodni yozganda topiladi. Talon "ishlatilib tugamaydi": limitlarni
+Rizqim sanaydi.
 
 ## 8. Korxona hisobi kassada
 
@@ -255,7 +255,7 @@ Kassada **To'lov** oynasida **Nasiya** yorlig'i (faqat korxona hisobi yoqilgan f
 3. **Korxona hisobiga** → tasdiqlang. Menejer PIN'i faqat korxonada **Kassada menejer tasdig'i kerak** yoqilgan bo'lsagina
    so'raladi.
 
-Hisob-kitob **biznes kun** bo'yicha (Toshkent vaqti; kun odatda 05:00 da boshlanadi: 04:59 dagi tushlik kechagi kunga yoziladi).
+Hisob-kitob **savdo kuni** bo'yicha (Toshkent vaqti; kun odatda 05:00 da boshlanadi: 04:59 dagi tushlik kechagi kunga yoziladi).
 Rad etish sabablari oddiy so'z bilan aytiladi va naqd yoki kartaga o'tishni taklif qiladi:
 
 | Xabar ma'nosi | Sabab |
@@ -277,22 +277,22 @@ alohida xabar yuborilmaydi: hamma narsa oylik hisobotda.
 Abonementda **bitta buyurtma — bitta ovqat**: tushlik ikki schyotga bo'linsa ham bitta ovqat sanaladi; ovqat buyurtmaning hamma
 schyotlari qaytarilgandagina qaytadi. Korxona hisob-fakturani to'lab bo'lgandan keyin ham tushlikni qaytarish mumkin: hisobda
 **Ortiqcha to'lov** paydo bo'ladi va keyingi tushliklar undan ayiriladi (nasiyada ham xuddi shunday). Xodimni telefon bilan
-topsangiz, kassa talon kodini to'liq ko'rsatmaydi (yulduzchalar bilan) — yozish baribir ishlaydi. Ega korxona hisobi modulini
-o'chirsa ham, mavjud korxona hisoblariga kassada yozish to'xtamaydi (yangi xodim qo'shish — modul bilan).
+topsangiz, kassa talon kodini to'liq ko'rsatmaydi (yulduzchalar bilan) — yozish baribir ishlaydi. Ega korxona hisobi imkoniyatini
+o'chirsa ham, mavjud korxona hisoblariga kassada yozish to'xtamaydi (yangi xodim qo'shish — imkoniyat bilan).
 
 ## 9. Oylik hisobot va Excel
 
-Panelda korxona hisobi → **Oylik hisobot** (huquq: **Hisobotlar**). **Oy**ni tanlang:
+Panelda korxona hisobi → **Oylik hisobot** (ruxsat: **Hisobotlar**). **Oy**ni tanlang:
 
-- jadval: **xodim × kun** (biznes kun bo'yicha summa), har xodimning jami va ovqatlari soni, oxirida **Jami**; xodimsiz yozuvlar
+- jadval: **xodim × kun** (savdo kuni bo'yicha summa), har xodimning jami va ovqatlari soni, oxirida **Jami**; xodimsiz yozuvlar
   **Xodimsiz (korxona)** qatorida;
 - **Oy davomida yozilgan**, **Ovqatlar soni**, **Oy davomida to'langan**, **Hozirgi qarz**, **Oylik limit**;
 - qaytarilgan tushliklar ayirilgan;
 - korxona ortiqcha to'lagan bo'lsa (masalan, to'langan tushlik keyin qaytarilgan) — **Hozirgi qarz** o'rniga **Ortiqcha to'lov**.
 
-Kim nimani ko'radi: **Nasiya hisoblari** huquqi bor xodim (ega, menejer) talon kodlarini, STIR va telefonni to'liq ko'radi;
-faqat **Hisobotlar** huquqi bor xodimga ular yulduzchalar bilan ko'rsatiladi (hisobotda ham, Excel'da ham) — talon kodi bilan
-korxona hisobiga ovqat yozish mumkin. Bitta filialga bog'langan menejer do'kon bo'yicha (filialsiz) korxona hisobining hisobotini
+Kim nimani ko'radi: **Nasiya hisoblari** ruxsati bor xodim (ega, menejer) talon kodlarini, STIR va telefonni to'liq ko'radi;
+faqat **Hisobotlar** ruxsati bor xodimga ular yulduzchalar bilan ko'rsatiladi (hisobotda ham, Excel'da ham) — talon kodi bilan
+korxona hisobiga ovqat yozish mumkin. Bitta filialga bog'langan menejer restoran bo'yicha (filialsiz) korxona hisobining hisobotini
 faqat **o'z filiali** tushliklari va to'lovlari bilan ko'radi.
 
 **Excel yuklab olish** ikki varaq beradi: **Hisobot** (Xodim, Talon kodi, 1..31-kun, Jami, Ovqatlar) va **Hisob-faktura** (korxona,
@@ -303,11 +303,11 @@ Korxona qarzini to'lashi — oddiy qarz to'lovi ([kassa.md](kassa.md#qarz-tolovi
 
 ## 10. Internet uzilsa
 
-Naqd va karta ishlayveradi. Yangi imkoniyatlar serverga bog'liq (qoldiq va limitlar serverda), shuning uchun:
+Naqd va karta ishlayveradi. Yangi imkoniyatlarga internet kerak (qoldiq va limitlarni Rizqim hisoblaydi), shuning uchun:
 
 | Nima | Internetsiz |
 |---|---|
-| Dinamik QR (Click, Payme, UzQR) | chiqmaydi; **QR** yorlig'i ham ko'rinmaydi. Naqd yoki karta bilan oling. Internet bor paytda statik QR (**Statik QR (qo'lda tasdiqlash)**) qo'lda tasdiqlanadi |
+| Dinamik QR (Click, Payme, UzQR) | chiqmaydi; **QR** yorlig'i ham ko'rinmaydi. Naqd yoki karta bilan oling. Internet bor paytda doimiy QR (**Doimiy QR (qo'lda tasdiqlash)**) qo'lda tasdiqlanadi |
 | Sertifikatni sotish va ishlatish | mumkin emas; naqd yoki karta |
 | Promo-kod | qo'llanmaydi; naqd yoki karta |
 | Korxona hisobiga yozish | mumkin emas; xodim naqd yoki karta bilan to'laydi |
@@ -321,14 +321,14 @@ mumkin. Internetsiz **Yangi QR** va **Bekor qilish** tugmalari yo'q (**Schyotga 
 - Shu schyotga naqd yoki karta olmoqchi bo'lsangiz, kassa so'raydi: "Mijoz QR orqali to'lamaganiga ishonch hosil qiling"
   (**To'lamagan — olaman**). Avval mijozdan so'rang.
 - Internet qaytgach kassa avval QR'ni tekshiradi:
-  - **to'lanmagan** — QR bekor qilinadi, naqd yoki karta to'lovi serverga yuboriladi;
+  - **to'lanmagan** — QR bekor qilinadi, naqd yoki karta to'lovi Rizqimga yuboriladi;
   - **to'lov tizimi allaqachon olgan** — naqd yoki karta to'lovi **yozilmaydi**, ish ekranining tepasida qizil xabar chiqadi:
     pulni mijozga qaytaring. Qaytargach xabardagi **Qaytarildi** tugmasini bosing (kim qaytargani yoziladi);
   - **to'lov tizimi hali ushlab turibdi** — to'lov kutadi va keyinroq qayta uriniladi.
 
 ## 11. X va Z hisobotda
 
-- **QR to'lovlar** bo'limi: provayderlar bo'yicha son va summa — **Click**, **Payme**, **UzQR** va **Statik QR (qo'lda)**. Komissiya
+- **QR to'lovlar** bo'limi: to'lov tizimlari bo'yicha son va summa — **Click**, **Payme**, **UzQR** va **Doimiy QR (qo'lda)**. Komissiya
   hisoblanmaydi.
 - **Sertifikatlar** bo'limi: sotildi (soni, summasi, naqd/karta/QR) va ishlatildi; **Sertifikat** to'lov turi sifatida ham qator. Sotilgan
   sertifikat savdoga kirmaydi.
@@ -339,15 +339,15 @@ mumkin. Internetsiz **Yangi QR** va **Bekor qilish** tugmalari yo'q (**Schyotga 
 
 | Muammo | Nima qilish kerak |
 |---|---|
-| QR chiqmayapti, "ulanmagan" yoki provayder tanlanmaydi | Panelda **Sozlamalar** → **Do'kon** da o'z Click/Payme kalitlari kiritilganini va **Kassa sozlamalari** → **QR to'lov** da provayder yoqilganini tekshiring |
+| QR chiqmayapti, "ulanmagan" yoki to'lov tizimi tanlanmaydi | Panelda **Sozlamalar** → **Restoran** da o'z Click/Payme kalitlari kiritilganini va **Kassa sozlamalari** → **QR to'lov** da to'lov tizimi yoqilganini tekshiring |
 | Mijoz to'ladi, lekin kassada "to'landi" chiqmadi | Biroz kuting (kassa har 3 soniyada so'raydi). QR muddati o'tgan yoki schyot o'zgargan bo'lsa to'lov rad etilgan, pul mijozga qaytadi. Muddat o'tgan bo'lsa yangi QR chiqaring |
 | "Summa mos emas" | QR schyot summasiga yaratiladi. Schyot o'zgargan bo'lsa yangi QR chiqaring |
 | Yangi QR so'rab bo'lmayapti | Mijoz to'lashni boshlagan: bir oz kuting yoki avval kelgan to'lovni kuting |
-| QR to'lovni qaytarib bo'lmadi | Provayder rad etdi yoki javob bermadi: qaytarish yozilmadi. Keyinroq qayta urining yoki menejerga ayting; qisman qaytarish yo'q |
-| Sertifikat "topilmadi" | Kodni qayta o'qing (bo'shliq, chiziqcha, katta-kichik harf farq qilmaydi). Boshqa do'konning sertifikati topilmaydi |
+| QR to'lovni qaytarib bo'lmadi | To'lov tizimi rad etdi yoki javob bermadi: qaytarish yozilmadi. Keyinroq qayta urining yoki menejerga ayting; qisman qaytarish yo'q |
+| Sertifikat "topilmadi" | Kodni qayta o'qing (bo'shliq, chiziqcha, katta-kichik harf farq qilmaydi). Boshqa restoranning sertifikati topilmaydi |
 | Sertifikat to'lamayapti | Holatini ko'ring: bloklangan, muddati o'tgan yoki ishlatilib bo'lgan |
 | Promo-kod rad etildi | Kassa sababini aytadi: faol emas, minimal summa, limit |
 | Xodim "limit tugadi" | Ortig'ini naqd yoki karta bilan oling; egasi limitni panelda o'zgartira oladi |
 | Talon yo'qoldi | Panelda xodim → **Yangi talon kodi berish**; eskisi ishlamaydi |
 | Korxona hisobini oddiy nasiyaga o'zgartirib bo'lmaydi | Xodimi bor hisobning turi o'zgarmaydi: oddiy nasiya uchun yangi hisob oching |
-| Bulk ro'yxat qabul qilinmadi | Xato qatorlar sababi bilan ko'rsatiladi (ism yo'q, telefon noto'g'ri, takror, kod band); to'g'rilab qayta yuboring |
+| Xodimlar ro'yxati qabul qilinmadi | Xato qatorlar sababi bilan ko'rsatiladi (ism yo'q, telefon noto'g'ri, takror, kod band); to'g'rilab qayta yuboring |

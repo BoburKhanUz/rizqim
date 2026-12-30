@@ -143,15 +143,15 @@ class PosBookingConfirmationTest extends TestCase
     {
         DB::table('dining_tables')->where('id', $this->roomA)->update(['min_spend' => '100000', 'min_spend_mode' => 'per_person']);
         $uuid = $this->booked();
-        $this->assertSame("Minimal buyurtma: 100 000 so'm kishi boshiga (jami 1 200 000 so'm)", $this->lines($this->confirmation($uuid))['min_spend']);
+        $this->assertSame("Minimal summa: 100 000 so'm kishi boshiga (jami 1 200 000 so'm)", $this->lines($this->confirmation($uuid))['min_spend']);
 
         DB::table('dining_tables')->where('id', $this->roomA)->update(['min_spend' => '900000', 'min_spend_mode' => 'per_table']);
-        $this->assertSame("Minimal buyurtma: 900 000 so'm", $this->lines($this->confirmation($uuid))['min_spend']);
+        $this->assertSame("Minimal summa: 900 000 so'm", $this->lines($this->confirmation($uuid))['min_spend']);
 
         // Agreed with the guest on the booking: that one
         $this->api($this->cashier, 'PATCH', "/api/v1/pos/bookings/{$uuid}", ['min_spend' => '1500000'])->assertOk();
         $lines = $this->lines($this->confirmation($uuid)->assertOk()->assertJsonPath('data.room_fee', null));
-        $this->assertSame("Minimal buyurtma: 1 500 000 so'm", $lines['min_spend']);
+        $this->assertSame("Minimal summa: 1 500 000 so'm", $lines['min_spend']);
         $this->assertArrayNotHasKey('room_fee', $lines);
     }
 
@@ -164,7 +164,7 @@ class PosBookingConfirmationTest extends TestCase
         $uuid = $this->booked();
         $lines = $this->lines($this->confirmation($uuid));
         $this->assertSame('Xizmat haqi: 10%', $lines['service_charge']);
-        $this->assertSame("Joy narxi: 5 000 so'm kishi boshiga (jami 60 000 so'm)", $lines['place_fee']);
+        $this->assertSame("Joy puli: 5 000 so'm kishi boshiga (jami 60 000 so'm)", $lines['place_fee']);
 
         // The room's hall has its own: 12.5 %, a place fee per table
         $hall = (int) DB::table('dining_tables')->where('id', $this->roomA)->value('hall_id');
@@ -174,7 +174,7 @@ class PosBookingConfirmationTest extends TestCase
         ]);
         $lines = $this->lines($this->confirmation($uuid));
         $this->assertSame('Xizmat haqi: 12.5%', $lines['service_charge']);
-        $this->assertSame("Joy narxi: 50 000 so'm", $lines['place_fee']);
+        $this->assertSame("Joy puli: 50 000 so'm", $lines['place_fee']);
 
         // Not charged in the hall channel: not announced
         DB::table('service_fee_settings')->where('hall_id', $hall)->update(['service_charge_channels' => json_encode(['pos_counter']), 'place_fee_channels' => json_encode(['pos_counter'])]);
@@ -201,20 +201,20 @@ class PosBookingConfirmationTest extends TestCase
         $response = $this->confirmation($uuid)->assertOk();
         $lines = $this->lines($response);
         $this->assertSame("Xizmat haqi: 20% (8 va undan ko'p mehmon)", $lines['service_charge']);
-        $this->assertSame("Kuver: 10 000 so'm kishi boshiga (jami 120 000 so'm)", $lines['place_fee']);
+        $this->assertSame("Joy puli: 10 000 so'm kishi boshiga (jami 120 000 so'm)", $lines['place_fee']);
         $this->assertStringContainsString("💵 Xizmat haqi: 20% (8 va undan ko'p mehmon)", $response->json('data.text'));
 
         // A smaller party: the hall percent
         Booking::where('uuid', $uuid)->update(['guests_planned' => 4]);
         $lines = $this->lines($this->confirmation($uuid));
         $this->assertSame('Xizmat haqi: 15%', $lines['service_charge']);
-        $this->assertSame("Kuver: 10 000 so'm kishi boshiga (jami 40 000 so'm)", $lines['place_fee']);
+        $this->assertSame("Joy puli: 10 000 so'm kishi boshiga (jami 40 000 so'm)", $lines['place_fee']);
 
         // The module off: the row's own percent and place fee, as the order would charge
         $profile(FormatProfile::RESTORAN, ['service_charge_rules' => false]);
         $lines = $this->lines($this->confirmation($uuid));
         $this->assertSame('Xizmat haqi: 10%', $lines['service_charge']);
-        $this->assertSame("Joy narxi: 5 000 so'm kishi boshiga (jami 20 000 so'm)", $lines['place_fee']);
+        $this->assertSame("Joy puli: 5 000 so'm kishi boshiga (jami 20 000 so'm)", $lines['place_fee']);
 
         // A stolovaya never charges a service charge (VM 75), whatever the rules
         $profile(FormatProfile::STOLOVAYA, ['service_charge_rules' => true]);
@@ -239,10 +239,10 @@ class PosBookingConfirmationTest extends TestCase
         $response = $this->confirmation($uuid)->assertOk();
         $lines = $this->lines($response);
         $this->assertSame("Oldindan buyurtma: Osh (To'y oshi) 3 kg, Qozon kabob 2.5 kg, Somsa 10 dona", $lines['pre_order']);
-        $this->assertSame("Bo'nak olindi: 500 000 so'm", $lines['deposit']);
+        $this->assertSame("Zaklad olindi: 500 000 so'm", $lines['deposit']);
         $this->assertSame("Bekor qilish: 24 soat oldin ayting, bo'nak qaytariladi.", $lines['cancel_policy']);
         $this->assertStringContainsString("\n🍽 Oldindan buyurtma: Osh (To'y oshi) 3 kg", $response->json('data.text'));
-        $this->assertStringContainsString("\n💳 Bo'nak olindi: 500 000 so'm\nℹ️ Bekor qilish: 24 soat", $response->json('data.text'));
+        $this->assertStringContainsString("\n💳 Zaklad olindi: 500 000 so'm\nℹ️ Bekor qilish: 24 soat", $response->json('data.text'));
 
         // Everything given back: no deposit line
         BookingPayment::where('booking_id', $booking->id)->update(['status' => 'refunded', 'refunded_amount' => DB::raw('amount')]);
@@ -351,7 +351,7 @@ class PosBookingConfirmationTest extends TestCase
         $byDeposit = $this->booked(['starts_at' => '2026-11-06T19:00:00+05:00', 'ends_at' => '2026-11-06T23:00:00+05:00']);
         $this->takeDeposit($byDeposit, '500000')->assertCreated()->assertJsonPath('data.booking.status', 'confirmed');
         $this->assertCount(3, $this->telegram->sent);
-        $this->assertStringContainsString("💳 Bo'nak olindi: 500 000 so'm", $this->telegram->sent[2]['text']);
+        $this->assertStringContainsString("💳 Zaklad olindi: 500 000 so'm", $this->telegram->sent[2]['text']);
         // A second deposit on a confirmed booking sends nothing
         $this->takeDeposit($byDeposit, '100000')->assertCreated();
         $this->assertCount(3, $this->telegram->sent);

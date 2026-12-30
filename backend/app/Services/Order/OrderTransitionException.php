@@ -100,7 +100,7 @@ class OrderTransitionException extends RuntimeException
 
     public static function invalidCourier(): self
     {
-        return new self("Kuryer topilmadi yoki bu do'kon/filialga tegishli emas.", 422, 'courier');
+        return new self("Kuryer topilmadi yoki bu restoran/filialga tegishli emas.", 422, 'courier');
     }
 
     public static function noCourier(): self

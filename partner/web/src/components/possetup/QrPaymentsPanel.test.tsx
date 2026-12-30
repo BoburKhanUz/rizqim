@@ -52,7 +52,7 @@ const last = (calls: Request[], method: string) => calls.filter((call) => call.m
 describe("the QR to'lov tab", () => {
   it('is not on the page without the qr_payments module', async () => {
     await open(['quick_counter']);
-    await screen.findByRole('tab', { name: 'Format' });
+    await screen.findByRole('tab', { name: 'Filial turi' });
     await waitFor(() => expect(screen.queryByRole('tab', { name: "QR to'lov" })).not.toBeInTheDocument());
   });
 

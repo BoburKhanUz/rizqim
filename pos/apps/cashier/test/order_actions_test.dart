@@ -24,7 +24,7 @@ void main() {
       expect(buttonLabeled('Berildi'), findsOneWidget);
       await tester.tap(buttonLabeled("O'chirish"));
       await tester.pumpAndSettle();
-      expect(find.textContaining("«O'CHIRILDI» markasi"), findsOneWidget);
+      expect(find.textContaining("«O'CHIRILDI» cheki"), findsOneWidget);
       // Sababsiz o'chirib bo'lmaydi
       expect(
         tester.widget<RzButton>(buttonLabeled("O'chirish").last).onPressed,
@@ -113,7 +113,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(h.state.orders[other]!['status'], 'canceled');
     expect(h.state.orders[uuid]!['guests_count'], 6);
-    expect(find.text('2-bosqich'), findsOneWidget);
+    expect(find.text('2-yuborish'), findsOneWidget);
     expect(find.text('6 mehmon'), findsOneWidget);
 
     await tester.pageBack();
@@ -188,7 +188,7 @@ void main() {
       expect(h.state.log.where((String l) => l.endsWith('/rounds')).length, 2);
       expect(items(h.state.orders[uuid]!).last['product_name'], 'Choy');
       expect(find.text('7 mehmon'), findsOneWidget);
-      expect(find.text('2-bosqich'), findsOneWidget);
+      expect(find.text('2-yuborish'), findsOneWidget);
 
       // Yana o'zgardi: endi o'chirish takrorlanmaydi, foydalanuvchiga aytiladi
       await settle(
@@ -243,13 +243,13 @@ void main() {
 
       // Sotuv to'xtamadi: bosqich yuborildi
       expect(items(h.state.orders[uuid]!).last['kitchen_status'], 'sent');
-      expect(find.text('Marka chop etilmadi (1)'), findsOneWidget);
+      expect(find.text('Oshxona cheki chop etilmadi (1)'), findsOneWidget);
       expect(find.textContaining("Qog'oz tugadi"), findsOneWidget);
       expect(h.printerFor('server-2').received, isEmpty);
 
       await tester.tap(buttonLabeled('Qayta urinish'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Marka chop etilmadi'), findsNothing);
+      expect(find.textContaining('Oshxona cheki chop etilmadi'), findsNothing);
       expect(h.printerFor('server-2').documents.single.text, contains('OSH'));
 
       // Zalda ham ko'rinadi (bitta kassa ro'yxati)

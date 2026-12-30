@@ -43,7 +43,7 @@ export function scheduleFixture(over: Partial<Schedule> = {}): Schedule {
       {
         uuid: 'e1',
         type: 'payment',
-        type_label: "To'lov (avans)",
+        type_label: "To'lov (zaklad)",
         payment_uuid: DEPOSIT_UUID,
         amount: '3000000.00',
         tender: 'cash',

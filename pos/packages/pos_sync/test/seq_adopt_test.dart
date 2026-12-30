@@ -37,7 +37,7 @@ class ServerWithHistory implements SyncTransport {
       }
       if (taken.contains(o.seq)) {
         throw SyncRefused(
-          'Navbat raqami (${o.seq}) boshqa amalga berilgan.',
+          'Kassadagi yozuvlar tartibi buzilgan (${o.seq}): RIZQIM yordamiga ayting.',
           status: 409,
           reason: 'seq_reused',
         );

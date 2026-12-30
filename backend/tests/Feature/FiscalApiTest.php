@@ -42,7 +42,7 @@ class FiscalApiTest extends TestCase
         // Fiscal mode needs the TIN and the tax regime
         $this->as($this->owner, 'PUT', '/api/v1/owner/fiscal/settings', ['fiscal_settings' => ['enabled' => true]])
             ->assertStatus(422)
-            ->assertJsonPath('errors.tin.0', "Fiskal rejimni yoqish uchun do'kon STIRini kiriting.")
+            ->assertJsonPath('errors.tin.0', "Fiskal rejimni yoqish uchun restoran STIRini kiriting.")
             ->assertJsonPath('errors.tax_regime.0', 'Fiskal rejimni yoqish uchun soliq rejimini tanlang.');
 
         $this->as($this->owner, 'PUT', '/api/v1/owner/fiscal/settings', [
@@ -71,7 +71,7 @@ class FiscalApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.fiscal_settings.enabled', true)
             ->assertJsonPath('data.fiscal_settings.charges.room_fee.mxik', self::ROOM_MXIK)
-            ->assertJsonPath('data.fiscal_settings.charges.deposit.name', 'Avans (bron)');
+            ->assertJsonPath('data.fiscal_settings.charges.deposit.name', 'Zaklad (bron)');
 
         // The booking deposit receipt choices P3-17 reads (null: its default)
         $this->as($this->owner, 'PUT', '/api/v1/owner/fiscal/settings', ['fiscal_settings' => ['deposit_refund_receipt' => true]])
@@ -91,7 +91,7 @@ class FiscalApiTest extends TestCase
             ->assertJsonPath('errors.tax_regime.0', "Soliq rejimi noto'g'ri: vat, vat_simplified yoki turnover.")
             ->assertJsonValidationErrors(['fiscal_settings.charges.tips', 'fiscal_settings.sandbox.latency_ms'])
             ->json('errors');
-        $this->assertSame("Fiskal drayver noto'g'ri.", $errors['fiscal_settings.driver'][0]);
+        $this->assertSame("Chek chiqarish usuli noto'g'ri.", $errors['fiscal_settings.driver'][0]);
         $this->assertSame("MXIK kodi 17 ta raqamdan iborat bo'lishi kerak.", $errors['fiscal_settings.charges.room_fee.mxik'][0]);
         $this->assertSame("Qadoq kodi faqat raqamlardan iborat bo'lishi kerak (ko'pi bilan 20 ta).", $errors['fiscal_settings.charges.delivery.package_code'][0]);
         $this->assertSame('301234567', $this->store->refresh()->tin);

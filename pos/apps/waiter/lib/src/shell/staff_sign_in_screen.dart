@@ -13,7 +13,7 @@ import 'connection_indicator.dart';
 /// (`GET /terminal/staff`, `POST /devices/{uuid}/staff-session`). Terminalning o'zi ulangan qoladi; real-time ham
 /// ishlaydi.
 ///
-/// Bu ekranda sozlamalar va "Terminalni uzish" yo'q (PIN'siz kishi telefonni uza olmasin): uzish — PIN bilan kirgan
+/// Bu ekranda sozlamalar va "Telefonni uzish" yo'q (PIN'siz kishi telefonni uza olmasin): uzish — PIN bilan kirgan
 /// menejer yoki ega (`devices.manage`), ish ekranidagi menyuda.
 class StaffSignInScreen extends StatefulWidget {
   const StaffSignInScreen({
@@ -174,7 +174,7 @@ class _StaffSignInScreenState extends State<StaffSignInScreen> {
             connectivity: widget.connectivity,
             compact: MediaQuery.sizeOf(context).width < 600,
           ),
-          // "Terminalni uzish" bu yerda yo'q: PIN'siz hech kim telefonni uza olmasin
+          // "Telefonni uzish" bu yerda yo'q: PIN'siz hech kim telefonni uza olmasin
           const SizedBox(width: 16),
         ],
       ),
@@ -186,7 +186,7 @@ class _StaffSignInScreenState extends State<StaffSignInScreen> {
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: InlineError(
-                message: "Terminal tokeni qurilmada saqlanmadi. Ilova qayta ishga tushirilsa, qayta ulash kerak bo'ladi.",
+                message: "Ulanish bu qurilmada saqlanmadi: ilova yopilib ochilsa, uni yangi kod bilan qayta ulaysiz.",
               ),
             ),
           if (widget.notice != null)
@@ -224,7 +224,7 @@ class _StaffSignInScreenState extends State<StaffSignInScreen> {
       return EmptyState(
         icon: Icons.person_off_outlined,
         title: "PIN o'rnatilgan xodim yo'q",
-        message: "Boshqaruv panelida Xodimlar bo'limidan ofitsiantga PIN o'rnating, so'ng ro'yxatni yangilang.",
+        message: "Hamkor panelida Xodimlar bo'limidan ofitsiantga PIN o'rnating, so'ng ro'yxatni yangilang.",
         actionLabel: 'Yangilash',
         onAction: () => unawaited(_load()),
       );

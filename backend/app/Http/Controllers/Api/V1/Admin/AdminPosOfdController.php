@@ -149,7 +149,7 @@ class AdminPosOfdController extends AdminController
 
         $enabled = (bool) $data['enabled'];
         if ($enabled && OfdReadiness::komitentId($store) === null) {
-            return $this->refuse("Ovqatxonaning STIRi (yoki JShShIR) ko'rsatilmagan: avval fiskal sozlamalarda to'ldirilsin, keyin yoqiladi.", 'komitent_id_missing', 422);
+            return $this->refuse("Restoranning STIRi (yoki JShShIR) ko'rsatilmagan: avval fiskal sozlamalarda to'ldirilsin, keyin yoqiladi.", 'komitent_id_missing', 422);
         }
 
         $before = OfdReadiness::state($store);
@@ -161,9 +161,9 @@ class AdminPosOfdController extends AdminController
         $card = $this->ofd->store($store);
 
         return $this->success($card, match (true) {
-            !$enabled => "O'chirildi: yangi buyurtmalar cheki to'lov provayderi orqali chiqadi.",
-            !$card['ready'] => "Yoqildi, lekin komitent tekshiruvi «yo'q» degan: ro'yxatdan o'tmaguncha cheklar provayder orqali chiqadi.",
-            !$card['local']['fiscal_enabled'] => "Yoqildi, lekin ovqatxonada fiskal chek o'chiq: u yoqilmaguncha cheklar provayder orqali chiqadi.",
+            !$enabled => "O'chirildi: yangi buyurtmalar cheki to'lov tizimi orqali chiqadi.",
+            !$card['ready'] => "Yoqildi, lekin komitent tekshiruvi «yo'q» degan: ro'yxatdan o'tmaguncha cheklar to'lov tizimi orqali chiqadi.",
+            !$card['local']['fiscal_enabled'] => "Yoqildi, lekin restoranda fiskal chek o'chiq: u yoqilmaguncha cheklar to'lov tizimi orqali chiqadi.",
             !OfdMarketplace::enabled() => "Yoqildi. Bosh kalit (OFD_MARKETPLACE_ENABLED) hali o'chiq.",
             default => 'Yoqildi: yangi onlayn buyurtmalar chekini RIZQIM chiqaradi.',
         });
@@ -458,6 +458,6 @@ class AdminPosOfdController extends AdminController
 
     private function storeNotFound(): JsonResponse
     {
-        return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
+        return $this->refuse('Restoran topilmadi.', 'not_found', 404);
     }
 }

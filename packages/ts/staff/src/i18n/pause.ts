@@ -15,7 +15,7 @@ export const PAUSE_TEXTS = {
   changeOf: { uz: "{{name}}: vaqtni o'zgartirish", ru: '{{name}}: изменить время', en: '{{name}}: change the time' },
   endOf: { uz: '{{name}}: hozir ochish', ru: '{{name}}: открыть сейчас', en: '{{name}}: open now' },
 
-  title: { uz: '{{name}}: pauza (band)', ru: '{{name}}: пауза', en: '{{name}}: pause' },
+  title: { uz: '{{name}}: pauza', ru: '{{name}}: пауза', en: '{{name}}: pause' },
   about: {
     uz: "Mijozlar bu filialga yangi onlayn buyurtma bera olmaydi. Zal, kassa va qabul qilingan buyurtmalar davom etadi. Vaqti tugaganda filial o'zi ochiladi.",
     ru: 'Клиенты не смогут сделать новый онлайн-заказ в этот филиал. Зал, касса и уже принятые заказы продолжают работать. Когда время выйдет, филиал откроется сам.',
@@ -52,10 +52,10 @@ export const PAUSE_TEXTS = {
   unknown: { uz: "Javob kelmadi, {{name}} hozir pauzadami yoki yo'qmi, noma'lum. Internetni tekshirib, qayta urinib ko'ring.", ru: 'Ответ не пришёл, и неизвестно, на паузе ли сейчас {{name}}. Проверьте интернет и попробуйте ещё раз.', en: 'No answer came, and it is not known whether {{name}} is paused now. Check the internet and try again.' },
 
   branch_not_open: { uz: "Filial qo'lda yopilgan, pauza qo'yib bo'lmaydi. Avval uni «Tahrirlash»da oching.", ru: 'Филиал закрыт вручную, поставить на паузу нельзя. Сначала откройте его в «Редактировании».', en: 'The branch was closed by hand and cannot be paused. Open it in "Edit" first.' },
-  no_closing_time: { uz: "Filial kecha-yu kunduz ishlaydi, yopilish vaqti yo'q. Daqiqani tanlang.", ru: 'Филиал работает круглосуточно, времени закрытия нет. Выберите минуты.', en: 'The branch works round the clock and has no closing time. Choose the minutes.' },
+  no_closing_time: { uz: "Filial kechayu kunduz ishlaydi, yopilish vaqti yo'q. Daqiqani tanlang.", ru: 'Филиал работает круглосуточно, времени закрытия нет. Выберите минуты.', en: 'The branch works round the clock and has no closing time. Choose the minutes.' },
   outside_hours: { uz: 'Filial hozir ish vaqtida emas. Daqiqani tanlang.', ru: 'Сейчас у филиала не рабочее время. Выберите минуты.', en: 'The branch is outside its working hours now. Choose the minutes.' },
   not_found: { uz: "Bu filial topilmadi. U o'chirilgan yoki sizga biriktirilmagan.", ru: 'Филиал не найден. Он удалён или закреплён не за вами.', en: 'This branch was not found. It was deleted or is not yours.' },
-  partner_app_off: { uz: "Do'koningizda pauza yoqilmagan.", ru: 'В вашем магазине пауза не включена.', en: 'The pause is not switched on in your store.' },
+  partner_app_off: { uz: "Restoraningizda pauza yoqilmagan.", ru: 'В вашем ресторане пауза не включена.', en: 'The pause is not switched on in your store.' },
   forbidden: { uz: "Pauza qo'yish va uni tugatishga ruxsatingiz yo'q.", ru: 'У вас нет права ставить на паузу и снимать с неё.', en: 'You may not start or end a pause.' },
   tooMany: { uz: "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", ru: 'Слишком много попыток. Попробуйте чуть позже.', en: 'Too many attempts. Try again a little later.' },
   refused: { uz: "Bajarilmadi. Qayta urinib ko'ring.", ru: 'Не получилось. Попробуйте ещё раз.', en: 'It did not work. Try again.' },

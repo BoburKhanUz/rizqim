@@ -112,10 +112,10 @@ class CustomerCourierTest extends TestCase
         $this->forgetMessages();
         $this->answer($this->courier, $delivery, 'accept');
         $code = $delivery->order->short_code;
-        $this->assertSame("🚴 Kuryer biriktirildi\n🆔 ID: #{$code}\n👤 Kuryer: Aziz, +998901112233", $this->telegram('sendMessage', self::CHAT)[0]['text']);
+        $this->assertSame("🚴 Kuryer biriktirildi\n🔢 Raqami: #{$code}\n👤 Kuryer: Aziz, +998901112233", $this->telegram('sendMessage', self::CHAT)[0]['text']);
         $push = $this->pushesTo('customer-token');
         $this->assertCount(1, $push);
-        $this->assertSame(['title' => 'Kuryer tayinlandi', 'body' => "#{$code}: Aziz, +998901112233"], $push[0]['notification']);
+        $this->assertSame(['title' => 'Kuryer biriktirildi', 'body' => "#{$code}: Aziz, +998901112233"], $push[0]['notification']);
         $this->assertSame('courier_assigned', $push[0]['data']['status']);
     }
 

@@ -66,7 +66,7 @@ describe('OwnerInsight', () => {
     const card = reasons.parentElement!;
     expect(within(card).getByText('Tugagan')).toBeInTheDocument();
     expect(within(card).queryByText("Ko'rsatilmagan")).not.toBeInTheDocument();
-    expect(screen.getByText(/Asos: buyurtma joylashtirilgan sana/)).toBeInTheDocument();
+    expect(screen.getByText(/Buyurtma berilgan kun bo'yicha/)).toBeInTheDocument();
   });
 
   it('says so, with a retry, when the cancellations fail to load', async () => {

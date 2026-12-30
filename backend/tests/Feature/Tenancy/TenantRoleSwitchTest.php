@@ -836,7 +836,7 @@ class TenantRoleSwitchTest extends TestCase
         // The owner's alert (the monitoring check `partitions`, critical), with the way to switch it off
         $finding = $this->finding('tenant_rls_refused');
         $this->assertSame(['critical', $this->store->id], [$finding->severity, $finding->storeId]);
-        $this->assertStringContainsString("1 marta (oxirgisi: jadval audit_logs, yo'l POST api/test-rls/refused, do'kon {$this->store->id})", $finding->title);
+        $this->assertStringContainsString("1 marta (oxirgisi: jadval audit_logs, yo'l POST api/test-rls/refused, restoran {$this->store->id})", $finding->title);
         $this->assertStringContainsString('TENANT_RLS=0', $finding->title);
         $this->assertSame(0, DB::table('audit_logs')->where('action', 'forged')->count());
         $this->assertSame("{$this->login}|", self::probe());

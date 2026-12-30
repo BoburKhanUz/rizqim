@@ -239,7 +239,7 @@ class _FloorPageState extends State<FloorPage> {
                     ? const EmptyState(
                         icon: Icons.table_restaurant_outlined,
                         title: "Zal yo'q",
-                        message: "Boshqaruv panelida Zal bo'limidan zal va xonalarni qo'shing. Hozircha «Tez kassa» ishlaydi.",
+                        message: "Hamkor panelida Zal bo'limidan zal va xonalarni qo'shing. Hozircha «Tez kassa» ishlaydi.",
                       )
                     : _HallView(
                         hall: hall,
@@ -410,7 +410,7 @@ class _HallView extends StatelessWidget {
       return const EmptyState(
         icon: Icons.table_restaurant_outlined,
         title: "Bu zalda joy yo'q",
-        message: "Boshqaruv panelida xona, tapchan yoki stol qo'shing.",
+        message: "Hamkor panelida xona, tapchan yoki stol qo'shing.",
       );
     }
     final HallMap map = hallMap(hall);

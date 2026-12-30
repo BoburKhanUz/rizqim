@@ -122,7 +122,7 @@ describe('the modifier groups tab', () => {
     });
     renderPage(<MenuView />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('tab', { name: 'Modifikatorlar' }));
+    await user.click(await screen.findByRole('tab', { name: "Qo'shimchalar" }));
 
     expect(await screen.findByText('Sous tanlang')).toBeInTheDocument();
     expect(screen.getByText('Majburiy')).toBeInTheDocument();
@@ -145,10 +145,10 @@ describe('the modifier groups tab', () => {
     });
     renderPage(<MenuView />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('tab', { name: 'Modifikatorlar' }));
+    await user.click(await screen.findByRole('tab', { name: "Qo'shimchalar" }));
     await user.click(await screen.findByRole('button', { name: "O'chirish: Sous tanlang" }));
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: "O'chirish" }));
-    expect(await screen.findByText("Modifikator guruhlari yo'q")).toBeInTheDocument();
+    expect(await screen.findByText("Qo'shimchalar guruhlari yo'q")).toBeInTheDocument();
     expect(calls.some((call) => call.method === 'DELETE')).toBe(true);
   });
 });

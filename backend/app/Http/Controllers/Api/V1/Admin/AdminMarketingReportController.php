@@ -59,7 +59,7 @@ class AdminMarketingReportController extends AdminMarketingController
         $filters = $request->validate([
             'store_id' => UzValidation::rowId(),
             'channel' => ['nullable', Rule::enum(CampaignChannel::class)],
-        ], UzValidation::messages(), ['store_id' => 'Restoran', 'channel' => 'Kanal']);
+        ], UzValidation::messages(), ['store_id' => 'Restoran', 'channel' => 'Reklama joyi']);
 
         return $this->success(app(CampaignReports::class)->list(
             $from,

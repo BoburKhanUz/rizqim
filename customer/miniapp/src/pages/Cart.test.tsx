@@ -201,7 +201,7 @@ describe('Cart: payment methods follow the store settings the server enforces', 
   it('blocks the order, with a reason, when the store takes no payment at all', async () => {
     await renderCart({ cash: { enabled: false }, click: { enabled: false }, payme: { enabled: false } });
 
-    expect(screen.getByText("Do'kon hozircha to'lov qabul qilmayapti. Keyinroq urinib ko'ring.")).toBeInTheDocument();
+    expect(screen.getByText("Restoran hozircha to'lov qabul qilmayapti. Keyinroq urinib ko'ring.")).toBeInTheDocument();
     expect(orderButton()).toBeDisabled();
     expect(orderButton()).toHaveTextContent("To'lov qabul qilinmayapti");
 
@@ -277,7 +277,7 @@ describe('Cart: delivery and pickup follow the store switches the server enforce
 
     expect(tab(DELIVERY)).toBeDisabled();
     expect(tab(PICKUP)).toBeDisabled();
-    expect(screen.getAllByText(/Do'kon hozircha yetkazib berishni ham, olib ketishni ham qabul qilmayapti/)).not.toHaveLength(0);
+    expect(screen.getAllByText(/Restoran hozircha yetkazib berishni ham, olib ketishni ham qabul qilmayapti/)).not.toHaveLength(0);
     expect(orderButton()).toBeDisabled();
     expect(orderButton()).toHaveTextContent('Hozir buyurtma qabul qilmayapti');
 

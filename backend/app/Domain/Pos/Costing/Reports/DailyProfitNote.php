@@ -99,7 +99,7 @@ final class DailyProfitNote
             return implode("\n", $lines);
         }
 
-        $lines[] = 'Taxminiy foyda: ' . DayReportText::som($figures['profit']) . ' · food cost ' . self::percent($figures['food_cost_percent']) . ' · qamrov ' . $coverage;
+        $lines[] = 'Taxminiy foyda: ' . DayReportText::som($figures['profit']) . ' · tannarx ulushi ' . self::percent($figures['food_cost_percent']) . ' · qamrov ' . $coverage;
         if (Money::of($figures['uncosted_revenue'])->isPositive()) {
             $lines[] = 'Tannarxi noma\'lum sotuvlar: ' . DayReportText::som($figures['uncosted_revenue']) . " — foydaga qo'shilmagan.";
         }

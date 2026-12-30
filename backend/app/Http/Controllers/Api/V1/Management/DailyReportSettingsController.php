@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
 #[Group('Owner: reports', "Savdo hisobotlari: davr, eng ko'p sotilganlar, kanal va filial bo'yicha, CSV eksport (P2-12).")]
 class DailyReportSettingsController extends ManagementController
 {
-    private const STORE_WIDE = "Kunlik hisobot sozlamalari butun do'kon uchun: ularni faqat egasi yoki butun do'kon menejeri ko'radi va o'zgartiradi.";
+    private const STORE_WIDE = "Kunlik hisobot sozlamalari butun restoran uchun: ularni faqat egasi yoki butun restoran menejeri ko'radi va o'zgartiradi.";
 
     /**
      * Nightly Telegram report settings
@@ -113,7 +113,7 @@ class DailyReportSettingsController extends ManagementController
         $user = $request->user();
         if ($includeProfit === true && !$reports->settings($store)->include_profit
             && !($user instanceof User && ($this->permissions->has($user, Permission::COSTS_VIEW) || $this->permissions->has($user, Permission::COSTS_MANAGE)))) {
-            return $this->error("Foyda xabarini faqat tannarx va foydani ko'rish huquqi bor foydalanuvchi yoqa oladi.", ['reason' => 'costs_permission_required'], 403);
+            return $this->error("Foyda xabarini faqat tannarx va foydani ko'rish ruxsati bor foydalanuvchi yoqa oladi.", ['reason' => 'costs_permission_required'], 403);
         }
 
         $setting = $reports->update($store, [
@@ -140,7 +140,7 @@ class DailyReportSettingsController extends ManagementController
      * the store's group, or an owner signs in to the bot); 422 `telegram_not_configured`. At most 6 an hour. Audited (`reports.daily_report.test_sent`).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{queued: true, business_date: string, chats: int}}')]
-    #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string}}', description: "Do'konga hisobot yuborilmaydi (`paused`), yuboradigan chat yo'q (`no_chat`) yoki bot sozlanmagan (`telegram_not_configured`)")]
+    #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string}}', description: "Restoranga hisobot yuborilmaydi (`paused`), yuboradigan chat yo'q (`no_chat`) yoki bot sozlanmagan (`telegram_not_configured`)")]
     public function test(Request $request): JsonResponse
     {
         $this->assertStoreWide($request, self::STORE_WIDE);
@@ -159,14 +159,14 @@ class DailyReportSettingsController extends ManagementController
         $reports = app(OwnerDailyReports::class);
         // No report for a store that is not active or whose subscription is locked or ended: not by a test either
         if ($reports->pausedReason($store) !== null) {
-            return $this->error("Hisobot hozir yuborilmaydi: do'kon faol emas yoki obuna to'xtatilgan.", ['reason' => 'paused'], 422);
+            return $this->error("Hisobot hozir yuborilmaydi: restoran faol emas yoki obuna to'xtatilgan.", ['reason' => 'paused'], 422);
         }
         if (!app(TelegramBotApi::class)->isConfigured()) {
             return $this->error('Telegram bot sozlanmagan.', ['reason' => 'telegram_not_configured'], 422);
         }
         $chats = $reports->chats($store, $reports->settings($store));
         if ($chats === []) {
-            return $this->error("Hisobot yuboradigan Telegram chat yo'q: do'kon guruhini bog'lang yoki egasi botga kirsin.", ['reason' => 'no_chat'], 422);
+            return $this->error("Hisobot yuboradigan Telegram chat yo'q: restoran guruhini bog'lang yoki egasi botga kirsin.", ['reason' => 'no_chat'], 422);
         }
 
         $date = $request->filled('date') ? (string) $request->input('date') : OwnerDailyReports::businessDateFor(now(), $zone);

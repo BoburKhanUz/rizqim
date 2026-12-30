@@ -16,7 +16,7 @@ String? planRefusalText(ApiException e) {
   if (e.statusCode != 403) return null;
   switch (e.reason) {
     case 'plan_feature_missing':
-      return "Oshxona ekrani (KDS) hozirgi tarifda yo'q: u Asosiy tarifda bor. Ega panelda «Tarif va to'lov» sahifasini ko'rsin. "
+      return "Oshxona ekrani hozirgi tarifda yo'q: u Asosiy tarifda bor. Ega panelda «Tarif va to'lov» sahifasini ko'rsin. "
           'Bu ekran ulanmadi, kassa va boshqa qurilmalar ishlashda davom etadi.';
     case 'device_limit':
       return "To'lanmagan hisob-faktura sababli tarifdagidan ortiq qurilma ulab bo'lmaydi. "
@@ -124,13 +124,13 @@ class _PairingScreenState extends State<PairingScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Text(
-                    'Terminalni ulash',
+                    'Ekranni ulash',
                     style: RzType.title.copyWith(color: c.fg),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    "Boshqaruv panelida Sozlamalar → Qurilmalar → «Ulash kodini yaratish» orqali 8 belgili kod oling va shu yerga kiriting.",
+                    "Hamkor panelida Sozlamalar → Qurilmalar → «Ulash kodini yaratish» orqali 8 belgili kod oling va shu yerga kiriting.",
                     style: RzType.body.copyWith(color: c.fgMuted),
                     textAlign: TextAlign.center,
                   ),

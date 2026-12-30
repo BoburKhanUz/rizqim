@@ -96,10 +96,10 @@ final class TipPoolDistributor
         $weights = $this->settings->weights($row);
         $period = $row->pool_period ?? TipPoolPeriod::DAY;
         if ($period === TipPoolPeriod::DAY && $shift !== null) {
-            throw PosActionException::invalid('tips_pool_period_day', "Qozon biznes kun bo'yicha bo'linadi: smenani tanlamang.");
+            throw PosActionException::invalid('tips_pool_period_day', "Umumiy choy puli savdo kuni bo'yicha bo'linadi: smenani tanlamang.");
         }
         if ($period === TipPoolPeriod::SHIFT && $shift === null) {
-            throw PosActionException::invalid('tips_pool_period_shift', "Qozon smena bo'yicha bo'linadi: smenani tanlang.");
+            throw PosActionException::invalid('tips_pool_period_shift', "Umumiy choy puli smena bo'yicha bo'linadi: smenani tanlang.");
         }
 
         try {
@@ -134,8 +134,8 @@ final class TipPoolDistributor
             ->when($shift === null, fn ($query) => $query->whereNotNull('shift_id'), fn ($query) => $query->whereNull('shift_id'))->exists();
         if ($other) {
             throw PosActionException::conflict('tips_pool_period_conflict', $shift === null
-                ? "Bu kunning qozoni smenalar bo'yicha bo'lingan: kun bo'yicha bo'lib bo'lmaydi."
-                : "Bu kunning qozoni butun kun bo'yicha bo'lingan: smena bo'yicha bo'lib bo'lmaydi.");
+                ? "Bu kunning umumiy choy puli smenalar bo'yicha bo'lingan: kun bo'yicha bo'lib bo'lmaydi."
+                : "Bu kunning umumiy choy puli butun kun bo'yicha bo'lingan: smena bo'yicha bo'lib bo'lmaydi.");
         }
 
         $work = $this->workTime->of($branch, $date, $shift);
@@ -228,11 +228,11 @@ final class TipPoolDistributor
             $shift = $distribution->shift_id !== null ? PosShift::find($distribution->shift_id) : null;
             [$pool] = $this->pool($branch, $distribution->business_date->toDateString(), $shift);
             if (!$pool->equals($distribution->pool_amount)) {
-                throw PosActionException::conflict('tips_distribution_stale', "Qozon hisoblangandan keyin o'zgardi: avval qayta hisoblang.", ['pool_amount' => $pool->toString()]);
+                throw PosActionException::conflict('tips_distribution_stale', "Umumiy choy puli hisoblangandan keyin o'zgardi: avval qayta hisoblang.", ['pool_amount' => $pool->toString()]);
             }
             $distributed = Money::sum('0', ...PosTipDistributionLine::where('distribution_id', $distribution->id)->pluck('amount')->all());
             if ($pool->isPositive() && !$distributed->equals($pool)) {
-                throw PosActionException::conflict('tips_distribution_unassigned', "Qozonni oladigan xodim yo'q: ro'yxatni kiriting yoki rollarni tekshirib, qayta hisoblang.", ['pool_amount' => $pool->toString(), 'distributed' => $distributed->toString()]);
+                throw PosActionException::conflict('tips_distribution_unassigned', "Umumiy choy pulini oladigan xodim yo'q: ro'yxatni kiriting yoki lavozimlarni tekshirib, qayta hisoblang.", ['pool_amount' => $pool->toString(), 'distributed' => $distributed->toString()]);
             }
 
             $distribution->forceFill(['status' => TipDistributionStatus::CLOSED, 'closed_at' => now(), 'closed_by' => $actor->id])->save();
@@ -361,7 +361,7 @@ final class TipPoolDistributor
             $of = fn (array $person): int => $returned[(int) $person['staff_id']] ?? (int) $person['staff_id'];
             $ids = array_values(array_unique(array_map($of, $participants)));
             if (in_array((int) $actor->id, $ids, true) && $actor->role !== UserRole::OWNER) {
-                throw PosActionException::forbidden('tips_pool_self', "O'zingizni qozon ro'yxatiga qo'sha olmaysiz: buni do'kon egasi qiladi.");
+                throw PosActionException::forbidden('tips_pool_self', "O'zingizni umumiy choy puli ro'yxatiga qo'sha olmaysiz: buni restoran egasi qiladi.");
             }
             $staff = User::whereIn('id', $ids)->where('store_id', $branch->store_id)
                 ->whereIn('role', array_map(fn (UserRole $role) => $role->value, UserRole::terminalRoles()))
@@ -374,7 +374,7 @@ final class TipPoolDistributor
             }
             $outside = array_keys(array_filter($users, fn (StoreWorker $worker) => $part($worker) === null));
             if ($outside !== []) {
-                throw PosActionException::invalid('staff_not_in_pool', "Ro'yxatdagi xodimning roli qozonda qatnashmaydi (choy puli sozlamasidagi rollar).", ['staff_ids' => $outside]);
+                throw PosActionException::invalid('staff_not_in_pool', "Ro'yxatdagi xodimning lavozimi umumiy choy pulidan ulush olmaydi (choy puli sozlamasidagi lavozimlar).", ['staff_ids' => $outside]);
             }
             $people = [];
             $given = [];

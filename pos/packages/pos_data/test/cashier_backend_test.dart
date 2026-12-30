@@ -59,7 +59,7 @@ void main() {
         throwsA(isA<PosApprovalRequired>()),
       );
       expect(Harness.bodyOf(h.last), <String, Object?>{
-        'reason': 'Mahsulot qolmagan',
+        'reason': 'Taom qolmagan',
         'cancel_reason': 'out_of_stock',
       });
 

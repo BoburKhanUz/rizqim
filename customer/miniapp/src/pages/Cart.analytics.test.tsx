@@ -136,7 +136,7 @@ describe('Cart analytics', () => {
   });
 
   it('sends checkout_error with the kind of the refusal and no order_placed', async () => {
-    post.mockRejectedValueOnce(refusal(422, { message: 'The given data was invalid.', errors: { items: ["Uzr, 'Lavash' hozir ushbu filialda mavjud emas (tugadi). Iltimos, savatni yangilang."] } }));
+    post.mockRejectedValueOnce(refusal(422, { message: 'The given data was invalid.', errors: { items: ["Uzr, 'Lavash' bu filialda hozir sotilmaydi (tugadi). Savatdan olib tashlang."] } }));
     await renderCart();
     vi.mocked(track).mockClear();
     fireEvent.click(orderButton());

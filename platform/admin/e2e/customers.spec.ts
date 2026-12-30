@@ -68,10 +68,10 @@ test('the inbox: take a complaint, reply with a tayyor javob, resolve it', async
 
   await page.getByRole('dialog').getByRole('button', { name: 'Hal qilish' }).click()
   const resolve = page.getByRole('dialog', { name: 'Shikoyatni hal qilish' })
-  await resolve.getByLabel('Qanday hal qilindi').fill("Pul qaytarildi, ovqatxona ogohlantirildi")
+  await resolve.getByLabel('Qanday hal qilindi').fill("Pul qaytarildi, restoran ogohlantirildi")
   await resolve.getByRole('button', { name: 'Hal qilindi' }).click()
   await expect(page.getByText('Shikoyat hal qilindi.')).toBeVisible()
-  await expect(page.getByRole('dialog')).toContainText('Pul qaytarildi, ovqatxona ogohlantirildi')
+  await expect(page.getByRole('dialog')).toContainText('Pul qaytarildi, restoran ogohlantirildi')
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Qayta ochish' })).toBeVisible()
   expect(api.customers.complaints[0]?.supportStatus).toBe('resolved')
 })

@@ -11,7 +11,7 @@ Bitta telefonga taxminan yarim kun ketadi. 3.7 ertasi kuni qilinadi.
 - **Uchta telefon**: do'kondagi eng arzon sinf (2–3 GB xotira), o'rtacha, va Samsung yoki Xiaomi. Bittasi Android 8–10, bittasi Android 15 yoki yangisi
   bo'lsa yaxshi. Har telefonga shu hujjatning alohida nusxasi.
 - **Har telefonga o'z SIM kartasi**: raqam RIZQIM'da hech qachon ishlatilmagan bo'lsin. Yana bitta raqam: Telegram botida oldin buyurtma bergan odamniki (2.5).
-- **Sinov do'koni** va uning hamkor paneliga kirish: buyurtmani qabul qilish va bekor qilish uchun. Haqiqiy do'konda sinalmaydi.
+- **Sinov restorani** va uning hamkor paneliga kirish: buyurtmani qabul qilish va bekor qilish uchun. Haqiqiy do'konda sinalmaydi.
 - **Ilova fayli** (`.apk`, sinov serveri uchun yig'ilgan) va yoqilgan server: dasturchi yoki egasi tayyorlaydi ([CUSTOMER_APP.md](CUSTOMER_APP.md) 5-bo'lim,
   [OPERATIONS.md](OPERATIONS.md) 48.1).
 - **Click, Payme, Paylov** ilovalari va kartasi. Sinov serverida to'lov sinov rejimida bo'lsa, pul yechilmaydi; bo'lmasa eng arzon taomni oling.

@@ -63,7 +63,7 @@ describe('Shikoyatlar', () => {
       ...routes(['orders.view', 'orders.manage'], () => listed),
       'POST /api/v1/complaints/7/reply': () => {
         listed = [complaint({ status: 'in_review' })];
-        return json({ success: false, message: "Bu shikoyat RIZQIM yordam xizmatiga yuborilgan: javobni endi o'zgartirib bo'lmaydi.", data: { reason: 'complaint_not_open', status: 'in_review' } }, 409);
+        return json({ success: false, message: "Bu shikoyat RIZQIM yordamiga yuborilgan: javobni endi o'zgartirib bo'lmaydi.", data: { reason: 'complaint_not_open', status: 'in_review' } }, 409);
       },
     });
     renderPage(<ComplaintsView />);

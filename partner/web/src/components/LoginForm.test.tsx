@@ -95,7 +95,7 @@ describe('LoginForm', () => {
   it('shows why a phone without a staff account cannot sign in', async () => {
     mockFetch({
       'POST /api/session/send-code': () => json({ ok: true }),
-      'POST /api/session/login': () => json({ message: "Bu raqam hech qaysi do'kon xodimiga biriktirilmagan.", reason: 'staff_account_not_found' }, 403),
+      'POST /api/session/login': () => json({ message: "Bu raqam hech qaysi restoran xodimiga biriktirilmagan.", reason: 'staff_account_not_found' }, 403),
     });
     const typing = userEvent.setup();
     renderPage(<LoginForm />);
@@ -104,7 +104,7 @@ describe('LoginForm', () => {
     await typing.type(await screen.findByLabelText('SMS kod'), '123456');
     await typing.click(screen.getByRole('button', { name: 'Kirish' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("Bu raqam hech qaysi do'kon xodimiga biriktirilmagan.");
+    expect(await screen.findByRole('alert')).toHaveTextContent("Bu raqam hech qaysi restoran xodimiga biriktirilmagan.");
     expect(getSession()).toBeNull();
   });
 

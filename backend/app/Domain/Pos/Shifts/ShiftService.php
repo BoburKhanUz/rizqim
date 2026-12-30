@@ -115,14 +115,14 @@ final class ShiftService
     public function open(User $user, Device $device, Money $openingCash, ?string $note = null, ?Closure $applied = null, ?OpeningReason $reason = null): PosShift
     {
         if ($device->branch_id === null) {
-            throw PosActionException::invalid('terminal_without_branch', "Smena filialga ulangan kassa terminalida ochiladi.");
+            throw PosActionException::invalid('terminal_without_branch', "Smena faqat filialga ulangan kassada ochiladi.");
         }
         $branch = Branch::findOrFail($device->branch_id);
 
         try {
             $shift = DB::transaction(function () use ($user, $device, $branch, $openingCash, $note, $applied, $reason) {
                 if ($existing = $this->current($device)) {
-                    throw PosActionException::conflict('shift_already_open', 'Bu terminalda smena allaqachon ochiq.', ['shift_uuid' => $existing->uuid]);
+                    throw PosActionException::conflict('shift_already_open', 'Bu kassada smena allaqachon ochiq.', ['shift_uuid' => $existing->uuid]);
                 }
 
                 $previous = OpeningCheck::lastClosed((int) $device->id, (int) $branch->id)?->counted_cash;
@@ -163,7 +163,7 @@ final class ShiftService
             });
         } catch (UniqueConstraintViolationException) {
             // Two opens on one terminal at the same moment: the partial unique index let one through
-            throw PosActionException::conflict('shift_already_open', 'Bu terminalda smena allaqachon ochiq.');
+            throw PosActionException::conflict('shift_already_open', 'Bu kassada smena allaqachon ochiq.');
         }
 
         event(new ShiftChangedBroadcast($shift, 'opened'));
@@ -534,7 +534,7 @@ final class ShiftService
         // P3-31: the till's offline queue first (POS_SPEC 5.4): what it still holds is not on the server yet
         $unsynced = (int) (Device::whereKey($shift->device_id)->value('sync_pending_ops') ?? 0);
         if ($unsynced > 0 && !$force) {
-            throw PosActionException::conflict('shift_has_unsynced_ops', "Kassada serverga yuborilmagan offlayn amallar bor ({$unsynced} ta): avval internet tiklanib, navbat bo'shasin yoki menejer smenani majburan yopsin.", [
+            throw PosActionException::conflict('shift_has_unsynced_ops', "Kassada {$unsynced} ta internetsiz yozuv hali serverga yuborilmagan: internet tiklanishini kuting yoki menejer smenani majburan yopsin.", [
                 'pending_ops' => $unsynced,
             ]);
         }
@@ -550,7 +550,7 @@ final class ShiftService
         $receiptsHold = ($pending['bills'] !== [] || $pending['refunds'] !== []) && !$accepted;
 
         if ($syncErrors !== [] && $openOrders === [] && !$receiptsHold && !$force) {
-            throw PosActionException::conflict('shift_has_sync_errors', "Sinxronlash xatolari bor (" . count($syncErrors) . " ta): menejer ularni ko'rib chiqsin yoki smenani majburan yopsin.", [
+            throw PosActionException::conflict('shift_has_sync_errors', "Tekshiriladigan yozuvlar bor (" . count($syncErrors) . " ta): menejer ularni ko'rib chiqsin yoki smenani majburan yopsin.", [
                 'sync_errors' => $syncErrors,
             ]);
         }
@@ -565,7 +565,7 @@ final class ShiftService
         if ($receiptsHold && !$force) {
             throw PosActionException::conflict('shift_has_pending_receipts', $unreceipted !== null
                 ? self::unreceiptedText($unreceipted)
-                : "Fiskal cheki chiqmagan to'lovlar bor (fiskal kutmoqda). Chekni qayta yuboring yoki menejer smenani majburan yopsin.", [
+                : "Fiskal cheki chiqmagan to'lovlar bor. Chekni qayta yuboring yoki menejer smenani majburan yopsin.", [
                     'pending_bills' => $pending['bills'],
                     'pending_refunds' => $pending['refunds'],
                 ] + ($unreceipted !== null ? ['can_accept' => true, 'unreceipted' => $unreceipted] : []));

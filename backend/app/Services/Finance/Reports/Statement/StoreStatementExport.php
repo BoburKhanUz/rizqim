@@ -75,7 +75,7 @@ class StoreStatementExport
         };
 
         $add(['RIZQIM — davr akti (pul hisoboti)'], true);
-        $add(['Ovqatxona', $store['name'], '#' . $store['id']]);
+        $add(['Restoran', $store['name'], '#' . $store['id']]);
         if ($store['legal_name'] !== null || $store['tax_number'] !== null) {
             $add(['Yuridik nomi / STIR', (string) $store['legal_name'], (string) $store['tax_number']]);
         }
@@ -116,7 +116,7 @@ class StoreStatementExport
         $add(['Yetkazilgan buyurtmalar', $info['delivered_count']]);
         $add(['Buyurtmalar summasi', $info['revenue']]);
         $add(['RIZQIM orqali qabul qilingan', $info['platform_collected']]);
-        $add(["Ovqatxona o'zi qabul qilgan", $info['store_collected']]);
+        $add(["Restoran o'zi qabul qilgan", $info['store_collected']]);
         foreach ($info['by_method'] as $method) {
             $add(["To'lov usuli: {$method['method']}", $method['amount'], $method['count']]);
         }
@@ -126,7 +126,7 @@ class StoreStatementExport
 
         if ($admin) {
             $add([]);
-            $add(["RIZQIM hisobidan: do'st taklifi bonuslari (ovqatxona puli emas)", $data['platform']['referral_bonus']['amount'], $data['platform']['referral_bonus']['count']]);
+            $add(["RIZQIM hisobidan: do'st taklifi bonuslari (restoran puli emas)", $data['platform']['referral_bonus']['amount'], $data['platform']['referral_bonus']['count']]);
         }
 
         $add([]);

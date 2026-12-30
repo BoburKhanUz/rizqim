@@ -35,11 +35,11 @@ export const today = defineSection({
     today_andMore: "Yana {{n}} ta bor",
     today_since: '{{time}} dan beri',
 
-    today_channels: "Kanallar bo'yicha",
+    today_channels: "Qayerdan kelgani bo'yicha",
     today_notInGmv: 'GMV ga kirmaydi',
     today_ordersN: '{{n}} buyurtma',
     today_regions: "Viloyatlar bo'yicha",
-    today_activeStores: '{{n}} faol ovqatxona',
+    today_activeStores: '{{n}} faol restoran',
     today_noRegions: "Hali viloyatlar bo'yicha ma'lumot yo'q",
   },
 });

@@ -51,7 +51,7 @@ class AccountDeletionException extends \RuntimeException
 
     public static function staffAccount(): self
     {
-        return new self(self::STAFF_ACCOUNT, 409, "Bu xodim hisobi: uni ilovadan o'chirib bo'lmaydi. Do'kon egasiga murojaat qiling.");
+        return new self(self::STAFF_ACCOUNT, 409, "Bu xodim hisobi: uni ilovadan o'chirib bo'lmaydi. Restoran egasiga murojaat qiling.");
     }
 
     public static function codeInvalid(): self

@@ -88,7 +88,7 @@ export function defaultRules(): FakeRule[] {
       threshold_secondary: { label: 'Eng eski vazifa kutish vaqti', unit: 'daqiqa', min: 1, max: 1440 },
       window: null,
     }),
-    rule('pos_device_offline', 'Ish vaqtida oflayn kassa', "Ovqatxona ish vaqtida kassa yoki oshxona ekrani aloqada emas.", 'warning', { threshold: 15, threshold_secondary: null, window_minutes: null }, {
+    rule('pos_device_offline', "Ish vaqtida aloqasi yo'q kassa", "Restoran ish vaqtida kassa yoki oshxona ekrani aloqada emas.", 'warning', { threshold: 15, threshold_secondary: null, window_minutes: null }, {
       threshold: { label: 'Aloqasiz turgan vaqt (ish vaqti ichida)', unit: 'daqiqa', min: 5, max: 720 },
       threshold_secondary: null,
       window: null,
@@ -188,7 +188,7 @@ export function defaultAlerts(): FakeAlert[] {
     {
       id: 3,
       kind: 'pos_device_offline',
-      kind_label: 'Ish vaqtida oflayn kassa',
+      kind_label: "Ish vaqtida aloqasi yo'q kassa",
       severity: 'warning',
       state: 'acknowledged',
       title: 'Lazzat Oshxona: Kassa 1 45 daqiqadan beri aloqada emas',

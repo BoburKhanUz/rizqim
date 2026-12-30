@@ -20,7 +20,7 @@ test('manager rejects a new order with a reason', async ({ page, api }) => {
   await expect(dialog.getByRole('radio', { name: "Kuryer yo'q" })).toHaveCount(0)
   await expect(dialog.getByRole('radio')).toHaveCount(4)
 
-  await dialog.getByRole('radio', { name: 'Mahsulot qolmagan' }).check()
+  await dialog.getByRole('radio', { name: 'Taom qolmagan' }).check()
   await dialog.getByLabel('Izoh (ixtiyoriy)').fill('Lavash tugadi')
   await confirm.click()
   await expect(dialog).toBeHidden()
@@ -38,6 +38,6 @@ test('manager rejects a new order with a reason', async ({ page, api }) => {
   await page.getByRole('button', { name: /^Yakunlangan/ }).click()
   await expect(page.getByText('#N100')).toBeVisible()
   await expect(page.getByText('Rad etildi')).toBeVisible()
-  await expect(page.getByText('Mahsulot qolmagan')).toBeVisible()
+  await expect(page.getByText('Taom qolmagan')).toBeVisible()
   await expect(page.getByText('"Lavash tugadi"')).toBeVisible()
 })

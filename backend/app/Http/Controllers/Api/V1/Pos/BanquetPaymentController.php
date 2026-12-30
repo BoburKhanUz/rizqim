@@ -293,7 +293,7 @@ class BanquetPaymentController extends MenuStaffController
     {
         $token = $request->user()?->currentAccessToken();
         if ($token instanceof PersonalAccessToken && RejectStaffSession::isStaffSession($token)) {
-            throw new HttpResponseException($this->error("Bank o'tkazmasi faqat veb-panelda yoziladi va bekor qilinadi.", ['reason' => 'panel_only'], 403));
+            throw new HttpResponseException($this->error("Bank o'tkazmasi faqat hamkor panelida yoziladi va bekor qilinadi.", ['reason' => 'panel_only'], 403));
         }
     }
 

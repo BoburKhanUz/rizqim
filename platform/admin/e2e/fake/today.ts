@@ -85,7 +85,7 @@ export function defaultGroups(): FakeAttentionGroup[] {
     },
     {
       kind: 'device_offline',
-      label: 'Ish vaqtida oflayn kassalar',
+      label: "Ish vaqtida aloqasi yo'q kassalar",
       count: 1,
       severity: 'warning',
       permission: 'admin.devices.view',

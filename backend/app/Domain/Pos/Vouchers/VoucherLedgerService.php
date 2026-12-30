@@ -55,7 +55,7 @@ class VoucherLedgerService implements VoucherLedger
 
             $balance = Money::of($voucher->balance);
             if ($amount->isGreaterThan($balance)) {
-                throw VoucherException::conflict('voucher_insufficient', "Sertifikatda yetarli mablag' yo'q: qoldiq {$balance->toString()} so'm.", ['balance' => $balance->toString()]);
+                throw VoucherException::conflict('voucher_insufficient', "Sertifikatda pul yetmaydi: qoldiq {$balance->toString()} so'm.", ['balance' => $balance->toString()]);
             }
 
             $after = $balance->minus($amount);

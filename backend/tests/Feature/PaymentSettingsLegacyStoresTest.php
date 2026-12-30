@@ -148,9 +148,9 @@ class PaymentSettingsLegacyStoresTest extends TestCase
         $token = User::where('store_id', $wizardStore->id)->where('role', UserRole::OWNER->value)->value('telegram_invite_token');
         Queue::assertPushed(SendTelegramRequest::class, fn (SendTelegramRequest $job) => $job->params === [
             'chat_id' => '777001',
-            'text' => "🏢 <b>Yangi do'kon qo'shildi!</b>\n\nNomi: <b>Wizard Two</b>\nKomissiya: <b>10%</b>\n"
+            'text' => "🏢 <b>Yangi restoran qo'shildi!</b>\n\nNomi: <b>Wizard Two</b>\nKomissiya: <b>10%</b>\n"
                 . "Egasi: <b>Wizard Owner</b> (+998901110003)\nFilial: <b>Bunyodkor 1</b>\n\n"
-                . "🔗 <b>Egasi uchun taklifnoma havolasi:</b>\nhttps://t.me/rizqim_test_bot?start=invite_{$token}",
+                . "🔗 <b>Egasi uchun taklif havolasi:</b>\nhttps://t.me/rizqim_test_bot?start=invite_{$token}",
             'parse_mode' => 'HTML',
         ]);
         Queue::assertPushed(SendTelegramRequest::class, 1);

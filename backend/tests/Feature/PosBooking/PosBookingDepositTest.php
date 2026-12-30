@@ -153,7 +153,7 @@ class PosBookingDepositTest extends TestCase
         $this->assertCount(1, $this->fiscal->documents());
         $this->assertDatabaseHas('audit_logs', ['action' => 'booking.deposit_refunded']);
         $this->assertCount(1, $this->telegram->sent);
-        $this->assertStringContainsString("Avans qaytarildi: 1 000 000 so'm", $this->telegram->sent[0]['text']);
+        $this->assertStringContainsString("Zaklad qaytarildi: 1 000 000 so'm", $this->telegram->sent[0]['text']);
 
         // Done once
         $again = $this->approvals->grant($this->manager->id, 'pos.refund');
@@ -209,7 +209,7 @@ class PosBookingDepositTest extends TestCase
         $this->assertTrue($sale->payments[0]->prepayment);
         $this->assertSame(FiscalPaymentForm::QR, $sale->payments[0]->form);
         $this->assertSame('750000.00', $sale->total->toString());
-        $this->assertStringContainsString('Avans ushlab qolindi', $this->telegram->sent[0]['text']);
+        $this->assertStringContainsString('Zaklad ushlab qolindi', $this->telegram->sent[0]['text']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'booking.deposit_retained']);
     }
 

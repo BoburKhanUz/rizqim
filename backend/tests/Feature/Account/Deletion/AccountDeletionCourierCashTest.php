@@ -109,7 +109,7 @@ class AccountDeletionCourierCashTest extends TestCase
         $this->assertSame(['state' => 'held', 'held_reason' => 'courier_credit'], $this->shown($person));
         $this->assertCount(1, $this->sentTo('900100'));
         $this->assertStringContainsString("Karimov Sardor", $this->sentTo('900100')[0]);
-        $this->assertStringContainsString("do'kon kuryerga 15 000 so'm qarz", $this->sentTo('900100')[0]);
+        $this->assertStringContainsString("restoran kuryerga 15 000 so'm qarz", $this->sentTo('900100')[0]);
         $this->assertSame(0, app(HeldDeletionsSource::class)->collect(10)['count'], 'not yet a matter for operations');
 
         foreach ([29, 31, 60] as $days) {
@@ -125,7 +125,7 @@ class AccountDeletionCourierCashTest extends TestCase
         $this->assertSame(1, $held['count']);
         $item = $held['items'][0]->toArray();
         $this->assertSame(['account_deletion_held', "/stores/{$this->store->id}"], [$item['kind'], $item['href']]);
-        $this->assertSame("Do'kon sobiq kuryerga 15 000 so'm qarz, to'lanmagan · o'chirish 60 kun kechikdi", $item['subtitle']);
+        $this->assertSame("Restoran sobiq kuryerga 15 000 so'm qarz, to'lanmagan · o'chirish 60 kun kechikdi", $item['subtitle']);
         $this->assertStringNotContainsString('Karimov', (string) json_encode($item));
 
         // Paid: a real day two days ahead, and then it is carried out
@@ -152,7 +152,7 @@ class AccountDeletionCourierCashTest extends TestCase
         $this->assertSame(['state' => 'held', 'held_reason' => 'courier_debt', 'execute_after' => $limit->toIso8601ZuluString()], $this->shown($person));
         $this->assertCount(1, $this->sentTo('900100'));
         $text = $this->sentTo('900100')[0];
-        $this->assertStringContainsString("kuryer do'konga 70 000 so'm qarz", $text);
+        $this->assertStringContainsString("kuryer restoranga 70 000 so'm qarz", $text);
         $this->assertStringContainsString($limit->copy()->timezone('Asia/Tashkent')->format('d.m.Y'), $text);
 
         // Writes are refused with the same reason and day

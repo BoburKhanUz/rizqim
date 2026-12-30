@@ -41,7 +41,7 @@ export class FakeQrPayments {
     const providers = Array.isArray(body.providers) ? (body.providers as string[]) : this.providers
     if (providers.some((key) => !(key in LABELS))) errors.providers = ["Provayder noto'g'ri."]
     if ('expiry_minutes' in body && (typeof body.expiry_minutes !== 'number' || body.expiry_minutes < 1 || body.expiry_minutes > 30)) errors.expiry_minutes = ["QR amal qilish vaqti 1 dan 30 gacha bo'lishi kerak."]
-    if (typeof body.default_provider === 'string' && !providers.includes(body.default_provider)) errors.default_provider = ["Asosiy provayder yoqilganlar orasida bo'lishi kerak."]
+    if (typeof body.default_provider === 'string' && !providers.includes(body.default_provider)) errors.default_provider = ["Asosiy to'lov tizimi yoqilganlar orasida bo'lishi kerak."]
     if (Object.keys(errors).length > 0) return fail(422, 'The given data was invalid.', errors)
 
     this.providers = providers

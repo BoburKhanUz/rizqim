@@ -60,13 +60,13 @@ class OfdCertificateCheck implements AlertCheck
         $missing = array_intersect_key($problems, array_flip(['terminal_missing', 'base_url_missing']));
         if ($missing !== []) {
             // True since review S4: the route decision refuses the OFD route while any of this holds
-            $findings[] = new AlertFinding('terminal', implode(' ', $missing) . " Yangi marketpleys buyurtmalari to'lov provayderi cheki bilan ketmoqda; yozib bo'lingan cheklar kutib turibdi.", [
+            $findings[] = new AlertFinding('terminal', implode(' ', $missing) . " Yangi marketpleys buyurtmalari to'lov tizimi cheki bilan ketmoqda; yozib bo'lingan cheklar kutib turibdi.", [
                 'environment' => $environment,
                 'problems' => array_keys($missing),
             ], null, 'critical');
         }
         if (isset($problems['key_mismatch'])) {
-            $findings[] = new AlertFinding('key', $problems['key_mismatch'] . " Yangi buyurtmalar to'lov provayderi cheki bilan ketmoqda; yozib bo'lingan cheklar kutib turibdi.", ['environment' => $environment], null, 'critical');
+            $findings[] = new AlertFinding('key', $problems['key_mismatch'] . " Yangi buyurtmalar to'lov tizimi cheki bilan ketmoqda; yozib bo'lingan cheklar kutib turibdi.", ['environment' => $environment], null, 'critical');
         }
 
         $terminal = $this->terminals->active($environment);
@@ -88,7 +88,7 @@ class OfdCertificateCheck implements AlertCheck
             }
 
             if ($terminal->signature_rejected_at !== null) {
-                $findings[] = new AlertFinding('signature', "OFD marketpleys: OFD VFM {$terminal->terminal_id} imzosini rad etdi (kod 5): sertifikat yaroqsiz yoki bekor qilingan bo'lishi mumkin. Yangi buyurtmalar to'lov provayderi cheki bilan ketmoqda, yozib bo'lingan cheklar kutib turibdi; tuzatilgach kutayotgan chekni «Qayta yuborish» bilan yuboring (qabul qilingan chek belgini olib tashlaydi)", [
+                $findings[] = new AlertFinding('signature', "OFD marketpleys: OFD VFM {$terminal->terminal_id} imzosini rad etdi (kod 5): sertifikat yaroqsiz yoki bekor qilingan bo'lishi mumkin. Yangi buyurtmalar to'lov tizimi cheki bilan ketmoqda, yozib bo'lingan cheklar kutib turibdi; tuzatilgach kutayotgan chekni «Qayta yuborish» bilan yuboring (qabul qilingan chek belgini olib tashlaydi)", [
                     'terminal_id' => $terminal->terminal_id,
                     'environment' => $environment,
                     'rejected_at' => $terminal->signature_rejected_at->toIso8601String(),
@@ -98,7 +98,7 @@ class OfdCertificateCheck implements AlertCheck
 
         $dropped = $this->readiness->droppedStores();
         if ($dropped !== []) {
-            $findings[] = new AlertFinding('komitent', count($dropped) . " ta ovqatxona RIZQIM komitentlari ro'yxatida yo'q (soliq qo'mitasi): ularning yangi buyurtmalari to'lov provayderi cheki bilan ketmoqda", [
+            $findings[] = new AlertFinding('komitent', count($dropped) . " ta restoran RIZQIM komitentlari ro'yxatida yo'q (soliq qo'mitasi): ularning yangi buyurtmalari to'lov tizimi cheki bilan ketmoqda", [
                 'stores' => $dropped,
             ], null, 'warning');
         }
@@ -115,7 +115,7 @@ class OfdCertificateCheck implements AlertCheck
         if ($summary['missing_count'] > 0) {
             $blocked = count(array_filter($summary['missing'], fn (array $row) => $row['state'] === 'blocked'));
             $findings[] = new AlertFinding('missing_receipts', $summary['missing_count'] . " ta to'langan marketpleys buyurtmasining OFD sotuv cheki yo'q"
-                . ($blocked > 0 ? " (ko'rsatilganlardan {$blocked} tasi ovqatxona ma'lumotlari to'liq emasligi uchun to'xtagan)" : '')
+                . ($blocked > 0 ? " (ko'rsatilganlardan {$blocked} tasi restoran ma'lumotlari to'liq emasligi uchun to'xtagan)" : '')
                 . ": ofd:reconcile har soatda qayta navbatga qo'yadi, sababini OFD sahifasidan ko'ring", [
                     'count' => $summary['missing_count'],
                     'payments' => $summary['missing'],
@@ -130,8 +130,8 @@ class OfdCertificateCheck implements AlertCheck
                 ], null, 'warning');
         }
         if ($summary['provider_receipt_count'] > 0) {
-            $findings[] = new AlertFinding('provider_receipt', $summary['provider_receipt_count'] . " ta to'lov uchun to'lov provayderi o'z chekini xabar qildi, garchi chekni RIZQIM chiqarsa ham: soliq tomonida ikki chek bo'lishi mumkin. "
-                . "Provayder bilan aniqlashtiring; RIZQIM cheki hali ketmagan bo'lsa u ushlab turibdi (ofd:provider-receipt:resolve)", [
+            $findings[] = new AlertFinding('provider_receipt', $summary['provider_receipt_count'] . " ta to'lov uchun to'lov tizimi o'z chekini xabar qildi, garchi chekni RIZQIM chiqarsa ham: soliq tomonida ikki chek bo'lishi mumkin. "
+                . "To'lov tizimi bilan aniqlashtiring; RIZQIM cheki hali ketmagan bo'lsa u ushlab turibdi (ofd:provider-receipt:resolve)", [
                     'count' => $summary['provider_receipt_count'],
                     'payments' => $summary['provider_receipts'],
                 ], null, 'critical');

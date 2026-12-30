@@ -85,5 +85,6 @@ class XlsxFile {
       .replaceAll('&quot;', '"')
       .replaceAll('&lt;', '<')
       .replaceAll('&gt;', '>')
+      .replaceAll('&#039;', "'")
       .replaceAll('&amp;', '&');
 }

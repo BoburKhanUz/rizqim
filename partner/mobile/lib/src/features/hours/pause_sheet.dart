@@ -10,7 +10,7 @@ import '../../shell/notice.dart';
 import 'hours_words.dart';
 import 'pause_bar.dart';
 
-/// How long a branch is "Band". [branchId] `null`: the person says which branch first.
+/// How long a branch is "Pauza". [branchId] `null`: the person says which branch first.
 Future<void> showPauseSheet(BuildContext context, int? branchId) =>
     showModalBottomSheet<void>(
       context: context,

@@ -115,7 +115,7 @@ class SandboxFiscalGateway implements SmartKassaGateway, FiscalStatusQuery
 
         return filled($store->tin) && $this->kassaBelongsTo((string) $kassaId, (string) $store->tin)
             ? new SmartKassaStatus(true, (string) $kassaId, 'Sinov provayderi: kassa ulangan.')
-            : new SmartKassaStatus(false, (string) $kassaId, "Sinov provayderi: bu kassa do'kon STIRiga tegishli emas.");
+            : new SmartKassaStatus(false, (string) $kassaId, "Sinov provayderi: bu kassa restoran STIRiga tegishli emas.");
     }
 
     public function cardTotals(Device $device, Store $store, CarbonImmutable $from, CarbonImmutable $to): ?TerminalCardTotals

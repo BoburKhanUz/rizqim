@@ -75,7 +75,7 @@ marta). Yangi Flutter ilovalar shu ro'yxatga qo'shiladi.
 |---|---|---|---|
 | Telegram Mini App (`customer/miniapp`) | mijoz; ega, menejer, kuryer, superadmin uchun ham ekranlar bor | Telegram `initData` | ishlayapti: yangi menyu (modifikator, kg, "tugadi", stop-list real-time), checkout'da hudud narxi, idempotent buyurtma. Xodim ekranlari Mini App'da **qoladi** (2-bosqichda web panelda ham quriladi, umumiy kod `packages/ts/staff`) |
 | RIZQIM boshqaruv markazi (`platform/admin`) | Rizqim jamoasi | email + parol + 2FA (TOTP) | ishlayapti (4-bosqich); eski Filament panellari P4-33 da olib tashlandi |
-| Hamkor veb-paneli (`partner/web`) | ega, menejer | telefon + SMS kod | skelet: xodimlar SMS bilan kiradi (bir nechta do'kon bo'lsa akkaunt tanlanadi), docker-compose'da `panel.<domen>`. To'liq ekranlar 2-bosqichda ([PHASE2_PLAN.md](PHASE2_PLAN.md)) |
+| Hamkor paneli (`partner/web`) | ega, menejer | telefon + SMS kod | skelet: xodimlar SMS bilan kiradi (bir nechta do'kon bo'lsa akkaunt tanlanadi), docker-compose'da `panel.<domen>`. To'liq ekranlar 2-bosqichda ([PHASE2_PLAN.md](PHASE2_PLAN.md)) |
 | Oshxona ekrani (`pos/apps/kds`) | oshpaz | terminal ulash kodi, keyin PIN | skelet: ulash ekrani va bo'sh ro'yxat |
 | Telegram bot | mijoz, xodimlar | webhook | ishlayapti: `/start` havolalari, buyurtma kartochkalari va tugmalari |
 | Kassa, ofitsiant (`pos/apps/cashier`, `waiter`) | kassir, ofitsiant | terminal + PIN | 3-bosqichda quriladi (choyxona birinchi), [POS_SPEC.md](POS_SPEC.md). Mijoz ekrani — keyin |
@@ -256,7 +256,7 @@ erDiagram
 - `categories` → `products` → `product_variants` (narx, `unit`: `piece`/`kg`/`l`, `quantity_step`, `min_quantity`,
   `stock` kasr bo'lishi mumkin).
 - `modifier_groups`, `modifiers`, `product_modifier_groups` — modifikatorlar va taomga ulash qoidalari.
-- `menu_batches` — qozon/partiya qoldig'i (filial + taom), `products.batch_tracked`.
+- `menu_batches` — qozonlar: bitta qator — bitta pishirish (filial + taom, bir nechtasi ochiq bo'lishi mumkin), `products.batch_tracked`.
 - `stop_list_entries` — filialda vaqtincha yo'q mahsulot, variant yoki modifikator; `branch_product_variants` (eski
   almashtirgich, stop-list sifatida ko'rinadi).
 - `channel_prices` — kanal bo'yicha narx va yashirish.
@@ -388,6 +388,7 @@ Redis navbati, uchta nom:
 | Qachon | Ish |
 |---|---|
 | har daqiqa | to'lanmagan onlayn buyurtmalarni bekor qilish (`CancelUnpaidOnlineOrdersJob`), yopilgandan keyin to'langanini do'kon ochilganda eslatish (`AskStoreAtOpeningJob`), tayyor bo'lib 5 daqiqa olib ketilmagan yetkazish buyurtmasini menejer va egaga bir marta aytish (`ReadyWaitingJob`, `self_delivery` yoqiq do'konda; flag yoqilguncha tayyor bo'lgani va bir soatdan eskisi aytilmaydi), kuryer kechikishini tekshirish (`CheckUnacceptedAssignmentsJob`), muddati o'tgan stop-list yozuvlari (`menu:expire-stop-list`), scheduler yurak urishi (`/health` uchun) |
+| har soat | avvalgi biznes kundan qolgan (12 soatdan eski) bo'sh qozonlarni yopish (`menu:close-empty-pots`) |
 | har 10 daqiqa | hisob-kitobi yiqilgan yetkazilgan buyurtmalarni qayta yozish (`RetryFailedSettlementsJob`) |
 | har kuni 00:15 (Toshkent) | oylik hisob-fakturalar (`BillSubscriptionsJob`, idempotent) |
 | har kuni | eskirgan tokenlar (`auth:prune-tokens`, terminal tokenlariga tegmaydi), eski idempotency kalitlari |
@@ -446,7 +447,7 @@ Avval `changes` job o'zgargan papkalarni aniqlaydi, keyin faqat kerakli joblar i
 | `reverb` | WebSocket serveri (`ext-uv`, `nofile` 65536) |
 | `frontend` | Mini App statikasi; `/api/`, `/storage/` → backend, `/app/` → reverb |
 | `backup` | Postgres zaxirasi (14 kun, ixtiyoriy S3) |
-| `partner-web` | Hamkor veb-paneli (Next.js), `panel.<domen>`; port faqat `127.0.0.1` ga ochiladi, tashqi proksi orqali |
+| `partner-web` | Hamkor paneli (Next.js), `panel.<domen>`; port faqat `127.0.0.1` ga ochiladi, tashqi proksi orqali |
 
 Staging — xuddi shu stek + `docker-compose.staging.yml` (alohida server, test bot, sandbox to'lov, SMS va e-pochta
 `log`). Batafsil: [DEPLOY.md](DEPLOY.md), monitoring va zaxira: [OPERATIONS.md](OPERATIONS.md).

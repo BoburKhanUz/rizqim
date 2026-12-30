@@ -39,7 +39,7 @@ class LedgerCreditLimitBoundaryTest extends TestCase
 
             return true;
         } catch (Exception $e) {
-            $this->assertStringContainsString('qarz limitidan oshgan', $e->getMessage());
+            $this->assertStringContainsString('hozir buyurtma qabul qilmayapti', $e->getMessage());
 
             return false;
         }

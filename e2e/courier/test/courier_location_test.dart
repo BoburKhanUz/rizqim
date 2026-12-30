@@ -669,7 +669,7 @@ void main() {
       });
       expect(((await pushes()).length, told()), (1, 2));
       final String said = telegram.message(manager, 'signal kelmadi')!.text;
-      expect(said, contains("do'kon puli bor"));
+      expect(said, contains("restoran puli bor"));
       expect(said, isNot(contains('50')), reason: 'never how much');
       expect(await geo.keysOf(sardor), isEmpty);
       expect((await service.send(const <Fix>[])).status, 401);

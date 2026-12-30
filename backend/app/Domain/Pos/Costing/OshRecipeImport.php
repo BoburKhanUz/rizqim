@@ -134,7 +134,7 @@ final class OshRecipeImport
         }
         $conflicts = array_column(array_filter($preview['lines'], fn (array $line) => $line['unit_conflict']), 'name');
         if ($conflicts !== []) {
-            throw ValidationException::withMessages(['lines' => implode(', ', $conflicts) . ": do'konda bu masalliq boshqa o'lchov birligida. Avval nomini yoki birligini to'g'rilang."]);
+            throw ValidationException::withMessages(['lines' => implode(', ', $conflicts) . ": restoranda bu masalliq boshqa o'lchov birligida. Avval nomini yoki birligini to'g'rilang."]);
         }
 
         return DB::transaction(function () use ($storeId, $productId, $preview, $yield, $expectedVersion, $actor) {

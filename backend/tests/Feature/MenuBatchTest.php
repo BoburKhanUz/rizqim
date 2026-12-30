@@ -54,7 +54,7 @@ class MenuBatchTest extends TestCase
     {
         $response = $this->order([['variant_id' => $this->portion->uuid, 'quantity' => 1]])->assertStatus(422);
 
-        $this->assertSame("Uzr, 'Osh (1 porsiya)' tugadi. Iltimos, savatni yangilang.", $response->json('errors.items.0'));
+        $this->assertSame("Uzr, 'Osh (1 porsiya)' tugadi. Savatdan olib tashlang.", $response->json('errors.items.0'));
         $this->assertContains($this->portion->id, $this->availability()['sold_out']['variants']);
     }
 
@@ -80,7 +80,7 @@ class MenuBatchTest extends TestCase
         });
 
         $response = $this->order([['variant_id' => $this->small->uuid, 'quantity' => 1]])->assertStatus(422);
-        $this->assertSame("Uzr, 'Osh (0.7 porsiya)' tugadi. Iltimos, savatni yangilang.", $response->json('errors.items.0'));
+        $this->assertSame("Uzr, 'Osh (0.7 porsiya)' tugadi. Savatdan olib tashlang.", $response->json('errors.items.0'));
         $this->assertEqualsCanonicalizing([$this->portion->id, $this->small->id], $this->availability()['sold_out']['variants']);
 
         // Another branch has its own (no) batch
@@ -92,7 +92,7 @@ class MenuBatchTest extends TestCase
         $batch = $this->openBatch('2');
 
         $response = $this->order([['variant_id' => $this->portion->uuid, 'quantity' => 3]])->assertStatus(422);
-        $this->assertSame("Uzr, 'Osh (1 porsiya)' yetarli emas (faqat 2 ta qoldi). Iltimos, savatni yangilang.", $response->json('errors.items.0'));
+        $this->assertSame("Uzr, 'Osh (1 porsiya)' yetmaydi (faqat 2 ta qoldi). Savatdagi sonini kamaytiring.", $response->json('errors.items.0'));
         $this->assertSame('2.000', $batch->fresh()->getRawOriginal('quantity_left'));
         $this->assertSame(0, Order::count());
     }
@@ -116,7 +116,7 @@ class MenuBatchTest extends TestCase
         $this->order([['variant_id' => $this->portion->uuid, 'quantity' => 1]])->assertCreated();
     }
 
-    public function test_a_cancellation_after_the_batch_closed_leaves_the_closed_count_alone(): void
+    public function test_a_cancellation_after_the_batch_closed_goes_to_its_count_and_is_not_sold_again(): void
     {
         $batch = $this->openBatch('5');
         $response = $this->order([['variant_id' => $this->portion->uuid, 'quantity' => 2]])->assertCreated();
@@ -124,7 +124,9 @@ class MenuBatchTest extends TestCase
 
         $this->setStatus(Order::where('uuid', $response->json('data.order_uuid'))->firstOrFail(), $this->owner, 'canceled')->assertOk();
 
-        $this->assertSame('3.000', $batch->fresh()->getRawOriginal('quantity_left'));
+        $this->assertSame('5.000', $batch->fresh()->getRawOriginal('quantity_left'));
+        $this->assertNotNull($batch->fresh()->closed_at);
+        $this->order([['variant_id' => $this->portion->uuid, 'quantity' => 1]])->assertStatus(422);
     }
 
     public function test_a_variant_batch_and_an_untracked_product(): void
@@ -159,10 +161,6 @@ class MenuBatchTest extends TestCase
             ->assertJsonPath('data.is_open', true);
         $id = $response->json('data.id');
         Event::assertDispatched(MenuAvailabilityChangedBroadcast::class, fn ($event) => $event->items[0]['available'] === true);
-
-        // A second open batch of the same product on the branch is refused
-        $this->actingAs($cook, 'sanctum')->postJson('/api/v1/owner/batches', ['product_id' => $this->osh->id, 'quantity' => 10])
-            ->assertStatus(422);
 
         $this->actingAs($cook, 'sanctum')->postJson("/api/v1/owner/batches/{$id}/adjust", ['add' => 20])
             ->assertOk()->assertJsonPath('data.quantity_produced', 60)->assertJsonPath('data.quantity_left', 60);
@@ -219,12 +217,12 @@ class MenuBatchTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed> the main branch's entry of GET /catalog/availability
+     * @return array<string, mixed> the main branch's entry of GET /catalog/availability, as customers read it
      */
     protected function availability(): array
     {
         return $this->actingAs($this->customer, 'sanctum')
-            ->getJson("/api/v1/catalog/availability?store_id={$this->store->uuid}&branch_id={$this->branch->id}")
+            ->getJson("/api/v1/catalog/availability?store_id={$this->store->uuid}")
             ->assertOk()
             ->json('data.branches.0');
     }

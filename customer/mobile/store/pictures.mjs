@@ -20,8 +20,8 @@ const { chromium } = createRequire(join(miniapp, 'package.json'))('@playwright/t
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' }
 const LANGUAGES = {
-  uz: { locale: 'uz-UZ', line: "Yaqin do'konlardan taom", store: 'Bahor Choyxona', dish: 'Lavash', order: 'Buyurtma berish' },
-  ru: { locale: 'ru-RU', line: 'Еда из заведений рядом', store: 'Чайхана Бахор', dish: 'Лаваш', order: /заказ/i },
+  uz: { locale: 'uz-UZ', line: "Yaqin restoranlardan taom", store: 'Bahor Choyxona', dish: 'Lavash', order: 'Buyurtma berish' },
+  ru: { locale: 'ru-RU', line: 'Еда из ресторанов рядом', store: 'Чайхана Бахор', dish: 'Лаваш', order: /заказ/i },
   en: { locale: 'en-US', line: 'Food from places near you', store: 'Bahor Tea House', dish: 'Lavash wrap', order: /order/i },
 }
 

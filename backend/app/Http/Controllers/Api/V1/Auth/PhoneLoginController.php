@@ -303,7 +303,7 @@ class PhoneLoginController extends Controller
                 return $this->error((new PlatformAccountSignInException())->getMessage(), ['reason' => PlatformAccountSignInException::REASON], 403);
             }
 
-            return $this->error("Bu raqam hech qaysi do'kon xodimiga biriktirilmagan. Do'kon egasidan raqamingizni xodimlar ro'yxatiga kiritishni so'rang.", ['reason' => 'staff_account_not_found'], 403);
+            return $this->error("Bu raqam hech qaysi restoran xodimiga biriktirilmagan. Restoran egasidan raqamingizni xodimlar ro'yxatiga kiritishni so'rang.", ['reason' => 'staff_account_not_found'], 403);
         }
 
         if ($accounts->count() > 1) {

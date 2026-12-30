@@ -39,7 +39,7 @@ class DeliveryZoneController extends Controller
     {
         $found = $this->findStore($store);
         if ($found === null) {
-            return $this->error("Do'kon topilmadi.", [], 404);
+            return $this->error("Restoran topilmadi.", [], 404);
         }
         if ($pricing->modeOf($found) !== DeliveryPricingMode::ZONES) {
             // Zones kept from before the store chose another way of pricing: no address is judged by them
@@ -80,7 +80,7 @@ class DeliveryZoneController extends Controller
      * km the price was counted from (one decimal; `branch.distance_km` is the straight line). The nearest open branch whose
      * radius reaches the point serves it, whatever `branch` says; the minimum order is the store's own.
      */
-    #[QueryParameter('store', description: "Do'kon uuid yoki id.", type: 'string')]
+    #[QueryParameter('store', description: "Restoran uuid yoki id.", type: 'string')]
     #[QueryParameter('lat', description: 'Latitude of the delivery point.', type: 'float')]
     #[QueryParameter('lng', description: 'Longitude of the delivery point.', type: 'float')]
     #[QueryParameter('subtotal', description: "Cart total before delivery; enables the free-delivery and minimum-order checks.", type: 'string', required: false)]
@@ -99,7 +99,7 @@ class DeliveryZoneController extends Controller
 
         $store = $this->findStore($input['store']);
         if ($store === null) {
-            return $this->error("Do'kon topilmadi.", [], 404);
+            return $this->error("Restoran topilmadi.", [], 404);
         }
 
         try {

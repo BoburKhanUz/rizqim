@@ -40,7 +40,7 @@ class OfflineTerminalsSource extends TodayAttentionSource
 
     public function label(): string
     {
-        return 'Ish vaqtida oflayn kassalar';
+        return 'Ish vaqtida aloqasi yo\'q kassalar';
     }
 
     public function severity(): string

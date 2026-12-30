@@ -58,7 +58,7 @@ void main() {
       final KdsHarness h = seeded();
       await pumpBoard(tester, h);
 
-      expect(find.text('3 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (3)'), findsOneWidget);
       expect(find.text('#K101'), findsOneWidget);
       expect(
         find.textContaining('Stol 7  Zal · Asosiy zal · Zal kassasi'),
@@ -166,7 +166,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
       expect(find.text('#K103'), findsNothing);
-      expect(find.text('2 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (2)'), findsOneWidget);
       expect(
         find.textContaining('#K103 · Somsa 4'),
         findsOneWidget,
@@ -421,7 +421,7 @@ void main() {
       expect(find.byType(RzOfflineBanner), findsOneWidget);
       expect(find.textContaining('Oxirgi yangilanish 12:00'), findsOneWidget);
       expect(find.text('#K101'), findsOneWidget);
-      expect(find.text('3 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (3)'), findsOneWidget);
 
       h.backend.offline = false;
       await tester.tap(find.text('Qayta urinish'));
@@ -457,10 +457,10 @@ void main() {
       };
       await pumpBoard(tester, h);
 
-      expect(find.text('3 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (3)'), findsOneWidget);
       expect(find.text('#K101'), findsOneWidget);
       expect(
-        find.textContaining("1 ta chiptani o'qib bo'lmadi"),
+        find.textContaining("1 ta buyurtmani o'qib bo'lmadi"),
         findsOneWidget,
       );
       expect(find.byType(RzOfflineBanner), findsNothing);
@@ -473,7 +473,7 @@ void main() {
     (WidgetTester tester) async {
       final KdsHarness h = seeded();
       await pumpBoard(tester, h);
-      expect(find.text('3 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (3)'), findsOneWidget);
 
       h.backend.respond = (RequestOptions o) =>
           o.method == 'GET' && o.uri.path.contains('/kitchen/tickets')
@@ -492,7 +492,7 @@ void main() {
         find.textContaining("Server javobini o'qib bo'lmadi"),
         findsOneWidget,
       );
-      expect(find.text('3 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (3)'), findsOneWidget);
     },
   );
 

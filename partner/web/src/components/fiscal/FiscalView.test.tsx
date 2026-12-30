@@ -76,7 +76,7 @@ describe('OFD marketpleys: the read-only readiness card', () => {
     const { calls } = base({ 'GET /api/v1/owner/fiscal/ofd-marketplace': () => ok({ available: true, card: ofdCard() }) });
     renderPage(<FiscalView />);
     expect(await screen.findByRole('heading', { name: 'Onlayn buyurtma cheklari (RIZQIM orqali)' })).toBeInTheDocument();
-    expect(screen.getByText("Cheklar hozircha to'lov provayderi orqali")).toBeInTheDocument();
+    expect(screen.getByText("Cheklar hozircha to'lov tizimi orqali")).toBeInTheDocument();
     expect(screen.getByText('Hali yoqilmagan')).toBeInTheDocument();
     expect(screen.getByText("Komitent: ro'yxatda yo'q")).toBeInTheDocument();
     const todo = within(screen.getByRole('list', { name: 'Nima qilish kerak' }));
@@ -107,7 +107,7 @@ describe('OFD marketpleys: the read-only readiness card', () => {
     expect(await screen.findByText('Cheklar RIZQIM orqali chiqmoqda')).toBeInTheDocument();
     expect(screen.getByText('RIZQIM jamoasi yoqgan')).toBeInTheDocument();
     expect(screen.getByText('Komitent: jamoa tasdiqlagan')).toBeInTheDocument();
-    expect(screen.getByText("Ovqatxona ma'lumotlarida kamchilik topilmadi.")).toBeInTheDocument();
+    expect(screen.getByText("Restoran ma'lumotlarida kamchilik topilmadi.")).toBeInTheDocument();
   });
 });
 
@@ -216,7 +216,7 @@ describe('Fiskal tayyorlik: the products without an MXIK', () => {
     base({}, ['menu.view', 'reports.view']);
     renderPage(<FiscalView />);
     expect(await screen.findByText('Osh')).toBeInTheDocument();
-    expect(screen.getByText('Kodni kiritish uchun menyuni o\'zgartirish huquqi kerak.')).toBeInTheDocument();
+    expect(screen.getByText("Kodni kiritish uchun menyuni o'zgartirish ruxsati kerak.")).toBeInTheDocument();
     expect(screen.getByLabelText('Osh: MXIK kodi')).toBeDisabled();
     expect(screen.queryByRole('button', { name: /Hammasini saqlash/ })).not.toBeInTheDocument();
   });
@@ -234,7 +234,7 @@ const settings = (over: Record<string, unknown> = {}) => ({
       place_fee: { name: 'Joy puli', mxik: null, package_code: null, unit: 'xizmat' },
       min_spend_topup: { name: "Minimal summaga qo'shimcha", mxik: null, package_code: null, unit: 'xizmat' },
       service_charge: { name: 'Xizmat haqi', mxik: '10202002002000000', package_code: null, unit: 'xizmat' },
-      deposit: { name: 'Bron avansi', mxik: '10202002004000001', package_code: null, unit: 'xizmat' },
+      deposit: { name: 'Bron zakladi', mxik: '10202002004000001', package_code: null, unit: 'xizmat' },
       booking_fee: { name: 'Bron xizmati', mxik: '10202002003000002', package_code: null, unit: 'xizmat' },
       credit: { name: "Qarz to'lovi", mxik: '10202002004000001', package_code: null, unit: 'xizmat' },
       delivery: { name: 'Yetkazib berish', mxik: null, package_code: null, unit: 'xizmat' },
@@ -271,7 +271,7 @@ describe('Soliq sozlamalari: the store\'s fiscal settings', () => {
     expect(screen.getByText('Hozir ishlayotgan usul: Sinov (sandbox)')).toBeInTheDocument();
     expect(screen.getByText(/buxgalter bilan tasdiqlanmagan/)).toBeInTheDocument();
     // the standard codes the server gives are already in the fields
-    expect(screen.getByLabelText('Bron avansi: MXIK')).toHaveValue('10202002004000001');
+    expect(screen.getByLabelText('Bron zakladi: MXIK')).toHaveValue('10202002004000001');
     // and the charges with no official code say so
     expect(screen.getAllByText("Rasmiy kod topilmagan: tasnif.soliq.uz da tekshirib kiriting.")).toHaveLength(6);
   });
@@ -304,7 +304,7 @@ describe('Soliq sozlamalari: the store\'s fiscal settings', () => {
     const typing = await open();
     await typing.type(screen.getByLabelText('Xona puli: MXIK'), '10202002009000000');
     await typing.selectOptions(screen.getByLabelText('Chek yuborish usuli'), 'null');
-    await typing.selectOptions(screen.getByLabelText('Avans qaytarilganda qaytarish cheki'), 'yes');
+    await typing.selectOptions(screen.getByLabelText('Zaklad qaytarilganda qaytarish cheki'), 'yes');
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
     expect(await screen.findByText('Fiskal sozlamalar saqlandi.')).toBeInTheDocument();
     const body = await calls.find((call) => call.method === 'PUT')!.json();
@@ -362,7 +362,7 @@ const receipt = (over: Record<string, unknown> = {}) => ({
   receipt_number: null,
   qr_url: null,
   terminal_id: null,
-  error: 'Provayder javob bermadi',
+  error: 'Soliq tizimi javob bermadi',
   attempts: 3,
   next_attempt_at: null,
   issued_at: null,
@@ -438,7 +438,7 @@ describe('Fiskal cheklar', () => {
     await typing.click(await screen.findByRole('tab', { name: 'Fiskal cheklar' }));
     await typing.click(await screen.findByRole('button', { name: /Chekni ochish/ }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Provayder javob bermadi')).toBeInTheDocument();
+    expect(within(dialog).getByText('Soliq tizimi javob bermadi')).toBeInTheDocument();
     expect(within(dialog).getByText(MXIK_A)).toBeInTheDocument();
     expect(within(dialog).getByText('Osh')).toBeInTheDocument();
     await typing.click(within(dialog).getByRole('button', { name: 'Qayta yuborish' }));
@@ -474,7 +474,7 @@ describe('Fiskal cheklar', () => {
     renderPage(<FiscalView />);
     await typing.click(await screen.findByRole('button', { name: /Chekni ochish/ }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText("Qayta yuborishni faqat do'kon egasi bajaradi.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Qayta yuborishni faqat restoran egasi bajaradi.")).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Qayta yuborish' })).not.toBeInTheDocument();
   });
 });

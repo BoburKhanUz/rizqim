@@ -29,7 +29,7 @@ const open = async (over: Parameters<typeof mockFetch>[0] = {}) => {
   });
   const typing = userEvent.setup();
   renderPage(<PosSetupView />);
-  await typing.click(await screen.findByRole('tab', { name: 'Navbat imzosi' }));
+  await typing.click(await screen.findByRole('tab', { name: 'Internetsiz yozuvlarni tekshirish' }));
   return { ...mocked, typing };
 };
 
@@ -83,13 +83,13 @@ describe('Navbat imzosi (M5 S3)', () => {
   it('turns enforce off at once and shows a refusal in the server words', async () => {
     const { calls, typing } = await open({
       'GET /api/v1/owner/pos/sync-signing': () => ok(view({ enforce: true })),
-      'PUT /api/v1/owner/pos/sync-signing': () => json({ success: false, message: "Imzo rejimi butun do'kon uchun: uni faqat do'kon egasi o'zgartiradi.", data: { reason: 'store_wide_only' } }, 403),
+      'PUT /api/v1/owner/pos/sync-signing': () => json({ success: false, message: "Imzo rejimi butun restoran uchun: uni faqat restoran egasi o'zgartiradi.", data: { reason: 'store_wide_only' } }, 403),
     });
     await typing.click(await screen.findByRole('switch', { name: "Qat'iy rejim" }));
 
     await waitFor(() => expect(puts(calls)).toHaveLength(1));
     expect(await puts(calls)[0]!.json()).toEqual({ enforce: false });
-    expect(await screen.findByText("Imzo rejimi butun do'kon uchun: uni faqat do'kon egasi o'zgartiradi.")).toBeInTheDocument();
+    expect(await screen.findByText("Imzo rejimi butun restoran uchun: uni faqat restoran egasi o'zgartiradi.")).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: "Qat'iy rejim" })).toHaveAttribute('aria-checked', 'true');
   });
 });

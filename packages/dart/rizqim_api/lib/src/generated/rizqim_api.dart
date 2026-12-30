@@ -100,7 +100,7 @@ import 'promo_codes/promo_codes_api.dart';
 import 'reports/reports_api.dart';
 import 'kitchen/kitchen_api.dart';
 import 'staff_orders/staff_orders_api.dart';
-import 'ovqatxona_arizasi/ovqatxona_arizasi_api.dart';
+import 'restoran_arizasi/restoran_arizasi_api.dart';
 import 'fallback/fallback_api.dart';
 
 /// Rizqim API `v1.0.0`.
@@ -217,7 +217,7 @@ class RizqimApi {
   ReportsApi? _reports;
   KitchenApi? _kitchen;
   StaffOrdersApi? _staffOrders;
-  OvqatxonaArizasiApi? _ovqatxonaArizasi;
+  RestoranArizasiApi? _restoranArizasi;
   FallbackApi? _fallback;
 
   BroadcastApi get broadcast =>
@@ -505,8 +505,8 @@ class RizqimApi {
   StaffOrdersApi get staffOrders =>
       _staffOrders ??= StaffOrdersApi(_dio, baseUrl: _baseUrl);
 
-  OvqatxonaArizasiApi get ovqatxonaArizasi =>
-      _ovqatxonaArizasi ??= OvqatxonaArizasiApi(_dio, baseUrl: _baseUrl);
+  RestoranArizasiApi get restoranArizasi =>
+      _restoranArizasi ??= RestoranArizasiApi(_dio, baseUrl: _baseUrl);
 
   FallbackApi get fallback =>
       _fallback ??= FallbackApi(_dio, baseUrl: _baseUrl);

@@ -19,9 +19,9 @@ final class DrawerLedger
     public const IN = [
         'sales' => 'Naqd savdo',
         'repayments' => 'Qarzdan naqd',
-        'deposits' => 'Bron avansidan naqd',
+        'deposits' => 'Bron zakladidan naqd',
         'vouchers' => 'Sertifikatdan naqd',
-        'banquets' => 'Tadbir avansidan naqd',
+        'banquets' => 'Tadbir zakladidan naqd',
         'tips' => 'Naqd choy puli',
         'couriers_in' => 'Kuryerlardan olindi',
         'cash_in' => "Kassaga qo'yildi",
@@ -33,8 +33,8 @@ final class DrawerLedger
     /** Lines out of it. */
     public const OUT = [
         'refunds' => 'Naqd qaytarildi',
-        'deposit_refunds' => 'Bron avansi qaytarildi (naqd)',
-        'banquet_refunds' => 'Tadbir avansi qaytarildi (naqd)',
+        'deposit_refunds' => 'Bron zakladi qaytarildi (naqd)',
+        'banquet_refunds' => 'Tadbir zakladi qaytarildi (naqd)',
         'tip_payouts' => 'Choy puli berildi',
         'expenses' => 'Kassadan chiqim',
         'couriers_out' => 'Kuryerlarga qaytarildi (xarajat emas)',

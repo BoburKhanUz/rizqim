@@ -12,7 +12,7 @@ test('the owner adds a member and sets a PIN', async ({ page, api, signIn, rever
   await page.getByRole('button', { name: "Xodim qo'shish" }).first().click()
   const form = page.getByRole('dialog', { name: 'Yangi xodim' })
   await form.getByLabel('Ismi').fill('Dilshod Oshpaz')
-  await form.getByLabel('Roli').selectOption('cook')
+  await form.getByLabel('Lavozimi').selectOption('cook')
   await form.getByLabel('Filial').selectOption({ label: 'Chilonzor' })
   await form.getByLabel('Kirish telefoni').fill('93 555 11 22')
   await form.getByRole('button', { name: "Xodim qo'shish" }).click()
@@ -60,5 +60,5 @@ test('a phone another member already signs in with is refused', async ({ page, s
   await form.getByLabel('Kirish telefoni').fill('90 111 22 33')
   await form.getByRole('button', { name: "Xodim qo'shish" }).click()
 
-  await expect(form.getByText("Bu raqam do'koningizning boshqa xodimiga biriktirilgan.")).toBeVisible()
+  await expect(form.getByText("Bu raqam restoraningizning boshqa xodimiga biriktirilgan.")).toBeVisible()
 })

@@ -325,7 +325,7 @@ class ReportController extends ManagementController
      *
      * One .xlsx for the period (`from`, `to`: business days, at most 93): "Kunlar" (the day report per branch and
      * day), "Sotuv" (dishes with MXIK, with the totals block that ends in the bills' total), "Chiqimlar" (cash taken
-     * out of the drawers), "Qozon hosili" and "Hisobdan chiqarish" (branches with batches) and "Ma'lumot" (store,
+     * out of the drawers), "Qozondan qancha chiqdi" and "Hisobdan chiqarish" (branches with batches) and "Ma'lumot" (store,
      * period, limits). Recorded in the audit log. Rate limited (`report-csv`). The owner, and a manager with
      * `costs.view` (or `costs.manage`), also gets "Tannarx", "Foyda" and "Food cost %" on "Sotuv" (the recorded cost of the sold
      * lines, see GET /owner/reports/profit); for everyone else the workbook has no cost figure.

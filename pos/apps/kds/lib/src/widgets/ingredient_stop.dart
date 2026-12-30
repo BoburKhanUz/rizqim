@@ -7,7 +7,7 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../ingredients/kds_ingredients.dart';
 
-/// Doska tepasidagi lenta: to'xtatilgan ingredientlar ("Tugadi: Tovuq, Piyoz") va "Ingredient tugadi" tugmasi.
+/// Doska tepasidagi lenta: to'xtatilgan ingredientlar ("Tugadi: Tovuq, Piyoz") va "Masalliq tugadi" tugmasi.
 /// Ruxsat yoki modul yo'q bo'lsa umuman ko'rinmaydi.
 class IngredientStopBar extends StatelessWidget {
   const IngredientStopBar({
@@ -51,7 +51,7 @@ class IngredientStopBar extends StatelessWidget {
                   liveRegion: true,
                   child: Text(
                     stopped.isEmpty
-                        ? "Hamma ingredient bor"
+                        ? "Hamma masalliq bor"
                         : 'Tugadi: ${stopped.map((KdsIngredient i) => i.name).join(', ')}',
                     key: const ValueKey<String>('stopped-ingredients'),
                     maxLines: 2,
@@ -68,7 +68,7 @@ class IngredientStopBar extends StatelessWidget {
               const SizedBox(width: 8),
               RzButton(
                 key: const ValueKey<String>('ingredient-stop-open'),
-                label: 'Ingredient tugadi',
+                label: 'Masalliq tugadi',
                 icon: Icons.no_food_outlined,
                 variant: RzButtonVariant.secondary,
                 onPressed: () => unawaited(
@@ -83,7 +83,7 @@ class IngredientStopBar extends StatelessWidget {
   );
 }
 
-/// "Ingredient tugadi" oynasi: ingredientlar ro'yxati; "Tugadi" (sabab va muddat bilan) yoki "Qayta ochish".
+/// "Masalliq tugadi" oynasi: ingredientlar ro'yxati; "Tugadi" (sabab va muddat bilan) yoki "Qayta ochish".
 Future<void> showIngredientStop(
   BuildContext context,
   KdsIngredientsController controller, {
@@ -153,7 +153,7 @@ class _IngredientStopDialogState extends State<_IngredientStopDialog> {
                     children: <Widget>[
                       Expanded(
                         child: Text(
-                          'Ingredient tugadi',
+                          'Masalliq tugadi',
                           style: RzType.title.copyWith(color: c.fg),
                         ),
                       ),
@@ -168,7 +168,7 @@ class _IngredientStopDialogState extends State<_IngredientStopDialog> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Text(
-                    "Bosilsa shu ingredientga bog'liq hamma taom (barcha brend va kanalda) sotuvdan yopiladi.",
+                    "Bosilsa shu masalliqqa bog'liq hamma taom (hamma brendda, zalda ham, yetkazishda ham) sotuvdan yopiladi.",
                     style: RzType.footnote.copyWith(color: c.fgMuted),
                   ),
                 ),
@@ -187,7 +187,7 @@ class _IngredientStopDialogState extends State<_IngredientStopDialog> {
                       ? Padding(
                           padding: const EdgeInsets.all(24),
                           child: Text(
-                            "Ingredientlar yo'q. Egasi hamkor panelida qo'shadi.",
+                            "Masalliqlar yo'q. Egasi hamkor panelida qo'shadi.",
                             style: RzType.body.copyWith(color: c.fgMuted),
                           ),
                         )

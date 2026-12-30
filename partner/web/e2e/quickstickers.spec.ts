@@ -6,7 +6,7 @@ import { expect, openSignedIn, test } from './fixtures'
 test('a choyxona sees no sticker tab', async ({ page, signIn, reverb }) => {
   void reverb
   await openSignedIn(page, signIn, '/pos-setup')
-  await expect(page.getByRole('tab', { name: 'Format', selected: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Filial turi', selected: true })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Stiker va yorliq' })).toHaveCount(0)
 })
 
@@ -57,14 +57,14 @@ test('a size selector group with a default option is saved when the store has qu
   await page.getByLabel('Eng kam tanlov').fill('1')
   await page.getByLabel("Eng ko'p tanlov").fill('1')
   await page.getByRole('switch', { name: 'Majburiy tanlov' }).click()
-  await page.getByLabel("Variantlar qayerda ko'rinadi").selectOption('size')
+  await page.getByLabel("Qo'shimchalar qayerda ko'rinadi").selectOption('size')
 
-  const first = page.getByRole('group', { name: '1-variant' })
+  const first = page.getByRole('group', { name: '1-tanlov' })
   await first.getByLabel('Nomi', { exact: true }).fill('Kichik')
-  await page.getByRole('button', { name: "Variant qo'shish" }).click()
-  const second = page.getByRole('group', { name: '2-variant' })
+  await page.getByRole('button', { name: "Tanlov qo'shish" }).click()
+  const second = page.getByRole('group', { name: '2-tanlov' })
   await second.getByLabel('Nomi', { exact: true }).fill("O'rta")
-  await second.getByLabel("Narx qo'shimchasi (so'm)").fill('5000')
+  await second.getByLabel("Qo'shimcha narxi (so'm)").fill('5000')
   await second.getByRole('switch', { name: /Standart/ }).click()
   // One pick per cup: choosing the first as the default moves it off the second
   await first.getByRole('switch', { name: /Standart/ }).click()
@@ -77,8 +77,8 @@ test('a size selector group with a default option is saved when the store has qu
   expect(sent.display_mode).toBe('size')
   expect(sent.modifiers.map((option) => [option.name, option.is_default])).toEqual([['Kichik', false], ["O'rta", true]])
   expect(api.menu.groups[0].display_mode).toBe('size')
-  await expect(page.getByLabel("Variantlar qayerda ko'rinadi")).toHaveValue('size')
-  await expect(page.getByRole('group', { name: '2-variant' }).getByRole('switch', { name: /Standart/ })).toBeChecked()
+  await expect(page.getByLabel("Qo'shimchalar qayerda ko'rinadi")).toHaveValue('size')
+  await expect(page.getByRole('group', { name: '2-tanlov' }).getByRole('switch', { name: /Standart/ })).toBeChecked()
 })
 
 test('the size selector needs a group that takes one option; a store without the module is refused by the server', async ({ page, api, signIn, reverb }) => {
@@ -86,14 +86,14 @@ test('the size selector needs a group that takes one option; a store without the
   await openSignedIn(page, signIn, '/menu/groups/new')
 
   await page.getByLabel('Guruh nomi', { exact: true }).fill('Hajm')
-  await page.getByLabel("Variantlar qayerda ko'rinadi").selectOption('size')
-  await page.getByRole('group', { name: '1-variant' }).getByLabel('Nomi', { exact: true }).fill('Kichik')
+  await page.getByLabel("Qo'shimchalar qayerda ko'rinadi").selectOption('size')
+  await page.getByRole('group', { name: '1-tanlov' }).getByLabel('Nomi', { exact: true }).fill('Kichik')
   await page.getByRole('button', { name: 'Yaratish' }).click()
   await expect(page.getByText("Hajm tanlash uchun «Eng ko'p tanlov» 1 bo'lishi kerak.")).toBeVisible()
   expect(api.callsTo('POST', '/v1/owner/modifier-groups')).toHaveLength(0)
 
   await page.getByLabel("Eng ko'p tanlov").fill('1')
   await page.getByRole('button', { name: 'Yaratish' }).click()
-  await expect(page.getByText(/moduli bu filialda o'chiq/)).toBeVisible()
+  await expect(page.getByText(/bu filialda o'chirilgan/)).toBeVisible()
   expect(api.menu.groups).toHaveLength(0)
 })

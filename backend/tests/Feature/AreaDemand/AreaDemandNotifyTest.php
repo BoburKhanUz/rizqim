@@ -81,7 +81,7 @@ class AreaDemandNotifyTest extends TestCase
         $messages = $this->sent();
         $this->assertCount(1, $messages);
         $this->assertSame('7001', (string) $messages[0]['chat_id']);
-        $this->assertStringContainsString("Hududingizda yangi do'kon ochildi: Andijon kabob. Buyurtma berish uchun bosing.", $messages[0]['text']);
+        $this->assertStringContainsString("Hududingizda yangi restoran ochildi: Andijon kabob. Buyurtma berish uchun bosing.", $messages[0]['text']);
         $this->assertSame('https://app.rizqim.test/store/'.$store->uuid, $this->markup($messages[0])['inline_keyboard'][0][0]['web_app']['url']);
 
         $inside->refresh();

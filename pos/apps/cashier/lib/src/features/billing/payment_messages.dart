@@ -43,7 +43,7 @@ String? paymentRefusalText(Object error) {
     // Sertifikat (P6-43)
     'voucher_not_found' => 'Sertifikat topilmadi: kodni tekshiring.',
     'voucher_insufficient' =>
-      "Sertifikatda yetarli mablag' yo'q: qoldiq ${money('balance')}. Qolganini naqd yoki karta bilan oling.",
+      "Sertifikatda pul yetmaydi: qoldiq ${money('balance')}. Qolganini naqd yoki karta bilan oling.",
     'voucher_expired' => "Sertifikat muddati o'tgan. $cashOrCard",
     'voucher_blocked' =>
       'Sertifikat bloklangan (menejerga murojaat qiling). $cashOrCard',
@@ -53,9 +53,9 @@ String? paymentRefusalText(Object error) {
       "Qiymat 1 000 dan 100 000 000 so'mgacha butun son bo'lsin.",
     // QR (P6-41, P6-42)
     'provider_not_configured' =>
-      "${_provider(d['provider'])} do'konning o'z merchant hisobiga ulanmagan. Boshqa provayderni tanlang yoki statik QR'ni qo'lda tasdiqlang.",
+      "${_provider(d['provider'])} hisobi restoranga ulanmagan. Boshqa to'lov tizimini tanlang yoki doimiy QR'ni qo'lda tasdiqlang.",
     'qr_provider_disabled' =>
-      "Bu provayder filialda o'chirilgan. Boshqasini tanlang.",
+      "Bu to'lov tizimi filialda o'chirilgan. Boshqasini tanlang.",
     'qr_already_paid' => "Bu QR allaqachon to'langan.",
     'qr_refund_failed' =>
       "${_provider(d['provider'])} to'lovni qaytarmadi. QR to'lovi naqd bilan qaytarilmaydi: birozdan keyin qayta urinib ko'ring yoki menejerga ayting.",
@@ -83,9 +83,9 @@ String? paymentRefusalText(Object error) {
 }
 
 String _provider(Object? wire) =>
-    PosQrProvider.fromWire('${wire ?? ''}')?.label ?? 'Provayder';
+    PosQrProvider.fromWire('${wire ?? ''}')?.label ?? 'To\'lov tizimi';
 
 /// X/Z dagi QR provayder nomi (`manual` — qo'lda tasdiqlangan statik QR).
 String qrProviderLabel(String wire) => wire == 'manual'
-    ? "Statik QR (qo'lda)"
+    ? "Doimiy QR (qo'lda)"
     : (PosQrProvider.fromWire(wire)?.label ?? wire);

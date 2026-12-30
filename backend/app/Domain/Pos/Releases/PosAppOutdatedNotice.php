@@ -142,7 +142,7 @@ class PosAppOutdatedNotice
             // as told while nobody was told)
             $this->alerts->deliver($storeId, "⚠️ Kassa ilovasi eskirgan\n"
                 . "Quyidagi qurilmalardagi ilova talab qilinadigan eng kam versiyadan past:\n" . implode("\n", $lines)
-                . "\nIsh to'xtatilmaydi, lekin ilovani yangilang (navbatdagi amallar yuborilgandan keyin):\n" . implode("\n", array_keys($links)));
+                . "\nIsh to'xtatilmaydi, lekin ilovani yangilang (yozuvlar yuborilgandan keyin):\n" . implode("\n", array_keys($links)));
 
             return true;
         });

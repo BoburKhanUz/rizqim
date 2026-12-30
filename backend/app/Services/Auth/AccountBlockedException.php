@@ -16,7 +16,7 @@ class AccountBlockedException extends \RuntimeException
 
     public function __construct()
     {
-        parent::__construct("Hisobingiz bloklangan. Savollar bo'lsa, RIZQIM yordam xizmatiga murojaat qiling.");
+        parent::__construct("Hisobingiz bloklangan. Savollar bo'lsa, RIZQIM yordamiga murojaat qiling.");
     }
 
     /**

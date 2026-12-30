@@ -39,7 +39,7 @@ use Illuminate\Validation\ValidationException;
  * Never from a terminal PIN session; a branch-bound caller works on their own branch only. Every change is audited.
  * Tips are not revenue: none of this touches sales, receipts or refunds.
  */
-#[Group('Owner: tips', "Choy puli: filial sozlamasi (shaxsiy yoki umumiy qozon), hisobot, tuzatish va qozonni bo'lish (P6-22).")]
+#[Group('Owner: tips', "Choy puli: filial sozlamasi (shaxsiy yoki umumiy choy puli), hisobot, tuzatish va umumiy pulni bo'lish (P6-22).")]
 class TipsController extends ManagementController
 {
     private const SETTINGS = 'array{settings: ' . TipSettings::VIEW . ', options: array{modes: list<array{key: string, label: string}>, pool_rules: list<array{key: string, label: string}>, pool_periods: list<array{key: string, label: string}>, roles: list<array{key: string, label: string}>}}';
@@ -87,7 +87,7 @@ class TipsController extends ManagementController
         ]);
         $unknown = array_diff(array_map('strval', array_keys((array) ($data['role_weights'] ?? []))), TipSettings::poolRoles());
         if ($unknown !== []) {
-            throw ValidationException::withMessages(['role_weights' => "Noma'lum rol: " . implode(', ', $unknown) . '.']);
+            throw ValidationException::withMessages(['role_weights' => "Noma'lum lavozim: " . implode(', ', $unknown) . '.']);
         }
 
         $branch = $this->branch($request, Permission::SETTINGS_MANAGE);
@@ -251,7 +251,7 @@ class TipsController extends ManagementController
                 throw new HttpResponseException($this->error('Smena topilmadi.', [], 404));
             }
             if ($shift->business_date->toDateString() !== $data['business_date']) {
-                throw ValidationException::withMessages(['shift_uuid' => 'Smena boshqa biznes kunga tegishli.']);
+                throw ValidationException::withMessages(['shift_uuid' => 'Smena boshqa savdo kuniga tegishli.']);
             }
         }
 

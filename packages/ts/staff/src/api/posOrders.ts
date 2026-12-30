@@ -528,7 +528,7 @@ export const POS_PROBLEM_TEXT: Record<PosProblemKind, string> = {
   paid_bill_affected: "Bu schyot bo'yicha to'lov olingan. Kassirga ayting: u avval to'lovni qaytaradi.",
   approval_required: "Bu amal uchun menejer tasdig'i kerak. Kassirga yoki menejerga ayting.",
   module_disabled: "Bu imkoniyat filialda o'chirilgan.",
-  signed_out: 'Sessiya tugadi. Qaytadan kiring.',
+  signed_out: 'Kirish vaqti tugadi. Qaytadan kiring.',
   forbidden: "Sizda bu amal uchun ruxsat yo'q.",
   not_found: 'Buyurtma topilmadi yoki yopilgan.',
   refused: 'Amal bajarilmadi.',

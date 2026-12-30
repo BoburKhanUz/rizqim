@@ -196,7 +196,7 @@ void main() {
       onError: (Object e) => e as PosException,
     );
     expect(e.statusCode, 401);
-    expect(e.message, 'Sessiya tugadi. PIN bilan qayta kiring.');
+    expect(e.message, 'Kirish vaqti tugadi. PIN bilan qayta kiring.');
     expect(h.client.auth.staff, isNull);
     expect(h.pos.session.phase, PosSessionPhase.locked);
     expect(h.client.auth.terminal, isA<PairedTerminal>());

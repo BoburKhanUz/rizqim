@@ -4,20 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'pickup45.dart';
-import 'customer9.dart';
-import 'delivery9.dart';
-import 'courier15.dart';
-import 'items91.dart';
-import 'status_history.dart';
-import 'accepted_by.dart';
+import 'pickup44.dart';
+import 'customer8.dart';
+import 'delivery8.dart';
+import 'courier14.dart';
+import 'items90.dart';
 
 part 'data532.g.dart';
 
 @JsonSerializable()
 class Data532 {
   const Data532({
-    required this.serviceChargeAmount,
+    required this.discount,
     required this.shortCode,
     required this.status,
     required this.statusLabel,
@@ -31,9 +29,9 @@ class Data532 {
     required this.awaitsPayment,
     required this.pickup,
     required this.subtotal,
-    required this.discount,
-    required this.deliveryPrice,
     required this.uuid,
+    required this.deliveryPrice,
+    required this.serviceChargeAmount,
     required this.placeFeeAmount,
     required this.packagingAmount,
     required this.totalPrice,
@@ -43,29 +41,21 @@ class Data532 {
     required this.tableRef,
     required this.cancelReason,
     required this.cancelNote,
-    required this.customer,
+    required this.waitingSeconds,
     required this.delivery,
-    required this.tillRefundDue,
+    required this.closedAt,
     required this.courier,
     required this.itemsTotal,
     required this.itemsReady,
-    required this.canMarkCashRefunded,
+    required this.items,
     required this.createdAt,
     required this.updatedAt,
     required this.acceptedAt,
     required this.preparingAt,
     required this.readyAt,
-    required this.closedAt,
-    required this.waitingSeconds,
-    required this.refundDue,
-    required this.statusHistory,
-    required this.refundBy,
-    required this.refundReturned,
-    required this.items,
-    this.nextStatuses,
-    this.canSendOut,
-    this.acceptedBy,
+    required this.customer,
     this.tillUnpaid,
+    this.canSendOut,
   });
 
   factory Data532.fromJson(Map<String, Object?> json) =>
@@ -91,7 +81,7 @@ class Data532 {
   final String paymentStatus;
   @JsonKey(name: 'awaits_payment')
   final bool awaitsPayment;
-  final Pickup45? pickup;
+  final Pickup44? pickup;
   final String subtotal;
   final String discount;
   @JsonKey(name: 'delivery_price')
@@ -115,16 +105,16 @@ class Data532 {
   final String? cancelReason;
   @JsonKey(name: 'cancel_note')
   final String? cancelNote;
-  final Customer9? customer;
-  final Delivery9? delivery;
+  final Customer8? customer;
+  final Delivery8? delivery;
   @JsonKey(name: 'can_send_out')
   final bool? canSendOut;
-  final Courier15? courier;
+  final Courier14? courier;
   @JsonKey(name: 'items_total')
   final int itemsTotal;
   @JsonKey(name: 'items_ready')
   final int itemsReady;
-  final List<Items91> items;
+  final List<Items90> items;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')
@@ -141,22 +131,6 @@ class Data532 {
   final int waitingSeconds;
   @JsonKey(name: 'till_unpaid')
   final bool? tillUnpaid;
-  @JsonKey(name: 'status_history')
-  final List<StatusHistory> statusHistory;
-  @JsonKey(name: 'refund_by')
-  final String? refundBy;
-  @JsonKey(name: 'refund_returned')
-  final bool? refundReturned;
-  @JsonKey(name: 'refund_due')
-  final String? refundDue;
-  @JsonKey(name: 'can_mark_cash_refunded')
-  final bool canMarkCashRefunded;
-  @JsonKey(name: 'till_refund_due')
-  final String? tillRefundDue;
-  @JsonKey(name: 'accepted_by')
-  final AcceptedBy? acceptedBy;
-  @JsonKey(name: 'next_statuses')
-  final List<String>? nextStatuses;
 
   Map<String, Object?> toJson() => _$Data532ToJson(this);
 }

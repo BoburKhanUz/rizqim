@@ -56,7 +56,7 @@ class ComplaintNotices
 
     public function storeAnswered(Complaint $complaint): void
     {
-        $this->customer($complaint, self::STORE_ANSWERED, 'Shikoyatingizga javob keldi', '✍️ Ovqatxona shikoyatingizga javob berdi', (string) $complaint->reply,
+        $this->customer($complaint, self::STORE_ANSWERED, 'Shikoyatingizga javob keldi', '✍️ Restoran shikoyatingizga javob berdi', (string) $complaint->reply,
             "Javob to'g'ri kelmasa, shikoyatni RIZQIM'ga yuboring: Profil → Shikoyatlar.");
     }
 

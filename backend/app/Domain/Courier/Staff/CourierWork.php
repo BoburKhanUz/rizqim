@@ -51,7 +51,7 @@ final class CourierWork
             return ['message' => 'Kuryerda yakunlanmagan yetkazish bor. Avval uni boshqa kuryerga bering yoki yakunlang.', 'data' => $reason];
         }
 
-        return ['message' => "Kuryerda bekor qilingan buyurtma ovqati qolgan. Avval «Kuryerlar» sahifasida u nima bo'lganini belgilang (do'konga qaytdi yoki yo'qoldi).",
+        return ['message' => "Kuryerda bekor qilingan buyurtma ovqati qolgan. Avval «Kuryerlar» sahifasida u nima bo'lganini belgilang (restoranga qaytdi yoki yo'qoldi).",
             'data' => $reason + ['cause' => 'food_not_returned']];
     }
 

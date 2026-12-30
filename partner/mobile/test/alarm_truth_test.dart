@@ -219,7 +219,7 @@ void main() {
       w.server.staff[31]!.permissions = <String>{'orders.view'};
       await show(tester, w);
       expect(find.text(green), findsNothing);
-      expect(find.textContaining("huquqi yo'q"), findsOneWidget);
+      expect(find.textContaining("ruxsati yo'q"), findsOneWidget);
       await closeApp(tester, w);
     });
 

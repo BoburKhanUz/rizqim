@@ -1,15 +1,15 @@
 # RIZQIM boshqaruv markazi: jamoa uchun qo'llanma
 
 **Boshqaruv markazi** — RIZQIM xodimlari uchun veb-sahifa (`admin.<domen>`). Kompyuterda ham, telefonda ham ishlaydi.
-Platformani boshqarishning hammasi shu yerda: buyurtmalar, ovqatxonalar, obunalar, moliya, mijozlar va shikoyatlar, marketing,
-monitoring, tizim sozlamalari va jamoaning o'zi. Ovqatxona egalari uchun alohida hamkor paneli bor ([hamkor-panel.md](hamkor-panel.md)); bu qo'llanma faqat RIZQIM jamoasi uchun.
+Platformani boshqarishning hammasi shu yerda: buyurtmalar, restoranlar, obunalar, moliya, mijozlar va shikoyatlar, marketing,
+monitoring, tizim sozlamalari va jamoaning o'zi. Restoran egalari uchun alohida hamkor paneli bor ([hamkor-panel.md](hamkor-panel.md)); bu qo'llanma faqat RIZQIM jamoasi uchun.
 
 Qo'llanma oddiy tilda yozilgan. Nimadan boshlash kerak:
 
 - **Yangi xodim**: [Kirish](#kirish), [2FA va tiklash kodlari](#2fa-va-tiklash-kodlari), [Menyu va qidiruv](#menyu-va-qidiruv),
   so'ng o'z rolingizning bo'limi ([Rollar](#rollar) jadvali qaysi rol nimani qilishini aytadi).
 - **Birinchi marta ishga tushirayotgan superadmin**: [Birinchi ishga tushirish](#birinchi-ishga-tushirish).
-- **Aniq ish kerak** (pul yechishni tasdiqlash, ovqatxonani to'xtatish, promo-kod...): [Kundalik ishlar](#kundalik-ishlar-qadamma-qadam).
+- **Aniq ish kerak** (pul yechishni tasdiqlash, restoranni to'xtatish, promo-kod...): [Kundalik ishlar](#kundalik-ishlar-qadamma-qadam).
 
 ## Mundarija
 
@@ -25,7 +25,7 @@ Qo'llanma oddiy tilda yozilgan. Nimadan boshlash kerak:
 5. [Bugun (bosh sahifa)](#bugun-bosh-sahifa)
 6. [Ko'rsatkichlar](#korsatkichlar)
 7. [Buyurtmalar](#buyurtmalar)
-8. [Ovqatxonalar](#ovqatxonalar)
+8. [Restoranlar](#restoranlar)
 9. [POS va obunalar](#pos-va-obunalar)
 10. [Moliya](#moliya)
 11. [Mijozlar va yordam](#mijozlar-va-yordam)
@@ -51,7 +51,7 @@ Qo'llanma oddiy tilda yozilgan. Nimadan boshlash kerak:
 
 ## Birinchi ishga tushirish
 
-Bu bo'lim **serverni yangi ko'targan texnik xodim va birinchi superadmin** uchun. Hozircha jonli ovqatxonalar yo'q, shuning uchun
+Bu bo'lim **serverni yangi ko'targan texnik xodim va birinchi superadmin** uchun. Hozircha jonli restoranlar yo'q, shuning uchun
 eski ma'lumotlarni ko'chirish kerak emas: toza boshlaysiz. Server o'zi ([DEPLOY.md](../DEPLOY.md)) tayyor bo'lgach:
 
 1. **Markaz ochiladimi tekshiring.** `docker compose ps` da `platform-admin` "healthy", `https://admin.<domen>/login` ochiladi.
@@ -74,11 +74,11 @@ eski ma'lumotlarni ko'chirish kerak emas: toza boshlaysiz. Server o'zi ([DEPLOY.
    `rizqim:admin:reset-2fa` buyrug'i tiklaydi.
 5. **Rollarni ko'zdan kechiring.** **Tizim → Rollar**: standart ruxsatlar ko'pincha yetadi; o'zgartirsangiz, har katak jurnalga yoziladi.
 6. **Hududlarni yoqing.** **Tizim → Tizim sozlamalari → Viloyatlar va tumanlar**: ishlaydigan viloyat va tumanlarni "Faol" qiling
-   (usiz Mini App manzil formasi va ovqatxona arizasi bo'sh qoladi).
+   (usiz Mini App manzil formasi va restoran arizasi bo'sh qoladi).
 7. **Sozlamalar.** Xuddi shu sahifada: **Sozlamalar** (SMS usuli: haqiqiy SMS uchun "Eskiz" va uning email/paroli) va **To'lov
    tizimlari** (Payme/Click kalitlari, rejim). Kalitlar yozilgach hech qachon to'liq ko'rinmaydi ([Tizim sozlamalari](#tizim-sozlamalari)).
-8. **Birinchi ovqatxona.** **Ovqatxonalar → Ulash jarayoni → Ariza qo'shish**, so'ng arizani "Ovqatxonani yaratish" bilan ovqatxonaga
-   aylantiring ([Ovqatxonalar](#ovqatxonalar)). Kamida bitta faol ovqatxona bo'lmaguncha Mini App'ga hech kim kira olmaydi.
+8. **Birinchi restoran.** **Restoranlar → Ulash jarayoni → Ariza qo'shish**, so'ng arizani "Restoranni yaratish" bilan restoranga
+   aylantiring ([Restoranlar](#restoranlar)). Kamida bitta faol restoran bo'lmaguncha Mini App'ga hech kim kira olmaydi.
 9. **Monitoring.** **Monitoring → Holat** "Hammasi joyida" ekanini tekshiring. Ogohlantirishlar Telegramda navbatchi guruhiga
    (`TELEGRAM_OPS_CHAT_ID`), u yo'q bo'lsa superadmin chatiga (`TELEGRAM_SUPERADMIN_CHAT_ID`) boradi; **Monitoring → Qoidalar**
    tepasida "Telegram guruhi sozlanmagan" yozuvi chiqmasligi kerak ([Monitoring](#monitoring)).
@@ -96,7 +96,7 @@ Keyingi safar: **email** va **parol** yozing, so'ng telefon ilovasidagi **6 xona
 
 - Parolni yoki kodni 5 marta xato yozsangiz, kirish 15 daqiqaga to'xtatiladi. Shoshilmang, 15 daqiqadan keyin qayta urining.
 - Hisobingiz o'chirilgan bo'lsa, shu haqida yozuv chiqadi: superadministratorga murojaat qiling.
-- Markaz sizni **60 daqiqa** hech narsa qilmasangiz chiqarib yuboradi. 55-daqiqada "Seans tugayapti" oynasi chiqadi:
+- Markaz sizni **60 daqiqa** hech narsa qilmasangiz chiqarib yuboradi. 55-daqiqada "Kirish vaqti tugayapti" oynasi chiqadi:
   davom etish uchun **Men shu yerdaman** tugmasini bosing. Har holda bir kirish 12 soatdan ortiq davom etmaydi.
 
 ## 2FA va tiklash kodlari
@@ -124,7 +124,7 @@ Har bir tiklash kodi **bir marta** ishlaydi. Kodlar kam qolsa, "Sessiyalarim" sa
 
 ## Menyu va qidiruv
 
-Chapdagi menyuda bo'limlar shu tartibda: **Bugun, Ko'rsatkichlar, Buyurtmalar, Ovqatxonalar, POS va obunalar, Moliya, Mijozlar va yordam,
+Chapdagi menyuda bo'limlar shu tartibda: **Bugun, Ko'rsatkichlar, Buyurtmalar, Restoranlar, POS va obunalar, Moliya, Mijozlar va yordam,
 Marketing, Monitoring, Integratsiyalar**, so'ng **Tizim** guruhi (**Tizim sozlamalari**, Jamoa, Rollar, Harakatlar jurnali, Sessiyalarim).
 Sizga ruxsat berilmagan bo'limlar menyuda ko'rinmaydi: bu normal, ruxsatni rolingiz belgilaydi ([Rollar](#rollar)). "Sessiyalarim"
 hammada bor. Kirgandan keyin sizni rolingiz ruxsat bergan birinchi bo'lim kutib oladi (odatda **Bugun**).
@@ -133,7 +133,7 @@ Telefonda menyu yuqoridagi tugma ("Menyuni ochish") ortida turadi. Hamma sahifa 
 o'z ichida yon tomonga suriladi.
 
 **Qidirish.** Klaviaturada **Ctrl+K** (Mac'da **Cmd+K**) yoki yuqoridagi "Qidirish" tugmasi. Kamida 2 ta belgi yozing:
-ovqatxona (nomi, STIR, telefon), buyurtma (kodi), mijoz yoki xodim, jamoa a'zosi topiladi. Natijalar turi bo'yicha guruhlangan; yuqoriga/pastga
+restoran (nomi, STIR, telefon), buyurtma (kodi), mijoz yoki xodim, jamoa a'zosi topiladi. Natijalar turi bo'yicha guruhlangan; yuqoriga/pastga
 strelkalar bilan yuring, **Enter** bilan oching, **Esc** bilan yoping. Telefon raqamlari qisman yashiriladi
 (`+998 90 *** ** 67`); to'liq ko'rish huquqi alohida beriladi va har bir ochilish jurnalga yoziladi ([Telefon raqamlarini kim ko'radi](#telefon-raqamlarini-kim-koradi)).
 
@@ -150,9 +150,9 @@ yangilash. Hamma vaqtlar **Toshkent vaqti** bo'yicha, kun 00:00 da boshlanadi.
 
 - **GMV (marketpleys)** — bugun RIZQIM boti, Mini App va ilova orqali kelgan buyurtmalar summasi (mijoz to'laydigan summa:
   taom, yetkazish va xizmat haqi, chegirmadan keyin). Bekor qilingan, rad etilgan va puli qaytarilgan buyurtmalar
-  kirmaydi. Kassada (zalda, olib ketishda) sotilgani GMV ga kirmaydi — u "Kanallar bo'yicha"da alohida ko'rinadi.
+  kirmaydi. Kassada (zalda, olib ketishda) sotilgani GMV ga kirmaydi — u "Qayerdan kelgani bo'yicha"da alohida ko'rinadi.
 - **Buyurtmalar** — shu buyurtmalar soni; ostida bugun nechtasi bekor qilingani.
-- **Komissiya** — shu buyurtmalardan RIZQIM oladigan komissiya (buyurtma yetkazilganda ovqatxona hisobidan yechiladi).
+- **Komissiya** — shu buyurtmalardan RIZQIM oladigan komissiya (buyurtma yetkazilganda restoran hisobidan yechiladi).
   Faqat taomdan olinadi, yetkazish haqidan emas: shuning uchun GMV ning 10% idan kamroq chiqishi mumkin.
 - **Obuna daromadi** — bugun to'langan POS obuna hisob-fakturalari.
 
@@ -166,40 +166,40 @@ ko'rasiz (masalan Operator pul yechish so'rovlarini ko'rmaydi). Bu yerda nimalar
 
 | Qator | Nima qilish kerak |
 |---|---|
-| Yiqilgan fiskal cheklar | Sotuv bo'lgan, lekin soliq cheki chiqmagan. Ovqatxona bilan bog'laning, xatoni (MXIK, soliq sozlamalari) tuzating |
-| Davr akti chiqmadi (`statement_unbalanced`, Kritik) | Ovqatxonaning hamyon yoki qarz yozuvlari o'zini isbotlamadi — akt (egasiga ham) ko'rsatilmaydi. Har ovqatxonaga bitta ogohlantirish; ovqatxona kartasi → **Davr akti**da buzilgan tekshiruvlar jadvali. Texnik jamoaga `finance:statement-check --store=<ID>` (`docs/OPERATIONS.md`, 35-bo'lim); yozuvlar o'zini isbotlamaguncha ogohlantirish ochiq turadi |
+| Yiqilgan fiskal cheklar | Sotuv bo'lgan, lekin soliq cheki chiqmagan. Restoran bilan bog'laning, xatoni (MXIK, soliq sozlamalari) tuzating |
+| Davr akti chiqmadi (`statement_unbalanced`, Kritik) | Restoranning hamyon yoki qarz yozuvlari o'zini isbotlamadi — akt (egasiga ham) ko'rsatilmaydi. Har restoranga bitta ogohlantirish; restoran kartasi → **Davr akti**da buzilgan tekshiruvlar jadvali. Texnik jamoaga `finance:statement-check --store=<ID>` (`docs/OPERATIONS.md`, 35-bo'lim); yozuvlar o'zini isbotlamaguncha ogohlantirish ochiq turadi |
 | Hisob-kitob xatolari | Yetkazilgan buyurtmaning puli yoki komissiyasi hisobga yozilmadi. Tizim o'zi qayta urinadi; "Avtomatik urinishlar tugadi" bo'lsa — texnik jamoaga xabar bering |
-| Ish vaqtida oflayn kassalar | Filial ochiq, lekin kassa yoki oshxona ekrani 10 daqiqadan beri aloqada emas. Ovqatxonaga qo'ng'iroq qiling: internet, quvvat |
+| Ish vaqtida aloqasi yo'q kassalar | Filial ochiq, lekin kassa yoki oshxona ekrani 10 daqiqadan beri aloqada emas. Restoranga qo'ng'iroq qiling: internet, quvvat |
 | Muddati o'tgan hisob-fakturalar | POS obunasi to'lanmagan. Moliya eslatma yuboradi |
-| Mijozga qaytarilmagan pul | To'langan buyurtma bekor qilingan yoki rad etilgan, puli hali mijozga qaytmagan. Qatorda kim qaytarishi yozilgan. RIZQIM qaytaradigan bo'lsa: kabinetda qaytaring va kartada **RIZQIM pulni qaytardi** ni bosing. Ovqatxona qaytaradigan bo'lsa: eslating, qaytargach belgilang. Puli kassada olingan bo'lsa: eslating, belgilanmaydi — kassa qaytargach qator o'zi yo'qoladi |
-| Pul yechish so'rovlari | Ovqatxona pul yechishni so'radi, Moliya tasdig'ini kutmoqda |
-| To'lanmay qolgan to'ldirishlar | Ovqatxona Click/Payme orqali balansni to'ldirishni boshlagan, lekin to'lov kelmagan. Kabinetni tekshiring |
+| Mijozga qaytarilmagan pul | To'langan buyurtma bekor qilingan yoki rad etilgan, puli hali mijozga qaytmagan. Qatorda kim qaytarishi yozilgan. RIZQIM qaytaradigan bo'lsa: kabinetda qaytaring va kartada **RIZQIM pulni qaytardi** ni bosing. Restoran qaytaradigan bo'lsa: eslating, qaytargach belgilang. Puli kassada olingan bo'lsa: eslating, belgilanmaydi — kassa qaytargach qator o'zi yo'qoladi |
+| Pul yechish so'rovlari | Restoran pul yechishni so'radi, Moliya tasdig'ini kutmoqda |
+| To'lanmay qolgan to'ldirishlar | Restoran Click/Payme orqali balansni to'ldirishni boshlagan, lekin to'lov kelmagan. Kabinetni tekshiring |
 | Qabul qilinmagan, kechikkan, kuryersiz buyurtmalar; tizim ogohlantirishlari | Buyurtmalar va Monitoring bo'limlari (ularning qo'llanmasiga qarang) |
 
 Hech narsa bo'lmasa — **"Hammasi joyida"**.
 
-**Kanallar bo'yicha** — bugungi buyurtmalar kanallarga bo'lib: Telegram, mobil ilova, kassa (GMV ga kirmaydi).
-**Viloyatlar bo'yicha** — bugungi buyurtmalar va har viloyatdagi faol ovqatxonalar soni (filiali shu viloyatda bo'lgan
-ishlayotgan ovqatxonalar). Viloyati ko'rsatilmagan filiallar "Viloyat ko'rsatilmagan" qatorida.
+**Qayerdan kelgani bo'yicha** — bugungi buyurtmalar bo'lib ko'rsatiladi: Telegram, mobil ilova, kassa (GMV ga kirmaydi).
+**Viloyatlar bo'yicha** — bugungi buyurtmalar va har viloyatdagi faol restoranlar soni (filiali shu viloyatda bo'lgan
+ishlayotgan restoranlar). Viloyati ko'rsatilmagan filiallar "Viloyat ko'rsatilmagan" qatorida.
 
 | Ko'ringan | Sabab va nima qilish kerak |
 |---|---|
 | "Bugungi raqamlar yuklanmadi" | Internet yoki server. "Qayta urinish"ni bosing; "Diqqat talab qiladi" ro'yxati baribir ko'rinadi |
 | "Yig'ma jadvallar ... da yangilangan" | Raqamlarni tez beradigan fon vazifasi kechikmoqda. Raqamlar to'g'ri, faqat sahifa sekinroq. Davom etsa — Monitoring |
-| Kassa yopiq bo'lsa ham "oflayn" deb chiqdi | Filialning ish vaqti kiritilmagan (unda kun bo'yi ochiq hisoblanadi). Ovqatxona filial ish vaqtini to'g'rilasin |
+| Kassa yopiq bo'lsa ham "Aloqa yo'q" deb chiqdi | Filialning ish vaqti kiritilmagan (unda kechayu kunduz ochiq hisoblanadi). Restoran filial ish vaqtini to'g'rilasin |
 
 ## Ko'rsatkichlar
 
-Menyuda **Ko'rsatkichlar** ("Bugun"dan keyin). Moliya yoki ovqatxonalarni ko'rish ruxsati bor har bir xodim ochadi. Faqat o'qish:
+Menyuda **Ko'rsatkichlar** ("Bugun"dan keyin). Moliya yoki restoranlarni ko'rish ruxsati bor har bir xodim ochadi. Faqat o'qish:
 bu yerda hech narsa o'zgartirilmaydi. Tepada **Davr** (6, 12 yoki 24 oy) va **Yangilash** tugmasi: raqamlar 5 daqiqaga saqlanadi,
 tugma yangisini so'raydi (daqiqasiga bir marta; undan tez bosilsa, saqlangan raqamlar ko'rsatiladi). Oylar Toshkent vaqti bilan.
 
 ### Kartalar
 
-- **MRR** — hozir pul to'layotgan ovqatxonalarning oylik obuna daromadi yig'indisi (yillik obuna 12 ga bo'linadi, tarifdan ortiq
-  kassa va oshxona ekranlari qo'shiladi). **Sinov davridagi ovqatxonalar kirmaydi.** Pastida: oy boshiga nisbatan o'zgarish.
-- **ARR** — MRR × 12. **Pullik ovqatxonalar** (sinovdagilar soni pastida). **ARPA** — bitta pullik ovqatxonadan o'rtacha.
-- **Faol ovqatxonalar** — holati "Faol" bo'lganlar (o'tgan oylar uchun ovqatxona holatlari tarixidan; har bir holat o'zgarishi — qo'lda ham, qarz sababli avtomatik ham — kartaning «Holat tarixi»ga yoziladi, avtomatiklari «system» izohi bilan). **Ketish** — oxirgi **tugagan** oy uchun (qaysi oy ekani yozilgan).
+- **MRR** — hozir pul to'layotgan restoranlarning oylik obuna daromadi yig'indisi (yillik obuna 12 ga bo'linadi, tarifdan ortiq
+  kassa va oshxona ekranlari qo'shiladi). **Sinov davridagi restoranlar kirmaydi.** Pastida: oy boshiga nisbatan o'zgarish.
+- **ARR** — MRR × 12. **Pullik restoranlar** (sinovdagilar soni pastida). **ARPA** — bitta pullik restorandan o'rtacha.
+- **Faol restoranlar** — holati "Faol" bo'lganlar (o'tgan oylar uchun restoran holatlari tarixidan; har bir holat o'zgarishi — qo'lda ham, qarz sababli avtomatik ham — kartaning «Holat tarixi»ga yoziladi, avtomatiklari «system» izohi bilan). **Ketish** — oxirgi **tugagan** oy uchun (qaysi oy ekani yozilgan).
 - **GMV** va **Komissiya** — shu oyning, Telegram va mobil buyurtmalardan. Agar oyning ayrim kunlari hisoblanmagan bo'lsa,
   kartada "raqamlar to'liq emas" deyiladi.
 
@@ -211,22 +211,22 @@ yoki unga Tab bilan o'ting — pastda o'qib beriladi. Och rangli ustun — tugam
 - **MRR oylar bo'yicha** — har oy oxiridagi MRR.
 - **MRR harakati** — chiziqdan yuqorida **yangi** (to'lay boshlagan) va **o'sish** (tarif yoki qurilma ko'paygan), pastda
   **kamayish** va **ketgan**. Jadvalda: boshida + yangi + o'sish − kamayish − ketgan = oxirida.
-- **Ketish (churn)** — oy boshida faol ovqatxonalardan nechtasi ketdi: faolligini yo'qotgan (to'xtatilgan, yopilgan) yoki obunasi
+- **Ketish (churn)** — oy boshida faol restoranlardan nechtasi ketdi: faolligini yo'qotgan (to'xtatilgan, yopilgan) yoki obunasi
   tugagan. Jadvalda har ikki sabab alohida va daromaddan foiz ham bor.
-- **Faol ovqatxonalar** — oy oxiridagi soni. **GMV** va **Komissiya** — oylar bo'yicha; hisoblanmagan kunlari bor oylar och rangda
+- **Faol restoranlar** — oy oxiridagi soni. **GMV** va **Komissiya** — oylar bo'yicha; hisoblanmagan kunlari bor oylar och rangda
   va grafik tagida yozib qo'yiladi. Eski oylar uchun texnik xodim `php artisan admin:stats-backfill` ishga tushiradi.
 
-### Arizadan faol ovqatxonagacha
+### Arizadan faol restorangacha
 
 Oxirgi N oyda tushgan arizalar: har bosqichga (ariza, tekshiruv, menyu, qurilmalar, o'qitish, sinov, faol) nechtasi yetgani, ulushi va
 arizalar o'sha bosqichda **o'rtacha (median) necha kun** turgani. Tepada **konversiya** (faol bo'lganlar ulushi) va "ariza → faol"
-medianasi. "Ariza va ovqatxonalar" havolasi ulash jarayoniga olib boradi. Median bosqichdan chiqqan arizalar bo'yicha hisoblanadi:
+medianasi. "Ariza va restoranlar" havolasi ulash jarayoniga olib boradi. Median bosqichdan chiqqan arizalar bo'yicha hisoblanadi:
 "hali chiqqan yo'q" — hozircha hech kim o'tmagan.
 
 ### Mijozlar, Kogorta va Voronka
 
 **Ko'rsatkichlar** sahifasida tepada bo'limlar bor: **Umumiy** (yuqorida tasvirlangan), **Mijozlar**, **Kogorta** va **Voronka**. Uchalasi
-ham faqat o'qish uchun; moliya yoki ovqatxonalarni ko'rish ruxsati kerak. Bu yerda **hech bir mijozning ismi yoki telefoni yo'q**:
+ham faqat o'qish uchun; moliya yoki restoranlarni ko'rish ruxsati kerak. Bu yerda **hech bir mijozning ismi yoki telefoni yo'q**:
 faqat sonlar va yig'indilar.
 
 **Muhim:** bu statistika maxfiylik siyosatining yangi tahriri kuchga kirguncha o'chiq. O'chiq paytda uch bo'limda ham
@@ -238,16 +238,16 @@ hisoblanmagan yoki hisoblash uchun asos yo'q» degani; u nol emas. Statistika yo
   berdi, birinchisi oldin bo'lgan. Tepada davr tanlovi (6, 12 yoki 24 oy) va kartalar: jami mijoz, takroriy mijoz (ikki va undan ko'p buyurtma), GMV, komissiya va
   **LTV** (bitta o'rtacha mijoz bugungacha keltirgan summa). Pastda: faol mijozlar grafigi, qaytganlar ulushi (**30 kunda
   qaytdi** — oyning yangi mijozlaridan birinchi buyurtmadan keyin 30 kun ichida yana buyurtma berganlar; oy tugab 30 kun
-  o'tmaguncha «—»), buyurtmalar soni bo'yicha mijozlar, bitta mijoz nechta ovqatxonadan buyurgani, mijoz qayerdan kelgani
-  (tabiiy, do'st taklifi, kampaniya, ovqatxona havolasi) va birinchi buyurtma kanali. Har grafikda **Grafik / Jadval** tugmasi bor.
+  o'tmaguncha «—»), buyurtmalar soni bo'yicha mijozlar, bitta mijoz nechta restorandan buyurgani, mijoz qayerdan kelgani
+  (tabiiy, do'st taklifi, kampaniya, restoran havolasi) va birinchi buyurtma qayerdan kelgani. Har grafikda **Grafik / Jadval** tugmasi bor.
   Raqamlar har tunda hisoblanadi.
 - **Kogorta.** Davr tanlovi (6, 12 yoki 24 oy) ham shu yerda. Mijozlar birinchi yetkazilgan buyurtmasi oyi bo'yicha guruhlanadi. Qator — kogorta (oy), ustun — necha oydan keyin
   (0-oy — birinchi buyurtma oyi). **Ko'rsatkich** tanlovi: *Qaytish* (kogortaning shu oyda yana buyurtma bergan ulushi) yoki
   *LTV* (bitta mijozga GMV yoki komissiya, o'sib boradi). Katak qanchalik to'q rangda bo'lsa, qiymat shunchalik katta. Hali
-  boshlanmagan oy — «—». **Segment**: hamma mijoz, tabiiy, do'st taklifi, ovqatxona havolasi yoki **kampaniya**: kampaniyani
+  boshlanmagan oy — «—». **Segment**: hamma mijoz, tabiiy, do'st taklifi, restoran havolasi yoki **kampaniya**: kampaniyani
   ro'yxatdan tanlaysiz (ro'yxatni ko'rish ruxsatingiz bo'lmasa, kampaniya raqamini yozasiz). **Excel yuklab olish** tugmasi
   jadvalni shu filtrlar bilan fayl qiladi; u faqat eksport ruxsati borlarga ko'rinadi va jurnalga yoziladi.
-- **Voronka.** Mini App sessiyalari: ilovani ochdi → ovqatxonani ochdi → savatga qo'shdi → buyurtmani boshladi → buyurtma berdi →
+- **Voronka.** Mini App sessiyalari: ilovani ochdi → restoranni ochdi → savatga qo'shdi → buyurtmani boshladi → buyurtma berdi →
   tasdiqlandi → yetkazildi. Har bosqichda sessiyalar soni va ikki foiz: **oldingi bosqichdan** va **birinchisidan**. Davrni
   (ko'pi bilan 93 kun), platformani va kampaniyani tanlash mumkin («Kampaniyasiz» — hech qaysi kampaniyadan kelmaganlar). Sessiya
   hodisalari qabul qilingan kunda sanaladi, yarim tundan o'tgan sessiya ikki kunda ham bo'ladi. Pastda kunlik grafik va
@@ -264,7 +264,7 @@ hisoblanmagan yoki hisoblash uchun asos yo'q» degani; u nol emas. Statistika yo
 
 ## Buyurtmalar
 
-**Buyurtmalar** — hamma ovqatxonalarning RIZQIM boti, Mini App va ilova orqali kelgan buyurtmalari (kassada sotilgani
+**Buyurtmalar** — hamma restoranlarning RIZQIM boti, Mini App va ilova orqali kelgan buyurtmalari (kassada sotilgani
 bu yerda yo'q). Ro'yxat **jonli**: "Jonli: yangi buyurtmalar darhol chiqadi" yozuvi bo'lsa, yangi buyurtma va har bir
 o'zgarish darhol ko'rinadi; "Har 15 soniyada yangilanadi" bo'lsa, jonli ulanish yo'q, sahifa o'zi tez-tez yangilanadi.
 Ikkalasida ham ishlayverasiz.
@@ -275,32 +275,32 @@ Ikkalasida ham ishlayverasiz.
 - "Tayyorlash: 4 daqiqa qoldi, kechikish xavfi" — chegaraning 80% o'tdi (sariq);
 - "Qabul qilish: 12 daqiqa kechikdi" — chegaradan o'tdi (qizil).
 
-Do'kon yopiq payt to'langan buyurtmada qabul qilish vaqti do'kon ochilgandan sanaladi.
+Restoran yopiq payt to'langan buyurtmada qabul qilish vaqti restoran ochilgandan sanaladi.
 Keyinroq olib ketiladigan buyurtmada tayyorlash vaqti qabul qilingandan emas, oshxona boshlashi kerak bo'lgan vaqtdan sanaladi.
 
-Uch chegara bor: **qabul qilish** (buyurtma kelgandan ovqatxona qabul qilguncha, standart 5 daqiqa; onlayn to'lovda —
+Uch chegara bor: **qabul qilish** (buyurtma kelgandan restoran qabul qilguncha, standart 5 daqiqa; onlayn to'lovda —
 to'langandan keyin), **tayyorlash** (qabul qilingandan tayyor bo'lguncha, 30 daqiqa), **yetkazish** (kuryer yo'lga
 chiqqandan topshirguncha, 45 daqiqa). Chegaralar sahifa tepasida yozilgan. Ularni faqat "Tizim sozlamalari" ruxsati bor
 xodim (superadmin) **SLA chegaralari** tugmasi bilan o'zgartiradi — sabab yoziladi va 6 xonali kod so'raladi.
 
 **Filtrlar:** yuqoridagi tugmalar — holat guruhi (Faol, Yangi, Oshxonada, Yo'lda, Yakunlangan, Bekor qilingan, qavs
 ichida soni) va kechikish (Hammasi, Kechikkan, Kechikish xavfi). Qidiruv — buyurtma kodi (`#AB12CD`), uuid boshi yoki
-mijoz telefonining oxirgi raqamlari. "Qo'shimcha filtrlar"da ovqatxona va viloyat (ID), sanalar. Sana tanlanmasa,
+mijoz telefonining oxirgi raqamlari. "Qo'shimcha filtrlar"da restoran va viloyat (ID), sanalar. Sana tanlanmasa,
 "Yakunlangan" va "Bekor qilingan" soni faqat bugungi.
 
-**Buyurtma kartasi** (qatorni bosing): holatlar tarixi (kim qilgani: ovqatxona xodimi, "RIZQIM jamoasi" yoki "Tizim"),
+**Buyurtma kartasi** (qatorni bosing): holatlar tarixi (kim qilgani: restoran xodimi, "RIZQIM jamoasi" yoki "Tizim"),
 SLA vaqt chizig'i (har bosqich necha daqiqa davom etgani va kechikdimi), taomlar va summalar, to'lov va qaytarishlar,
-mijoz, kuryer, ovqatxona (telefonlar yarim yashirin — to'liq raqamni faqat ruxsati bor xodim ko'radi va bu jurnalga
+mijoz, kuryer, restoran (telefonlar yarim yashirin — to'liq raqamni faqat ruxsati bor xodim ko'radi va bu jurnalga
 yoziladi), fiskal chek, jurnal.
 
 **Aralashish** (Operator, Superadmin). Har bir amalda **sabab** yoziladi va 6 xonali kod so'raladi (10 daqiqada bir marta):
 
-- **Bekor qilish** — sababni tanlang (masalan "Do'kon yopiq"), mijoz uchun izoh yozish mumkin. Keshbek bilan to'langan
+- **Bekor qilish** — sababni tanlang (masalan "Restoran yopiq"), mijoz uchun izoh yozish mumkin. Keshbek bilan to'langan
   bo'lsa, pul mijoz balansiga o'zi qaytadi. Click, Payme yoki naqd bo'lsa, kartada "Pul qo'lda qaytarilishi kerak"
-  chiqadi — keyin **Pulni qaytarishni so'rash**. Ovqatxona chatiga "RIZQIM jamoasi bekor qildi" xabari boradi.
+  chiqadi — keyin **Pulni qaytarishni so'rash**. Restoran chatiga "RIZQIM jamoasi bekor qildi" xabari boradi.
 - **Holatni tuzatish** — faqat keyingi ruxsat etilgan holat (masalan oshxona "Tayyor"ni bosishni unutgan bo'lsa).
   Holatni orqaga qaytarib yoki bosqichdan sakrab bo'lmaydi.
-- **Ovqatxonaga yozish** — xabar ovqatxonaning buyurtmalar chatiga va menejerlarga Telegram'da boradi.
+- **Restoranga yozish** — xabar restoranning buyurtmalar chatiga va menejerlarga Telegram'da boradi.
   **Mijozga yozish** — RIZQIM boti orqali.
 
 **Pulni qaytarish — ikki kishi bilan.** Operator yoki Yordam xodimi yakunlangan buyurtmada **Pulni qaytarishni
@@ -309,100 +309,100 @@ so'rash**ni bosadi: nima uchun (yetkazish haqi bo'lgan buyurtmada: hammasi, faqa
 uni **boshqa** xodim (Moliya yoki Superadmin) tasdiqlaydi yoki rad etadi; o'zingiz yaratgan so'rovni tasdiqlay olmaysiz.
 Tasdiq kutayotgan so'rovlar Moliya xodimiga Buyurtmalar sahifasining tepasida ko'rinadi.
 
-Tasdiqlanganda: yetkazilgan buyurtma to'liq qaytarilsa, holati "Qaytarildi" bo'ladi, ovqatxona komissiyasi va unga
+Tasdiqlanganda: yetkazilgan buyurtma to'liq qaytarilsa, holati "Qaytarildi" bo'ladi, restoran komissiyasi va unga
 o'tkazilgan pul qaytariladi, keshbek mijozga o'zi qaytadi. Qolgan pulni kim qaytarishini karta va tasdiq xabari aytadi:
 
 - **RIZQIM hisobiga tushgan Click yoki Payme** — tasdiqlagan xodim to'lov tizimi kabinetida qaytaradi (Markaz to'lov tizimiga
   o'zi murojaat qilmaydi) va buyurtma kartasida **RIZQIM pulni qaytardi** ni bosadi. Belgilanmaguncha pul qarz bo'lib turadi va
   mijozning hisobi o'chirilmaydi.
-- **Ovqatxonaning o'z hisobiga tushgan pul** — ovqatxona o'z kabinetidan qaytaradi.
-- **Naqd to'langan buyurtma** — pul ovqatxona kassasida, uni ovqatxona naqd qaytaradi. Siz naqd bermaysiz.
+- **Restoranning o'z hisobiga tushgan pul** — restoran o'z kabinetidan qaytaradi.
+- **Naqd to'langan buyurtma** — pul restoran kassasida, uni restoran naqd qaytaradi. Siz naqd bermaysiz.
 
-Ovqatxona va mijozga summasi bilan xabar o'zi boradi, mijozga u "Buyurtmalarim"da ham ko'rinadi; muddat aytilmaydi. Ovqatxona naqdni kassadan bersa yoki panelda belgilasa, kartada "Kassadan berildi" yoki
-"Ovqatxona belgiladi" ko'rinadi. Belgilamagan bo'lsa, qaytarganini tekshirib, **Ovqatxona pulni qaytardi** ni o'zingiz bosing.
+Restoran va mijozga summasi bilan xabar o'zi boradi, mijozga u "Buyurtmalarim"da ham ko'rinadi; muddat aytilmaydi. Restoran naqdni kassadan bersa yoki panelda belgilasa, kartada "Kassadan berildi" yoki
+"Restoran belgiladi" ko'rinadi. Belgilamagan bo'lsa, qaytarganini tekshirib, **Restoran pulni qaytardi** ni o'zingiz bosing.
 
 **Pul ancha avval qaytarilgan, lekin belgilanmagan.** Buyurtmalar sahifasining tepasidagi **Qaytarilgani belgilanmagan pul**
 ro'yxatini oching, puli haqiqatan qaytganini tekshirgan buyurtmalarni tanlang (bir martada 100 tagacha) va **Avval qaytarilgan
 deb belgilash** ni bosing, sababini yozing. Bu yo'l bilan belgilanganda mijozga xabar **bormaydi**. Bugun qaytargan pulingizni esa
 doim buyurtma kartasida belgilang: mijoz xabar oladi.
 
-**Ovqatxona sifati (30 kun)** — sahifa pastidagi tugma: har bir ovqatxona uchun buyurtmalar soni, qabul qilish ulushi,
+**Restoran sifati (30 kun)** — sahifa pastidagi tugma: har bir restoran uchun buyurtmalar soni, qabul qilish ulushi,
 o'rtacha qabul qilish va tayyorlash vaqti, bekor qilish ulushi va reyting. Eng zaifi birinchi.
 
 | Ko'ringan | Sabab va nima qilish kerak |
 |---|---|
 | "Pulni qaytarishni faqat yakunlangan buyurtma uchun so'rash mumkin" | Avval buyurtmani bekor qiling yoki yetkazilishini kuting |
 | "Bu buyurtma bo'yicha qaytarish so'rovi allaqachon tasdiq kutmoqda" | Birinchisi ko'rib chiqilguncha yangisini yaratib bo'lmaydi |
-| "Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi" | So'rov ham, belgi ham kerak emas. Xabardagi summa va buyurtma raqamini ovqatxonaga ayting: kassada buyurtmani topib, **Pulni qaytarish** ni bosadi |
+| "Bu buyurtmaning puli kassada olingan: uni restoran kassadan qaytaradi" | So'rov ham, belgi ham kerak emas. Xabardagi summa va buyurtma raqamini restoranga ayting: kassada buyurtmani topib, **Pulni qaytarish** ni bosadi |
 | "O'zingiz yaratgan so'rovni tasdiqlay ... olmaysiz" | Boshqa xodimdan (Moliya) tasdiqlashni so'rang |
-| "Mijozning Telegram akkaunti yo'q" | Mijozga bot orqali yozib bo'lmaydi; ovqatxonaga yozing |
+| "Mijozning Telegram akkaunti yo'q" | Mijozga bot orqali yozib bo'lmaydi; restoranga yozing |
 | "Buyurtmani «...» holatidan «...» holatiga o'tkazib bo'lmaydi" | Buyurtma shu orada o'zgargan: sahifani yangilang |
 
-## Ovqatxonalar
+## Restoranlar
 
-**Ovqatxonalar** — RIZQIM'ning B2B mijozlari: ularning holati, tarifi, qarzi, arizadan faol ovqatxonagacha yo'li va aloqa tarixi.
-Ko'rish uchun "Ovqatxonalarni ko'rish" ruxsati yetadi (Operator, Yordam, Moliya, Savdo); o'zgartirish "Ovqatxonalarni boshqarish"
-ruxsatini talab qiladi (Savdo va Superadmin). **Egasi nomidan kirib bo'lmaydi**: ovqatxona sozlamalarini (menyu, filial, xodim)
+**Restoranlar** — RIZQIM'ning B2B mijozlari: ularning holati, tarifi, qarzi, arizadan faol restorangacha yo'li va aloqa tarixi.
+Ko'rish uchun "Restoranlarni ko'rish" ruxsati yetadi (Operator, Yordam, Moliya, Savdo); o'zgartirish "Restoranlarni boshqarish"
+ruxsatini talab qiladi (Savdo va Superadmin). **Egasi nomidan kirib bo'lmaydi**: restoran sozlamalarini (menyu, filial, xodim)
 ega o'zi hamkor panelida qiladi. To'rt yorliq: **Ro'yxat**, **Ulash jarayoni**, **Vazifalar**, **E'lonlar**.
 
-### Ro'yxat va ovqatxona kartasi
+### Ro'yxat va restoran kartasi
 
-Ro'yxatda har ovqatxonaning nomi, **sog'liq bahosi**, tarifi, qarzi va filiallari soni. Filtrlar: holat, viloyat, qarz (qarzi bor /
+Ro'yxatda har restoranning nomi, **sog'liq bahosi**, tarifi, qarzi va filiallari soni. Filtrlar: holat, viloyat, qarz (qarzi bor /
 limitdan oshgan), tarif, sog'liq (Yaxshi, E'tibor kerak, Ketish xavfi) va tartib ("Xavfdagilar birinchi" ketish xavfi bor
-ovqatxonalarni tepaga chiqaradi). Qidiruvda nom, STIR yoki **to'liq** telefon yoziladi (yarim yashirin raqam bilan topilmaydi).
-Qatorni bosing — **ovqatxona kartasi** ochiladi (umumiy qidiruv — `Ctrl+K` — ham shu yerga olib keladi).
+restoranlarni tepaga chiqaradi). Qidiruvda nom, STIR yoki **to'liq** telefon yoziladi (yarim yashirin raqam bilan topilmaydi).
+Qatorni bosing — **restoran kartasi** ochiladi (umumiy qidiruv — `Ctrl+K` — ham shu yerga olib keladi).
 
 Kartada yorliqlar:
 
 - **Umumiy** — profil (telefon, STIR, yuridik nom, manzil, reyting), aloqa shaxslari, Telegram holati (buyurtma chati va egasi botga ulanganmi),
-  tarif va obuna holati, komissiya stavkalari kanallar bo'yicha, **sog'liq bahosi** va uning sabablari (nega "E'tibor kerak").
-  Shu yorliqda **Kunlik hisobot** bloki (faqat ko'rish): yoqilganmi, keyingi yuborish vaqti va oxirgi hisobot qanday tugagani (yuborildi, navbatda, yuborilmadi, yuborilgani noma'lum). Xato matni yoki qabul qiluvchilar ko'rsatilmaydi; sozlamani ovqatxona egasi o'zgartiradi.
+  tarif va obuna holati, komissiya stavkalari (buyurtma qayerdan kelganiga qarab), **sog'liq bahosi** va uning sabablari (nega "E'tibor kerak").
+  Shu yorliqda **Kunlik hisobot** bloki (faqat ko'rish): yoqilganmi, keyingi yuborish vaqti va oxirgi hisobot qanday tugagani (yuborildi, navbatda, yuborilmadi, yuborilgani noma'lum). Xato matni yoki qabul qiluvchilar ko'rsatilmaydi; sozlamani restoran egasi o'zgartiradi.
 - **Filiallar** — filiallar, ish vaqti, yoqilgan/o'chirilgani.
-- **Qurilmalar va fiskal** — kassalar va oshxona ekranlari (onlayn/oflayn, versiya) hamda fiskal holat: yoqilganmi, 7 kunda yiqilgan cheklar,
+- **Qurilmalar va fiskal** — kassalar va oshxona ekranlari (aloqa bor/yo'q, versiya) hamda fiskal holat: yoqilganmi, 7 kunda yiqilgan cheklar,
   MXIK'siz taomlar soni.
 - **Moliya** — hamyon, qarz (obuna va komissiya qarzi alohida), kredit limiti, hisob-fakturalar, pul yechish so'rovlari, oxirgi yozuvlar.
 - **Buyurtmalar** — oxirgi 30 kunlik sifat (qabul qilish ulushi, o'rtacha vaqtlar, bekor qilish) va oxirgi buyurtmalar.
 - **Shikoyatlar**, **Tarix** (holat o'zgarishlari va jurnal), **CRM** (izohlar, vazifalar, keyingi aloqa sanasi).
-- **Davr akti** (faqat "Moliyani ko'rish" ruxsati borga) — ovqatxonaning ikki qoldig'i: hamyon (RIZQIM ovqatxonaga beradigan pul) va qarz
-  (ovqatxona RIZQIM'ga beradigan pul) davr boshida qancha edi, qaysi sabab bilan qancha o'zgardi, oxirida qancha.
+- **Davr akti** (faqat "Moliyani ko'rish" ruxsati borga) — restoranning ikki qoldig'i: hamyon (RIZQIM restoranga beradigan pul) va qarz
+  (restoran RIZQIM'ga beradigan pul) davr boshida qancha edi, qaysi sabab bilan qancha o'zgardi, oxirida qancha.
 
 #### Davr akti
 
 Yorliqni ochgach davrni tanlang: oylik tugmalar (joriy oy bugungacha, oldingi besh oy to'liq) yoki ikki sana (ko'pi bilan 366 kun;
-boshlanish sanasi bugundan keyin bo'lmasin). Ekranda ovqatxona egasi ko'radigan bloklar: ovqatxona holati va davr (oxirgi kun tugamagan
+boshlanish sanasi bugundan keyin bo'lmasin). Ekranda restoran egasi ko'radigan bloklar: restoran holati va davr (oxirgi kun tugamagan
 bo'lsa **"Yopilmagan"** belgisi), hamyon va qarz jadvallari (boshlang'ich qoldiq, har qator, yakuniy qoldiq), xulosa, sof qoldiq (hamyon −
 qarz) va **"Ma'lumot uchun"** bloki (yetkazilgan buyurtmalar; qoldiqqa kirmaydi). Faqat sizga ko'rinadigan blok — **RIZQIM xarajati**: davrda
-platforma shu ovqatxona buyurtmalari uchun to'lagan do'st taklifi bonusi (summa va soni); u ovqatxona puli emas va qoldiqlarga qo'shilmaydi.
-Summalar serverdan qanday kelsa, shunday ko'rsatiladi (ekranda hech narsa qayta hisoblanmaydi).
+platforma shu restoran buyurtmalari uchun to'lagan do'st taklifi bonusi (summa va soni); u restoran puli emas va qoldiqlarga qo'shilmaydi.
+Summalar Rizqim hisoblagandek ko'rsatiladi (ekranda hech narsa qayta hisoblanmaydi).
 
 - **CSV / Excel yuklab olish** tugmalari faqat "Eksport" ruxsati borga ko'rinadi; fayl tanlangan davr uchun (yozuvlar varaqlarida
   "Kim bajardi" ustuni ham bor) va audit jurnaliga yoziladi. Davrda yozuv juda ko'p bo'lsa (CSV — 200 000, Excel — 100 000 dan ortiq) davrni qisqartiring.
 - Akt ma'lumot uchun; rasmiy solishtirma dalolatnoma emas.
-- **"Akt vaqtincha tayyor emas"** — ovqatxonaning yozuvlari o'zini isbotlamadi, shuning uchun summalar ko'rsatilmaydi (egasi ham akt
+- **"Akt vaqtincha tayyor emas"** — restoranning yozuvlari o'zini isbotlamadi, shuning uchun summalar ko'rsatilmaydi (egasi ham akt
   ko'rmaydi). Ekranda **Buzilgan tekshiruvlar** jadvali: qaysi tekshiruv (masalan, "Zanjir uzilgan", "Yakuniy qoldiq jonli qoldiqqa teng
   emas", "Hisobning birinchi yozuvi noldan boshlanmagan"), qaysi hisob (Hamyon yoki Qarz) va qaysi yozuv ID'sida. Bu texnik jamoa uchun:
   ID'ni va davrni ularga bering; chora — [OPERATIONS.md](../OPERATIONS.md), 35-bo'lim. Buzilgan yozuvni o'z ichiga olgan davr
   rad etilaveradi, undan keyingi davrlar ko'rsatiladi.
 
-**Amallar** (kartaning tepasida; hammasi **sabab** va **6 xonali kod** so'raydi, "Ovqatxonalarni boshqarish" ruxsati bilan, "Kirish raqami"dan tashqari):
+**Amallar** (kartaning tepasida; hammasi **sabab** va **6 xonali kod** so'raydi, "Restoranlarni boshqarish" ruxsati bilan, "Kirish raqami"dan tashqari):
 
 | Amal | Nima qiladi |
 |---|---|
-| **To'xtatish** | Ovqatxona marketpleysdan yashirinadi va Mini App buyurtmalari to'xtaydi. **Kassa ishlashda davom etadi**: to'lov olish va chek chiqarish to'xtamaydi |
-| **Faollashtirish** | Ovqatxona yana marketpleysda ko'rinadi va buyurtma qabul qiladi |
-| **Kredit limiti** | Ovqatxona RIZQIM'ga ko'pi bilan qancha komissiya qarzi bo'la oladi. Qarz limitdan oshsa, yangi Mini App buyurtmalari to'xtaydi (kassa ishlayveradi) |
+| **To'xtatish** | Restoran marketpleysdan yashirinadi va Mini App buyurtmalari to'xtaydi. **Kassa ishlashda davom etadi**: to'lov olish va chek chiqarish to'xtamaydi |
+| **Faollashtirish** | Restoran yana marketpleysda ko'rinadi va buyurtma qabul qiladi |
+| **Kredit limiti** | Restoran RIZQIM'ga ko'pi bilan qancha komissiya qarzi bo'la oladi. Qarz limitdan oshsa, yangi Mini App buyurtmalari to'xtaydi (kassa ishlayveradi) |
 | **Ko'rsatish sozlamalari** | "Premium" va "Tavsiya etilgan" belgilari (marketpleysda ko'rinishi) |
 | **Telegram havola** | Egasi uchun bir martalik yangi havola; eskisi ishlamay qoladi. Havola egasining tasdiqlangan telefoniga **SMS bilan** boradi va ekranda ko'rinmaydi |
 | **Egasiga yozish** | Oddiy matn RIZQIM boti orqali egasining Telegramiga boradi |
-| **To'lov hisobi** | Onlayn to'lov pullari qayerga tushadi: RIZQIM hisobi (`platform_account` — pul hamyonga yig'iladi, ovqatxona pul yechishni so'raydi) yoki ovqatxonaning o'z hisobi (`own_account` — o'z Click/Payme kalitlari bilan). Shu yerda **pul yechish zaxirasi** ham: hamyonda doim qoladigan, pul yechish qilib bo'lmaydigan summa. Pul yo'nalishini o'zgartirgani uchun ovqatxonalarni boshqarish bilan birga **moliyani boshqarish** ruxsati ham kerak (standartda faqat Superadmin; ruxsat bo'lmasa tugma ko'rinmaydi). To'lanmagan onlayn buyurtmasi bor ovqatxonada (bekor qilingan, rad etilgan yoki qaytarilganidan boshqa — qaysi bosqichda bo'lmasin) hisob turini almashtirib bo'lmaydi — to'lovlar yakunlanguncha kuting. Allaqachon to'langan buyurtmaning qaytarilishi u to'langan hisob orqali o'tadi, hisob turi keyin o'zgargan bo'lsa ham |
-| **Kirish raqami** | Egasining hamkor paneliga SMS bilan kirish raqami (masalan, eski raqamini yo'qotgan bo'lsa). Faqat "Ovqatxona egasi sifatida kirish" (`stores.impersonate`, standartda Superadmin) ruxsati bor xodimda (u egasi nomidan kirishga ruxsat bermaydi — bunday imkoniyat yo'q); eski raqam bilan ochilgan sessiyalar yopiladi |
+| **To'lov hisobi** | Onlayn to'lov pullari qayerga tushadi: RIZQIM hisobi (`platform_account` — pul hamyonga yig'iladi, restoran pul yechishni so'raydi) yoki restoranning o'z hisobi (`own_account` — o'z Click/Payme kalitlari bilan). Shu yerda **pul yechish zaxirasi** ham: hamyonda doim qoladigan, pul yechish qilib bo'lmaydigan summa. Pul yo'nalishini o'zgartirgani uchun restoranlarni boshqarish bilan birga **moliyani boshqarish** ruxsati ham kerak (standartda faqat Superadmin; ruxsat bo'lmasa tugma ko'rinmaydi). To'lanmagan onlayn buyurtmasi bor restoranda (bekor qilingan, rad etilgan yoki qaytarilganidan boshqa — qaysi bosqichda bo'lmasin) hisob turini almashtirib bo'lmaydi — to'lovlar yakunlanguncha kuting. Allaqachon to'langan buyurtmaning qaytarilishi u to'langan hisob orqali o'tadi, hisob turi keyin o'zgargan bo'lsa ham |
+| **Kirish raqami** | Egasining hamkor paneliga SMS bilan kirish raqami (masalan, eski raqamini yo'qotgan bo'lsa). Faqat "Restoran egasi sifatida kirish" (`stores.impersonate`, standartda Superadmin) ruxsati bor xodimda (u egasi nomidan kirishga ruxsat bermaydi — bunday imkoniyat yo'q); eski raqam bilan ochilgan sessiyalar yopiladi |
 
-Komissiya stavkasini o'zgartirish bu yerda emas — [POS va obunalar](#pos-va-obunalar) bo'limida. Karta tagidagi havolalar ovqatxonaning
+Komissiya stavkasini o'zgartirish bu yerda emas — [POS va obunalar](#pos-va-obunalar) bo'limida. Karta tagidagi havolalar restoranning
 buyurtmalariga, to'liq jurnaliga va obunasiga olib boradi.
 
-### Ulash jarayoni (arizadan faol ovqatxonagacha)
+### Ulash jarayoni (arizadan faol restorangacha)
 
-Yangi ovqatxona shu yerda yo'l o'tadi. Ariza saytdan, botdan keladi yoki **Ariza qo'shish** bilan qo'lda kiritiladi (telefon bo'yicha;
+Yangi restoran shu yerda yo'l o'tadi. Ariza saytdan, botdan keladi yoki **Ariza qo'shish** bilan qo'lda kiritiladi (telefon bo'yicha;
 qo'ng'iroq bilan kelgan mijoz uchun). Bosqichlar: **Ariza → Tekshiruv → Menyu → Qurilmalar → O'qitish → Sinov → Faol**
 (yoki **Rad etildi**). Har bosqichda mas'ul xodim, muddat va ro'yxat (checklist) bor. Yuqoridagi filtrlar: Ochiq, Muddati o'tgan,
 Meniki, Rad etilgan.
@@ -410,70 +410,70 @@ Meniki, Rad etilgan.
 Arizani bosing — kartasi ochiladi:
 
 1. **O'zimga olish** yoki boshqa mas'ulni tanlang; bosqich muddatini belgilang.
-2. **Ro'yxat**ni to'ldiring: ba'zi bandlar majburiy, ba'zilari ovqatxonadan o'zi aniqlanadi ("ovqatxonadan aniqlandi", masalan menyu
+2. **Ro'yxat**ni to'ldiring: ba'zi bandlar majburiy, ba'zilari restorandan o'zi aniqlanadi ("restorandan aniqlandi", masalan menyu
    kiritilgani). Majburiy bandlar bajarilmaguncha keyingi bosqichga o'tib bo'lmaydi; bosqichdan faqat oldinga yuriladi (orqaga —
    "Orqaga" tugmasi bilan).
-3. Tekshiruv tugagach **Ovqatxonani yaratish** (kod va sabab so'raydi; "Menyu" va undan keyingi bosqichlar uchun ovqatxona yaratilgan bo'lishi shart): ovqatxona, egasi (SMS bilan kirish telefoni) va asosiy filial
+3. Tekshiruv tugagach **Restoranni yaratish** (kod va sabab so'raydi; "Menyu" va undan keyingi bosqichlar uchun restoran yaratilgan bo'lishi shart): restoran, egasi (SMS bilan kirish telefoni) va asosiy filial
    yaratiladi; viloyat, tuman, manzil, koordinata, yetkazish radiusi va **ish vaqti**ni yozing (mijozlar shu vaqt ichida buyurtma beradi; kechayu
-   kunduz ishlasa, ikkala vaqtni bir xil qiling). Ovqatxona "Faol" bosqichigacha marketpleysda ko'rinmaydi.
-   Egasining raqami boshqa ovqatxona xodimida bo'lsa, oyna so'raydi: aynan shu odam bo'lsa belgilang. U SMS kod bilan kirganda qaysi
-   ovqatxonaga kirishni tanlaydi. Telegram havola esa u eski ovqatxonada xodim ekan ochilmaydi
-   (oyna ham shuni aytadi): hozircha telefon raqami va SMS kod bilan kirsin, eski ovqatxona uni xodimlardan chiqargach o'sha havolani ochadi,
-   shuning uchun havolani saqlab qo'ying. Boshqa ovqatxona **egasining** raqami qabul qilinmaydi.
+   kunduz ishlasa, ikkala vaqtni bir xil qiling). Restoran "Faol" bosqichigacha marketpleysda ko'rinmaydi.
+   Egasining raqami boshqa restoran xodimida bo'lsa, oyna so'raydi: aynan shu odam bo'lsa belgilang. U SMS kod bilan kirganda qaysi
+   restoranga kirishni tanlaydi. Telegram havola esa u eski restoranda xodim ekan ochilmaydi
+   (oyna ham shuni aytadi): hozircha telefon raqami va SMS kod bilan kirsin, eski restoran uni xodimlardan chiqargach o'sha havolani ochadi,
+   shuning uchun havolani saqlab qo'ying. Boshqa restoran **egasining** raqami qabul qilinmaydi.
    Chiqqan **Telegram havolani darhol egasiga yuboring** — u faqat shu oynada ko'rinadi.
-4. Menyu, qurilmalar va o'qitish tugagach bosqichlarni ketma-ket ko'chiring (har ko'chirishda izoh yozish mumkin); **Sinov** — ovqatxona tarifning sinov davrida ishlaydi.
-   **Ish vaqti** va **Tarif** bandlari ovqatxonadan aniqlanadi (hamma ishlayotgan filialda ish vaqti yozilgan, obuna ochilgan).
-   Kassasiz, faqat marketpleysdan buyurtma oladigan ovqatxonada **Kassa ulandi**, **Tarif** va **Birinchi buyurtma** shart emas; kassa ulangan bo'lsa,
+4. Menyu, qurilmalar va o'qitish tugagach bosqichlarni ketma-ket ko'chiring (har ko'chirishda izoh yozish mumkin); **Sinov** — restoran tarifning sinov davrida ishlaydi.
+   **Ish vaqti** va **Tarif** bandlari restorandan aniqlanadi (hamma ishlayotgan filialda ish vaqti yozilgan, obuna ochilgan).
+   Kassasiz, faqat marketpleysdan buyurtma oladigan restoranda **Kassa ulandi**, **Tarif** va **Birinchi buyurtma** shart emas; kassa ulangan bo'lsa,
    tarif va birinchi buyurtma majburiy.
-5. **Faol** bosqichi ("Ovqatxonani ishga tushirish", kod so'raydi): ovqatxona faollashadi va marketpleysda ko'rinadi.
+5. **Faol** bosqichi ("Restoranni ishga tushirish", kod so'raydi): restoran faollashadi va marketpleysda ko'rinadi.
 
-**Rad etish** (sabab va kod bilan) arizani yopadi; ovqatxona yaratilgan bo'lsa, u ham "Rad etilgan" bo'ladi. **Qayta ochish** — rad etilgan
+**Rad etish** (sabab va kod bilan) arizani yopadi; restoran yaratilgan bo'lsa, u ham "Rad etilgan" bo'ladi. **Qayta ochish** — rad etilgan
 arizani qaytaradi.
 
 ### Vazifalar va CRM
 
-Har ovqatxona va arizada **izohlar** (qo'ng'iroq natijasi, kelishuv), **vazifalar** (muddat bilan: "5-kuni qo'ng'iroq qilish") va
+Har restoran va arizada **izohlar** (qo'ng'iroq natijasi, kelishuv), **vazifalar** (muddat bilan: "5-kuni qo'ng'iroq qilish") va
 **keyingi aloqa sanasi** bor. **Vazifalar** yorlig'i hammasini bir joyga yig'adi: Meniki / Hammasi; "Muddati o'tgan", "Bugun",
 "Kelgusi". Vazifani bajargach "Bajarildi" bosing.
 
 ### E'lonlar
 
-Ovqatxona egalariga ommaviy Telegram xabar: texnik ishlar, yangiliklar. **Kimga**: barcha, faqat faol yoki tanlangan ovqatxonalar.
+Restoran egalariga ommaviy Telegram xabar: texnik ishlar, yangiliklar. **Kimga**: barcha, faqat faol yoki tanlangan restoranlar.
 **Ko'rib chiqish** nechta egaga borishini va nechtasida Telegram yo'qligini aytadi. Yuborish **sabab** va **kod** so'raydi; yuborish tugmasi faqat ko'rib chiqishdan keyin ishlaydi; kuniga
 cheklangan sondagina e'lon yuboriladi (sahifada "Bugun yuborilgan: N / limit" turadi). Qabul qiluvchilar soni ko'rib chiqishdan keyin
 o'zgarsa, markaz qayta tekshirishni so'raydi.
 
 | Ko'ringan | Sabab va nima qilish kerak |
 |---|---|
-| "«…» bosqichining ro'yxati tugallanmagan: …" | Xabarda nomi yozilgan majburiy bandlarni belgilang (yoki ovqatxonadan aniqlanishini kuting), so'ng qayta ko'chiring |
-| "«Menyu» bosqichi uchun avval ovqatxonani yarating" | Arizada **Ovqatxonani yaratish**ni bosing |
+| "«…» bosqichining ro'yxati tugallanmagan: …" | Xabarda nomi yozilgan majburiy bandlarni belgilang (yoki restorandan aniqlanishini kuting), so'ng qayta ko'chiring |
+| "«Menyu» bosqichi uchun avval restoranni yarating" | Arizada **Restoranni yaratish**ni bosing |
 | "Qabul qiluvchilar soni o'zgardi" | Yangi sonni tekshirib, qayta yuboring |
 | Egasi botga ulanmagan | "Telegram havola" bilan yangi havola yuboring |
 
 ## POS va obunalar
 
-**POS va obunalar** — ovqatxonalarning tarifi va obunasi, hisob-fakturalar, kassalar va oshxona ekranlari, smenalar, fiskal cheklar va
-oflayn sinxron xatolari. Yetti yorliq: **Obunalar**, **Tariflar**, **Hisob-fakturalar**, **Qurilmalar**, **Smenalar**, **Fiskal cheklar**,
-**Sinxron xatolari**. Ochish uchun "Obunalar", "Moliyani ko'rish" yoki "Qurilmalarni ko'rish" ruxsatlaridan biri yetadi; yorliq
+**POS va obunalar** — restoranlarning tarifi va obunasi, hisob-fakturalar, kassalar va oshxona ekranlari, smenalar, fiskal cheklar va
+tekshiriladigan yozuvlar. Yetti yorliq: **Obunalar**, **Tariflar**, **Hisob-fakturalar**, **Qurilmalar**, **Smenalar**, **Fiskal cheklar**,
+**Tekshiriladigan yozuvlar**. Ochish uchun "Obunalar", "Moliyani ko'rish" yoki "Qurilmalarni ko'rish" ruxsatlaridan biri yetadi; yorliq
 qaysi ruxsat bor bo'lsa, o'shalar uchun ko'rinadi.
 
 ### Obunalar va tariflar
 
 Obuna holatlari: **Sinov davri** (to'lov yo'q), **Faol**, **To'lov muddati o'tgan**, **Cheklangan (qarz)**, **Tugagan**. Ro'yxat sinovi tez
-tugayotganlarni ko'rsatadi ("Sinovi 3 kunda tugaydi"). Qatorni bossangiz, ovqatxonaning **obunasi** ochiladi (ovqatxona kartasidan ham
+tugayotganlarni ko'rsatadi ("Sinovi 3 kunda tugaydi"). Qatorni bossangiz, restoranning **obunasi** ochiladi (restoran kartasidan ham
 shu yerga o'tiladi): tarif, davr, sinov va joriy davr tugashi, kutilayotgan o'zgarish, **tarif imkoniyatlari** (qaysi biri yoqilgan),
 qurilmalar (tarifga kiritilgan va ortiqcha soni) hamda qarz va komissiya.
 
 Amallar ("Obunalar, tariflar va hisob-fakturalar" ruxsati — Savdo, Moliya, Superadmin; hammasi **sabab** va **kod** so'raydi):
 
-- **Tarif biriktirish.** Ovqatxonada obuna yo'q bo'lsa, shu bilan obuna boshlanadi (birinchisi tarifning sinov davri bilan). Yuqori tarifga
+- **Tarif biriktirish.** Restoranda obuna yo'q bo'lsa, shu bilan obuna boshlanadi (birinchisi tarifning sinov davri bilan). Yuqori tarifga
   hoziroq (oyning qolgan qismiga proporsional) yoki oy oxirida o'tiladi; **past tarifga doim oy oxirida**.
 - **Davrni o'zgartirish** — oylik ↔ yillik. Sinovda darhol; oylikdan yillikka keyingi oydan, yillikdan oylikka yillik muddat tugaganda.
 - **Sinovni uzaytirish** — 1 dan 90 kungacha; shu oylar uchun hisob-faktura yozilmaydi.
 - **Obunani bekor qilish** — odatda davr oxirida tugaydi; "Hoziroq tugatish" tanlansa, davom etayotgan oy hisoblanmaydi. **Kassa to'lov olish va
   chek chiqarishda davom etadi.**
-- **Komissiyani o'zgartirish** — kanal bo'yicha ovqatxonaning o'z stavkasi (RIZQIM kuryeri, o'z yetkazishi, olib ketish, zal, agregator).
-  Bo'sh qoldirsangiz, kanal odatdagi stavkasini oladi. **Faqat yangi buyurtmalarga ta'sir qiladi**: buyurtma yaratilgandagi stavkani saqlaydi.
+- **Komissiyani o'zgartirish** — buyurtma qayerdan kelganiga qarab restoranning o'z stavkasi (RIZQIM kuryeri, o'z yetkazishi, olib ketish, zal, agregator).
+  Bo'sh qoldirsangiz, odatdagi stavka ishlaydi. **Faqat yangi buyurtmalarga ta'sir qiladi**: buyurtma yaratilgandagi stavkani saqlaydi.
   Foiz taom summasidan (chegirmadan keyin) olinadi, yetkazish haqidan olinmaydi.
 
 **Tariflar** yorlig'i — tariflar katalogi: oylik va yillik narx, tarifga kiritilgan kassa va oshxona ekrani soni, ortiqcha qurilma narxi,
@@ -482,46 +482,46 @@ tugaydigan oylarning hisob-fakturalariga o'tadi, **yozilgan hisob-fakturalar o'z
 
 ### Hisob-fakturalar
 
-Har oy obunasi bor ovqatxonaga hisob-faktura yoziladi (sinov davrida yozilmaydi). Holat: **To'lanmagan**, **To'langan**, **Bekor qilingan**;
+Har oy obunasi bor restoranga hisob-faktura yoziladi (sinov davrida yozilmaydi). Holat: **To'lanmagan**, **To'langan**, **Bekor qilingan**;
 "Muddati o'tgan" filtri kechikkanlarni ko'rsatadi. Tepada to'lanmagan hisob-fakturalar jami turadi. Hisob-faktura kartasida qatorlar
 (tarif, ortiqcha qurilmalar), to'langan va qolgan qism hamda **eslatmalar tarixi** (1, 3 va 7-kun eslatmasi, "Cheklandi") bor.
 Eslatmalarni tizim o'zi yuboradi.
 
-- **To'langan deb belgilash** ("Moliya: qo'lda tuzatish" ruxsati, kod va sabab): ovqatxona hisob raqamiga yoki naqd to'laganda. Pulning o'zi
+- **To'langan deb belgilash** ("Moliya: qo'lda tuzatish" ruxsati, kod va sabab): restoran hisob raqamiga yoki naqd to'laganda. Pulning o'zi
   balansni to'ldirish sifatida yoziladi va eng eski hisob-fakturalarni yopadi; eslatmalar to'xtaydi.
 - **Bekor qilish** (shu ruxsat, kod va sabab): hisob-faktura daromadga kirmaydi, to'lanmagan qismi qarzdan ayriladi. **Summa katta bo'lsa,
   bekor qilishni boshqa xodim tasdiqlaydi** ("Bekor qilish so'ralgan" holati) — [Moliya](#moliya)dagi ikki kishilik qoidaga qarang.
 
-### Qurilmalar, smenalar, fiskal cheklar, sinxron xatolari
+### Qurilmalar, smenalar, fiskal cheklar, tekshiriladigan yozuvlar
 
-Bular ovqatxona kassalari bilan ishlovchi **Operator va Savdo** uchun ("Qurilmalarni ko'rish" ruxsati). O'zgartirish — "Ovqatxonalarni boshqarish"
+Bular restoran kassalari bilan ishlovchi **Operator va Savdo** uchun ("Qurilmalarni ko'rish" ruxsati). O'zgartirish — "Restoranlarni boshqarish"
 ruxsati bilan (Savdo, Superadmin), hammasi sabab va kod so'raydi.
 
-- **Qurilmalar.** Kassa va oshxona ekranlari: onlayn/oflayn, hech ulanmagan, o'chirilgan, eski versiya. Qurilma kartasida platforma, ilova
-  versiyasi (eng yangisi bilan solishtirib), oxirgi aloqa, **oflayn navbat** (yuborilmagan amallar soni, eng eskisi) va soat farqi
-  (soat noto'g'ri bo'lsa ogohlantiradi). **Qurilmani o'chirish** — u va undagi barcha sessiyalar darhol to'xtaydi; ega terminalni yangi kod
+- **Qurilmalar.** Kassa va oshxona ekranlari: aloqa bor/yo'q, hech ulanmagan, o'chirilgan, eski versiya. Qurilma kartasida platforma, ilova
+  versiyasi (eng yangisi bilan solishtirib), oxirgi aloqa, **yuborilmagan yozuvlar** (soni, eng eskisi) va soat farqi
+  (soat noto'g'ri bo'lsa ogohlantiradi). **Qurilmani o'chirish** — u va undagi barcha sessiyalar darhol to'xtaydi; ega qurilmani yangi kod
   bilan qayta ulaydi. Yo'qolgan yoki o'g'irlangan planshet uchun shuni qiling.
 - **Smenalar.** Kassa smenalari: ochiq, majburan yopilgan, **kassa farqi** bor (kam yoki ortiq). Karta: kim ochdi/yopdi, boshlang'ich,
   hisobdagi va sanalgan naqd, farq, sanalgan pullar, Z-hisobot, kassaga kirim-chiqim. Faqat ko'rish.
 - **Fiskal cheklar.** Soliq xizmatiga yuborilmagan ("Yiqilgan", "Kutilmoqda") cheklar va provayderlar bo'yicha xatolar soni. Chek kartasida
-  sabab ("MXIK topilmadi", "STIR noto'g'ri"). Sababni (ko'pincha ovqatxonaning soliq sozlamalari) tuzatgach **Qayta yuborish**. Payme/Click
+  sabab ("MXIK topilmadi", "STIR noto'g'ri"). Sababni (ko'pincha restoranning soliq sozlamalari) tuzatgach **Qayta yuborish**. Payme/Click
   o'zi ro'yxatdan o'tkazadigan cheklarni bu yerdan qayta yuborib bo'lmaydi.
   Chekdan chiqish yo'llari yoqilgan bo'lsa: kartada rad etilgan / javob kelmagani va avvalgi yuborishlar ko'rinadi; **Qayta
-  yuborish** bugungi menyudagi ma'lumot bilan ketadi. Chek boshqa kassada chiqqan bo'lsa — do'kon tasdig'i bilan **Chek
+  yuborish** bugungi menyudagi ma'lumot bilan ketadi. Chek boshqa kassada chiqqan bo'lsa — restoran tasdig'i bilan **Chek
   boshqa kassada chiqarilgan** → kassa va chek raqami, vaqt, summa, sabab → **Belgilash**.
-- **Sinxron xatolari.** Internetsiz ishlagan kassa serverga yuborgan, lekin qabul qilinmagan amallar. Ochsangiz kassa yuborgan ma'lumot ko'rinadi
-  (telefon, karta, PIN `***` bilan almashtirilgan). Kerakli ishni qo'lda bajargach **Hal qilindi** deb belgilang (qabul qilinmagan amal hal
+- **Tekshiriladigan yozuvlar.** Internetsiz ishlagan kassa Rizqimga yuborgan, lekin qabul qilinmagan yoki farq bilan yozilganlar. Ochsangiz kassa yuborgan ma'lumot ko'rinadi
+  (telefon, karta, PIN `***` bilan almashtirilgan). Kerakli ishni qo'lda bajargach **Hal qilindi** deb belgilang (qabul qilinmagan yozuv hal
   qilinsa, kassa smenasi yopilishi mumkin bo'ladi); hech narsa kerak bo'lmasa **Yopish**.
 
 | Ko'ringan | Sabab va nima qilish kerak |
 |---|---|
-| "Komissiya qarzi kredit limitidan oshgan: Mini App buyurtmalari yopiq" | Ovqatxona qarzini to'lashi kerak ([Moliya](#moliya) → Balans va qarzlar) yoki Ovqatxonalar kartasida limitni oshiring. **Obuna qarzi buyurtmalarni to'xtatmaydi** |
+| "Komissiya qarzi kredit limitidan oshgan: Mini App buyurtmalari yopiq" | Restoran qarzini to'lashi kerak ([Moliya](#moliya) → Balans va qarzlar) yoki Restoranlar kartasida limitni oshiring. **Obuna qarzi buyurtmalarni to'xtatmaydi** |
 | "Sozlamalar yopiq" (obunada) | Obuna to'lanmagan: yangi sozlamalar yopilgan, kassa ishlayveradi. Hisob-fakturani to'lashi kerak |
 | "Past tarifga faqat oy oxirida o'tiladi" | Bu qoida; hoziroq o'tkazib bo'lmaydi |
 
 ## Moliya
 
-**Moliya** — ovqatxonalarga pul o'tkazish, ularning balans va qarzlari, balans to'ldirishlar, hisob-kitob xatolari, qo'lda
+**Moliya** — restoranlarga pul o'tkazish, ularning balans va qarzlari, balans to'ldirishlar, hisob-kitob xatolari, qo'lda
 tuzatishlar va RIZQIM daromadi. Ochish uchun "Moliyani ko'rish" ruxsati kerak (Moliya, Superadmin, "Faqat ko'rish"). Pul yechishni
 tasdiqlash — "Pul yechishni tasdiqlash" ruxsati, tuzatish va hisob-kitobni qayta yozish — "Moliya: qo'lda tuzatish va hisobotlar"
 ruxsati (Moliya va Superadmin). **Har bir pul amali sabab va 6 xonali kod so'raydi** va jurnalga yoziladi.
@@ -536,49 +536,49 @@ Katta pulni bir kishi yolg'iz o'tkaza olmaydi. **1 000 000 so'm va undan katta**
 (chegara serverda sozlanadi, sahifada yozilgan turadi). Qoida:
 
 - Birinchi tasdiqni bergan (yoki tuzatishni yaratgan) xodim ikkinchisini bera olmaydi. **Superadmin ham istisno emas.**
-- Kichik bo'lib yuborib aylanib o'tib bo'lmaydi: oxirgi 24 soatda shu xodim yoki shu ovqatxona bo'yicha bir odamning so'zi bilan qo'llangan
+- Kichik bo'lib yuborib aylanib o'tib bo'lmaydi: oxirgi 24 soatda shu xodim yoki shu restoran bo'yicha bir odamning so'zi bilan qo'llangan
   tuzatishlar yangisi bilan qo'shib hisoblanadi.
 - Katta hisob-fakturani bekor qilish ([POS va obunalar](#pos-va-obunalar)) ham xuddi shunday ikkinchi tasdiq kutadi.
 - Pul qaytarish ([Buyurtmalar](#buyurtmalar)) ham ikki kishilik: biri so'raydi, boshqasi tasdiqlaydi.
 
 ### Pul yechish so'rovlari
 
-Ovqatxona egasi hamkor panelida pul yechishni so'raydi. Ro'yxatda holat: **Tasdiq kutilmoqda**, **Ikkinchi tasdiq**, **O'tkazilgan**,
+Restoran egasi hamkor panelida pul yechishni so'raydi. Ro'yxatda holat: **Tasdiq kutilmoqda**, **Ikkinchi tasdiq**, **O'tkazilgan**,
 **Rad etilgan**. So'rov kartasida:
 
-- **Hisob**: hisoblangan summa, **ushlangan qarz** va **o'tkaziladigan summa**. Ovqatxonaning komissiya qarzi pul yechishdan avval ushlab
+- **Hisob**: hisoblangan summa, **ushlangan qarz** va **o'tkaziladigan summa**. Restoranning komissiya qarzi pul yechishdan avval ushlab
   qolinadi, shuning uchun o'tkaziladigan summa so'ralganidan kam bo'lishi mumkin. "Hozir tasdiqlansa shunday bo'ladi" ko'rinishi qarz
   o'zgarsa, o'zgaradi.
-- Ovqatxonaning hozirgi hamyoni, qarzi (obuna va komissiya alohida) va kredit limiti.
+- Restoranning hozirgi hamyoni, qarzi (obuna va komissiya alohida) va kredit limiti.
 - Egasining izohi, karta (raqam yarim yashirin) va avvalgi tasdiqlar.
 
 Qadamlar: [Kundalik ishlar](#pul-yechishni-tasdiqlash-va-ikki-kishilik-qoida).
 
 ### To'ldirishlar
 
-Ovqatxonalar Click/Payme orqali balansni to'ldirishi. Filtr: holat (Kutilmoqda, To'langan, Bekor qilingan), to'lov tizimi, "faqat
+Restoranlar Click/Payme orqali balansni to'ldirishi. Filtr: holat (Kutilmoqda, To'langan, Bekor qilingan), to'lov tizimi, "faqat
 to'lanmay qolganlar". **To'lanmay qoldi** — 30 daqiqadan beri kutilmoqda: ega to'lov sahifasini yopgan yoki to'lov tizimi javobi kelmagan.
 To'lov tizimi kabinetini tekshiring: pul tushgan bo'lsa, tizim javobi keladi va o'zi yopiladi; tushmagan bo'lsa, egasiga qayta urinishni ayting.
 Bu ro'yxat faqat ko'rish uchun.
 
 ### Hisob-kitob xatolari
 
-Yetkazilgan har buyurtmada komissiya va ovqatxonaga o'tkazma hisobga yoziladi. Yozilmasa, shu yerda qoladi: tizim **har 10 daqiqada o'zi
+Yetkazilgan har buyurtmada komissiya va restoranga o'tkazma hisobga yoziladi. Yozilmasa, shu yerda qoladi: tizim **har 10 daqiqada o'zi
 qayta urinadi** (cheklangan marta). "Avtomatik urinishlar to'xtadi" bo'lsa, sababini (qatordagi xato) bartaraf etib, **Qayta urinish**ni
 bosing (sabab va kod bilan). Buyurtma shu orada yetkazilgan holatdan chiqqan bo'lsa, hisob-kitob kerak emas deb yopiladi.
 Takrorlansa — texnik jamoaga xabar bering.
 
 ### Balans va qarzlar
 
-Har ovqatxonaning hamyoni, qarzi (**obuna qarzi** va **komissiya qarzi** alohida), kredit limiti va kutilayotgan pul yechish so'rovi; tepada jami
-raqamlar. Filtr: Limitdan oshgan, Qarzdor, Obuna qarzi bor, Hamyonda puli bor; qidiruv — ovqatxona nomi. **Muhim:** kredit limitiga
+Har restoranning hamyoni, qarzi (**obuna qarzi** va **komissiya qarzi** alohida), kredit limiti va kutilayotgan pul yechish so'rovi; tepada jami
+raqamlar. Filtr: Limitdan oshgan, Qarzdor, Obuna qarzi bor, Hamyonda puli bor; qidiruv — restoran nomi. **Muhim:** kredit limitiga
 **faqat komissiya qarzi** kiradi. Limitdan oshsa, yangi Mini App buyurtmalari yopiladi ("Buyurtmalar yopiq"), kassa ishlayveradi;
-obuna qarzi buyurtmalarni to'xtatmaydi. **Daftar** tugmasi ovqatxonaning qarz va hamyon yozuvlarini ko'rsatadi: komissiya, to'lov,
+obuna qarzi buyurtmalarni to'xtatmaydi. **Daftar** tugmasi restoranning qarz va hamyon yozuvlarini ko'rsatadi: komissiya, to'lov,
 o'tkazma, pul yechish, qaytarish, tuzatish, obuna; yozuvdagi buyurtma yoki hisob-fakturaga o'tish mumkin.
 
 ### Qo'lda tuzatish
 
-Hisobda xato bo'lsa yoki pul boshqa yo'l bilan kelganda (hisob raqamiga to'lov, naqd) ovqatxona qarzi yoki hamyoni qo'lda o'zgartiriladi.
+Hisobda xato bo'lsa yoki pul boshqa yo'l bilan kelganda (hisob raqamiga to'lov, naqd) restoran qarzi yoki hamyoni qo'lda o'zgartiriladi.
 Turlari: **Qarzga qo'shish**, **Komissiya qarzini kamaytirish**, **To'lov qabul qilindi**, **Hamyonga qo'shish**, **Hamyondan ayirish**.
 Summa, sabab va ixtiyoriy **hujjat** (PDF yoki rasm, 10 MB gacha; yopiq saqlanadi) kerak. Chegaradan kichik tuzatish darhol qo'llanadi;
 katta tuzatish "Tasdiq kutilmoqda" bo'ladi va balans **tasdiqlanguncha o'zgarmaydi**. Qadamlar: [Kundalik ishlar](#qolda-tuzatish-yaratish-va-tasdiqlash).
@@ -586,7 +586,7 @@ katta tuzatish "Tasdiq kutilmoqda" bo'ladi va balans **tasdiqlanguncha o'zgarmay
 ### Oylik hisobot
 
 Tanlangan oy (Toshkent vaqti) uchun **RIZQIM daromadi**: komissiya (shu oyda yetkazilgan va qaytarilmagan buyurtmalardan; qisman
-qaytarilganlari ayirilgan), kanallar bo'yicha komissiya, obuna hisob-fakturalari (hisoblangan, to'langan, qolgan) va ovqatxonalar kesimi.
+qaytarilganlari ayirilgan), qayerdan kelgani bo'yicha komissiya, obuna hisob-fakturalari (hisoblangan, to'langan, qolgan) va restoranlar kesimi.
 **Excel yuklab olish** ("Eksport" ruxsati bilan) hisobotni faylga yozadi.
 
 | Ko'ringan | Sabab va nima qilish kerak |
@@ -621,14 +621,14 @@ Oylik hisobotdagi **Keshbek** bo'limida (Moliya → Oylik hisobot, "Moliyani ko'
 
 ## Mijozlar va yordam
 
-**Mijozlar va yordam** — mijozlar, kuryerlar va ovqatxona xodimlari, ularning shikoyatlari va shubhali holatlar. Uch yorliq:
+**Mijozlar va yordam** — mijozlar, kuryerlar va restoran xodimlari, ularning shikoyatlari va shubhali holatlar. Uch yorliq:
 **Foydalanuvchilar** ("Foydalanuvchilarni ko'rish" ruxsati), **Shikoyatlar** va **Shubhali holatlar** ("Murojaatlarni
 ko'rish"). O'zgartirish — "Murojaatlarni hal qilish" ruxsati bilan (standart: Yordam va Superadmin). "Faqat ko'rish" roli
 hammasini ko'radi, hech narsani o'zgartira olmaydi. RIZQIM jamoasi a'zolari bu yerda yo'q — ular Tizim → Jamoa'da.
 
 ### Foydalanuvchilar va karta
 
-Tepadagi tugmalar — rol (Hammasi, Mijozlar, Kuryerlar, Ovqatxona xodimlari), yonida holat (Faol, Bloklangan). Qidiruv —
+Tepadagi tugmalar — rol (Hammasi, Mijozlar, Kuryerlar, Restoran xodimlari), yonida holat (Faol, Bloklangan). Qidiruv —
 ism yoki telefon. **Telefon bo'yicha faqat to'liq raqam topiladi** (`+998 90 123 45 67`, `90 123 45 67`): yarim yashirin
 raqamni raqamma-raqam topib bo'lmasin. To'liq raqamlarni ko'rish ruxsati bor xodim istalgan 4 ta raqam bilan topadi va u
 ko'rgan har bir raqam jurnalga yoziladi.
@@ -636,7 +636,7 @@ ko'rgan har bir raqam jurnalga yoziladi.
 Qatorni bosing — **foydalanuvchi kartasi** ochiladi (umumiy qidiruvdagi foydalanuvchi ham shu yerga olib keladi):
 
 - **Umumiy** — telefon, Telegram, kim taklif qilgan; buyurtmalar soni, yetkazilganlar summasi, o'rtacha chek, toifa
-  (Doimiy mijoz (VIP), Qaytgan, Yangi); xodim bo'lsa — ovqatxonasi, filiali, roli, SMS bilan kirishi, kassa PIN; shu
+  (Doimiy mijoz (VIP), Qaytgan, Yangi); xodim bo'lsa — restorani, filiali, roli, SMS bilan kirishi, kassa PIN; shu
   telefon yoki Telegramdagi boshqa hisoblar (bir odam mijoz ham, xodim ham bo'lishi mumkin).
 - **Buyurtmalar** — oxirgi 20 ta (bosilsa buyurtma kartasi) va pul qaytarish so'rovlari.
 - **Keshbek** — balans va harakatlar: buyurtma uchun to'lov, qaytarilgani, do'st taklifi bonusi.
@@ -645,10 +645,10 @@ Qatorni bosing — **foydalanuvchi kartasi** ochiladi (umumiy qidiruvdagi foydal
 **Bloklash** — firibgarlik yoki suiiste'molda. Sabab yoziladi va 6 xonali kod so'raladi. Bloklangan odam hech qayerga
 kira olmaydi (Mini App, ilova, hamkor paneli, kassa PIN), buyurtma bera olmaydi, hozirgi barcha sessiyalari darhol
 yopiladi; kartada kim, qachon, nima uchun bloklagani yoziladi. Bloklangan xodimning PIN'i kassada hech narsani
-tasdiqlamaydi, u kassadagi xodimlar ro'yxatidan chiqadi, Telegram'da ovqatxona chatini bog'lay olmaydi va taklif
+tasdiqlamaydi, u kassadagi xodimlar ro'yxatidan chiqadi, Telegram'da restoran chatini bog'lay olmaydi va taklif
 havolasidan foydalana olmaydi, unga hech qanday xabar (buyurtma kartasi, mijoz telefoni va manzili) bormaydi.
-**Ovqatxona egasi bloklansa, ovqatxona ishlashda davom etadi** — buyurtma kartalari ovqatxonaning Telegram chatiga
-boraveradi (chat ovqatxonaniki); ovqatxonani to'xtatish Ovqatxonalar bo'limida. Ega o'z harakatlar jurnalida bu amalni
+**Restoran egasi bloklansa, restoran ishlashda davom etadi** — buyurtma kartalari restoranning Telegram chatiga
+boraveradi (chat restoranniki); restoranni to'xtatish Restoranlar bo'limida. Ega o'z harakatlar jurnalida bu amalni
 "RIZQIM jamoasi" nomidan ko'radi: sizning ismingiz, IP manzilingiz va yozgan sababingiz unga ko'rinmaydi. **Blokdan chiqarish** — sabab va kod bilan, odam qaytadan
 kira oladi.
 
@@ -658,9 +658,9 @@ kira oladi.
 ### Shikoyatlar qutisi
 
 Har shikoyatda ikki holat bor. **Yordam holati**: Yangi → Ko'rib chiqilmoqda → Javob berildi → Hal qilindi. Yonida
-ovqatxona bilan yozishma holati ("Ovqatxona javobini kutmoqda", "Ovqatxona javob berdi", "Mijoz RIZQIMga yubordi").
+restoran bilan yozishma holati ("Restoran javobini kutmoqda", "Restoran javob berdi", "Mijoz RIZQIMga yubordi").
 **Ochiq** (Yangi va Ko'rib chiqilmoqda) birinchi chiqadi, eng uzoq kutgani tepada. Qizil **"Kutmoqda"** — 4 soatdan ko'p
-javobsiz turgan (ovqatxona javob bergan va mijoz qayta yubormagan bo'lsa — yo'q); ular "Bugun → Diqqat talab qiladi"da
+javobsiz turgan (restoran javob bergan va mijoz qayta yubormagan bo'lsa — yo'q); ular "Bugun → Diqqat talab qiladi"da
 ham chiqadi. Filtrlar: holat tugmalari (qavsda soni), "Menga biriktirilgan" / "Hech kimga biriktirilmagan", "Faqat
 kutayotganlar", buyurtma kodi yoki matndagi so'z.
 
@@ -674,9 +674,9 @@ Shikoyatni bosing:
 - **Hal qilish** — qanday hal qilinganini yozing. Izoh mijozga xabar bo'lib boradi va shikoyatlar ro'yxatida ko'rinadi.
 - **Qayta ochish** — hal qilingan shikoyat bo'yicha ish davom etsa.
 
-Mijoz ovqatxona javobidan qoniqmay shikoyatni RIZQIMga yuborsa, u yana ochiq bo'ladi: mas'ul xodimi bo'lsa "Ko'rib
+Mijoz restoran javobidan qoniqmay shikoyatni RIZQIMga yuborsa, u yana ochiq bo'ladi: mas'ul xodimi bo'lsa "Ko'rib
 chiqilmoqda", bo'lmasa "Yangi" (oldin javob berilgan yoki hal qilingan bo'lsa ham). Yordam holati, mas'ul xodim va
-javob/hal qilish vaqtlari mijozga ham, ovqatxonaga ham ko'rinmaydi. Bir xodim daqiqasiga ko'pi bilan 20 ta javob
+javob/hal qilish vaqtlari mijozga ham, restoranga ham ko'rinmaydi. Bir xodim daqiqasiga ko'pi bilan 20 ta javob
 yuboradi.
 
 **Tayyor javoblar** tugmasi — tez-tez yoziladigan matnlar (masalan "Kechikish uchun uzr"). Qo'shish, tahrirlash va
@@ -717,7 +717,7 @@ Telefonda ham ishlaydi.
 ### Bannerlar va aksiyalar
 
 Banner — Mini App bosh sahifasida chiqadigan rasm. Ro'yxatda har bannerning rasmi, sarlavhasi, holati va bosilganda nima
-ochilishi (ovqatxona yoki taom) turadi. Holat so'z bilan yoziladi:
+ochilishi (restoran yoki taom) turadi. Holat so'z bilan yoziladi:
 
 | Holat | Ma'nosi |
 |---|---|
@@ -726,8 +726,8 @@ ochilishi (ovqatxona yoki taom) turadi. Holat so'z bilan yoziladi:
 | **Tugagan** | Tugash vaqti o'tib ketgan |
 | **O'chiq** | Qo'lda o'chirib qo'yilgan |
 
-- **Yangi banner**: sarlavha, rasm (JPG, PNG yoki WebP, **4 MB gacha**), ixtiyoriy ravishda ovqatxona va taom (taom shu
-  ovqatxonaniki bo'lishi kerak), jadval (Toshkent vaqti; bo'sh qoldirsangiz yoqilgan paytda doim ko'rinadi) va sabab. Banner
+- **Yangi banner**: sarlavha, rasm (JPG, PNG yoki WebP, **4 MB gacha**), ixtiyoriy ravishda restoran va taom (taom shu
+  restoranniki bo'lishi kerak), jadval (Toshkent vaqti; bo'sh qoldirsangiz yoqilgan paytda doim ko'rinadi) va sabab. Banner
   ro'yxat oxiriga tushadi.
 - **Yoqish/o'chirish** — tugma (sabab so'raydi). **Tahrirlash** — kalamcha tugmasi; faqat o'zgargan maydonlar yuboriladi.
 - **Tartib**: strelkalar bannerni yuqoriga/pastga suradi. O'zgarish **darhol saqlanmaydi** — "Tartibni saqlash" bosilgach sabab
@@ -740,7 +740,7 @@ ochilishi (ovqatxona yoki taom) turadi. Holat so'z bilan yoziladi:
 
 ### Promo-kodlar
 
-Ro'yxatda kod, nima berishi (masalan "10 % (eng ko'pi 8 000 so'm)" yoki "5 000 so'm"), minimal buyurtma, ovqatxona, muddat va
+Ro'yxatda kod, nima berishi (masalan "10 % (eng ko'pi 8 000 so'm)" yoki "5 000 so'm"), minimal buyurtma, restoran, muddat va
 **ishlatilish**: necha marta (limit bilan: "12 / 100"), nechta turli mijoz, jami berilgan chegirma va shu buyurtmalarning
 jami summasi. Hisobga **bekor qilingan, rad etilgan va qaytarilgan buyurtmalar kirmaydi** (limit ham ularni sanamaydi).
 Holat: **Faol**, **O'chirilgan**, **Muddati tugagan**, **Limit tugagan**. Yuqorida qidiruv va holat tugmalari bor.
@@ -748,10 +748,10 @@ Holat: **Faol**, **O'chirilgan**, **Muddati tugagan**, **Limit tugagan**. Yuqori
 
 - **Yangi promo-kod**: kod (lotin harf, raqam, `-` va `_`, 3–50 belgi; bosh harfda saqlanadi), turi (**Foiz** yoki **Belgilangan
   summa**), qiymat, foizda ixtiyoriy "Eng ko'p chegirma", minimal buyurtma, umumiy limit va bir mijoz uchun limit (bo'sh —
-  cheklanmagan), ovqatxona (bo'sh — hammasi), muddat. **Qoidalar buyurtma berishdagi bilan bir xil**: foiz 100 dan oshmaydi,
+  cheklanmagan), restoran (bo'sh — hammasi), muddat. **Qoidalar buyurtma berishdagi bilan bir xil**: foiz 100 dan oshmaydi,
   belgilangan summa butun so'm bo'ladi.
 - **Chegirmasi qulflanadi.** Kodni birorta buyurtma ishlatgan bo'lsa (bekor qilingani ham), uning **kodi, turi, qiymati,
-  "eng ko'p chegirma"si va ovqatxonasi o'zgarmaydi** — hisobotlar va buyurtmalar eski chegirmaga tayanadi. Oynada shu
+  "eng ko'p chegirma"si va restorani o'zgarmaydi** — hisobotlar va buyurtmalar eski chegirmaga tayanadi. Oynada shu
   maydonlar o'chirib qo'yilgan va sababi yozilgan. Boshqa chegirma kerak bo'lsa: **yangi promo-kod yarating, eskisini
   o'chirib qo'ying**. Limitlar, minimal summa, muddat va yoqish/o'chirish esa har doim o'zgaradi.
 - **Yoqish/o'chirib qo'yish** darhol ta'sir qiladi (har buyurtmada tekshiriladi); berilgan buyurtmalar o'z chegirmasini saqlaydi.
@@ -801,7 +801,7 @@ chiqquncha o'chiq) ekranda "**Statistika hali yig'ilmayapti**" yoziladi: bu xato
 |---|---|
 | "Rasm 4 MB dan katta bo'lmasligi kerak" / "Rasm JPG, PNG yoki WebP bo'lishi kerak" | Rasmni kichraytiring yoki boshqa formatda saqlang |
 | "Tugash vaqti boshlanish vaqtidan keyin bo'lishi kerak" | Jadvalni to'g'rilang |
-| "Mahsulot tanlangan ovqatxonaga tegishli emas" | Taomni shu ovqatxonaning menyusidan tanlang yoki ovqatxonani olib tashlang |
+| "Mahsulot tanlangan restoranga tegishli emas" | Taomni shu restoranning menyusidan tanlang yoki restoranni olib tashlang |
 | "Bu promo-koddan buyurtma berilgan, shuning uchun uning chegirmasini o'zgartirib bo'lmaydi" | Yangi promo-kod yarating, eskisini o'chirib qo'ying |
 | "Bunday promo-kod allaqachon bor" | Kodlar katta-kichik harfga qaramay takrorlanmaydi: boshqa kod tanlang |
 | "Foiz 0 dan katta va 100 dan oshmasligi kerak" / "Belgilangan chegirma butun so'm bo'lishi kerak" | Qiymatni turiga mos yozing |
@@ -850,8 +850,8 @@ yopgani) va **Hammasi**; "Qoida turi" bilan bitta turni ajratish mumkin.
 |---|---|
 | Yiqilgan vazifalar ko'payishi | "Yiqilgan vazifalar" bo'limida bir xil xatoni toping (ko'pincha Telegram yoki fiskal xizmat javob bermayapti). Sabab tuzalgach "Qayta urinish" |
 | Navbat to'planishi | Ishchi to'xtagan yoki sekin. Texnik jamoaga: `docker compose ps`, `docker compose logs queue` |
-| Ish vaqtida oflayn kassa | Ovqatxonaga qo'ng'iroq qiling: internet, quvvat, ilova ochiqmi. Ovqatxonaning ismi va kassa nomi ogohlantirishda yozilgan. Kun bo'yi ochiq ovqatxonada yarim tundan keyin ham ogohlantirish o'zi yopilmaydi. Juda ko'p kassa uzilsa (100 dan ortiq) har biriga alohida emas, "N ta kassa aloqada emas" degan bitta umumiy ogohlantirish chiqadi |
-| Fiskal cheklar yiqilishi | Ovqatxona soliq sozlamalari (MXIK, STIR) yoki soliq xizmati. Ovqatxona kartasidan tekshiring |
+| Ish vaqtida aloqasi yo'q kassa | Restoranga qo'ng'iroq qiling: internet, quvvat, ilova ochiqmi. Restoranning ismi va kassa nomi ogohlantirishda yozilgan. Kechayu kunduz ochiq restoranda yarim tundan keyin ham ogohlantirish o'zi yopilmaydi. Juda ko'p kassa uzilsa (100 dan ortiq) har biriga alohida emas, "N ta kassa aloqada emas" degan bitta umumiy ogohlantirish chiqadi |
+| Fiskal cheklar yiqilishi | Restoran soliq sozlamalari (MXIK, STIR) yoki soliq xizmati. Restoran kartasidan tekshiring |
 | Hisob-kitob xatolari | Yetkazilgan buyurtma puli hisobga yozilmadi. Tizim o'zi qayta urinadi; to'xtab qolsa texnik jamoaga `php artisan orders:retry-settlements` kerak |
 | Zaxira nusxa eskirgan | Zaxira xizmatini tekshiring (`docker compose logs backup`); tashqi nusxa (S3) xato bersa ham shu ogohlantirish chiqadi. Kerak bo'lsa darhol qo'lda oling (`docs/OPERATIONS.md`, 4-bo'lim) |
 | Scheduler to'xtagan | Texnik jamoaga darhol: `docker compose up -d scheduler` |
@@ -884,7 +884,7 @@ token, so'rov matni yuborilmaydi). Bu bo'lim **"Monitoring: ko'rish"** huquqi bo
 **guruh** bo'lib turadi: har guruhda xato turi, matni, jami soni, oxirgi 24 soatdagi soni, birinchi va oxirgi marta, oxirgi versiya.
 
 - Tepada holat tugmalari (**Ochiq**, **Hal qilingan**, **Jim**, **Hammasi**) sonlari bilan, **Ilova** tanlovi va **Qidirish** (xato turi yoki matni bo'yicha). **"Yana yuklash"** keyingi sahifani ochadi.
-- **Namunalar** — guruhning oxirgi 20 tagacha namunasi: vaqt, versiya, sahifa yo'li (raqamlar `:id` bilan almashtirilgan), foydalanuvchi va qurilma **faqat raqami** bilan, ovqatxona nomi va stack. Ism yoki telefon ko'rsatilmaydi.
+- **Namunalar** — guruhning oxirgi 20 tagacha namunasi: vaqt, versiya, sahifa yo'li (raqamlar `:id` bilan almashtirilgan), foydalanuvchi va qurilma **faqat raqami** bilan, restoran nomi va stack. Ism yoki telefon ko'rsatilmaydi.
 - **Hal qilindi** — xato tuzatildi; guruh ochiq ro'yxatdan chiqadi (shu xato yana kelsa, qayta ochiladi). **Jim qilish** — sanaladi, lekin ogohlantirmaydi. **Qayta ochish** — hal qilingan yoki jim guruhni qaytaradi.
 - Boshqa xodim sizdan oldin bosgan bo'lsa: "Bu xato allaqachon hal qilingan / jim qilingan / ochiq" deb chiqadi.
 - Xatolar ko'payib ketsa, **Ogohlantirishlar**da "Ilova xatolari ko'paydi" paydo bo'ladi.
@@ -898,11 +898,11 @@ token, so'rov matni yuborilmaydi). Bu bo'lim **"Monitoring: ko'rish"** huquqi bo
 
 ## Integratsiyalar
 
-**Integratsiyalar** — ovqatxonalarning tashqi tizimlarga ulanishi (iiko, Alipos, Yandex Eats, Uzum Tezkor, RIZQIM Partner
-API). Ulagichlar **5-bosqichda** qo'shiladi; hozir sahifa tayyor, lekin ro'yxatlar bo'sh va buni aytib turadi. Operator va
+**Integratsiyalar** — restoranlarning tashqi tizimlarga ulanishi (iiko, Alipos, Yandex Eats, Uzum Tezkor, RIZQIM Partner
+API). Ulagichlar keyinroq qo'shiladi; hozir sahifa tayyor, lekin ro'yxatlar bo'sh va buni aytib turadi. Operator va
 «Faqat ko'rish» ko'radi; to'xtatish va qayta yoqish — «Integratsiyalarni boshqarish» ruxsati (standartda Superadmin).
 
-- **Ulanishlar.** Har ovqatxona (yoki filial) ulanishi: tizim, yo'nalish (RIZQIM → joyning POS'i yoki Agregator → Rizqim
+- **Ulanishlar.** Har restoran (yoki filial) ulanishi: tizim, yo'nalish (RIZQIM → joyning POS'i yoki Agregator → Rizqim
   POS), rejim (Sinov / Ishchi), holat va **sog'liq bahosi** (80 va yuqori — «Yaxshi», 50–79 — «E'tibor kerak», 50 dan past —
   «Uzilgan»), oxirgi muvaffaqiyatli so'rov, bugungi xatolar. Kartada kalitlar (nomi; 16 belgidan uzun kalitning oxirgi 4 belgisi esa faqat «Integratsiyalarni boshqarish» ruxsati borga), sozlamalar,
   oxirgi hodisalar va menyu xaritasi soni. **To'xtatish** (sabab va kod bilan) — ulanish orqali hech narsa yuborilmaydi;
@@ -910,9 +910,9 @@ API). Ulagichlar **5-bosqichda** qo'shiladi; hozir sahifa tayyor, lekin ro'yxatl
 - **Hodisalar jurnali.** Tashqi tizimga har so'rov va undan kelgan har webhook: turi, holati (Kutmoqda, Yuborildi,
   Tasdiqlandi, Xato, O'lik), HTTP kodi, urinishlar. Hodisani ochsangiz so'rov va javob tanasi ko'rinadi — maxfiy maydonlar
   `[redacted]`, telefon raqamlari qisman yashirilgan.
-- **Menyu xaritasi.** Tashqi taom ↔ RIZQIM taomi bog'lanishlari 5-bosqichda shu yerda bo'ladi.
+- **Menyu xaritasi.** Tashqi taom ↔ RIZQIM taomi bog'lanishlari keyinroq shu yerda bo'ladi.
 - **Qotib qolganlar.** Tashqi POS'ga yuborilgan, lekin 2 daqiqada tasdiqlanmagan ochiq buyurtmalar. Ular «Bugun → Diqqat
-  talab qiladi»da ham chiqadi. Buyurtma kodini bossangiz buyurtma kartasi ochiladi: ovqatxonaga qo'ng'iroq qiling yoki
+  talab qiladi»da ham chiqadi. Buyurtma kodini bossangiz buyurtma kartasi ochiladi: restoranga qo'ng'iroq qiling yoki
   buyurtmani u yerdan bekor qiling.
 
 ## Tizim sozlamalari
@@ -927,15 +927,15 @@ daqiqada kiritilmagan bo'lsa); hammasi harakatlar jurnaliga yoziladi. To'rtta bo
   qatorlari serverdagi `.env` faylidan — ular faqat ko'rsatiladi, o'zgartirish uchun texnik jamoaga murojaat qiling.
 - **To'lov tizimlari.** Payme, Click, Uzum Bank, Paynet: «Faol» belgisi va rejim (Sinov / Ishchi), kalitlar. Har kalitning
   yonida qayerdan olingani yoziladi: «Shu yerda saqlangan» yoki «Server sozlamasidan (.env)». **«Faol» o'chirilsa**, to'lov
-  tizimi **hamma ovqatxona uchun** o'chadi — o'z hisobiga (o'z merchant kalitlari bilan) pul yig'adigan ovqatxonalar uchun ham:
-  Mini App'da mijozga taklif qilinmaydi, u orqali yangi to'lov (buyurtma yoki ovqatxonaning balans to'ldirishi) boshlab
-  bo'lmaydi. Ovqatxonalar o'zi yoqib qo'ygan sozlama saqlanib qoladi: qayta yoqilganda hammasi avvalgidek ishlaydi.
+  tizimi **hamma restoran uchun** o'chadi — o'z hisobiga (o'z merchant kalitlari bilan) pul yig'adigan restoranlar uchun ham:
+  Mini App'da mijozga taklif qilinmaydi, u orqali yangi to'lov (buyurtma yoki restoranning balans to'ldirishi) boshlab
+  bo'lmaydi. Restoranlar o'zi yoqib qo'ygan sozlama saqlanib qoladi: qayta yoqilganda hammasi avvalgidek ishlaydi.
   **Allaqachon boshlangan to'lovlar esa odatdagidek yakunlanadi** (to'lov tizimining javobi, bekor qilish va qaytarish
   qabul qilinaveradi). **Rejim** RIZQIM'ning o'z merchant hisobi orqali o'tadigan to'lovlar uchun: «Sinov»da Payme
   to'lov sahifasi Payme'ning sinov manzilida (sandbox, `checkout.test.paycom.uz`) ochiladi va **kalitlar o'zgarmaydi** —
   sinov paytida jamoa shu yerga Payme bergan **sinov kalitlarini** o'zi kiritadi, ishchi rejimga qaytishdan oldin ishchi
   kalitlarni qaytaradi. Click'da alohida sinov manzili yo'q (sinov — Click'dagi sinov xizmati va uning kalitlari). O'z
-  hisobiga yig'adigan ovqatxonalarning to'lovlari har doim ishchi manzilda. Haqiqiy to'lovlar uchun «Ishchi». **Production
+  hisobiga yig'adigan restoranlarning to'lovlari har doim ishchi manzilda. Haqiqiy to'lovlar uchun «Ishchi». **Production
   serverda «Sinov»ni saqlab bo'lmaydi** — ekranda sababi chiqadi; ataylab sinash kerak bo'lsa texnik jamoa serverda
   `PAYMENTS_ALLOW_TEST_MODE=true` qiladi. Yangilanishdan keyin hamma tizim «Faol» va «Ishchi» bo'lib boshlanadi: bu
   bo'limni bir ko'rib chiqing.
@@ -943,9 +943,9 @@ daqiqada kiritilmagan bo'lsa); hammasi harakatlar jurnaliga yoziladi. To'rtta bo
   o'zgartirish, yoqish/o'chirish va tartib («Tartibni o'zgartirish» → yuqoriga/pastga → «Tartibni saqlash»). Filial, mijoz
   manzili yoki ariza ishlatayotgan viloyat/tuman **o'chirilmaydi** — uni «Faol emas» qiling. Tumanlari bor viloyat ham
   o'chirilmaydi: avval tumanlarini o'chiring.
-- **Funksiyalar.** Kodda e'lon qilingan funksiyalar (feature flag): tavsifi, standart qiymati va nechta ovqatxonada
-  yoqilgani. Pastda ovqatxonalar ro'yxati: har funksiyani bitta ovqatxona uchun yoqish yoki o'chirish, «Standartga
-  qaytarish» — ovqatxonaning o'z qiymatlarini o'chirish.
+- **Funksiyalar.** Kodda e'lon qilingan funksiyalar (feature flag): tavsifi, standart qiymati va nechta restoranda
+  yoqilgani. Pastda restoranlar ro'yxati: har funksiyani bitta restoran uchun yoqish yoki o'chirish, «Standartga
+  qaytarish» — restoranning o'z qiymatlarini o'chirish.
 
 Pastda boshqa tizim sahifalariga havolalar: SLA chegaralari (Buyurtmalar sahifasidagi «SLA sozlamalari»), tariflar
 katalogi (POS va obunalar → Tariflar), Jamoa, Rollar, Harakatlar jurnali.
@@ -1001,10 +1001,10 @@ ruxsatlar (bo'limlar bo'yicha guruhlangan), ustunlar — rollar. Katakni (uyanin
 | Rol | Nimalarni qila oladi |
 |---|---|
 | **Superadmin** | Hammasi, shu jumladan tizim sozlamalari, jamoa, marketing, integratsiyalarni boshqarish, to'liq telefon va karta raqamlari |
-| **Operator** | Bugun; buyurtmalar (bekor qilish, holatni tuzatish, xabar yozish, pul qaytarishni so'rash); ovqatxonalar, qurilmalar va integratsiyalarni ko'rish; Monitoring (ogohlantirish va yiqilgan vazifalar bilan ishlash) |
-| **Yordam** | Foydalanuvchilar va shikoyatlar (javob, bloklash, sessiyalarni yopish); buyurtmalar va ovqatxonalarni ko'rish; pul qaytarishni so'rash |
-| **Moliya** | Moliya (pul yechish va qo'lda tuzatish, hisob-kitob); obunalar, tariflarni biriktirish va hisob-fakturalar; pul qaytarishni tasdiqlash; buyurtmalar va ovqatxonalarni ko'rish; Excel eksport |
-| **Savdo / ulash** | Ovqatxonalar (ariza, kartaga amallar, CRM, e'lon); obunalar va tarif biriktirish; qurilmalarni ko'rish va boshqarish |
+| **Operator** | Bugun; buyurtmalar (bekor qilish, holatni tuzatish, xabar yozish, pul qaytarishni so'rash); restoranlar, qurilmalar va integratsiyalarni ko'rish; Monitoring (ogohlantirish va yiqilgan vazifalar bilan ishlash) |
+| **Yordam** | Foydalanuvchilar va shikoyatlar (javob, bloklash, sessiyalarni yopish); buyurtmalar va restoranlarni ko'rish; pul qaytarishni so'rash |
+| **Moliya** | Moliya (pul yechish va qo'lda tuzatish, hisob-kitob); obunalar, tariflarni biriktirish va hisob-fakturalar; pul qaytarishni tasdiqlash; buyurtmalar va restoranlarni ko'rish; Excel eksport |
+| **Savdo / ulash** | Restoranlar (ariza, kartaga amallar, CRM, e'lon); obunalar va tarif biriktirish; qurilmalarni ko'rish va boshqarish |
 | **Faqat ko'rish** | Hamma bo'limni o'qiydi; hech narsani o'zgartirmaydi, to'liq telefonni ko'rmaydi, eksport qilmaydi |
 
 Ba'zi bo'limlar faqat Superadminda: Marketing (o'zgartirish), Tizim sozlamalari, Jamoa va Rollar, Integratsiyalarni to'xtatish.
@@ -1014,7 +1014,7 @@ Ba'zi bo'limlar faqat Superadminda: Marketing (o'zgartirish), Tizim sozlamalari,
 **Tizim → Harakatlar jurnali**: kim, qachon, nima qilgani. Yozuvlarni **o'zgartirib ham, o'chirib ham bo'lmaydi**. Yangisi tepada.
 
 - **Filtrlar**: qidiruv (matn, ID, sabab), amal nomining boshi (masalan `admin.team`), sanalar; "Qo'shimcha filtrlar"da —
-  xodim, ovqatxona (ID), obyekt turi va ID. Filtrlarni tanlab **Qo'llash**ni bosing; **Tozalash** hammasini olib tashlaydi.
+  xodim, restoran (ID), obyekt turi va ID. Filtrlarni tanlab **Qo'llash**ni bosing; **Tozalash** hammasini olib tashlaydi.
 - Ro'yxat 30 tadan yuklanadi: pastdagi **Yana yuklash** tugmasi eskilarini qo'shadi.
 - Yozuvni bossangiz, **tafsilot** ochiladi: kim, qaysi qurilma va IP'dan, sababi va **nima o'zgargani** (maydon, oldin, keyin).
   Maxfiy qiymatlar (parol, kalit) serverda yashiriladi va hech qachon ko'rinmaydi.
@@ -1027,13 +1027,13 @@ Shu sahifada 2FA holati, qolgan tiklash kodlari soni va **"Yangi tiklash kodlari
 
 ## Excel eksport
 
-Buyurtmalar, Ovqatxonalar, Ulash jarayoni (arizalar), Moliya (pul yechish so'rovlari, to'ldirishlar, balans va qarzlar), POS (hisob-fakturalar,
+Buyurtmalar, Restoranlar, Ulash jarayoni (arizalar), Moliya (pul yechish so'rovlari, to'ldirishlar, balans va qarzlar), POS (hisob-fakturalar,
 qurilmalar), Harakatlar jurnali ro'yxatlarida va Ko'rsatkichlar → Kogorta jadvalida **Excel yuklab olish** tugmasi bor. Tugma faqat **Eksport** ruxsati borlarga
 ko'rinadi (standart: Moliya va Superadmin; rollar sahifasida o'zgartiriladi).
 
 - Fayl ekrandagi **filtrlar bo'yicha** tayyorlanadi: avval filtrni qo'ying, keyin yuklang. Fayl: birinchi varaq — ma'lumotlar,
   ikkinchi "Ma'lumot" varag'i — qaysi ro'yxat, qachon, kim yuklagani va qaysi filtrlar.
-- **Eng ko'pi 50 000 qator.** Ro'yxat uzun bo'lsa, tugma tagida va faylda "kesildi" deyiladi: filtrni toraytiring (sana, ovqatxona,
+- **Eng ko'pi 50 000 qator.** Ro'yxat uzun bo'lsa, tugma tagida va faylda "kesildi" deyiladi: filtrni toraytiring (sana, restoran,
   holat) va qayta yuklang.
 - **Telefon raqamlari** ro'yxatdagidek yashirin; to'liq raqam faqat "to'liq telefon va karta" ruxsati borga (bu ham jurnalga yoziladi).
   **Karta raqamlari faylda hamisha yashirin.**
@@ -1052,14 +1052,14 @@ Har bir amal oldidan markaz kerak bo'lsa **6 xonali kod** ("Amalni tasdiqlang" o
 *Kim: Moliya, Superadmin ("Pul yechishni tasdiqlash").*
 
 1. **Moliya → Pul yechish so'rovlari**; "Tasdiq kutilmoqda" yoki "Ikkinchi tasdiq" holatidagi so'rovni oching.
-2. Kartani tekshiring: ovqatxona, karta (oxirgi raqamlar), **o'tkaziladigan summa** va **ushlangan qarz**. Hisob sizga mos kelmasa, avval
-   ovqatxona kartasidagi [Moliya](#moliya) yozuvlariga qarang.
-3. **Chegaradan kichik pul yechish** (1 000 000 so'mdan kam): pulni ovqatxona kartasiga **o'zingiz o'tkazing**, keyin **Tasdiqlash** → sabab
+2. Kartani tekshiring: restoran, karta (oxirgi raqamlar), **o'tkaziladigan summa** va **ushlangan qarz**. Hisob sizga mos kelmasa, avval
+   restoran kartasidagi [Moliya](#moliya) yozuvlariga qarang.
+3. **Chegaradan kichik pul yechish** (1 000 000 so'mdan kam): pulni restoran kartasiga **o'zingiz o'tkazing**, keyin **Tasdiqlash** → sabab
    (masalan o'tkazma raqami) → kod. So'rov "O'tkazilgan" bo'ladi, qarz ushlanadi.
 4. **Katta pul yechish** (1 000 000 va undan ko'p): kartada "Bu summani ikki xodim tasdiqlaydi" turadi. Birinchi xodim **Birinchi tasdiq**ni
    beradi — so'rov "Ikkinchi tasdiq" holatiga o'tadi, pul hali o'tkazilmaydi. **Boshqa** xodim ("Ikkinchi tasdiq kutilmoqda" navbatida
    ko'radi) tekshirib, pulni o'tkazadi va **Tasdiqlash**ni bosadi. O'zingiz berganingizdan keyin ikkinchisini bera olmaysiz — hatto superadmin ham.
-5. **Rad etish**: sababni yozing — uni ovqatxona egasi ko'radi (masalan "Karta raqami noto'g'ri, yangisini kiriting").
+5. **Rad etish**: sababni yozing — uni restoran egasi ko'radi (masalan "Karta raqami noto'g'ri, yangisini kiriting").
 
 ### Pul qaytarishni tasdiqlash
 
@@ -1075,18 +1075,18 @@ Har bir amal oldidan markaz kerak bo'lsa **6 xonali kod** ("Amalni tasdiqlang" o
 
 *Kim: Moliya, Superadmin ("Moliya: qo'lda tuzatish va hisobotlar").*
 
-1. **Moliya → Qo'lda tuzatish → Yangi tuzatish**: ovqatxona, nima o'zgarishi (turi), summa, sabab, ixtiyoriy hujjat (bank ko'chirmasi, dalolatnoma).
+1. **Moliya → Qo'lda tuzatish → Yangi tuzatish**: restoran, nima o'zgarishi (turi), summa, sabab, ixtiyoriy hujjat (bank ko'chirmasi, dalolatnoma).
 2. Kod kiriting. Summa 1 000 000 so'mdan kam bo'lsa, tuzatish darhol qo'llanadi. Katta bo'lsa, "Tasdiq kutilmoqda" bo'ladi: sahifada
    "Endi boshqa xodim tasdiqlashi kerak" yoziladi.
 3. Boshqa xodim **Moliya → Qo'lda tuzatish**ni ochib so'rovni tekshiradi (hujjatni yuklab olish mumkin) va **Tasdiqlash** yoki **Rad etish** (sabab bilan).
    Tasdiqlansa, ledgerga darhol yoziladi.
 
-### Ovqatxonani to'xtatish yoki faollashtirish
+### Restoranni to'xtatish yoki faollashtirish
 
-*Kim: Savdo, Superadmin ("Ovqatxonalarni boshqarish").*
+*Kim: Savdo, Superadmin ("Restoranlarni boshqarish").*
 
-1. **Ovqatxonalar** → ovqatxonani toping (qidiruv yoki `Ctrl+K`) → kartani oching.
-2. **Amallar → To'xtatish** → sabab (masalan "Soliq qarzi, egasi bilan kelishildi") → kod. Ovqatxona marketpleysdan yashiriladi, Mini App
+1. **Restoranlar** → restoranni toping (qidiruv yoki `Ctrl+K`) → kartani oching.
+2. **Amallar → To'xtatish** → sabab (masalan "Soliq qarzi, egasi bilan kelishildi") → kod. Restoran marketpleysdan yashiriladi, Mini App
    buyurtmalari to'xtaydi; **kassa ishlayveradi**.
 3. Qaytarish: shu yerdan **Faollashtirish**. Sabab jurnalga yoziladi (**Tarix** yorlig'ida ko'rinadi).
 
@@ -1097,7 +1097,7 @@ Har bir amal oldidan markaz kerak bo'lsa **6 xonali kod** ("Amalni tasdiqlang" o
 1. **Mijozlar va yordam → Foydalanuvchilar**; ism yoki to'liq telefon bilan toping → kartani oching. Gumon bo'lsa, avval **Buyurtmalar**,
    **Shikoyatlar**, **Sessiyalar** yorliqlarini ko'ring (yoki **Shubhali holatlar** ro'yxatidan keling).
 2. **Bloklash** → sabab → kod. Odam hech qayerga kira olmaydi, hozirgi sessiyalari yopiladi.
-3. Xato bo'lsa: **Blokdan chiqarish** (sabab va kod bilan). Ovqatxona egasi bloklansa, ovqatxona ishlashda davom etadi — uni to'xtatish alohida
+3. Xato bo'lsa: **Blokdan chiqarish** (sabab va kod bilan). Restoran egasi bloklansa, restoran ishlashda davom etadi — uni to'xtatish alohida
    (oldingi retsept).
 
 ### Shikoyatga javob berish
@@ -1114,7 +1114,7 @@ Har bir amal oldidan markaz kerak bo'lsa **6 xonali kod** ("Amalni tasdiqlang" o
 *Kim: Superadmin ("Marketing: aksiyalar, promo-kodlar, bannerlar"); ko'rish — "Marketingni ko'rish".*
 
 1. **Marketing → Promo-kodlar → Yangi promo-kod**: kod (lotin harf, raqam, `-`, `_`; 3–50 belgi), turi (foiz yoki belgilangan summa), qiymat,
-   minimal buyurtma, limitlar, ovqatxona (bo'sh — hammasi), muddat.
+   minimal buyurtma, limitlar, restoran (bo'sh — hammasi), muddat.
 2. **Sabab** yozing → saqlang. Kod darhol ishlay boshlaydi.
 3. O'chirib qo'yish: qatordagi yoqish/o'chirish tugmasi (sabab bilan) — darhol ta'sir qiladi, berilgan buyurtmalar o'z chegirmasini saqlaydi.
 4. Kodni birorta buyurtma ishlatgan bo'lsa, chegirmasini o'zgartirib bo'lmaydi: yangi kod yarating, eskisini o'chirib qo'ying.
@@ -1144,8 +1144,8 @@ Har bir amal oldidan markaz kerak bo'lsa **6 xonali kod** ("Amalni tasdiqlang" o
 
 *Kim: Moliya, Superadmin ("Eksport" ruxsati).*
 
-1. Kerakli ro'yxatni oching (Buyurtmalar, Ovqatxonalar, Ulash jarayoni, Moliya, POS yoki Harakatlar jurnali).
-2. **Filtrlarni qo'ying** (sana, ovqatxona, holat) — fayl ekrandagi filtrlar bo'yicha tayyorlanadi.
+1. Kerakli ro'yxatni oching (Buyurtmalar, Restoranlar, Ulash jarayoni, Moliya, POS yoki Harakatlar jurnali).
+2. **Filtrlarni qo'ying** (sana, restoran, holat) — fayl ekrandagi filtrlar bo'yicha tayyorlanadi.
 3. **Excel yuklab olish**. Fayl eng ko'pi 50 000 qator; kesilsa, filtrni toraytiring. Yuklash jurnalga yoziladi.
    Batafsil: [Excel eksport](#excel-eksport).
 
@@ -1157,16 +1157,16 @@ Kod bir marta ishlaydi: hozirgina ishlatilgan kodni qayta kiritsangiz, "keyingi 
 
 | Bo'lim | Amal | Kod | Sabab | Qo'shimcha |
 |---|---|---|---|---|
-| Buyurtmalar | bekor qilish, holatni tuzatish, ovqatxona/mijozga yozish | ha | ha | |
+| Buyurtmalar | bekor qilish, holatni tuzatish, restoran/mijozga yozish | ha | ha | |
 | Buyurtmalar | pulni qaytarishni so'rash / tasdiqlash / rad etish | ha | ha | tasdiqlovchi boshqa xodim |
 | Buyurtmalar | SLA chegaralarini o'zgartirish | ha | ha | |
-| Ovqatxonalar | to'xtatish, faollashtirish, kredit limiti, ko'rsatish, Telegram havola, egasiga yozish | ha | ha | |
-| Ovqatxonalar | ovqatxona yaratish, arizani rad etish, "Faol" bosqichi, ommaviy e'lon | ha | ha | |
-| Ovqatxonalar | izoh, vazifa, bosqichni ko'chirish, ro'yxat, ariza qo'shish | yo'q | yo'q | |
+| Restoranlar | to'xtatish, faollashtirish, kredit limiti, ko'rsatish, Telegram havola, egasiga yozish | ha | ha | |
+| Restoranlar | restoran yaratish, arizani rad etish, "Faol" bosqichi, ommaviy e'lon | ha | ha | |
+| Restoranlar | izoh, vazifa, bosqichni ko'chirish, ro'yxat, ariza qo'shish | yo'q | yo'q | |
 | POS va obunalar | tarif biriktirish, davr, sinov, bekor qilish, komissiya | ha | ha | |
 | POS va obunalar | tarifni tahrirlash | ha | ha | faqat Superadmin |
 | POS va obunalar | hisob-fakturani to'langan deb belgilash / bekor qilish | ha | ha | katta summa — ikkinchi xodim |
-| POS va obunalar | qurilmani o'chirish, fiskal chekni qayta yuborish, sinxron xatoni hal qilish | ha | ha | |
+| POS va obunalar | qurilmani o'chirish, fiskal chekni qayta yuborish, tekshiriladigan yozuvni hal qilish | ha | ha | |
 | Moliya | pul yechishni tasdiqlash / rad etish | ha | ha | 1 000 000 so'mdan — ikki xodim |
 | Moliya | qo'lda tuzatish, hisob-kitobni qayta yozish | ha | ha | 1 000 000 so'mdan — ikki xodim |
 | Mijozlar va yordam | bloklash, blokdan chiqarish, sessiyalarni yopish | ha | ha | |
@@ -1186,14 +1186,14 @@ nimadir so'rasa — shu qoida: markaz o'zi so'raydi, oldindan yodlash shart emas
 
 ## Telefon raqamlarini kim ko'radi
 
-Mijoz, kuryer, ovqatxona egasi va xodimlarning telefonlari markazda **hamma joyda qisman yashiriladi** (`+998 90 *** ** 67`): ro'yxatlarda,
+Mijoz, kuryer, restoran egasi va xodimlarning telefonlari markazda **hamma joyda qisman yashiriladi** (`+998 90 *** ** 67`): ro'yxatlarda,
 kartalarda, qidiruvda, jurnalda, Excel fayllarda. To'liq raqamni faqat **"To'liq telefon va karta raqamlarini ko'rish"** ruxsati
 bor xodim ko'radi — standartda **faqat Superadmin**. Ruxsat Rollar sahifasida boshqa rolga ham berilishi mumkin, lekin ehtiyot bo'ling:
 
 - har bir ochilgan raqam jurnalga yoziladi (kim, kimning, qachon);
 - qidiruvda telefon bo'yicha faqat **to'liq raqam** topiladi (yarim yashirin raqamni raqamma-raqam topib bo'lmasin);
 - ruxsat yo'q rolda ("Faqat ko'rish" ham) to'liq raqam Excel faylda ham chiqmaydi; **karta raqamlari faylda hamisha yashirin**;
-- ovqatxonaga yoki mijozga bog'lanish kerak bo'lsa, markazdagi amallardan foydalaning: "Egasiga yozish" (Telegram), shikoyatga javob —
+- restoranga yoki mijozga bog'lanish kerak bo'lsa, markazdagi amallardan foydalaning: "Egasiga yozish" (Telegram), shikoyatga javob —
   telefonni ko'rish shart emas. Qo'ng'iroq kerak bo'lsa, Superadminga murojaat qiling.
 
 ## Xatolar va yechimlar
@@ -1204,7 +1204,7 @@ bor xodim ko'radi — standartda **faqat Superadmin**. Ruxsat Rollar sahifasida 
 | "Kod noto'g'ri yoki eskirgan" | Ilovadagi **yangi** kodni kiriting (30 soniyada almashadi); telefon vaqti avtomatik (tarmoqdan) o'rnatilganini tekshiring |
 | "Kirish muddati tugadi (5 daqiqa)" | Parol kiritilgandan keyin kodni 5 daqiqa ichida yozish kerak. Boshidan boshlang |
 | "Taklif havolasi eskirgan yoki ishlatilgan" | Havola 72 soat va bir marta ishlaydi. Superadministratordan yangisini so'rang |
-| "Seans tugadi. Qaytadan kiring" | 60 daqiqa faolsizlik, 12 soat o'tdi yoki sessiya tugatildi. Qaytadan kiring |
+| "Kirish vaqti tugadi. Qaytadan kiring" | 60 daqiqa faolsizlik, 12 soat o'tdi yoki sessiya tugatildi. Qaytadan kiring |
 | Menyuda kerakli bo'lim yo'q | Rolingizda unga ruxsat yo'q. Superadministratorga murojaat qiling |
 | "Serverga ulanib bo'lmadi" | Internetni tekshiring, "Qayta urinish"ni bosing. Davom etsa, texnik jamoaga xabar bering |
 | "Reauth required" / "Amalni tasdiqlang" oynasi chiqdi | Normal: amal oldidan kod so'raladi. Ilovadagi **yangi** kodni kiriting |

@@ -118,7 +118,7 @@ describe('Cart: a store that does not deliver to the address (pickup only)', () 
     expect(tab(/^Yetkazib berish/)).toBeDisabled();
     expect(tab(/^Yetkazib berish/)).toHaveTextContent('Bu manzilga yetkazilmaydi');
     expect(tab(/^Olib ketish/)).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('cart-out-of-area-note')).toHaveTextContent("Bu do'kon tanlangan manzilingizga yetkazib bermaydi");
+    expect(screen.getByTestId('cart-out-of-area-note')).toHaveTextContent("Bu restoran tanlangan manzilingizga yetkazib bermaydi");
     // The nearest branch to the pin, not the first of the list
     expect((screen.getByRole('combobox', { name: /filial/i }) as HTMLSelectElement).value).toBe('6');
     await waitFor(() => expect(lastPreview()).toMatchObject({ store_id: 1, type: 'pickup', branch_id: 6 }));

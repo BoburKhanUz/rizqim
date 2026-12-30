@@ -217,7 +217,7 @@ class FakeBanquetBackend {
   static FakeResponse _moduleDisabled() =>
       const FakeResponse(403, <String, Object?>{
         'success': false,
-        'message': "Bu modul filialda o'chirilgan.",
+        'message': "Bu imkoniyat filialda o'chirilgan.",
         'code': 'module_disabled',
         'module': 'banquet',
         'data': <String, Object?>{
@@ -1214,9 +1214,11 @@ class FakeBanquetBackend {
       row['amount'] = amount;
     }
     final String receipt = _uuid('r');
-    final String label = row['kind'] == 'deposit'
-        ? 'Tadbir zakladi (avans)'
-        : "Tadbir to'lovi (avans)";
+    final String label = switch (row['kind']) {
+      'deposit' => 'Tadbir zakladi',
+      'interim' => "Tadbir uchun oraliq to'lov",
+      _ => "Tadbir uchun to'lov",
+    };
     _advanceReceipt(receipt, amount, tender, label);
     row
       ..['status'] = 'paid'
@@ -1307,7 +1309,7 @@ class FakeBanquetBackend {
       return _fail(
         422,
         'transaction_id_required',
-        'Terminal tranzaksiya raqamini kiriting.',
+        'Bank terminali chekidagi tranzaksiya raqamini kiriting.',
       );
     }
     final int amount = d['amount'] == null

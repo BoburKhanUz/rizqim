@@ -99,7 +99,7 @@ describe('Kombo', () => {
     const dialog = await screen.findByRole('dialog');
     // The kombo product: only a product that is not a combo yet
     await user.selectOptions(within(dialog).getByRole('combobox', { name: /Kombo mahsuloti/ }), '4');
-    await user.type(within(dialog).getByRole('textbox', { name: 'Slot nomi' }), 'Sous');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Qism nomi' }), 'Sous');
     // A dish sold by weight is never a part
     const dish = within(dialog).getByRole('combobox', { name: 'Taom' });
     expect(within(dish).queryByRole('option', { name: /Osh/ })).not.toBeInTheDocument();
@@ -129,7 +129,7 @@ describe('Kombo', () => {
 
     await user.click(await screen.findByRole('button', { name: /^Tahrirlash/ }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getAllByRole('textbox', { name: 'Slot nomi' }).map((input) => (input as HTMLInputElement).value)).toEqual(['Asosiy', 'Sous']);
+    expect(within(dialog).getAllByRole('textbox', { name: 'Qism nomi' }).map((input) => (input as HTMLInputElement).value)).toEqual(['Asosiy', 'Sous']);
     await user.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
     expect((await within(dialog).findAllByText("Kombo o'zini, boshqa kombo yoki kompleksni o'z ichiga ololmaydi.")).length).toBeGreaterThan(0);
   });

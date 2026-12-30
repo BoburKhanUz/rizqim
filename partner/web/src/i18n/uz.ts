@@ -1,10 +1,10 @@
 // O'zbekcha (lotin) matnlar: asosiy til. ru.ts va en.ts shu kalitlar bilan bir xil bo'lishi shart (Messages turi tekshiradi).
 export const uz = {
   appName: 'Rizqim Hamkor',
-  appTagline: 'Restoran boshqaruv paneli',
+  appTagline: 'Hamkor paneli',
 
   // Navigatsiya
-  nav_dashboard: 'Boshqaruv paneli',
+  nav_dashboard: 'Bosh sahifa',
   nav_orders: 'Buyurtmalar',
   nav_menu: 'Menyu',
   nav_stoplist: 'Stop-list',
@@ -14,7 +14,7 @@ export const uz = {
   nav_finance: 'Moliya',
   nav_billing: "Tarif va to'lov",
   nav_settings: 'Sozlamalar',
-  nav_zones: 'Yetkazish zonalari',
+  nav_zones: 'Yetkazish hududlari',
   nav_batches: 'Qozon',
   nav_floor: 'Zal va xonalar',
   nav_bookings: 'Bronlar',
@@ -22,7 +22,7 @@ export const uz = {
   nav_shifts: 'Smenalar',
   nav_tips: 'Choy puli',
   nav_possetup: 'Kassa sozlamalari',
-  nav_permissions: 'Huquqlar',
+  nav_permissions: 'Ruxsatlar',
   nav_audit: 'Harakatlar jurnali',
   nav_fiscal: 'Fiskal',
   navAria: 'Asosiy menyu',
@@ -52,7 +52,7 @@ export const uz = {
   liveConnectingShort: 'Ulanish…',
   livePolling: 'Har {{seconds}} soniyada yangilanadi',
   livePollingShort: 'Har {{seconds}} s',
-  liveHint: "Real-time ulanmagan: ro'yxat so'rov bilan yangilanadi",
+  liveHint: "Tezkor aloqa yo'q: ro'yxat o'zi bir necha soniyada yangilanadi",
   soundMute: "Yangi buyurtma ovozini o'chirish",
   soundUnmute: 'Yangi buyurtma ovozini yoqish',
   soundNeedsClick: 'Ovoz chiqishi uchun ekranga bir marta bosing',
@@ -83,7 +83,7 @@ export const uz = {
 
   // Hali tayyor emas
   placeholderTitle: "Bu bo'lim tez orada",
-  placeholderText: "Bu sahifa keyingi bosqichlarda qo'shiladi.",
+  placeholderText: "Bu sahifa keyinroq qo'shiladi.",
 
   // Boshqaruv paneli
   dashboardSubtitle: "Bugungi ko'rsatkichlar",

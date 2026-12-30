@@ -119,7 +119,7 @@ class FiscalService implements FiscalIssuer
         $store = $this->store($document);
         $provider = mb_substr(trim($provider), 0, 32);
         if ($provider === '' || trim($document->idempotencyKey) === '') {
-            throw FiscalException::invalid("Tashqi chek uchun provayder nomi va chek kaliti kerak.");
+            throw FiscalException::invalid("Tashqi chek uchun soliq tizimi nomi va chek kaliti kerak.");
         }
 
         $data = $this->externalFields($providerData);
@@ -316,7 +316,7 @@ class FiscalService implements FiscalIssuer
         if (!$store instanceof Store || ($receipt->original_receipt_id !== null && $receipt->originalReceipt === null)) {
             $this->markFailed($receipt, $store instanceof Store
                 ? "Asl chek bazada yo'q (arxivga o'tkazilgan): bu chekni tizim orqali yuborib bo'lmaydi."
-                : "Do'kon topilmadi.", $token, FiscalFailureKind::INTERNAL, $doubt);
+                : "Restoran topilmadi.", $token, FiscalFailureKind::INTERNAL, $doubt);
 
             return $receipt->fresh();
         }
@@ -348,7 +348,7 @@ class FiscalService implements FiscalIssuer
                 $this->markIssued($receipt, $gateway->register($receipt, $receipt->toDocument(), $store), (int) $receipt->revision);
             } else {
                 // Nothing left: written only while the receipt is still this attempt's
-                $this->scheduleRetry($receipt, "Fiskal provayder chek holatini juda sekin aytdi, keyinroq qayta uriniladi.", $token, $doubt);
+                $this->scheduleRetry($receipt, "Soliq tizimi chek holatini juda sekin aytdi, keyinroq qayta uriniladi.", $token, $doubt);
             }
         } catch (FiscalGatewayException $e) {
             $e->retryable
@@ -356,7 +356,7 @@ class FiscalService implements FiscalIssuer
                 : $this->markFailed($receipt, $e->getMessage(), $token, FiscalFailureKind::REFUSED, $doubt);
         } catch (Throwable $e) {
             report($e);
-            $this->scheduleRetry($receipt, "Fiskal provayder bilan bog'lanib bo'lmadi.", $token, $sent || $doubt);
+            $this->scheduleRetry($receipt, "Soliq tizimi bilan bog'lanib bo'lmadi.", $token, $sent || $doubt);
         }
 
         return $receipt->fresh();
@@ -880,7 +880,7 @@ class FiscalService implements FiscalIssuer
     {
         $store = Store::find($document->storeId);
         if (!$store instanceof Store) {
-            throw FiscalException::invalid("Do'kon topilmadi.");
+            throw FiscalException::invalid("Restoran topilmadi.");
         }
 
         return $store;

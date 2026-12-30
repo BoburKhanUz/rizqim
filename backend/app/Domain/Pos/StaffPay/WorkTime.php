@@ -52,7 +52,7 @@ final class WorkTime
     {
         $branch = $device->branch_id !== null ? Branch::find($device->branch_id) : null;
         if ($branch === null) {
-            throw PosActionException::invalid('terminal_without_branch', 'Ish vaqti filialga ulangan terminalda belgilanadi.');
+            throw PosActionException::invalid('terminal_without_branch', 'Ish vaqti filialga ulangan qurilmada belgilanadi.');
         }
         $today = BusinessDay::of($branch);
 

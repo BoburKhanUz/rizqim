@@ -146,7 +146,7 @@ async function forwardCall(request: NextRequest, segments: string[]): Promise<Ne
   // outright (only the sign-in steps are made without one), and a body is read as a stream that stops at its cap, so a
   // declared, a missing or a false Content-Length cannot make this server buffer a huge body first.
   const token = request.cookies.get(sessionCookieName())?.value;
-  if (write && !token && !PUBLIC_PATHS.has(path)) return jsonError(401, 'Sessiya tugagan. Qaytadan kiring.', 'unauthenticated');
+  if (write && !token && !PUBLIC_PATHS.has(path)) return jsonError(401, 'Kirish vaqti tugadi. Qaytadan kiring.', 'unauthenticated');
 
   let body: string | ArrayBuffer | undefined;
   let contentType: string | null = null;

@@ -62,7 +62,7 @@ describe('Kassa sozlamalari: access', () => {
   it('is for the owner: another role is told so', async () => {
     base({}, ['orders.view']);
     renderPage(<PosSetupView />);
-    expect(await screen.findByText("Kassa sozlamalarini faqat do'kon egasi o'zgartira oladi.")).toBeInTheDocument();
+    expect(await screen.findByText("Kassa sozlamalarini faqat restoran egasi o'zgartira oladi.")).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
   });
 });
@@ -89,10 +89,10 @@ describe('Sexlar', () => {
     const heading = await screen.findByRole('heading', { name: 'Oshxona buyurtmani qayerdan biladi' });
     const lines = within(heading.closest('div')!.parentElement!).getAllByRole('listitem');
     expect(lines).toHaveLength(4);
-    expect(lines[0]).toHaveTextContent("Oshxona ekranida ko'rinadi. Marka: «Oshxona» printeri, «Kassa 1» kassasidan.");
+    expect(lines[0]).toHaveTextContent("Oshxona ekranida ko'rinadi. Oshxona cheki: «Oshxona» printeri, «Kassa 1» kassasidan.");
     expect(lines[0]).not.toHaveTextContent('Buyurtma bormaydi');
     expect(lines[1]).toHaveTextContent("Oshxona ekranida ko'rinadi.");
-    expect(lines[1]).not.toHaveTextContent('Marka');
+    expect(lines[1]).not.toHaveTextContent('Oshxona cheki');
     expect(lines[2]).toHaveTextContent('Buyurtma bormaydi');
     expect(lines[2]).toHaveTextContent("Ekran ham, printer ham yo'q");
     expect(lines[3]).toHaveTextContent('Sexsiz taomlar');
@@ -240,10 +240,10 @@ describe('Printerlar', () => {
     await typing.type(screen.getByLabelText('Nomi'), 'USB printer');
     await typing.selectOptions(screen.getByLabelText('Ulanish'), 'usb');
     expect(screen.queryByLabelText('Manzil')).not.toBeInTheDocument();
-    const terminals = screen.getByLabelText('Kassa terminali');
-    expect(within(terminals).getAllByRole('option').map((option) => option.textContent)).toEqual(['Terminalni tanlang', 'Kassa 1', 'Kassa 2']);
+    const terminals = screen.getByLabelText('Kassa');
+    expect(within(terminals).getAllByRole('option').map((option) => option.textContent)).toEqual(['Kassani tanlang', 'Kassa 1', 'Kassa 2']);
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
-    expect(await screen.findByText('Kassa terminalini tanlang.')).toBeInTheDocument();
+    expect(await screen.findByText('Kassani tanlang.')).toBeInTheDocument();
     await typing.selectOptions(terminals, 'Kassa 2');
     await typing.selectOptions(screen.getByLabelText('Vazifasi'), 'kitchen');
     await typing.selectOptions(screen.getByLabelText('Sex'), 'Osh sexi');
@@ -271,7 +271,7 @@ describe('Kassa sozlamalari (filial)', () => {
   it('shows the branch settings as the server keeps them', async () => {
     await open('Kassa sozlamalari');
     expect(await screen.findByLabelText('Kassa rejimi')).toHaveValue('hybrid');
-    expect(screen.getByLabelText('Biznes kun boshlanishi')).toHaveValue('05:00');
+    expect(screen.getByLabelText('Savdo kuni boshlanishi')).toHaveValue('05:00');
     expect(screen.getByLabelText('Ekran qulfi')).toHaveValue('5');
     expect(screen.getByRole('checkbox', { name: 'Xona uzoq ochiq' })).toBeChecked();
     expect(screen.getByLabelText("Xona uzoq ochiq: qiymat")).toHaveValue('6');
@@ -297,7 +297,7 @@ describe('Kassa sozlamalari (filial)', () => {
   it('saves what was changed: an alert switched off is null, the slot is a number, the holidays are the list', async () => {
     const { calls, typing } = await open('Kassa sozlamalari', { 'PUT /api/v1/owner/branches/1/pos-settings': () => ok(posSettings({ business_day_starts_at: '04:00' })) });
     await typing.selectOptions(await screen.findByLabelText('Kassa rejimi'), 'table');
-    fireTime(screen.getByLabelText('Biznes kun boshlanishi'), '04:00');
+    fireTime(screen.getByLabelText('Savdo kuni boshlanishi'), '04:00');
     await typing.click(screen.getByRole('checkbox', { name: 'Chegirma foizi' }));
     await typing.type(screen.getByLabelText('Bron ushlab turish vaqti'), '240');
     await typing.selectOptions(screen.getByLabelText('Chop etuvchi kassa'), 'Kassa 1');
@@ -324,7 +324,7 @@ describe('Kassa sozlamalari (filial)', () => {
       'GET /api/v1/owner/devices': () => ok([device(), device({ uuid: 'dev-9', name: 'Zaxira', branch_id: null })]),
       'PUT /api/v1/owner/branches/1/pos-settings': () => json({ success: false, message: 'Xato', errors: { 'pos_settings.printing_device_id': ['Bu kassa filialsiz ulangan.'] } }, 422),
     });
-    await typing.selectOptions(await screen.findByLabelText('Chop etuvchi kassa'), 'Zaxira (filialsiz ulangan: marka chiqarmaydi)');
+    await typing.selectOptions(await screen.findByLabelText('Chop etuvchi kassa'), 'Zaxira (filialsiz ulangan: oshxona cheki chiqarmaydi)');
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
     expect(await screen.findByText('Bu kassa filialsiz ulangan.')).toBeInTheDocument();
   });
@@ -404,10 +404,10 @@ describe('Kassa sozlamalari (filial)', () => {
   it('sends only the confirmation keys that changed: SMS on and the cancellation rule trimmed', async () => {
     const { calls, typing } = await open('Kassa sozlamalari', { 'PUT /api/v1/owner/branches/1/pos-settings': () => ok(posSettings()) });
     await typing.click(await screen.findByRole('checkbox', { name: /SMS orqali ham yuborilsin/ }));
-    await typing.type(screen.getByLabelText('Bekor qilish qoidasi'), " Bekor qilish bron vaqtidan 24 soat oldin; bo'nak qaytariladi ");
+    await typing.type(screen.getByLabelText('Bekor qilish qoidasi'), " Bekor qilish bron vaqtidan 24 soat oldin; zaklad qaytariladi ");
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
     await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
-    expect(await last(calls, 'PUT').json()).toEqual({ pos_settings: { booking_confirmation: { sms: true, cancel_policy: "Bekor qilish bron vaqtidan 24 soat oldin; bo'nak qaytariladi" } } });
+    expect(await last(calls, 'PUT').json()).toEqual({ pos_settings: { booking_confirmation: { sms: true, cancel_policy: "Bekor qilish bron vaqtidan 24 soat oldin; zaklad qaytariladi" } } });
   });
 
   it('switches the automatic send off alone, and clears the rule with null', async () => {
@@ -524,10 +524,10 @@ describe('Kassa sozlamalari (filial)', () => {
   });
 
   it("shows the server's refusal of a value under its field", async () => {
-    const { typing } = await open('Kassa sozlamalari', { 'PUT /api/v1/owner/branches/1/pos-settings': () => json({ success: false, message: 'Xato', errors: { business_day_starts_at: ["Biznes kun 00:00 dan 11:59 gacha boshlanadi."] } }, 422) });
-    fireTime(await screen.findByLabelText('Biznes kun boshlanishi'), '04:00');
+    const { typing } = await open('Kassa sozlamalari', { 'PUT /api/v1/owner/branches/1/pos-settings': () => json({ success: false, message: 'Xato', errors: { business_day_starts_at: ["Savdo kuni 00:00 dan 11:59 gacha boshlanadi."] } }, 422) });
+    fireTime(await screen.findByLabelText('Savdo kuni boshlanishi'), '04:00');
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
-    expect(await screen.findByText('Biznes kun 00:00 dan 11:59 gacha boshlanadi.')).toBeInTheDocument();
+    expect(await screen.findByText('Savdo kuni 00:00 dan 11:59 gacha boshlanadi.')).toBeInTheDocument();
   });
 });
 

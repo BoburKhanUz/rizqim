@@ -58,7 +58,7 @@ class OfflineServiceChargeRulesTest extends TestCase
         $hall = $this->branchFee('pos_hall');
         $this->assertSame('10.00', $hall['service_charge_percent']);
         $this->assertSame(['by_order_type' => ['hall' => '15.00', 'table_service' => '12.50', 'takeaway' => '0.00'], 'large_group_min_guests' => 8, 'large_group_percent' => '18.00', 'cover_amount' => '5000.00'], $hall['rules']);
-        $this->assertSame("Xizmat haqi: zalda 15%, stolga olib kelishda 12,5%. 8 va undan ko'p mehmonli stolga xizmat haqi 18%. Kuver: 5 000 so'm har bir mehmon uchun.", $hall['service_charge_notice']);
+        $this->assertSame("Xizmat haqi: zalda 15%, stolga olib kelishda 12,5%. 8 va undan ko'p mehmonli stolga xizmat haqi 18%. Joy puli: 5 000 so'm har bir mehmon uchun.", $hall['service_charge_notice']);
         $this->assertSame('0.00', $this->branchFee('pos_takeaway')['service_charge_percent']);
         $this->assertFalse($this->pos('GET', '/bootstrap')->json('data.offline.service_charge_locked'));
 

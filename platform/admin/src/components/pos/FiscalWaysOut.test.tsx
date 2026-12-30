@@ -43,9 +43,9 @@ async function openCard(state: { now: FiscalCard }, routes: Parameters<typeof mo
 
 describe('what happened to the receipt', () => {
   it.each([
-    ['refused', 'Provayder chekni rad etdi.', 'Rad etilgan'],
-    ['unanswered', "Provayderdan hali javob yo'q.", 'Javob kelmagan'],
-    ['internal', 'Chek provayderga yetib bormadi.', 'Yuborilmagan'],
+    ['refused', 'Soliq tizimi chekni rad etdi.', 'Rad etilgan'],
+    ['unanswered', "Soliq tizimidan hali javob yo'q.", 'Javob kelmagan'],
+    ['internal', 'Chek soliq tizimiga yetib bormadi.', 'Yuborilmagan'],
   ] as const)('%s', async (kind, text, pill) => {
     await openCard({ now: refused({ failure_kind: kind, may_be_registered: kind === 'unanswered' }) });
     expect(screen.getByText(text)).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe('what happened to the receipt', () => {
 
   it('a member without stores.manage sees the facts alone', async () => {
     await openCard({ now: refused() }, {}, ['devices.view']);
-    expect(screen.getByText('Provayder chekni rad etdi.')).toBeInTheDocument();
+    expect(screen.getByText('Soliq tizimi chekni rad etdi.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Qayta yuborish' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Chek boshqa kassada chiqarilgan' })).not.toBeInTheDocument();
   });
@@ -166,7 +166,7 @@ describe('Qayta yuborish', () => {
   });
 
   it('gives the server\'s words when the old lines went because the new ones could not be made', async () => {
-    const said = "Chek hali ro'yxatdan o'tmadi: Provayder rad etdi. \"Osh\" uchun MXIK kodi yo'q.";
+    const said = "Chek hali ro'yxatdan o'tmadi: Soliq tizimi rad etdi. \"Osh\" uchun MXIK kodi yo'q.";
     const opened = await openCard({ now: refused() }, { [`POST ${RETRY}`]: () => ok(refused(), { message: said }) });
     await resend(opened);
     expect(await screen.findByText(said)).toBeInTheDocument();
@@ -180,7 +180,7 @@ describe('Qayta yuborish', () => {
     [409, 'platform_receipt', 'Bu platforma cheki'],
     [409, 'sale_changed', 'Schyot summasi chekdagi summaga teng emas, shuning uchun chek yuborilmadi.'],
     [422, 'original_receipt_invalid', "avval sotuvning o'z cheki ro'yxatdan o'tishi kerak. Server matni."],
-    [422, 'mxik_missing', "MXIK kodi yo'q. Avval do'kon kodni kiritsin. Server matni."],
+    [422, 'mxik_missing', "MXIK kodi yo'q. Avval restoran kodni kiritsin. Server matni."],
     [422, 'invalid_document', "yuborib bo'lmaydi. Server matni."],
     [422, 'idempotency_conflict', 'turi yoki summasi boshqa chek bor'],
     [501, 'not_implemented', 'Bu amal hali tayyor emas.'],
@@ -196,11 +196,11 @@ describe('Chek boshqa kassada chiqarilgan', () => {
   const fill = async ({ user }: Awaited<ReturnType<typeof openCard>>) => {
     await user.click(screen.getByRole('button', { name: 'Chek boshqa kassada chiqarilgan' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Chek boshqa kassada chiqarilgan' }));
-    await user.type(dialog.getByLabelText('Kassa (terminal) raqami'), 'EP000111');
+    await user.type(dialog.getByLabelText('Kassa raqami'), 'EP000111');
     await user.type(dialog.getByLabelText('Chek raqami'), '4217');
     fireEvent.change(dialog.getByLabelText('Chek vaqti'), { target: { value: '2026-11-10T13:30' } });
     await user.type(dialog.getByLabelText('Chek summasi'), '86 000');
-    await user.type(dialog.getByLabelText('Sabab'), "Do'kon rasmini yubordi");
+    await user.type(dialog.getByLabelText('Sabab'), "Restoran rasmini yubordi");
     await user.click(dialog.getByRole('checkbox'));
     return dialog;
   };
@@ -212,7 +212,7 @@ describe('Chek boshqa kassada chiqarilgan', () => {
     await opened.user.click(dialog.getByRole('button', { name: 'Belgilash' }));
     expect(await screen.findByText("Chek qo'lda belgilandi. Rizqim uni boshqa yubormaydi.")).toBeInTheDocument();
     const [call] = opened.callsTo('POST', MARK);
-    expect(call!.body).toEqual({ terminal: 'EP000111', number: '4217', issued_at: new Date(2026, 10, 10, 13, 30).toISOString(), amount: '86000', reason: "Do'kon rasmini yubordi" });
+    expect(call!.body).toEqual({ terminal: 'EP000111', number: '4217', issued_at: new Date(2026, 10, 10, 13, 30).toISOString(), amount: '86000', reason: "Restoran rasmini yubordi" });
     expect(call!.headers.get('Idempotency-Key')).toBeTruthy();
     expect(await screen.findByText("Qo'lda belgilangan")).toBeInTheDocument();
   });

@@ -6,7 +6,7 @@ import 'package:rizqim_partner/src/l10n/l10n.dart';
 
 import 'support/shell_harness.dart';
 
-/// "Band": the button beside the orders, the line while it lasts, and the ways it goes wrong.
+/// "Pauza": the button beside the orders, the line while it lasts, and the ways it goes wrong.
 void main() {
   Finder key(String k) => find.byKey(Key(k));
   FakeBranch chilonzor(ShellWorld w) => w.server.branches[12]!;
@@ -147,7 +147,7 @@ void main() {
     w.server.offline = false;
     await read(t, w);
     expect(w.server.requestsTo('/pause'), hasLength(asked));
-    expect(find.textContaining("Band qo'yilmadi"), findsOneWidget);
+    expect(find.textContaining("pauza qo'yilmadi"), findsOneWidget);
     expect(chilonzor(w).status, 'active');
     await tapKey(t, 'pause-30');
     expect(key('pause-strip'), findsOneWidget);

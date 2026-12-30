@@ -505,7 +505,7 @@ class _OrderPageState extends State<OrderPage> {
               child: EmptyState(
                 icon: Icons.restaurant_menu,
                 title: "Hali taom yo'q",
-                message: "\"Taom qo'shish\" tugmasi bilan birinchi bosqichni oching.",
+                message: "\"Taom qo'shish\" tugmasini bosib, birinchi taomni qo'shing.",
               ),
             ),
           for (final int n in numbers) ...<Widget>[

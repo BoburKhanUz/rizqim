@@ -106,7 +106,7 @@ class ComplaintController extends Controller
 
         $this->notices->filed($complaint);
 
-        return $this->success($complaint->withoutRelations(), 'Shikoyat muvaffaqiyatli yuborildi.', 201);
+        return $this->success($complaint->withoutRelations(), 'Shikoyat yuborildi.', 201);
     }
 
     /**
@@ -160,7 +160,7 @@ class ComplaintController extends Controller
         }
 
         if (!$answered) {
-            return $this->error("Bu shikoyat RIZQIM yordam xizmatiga yuborilgan yoki yopilgan: javobni endi o'zgartirib bo'lmaydi.", ['reason' => 'complaint_not_open', 'status' => $complaint->status], 409);
+            return $this->error("Bu shikoyat RIZQIM yordamiga yuborilgan yoki yopilgan: javobni endi o'zgartirib bo'lmaydi.", ['reason' => 'complaint_not_open', 'status' => $complaint->status], 409);
         }
 
         // The same words again (a second tap) are no news
@@ -168,7 +168,7 @@ class ComplaintController extends Controller
             $this->notices->storeAnswered($complaint);
         }
 
-        return $this->success($complaint->withoutRelations(), 'Javob muvaffaqiyatli saqlandi.');
+        return $this->success($complaint->withoutRelations(), 'Javob saqlandi.');
     }
 
     /**
@@ -203,6 +203,6 @@ class ComplaintController extends Controller
             return $this->error('Ushbu shikoyatni moderatorga yuborib bo\'lmaydi.', [], 400);
         }
 
-        return $this->success($complaint, 'Shikoyat ko\'rib chiqish uchun SuperAdmin paneliga yuborildi.');
+        return $this->success($complaint, 'Shikoyat ko\'rib chiqish uchun RIZQIM yordamiga yuborildi.');
     }
 }

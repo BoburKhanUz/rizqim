@@ -15,6 +15,6 @@ final class CashOutstandingException extends \RuntimeException
      */
     public function __construct(public readonly array $couriers)
     {
-        parent::__construct(count($couriers) . " ta kuryer bilan hisob-kitob yopilmagan. Avval do'kon hisobni yopsin. Shoshilinch bo'lsa sabab yozib majburan o'chiring: summalar do'kon egasiga yuboriladi va o'zgarmay turadi.");
+        parent::__construct(count($couriers) . " ta kuryer bilan hisob-kitob yopilmagan. Avval restoran hisobni yopsin. Shoshilinch bo'lsa sabab yozib majburan o'chiring: summalar restoran egasiga yuboriladi va o'zgarmay turadi.");
     }
 }

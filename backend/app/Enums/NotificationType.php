@@ -43,10 +43,10 @@ enum NotificationType: string
         return match ($this) {
             self::ORDER_UPDATES => "Buyurtmangiz qabul qilinishi, tayyorlanishi, yo'lga chiqishi va yetkazilishi haqida",
             self::PROMOTIONS => 'Yangi aksiyalar va maxsus takliflar haqida',
-            self::STAFF_NEW_ORDER => "Do'koningizga yangi buyurtma yoki uning ustidan shikoyat kelganda, buyurtma puli qaytarilishi kerak bo'lganda",
+            self::STAFF_NEW_ORDER => "Restoraningizga yangi buyurtma yoki uning ustidan shikoyat kelganda, buyurtma puli qaytarilishi kerak bo'lganda",
             self::COURIER_TASKS => 'Buyurtma tayyor bo\'lganda yoki sizga biriktirilganda',
-            self::POS_ALERTS => "Kassada: yuborilgan taom o'chirilsa, xona puli yoki xizmat haqi olib tashlansa, buyurtma bekor qilinsa, avans qaytarilsa yoki ushlab qolinsa, nasiya, xona uzoq ochiq qolsa",
-            self::DEBT_REMINDERS => "Nasiya hisobingizdagi qarz haqida ovqatxona yuboradigan eslatmalar",
+            self::POS_ALERTS => "Kassada: yuborilgan taom o'chirilsa, xona puli yoki xizmat haqi olib tashlansa, buyurtma bekor qilinsa, zaklad qaytarilsa yoki ushlab qolinsa, nasiya, xona uzoq ochiq qolsa",
+            self::DEBT_REMINDERS => "Nasiya hisobingizdagi qarz haqida restoran yuboradigan eslatmalar",
             self::ORDER_ALERT => "Hamkor ilovasida yangi buyurtma signali",
         };
     }

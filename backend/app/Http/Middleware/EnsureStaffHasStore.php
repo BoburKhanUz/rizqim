@@ -21,7 +21,7 @@ class EnsureStaffHasStore
         if ($user && $user->store_id === null && in_array($user->role, UserRole::storeRoles(), true)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Hisobingiz hech qaysi do\'konga biriktirilmagan. Administratorga murojaat qiling.',
+                'message' => 'Hisobingiz hech qaysi restoranga biriktirilmagan. Administratorga murojaat qiling.',
                 'data' => [],
             ], 403);
         }

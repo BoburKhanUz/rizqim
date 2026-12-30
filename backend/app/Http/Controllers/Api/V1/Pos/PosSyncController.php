@@ -190,7 +190,7 @@ class PosSyncController extends Controller
             // Wave M5 S3: signed elements that hold no usable operation and were not recorded, by their place in the batch
             'unreadable' => collect([...$unreadable, ...$outcome['unreadable']])->sortBy('index')->values()->all(),
             'device' => PosSyncPresenter::device($device->refresh()),
-        ], 'Sinxronlandi.');
+        ], 'Serverga yetdi.');
     }
 
     /**
@@ -304,7 +304,7 @@ class PosSyncController extends Controller
 
         $op = Str::isUuid($opId) ? PosSyncOperation::where('op_id', strtolower($opId))->where('store_id', $user->store_id)->first() : null;
         if ($op === null || $op->status === 'applied' || ($op->branch_id !== null && $this->branchId($user, (int) $op->branch_id, Permission::ORDERS_CANCEL) !== (int) $op->branch_id)) {
-            return $this->error('Sinxronlash xatosi topilmadi.', [], 404);
+            return $this->error('Bunday yozuv topilmadi.', [], 404);
         }
 
         $op = $this->syncErrors()->resolve($op, $user, (string) $data['resolution'], $data['note'] ?? null);
@@ -492,7 +492,7 @@ class PosSyncController extends Controller
                 continue;
             }
 
-            $message = "Navbatdagi yozuv buzilgan: amal ma'lumotlari to'liq emas yoki noto'g'ri (" . implode(', ', $failed->errors()->keys()) . "). Amal qo'llanmadi.";
+            $message = "Yozuv buzilgan: ma'lumotlari to'liq emas yoki noto'g'ri (" . implode(', ', $failed->errors()->keys()) . "). Yozuv qabul qilinmadi.";
             $opId = is_string($operation['op_id'] ?? null) && Str::isUuid($operation['op_id']) ? strtolower($operation['op_id']) : null;
             $seq = is_int($operation['seq'] ?? null) && $operation['seq'] >= 1 ? $operation['seq'] : null;
             if ($opId === null || $seq === null) {
@@ -539,7 +539,7 @@ class PosSyncController extends Controller
     {
         $device = $request->user('device');
         if (!$device instanceof Device || $device->type !== DeviceType::POS || $device->store_id === null) {
-            throw new HttpResponseException($this->error("Faqat kassa terminali o'z tokeni bilan sinxronlaydi.", ['reason' => 'terminal_required'], 403));
+            throw new HttpResponseException($this->error("Internetsiz yozuvlarni faqat ulangan kassa yuboradi.", ['reason' => 'terminal_required'], 403));
         }
 
         return $device;
