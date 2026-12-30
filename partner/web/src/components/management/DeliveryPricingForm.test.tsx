@@ -56,6 +56,7 @@ describe('the way deliveries are priced', () => {
   it('starts from the way in force, with nothing to save, and the zones only where they count', async () => {
     open(makePricing());
     expect(await screen.findByRole('radio', { name: WAY.single })).toBeChecked();
+    expect(screen.getByRole('heading', { level: 1, name: 'Yetkazish narxi' })).toBeInTheDocument();
     expect(await screen.findByText(new RegExp(`Yetkazish narxi: ${som('12 000')}`))).toHaveTextContent(`Eng kam buyurtma: ${som('30 000')}`);
     expect(screen.getByRole('link', { name: "Sozlamalarda o'zgartirish" })).toHaveAttribute('href', '/settings');
     expect(screen.queryByTestId('map')).not.toBeInTheDocument();
@@ -166,23 +167,46 @@ describe('the numbers by the kilometre', () => {
     await waitFor(async () => expect(await sent()).toEqual([{ branches: [{ branch_id: 2, base_fee: 6000, included_km: 2, per_km_fee: 1500, max_fee: 30000, free_delivery_from: null }] }]));
   });
 
-  it('of one branch changed leave the price of the others, which come back with their own', async () => {
-    const before = makePricing({ ...BY_KM, branches: [makePricingBranch(), makePricingBranch({ id: 2, name: 'Yunusobod', tariff: makeTariff({ own: false }) })] });
-    const after = makePricing({
-      ...BY_KM,
-      branches: [makePricingBranch({ tariff: makeTariff({ base_fee: '9000.00', version: 2 }) }), makePricingBranch({ id: 2, name: 'Yunusobod', tariff: makeTariff({ branch_id: 2 }) })],
-    });
-    const { typing, sent } = open(before, { 'PUT /api/v1/owner/delivery-pricing': () => ok(after) });
+  it('of one branch are changed for all that go by them, with nothing more to say', async () => {
+    const pricing = (base: string) =>
+      makePricing({ ...BY_KM, branches: [makePricingBranch({ tariff: makeTariff({ base_fee: base }) }), makePricingBranch({ id: 2, name: 'Yunusobod', tariff: makeTariff({ base_fee: base, own: false }) })] });
+    const { typing, sent } = open(pricing('8000.00'), { 'PUT /api/v1/owner/delivery-pricing': () => ok(pricing('9000.00')) });
     const other = within(await screen.findByRole('group', { name: 'Yunusobod' }));
-    expect(other.queryByText(/avvalgi narxida qoladi/)).not.toBeInTheDocument();
+    const words = screen.getByRole('group', { name: 'Yunusobod' }).textContent;
     await fill(typing, { "Boshlang'ich narx": '9 000' });
-    expect(other.getByText(/avvalgi narxida qoladi/)).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Yunusobod' }).textContent).toBe(words);
 
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
-    expect(await other.findByLabelText("Boshlang'ich narx")).toHaveValue('8 000');
-    expect(within(screen.getByRole('group', { name: 'Markaz' })).getByLabelText("Boshlang'ich narx")).toHaveValue('9 000');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Saqlash' })).not.toBeInTheDocument());
+    expect((await sent())[0]).toMatchObject({ branches: [{ branch_id: 1, base_fee: 9000 }] });
+    expect(other.getByText(/«Markaz» filiali narxida ishlaydi\./)).toBeInTheDocument();
+    // Its own ones would start from the new numbers
+    await typing.click(other.getByRole('button', { name: "Alohida narx qo'yish" }));
+    expect(other.getByLabelText("Boshlang'ich narx")).toHaveValue('9 000');
+  });
+
+  it('are drawn again from the answer for every branch: a save may have given another one its own', async () => {
+    const going = (id: number, name: string) => makePricingBranch({ id, name, tariff: makeTariff({ own: false, branch_id: 2 }) });
+    const source = makePricingBranch({ id: 2, name: 'Markaz', tariff: makeTariff({ branch_id: 2 }) });
+    const after = [
+      makePricingBranch({ id: 1, name: 'Chilonzor', tariff: makeTariff({ base_fee: '6000.00' }) }),
+      source,
+      makePricingBranch({ id: 3, name: 'Yunusobod', tariff: makeTariff({ branch_id: 3 }) }),
+    ];
+    const { typing } = open(makePricing({ ...BY_KM, branches: [going(1, 'Chilonzor'), source, going(3, 'Yunusobod')] }), {
+      'PUT /api/v1/owner/delivery-pricing': () => ok(makePricing({ ...BY_KM, branches: after })),
+    });
+    const first = within(await screen.findByRole('group', { name: 'Chilonzor' }));
+    const third = within(screen.getByRole('group', { name: 'Yunusobod' }));
+    await typing.click(first.getByRole('button', { name: "Alohida narx qo'yish" }));
+    await typing.clear(first.getByLabelText("Boshlang'ich narx"));
+    await typing.type(first.getByLabelText("Boshlang'ich narx"), '6 000');
+    expect(third.getByText(/«Markaz» filiali narxida ishlaydi\./)).toBeInTheDocument();
+
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(await third.findByLabelText("Boshlang'ich narx")).toHaveValue('8 000');
+    expect(first.getByLabelText("Boshlang'ich narx")).toHaveValue('6 000');
     expect(screen.queryByRole('button', { name: 'Saqlash' })).not.toBeInTheDocument();
-    expect(await sent()).toHaveLength(1);
   });
 
   it("show the server's refusal under the field of its branch, and lose nothing typed", async () => {

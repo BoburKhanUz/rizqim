@@ -61,15 +61,13 @@ export interface BranchForm {
   // null: the branch goes by the numbers of `source`
   form: (Checked & { typed: Typed; changed: boolean }) | null;
   source: string | null;
-  // The numbers it goes by are being changed for the other branch: it stays with the ones it has now
-  keeps: boolean;
 }
 
 /**
  * The branches as the form shows them. One without numbers of its own goes by those of another branch, as the server says;
  * where no branch has any yet, the first one is asked for them, for all. A branch that does not work is left out, unless
- * its numbers are in use. Saving numbers for one branch changes no price of another (DistanceTariffs::keepOthers): those
- * that went by it come back from the save with the old numbers as their own.
+ * its numbers are in use. A save may give a branch numbers of its own that nobody typed here (one that would otherwise
+ * have gone by another branch than before): the answer says so, never this form.
  */
 export function branchForms(branches: readonly DeliveryPricingBranch[], edits: Edits): BranchForm[] {
   const working = branches.filter((branch) => branch.works || branch.tariff?.own);
@@ -86,10 +84,10 @@ export function branchForms(branches: readonly DeliveryPricingBranch[], edits: E
   };
 
   return shown.map((branch) => {
-    if (own.includes(branch.id)) return { branch, form: formOf(branch), source: null, keeps: false };
+    if (own.includes(branch.id)) return { branch, form: formOf(branch), source: null };
     const from = branch.tariff?.branch_id ?? Math.min(...own);
     const source = branches.find((one) => one.id === from);
-    return { branch, form: null, source: source?.name ?? null, keeps: branch.tariff !== null && source !== undefined && own.includes(from) && formOf(source).changed };
+    return { branch, form: null, source: source?.name ?? null };
   });
 }
 

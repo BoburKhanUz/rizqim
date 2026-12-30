@@ -53,16 +53,6 @@ describe('branchForms', () => {
     expect(names([going(1, 2), own2, going(3, 2)], { 1: {} })).toEqual([[1, 'own'], [2, 'own'], [3, 'F2']]);
   });
 
-  it('knows which branches will keep their old price when another one is changed', () => {
-    const keeps = (branches: DeliveryPricingBranch[], edits: Parameters<typeof branchForms>[1]) => branchForms(branches, edits).map((entry) => entry.keeps);
-    const saved = [makePricingBranch({ id: 1, name: 'F1' }), going(2, 1)];
-    expect(keeps(saved, {})).toEqual([false, false]);
-    expect(keeps(saved, { 1: { base_fee: '8000' } })).toEqual([false, false]);
-    expect(keeps(saved, { 1: { base_fee: '9 000' } })).toEqual([false, true]);
-    // The first numbers of the store are for all of its branches
-    expect(keeps([without(1), without(2)], { 1: { base_fee: '9 000' } })).toEqual([false, false]);
-  });
-
   it('leaves out a branch that does not work, unless its numbers are in use', () => {
     expect(names([makePricingBranch({ id: 1, name: 'F1', works: false }), going(2, 1), { ...going(3, 1), works: false }])).toEqual([[1, 'own'], [2, 'F1']]);
   });

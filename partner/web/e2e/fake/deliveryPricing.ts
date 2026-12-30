@@ -99,14 +99,15 @@ export class FakeDeliveryPricing {
       }
       const mode = (body?.mode ?? null) as Mode | null
       if (mode === 'distance' && rows.length === 0 && this.tariffs.size === 0) return fail(422, "Avval km bo'yicha narxni kiriting.", undefined, { reason: 'tariff_required' })
-      // DistanceTariffs::keepOthers: a branch that went by numbers which are not its first ones any more keeps them as its own
+      // DistanceTariffs::keepOthers: a branch follows the one it goes by; one that would now go by another branch keeps its numbers as its own
       const before = new Map(this.tariffs)
-      const source = before.size > 0 ? before.get(Math.min(...before.keys()))! : null
+      const from = Math.min(...before.keys())
+      const source = before.get(from) ?? null
       for (const { branch_id, ...numbers } of rows) {
         const last = this.tariffs.get(branch_id)
         this.tariffs.set(branch_id, { ...numbers, free_delivery_from: numbers.free_delivery_from === undefined ? ((last ?? source)?.free_delivery_from ?? null) : numbers.free_delivery_from, version: (last?.version ?? 0) + 1 })
       }
-      if (source !== null && this.tariffs.get(Math.min(...this.tariffs.keys())) !== source) {
+      if (source !== null && Math.min(...this.tariffs.keys()) !== from) {
         for (const branch of this.backend.team.branches) if (!this.tariffs.has(branch.id)) this.tariffs.set(branch.id, { ...source, version: 1 })
       }
       if (mode !== null) this.chosen = mode

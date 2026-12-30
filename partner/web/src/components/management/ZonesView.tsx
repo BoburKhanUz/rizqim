@@ -147,7 +147,7 @@ export function ZonesView() {
   return (
     <>
       <PageHeader
-        title={t('nav_zones')}
+        title={t(priced ? 'zones_pricing_title' : 'nav_zones')}
         subtitle={t(priced ? 'zones_pricing_subtitle' : 'zones_subtitle')}
         action={
           !editing && withZones && (

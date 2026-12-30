@@ -161,7 +161,7 @@ export function DeliveryPricingForm({
 }
 
 function BranchCard({
-  entry: { branch, form, source, keeps },
+  entry: { branch, form, source },
   named,
   checked,
   refusalOf,
@@ -201,7 +201,7 @@ function BranchCard({
       {form === null ? (
         <div className="flex flex-col items-start gap-3">
           <p className="text-footnote text-fg-muted">
-            {t(keeps ? 'zones_km_keeps' : 'zones_km_inherits', { name: source ?? '' })} {branch.has_point && radius}
+            {t('zones_km_inherits', { name: source ?? '' })} {branch.has_point && radius}
           </p>
           <Button variant="secondary" onClick={() => onEdit({})}>
             {t('zones_km_ownPrice')}

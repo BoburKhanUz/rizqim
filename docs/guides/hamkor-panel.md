@@ -603,8 +603,8 @@ Zona chizilmaguncha yetkazish filial radiusi va do'kon narxi bilan ishlaydi. Bir
 
 ### Yetkazish narxi usuli
 
-Sahifaning boshida **Yetkazish narxi qanday hisoblansin?** degan tanlov bor (ko'rinmasa, do'koningizda hali yoqilmagan —
-RIZQIM bilan bog'laning):
+Sahifaning boshida **Yetkazish narxi qanday hisoblansin?** degan tanlov bor, sahifa nomi ham **Yetkazish narxi** bo'ladi
+(ko'rinmasa, do'koningizda hali yoqilmagan — RIZQIM bilan bog'laning):
 
 - **Bitta narx** — hamma manzilga bir xil narx, u **Sozlamalar** dan olinadi.
 - **Zonalar** — har bir hududning o'z narxi (pastda "Zona chizish").
@@ -616,7 +616,7 @@ qancha to'lashi darrov ko'rinadi. **Shu summadan yetkazish bepul** ixtiyoriy: bo
 Narx 500 so'mgacha yaxlitlanadi. **Saqlash** ni bosmaguningizcha hech narsa o'zgarmaydi.
 
 Bir nechta filial bo'lsa, birinchi marta yozilgan narx hammasiga yetadi; boshqasiga boshqa narx kerak bo'lsa, **Alohida narx qo'yish**
-ni bosing. Keyin bitta filial narxini o'zgartirsangiz, qolganlari avvalgi narxida qoladi: ularni alohida o'zgartirasiz. Jadvalda **Yetkazilmaydi** deb chiqsa, masofa filialning yetkazish radiusidan uzoq (**Filiallar** da o'zgartiriladi).
+ni bosing. Alohida narxi yo'q filiallar narxni o'sha filialdan oladi: u o'zgarsa, ularniki ham o'zgaradi. Jadvalda **Yetkazilmaydi** deb chiqsa, masofa filialning yetkazish radiusidan uzoq (**Filiallar** da o'zgartiriladi).
 Filial xaritada belgilanmagan bo'lsa, undan yetkazilmaydi. Usulni almashtirsangiz, chizilgan zonalar o'chib ketmaydi.
 
 ### Zona chizish

@@ -59,6 +59,7 @@ describe('ZonesView: the list and the map', () => {
     renderPage(<ZonesView />);
     await screen.findByRole('button', { name: 'Markaz hududini ochish' });
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Yetkazish zonalari' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Yangi hudud' })).toBeEnabled();
     expect(screen.getByText('Yetkazish hududlari: xaritada chizing, narx va shartlarini belgilang')).toBeInTheDocument();

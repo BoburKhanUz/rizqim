@@ -206,6 +206,7 @@ export const management = defineSection({
     zones_geoJsonApply: "Xaritaga qo'llash",
     zones_geoJsonInvalid: "GeoJSON noto'g'ri. Polygon yoki MultiPolygon bo'lsin.",
 
+    zones_pricing_title: 'Yetkazish narxi',
     zones_pricing_subtitle: "Yetkazish narxi qanday hisoblanishini tanlang",
     zones_method: 'Yetkazish narxi qanday hisoblansin?',
     zones_method_single: 'Bitta narx',
@@ -235,7 +236,6 @@ export const management = defineSection({
     zones_km_tableError: "Narxlarni hisoblab bo'lmadi.",
     zones_km_noPoint: "Filial joyi xaritada belgilanmagan, shuning uchun undan yetkazilmaydi.",
     zones_km_inherits: '«{{name}}» filiali narxida ishlaydi.',
-    zones_km_keeps: "Bu filial avvalgi narxida qoladi. O'zgartirish kerak bo'lsa, pastdagi tugmani bosing.",
     zones_km_ownPrice: "Alohida narx qo'yish",
     zones_km_courierFree: "Kuryer haqi mijoz to'lagan yetkazish pulidan: bepul yetkazishda kuryerga ham 0 so'm yoziladi.",
     zones_km_step: "500 so'mga bo'linadigan summa yozing (masalan 8 000 yoki 8 500).",
@@ -609,6 +609,7 @@ export const management = defineSection({
     zones_geoJsonApply: 'Применить к карте',
     zones_geoJsonInvalid: 'Неверный GeoJSON. Нужен Polygon или MultiPolygon.',
 
+    zones_pricing_title: 'Цена доставки',
     zones_pricing_subtitle: 'Выберите, как считается цена доставки',
     zones_method: 'Как считать цену доставки?',
     zones_method_single: 'Одна цена',
@@ -638,7 +639,6 @@ export const management = defineSection({
     zones_km_tableError: 'Не удалось посчитать цены.',
     zones_km_noPoint: 'Филиал не отмечен на карте, поэтому из него не доставляют.',
     zones_km_inherits: 'Работает по цене филиала «{{name}}».',
-    zones_km_keeps: 'Этот филиал останется на прежней цене. Чтобы изменить её, нажмите кнопку ниже.',
     zones_km_ownPrice: 'Задать свою цену',
     zones_km_courierFree: 'Курьер получает плату клиента за доставку: при бесплатной доставке курьеру тоже запишется 0 сум.',
     zones_km_step: 'Впишите сумму, кратную 500 сумам (например 8 000 или 8 500).',
@@ -1008,6 +1008,7 @@ export const management = defineSection({
     zones_geoJsonApply: 'Apply to the map',
     zones_geoJsonInvalid: 'The GeoJSON is not valid. It must be a Polygon or a MultiPolygon.',
 
+    zones_pricing_title: 'Delivery price',
     zones_pricing_subtitle: 'Choose how the delivery price is worked out',
     zones_method: 'How should the delivery price be worked out?',
     zones_method_single: 'One price',
@@ -1037,7 +1038,6 @@ export const management = defineSection({
     zones_km_tableError: 'The prices could not be worked out.',
     zones_km_noPoint: 'The branch is not marked on the map, so nothing is delivered from it.',
     zones_km_inherits: 'Uses the prices of the branch “{{name}}”.',
-    zones_km_keeps: 'This branch stays at its present price. To change it, press the button below.',
     zones_km_ownPrice: 'Set its own price',
     zones_km_courierFree: 'The courier earns the delivery fee the customer pays: on a free delivery the courier gets 0 too.',
     zones_km_step: 'Enter an amount divisible by 500 (for example 8,000 or 8,500).',

@@ -90,13 +90,15 @@ test('prices by the kilometre: four numbers, their prices as one types, and a sa
   await expect(card.getByLabel("Boshlang'ich narx")).toHaveValue('8 000')
   await expect(page.getByRole('button', { name: 'Saqlash' })).toHaveCount(0)
 
-  // Another price for this branch leaves the other one at the price it had, now as its own
+  // Another price for this branch is the other one's too
   await card.getByLabel("Boshlang'ich narx").fill('9 000')
   const other = page.getByRole('group', { name: 'Yunusobod' })
-  await expect(other).toContainText('Bu filial avvalgi narxida qoladi.')
   await page.getByRole('button', { name: 'Saqlash' }).click()
-  await expect(other.getByLabel("Boshlang'ich narx")).toHaveValue('8 000')
+  await expect(page.getByRole('button', { name: 'Saqlash' })).toHaveCount(0)
   await expect(card.getByLabel("Boshlang'ich narx")).toHaveValue('9 000')
+  await expect(other).toContainText('«Chilonzor» filiali narxida ishlaydi.')
+  await other.getByRole('button', { name: "Alohida narx qo'yish" }).click()
+  await expect(other.getByLabel("Boshlang'ich narx")).toHaveValue('9 000')
 })
 
 test('a ready shape can be pasted as GeoJSON, and a broken one is refused', async ({ page, api, signIn, reverb }) => {
