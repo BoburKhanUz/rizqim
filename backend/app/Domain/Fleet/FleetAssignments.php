@@ -295,10 +295,13 @@ class FleetAssignments
                 ->where('state', DeliveryState::ACCEPTED->value)->exists() ? $courier : null;
     }
 
-    /** Whether a RIZQIM courier has the order, or is asked: its delivery is followed in a store without the courier app too. */
+    /**
+     * Whether RIZQIM's couriers have been asked for the order: its delivery is followed in a store without the courier app too, also
+     * once the store carries it after all. An order nobody of RIZQIM was asked for has no row there, and goes as ever.
+     */
     public static function tracks(Order $order): bool
     {
-        return Delivery::query()->where('order_id', $order->id)->where('courier_kind', CourierKind::FLEET->value)->exists();
+        return FleetDelivery::isOf($order) && Delivery::query()->where('order_id', $order->id)->exists();
     }
 
     /**

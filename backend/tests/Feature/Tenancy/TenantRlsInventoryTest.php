@@ -243,13 +243,11 @@ class TenantRlsInventoryTest extends TestCase
                 'app/Domain/Fleet/FleetAssignments.php' => 4, // whose delivery it is and of which store; what keeps the courier busy
                 'app/Domain/Fleet/FleetCouriers.php' => 4, // the courier's own row: signing up, state, may they work, approve and block
                 'app/Domain/Fleet/FleetDeliveries.php' => 2, // the courier's own list and history: which deliveries, of which stores
+                'app/Domain/Fleet/FleetEarnings.php' => 2, // what the courier earned: booked with the order's own ledger, and read back by them
                 'app/Domain/Fleet/FleetMirror.php' => 1, // the row of the delivery that is being saved
                 'app/Domain/Fleet/FleetShifts.php' => 8, // the courier's own shift; "is this person on shift at a store" (yes or no)
+                'app/Domain/Fleet/FleetZones.php' => 4, // the zones and prices, no store's data
                 'app/Domain/Fleet/Sync/FleetSync.php' => 1, // the courier's own ops
-                // RIZQIM's own tables (PLATFORM_ONLY), on which the tenant role has no right: what an order's RIZQIM courier
-                // earned, booked with the order's own ledger; the zones and prices, no store's data
-                'app/Domain/Fleet/FleetEarnings.php' => 1,
-                'app/Domain/Fleet/FleetZones.php' => 4,
                 // Phase 8 (plan 5.3): whether a person's own other accounts hear their stores' alarm: on or off, nothing else
                 'app/Domain/Partner/Alerts/LinkedPhones.php' => 1,
                 // T3 Q5: a row of the availability journal, for the store whose own row was just saved; it must never

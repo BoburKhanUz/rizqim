@@ -125,9 +125,9 @@ class FleetLedgerTest extends TestCase
             $delivery = Delivery::query()->where('order_id', $order->id)->sole();
             $this->assertSame([$pay, $rest], [$delivery->courier_pay, $delivery->platform_part], $fee);
         }
-        // A discount ate into the fee: what the customer paid of it is what there is to share
+        // A discount ate into the fee: the courier made the whole way, the discount is RIZQIM's loss
         $order = $this->brought($this->store, attributes: ['total_price' => '7000.00', 'commission_rate' => '10.00']);
-        $this->assertSame(['0.00', '5950.00', '1050.00'], $this->sides($order));
+        $this->assertSame(['0.00', '10200.00', '-3200.00'], $this->sides($order));
     }
 
     public function test_a_late_payment_books_the_fee_with_the_settlement(): void
@@ -184,11 +184,20 @@ class FleetLedgerTest extends TestCase
         $this->assertSame('fleet_prepaid_only', $refusal([], 'cash'));
         $this->assertSame('fleet_prepaid_only', $refusal(['payment_status' => PaymentStatus::PENDING]));
 
-        // The store's own courier takes it over: it is the store's again, the fee with it
+        // The store's own courier takes it over: it is the store's again, the fee with it. Whoever had left with the food is paid
         $order = $this->fleetOrder($this->store);
         $own = \App\Models\User::create(['name' => 'Oz', 'phone' => '+998901110099', 'password' => bcrypt('x'), 'store_id' => $this->store->id]);
         Delivery::query()->where('order_id', $order->id)->sole()->update(['courier_id' => $own->id]);
         $this->assertSame(CourierKind::OWN, Delivery::query()->where('order_id', $order->id)->sole()->courier_kind);
+        app(OrderStatusService::class)->transition($order, OrderStatus::DELIVERED, null);
+        $this->assertSame(['102000.00', '10200.00', '-200.00'], $this->sides($order));
+        $entry = FleetEntry::query()->where('order_id', $order->id)->sole();
+        $this->assertSame([$this->rider()->id, FleetEntry::FAILED_TRIP], [$entry->courier_id, $entry->type]);
+
+        // Before the food was theirs: nothing
+        $order = $this->fleetOrder($this->store);
+        Delivery::query()->where('order_id', $order->id)->sole()->update(['state' => 'accepted', 'picked_up_at' => null]);
+        Delivery::query()->where('order_id', $order->id)->sole()->update(['courier_id' => $own->id]);
         app(OrderStatusService::class)->transition($order, OrderStatus::DELIVERED, null);
         $this->assertSame(['102000.00', '0.00', '10000.00'], $this->sides($order));
     }
@@ -223,21 +232,20 @@ class FleetLedgerTest extends TestCase
 
     public function test_only_a_trip_that_was_made_is_paid(): void
     {
-        // The store carried it; the food was not taken yet; cancelled on the way for a reason that is not the door
+        // The store carried it; the food was not taken yet
         $own = $this->fleetOrder($this->store, 'own');
         $this->cancel($own);
         $waiting = $this->fleetOrder($this->store, attributes: ['status' => OrderStatus::COURIER_ASSIGNED]);
         Delivery::query()->where('order_id', $waiting->id)->sole()->update(['state' => 'accepted', 'picked_up_at' => null]);
         $this->cancel($waiting, CancelReason::STORE_CLOSED);
-        $order = $this->fleetOrder($this->store);
-        $this->cancel($order, CancelReason::OTHER);
         $this->assertSame(0, FleetEntry::query()->count());
 
-        // Failed at the door first, and cancelled later with any reason
-        $failed = $this->fleetOrder($this->store);
-        Delivery::query()->where('order_id', $failed->id)->sole()->update(['failed_at' => now()]);
-        $this->cancel($failed, CancelReason::OTHER);
-        $this->assertSame('10200.00', $this->earned($failed)->toString());
+        // They had left with the food: whatever the reason
+        foreach ([CancelReason::OTHER, CancelReason::STORE_CLOSED, CancelReason::DELIVERY_FAILED_REFUSED] as $reason) {
+            $order = $this->fleetOrder($this->store);
+            $this->cancel($order, $reason);
+            $this->assertSame([[], '10200.00', '-10200.00'], [$this->rows($order), $this->earned($order)->toString(), (string) Delivery::query()->where('order_id', $order->id)->sole()->platform_part], $reason->value);
+        }
     }
 
     // --- Given back

@@ -2,6 +2,9 @@
 
 namespace App\Domain\Pos\Brands;
 
+use App\Domain\Courier\Enums\CourierKind;
+use App\Domain\Courier\Enums\DeliveryState;
+use App\Domain\Fleet\FleetDelivery;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
@@ -34,6 +37,8 @@ use Illuminate\Support\Facades\DB;
  *    and `gross` 0). An order's refunds together are at most its total.
  *    Money given back and taken again (the wrong tender; a pickup whose bill was reopened, OrderBill::$reopened_at) is
  *    no refund: the order stands once as a sale, so what was paid over its total comes off its refunds, the first ones.
+ *  - An order a RIZQIM courier brought (docs/BILLING.md "RIZQIM kuryeri"): the fee is RIZQIM's and never was the store's, so it
+ *    is not in gross; refunded, what RIZQIM bore of the money given back is not in refunds.
  *  - Brand split: an order with lines of several brands is split by each brand's share of its non-void line totals
  *    (the last brand takes the rounding remainder, so the brand rows add up to the order exactly); lines without a
  *    brand (the house brand) are `brand_id` null. `orders` counts an order once in every brand it has lines of; the
@@ -59,7 +64,7 @@ final class ChannelRevenueReport
             ->when($branchId !== null, fn ($query) => $query->where('orders.branch_id', $branchId))
             ->whereNull('orders.deleted_at')
             ->whereIn('orders.status', [OrderStatus::DELIVERED->value, OrderStatus::REFUNDED->value]);
-        $columns = ['orders.id', 'orders.channel', 'orders.status', 'orders.total_price', 'orders.discount', 'orders.delivery_price', 'orders.commission_amount', 'orders.commission_rate', 'orders.business_date', 'orders.created_at'];
+        $columns = ['orders.id', 'orders.channel', 'orders.status', 'orders.total_price', 'orders.discount', 'orders.delivery_price', 'orders.commission_amount', 'orders.commission_rate', 'orders.business_date', 'orders.created_at', 'orders.delivery_by'];
         $orders = $sold()
             ->where('orders.created_at', '>=', $start)
             ->where('orders.created_at', '<', $end)
@@ -101,6 +106,8 @@ final class ChannelRevenueReport
             }
         }
 
+        $rizqims = self::broughtByRizqim($orders);
+
         $percents = ChannelCommission::where('store_id', $store->id)->get()->mapWithKeys(fn (ChannelCommission $row) => [$row->channel->value => (string) $row->percent])->all();
 
         $cells = [];   // "channel|brand" => sums
@@ -110,9 +117,10 @@ final class ChannelRevenueReport
             $channel = (string) $order->channel;
             $total = Money::of((string) $order->total_price);
             $discount = Money::of((string) $order->discount);
+            $rizqim = $rizqims[(int) $order->id] ?? null;
             $here = $placed->has($order->id);
             $back = $refunds[(int) $order->id] ?? [];
-            $refund = $here && $back === [] && (string) $order->status === OrderStatus::REFUNDED->value ? $total : Money::zero();
+            $refund = $here && $back === [] && (string) $order->status === OrderStatus::REFUNDED->value ? Money::max(Money::zero(), $total->minus($rizqim['borne'] ?? '0')) : Money::zero();
             $left = $total;
             $again = Money::max(Money::zero(), ($paid[(int) $order->id] ?? Money::zero())->minus($total));
             foreach ($back as $row) {
@@ -138,7 +146,7 @@ final class ChannelRevenueReport
                 $ours => CommissionPolicy::amountOf($total, $order->delivery_price, $percent),
                 default => $total->percent($percent),
             };
-            $figures = ['gross' => $total->plus($discount), 'discounts' => $discount, 'refunds' => $refund, 'commission' => $commission];
+            $figures = ['gross' => $total->minus($rizqim['fee'] ?? '0')->plus($discount), 'discounts' => $discount, 'refunds' => $refund, 'commission' => $commission];
             if (!$here) {
                 $figures = ['gross' => Money::zero(), 'discounts' => Money::zero(), 'refunds' => $refund, 'commission' => Money::zero()];
             }
@@ -185,6 +193,34 @@ final class ChannelRevenueReport
             'by_brand' => array_map(fn (array $row) => $brandOf($row['brand_id']) + self::money($row), array_values($byBrand)),
             'totals' => self::money($totals),
         ];
+    }
+
+    /**
+     * Of these orders, those a RIZQIM courier brought: the fee, which is RIZQIM's, and what RIZQIM bore of their refunds. Asks the
+     * database only of orders placed as RIZQIM's.
+     *
+     * @param  \Illuminate\Support\Collection<int, \stdClass>  $orders
+     * @return array<int, array{fee: Money, borne: Money}> by order id
+     */
+    private static function broughtByRizqim(\Illuminate\Support\Collection $orders): array
+    {
+        $fees = $orders->where('delivery_by', FleetDelivery::RIZQIM)->mapWithKeys(fn ($order) => [
+            (int) $order->id => Money::max(Money::zero(), Money::min((string) $order->delivery_price, (string) $order->total_price)),
+        ])->all();
+        $brought = [];
+        foreach (array_chunk(array_keys($fees), 1000) as $chunk) {
+            foreach (DB::table('deliveries')->whereIn('order_id', $chunk)->where('courier_kind', CourierKind::FLEET->value)->where('state', DeliveryState::DELIVERED->value)->pluck('order_id') as $id) {
+                $brought[(int) $id] = ['fee' => $fees[(int) $id], 'borne' => Money::zero()];
+            }
+            foreach (DB::table('order_ledger_reversals')->whereIn('order_id', $chunk)->whereNotNull('components->platform')->groupBy('order_id')
+                ->selectRaw("order_id, SUM((components->>'platform')::numeric) AS borne")->get() as $row) {
+                if (isset($brought[(int) $row->order_id])) {
+                    $brought[(int) $row->order_id]['borne'] = Money::of((string) $row->borne);
+                }
+            }
+        }
+
+        return $brought;
     }
 
     /**

@@ -102,7 +102,7 @@ class FleetTariffTest extends TestCase
         $second = $this->fleetTariff($zone, ['base_fee' => 9500, 'courier_share' => 80]);
         $this->assertSame([2, $second->id], [$second->version, $zones->tariffAt(41.311081, 69.240562)?->id]);
         $this->assertNull($zones->tariffAt(41.35, 69.240562), 'outside the circle');
-        $this->assertSame(['fleet_zone.saved', 'fleet_tariff.saved', 'fleet_zone.opened', 'fleet_tariff.saved'], DB::table('audit_logs')->where('action', 'like', 'fleet_%')->orderBy('id')->pluck('action')->all());
+        $this->assertSame(['fleet_zone.saved', 'fleet_tariff.saved', 'fleet_zone.opened', 'fleet_tariff.saved'], DB::table('audit_logs')->where('action', 'like', 'fleet\_%')->orderBy('id')->pluck('action')->all());
 
         // Never written over, by any road
         foreach (['update', 'delete'] as $write) {

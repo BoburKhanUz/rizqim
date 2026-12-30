@@ -53,22 +53,29 @@ final class FleetCarriage
 
     /**
      * Before a delivery is saved with another courier, by whatever way: a RIZQIM courier gets an order they may carry or
-     * none, and one the store's own person takes over (or nobody has) is the store's again, the fee with it.
+     * none, and one the store's own person takes over (or nobody has) is the store's again, the fee with it. The courier who
+     * had left with the food before that is paid for the way.
      *
      * @throws OrderTransitionException
      */
     public static function saving(Delivery $delivery): void
     {
-        // What was paid for is never written over
-        if ($delivery->courier_kind !== CourierKind::FLEET || $delivery->courier_pay !== null || !$delivery->isDirty(['courier_id', 'courier_kind'])) {
+        if (!$delivery->isDirty(['courier_id', 'courier_kind'])) {
             return;
         }
-        if ($delivery->courier_id === null || (int) User::query()->whereKey($delivery->courier_id)->value('store_id') === (int) $delivery->store_id) {
+        $former = $delivery->exists && $delivery->getOriginal('courier_kind') === CourierKind::FLEET ? $delivery->getOriginal('courier_id') : null;
+        if ($delivery->courier_kind === CourierKind::FLEET && ($delivery->courier_id === null
+            || (int) User::query()->whereKey($delivery->courier_id)->value('store_id') === (int) $delivery->store_id)) {
             $delivery->courier_kind = CourierKind::OWN;
-
+        }
+        if ($former !== null && $delivery->getOriginal('picked_up_at') !== null && $delivery->courier_pay === null
+            && ($delivery->courier_kind !== CourierKind::FLEET || (int) $former !== $delivery->courier_id)) {
+            $delivery->fill(app(FleetEarnings::class)->takenOver(Order::query()->findOrFail($delivery->order_id), $delivery, (int) $former));
+        }
+        if ($delivery->courier_kind !== CourierKind::FLEET) {
             return;
         }
-        $refusal = self::refusal(Order::query()->findOrFail($delivery->order_id));
+        $refusal = $delivery->courier_pay !== null ? self::NOT_BY_RIZQIM : self::refusal(Order::query()->findOrFail($delivery->order_id));
         if ($refusal !== null) {
             throw new OrderTransitionException($refusal === self::PREPAID_ONLY
                 ? "RIZQIM kuryeri faqat onlayn to'langan buyurtmani oladi. Buni do'kon o'zi yetkazadi."

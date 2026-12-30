@@ -134,7 +134,7 @@ class FleetMoneyPropertyTest extends TestCase
         $food = $total - $fee;
         $commission = Money::of($order->commission_amount)->toTiyin();
         $back = $food === 0 ? 0 : BigInteger::of($commission)->multipliedBy($borne['goods'])->dividedBy($food, RoundingMode::HalfUp)->toInt();
-        $pay = $fleet ? BigInteger::of($fee)->multipliedBy(85)->dividedBy(100, RoundingMode::HalfUp)->toInt() : 0;
+        $pay = $fleet ? BigInteger::of(Money::of($order->delivery_price)->toTiyin())->multipliedBy(85)->dividedBy(100, RoundingMode::HalfUp)->toInt() : 0;
         $expected = $food - $borne['goods'] - ($commission - $back) + ($fleet ? 0 : $fee - $borne['delivery_fee']);
         $this->assertSame([$expected, $pay, $total - $given - $expected - $pay], [$store, $courier, $rizqim], "{$case}: store, courier, RIZQIM");
         $this->assertSame($fleet && $fee > 0 ? 1 : 0, StoreWalletTransaction::where('order_id', $order->id)->where('type', 'delivery_service')->count()

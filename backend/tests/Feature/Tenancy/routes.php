@@ -1101,6 +1101,7 @@ $notTenant = [
     'GET api/v1/fleet/courier/deliveries/{uuid}' => 'a RIZQIM courier, of no store: closed from the first moment (TenantContext::closed), each delivery read in its own store found among the caller\'s own (Fleet/FleetWallTest, Fleet/FleetDeliveriesTest)',
     'POST api/v1/fleet/courier/deliveries/{uuid}/accept' => 'a RIZQIM courier, of no store: closed from the first moment (TenantContext::closed), each delivery read in its own store found among the caller\'s own (Fleet/FleetWallTest, Fleet/FleetDeliveriesTest)',
     'POST api/v1/fleet/courier/deliveries/{uuid}/decline' => 'a RIZQIM courier, of no store: closed from the first moment (TenantContext::closed), each delivery read in its own store found among the caller\'s own (Fleet/FleetWallTest, Fleet/FleetDeliveriesTest)',
+    'GET api/v1/fleet/courier/earnings' => 'a RIZQIM courier, of no store: closed from the first moment (TenantContext::closed), their own rows of the platform\'s book, by the id of the account (Fleet/FleetWallTest, Fleet/FleetEarningsTest)',
     'POST api/v1/fleet/courier/sync' => 'a RIZQIM courier, of no store: closed from the first moment (TenantContext::closed), each delivery read in its own store found among the caller\'s own (Fleet/FleetWallTest, Fleet/FleetDeliveriesTest)',
     'GET api/v1/notifications' => 'user-owned notifications (also scanned for B by ListLeakTest)',
     'POST api/v1/notifications/read' => 'user-owned notifications',

@@ -3,8 +3,8 @@
 namespace App\Services\Order;
 
 use App\Domain\Delivery\SelfDelivery;
-use App\Domain\Fleet\Fleet;
 use App\Domain\Fleet\FleetAssignments;
+use App\Domain\Fleet\FleetDelivery;
 use App\Enums\CancelReason;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
@@ -510,8 +510,9 @@ class OrderStatusService
      */
     protected function deliveryTracker(Order $order): ?\App\Domain\Courier\Contracts\DeliveryTracker
     {
-        // A store without the courier app may have its orders brought by RIZQIM: such an order's delivery follows it all the same
-        return $this->courierAppOn($order) || (Fleet::enabled() && FleetAssignments::tracks($order)) ? app(\App\Domain\Courier\Contracts\DeliveryTracker::class) : null;
+        // A store without the courier app may have its orders brought by RIZQIM: such an order's delivery follows it all the same,
+        // to its end, whatever is switched off meanwhile. Of any other order nothing is asked
+        return $this->courierAppOn($order) || FleetAssignments::tracks($order) ? app(\App\Domain\Courier\Contracts\DeliveryTracker::class) : null;
     }
 
     /**
@@ -810,9 +811,10 @@ class OrderStatusService
             throw OrderTransitionException::reasonNotAllowed();
         }
         // Phase 7 (K0): a delivery that failed at the door: a delivery order on its way (appliesTo), and only in a store
-        // with the courier app (with the flag off no reason, list or stock rule differs from before)
+        // with the courier app (with the flag off no reason, list or stock rule differs from before), or of an order RIZQIM brings
         if ($reason->isDeliveryFailure()
-            && (!$reason->appliesTo($order->order_type, $from) || !\App\Features\Features::enabledInRequest(\App\Features\Features::COURIER_APP, (int) $order->store_id))) {
+            && (!$reason->appliesTo($order->order_type, $from)
+                || (!\App\Features\Features::enabledInRequest(\App\Features\Features::COURIER_APP, (int) $order->store_id) && !FleetDelivery::isOf($order)))) {
             throw OrderTransitionException::reasonNotAllowed();
         }
         if (!$reason->appliesTo($order->order_type, $from)) {
@@ -1117,7 +1119,6 @@ class OrderStatusService
             $reversed['commission']->isPositive() ? "komissiya {$uzs($reversed['commission'])} qaytarildi" : null,
             $reversed['settlement']->isPositive() ? "do'konga o'tkazilgan {$uzs($reversed['settlement'])} qaytarib olindi" : null,
             $reversed['added_to_debt']->isPositive() ? "shundan {$uzs($reversed['added_to_debt'])} hamyonda yo'qligi uchun qarzga yozildi" : null,
-            ($reversed['platform'] ?? null)?->isPositive() ? "{$uzs($reversed['platform'])} RIZQIM hisobidan" : null,
         ]);
 
         return $parts ? 'Moliya: ' . implode(', ', $parts) . '.' : null;

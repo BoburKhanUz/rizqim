@@ -45,6 +45,7 @@ class MonthlyRevenueExport
             foreach ([
                 "RIZQIM yetkazish xizmati: mijozlar to'lagan haq" => 'fees', 'Kuryerlar haqi' => 'courier_pay',
                 'Haqdan RIZQIMga qolgani' => 'platform_part', 'Qaytarishlarda RIZQIM zimmasiga olgani' => 'refunded',
+                'Shu qaytarishlarda RIZQIMda qolgan komissiya' => 'commission_kept',
             ] as $label => $key) {
                 $writer->addRow(self::row([$label, $number($report['delivery'][$key])]));
             }

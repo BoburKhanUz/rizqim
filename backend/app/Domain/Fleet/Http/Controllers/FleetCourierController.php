@@ -2,6 +2,7 @@
 
 namespace App\Domain\Fleet\Http\Controllers;
 
+use App\Domain\Courier\Earnings\CourierEarnings;
 use App\Domain\Courier\Enums\ConfirmationMode;
 use App\Domain\Courier\Enums\DeclineReason;
 use App\Domain\Courier\Enums\EndShiftWithCash;
@@ -10,10 +11,13 @@ use App\Domain\Courier\Enums\OfferMode;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Http\CourierShapes;
 use App\Domain\Courier\Http\OldApp;
+use App\Domain\Courier\Http\Requests\CourierDeliveriesRequest;
+use App\Domain\Courier\Http\Requests\CourierEarningsRequest;
 use App\Domain\Courier\Http\Requests\CourierShiftStartRequest;
 use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Shifts\CourierDevice;
 use App\Domain\Fleet\FleetCouriers;
+use App\Domain\Fleet\FleetEarnings;
 use App\Domain\Fleet\FleetShifts;
 use App\Domain\Fleet\Http\FleetShapes;
 use App\Domain\Fleet\Models\FleetShift;
@@ -155,6 +159,24 @@ class FleetCourierController extends Controller
         $user = $request->user();
 
         return $this->success(['shift' => $this->present(app(FleetShifts::class)->end($user), CourierDevice::idOf($user))], 'OK');
+    }
+
+    /**
+     * Daromadim: what the courier earned
+     *
+     * The shape of GET /courier/earnings, of all stores together: the days `from`..`to` in Tashkent (left out: the last 30; 90 at
+     * most: 422), `total` and `days[].amount` with the trips that ended without a hand-over, `deliveries` without them. A day
+     * is here when something was earned on it. `cash_collected` is always "0.00".
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::EARNINGS . '}')]
+    #[ApiDocResponse(403, 'not_courier, fleet_not_approved', type: CourierShapes::ERROR)]
+    public function earnings(CourierEarningsRequest $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        [$from, $to] = CourierDeliveriesRequest::days($request->input('from'), $request->input('to'), CourierEarnings::TIMEZONE);
+
+        return $this->success(app(FleetEarnings::class)->between((int) $user->id, $from, $to), 'OK');
     }
 
     /**

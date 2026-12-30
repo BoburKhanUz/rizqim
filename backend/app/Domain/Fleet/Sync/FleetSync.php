@@ -87,7 +87,7 @@ class FleetSync extends CourierSync
     {
         $shape = parent::readable($courier, $delivery, $reason);
 
-        return $shape !== null && $delivery !== null ? $shape + FleetDeliveries::store((int) $delivery->store_id) : null;
+        return $shape !== null && $delivery !== null ? FleetDeliveries::told($shape, $delivery) : null;
     }
 
     /**
