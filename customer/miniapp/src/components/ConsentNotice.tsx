@@ -39,20 +39,19 @@ function ConsentBar() {
   const linkClass = 'font-medium text-fg underline underline-offset-2';
 
   return (
-    <div className="px-4 pb-2 animate-fade-in">
-      <div
-        data-testid="consent-notice"
-        role="note"
-        className="flex items-center gap-1 rounded-card border border-line bg-surface py-1 pl-3 pr-1 text-caption text-fg-muted shadow-sm"
-      >
-        <p className="min-w-0 flex-1 py-1">
-          {withNodes(t('consentNoticeApp'), {
-            terms: <LegalLink href={links.terms} className={linkClass}>{t('consentTermsLink')}</LegalLink>,
-            privacy: <LegalLink href={links.privacy} className={linkClass}>{t('consentPrivacyLink')}</LegalLink>,
-          })}
-        </p>
-        <IconButton icon={X} label={t('close')} onClick={() => setVisible(false)} />
-      </div>
+    // A strip on the tabs, edge to edge: nothing of the page is seen around it
+    <div
+      data-testid="consent-notice"
+      role="note"
+      className="flex items-center gap-1 border-t border-line bg-surface pl-4 pr-1 text-caption text-fg-muted animate-fade-in"
+    >
+      <p className="min-w-0 flex-1 py-1">
+        {withNodes(t('consentNoticeApp'), {
+          terms: <LegalLink href={links.terms} className={linkClass}>{t('consentTermsLink')}</LegalLink>,
+          privacy: <LegalLink href={links.privacy} className={linkClass}>{t('consentPrivacyLink')}</LegalLink>,
+        })}
+      </p>
+      <IconButton icon={X} label={t('close')} onClick={() => setVisible(false)} />
     </div>
   );
 }

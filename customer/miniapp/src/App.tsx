@@ -113,10 +113,10 @@ function AppDock() {
   const showCartBar = isCustomerRole(user?.role) && !isCartBarHidden(pathname);
   return (
     <BottomDock withNav={showNav}>
-      {/* First launch only, customers only: using the app = accepting the Terms and the Privacy Policy */}
-      <ConsentNotice />
       <MainButtonHost />
       {showCartBar && <FloatingCartBar />}
+      {/* First launch only, customers only: using the app = accepting the Terms and the Privacy Policy */}
+      <ConsentNotice />
       {showNav && <BottomNav items={getNavItems(user?.role)} />}
     </BottomDock>
   );
