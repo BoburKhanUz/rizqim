@@ -6,6 +6,7 @@ import 'package:rizqim_courier/src/features/alerts/offer_page.dart';
 import 'package:rizqim_courier/src/l10n/l10n.dart';
 import 'package:rizqim_courier/src/platform/fake_location_tracker.dart';
 import 'package:rizqim_courier/src/platform/permission_flow.dart';
+import 'package:rizqim_courier/src/shell/session_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/harness.dart';
@@ -248,6 +249,132 @@ void main() {
       await closeApp(tester, w);
     });
   }
+
+  for (final (AppLanguage language, String late, String unpaid)
+      in <(AppLanguage, String, String)>[
+        (
+          AppLanguage.uz,
+          "Bu buyurtma endi sizda emas. Ovqat qo'lingizda bo'lsa, restoranga qo'ng'iroq qiling.",
+          "Buyurtma to'lovi bekor bo'lgan. Olib ketmang.",
+        ),
+        (
+          AppLanguage.ru,
+          'Этот заказ больше не ваш. Если еда у вас, позвоните в заведение.',
+          'Оплата заказа отменена. Не забирайте еду.',
+        ),
+      ]) {
+    testWidgets('"Oldim" refused with the food in hand, and for the payment: '
+        'each says its own (${language.code})', (WidgetTester tester) async {
+      final PhoneWorld w = _phone(language: language);
+      final FakeDelivery d = _order(w, state: 'accepted');
+      await work(tester, w, courier: rizqim);
+      w.server
+        ..offline = true
+        ..release(d.uuid);
+      await tapKey(tester, 'orders-tile-${d.uuid}');
+      await later(tester, w, const Duration(minutes: 1));
+      await tapKey(tester, 'detail-main');
+      await later(tester, w, const Duration(minutes: 1));
+      await reconnect(tester, w);
+      w.store.syncNow().ignore();
+      await settle(tester);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.text(late), findsOneWidget);
+      await tapKey(tester, 'issue-ok-${w.store.issues.single.opId}');
+
+      final FakeDelivery second = _order(w, state: 'accepted')..unpaid = true;
+      await reread(tester, w);
+      await tapKey(tester, 'orders-tile-${second.uuid}');
+      await tapKey(tester, 'detail-main');
+      expect(find.text(unpaid), findsOneWidget);
+      await closeApp(tester, w);
+    });
+  }
+
+  testWidgets('blocked by RIZQIM with an "Oldim" that is refused: the refusal '
+      'first, then the page', (WidgetTester tester) async {
+    for (final bool ended in <bool>[false, true]) {
+      final PhoneWorld w = _phone();
+      final FakeDelivery d = _order(w, state: 'accepted');
+      await work(tester, w, courier: rizqim);
+      w.server.offline = true;
+      w.server.block(rizqim);
+      await tapKey(tester, 'orders-tile-${d.uuid}');
+      await later(tester, w, const Duration(minutes: 1));
+      await tapKey(tester, 'detail-main');
+      await reconnect(tester, w);
+      w.store.syncNow().ignore();
+      await settle(tester);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      if (ended) {
+        await later(tester, w, const Duration(hours: 1));
+        await reread(tester, w);
+        expect(w.session.phase, SessionPhase.signedOut);
+      }
+      expect(find.textContaining("Ovqat qo'lingizda bo'lsa"), findsOneWidget);
+      expect(find.text('Hisobingiz bloklangan'), findsNothing);
+      expect(byKey('nav-/orders'), findsNothing);
+      await tapKey(tester, 'issue-ok-${w.session.unreadRefusals.single.opId}');
+      expect(find.text('Hisobingiz bloklangan'), findsOneWidget);
+      await closeApp(tester, w);
+    }
+  });
+
+  testWidgets('blocked by RIZQIM, an action waits: no sign-out in the '
+      'settings, and why', (WidgetTester tester) async {
+    final PhoneWorld w = _phone();
+    final FakeDelivery d = _order(w, state: 'at_customer');
+    await work(tester, w, courier: rizqim);
+    w.server.offline = true;
+    await tapKey(tester, 'orders-tile-${d.uuid}');
+    await tapKey(tester, 'detail-main');
+    await tapKey(tester, 'confirm-yes');
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    w.server.block(rizqim);
+    w.server
+      ..offline = false
+      ..lockDelivery(d.uuid, times: 20);
+    await reread(tester, w);
+    await tapKey(tester, 'shell-settings');
+    await tapKey(tester, 'settings-sign-out');
+    expect(byKey('sign-out-refused'), findsOneWidget);
+    expect(
+      find.text(
+        "Hisobingiz bloklangan, qayta kira olmaysiz. Hali yuborilmagan yozuvlar: 1 ta. Internetga ulaning va ular yuborilguncha kuting.",
+      ),
+      findsOneWidget,
+    );
+    await tapKey(tester, 'sign-out-refused-ok');
+    expect(w.session.phase, SessionPhase.active);
+    await closeApp(tester, w);
+  });
+
+  testWidgets('a kept token without the phone\'s copy: a blocked courier with '
+      'food is not shown the page before the list is read', (
+    WidgetTester tester,
+  ) async {
+    final PhoneWorld w = _phone();
+    final FakeDelivery d = _order(w, state: 'at_customer');
+    w.server.override = (o) {
+      if (!o.uri.path.endsWith('/deliveries')) return null;
+      return const FakeResponse(500, <String, Object?>{});
+    };
+    await w.giveToken(rizqim);
+    w.server.block(rizqim);
+    await pumpApp(tester, w);
+    expect(w.store.me!.courier.isBlocked, isTrue);
+    expect(w.store.deliveries, isEmpty);
+    expect(w.session.accountBlocked, isFalse);
+    expect(find.text('Hisobingiz bloklangan'), findsNothing);
+    expect(byKey('onboarding-done'), findsNothing);
+    w.server.override = null;
+    await reread(tester, w);
+    expect(byKey('orders-tile-${d.uuid}'), findsOneWidget);
+    await closeApp(tester, w);
+  });
 
   testWidgets('"Oldim" pressed without a connection before the order fell: it '
       'is on the list again', (WidgetTester tester) async {

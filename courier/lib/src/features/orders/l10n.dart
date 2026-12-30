@@ -222,6 +222,11 @@ const L10nTable ordersL10n = <String, L10nText>{
     ru: 'Этот заказ больше не ваш. Не забирайте еду.',
     en: 'This order is not yours any more. Do not take the food.',
   ),
+  'orders.issue.unpaid': L10nText(
+    uz: "Buyurtma to'lovi bekor bo'lgan. Olib ketmang.",
+    ru: 'Оплата заказа отменена. Не забирайте еду.',
+    en: 'The payment for the order was taken back. Do not take the food.',
+  ),
   'orders.issue.unknown': L10nText(
     uz: "Sababi noma'lum. Restoranga qo'ng'iroq qilib, buyurtma holatini ayting.",
     ru: 'Сервер не принял это действие. Позвоните в заведение и скажите, что с заказом.',

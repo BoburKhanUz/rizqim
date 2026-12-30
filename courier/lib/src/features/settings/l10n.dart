@@ -58,9 +58,9 @@ const L10nTable settingsL10n = <String, L10nText>{
     en: 'Your shift is open. After you sign out no new orders will come and the shift ends. An order you have accepted stays yours, but the store may give it to another courier.',
   ),
   'settings.signOut.onShift.fleet': L10nText(
-    uz: "Smenangiz ochiq. Chiqsangiz, yangi buyurtma kelmaydi va smena tugaydi. Restorandan hali olmagan buyurtmangiz boshqa kuryerga beriladi.",
-    ru: 'Смена открыта. После выхода новых заказов не будет, и смена закончится. Заказ, который вы ещё не забрали из заведения, передадут другому курьеру.',
-    en: 'Your shift is open. After you sign out no new orders will come and the shift ends. An order you have not picked up yet goes to another courier.',
+    uz: "Smenangiz ochiq. Chiqsangiz, yangi buyurtma kelmaydi va smena tugaydi. Restorandan hali olmagan buyurtmangiz restoranga qaytadi.",
+    ru: 'Смена открыта. После выхода новых заказов не будет, и смена закончится. Заказ, который вы ещё не забрали из заведения, вернётся заведению.',
+    en: 'Your shift is open. After you sign out no new orders will come and the shift ends. An order you have not picked up yet goes back to the store.',
   ),
   'settings.signOut.waiting': L10nText(
     uz: 'Yuborilmagan yozuvlar bor',
@@ -81,5 +81,10 @@ const L10nTable settingsL10n = <String, L10nText>{
     uz: "Qo'lingizda buyurtma bor: {orders}. Avval uni topshiring yoki restoranga qaytaring.",
     ru: 'У вас на руках заказ: {orders}. Сначала отдайте его клиенту или верните в заведение.',
     en: 'You have an order in hand: {orders}. Deliver it or bring it back to the store first.',
+  ),
+  'settings.signOut.refused.blocked': L10nText(
+    uz: "Hisobingiz bloklangan, qayta kira olmaysiz. Hali yuborilmagan yozuvlar: {count} ta. Internetga ulaning va ular yuborilguncha kuting.",
+    ru: 'Ваш аккаунт заблокирован, войти снова не получится. Ещё не отправлено действий: {count}. Подключитесь к интернету и подождите, пока они уйдут.',
+    en: 'Your account is blocked, so you cannot sign in again. Actions not sent yet: {count}. Connect to the internet and wait until they are sent.',
   ),
 };

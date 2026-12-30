@@ -416,7 +416,7 @@ class IssueNotice extends StatelessWidget {
         Text(
           refusalText(
             tr,
-            issue.outcome!,
+            issue,
             // A part may have been paid since
             due: CourierScope.of(context).session.store
                 ?.cashDue(issue.deliveryUuid),

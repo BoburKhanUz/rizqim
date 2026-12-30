@@ -37,15 +37,25 @@ enum CourierSession {
 
 /// Whether the courier may sign out by hand (docs/PHASE7_PLAN.md 4, "Chiqish").
 class SignOutCheck {
-  const SignOutCheck({required this.onTheWay, required this.waitingActions});
+  const SignOutCheck({
+    required this.onTheWay,
+    required this.waitingActions,
+    this.blocked = false,
+  });
 
-  /// Deliveries with the food in the courier's hands: signing out is refused while there is one.
+  /// Deliveries with the food in the courier's hands: signing out is refused while there is one, and while [lost].
   final List<Delivery> onTheWay;
 
   /// Actions not yet sent: a second confirmation (they stay in the journal and go out at the next sign-in).
   final int waitingActions;
 
-  bool get refused => onTheWay.isNotEmpty;
+  /// RIZQIM has blocked the courier: there is no next sign-in.
+  final bool blocked;
+
+  /// Signing out would lose the waiting actions for good.
+  bool get lost => blocked && waitingActions > 0;
+
+  bool get refused => onTheWay.isNotEmpty || lost;
   bool get needsConfirmation => !refused && waitingActions > 0;
 }
 
@@ -245,6 +255,7 @@ class CourierStore {
   CourierApiException? _refreshError;
   CourierApiException? _outdated;
   DateTime? _refreshedAt;
+  bool _listKnown = false;
 
   /// Counts requests as they leave and changes as they are taken: an answer to a request that left before a change
   /// knows nothing of it.
@@ -428,6 +439,10 @@ class CourierStore {
   CourierApiException? get outdated => _outdated;
   DateTime? get refreshedAt => _refreshedAt;
 
+  /// Whether [deliveries] is what the server said in this session, now or before the app was started: `false` between
+  /// a sign-in and the first list, when an empty list says nothing.
+  bool get listKnown => _listKnown;
+
   /// The server's time as far as the phone knows (countdowns: offer expiry, `fail_wait_s`).
   DateTime now() => clock.now();
 
@@ -475,6 +490,8 @@ class CourierStore {
       final Delivery d = Delivery.fromJson(j);
       _server[d.uuid] = _Held(d, asked);
     }
+    // Written before the first list came: it knows of no delivery
+    _listKnown = snapshot != null && snapshot['list'] != false;
     _publish();
     refresher.start();
     return true;
@@ -486,6 +503,7 @@ class CourierStore {
         if (d.isOnTheWay || d.mustReturnFood) d,
     ],
     waitingActions: pendingActions.length,
+    blocked: _me?.courier.isBlocked ?? false,
   );
 
   /// Ends the session on this phone: the customer data is deleted, the journal stays (the caller checks
@@ -523,6 +541,7 @@ class CourierStore {
     _meEtag = null;
     _listEtag = null;
     _listRev = null;
+    _listKnown = false;
     _meWanted = true;
     _refreshError = null;
     _server.clear();
@@ -612,6 +631,7 @@ class CourierStore {
       if (!list.notModified) {
         final bool whole = _takeList(list.value!, asked);
         _listEtag = whole ? list.etag : null;
+        _listKnown = true;
       }
       if (unconditional ||
           _meWanted ||
@@ -1379,6 +1399,7 @@ class CourierStore {
     if (_owner != owner) return;
     final String text = jsonEncode(<String, Object?>{
       'v': 1,
+      'list': _listKnown,
       // The location service's token is a secret and short-lived: `me` brings it anew
       'me': _me == null ? null : <String, Object?>{..._me!.raw, 'ingest': null},
       'deliveries': <Json>[

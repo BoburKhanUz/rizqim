@@ -183,6 +183,9 @@ class FakeDelivery {
   /// RIZQIM's courier whose accepted order went back to its store: since when it was theirs, and when it fell.
   ({int courierId, String acceptedAt, DateTime at})? fell;
 
+  /// The customer's payment was taken back (a RIZQIM courier's order): a pickup said online is refused.
+  bool unpaid = false;
+
   /// The next this many sync batches answer `retry` for this delivery (a lock wait).
   int retries = 0;
 
@@ -499,24 +502,48 @@ class FakeCourierServer {
       _revoke(courierId, deviceUuid);
 
   /// The courier's account is blocked: [revoke], and no sign-in until [unblock]. RIZQIM's courier with food in hand
-  /// keeps the session until it is handed over or back (`FleetCouriers::block`), for that delivery alone.
+  /// keeps the session until it is handed over or back (`FleetCouriers::block`), for that delivery alone; one whose
+  /// accepted order has just gone back to its store, for [blockedWord].
   void block(int courierId) {
     final FakeCourierAccount me = couriers[courierId]!..blocked = true;
-    if (!me.fleet || !_finishing(courierId)) return revoke(courierId);
+    if (!me.fleet) return revoke(courierId);
     for (final FakeDelivery d in deliveries.values.toList()) {
       if (d.courierId == courierId &&
           (d.state == 'offered' || d.state == 'accepted')) {
         release(d.uuid);
       }
     }
+    if (!_finishing(courierId)) return revoke(courierId);
     _rev++;
   }
 
-  bool _finishing(int courierId) => deliveries.values.any(
-    (FakeDelivery d) =>
-        d.courierId == courierId &&
-        (_onTheWay(d) || d.flags['return_pending'] == true),
-  );
+  /// `fleet.shift.blocked_word_min`: so long a blocked courier's phone may still say that the food had left with them.
+  static const Duration blockedWord = Duration(minutes: 60);
+
+  /// `Fleet::mayFinish`.
+  bool _finishing(int courierId) =>
+      deliveries.values.any(
+        (FakeDelivery d) =>
+            d.courierId == courierId &&
+            (_onTheWay(d) || d.flags['return_pending'] == true),
+      ) ||
+      (couriers[courierId]?.shift != null &&
+          deliveries.values.any(
+            (FakeDelivery d) =>
+                d.fell?.courierId == courierId &&
+                _now.difference(d.fell!.at) < blockedWord &&
+                // The last they accepted alone (`FleetAssignment::scopeMayBeOut`)
+                !deliveries.values.any(
+                  (FakeDelivery later) =>
+                      later != d &&
+                      (later.fell?.courierId ?? later.courierId) == courierId &&
+                      (later.fell?.acceptedAt ??
+                                  stringOf(later.times['accepted_at']) ??
+                                  '')
+                              .compareTo(d.fell!.acceptedAt) >
+                          0,
+                ),
+          ));
 
   void unblock(int courierId) => couriers[courierId]!.blocked = false;
 
@@ -1987,12 +2014,26 @@ class FakeCourierServer {
       return result(
         'rejected',
         reason: 'not_assigned',
-        // RIZQIM's courier at the counter of an order that went back to its store: late, or taken from them
+        // RIZQIM's courier at the counter of an order that went back to its store: late, or taken from them. Pressed
+        // without a connection, the food is with them already
         data: me.fleet && type == 'picked_up'
             ? <String, Object?>{
-                'message': "Bu buyurtma endi sizda emas. Ovqatni olmang.",
+                'message': offline
+                    ? "Bu buyurtma endi sizda emas. Ovqat qo'lingizda bo'lsa, restoranga qo'ng'iroq qiling."
+                    : 'Bu buyurtma endi sizda emas. Ovqatni olmang.',
               }
             : null,
+      );
+    }
+    if (me.fleet && type == 'picked_up' && !offline && d.unpaid) {
+      release(d.uuid);
+      return result(
+        'rejected',
+        reason: 'not_assigned',
+        data: <String, Object?>{
+          'cause': 'payment_canceled',
+          'message': "Buyurtma to'lovi bekor bo'lgan. Olib ketmang.",
+        },
       );
     }
     final DateTime assigned = timeOf(d.times['assigned_at']) ?? pressed;
