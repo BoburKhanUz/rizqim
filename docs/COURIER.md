@@ -17,16 +17,16 @@ Telefon sinovi — [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md).
 
 - **Buyurtma birinchi.** `deliveries` qatori `OrderStatusService` ga ergashadi, o'zi buyurtmani haydamaydi. Mini App, kassa va
   Telegram'dan qilingan o'zgarish ham shu yo'ldan o'tadi.
-- **Ilova amalni avval telefonga yozadi**, keyin `POST /courier/sync` ga yuboradi. Har amal o'z `op_id` si bilan bir marta qo'llanadi.
-- **Jurnal kuryerga bog'liq.** Sessiya tugasa (401) mijoz ma'lumoti o'chadi, yuborilmagan amallar qoladi va faqat o'sha kuryer
+- **Ilova har bosilgan ishni avval telefonga yozadi**, keyin `POST /courier/sync` ga yuboradi. Har yozuv o'z `op_id` si bilan bir marta qo'llanadi.
+- **Jurnal kuryerga bog'liq.** Kirish vaqti tugasa (401) mijoz ma'lumoti o'chadi, yuborilmagan yozuvlar qoladi va faqat o'sha kuryer
   qayta kirganda ketadi.
 - **Jonli kanal faqat "qayta o'qi" deydi.** Kanal bo'lmasa ham hammasi ishlaydi, faqat 15 soniyagacha kech.
 - **Kod** faqat uni ko'ra oladigan mijozdan so'raladi (`DeliveryConfirmation::modeFor`), saqlanmaydi, kuryerga yuborilmaydi.
 - **Yo'qolgan yangilash javobi**: kuryer telefoni eski refresh tokenni 3 kun ichida, ko'pi bilan 10 marta takrorlay oladi, agar
   yangi juftlikning hech biri ishlatilmagan bo'lsa ([AUTH.md](AUTH.md)). Soxta server ham shu qoidada.
-- **Smena telefondagi oxirgi sessiya bilan tugaydi** (chiqish, sessiyani yopish, muddat): `CourierSignOut::session()`, so'rovsiz
-  tugaganini `courier:shifts-sweep` topadi. Xodimning ishisiz tugagan sessiya kuryerdan faqat javobsiz taklifni oladi: qabul
-  qilingan yoki yo'ldagi buyurtma bo'lsa smena `needs_reassign` bo'lib kutadi (xodim kirish telefonini almashtirganda ham). Xodimning ishi (blok, barcha sessiyalarni yopish,
+- **Smena telefondagi oxirgi kirish bilan tugaydi** (chiqish, kirishni yopish, muddat): `CourierSignOut::session()`, so'rovsiz
+  tugaganini `courier:shifts-sweep` topadi. Xodimning ishisiz tugagan kirish kuryerdan faqat javobsiz taklifni oladi: qabul
+  qilingan yoki yo'ldagi buyurtma bo'lsa smena `needs_reassign` bo'lib kutadi (xodim kirish telefonini almashtirganda ham). Xodimning ishi (blok, barcha kirishlarni yopish,
   qurilmani bekor qilish) qabul qilinganini ham qaytaradi. Soxta server ham shunday (`FakeCourierServer._signOut`).
 - **To'xtab turgan smena o'sha telefonda davom etadi**: kuryer qayta kirib «Smenani davom ettirish»ni bosadi, bu odatdagi
   `shift/start` (belgi olinadi, yangi takliflar keladi; 16 soatdan oshgan smenaga kelmaydi). Blokni bu chetlab o'tmaydi: bloklangan hisob kira olmaydi (403
@@ -36,8 +36,8 @@ Telefon sinovi — [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md).
   (`App\Domain\Account\Deletion\ErasureInventory`). Yangi ustun shu ro'yxatga yozilmasa test yiqiladi.
 - **Hisob yopilmaguncha** (balans nol emas, topshirilgan, lekin hali yozilmagan naqd ham balansda sanaladi; yoki qo'lida mahsulot bor) kuryer xodimlardan chiqarilmaydi: 409
   `courier_has_cash`, bayroq o'chiq bo'lsa ham. Qo'lida mahsulot bo'lsa avval u nima bo'lgani belgilanadi (qaytdi yoki yo'qoldi), keyin
-  hisob yopiladi. Ilova o'chiq do'konda eski usulda tugagan buyurtma o'chirish paytida o'zi tenglashadi (`StoreSwitchedOff::catchUp`). Bloklash mumkin. Hisobini o'chirishni so'rasa: do'kon qarz bo'lsa to'languncha,
-  kuryer qarz bo'lsa do'kon egasiga xabardan 30 kun kutiladi (`App\Domain\Courier\Staff\OpenCash`, `AccountEraser`).
+  hisob yopiladi. Ilova o'chiq restoranda eski usulda tugagan buyurtma o'chirish paytida o'zi tenglashadi (`StoreSwitchedOff::catchUp`). Bloklash mumkin. Hisobini o'chirishni so'rasa: restoran qarz bo'lsa to'languncha,
+  kuryer qarz bo'lsa restoran egasiga xabardan 30 kun kutiladi (`App\Domain\Courier\Staff\OpenCash`, `AccountEraser`).
 - **Topshirish paytida yozilmay qolgan pul va daromadni** `courier:cash-retry` (10 daqiqada) keyin yozadi. Daromad olib ketish paytidagi
   qoida va topshirilgan kun bilan, bir marta. Pul ham, daromad ham kuryer **topshirgan paytda kim bo'lgani** bo'yicha yoziladi: keyin menejer qilingan
   kuryerning qarzi va haqi, kuryer qilingan menejerniki o'zgarmaydi (belgi jurnalning `delivered` qatorida). Smena hali ochiq bo'lsa uning yig'indisiga ham qo'shiladi; tugagan smenaning yig'indisi
@@ -48,7 +48,7 @@ Telefon sinovi — [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md).
 Kelishuv: [PHASE7_PLAN.md](PHASE7_PLAN.md), «K3-S0 da aniqlangan». Server `gps` va `ingest` bermasa ilova bularning birortasini qilmaydi va
 hech narsa so'ramaydi.
 
-- **Kuryer joylashuvsiz ham ishlaydi.** Buyurtma, pul va smenani yopish joylashuvni kutmaydi. Faqat egasi `tracking_required` ni yoqqan (standart o'chiq) do'konda smena
+- **Kuryer joylashuvsiz ham ishlaydi.** Buyurtma, pul va smenani yopish joylashuvni kutmaydi. Faqat egasi `tracking_required` ni yoqqan (odatda o'chiq) restoranda smena
   joylashuvsiz **boshlanmaydi** (422 `tracking_required`), boshlangani esa davom etadi.
 - **Avval tushuntirish, keyin tizim so'rovi.** `/onboarding/location` sahifasi nima olinishini, kimga ko'rinishini va qachon to'xtashini aytadi.
   «Roziman» bosilmaguncha ruxsat bor bo'lsa ham hech narsa olinmaydi. Orqaga qaytish rozilik emas. Rozilik telefonda, har kuryer uchun alohida saqlanadi.
@@ -63,9 +63,9 @@ hech narsa so'ramaydi.
   Telefon ilovani o'ldirgan bo'lsa «Telefonni sozlash» sahifasi (`/onboarding/phone`: Xiaomi, Samsung, Tecno/Infinix, Huawei).
 - Smena paytida ruxsat olib qo'yilsa Android ilovani o'ldiradi. Servis ilova ochilib, ruxsat qaytarilgach tiklanadi.
 
-### Joylashuv: do'kon xodimi va ega uchun
+### Joylashuv: restoran xodimi va ega uchun
 
-Joylashuvni boshqaruv markazi yoqadi (har do'kon alohida); do'konda alohida tugma yo'q. Standart: ruxsat bermagan
+Joylashuvni boshqaruv markazi yoqadi (har restoran alohida); restoranda alohida tugma yo'q. Odatda: ruxsat bermagan
 kuryer smenani boshlay olmaydi (`tracking_required`), buyurtmasiz paytda joy olinmaydi (`track_idle` o'chiq). Bu ikkisi uchun panelda hali tugma yo'q, faqat `PUT /dispatch/settings`.
 
 | Kim | Nimani ko'radi |
@@ -75,33 +75,33 @@ kuryer smenani boshlay olmaydi (`tracking_required`), buyurtmasiz paytda joy oli
 | Kuryer | O'z telefonida doimiy bildirishnoma: joylashuv hozir yuborilyapti. Smena tugasa to'xtaydi |
 
 - **«Aloqa yo'q»**: telefon jim (internet yo'q, batareya tugagan, ilova yopilgan). Qo'ng'iroq qiling. Buyurtma, pul va topshirish joylashuvsiz ham ishlayveradi.
-- **Smena o'zi yopilishi**: birorta buyurtmasi yo'q kuryer 30 daqiqa jim tursa smenasi yopiladi. Buyurtma qabul qilgan yoki yo'lda ovqati bori hech qachon yopilmaydi: do'kon xabar oladi va
+- **Smena o'zi yopilishi**: birorta buyurtmasi yo'q kuryer 30 daqiqa jim tursa smenasi yopiladi. Buyurtma qabul qilgan yoki yo'lda ovqati bori hech qachon yopilmaydi: restoran xabar oladi va
   olib ketilmaganini o'zi boshqa kuryerga beradi. Boshqa kuryerga o'tgan yoki bekor bo'lgan buyurtmaning ovqati hali unda bo'lsa ham yopilmaydi.
   Restoran puli kuryerda qolgan bo'lsa Telegram'da xabar keladi (summasiz); hisob o'zgarmaydi, pul odatdagidek topshiriladi.
-- **16 soatdan oshgan smena**: tugallanmagan buyurtmasi bo'lmasa o'zi yopiladi. Bo'lsa buyurtma kuryerda qoladi, unga yangi taklif bormaydi (o'zingiz qo'lda bera olasiz), do'kon bir marta xabar
+- **16 soatdan oshgan smena**: tugallanmagan buyurtmasi bo'lmasa o'zi yopiladi. Bo'lsa buyurtma kuryerda qoladi, unga yangi taklif bormaydi (o'zingiz qo'lda bera olasiz), restoran bir marta xabar
   oladi, oxirgi buyurtma tugashi bilan smena yopiladi. Kuryer yangisini odatdagidek boshlaydi.
 - **«Soxta joylashuv yoqilgan»**: telefonda joyni o'zgartiradigan ilova ishlayapti. Bunday nuqta hech kimga ko'rsatilmaydi. Tizim hech kimni jazolamaydi.
 
 Telefonda nimalar o'lchanishi: [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md), «K3 o'lchovlari». Google Play talablari va manbalari:
 `courier/lib/src/platform/PLATFORM_NOTES.md`.
 
-## Kuryer puli (do'kon xodimlari uchun)
+## Kuryer puli (restoran xodimlari uchun)
 
-Naqd buyurtmaning puli kuryer orqali keladi, shuning uchun har kuryerning do'kon oldida hisobi bor. Panelda: «Kuryerlar» → «Pul».
+Naqd buyurtmaning puli kuryer orqali keladi, shuning uchun har kuryerning restoran oldida hisobi bor. Panelda: «Kuryerlar» → «Pul».
 
 **Hisobda nima turadi**
 
 | Ko'rinishi | Ma'nosi |
 |---|---|
-| Do'konga qarzi 85 000 | mijozdan naqd oldi, hali topshirmadi |
-| Do'kon unga 85 000 berishi kerak | buyurtma pulini oldindan to'lagan (ovqat hali yo'lda yoki qaytgan) yoki yetkazish haqi |
+| Restoranga qarzi 85 000 | mijozdan naqd oldi, hali topshirmadi |
+| Restoran unga 85 000 berishi kerak | buyurtma pulini oldindan to'lagan (ovqat hali yo'lda yoki qaytgan) yoki yetkazish haqi |
 | Qo'lidagi buyurtmalar puli | ovqat yo'lda; topshirilgach qarziga yoziladi |
 
-**Limit** — kuryer do'konning qancha pulini topshirmasdan olib yura oladi: qarzi bilan qo'lidagi naqd buyurtmalar birga.
+**Limit** — kuryer restoranning qancha pulini topshirmasdan olib yura oladi: qarzi bilan qo'lidagi naqd buyurtmalar birga.
 
-- **0 (standart)**: kuryer buyurtma pulini avval to'laydi, keyin ovqatni oladi. Mijozdan olgan puli o'zida qoladi, hisob nol bo'ladi.
+- **0 (odatdagi)**: kuryer buyurtma pulini avval to'laydi, keyin ovqatni oladi. Mijozdan olgan puli o'zida qoladi, hisob nol bo'ladi.
 - **Summa yozilgan**: shu summagacha to'lamasdan olib ketadi, pulni keyin topshiradi. Oshsa, ilova qancha to'lash kerakligini aytadi.
-- Do'kon limiti: «Kuryerlar» → «Sozlamalar». Bitta kuryerga alohida: «Pul» → «Limitni o'zgartirish» (faqat ega yoki xodimlarni boshqarish ruxsati bor xodim).
+- Restoran limiti: «Kuryerlar» → «Sozlamalar». Bitta kuryerga alohida: «Pul» → «Limitni o'zgartirish» (faqat ega yoki xodimlarni boshqarish ruxsati bor xodim).
 - Onlayn to'langan buyurtma limitga kirmaydi.
 - Shoshilinch bo'lsa menejer «Pul olmasdan beraman» deb limitdan oshirib beradi; bu yozib qo'yiladi. Yo'lda bir kuryerdan boshqasiga berishda bu tugma yo'q:
   pulni oling yoki limitini oshiring.
@@ -128,29 +128,29 @@ Naqd buyurtmaning puli kuryer orqali keladi, shuning uchun har kuryerning do'kon
   Buyurtma ochiq qoladi: «Yana jo'natish» bilan o'sha ovqatning o'zi yana chiqadi (kuryer avvalgisi ham bo'ladi) yoki buyurtmani bekor qiling. Ombor o'zi
   o'zgarmaydi: o'rniga yangi ovqat pishirilgan bo'lsa, eskisini «Ombor» → «Hisobdan chiqarildi»da qo'lda hisobdan chiqaring.
 - **Yo'qoldi yoki buzildi**: naqd buyurtma puli kuryerning qarziga yoziladi, nima bo'lgani yoziladi. Onlayn to'langan bo'lsa undan hech narsa undirilmaydi, zararni
-  do'kon ko'taradi; undirmoqchi bo'lsangiz «Qarz yozish», sababi bilan. Kuryer ilovasida (buyurtma sahifasi va «Tarix») ovqat yo'qolgan deb belgilangani va hisobiga
+  restoran ko'taradi; undirmoqchi bo'lsangiz «Qarz yozish», sababi bilan. Kuryer ilovasida (buyurtma sahifasi va «Tarix») ovqat yo'qolgan deb belgilangani va hisobiga
   yozilgan summa ko'rinadi.
 - **Mijoz naqd emas, o'tkazma qilgan**: «Pul» → kuryer → «Tarix» → «Naqd emas, o'tkazma ekan». Avval pul kelganini tekshiring; buyurtmaga bir marta.
 - **Bekor qilingan yoki noaniq tugagan buyurtma pulini kuryer olgan**: «Muammolar»da qaror bering.
-  - «Pul kuryerda: hisobiga yozish» — pul hali kuryerda: u do'konga qarz bo'ladi. Pulni olgan bo'lsangiz buni **bosmang**.
+  - «Pul kuryerda: hisobiga yozish» — pul hali kuryerda: u restoranga qarz bo'ladi. Pulni olgan bo'lsangiz buni **bosmang**.
   - «Kuryer pulni bergan» — pul sizda: hisobiga hech narsa yozilmaydi.
   - «Pul mijozga qaytarildi» — hech kimning hisobida qolmaydi. Avval pulni qaytaring, keyin bosing.
   - Oxirgi qaror amal qiladi: pul boshqa kuryerga yozilgan bo'lsa, undan olinadi.
-- **Yo'qolgan ovqat qayta pishirildi**: «Yana jo'natish», kuryerni tanlang (avvalgisi ham bo'ladi). U yangi ovqatni do'kondan oladi, limit yana so'raladi.
+- **Yo'qolgan ovqat qayta pishirildi**: «Yana jo'natish», kuryerni tanlang (avvalgisi ham bo'ladi). U yangi ovqatni restorandan oladi, limit yana so'raladi.
   Birinchisi yo'qotgan kuryerning qarzi, ikkinchisining puli uni mijozga topshirgan kuryerda.
 - **Yo'qolgan ovqat topildi**:
   - kuryer uni mijozga topshirsa, qarz o'zi olib tashlanadi, o'rniga mijozning puli yoziladi. «Muammolar»da savol chiqadi: «Yo'qolgan ovqat topilgan» yoki «Boshqa
     ovqat olib borgan». Kuryerdan so'rang. Boshqasi bo'lsa yo'qolgani yana qarzga yoziladi;
-  - do'konga olib kelsa: «Qarzdan kechish», sababi «topildi»;
+  - restoranga olib kelsa: «Qarzdan kechish», sababi «topildi»;
   - o'rniga yangi ovqat boshqa kuryer bilan yo'lda bo'lsa, unga qo'ng'iroq qiling: ovqatini qaytarsin. Buyurtma ro'yxat boshida turadi, ovqat kelgach «Ovqat qaytdi»,
     kelmasa «Yo'qoldi» bosing.
-- **Pul kam chiqdi va do'kon kechmoqchi**: «Qarzdan kechish», sababi bilan. Orqaga qaytmaydi.
+- **Pul kam chiqdi va restoran kechmoqchi**: «Qarzdan kechish», sababi bilan. Orqaga qaytmaydi.
 
 **Daromad.** «Sozlamalar» → «Kuryerning yetkazish haqi»:
 
-- «Ilovada hisoblanmaydi» (standart): kuryer bilan o'zingiz kelishasiz;
-- «Har yetkazishga bir xil summa»: ilova hisoblab boradi, pulni do'kon beradi;
-- «Mijoz to'lagan yetkazish puli»: naqd buyurtmada kuryer uni o'zida qoldiradi, qarzidan ayriladi; onlayn to'langanida do'kon «Pul berish» bilan beradi.
+- «Ilovada hisoblanmaydi» (odatdagi): kuryer bilan o'zingiz kelishasiz;
+- «Har yetkazishga bir xil summa»: ilova hisoblab boradi, pulni restoran beradi;
+- «Mijoz to'lagan yetkazish puli»: naqd buyurtmada kuryer uni o'zida qoldiradi, qarzidan ayriladi; onlayn to'langanida restoran «Pul berish» bilan beradi.
 
 O'zgarish keyingi olib ketishdan ishlaydi. Kuryer o'z pulini va daromadini ilovada ko'radi.
 
@@ -176,7 +176,7 @@ smenasi tugaydi; qarzi pul sahifasida qoladi.
 | `php artisan test tests/Feature/Courier` | server |
 | `(cd courier && flutter test)`, `(cd courier/packages/courier_data && dart test)` | ilova va ma'lumot qatlami |
 | `courier/tool/server-check.sh` | har senariy haqiqiy va soxta serverda: javoblar bir xil bo'lishi shart |
-| `scripts/courier-e2e.sh` | `e2e/courier`: mijoz, do'kon, ilova, Reverb va Mini App bitta kunda; kuryer puli kassa (`pos_data`, X va Z), panel va Telegram tugmasi bilan (`courier_cash_test.dart`; Telegram soxta, `courier/tool/fake_telegram.php`); joylashuv haqiqiy `redis-geo` bilan (`courier_location_test.dart`); RIZQIM kuryerining bir kuni (`courier_fleet_test.dart`); telefon servisining to'plamlari (`test/support/location.dart`, `IngestCodec.kt` ning nusxasi: biri o'zgarsa ikkinchisi ham), mijoz sahifasining o'z kodi (`tool/order_page.mjs`), jim qolgan telefon |
+| `scripts/courier-e2e.sh` | `e2e/courier`: mijoz, restoran, ilova, Reverb va Mini App bitta kunda; kuryer puli kassa (`pos_data`, X va Z), panel va Telegram tugmasi bilan (`courier_cash_test.dart`; Telegram soxta, `courier/tool/fake_telegram.php`); joylashuv haqiqiy `redis-geo` bilan (`courier_location_test.dart`); RIZQIM kuryerining bir kuni (`courier_fleet_test.dart`); telefon servisining to'plamlari (`test/support/location.dart`, `IngestCodec.kt` ning nusxasi: biri o'zgarsa ikkinchisi ham), mijoz sahifasining o'z kodi (`tool/order_page.mjs`), jim qolgan telefon |
 | `scripts/scale-test/m2.sh <nom> k3-geo` | yuk: chegaradan 2,4 barobar ko'p to'plam, 100 kuzatuvchi, kassa va buyurtma oqimi ([scale-test/README.md](../scripts/scale-test/README.md)) |
 | `scripts/partner-e2e.sh` | hamkor ilovasi `cash_limit` ni oladi, kassa pulni olgach davom etadi (`courier_pays_first_test.dart`) |
 
@@ -185,9 +185,16 @@ Server javobi o'zgarsa: fikstura, `FakeCourierServer` va `server_scenarios.dart`
 ## RIZQIM kuryeri
 
 Ilova bitta. Kirishda `fleet: true` yuboradi, `user.role` `fleet_courier` bo'lsa `/fleet/courier/*` yo'llariga o'tadi
-([FLEET_API.md](FLEET_API.md)). Rol sessiya bilan saqlanadi; telefondagi ma'lumot, navbat va xabarlar hisobga bog'liq
-(`CourierOwner`, do'kon o'rnida 0). Joylashuv, naqd pul va jonli kanal yo'q: ro'yxat smenada 15 soniyada bir so'raladi. Namunalar
+([FLEET_API.md](FLEET_API.md)). Rol kirish bilan saqlanadi; telefondagi ma'lumot, yuborilmagan yozuvlar va xabarlar hisobga bog'liq
+(`CourierOwner`, restoran o'rnida 0). Joylashuv, naqd pul va jonli kanal yo'q: ro'yxat smenada 15 soniyada bir so'raladi. Namunalar
 `packages/api-spec/fixtures/fleet` da, soxta serverda `addFleetCourier`, bir kunlik sinov `e2e/courier/test/courier_fleet_test.dart`.
+
+- **Kech qolgan «Ovqatni oldim»**: buyurtma restoranga qaytgan bo'lsa server rad etadi va sababini `data.message` da aytadi, ilova shuni
+  ko'rsatadi. Internetsiz, buyurtma qaytishidan oldin bosilgan bo'lsa qabul qilinadi va buyurtma ro'yxatga qaytadi.
+- **Bloklangan** (`courier.state: blocked`): qo'lida ovqat bo'lsa avval shuni yetkazadi, keyin faqat «Hisobingiz bloklangan» sahifasi
+  chiqadi. Qo'lida ovqat bo'lmasa server darhol 401 beradi: ilova sababini bilmaydi, «Kirish vaqti tugadi» deydi.
+- **Daromadda** «To'langan» va «To'lanmagan» (`paid`, `unpaid`): RIZQIM o'tkazgan va hali o'tkazmagan pul. Server yubormasa ko'rinmaydi.
+
 Kuryer uchun qo'llanma — [guides/kuryer.md](guides/kuryer.md).
 
 ## O'chirish tartibi
