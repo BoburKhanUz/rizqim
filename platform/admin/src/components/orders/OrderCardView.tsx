@@ -10,12 +10,13 @@ import { ORDER_KEYS, useOrder, type OrderCard, type RefundBy, type RefundRequest
 import { errorText } from '@/lib/errors';
 import { when } from '@/lib/format';
 import { OPS_EVENTS, usePlatformOps } from '@/lib/realtime';
+import type { MessageKey } from '@/i18n';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { CancelDialog, DecideRefundDialog, MarkStoreRefundedDialog, MessageDialog, RefundRequestDialog, StatusDialog, StoreRefundReviewDialog } from './OrderDialogs';
 import { exactMoney, money, STAGE_LABEL, orderStatusLabel } from './ordersModel';
 import { SlaBadge } from './SlaBadge';
-import { StoreRefundReviewSection, type StoreRefundAction } from './StoreRefundReviewSection';
+import { providerName, StoreRefundReviewSection, type StoreRefundAction } from './StoreRefundReviewSection';
 import { useNow } from './useNow';
 
 // Who gives a refund by hand back when it is not RIZQIM: the store, from its own payment account or in cash from its till
@@ -23,6 +24,16 @@ const REFUND_WORDS = {
   store_own_account: { todo: 'orders_refundByStore', hint: 'orders_refundByStoreHint', left: 'orders_refundByStoreLeft', done: 'orders_refundByStoreDone' },
   store_cash: { todo: 'orders_refundByCash', hint: 'orders_refundByCashHint', left: 'orders_refundByCashLeft', done: 'orders_refundByCashDone' },
 } as const satisfies Record<RefundBy, unknown>;
+
+// The backend's PaymentStatus; a value this build does not know is shown as it came
+const PAYMENT_STATUS: Record<string, MessageKey | undefined> = {
+  pending: 'orders_payment_pending',
+  paid: 'orders_payment_paid',
+  failed: 'orders_payment_failed',
+  cancelled: 'orders_payment_cancelled',
+  expired: 'orders_payment_expired',
+  refunded: 'orders_payment_refunded',
+};
 
 type Dialog =
   | { kind: 'cancel' }
@@ -341,9 +352,9 @@ function MoneySection({ order, onDecide }: { order: OrderCard; onDecide: (reques
             {order.payments.map((payment) => (
               <li key={payment.uuid} className="flex flex-col gap-1 text-footnote">
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-bold text-fg">{payment.provider}</span>
+                  <span className="font-bold text-fg">{payment.provider === 'cash' ? t('orders_providerCash') : providerName(payment.provider)}</span>
                   <span className="text-fg">{exactMoney(payment.amount)}</span>
-                  <Pill tone={payment.status === 'paid' ? 'success' : payment.status === 'refunded' ? 'neutral' : 'warning'}>{payment.status}</Pill>
+                  <Pill tone={payment.status === 'paid' ? 'success' : payment.status === 'refunded' ? 'neutral' : 'warning'}>{PAYMENT_STATUS[payment.status] ? t(PAYMENT_STATUS[payment.status]!) : payment.status}</Pill>
                   {payment.manual_refund_required && <Pill tone="danger">{t('orders_paymentManual')}</Pill>}
                   {payment.refund_by && payment.refund_returned !== true && <Pill tone="warning">{t(REFUND_WORDS[payment.refund_by].todo)}</Pill>}
                   {payment.refund_by && payment.refund_returned === true && <Pill tone="success">{t(REFUND_WORDS[payment.refund_by].done)}</Pill>}

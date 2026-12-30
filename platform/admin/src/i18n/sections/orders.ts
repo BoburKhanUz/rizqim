@@ -131,6 +131,13 @@ export const orders = defineSection({
     orders_paid: "To'langan",
     orders_refunded: 'Qaytarilgan',
     orders_refundable: 'Qaytarish mumkin',
+    orders_providerCash: 'Naqd pul',
+    orders_payment_pending: 'Kutilmoqda',
+    orders_payment_paid: "To'langan",
+    orders_payment_failed: "O'tmadi",
+    orders_payment_cancelled: 'Bekor qilingan',
+    orders_payment_expired: "Muddati o'tgan",
+    orders_payment_refunded: 'Qaytarilgan',
     orders_paymentManual: "Qo'lda qaytarilishi kerak",
     orders_paymentManualDone: "{{amount}} qo'lda qaytarish tasdiqlangan",
     // Wave P: Paylov's own states of a payment (backend PaylovPayments)

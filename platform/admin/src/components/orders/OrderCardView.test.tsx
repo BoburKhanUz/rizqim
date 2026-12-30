@@ -305,6 +305,10 @@ describe('OrderCardView', () => {
     setup({ [`GET /orders/${UUID}`]: () => ok(paylov) });
     expect(await screen.findByText('Paylov tasdiqlamagan')).toBeInTheDocument();
     expect(screen.getByText('Paylov orqali qaytarilmoqda')).toBeInTheDocument();
+    // Names and statuses in words, not the backend's values
+    expect(screen.getAllByText('Paylov')).toHaveLength(2);
+    expect(screen.getByText('Kutilmoqda')).toBeInTheDocument();
+    expect(screen.queryByText('pending')).not.toBeInTheDocument();
   });
 
   it('is calm about an order that is not there and about a view-only member', async () => {
