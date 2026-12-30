@@ -496,6 +496,9 @@ class FleetAssignments
     /** What the courier hears whose "Oldim" comes after the order went back (late, or taken from them) */
     public const NOT_YOURS = "Bu buyurtma endi sizda emas. Ovqatni olmang.";
 
+    /** The same of an "Oldim" pressed without a connection: they have left with the food */
+    public const NOT_YOURS_TAKEN = "Bu buyurtma endi sizda emas. Ovqat qo'lingizda bo'lsa, restoranga qo'ng'iroq qiling.";
+
     /** The refusal of a store that would give the order to somebody else (CourierDeliveryTracker). */
     public static function isRizqims(): OrderTransitionException
     {

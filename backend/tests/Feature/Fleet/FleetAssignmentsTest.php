@@ -247,12 +247,15 @@ class FleetAssignmentsTest extends TestCase
         $manager('PUT', "{$this->courier->id}/limit", ['cash_limit' => '100000.00'])->assertOk();
     }
 
-    /** At once: every token, and what was not picked up; whoever has food keeps the session to bring it (FleetFinishingTest). */
+    /** At once: what was not picked up, and every token; whoever has food, or may have, keeps the session for that (FleetFinishingTest). */
     public function test_a_blocked_courier_is_out_and_their_order_is_the_stores_again(): void
     {
         $delivery = $this->taken();
         app(FleetCouriers::class)->block($this->rizqim, null, 'Shikoyat');
-        $this->assertSame([null, 'released', 'signed_out'], [$delivery->order->refresh()->courier_id, $delivery->refresh()->state->value, $this->fleetShift()->end_reason->value]);
+        $this->assertSame([null, 'released'], [$delivery->order->refresh()->courier_id, $delivery->refresh()->state->value]);
+        $this->travel(61)->minutes();
+        $this->artisan('fleet:tick')->assertSuccessful();
+        $this->assertSame('signed_out', $this->fleetShift()->end_reason?->value);
         $this->assertSame(0, DB::table('personal_access_tokens')->where('tokenable_id', $this->rizqim->id)->count());
         $this->fleet($this->rizqimPhone, 'GET', 'me')->assertStatus(401);
         // A token that lived on (a request in flight) opens nothing either

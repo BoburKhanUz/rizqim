@@ -412,7 +412,7 @@ class FleetSearchTest extends TestCase
     public static function lateWords(): array
     {
         $cases = [];
-        foreach (['late', 'released', 'shift', 'own courier'] as $how) {
+        foreach (['late', 'released', 'shift', 'own courier', 'blocked', 'late, then blocked'] as $how) {
             foreach (self::stores() as $name => [$elsewhere]) {
                 $cases["{$how}, {$name}"] = [$how, $elsewhere];
             }
@@ -435,10 +435,15 @@ class FleetSearchTest extends TestCase
         match ($how) {
             'released' => app(FleetAssignments::class)->drop($order),
             'shift' => $this->fleet($this->rizqimPhone, 'POST', 'shift/end')->assertOk(),
+            'blocked' => app(FleetCouriers::class)->block($this->rizqim, null, 'Shikoyat'),
             default => null,
         };
         $this->later(61);
         $this->assertSame('store', $this->turn($order)[0]);
+        if ($how === 'late, then blocked') {
+            app(FleetCouriers::class)->block($this->rizqim, null, 'Telefonini olmayapti');
+            $this->later(61);
+        }
         $owner = $elsewhere ? $this->otherOwner : $this->owner;
         if ($how === 'own courier') {
             $own = $this->makeStaff(\App\Enums\UserRole::COURIER, $order->branch, $order->store);
@@ -462,6 +467,8 @@ class FleetSearchTest extends TestCase
         $this->assertSame('applied', $this->did($this->rizqimPhone, 'delivered', $delivery)['status']);
         $this->assertSame(['delivered', null, 0], [$order->refresh()->status->value, $order->settlement_error, $this->live()]);
         $this->assertSame(['90000.00', '10200.00', '11800.00'], $this->sides($order));
+        // Their word was heard and the food is brought: a blocked one has nothing left to say
+        $this->fleet($this->rizqimPhone, 'GET', 'me')->assertStatus(str_contains($how, 'blocked') ? 401 : 200);
     }
 
     /** Whether `fleet:tick` has seen it or not: the payment was taken back, and the food is with them. Not of an order that is closed. */
@@ -534,7 +541,9 @@ class FleetSearchTest extends TestCase
             }
             $was = [$this->turn($order), $order->refresh()->status->value, $order->courier_id, count($this->alerts($order))];
             $result = $this->fleetSync($phone, [$op])->assertOk()->json('data.results.0');
-            $this->assertSame(['rejected', 'not_assigned', FleetAssignments::NOT_YOURS], [$result['status'], $result['reason'], $result['data']['message'] ?? null], $how);
+            // Pressed without a connection: the food is with them, "do not take it" would be too late
+            $said = $how === 'online' ? 'Bu buyurtma endi sizda emas. Ovqatni olmang.' : "Bu buyurtma endi sizda emas. Ovqat qo'lingizda bo'lsa, restoranga qo'ng'iroq qiling.";
+            $this->assertSame(['rejected', 'not_assigned', ['message' => $said]], [$result['status'], $result['reason'], $result['data']], $how);
             $this->assertSame([$was, 0], [[$this->turn($order), $order->refresh()->status->value, $order->courier_id, count($this->alerts($order))], $this->live()], $how);
             FleetShift::query()->whereNull('ended_at')->update(['ended_at' => now(), 'end_reason' => 'manual']);
         }

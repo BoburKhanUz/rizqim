@@ -210,9 +210,12 @@ class FleetShifts
                 $approved = $this->couriers->state($shift->courier_id) === FleetCourierState::APPROVED;
                 if (!$approved || !Fleet::enabled() || $this->signedOut($shift)) {
                     app(FleetAssignments::class)->letGo($shift->courier_id);
+                    if (!$approved && !$this->signedOut($shift) && Fleet::mayFinish($shift->courier_id)) {
+                        return false;
+                    }
                     $closed = $this->close($shift, CourierShiftEndReason::SIGNED_OUT) !== null;
                     if ($closed && !$approved) {
-                        // Blocked with food in hand (FleetCouriers::block): it is off their hands now
+                        // A session that a block left (FleetCouriers::block): the food is off their hands, or no word of it came
                         app(TokenService::class)->revokeAllForUser(User::query()->findOrFail($shift->courier_id));
                     }
 

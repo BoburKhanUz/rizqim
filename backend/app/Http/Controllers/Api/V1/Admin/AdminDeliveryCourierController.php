@@ -182,7 +182,8 @@ class AdminDeliveryCourierController extends AdminController
      * Block a courier
      *
      * `reason` required. They are signed out of every phone at once and what they had not picked up goes back to its restaurant. Whoever
-     * has food with them brings it first (`finishing`), and is signed out then.
+     * has food with them brings it first (`finishing`), and is signed out then; whoever had accepted an order is signed out an hour
+     * later, and can do nothing meanwhile but say that the food had already left with them.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::CARD . '}')]
     public function block(Request $request, int $id): JsonResponse

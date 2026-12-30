@@ -19,8 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * `fleet.courier`, the gate of /fleet/courier/*: a RIZQIM courier's own account and no other (403 `not_courier`, the staff of a
  * store included), asked for its state at every request. Not approved yet: 403 `fleet_not_approved`, but for the routes that say
- * `fleet.courier:new`. Blocked, or all of it switched off: 401, but for whoever has food with them. They finish that delivery and
- * nothing else (FleetWall::finishes; 404 for the rest).
+ * `fleet.courier:new`. Blocked, or all of it switched off: 401, but for whoever has food with them, or may have (Fleet::mayFinish).
+ * They finish that delivery and nothing else (FleetWall::finishes; 404 for the rest).
  */
 class EnsureFleetCourier
 {
@@ -39,7 +39,7 @@ class EnsureFleetCourier
         }
         $state = $this->couriers->state((int) $user->id);
         $shut = $state === FleetCourierState::BLOCKED || !Fleet::enabled();
-        if ($state === null || ($shut && !Fleet::finishing((int) $user->id))) {
+        if ($state === null || ($shut && !Fleet::mayFinish((int) $user->id))) {
             throw new AuthenticationException('Unauthenticated.', ['sanctum']);
         }
         if ($shut && !FleetWall::finishes((string) $request->route()?->uri())) {
