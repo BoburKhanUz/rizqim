@@ -904,6 +904,7 @@ class _TopBar extends StatelessWidget {
                 label: 'Chiqish',
                 icon: Icons.lock_outline_rounded,
                 variant: RzButtonVariant.secondary,
+                size: RzButtonSize.lg,
                 onPressed: onSignOut,
               ),
           ],
