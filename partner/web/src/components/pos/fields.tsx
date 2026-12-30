@@ -7,7 +7,7 @@ import { Field, cx, fieldClass } from '@rizqim/ui';
 export function DateField({ label, value, onChange, error, hint, disabled, min, max }: { label: string; value: string; onChange: (value: string) => void; error?: ReactNode; hint?: ReactNode; disabled?: boolean; min?: string; max?: string }) {
   return (
     <Field label={label} error={error} hint={hint}>
-      {(props) => <input {...props} type="date" value={value} min={min} max={max} disabled={disabled} onChange={(event) => onChange(event.target.value)} className={cx(fieldClass, 'w-auto min-w-40')} />}
+      {(props) => <input {...props} type="date" value={value} min={min} max={max} disabled={disabled} onChange={(event) => onChange(event.target.value)} className={cx(fieldClass, 'w-auto min-w-[min(100%,10rem)]')} />}
     </Field>
   );
 }

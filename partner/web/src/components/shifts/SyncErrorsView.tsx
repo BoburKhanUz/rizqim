@@ -139,8 +139,8 @@ function PaymentLine({ payment }: { payment: TillSyncPayment }) {
       </span>
       <span className="flex flex-wrap gap-1">
         {payment.remainder && <Pill>{t('syncerr_payRemainder')}</Pill>}
-        {payment.late_sync && <Pill tone="info">{t('syncerr_payLate')}</Pill>}
-        <Pill tone={refunded || payment.allocated ? 'neutral' : 'warning'}>{t(refunded ? 'syncerr_payRefunded' : payment.allocated ? 'syncerr_payAttached' : 'syncerr_payOpen')}</Pill>
+        {payment.late_sync && <Pill tone="info" className="whitespace-normal!">{t('syncerr_payLate')}</Pill>}
+        <Pill className="whitespace-normal!" tone={refunded || payment.allocated ? 'neutral' : 'warning'}>{t(refunded ? 'syncerr_payRefunded' : payment.allocated ? 'syncerr_payAttached' : 'syncerr_payOpen')}</Pill>
       </span>
     </li>
   );

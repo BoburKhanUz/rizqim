@@ -22,7 +22,7 @@ export function DaySection({ storeToday, branchId }: { storeToday: string | null
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4">
         <Field label={t('dr_date')} hint={t('dr_dateHint')}>
-          {(props) => <input {...props} type="date" className={cx(fieldClass, 'w-auto min-w-40')} value={date ?? ''} max={storeToday ?? undefined} onChange={(event) => setPicked(event.target.value || null)} />}
+          {(props) => <input {...props} type="date" className={cx(fieldClass, 'w-auto min-w-[min(100%,10rem)]')} value={date ?? ''} max={storeToday ?? undefined} onChange={(event) => setPicked(event.target.value || null)} />}
         </Field>
       </div>
 
