@@ -257,8 +257,9 @@ class _FilterTabs extends StatelessWidget {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(RzRadius.card),
                     onTap: () => controller.setFilter(f),
-                    child: SizedBox(
+                    child: Container(
                       height: 52,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: Center(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
