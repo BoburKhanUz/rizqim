@@ -335,7 +335,7 @@ void main() {
           ids,
         );
 
-        // The till is paired again (a new key) and writes the file: "Navbatni faylga saqlash"
+        // The till is paired again (a new key) and writes the file: "Yozuvlarni faylga saqlash"
         await till.client.auth.pairTerminal(
           await OfflineTill.pairingCode(config, owner, 'S6 kassa 6 (yangi)'),
           name: 'S6 kassa 6 (yangi)',
@@ -482,7 +482,7 @@ void main() {
       expect(server.payments.single.amount, const PosMoney.som(1000));
       expect(server.total, bill.total);
 
-      // On the manager's list ("Sinxronlash xatolari"): the payment, a conflict for its short amount, with the
+      // On the manager's list ("Tekshiriladigan yozuvlar"): the payment, a conflict for its short amount, with the
       // manager's PIN on this till
       await till.signIn('manager');
       final PosSyncErrorsPage list = await till.pos.offline!.serverErrors();
