@@ -163,7 +163,7 @@ function Report({ data, money }: { data: ChannelRevenue; money: (value: string) 
         <DataTable caption={t('dk_revTable')}>
           <thead>
             <tr>
-              <Th>{t('dk_channel')}</Th>
+              <Th>{t('dk_revChannel')}</Th>
               <Th>{t('dk_brand')}</Th>
               {heads}
             </tr>
@@ -193,7 +193,7 @@ function Report({ data, money }: { data: ChannelRevenue; money: (value: string) 
           <DataTable caption={t('dk_byChannel')}>
             <thead>
               <tr>
-                <Th>{t('dk_channel')}</Th>
+                <Th>{t('dk_revChannel')}</Th>
                 {heads}
               </tr>
             </thead>

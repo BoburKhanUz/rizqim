@@ -5,12 +5,12 @@ import { expect, test } from './fixtures'
 // heading, throws nothing, does not scroll sideways, and its heading is readable against the page background.
 
 const PAGES: Array<{ path: string; heading: string }> = [
-  { path: '/dashboard', heading: 'Boshqaruv paneli' },
+  { path: '/dashboard', heading: 'Bosh sahifa' },
   { path: '/orders', heading: 'Buyurtmalar' },
   { path: '/menu', heading: 'Menyu' },
   { path: '/stoplist', heading: 'Stop-list' },
   { path: '/staff', heading: 'Xodimlar' },
-  { path: '/zones', heading: 'Yetkazish zonalari' },
+  { path: '/zones', heading: 'Yetkazish hududlari' },
   { path: '/reports', heading: 'Hisobotlar' },
   { path: '/billing', heading: "Tarif va to'lov" },
 ]

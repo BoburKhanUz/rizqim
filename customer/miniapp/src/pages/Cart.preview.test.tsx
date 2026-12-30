@@ -230,13 +230,13 @@ describe('Cart: the promo code (F4)', () => {
     const priced = fakePreview({ products: () => [LAVASH], deliveryPrice: () => 10000 });
     previewPost.mockImplementation((url: string, body: PreviewBody) =>
       body.promo_code === 'CAP'
-        ? Promise.reject(failedRequest(422, { message: 'x', errors: { promo_code: ["Ushbu promo-koddan foydalanish uchun minimal buyurtma summasi 40 000 UZS bo'lishi kerak"] } }, '/orders/preview'))
+        ? Promise.reject(failedRequest(422, { message: 'x', errors: { promo_code: ["Bu promo-kod 40 000 so'mdan boshlab ishlaydi. Yana taom qo'shing."] } }, '/orders/preview'))
         : priced(url, body),
     );
     await renderCart();
     await applyPromo();
 
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('minimal buyurtma summasi 40 000 UZS'));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("40 000 so'mdan boshlab ishlaydi"));
     expect(screen.queryByText('CAP faol')).not.toBeInTheDocument();
     // ...and the cart is priced again without it
     await waitFor(() => expect(orderButton()).toHaveTextContent("Buyurtma berish · 35 000 so'm"));
@@ -302,7 +302,7 @@ describe('Cart: an online order that is not paid yet (F2)', () => {
     expect(openLink).toHaveBeenCalledWith('https://pay.example/1');
     expect(screen.getByRole('heading', { name: "To'lov kutilmoqda" })).toBeInTheDocument();
     expect(screen.queryByText('Buyurtma qabul qilindi!')).not.toBeInTheDocument();
-    expect(screen.getByTestId('order-awaiting-payment')).toHaveTextContent('gacha amalga oshiring');
+    expect(screen.getByTestId('order-awaiting-payment')).toHaveTextContent("gacha to'lang");
 
     fireEvent.click(screen.getByRole('button', { name: "To'lash" }));
     await flush();

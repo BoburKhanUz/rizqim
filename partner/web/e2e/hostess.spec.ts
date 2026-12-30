@@ -6,7 +6,7 @@ import { expect, openSignedIn, test } from './fixtures'
 test('a choyxona sees no restaurant tabs', async ({ page, signIn, reverb }) => {
   void reverb
   await openSignedIn(page, signIn, '/pos-setup')
-  await expect(page.getByRole('tab', { name: 'Format', selected: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Filial turi', selected: true })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Stol broni' })).toHaveCount(0)
   await expect(page.getByRole('tab', { name: "Kutish ro'yxati" })).toHaveCount(0)
 })
@@ -24,10 +24,10 @@ test('the owner sets the table booking rules and only the changes are sent', asy
   await tableSlot.fill('90')
   await page.getByLabel('Xona uchun (daqiqa)').fill('180')
   await page.getByLabel("Eng ko'pi bilan (kun oldin)").fill('30')
-  await page.getByLabel("Bo'nak turi").selectOption('per_guest')
-  await page.getByLabel("Bo'nak summasi").fill('50 000')
+  await page.getByLabel("Zaklad turi").selectOption('per_guest')
+  await page.getByLabel("Zaklad summasi").fill('50 000')
   await page.getByLabel('Necha kishidan boshlab').fill('6')
-  await page.getByRole('checkbox', { name: /Bo'nak olinmaguncha tasdiqlanmasin/ }).check()
+  await page.getByRole('checkbox', { name: /Zaklad olinmaguncha tasdiqlanmasin/ }).check()
   await page.getByRole('button', { name: 'Saqlash' }).click()
 
   await expect(page.getByText('Stol broni sozlamalari saqlandi.')).toBeVisible()
@@ -84,7 +84,7 @@ test('the owner adds a hostess to the staff', async ({ page, api, signIn, reverb
   await page.getByRole('button', { name: "Xodim qo'shish" }).first().click()
   const form = page.getByRole('dialog', { name: 'Yangi xodim' })
   await form.getByLabel('Ismi').fill('Dilfuza Hostes')
-  await form.getByLabel('Roli').selectOption('hostess')
+  await form.getByLabel('Lavozimi').selectOption('hostess')
   await form.getByLabel('Filial').selectOption({ label: 'Chilonzor' })
   await form.getByRole('button', { name: "Xodim qo'shish" }).click()
   await page.getByRole('dialog', { name: 'Dilfuza Hostes uchun taklif havolasi' }).getByRole('button', { name: 'Tayyor' }).click()

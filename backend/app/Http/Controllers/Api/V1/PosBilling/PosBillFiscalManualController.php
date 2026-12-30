@@ -86,6 +86,6 @@ class PosBillFiscalManualController extends PosBillingController
 
     private static function ownerOnly(): PosActionException
     {
-        return PosActionException::forbidden(RefusedWaysOut::OWNER_ONLY, "Chekni qo'lda faqat do'kon egasi belgilay oladi.");
+        return PosActionException::forbidden(RefusedWaysOut::OWNER_ONLY, "Chekni qo'lda faqat restoran egasi belgilay oladi.");
     }
 }

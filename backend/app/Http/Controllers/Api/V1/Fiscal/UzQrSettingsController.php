@@ -122,6 +122,6 @@ class UzQrSettingsController extends ManagementController
     {
         $provider = app(QrProviders::class)->for($store, QrProvider::UZQR);
 
-        return $provider instanceof UzQrProvider ? $provider->readyFor($device, $store) : "UzQR shlyuzi sozlanmagan";
+        return $provider instanceof UzQrProvider ? $provider->readyFor($device, $store) : "UzQR sozlanmagan";
     }
 }

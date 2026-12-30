@@ -10,7 +10,7 @@
   "status": 403,
   "response": {
     "success": false,
-    "message": "Bu imkoniyat do'koningiz uchun yoqilmagan.",
+    "message": "Bu imkoniyat restoraningiz uchun yoqilmagan.",
     "data": {
       "reason": "partner_app_off"
     }

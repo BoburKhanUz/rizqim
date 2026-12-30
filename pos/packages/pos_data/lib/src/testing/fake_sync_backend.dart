@@ -619,7 +619,7 @@ class FakeSyncBackend {
         return FakeResponse(409, <String, Object?>{
           'success': false,
           'message':
-              "Navbat raqami (${op['seq']}) boshqa amalga berilgan: kassa navbati buzilgan, administratorga ayting.",
+              "Kassadagi yozuvlar tartibi buzilgan (${op['seq']}): RIZQIM yordamiga ayting.",
           'data': <String, Object?>{'reason': 'seq_reused', 'seq': op['seq']},
         });
       }
@@ -678,7 +678,7 @@ class FakeSyncBackend {
               (a['index']! as int).compareTo(b['index']! as int),
         ),
       'device': _device(),
-    }, message: 'Sinxronlandi.');
+    }, message: 'Serverga yetdi.');
   }
 
   final Map<String, Map<String, Object?>> _seals =
@@ -748,8 +748,8 @@ class FakeSyncBackend {
       return <String, Object?>{...inner, 'op_id': opId, _index: index};
     }
     final String message =
-        "Navbatdagi yozuv buzilgan: amal ma'lumotlari to'liq emas yoki noto'g'ri (${wrong.join(', ')}). Amal "
-        "qo'llanmadi.";
+        "Yozuv buzilgan: ma'lumotlari to'liq emas yoki noto'g'ri (${wrong.join(', ')}). Yozuv "
+        "qabul qilinmadi.";
     if (opId == null || seq == null) {
       notRead.add(_unreadable(index, opId, seq, message));
       return null;
@@ -907,7 +907,7 @@ class FakeSyncBackend {
       'status': 'conflict',
       'reason': unverified ? 'signature_invalid' : 'chain_gap',
       'message': unverified
-          ? "${_signatureText(sig)} Amal qo'llandi, menejer tekshirsin."
+          ? "${_signatureText(sig)} Yozuv qabul qilindi, menejer tekshirsin."
           : _signatureText(sig),
     };
   }
@@ -915,11 +915,11 @@ class FakeSyncBackend {
   /// `SignaturePolicy::message`.
   static String _signatureText(String sig) => switch (sig) {
     'missing' =>
-      "Amal imzosiz keldi (kassa ilovasi eski yoki kassada imzo kaliti yo'q).",
-    'bad' => "Amal imzosi noto'g'ri: kassa navbatidagi yozuv o'zgartirilgan yoki kalit bu kassaniki emas.",
+      "Yozuv imzosiz keldi (kassa ilovasi eski yoki kassada imzo kaliti yo'q).",
+    'bad' => "Yozuv imzosi noto'g'ri: kassadagi yozuv o'zgartirilgan yoki kalit bu kassaniki emas.",
     _ =>
-      "Bu amaldan oldingi amal(lar) serverga kelmagan: kassa navbatidan amal yo'qolgan. Amal qo'llandi, menejer "
-          'tekshirsin.',
+      "Bundan oldingi bir yoki bir nechta yozuv serverga kelmagan: kassadan yozuv yo'qolgan bo'lishi mumkin. "
+          'Bu yozuv qabul qilindi, menejer tekshirsin.',
   };
 
   /// As `SyncSignature::issueUnlessQueued` (`POST /terminal/sync-key`): a key that exists is not replaced while the
@@ -927,7 +927,7 @@ class FakeSyncBackend {
   FakeResponse? _keyGuard() => state.syncKid > 0 && pendingReported > 0
       ? FakeResponse(409, <String, Object?>{
           'success': false,
-          'message': 'Kassa navbatida yuborilmagan amallar bor: avval navbat yuborilsin, keyin kalit yangilanadi.',
+          'message': 'Kassada yuborilmagan yozuvlar bor: kalit ular yuborilgandan keyin yangilanadi.',
           'data': <String, Object?>{
             'reason': 'queue_not_empty',
             'pending_ops': pendingReported,
@@ -1628,7 +1628,7 @@ class FakeSyncBackend {
 
   static const Map<String, String> _labels = <String, String>{
     'order.open': 'Buyurtma ochildi',
-    'order.round': "Bosqich qo'shildi",
+    'order.round': "Taom qo'shildi",
     'order.send': 'Oshxonaga yuborildi',
     'order.void': "Taom o'chirildi",
     'order.served': 'Taom berildi',

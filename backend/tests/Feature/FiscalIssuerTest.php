@@ -128,8 +128,8 @@ class FiscalIssuerTest extends TestCase
             'bad mxik' => [fn () => $this->document(lines: [$this->line('1000', '123')]), '17 ta raqam'],
             'zero quantity' => [fn () => $this->document(lines: [new \App\Domain\Fiscal\FiscalLine('Osh', self::OSH_MXIK, null, 'dona', \App\Support\Quantity::zero(), Money::of(1000), Money::of(1000), '0', Money::zero())]), 'miqdor'],
             'prepayment on an advance' => [fn () => $this->document(FiscalReceiptType::ADVANCE, [$this->line('100000', '10202002004000001')], [$this->cash('100000', true)]), 'faqat sotuv chekida'],
-            'advance with a dish' => [fn () => $this->document(FiscalReceiptType::ADVANCE, [$this->line('100000')]), "Bo'nak (avans) chekida bitta qator"],
-            'advance with two lines' => [fn () => $this->document(FiscalReceiptType::ADVANCE, [$this->line('1000', '10202002004000001'), $this->line('1000', '10202002004000001')]), "Bo'nak (avans) chekida bitta qator"],
+            'advance with a dish' => [fn () => $this->document(FiscalReceiptType::ADVANCE, [$this->line('100000')]), "Bo'nak chekida bitta qator"],
+            'advance with two lines' => [fn () => $this->document(FiscalReceiptType::ADVANCE, [$this->line('1000', '10202002004000001'), $this->line('1000', '10202002004000001')]), "Bo'nak chekida bitta qator"],
             'credit with a dish' => [fn () => $this->document(FiscalReceiptType::CREDIT, [$this->line('100000')]), 'Kredit chekida bitta qator'],
             'foreign branch' => [fn () => new FiscalDocument(FiscalReceiptType::SALE, $this->store->id, $this->foreignBranch->id, null, [$this->line('1000')], [$this->cash('1000')], Money::of(1000), 'k-fb'), 'Filial'],
         ];
@@ -365,7 +365,7 @@ class FiscalIssuerTest extends TestCase
 
         $result = $this->issuer()->issue($this->document());
         $this->assertSame('pending', $result->status);
-        $this->assertSame("Fiskal provayder bilan bog'lanib bo'lmadi.", $result->error); // no internals leak
+        $this->assertSame("Soliq tizimi bilan bog'lanib bo'lmadi.", $result->error); // no internals leak
 
         $this->travel(31)->seconds();
         $this->artisan('fiscal:retry-pending')->assertSuccessful();

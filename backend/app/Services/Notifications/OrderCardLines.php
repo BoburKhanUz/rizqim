@@ -55,7 +55,7 @@ final class OrderCardLines
             return '';
         }
 
-        return (PaymentWindow::pickupMissed($order) ? "⏰ Olib ketish vaqti o'tgandan keyin to'landi" : "🌙 Do'kon yopilgandan keyin to'landi")
+        return (PaymentWindow::pickupMissed($order) ? "⏰ Olib ketish vaqti o'tgandan keyin to'landi" : "🌙 Restoran yopilgandan keyin to'landi")
             . ": qabul qilish yoki rad etish sizga bog'liq\n";
     }
 }

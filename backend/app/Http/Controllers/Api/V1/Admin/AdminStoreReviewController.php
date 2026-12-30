@@ -54,7 +54,7 @@ class AdminStoreReviewController extends AdminController
         // A removed (soft-deleted) store keeps its reviews, and they can still be read here
         $store = Store::withTrashed()->find($id);
         if ($store === null) {
-            return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
+            return $this->refuse('Restoran topilmadi.', 'not_found', 404);
         }
 
         $query = StoreRating::query()->where('store_id', $store->id);

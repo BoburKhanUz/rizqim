@@ -107,13 +107,29 @@ void main() {
       2,
       const PrinterException(PrinterErrorKind.paperOut, "Qog'oz tugadi"),
     );
-    final PrintJob first = queue.submit(kitchen, doc('1'), title: 'Marka 1');
+    final PrintJob first = queue.submit(
+      kitchen,
+      doc('1'),
+      title: 'Oshxona cheki 1',
+    );
     await pumpEventQueue();
     expect(first.status, PrintJobStatus.failed);
-    final PrintJob second = queue.submit(kitchen, doc('2'), title: 'Marka 2');
-    final PrintJob third = queue.submit(kitchen, doc('3'), title: 'Marka 3');
+    final PrintJob second = queue.submit(
+      kitchen,
+      doc('2'),
+      title: 'Oshxona cheki 2',
+    );
+    final PrintJob third = queue.submit(
+      kitchen,
+      doc('3'),
+      title: 'Oshxona cheki 3',
+    );
     expect(queue.jobsOf('kitchen'), hasLength(3));
-    final PrintJob fourth = queue.submit(kitchen, doc('4'), title: 'Marka 4');
+    final PrintJob fourth = queue.submit(
+      kitchen,
+      doc('4'),
+      title: 'Oshxona cheki 4',
+    );
     await pumpEventQueue();
 
     // (the ticket that stopped the lane is gone: the next one is tried, and stops it again while the paper is out)

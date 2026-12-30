@@ -116,7 +116,7 @@ final class StaffPayRules
                 'updated_by' => $actor->id,
             ]));
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['effective_from' => "Bu xodim yoki rol uchun shu sanadan qoida allaqachon bor: uni tahrirlang."]);
+            throw ValidationException::withMessages(['effective_from' => "Bu xodim yoki lavozim uchun shu sanadan qoida allaqachon bor: uni tahrirlang."]);
         }
 
         $this->audit->record('staff_pay.rule_created', $rule, [], [
@@ -150,7 +150,7 @@ final class StaffPayRules
         try {
             DB::transaction(fn () => $rule->save());
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['effective_from' => "Bu xodim yoki rol uchun shu sanadan qoida allaqachon bor."]);
+            throw ValidationException::withMessages(['effective_from' => "Bu xodim yoki lavozim uchun shu sanadan qoida allaqachon bor."]);
         }
 
         $this->audit->record('staff_pay.rule_changed', $rule, $before, [
@@ -180,7 +180,7 @@ final class StaffPayRules
     private function subject(Branch $branch, mixed $userId, mixed $role): array
     {
         if (($userId === null) === ($role === null)) {
-            throw ValidationException::withMessages(['user_id' => 'Qoida bitta xodim (user_id) yoki bitta rol (role) uchun bo\'ladi.']);
+            throw ValidationException::withMessages(['user_id' => 'Qoida bitta xodim yoki bitta lavozim uchun bo\'ladi.']);
         }
 
         if ($userId !== null) {
@@ -194,7 +194,7 @@ final class StaffPayRules
 
         $roleCase = is_string($role) ? UserRole::tryFrom($role) : null;
         if ($roleCase === null || !in_array($roleCase, self::roles(), true)) {
-            throw ValidationException::withMessages(['role' => "Rol noto'g'ri: " . implode(', ', array_map(fn (UserRole $r) => $r->value, self::roles())) . '.']);
+            throw ValidationException::withMessages(['role' => "Lavozim noto'g'ri: " . implode(', ', array_map(fn (UserRole $r) => $r->value, self::roles())) . '.']);
         }
 
         return [null, $roleCase->value, 'role:' . $roleCase->value];

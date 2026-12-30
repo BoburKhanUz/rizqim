@@ -8,7 +8,7 @@ const L10nTable courierL10n = <String, L10nText>{
     en: 'Choose a courier',
   ),
   'courier.own': L10nText(
-    uz: "Do'kon xodimlari",
+    uz: "Restoran xodimlari",
     ru: 'Сотрудники заведения',
     en: 'Store staff',
   ),
@@ -39,7 +39,7 @@ const L10nTable courierL10n = <String, L10nText>{
     en: 'No couriers',
   ),
   'courier.none.text': L10nText(
-    uz: "Bu filialga kuryer qo'shilmagan. Uni do'kon egasi qo'shadi.",
+    uz: "Bu filialga kuryer qo'shilmagan. Uni restoran egasi qo'shadi.",
     ru: 'В этом филиале нет курьеров. Их добавляет владелец заведения.',
     en: 'This branch has no couriers. The store owner adds them.',
   ),

@@ -49,7 +49,7 @@ final class AuditLogsExport extends ExportDataset
 
     public function headers(): array
     {
-        return ['ID', 'Vaqt', 'Harakat', 'Kim', 'Roli', 'Ovqatxona', 'Obyekt turi', 'Obyekt ID', 'Sabab', 'IP', 'Oldin', 'Keyin', 'Tafsilot'];
+        return ['ID', 'Vaqt', 'Harakat', 'Kim', 'Roli', 'Restoran', 'Obyekt turi', 'Obyekt ID', 'Sabab', 'IP', 'Oldin', 'Keyin', 'Tafsilot'];
     }
 
     public function query(array $filters, User $viewer): Builder

@@ -8,7 +8,7 @@ kassir bo'lgan kichik joy uchun (somsaxona, tamaddixona).
 Fast food va qahvaxonada qo'shimcha: kombo, hajm bir bosishda, stiker, qadoq, olib ketish vaqti — [fast-food.md](fast-food.md).
 
 Kassaning qolgan ishlari (ulash, PIN, smena, to'lov turlari, qaytarish, X va Z, printer, internet uzilsa) —
-[kassa.md](kassa.md). Ega uchun sozlash — pastdagi [Ega uchun](#ega-uchun-formatni-tanlash-va-sozlash) bo'limi va
+[kassa.md](kassa.md). Ega uchun sozlash — pastdagi [Ega uchun](#ega-uchun-filial-turini-tanlash-va-sozlash) bo'limi va
 [ega-pos-sozlash.md](ega-pos-sozlash.md).
 
 ## Mundarija
@@ -21,20 +21,20 @@ Kassaning qolgan ishlari (ulash, PIN, smena, to'lov turlari, qaytarish, X va Z, 
 6. [Tayyor, Berildi, Qayta chaqirish](#6-tayyor-berildi-qayta-chaqirish)
 7. [Kompleks (stolovaya)](#7-kompleks-stolovaya)
 8. [Bugungi menyu](#8-bugungi-menyu)
-9. ["Tugadi" va "Keyingi partiya"](#9-tugadi-va-keyingi-partiya)
+9. ["Tugadi" va yangisi qachon chiqishi](#9-tugadi-va-yangisi-qachon-chiqishi)
 10. [Hisobdan chiqarish menejer PIN'i bilan](#10-hisobdan-chiqarish-menejer-pini-bilan)
 11. [Karta: RRN va oxirgi 4 raqam](#11-karta-rrn-va-oxirgi-4-raqam)
 12. [Z va bank terminalining kunlik jami](#12-z-va-bank-terminalining-kunlik-jami)
 13. [Telefon rejimi](#13-telefon-rejimi)
 14. [Internet uzilsa](#14-internet-uzilsa)
 15. [Muammolar va yechimlar](#15-muammolar-va-yechimlar)
-16. [Ega uchun: formatni tanlash va sozlash](#ega-uchun-formatni-tanlash-va-sozlash)
+16. [Ega uchun: filial turini tanlash va sozlash](#ega-uchun-filial-turini-tanlash-va-sozlash)
 
 ## 1. Birinchi ekran
 
-Kassa qaysi ekrandan boshlanishini ega tanlagan **format** belgilaydi:
+Kassa qaysi ekrandan boshlanishini ega tanlagan **filial turi** belgilaydi:
 
-| Format | Kassa nimadan boshlanadi |
+| Filial turi | Kassa nimadan boshlanadi |
 |---|---|
 | Osh markazi, somsaxona, tamaddixona, stolovaya, fast food, qahvaxona | **Tez kassa** |
 | Lag'monxona, kafe | **Tez kassa**, yonida zal xaritasi ("Aralash" rejim) |
@@ -61,7 +61,7 @@ tashlash (to'lovdan oldin).
 ## 3. Miqdor, qo'shimchalar, olib ketish yoki zalda
 
 - **Ko'p porsiya:** avval **×2 … ×10** dan birini bosing, keyin taomni — shuncha porsiya bir bosishda qo'shiladi.
-- **Qo'shimcha (modifikator):** taomda majburiy tanlov bo'lsa (masalan, hajm), bosganda kichik oyna ochiladi — tanlang.
+- **Qo'shimcha:** taomda majburiy tanlov bo'lsa (masalan, hajm), bosganda kichik oyna ochiladi — tanlang.
 - **Olib ketish** yoki **Zalda** — savat tepasida. Zalda yeydigan mijoz uchun **Zalda** ni tanlang (stol kerak emas).
 - **Tez-tez** — eng ko'p sotiladigan taomlar birinchi qatorda. **Qidiruv** — nomining bir qismini yozing.
 - Kulrang tugma — hozir sotilmaydi (stop-listda, tugagan yoki bugungi menyuda yo'q).
@@ -69,7 +69,7 @@ tashlash (to'lovdan oldin).
 ## 4. Avval to'lov, keyin oshxona
 
 Tez kassada mijoz **avval to'laydi**. **To'lash** bosilganda buyurtma oshxonaga ketadi, to'lovdan keyin buyurtma
-yopiladi, lekin raqami **Tayyorlanmoqda** bo'lib turadi: oshxona ekranida chipta oddiy chipta kabi turaveradi, yonida
+yopiladi, lekin raqami **Tayyorlanmoqda** bo'lib turadi: oshxona ekranida oddiy buyurtma kabi turaveradi, yonida
 "To'langan" belgisi bor. Oshpaz taomni tayyor qilganda raqam **Tayyor** bo'ladi ([oshxona-ekrani.md](oshxona-ekrani.md)).
 
 To'lovni bekor qilish yoki pulni qaytarish — [kassa.md](kassa.md#14-pulni-qaytarish) (menejer tasdig'i kerak bo'lishi mumkin).
@@ -81,7 +81,7 @@ To'lov turi xato bosilgan bo'lsa ("Naqd" o'rniga karta), pulni qaytarmang: [turi
   matn ("Buyurtma tayyor bo'lganda raqam chaqiriladi").
 - Printer bo'lsa talon o'zi chiqadi; qayta chiqarish — **Talonni chop etish**. Printer bo'lmasa raqam ekranda katta
   ko'rinadi — mijozga ayting yoki **Chekni ko'rsatish** bilan ekranni ko'rsating.
-- **Raqam har kuni 1 dan boshlanadi** (biznes kun ertalab 05:00 da boshlanadi). Har kassaning o'z raqamlari bor:
+- **Raqam har kuni 1 dan boshlanadi** (savdo kuni ertalab 05:00 da boshlanadi). Har kassaning o'z raqamlari bor:
   birinchi kassa 1–100, ikkinchisi 101–200 va hokazo. Shuning uchun ikki kassada bir xil raqam **hech qachon** chiqmaydi
   — internet uzilganda ham.
 
@@ -89,11 +89,11 @@ To'lov turi xato bosilgan bo'lsa ("Naqd" o'rniga karta), pulni qaytarmang: [turi
 
 Tez kassa ekranida **Tayyor** ro'yxati bor: tayyor bo'lgan raqamlar.
 
-- Raqam tayyor bo'lganda kassa ovoz beradi va ekranda "**17 raqam tayyor!**" chiqadi. Devordagi raqamlar taxtasida
+- Raqam tayyor bo'lganda kassa ovoz beradi va ekranda "**17 raqam tayyor!**" chiqadi. Devordagi tayyor raqamlar ekranida
   ([mijoz-ekrani.md](mijoz-ekrani.md)) raqam **Tayyor** ustuniga o'tadi.
-- Mijoz taomni olganda — raqam yonidagi **Berildi** ni bosing. Raqam ro'yxatdan va taxtadan chiqadi.
-- Mijoz kelmayapti — **Qayta chaqirish**: raqam yana e'lon qilinadi (ovoz va taxtada "17 raqam, buyurtmangizni oling!").
-- Oshxonada ekran bo'lmasa (oshpaz printerdagi markaga qarab pishiradi), raqamni kassadagi **Tayyor** tugmasi bilan
+- Mijoz taomni olganda — raqam yonidagi **Berildi** ni bosing. Raqam ro'yxatdan va ekrandan chiqadi.
+- Mijoz kelmayapti — **Qayta chaqirish**: raqam yana e'lon qilinadi (ovoz va ekranda "17 raqam, buyurtmangizni oling!").
+- Oshxonada ekran bo'lmasa (oshpaz printerdagi oshxona chekiga qarab pishiradi), raqamni kassadagi **Tayyor** tugmasi bilan
   tayyor qilasiz.
 
 **Berildi** va **Qayta chaqirish** pulga, chekka va smenaga tegmaydi.
@@ -116,13 +116,14 @@ Stolovaya va ba'zi osh markazlarida ba'zi taomlar faqat ma'lum kunlari pishirila
 qo'yadi. Menyuda bo'lmagan kunlik taom kulrang va "**Bugungi menyuda yo'q**" deb turadi — uni sotib bo'lmaydi. Menyu
 qo'yilmagan kunda hamma taom sotiladi, kassa faqat "Bugungi menyu belgilanmagan" deb eslatadi.
 
-## 9. "Tugadi" va "Keyingi partiya"
+## 9. "Tugadi" va yangisi qachon chiqishi
 
-Osh qozondan porsiyalab sotiladi: oshpaz qozonni ochganda necha porsiya chiqqanini kiritadi, har sotuv qoldiqdan
-ayiriladi. Qozon tugasa:
+Osh qozondan porsiyalab sotiladi: oshpaz qozonni ochganda taxminan nechta porsiya chiqishini kiritadi, har
+sotuv qoldiqdan ayiriladi. Son — taxmin: qoldiq 0 bo'lsa ham qozon ochiq turguncha kassa sotaveradi (100 yozildi, 104 chiqdi:
+hech narsa qilinmaydi). Oshpaz **Tugadi** ni bosgach:
 
-- Taom tugmasi kulrang, ostida **Tugadi**. Ega yoki oshpaz keyingi qozonni rejalashtirgan bo'lsa — "**Keyingi partiya
-  12:30**". Mijozga shu vaqtni ayting.
+- Taom tugmasi kulrang, ostida **Tugadi**. Ega yoki oshpaz keyingi qozonni rejalashtirgan bo'lsa — "**Yangisi 12:30 da
+  chiqadi**". Mijozga shu vaqtni ayting.
 - Shu paytda boshqa kassalar, ofitsiant telefonlari va Telegram menyusi ham "tugadi" ni ko'radi.
 - Oshpaz yangi qozonni ochishi bilan taom yana sotuvga chiqadi (sahifani yangilash shart emas).
 
@@ -138,13 +139,13 @@ emas, lekin qayerga ketgani yoziladi.
    Hammasini chiqarsangiz **Qozonni ham yopish** ni belgilang.
 3. **Hisobdan chiqarish** ni bosing.
 
-Kassirda bu huquq yo'q: oynaning tepasida "Hisobdan chiqarishni menejer tasdiqlaydi" yozuvi turadi. **Hisobdan
+Kassirda bu ruxsat yo'q: oynaning tepasida "Hisobdan chiqarishni menejer tasdiqlaydi" yozuvi turadi. **Hisobdan
 chiqarish** bosilganda shu yerning o'zida **Menejer tasdig'i** oynasi ochiladi — menejer (yoki ega) ismini tanlab o'z
 PIN'ini teradi, chiqarish yoziladi. Tasdiq faqat shu bitta amal uchun, shu kassada va 60 soniya amal qiladi. Oynani
 yopsangiz hech narsa yozilmaydi, to'ldirganingiz o'chmaydi. Menejer yoki oshpaz o'zi kirgan bo'lsa tasdiq so'ralmaydi.
 
-Hisobdan chiqarilgan taomlar smenaning X va Z hisobotida "**Hisobdan chiqarilgan taomlar**" blokida, panelda — **Hosil
-hisoboti**da ko'rinadi (kim tasdiqlagani ham yoziladi).
+Hisobdan chiqarilgan taomlar smenaning X va Z hisobotida "**Hisobdan chiqarilgan taomlar**" blokida, panelda — **Qozondan qancha chiqdi**
+sahifasida ko'rinadi (kim tasdiqlagani ham yoziladi).
 
 ## 11. Karta: RRN va oxirgi 4 raqam
 
@@ -177,12 +178,12 @@ Kun oxirida ([kassa.md](kassa.md#z--smenani-yopish)):
 
 Farq bo'lsa ham smena **baribir yopiladi**. Odatdagi sabablar: kartani terminalda o'tkazib, kassada naqd deb belgilash;
 RRN'siz karta to'lovi; bir to'lovni ikki marta o'tkazish. Z dan keyin jamini kiritish yoki tuzatishni faqat ega yoki moliya
-huquqi bor xodim panelda qiladi.
+ruxsati bor xodim panelda qiladi.
 
 ## 13. Telefon rejimi
 
 Somsaxona yoki tamaddixonada ega o'zi kassir bo'lsa, kassa oddiy Android telefonda ishlaydi. Tor ekranda tez kassa o'zi
-telefon ko'rinishiga o'tadi; formatda **Telefon rejimi** moduli yoqilgan bo'lsa smena ham bir bosishda ochiladi va
+telefon ko'rinishiga o'tadi; filialda **Telefon rejimi** imkoniyati yoqilgan bo'lsa smena ham bir bosishda ochiladi va
 yopiladi:
 
 - Bitta ustunli menyu, katta tugmalar; savat pastdan chiqadi, **To'lash** doim pastda.
@@ -203,46 +204,46 @@ Raqam kam qolganda (20 tadan kam) kassa aloqa borida o'zi keyingi 100 talikni ol
 
 | Nima bo'ldi | Nima qilish kerak |
 |---|---|
-| "**...tugadi**" va taom sotilmaydi | Qozon tugagan. "Keyingi partiya" vaqtini ayting yoki oshpazdan yangi qozonni ochishini so'rang |
+| "**...tugadi**" va taom sotilmaydi | Qozon tugagan. Yangisi soat nechada chiqishini ayting yoki oshpazdan yangi qozonni ochishini so'rang |
 | "**Bugungi menyuda yo'q**" | Ega bugungi menyuga qo'ymagan. Kerak bo'lsa menejer panelda qo'shadi |
-| Raqam taxtada chiqmayapti | Oshpaz oshxona ekranida taomni "tayyor" qilmagan yoki ekran uzilgan ("Aloqa yo'q"). Kassadagi **Tayyor** ro'yxatini tekshiring |
+| Raqam ekranda chiqmayapti | Oshpaz oshxona ekranida taomni "tayyor" qilmagan yoki ekran uzilgan ("Aloqa yo'q"). Kassadagi **Tayyor** ro'yxatini tekshiring |
 | Mijoz talonini yo'qotdi | Kassadagi **Tayyor** ro'yxatidan raqamni toping, buyurtmani ayting va **Berildi** |
 | Hisobdan chiqarishda menejer yo'q | Menejer kelguncha kuting yoki ertasi kuni ega panelda chiqaradi (u holda Z da ko'rinmaydi, hisobotda ko'rinadi) |
 | **Farq chegaradan katta** (Z dan keyin) | Bank terminali hisobotini va kassadagi karta to'lovlarini (RRN) solishtiring; egaga ayting |
 | "**Kartaning oxirgi 4 raqamini kiriting**" | 4 ta raqam yozing yoki maydonni bo'sh qoldiring |
 
-## Ega uchun: formatni tanlash va sozlash
+## Ega uchun: filial turini tanlash va sozlash
 
-Formatni **Kassa sozlamalari** → **Format** da tanlaysiz — u nima qilishi va modullar ro'yxati
-[ega-pos-sozlash.md](ega-pos-sozlash.md#filial-formati-birinchi-qadam) da. Quyida uchta tez kassa joyi uchun qisqa
+Filial turini **Kassa sozlamalari** → **Filial turi** da tanlaysiz — u nimani o'zgartirishi va imkoniyatlar ro'yxati
+[ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam) da. Quyida uchta tez kassa joyi uchun qisqa
 tartib.
 
 ### Osh markazi
 
-1. **Format** → **Osh markazi**. Yoqiladi: tez kassa, buyurtma raqami, raqamni chaqirish, partiya va qozon, hisobdan
-   chiqarish. Oshxonada ekran bo'lsa **Oshxona ekrani (KDS)**, devorga raqamlar taxtasi qo'ysangiz **Mijoz ekrani**
-   modulini yoqing.
+1. **Filial turi** → **Osh markazi**. Yoqiladi: tez kassa, buyurtma raqami, raqamni chaqirish, qozon, hisobdan
+   chiqarish. Oshxonada ekran bo'lsa **Oshxona ekrani**, devorga tayyor raqamlar ekrani qo'ysangiz **Mijoz ekrani**
+   imkoniyatini yoqing.
 2. **Namunani qo'shish** — qozon va oshxona sexlari, namunaviy taomlar. **Menyu**da narx va MXIK kiriting, oshni
-   **qozon bilan** (partiya bo'yicha) sotiladigan qiling.
+   **qozon bilan** sotiladigan qiling.
 3. **Fiskal** → **Karta terminali**: "faqat terminal" rejimi, **Farq chegarasi** (masalan, 10 000 so'm) va **Z da bank
    terminali summasini so'rash** ([ega-pos-sozlash.md](ega-pos-sozlash.md#karta-terminali-bank-terminali-va-smart-kassa)).
-4. Kassalarni, oshxona ekranini va raqamlar taxtasini kod bilan ulang ([mijoz-ekrani.md](mijoz-ekrani.md),
+4. Kassalarni, oshxona ekranini va tayyor raqamlar ekranini kod bilan ulang ([mijoz-ekrani.md](mijoz-ekrani.md),
    [oshxona-ekrani.md](oshxona-ekrani.md)). Ikki kassa bo'lsa — ikkalasi o'z raqamlarini oladi, to'qnashmaydi.
-5. Har kuni: oshpaz qozonni ochadi (necha porsiya), keyingisini **Qozon** sahifasida **Keyingi partiya** bilan
-   rejalashtiradi; kechqurun qolgani **hisobdan chiqariladi**. Ertasi kuni **Hosil hisoboti**: tayyorlangan = sotilgan +
-   hisobdan chiqarilgan + qolgan; farq noldan katta bo'lsa — qayerdadir yozilmagan porsiya bor.
+5. Har kuni: oshpaz qozonni ochadi (necha porsiya), keyingisini **Qozon** sahifasida **Keyingisi qachon tayyor bo'ladi** oynasida
+   rejalashtiradi; kechqurun qolgani **hisobdan chiqariladi**. Ertasi kuni **Qozondan qancha chiqdi** sahifasida har qozondan nechta
+   porsiya chiqqani ko'rinadi.
 
 ### Somsaxona yoki tamaddixona
 
-1. **Format** → **Somsaxona** (yoki **Tamaddixona**). Yoqiladi: tez kassa, **telefon rejimi**, partiya va hisobdan
+1. **Filial turi** → **Somsaxona** (yoki **Tamaddixona**). Yoqiladi: tez kassa, **telefon rejimi**, qozon va hisobdan
    chiqarish.
 2. Kassani telefonga o'rnating va ulang. Printer ixtiyoriy.
-3. Har tandir (partiya) chiqqanda sonini kiriting — tugaganda kassa "Tugadi" deydi; kechqurun qolganini hisobdan
+3. Har safar tandirdan yangisi chiqqanda yangi qozon ochib, sonini kiriting, tugaganda **Tugadi** ni bosing; kechqurun qolganini hisobdan
    chiqaring. Ega o'zi kassir bo'lsa PIN tasdig'i so'ralmaydi.
 
 ### Stolovaya
 
-1. **Format** → **Stolovaya**. Yoqiladi: tez kassa, **bugungi menyu**, **kompleks**, nasiya, mijoz ekrani. Xizmat haqi
+1. **Filial turi** → **Stolovaya**. Yoqiladi: tez kassa, **bugungi menyu**, **kompleks**, nasiya, mijoz ekrani. Xizmat haqi
    qonun bo'yicha **0%** — uni yoqib bo'lmaydi.
 2. **Bugungi menyu** sahifasida har kuni (yoki oldindan, 30 kungacha) menyuni qo'ying; **Kechagisini nusxalash** bir
    bosishda takrorlaydi. Kunlik taomlarni belgilang — ular faqat menyudagi kunlari sotiladi.
@@ -251,5 +252,5 @@ tartib.
 5. **Korxona hisobi**: yaqin korxonalar xodimlari talon kodi bilan ovqatlansin desangiz, panelda korxona va xodimlarni qo'shing; kassada **Nasiya** → **Korxona**. Kunlik limit, abonement, oylik hisobot va Excel: [tolov-va-chek.md](tolov-va-chek.md#7-korxona-hisobi-va-talon-panelda-sozlash).
 6. **QR to'lov** (Click, Payme, UzQR) va sovg'a sertifikati: [tolov-va-chek.md](tolov-va-chek.md). Liniyada QR to'lov kassir tugma bosmasdan tasdiqlanadi.
 
-Format va modullarni keyin ham o'zgartirish mumkin: ochiq buyurtmalar, schyotlar va smena o'zgarmaydi. **To'lov olish,
+Filial turi va imkoniyatlarni keyin ham o'zgartirish mumkin: ochiq buyurtmalar, schyotlar va smena o'zgarmaydi. **To'lov olish,
 chek, smena va qaytarish hech qachon to'xtamaydi.**

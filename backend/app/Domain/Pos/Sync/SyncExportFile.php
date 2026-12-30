@@ -76,7 +76,7 @@ final class SyncExportFile
         if (($header['version'] ?? null) !== self::VERSION) {
             $version = is_scalar($header['version'] ?? null) ? mb_substr((string) $header['version'], 0, 12) : '?';
 
-            throw new PosSyncImportException('version_unsupported', "Fayl versiyasi ({$version}) bu serverga noma'lum: fayl yangiroq kassa ilovasida yozilgan. RIZQIM qo'llab-quvvatlashiga yozing.");
+            throw new PosSyncImportException('version_unsupported', "Fayl versiyasi ({$version}) bu serverga noma'lum: fayl yangiroq kassa ilovasida yozilgan. RIZQIM yordamiga yozing.");
         }
         $device = $header['device'] ?? null;
         $kid = $header['kid'] ?? null;
@@ -100,6 +100,6 @@ final class SyncExportFile
 
     private static function tooLarge(): PosSyncImportException
     {
-        return new PosSyncImportException('file_too_large', 'Fayl juda katta: eng ko\'pi 8 MB va ' . number_format(self::MAX_LINES, 0, '', ' ') . ' ta amal.');
+        return new PosSyncImportException('file_too_large', 'Fayl juda katta: eng ko\'pi 8 MB va ' . number_format(self::MAX_LINES, 0, '', ' ') . ' ta yozuv.');
     }
 }

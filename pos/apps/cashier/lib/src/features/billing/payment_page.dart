@@ -368,7 +368,7 @@ class _PaymentPageState extends State<PaymentPage> {
     final PosMoney remaining = _remaining;
     switch (_tab) {
       case PosTender.qr when _dynamicQr:
-        _formError = "QR to'lovni provayder tasdiqlaydi: QR yarating va mijoz to'lashini kuting (yoki statik QR'ni tanlang).";
+        _formError = "To'lovni Click yoki Payme o'zi tasdiqlaydi: QR yarating va mijoz to'lashini kuting (yoki doimiy QR'ni tanlang).";
         return null;
       case PosTender.cash || PosTender.card || PosTender.qr:
         final String? error = _draft.validate(max: remaining);
@@ -396,14 +396,14 @@ class _PaymentPageState extends State<PaymentPage> {
         }
         if (amount > _depositAvailable) {
           _formError =
-              "Avans yetarli emas: mavjud ${_depositAvailable.format()}.";
+              "Zaklad yetarli emas: mavjud ${_depositAvailable.format()}.";
           return null;
         }
         if (amount > remaining) {
           _formError = "Summa qoldiqdan ko'p: ${remaining.format()}.";
           return null;
         }
-        return _Part(PosTenderInput.prepayment(amount), 'Avans hisobidan');
+        return _Part(PosTenderInput.prepayment(amount), 'Zaklad hisobidan');
       case PosTender.account when _corporateMode:
         final ({PosTenderInput? input, String? label, String? error}) c =
             corporatePart(_corporate, remaining);
@@ -1191,7 +1191,7 @@ class _PaymentPageState extends State<PaymentPage> {
             Text(
               _bill.fiscal.isRefused
                   ? 'Pul olindi: ${_bill.paidAmount.format()}'
-                  : 'Fiskal kutmoqda',
+                  : 'Fiskal chek kutilmoqda',
               textAlign: TextAlign.center,
               style: RzType.title.copyWith(color: c.fg),
             ),
@@ -1199,7 +1199,7 @@ class _PaymentPageState extends State<PaymentPage> {
             Text(
               _bill.fiscal.isRefused
                   ? refusedReceiptText(_bill.fiscal)
-                  : "Pul olindi (${_bill.paidAmount.format()}), lekin sotuv cheki hali chiqmadi: provayder javob bermadi. "
+                  : "Pul olindi (${_bill.paidAmount.format()}), lekin sotuv cheki hali chiqmadi: soliq tizimi javob bermadi. "
                         "Chek chiqmaguncha buyurtma yopilmaydi. Server chekni o'zi qayta so'raydi.",
               key: const ValueKey<String>('fiscal-waiting-text'),
               textAlign: TextAlign.center,
@@ -1416,7 +1416,7 @@ class _PaymentPageState extends State<PaymentPage> {
               PosTender.card: 'Karta',
               if (!limited) PosTender.qr: 'QR',
               if (!limited && _depositAvailable.isPositive)
-                PosTender.prepayment: 'Avans',
+                PosTender.prepayment: 'Zaklad',
               // P6-11: nasiya only where the format has customer accounts; P6-44: or corporate accounts
               if (!limited && (_hasCustomerAccounts || _hasCorporate))
                 PosTender.account: _hasCustomerAccounts ? 'Nasiya' : 'Korxona',
@@ -1430,7 +1430,7 @@ class _PaymentPageState extends State<PaymentPage> {
             const SizedBox(height: 12),
             const NoticeBanner(
               icon: Icons.cloud_off_rounded,
-              message: "Internetsiz rejim: faqat naqd va karta. QR (Click, Payme — statik QR ham), avans, nasiya, korxona va sertifikat internet tiklangach. Fiskal chek internet tiklangach chiqadi.",
+              message: "Internetsiz rejim: faqat naqd va karta. QR (Click, Payme — doimiy QR ham), zaklad, nasiya, korxona va sertifikat internet tiklangach. Fiskal chek internet tiklangach chiqadi.",
             ),
           ],
           const SizedBox(height: 16),
@@ -1576,7 +1576,7 @@ class _PaymentPageState extends State<PaymentPage> {
           ),
         if (tip.isPositive && settings.mode == PosTipMode.pool)
           Text(
-            "Umumiy qozonga: kun (smena) oxirida qoidaga ko'ra bo'linadi.",
+            "Umumiy choy puliga: kun (smena) oxirida qoidaga ko'ra bo'linadi.",
             style: RzType.footnote.copyWith(color: c.fgMuted),
           ),
         if (tip.isPositive && settings.picksStaff) ...<Widget>[
@@ -1624,26 +1624,26 @@ class _PaymentPageState extends State<PaymentPage> {
       children: <Widget>[
         if (!_depositAvailable.isPositive)
           const NoticeBanner(
-            message: "Bu buyurtmaning bron avansi yo'q.",
+            message: "Bu buyurtmaning bron zakladi yo'q.",
             tone: StatusTone.neutral,
           )
         else ...<Widget>[
           AmountRow(
-            label: 'Bron avansi: mavjud',
+            label: 'Bron zakladi: mavjud',
             amount: _depositAvailable,
             bold: true,
             tone: StatusTone.success,
           ),
           Text(
             '${b == null ? 'Bron' : '${b.contactName ?? 'Bron'} · ${dm(b.startsAt)} ${hm(b.startsAt)}'}. '
-            "Sotuv cheki to'liq summaga chiqadi, avans undagi oldindan to'langan qism bo'ladi.",
+            "Sotuv cheki to'liq summaga chiqadi, zaklad undagi oldindan to'langan qism bo'ladi.",
             style: RzType.footnote.copyWith(color: c.fgMuted),
           ),
           const SizedBox(height: 12),
           MoneyField(
             fieldKey: const ValueKey<String>('prepay-amount'),
             controller: _prepay,
-            label: 'Avansdan ayiriladi',
+            label: 'Zakladdan ayiriladi',
             onChanged: (_) => setState(() => _formError = null),
           ),
         ],

@@ -63,11 +63,11 @@ class StoreProvisioner
             throw new StoreAdminException("Egasining telefoni +998XXXXXXXXX ko'rinishida bo'lsin.", 'owner_phone_invalid');
         }
         if (self::phoneTaken($ownerPhone, employees: false)) {
-            throw new StoreAdminException("Bu telefon raqami boshqa ovqatxona egasining yoki RIZQIM jamoasi a'zosining hisobida bor.", 'owner_phone_taken', 409);
+            throw new StoreAdminException("Bu telefon raqami boshqa restoran egasining yoki RIZQIM jamoasi a'zosining hisobida bor.", 'owner_phone_taken', 409);
         }
         // Said first, so that a mistyped number does not hand the store to somebody else's cashier
         if (!($data['owner_is_employee'] ?? false) && self::phoneTaken($ownerPhone)) {
-            throw new StoreAdminException("Bu raqam boshqa ovqatxona xodimining hisobida bor. Yangi ovqatxonaning egasi aynan shu odam bo'lsa, buni belgilang; bo'lmasa raqamni tekshiring.", 'owner_phone_employee', 409);
+            throw new StoreAdminException("Bu raqam boshqa restoran xodimining hisobida bor. Yangi restoranning egasi aynan shu odam bo'lsa, buni belgilang; bo'lmasa raqamni tekshiring.", 'owner_phone_employee', 409);
         }
 
         $status = $data['status'] ?? StoreStatus::ACTIVE;
@@ -173,12 +173,12 @@ class StoreProvisioner
             return;
         }
 
-        $text = TelegramText::html("🏢 <b>Yangi do'kon qo'shildi{channel}!</b>\n\n"
+        $text = TelegramText::html("🏢 <b>Yangi restoran qo'shildi{channel}!</b>\n\n"
             . "Nomi: <b>{store}</b>\n"
             . "Komissiya: <b>{commission}</b>\n"
             . "Egasi: <b>{owner}</b> ({phone})\n"
             . "Filial: <b>{branch}</b>\n\n"
-            . "🔗 <b>Egasi uchun taklifnoma havolasi:</b>\n{link}", [
+            . "🔗 <b>Egasi uchun taklif havolasi:</b>\n{link}", [
                 'channel' => $channel ? " ({$channel})" : '',
                 'store' => $store->name,
                 'commission' => $store->commission_rate !== null ? "{$store->commission_rate}%" : "kanal bo'yicha (10/10/10/0%)",

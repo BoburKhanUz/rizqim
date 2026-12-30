@@ -117,7 +117,7 @@ describe('phone and code', () => {
     [{ status: 429, retryAfter: 30 }, 'Too many tries. Try again in 30 s.'],
     [{ status: 0 }, 'No internet. Check your connection and try again.'],
     [{ status: 503 }, 'We could not send the text. Try again a little later.'],
-    [{ status: -1 }, 'You cannot sign in here. Install the Rizqim app from the official store.'],
+    [{ status: -1 }, 'You cannot sign in here. Install the Rizqim app from Google Play.'],
   ])('a number refused with %o stays on the first screen with a way on', async (answer, text) => {
     render(<SignIn port={fakePort({ sendCode: () => Promise.resolve({ data: null, message: 'uz', retryAfter: null, ...answer }) })} farewell={null} />);
     fireEvent.change(screen.getByLabelText('Your phone number'), { target: { value: '901234567' } });

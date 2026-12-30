@@ -12,7 +12,7 @@ _$PostV1StaffOrdersUuidItemsItemReadyResponseFromJson(
 ) => PostV1StaffOrdersUuidItemsItemReadyResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data536.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data537.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1StaffOrdersUuidItemsItemReadyResponseToJson(

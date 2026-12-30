@@ -50,7 +50,7 @@ describe('Orders: a refund the restaurant makes from its own account', () => {
   it('says the restaurant refunds it and never "Qaytarildi" while the money is not back', async () => {
     await showOrders([orderAt(1, { refund: { refund_by: 'store_own_account', returned: false } })]);
 
-    expect(screen.getByTestId('order-refund-by-store')).toHaveTextContent("Pulni ovqatxona o'z hisobidan qaytaradi");
+    expect(screen.getByTestId('order-refund-by-store')).toHaveTextContent("Pulni restoran o'z hisobidan qaytaradi");
     expect(screen.getByText('Qaytarilmoqda')).toBeInTheDocument();
     expect(screen.queryByText('Qaytarildi')).not.toBeInTheDocument();
   });
@@ -68,7 +68,7 @@ describe('Orders: a refund the restaurant makes from its own account', () => {
   it('says the restaurant gives the cash of a cash order back', async () => {
     await showOrders([orderAt(5, { payment_method: 'cash', refund: { refund_by: 'store_cash', returned: false } })]);
 
-    expect(screen.getByTestId('order-refund-by-store')).toHaveTextContent('Pulni ovqatxona naqd qaytaradi');
+    expect(screen.getByTestId('order-refund-by-store')).toHaveTextContent('Pulni restoran naqd qaytaradi');
     expect(screen.getByText('Qaytarilmoqda')).toBeInTheDocument();
   });
 

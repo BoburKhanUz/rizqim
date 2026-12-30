@@ -231,8 +231,8 @@ class MangalCard extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
                 child: Text(
                   groups[i].round == null
-                      ? 'Bosqichsiz'
-                      : '${groups[i].round}-bosqich',
+                      ? 'Boshqa taomlar'
+                      : '${groups[i].round}-yuborish',
                   style: RzType.footnote.copyWith(
                     color: c.brandSoftFg,
                     fontWeight: FontWeight.w800,

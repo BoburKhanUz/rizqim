@@ -46,7 +46,7 @@ class KitchenBoardScreen extends StatefulWidget {
     this.ingredients,
   });
 
-  /// P6-55: "Ingredient tugadi" tez to'xtatish (ruxsat va modul bo'lsa lenta ko'rinadi); `null` — yo'q.
+  /// P6-55: "Masalliq tugadi" tez to'xtatish (ruxsat va modul bo'lsa lenta ko'rinadi); `null` — yo'q.
   final KdsIngredientsController? ingredients;
 
   final KitchenBoardController controller;
@@ -208,7 +208,7 @@ class _KitchenBoardScreenState extends State<KitchenBoardScreen> {
                 title: "Aloqa yo'q",
                 message: last == null
                     ? 'Server bilan bog\'lanib bo\'lmadi. Qayta urinilmoqda.'
-                    : 'Oxirgi yangilanish ${storeHm(board.serverNow(last))}. Ekrandagi chiptalar eskirgan bo\'lishi mumkin.',
+                    : 'Oxirgi yangilanish ${storeHm(board.serverNow(last))}. Ekrandagi buyurtmalar eskirgan bo\'lishi mumkin.',
                 actionLabel: 'Qayta urinish',
                 onAction: () => unawaited(board.refresh()),
               ),
@@ -217,7 +217,10 @@ class _KitchenBoardScreenState extends State<KitchenBoardScreen> {
             _TopBar(
               terminal: widget.terminal,
               staffName: widget.auth.staff?.userName ?? '',
-              count: tab == BoardTab.expo
+              // Yorliqlar turganda son ularda bor: "Buyurtmalar (3)"
+              count: !choosing
+                  ? null
+                  : tab == BoardTab.expo
                   ? view.expo.length
                   : view.active.length,
               realtime: widget.realtime,
@@ -271,7 +274,7 @@ class _KitchenBoardScreenState extends State<KitchenBoardScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  "${board.skippedTickets} ta chiptani o'qib bo'lmadi va u doskada ko'rsatilmayapti. Ilovani yangilang yoki menejerga ayting.",
+                  "${board.skippedTickets} ta buyurtmani o'qib bo'lmadi va u ekranda ko'rinmayapti. Ilovani yangilang yoki menejerga ayting.",
                   style: RzType.body.copyWith(color: c.warningSoftFg),
                 ),
               ),
@@ -279,7 +282,7 @@ class _KitchenBoardScreenState extends State<KitchenBoardScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  "Faqat eng eski 200 ta chipta ko'rsatilmoqda.",
+                  "Faqat eng eski 200 ta buyurtma ko'rsatilmoqda.",
                   style: RzType.body.copyWith(color: c.warningSoftFg),
                 ),
               ),
@@ -372,7 +375,7 @@ class _KitchenBoardScreenState extends State<KitchenBoardScreen> {
           padding: const EdgeInsets.all(24),
           child: InlineError(
             message: board.offline
-                ? "Chiptalarni yuklab bo'lmadi: server bilan aloqa yo'q."
+                ? "Buyurtmalarni yuklab bo'lmadi: server bilan aloqa yo'q."
                 : error.message,
             onRetry: () => unawaited(board.refresh()),
           ),
@@ -775,7 +778,9 @@ class _TopBar extends StatelessWidget {
 
   final PairedTerminal terminal;
   final String staffName;
-  final int count;
+
+  /// Doskadagi buyurtmalar soni; `null` — ko'rsatilmaydi.
+  final int? count;
   final BranchRealtime? realtime;
   final ValueNotifier<DateTime> clock;
 
@@ -819,26 +824,28 @@ class _TopBar extends StatelessWidget {
                       style: RzType.title.copyWith(color: c.fg),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Flexible(
-                    flex: 2,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Color.alphaBlend(c.brandSoft, c.surface),
-                        borderRadius: BorderRadius.circular(RzRadius.control),
-                      ),
-                      child: Text(
-                        tiny ? '$count' : '$count ta chipta',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: RzType.headline.copyWith(color: c.brandSoftFg),
+                  if (count != null) ...<Widget>[
+                    const SizedBox(width: 12),
+                    Flexible(
+                      flex: 2,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Color.alphaBlend(c.brandSoft, c.surface),
+                          borderRadius: BorderRadius.circular(RzRadius.control),
+                        ),
+                        child: Text(
+                          '$count ta buyurtma',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: RzType.headline.copyWith(color: c.brandSoftFg),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                   if (!tiny) ...<Widget>[
                     const SizedBox(width: 12),
                     Flexible(

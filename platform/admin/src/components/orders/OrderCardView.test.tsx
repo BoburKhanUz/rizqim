@@ -57,8 +57,8 @@ describe('OrderCardView', () => {
 
   it('messages the store with a reason', async () => {
     const { user, callsTo } = setup({ [`POST /orders/${UUID}/message`]: () => ok({ recipients: 2 }) });
-    await user.click(await screen.findByRole('button', { name: 'Ovqatxonaga yozish' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Ovqatxonaga xabar' });
+    await user.click(await screen.findByRole('button', { name: 'Restoranga yozish' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Restoranga xabar' });
     await user.type(within(dialog).getByLabelText('Xabar matni'), 'Buyurtmani qabul qiling');
     await user.type(within(dialog).getByLabelText('Sabab'), 'Kechikmoqda');
     await user.click(within(dialog).getByRole('button', { name: 'Yuborish' }));
@@ -67,7 +67,7 @@ describe('OrderCardView', () => {
   });
 
   it('cancels with a store-side reason and shows the refreshed card', async () => {
-    const active = card({ status: 'preparing', status_label: 'Tayyorlanmoqda', actions: { ...card().actions, can_cancel: true, cancel_reasons: [{ value: 'out_of_stock', label: 'Mahsulot qolmagan' }, { value: 'other', label: 'Boshqa sabab' }], transitions: [{ status: 'ready', label: 'Tayyor' }] } });
+    const active = card({ status: 'preparing', status_label: 'Tayyorlanmoqda', actions: { ...card().actions, can_cancel: true, cancel_reasons: [{ value: 'out_of_stock', label: 'Taom qolmagan' }, { value: 'other', label: 'Boshqa sabab' }], transitions: [{ status: 'ready', label: 'Tayyor' }] } });
     const { user, callsTo } = setup({
       [`GET /orders/${UUID}`]: () => ok(active),
       [`POST /orders/${UUID}/cancel`]: () => ok(card({ status: 'canceled', status_label: 'Bekor qilindi', cancel: { reason: 'other', reason_label: 'Boshqa sabab', note: null } })),
@@ -79,12 +79,12 @@ describe('OrderCardView', () => {
     await user.click(await screen.findByRole('button', { name: 'Bekor qilish' }));
     const dialog = await screen.findByRole('dialog', { name: 'Buyurtmani bekor qilish' });
     await user.selectOptions(within(dialog).getByLabelText('Bekor qilish sababi'), 'other');
-    await user.type(within(dialog).getByLabelText('Sabab'), 'Ovqatxona javob bermadi');
+    await user.type(within(dialog).getByLabelText('Sabab'), 'Restoran javob bermadi');
     // The way out never reads as the cancellation itself
     expect(within(dialog).queryByRole('button', { name: 'Bekor qilish' })).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: "Yo'q, qolsin" })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Ha, bekor qilish' }));
-    await vi.waitFor(() => expect(callsTo('POST', `/orders/${UUID}/cancel`)[0]?.body).toEqual({ cancel_reason: 'other', reason: 'Ovqatxona javob bermadi' }));
+    await vi.waitFor(() => expect(callsTo('POST', `/orders/${UUID}/cancel`)[0]?.body).toEqual({ cancel_reason: 'other', reason: 'Restoran javob bermadi' }));
     expect(await screen.findByText('Buyurtma bekor qilindi.')).toBeInTheDocument();
   });
 
@@ -245,8 +245,8 @@ describe('OrderCardView', () => {
     });
     setup({ [`GET /orders/${UUID}`]: () => ok(stores) });
     expect(await screen.findByTestId('order-refund-by-store')).toHaveTextContent(/ikki xodim tekshiruvidan keyin/);
-    expect(screen.getAllByText("Pulni ovqatxona o'z hisobidan qaytaradi")).toHaveLength(2); // the order and the payment
-    expect(within(screen.getByTestId('refund-7')).getByText(/50.000.so'm mijozga ovqatxona o'z hisobidan qaytaradi/)).toBeInTheDocument();
+    expect(screen.getAllByText("Pulni restoran o'z hisobidan qaytaradi")).toHaveLength(2); // the order and the payment
+    expect(within(screen.getByTestId('refund-7')).getByText(/50.000.so'm mijozga restoran o'z hisobidan qaytaradi/)).toBeInTheDocument();
     expect(within(screen.getByTestId('refund-7')).queryByText(/to'lov tizimi kabinetida yoki naqd/)).not.toBeInTheDocument();
   });
 
@@ -260,10 +260,10 @@ describe('OrderCardView', () => {
       payments: [{ uuid: 'p1', provider: 'payme', amount: '50000.00', status: 'refunded', paid_at: null, manual_refund_required: false, manual_refund_approved: [], refund_by: 'store_own_account', refund_returned: true, refunded_manually: null, created_at: null }],
     });
     setup({ [`GET /orders/${UUID}`]: () => ok(done) });
-    expect(await screen.findByTestId('order-refund-by-store-done')).toHaveTextContent("Pulni ovqatxona o'z hisobidan qaytardi");
+    expect(await screen.findByTestId('order-refund-by-store-done')).toHaveTextContent("Pulni restoran o'z hisobidan qaytardi");
     expect(screen.queryByTestId('order-refund-by-store')).not.toBeInTheDocument();
-    expect(screen.queryByText("Pulni ovqatxona o'z hisobidan qaytaradi")).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Ovqatxona pulni qaytardi' })).not.toBeInTheDocument();
+    expect(screen.queryByText("Pulni restoran o'z hisobidan qaytaradi")).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Restoran pulni qaytardi' })).not.toBeInTheDocument();
   });
 
   it('lets one member mark that the store gave the money back (Click: no provider confirmation)', async () => {
@@ -287,18 +287,18 @@ describe('OrderCardView', () => {
       [`GET /orders/${UUID}`]: () => ok(done ? marked : pending),
       [`POST /orders/${UUID}/store-own-refund/returned`]: () => {
         done = true;
-        return ok(marked, { message: 'Belgilandi: ovqatxona pulni mijozga qaytardi.' });
+        return ok(marked, { message: 'Belgilandi: restoran pulni mijozga qaytardi.' });
       },
     });
     expect(await screen.findByTestId('order-refund-by-store')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Ovqatxona pulni qaytardi' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Ovqatxona pulni qaytardi' });
+    await user.click(screen.getByRole('button', { name: 'Restoran pulni qaytardi' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Restoran pulni qaytardi' });
     expect(within(dialog).getByText(/komissiyaga tegmaydi/)).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText('Sabab'), 'Ovqatxona chekini yubordi');
+    await user.type(within(dialog).getByLabelText('Sabab'), 'Restoran chekini yubordi');
     await user.click(within(dialog).getByRole('button', { name: 'Belgilash' }));
 
-    await vi.waitFor(() => expect(callsTo('POST', `/orders/${UUID}/store-own-refund/returned`)[0]?.body).toEqual({ reason: 'Ovqatxona chekini yubordi' }));
-    expect(await screen.findByText("Belgilandi: ovqatxona pulni mijozga qaytardi.")).toBeInTheDocument();
+    await vi.waitFor(() => expect(callsTo('POST', `/orders/${UUID}/store-own-refund/returned`)[0]?.body).toEqual({ reason: 'Restoran chekini yubordi' }));
+    expect(await screen.findByText("Belgilandi: restoran pulni mijozga qaytardi.")).toBeInTheDocument();
     expect(await screen.findByTestId('order-refund-by-store-done')).toBeInTheDocument();
     expect(screen.getByText(/Qo'lda belgilandi: Operator 1/)).toBeInTheDocument();
   });
@@ -308,21 +308,21 @@ describe('OrderCardView', () => {
 
   it('says the store gives the cash of a cash order back', async () => {
     setup({ [`GET /orders/${UUID}`]: () => ok(card({ refund_by: 'store_cash', refund_returned: false, payments: [cashPayment] })) });
-    expect(await screen.findByTestId('order-refund-by-store')).toHaveTextContent('uni ovqatxona kassasidan qaytaradi');
-    expect(screen.getAllByText('Pulni ovqatxona naqd qaytaradi')).toHaveLength(2);
+    expect(await screen.findByTestId('order-refund-by-store')).toHaveTextContent('uni restoran kassasidan qaytaradi');
+    expect(screen.getAllByText('Pulni restoran naqd qaytaradi')).toHaveLength(2);
   });
 
   it('says who gave that cash back at the till', async () => {
     const paid = { ...cashPayment, refund_returned: true, refund_due: '0.00', refunded_manually: { by: { id: 9, name: 'Kassir 1', role: 'Kassir', team: false }, at: new Date(NOW).toISOString(), amount: '20000.00', via: 'till' as const } };
     setup({ [`GET /orders/${UUID}`]: () => ok(card({ refund_by: 'store_cash', refund_returned: true, payments: [paid] })) });
-    expect(await screen.findByTestId('order-refund-by-store-done')).toHaveTextContent('Pulni ovqatxona naqd qaytardi');
+    expect(await screen.findByTestId('order-refund-by-store-done')).toHaveTextContent('Pulni restoran naqd qaytardi');
     expect(screen.getByText(/Kassadan berildi: Kassir 1/)).toBeInTheDocument();
   });
 
   // Review LR, E1: a till took the money of an online pickup cancelled since; an older server sends no `till_refund_due`
   it('says the store gives the money its till took back from the till, in the words the store reads', async () => {
     setup({ [`GET /orders/${UUID}`]: () => ok(card({ refund_by: 'store_cash', refund_returned: false, till_refund_due: '50000.00' })) });
-    expect(await screen.findByTestId('order-till-refund')).toHaveTextContent('Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi.');
+    expect(await screen.findByTestId('order-till-refund')).toHaveTextContent('Bu buyurtmaning puli kassada olingan: uni restoran kassadan qaytaradi.');
     expect(screen.getByText(/Kassadan qaytariladi: 50.000/)).toBeInTheDocument();
     expect(screen.queryByTestId('order-refund-by-store')).not.toBeInTheDocument();
   });
@@ -350,7 +350,7 @@ describe('OrderCardView', () => {
     setup();
     await screen.findByRole('heading', { name: 'Buyurtma #ORD-AB12CD' });
     expect(screen.queryByTestId('order-refund-by-store')).not.toBeInTheDocument();
-    expect(screen.queryByText("Pulni ovqatxona o'z hisobidan qaytaradi")).not.toBeInTheDocument();
+    expect(screen.queryByText("Pulni restoran o'z hisobidan qaytaradi")).not.toBeInTheDocument();
   });
 
   it('marks a Paylov payment Paylov has not confirmed yet, and its refund through Paylov', async () => {
@@ -377,7 +377,7 @@ describe('OrderCardView', () => {
   it('offers no action buttons to a viewer', async () => {
     setup({ [`GET /orders/${UUID}`]: () => ok(card({ actions: { can_intervene: false, can_cancel: false, cancel_reasons: [], transitions: [], message_store: false, message_customer: false, can_request_refund: false, can_approve_refund: false, can_decide_store_refund: false, can_approve_store_refund: false, can_mark_store_refunded: false } })) }, ['admin.orders.view']);
     expect(await screen.findByText("Sizda faqat ko'rish ruxsati bor.")).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Ovqatxonaga yozish' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Restoranga yozish' })).not.toBeInTheDocument();
   });
 });
 
@@ -400,7 +400,7 @@ describe('OrderCardView: the store refund review', () => {
   };
   const APPROVE = `/orders/${UUID}/store-refund-review/approve`;
   const DISMISS = `/orders/${UUID}/store-refund-review/dismiss`;
-  const section = () => screen.findByRole('region', { name: 'Ovqatxona kassasidan qaytarish' });
+  const section = () => screen.findByRole('region', { name: 'Restoran kassasidan qaytarish' });
 
   it('says plainly what happened and that the commission is kept until someone decides', async () => {
     setup({ [`GET /orders/${UUID}`]: () => ok(held()) });
@@ -420,7 +420,7 @@ describe('OrderCardView: the store refund review', () => {
     setup({ [`GET /orders/${UUID}`]: () => ok({ ...held(), payment_method: 'paylov', store_refund_review: review, store_refund_reviews: [review] }) });
     const block = await section();
     expect(within(block).getByText(/o'zining Paylov kabinetidan mijozga qaytardi/)).toBeInTheDocument();
-    expect(within(block).getByText(/^Paylov · ovqatxona qaytardi/)).toBeInTheDocument();
+    expect(within(block).getByText(/^Paylov · restoran qaytardi/)).toBeInTheDocument();
     expect(within(block).queryByText(/Payme/)).not.toBeInTheDocument();
     // Review: Paylov confirmed the money went back itself; the manager (no access to the store's cabinet) decides only the
     // commission, and there is no "request the store sent itself" (Payme's case)
@@ -439,8 +439,8 @@ describe('OrderCardView: the store refund review', () => {
   it("keeps Payme's text: check the store's Payme cabinet, dismiss a request the store sent itself", async () => {
     setup({ [`GET /orders/${UUID}`]: () => ok(held()) });
     const block = await section();
-    expect(within(block).getByText(/Ovqatxonaning Payme kabinetida pul haqiqatan mijozga qaytganini tekshiring/)).toBeInTheDocument();
-    expect(within(block).getByText(/Ovqatxona o'zi yuborgan so'rov/)).toBeInTheDocument();
+    expect(within(block).getByText(/Restoranning Payme kabinetida pul haqiqatan mijozga qaytganini tekshiring/)).toBeInTheDocument();
+    expect(within(block).getByText(/Restoran o'zi yuborgan so'rov/)).toBeInTheDocument();
     await userEvent.click(within(block).getByRole('button', { name: 'Qaytarishni taklif qilish' }));
     expect(within(await screen.findByRole('dialog')).getByText(/Payme kabinetida haqiqatan qaytganini tekshirdingizmi/)).toBeInTheDocument();
   });
@@ -509,7 +509,7 @@ describe('OrderCardView: the store refund review', () => {
   });
 
   it('dismisses with a reason: the commission stays', async () => {
-    const review = storeRefundReview({ status: 'dismissed', decided_by: 1, decided_at: new Date(NOW).toISOString(), note: "Ovqatxona o'zi yuborgan" });
+    const review = storeRefundReview({ status: 'dismissed', decided_by: 1, decided_at: new Date(NOW).toISOString(), note: "Restoran o'zi yuborgan" });
     const dismissed = held({}, { can_decide_store_refund: false, can_approve_store_refund: false });
     let current = held();
     const { user, callsTo } = setup({
@@ -519,13 +519,13 @@ describe('OrderCardView: the store refund review', () => {
     await user.click(within(await section()).getByRole('button', { name: 'Rad etish' }));
     const dialog = await screen.findByRole('dialog', { name: 'Qaytarishni rad etish' });
     expect(within(dialog).getByText(/komissiyasi saqlanadi/)).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText('Sabab'), "Ovqatxona o'zi yuborgan");
+    await user.type(within(dialog).getByLabelText('Sabab'), "Restoran o'zi yuborgan");
     await user.click(within(dialog).getByRole('button', { name: 'Rad etish' }));
-    await vi.waitFor(() => expect(callsTo('POST', DISMISS)[0]?.body).toEqual({ reason: "Ovqatxona o'zi yuborgan" }));
+    await vi.waitFor(() => expect(callsTo('POST', DISMISS)[0]?.body).toEqual({ reason: "Restoran o'zi yuborgan" }));
     expect(await screen.findByText('Qaytarish rad etildi: komissiya saqlanadi.')).toBeInTheDocument();
     const after = await section();
     expect(within(after).getByText('Rad etildi')).toBeInTheDocument();
-    expect(within(after).getByText(/Ovqatxona o'zi yuborgan/)).toBeInTheDocument();
+    expect(within(after).getByText(/Restoran o'zi yuborgan/)).toBeInTheDocument();
   });
 
   it('says four eyes in words when the proposer tries to confirm', async () => {
@@ -574,7 +574,7 @@ describe('OrderCardView: the store refund review', () => {
   it('has no such block on an ordinary order', async () => {
     setup();
     expect(await screen.findByRole('heading', { name: 'Buyurtma #ORD-AB12CD' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Ovqatxona kassasidan qaytarish' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Restoran kassasidan qaytarish' })).not.toBeInTheDocument();
   });
 });
 

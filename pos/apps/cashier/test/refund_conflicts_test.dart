@@ -94,10 +94,10 @@ void main() {
 
       // The deposit part first
       await tapKey(tester, 'refund-$billUuid');
-      expect(find.textContaining('Bron avansi · '), findsOneWidget);
+      expect(find.textContaining('Bron zakladi · '), findsOneWidget);
       expect(find.textContaining('Nasiya · '), findsOneWidget);
       expect(
-        find.textContaining('summa bron avansiga qaytadi'),
+        find.textContaining('summa bron zakladiga qaytadi'),
         findsOneWidget,
       );
       expect(find.textContaining('Kassadan pul chiqmaydi'), findsOneWidget);
@@ -106,7 +106,7 @@ void main() {
       expect(p.backend.refunds.single['method'], 'prepayment');
       expect(p.backend.refunds.single['amount'], '50000.00');
       expect(
-        find.textContaining('bron avansiga qaytdi: kassadan pul chiqmadi'),
+        find.textContaining('bron zakladiga qaytdi: kassadan pul chiqmadi'),
         findsOneWidget,
       );
       expect(p.drawerKicks, 0, reason: 'no cash moved');
@@ -119,7 +119,7 @@ void main() {
 
       // Then the nasiya part: the only one left
       await tapKey(tester, 'refund-$billUuid');
-      expect(find.textContaining('Bron avansi · '), findsNothing);
+      expect(find.textContaining('Bron zakladi · '), findsNothing);
       await tapText(tester, 'Nasiya · ', contains: true);
       expect(
         find.textContaining("mijozning nasiya qarzidan ayiriladi"),

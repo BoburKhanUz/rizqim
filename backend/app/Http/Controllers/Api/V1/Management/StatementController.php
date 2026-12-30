@@ -57,8 +57,8 @@ class StatementController extends ManagementController
      * days, `from` not after today in the store's timezone). `period.is_open` stays true for ten minutes after the
      * last day ended. At most 30 requests a minute per user.
      */
-    #[QueryParameter('from', description: "Davr boshi, YYYY-MM-DD (do'kon vaqti).", type: 'string', required: true)]
-    #[QueryParameter('to', description: "Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.", type: 'string', required: true)]
+    #[QueryParameter('from', description: "Davr boshi, YYYY-MM-DD (restoran vaqti).", type: 'string', required: true)]
+    #[QueryParameter('to', description: "Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi.", type: 'string', required: true)]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . StatementResult::SHAPE . '}')]
     #[ApiDocResponse(403, type: 'array{success: false, message: string, data: array{reason: string}}')]
     #[ApiDocResponse(409, type: 'array{success: false, message: string, data: array{reason: string}}')]
@@ -83,8 +83,8 @@ class StatementController extends ManagementController
      * (csv: 200 000, xlsx: 100 000) — ask for a shorter one; 422 also for a period or `format` that is not valid.
      * 403 / 409 as for the statement.
      */
-    #[QueryParameter('from', description: "Davr boshi, YYYY-MM-DD (do'kon vaqti).", type: 'string', required: true)]
-    #[QueryParameter('to', description: "Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.", type: 'string', required: true)]
+    #[QueryParameter('from', description: "Davr boshi, YYYY-MM-DD (restoran vaqti).", type: 'string', required: true)]
+    #[QueryParameter('to', description: "Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi.", type: 'string', required: true)]
     #[QueryParameter('format', description: 'Fayl turi.', type: StatementFormat::class, required: true)]
     #[ApiDocResponse(403, type: 'array{success: false, message: string, data: array{reason: string}}')]
     #[ApiDocResponse(409, type: 'array{success: false, message: string, data: array{reason: string}}')]
@@ -119,7 +119,7 @@ class StatementController extends ManagementController
         $store = $this->currentStore($request);
         $user = $request->user();
         if (!$user instanceof User || $this->permissions->actingBranchId($user) !== null) {
-            throw new HttpResponseException($this->error("Davr akti butun ovqatxona bo'yicha tuziladi: uni filialga biriktirilmagan xodim ko'ra oladi.", ['reason' => 'store_wide_report'], 403));
+            throw new HttpResponseException($this->error("Davr akti butun restoran bo'yicha tuziladi: uni filialga biriktirilmagan xodim ko'ra oladi.", ['reason' => 'store_wide_report'], 403));
         }
 
         return $store;

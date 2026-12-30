@@ -24,8 +24,8 @@ function today(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-// Hosil hisoboti: what each kazan or tandir was cooked, sold and written off, per batch and per day; and the list of
-// write-offs with their reasons. The server works out every figure.
+// Hosil hisoboti: what came out of each kazan or tandir (sold, and written off when there was any), per batch and per day;
+// and the list of write-offs with their reasons. The number a pot was opened with is only a guess and is not shown.
 export function YieldView() {
   const { t } = useI18n();
   const choice = useBranchChoice();
@@ -80,15 +80,13 @@ function YieldPanel({ query }: { query: PeriodQuery | null }) {
 
   const data: YieldReport = report.data;
   const qty = (value: number, unit: string) => formatQuantity(value, asUnit(unit), language);
-  const percent = (value: string | null) => (value === null ? '—' : `${value.replace('.', ',')}%`);
-  const variance = (value: number, unit: string) => (value === 0 ? '—' : `${value > 0 ? '+' : '−'}${qty(Math.abs(value), unit)}`);
+  const portions = (value: number, unit: string) => (asUnit(unit) === 'kg' || asUnit(unit) === 'l' ? qty(value, unit) : t('dm_nextQty', { n: qty(value, unit) }));
+  const some = (value: number, unit: string) => (value > 0 ? qty(value, unit) : '—');
 
   if (data.batches.length === 0 && data.in_sets.length === 0) return <EmptyState icon={Scale} title={t('dm_yieldEmptyTitle')} text={t('dm_yieldEmptyText')} />;
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-footnote text-fg-muted">{t('dm_yieldLegend')}</p>
-
       <Card className="flex flex-col gap-2">
         <h2 className="text-headline font-bold text-fg">{t('dm_yieldDays')}</h2>
         <DataTable caption={t('dm_yieldDays')}>
@@ -96,12 +94,8 @@ function YieldPanel({ query }: { query: PeriodQuery | null }) {
             <tr>
               <Th>{t('dm_colDate')}</Th>
               <Th>{t('dm_colDish')}</Th>
-              <Th numeric>{t('dm_colProduced')}</Th>
               <Th numeric>{t('dm_colSold')}</Th>
               <Th numeric>{t('dm_colWrittenOff')}</Th>
-              <Th numeric>{t('dm_colLeft')}</Th>
-              <Th numeric>{t('dm_colVariance')}</Th>
-              <Th numeric>{t('dm_colSoldPercent')}</Th>
             </tr>
           </thead>
           <tbody>
@@ -109,12 +103,8 @@ function YieldPanel({ query }: { query: PeriodQuery | null }) {
               <tr key={`${day.business_date}-${day.product_id}-${day.unit}`}>
                 <Td className="whitespace-nowrap">{formatDay(day.business_date, language)}</Td>
                 <Td>{day.product_name}</Td>
-                <Td numeric>{qty(day.produced, day.unit)}</Td>
-                <Td numeric className="font-bold">{qty(day.sold, day.unit)}</Td>
-                <Td numeric>{qty(day.written_off, day.unit)}</Td>
-                <Td numeric>{qty(day.left, day.unit)}</Td>
-                <Td numeric>{variance(day.variance, day.unit)}</Td>
-                <Td numeric>{percent(day.sold_percent)}</Td>
+                <Td numeric className="font-bold">{portions(day.sold, day.unit)}</Td>
+                <Td numeric>{some(day.written_off, day.unit)}</Td>
               </tr>
             ))}
           </tbody>
@@ -128,11 +118,9 @@ function YieldPanel({ query }: { query: PeriodQuery | null }) {
             <tr>
               <Th>{t('dm_colStarted')}</Th>
               <Th>{t('dm_colDish')}</Th>
-              <Th numeric>{t('dm_colProduced')}</Th>
               <Th numeric>{t('dm_colSold')}</Th>
               <Th numeric>{t('dm_colWrittenOff')}</Th>
               <Th numeric>{t('dm_colLeft')}</Th>
-              <Th numeric>{t('dm_colVariance')}</Th>
               <Th>{t('dm_colState')}</Th>
             </tr>
           </thead>
@@ -145,11 +133,9 @@ function YieldPanel({ query }: { query: PeriodQuery | null }) {
                   {batch.variant_name ? ` · ${batch.variant_name}` : ''}
                   {batch.label ? <span className="block text-caption text-fg-muted">{batch.label}</span> : null}
                 </Td>
-                <Td numeric>{qty(batch.produced, batch.unit)}</Td>
-                <Td numeric className="font-bold">{qty(batch.sold, batch.unit)}</Td>
-                <Td numeric>{qty(batch.written_off, batch.unit)}</Td>
-                <Td numeric>{qty(batch.left, batch.unit)}</Td>
-                <Td numeric>{variance(batch.variance, batch.unit)}</Td>
+                <Td numeric className="font-bold">{portions(batch.sold, batch.unit)}</Td>
+                <Td numeric>{some(batch.written_off, batch.unit)}</Td>
+                <Td numeric>{batch.is_open ? qty(batch.left, batch.unit) : '—'}</Td>
                 <Td>{batch.is_open ? t('menu_batch_status_open') : t('menu_batch_status_closed')}</Td>
               </tr>
             ))}

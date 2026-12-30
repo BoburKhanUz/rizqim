@@ -324,7 +324,7 @@ class OnlinePickupLateRefundTest extends TestCase
         \Laravel\Pennant\Feature::for($this->store)->activate(\App\Features\Features::PARTNER_APP);
         $this->app['auth']->forgetGuards();
         $preview = $this->flushHeaders()->actingAs($this->manager, 'sanctum')->getJson("/api/v1/staff/orders/{$order->uuid}/cancel-preview?status=canceled")->assertOk()->json('data.text');
-        $this->assertSame("226 000 so'm kassada olingan: uni ovqatxona kassadan qaytaradi.", $preview);
+        $this->assertSame("226 000 so'm kassada olingan: uni restoran kassadan qaytaradi.", $preview);
         $this->platform('POST', "/orders/{$order->uuid}/cancel", ['cancel_reason' => 'other', 'reason' => "Mijoz so'radi"])->assertOk()
             ->assertJsonPath('message', 'Buyurtma bekor qilindi. ' . TillMoney::GIVEN_BACK_BY);
         $this->assertStringContainsString(TillMoney::GIVEN_BACK_BY . " Summa: 226 000 so'm.", (string) $order->statusHistories()->latest('id')->value('notes'));

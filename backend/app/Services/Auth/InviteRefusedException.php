@@ -44,11 +44,11 @@ class InviteRefusedException extends \RuntimeException
     public function __construct(public readonly string $reason, public readonly ?array $cash = null)
     {
         parent::__construct(match (true) {
-            $reason === self::OWNER_ACCOUNT => "Siz bu do'konning egasisiz: taklif havolasi ega rolini o'zgartira olmaydi.",
-            $reason === self::COURIER_HAS_DELIVERIES => "Qo'lingizda yakunlanmagan yetkazish bor, shuning uchun bu taklif qabul qilinmadi. Avval uni topshiring yoki ovqatni do'konga qaytaring, keyin havolani qayta oching.",
-            $cash !== null => "Siz kuryer bo'lib ishlagan do'kon bilan hisob-kitob yopilmagan (" . OpenCash::words($cash) . "), shuning uchun bu taklif qabul qilinmadi. "
-                . (Money::of($cash['held'])->isZero() ? "Avval o'sha do'kon bilan hisobni yoping" : "Avval o'sha do'kon qo'lingizdagi buyurtma nima bo'lganini belgilasin va siz bilan hisobni yopsin") . ', keyin havolani qayta oching.',
-            default => "Siz boshqa do'konda xodim yoki ega sifatida ro'yxatdan o'tgansiz, shuning uchun bu taklif qabul qilinmadi. Avval o'sha do'kon egasi sizni xodimlar ro'yxatidan chiqarsin, keyin havolani qayta oching.",
+            $reason === self::OWNER_ACCOUNT => "Siz bu restoranning egasisiz: taklif havolasi lavozimingizni o'zgartirmaydi.",
+            $reason === self::COURIER_HAS_DELIVERIES => "Qo'lingizda yakunlanmagan yetkazish bor, shuning uchun bu taklif qabul qilinmadi. Avval uni topshiring yoki ovqatni restoranga qaytaring, keyin havolani qayta oching.",
+            $cash !== null => "Siz kuryer bo'lib ishlagan restoran bilan hisob-kitob yopilmagan (" . OpenCash::words($cash) . "), shuning uchun bu taklif qabul qilinmadi. "
+                . (Money::of($cash['held'])->isZero() ? "Avval o'sha restoran bilan hisobni yoping" : "Avval o'sha restoran qo'lingizdagi buyurtma nima bo'lganini belgilasin va siz bilan hisobni yopsin") . ', keyin havolani qayta oching.',
+            default => "Siz boshqa restoranda xodim yoki ega sifatida ro'yxatdan o'tgansiz, shuning uchun bu taklif qabul qilinmadi. Avval o'sha restoran egasi sizni xodimlar ro'yxatidan chiqarsin, keyin havolani qayta oching.",
         });
     }
 

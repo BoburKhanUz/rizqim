@@ -135,7 +135,7 @@ class AdminFinanceAdjustmentController extends AdminController
 
         $store = Store::withTrashed()->find((int) $data['store_id']);
         if ($store === null) {
-            return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
+            return $this->refuse('Restoran topilmadi.', 'not_found', 404);
         }
 
         $member = $this->member($request);

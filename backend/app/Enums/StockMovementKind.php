@@ -33,7 +33,7 @@ enum StockMovementKind: string
             self::BATCH_OPEN => 'Qozon',
             self::RETURN => 'Qaytarildi',
             self::ADJUST => 'Sanoq tuzatishi',
-            self::WASTE => 'Chiqit',
+            self::WASTE => 'Hisobdan chiqarildi',
         };
     }
 

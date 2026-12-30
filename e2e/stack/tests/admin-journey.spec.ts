@@ -210,7 +210,7 @@ test('the control center: invite, 2FA, step-up, team, audit, search, sign-out - 
     await box.fill('E2E Oper')
     await expect(palette.getByRole('group', { name: 'Jamoa' }).getByRole('option', { name: new RegExp(OPERATOR_NAME) })).toBeVisible()
     await box.fill(seed.store.name.slice(0, 6))
-    const store = palette.getByRole('group', { name: 'Ovqatxonalar' }).getByRole('option').first()
+    const store = palette.getByRole('group', { name: 'Restoranlar' }).getByRole('option').first()
     await expect(store).toContainText(seed.store.name)
     await store.click()
     await expect(page).toHaveURL(new RegExp(`/stores/${seed.store.id}$`))
@@ -354,7 +354,7 @@ test('the control center: customers, complaints, promo codes, feature flags, met
     await menu.getByRole('link', { name: 'Tizim sozlamalari' }).click()
     await expect(page.getByRole('heading', { name: 'Tizim', level: 1 })).toBeVisible()
     await page.getByRole('tab', { name: 'Funksiyalar' }).click()
-    await page.getByLabel('Ovqatxona', { exact: true }).fill(seed.store.name.slice(0, 6))
+    await page.getByLabel('Restoran', { exact: true }).fill(seed.store.name.slice(0, 6))
     const flag = page.getByRole('switch', { name: `Yangi buyurtma matni: ${seed.store.name}` })
     await expect(flag).toHaveAttribute('aria-checked', 'false')
 
@@ -382,8 +382,8 @@ test('the control center: customers, complaints, promo codes, feature flags, met
   })
 
   await test.step('an export downloads a real .xlsx file (a zip: it starts with PK 03 04)', async () => {
-    await menu.getByRole('link', { name: 'Ovqatxonalar' }).click()
-    await expect(page.getByRole('heading', { name: 'Ovqatxonalar', level: 1 })).toBeVisible()
+    await menu.getByRole('link', { name: 'Restoranlar' }).click()
+    await expect(page.getByRole('heading', { name: 'Restoranlar', level: 1 })).toBeVisible()
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Excel yuklab olish' }).click()])
     expect(download.suggestedFilename()).toMatch(/\.xlsx$/)
     const file = await readFile(await download.path())

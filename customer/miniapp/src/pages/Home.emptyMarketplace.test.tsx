@@ -56,7 +56,7 @@ describe('Home: empty marketplace after a sign-in without a store', () => {
     expect(useAuthStore.getState().store).toBeNull();
     // The header shows the RIZQIM logo (an image named "Rizqim") as the page heading
     expect(screen.getByRole('heading', { level: 1, name: 'Rizqim' })).toContainElement(screen.getByRole('img', { name: 'Rizqim' }));
-    expect(screen.getByText("Hozircha oshxonalar yo'q")).toBeInTheDocument();
+    expect(screen.getByText("Hozircha restoranlar yo'q")).toBeInTheDocument();
     expect(screen.queryByText('Siz uchun tavsiyalar')).not.toBeInTheDocument();
   });
 
@@ -65,7 +65,7 @@ describe('Home: empty marketplace after a sign-in without a store', () => {
     await openHome();
 
     expect(screen.getByText('Evos')).toBeInTheDocument();
-    expect(screen.queryByText("Hozircha oshxonalar yo'q")).not.toBeInTheDocument();
+    expect(screen.queryByText("Hozircha restoranlar yo'q")).not.toBeInTheDocument();
   });
 
   it('says no store serves the selected address (not an empty marketplace) and offers to change it', async () => {
@@ -76,8 +76,8 @@ describe('Home: empty marketplace after a sign-in without a store', () => {
     serve([]);
     await openHome();
 
-    expect(screen.getByText("Bu manzilga hozircha yetkazib beradigan do'kon yo'q")).toBeInTheDocument();
-    expect(screen.queryByText("Hozircha oshxonalar yo'q")).not.toBeInTheDocument();
+    expect(screen.getByText("Bu manzilga hozircha yetkazib beradigan restoran yo'q")).toBeInTheDocument();
+    expect(screen.queryByText("Hozircha restoranlar yo'q")).not.toBeInTheDocument();
     expect(screen.queryByText('Siz uchun tavsiyalar')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: "Manzilni o'zgartirish" }));

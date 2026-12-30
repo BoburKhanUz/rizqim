@@ -98,37 +98,37 @@ class _ConnectionIndicatorState extends State<ConnectionIndicator> {
               Icons.sync_rounded,
               c.fgMuted,
               polling,
-              "Real-time javob bermayapti: ekranlar har ${widget.pollSeconds} soniyada yangilanadi",
+              "Tezkor aloqa javob bermayapti: ekran har ${widget.pollSeconds} soniyada yangilanadi",
             ),
             PosLiveState.live => (
               Icons.sensors_rounded,
               c.successSoftFg,
               'Jonli',
-              'Real-time ulangan',
+              'Aloqa yaxshi: yangiliklar darhol keladi',
             ),
             PosLiveState.connecting => (
               Icons.sync_rounded,
               c.fgMuted,
               'Ulanmoqda',
-              'Real-time ulanmoqda',
+              'Ulanmoqda…',
             ),
             PosLiveState.reconnecting => (
               Icons.sync_problem_rounded,
               c.warningSoftFg,
               'Qayta ulanmoqda',
-              "Real-time uzildi, qayta ulanmoqda: ekranlar har ${widget.pollSeconds} soniyada yangilanadi",
+              "Tezkor aloqa uzildi, qayta ulanmoqda: ekran har ${widget.pollSeconds} soniyada yangilanadi",
             ),
             PosLiveState.subscriptionFailed => (
               Icons.sync_rounded,
               c.fgMuted,
               polling,
-              "Real-time kanaliga ulanib bo'lmadi (qayta urinilmoqda): ekranlar har ${widget.pollSeconds} soniyada yangilanadi",
+              "Tezkor aloqa yo'q (qayta urinilmoqda): ekran har ${widget.pollSeconds} soniyada yangilanadi",
             ),
             PosLiveState.off => (
               Icons.sync_rounded,
               c.fgMuted,
               polling,
-              "Real-time sozlanmagan: ekranlar har ${widget.pollSeconds} soniyada yangilanadi",
+              "Tezkor aloqa yoqilmagan: ekran har ${widget.pollSeconds} soniyada yangilanadi",
             ),
           };
     return Tooltip(
@@ -175,7 +175,8 @@ class SyncBadge extends StatelessWidget {
             final int pending = snap.data?.pendingOperations ?? 0;
             if (pending == 0) return const SizedBox.shrink();
             return Tooltip(
-              message: '$pending ta amal serverga hali yuborilmagan',
+              message:
+                  '$pending ta yozuv hali yuborilmagan (internet kutilmoqda)',
               child: Badge(
                 label: Text('$pending'),
                 backgroundColor: c.warning,

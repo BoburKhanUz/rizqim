@@ -19,7 +19,7 @@ function renderModal(product: Product | null, handlers: { onAdd?: (choice: Produ
   return { onAdd, onClose, ...view };
 }
 
-const confirmButton = () => screen.getByRole('button', { name: /Tasdiqlash|Variant tanlang|Tugadi|tanlang|hozir mavjud emas/ });
+const confirmButton = () => screen.getByRole('button', { name: /Tasdiqlash|Turini tanlang|Tugadi|tanlang|hozir yo'q/ });
 
 describe('ProductSheet', () => {
   it('renders nothing while closed or without a product', () => {
@@ -244,7 +244,7 @@ describe('modifier groups', () => {
     render(<ProductSheet isOpen product={burger([sauce])} availability={view} onAdd={vi.fn()} onClose={vi.fn()} />);
 
     expect(confirmButton()).toBeDisabled();
-    expect(confirmButton()).toHaveTextContent('"Sous" hozir mavjud emas');
+    expect(confirmButton()).toHaveTextContent('"Sous" hozir yo\'q');
   });
 
   it('takes a modifier twice when it allows it, with a stepper', () => {

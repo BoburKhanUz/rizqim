@@ -120,7 +120,7 @@ void main() {
         expect(find.text("Qaysi sexni ko'rsatamiz?"), findsNothing);
         expect(find.text("Qo'y shashlik"), findsOneWidget);
         expect(find.text('Choy'), findsNothing);
-        expect(find.text('1 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (1)'), findsOneWidget);
 
         await tester.tap(find.byKey(const ValueKey<String>('stations-button')));
         await tester.pumpAndSettle();
@@ -132,7 +132,7 @@ void main() {
 
         expect(find.text('Choy'), findsOneWidget);
         expect(find.text('Sex: Mangal, Umumiy'), findsOneWidget);
-        expect(find.text('2 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (2)'), findsOneWidget);
         expect(h.stationStore.values['stations_general'], isTrue);
       },
     );
@@ -172,7 +172,7 @@ void main() {
         h.state.addOrder();
         await pumpBoard(tester, h);
         expect(find.text("Qaysi sexni ko'rsatamiz?"), findsNothing);
-        expect(find.text('1 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (1)'), findsOneWidget);
         expect(
           find.byKey(const ValueKey<String>('stations-button')),
           findsNothing,
@@ -205,8 +205,8 @@ void main() {
         expect(find.text('2 six'), findsOneWidget);
         expect(find.text('3 six'), findsOneWidget);
         expect(find.text("Qo'y shashlik"), findsNWidgets(3));
-        expect(find.text('1-bosqich'), findsWidgets);
-        expect(find.text('2-bosqich'), findsWidgets);
+        expect(find.text('1-yuborish'), findsWidgets);
+        expect(find.text('2-yuborish'), findsWidgets);
         expect(find.text('Jami: 13 six'), findsOneWidget);
         expect(find.text('achchiq'), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -368,7 +368,7 @@ void main() {
       'held lines with a due time wait in their own tab, soonest first, with a countdown',
       (WidgetTester tester) async {
         final KdsHarness h = await queued(tester);
-        expect(find.text('0 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (0)'), findsOneWidget);
         expect(find.textContaining('Oldindan buyurtmalar (3)'), findsOneWidget);
         expect(find.text('Toy oshi'), findsNothing, reason: 'not on the board');
 
@@ -386,7 +386,7 @@ void main() {
         final DateTime base = h.now;
         expect(
           find.text(
-            'Doskada: ${storeHm(base.add(const Duration(minutes: 30)))}',
+            'Ekranga chiqadi: ${storeHm(base.add(const Duration(minutes: 30)))}',
           ),
           findsOneWidget,
         );
@@ -409,7 +409,7 @@ void main() {
         expect(find.textContaining('Oldindan buyurtmalar (2)'), findsOneWidget);
         expect(find.text("Sho'rva"), findsOneWidget);
         expect(find.textContaining('Muddat '), findsOneWidget);
-        expect(find.text('1 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (1)'), findsOneWidget);
         expect(find.text("Qo'y kabob"), findsNothing);
 
         // lamb is due in 1 h, mangal lead 30 min: after 30 min total
@@ -622,7 +622,7 @@ void main() {
           ],
         );
         await pumpBoard(tester, h);
-        expect(find.text('1 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (1)'), findsOneWidget);
 
         h.state.cancelOrder(uuid, reason: 'Mehmonlar ketdi');
         await event(tester);
@@ -645,7 +645,7 @@ void main() {
 
         await advance(tester, h, const Duration(minutes: 2, seconds: 5));
         expect(find.text(VoidBadge.label), findsNothing);
-        expect(find.text('0 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (0)'), findsOneWidget);
       },
     );
 
@@ -662,7 +662,7 @@ void main() {
         await tester.tap(buttonLabeled('Hammasi tayyor'));
         await tester.pumpAndSettle();
         await advance(tester, h, const Duration(seconds: 20));
-        expect(find.text('0 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (0)'), findsOneWidget);
         expect(find.text(VoidBadge.label), findsNothing);
         expect(h.sound.voidPlays, 0);
         expect(
@@ -853,10 +853,10 @@ void main() {
         ]);
         await event(tester);
         expect(h.sound.plays, 1);
-        // the ticket header and the "2-bosqich" heading, not the first round
+        // the ticket header and the "2-yuborish" heading, not the first round
         expect(find.text(NewBadge.label), findsNWidgets(2));
         final Finder round2 = find.ancestor(
-          of: find.text('2-bosqich'),
+          of: find.text('2-yuborish'),
           matching: find.byType(Row),
         );
         expect(

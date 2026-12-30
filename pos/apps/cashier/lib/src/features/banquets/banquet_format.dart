@@ -129,4 +129,4 @@ const String banquetsOfflineText =
 
 /// A4 hujjatlar panelda.
 const String banquetsA4Note =
-    "Chek printerida chiqadi. A4 (shartnoma, varaq) — boshqaruv panelidagi Tadbirlar bo'limidan chop eting.";
+    "Chek printerida chiqadi. A4 (shartnoma, varaq) — hamkor panelidagi Tadbirlar bo'limidan chop eting.";

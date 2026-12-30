@@ -561,7 +561,7 @@ class KeshbekLiabilityReportTest extends TestCase
         $this->assertSame(['Keshbek', 'Kunlik'], $sheets);
         $reader->close();
         $values = array_column(array_filter($rows, fn (array $row) => count($row) >= 2), 1, 0);
-        $this->assertSame(5000, (int) $values["Eski bonuslar (ovqatxona to'lagan)"]);
+        $this->assertSame(5000, (int) $values["Eski bonuslar (restoran to'lagan)"]);
         $this->assertSame(0, (int) $values['Berilgan bonuslar (RIZQIM)']);
         $this->assertSame(5000, (int) $values['Yakuniy qoldiq (harakatlardan)']);
         $this->assertSame(0, (int) $values['Farq']);

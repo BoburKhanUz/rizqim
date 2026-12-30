@@ -56,7 +56,7 @@ void main() {
       await tester.tap(find.text('Aziz Karimov'));
       await tester.pumpAndSettle();
       await typePin(tester, h.state.pin);
-      expect(find.text('2 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (2)'), findsOneWidget);
     },
   );
 
@@ -75,7 +75,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
       expect(ticketFetches(h), before + 1);
-      expect(find.text('2 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (2)'), findsOneWidget);
       expect(h.sound.plays, 1);
 
       // M2: the kitchen board keeps 15 s while live (each poll a cheap 304 when nothing changed)
@@ -87,7 +87,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(ticketFetches(h), afterEvent + 1);
       expect(h.backend.notModified, notModified + 1);
-      expect(find.text('2 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (2)'), findsOneWidget);
     },
   );
 
@@ -117,7 +117,7 @@ void main() {
       await tester.pump(const Duration(seconds: 15));
       await tester.pumpAndSettle();
       expect(ticketFetches(h), greaterThan(fetches));
-      expect(find.text('2 ta chipta'), findsOneWidget);
+      expect(find.text('Buyurtmalar (2)'), findsOneWidget);
 
       // back up: the next attempt connects, resubscribes and refetches the whole list
       h.hub.down = false;
@@ -146,12 +146,12 @@ void main() {
       await typePin(tester, h.state.pin);
       await tester.tap(find.byTooltip('Sozlamalar'));
       await tester.pumpAndSettle();
-      await tester.tap(buttonLabeled('Terminalni uzish'));
+      await tester.tap(buttonLabeled('Ekranni uzish'));
       await tester.pumpAndSettle();
       await tester.tap(buttonLabeled('Uzish'));
       await tester.pumpAndSettle();
       expect(h.hub.open, isEmpty);
-      expect(find.text('Terminalni ulash'), findsOneWidget);
+      expect(find.text('Ekranni ulash'), findsOneWidget);
     },
   );
 
@@ -183,10 +183,7 @@ void main() {
           expect(h.hub.open.single.channels, isEmpty);
           expect(find.text('Jonli'), findsNothing);
           expect(find.text('Har 15 soniyada'), findsOneWidget);
-          expect(
-            find.byTooltip(RegExp("Real-time kanaliga ulanib bo'lmadi")),
-            findsOneWidget,
-          );
+          expect(find.byTooltip(RegExp("Tezkor aloqa yo'q")), findsOneWidget);
 
           // polling stays at 15 s (not 60 s) while the subscription is refused
           final int fetches = ticketFetches(h);
@@ -194,7 +191,7 @@ void main() {
           await tester.pump(const Duration(seconds: 15));
           await tester.pumpAndSettle();
           expect(ticketFetches(h), greaterThan(fetches));
-          expect(find.text('2 ta chipta'), findsOneWidget);
+          expect(find.text('Buyurtmalar (2)'), findsOneWidget);
           expect(
             h.backend.to('POST', '/broadcasting/auth').length,
             greaterThan(1),
@@ -278,7 +275,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Jonli'), findsOneWidget);
         expect(ticketFetches(h), before + 1);
-        expect(find.text('2 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (2)'), findsOneWidget);
       },
     );
   });
@@ -311,7 +308,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pumpAndSettle();
         expect(ticketFetches(h), greaterThan(before));
-        expect(find.text('2 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (2)'), findsOneWidget);
       },
     );
 
@@ -337,7 +334,7 @@ void main() {
         await tester.pump();
         await tester.pumpAndSettle();
         expect(ticketFetches(h), before + 1);
-        expect(find.text('2 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (2)'), findsOneWidget);
       },
     );
 
@@ -382,7 +379,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pumpAndSettle();
         expect(ticketFetches(h), before + 1);
-        expect(find.text('2 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (2)'), findsOneWidget);
       },
     );
 
@@ -406,7 +403,7 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
         expect(ticketFetches(h), before + 2);
-        expect(find.text('5 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (5)'), findsOneWidget);
       },
     );
 
@@ -430,7 +427,7 @@ void main() {
         expect(conditional.where((bool c) => !c), hasLength(1));
         expect(conditional.indexOf(false), 7, reason: 'the 8th poll: 120 s');
         expect(h.backend.notModified, greaterThanOrEqualTo(7));
-        expect(find.text('1 ta chipta'), findsOneWidget);
+        expect(find.text('Buyurtmalar (1)'), findsOneWidget);
       },
     );
   });

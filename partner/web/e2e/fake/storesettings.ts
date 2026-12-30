@@ -57,7 +57,7 @@ export class FakeStoreSettings {
       for (const [field, value] of Object.entries(keys)) if (typeof requested[field] === 'string' && (requested[field] as string).trim() === value) refused.push(`payment_settings.${provider}.${field}`)
     }
     if (refused.length > 0) {
-      const errors = Object.fromEntries(refused.map((field) => [field, ["Bu RIZQIM platformasining kaliti: do'kon o'z hisobi uchun uni kirita olmaydi."]]))
+      const errors = Object.fromEntries(refused.map((field) => [field, ["Bu RIZQIM platformasining kaliti: restoran o'z hisobi uchun uni kirita olmaydi."]]))
       return { status: 422, body: { success: false, message: 'Xato', code: 'platform_credential', errors, data: { reason: 'platform_credential', fields: refused, errors } } }
     }
     for (const [method, reason] of Object.entries(this.unavailable)) {
@@ -100,7 +100,7 @@ export class FakeStoreSettings {
       }
     }
     for (const key of ['name', 'timezone', 'phone', 'description', 'address', 'location_url', 'is_open', 'min_order_amount', 'logo', 'banner', 'legal_address', 'complaint_contact'] as const) if (body && key in body) this.store[key] = body[key]
-    return ok(null, { message: "Do'kon sozlamalari muvaffaqiyatli yangilandi." })
+    return ok(null, { message: "Restoran sozlamalari yangilandi." })
   }
 
   /** The stored Paylov keys (for the assertions: the fake keeps them in the clear) */

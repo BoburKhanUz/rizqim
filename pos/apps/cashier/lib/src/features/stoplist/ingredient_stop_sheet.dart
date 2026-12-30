@@ -11,7 +11,7 @@ import '../billing/cashier_ui.dart' show hm;
 /// Ingredient to'xtatish ruxsati: kassir va menejer (`stoplist.manage`); modul `ingredient_stoplist`.
 const String ingredientStopPermission = 'stoplist.manage';
 
-/// Kassadagi "Ingredient tugadi" oynasi (menyu panelidagi tugma): ingredientlar ro'yxati; "Tugadi" — bog'langan hamma
+/// Kassadagi "Masalliq tugadi" oynasi (menyu panelidagi tugma): ingredientlar ro'yxati; "Tugadi" — bog'langan hamma
 /// taom (barcha brend va kanalda) shu filialda yopiladi; "Qayta ochish". Online: oflaynda oddiy xabar.
 Future<void> showIngredientStopSheet(BuildContext context) {
   // The dialog sits on the root navigator, outside the PosScope: take what it needs now
@@ -60,7 +60,7 @@ class _IngredientStopDialogState extends State<_IngredientStopDialog> {
   }
 
   String _message(PosException e) => e is PosNetworkException
-      ? "Aloqa yo'q: ingredientlar faqat internet bilan o'zgaradi."
+      ? "Aloqa yo'q: masalliqlar faqat internet bilan o'zgaradi."
       : e.message;
 
   /// Stop-list o'zgardi: menyu tugmalari darhol yangilansin.
@@ -126,7 +126,7 @@ class _IngredientStopDialogState extends State<_IngredientStopDialog> {
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      'Ingredient tugadi',
+                      'Masalliq tugadi',
                       style: RzType.title.copyWith(color: c.fg),
                     ),
                   ),
@@ -141,7 +141,7 @@ class _IngredientStopDialogState extends State<_IngredientStopDialog> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Text(
-                "Bosilsa shu ingredientga bog'liq hamma taom (barcha brend va kanalda) sotuvdan yopiladi.",
+                "Bosilsa shu masalliqqa bog'liq hamma taom (hamma brendda, zalda ham, yetkazishda ham) sotuvdan yopiladi.",
                 style: RzType.footnote.copyWith(color: c.fgMuted),
               ),
             ),
@@ -169,7 +169,7 @@ class _IngredientStopDialogState extends State<_IngredientStopDialog> {
                   ? Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        "Ingredientlar yo'q. Egasi hamkor panelida qo'shadi.",
+                        "Masalliqlar yo'q. Egasi hamkor panelida qo'shadi.",
                         style: RzType.body.copyWith(color: c.fgMuted),
                       ),
                     )

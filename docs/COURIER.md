@@ -77,7 +77,7 @@ kuryer smenani boshlay olmaydi (`tracking_required`), buyurtmasiz paytda joy oli
 - **«Aloqa yo'q»**: telefon jim (internet yo'q, batareya tugagan, ilova yopilgan). Qo'ng'iroq qiling. Buyurtma, pul va topshirish joylashuvsiz ham ishlayveradi.
 - **Smena o'zi yopilishi**: birorta buyurtmasi yo'q kuryer 30 daqiqa jim tursa smenasi yopiladi. Buyurtma qabul qilgan yoki yo'lda ovqati bori hech qachon yopilmaydi: do'kon xabar oladi va
   olib ketilmaganini o'zi boshqa kuryerga beradi. Boshqa kuryerga o'tgan yoki bekor bo'lgan buyurtmaning ovqati hali unda bo'lsa ham yopilmaydi.
-  Do'kon puli kuryerda qolgan bo'lsa Telegram'da xabar keladi (summasiz); hisob o'zgarmaydi, pul odatdagidek topshiriladi.
+  Restoran puli kuryerda qolgan bo'lsa Telegram'da xabar keladi (summasiz); hisob o'zgarmaydi, pul odatdagidek topshiriladi.
 - **16 soatdan oshgan smena**: tugallanmagan buyurtmasi bo'lmasa o'zi yopiladi. Bo'lsa buyurtma kuryerda qoladi, unga yangi taklif bormaydi (o'zingiz qo'lda bera olasiz), do'kon bir marta xabar
   oladi, oxirgi buyurtma tugashi bilan smena yopiladi. Kuryer yangisini odatdagidek boshlaydi.
 - **«Soxta joylashuv yoqilgan»**: telefonda joyni o'zgartiradigan ilova ishlayapti. Bunday nuqta hech kimga ko'rsatilmaydi. Tizim hech kimni jazolamaydi.
@@ -124,9 +124,9 @@ Naqd buyurtmaning puli kuryer orqali keladi, shuning uchun har kuryerning do'kon
 
 **Buyurtma yetib bormasa**
 
-- **Ovqat qaytdi**: «Do'konga qaytdi». Kuryer pulini oldindan to'lagan bo'lsa, qaytarib bering («Pul berish», kassada «Qaytarish»).
+- **Ovqat qaytdi**: «Restoranga qaytdi». Kuryer pulini oldindan to'lagan bo'lsa, qaytarib bering («Pul berish», kassada «Qaytarish»).
   Buyurtma ochiq qoladi: «Yana jo'natish» bilan o'sha ovqatning o'zi yana chiqadi (kuryer avvalgisi ham bo'ladi) yoki buyurtmani bekor qiling. Ombor o'zi
-  o'zgarmaydi: o'rniga yangi ovqat pishirilgan bo'lsa, eskisini «Ombor» → «Chiqit»da qo'lda hisobdan chiqaring.
+  o'zgarmaydi: o'rniga yangi ovqat pishirilgan bo'lsa, eskisini «Ombor» → «Hisobdan chiqarildi»da qo'lda hisobdan chiqaring.
 - **Yo'qoldi yoki buzildi**: naqd buyurtma puli kuryerning qarziga yoziladi, nima bo'lgani yoziladi. Onlayn to'langan bo'lsa undan hech narsa undirilmaydi, zararni
   do'kon ko'taradi; undirmoqchi bo'lsangiz «Qarz yozish», sababi bilan. Kuryer ilovasida (buyurtma sahifasi va «Tarix») ovqat yo'qolgan deb belgilangani va hisobiga
   yozilgan summa ko'rinadi.

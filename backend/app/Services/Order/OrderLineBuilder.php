@@ -115,11 +115,12 @@ class OrderLineBuilder
     }
 
     /**
-     * The branch's stop-list in force now, as [type => [id => reason|null]].
+     * The branch's stop-list in force now, as [type => [id => reason|null]]. $staff: for an order the staff take, whose
+     * kompleks and kombos do not close for a part whose open batch is at 0 (MenuAvailability).
      *
      * @return array<string, array<int, ?string>>
      */
-    public function stopList(?Branch $branch): array
+    public function stopList(?Branch $branch, bool $staff = false): array
     {
         $stopped = [StopListSubject::PRODUCT->value => [], StopListSubject::VARIANT->value => [], StopListSubject::MODIFIER->value => []];
         if (!$branch) {
@@ -157,7 +158,7 @@ class OrderLineBuilder
         if ($hasSets || $hasCombos) {
             // A part that is sold out (batch stock) or switched off on this branch closes the kompleks like a stopped one
             $variants = $stopped[StopListSubject::VARIANT->value];
-            foreach (app(MenuAvailability::class)->soldOutVariantIds($branch) as $variantId) {
+            foreach (app(MenuAvailability::class)->soldOutVariantIds($branch, $staff) as $variantId) {
                 $variants[$variantId] ??= null;
             }
             foreach (BranchProductVariant::where('branch_id', $branch->id)->where('is_active', false)->pluck('variant_id') as $variantId) {
@@ -286,14 +287,14 @@ class OrderLineBuilder
 
             if ($found === null) {
                 throw ValidationException::withMessages([
-                    $key => "Tanlangan qo'shimcha '{$name}' taomiga tegishli emas yoki hozir sotilmaydi. Iltimos, savatni yangilang.",
+                    $key => "Tanlangan qo'shimcha '{$name}' taomiga tegishli emas yoki hozir sotilmaydi. Savatdan olib tashlang.",
                 ]);
             }
 
             [$group, $modifier] = $found;
             if (array_key_exists((int) $modifier->id, $stoppedModifiers)) {
                 throw ValidationException::withMessages([
-                    $key => "Uzr, '{$modifier->name}' hozir ushbu filialda mavjud emas. Iltimos, boshqasini tanlang.",
+                    $key => "Uzr, '{$modifier->name}' bu filialda hozir sotilmaydi. Boshqasini tanlang.",
                 ]);
             }
             if ($count > max(1, (int) $modifier->max_quantity)) {

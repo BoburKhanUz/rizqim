@@ -143,7 +143,7 @@ final class ShiftReport {
   /// Yopilmagan buyurtmalar (X hisobotda ogohlantirish).
   final int openOrders;
 
-  /// P6-22: choy puli qatorlari (jami, usul, shaxsiy/qozon, xodim bo'yicha) — tushum emas, savdodan alohida bo'limda.
+  /// P6-22: choy puli qatorlari (jami, usul, shaxsiy/umumiy, xodim bo'yicha) — tushum emas, savdodan alohida bo'limda.
   final List<ReportAmount> tips;
 
   /// P6-43: sovg'a sertifikatlari — sotilgan (bo'nak, sotuvga kirmaydi; to'lov turi bo'yicha) va schyotlarda

@@ -161,7 +161,7 @@ class AppOrderTest extends TestCase
 
         $cart = ['items' => [['variant_id' => $hidden->uuid, 'quantity' => 1]], 'expected_total' => '60000.00'];
         $refused = $this->place($app, self::key(), $cart)->assertStatus(422)->json('errors.items.0');
-        $this->assertStringContainsString('bu kanal orqali sotilmaydi', $refused);
+        $this->assertStringContainsString('bu yerda sotilmaydi', $refused);
         $this->with($app, 'POST', '/orders/preview', $this->cart($cart))->assertStatus(422)->assertJsonPath('errors.items.0', $refused);
         $this->assertSame($refused, $this->place($this->miniAppToken($this->customer), null, $cart)->assertStatus(422)->json('errors.items.0'));
     }
@@ -255,7 +255,7 @@ class AppOrderTest extends TestCase
 
         $before = Order::count();
         $refused = $this->place($new['token'], self::key())->assertStatus(400)->json('message');
-        $this->assertStringContainsString('naqd pulda buyurtma berish taqiqlangan', $refused);
+        $this->assertStringContainsString('naqd to\'lov yopilgan', $refused);
         $this->assertSame($before, Order::count());
         $this->place($new['token'], self::key(), ['payment_method' => 'click'])->assertCreated();
     }

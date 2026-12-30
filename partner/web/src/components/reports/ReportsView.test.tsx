@@ -58,9 +58,9 @@ describe('ReportsView', () => {
     await screen.findByText("1 250 000 so'm");
 
     const section = (name: string) => within(screen.getByRole('region', { name }));
-    expect(section("Kanal bo'yicha").getByText('Telegram')).toBeInTheDocument();
-    expect(section("Kanal bo'yicha").getByText("900 000 so'm")).toBeInTheDocument();
-    expect(section("Kanal bo'yicha").getByText('Zal (POS)')).toBeInTheDocument();
+    expect(section("Qayerdan kelgani bo'yicha").getByText('Telegram')).toBeInTheDocument();
+    expect(section("Qayerdan kelgani bo'yicha").getByText("900 000 so'm")).toBeInTheDocument();
+    expect(section("Qayerdan kelgani bo'yicha").getByText('Zal (POS)')).toBeInTheDocument();
     expect(section("Filial bo'yicha").getByText('Chilonzor')).toBeInTheDocument();
     expect(section("Filial bo'yicha").getByText('Filialsiz')).toBeInTheDocument(); // a null branch name
     expect(section("To'lov usuli bo'yicha").getByText('Naqd pul')).toBeInTheDocument();

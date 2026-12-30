@@ -366,7 +366,7 @@ class _ZClosePageState extends State<ZClosePage> {
                   key: const ValueKey<String>('z-pending-qr'),
                   message:
                       "QR qaytarish kutilmoqda: ${widget.report.pendingQrRefunds.count} ta, "
-                      "${widget.report.pendingQrRefunds.amount.format()}. Provayder hali javob bermadi. Smenani "
+                      "${widget.report.pendingQrRefunds.amount.format()}. To'lov tizimi hali javob bermadi. Smenani "
                       "yopish mumkin: tasdiqlangach qaytarish keyingi smena hisobotida ko'rinadi.",
                   tone: StatusTone.warning,
                 ),

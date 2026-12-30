@@ -55,7 +55,7 @@ const ATTENTION: TodayAttention = {
     },
     {
       kind: 'device_offline',
-      label: 'Ish vaqtida oflayn kassalar',
+      label: "Ish vaqtida aloqasi yo'q kassalar",
       count: 1,
       severity: 'warning',
       items: [{ kind: 'device_offline', severity: 'warning', title: 'Kassa 1 · Lazzat Oshxona', subtitle: 'Kassa (POS)', href: '/pos?device=d1', since: '2026-11-09T21:00:00+05:00', store_id: 12 }],
@@ -145,7 +145,7 @@ describe('Bugun', () => {
 
   it('shows channels (POS outside GMV) and regions', async () => {
     setup();
-    const channels = await screen.findByRole('list', { name: "Kanallar bo'yicha" });
+    const channels = await screen.findByRole('list', { name: "Qayerdan kelgani bo'yicha" });
     const rows = within(channels).getAllByRole('listitem');
     // A non-marketplace channel without orders is left out
     expect(rows.map((row) => row.textContent)).toHaveLength(3);
@@ -156,7 +156,7 @@ describe('Bugun', () => {
     const regions = screen.getByRole('list', { name: "Viloyatlar bo'yicha" });
     const [tashkent, none] = within(regions).getAllByRole('listitem');
     expect(tashkent).toHaveTextContent('Toshkent shahri');
-    expect(tashkent).toHaveTextContent('12 faol ovqatxona');
+    expect(tashkent).toHaveTextContent('12 faol restoran');
     expect(none).toHaveTextContent("Viloyat ko'rsatilmagan");
   });
 

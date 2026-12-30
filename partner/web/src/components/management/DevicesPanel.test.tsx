@@ -13,7 +13,7 @@ afterEach(() => setSession(null));
 
 const TOTALS = { operations: 12, applied: 9, conflict: 1, rejected: 0, duplicate: 2, skipped: 3, pending: 0, renumbered: 0 };
 const answer = (over: Record<string, unknown> = {}, totals: Record<string, number> = {}) =>
-  json({ success: true, message: "Fayl o'qildi: 9 ta amal yozildi, 2 tasi avval kelgan.", data: { complete: true, stopped_reason: null, totals: { ...TOTALS, ...totals }, results: [], skipped: [], ...over } });
+  json({ success: true, message: "Fayl o'qildi: 9 ta yozuv yozildi, 2 tasi avval kelgan.", data: { complete: true, stopped_reason: null, totals: { ...TOTALS, ...totals }, results: [], skipped: [], ...over } });
 
 const base = (over: Parameters<typeof mockFetch>[0] = {}, keys?: string[]) =>
   mockFetch({
@@ -24,9 +24,9 @@ const base = (over: Parameters<typeof mockFetch>[0] = {}, keys?: string[]) =>
   });
 
 const pickFile = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await screen.findByRole('button', { name: 'Navbat faylini yuklash' }));
+  await user.click(await screen.findByRole('button', { name: 'Kassadagi yozuvlar faylini yuklash' }));
   const dialog = await screen.findByRole('dialog');
-  await user.upload(within(dialog).getByLabelText('Navbat fayli (.rzq)'), new File(['{"format":"rizqim-sync-export"}\n'], 'rizqim-navbat.rzq'));
+  await user.upload(within(dialog).getByLabelText('Kassa fayli (.rzq)'), new File(['{"format":"rizqim-sync-export"}\n'], 'rizqim-navbat.rzq'));
   return dialog;
 };
 
@@ -39,11 +39,11 @@ describe('DevicesPanel: till queue file import', () => {
     const dialog = await pickFile(user);
     await user.click(within(dialog).getByRole('button', { name: 'Yuklash' }));
 
-    expect(await within(dialog).findByText("Fayl o'qildi: 9 ta amal yozildi, 2 tasi avval kelgan.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Fayl o'qildi: 9 ta yozuv yozildi, 2 tasi avval kelgan.")).toBeInTheDocument();
     expect(within(dialog).getByText('Yozildi: 9')).toBeInTheDocument();
     expect(within(dialog).getByText('Avval kelgan: 2')).toBeInTheDocument();
     expect(within(dialog).getByText('Rad etilgan: 0')).toBeInTheDocument();
-    expect(within(dialog).getByText('Ziddiyat: 1')).toBeInTheDocument();
+    expect(within(dialog).getByText('Mos kelmadi: 1')).toBeInTheDocument();
     expect(within(dialog).getByText("O'tkazib yuborilgan: 3")).toBeInTheDocument();
     expect(within(dialog).getByText("4-qator: Qator o'qilmadi.")).toBeInTheDocument();
     expect(within(dialog).queryByText(/yana bir marta yuklang/)).not.toBeInTheDocument();
@@ -64,7 +64,7 @@ describe('DevicesPanel: till queue file import', () => {
 
     const dialog = await pickFile(user);
     await user.click(within(dialog).getByRole('button', { name: 'Yuklash' }));
-    expect(await within(dialog).findByText("Fayl to'liq o'qilmadi: 7 ta amal qoldi. Shu faylni yana bir marta yuklang.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Fayl to'liq o'qilmadi: 7 ta yozuv qoldi. Shu faylni yana bir marta yuklang.")).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Shu faylni yana yuklash' }));
     await waitFor(() => expect(within(dialog).queryByText(/yana bir marta yuklang/)).not.toBeInTheDocument());
@@ -89,6 +89,6 @@ describe('DevicesPanel: till queue file import', () => {
     base({}, ['devices.view']);
     renderPage(<DevicesPanel />);
     await screen.findByText(makeDevice().name);
-    expect(screen.queryByRole('button', { name: 'Navbat faylini yuklash' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Kassadagi yozuvlar faylini yuklash' })).not.toBeInTheDocument();
   });
 });

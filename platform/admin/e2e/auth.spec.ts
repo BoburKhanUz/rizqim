@@ -147,7 +147,7 @@ test('a session the backend ended (idle limit, revoked elsewhere) sends the memb
   // click is made in the DOM instead of waiting for a link that is about to go
   await page.evaluate(() => document.querySelector<HTMLAnchorElement>('a[href="/sessions"]')?.click())
   await expect(page).toHaveURL(/\/login$/)
-  await expect(page.getByText('Seans tugadi. Qaytadan kiring.')).toBeVisible()
+  await expect(page.getByText('Kirish vaqti tugadi. Qaytadan kiring.')).toBeVisible()
 })
 
 test('a signed-out visitor is sent to the sign-in page from any address', async ({ page }) => {

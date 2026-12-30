@@ -99,9 +99,9 @@ test('a delivery order is given to a courier and delivered', async ({ page, api,
   const dialog = page.getByRole('dialog', { name: 'Kuryerni biriktirish' })
   await expect(dialog.getByRole('radio')).toHaveCount(1)
   // Nothing is sent until a courier is chosen
-  await expect(dialog.getByRole('button', { name: 'Tayinlash' })).toBeDisabled()
+  await expect(dialog.getByRole('button', { name: 'Biriktirish' })).toBeDisabled()
   await dialog.getByRole('radio', { name: /Jasur Kuryer/ }).check()
-  await dialog.getByRole('button', { name: 'Tayinlash' }).click()
+  await dialog.getByRole('button', { name: 'Biriktirish' }).click()
 
   await expect(card).toHaveAttribute('data-status', 'courier_assigned')
   await expect(card.getByText('Kuryer: Jasur Kuryer')).toBeVisible()
@@ -160,7 +160,7 @@ test.describe('a rejection', () => {
     await expect(dialog.getByText('Sababni tanlang.')).toBeVisible()
     expect(statusRequests(api, order.uuid)).toHaveLength(0)
 
-    await dialog.getByRole('radio', { name: 'Mahsulot qolmagan' }).check()
+    await dialog.getByRole('radio', { name: 'Taom qolmagan' }).check()
     await dialog.getByLabel('Izoh (ixtiyoriy)').fill('Lavash tugadi')
     await dialog.getByRole('button', { name: 'Rad etish' }).click()
 

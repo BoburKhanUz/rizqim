@@ -12,7 +12,7 @@
   "status": 409,
   "response": {
     "success": false,
-    "message": "Yo'lda buyurtma bor: avval uni topshiring yoki do'konga qaytaring.",
+    "message": "Yo'lda buyurtma bor: avval uni topshiring yoki restoranga qaytaring.",
     "data": {
       "reason": "active_deliveries",
       "deliveries": [

@@ -40,7 +40,7 @@ class DeliveryZoneController extends Controller
     {
         $found = $this->findStore($store);
         if ($found === null) {
-            return $this->error("Do'kon topilmadi.", [], 404);
+            return $this->error("Restoran topilmadi.", [], 404);
         }
         if ($pricing->modeOf($found) !== DeliveryPricingMode::ZONES || $fleet->isOn($found)) {
             // Zones kept from before the store chose another way of pricing: no address is judged by them. Or RIZQIM's
@@ -85,7 +85,7 @@ class DeliveryZoneController extends Controller
      * A store whose orders RIZQIM's couriers deliver answers the same way, by RIZQIM's prices, with `delivery_by: "rizqim"`;
      * `zone` is then filled where the store has zones. The price never depends on `subtotal`.
      */
-    #[QueryParameter('store', description: "Do'kon uuid yoki id.", type: 'string')]
+    #[QueryParameter('store', description: "Restoran uuid yoki id.", type: 'string')]
     #[QueryParameter('lat', description: 'Latitude of the delivery point.', type: 'float')]
     #[QueryParameter('lng', description: 'Longitude of the delivery point.', type: 'float')]
     #[QueryParameter('subtotal', description: "Cart total before delivery; enables the free-delivery and minimum-order checks.", type: 'string', required: false)]
@@ -104,7 +104,7 @@ class DeliveryZoneController extends Controller
 
         $store = $this->findStore($input['store']);
         if ($store === null) {
-            return $this->error("Do'kon topilmadi.", [], 404);
+            return $this->error("Restoran topilmadi.", [], 404);
         }
 
         try {

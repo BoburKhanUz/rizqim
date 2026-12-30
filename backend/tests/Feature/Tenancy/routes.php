@@ -590,6 +590,7 @@ $owner = [
     'POST api/v1/owner/batches' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'product_id' => $s['plov2_product']->id, 'quantity' => '5'], 'ok' => $o(201, 201, 403)],
     'POST api/v1/owner/batches/{id}/adjust' => ['params' => $id('batch'), 'body' => fn (array $s) => ['add' => '1', 'reason' => 'Yana pishdi'], 'ok' => $o(200, 200, 403)],
     'POST api/v1/owner/batches/{id}/close' => ['params' => $id('batch'), 'ok' => $o(200, 200, 403)],
+    'POST api/v1/owner/batches/{id}/reopen' => ['params' => $id('batch'), 'ok' => $o(200, 200, 403)],
     'POST api/v1/owner/batches/{id}/write-off' => ['params' => $id('batch'), 'body' => fn (array $s) => ['quantity' => '1', 'reason' => 'spoiled'], 'ok' => $o(201, 201, 403)],
     'GET api/v1/owner/billing/entitlements' => ['ok' => $o(200)],
     'GET api/v1/owner/branch-variants' => ['body' => $branch, 'filter' => true, 'ok' => $o(200, 200, 403)],

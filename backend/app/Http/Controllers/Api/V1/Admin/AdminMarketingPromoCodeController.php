@@ -263,9 +263,9 @@ class AdminMarketingPromoCodeController extends AdminMarketingController
     private function attributeNames(): array
     {
         return [
-            'code' => 'Promo-kod', 'type' => 'Turi', 'value' => 'Chegirma qiymati', 'min_order_amount' => 'Minimal buyurtma summasi',
+            'code' => 'Promo-kod', 'type' => 'Turi', 'value' => 'Chegirma qiymati', 'min_order_amount' => 'Eng kam buyurtma summasi',
             'max_discount_amount' => 'Maksimal chegirma', 'usage_limit' => 'Umumiy limit', 'per_user_limit' => 'Mijoz limiti',
-            'store_id' => 'Ovqatxona', 'expires_at' => 'Amal qilish muddati', 'reason' => 'Sabab',
+            'store_id' => 'Restoran', 'expires_at' => 'Amal qilish muddati', 'reason' => 'Sabab',
         ];
     }
 

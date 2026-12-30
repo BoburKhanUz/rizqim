@@ -499,7 +499,7 @@ class _CounterPageState extends State<CounterPage> with RefreshingState {
     final String? reason = await askReason(
       context,
       title: 'Buyurtmani bekor qilish',
-      message: "Taomlar oshxonaga yuborilgan: sexga «O'CHIRILDI» markasi chiqadi. Menejer tasdig'i kerak bo'lishi mumkin.",
+      message: "Taomlar oshxonaga yuborilgan: sexga «O'CHIRILDI» cheki chiqadi. Menejer tasdig'i kerak bo'lishi mumkin.",
       presets: const <String>[
         'Mijoz voz kechdi',
         'Xato kiritildi',

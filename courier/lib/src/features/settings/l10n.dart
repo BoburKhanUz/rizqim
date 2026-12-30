@@ -58,7 +58,7 @@ const L10nTable settingsL10n = <String, L10nText>{
     en: 'Your shift is open. After you sign out no new orders will come and the shift ends. An order you have accepted stays yours, but the store may give it to another courier.',
   ),
   'settings.signOut.onShift.fleet': L10nText(
-    uz: "Smenangiz ochiq. Chiqsangiz, yangi buyurtma kelmaydi va smena tugaydi. Do'kondan hali olmagan buyurtmangiz boshqa kuryerga beriladi.",
+    uz: "Smenangiz ochiq. Chiqsangiz, yangi buyurtma kelmaydi va smena tugaydi. Restorandan hali olmagan buyurtmangiz boshqa kuryerga beriladi.",
     ru: 'Смена открыта. После выхода новых заказов не будет, и смена закончится. Заказ, который вы ещё не забрали из заведения, передадут другому курьеру.',
     en: 'Your shift is open. After you sign out no new orders will come and the shift ends. An order you have not picked up yet goes to another courier.',
   ),

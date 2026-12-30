@@ -61,9 +61,9 @@ class OrderAlertService
                 if ($manager->telegram_id) {
                     $typeText = $order->type === 'delivery' ? 'ETKAZIB BERISH' : 'OLIB KETISH';
                     $text = TelegramText::markdown("🔔 *Yangi buyurtma keldi!*\n\n"
-                        . "🔢 *Buyurtma ID:* #{code}\n"
-                        . "📍 *Yetkazish turi:* {type}\n"
-                        . "💰 *Jami Summa:* {total} UZS\n\n"
+                        . "🔢 *Buyurtma raqami:* #{code}\n"
+                        . "📍 *Buyurtma turi:* {type}\n"
+                        . "💰 *Jami Summa:* {total} so'm\n\n"
                         . "Ilovaga kirib qabul qiling.", ['code' => $order->short_code, 'type' => $typeText, 'total' => $this->sum($order)]);
                     // One manager who cannot be told does not keep it from the next
                     rescue(fn () => $this->send($manager, NotificationType::STAFF_NEW_ORDER, $text, $order->id, 'telegram_manager_new_order'));
@@ -93,7 +93,7 @@ class OrderAlertService
                 // If a courier is assigned, notify that specific courier
                 if ($order->courier_id && $order->courier && $this->router->reachable($order->courier)) {
                     $text = TelegramText::markdown("📦 *Buyurtma tayyor!*\n\n"
-                        . "🔢 *Buyurtma ID:* #{code}\n"
+                        . "🔢 *Buyurtma raqami:* #{code}\n"
                         . "📍 *Manzil:* {address}\n"
                         . "Yetkazib berishni boshlashingiz mumkin.", ['code' => $order->short_code, 'address' => $displayAddress]);
                     $this->send($order->courier, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_courier_ready', $keyboard, $this->pushMessages->forCourier($order, assigned: false), CourierCards::remembered($order, $order->courier));
@@ -112,16 +112,16 @@ class OrderAlertService
                         // gets the order reads the full address in the assignment message and in the app
                         $area = $this->roughArea($order);
                         foreach ($couriers as $courier) {
-                            $text = TelegramText::markdown("🔔 *Yangi tayyor buyurtma! (Kuryer biriktirilmagan)*\n\n🔢 *Buyurtma ID:* #{code}\n", ['code' => $order->short_code]);
+                            $text = TelegramText::markdown("🔔 *Tayyor buyurtma bor, kuryeri yo'q*\n\n🔢 *Buyurtma raqami:* #{code}\n", ['code' => $order->short_code]);
                             if ($area !== null) {
                                 $text->say("📍 *Hudud:* {area}\n", ['area' => $area]);
                             }
-                            $text->say("Menejer orqali o'zingizni biriktirishingizni so'rang.");
+                            $text->say("Olib ketmoqchi bo'lsangiz, menejerga ayting: u sizga biriktiradi.");
                             $this->send($courier, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_branch_couriers_ready', [], $this->pushMessages->forCourier($order, assigned: false));
                         }
                     } elseif ($self) {
                         $text = TelegramText::markdown("📦 *Buyurtma tayyor!*\n\n"
-                            . "🔢 *Buyurtma ID:* #{code}\n"
+                            . "🔢 *Buyurtma raqami:* #{code}\n"
                             . "📍 *Manzil:* {address}\n"
                             . "Bo'sh kuryer yo'q: kim olib ketsa, \"Yo'lga chiqdi\"ni bossin.", ['code' => $order->short_code, 'address' => $displayAddress]);
                         $this->toWhoMayCarry($order, $text, $this->pushMessages->forCourier($order, assigned: false), $except);
@@ -137,7 +137,7 @@ class OrderAlertService
 
                         foreach ($fallback as $staff) {
                             $text = TelegramText::markdown("📦 *Buyurtma tayyor! (Kuryer yo'qligi sababli sizga yuborildi)*\n\n"
-                                . "🔢 *Buyurtma ID:* #{code}\n"
+                                . "🔢 *Buyurtma raqami:* #{code}\n"
                                 . "📍 *Manzil:* {address}\n"
                                 . "Yetkazib berishni boshlashingiz mumkin.", ['code' => $order->short_code, 'address' => $displayAddress]);
                             $this->send($staff, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_courier_ready', $keyboard, $this->pushMessages->forCourier($order, assigned: false));
@@ -158,7 +158,7 @@ class OrderAlertService
     {
         [$displayAddress] = $this->addressAndKeyboard($order);
         $text = TelegramText::markdown("⏰ *Tayyor buyurtma kutib qoldi!*\n\n"
-            . "🔢 *Buyurtma ID:* #{code}\n"
+            . "🔢 *Buyurtma raqami:* #{code}\n"
             . "📍 *Manzil:* {address}\n"
             . "{minutes} daqiqadan beri uni hech kim olib ketmadi.", ['code' => $order->short_code, 'address' => $displayAddress, 'minutes' => (string) $minutes]);
         $this->toWhoMayCarry($order, $text, $this->pushMessages->forReadyWaiting($order, $minutes));
@@ -169,7 +169,7 @@ class OrderAlertService
     {
         [$displayAddress] = $this->addressAndKeyboard($order);
         $text = TelegramText::markdown("🚚 *{news}!*\n\n"
-            . "🔢 *Buyurtma ID:* #{code}\n"
+            . "🔢 *Buyurtma raqami:* #{code}\n"
             . "📍 *Manzil:* {address}\n", ['news' => FleetLine::YOURS_TEXT, 'code' => $order->short_code, 'address' => $displayAddress]);
         if (filled($order->user?->phone)) {
             $text->say("📞 *Telefon:* {phone}\n", ['phone' => (string) $order->user->phone]);
@@ -183,7 +183,7 @@ class OrderAlertService
     {
         $courier = User::query()->find($order->courier_id);
         $text = TelegramText::markdown("🛵 *RIZQIM kuryeri ovqatni oldi, o'zingiz yetkazmang.*\n\n"
-            . "🔢 *Buyurtma ID:* #{code}\n"
+            . "🔢 *Buyurtma raqami:* #{code}\n"
             . "👤 *Kuryer:* {courier}", ['code' => $order->short_code, 'courier' => implode(', ', array_filter([$courier?->name, $courier?->phone]))]);
         $this->toWhoMayCarry($order, $text, $this->pushMessages->forRizqimTookIt($order), withButton: false);
     }
@@ -225,9 +225,9 @@ class OrderAlertService
                 $offered = $card !== null && Delivery::query()->where('order_id', $order->id)->where('courier_id', $courier->id)->where('state', DeliveryState::OFFERED->value)->exists();
 
                 $text = TelegramText::markdown("🚚 *{title}*\n\n"
-                    . "🔢 *Buyurtma ID:* #{code}\n"
+                    . "🔢 *Buyurtma raqami:* #{code}\n"
                     . "📍 *Manzil:* {address}\n"
-                    . "💰 *Jami summa:* {total} UZS\n\n"
+                    . "💰 *Jami summa:* {total} so'm\n\n"
                     . "Ilovadan buyurtmani qabul qiling va yo'lga chiqing! 🚀", [
                         'title' => $offered ? 'Yangi buyurtma taklif qilindi!' : 'Yangi buyurtma biriktirildi!',
                         'code' => $order->short_code,

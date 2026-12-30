@@ -11,7 +11,7 @@ export const complaints = defineSection({
     cmpl_reply: 'Mijozga javob',
     cmpl_replyHint: "Mijoz javobdan qoniqmasa, shikoyatni RIZQIM'ga yuborishi mumkin.",
     cmpl_send: 'Javob yuborish',
-    cmpl_yourReply: 'Ovqatxona javobi',
+    cmpl_yourReply: 'Restoran javobi',
     cmpl_resolution: 'RIZQIM qarori',
     cmpl_status_pending: 'Javob kutmoqda',
     cmpl_status_owner_replied: 'Javob berilgan',

@@ -154,7 +154,7 @@ return [
         'place_fee' => ['name' => 'Joy puli', 'mxik' => null, 'unit' => 'xizmat'],
         'min_spend_topup' => ['name' => "Minimal summaga qo'shimcha", 'mxik' => null, 'unit' => 'xizmat'],
         'service_charge' => ['name' => 'Xizmat haqi', 'mxik' => null, 'unit' => 'xizmat'],
-        'deposit' => ['name' => 'Avans (bron)', 'mxik' => '10202002004000001', 'unit' => 'xizmat'],
+        'deposit' => ['name' => 'Zaklad (bron)', 'mxik' => '10202002004000001', 'unit' => 'xizmat'],
         'booking_fee' => ['name' => 'Bron xizmati', 'mxik' => '10202002003000002', 'unit' => 'xizmat'],
         'credit' => ['name' => "Qarz to'lovi (nasiya)", 'mxik' => '10202002004000001', 'unit' => 'xizmat'],
         // Delivery of an online order (P3-14, Payme/Click receipts): group 10202002, exact code not published

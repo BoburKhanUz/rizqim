@@ -244,9 +244,9 @@ class StoreHealthCalculator
             if ($silent === $terminals) {
                 $add('devices_silent', StoreHealthLevel::CHURN_RISK, 25, $terminals === 1
                     ? 'Kassa ' . self::DEVICE_SILENT_DAYS . ' kundan beri aloqa qilmagan'
-                    : "Barcha {$terminals} ta terminal " . self::DEVICE_SILENT_DAYS . ' kundan beri aloqa qilmagan');
+                    : "Barcha {$terminals} ta qurilma " . self::DEVICE_SILENT_DAYS . ' kundan beri aloqa qilmagan');
             } else {
-                $add('devices_silent', StoreHealthLevel::ATTENTION, 10, "{$silent} ta terminal (jami {$terminals}) " . self::DEVICE_SILENT_DAYS . ' kundan beri aloqa qilmagan');
+                $add('devices_silent', StoreHealthLevel::ATTENTION, 10, "{$silent} ta qurilma (jami {$terminals}) " . self::DEVICE_SILENT_DAYS . ' kundan beri aloqa qilmagan');
             }
         }
 

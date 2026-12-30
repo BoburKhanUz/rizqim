@@ -232,8 +232,8 @@ test('no store here, and no Telegram to write to: the message is not promised', 
     { key: `address-storage:${api.user.id}`, address: { id: 1, title: 'Uy', address: 'Samarqand', lat: 39.65, lng: 66.96, is_default: true } },
   )
   await page.goto('/stores')
-  await expect(page.getByText("Bu manzilga hozircha yetkazib beradigan do'kon yo'q")).toBeVisible()
+  await expect(page.getByText("Bu manzilga hozircha yetkazib beradigan restoran yo'q")).toBeVisible()
   await page.waitForLoadState('networkidle')
-  await expect(page.getByRole('button', { name: "Do'kon ochilsa xabar bering" })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: "Restoran ochilsa xabar bering" })).toHaveCount(0)
   await look(page, 'no-store')
 })

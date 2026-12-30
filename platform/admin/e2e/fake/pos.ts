@@ -228,7 +228,7 @@ export class FakePos {
   // --- Shapes ------------------------------------------------------------------------------------------------------------
 
   private plan = (code: string) => this.plans.find((plan) => plan.code === code) ?? this.plans[0]!
-  private storeName = (id: number) => REGIONS.get(id) ?? `Ovqatxona ${id}`
+  private storeName = (id: number) => REGIONS.get(id) ?? `Restoran ${id}`
   private named = (id: number) => ({ id, name: this.storeName(id) })
   private currentOf = (storeId: number) => this.subscriptions.find((row) => row.store_id === storeId && row.status !== 'cancelled') ?? null
 
@@ -331,7 +331,7 @@ export class FakePos {
     const online = device.last_seen_minutes_ago !== null && device.last_seen_minutes_ago <= 10
     const newest = this.devices.filter((row) => row.type === device.type && !row.revoked && row.app_version).map((row) => row.app_version!).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0] ?? null
     return {
-      uuid: device.uuid, name: device.name, type: device.type, type_label: device.type === 'pos' ? 'Kassa (POS)' : 'Oshxona ekrani (KDS)', terminal: true, store: this.named(device.store_id),
+      uuid: device.uuid, name: device.name, type: device.type, type_label: device.type === 'pos' ? 'Kassa (POS)' : 'Oshxona ekrani', terminal: true, store: this.named(device.store_id),
       branch: device.branch ? { id: 1, name: device.branch } : null, platform: device.platform, app_version: device.app_version, latest_version: newest,
       outdated: Boolean(device.app_version && newest && device.app_version.localeCompare(newest, undefined, { numeric: true }) < 0),
       state: device.revoked ? 'revoked' : device.last_seen_minutes_ago === null ? 'never' : online ? 'online' : 'offline',
@@ -466,11 +466,11 @@ export class FakePos {
         const store = this.stores.find((row) => row.id === Number(one[1]))
         if (req.method === 'GET' && !one[2]) {
           if (!money_read) return forbidden
-          return store ? ok(this.billingCard(store)) : notFound('Ovqatxona')
+          return store ? ok(this.billingCard(store)) : notFound('Restoran')
         }
         const refused = write('admin.subscriptions.manage')
         if (refused) return refused
-        if (!store) return notFound('Ovqatxona')
+        if (!store) return notFound('Restoran')
         const current = this.currentOf(store.id)
         if (req.method === 'POST' && one[2] === '/subscription') {
           const plan = this.plans.find((candidate) => candidate.code === body.plan && candidate.is_active)
@@ -488,7 +488,7 @@ export class FakePos {
           }
           return ok(this.billingCard(store), { message: 'Tarif saqlandi.' })
         }
-        if (!current) return fail(422, "Bu ovqatxonada obuna yo'q.", { reason: 'no_subscription' })
+        if (!current) return fail(422, "Bu restoranda obuna yo'q.", { reason: 'no_subscription' })
         if (req.method === 'POST' && one[2] === '/subscription/period') {
           current.next_billing_period = body.period === 'yearly' ? 'yearly' : 'monthly'
           if (current.status === 'trialing') current.billing_period = current.next_billing_period
@@ -607,7 +607,7 @@ export class FakePos {
       if (refused) return refused
       if (!row) return notFound('Qurilma')
       row.revoked = true
-      return ok(this.deviceJson(row), { message: "Qurilma o'chirildi. Undagi barcha sessiyalar yopildi." })
+      return ok(this.deviceJson(row), { message: "Qurilma o'chirildi. Undagi xodimlar endi bu qurilmada ishlay olmaydi." })
     }
 
     // --- Shifts
@@ -691,11 +691,11 @@ export class FakePos {
       const card = (value: FakeSync) => ({ ...this.syncRow(value), applied_at: null, payload: value.payload, refs: {} })
       if (req.method === 'GET') {
         if (!till_read) return forbidden
-        return row ? ok(card(row)) : notFound('Sinxronlash xatosi')
+        return row ? ok(card(row)) : notFound('Bunday yozuv')
       }
       const refused = write('admin.stores.manage')
       if (refused) return refused
-      if (!row) return notFound('Sinxronlash xatosi')
+      if (!row) return notFound('Bunday yozuv')
       if (body.resolution !== 'resolved' && body.resolution !== 'dismissed') return validation('resolution', 'Qaror noto‘g‘ri.')
       if (!row.resolution) {
         row.resolution = body.resolution

@@ -4,15 +4,16 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'recipe4.dart';
-import 'inherited4.dart';
-import 'versions4.dart';
+import 'recipe3.dart';
+import 'inherited3.dart';
+import 'versions3.dart';
 
 part 'data141.g.dart';
 
 @JsonSerializable()
 class Data141 {
   const Data141({
+    required this.saved,
     required this.target,
     required this.targetId,
     required this.name,
@@ -26,6 +27,7 @@ class Data141 {
   factory Data141.fromJson(Map<String, Object?> json) =>
       _$Data141FromJson(json);
 
+  final bool saved;
   final String target;
   @JsonKey(name: 'target_id')
   final int targetId;
@@ -34,9 +36,9 @@ class Data141 {
   final String yieldUnit;
   @JsonKey(name: 'yield_in_batch_units')
   final bool yieldInBatchUnits;
-  final Recipe4? recipe;
-  final Inherited4? inherited;
-  final List<Versions4> versions;
+  final Recipe3? recipe;
+  final Inherited3? inherited;
+  final List<Versions3> versions;
 
   Map<String, Object?> toJson() => _$Data141ToJson(this);
 }

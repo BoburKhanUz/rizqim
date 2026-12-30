@@ -174,7 +174,7 @@ class RecipeController extends ManagementController
         $unknown = [];
         foreach ($data['to'] as $index => $to) {
             if (app(RecipeTargets::class)->find($this->storeId($request), RecipeTarget::from($to['target']), (int) $to['id']) === null) {
-                $unknown["to.{$index}.id"] = ['Bunday taom, variant, modifikator yoki yarim tayyor mahsulot topilmadi.'];
+                $unknown["to.{$index}.id"] = ['Bunday taom, tur, qo\'shimcha yoki yarim tayyor mahsulot topilmadi.'];
             }
         }
         if ($unknown !== []) {

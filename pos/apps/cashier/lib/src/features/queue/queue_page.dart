@@ -63,7 +63,7 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
   _Filter _filter = _Filter.all;
   Timer? _ticker;
 
-  /// The bills of the orders in "Fiskal kutmoqda": the list of open orders does not say whether the receipt was refused.
+  /// The bills of the orders in "Fiskal chek kutilmoqda": the list of open orders does not say whether the receipt was refused.
   /// Read again when the order or a receipt changes, and once a minute.
   final Map<String, ({int version, DateTime at, PosBilling billing})>
   _fiscalRead = <String, ({int version, DateTime at, PosBilling billing})>{};
@@ -462,7 +462,7 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
             ? 'Chek chiqdi va chop etildi.'
             : refused != null
             ? refusedReceiptText(refused)
-            : "Chek hali kutilmoqda: provayder javob bermadi.",
+            : "Chek hali kutilmoqda: soliq tizimi javob bermadi.",
       );
     });
     if (!mounted) return;
@@ -482,7 +482,7 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
     if (!o.isPos) {
       showPosMessage(
         context,
-        'Onlayn buyurtma #${o.shortCode ?? ''}: oshxonada. Holati KDS va boshqaruv panelida.',
+        "Onlayn buyurtma #${o.shortCode ?? ''}: oshxonada. Holatini oshxona ekrani va hamkor panelida ko'rasiz.",
       );
       return;
     }
@@ -739,7 +739,7 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
     );
   }
 
-  /// Under a row of "Fiskal kutmoqda": why the receipt was refused, the mark by hand and the money given back. Nothing
+  /// Under a row of "Fiskal chek kutilmoqda": why the receipt was refused, the mark by hand and the money given back. Nothing
   /// while the server tells none of it.
   List<Widget> _waysOut(RzColors c, PosOpenOrder o) {
     final List<PosBill> bills = _waitingBills(o);
@@ -868,7 +868,7 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
         ],
         if (fiscal.isNotEmpty) ...<Widget>[
           PosCard(
-            title: 'Fiskal kutmoqda (${fiscal.length})',
+            title: 'Fiskal chek kutilmoqda (${fiscal.length})',
             color: Color.alphaBlend(c.warningSoft, c.surface),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -976,7 +976,10 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
       );
     }
     if (o.fiscalPending) {
-      return const TonePill(label: 'Fiskal kutmoqda', tone: StatusTone.warning);
+      return const TonePill(
+        label: 'Fiskal chek kutilmoqda',
+        tone: StatusTone.warning,
+      );
     }
     if (o.billRequested && !o.billLocked) {
       return const TonePill(

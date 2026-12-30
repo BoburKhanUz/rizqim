@@ -8,20 +8,18 @@ part of 'data117.dart';
 
 Data117 _$Data117FromJson(Map<String, dynamic> json) => Data117(
   branchId: (json['branch_id'] as num).toInt(),
-  timezone: json['timezone'] as String,
-  businessDayStartsAt: json['business_day_starts_at'] as String,
-  posSettings: PosSettings.fromJson(
-    json['pos_settings'] as Map<String, dynamic>,
-  ),
-  kitchenOutput: KitchenOutput.fromJson(
-    json['kitchen_output'] as Map<String, dynamic>,
-  ),
+  status: BranchStatus.fromJson(json['status'] as String),
+  isOpenNow: json['is_open_now'] as bool,
+  pause: json['pause'] == null
+      ? null
+      : Pause6.fromJson(json['pause'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
 );
 
 Map<String, dynamic> _$Data117ToJson(Data117 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'timezone': instance.timezone,
-  'business_day_starts_at': instance.businessDayStartsAt,
-  'pos_settings': instance.posSettings,
-  'kitchen_output': instance.kitchenOutput,
+  'status': instance.status,
+  'is_open_now': instance.isOpenNow,
+  'pause': instance.pause,
+  'server_time': instance.serverTime,
 };

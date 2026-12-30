@@ -33,7 +33,7 @@ function setup(permissions = PERMS, extra: Parameters<typeof mockFetch>[0] = {})
 describe('StoresView', () => {
   it('lists stores with health in words, plan and debt, and links to the card', async () => {
     setup();
-    const list = await screen.findByRole('list', { name: "Ovqatxonalar ro'yxati" });
+    const list = await screen.findByRole('list', { name: "Restoranlar ro'yxati" });
     const risky = within(list).getByRole('link', { name: 'Qarzdor kafe kartasini ochish' });
     expect(risky).toHaveAttribute('href', '/stores/14');
     expect(within(risky).getByText('Ketish xavfi · 40 ball')).toBeInTheDocument();
@@ -47,7 +47,7 @@ describe('StoresView', () => {
 
   it('sends the filters to the backend', async () => {
     const { user, callsTo } = setup();
-    await screen.findByRole('list', { name: "Ovqatxonalar ro'yxati" });
+    await screen.findByRole('list', { name: "Restoranlar ro'yxati" });
     await user.click(screen.getByRole('button', { name: 'Ketish xavfi (1)' }));
     await vi.waitFor(() => expect(callsTo('GET', '/stores').at(-1)?.query.get('health')).toBe('churn_risk'));
     await user.selectOptions(screen.getByLabelText('Viloyat'), 'Samarqand viloyati');
@@ -67,7 +67,7 @@ describe('StoresView', () => {
   it('exports the list to Excel with the filters on screen, for a member with admin.export only', async () => {
     const saved = stubFileSaving();
     const { user, calls } = setup([...PERMS, 'admin.export'], { 'GET /exports/stores': () => xlsx(2) });
-    await screen.findByRole('list', { name: "Ovqatxonalar ro'yxati" });
+    await screen.findByRole('list', { name: "Restoranlar ro'yxati" });
     await user.selectOptions(screen.getByLabelText('Qarz'), 'has_debt');
     await user.click(screen.getByRole('button', { name: 'Excel yuklab olish' }));
 
@@ -77,7 +77,7 @@ describe('StoresView', () => {
 
   it('does not offer the Excel export without admin.export', async () => {
     setup();
-    await screen.findByRole('list', { name: "Ovqatxonalar ro'yxati" });
+    await screen.findByRole('list', { name: "Restoranlar ro'yxati" });
     expect(screen.queryByRole('button', { name: 'Excel yuklab olish' })).not.toBeInTheDocument();
   });
 });

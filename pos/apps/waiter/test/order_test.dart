@@ -39,7 +39,7 @@ void main() {
     final WaiterHarness h = WaiterHarness();
     await openOwnOrder(tester, h);
 
-    expect(find.text('1-bosqich'), findsOneWidget);
+    expect(find.text('1-yuborish'), findsOneWidget);
     expect(find.text('Osh (Choyxona oshi)'), findsOneWidget);
     expect(find.text('1.5 kg (guruch)'), findsOneWidget);
     expect(find.text('Choy (Choynak)'), findsOneWidget);
@@ -75,6 +75,27 @@ void main() {
       expect(find.text(const PosMoney.som(-19000).format()), findsOneWidget);
       expect(find.textContaining('Chegirma berish'), findsNothing);
       expect(find.byIcon(Icons.percent_rounded), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'the guess of an open pot is sold: the dish stays on sale, with no "0 left"',
+    (WidgetTester tester) async {
+      final WaiterHarness h = WaiterHarness();
+      ((h.state.availability['batches']! as List<Object?>).single!
+              as Map<String, Object?>)['quantity_left'] =
+          0;
+      await openOwnOrder(tester, h);
+      await openAddSheet(tester);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Taomlar'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Qoldi:'), findsNothing);
+      expect(find.text('Tugadi'), findsNothing);
+      await tester.tap(find.text('Osh'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('2').last);
+      await tester.pump();
+      expect(buttonLabeled('Qo\'shish: 2 kg (guruch)'), findsOneWidget);
     },
   );
 
@@ -116,7 +137,7 @@ void main() {
     await tapButton(tester, 'Yuborish');
 
     expect(find.text('Taom qidirish'), findsNothing);
-    expect(find.text('2-bosqich'), findsOneWidget);
+    expect(find.text('2-yuborish'), findsOneWidget);
     expect(find.text('Shashlik (Six)'), findsOneWidget);
     expect(find.text('+ Piyoz'), findsOneWidget);
     expect(find.text('2 kg (guruch)'), findsOneWidget);

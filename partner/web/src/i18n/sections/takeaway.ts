@@ -1,7 +1,7 @@
 import { defineSection } from './define';
 
 // Texts of the P6-34 owner screens, tabs of the POS setup page: the packaging rules ("Qadoq qoidalari"), the pickup-time rules
-// ("Oldindan buyurtma") and the 24/7 business days ("24/7"). Keys start with `tkw_`; see ./define.ts. The server's own
+// ("Oldindan buyurtma") and the 24/7 business days ("Kechayu kunduz"). Keys start with `tkw_`; see ./define.ts. The server's own
 // refusals are Uzbek whatever the panel's language is.
 export const takeaway = defineSection({
   uz: {
@@ -54,38 +54,38 @@ export const takeaway = defineSection({
     tkw_pkg_err_types: 'Kamida bitta buyurtma turini belgilang.',
     tkw_pkg_err_mxik: "MXIK 17 ta raqam bo'lishi kerak.",
     tkw_pkg_err_packageCode: "Qadoq kodi faqat raqamlar (ko'pi bilan 20 ta).",
-    tkw_pkg_moduleOff: "Qadoq moduli bu filialda o'chiq. «Format» bo'limida «Qadoq» modulini yoqing.",
+    tkw_pkg_moduleOff: "Qadoq bu filialda o'chirilgan. «Filial turi» bo'limida «Qadoq»ni yoqing.",
 
     // Oldindan buyurtma
-    tkw_pick_intro: "Mijoz (kassada yoki Telegram'da) olib ketish vaqtini tanlaydi. Buyurtma oshxonaga o'zi, olib ketish vaqtidan tayyorlash vaqti oldin chiqadi; raqam taxtada shunda ko'rinadi.",
+    tkw_pick_intro: "Mijoz (kassada yoki Telegram'da) olib ketish vaqtini tanlaydi. Buyurtma oshxonaga o'zi, olib ketish vaqtidan tayyorlash vaqti oldin chiqadi; raqam mijoz ekranida ham shu paytda chiqadi.",
     tkw_pick_lead: 'Eng kamida (daqiqa oldin)',
     tkw_pick_leadHint: '0 dan 720 gacha. Standart: 20.',
     tkw_pick_slot: 'Vaqt qadami (daqiqa)',
     tkw_pick_slotHint: "5 dan 120 gacha: mijozga 15 daqiqada bir vaqt taklif qilinadi.",
     tkw_pick_days: "Necha kun oldin",
-    tkw_pick_daysHint: '0 — faqat bugun (biznes kun), 7 gacha.',
+    tkw_pick_daysHint: '0 — faqat bugun (savdo kuni), 7 gacha.',
     tkw_pick_prep: 'Tayyorlash vaqti (daqiqa)',
     tkw_pick_prepHint: "Oshxona buyurtmani olib ketish vaqtidan shuncha oldin oladi (taomning o'z kutish vaqti kattaroq bo'lsa — o'sha).",
     tkw_pick_hours: 'Ish vaqti: {{open}}–{{close}}. Vaqtlar shu oraliqda taklif qilinadi.',
-    tkw_pick_hoursAllDay: "Ish vaqti: kun bo'yi.",
-    tkw_pick_roundClock: "24/7 yoqilgan: vaqtlar kechayu kunduz taklif qilinadi.",
+    tkw_pick_hoursAllDay: "Ish vaqti: kechayu kunduz.",
+    tkw_pick_roundClock: "Kechayu kunduz ish yoqilgan: vaqtlar tunda ham taklif qilinadi.",
     tkw_pick_save: 'Saqlash',
     tkw_pick_saved: 'Olib ketish vaqti sozlamalari saqlandi.',
     tkw_pick_err_lead: '0 dan 720 gacha butun son.',
     tkw_pick_err_slot: '5 dan 120 gacha butun son.',
     tkw_pick_err_days: '0 dan 7 gacha butun son.',
     tkw_pick_err_prep: '0 dan 240 gacha butun son.',
-    tkw_pick_moduleOff: "Oldindan buyurtma moduli bu filialda o'chiq. «Format» bo'limida «Olib ketish vaqti» modulini yoqing.",
+    tkw_pick_moduleOff: "Oldindan buyurtma bu filialda o'chirilgan. «Filial turi» bo'limida «Olib ketish vaqti»ni yoqing.",
 
     // 24/7
-    tkw_rtc_intro: "Filial kechayu kunduz ishlaydi. Biznes kun {{start}} da boshlanadi: 23:59, 00:00 va {{before}} dagi buyurtmalar oldingi kunniki, {{start}} dan yangi kun.",
-    tkw_rtc_rules: "Smena qaysi biznes kunda ochilgan bo'lsa, Z ham o'sha kunniki. Buyurtma raqami har biznes kun boshida 1 dan boshlanadi — smena o'rtasida ham; bir kunda raqam takrorlanmaydi.",
+    tkw_rtc_intro: "Filial kechayu kunduz ishlaydi. Savdo kuni {{start}} da boshlanadi: 23:59, 00:00 va {{before}} dagi buyurtmalar oldingi kunniki, {{start}} dan yangi kun.",
+    tkw_rtc_rules: "Smena qaysi savdo kunida ochilgan bo'lsa, Z ham o'sha kunniki. Buyurtma raqami har savdo kuni boshida 1 dan boshlanadi — smena o'rtasida ham; bir kunda raqam takrorlanmaydi.",
     tkw_rtc_dayStartHint: "Kun boshlanishini «Sozlamalar» bo'limida o'zgartirasiz.",
-    tkw_rtc_today: 'Bugungi biznes kun: {{date}} (keyingisi {{next}} da boshlanadi)',
+    tkw_rtc_today: 'Bugungi savdo kuni: {{date}} (keyingisi {{next}} da boshlanadi)',
     tkw_rtc_from: 'Dan',
     tkw_rtc_to: 'Gacha',
-    tkw_rtc_reportTitle: 'Biznes kunlar',
-    tkw_rtc_col_day: 'Biznes kun',
+    tkw_rtc_reportTitle: 'Savdo kunlari',
+    tkw_rtc_col_day: 'Savdo kuni',
     tkw_rtc_col_orders: 'Buyurtmalar',
     tkw_rtc_col_afterMidnight: 'Yarim tundan keyin',
     tkw_rtc_col_revenue: 'Tushum',
@@ -95,7 +95,7 @@ export const takeaway = defineSection({
     tkw_rtc_shift: 'Z-{{n}}',
     tkw_rtc_shiftOpen: 'ochiq',
     tkw_rtc_err_range: "Davr ko'pi bilan 31 kun, boshlanishi tugashidan oldin.",
-    tkw_rtc_moduleOff: "24/7 moduli bu filialda o'chiq. «Format» bo'limida «24/7 ish» modulini yoqing.",
+    tkw_rtc_moduleOff: "Kechayu kunduz ishlash bu filialda o'chirilgan. Uni «Filial turi» bo'limida yoqing.",
   },
   ru: {
     tkw_tab_packaging: 'Правила упаковки',

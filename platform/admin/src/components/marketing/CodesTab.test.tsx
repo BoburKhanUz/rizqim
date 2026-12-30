@@ -122,8 +122,8 @@ describe('CodesTab', () => {
     expect(within(dialog).getByText("Foiz 0 dan katta va 100 dan oshmasligi kerak.")).toBeInTheDocument();
     await user.clear(within(dialog).getByLabelText('Chegirma (%)'));
     await user.type(within(dialog).getByLabelText('Chegirma (%)'), '10');
-    await user.clear(within(dialog).getByLabelText("Minimal buyurtma summasi (so'm)"));
-    await user.type(within(dialog).getByLabelText("Minimal buyurtma summasi (so'm)"), '50 000');
+    await user.clear(within(dialog).getByLabelText("Eng kam buyurtma summasi (so'm)"));
+    await user.type(within(dialog).getByLabelText("Eng kam buyurtma summasi (so'm)"), '50 000');
     await user.type(within(dialog).getByLabelText("Eng ko'p chegirma (so'm)"), '8000');
     await user.type(within(dialog).getByLabelText('Umumiy limit'), '100');
     await user.type(within(dialog).getByLabelText('Sabab'), 'Bahor aksiyasi');

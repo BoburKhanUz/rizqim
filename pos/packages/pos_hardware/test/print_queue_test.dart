@@ -79,7 +79,7 @@ void main() {
   test('retries a transient error with the policy delays', () async {
     final Harness h = Harness();
     h['kitchen'].failNext(2, offline);
-    final PrintJob job = h.queue.submit(kitchen, doc('Marka'));
+    final PrintJob job = h.queue.submit(kitchen, doc('Oshxona cheki'));
     await job.done;
     expect(job.status, PrintJobStatus.done);
     expect(job.attempts, 3);

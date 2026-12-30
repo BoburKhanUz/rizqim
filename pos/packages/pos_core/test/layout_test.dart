@@ -76,7 +76,7 @@ void main() {
         expect(t, contains('*** Bu fiskal chek emas ***'));
         expect(t, contains('Xona puli:'));
         expect(t, contains('Xizmat haqi 10%:'));
-        expect(t, contains("Minimal summaga to'ldirish:"));
+        expect(t, contains("Minimal summaga qo'shimcha:"));
         expect(t, contains('Kishi boshiga (12):'));
         expect(t, isNot(contains('NUSXA')));
         expect(preCheck().total, const PosMoney.som(2950000));
@@ -198,7 +198,7 @@ void main() {
         );
         golden('x_report', x);
         golden('z_report', z);
-        expect(texts(x), contains('Fiskal kutmoqda:'));
+        expect(texts(x), contains('Fiskal chek kutilmoqda:'));
         expect(texts(z), contains('Kamomad:'));
         expect(texts(z), contains('-5 000'));
       });

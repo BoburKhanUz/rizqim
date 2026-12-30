@@ -235,7 +235,7 @@ class _ManagerApprovalDialogState extends State<ManagerApprovalDialog> {
     }
     if (approvers.isEmpty) {
       return Text(
-        "Bu terminalda PIN o'rnatilgan menejer yo'q. Boshqaruv panelida Xodimlar bo'limidan menejerga PIN o'rnating.",
+        "PIN qo'yilgan menejer yo'q. Hamkor panelida Xodimlar bo'limidan menejerga PIN o'rnating.",
         style: RzType.body.copyWith(color: c.fg),
       );
     }

@@ -116,7 +116,7 @@ class BrandController extends ManagementController
 
         $service = app(BrandService::class);
 
-        return $this->success($service->present($service->setChannels($brand, $data['channels'])), 'Kanallar saqlandi.');
+        return $this->success($service->present($service->setChannels($brand, $data['channels'])), 'Saqlandi.');
     }
 
     /**

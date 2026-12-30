@@ -99,7 +99,7 @@ class DispatchTelegramButtonsTest extends TestCase
         $this->forgetMessages();
 
         $this->assertSame('invalid_transition', $this->press(StaffNotices::RETRY, $this->manager));
-        $this->assertSame("Ovqat endi kuryerda emas. Panel yoki Mini App'da buyurtmani yana jo'nating yoki bekor qiling.", $this->telegram('answerCallbackQuery')[0]['text']);
+        $this->assertSame("Ovqat endi kuryerda emas. Hamkor paneli yoki Mini App'da buyurtmani yana jo'nating yoki bekor qiling.", $this->telegram('answerCallbackQuery')[0]['text']);
         $this->assertSame('failed', $this->delivery->refresh()->state->value);
     }
 

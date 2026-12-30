@@ -40,7 +40,7 @@ export class FakeLan {
   private update(body: Record<string, unknown>): Reply {
     const errors: Record<string, string[]> = {}
     const hub = body.hub_device_id
-    if ('hub_device_id' in body && hub !== null && !this.tills.some((till) => till.uuid === hub)) errors.hub_device_id = ['Markaz kassa filialning faol kassasi emas.']
+    if ('hub_device_id' in body && hub !== null && !this.tills.some((till) => till.uuid === hub)) errors.hub_device_id = ['Asosiy kassa filialning faol kassasi emas.']
     if ('port' in body && !(Number.isInteger(body.port) && Number(body.port) >= 1024 && Number(body.port) <= 65535)) errors.port = ["Port 1024 dan 65535 gacha bo'lishi kerak."]
     if (Object.keys(errors).length > 0) return fail(422, 'The given data was invalid.', errors)
     if ('hub_device_id' in body) this.chosen = hub === null ? null : String(hub)

@@ -436,7 +436,7 @@ class BookingService
         $missing = $this->rules->depositMissing($branch, $booking, $taken);
         if ($missing->isPositive()) {
             throw new BookingException(
-                "Bronni tasdiqlash uchun bo'nak kerak: yana {$missing->toString()} so'm olinadi.",
+                "Bronni tasdiqlash uchun zaklad kerak: yana {$missing->toString()} so'm olinadi.",
                 'deposit_required',
                 409,
                 ['deposit_required' => $this->rules->depositRequired($branch, $booking)->toString(), 'deposit_missing' => $missing->toString()],

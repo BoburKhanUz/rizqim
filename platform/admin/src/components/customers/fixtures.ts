@@ -21,7 +21,7 @@ export function userRow(overrides: Partial<UserRow> = {}): UserRow {
 }
 
 export function userPage(rows: UserRow[] = [userRow(), userRow({ id: 8, name: 'Kuryer Bek', role: 'courier', role_label: 'Kuryer', store: { id: 12, name: 'Lazzat Oshxona' }, blocked: true })], next: string | null = null): UserPage {
-  return { data: rows, next_cursor: next, per_page: 30, roles: { customer: 'Mijoz', courier: 'Kuryer', staff: 'Ovqatxona xodimlari (barchasi)' } };
+  return { data: rows, next_cursor: next, per_page: 30, roles: { customer: 'Mijoz', courier: 'Kuryer', staff: 'Restoran xodimlari (barchasi)' } };
 }
 
 export function userCard(overrides: Partial<UserCard> = {}): UserCard {

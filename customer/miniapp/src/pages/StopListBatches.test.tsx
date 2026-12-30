@@ -48,6 +48,7 @@ const batch = (overrides: Record<string, unknown> = {}) => ({
 let calls: FakeCall[];
 let stopList: ReturnType<typeof entry>[];
 let batches: ReturnType<typeof batch>[];
+let lastYields: unknown[] | undefined; // undefined: an older server
 let writeAnswer: unknown;
 let client: QueryClient;
 
@@ -56,6 +57,7 @@ beforeEach(() => {
   useLanguageStore.setState({ language: 'uz' });
   stopList = [];
   batches = [];
+  lastYields = undefined;
   writeAnswer = undefined;
   ({ calls } = stubStaffApi((call) => {
     if (call.method !== 'GET') return writeAnswer ?? success(entry({ id: 99 }));
@@ -78,7 +80,7 @@ beforeEach(() => {
       case '/owner/stop-list':
         return success({ branch_id: Number(call.query.branch_id ?? 1), entries: stopList });
       case '/owner/batches':
-        return success({ branch_id: Number(call.query.branch_id ?? 1), batches });
+        return success({ branch_id: Number(call.query.branch_id ?? 1), batches, ...(lastYields ? { last_yields: lastYields } : {}) });
       default:
         return reply(404, { success: false, message: 'yo\'q' });
     }
@@ -325,7 +327,7 @@ describe('StopListBatches: the batches', () => {
     await flush();
   }
 
-  it('lists the open batches with what is left, and marks a sold-out one', async () => {
+  it('lists the open batches with what is left, and says at 0 what to do, without calling the pot finished', async () => {
     await openBatches();
 
     const osh = screen.getByRole('article', { name: 'Osh' });
@@ -333,7 +335,7 @@ describe('StopListBatches: the batches', () => {
     expect(within(osh).getByText(/Tushlik/)).toBeInTheDocument();
     expect(within(osh).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '30');
     const burger = screen.getByRole('article', { name: 'Burger (Katta)' });
-    expect(within(burger).getByText('Tugadi')).toBeInTheDocument();
+    expect(within(burger).getByText("Taxmindagi son sotildi. Qozon bo'shasa, Tugadi ni bosing")).toBeInTheDocument();
   });
 
   it('reads the open batches of the picked branch', async () => {
@@ -341,25 +343,36 @@ describe('StopListBatches: the batches', () => {
     expect(callsTo(calls, '/owner/batches').at(-1)!.query.branch_id).toBe('1');
   });
 
-  it('adds to a batch', async () => {
+  it('puts the open pots of one dish together, each with its own number and buttons', async () => {
+    batches = [batch({ label: '1-qozon', quantity_produced: 100, quantity_left: 10 }), batch({ id: 7, uuid: 'b7', label: '2-qozon', quantity_produced: 80, quantity_left: 80 })];
     await openBatches();
+    vi.mocked(showConfirm).mockResolvedValueOnce(true);
 
-    fireEvent.click(screen.getByRole('button', { name: "To'ldirish: Osh" }));
-    const dialog = screen.getByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText("Qancha qo'shiladi"), { target: { value: '12,5' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
+    const osh = screen.getByRole('article', { name: 'Osh' });
+    expect(within(osh).getByText('90 / 180 dona')).toBeInTheDocument();
+    const pots = within(osh).getAllByRole('listitem');
+    expect(pots).toHaveLength(2);
+    expect(pots[0]).toHaveTextContent('10 / 100 dona');
+    expect(pots[1]).toHaveTextContent('2-qozon');
+
+    fireEvent.click(within(pots[1]!).getByRole('button', { name: /^Tugadi: Osh/ }));
     await flush();
+    expect(showConfirm).toHaveBeenLastCalledWith('"Osh" keyingi qozondan sotiladi.', expect.anything());
+    expect(callsTo(calls, '/owner/batches/7/close', 'POST')).toHaveLength(1);
+  });
 
-    expect(callsTo(calls, '/owner/batches/5/adjust', 'POST')[0]!.body).toEqual({ add: 12.5 });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  it('has no "add" and no "close" any more', async () => {
+    await openBatches();
+    expect(screen.queryByRole('button', { name: /To'ldirish|Qo'shish|Yopish/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sanash: Osh' }));
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: "Qo'shish" })).not.toBeInTheDocument();
   });
 
   it('sets what is left', async () => {
     await openBatches();
 
-    fireEvent.click(screen.getByRole('button', { name: "To'ldirish: Osh" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sanash: Osh' }));
     const dialog = screen.getByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Qoldiq' }));
     fireEvent.change(within(dialog).getByLabelText('Hozirgi qoldiq'), { target: { value: '0' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
     await flush();
@@ -370,9 +383,9 @@ describe('StopListBatches: the batches', () => {
   it('does not send an amount that is not a number', async () => {
     await openBatches();
 
-    fireEvent.click(screen.getByRole('button', { name: "To'ldirish: Osh" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sanash: Osh' }));
     const dialog = screen.getByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText("Qancha qo'shiladi"), { target: { value: 'ko\'p' } });
+    fireEvent.change(within(dialog).getByLabelText('Hozirgi qoldiq'), { target: { value: 'ko\'p' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
     await flush();
 
@@ -384,9 +397,8 @@ describe('StopListBatches: the batches', () => {
     await openBatches();
     writeAnswer = reply(422, { success: false, message: 'The given data was invalid.', errors: { quantity_left: ["Qoldiq ishlab chiqarilgandan ko'p bo'lmasin."] } });
 
-    fireEvent.click(screen.getByRole('button', { name: "To'ldirish: Osh" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sanash: Osh' }));
     const dialog = screen.getByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Qoldiq' }));
     fireEvent.change(within(dialog).getByLabelText('Hozirgi qoldiq'), { target: { value: '99' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
     await flush();
@@ -394,17 +406,40 @@ describe('StopListBatches: the batches', () => {
     expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent("Qoldiq ishlab chiqarilgandan ko'p bo'lmasin.");
   });
 
-  it('closes a batch only after the question is answered yes', async () => {
+  it('ends an empty pot only after the question is answered yes', async () => {
     await openBatches();
     vi.mocked(showConfirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Yopish: Osh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tugadi: Osh' }));
     await flush();
+    expect(showConfirm).toHaveBeenLastCalledWith('"Osh" sotuvdan olinadi.', expect.objectContaining({ title: "Qozon bo'shadimi?", confirmText: 'Tugadi' }));
     expect(callsTo(calls, '/owner/batches/5/close', 'POST')).toHaveLength(0);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Yopish: Osh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tugadi: Osh' }));
     await flush();
-    expect(callsTo(calls, '/owner/batches/5/close', 'POST')).toHaveLength(1);
+    expect(callsTo(calls, '/owner/batches/5/close', 'POST')[0]!.body).toEqual({ empty: true });
+  });
+
+  it('starts a new pot with the number the last one gave, and says so under the field', async () => {
+    lastYields = [{ product_id: 9, product_variant_id: null, quantity_produced: 100, actual: 90, started_at: '2026-10-13T05:00:00+05:00' }];
+    await openBatches();
+    fireEvent.click(screen.getByRole('button', { name: 'Yangi qozon ochish' }));
+    await flush();
+    const field = () => screen.getByLabelText(/nechta porsiya chiqadi/);
+    expect(field()).toHaveValue('');
+
+    fireEvent.change(screen.getByLabelText('Taom'), { target: { value: '9' } });
+    expect(field()).toHaveValue('90');
+    expect(screen.getByText('Oldingi qozondan 90 porsiya chiqqan')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Taom'), { target: { value: '2' } });
+    expect(field()).toHaveValue('');
+    expect(screen.queryByText(/Oldingi qozon/)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Taom'), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Qozonni ochish' }));
+    await flush();
+    expect(callsTo(calls, '/owner/batches', 'POST')[0]!.body).toEqual({ branch_id: 1, product_id: 9, quantity: 90 });
+    expect(callsTo(calls, '/owner/batches', 'POST')[0]!.idempotencyKey).toEqual(expect.any(String));
   });
 
   it('opens a new batch from the main button', async () => {
@@ -416,8 +451,8 @@ describe('StopListBatches: the batches', () => {
     expect(start).toBeDisabled(); // nothing chosen yet
 
     fireEvent.change(screen.getByLabelText('Taom'), { target: { value: '2' } });
-    fireEvent.change(screen.getByLabelText('Variant'), { target: { value: '22' } });
-    fireEvent.change(screen.getByLabelText(/Necha porsiya/), { target: { value: '30' } });
+    fireEvent.change(screen.getByLabelText('Turi'), { target: { value: '22' } });
+    fireEvent.change(screen.getByLabelText(/nechta porsiya chiqadi/), { target: { value: '30' } });
     fireEvent.change(screen.getByLabelText(/Izoh/), { target: { value: ' Kechki ' } });
     expect(screen.getByRole('button', { name: 'Qozonni ochish' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Qozonni ochish' }));
@@ -438,7 +473,7 @@ describe('StopListBatches: the batches', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yangi qozon ochish' }));
     await flush();
     fireEvent.change(screen.getByLabelText('Taom'), { target: { value: '9' } });
-    fireEvent.change(screen.getByLabelText(/Necha porsiya/), { target: { value: '40' } });
+    fireEvent.change(screen.getByLabelText(/nechta porsiya chiqadi/), { target: { value: '40' } });
     fireEvent.click(screen.getByRole('button', { name: 'Qozonni ochish' }));
     await flush();
 
@@ -452,7 +487,7 @@ describe('StopListBatches: the batches', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yangi qozon ochish' }));
     await flush();
     fireEvent.change(screen.getByLabelText('Taom'), { target: { value: '9' } });
-    fireEvent.change(screen.getByLabelText(/Necha porsiya/), { target: { value: '40' } });
+    fireEvent.change(screen.getByLabelText(/nechta porsiya chiqadi/), { target: { value: '40' } });
     fireEvent.click(screen.getByRole('button', { name: 'Qozonni ochish' }));
     await flush();
 

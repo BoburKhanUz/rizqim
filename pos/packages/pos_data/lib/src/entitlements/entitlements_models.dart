@@ -6,9 +6,9 @@ import '../json.dart';
 /// cheklovlar"). Asosiylari (zal, xona puli, choy-non, smena, RIZQIM buyurtmalari) hech qachon yopilmaydi va bu yerda yo'q.
 enum PosFeature {
   bookings('bookings', 'Bron'),
-  deposits('deposits', "Bo'nak (avans)"),
+  deposits('deposits', "Zaklad"),
   customerAccounts('customer_accounts', 'Nasiya'),
-  kds('kds', 'Oshxona ekrani (KDS)'),
+  kds('kds', 'Oshxona ekrani'),
   serviceCharge('service_charge', 'Xizmat haqi'),
   multiBranchReports('multi_branch_reports', 'Filiallar hisoboti'),
   aggregatorOrders('aggregator_orders', 'Yandex va Uzum buyurtmalari'),

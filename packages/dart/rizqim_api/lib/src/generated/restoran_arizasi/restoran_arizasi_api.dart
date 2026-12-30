@@ -8,12 +8,11 @@ import 'package:retrofit/retrofit.dart';
 import '../models/post_v1_store_applications_response.dart';
 import '../models/v1_store_applications_request_body.dart';
 
-part 'ovqatxona_arizasi_api.g.dart';
+part 'restoran_arizasi_api.g.dart';
 
 @RestApi()
-abstract class OvqatxonaArizasiApi {
-  factory OvqatxonaArizasiApi(Dio dio, {String? baseUrl}) =
-      _OvqatxonaArizasiApi;
+abstract class RestoranArizasiApi {
+  factory RestoranArizasiApi(Dio dio, {String? baseUrl}) = _RestoranArizasiApi;
 
   /// Leave an application to join RIZQIM.
   ///

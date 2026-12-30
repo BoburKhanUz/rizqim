@@ -110,7 +110,7 @@ describe('a manager who is the courier of the order', () => {
     open();
     await screen.findByTestId('order-delivery');
     fireEvent.click(screen.getByRole('button', { name: 'Yetkazib berildi' }));
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent("Do'konga qo'ng'iroq qiling");
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent("Restoranga qo'ng'iroq qiling");
   });
 
   it('presses once where no code is asked, as everybody does for the order of another courier', async () => {

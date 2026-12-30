@@ -251,7 +251,7 @@ void main() {
       );
       expect(g.allowed, isFalse);
       expect(g.reason, PosUpdateReasons.queued);
-      expect(g.reason, contains('navbat'));
+      expect(g.reason, contains('yuborilmagan yozuvlar'));
     });
 
     test('closed while an order is mid-payment', () {

@@ -16,7 +16,7 @@
   "status": 409,
   "response": {
     "success": false,
-    "message": "Ovqat do'konga qaytarilgan: buyurtmani bekor qiling yoki yangisini oching.",
+    "message": "Ovqat restoranga qaytarilgan: buyurtmani bekor qiling yoki yangisini oching.",
     "data": {
       "reason": "already_returned"
     }

@@ -172,15 +172,15 @@ class ShiftReportBody extends StatelessWidget {
               ),
             ),
         ],
-        title('Avans va nasiya'),
-        AmountRow(label: 'Olingan avanslar', amount: v.depositsTaken),
-        AmountRow(label: 'Sotuvda ayirilgan avans', amount: v.depositsApplied),
+        title('Zaklad va nasiya'),
+        AmountRow(label: 'Olingan zakladlar', amount: v.depositsTaken),
+        AmountRow(label: 'Sotuvda ayirilgan zaklad', amount: v.depositsApplied),
         if (v.depositsRefunded.isPositive)
-          AmountRow(label: 'Qaytarilgan avans', amount: v.depositsRefunded),
+          AmountRow(label: 'Qaytarilgan zaklad', amount: v.depositsRefunded),
         AmountRow(label: 'Nasiyaga sotuv', amount: v.creditSales),
         AmountRow(label: "Qarz to'lovlari", amount: v.creditRepayments),
         if (v.byChannel.isNotEmpty) ...<Widget>[
-          title('Kanallar'),
+          title('Qayerdan kelgan'),
           for (final ({String channel, int orders, PosMoney amount}) ch
               in v.byChannel)
             AmountRow(
@@ -233,7 +233,7 @@ class DrawerLedger extends StatelessWidget {
   static const Map<String, String> _keys = <String, String>{
     'Choy puli (naqd)': 'cash-tips',
     'Sertifikat sotuvi (naqd)': 'cash-vouchers',
-    'Tadbir avansi (naqd)': 'cash-banquets',
+    'Tadbir zakladi (naqd)': 'cash-banquets',
     'Tadbir qaytarish (naqd)': 'cash-banquet-refunds',
     'Choy puli berildi': 'tip-payouts',
   };

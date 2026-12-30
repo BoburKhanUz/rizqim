@@ -99,7 +99,7 @@ class FiscalException extends RuntimeException
     {
         return new self(
             self::ORIGINAL_RECEIPT,
-            "Asl chek {$month} oyida berilgan va arxivga o'tkazilgan: uni tizim orqali qaytarib bo'lmaydi. Qaytarishni fiskal provayder kabinetida yoki buxgalter bilan qo'lda rasmiylashtiring.",
+            "Asl chek {$month} oyida berilgan va arxivga o'tkazilgan: uni tizim orqali qaytarib bo'lmaydi. Qaytarishni soliq cheki xizmati kabinetida yoki buxgalter bilan qo'lda rasmiylashtiring.",
             ['archived_month' => $month],
         );
     }
@@ -129,7 +129,7 @@ class FiscalException extends RuntimeException
 
     public static function mayBeRegistered(): self
     {
-        return new self(self::MAY_BE_REGISTERED, "Bu chek soliqqa allaqachon ketgan bo'lishi mumkin: provayder javob bermagan.", status: 409);
+        return new self(self::MAY_BE_REGISTERED, "Bu chek soliqqa allaqachon ketgan bo'lishi mumkin: soliq tizimi javob bermagan.", status: 409);
     }
 
     public static function alreadyIssued(): self

@@ -253,7 +253,7 @@ class PromoBanners
 
         $product = Product::query()->whereKey($productId)->first(['id', 'store_id']);
         if ($product !== null && (int) $product->store_id !== (int) $storeId) {
-            throw new MarketingException("Mahsulot tanlangan ovqatxonaga tegishli emas.", 'product_store_mismatch');
+            throw new MarketingException("Mahsulot tanlangan restoranga tegishli emas.", 'product_store_mismatch');
         }
     }
 

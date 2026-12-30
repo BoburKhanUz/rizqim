@@ -80,7 +80,7 @@ void main() {
               ReportAmount('  naqd', PosMoney.som(40000)),
             ],
             const <String>[
-              "QR qaytarish hali provayder javobini kutmoqda: keyingi smenada ko'rinadi.",
+              "QR qaytarish hali to'lov tizimi javobini kutmoqda: keyingi smenada ko'rinadi.",
             ],
           ),
           paper,

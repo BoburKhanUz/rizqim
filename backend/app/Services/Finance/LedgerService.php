@@ -247,12 +247,12 @@ class LedgerService
             $minReserve = $this->minPayoutReserve($lockedStore);
 
             if (Money::of($lockedStore->wallet_balance)->isLessThan($minReserve)) {
-                throw new \DomainException('Mablag\' yechish uchun hamyonda kamida ' . number_format($minReserve->toFloat()) . ' UZS qoldiq bo\'lishi shart.');
+                throw new \DomainException('Pul yechish uchun hamyonda kamida ' . number_format($minReserve->toFloat()) . ' so\'m qolishi kerak.');
             }
 
             $available = $this->availableForPayout($lockedStore);
             if ($amount->isGreaterThan($available)) {
-                throw new \DomainException("Yechib olingandan so'ng hamyonda kamida " . number_format($minReserve->toFloat()) . " UZS qolishi shart. Kutilayotgan so'rovlarni hisobga olganda siz ko'pi bilan " . number_format($available->toFloat()) . " UZS yechishingiz mumkin.");
+                throw new \DomainException("Pul yechilgandan keyin hamyonda kamida " . number_format($minReserve->toFloat()) . " so'm qolishi kerak. Hali bajarilmagan so'rovlarni hisobga olsak, ko'pi bilan " . number_format($available->toFloat()) . " so'm yechsangiz bo'ladi.");
             }
 
             return PayoutRequest::create([

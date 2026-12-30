@@ -130,7 +130,7 @@ class OrderLifecycleAccessTest extends TestCase
 
         $this->assertFalse($storeEnablesCash($banned));
         $this->assertFalse($catalogEnablesCash($banned));
-        $this->expectExceptionMessage('naqd pulda buyurtma berish taqiqlangan');
+        $this->expectExceptionMessage('naqd to\'lov yopilgan');
         $this->checkout($banned, 1);
     }
 

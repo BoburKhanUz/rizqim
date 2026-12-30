@@ -63,7 +63,7 @@ class ModifierGroupController extends MenuStaffController
         $group = $group->fresh(['modifiers', 'products:id']);
         $this->auditHints($audit, $request, $group, [], $this->hintsOf($group));
 
-        return $this->success($this->present($group), "Modifikator guruhi qo'shildi.", 201);
+        return $this->success($this->present($group), "Qo'shimchalar guruhi qo'shildi.", 201);
     }
 
     /**
@@ -78,7 +78,7 @@ class ModifierGroupController extends MenuStaffController
         $storeId = $this->storeId($request);
         $group = ModifierGroup::where('store_id', $storeId)->with('modifiers')->find($id);
         if (!$group) {
-            return $this->error('Modifikator guruhi topilmadi.', [], 404);
+            return $this->error('Qo\'shimchalar guruhi topilmadi.', [], 404);
         }
 
         $data = $this->validated($request->validated(), $storeId, $group);
@@ -95,7 +95,7 @@ class ModifierGroupController extends MenuStaffController
         $group = $group->fresh(['modifiers', 'products:id']);
         $this->auditHints($audit, $request, $group, $hintsBefore, $this->hintsOf($group));
 
-        return $this->success($this->present($group), 'Modifikator guruhi yangilandi.');
+        return $this->success($this->present($group), 'Qo\'shimchalar guruhi yangilandi.');
     }
 
     /**
@@ -107,7 +107,7 @@ class ModifierGroupController extends MenuStaffController
     {
         $group = ModifierGroup::where('store_id', $this->storeId($request))->find($id);
         if (!$group) {
-            return $this->error('Modifikator guruhi topilmadi.', [], 404);
+            return $this->error('Qo\'shimchalar guruhi topilmadi.', [], 404);
         }
 
         DB::transaction(function () use ($group) {
@@ -116,7 +116,7 @@ class ModifierGroupController extends MenuStaffController
             $group->delete();
         });
 
-        return $this->success(null, "Modifikator guruhi o'chirildi.");
+        return $this->success(null, "Qo'shimchalar guruhi o'chirildi.");
     }
 
     /**
@@ -143,7 +143,7 @@ class ModifierGroupController extends MenuStaffController
         $ids = array_map(fn (array $row) => (int) $row['modifier_group_id'], $data['groups']);
         $owned = ModifierGroup::where('store_id', $storeId)->whereIn('id', $ids)->pluck('id')->map(fn ($id) => (int) $id)->all();
         if (count($owned) !== count($ids)) {
-            throw ValidationException::withMessages(['groups' => "Modifikator guruhi bu do'konga tegishli emas."]);
+            throw ValidationException::withMessages(['groups' => "Qo'shimchalar guruhi bu restoranga tegishli emas."]);
         }
 
         // P2-30: a rule left out of a row keeps what the product has for that group (an attach list saved without the
@@ -174,7 +174,7 @@ class ModifierGroupController extends MenuStaffController
         return $this->success([
             'product_id' => (int) $product->id,
             'modifier_groups' => $product->modifierGroups()->with('modifiers')->get()->map(fn (ModifierGroup $group) => $this->present($group, true))->values(),
-        ], 'Taom modifikatorlari saqlandi.');
+        ], 'Taom qo\'shimchalari saqlandi.');
     }
 
     /**
@@ -204,7 +204,7 @@ class ModifierGroupController extends MenuStaffController
         if ($variantIds->isNotEmpty()) {
             $owned = ProductVariant::whereIn('id', $variantIds)->whereHas('product', fn ($query) => $query->where('store_id', $storeId))->count();
             if ($owned !== $variantIds->count()) {
-                throw ValidationException::withMessages(['modifiers' => "Bog'langan variant bu do'konga tegishli emas."]);
+                throw ValidationException::withMessages(['modifiers' => "Bog'langan tur bu restoranga tegishli emas."]);
             }
         }
 
@@ -263,7 +263,7 @@ class ModifierGroupController extends MenuStaffController
                 continue;
             }
             if (!(bool) ($row['is_active'] ?? true)) {
-                throw ValidationException::withMessages(["modifiers.{$position}.is_default" => "Nofaol modifikator standart bo'la olmaydi."]);
+                throw ValidationException::withMessages(["modifiers.{$position}.is_default" => "Nofaol qo'shimcha standart bo'la olmaydi."]);
             }
             $defaults++;
         }
@@ -368,7 +368,7 @@ class ModifierGroupController extends MenuStaffController
 
             $modifier = isset($row['id']) ? Modifier::where('modifier_group_id', $group->id)->find((int) $row['id']) : null;
             if (isset($row['id']) && !$modifier) {
-                throw ValidationException::withMessages(["modifiers.{$position}.id" => 'Modifikator bu guruhga tegishli emas.']);
+                throw ValidationException::withMessages(["modifiers.{$position}.id" => 'Qo\'shimcha bu guruhga tegishli emas.']);
             }
 
             $modifier ? $modifier->update($fields) : $modifier = $group->modifiers()->create($fields);

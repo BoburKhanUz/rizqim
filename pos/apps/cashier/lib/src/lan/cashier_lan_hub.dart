@@ -13,7 +13,7 @@ import 'package:rizqim_api/rizqim_api.dart';
 ///   markaz ishlaydi. Oddiy oflayn nusxaga yozilmaydi.
 /// * Bootstrap `lan: null` desa (markaz boshqa kassa, terminal filialdan chiqqan) yoki terminal uzilsa — to'xtaydi va
 ///   kalitlar o'chiriladi.
-/// * Ekran uchun: [running], [peers] ("Lokal tarmoq: 3 qurilma"), [link] (IP/QR zaxirasi), [error].
+/// * Ekran uchun: [running], [peers] ("Ichki Wi-Fi: 3 qurilma"), [link] (IP/QR zaxirasi), [error].
 class CashierLanHub extends ChangeNotifier {
   CashierLanHub({
     required this.session,
@@ -190,7 +190,7 @@ class CashierLanHub extends ChangeNotifier {
       _error = null;
     } on Object catch (e) {
       await applier.dispose();
-      _error = "Lokal tarmoq ishga tushmadi (port ${creds.port}): $e";
+      _error = "Ichki Wi-Fi ishga tushmadi (port ${creds.port}): $e";
       _notify();
       return;
     }

@@ -232,7 +232,7 @@ class PosSyncImportTest extends TestCase
         $newer = self::exportFile($this->uuid, $this->key['kid'], $key, $this->sign($this->walkInSale()['ops']), null, ['version' => 2]);
 
         $this->import($newer)->assertStatus(422)->assertJsonPath('data.reason', 'version_unsupported')
-            ->assertJsonPath('message', "Fayl versiyasi (2) bu serverga noma'lum: fayl yangiroq kassa ilovasida yozilgan. RIZQIM qo'llab-quvvatlashiga yozing.");
+            ->assertJsonPath('message', "Fayl versiyasi (2) bu serverga noma'lum: fayl yangiroq kassa ilovasida yozilgan. RIZQIM yordamiga yozing.");
         $this->import("%PDF-1.7\nnot a queue\n")->assertStatus(422)->assertJsonPath('data.reason', 'not_export_file');
         $this->import('')->assertStatus(422);
         $this->assertSame(0, PosSyncOperation::count());

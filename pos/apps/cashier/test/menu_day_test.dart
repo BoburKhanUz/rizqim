@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_core/pos_core.dart';
+import 'package:pos_data/pos_data.dart';
 import 'package:rizqim_cashier/src/features/order/order_page.dart';
 import 'package:rizqim_cashier/src/features/shift/z_close_page.dart';
+import 'package:rizqim_cashier/src/menu_day/write_off_dialog.dart';
 import 'package:rizqim_cashier/src/shell/staff_sign_in_screen.dart';
 
 import 'support/harness.dart';
@@ -117,7 +120,7 @@ void main() {
       expect(
         find.descendant(
           of: menuTile(6),
-          matching: find.text('Keyingi partiya 12:30'),
+          matching: find.text('Yangisi 12:30 da chiqadi'),
         ),
         findsOneWidget,
       );
@@ -136,7 +139,10 @@ void main() {
       );
       await tester.tap(menuTile(7));
       await tester.pumpAndSettle();
-      expect(find.text('Yangi bosqich (2) · ${som(45000)}'), findsOneWidget);
+      expect(
+        find.text('Yangi taomlar (2-yuborish) · ${som(45000)}'),
+        findsOneWidget,
+      );
       expect(find.text('· Birinchi: Mastava'), findsOneWidget);
       expect(find.text('· Non'), findsOneWidget);
 
@@ -153,7 +159,10 @@ void main() {
       );
       await tester.tap(menuTile(5), warnIfMissed: false);
       await tester.pumpAndSettle();
-      expect(find.text('Yangi bosqich (2) · ${som(45000)}'), findsOneWidget);
+      expect(
+        find.text('Yangi taomlar (2-yuborish) · ${som(45000)}'),
+        findsOneWidget,
+      );
     },
   );
 
@@ -186,7 +195,7 @@ void main() {
     await pumpHome(tester, p.h);
     await openPlace(tester, '1-xona');
     expect(menuTile(5), findsOneWidget, reason: 'daily_menu is off: no rule');
-    expect(find.text('Keyingi partiya 12:30'), findsNothing);
+    expect(find.text('Yangisi 12:30 da chiqadi'), findsNothing);
     expect(find.text('Birinchi: Mastava · Non'), findsNothing);
     expect(
       find.byKey(const ValueKey<String>('daily-menu-missing')),
@@ -245,6 +254,90 @@ void main() {
       expect(find.byType(ZClosePage), findsOneWidget);
       expect(find.text('Hisobdan chiqarilgan taomlar'), findsOneWidget);
       expect(find.text('Osh · Buzildi'), findsOneWidget);
+    },
+  );
+
+  test("write-off: a pot of the whole dish does not carry one size's name", () {
+    PosVariant size(int id, String name) => PosVariant(
+      id: id,
+      uuid: 'v$id',
+      productId: 9,
+      name: name,
+      price: PosMoney.zero,
+    );
+    PosBatch pot(int id, int? variantId) => PosBatch(
+      id: id,
+      productId: 9,
+      variantId: variantId,
+      quantityProduced: PosQuantity.tryParse('10')!,
+      quantityLeft: PosQuantity.tryParse('4')!,
+    );
+    final PosCatalog catalog = PosCatalog(
+      channel: PosChannel.hall,
+      menuVersion: '1',
+      branchId: 1,
+      categories: const <PosCategory>[],
+      products: <PosProduct>[
+        PosProduct(
+          id: 9,
+          uuid: 'p9',
+          categoryId: 1,
+          name: 'Osh',
+          variants: <PosVariant>[size(1, 'Katta'), size(2, 'Kichik')],
+        ),
+      ],
+      availability: const PosAvailability(),
+    );
+    expect(
+      openBatchChoices(
+        catalog,
+        pots: <PosBatch>[pot(1, null), pot(2, 1)],
+      ).map((BatchChoice b) => b.name),
+      <String>['Osh', 'Osh (Katta)'],
+    );
+  });
+
+  testWidgets(
+    'write-off: two open pots of one dish are chosen apart, each with its own number',
+    (WidgetTester tester) async {
+      final P22 p = P22();
+      p.state.format = _format(<String>['batches', 'batch_writeoff']);
+      p.state.openShift();
+      final Map<String, Object?> pot =
+          ((p.state.availability['batches']! as List<Object?>).single!
+                  as Map<String, Object?>)
+              .cast<String, Object?>();
+      p.backend.pots = <Map<String, Object?>>[
+        <String, Object?>{
+          ...pot,
+          'id': 71,
+          'label': null,
+          'quantity_left': 3,
+          'started_at': '2026-10-22T05:00:00Z',
+        },
+        <String, Object?>{
+          ...pot,
+          'id': 72,
+          'label': null,
+          'quantity_left': 5,
+          'started_at': '2026-10-22T08:30:00Z',
+        },
+      ];
+      await pumpHome(tester, p.h, name: 'Malika Rahimova');
+      await openSection(tester, 'Smena');
+      await tapKey(tester, 'batch-writeoff');
+      expect(
+        find.text('Osh (Choyxona oshi) · ochilgan 10:00 · qoldi 3 kg'),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.text('Osh (Choyxona oshi) · ochilgan 13:30 · qoldi 5 kg'),
+      );
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'writeoff-submit');
+      expect(p.backend.batchWriteOffs.single['quantity'], 5);
+      expect(p.backend.pots!.last['quantity_left'], 0);
+      expect(p.backend.pots!.first['quantity_left'], 3);
     },
   );
 

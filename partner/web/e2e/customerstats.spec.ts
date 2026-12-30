@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, openSignedIn, test } from './fixtures'
 
-// T4 statistics: "Mijozlar" and "Voronka" tabs of Hisobotlar and the campaign report of Marketing, against the fake's
+// T4 statistics: "Mijozlar" and "Buyurtmagacha yo'l" tabs of Hisobotlar and the campaign report of Marketing, against the fake's
 // fixed figures. Collecting off is a calm empty state, a refusal is explained, never a crash.
 
 test('Mijozlar shows the customers, the cohorts and the regulars, and downloads a file', async ({ page, api, signIn, reverb }) => {
@@ -35,13 +35,13 @@ test('Mijozlar is calm when statistics are not collected yet', async ({ page, ap
 test('Voronka shows the steps and the weeks that are not shown, with their reason', async ({ page, api, signIn, reverb }) => {
   void reverb
   await openSignedIn(page, signIn, '/reports')
-  await page.getByRole('tab', { name: 'Voronka' }).click()
+  await page.getByRole('tab', { name: "Buyurtmagacha yo'l" }).click()
   await expect(page.getByTestId('funnel-step')).toHaveCount(3)
   await expect(page.getByTestId('funnel-step').nth(1)).toContainText('50.0%')
   await expect(page.getByTestId('week-hidden').first()).toContainText("Kam tashrif: ko'rsatilmaydi")
   await expect(page.getByTestId('week-hidden').nth(1)).toContainText('Hafta tugamagan')
   await expect(page.getByTestId('menu-conversion')).toContainText('Lavash')
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Menyu konversiyasi CSV' }).click()])
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: "Ko'rilgan va savatga solingan taomlar CSV" }).click()])
   expect(readFileSync((await file.path())!, 'utf8')).toContain('Lavash,80')
   expect(api.callsTo('GET', '/v1/owner/reports/export').at(-1)?.query).toMatchObject({ report: 'menu_conversion' })
 })
@@ -50,7 +50,7 @@ test('Voronka explains a refusal for a branch-bound caller', async ({ page, api,
   void reverb
   api.customerStats.refuseWith = 'store_wide_report'
   await openSignedIn(page, signIn, '/reports')
-  await page.getByRole('tab', { name: 'Voronka' }).click()
+  await page.getByRole('tab', { name: "Buyurtmagacha yo'l" }).click()
   await expect(page.getByText(/butun restoran uchun/)).toBeVisible()
 })
 
@@ -69,6 +69,6 @@ test('Mijozlar explains a PIN session refusal', async ({ page, api, signIn, reve
   api.customerStats.refuseWith = 'staff_session_not_allowed'
   await openSignedIn(page, signIn, '/reports')
   await page.getByRole('tab', { name: 'Mijozlar' }).click()
-  await expect(page.getByText(/PIN sessiyada/).first()).toBeVisible()
+  await expect(page.getByText(/PIN bilan kirilganda/).first()).toBeVisible()
   await expect(page.getByText('Faol mijozlar')).toHaveCount(0)
 })

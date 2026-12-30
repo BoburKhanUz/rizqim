@@ -107,7 +107,7 @@ void main() {
       p.backend.retryFailures = 1;
       await tapKey(tester, 'fiscal-retry-${bill.orderUuid}');
       expect(find.text(refusedText), findsNWidgets(2));
-      expect(find.textContaining('provayder javob bermadi'), findsNothing);
+      expect(find.textContaining('soliq tizimi javob bermadi'), findsNothing);
     });
 
     testWidgets('a retry the server refuses: its reason in words', (
@@ -156,11 +156,14 @@ void main() {
         p.backend.retryFailures = 1;
         await tapKey(tester, 'fiscal-retry-${bill.orderUuid}');
         expect(
-          find.text('Chek hali kutilmoqda: provayder javob bermadi.'),
+          find.text('Chek hali kutilmoqda: soliq tizimi javob bermadi.'),
           findsOneWidget,
         );
         await openBilling(tester, bill.orderUuid);
-        expect(find.textContaining('Fiskal kutmoqda: pul olindi'), findsOne);
+        expect(
+          find.textContaining('Fiskal chek kutilmoqda: pul olindi'),
+          findsOne,
+        );
         expect(find.textContaining('Chek rad etildi'), findsNothing);
       });
     }
@@ -174,7 +177,7 @@ void main() {
       await tapText(tester, "To'lash: ", contains: true);
       await tapKey(tester, 'payment-submit');
       expect(find.text(refusedText), findsOneWidget);
-      expect(find.text('Fiskal kutmoqda'), findsNothing);
+      expect(find.text('Fiskal chek kutilmoqda'), findsNothing);
       expect(find.textContaining('javob bermadi'), findsNothing);
       await tapText(tester, 'Keyinroq', contains: true);
       expect(find.text(refusedText), findsWidgets);
@@ -218,7 +221,7 @@ void main() {
       await fill(tester);
       await submit(tester);
       expect(p.state.orders.values.single['status'], 'delivered');
-      expect(find.textContaining('Fiskal kutmoqda ('), findsNothing);
+      expect(find.textContaining('Fiskal chek kutilmoqda ('), findsNothing);
       await section(tester, 'Tez kassa');
       await tester.pump(const Duration(seconds: 20));
       await tester.pumpAndSettle();
@@ -245,7 +248,7 @@ void main() {
         );
         // Nothing goes out half filled
         await submit(tester, pin: false);
-        expect(error(tester), contains('terminal'));
+        expect(error(tester), contains('kassa raqami'));
         await fill(tester, time: '25:00');
         await submit(tester, pin: false);
         expect(error(tester), contains('14:35'));
@@ -256,7 +259,7 @@ void main() {
         expect(find.textContaining("Chek qo'lda belgilandi"), findsOneWidget);
         expect(p.receipts, hasLength(printed));
         expect(p.state.orders[bill.orderUuid]!['status'], 'delivered');
-        expect(find.textContaining('Fiskal kutmoqda ('), findsNothing);
+        expect(find.textContaining('Fiskal chek kutilmoqda ('), findsNothing);
         final Map<String, Object?> receipt = p.backend.receipts.values.single;
         expect(receipt['receipt_number'], '118');
         // 12:35 on the store's wall
@@ -375,7 +378,7 @@ void main() {
       expect(p.receipts.last, contains('SOTUV CHEKI'));
       expect(p.receipts.last, contains('Fiskal belgi'));
       expect(p.backend.manualMarks, isEmpty);
-      expect(find.textContaining('Fiskal kutmoqda ('), findsNothing);
+      expect(find.textContaining('Fiskal chek kutilmoqda ('), findsNothing);
     });
 
     testWidgets(
@@ -754,7 +757,7 @@ void main() {
       }
       expect(p.state.orders[bill.orderUuid]!['status'], 'canceled');
       await openSection(tester, 'Navbat');
-      expect(find.textContaining('Fiskal kutmoqda ('), findsNothing);
+      expect(find.textContaining('Fiskal chek kutilmoqda ('), findsNothing);
     });
 
     testWidgets('the shift that sold it is closed: the sale stays in it', (

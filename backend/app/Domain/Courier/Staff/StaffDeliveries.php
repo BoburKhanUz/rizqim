@@ -174,7 +174,7 @@ class StaffDeliveries
             $why = $delivery->fail_reason;
             if ($decision === FailureDecision::RETRY) {
                 if ($delivery->returned_at !== null) {
-                    throw new CourierRefusal("Ovqat do'konga qaytarilgan: buyurtmani bekor qiling yoki yangisini oching.", 409, 'already_returned');
+                    throw new CourierRefusal("Ovqat restoranga qaytarilgan: buyurtmani bekor qiling yoki yangisini oching.", 409, 'already_returned');
                 }
                 $this->moves->retry($delivery, $staff);
             } else {

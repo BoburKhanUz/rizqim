@@ -131,7 +131,7 @@ class CourierShifts
         if (!Features::enabledFor(Features::COURIER_APP, $storeId)) {
             $this->signOutQuietly($shift);
 
-            throw new CourierRefusal("Bu imkoniyat do'koningiz uchun yoqilmagan.", 403, EnsureFeature::reason(Features::COURIER_APP));
+            throw new CourierRefusal("Bu imkoniyat restoraningiz uchun yoqilmagan.", 403, EnsureFeature::reason(Features::COURIER_APP));
         }
         $this->keepKey($shift, (int) $device->id);
         $this->signals->started($shift, $located, $changed);

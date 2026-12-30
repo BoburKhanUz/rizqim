@@ -125,7 +125,7 @@ class PhoneVerificationController extends Controller
             'success' => true,
             'message' => $linked
                 ? 'Telefon raqamingiz tasdiqlandi va hisoblaringiz birlashtirildi.'
-                : 'Telefon raqamingiz muvaffaqiyatli tasdiqlandi.',
+                : 'Telefon raqamingiz tasdiqlandi.',
             'user' => $user,
         ], $linked ? ['account_linked' => true] : []));
     }

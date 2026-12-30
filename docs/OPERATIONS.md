@@ -838,7 +838,7 @@ Bir necha soniya. Holatni ko'rish: `docker compose exec -u www-data backend php 
 docker compose exec backup sh /usr/local/bin/backup.sh                                       # zaxira
 docker compose exec -u www-data -e PARTITIONS_INLINE_MAX_ROWS=<xabardagi son> backend php artisan migrate --force
 ```
-Shu soniyalarda kassalar oflayn rejimda sotishda davom etadi, yozuvlar keyin yuboriladi. Jadval band bo'lsa (uzoq davom etayotgan tranzaksiya) migratsiya kutib turmaydi: bir necha soniyadan keyin xato beradi; birozdan keyin qayta bajaring. Boshqa yo'l (onlayn ko'chirish) yo'q.
+Shu soniyalarda kassalar internetsiz rejimda sotishda davom etadi, yozuvlar keyin yuboriladi. Jadval band bo'lsa (uzoq davom etayotgan tranzaksiya) migratsiya kutib turmaydi: bir necha soniyadan keyin xato beradi; birozdan keyin qayta bajaring. Boshqa yo'l (onlayn ko'chirish) yo'q.
 
 ## 21. Ogohlantirishlar
 
@@ -852,7 +852,7 @@ Boshlangan: 02.12.2026 14:05
 ```
 Muammo hal bo'lganda ham xabar keladi. Yuborish qoidalari:
 - Hali yuborilmagan ochiq ogohlantirish har daqiqada qayta taklif qilinadi: chegara, Telegram yoki Redis ishlamay turgani faqat kechiktiradi, yo'qotmaydi. KRITIK'lar birinchi ketadi.
-- Bir qoidadan bir vaqtda 3 tadan ko'p ogohlantirish bo'lsa (masalan internet uzilib 100 ta kassa oflayn), ular **bitta** xabar bo'lib keladi: «Ish vaqtida oflayn kassa: 100 ta: ... va yana 97 ta». Tiklanganda ham bitta: «30 tasi tiklandi». Qoidalar navbat bilan yuboriladi: bitta shovqinli qoida boshqalarini to'sib qo'ymaydi.
+- Bir qoidadan bir vaqtda 3 tadan ko'p ogohlantirish bo'lsa (masalan internet uzilib 100 ta kassa oflayn), ular **bitta** xabar bo'lib keladi: «Ish vaqtida aloqasi yo'q kassa: 100 ta: ... va yana 97 ta». Tiklanganda ham bitta: «30 tasi tiklandi». Qoidalar navbat bilan yuboriladi: bitta shovqinli qoida boshqalarini to'sib qo'ymaydi.
 - DIQQAT darajasidagilar: soatiga ko'pi bilan 20 ta xabar (guruh xabari bitta hisoblanadi). KRITIK'lar bu songa kirmaydi (har qoida uchun soatiga 10 ta xabargacha, faqat cheksiz takrorlanishdan himoya). Chegaradan oshganlari jim qolmaydi: soatiga bitta «Yana N ta ogohlantirish ochiq: ...» xabari keladi, chegara bo'shagach hali ochiq turganlari yuboriladi.
 - «HAL QILINDI» xabari har doim yuboriladi. Muammo «HAL QILINDI» dan keyin qaytsa, darhol yana yuboriladi. DIQQAT KRITIK'ka aylansa, qayta yuboriladi.
 - Telegram javob bermasa xabar navbatga qo'yiladi; navbat ishchisi uni 10 daqiqada yubormasa, scheduler o'zi to'g'ridan-to'g'ri yuboradi.
@@ -864,7 +864,7 @@ Muammo hal bo'lganda ham xabar keladi. Yuborish qoidalari:
 |---|---|---|---|---|
 | Yiqilgan vazifalar ko'payishi | Oxirgi daqiqalarda yiqilgan fon vazifalari soni oshdi | 10 ta / 15 daqiqa | DIQQAT | Monitoring → Yiqilgan vazifalar bo'limida xatoni o'qing va sababini tuzatib, vazifani qayta yuboring. |
 | Navbat to'planishi | Navbatda vazifalar to'planib qoldi yoki eng eskisi uzoq kutmoqda (`sweep` va `reports` navbati bu qoidaga kirmaydi: ular pastdagi ikki alohida qoidada, faqat kutish vaqti bo'yicha; V to'lqinidan ularning soni ogohlantirish emas, 45.5) | 500 ta; eng eskisi 10 daqiqa | DIQQAT | Navbat ishchisi ishlayotganini tekshiring (`docker compose ps queue`) va kerak bo'lsa qayta ishga tushiring. |
-| Ish vaqtida oflayn kassa | Ish vaqtida kassa yoki oshxona ekrani aloqada emas | 15 daqiqa | DIQQAT | Ovqatxonaga qo'ng'iroq qilib kassaning interneti va ilovasini tekshirtiring. |
+| Ish vaqtida aloqasi yo'q kassa | Ish vaqtida kassa yoki oshxona ekrani aloqada emas | 15 daqiqa | DIQQAT | Restoranga qo'ng'iroq qilib kassaning interneti va ilovasini tekshirtiring. |
 | Fiskal cheklar yiqilishi | Fiskal chek soliq tizimida ro'yxatdan o'tmadi | 1 ta / 60 daqiqa | KRITIK | Yiqilgan cheklarni Kassalar bo'limida ko'ring va xato sababini (STIR, kassa raqami, OFD) tuzating. |
 | Hisob-kitob xatolari | Yetkazilgan buyurtma puli hisobga yozilmadi | 1 ta | KRITIK | Moliya bo'limida hisobga yozilmagan buyurtmalarni ko'ring; tizim ularni har 10 daqiqada qayta urinadi. |
 | Zaxira nusxa eskirgan | Kunlik `pg_dump` zaxirasi eski | 26 soat | KRITIK | `backup` xizmatini tekshiring: `docker compose logs backup`; so'ng `docker compose exec backup sh /usr/local/bin/backup.sh` bilan zaxira oling. |
@@ -954,7 +954,7 @@ obyekt yo'q» deydi.
 
 **Mavjud o'rnatishda birinchi marta** (jadvallar soniga qarab bir necha soniya). Vaqti: 04:45-05:30 Toshkent. Kechki ishlar
 (Toshkent vaqti): 02:30 dan zaxira zanjiri (pgBackRest, so'ng `pg_dump` hamma jadvalni o'qish qulfida ushlaydi, so'ng
-jurnallar arxivi), 03:27 `alerts:prune` va 03:47 `courier:prune` (qisqa DELETE), 03:40 `db:partitions:archive`, 03:40 `area-demand:sweep` («Do'kon ochilsa xabar bering» so'rovlarining
+jurnallar arxivi), 03:27 `alerts:prune` va 03:47 `courier:prune` (qisqa DELETE), 03:40 `db:partitions:archive`, 03:40 `area-demand:sweep` («Restoran ochilsa xabar bering» so'rovlarining
 tungi tekshiruvi: pastda), oyning birinchi dushanbasi 04:00 tiklash mashqi (UTC bo'yicha birinchi
 yakshanba 23:00), 05:00 `model:prune` va `queue:prune-failed` (qisqa DELETE: band jadvalni db-roles bir necha soniyadan keyin
 qayta uradi, zararsiz), 05:40 `db:partitions:ensure`. Shuning uchun 02:30-04:30 oralig'ida va oyning birinchi dushanbasida
@@ -1182,7 +1182,7 @@ kerak emas), egasi roli bilan har jadvalga: `ALTER TABLE <jadval> DISABLE ROW LE
   - *Xodim.* Biriktirilgan terminali (`devices`) jurnalda qatori bor xodim hech qachon o'chirilmaydi, doim do'kondan chiqariladi
     (`devices.user_id` hali `CASCADE`, jurnallardagi `device_id` esa rad etadi): bu xavfsiz, qurilma qatori saqlanadi.
 
-## 25. Kassa navbatini fayldan tiklash (M5 S4)
+## 25. Internetsiz sotuvlarni fayldan tiklash (M5 S4)
 
 Kassa internetsiz ishlaganda sotuv va to'lovlar uning navbatida (jurnal faylida) turadi. Kassa buzilsa, Windows qayta
 o'rnatilishi kerak bo'lsa yoki uzoq vaqt internetga chiqa olmasa, navbat **faylga** saqlanadi va serverga qo'lda
@@ -1200,7 +1200,7 @@ qilish shart emas: navbat o'zi ketadi.
 - Faylni fleshkaga yoki telefonga ko'chiring. **Faylni ochib saqlamang** (Bloknot va boshqa muharrirlar qator
   oxirini o'zgartiradi): bitta bayt o'zgarsa ham server faylni `file_mac_invalid` bilan rad etadi.
 - Kassani **uzishdan oldin** faylni oling. Uzilgandan keyin sanalgan amallar ham yoziladi (sotuv va to'lov hech qachon
-  tashlanmaydi), lekin har biri «Sinxronlash xatolari»da `device_revoked` bo'lib turadi va menejer tekshirishi kerak;
+  tashlanmaydi), lekin har biri «Tekshiriladigan yozuvlar»da `device_revoked` bo'lib turadi va menejer tekshirishi kerak;
   shu paytdagi chegirma va taom o'chirish qabul qilinmaydi (schyot to'liq narxda).
 - Amal ko'p bo'lsa kassa bir nechta fayl yozadi (har birida 10 000 tagacha amal): hammasini `seq` tartibida yuklang
   (fayl nomidagi birinchi raqam bo'yicha). Tartib buzilsa ham hech narsa yo'qolmaydi, lekin natijada «Fayl N-amaldan
@@ -1209,7 +1209,7 @@ qilish shart emas: navbat o'zi ketadi.
 
 **2. Faylni yuklang** (imkon qadar **3 kun ichida**: kechroq yuklangan faylda kassir tekshiruvi o'tmaydi — sotuvlar
 `staff_not_signed_in` bilan rad etiladi, to'lovlar `staff_unverified` bo'lib yoziladi).
-- Egasi yoki filial menejeri: hamkor paneli → Qurilmalar → «Navbat faylini yuklash» (`devices.manage` huquqi; kassa
+- Egasi yoki filial menejeri: hamkor paneli → Qurilmalar → «Kassadagi yozuvlar faylini yuklash» (`devices.manage` huquqi; kassa
   PIN sessiyasidan emas). Menejer faqat o'z filiali kassasining faylini yuklay oladi.
 - Ega yuklay olmasa — RIZQIM qo'llab-quvvatlash: boshqaruv markazi → POS → Qurilmalar → «Navbat faylini import
   qilish» (`stores.manage`, qayta tasdiq va sabab yoziladi). Har qanday do'kon kassasi uchun ishlaydi.
@@ -1223,7 +1223,7 @@ qilish shart emas: navbat o'zi ketadi.
 - «... ta amal qoldi: shu faylni yana bir marta yuklang.» (`complete: false`) — bitta so'rov ~20 soniya ishlaydi yoki
   kassaning o'zi aynan shu paytda yuborayotgan edi. **Shu faylni** yana yuklang, toki qoldiq 0 bo'lguncha.
 - Rad etilgan va farq bilan qabul qilingan amallar (masalan imzosi buzuq, kassa uzilganidan keyin yozilgan —
-  `device_revoked`, 12 oydan eski — `operation_too_old`) odatdagi «Sinxronlash xatolari»da turadi: menejer ularni har
+  `device_revoked`, 12 oydan eski — `operation_too_old`) odatdagi «Tekshiriladigan yozuvlar»da turadi: menejer ularni har
   doimgidek hal qiladi. «O'tkazib yuborilgan qatorlar» (`skipped`) — o'qib bo'lmaydigan qatorlar, kassaning avvalgi
   ulanishi bo'lmagan qurilmaga (ishlab turgan kassa, boshqa filial) yozilgan qatorlar (`device_unknown`) yoki avvalgi
   ulanish kaliti bilan imzolanmagan qatorlar (`signature_invalid`); ular uchun hech narsa yozilmagan.
@@ -1257,7 +1257,7 @@ qilish shart emas: navbat o'zi ketadi.
 - Faylni faqat **qaytib sinxronlamaydigan** kassa uchun yuklang (uzilgan, almashtirilgan, qayta o'rnatiladigan). Ishlab
   turgan kassa keyin o'zi sinxronlasa, ikki marta hech narsa yozilmaydi (`op_id`), lekin import raqamlarni qayta
   bergan bo'lsa (`renumbered_from`) kassa o'z navbatini qayta raqamlaydi va egaga bir marta yolg'on «kassa navbatidan
-  amal yo'qolgan» (`chain_gap`) xabari kelishi mumkin. Amallar yo'qolmagan: menejer «Sinxronlash xatolari»ni ko'radi.
+  amal yo'qolgan» (`chain_gap`) xabari kelishi mumkin. Amallar yo'qolmagan: menejer «Tekshiriladigan yozuvlar»ni ko'radi.
 - Kassa navbatining **ko'zgu nusxasi** (mirror) kassa kompyuterida ochiq papkada turadi: Windows — `Hujjatlar\RIZQIM\<kassa
   uuid>\`, Android — ilovaning tashqi fayllar papkasi (`Android/data/.../files/RIZQIM/<uuid>`). Unda buyurtmalar, summalar
   va xodim raqamlari bor (kalit yo'q, qatorlar imzolangan: o'zgartirilsa server sezadi). Kim o'qiy olishini biling:
@@ -1437,10 +1437,10 @@ docker compose exec -u www-data backend php artisan payments:own-credentials-che
 
 Chiqishda soni, har do'kon id'si va maydon nomlari (`payme.secret_key`...), qiymatlar hech qachon chiqmaydi. Chiqish kodi: **0** — hech narsa topilmadi; **1** — kamida bitta do'kon topildi; **2** — xato: biror do'kon sozlamasini yoki biror provayderning platforma kalitlari qatorini (`payment_providers`) o'qib bo'lmadi (`APP_KEY`/`APP_PREVIOUS_KEYS`; chiqishda «Xato: uzum to'lov tizimining platforma kalitlarini o'qib bo'lmadi (provider uzum credentials unreadable…)») — o'qib bo'lmagan provayder `.env` qiymatlari bilan tekshiriladi, topilgan do'konlar baribir ro'yxatda chiqadi. Xato ham, topilgan do'kon ham bo'lsa — 2. Platforma kaliti Tizim → To'lov tizimlari'da almashtirilgach ham ishga tushiring (yangi qiymat biror do'konnikiga teng bo'lib qolishi mumkin). Topilgan do'kon egasi hamkor panelida («Sozlamalar» → to'lov) o'z kabinetidagi kalitni kiritadi; shu paytgacha uning Payme QR'i ishlamaydi (29-bo'lim) va mijozlar puli platforma hisobiga tushadi — moliya jamoasi ularni qo'lda hisob-kitob qiladi.
 
-**Paylov kabinet qaytarishi.** O'z Paylov hisobiga yig'adigan do'konning yetkazilgan buyurtmasi uchun Paylov'dan kelgan va Paylov tasdiqlagan `transaction.cancel` (RIZQIM o'zi `payment/cancel` so'ramagan bo'lsa) endi darhol qaytarilmaydi: Payme'dagidek Bugun → «Diqqat talab qiladi» → «Ovqatxona kassasidan qaytarishlar» ga tushadi, komissiya menejer qaroriga qadar saqlanadi, buyurtma kartasida «Ovqatxona kassasidan qaytarish» bloki (ikki xodim tasdiqlaydi yoki bittasi rad etadi). Tasdiqlashdan oldin pul haqiqatan qaytganini do'konning Paylov biznes panelida emas, RIZQIM Paylov'dan o'qigan holat (`cancel`/`refunded`) allaqachon tasdiqlagan; menejer hal qiladigani — komissiya qaytadimi (admin kartasidagi matn ham shuni aytadi: tasdiqlash — komissiya bekor qilinadi, rad etish — saqlanadi; Payme matni o'zgarmagan). Tekshiruvga webhook aytgan summa (`reported_amount_tiyin`) va Paylov'dan o'qilgan summa (`paylov_amount_tiyin`) yoziladi; ulardan biri to'lov summasidan farq qilsa `amount_mismatch: true` va kartada ogohlantirish: «Qaytarilgan summa to'lov summasidan farq qiladi — tasdiqlashdan oldin tekshiring» (qisman kabinet qaytarishi bo'lishi mumkin). Tasdiqlash avvalgidek to'lovni to'liq qaytgan deb hisoblab komissiyani to'liq bekor qiladi — farq bo'lsa, menejer Paylov bilan aniqlashtirguncha tasdiqlamasin. Bekor qilish birinchi marta buyurtma yetkazilishidan oldin xabar qilingan bo'lsa (Paylov o'shanda javob bermagan, keyin `payments:paylov-reconcile` tasdiqlagan), tekshiruvda `reported_before_delivery: true` va kartada bir qator. Ma'lumotlar to'lovning `payload.store_refund_review` ida — migratsiya yo'q, kesh/Redis'ga tegilmaydi (faqat rad etishlar hisoblagichi keshda).
+**Paylov kabinet qaytarishi.** O'z Paylov hisobiga yig'adigan do'konning yetkazilgan buyurtmasi uchun Paylov'dan kelgan va Paylov tasdiqlagan `transaction.cancel` (RIZQIM o'zi `payment/cancel` so'ramagan bo'lsa) endi darhol qaytarilmaydi: Payme'dagidek Bugun → «Diqqat talab qiladi» → «Restoran kassasidan qaytarishlar» ga tushadi, komissiya menejer qaroriga qadar saqlanadi, buyurtma kartasida «Restoran kassasidan qaytarish» bloki (ikki xodim tasdiqlaydi yoki bittasi rad etadi). Tasdiqlashdan oldin pul haqiqatan qaytganini do'konning Paylov biznes panelida emas, RIZQIM Paylov'dan o'qigan holat (`cancel`/`refunded`) allaqachon tasdiqlagan; menejer hal qiladigani — komissiya qaytadimi (admin kartasidagi matn ham shuni aytadi: tasdiqlash — komissiya bekor qilinadi, rad etish — saqlanadi; Payme matni o'zgarmagan). Tekshiruvga webhook aytgan summa (`reported_amount_tiyin`) va Paylov'dan o'qilgan summa (`paylov_amount_tiyin`) yoziladi; ulardan biri to'lov summasidan farq qilsa `amount_mismatch: true` va kartada ogohlantirish: «Qaytarilgan summa to'lov summasidan farq qiladi — tasdiqlashdan oldin tekshiring» (qisman kabinet qaytarishi bo'lishi mumkin). Tasdiqlash avvalgidek to'lovni to'liq qaytgan deb hisoblab komissiyani to'liq bekor qiladi — farq bo'lsa, menejer Paylov bilan aniqlashtirguncha tasdiqlamasin. Bekor qilish birinchi marta buyurtma yetkazilishidan oldin xabar qilingan bo'lsa (Paylov o'shanda javob bermagan, keyin `payments:paylov-reconcile` tasdiqlagan), tekshiruvda `reported_before_delivery: true` va kartada bir qator. Ma'lumotlar to'lovning `payload.store_refund_review` ida — migratsiya yo'q, kesh/Redis'ga tegilmaydi (faqat rad etishlar hisoblagichi keshda).
 
 
-## 31. Do'st taklifi bonusi faqat tasdiqlangan to'lov uchun (egasining 3-qarori) va ovqatxona o'z hisobidan qaytaradigan pul (4-qarori)
+## 31. Do'st taklifi bonusi faqat tasdiqlangan to'lov uchun (egasining 3-qarori) va restoran o'z hisobidan qaytaradigan pul (4-qarori)
 
 Migratsiya yo'q, kesh/Redis'ga tegilmaydi: hamma narsa mavjud ustunlardan (`orders.payment_owner`, `payment_method`, `payment_status`, `payments.payload`, `store_transactions.type` — oddiy satr) o'qiladi va yoziladi.
 
@@ -1605,7 +1605,7 @@ bir marta, ikkinchi urinish natijasi ma'lum bo'lgandan keyin);
 hisob-kitobdan hech narsa commit qilinmagan. Provayder javobi o'zgarmaydi (u log'ga `... PaymentPaid listener failed`
 yozadi): Complete/Perform'ga xato javob provayderga to'lovni muvaffaqiyatsiz deb ko'rsatishi mumkin edi, bizda esa u
 allaqachon `paid`. Bunday buyurtmani monitoring topadi: `settlement_failures` qoidasining ikkinchi topilmasi (subject
-`unmarked`) va «Bugun»dagi «To'langan, lekin do'konga yozilmagan» guruhi (`UnbookedSettlementsSource`) — yetkazilgan,
+`unmarked`) va «Bugun»dagi «To'langan, lekin restoranga yozilmagan» guruhi (`UnbookedSettlementsSource`) — yetkazilgan,
 `payment_owner = PLATFORM`, `payment_status = paid`, belgisiz, settlement / qarz to'lovi qatori yo'q, to'lovi
 (`payments.paid_at`) 15 daqiqadan oldin va 30 kundan keyin tushgan buyurtmalar
 (`SettlementRecoveryService::unbookedLatePayments`; oyna `payments_paid_at_index` orqali o'qiladi — har monitoring
@@ -1681,7 +1681,7 @@ hech narsa commit qilinmaydi va hodisa ketmaydi (`ReferralLatePaymentFailureTest
 qiluvchining `users` qatorlari (bitta so'rovda, id tartibida — bir-birini taklif qilgan ikki akkaunt ham deadlock
 bermaydi). Shundan keyin bonus turganmi va oylik son o'qiladi — bir vaqtda ikki yetkazish (bir mijozniki) yoki bir
 taklif qiluvchining ikki do'sti oxirgi (10-) o'rinni ikki marta ololmaydi (`ReferralConcurrencyTest`, ikkala holat ham
-fork qilingan jarayonlarda). Hamma ovqatxonalar bo'yicha o'qish RLS'dan login roli bilan o'tadi (`TenantRls::asApp`,
+fork qilingan jarayonlarda). Hamma restoranlar bo'yicha o'qish RLS'dan login roli bilan o'tadi (`TenantRls::asApp`,
 bitta chaqiriq: faqat ha/yo'q va son qaytadi). `RefundRequestService::approve` ham endi ovqatxona qatorini mijoz
 balansidan (keshbek ulushi) oldin qulflaydi — avval teskari edi va bonus bilan deadlock berishi mumkin edi.
 
@@ -1816,28 +1816,28 @@ Ularni ovqatxonaga qaytarish (masalan Moliya → tuzatish, ikki kishilik) — eg
 
 **Platforma buyurtmada zarar ko'rmaydi (A qoidasi).** Komissiya = (buyurtma summasi − yetkazish haqi) × stavka (egasi qarori, 30.12.2026; undan oldingi buyurtmalarda haq ham ichida; `orders.commission_amount`, buyurtma paytida `CommissionPolicy::rateFor` bilan olingan: tarif rejasidagi kanal stavkasi — kuryer, o'z yetkazishi, olib ketish — yoki ovqatxonaning o'z `commission_rate` i; docs/BILLING.md «Komissiya»). Bonus faqat komissiya ≥ 5 000 bo'lsa beriladi: yetkazish haqisiz S summali buyurtmada stavka ≥ 5 000 / S (50 000 da ≥ 10%, 100 000 da ≥ 5%, 200 000 da ≥ 2,5%). Ya'ni 10% da taomning o'zi kamida 50 000 bo'lishi kerak: taom 45 000 + yetkazish 12 000 = 57 000 bonus bermaydi (Mini App'dagi taklif matni ham shunday: «yetkazish haqisiz kamida 50 000»); 0% kanal hech qachon bermaydi. Bunday buyurtma taklifni ishlatmaydi.
 
-### 4-qaror: ovqatxona o'z hisobidan qaytaradigan pul
+### 4-qaror: restoran o'z hisobidan qaytaradigan pul
 
 **«Ovqatxona hisobidagi» buyurtma** (`StoreOwnRefund::isStoreOwned`): `payment_owner: STORE` va to'lov usuli naqd emas — pul ovqatxonaning o'z Click/Payme/Uzum/Paynet/Paylov hisobiga tushgan. Naqd buyurtmalar (POS buyurtmalari ham) bunga kirmaydi: naqd marketplace buyurtmasi — pastda, «Naqd pulni ovqatxona qaytaradi».
 
-**Belgi.** RIZQIM pulni o'zi qaytara olmasa (Click/Payme/Uzum/Paynet — qaytarish faqat ovqatxona kabinetida; Paylov — RIZQIM'ning `payment/cancel` i butunlay bajarilmagan, `manual_refund_required`) yoki ovqatxona o'z kabinetida qaytargan bo'lsa (`store_refund_review`), qaytarish `refund_by: store_own_account` oladi, matni **«Pulni ovqatxona o'z hisobidan qaytaradi»**:
+**Belgi.** RIZQIM pulni o'zi qaytara olmasa (Click/Payme/Uzum/Paynet — qaytarish faqat ovqatxona kabinetida; Paylov — RIZQIM'ning `payment/cancel` i butunlay bajarilmagan, `manual_refund_required`) yoki ovqatxona o'z kabinetida qaytargan bo'lsa (`store_refund_review`), qaytarish `refund_by: store_own_account` oladi, matni **«Pulni restoran o'z hisobidan qaytaradi»**:
 
 | Qayerda | Maydon |
 |---|---|
 | Admin buyurtma kartasi | `refund_by`, `payments[].refund_by`, tarix izohida matn |
 | Qaytarish so'rovi (admin) | `refund_by`, `execution.refund_by`, tasdiq xabari |
-| Admin bekor qilish javobi | «Buyurtma bekor qilindi. Pulni ovqatxona o'z hisobidan qaytaradi: ovqatxonaga xabar bering.» |
+| Admin bekor qilish javobi | «Buyurtma bekor qilindi. Pulni restoran o'z hisobidan qaytaradi: ovqatxonaga xabar bering.» |
 | Hamkor paneli buyurtma tafsiloti | `GET /staff/orders/{uuid}` → `refund_by` (uz/ru/en matn) |
-| Mijoz (Mini App) | `GET /orders` → `refund {refund_by, returned}`; `returned: false` bo'lsa «Pulni ovqatxona o'z hisobidan qaytaradi» |
-| Mijozga Telegram / push | bekor qilish va qaytarish xabarida shu qator; push sarlavhasi «Pulni ovqatxona qaytaradi» (pul qaytmaguncha «qaytarildi» yo'q) |
+| Mijoz (Mini App) | `GET /orders` → `refund {refund_by, returned}`; `returned: false` bo'lsa «Pulni restoran o'z hisobidan qaytaradi» |
+| Mijozga Telegram / push | bekor qilish va qaytarish xabarida shu qator; push sarlavhasi «Pulni restoran qaytaradi» (pul qaytmaguncha «qaytarildi» yo'q) |
 
 **Qaytarildi (review 5).** Har bir shunday to'lov qaytgan bo'lsa — provayderning bekor qilishi kelgan (`refunded` /
 `cancelled`: Payme, Paylov) yoki xodim qo'lda belgilagan (quyida) — qaytarish **tugagan**: admin kartasida
 `refund_returned: true` (`payments[].refund_returned`), hamkor paneli tafsilotida `refund_returned: true` va matn
-**«Pulni ovqatxona o'z hisobidan qaytardi»** (qaytarish ko'rsatmasi emas: qaytarib bo'lgan ovqatxonaga yana «qaytaring»
+**«Pulni restoran o'z hisobidan qaytardi»** (qaytarish ko'rsatmasi emas: qaytarib bo'lgan ovqatxonaga yana «qaytaring»
 deyilmaydi — ikki marta qaytarish xavfi), Mini App'da `refund.returned: true` («Qaytarildi»).
 
-**«Ovqatxona pulni qaytardi» (bitta xodim).** Click, Uzum, Paynet (va `manual_refund_required` dan keyingi Paylov)
+**«Restoran pulni qaytardi» (bitta xodim).** Click, Uzum, Paynet (va `manual_refund_required` dan keyingi Paylov)
 qaytarish tasdig'ini yubormaydi — mijoz abadiy «Qaytarilmoqda» ko'rardi. `POST /admin/orders/{uuid}/store-own-refund/returned`
 (`orders.refund_approve`, step-up, `reason`, Idempotency-Key; jurnal `admin.orders.store_own_refund.returned`: kim,
 qachon, qaysi to'lovlar): ovqatxona pulni qaytarganini (chek, kabinet) tekshirgan xodim belgilaydi. To'lovga
@@ -1849,15 +1849,15 @@ belgilang. Belgilangan pul qayta so'ralmaydi va hisobni o'chirishni ushlab turma
 (422 `not_store_own_refund`), pulini kassa olgan onlayn buyurtma (422 `till_money`: xabarda summa va ovqatxona kassada nima bosishi)
 va qaytarishi hal qilinmagan buyurtma (422 `no_approved_refund`: tasdiqlangan so'rov
 ulushi yoki bekor qilingan/qaytarilgan buyurtmadagi `manual_refund_required` yo'q). Ovqatxona tomonida bunday tugma
-**yo'q** (ovqatxona mijozga «qaytardim» deya olmasin); naqd pul — bundan mustasno (pastda). Admin buyurtma kartasida «Ovqatxona pulni qaytardi» tugmasi
+**yo'q** (ovqatxona mijozga «qaytardim» deya olmasin); naqd pul — bundan mustasno (pastda). Admin buyurtma kartasida «Restoran pulni qaytardi» tugmasi
 (`actions.can_mark_store_refunded`).
 
 **Naqd pulni ovqatxona qaytaradi (L to'lqini, egasining qarori).** Marketplace'dagi naqd buyurtma puli ovqatxona kassasida,
-shuning uchun uni RIZQIM emas, ovqatxona qaytaradi: `refund_by: store_cash`, «Pulni ovqatxona naqd qaytaradi». Tasdiqlanganda
+shuning uchun uni RIZQIM emas, ovqatxona qaytaradi: `refund_by: store_cash`, «Pulni restoran naqd qaytaradi». Tasdiqlanganda
 ovqatxona (buyurtmalar chati, menejerlar, hamkor ilovasi) va mijoz xabar oladi. Pul ochiq smenadan beriladi: kassada
 **Smena → «Mijozga qaytariladigan pul»** (`order_refund` toifali chiqim, buyurtma raqami bilan; X va Z da ko'rinadi).
 Kassasi yo'q filial (ochiq smena yo'q va oxirgi 7 kunda smena ochilmagan) panelda **«Pul qaytarildi»** ni bosadi. Ikkalasi ham
-bo'lmasa, RIZQIM xodimi kartada «Ovqatxona pulni qaytardi» deb belgilaydi. Summa bir marta yoziladi; komissiya va hisob-kitob
+bo'lmasa, RIZQIM xodimi kartada «Restoran pulni qaytardi» deb belgilaydi. Summa bir marta yoziladi; komissiya va hisob-kitob
 tasdiqda bir marta o'zgargan. **Kassada to'langan** onlayn olib ketish buyurtmasining puli esa faqat kassadan, schyotidan qaytadi: RIZQIM
 qaytarish so'rovini ochmaydi, tasdiqlamaydi va qo'lda belgilamaydi («Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan
 qaytaradi.»); eski ochiq so'rovni rad eting. Bekor qilinganidan keyin u kassa qaytarguncha «Bugun» da turadi. Internetsiz kassa bu ro'yxatni ko'rmaydi, qolgan ishini davom ettiradi.
@@ -1872,7 +1872,7 @@ qaytaradi.»); eski ochiq so'rovni rad eting. Bekor qilinganidan keyin u kassa q
 | Ovqatxona/xodim (`/staff/orders/{uuid}/status`, `/orders/{uuid}/status`, Telegram tugmalari) | `refunded` qabul qilinmaydi, OrderPolicy rad etadi | o'zgarmagan |
 | Qaytarish so'rovi, to'liq | ikki kishi | birinchi xodim so'raydi — qarz 5 000; o'zi tasdiqlay olmaydi (403 `four_eyes`); boshqa xodim tasdiqlaydi — 0, bitta reversal; takror tasdiq hech narsa qilmaydi |
 | Qaytarish so'rovi, qisman (20 000) | ikki kishi | tasdiqdan keyin 3 000 (5 000 × 20/50 qaytdi, `deliveryShareOf`), qolgan 30 000 — 0; har so'rov bir marta |
-| Ovqatxona kassasidan qaytarish (Payme `CancelTransaction`, Paylov tasdiqlangan `transaction.cancel`) | taklif + boshqa xodim | taklifdan keyin 5 000, tasdiqdan keyin 0; rad etish — 5 000 qoladi |
+| Restoran kassasidan qaytarish (Payme `CancelTransaction`, Paylov tasdiqlangan `transaction.cancel`) | taklif + boshqa xodim | taklifdan keyin 5 000, tasdiqdan keyin 0; rad etish — 5 000 qoladi |
 | Paylov: RIZQIM so'ragan qaytarishning tasdig'i (`payment/cancel` javobi yoki webhook) | so'rov tasdiqlangandan keyin keladi | butun buyurtma uchun so'rov: buyurtma allaqachon `refunded`, yangi qaytarish yo'q. Buyurtmaning **bir qismi** uchun tasdiqlangan so'rov (`payload.paylov.refund.reason: refund_request_<id>`, `execution.mode` ≠ `order_refunded`; masalan Paylov 30 000 + Payme 20 000): faqat to'lov `refunded` bo'ladi, buyurtma `delivered` qoladi, komissiya o'zgarmaydi (o'z ulushi tasdiqda qaytgan) — review 4, `PaylovPayments::applyCancel` |
 | `SettlementRecoveryService` qayta urinishi | tasdiqlangan qismlarni qaytaradi | o'zgarmagan (har biri ikki kishi tasdiqlagan) |
 | Moliya tuzatishlari (`/admin/finance/adjustments`) | o'z ikki kishilik tasdig'i bor | o'zgarmagan, buyurtma komissiyasi emas |
@@ -2469,7 +2469,7 @@ mijoz kirgan bo'lsa; qolgan haftalar yashiriladi (yaxlitlanmaydi). 5 — kod ich
   O'chirish haftaning dastlabki ikki tuni ichida bo'lsa, keyingi hisob o'sha hodisalarsiz yoziladi.
 - Bir mijoz restoranning hafta qatoridagi har songa ko'pi bilan 3 sessiya qo'shadi (`SESSIONS_PER_USER`): bitta hisob
   ilovani ellik marta ochib voronkani shishira olmaydi. `users` (xil mijozlar) o'zgarmaydi.
-- Menyu konversiyasida ko'rsatilgan haftalarda 2 tadan kam sessiya ko'rgan taom chiqmaydi.
+- «Ko'rilgan va savatga solingan taomlar» ro'yxatida ko'rsatilgan haftalarda 2 tadan kam sessiya ko'rgan taom chiqmaydi.
 - **Ma'lum chegara (K-qoidani aylanib o'tish).** 5 — *hisoblar* soni, odamlar emas: restoran egasi 4 ta soxta Telegram
   hisobi bilan o'z restoraniga kirsa, haftada bitta haqiqiy mijoz bo'lsa ham hafta ko'rinadi va o'sha mijozning sonlari
   soxtalarniki bilan aralash chiqadi (o'zinikini ayirib tashlashi mumkin). Sessiya chegarasi (3) va kunlik 50 sessiya
@@ -2808,7 +2808,7 @@ to'xtatmaydi.
   qayta yuboradi (raqamlar o'zgarsa urinishlar hisobi yangidan boshlanadi). Cheksiz kun yuborilmaydi.
   `OFD_MARKETPLACE_DAILY_REPORT=false` — o'chirish.
 - `area-demand:sweep` — har kecha 03:40 (X7 to'lqini, `scheduler`; OFD'ga aloqasi yo'q, shu soatdagi boshqa ish sifatida
-  shu yerda yozilgan). «Do'kon ochilsa xabar bering» so'rovlarining xavfsizlik to'ri: har ochiq so'rov nuqtasi do'konlar
+  shu yerda yozilgan). «Restoran ochilsa xabar bering» so'rovlarining xavfsizlik to'ri: har ochiq so'rov nuqtasi do'konlar
   ro'yxatiga qayta solinadi, endi yetkazib beriladigan nuqta egasiga Telegram'da bir marta yoziladi va so'rov yopiladi
   (odatdagi yo'l — filial yoki do'kon o'zgarganda navbatga qo'yiladigan `NotifyAreaDemand`; bu buyruq u o'tkazib
   yuborganini topadi). Yopilgan so'rov 90 kundan keyin kunlik `model:prune` bilan o'chadi. Qo'lda:
@@ -3328,7 +3328,7 @@ docker compose exec -u www-data scheduler php artisan tinker --execute='dispatch
 Pul sababli 30 kundan ortiq to'xtab turgan o'chirish boshqaruv markazining «Diqqat talab qiladi»
 ro'yxatida chiqadi (`account_deletion_held`, buyurtmaga havola bilan; qatorda sababi yozilgan): pulni qaytaring va qaytarilganini
 belgilang, so'rovni hal qiling yoki buyurtmani yakunlang, shundan keyin tungi ish yangi
-kunni belgilaydi (2 kun keyin, mijozga Telegram'da xabar bilan). Do'kon sobiq kuryerga qarz bo'lsa ham shu yerda chiqadi
+kunni belgilaydi (2 kun keyin, mijozga Telegram'da xabar bilan). Restoran sobiq kuryerga qarz bo'lsa ham shu yerda chiqadi
 (havola do'kon sahifasiga): do'kon pulni bersin va kuryerlar hisobida belgilasin. Kuryer do'konga qarz bo'lsa ro'yxatga chiqmaydi:
 do'kon egasiga xabar boradi va o'sha kundan 30 kun o'tgach hisob o'chadi, qarz va ism do'kon yozuvida qoladi. Har do'konga
 aytilgani uning jurnalida: `account.deletion_courier_cash`.
@@ -3795,7 +3795,7 @@ qaraladi: olgan bo'lsa telefonning o'zi jim, olmagan bo'lsa ko'pi bilan 1 soat k
 |---|---|---|
 | Kuryer | «joylashuv kelmayapti» pushi | buyurtma bilan 5 daqiqa, buyurtmasiz 15 daqiqa jimlikdan keyin; bir jimlikda bir marta, 30 daqiqada ko'pi bilan bitta |
 | Menejer va ega (Telegram) | «… telefonidan signal kelmayapti»: yo'ldagi va hali olib ketilmagan buyurtmalari | buyurtmasi bor kuryer 10 daqiqa jim; bir jimlikda bir marta |
-| Menejer va ega (Telegram) | «… signal kelmadi, smenasi yopildi. Unda do'kon puli bor» | smena `stale` bilan yopildi va kuryerda pul bor. Puli yo'q bo'lsa xabar bormaydi |
+| Menejer va ega (Telegram) | «… signal kelmadi, smenasi yopildi. Unda restoran puli bor» | smena `stale` bilan yopildi va kuryerda pul bor. Puli yo'q bo'lsa xabar bormaydi |
 
 Kuryer aybdor degani emas: internet yo'q joy, batareya tejash yoki ilovani telefon o'zi yopgani. Avval qo'ng'iroq qiling. Shu xabarlar ko'paysa kuryerning telefoni
 sozlanmagan (ilovada «Telefonni sozlash»).
@@ -4014,7 +4014,7 @@ qayta kirsin. Kalit sizib chiqqan bo'lsa bu yaxshi: eski kalit bilan yasalgan be
 
 ## 52. Pauzadagi filial vaqtida ochilmadi (8-bosqich, H2)
 
-«Band» (hamkor ilovasi yoki panel) filialni `temporarily_closed` qiladi va `branch_pauses` ga qator yozadi. Uni `scheduler` har
+«Pauza» (hamkor ilovasi yoki panel) filialni `temporarily_closed` qiladi va `branch_pauses` ga qator yozadi. Uni `scheduler` har
 daqiqada ishlatadigan `branches:end-pauses` ochadi. Bayroqqa bog'liq emas: `partner_app` o'chirilsa ham pauza vaqtida
 tugaydi. Pauza kassaga tegmaydi (sotuv, to'lov, smena ishlayveradi).
 
@@ -4239,14 +4239,14 @@ Ogohlantirish (`warning`) `A fiscal receipt was registered with the content it h
 holat: chek eski mazmuni bilan ro'yxatdan o'tgan ekan, qator shunga moslandi.
 
 
-## 55. Do'kon o'zi yetkazadi va kilometr narxi (yetkazish, 1-bosqich)
+## 55. Restoran o'zi yetkazadi va kilometr narxi (yetkazish, 1-bosqich)
 
 Ikkalasi ham har do'konga alohida yoqiladi: boshqaruv markazi → Tizim → Tizim sozlamalari → **Funksiyalar**. Yangi versiyada o'chiq;
 o'chiq do'konda hech narsa o'zgarmaydi. Avval bitta do'konda bir necha kun sinang.
 
 | Bayroq | Yoqilganda | O'chirilsa |
 |---|---|---|
-| `self_delivery` («Do'kon o'zi yetkazadi») | Kuryer biriktirilmagan tayyor buyurtmada **Yo'lga chiqdi** ishlaydi: kim bossa, o'sha yetkazadi. Tayyor buyurtma 5 daqiqa turib qolsa, menejer va egaga bitta xabar boradi. Sozlamalarda **Kim yetkazadi** chiqadi | Yo'ldagi buyurtma oxirigacha shunday yetkaziladi, naqd puli smena hisobotidan yo'qolmaydi. Yangi buyurtmada yana kuryer kerak |
+| `self_delivery` («Restoran o'zi yetkazadi») | Kuryer biriktirilmagan tayyor buyurtmada **Yo'lga chiqdi** ishlaydi: kim bossa, o'sha yetkazadi. Tayyor buyurtma 5 daqiqa turib qolsa, menejer va egaga bitta xabar boradi. Sozlamalarda **Kim yetkazadi** chiqadi | Yo'ldagi buyurtma oxirigacha shunday yetkaziladi, naqd puli smena hisobotidan yo'qolmaydi. Yangi buyurtmada yana kuryer kerak |
 | `delivery_by_distance` («Km bo'yicha yetkazish narxi») | Panelda **Yetkazish narxi** sahifasida «Km bo'yicha» tanlovi chiqadi; ega raqamlarni yozib saqlagach ishlaydi | Narx yana zonalardan yoki bitta narxdan olinadi. Berilgan buyurtmalarning narxi o'zgarmaydi. Do'konlar ro'yxati 2 daqiqagacha eski holatda turishi mumkin |
 
 Xodim olib kelgan naqd pul kassa hisobiga **kirmaydi**: X va Z hisobotda alohida qatorda turadi («Yetkazishdan naqd»), kassir uni

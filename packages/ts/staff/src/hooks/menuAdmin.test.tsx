@@ -134,7 +134,7 @@ describe('the batches of every branch', () => {
     await waitFor(() => expect(result.current.every((entry) => !entry.isPending)).toBe(true));
     expect(result.current.map((entry) => [entry.branchId, entry.batches[0]!.quantity_left])).toEqual([[1, 12], [2, 12]]);
     expect(calls).toHaveLength(2);
-    expect(queryClient.getQueryData(staffKeys.batches(2, false))).toHaveLength(1);
+    expect(queryClient.getQueryData(staffKeys.batches(2, false))).toMatchObject({ batches: [{ id: 20 }], lastYields: [] });
   });
 
   it('marks a branch whose request failed', async () => {

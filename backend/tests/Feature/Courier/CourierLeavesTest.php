@@ -41,8 +41,8 @@ class CourierLeavesTest extends TestCase
     {
         $cases = [];
         foreach (['on' => true, 'off' => false] as $flag => $on) {
-            $cases["app {$flag}, the courier owes"] = [$on, '70000.00', "kuryer do'konga 70 000 so'm qarz"];
-            $cases["app {$flag}, the store owes"] = [$on, '-15000.00', "do'kon kuryerga 15 000 so'm qarz"];
+            $cases["app {$flag}, the courier owes"] = [$on, '70000.00', "kuryer restoranga 70 000 so'm qarz"];
+            $cases["app {$flag}, the store owes"] = [$on, '-15000.00', "restoran kuryerga 15 000 so'm qarz"];
         }
 
         return $cases;

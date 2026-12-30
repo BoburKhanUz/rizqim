@@ -14,7 +14,7 @@ enum PosModule {
   customerDisplay('customer_display', 'Mijoz ekrani'),
   dailyMenu('daily_menu', 'Bugungi menyu'),
   comboMeal('combo_meal', 'Kompleks'),
-  batches('batches', 'Partiya va qozon'),
+  batches('batches', 'Qozon'),
   batchWriteoff('batch_writeoff', 'Hisobdan chiqarish'),
   terminalCardFlow('terminal_card_flow', 'Bank terminali oqimi'),
   rooms('rooms', 'Xonalar va tapchanlar'),
@@ -23,7 +23,7 @@ enum PosModule {
   bookings('bookings', 'Bron va oldindan buyurtma'),
   customerAccounts('customer_accounts', 'Nasiya'),
   serviceCharge('service_charge', 'Xizmat haqi'),
-  kds('kds', 'Oshxona ekrani (KDS)'),
+  kds('kds', 'Oshxona ekrani'),
 
   // 2-to'lqin "Restoran va kafe"
   courses('courses', 'Kurslar'),
@@ -40,12 +40,12 @@ enum PosModule {
 
   // 3-to'lqin "Fast food va qahvaxona"
   combo('combo', 'Kombo'),
-  quickModifiers('quick_modifiers', 'Tez modifikatorlar'),
+  quickModifiers('quick_modifiers', 'Tez qo\'shimchalar'),
   labels('labels', 'Stakan stikeri va yorliq'),
   kdsExpo('kds_expo', "Yig'ish ekrani va sex vaqtlari"),
   packaging('packaging', 'Qadoq'),
   scheduledPickup('scheduled_pickup', 'Olib ketish vaqti'),
-  roundTheClock('round_the_clock', '24/7 ish'),
+  roundTheClock('round_the_clock', 'Kechayu kunduz ishlash'),
 
   // 4-to'lqin "To'lov va chek"
   qrPayments('qr_payments', 'Click, Payme va UzQR kassada'),
@@ -55,7 +55,7 @@ enum PosModule {
   // 5-to'lqin "Banket va dark kitchen"
   banquet('banquet', 'Banket va tadbirlar'),
   multiBrand('multi_brand', "Ko'p brend"),
-  ingredientStoplist('ingredient_stoplist', "Ingredient bo'yicha stop-list");
+  ingredientStoplist('ingredient_stoplist', "Masalliq bo'yicha stop-list");
 
   const PosModule(this.wire, this.label);
 

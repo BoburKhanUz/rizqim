@@ -42,8 +42,8 @@ class FinanceHistoryController extends ManagementController
      * `commission` row with the note "Referral cashback reward cost ...") still is.
      */
     #[QueryParameter('type', description: 'commission | topup | refund | adjustment | subscription | settlement | payout.', type: 'string', required: false)]
-    #[QueryParameter('from', description: 'YYYY-MM-DD (do\'kon vaqti).', type: 'string', required: false)]
-    #[QueryParameter('to', description: 'YYYY-MM-DD (do\'kon vaqti).', type: 'string', required: false)]
+    #[QueryParameter('from', description: 'YYYY-MM-DD (restoran vaqti).', type: 'string', required: false)]
+    #[QueryParameter('to', description: 'YYYY-MM-DD (restoran vaqti).', type: 'string', required: false)]
     #[QueryParameter('per_page', description: '1–100, standart 25.', type: 'int', required: false)]
     #[QueryParameter('page', description: 'Sahifa raqami, 1 dan (Laravel sahifalari).', type: 'int', required: false)]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{data: list<' . self::TRANSACTION . '>, ' . self::PAGE . '}}')]
@@ -59,8 +59,8 @@ class FinanceHistoryController extends ManagementController
      * (wallet up) and payouts (wallet down).
      */
     #[QueryParameter('type', description: 'settlement | payout | ...', type: 'string', required: false)]
-    #[QueryParameter('from', description: 'YYYY-MM-DD (do\'kon vaqti).', type: 'string', required: false)]
-    #[QueryParameter('to', description: 'YYYY-MM-DD (do\'kon vaqti).', type: 'string', required: false)]
+    #[QueryParameter('from', description: 'YYYY-MM-DD (restoran vaqti).', type: 'string', required: false)]
+    #[QueryParameter('to', description: 'YYYY-MM-DD (restoran vaqti).', type: 'string', required: false)]
     #[QueryParameter('per_page', description: '1–100, standart 25.', type: 'int', required: false)]
     #[QueryParameter('page', description: 'Sahifa raqami, 1 dan (Laravel sahifalari).', type: 'int', required: false)]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{data: list<' . self::TRANSACTION . '>, ' . self::PAGE . '}}')]
@@ -75,8 +75,8 @@ class FinanceHistoryController extends ManagementController
      * The store's requests to withdraw from the wallet and how the platform handled them. The card number is masked.
      */
     #[QueryParameter('status', description: 'pending | completed | rejected.', type: "'pending'|'completed'|'rejected'", required: false)]
-    #[QueryParameter('from', description: 'YYYY-MM-DD (do\'kon vaqti).', type: 'string', required: false)]
-    #[QueryParameter('to', description: 'YYYY-MM-DD (do\'kon vaqti).', type: 'string', required: false)]
+    #[QueryParameter('from', description: 'YYYY-MM-DD (restoran vaqti).', type: 'string', required: false)]
+    #[QueryParameter('to', description: 'YYYY-MM-DD (restoran vaqti).', type: 'string', required: false)]
     #[QueryParameter('per_page', description: '1–100, standart 25.', type: 'int', required: false)]
     #[QueryParameter('page', description: 'Sahifa raqami, 1 dan (Laravel sahifalari).', type: 'int', required: false)]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{data: list<' . PayoutView::SHAPE . '>, ' . self::PAGE . '}}')]
@@ -110,8 +110,8 @@ class FinanceHistoryController extends ManagementController
     #[QueryParameter('provider', description: 'click | payme | ...', type: 'string', required: false)]
     #[QueryParameter('fiscal_status', description: 'P3-14: blocked | pending | failed | recorded (fiskal chek holati).', type: 'string', required: false)]
     #[QueryParameter('branch_id', description: 'Filial.', type: 'int', required: false)]
-    #[QueryParameter('from', description: 'YYYY-MM-DD (do\'kon vaqti).', type: 'string', required: false)]
-    #[QueryParameter('to', description: 'YYYY-MM-DD (do\'kon vaqti).', type: 'string', required: false)]
+    #[QueryParameter('from', description: 'YYYY-MM-DD (restoran vaqti).', type: 'string', required: false)]
+    #[QueryParameter('to', description: 'YYYY-MM-DD (restoran vaqti).', type: 'string', required: false)]
     #[QueryParameter('per_page', description: '1–100, standart 25.', type: 'int', required: false)]
     #[QueryParameter('page', description: 'Sahifa raqami, 1 dan (Laravel sahifalari).', type: 'int', required: false)]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{data: list<array{uuid: string, provider: string, provider_transaction_id: string|null, status: string, amount: string, paid_at: string|null, cancelled_at: string|null, created_at: string, order: array{uuid: string, short_code: string|null, branch_id: int|null, total_price: string}, fiscal: array{status: string, problems: list<string>}|null}>, ' . self::PAGE . '}}')]

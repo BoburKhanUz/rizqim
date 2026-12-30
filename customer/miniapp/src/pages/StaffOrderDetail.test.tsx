@@ -173,7 +173,7 @@ describe('StaffOrderDetail', () => {
     renderDetail();
     await settle();
 
-    expect(screen.getByText('Mijoz ma\'lumoti bu rol uchun yashirilgan.')).toBeInTheDocument();
+    expect(screen.getByText("Mijoz ma'lumoti bu lavozim uchun yashirilgan.")).toBeInTheDocument();
     expect(screen.queryByText('Mijoz Test')).not.toBeInTheDocument();
   });
 

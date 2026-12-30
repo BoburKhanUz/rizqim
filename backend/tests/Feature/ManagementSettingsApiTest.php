@@ -43,7 +43,7 @@ class ManagementSettingsApiTest extends TestCase
         $this->as($this->owner, 'POST', '/api/v1/owner/settings', $this->settings(['timezone' => 'Mars/Olympus']))
             ->assertStatus(422)->assertJsonPath('errors.timezone.0', "Vaqt mintaqasi noto'g'ri (masalan Asia/Tashkent).");
         $this->as($this->owner, 'POST', '/api/v1/owner/settings', $this->settings(['name' => '']))
-            ->assertStatus(422)->assertJsonPath('errors.name.0', "Do'kon nomini kiriting.");
+            ->assertStatus(422)->assertJsonPath('errors.name.0', "Restoran nomini kiriting.");
 
         $this->as($this->manager, 'POST', '/api/v1/owner/settings', $this->settings(['name' => 'Mine']))->assertForbidden();
         $this->assertSame('Asia/Samarkand', $this->store->refresh()->timezone);

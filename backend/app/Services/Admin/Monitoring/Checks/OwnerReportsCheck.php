@@ -46,7 +46,7 @@ class OwnerReportsCheck implements AlertCheck
         $stuck = (clone $overdue)->count();
         if ($stuck > 0) {
             $oldest = (clone $overdue)->min('next_due_at');
-            $findings[] = new AlertFinding('overdue', "{$stuck} ta do'konning kunlik hisoboti {$late} daqiqadan ortiq kechikdi: reports:dispatch-daily yoki reports navbati ishlamayapti", [
+            $findings[] = new AlertFinding('overdue', "{$stuck} ta restoranning kunlik hisoboti {$late} daqiqadan ortiq kechikdi: reports:dispatch-daily yoki reports navbati ishlamayapti", [
                 'count' => $stuck,
                 'late_minutes' => $late,
                 'oldest_due_at' => $oldest ? \Illuminate\Support\Carbon::parse((string) $oldest, 'UTC')->toIso8601String() : null,

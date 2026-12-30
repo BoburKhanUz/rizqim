@@ -8,7 +8,7 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 import '../../printing/kitchen_ticket_service.dart';
 import '../billing/cashier_ui.dart';
 
-/// "Marka chiqmadi": o'z vaqtida o'zi chiqmagan oshxona markalari ([KitchenTicketService.missed]). Har biri "Chiqarish"
+/// "Oshxona cheki chiqmadi": o'z vaqtida o'zi chiqmagan oshxona markalari ([KitchenTicketService.missed]). Har biri "Chiqarish"
 /// (hozirgi tarkibi bilan) yoki "Yopish" (oshxonaga aytildi). Sotuvni to'xtatmaydi.
 class KitchenMissedBanner extends StatefulWidget {
   const KitchenMissedBanner({
@@ -87,7 +87,7 @@ class _KitchenMissedBannerState extends State<KitchenMissedBanner> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Oshxona markasi chiqmadi (${missed.length}). Oshxona biladimi, tekshiring.',
+                        'Oshxona cheki chiqmadi (${missed.length}). Oshxona biladimi, tekshiring.',
                         style: RzType.headline.copyWith(color: c.warningSoftFg),
                       ),
                     ),

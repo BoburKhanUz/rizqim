@@ -78,9 +78,9 @@ describe('MarginView', () => {
 
     await screen.findByRole('link', { name: 'Shashlik' });
     // Two variants of one dish share the dish's recipe: each costs its share of a batch unit
-    expect(screen.getAllByText(/partiya birligi × variant sarfi/)).toHaveLength(2);
+    expect(screen.getAllByText(/1 porsiya × turining sarfi/)).toHaveLength(2);
     // One variant with the dish's recipe (Osh), or a recipe of its own (Shashlik): nothing to say
-    expect(within(rowOf('Osh')).queryByText(/partiya birligi/)).not.toBeInTheDocument();
+    expect(within(rowOf('Osh')).queryByText(/turining sarfi/)).not.toBeInTheDocument();
   });
 
   it('sends the new prices as strings and shows the "if" columns', async () => {

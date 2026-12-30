@@ -58,12 +58,12 @@ describe('Brendlar', () => {
     const user = userEvent.setup();
 
     expect(await screen.findByRole('heading', { name: /Burger Bro/ })).toBeInTheDocument();
-    expect(screen.getByText(/Hamma kanalda sotiladi · Narx: Agregator \+15%/)).toBeInTheDocument();
+    expect(screen.getByText(/Hamma joyda sotiladi · Narx: Agregator \+15%/)).toBeInTheDocument();
     const table = await screen.findByRole('table', { name: 'Taomlar va brendlar' });
     expect(within(table).getByText('Asosiy brend')).toBeInTheDocument();
 
     // Channels: not sold on Telegram, +10 % in the hall
-    await user.click(screen.getByRole('button', { name: 'Kanallar va narx' }));
+    await user.click(screen.getByRole('button', { name: 'Qayerda va qanchadan sotiladi' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('switch', { name: 'Telegramda sotiladi' }));
     await user.type(within(dialog).getByRole('textbox', { name: 'Zal (POS): foiz' }), '10');
@@ -78,7 +78,7 @@ describe('Brendlar', () => {
         { channel: 'aggregator', is_hidden: false, price_percent: '15' },
       ],
     });
-    expect(await screen.findByText('Kanallar saqlandi.')).toBeInTheDocument();
+    expect(await screen.findByText('Saqlandi.')).toBeInTheDocument();
 
     // Move the soup under Burger Bro
     await user.click(screen.getByRole('checkbox', { name: "Sho'rva ni tanlash" }));
@@ -100,8 +100,8 @@ describe('Brendlar', () => {
     const user = userEvent.setup();
 
     // The app sells what Telegram sells: the stored rule says nothing about today
-    expect(await screen.findByText(/Hamma kanalda sotiladi · Narx: Agregator \+15%/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Kanallar va narx' }));
+    expect(await screen.findByText(/Hamma joyda sotiladi · Narx: Agregator \+15%/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Qayerda va qanchadan sotiladi' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getAllByRole('switch')).toHaveLength(4);
     expect(within(dialog).queryByRole('textbox', { name: /Mobil ilova/ })).not.toBeInTheDocument();
@@ -155,7 +155,7 @@ describe('Ingredientlar', () => {
     renderPage(<IngredientsView />);
     const user = userEvent.setup();
 
-    const table = await screen.findByRole('table', { name: 'Ingredientlar' });
+    const table = await screen.findByRole('table', { name: 'Masalliqlar' });
     expect(within(table).getByText("1 ta yopiladi (2 ta bog'langan)")).toBeInTheDocument();
     await user.click(within(table).getByRole('button', { name: 'Tovuq tugadi' }));
     const dialog = await screen.findByRole('dialog');
@@ -216,7 +216,7 @@ describe('Ingredientlar', () => {
     });
     renderPage(<IngredientsView />);
     expect(await screen.findByRole('button', { name: 'Tovuq tugadi' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: "Ingredient qo'shish" })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: "Masalliq qo'shish" })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Taomlar' })).not.toBeInTheDocument();
   });
 });
@@ -251,7 +251,7 @@ describe('Kanal tushumi', () => {
     renderPage(<ChannelRevenueView />);
     const user = userEvent.setup();
 
-    const table = await screen.findByRole('table', { name: 'Kanal va brend' });
+    const table = await screen.findByRole('table', { name: 'Qayerdan va qaysi brend' });
     const rows = within(table).getAllByRole('row');
     expect(rows[1]).toHaveTextContent(/Agregator · 25%/);
     expect(rows[1]).toHaveTextContent('BB');

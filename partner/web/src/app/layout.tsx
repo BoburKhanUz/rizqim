@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: { default: 'Rizqim Hamkor', template: '%s · Rizqim Hamkor' },
-  description: 'Restoran egasi va menejeri uchun boshqaruv paneli',
+  description: 'Restoran egasi va menejeri uchun hamkor paneli',
   robots: { index: false, follow: false },
 };
 

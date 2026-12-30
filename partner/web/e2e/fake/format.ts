@@ -1,4 +1,4 @@
-// The branch format of the fake backend (docs/API.md P6-11 "Filial formati"): the profile, the till's mode, the module switches
+// The branch format of the fake backend (docs/API.md P6-11 "Filial turi"): the profile, the till's mode, the module switches
 // over the profile's defaults with the plan's and the law's locks, and the sample stations and menu. The store's service fee
 // rows (GET /owner/service-fees) live here too: the Format page reads them to warn that a stolovaya takes no service charge.
 import type { FakeBackend } from './backend'
@@ -80,12 +80,12 @@ const MODULES: Array<{ key: string; label: string; description: string; plan?: s
   { key: 'customer_display', label: 'Mijoz ekrani', description: "Savat va tayyor raqamlar mijozga ko'rinadi." },
   { key: 'daily_menu', label: 'Bugungi menyu', description: 'Kunlik taomlar ro‘yxati.' },
   { key: 'combo_meal', label: 'Kompleks', description: "Bir narxdagi to'plam." },
-  { key: 'batches', label: 'Partiyalar (qozon)', description: 'Qozon va tandir partiyalari.' },
+  { key: 'batches', label: 'Qozon', description: 'Qozon va tandir partiyalari.' },
   { key: 'batch_writeoff', label: 'Hisobdan chiqarish', description: "Sotilmagan porsiyalar hisobdan chiqariladi." },
   { key: 'terminal_card_flow', label: 'Karta terminali', description: "Bank terminalidagi kartalar va kun yakuni." },
   { key: 'rooms', label: 'Xonalar va tapchanlar', description: "Xona va tapchanlar bandligi." },
   { key: 'service_charge', label: 'Xizmat haqi', description: "Hisobga foiz qo'shiladi." },
-  { key: 'kds', label: 'Oshxona ekrani (KDS)', description: 'Oshxona uchun buyurtmalar ekrani.', plan: 'asosiy' },
+  { key: 'kds', label: 'Oshxona ekrani', description: 'Oshxona uchun buyurtmalar ekrani.', plan: 'asosiy' },
   // P6-33: KDS v2's expo screen and time targets
   { key: 'kds_expo', label: "Yig'ish ekrani va sex vaqtlari", description: "Yig'ish ekrani va sex vaqt maqsadlari.", plan: 'asosiy' },
   { key: 'hostess', label: 'Hostes', description: "Kutish ro'yxati va stol holati." },
@@ -95,11 +95,11 @@ const MODULES: Array<{ key: string; label: string; description: string; plan?: s
   { key: 'weight_later', label: "Og'irlikni keyin kiritish", description: "Taom tortilgach og'irligi kiritiladi." },
   // P6-32: the sticker settings tab and the modifier group's quick hints
   { key: 'labels', label: 'Stakan stikeri va yorliq', description: 'Ichimlik stakaniga stiker va olib ketish paketiga yorliq.' },
-  { key: 'quick_modifiers', label: 'Tez modifikatorlar', description: 'Modifikatorlar menyu tugmasi yonida.' },
+  { key: 'quick_modifiers', label: "Tez qo'shimchalar", description: "Qo'shimchalar menyu tugmasi yonida." },
   // P6-34: packaging rules, the pickup time and 24/7 tabs
   { key: 'packaging', label: 'Qadoq', description: "Olib ketish va yetkazishda qadoq qatori qoida bo'yicha." },
   { key: 'scheduled_pickup', label: 'Olib ketish vaqti', description: 'Mijoz olib ketish vaqtini tanlaydi.' },
-  { key: 'round_the_clock', label: '24/7 ish', description: 'Kechayu kunduz ishlaydigan filial.' },
+  { key: 'round_the_clock', label: 'Kechayu kunduz ishlash', description: 'Kechayu kunduz ishlaydigan filial.' },
   // P6-41/P6-42: the QR payments tab
   { key: 'qr_payments', label: 'Click, Payme va UzQR kassada', description: "Schyot summasiga QR, to'lov avtomatik tasdiqlanadi." },
 ]

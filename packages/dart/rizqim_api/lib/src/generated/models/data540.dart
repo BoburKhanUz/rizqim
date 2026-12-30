@@ -8,14 +8,12 @@ part 'data540.g.dart';
 
 @JsonSerializable()
 class Data540 {
-  const Data540({required this.rating, required this.reviewCount});
+  const Data540({required this.received});
 
   factory Data540.fromJson(Map<String, Object?> json) =>
       _$Data540FromJson(json);
 
-  final String rating;
-  @JsonKey(name: 'review_count')
-  final int reviewCount;
+  final bool received;
 
   Map<String, Object?> toJson() => _$Data540ToJson(this);
 }

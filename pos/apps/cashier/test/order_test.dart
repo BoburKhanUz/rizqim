@@ -16,7 +16,7 @@ void main() {
       await openPlace(tester, '1-xona');
       expect(find.byType(OrderPage), findsOneWidget);
       // 1-bosqich (seed): osh va choy, oshxonada
-      expect(find.text('1-bosqich'), findsOneWidget);
+      expect(find.text('1-yuborish'), findsOneWidget);
       expect(find.text('Oshxonada'), findsNWidgets(2));
       final TapCounter taps = TapCounter(tester);
 
@@ -26,7 +26,10 @@ void main() {
       expect(find.text('Qozonda qoldi: 8'), findsOneWidget);
       await taps.tap(find.bySemanticsLabel('1').first);
       await taps.tap(buttonLabeled("Qo'shish: 1 kg (guruch)"));
-      expect(find.text('Yangi bosqich (2) · ${som(129000)}'), findsOneWidget);
+      expect(
+        find.text('Yangi taomlar (2-yuborish) · ${som(129000)}'),
+        findsOneWidget,
+      );
       await taps.tap(sendButton);
 
       expect(taps.count, lessThanOrEqualTo(6));
@@ -42,12 +45,12 @@ void main() {
         round2.every((Map<String, Object?> i) => i['kitchen_status'] == 'sent'),
         isTrue,
       );
-      expect(find.text('2-bosqich'), findsOneWidget);
+      expect(find.text('2-yuborish'), findsOneWidget);
       // Faqat oshning sexi printeri bor: bitta marka, 2-bosqich
       final String ticket = h.printerFor('server-2').documents.single.text;
       expect(ticket, contains('OSH'));
       expect(ticket, contains('1-xona'));
-      expect(ticket, contains('Bosqich: 2'));
+      expect(ticket, contains('2-yuborish'));
       expect(ticket, contains('1 kg (guruch) Osh'));
       expect(ticket, isNot(contains('Choynak')));
       expect(ticket, isNot(contains('Non')));
@@ -243,7 +246,30 @@ void main() {
     );
     await tester.tap(menuTile(4));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Yangi bosqich'), findsNothing);
+    expect(find.textContaining('Yangi taomlar'), findsNothing);
     expect(FakePosState.variantUuid(4), isNotEmpty);
   });
+
+  testWidgets(
+    'the guess of an open pot is sold: the dish stays on sale, with no "0 left"',
+    (WidgetTester tester) async {
+      final CashierHarness h = CashierHarness();
+      ((h.state.availability['batches']! as List<Object?>).single!
+              as Map<String, Object?>)['quantity_left'] =
+          0;
+      h.state.seedOrder(tableId: 1);
+      await pumpHome(tester, h);
+      await openPlace(tester, '1-xona');
+      expect(find.textContaining('Qoldi: 0'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp(r'^Osh, .*Tugadi')), findsNothing);
+      await tester.tap(menuTile(3));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Qozonda qoldi'), findsNothing);
+      await tester.tap(find.text('0.5').last);
+      await tester.pump();
+      await tester.tap(buttonLabeled("Qo'shish: 0.5 kg (guruch)"));
+      await tester.pumpAndSettle();
+      expect(find.text('0.5 kg (guruch)'), findsOneWidget);
+    },
+  );
 }

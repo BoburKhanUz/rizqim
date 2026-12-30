@@ -33,7 +33,7 @@ class EnsureFeature
         if (!Features::enabledFor($flag, $storeId)) {
             return response()->json([
                 'success' => false,
-                'message' => "Bu imkoniyat do'koningiz uchun yoqilmagan.",
+                'message' => "Bu imkoniyat restoraningiz uchun yoqilmagan.",
                 'data' => ['reason' => self::reason($flag)],
             ], 403);
         }

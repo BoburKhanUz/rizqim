@@ -57,7 +57,7 @@ describe('Huquqlar: access', () => {
   it('is for the owner: someone without permissions.manage is told so and nothing is loaded', async () => {
     const { calls } = backend(['orders.view', 'staff.view']);
     renderPage(<PermissionsView />);
-    expect(await screen.findByText("Huquqlarni faqat do'kon egasi o'zgartira oladi.")).toBeInTheDocument();
+    expect(await screen.findByText("Ruxsatlarni faqat restoran egasi o'zgartira oladi.")).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     expect(calls.some((call) => new URL(call.url).pathname === '/api/v1/owner/permissions')).toBe(false);
   });
@@ -78,7 +78,7 @@ describe('Huquqlar: the checklist of a role', () => {
     await typing.click(await screen.findByRole('tab', { name: 'Kassir' }));
     expect(screen.getByRole('switch', { name: 'Chekni qayta chiqarish' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Kassaga pul kiritish va chiqarish' })).toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Qaytim qilish' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Pulni qaytarish' })).not.toBeChecked();
     expect(screen.getByRole('switch', { name: 'Buyurtmani bekor qilish' })).not.toBeChecked();
     expect(screen.getByText('Mijozga pulni qaytaradi (smena ichida)')).toBeInTheDocument();
     expect(screen.getByText('3 ta amalga ruxsat. Hammasi standart.')).toBeInTheDocument();
@@ -119,7 +119,7 @@ describe('Huquqlar: the checklist of a role', () => {
     renderPage(<PermissionsView />);
     const row = (name: string) => screen.getByRole('switch', { name }).closest('li')!;
     await screen.findByRole('tablist');
-    for (const name of ['Qaytim qilish', 'Buyurtmani bekor qilish', 'Kassaga pul kiritish va chiqarish', 'Chegirma berish, istalgan foizda']) {
+    for (const name of ['Pulni qaytarish', 'Buyurtmani bekor qilish', 'Kassaga pul kiritish va chiqarish', 'Chegirma berish, istalgan foizda']) {
       expect(within(row(name)).getByText("Pul bilan bog'liq")).toBeInTheDocument();
     }
     expect(within(row('Chekni qayta chiqarish')).queryByText("Pul bilan bog'liq")).not.toBeInTheDocument();
@@ -145,7 +145,7 @@ describe('Huquqlar: the checklist of a role', () => {
     backend(['permissions.manage'], { cashier: { 'pos.refund': true, 'pos.reprint_bill': false } });
     renderPage(<PermissionsView />);
     await typing.click(await screen.findByRole('tab', { name: 'Kassir' }));
-    const refund = screen.getByRole('switch', { name: 'Qaytim qilish' }).closest('li')!;
+    const refund = screen.getByRole('switch', { name: 'Pulni qaytarish' }).closest('li')!;
     expect(within(refund).getByText("O'zgartirilgan")).toBeInTheDocument();
     expect(within(refund).getByText("Standart: ruxsat yo'q")).toBeInTheDocument();
     const reprint = screen.getByRole('switch', { name: 'Chekni qayta chiqarish' }).closest('li')!;
@@ -182,20 +182,20 @@ describe('Huquqlar: saving', () => {
     const { puts } = backend();
     renderPage(<PermissionsView />);
     await typing.click(await screen.findByRole('tab', { name: 'Kassir' }));
-    await typing.click(screen.getByRole('switch', { name: 'Qaytim qilish' }));
+    await typing.click(screen.getByRole('switch', { name: 'Pulni qaytarish' }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText('"Qaytim qilish" ruxsatini berasizmi?')).toBeInTheDocument();
+    expect(within(dialog).getByText('"Pulni qaytarish" ruxsatini berasizmi?')).toBeInTheDocument();
     expect(within(dialog).getByText(/Kassir buni menejer PIN kodisiz o'zi bajaradi/)).toBeInTheDocument();
     await typing.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(await puts()).toEqual([]);
-    expect(screen.getByRole('switch', { name: 'Qaytim qilish' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Pulni qaytarish' })).not.toBeChecked();
 
-    await typing.click(screen.getByRole('switch', { name: 'Qaytim qilish' }));
+    await typing.click(screen.getByRole('switch', { name: 'Pulni qaytarish' }));
     await typing.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Ruxsat berish' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(await puts()).toEqual([{ role: 'cashier', permission: 'pos.refund', allowed: true }]);
-    expect(screen.getByRole('switch', { name: 'Qaytim qilish' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Pulni qaytarish' })).toBeChecked();
     expect(screen.getByText("Standart: ruxsat yo'q")).toBeInTheDocument();
   });
 
@@ -215,10 +215,10 @@ describe('Huquqlar: saving', () => {
     const { puts } = backend(['permissions.manage'], { cashier: { 'pos.refund': true } });
     renderPage(<PermissionsView />);
     await typing.click(await screen.findByRole('tab', { name: 'Kassir' }));
-    await typing.click(screen.getByRole('button', { name: 'Qaytim qilish: standartga qaytarish' }));
-    expect(await screen.findByText('Kassir: "Qaytim qilish" standartga qaytarildi.')).toBeInTheDocument();
+    await typing.click(screen.getByRole('button', { name: 'Pulni qaytarish: standartga qaytarish' }));
+    expect(await screen.findByText('Kassir: "Pulni qaytarish" standartga qaytarildi.')).toBeInTheDocument();
     expect(await puts()).toEqual([{ role: 'cashier', permission: 'pos.refund', allowed: null }]);
-    expect(screen.getByRole('switch', { name: 'Qaytim qilish' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Pulni qaytarish' })).not.toBeChecked();
     expect(screen.queryByRole('button', { name: /standartga qaytarish/ })).not.toBeInTheDocument();
   });
 
@@ -237,11 +237,11 @@ describe('Huquqlar: saving', () => {
     mockFetch({
       'GET /api/v1/me/permissions': () => permissions(['permissions.manage']),
       'GET /api/v1/owner/permissions': () => ok({ roles: [{ role: 'cashier', label: 'Kassir', editable: true }], permissions: LISTED, matrix: { cashier: cells({}) }, defaults: { cashier: cells({}) } }),
-      'PUT /api/v1/owner/permissions': () => json({ success: false, message: "Bu ruxsatni faqat do'kon egasi bajaradi." }, 422),
+      'PUT /api/v1/owner/permissions': () => json({ success: false, message: "Bu ruxsatni faqat restoran egasi bajaradi." }, 422),
     });
     renderPage(<PermissionsView />);
     await typing.click(await screen.findByRole('switch', { name: 'Chekni qayta chiqarish' }));
-    expect(await screen.findByText("Bu ruxsatni faqat do'kon egasi bajaradi.")).toBeInTheDocument();
+    expect(await screen.findByText("Bu ruxsatni faqat restoran egasi bajaradi.")).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Chekni qayta chiqarish' })).not.toBeChecked();
   });
 

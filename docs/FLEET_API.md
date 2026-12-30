@@ -70,7 +70,7 @@ ro'yxatni `ETag` bilan 15 soniyada bir so'raydi. Joylashuv yo'q ekan, mijoz kart
 | `fleet_not_approved` | 403 | Arizangiz ko'rib chiqilmoqda. Tasdiqlangach xabar beramiz. (faqat `GET me` ochiq) |
 | `return_not_confirmed` | 409 | Avval ovqat qaytganini tasdiqlang. (kuryer ovqatni qaytardi, do'kon tasdiqlamay turib o'z kuryeriga bersa) |
 | `payment_canceled` | 409 | Buyurtma to'lovi bekor bo'lgan. Olib ketmang. (do'kon kuryer nomidan "Oldi" ni bossa) |
-| `store_shift_open` | 409 | Do'kondagi smenangiz ochiq. Avval uni tugating. |
+| `store_shift_open` | 409 | Restorandagi smenangiz ochiq. Avval uni tugating. |
 | `fleet_shift_open` | 409 | RIZQIM kuryeri smenangiz ochiq. Avval uni tugating. (`POST /courier/shift/start` da) |
 | `fleet_courier` | 409 | Buyurtmani RIZQIM kuryeri olib ketadi. (do'kon qabul qilingan yoki olib ketilgan buyurtmani boshqaga bersa yoki olib qo'ysa; ovqat do'konga qaytgach mumkin) |
 
@@ -84,10 +84,10 @@ bir daqiqada `fleet:tick` oladi (push `released`). Oflayn bosilgan `picked_up` o
 
 **Buyurtma restoranga o'tgan** (kuryer kech qoldi yoki buyurtma olib qo'yildi): `picked_up` ga `rejected`, `not_assigned`, `delivery: null` va
 `data.message: "Bu buyurtma endi sizda emas. Ovqatni olmang."`.
-Bitta istisno: "Oldim" **oflayn**, buyurtma restoranga o'tishidan **oldin** bosilgan bo'lsa ovqat kuryerda, op `applied`: buyurtma yana uniki, haq ham.
+Bitta istisno: "Oldim" **internetsiz**, buyurtma restoranga o'tishidan **oldin** bosilgan bo'lsa ovqat kuryerda, op `applied`: buyurtma yana uniki, haq ham.
 Shart: restoran uni hali o'zi olib chiqmagan (`on_the_way` emas), bekor qilinmagan; kuryer uni rad etmagan va bu orada boshqa buyurtmani qabul qilmagan.
 To'lovi qaytarilgan buyurtma ham shunday: ovqat kuryerda, op `applied` (yopilgan yoki bekor qilingan buyurtmada emas).
-Vaqtga boshqa oflayn oplarga qancha ishonilsa shuncha ishoniladi (`sent_at` farqi, qabuldan oldin va kelajakda bo'lmaydi, 72 soatlik chegara). Boshqa
+Vaqtga boshqa internetsiz oplarga qancha ishonilsa shuncha ishoniladi (`sent_at` farqi, qabuldan oldin va kelajakda bo'lmaydi, 72 soatlik chegara). Boshqa
 buyurtma faqat taklif qilingan bo'lsa u keyingi kuryerga o'tadi. Menejer va egaga bitta xabar: "RIZQIM kuryeri ovqatni oldi, o'zingiz yetkazmang."
 
 **"Tayyor" dan oldin.** Kuryer qabul qilgan, lekin ovqat tayyor deyilmagan bo'lsa buyurtma holati o'zgarmaydi (`preparing`, `courier_id` yo'q):

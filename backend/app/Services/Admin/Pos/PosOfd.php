@@ -53,17 +53,17 @@ class PosOfd
 
     /** What stops a sale's receipt, in the owner's words (OnlineFiscalReceiptBuilder's and OfdMarketplaceOrders' codes) */
     public const PROBLEM_TEXTS = [
-        'store_tin_missing' => "Ovqatxonaning STIRi (yoki JShShIR) ko'rsatilmagan.",
+        'store_tin_missing' => "Restoranning STIRi (yoki JShShIR) ko'rsatilmagan.",
         'fiscal_unavailable' => 'Fiskal modul ishlamayapti.',
         'mxik_missing' => "Buyurtmadagi taomda MXIK kodi yo'q.",
         'package_code_missing' => "Buyurtmadagi qatorda qadoq kodi yo'q.",
         'items_missing' => "Buyurtmada sotilgan qator yo'q.",
-        'charge_mxik_missing' => "Xizmat haqi, joy haqi yoki qadoq qatorining MXIK kodi yo'q (fiskal sozlamalar).",
+        'charge_mxik_missing' => "Xizmat haqi, joy puli yoki qadoq qatorining MXIK kodi yo'q (fiskal sozlamalar).",
         'delivery_mxik_missing' => "Yetkazib berish qatorining MXIK kodi yo'q (fiskal sozlamalar).",
         'sum_mismatch' => "Buyurtma summasi qatorlar yig'indisiga teng emas.",
         OfdMarketplaceOrders::PROBLEM_REJECTED => 'OFD chekni rad etdi yoki urinishlar tugadi.',
         OfdMarketplaceOrders::PROBLEM_INVALID => "Chek hujjati fiskal tekshiruvdan o'tmadi.",
-        OfdMarketplaceOrders::PROBLEM_PROVIDER_RECEIPT => "To'lov provayderi o'z chekini xabar qildi: ikkita chek chiqmasligi uchun RIZQIM cheki ushlab turibdi (RIZQIM jamoasi hal qiladi).",
+        OfdMarketplaceOrders::PROBLEM_PROVIDER_RECEIPT => "To'lov tizimi o'z chekini xabar qildi: ikkita chek chiqmasligi uchun RIZQIM cheki ushlab turibdi (RIZQIM jamoasi hal qiladi).",
     ];
 
     /**

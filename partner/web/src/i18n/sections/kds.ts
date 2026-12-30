@@ -6,7 +6,7 @@ import { defineSection } from './define';
 export const kds = defineSection({
   uz: {
     kds_nav: 'Tayyorlash vaqti',
-    kds_paperSilent: 'Marka chiqmayapti: kassani tekshiring',
+    kds_paperSilent: 'Oshxona cheki chiqmayapti: kassani tekshiring',
     kds_duration: '{{m}}:{{s}}',
 
     // Stations: the target column and field
@@ -14,7 +14,7 @@ export const kds = defineSection({
     kds_station_targetHint: "Soniyada, masalan 300 — 5 daqiqa. Bo'sh: maqsad yo'q. Kechikkan taom oshxona ekranida qizil bo'ladi.",
     kds_station_targetExpoHint: "Yig'ish sexi uchun: hamma sex tayyor bo'lgandan yig'ilguncha. Bo'sh: maqsad yo'q.",
     kds_station_targetSuggested: 'Tavsiya: {{value}}',
-    kds_station_targetOff: "Vaqt maqsadi \"Yig'ish ekrani va sex vaqtlari\" moduli bilan ishlaydi (Format bo'limi).",
+    kds_station_targetOff: "Vaqt maqsadi \"Yig'ish ekrani va sex vaqtlari\" imkoniyati bilan ishlaydi (Filial turi bo'limi).",
     kds_station_expoNote: "Yig'ish sexiga taom biriktirilmaydi: buyurtma shu yerda yig'iladi va \"tayyor\" bo'ladi.",
     kds_err_target: "Vaqt maqsadi {{min}} dan {{max}} soniyagacha butun son bo'lishi kerak.",
 
@@ -42,13 +42,13 @@ export const kds = defineSection({
 
     // The report
     kds_report_title: 'Tayyorlash vaqti',
-    kds_report_subtitle: "Oshxonaga kelgandan \"tayyor\"gacha: sex, taom va soat bo'yicha mediana, 90-persentil va maqsaddan oshganlar",
+    kds_report_subtitle: "Oshxonaga kelgandan \"tayyor\"gacha: sex, taom va soat bo'yicha odatdagi vaqt va maqsaddan oshganlar",
     kds_report_from: 'Birinchi kun',
     kds_report_to: 'Oxirgi kun',
     kds_report_station: 'Sex',
     kds_report_allStations: 'Barcha sexlar',
     kds_report_legend:
-      "Vaqt — qator oshxonaga yuborilgandan (onlayn buyurtma: qabul qilingandan) \"tayyor\" bosilguncha. Mediana — yarmi shundan tez; 90% — o'ntadan to'qqiztasi shundan tez. Maqsad — taomning o'z vaqti yoki sexniki.",
+      "Vaqt — taom oshxonaga yuborilgandan (onlayn buyurtma: qabul qilingandan) \"tayyor\" bosilguncha. Odatdagi vaqt — taomlarning yarmi shundan tez chiqadi; 90% — o'ntadan to'qqiztasi shundan tez. Maqsad — taomning o'z vaqti yoki sexniki.",
     kds_report_empty: "Bu davrda tayyor bo'lgan taom yo'q",
     kds_report_emptyText: "Oshxona ekranida \"tayyor\" bosilgan taomlar shu yerda hisoblanadi.",
     kds_report_lines: 'Taomlar',
@@ -56,7 +56,7 @@ export const kds = defineSection({
     kds_report_ordersHint: 'Birinchi taom kelgandan buyurtma tayyor (yig\'ilgan) bo\'lguncha',
     kds_report_expo: "Yig'ish",
     kds_report_expoHint: "Oxirgi sex tayyor bo'lgandan yig'ilguncha",
-    kds_report_median: 'Mediana',
+    kds_report_median: 'Odatdagi vaqt',
     kds_report_p90: '90%',
     kds_report_over: 'Maqsaddan oshgan',
     kds_report_overValue: '{{n}} / {{of}} ({{share}})',

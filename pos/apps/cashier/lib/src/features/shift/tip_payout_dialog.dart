@@ -189,7 +189,7 @@ class _TipPayoutDialogState extends State<_TipPayoutDialog> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    "Umumiy qozon ${tips.pool.format()}: ulushlarni menejer kun oxirida bo'ladi (panelda).",
+                    "Umumiy choy puli ${tips.pool.format()}: ulushlarni menejer kun oxirida bo'ladi (panelda).",
                     style: RzType.footnote.copyWith(color: c.fgMuted),
                   ),
                 ),

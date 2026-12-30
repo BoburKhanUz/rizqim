@@ -2,6 +2,7 @@ import type { Category, Product } from '../types';
 import type { StaffApi } from './client';
 import { unwrap } from './errors';
 import type { JsonRequest, OkData } from './types';
+import { newIdempotencyKey, withIdempotency } from './idempotency';
 
 // --- Products (the owner's menu) ------------------------------------------------------------------------------------
 
@@ -135,19 +136,37 @@ export type Batch = OkData<'batch.index'>['batches'][number];
 export type BatchInput = JsonRequest<'batch.store'>;
 export type BatchAdjustment = NonNullable<JsonRequest<'batch.adjust'>>;
 
-// GET /owner/batches: the open batches of a branch (and the last 50 closed ones with `includeClosed`).
-export async function fetchBatches(api: StaffApi, options: { branchId?: number; includeClosed?: boolean } = {}): Promise<Batch[]> {
+// What the last closed pot of a dish (or variant) really gave: `actual` = sold + written off, against `quantity_produced`
+// written when it was opened. Typed by hand until the generated client knows the field.
+export interface LastYield {
+  product_id: number;
+  product_variant_id: number | null;
+  quantity_produced: number;
+  actual: number;
+  unit?: string | null; // as in the batch rows; null: a pot of the whole dish, in portions. Missing on an older server
+  started_at: string | null;
+}
+
+export interface BatchList {
+  batches: Batch[];
+  lastYields: LastYield[]; // empty from an older server
+}
+
+// GET /owner/batches: the open batches of a branch (and the last 50 closed ones with `includeClosed`), and what the last
+// pot of each dish gave.
+export async function fetchBatches(api: StaffApi, options: { branchId?: number; includeClosed?: boolean } = {}): Promise<BatchList> {
   const query = {
     ...(options.branchId === undefined ? {} : { branch_id: options.branchId }),
     ...(options.includeClosed ? { include_closed: true } : {}),
   };
   const body = unwrap(await api.client.GET('/v1/owner/batches', { params: { query } }));
-  return body.data?.batches ?? [];
+  const lastYields = (body.data as { last_yields?: LastYield[] | null } | undefined)?.last_yields;
+  return { batches: body.data?.batches ?? [], lastYields: lastYields ?? [] };
 }
 
-// POST /owner/batches: opens a batch of a product (a pot of plov).
-export async function openBatch(api: StaffApi, input: BatchInput): Promise<Batch> {
-  const body = unwrap(await api.client.POST('/v1/owner/batches', { body: input }));
+// POST /owner/batches: opens a batch of a product (a pot of plov); a dish may have several open.
+export async function openBatch(api: StaffApi, input: BatchInput, key: string = newIdempotencyKey()): Promise<Batch> {
+  const body = unwrap(await api.client.POST('/v1/owner/batches', { body: input, ...withIdempotency(key) }));
   return body.data;
 }
 
@@ -157,9 +176,10 @@ export async function adjustBatch(api: StaffApi, id: number, adjustment: BatchAd
   return body.data;
 }
 
-// POST /owner/batches/{id}/close
-export async function closeBatch(api: StaffApi, id: number): Promise<Batch> {
-  const body = unwrap(await api.client.POST('/v1/owner/batches/{id}/close', { params: { path: { id } } }));
+// POST /owner/batches/{id}/close {empty: true}: "Tugadi", the pot is empty. What the count still shows leaves the sale;
+// the pot gave what was sold and written off. The generated client does not know the body yet.
+export async function finishBatch(api: StaffApi, id: number): Promise<Batch> {
+  const body = unwrap(await api.client.POST('/v1/owner/batches/{id}/close', { params: { path: { id } }, body: { empty: true } as never }));
   return body.data;
 }
 

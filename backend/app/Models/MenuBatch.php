@@ -11,10 +11,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * A batch cooked on a branch (a kazan of plov, a tandir of somsa): quantity_produced and what is left, in the
  * variant's unit (portions, kg). Orders take from it atomically (CreateOrderAction), cancellations give it back
- * (OrderStatusService); while left is 0 or no batch is open, a batch-tracked product is "tugadi" on that branch.
+ * (OrderStatusService); while none of its open batches holds enough, a batch-tracked product is "tugadi" for
+ * the branch's customers, and for its staff while none is open. One row is one pot cooked once: a dish may have several open
+ * (OpenPots picks a line's).
  *
  * @property numeric-string $quantity_produced
  * @property numeric-string $quantity_left
+ * @property numeric-string|null $closed_left what "Tugadi" took off the count (BatchService::reopen gives it back)
  * @property \Illuminate\Support\Carbon $started_at
  * @property \Illuminate\Support\Carbon|null $sold_out_at
  * @property \Illuminate\Support\Carbon|null $closed_at

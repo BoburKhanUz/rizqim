@@ -47,7 +47,7 @@ describe('describeError', () => {
 
 describe('localizeFieldMessage', () => {
   it("keeps the server's Uzbek and replaces English", () => {
-    expect(localizeFieldMessage("Narx variant uchun beriladi (product_variant_id).", t)).toContain('Narx variant');
+    expect(localizeFieldMessage("Narx taomning turiga beriladi.", t)).toContain('Narx taom');
     expect(localizeFieldMessage("Rasm rasm bo'lishi kerak (jpg, png, webp...).", t)).toBe("Rasm rasm bo'lishi kerak (jpg, png, webp...).");
     expect(localizeFieldMessage('The image field must be an image.', t)).toBe(t('menu_err_invalid'));
   });

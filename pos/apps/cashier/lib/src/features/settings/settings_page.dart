@@ -22,7 +22,7 @@ import 'cashier_prefs.dart';
 import 'printer_discovery_page.dart';
 import 'zaxira_card.dart';
 
-/// Sozlamalar (13-ekran 17; P3-31: menejerga "Sinxronlash xatolari"): bootstrap'dagi printerlar (holati, sinov chop etish, xato ishlarni qayta yuborish; shu
+/// Sozlamalar (13-ekran 17; P3-31: menejerga "Tekshiriladigan yozuvlar"): bootstrap'dagi printerlar (holati, sinov chop etish, xato ishlarni qayta yuborish; shu
 /// qurilmada qog'oz eni va "matnni rasm sifatida"), yangi onlayn buyurtma ovozi, qurilma ma'lumoti va terminalni uzish.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -148,7 +148,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             child: printers.isEmpty
                 ? Text(
-                    "Bu kassa uchun printer sozlanmagan. Boshqaruv panelida Sozlamalar → Printerlar bo'limidan qo'shing.",
+                    "Bu kassa uchun printer sozlanmagan. Hamkor panelida Sozlamalar → Printerlar bo'limidan qo'shing.",
                     style: RzType.body.copyWith(color: c.fgMuted),
                   )
                 : Column(
@@ -190,7 +190,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           const SizedBox(height: 16),
-          // M5 S4: the backup folder and "Navbatni faylga saqlash" (hidden unless the server takes such files)
+          // M5 S4: the backup folder and "Yozuvlarni faylga saqlash" (hidden unless the server takes such files)
           ZaxiraCard(services: scope.services),
           _device(c, scope, boot),
           const SizedBox(height: 16),
@@ -213,7 +213,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final String purpose = switch (p.purpose) {
       'receipt' => 'Chek va schyot',
       'kitchen' =>
-        'Sex markasi${boot.station(p.stationId) == null ? '' : ': ${boot.station(p.stationId)!.name}'}',
+        'Oshxona cheki${boot.station(p.stationId) == null ? '' : ': ${boot.station(p.stationId)!.name}'}',
       'label' => 'Yorliq',
       _ => p.purpose,
     };
@@ -388,10 +388,10 @@ class _SettingsPageState extends State<SettingsPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           row('Nomi', device?.name ?? terminal?.device.name),
-          row("Do'kon", session.storeName),
+          row("Restoran", session.storeName),
           row('Filial', session.branchName),
-          row('Terminal ID', device?.uuid ?? terminal?.device.uuid),
-          row('Oshxona markalari', _kitchenOutput(boot, device)),
+          row('Qurilma raqami (ID)', device?.uuid ?? terminal?.device.uuid),
+          row('Oshxona cheklari', _kitchenOutput(boot, device)),
           row(
             'Kirgan xodim',
             '${session.staffName ?? ''} · ${StaffRole.labelOf(session.staffRole ?? '')}',
@@ -400,7 +400,7 @@ class _SettingsPageState extends State<SettingsPage> {
           Align(
             alignment: Alignment.centerLeft,
             child: RzButton(
-              label: 'Terminalni uzish',
+              label: 'Kassani uzish',
               icon: Icons.link_off_rounded,
               variant: RzButtonVariant.danger,
               onPressed: session.canUnpair
@@ -412,7 +412,7 @@ class _SettingsPageState extends State<SettingsPage> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'Terminalni faqat menejer yoki ega uza oladi.',
+                'Kassani faqat menejer yoki ega uza oladi.',
                 style: RzType.footnote.copyWith(color: c.fgMuted),
               ),
             ),

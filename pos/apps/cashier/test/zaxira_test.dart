@@ -72,7 +72,7 @@ void main() {
     exportOn(p, on: false);
     await openSection(tester, 'Sozlamalar');
     expect(find.byKey(const ValueKey<String>('zaxira-card')), findsNothing);
-    expect(find.text('Navbatni faylga saqlash'), findsNothing);
+    expect(find.text('Yozuvlarni faylga saqlash'), findsNothing);
   });
 
   testWidgets('export writes the file and shows where it went', (
@@ -85,7 +85,7 @@ void main() {
     expect(find.byKey(const ValueKey<String>('zaxira-card')), findsOneWidget);
 
     await tapReal(tester, find.byKey(const ValueKey<String>('zaxira-export')));
-    expect(find.textContaining('Navbat faylga saqlandi'), findsOneWidget);
+    expect(find.textContaining('Yozuvlar faylga saqlandi'), findsOneWidget);
     expect(find.textContaining(dir.path), findsOneWidget);
     final List<FileSystemEntity> files = dir.listSync();
     expect(files, hasLength(1));
@@ -137,10 +137,13 @@ void main() {
       );
       await tester.tap(find.byTooltip('Xodim menyusi'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Terminalni uzish'));
+      await tester.tap(find.text('Kassani uzish'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Navbatni faylga saqlaysizmi?'), findsOneWidget);
+      expect(
+        find.text('Yuborilmagan yozuvlarni faylga saqlaysizmi?'),
+        findsOneWidget,
+      );
       // The file is written in real time: the whole step runs in the real zone, with frames pumped by hand
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const ValueKey<String>('unpair-export')));
@@ -155,7 +158,7 @@ void main() {
       await tester.tap(buttonLabeled('Davom etish'));
       await tester.pumpAndSettle();
       // The usual refusal follows: the queue is still not on the server
-      expect(find.text("Terminalni uzib bo'lmaydi"), findsOneWidget);
+      expect(find.text("Kassani uzib bo'lmaydi"), findsOneWidget);
       expect(p.h.client.auth.terminal, isNotNull);
       await tester.tap(buttonLabeled('Tushunarli'));
       await tester.pumpAndSettle();
@@ -167,9 +170,12 @@ void main() {
       expect(p.h.services.exporter!.offerBeforeDisconnect, isNull);
       await tester.tap(find.byTooltip('Xodim menyusi'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Terminalni uzish'));
+      await tester.tap(find.text('Kassani uzish'));
       await tester.pumpAndSettle();
-      expect(find.text('Navbatni faylga saqlaysizmi?'), findsNothing);
+      expect(
+        find.text('Yuborilmagan yozuvlarni faylga saqlaysizmi?'),
+        findsNothing,
+      );
       await tester.tap(buttonLabeled('Uzish'));
       await tester.pumpAndSettle();
       expect(p.h.client.auth.terminal, isNull);

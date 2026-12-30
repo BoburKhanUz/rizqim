@@ -233,7 +233,7 @@ class _VoucherSellDialogState extends State<_VoucherSellDialog> {
                 controller: _phone,
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
-                  labelText: 'Xaridor telefoni (ixtiyoriy)',
+                  labelText: 'Mijoz telefoni (ixtiyoriy)',
                   prefixText: '+998 ',
                 ),
               ),

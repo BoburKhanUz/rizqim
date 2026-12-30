@@ -275,7 +275,7 @@ class AdminMarketingCampaignController extends AdminMarketingController
     private function attributeNames(): array
     {
         return [
-            'name' => 'Nomi', 'channel' => 'Kanal', 'code' => 'Kod', 'store_id' => 'Restoran', 'starts_at' => 'Boshlanish vaqti',
+            'name' => 'Nomi', 'channel' => 'Reklama joyi', 'code' => 'Kod', 'store_id' => 'Restoran', 'starts_at' => 'Boshlanish vaqti',
             'ends_at' => 'Tugash vaqti', 'cost' => 'Xarajat', 'notes' => 'Izoh', 'reason' => 'Sabab',
         ];
     }

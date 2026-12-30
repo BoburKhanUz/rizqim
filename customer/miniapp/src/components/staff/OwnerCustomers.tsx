@@ -18,7 +18,7 @@ export default function OwnerCustomers({ period }: { period: { from: string; to:
       return (
         <section aria-label={title}>
           <p className="rounded-card bg-surface-2 px-4 py-3 text-footnote text-fg-muted">
-            {uz ? "Mijozlar hisoboti butun restoran bo'yicha — bu rol uchun ko'rsatilmaydi." : 'Отчёт по клиентам — по всему ресторану, для этой роли он не показывается.'}
+            {uz ? "Mijozlar hisoboti butun restoran bo'yicha — bu lavozim uchun ko'rsatilmaydi." : 'Отчёт по клиентам — по всему ресторану, для этой должности он не показывается.'}
           </p>
         </section>
       );

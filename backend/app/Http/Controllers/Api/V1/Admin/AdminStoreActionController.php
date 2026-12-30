@@ -44,7 +44,7 @@ class AdminStoreActionController extends AdminController
     {
         $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
 
-        return $this->act($request, $id, fn (Store $store) => $this->actions->suspend($store, $this->member($request), $request->string('reason')->toString()), "Ovqatxona to'xtatildi.");
+        return $this->act($request, $id, fn (Store $store) => $this->actions->suspend($store, $this->member($request), $request->string('reason')->toString()), "Restoran to'xtatildi.");
     }
 
     /**
@@ -60,7 +60,7 @@ class AdminStoreActionController extends AdminController
     {
         $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
 
-        return $this->act($request, $id, fn (Store $store) => $this->actions->activate($store, $this->member($request), $request->string('reason')->toString()), 'Ovqatxona faollashtirildi.');
+        return $this->act($request, $id, fn (Store $store) => $this->actions->activate($store, $this->member($request), $request->string('reason')->toString()), 'Restoran faollashtirildi.');
     }
 
     /**
@@ -147,7 +147,7 @@ class AdminStoreActionController extends AdminController
         ], UzValidation::messages());
         $store = Store::query()->find($id);
         if ($store === null) {
-            return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
+            return $this->refuse('Restoran topilmadi.', 'not_found', 404);
         }
 
         try {
@@ -182,7 +182,7 @@ class AdminStoreActionController extends AdminController
         $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
         $store = Store::query()->find($id);
         if ($store === null) {
-            return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
+            return $this->refuse('Restoran topilmadi.', 'not_found', 404);
         }
 
         $member = $this->member($request);
@@ -221,7 +221,7 @@ class AdminStoreActionController extends AdminController
         ], UzValidation::messages());
         $store = Store::query()->find($id);
         if ($store === null) {
-            return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
+            return $this->refuse('Restoran topilmadi.', 'not_found', 404);
         }
 
         try {
@@ -232,7 +232,7 @@ class AdminStoreActionController extends AdminController
 
         AdminAudit::for($request)->subject($store)->store((int) $store->id)->meta(['text' => mb_substr(trim($data['text']), 0, 500), 'recipients' => $sent['recipients']]);
 
-        return $this->success($sent, 'Xabar ovqatxona egasiga yuborildi.');
+        return $this->success($sent, 'Xabar restoran egasiga yuborildi.');
     }
 
     /**
@@ -242,7 +242,7 @@ class AdminStoreActionController extends AdminController
     {
         $store = Store::query()->find($id);
         if ($store === null) {
-            return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
+            return $this->refuse('Restoran topilmadi.', 'not_found', 404);
         }
 
         try {

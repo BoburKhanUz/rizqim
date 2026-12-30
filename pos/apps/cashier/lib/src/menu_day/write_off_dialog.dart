@@ -32,18 +32,33 @@ class BatchChoice {
       '$name · qoldi ${batch.quantityLeft.label(unit, unitLabel: unit == PosUnit.piece ? 'porsiya' : null)}';
 }
 
-/// Menyudagi ochiq partiyalar (qoldig'i bor): hisobdan chiqariladigan narsa shu.
-List<BatchChoice> openBatchChoices(PosCatalog catalog) {
+/// Ochiq partiyalar (qoldig'i bor): hisobdan chiqariladigan narsa shu. [pots] — har qozon alohida (menyudagi qoldiq bir
+/// taomning hamma qozonini bitta qatorga jamlaydi); `null` — so'rab bo'lmadi, menyudagisi.
+List<BatchChoice> openBatchChoices(PosCatalog catalog, {List<PosBatch>? pots}) {
   final List<BatchChoice> out = <BatchChoice>[];
-  for (final PosBatch b in catalog.availability.batches) {
-    if (b.isEmpty) continue;
+  final List<PosBatch> open = <PosBatch>[
+    for (final PosBatch b in pots ?? catalog.availability.batches)
+      if (!b.isEmpty) b,
+  ];
+  for (final PosBatch b in open) {
+    // Bir taomning ikkinchi qozoni ochilgan vaqtidan taniladi
+    final bool several = open.any(
+      (PosBatch o) =>
+          o.id != b.id &&
+          o.productId == b.productId &&
+          o.variantId == b.variantId,
+    );
     final PosProduct? product = catalog.product(b.productId);
     final PosVariant? variant = b.variantId == null
         ? product?.variants.firstOrNull
         : product?.variants
               .where((PosVariant v) => v.id == b.variantId)
               .firstOrNull;
-    final String variantName = variant == null || variant.name.isEmpty
+    // Butun taomning qozoni (variantsiz) bitta variant nomi bilan atalmaydi
+    final bool wholeDish =
+        b.variantId == null && (product?.variants.length ?? 0) > 1;
+    final String variantName =
+        variant == null || variant.name.isEmpty || wholeDish
         ? ''
         : ' (${variant.name})';
     final String label = b.label == null || b.label!.isEmpty
@@ -52,7 +67,9 @@ List<BatchChoice> openBatchChoices(PosCatalog catalog) {
     out.add(
       BatchChoice(
         batch: b,
-        name: '${product?.name ?? 'Taom #${b.productId}'}$variantName$label',
+        name:
+            '${product?.name ?? 'Taom #${b.productId}'}$variantName$label'
+            '${several && b.startedAt != null ? ' · ochilgan ${storeHm(b.startedAt)}' : ''}',
         unit: variant?.unit ?? PosUnit.piece,
       ),
     );
@@ -160,10 +177,32 @@ class _WriteOffDialogState extends State<_WriteOffDialog> {
     } on PosException {
       // The copy the till already has is good enough to choose from
     }
+    List<PosBatch>? pots;
+    try {
+      if (boot != null) {
+        pots = <PosBatch>[
+          for (final PosBatchInfo b in await scope.data.batches.open(
+            branchId: boot.branch.id,
+          ))
+            if (b.isOpen)
+              PosBatch(
+                id: b.id,
+                productId: b.productId,
+                variantId: b.variantId,
+                label: b.label,
+                quantityProduced: b.quantityProduced,
+                quantityLeft: b.quantityLeft,
+                startedAt: b.startedAt,
+              ),
+        ];
+      }
+    } on PosException {
+      // No answer or no right to see them: the menu's own rows
+    }
     if (!mounted) return;
     final List<BatchChoice> choices = catalog == null
         ? const <BatchChoice>[]
-        : openBatchChoices(catalog);
+        : openBatchChoices(catalog, pots: pots);
     setState(() {
       _choices = choices;
       _select(choices.firstOrNull);
@@ -284,7 +323,7 @@ class _WriteOffDialogState extends State<_WriteOffDialog> {
             ? const SizedBox(height: 96, child: LoadingBox())
             : choices.isEmpty
             ? Text(
-                "Hisobdan chiqariladigan ochiq qozon yoki partiya yo'q.",
+                "Hisobdan chiqariladigan ochiq qozon yo'q.",
                 key: const ValueKey<String>('writeoff-empty'),
                 style: RzType.body.copyWith(color: c.fgMuted),
               )
@@ -376,7 +415,7 @@ class _WriteOffDialogState extends State<_WriteOffDialog> {
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             title: const Text('Qozonni ham yopish'),
-            subtitle: const Text("Qolgani yo'q: taom \"tugadi\" bo'ladi."),
+            subtitle: const Text('Bu qozon sotuvdan olinadi.'),
             onChanged: (bool? v) => setState(() => _closeBatch = v ?? false),
           ),
         const SizedBox(height: 16),

@@ -41,17 +41,17 @@ final class StoreOwnRefund
 {
     public const REFUND_BY = 'store_own_account';
 
-    public const LABEL = "Pulni ovqatxona o'z hisobidan qaytaradi";
+    public const LABEL = "Pulni restoran o'z hisobidan qaytaradi";
 
     /** Review finding 5: the done state of LABEL. */
-    public const RETURNED_LABEL = "Pulni ovqatxona o'z hisobidan qaytardi";
+    public const RETURNED_LABEL = "Pulni restoran o'z hisobidan qaytardi";
 
     /** L wave: the cash of a marketplace order, given back by the store from its till. */
     public const REFUND_BY_CASH = 'store_cash';
 
-    public const CASH_LABEL = 'Pulni ovqatxona naqd qaytaradi';
+    public const CASH_LABEL = 'Pulni restoran naqd qaytaradi';
 
-    public const CASH_RETURNED_LABEL = 'Pulni ovqatxona naqd qaytardi';
+    public const CASH_RETURNED_LABEL = 'Pulni restoran naqd qaytardi';
 
     /** Payload keys of a refund a platform member marked done by hand (markReturned). */
     public const MANUAL_BY = 'refunded_manually_by';

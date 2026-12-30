@@ -9,9 +9,9 @@ export const CASH_TEXT = {
   loadError: { uz: 'Hisob yuklanmadi', ru: 'Счет не загрузился', en: 'The account did not load' },
   stale: { uz: "Aloqa yo'q: raqamlar eski bo'lishi mumkin.", ru: 'Нет связи: цифры могли устареть.', en: 'No connection: the numbers may be out of date.' },
   offTitle: { uz: 'Kuryerlar puli bu yerda yuritilmaydi', ru: 'Деньги курьеров здесь не ведутся', en: "The couriers' cash is not kept here" },
-  offText: { uz: "Do'koningizda bu imkoniyat yoqilmagan.", ru: 'В вашем заведении эта возможность не включена.', en: 'Your store does not have this turned on.' },
+  offText: { uz: "Restoraningizda bu imkoniyat yoqilmagan.", ru: 'В вашем заведении эта возможность не включена.', en: 'Your store does not have this turned on.' },
   noRightTitle: { uz: "Kuryerlar pulini ko'rishga ruxsatingiz yo'q", ru: 'У вас нет доступа к деньгам курьеров', en: "You may not see the couriers' cash" },
-  noRightText: { uz: "Ruxsatni do'kon egasi beradi.", ru: 'Доступ дает владелец заведения.', en: 'The owner of the store gives access.' },
+  noRightText: { uz: "Ruxsatni restoran egasi beradi.", ru: 'Доступ дает владелец заведения.', en: 'The owner of the store gives access.' },
   emptyTitle: { uz: "Ochiq hisob yo'q", ru: 'Открытых счетов нет', en: 'No open accounts' },
   emptyText: { uz: "Kuryer naqd buyurtma olganda hisobi shu yerda chiqadi.", ru: 'Счет появится здесь, когда курьер возьмет заказ за наличные.', en: 'An account appears here once a courier takes a cash order.' },
   former: { uz: 'Hozir ishlamaydi', ru: 'Сейчас не работает', en: 'Not working now' },
@@ -31,7 +31,7 @@ export const CASH_TEXT = {
   reason: { uz: 'Sababi', ru: 'Причина', en: 'Reason' },
   reasonShort: { uz: 'Sababini yozing (kamida 3 ta harf).', ru: 'Напишите причину (не меньше 3 букв).', en: 'Write the reason (at least 3 letters).' },
   how: { uz: "Mijoz qanday to'lagan", ru: 'Как заплатил клиент', en: 'How the customer paid' },
-  howHint: { uz: "Masalan: do'kon kartasiga o'tkazgan", ru: 'Например: перевел на карту заведения', en: "For example: a transfer to the store's card" },
+  howHint: { uz: "Masalan: restoran kartasiga o'tkazgan", ru: 'Например: перевел на карту заведения', en: "For example: a transfer to the store's card" },
   noteOptional: { uz: 'Izoh (ixtiyoriy)', ru: 'Комментарий (необязательно)', en: 'Note (optional)' },
   next: { uz: 'Davom etish', ru: 'Продолжить', en: 'Continue' },
   back: { uz: 'Orqaga', ru: 'Назад', en: 'Back' },
@@ -50,7 +50,7 @@ export const CASH_TEXT = {
 
   limitTitle: { uz: "Avval pul, keyin ovqat", ru: 'Сначала деньги, потом еда', en: 'Money first, then the food' },
   limitNoRight: {
-    uz: "Pulni qabul qilishga yoki pul olmasdan berishga ruxsatingiz yo'q: do'kon egasini yoki kuryerlar puliga javob beradigan xodimni chaqiring.",
+    uz: "Pulni qabul qilishga yoki pul olmasdan berishga ruxsatingiz yo'q: restoran egasini yoki kuryerlar puliga javob beradigan xodimni chaqiring.",
     ru: 'У вас нет права принять деньги или отдать без оплаты: позовите владельца или сотрудника, который отвечает за деньги курьеров.',
     en: 'You may not take the money or hand the food over without payment: call the owner or whoever is in charge of the couriers’ cash.',
   },
@@ -61,5 +61,5 @@ export const CASH_TEXT = {
   issues: { uz: 'Tekshirish kerak', ru: 'Нужно проверить', en: 'To check' },
   issueDone: { uz: 'Qaror yozildi.', ru: 'Решение записано.', en: 'The decision is written down.' },
 
-  myAccount: { uz: "Do'kon bilan hisob", ru: 'Расчеты с заведением', en: 'My account with the store' },
+  myAccount: { uz: "Restoran bilan hisob", ru: 'Расчеты с заведением', en: 'My account with the store' },
 } satisfies Record<string, Localized>;

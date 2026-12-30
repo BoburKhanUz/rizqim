@@ -46,7 +46,7 @@ final class TopupsExport extends ExportDataset
 
     public function headers(): array
     {
-        return ['ID', 'Ovqatxona', "Summa (so'm)", 'Provayder', 'Holat', 'Provayder tranzaksiyasi', 'Qotib qolgan', 'Yaratilgan', "To'langan"];
+        return ['ID', 'Restoran', "Summa (so'm)", 'Provayder', 'Holat', 'Provayder tranzaksiyasi', 'Qotib qolgan', 'Yaratilgan', "To'langan"];
     }
 
     public function query(array $filters, User $viewer): Builder

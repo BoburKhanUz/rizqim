@@ -67,7 +67,7 @@ describe('Mijozlar tab', () => {
 
   it('shows a member without the permission the forbidden state and asks for nothing', async () => {
     const { callsTo } = setup('customers', {}, ['admin.orders.view']);
-    expect(await screen.findByText("Ko'rsatkichlarni ko'rish uchun moliya yoki ovqatxonalarni ko'rish ruxsati kerak.")).toBeInTheDocument();
+    expect(await screen.findByText("Ko'rsatkichlarni ko'rish uchun moliya yoki restoranlarni ko'rish ruxsati kerak.")).toBeInTheDocument();
     expect(callsTo('GET', '/metrics/customers')).toHaveLength(0);
   });
 
@@ -160,7 +160,7 @@ describe('Voronka tab', () => {
     const steps = await screen.findByRole('list', { name: 'Voronka bosqichlari' });
     const items = within(steps).getAllByRole('listitem');
     expect(items).toHaveLength(7);
-    expect(items[1]).toHaveTextContent('Ovqatxonani ochdi');
+    expect(items[1]).toHaveTextContent('Restoranni ochdi');
     expect(items[1]).toHaveTextContent('oldingidan 80,0% · birinchidan 80,0%');
     expect(items[2]).toHaveTextContent('oldingidan 50,0% · birinchidan 40,0%');
     // The first step has no previous: a dash

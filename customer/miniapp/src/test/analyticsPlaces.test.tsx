@@ -100,7 +100,7 @@ describe('the store search', () => {
       </QueryClientProvider>,
     );
     await act(async () => { await vi.advanceTimersByTimeAsync(10); });
-    fireEvent.change(screen.getByPlaceholderText('Oshxonalarni qidirish'), { target: { value: 'oshx' } });
+    fireEvent.change(screen.getByPlaceholderText('Restoranlarni qidirish'), { target: { value: 'oshx' } });
     await act(async () => { await vi.advanceTimersByTimeAsync(1_500); });
 
     expect(vi.mocked(track).mock.calls).toEqual([['search', { props: { results: 2, length: 4 } }]]);

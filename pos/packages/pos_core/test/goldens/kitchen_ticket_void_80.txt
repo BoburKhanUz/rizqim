@@ -3,7 +3,7 @@ BI2x2|       O'CHIRILDI       |
 B    |           Bu taomlarni tayyorlamang!           |
      |================================================|
 B2x2 |Xona 3                  |
-     |Bosqich: 2                                 #E101|
+     |2-yuborish                                 #E101|
      |Ofitsiant: Bekzod                          19:42|
      |Mehmonlar: 12                                   |
      |------------------------------------------------|

@@ -87,10 +87,10 @@ describe('MovementsView', () => {
     });
     renderPage(<MovementsView />);
     expect(await screen.findByText('Sanoq tuzatishi', { selector: 'span' })).toBeInTheDocument();
-    expect(screen.getByText('Chiqit', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByText('Hisobdan chiqarildi', { selector: 'span' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sanoq №1' })).toHaveAttribute('href', '/stock/counts/c-1');
     expect(screen.getByRole('link', { name: 'Buzildi' })).toHaveAttribute('href', '/stock/waste');
-    expect(screen.getByRole('option', { name: 'Chiqit' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Hisobdan chiqarildi' })).toBeInTheDocument();
   });
 
   it('has no money columns without a cost permission', async () => {

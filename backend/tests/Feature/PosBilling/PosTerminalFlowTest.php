@@ -441,7 +441,7 @@ class PosTerminalFlowTest extends TestCase
             ->assertJsonPath('data.difference', '-10000.00')
             ->assertJsonPath('data.over_threshold', true);
         $this->assertCount(1, $this->alerts->sent);
-        $this->assertStringContainsString('Umumiy terminal (2 ta smena): Z #1, Z #2', $this->alerts->sent[0]);
+        $this->assertStringContainsString('Umumiy bank terminali (2 ta smena): Z #1, Z #2', $this->alerts->sent[0]);
 
         // A third shift the same day reopens the comparison: the cashier sees no figures, the owner (finance.manage) does
         $third = $this->openShift('0');

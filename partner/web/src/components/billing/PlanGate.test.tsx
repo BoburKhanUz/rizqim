@@ -76,7 +76,7 @@ describe('PlanNotice and PlanGate', () => {
         <p>kds section</p>
       </PlanGate>,
     );
-    expect(await screen.findByText('Oshxona ekrani (KDS) — Asosiy tarifda bor')).toBeInTheDocument();
+    expect(await screen.findByText('Oshxona ekrani — Asosiy tarifda bor')).toBeInTheDocument();
     expect(screen.queryByText('kds section')).not.toBeInTheDocument();
   });
 

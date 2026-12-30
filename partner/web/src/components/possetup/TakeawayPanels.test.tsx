@@ -98,7 +98,7 @@ describe('the takeaway tabs', () => {
 
   it('are not there for a choyxona', async () => {
     await open(['rooms']);
-    await screen.findByRole('tab', { name: 'Format' });
+    await screen.findByRole('tab', { name: 'Filial turi' });
     expect(screen.queryByRole('tab', { name: 'Qadoq qoidalari' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: '24/7' })).not.toBeInTheDocument();
   });
@@ -257,7 +257,7 @@ describe('24/7', () => {
     await typing.click(await screen.findByRole('tab', { name: '24/7' }));
     expect(await screen.findByText(/23:59, 00:00 va 04:59 dagi buyurtmalar oldingi kunniki/)).toBeInTheDocument();
 
-    const table = await screen.findByRole('table', { name: 'Biznes kunlar' });
+    const table = await screen.findByRole('table', { name: 'Savdo kunlari' });
     const thursday = within(table).getByRole('rowheader', { name: '2026-10-22' }).closest('tr')!;
     expect(within(thursday).getByText('Z-7')).toBeInTheDocument();
     expect(thursday).toHaveTextContent('3');
@@ -266,7 +266,7 @@ describe('24/7', () => {
 
     await typing.type(screen.getByLabelText('Dan'), '2026-10-01');
     await typing.type(screen.getByLabelText('Gacha'), '2026-10-22');
-    await typing.click(screen.getByRole('button', { name: 'Biznes kunlar' }));
+    await typing.click(screen.getByRole('button', { name: 'Savdo kunlari' }));
     await waitFor(() => {
       const params = new URL(calls.filter((call) => call.url.includes('/business-days')).at(-1)!.url).searchParams;
       expect([params.get('from'), params.get('to')]).toEqual(['2026-10-01', '2026-10-22']);
@@ -274,7 +274,7 @@ describe('24/7', () => {
 
     await typing.clear(screen.getByLabelText('Dan'));
     await typing.type(screen.getByLabelText('Dan'), '2026-08-01');
-    await typing.click(screen.getByRole('button', { name: 'Biznes kunlar' }));
+    await typing.click(screen.getByRole('button', { name: 'Savdo kunlari' }));
     expect(await screen.findByText("Davr ko'pi bilan 31 kun, boshlanishi tugashidan oldin.")).toBeInTheDocument();
   });
 });

@@ -6,7 +6,7 @@ enum BillChargeKind {
   roomFee('Xona puli'),
   placeFee('Joy puli'),
   serviceCharge('Xizmat haqi'),
-  minSpendTopUp("Minimal summaga to'ldirish"),
+  minSpendTopUp("Minimal summaga qo'shimcha"),
 
   /// P6-34: qadoq qatori (paket, stakan), [BillCharge.label] — qadoq nomi.
   packaging('Qadoq'),

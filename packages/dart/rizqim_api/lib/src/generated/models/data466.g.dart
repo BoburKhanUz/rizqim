@@ -7,21 +7,33 @@ part of 'data466.dart';
 // **************************************************************************
 
 Data466 _$Data466FromJson(Map<String, dynamic> json) => Data466(
-  source: Source.fromJson(json['source'] as String),
-  target: Target.fromJson(json['target'] as Map<String, dynamic>),
-  itemId: (json['item_id'] as num).toInt(),
-  sourceClosed: json['source_closed'] as bool,
-  lostDiscount: json['lost_discount'] as String?,
-  lostWaived: (json['lost_waived'] as List<dynamic>)
-      .map((e) => LostWaived.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  orderUuid: json['order_uuid'] as String,
+  number: (json['number'] as num).toInt(),
+  businessDate: json['business_date'] as String?,
+  status: json['status'] == null
+      ? null
+      : PickupStatus.fromJson(json['status'] as String),
+  channel: json['channel'] as String,
+  orderStatus: json['order_status'] as String,
+  readyAt: json['ready_at'] as String?,
+  calledAt: json['called_at'] as String?,
+  callCount: (json['call_count'] as num).toInt(),
+  handedAt: json['handed_at'] as String?,
+  openedAt: json['opened_at'] as String?,
+  tillUnpaid: json['till_unpaid'] as bool?,
 );
 
 Map<String, dynamic> _$Data466ToJson(Data466 instance) => <String, dynamic>{
-  'source': instance.source,
-  'target': instance.target,
-  'item_id': instance.itemId,
-  'source_closed': instance.sourceClosed,
-  'lost_discount': instance.lostDiscount,
-  'lost_waived': instance.lostWaived,
+  'order_uuid': instance.orderUuid,
+  'number': instance.number,
+  'business_date': instance.businessDate,
+  'status': instance.status,
+  'channel': instance.channel,
+  'order_status': instance.orderStatus,
+  'ready_at': instance.readyAt,
+  'called_at': instance.calledAt,
+  'call_count': instance.callCount,
+  'handed_at': instance.handedAt,
+  'opened_at': instance.openedAt,
+  'till_unpaid': instance.tillUnpaid,
 };

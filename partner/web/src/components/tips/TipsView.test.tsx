@@ -69,16 +69,16 @@ const settings = {
   options: {
     modes: [
       { key: 'personal', label: 'Shaxsiy (ofitsiantga)' },
-      { key: 'pool', label: 'Umumiy qozon' },
+      { key: 'pool', label: 'Umumiy choy puli' },
     ],
     pool_rules: [
       { key: 'equal', label: 'Teng' },
       { key: 'hours', label: 'Ishlagan soatiga qarab' },
       { key: 'sales', label: 'Savdosiga qarab' },
-      { key: 'role_weights', label: 'Rol ulushiga qarab' },
+      { key: 'role_weights', label: 'Lavozim ulushiga qarab' },
     ],
     pool_periods: [
-      { key: 'day', label: 'Biznes kun' },
+      { key: 'day', label: 'Savdo kuni' },
       { key: 'shift', label: 'Smena' },
     ],
     roles: [
@@ -182,10 +182,10 @@ describe('Choy puli', () => {
       'POST /api/v1/owner/pos/tips/distributions': () => ok(distribution),
       'POST /api/v1/owner/pos/tips/distributions/22222222-2222-4222-8222-222222222222/close': () => ok({ ...distribution, status: 'closed' }),
     });
-    await typing.click(await screen.findByRole('tab', { name: "Qozonni bo'lish" }));
+    await typing.click(await screen.findByRole('tab', { name: "Umumiy pulni bo'lish" }));
     expect(await screen.findByRole('table', { name: /bo'linishi$/ })).toHaveTextContent('Bobur');
-    await typing.click(screen.getByRole('button', { name: "Qozonni bo'lish" }));
-    expect(await screen.findByText("Qozon bo'lindi.")).toBeInTheDocument();
+    await typing.click(screen.getByRole('button', { name: "Umumiy pulni bo'lish" }));
+    expect(await screen.findByText("Umumiy pul bo'lindi.")).toBeInTheDocument();
     expect(JSON.parse(await last(calls, 'POST').text())).toMatchObject({ branch_id: 1 });
 
     await typing.click(screen.getByRole('button', { name: 'Yopish' }));
@@ -203,15 +203,15 @@ describe('Choy puli', () => {
       'GET /api/v1/pos/shifts': () => ok([shift]),
       'POST /api/v1/owner/pos/tips/distributions': () => ok(perShift),
     });
-    await typing.click(await screen.findByRole('tab', { name: "Qozonni bo'lish" }));
+    await typing.click(await screen.findByRole('tab', { name: "Umumiy pulni bo'lish" }));
     const pick = await screen.findByLabelText('Smena');
     await waitFor(() => expect(pick).toBeEnabled());
-    expect(screen.getByRole('button', { name: "Qozonni bo'lish" })).toBeDisabled();
+    expect(screen.getByRole('button', { name: "Umumiy pulni bo'lish" })).toBeDisabled();
     expect(screen.getByText(/kunning yopilgan smenasini tanlang/)).toBeInTheDocument();
 
     await typing.selectOptions(pick, shift.uuid);
-    await typing.click(screen.getByRole('button', { name: "Qozonni bo'lish" }));
-    expect(await screen.findByText("Qozon bo'lindi.")).toBeInTheDocument();
+    await typing.click(screen.getByRole('button', { name: "Umumiy pulni bo'lish" }));
+    expect(await screen.findByText("Umumiy pul bo'lindi.")).toBeInTheDocument();
     expect(JSON.parse(await last(calls, 'POST').text())).toEqual({ branch_id: 1, business_date: day, shift_uuid: shift.uuid });
     const shifts = calls.find((call) => call.method === 'GET' && new URL(call.url).pathname === '/api/v1/pos/shifts')!;
     expect(Object.fromEntries(new URL(shifts.url).searchParams)).toMatchObject({ branch_id: '1', status: 'closed', from: day, to: day });
@@ -241,7 +241,7 @@ describe('Choy puli', () => {
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
     expect(await screen.findByText("Mehmonlar soni va foizni birga kiriting.")).toBeInTheDocument();
     await typing.type(screen.getByLabelText('Katta guruh foizi'), '18');
-    await typing.type(screen.getByLabelText("Kuver (har mehmon uchun, so'm)"), '5000');
+    await typing.type(screen.getByLabelText("Joy puli (har mehmon uchun, so'm)"), '5000');
     await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
     expect(await screen.findByText("Modul o'chirilgan.")).toBeInTheDocument();
     expect(await last(calls, 'PUT').json()).toEqual({ branch_id: 1, by_order_type: { hall: '15' }, large_group_min_guests: 8, large_group_percent: '18', cover_amount: '5000', notice: null });

@@ -207,7 +207,7 @@ const L10nTable shiftL10n = <String, L10nText>{
     en: 'RIZQIM ended your shift.',
   ),
   'reason.store_shift_open': L10nText(
-    uz: "Do'kondagi smenangiz ochiq. Avval uni tugating.",
+    uz: "Restorandagi smenangiz ochiq. Avval uni tugating.",
     ru: 'У вас открыта смена в заведении. Сначала закончите её.',
     en: 'Your shift at the store is open. End it first.',
   ),

@@ -33,7 +33,7 @@ export const DELIVERY_TEXT = {
     en: 'Ask the customer for the 4-digit code: it is on the order in their app. Hand the food over once the code is right.',
   },
   codeNoApp: {
-    uz: "Mijozda ilova bo'lmasa (buyurtma telefon yoki kassa orqali berilgan), unda kod ham yo'q. Do'konga qo'ng'iroq qiling: topshirilganini do'kon tasdiqlaydi.",
+    uz: "Mijozda ilova bo'lmasa (buyurtma telefon yoki kassa orqali berilgan), unda kod ham yo'q. Restoranga qo'ng'iroq qiling: topshirilganini restoran tasdiqlaydi.",
     ru: 'Если у клиента нет приложения (заказ сделан по телефону или на кассе), кода у него нет. Позвоните в заведение: вручение подтвердят там.',
     en: 'A customer without the app (the order came by phone or at the till) has no code. Call the store: they will confirm the delivery.',
   },
@@ -43,12 +43,12 @@ export const DELIVERY_TEXT = {
   codeWrong: { uz: "Kod noto'g'ri. Yana {{n}} marta urinish mumkin.", ru: 'Код неверный. Осталось попыток: {{n}}.', en: 'Wrong code. Tries left: {{n}}.' },
   codeWrongPlain: { uz: "Kod noto'g'ri.", ru: 'Код неверный.', en: 'Wrong code.' },
   codeLocked: {
-    uz: "Kod 5 marta noto'g'ri kiritildi. Do'konga qo'ng'iroq qiling: topshirilganini do'kon tasdiqlaydi.",
+    uz: "Kod 5 marta noto'g'ri kiritildi. Restoranga qo'ng'iroq qiling: topshirilganini restoran tasdiqlaydi.",
     ru: 'Код 5 раз введен неверно. Позвоните в заведение: вручение подтвердят там.',
     en: 'The code was wrong 5 times. Call the store: they will confirm the delivery.',
   },
   codeRefused: {
-    uz: "Bu buyurtmani shu yerdan yopib bo'lmadi: u o'zgargan yoki endi sizda emas. Buyurtmalar ro'yxatini qarang yoki do'konga qo'ng'iroq qiling.",
+    uz: "Bu buyurtmani shu yerdan yopib bo'lmadi: u o'zgargan yoki endi sizda emas. Buyurtmalar ro'yxatini qarang yoki restoranga qo'ng'iroq qiling.",
     ru: 'Отсюда этот заказ закрыть не получилось: он изменился или уже не у вас. Посмотрите список заказов или позвоните в заведение.',
     en: 'This order could not be closed from here: it has changed or is no longer yours. Look at the list of orders or call the store.',
   },

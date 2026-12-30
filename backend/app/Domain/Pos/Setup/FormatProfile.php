@@ -60,18 +60,18 @@ enum FormatProfile: string
         return match ($this) {
             self::CHOYXONA => "Ofitsiantlar xona va tapchanlarga xizmat qiladi: xona puli, choy-non, bron, nasiya, sexlar.",
             self::OSH_MARKAZI => "Mijoz kassada buyurtma beradi va to'laydi; qozon qoldig'i, ulushlar (1 / 0,7 / 2), raqam.",
-            self::LAGMONXONA => "Zal yoki kassa: porsiya taomlar, oshxona markasi, buyurtma raqami.",
-            self::SOMSAXONA => "Kassa yoki telefon: dona va kg savdo, tandir partiyasi, \"keyingi partiya\", oldindan buyurtma.",
-            self::TAMADDIXONA => "Ega o'zi kassir, telefonda ishlaydi: tayyor mahsulot, partiya va hisobdan chiqarish.",
+            self::LAGMONXONA => "Zal yoki kassa: porsiya taomlar, oshxona cheki, buyurtma raqami.",
+            self::SOMSAXONA => "Kassa yoki telefon: dona va kg savdo, tandirdan chiqqani, «yangisi qachon chiqadi», oldindan buyurtma.",
+            self::TAMADDIXONA => "Ega o'zi kassir, telefonda ishlaydi: tayyor taom, qozon qoldig'i va hisobdan chiqarish.",
             self::STOLOVAYA => "O'z-o'ziga xizmat liniyasi, oxirida kassa: bugungi menyu, kompleks. Xizmat haqi qonun bo'yicha 0%.",
             self::KAFE => "Zal va kassa yonma-yon: ofitsiant, stolga olib kelish, buyurtma raqami, xizmat haqi.",
             self::RESTORAN => "Zal xaritasi, ofitsiantlar, sexlar, bron va xizmat haqi.",
             self::KABOBXONA => "Zal xaritasi, mangal sexi, six soni, xizmat haqi.",
             self::BALIQXONA => "Zal xaritasi, kg narx × haqiqiy og'irlik, mangal sexi.",
             self::FAST_FOOD => "Kassa, buyurtma raqami va \"Tayyor\" ekrani, kombo, oshxona ekranlari.",
-            self::QAHVAXONA => "Kassa → barista: ichimlik va modifikatorlar, buyurtma raqami, mijoz ekrani.",
+            self::QAHVAXONA => "Kassa → barista: ichimlik va qo'shimchalar, buyurtma raqami, mijoz ekrani.",
             self::TOYXONA => "Tadbirlar oldindan sotiladi: zal va sana bo'yicha bron, zaklad va to'lovlar.",
-            self::DARK_KITCHEN => "Faqat yetkazish: Telegram va boshqa kanallar buyurtmalari bitta navbatda, oshxona ekranlari.",
+            self::DARK_KITCHEN => "Faqat yetkazish: Telegram, Yandex va Uzum buyurtmalari bitta ro'yxatda, oshxona ekranlari.",
         };
     }
 

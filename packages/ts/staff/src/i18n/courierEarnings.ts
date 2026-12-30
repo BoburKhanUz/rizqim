@@ -15,7 +15,7 @@ export const EARNINGS_TEXT = {
   loading: { uz: 'Yuklanmoqda…', ru: 'Загрузка…', en: 'Loading…' },
   loadError: { uz: 'Kuryerlar haqi yuklanmadi', ru: 'Заработок курьеров не загрузился', en: "The couriers' earnings did not load" },
   empty: {
-    uz: "Do'konda kuryer yo'q va bu kunlarda hisoblangan haq yo'q.",
+    uz: "Restoranda kuryer yo'q va bu kunlarda hisoblangan haq yo'q.",
     ru: 'В заведении нет курьеров, и за эти дни ничего не начислено.',
     en: 'The store has no couriers, and nothing was earned on these days.',
   },

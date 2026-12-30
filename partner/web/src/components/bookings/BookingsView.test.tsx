@@ -73,7 +73,7 @@ describe('the day line', () => {
     const room = screen.getByRole('group', { name: 'Xona 1' });
     const chip = within(room).getByRole('button', { name: /Aziz Karimov, 18:00–22:00, Tasdiqlangan/ });
     expect(chip).toHaveTextContent('20 kishi');
-    expect(chip).toHaveTextContent('avans 200 000');
+    expect(chip).toHaveTextContent('zaklad 200 000');
     // 18:00 on a line of 08:00-24:00 is 62.5% of the way
     expect(chip.style.left).toBe('62.5%');
     expect(chip.style.width).toBe('25%');
@@ -215,7 +215,7 @@ describe('a booking', () => {
     const mocked = await open(over, keys);
     await mocked.typing.click(screen.getByRole('button', { name: /Aziz Karimov, 18:00–22:00/ }));
     const dialog = await screen.findByRole('dialog');
-    await within(dialog).findByRole('heading', { name: 'Avanslar' });
+    await within(dialog).findByRole('heading', { name: 'Zakladlar' });
     return { ...mocked, dialog };
   };
 
@@ -223,12 +223,12 @@ describe('a booking', () => {
     const { dialog } = await openBooking();
     expect(within(dialog).getByText('+998901234567')).toBeInTheDocument();
     expect(within(dialog).getByText('Tasdiqlangan')).toBeInTheDocument();
-    const deposits = within(dialog).getByRole('table', { name: 'Avanslar' });
+    const deposits = within(dialog).getByRole('table', { name: 'Zakladlar' });
     expect(within(deposits).getAllByText("200 000 so'm")).toHaveLength(2); // the amount and what is left
     expect(within(deposits).getByText('Ushlab turilmoqda')).toBeInTheDocument();
     expect(within(deposits).getByText("qaytarildi: 50 000 so'm")).toBeInTheDocument();
     expect(within(deposits).getByText('Chiqarildi')).toBeInTheDocument();
-    expect(within(dialog).getByText(/Avans olish, qaytarish va ushlab qolish kassada bajariladi/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Zaklad olish, qaytarish va ushlab qolish kassada bajariladi/)).toBeInTheDocument();
     expect(within(dialog).getByText('20 × Osh · 1 porsiya')).toBeInTheDocument();
   });
 
@@ -238,7 +238,7 @@ describe('a booking', () => {
   ])('says the fiscal status of a deposit in words, never its code: %s', async (status, word) => {
     const booking = detail();
     const { dialog } = await openBooking({ [`GET /api/v1/pos/bookings/${booking.uuid}`]: () => ok({ ...booking, payments: booking.payments.map((payment) => ({ ...payment, fiscal_status: status })) }) });
-    const deposits = within(dialog).getByRole('table', { name: 'Avanslar' });
+    const deposits = within(dialog).getByRole('table', { name: 'Zakladlar' });
     expect(within(deposits).getByText(word)).toBeInTheDocument();
     expect(within(deposits).queryByText(status)).not.toBeInTheDocument();
   });
@@ -316,7 +316,7 @@ describe('the confirmation the guest gets (P3-38)', () => {
     const mocked = await open(over);
     await mocked.typing.click(screen.getByRole('button', { name: /Aziz Karimov, 18:00–22:00/ }));
     const dialog = await screen.findByRole('dialog');
-    await within(dialog).findByRole('heading', { name: 'Avanslar' });
+    await within(dialog).findByRole('heading', { name: 'Zakladlar' });
     return { ...mocked, dialog };
   };
   const section = (dialog: HTMLElement) => within(dialog).getByRole('region', { name: 'Tasdiq' });

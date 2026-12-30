@@ -5664,7 +5664,9 @@ export interface paths {
          * Menu availability per branch
          * @description What cannot be ordered right now on each active branch of the store (P1-21): `stopped` product/variant/modifier
          *     ids (stop-list and branch switches, `stop_list` has reasons and `until`), `sold_out.variants` (batch stock:
-         *     "tugadi") and the open `batches` with what is left. Refetch it on the `menu.availability_changed` event (public
+         *     "tugadi") and the open `batches`, one row per dish with what is left in all its batches. With `branch_id` it is the
+         *     staff's answer (tills, staff screens): a dish whose open batch is at 0 stays on sale there with 0 left, and only a
+         *     closed batch makes it sold out; without it the customers', who stop at 0. Refetch it on the `menu.availability_changed` event (public
          *     channel `menu.{store_id}`). `is_open` (without `branch_id`): whether the branch would take a customer's order
          *     now. The same data is in GET /catalog?store_id=… as `availability`.
          *
@@ -7709,9 +7711,10 @@ export interface paths {
         /**
          * Yield report (hosil hisoboti)
          * @description P6-15, module `batches`: for the batches started between two business days (`from`, `to`, YYYY-MM-DD; default
-         *     today; at most 93 days) what was cooked (`produced`), sold, written off, what is left and the unexplained
-         *     `variance`, per batch (`batches`) and per day and dish (`days`); `write_offs` adds the written-off portions by
-         *     reason and `in_sets` the portions of dishes sold inside a kompleks. Quantities are numbers in the batch's unit
+         *     today; at most 93 days) what came out of them (`sold`, `written_off`) and what an open one still holds (`left`),
+         *     per batch (`batches`) and per day and dish (`days`); `write_offs` adds the written-off portions by reason and
+         *     `in_sets` the portions of dishes sold inside a kompleks. `produced` is the number guessed when the batch was
+         *     opened; it, `variance` and the percents are data only and are shown to nobody. Quantities are numbers in the batch's unit
          *     (portions, kg); percents are strings. Needs reports.view or batches.manage.
          */
         get: operations["batchYield.show"];
@@ -7732,16 +7735,20 @@ export interface paths {
         };
         /**
          * A branch's batches
-         * @description Open batches first (with what is left), then the latest closed ones. Branch-bound staff always get their own
-         *     branch.
+         * @description Open batches first, oldest first (with what is left; a dish may have several), then the latest closed ones.
+         *     Branch-bound staff always get their own branch. `last_yields`: what the last pot of each dish really gave
+         *     (`actual`: sold and written off), to start a new pot's number with; only pots that ended empty and sold something.
          */
         get: operations["batch.index"];
         put?: never;
         /**
          * Open a batch
          * @description What the branch cooked of a product (`product_variant_id` null: the batch serves every variant, each using its
-         *     `batch_consumption` per unit, e.g. 0.7 for a "0.7 porsiya"). One open batch per branch and product/variant: 422
-         *     otherwise.
+         *     `batch_consumption` per unit, e.g. 0.7 for a "0.7 porsiya"). One pot is one cooking: a second one opens also while
+         *     the first still has food. Opening closes the dish's empty batches (less left than its smallest portion) and those of
+         *     an earlier business day started more than 12 hours ago (their counts stay). Send an Idempotency-Key so a retry does
+         *     not open the same pot twice; without one, the same person's same pot within 60 seconds, nothing sold from it yet, is
+         *     answered with the first one.
          */
         post: operations["batch.store"];
         delete?: never;
@@ -7760,9 +7767,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Top up or correct a batch
-         * @description `add`: more was cooked (produced and left both grow). `quantity_left`: set what is left (a recount). One of
-         *     them is required.
+         * Correct a batch
+         * @description `quantity_left`: what is left now (a recount; it may be more than was written, `quantity_produced` stays). `add`:
+         *     kept for installed apps (produced and left both grow; a new pot is a new batch). One of them is required.
          */
         post: operations["batch.adjust"];
         delete?: never;
@@ -7782,9 +7789,33 @@ export interface paths {
         put?: never;
         /**
          * Close a batch
-         * @description A batch-tracked product is "tugadi" on the branch until a new batch opens. Closing a closed batch is a no-op.
+         * @description `empty: true` ("Tugadi"): the pot is empty whatever its count says: `quantity_left` becomes 0 and the batch closes
+         *     in one step, nothing is written off. Without it the count stays. A batch-tracked product without another open
+         *     batch is "tugadi" until a new one opens. Closing a closed batch is a no-op.
          */
         post: operations["batch.close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/batches/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen a batch closed by mistake
+         * @description Undoes "Tugadi" or a closing of the same batch: it is sold from again with the count it had then, plus what canceled
+         *     orders gave back to it since. Not a batch of an earlier business day started more than 12 hours ago (422 `errors.batch`). Reopening an
+         *     open batch is a no-op. Audited (`menu.batch_reopened`).
+         */
+        post: operations["batch.reopen"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11506,7 +11537,7 @@ export interface paths {
          * Accountant's workbook (Excel)
          * @description One .xlsx for the period (`from`, `to`: business days, at most 93): "Kunlar" (the day report per branch and
          *     day), "Sotuv" (dishes with MXIK, with the totals block that ends in the bills' total), "Chiqimlar" (cash taken
-         *     out of the drawers), "Qozon hosili" and "Hisobdan chiqarish" (branches with batches) and "Ma'lumot" (store,
+         *     out of the drawers), "Qozondan qancha chiqdi" and "Hisobdan chiqarish" (branches with batches) and "Ma'lumot" (store,
          *     period, limits). Recorded in the audit log. Rate limited (`report-csv`). The owner, and a manager with
          *     `costs.view` (or `costs.manage`), also gets "Tannarx", "Foyda" and "Food cost %" on "Sotuv" (the recorded cost of the sold
          *     lines, see GET /owner/reports/profit); for everyone else the workbook has no cost figure.
@@ -19883,6 +19914,7 @@ export interface components {
             updated_at: string | null;
             oversold_quantity: string;
             written_off_quantity: string;
+            closed_left: string | null;
             is_open: boolean;
             store?: components["schemas"]["Store"];
             branch?: components["schemas"]["Branch"];
@@ -23164,7 +23196,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description An .xlsx file: sheet "Kogorta" and the info sheet */
+            /** @description An .xlsx file: sheet "Mijozlar qaytishi" and the info sheet */
             200: {
                 headers: {
                     /** @example attachment; filename=.xlsx */
@@ -23402,7 +23434,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description An .xlsx file: sheet "Ovqatxonalar" and the info sheet */
+            /** @description An .xlsx file: sheet "Restoranlar" and the info sheet */
             200: {
                 headers: {
                     /** @example attachment; filename=.xlsx */
@@ -24839,9 +24871,9 @@ export interface operations {
     "admin.finance.stores.statement": {
         parameters: {
             query: {
-                /** @description Davr boshi, YYYY-MM-DD (do'kon vaqti). */
+                /** @description Davr boshi, YYYY-MM-DD (restoran vaqti). */
                 from: string;
-                /** @description Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi. */
+                /** @description Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi. */
                 to: string;
             };
             header?: never;
@@ -24970,9 +25002,9 @@ export interface operations {
     "admin.finance.stores.statement_export": {
         parameters: {
             query: {
-                /** @description Davr boshi, YYYY-MM-DD (do'kon vaqti). */
+                /** @description Davr boshi, YYYY-MM-DD (restoran vaqti). */
                 from: string;
-                /** @description Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi. */
+                /** @description Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi. */
                 to: string;
                 /** @description Fayl turi. */
                 format: components["schemas"]["StatementFormat"];
@@ -37930,7 +37962,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Xodim taklifi (`invite_…`) qabul qilinmadi, hech narsa o'zgarmadi: bu Telegram hisobi boshqa do'konda ega yoki xodim (`reason: invite_account_in_another_store`), shu do'konning egasi (`reason: invite_owner_account`), yoki shu do'konning qo'lida yakunlanmagan yetkazishi bor kuryeri, taklif esa boshqa rolga (`reason: invite_courier_has_deliveries`) */
+            /** @description Xodim taklifi (`invite_…`) qabul qilinmadi, hech narsa o'zgarmadi: bu Telegram hisobi boshqa restoranda ega yoki xodim (`reason: invite_account_in_another_store`), shu restoranning egasi (`reason: invite_owner_account`), yoki shu restoranning qo'lida yakunlanmagan yetkazishi bor kuryeri, taklif esa boshqa rolga (`reason: invite_courier_has_deliveries`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -38069,10 +38101,10 @@ export interface operations {
                                     uuid: string;
                                     product_id: number;
                                     product_variant_id: number | null;
-                                    label: string | null;
-                                    quantity_produced: number | null;
-                                    quantity_left: number | null;
-                                    started_at: string | null;
+                                    label: string;
+                                    quantity_produced: string;
+                                    quantity_left: string;
+                                    started_at: string;
                                 }[];
                             }[];
                             generated_at: string | null;
@@ -39358,7 +39390,7 @@ export interface operations {
     "deliveryZone.quote": {
         parameters: {
             query: {
-                /** @description Do'kon uuid yoki id. */
+                /** @description Restoran uuid yoki id. */
                 store: string;
                 /** @description Latitude of the delivery point. */
                 lat: number;
@@ -42325,7 +42357,7 @@ export interface operations {
                                 /** @constant */
                                 title: "To'lov Talab Qilinadi ⚠️";
                                 /** @constant */
-                                message: "Do'konda qarz limiti tugaganligi sababli buyurtma olish to'xtatildi. Iltimos to'lov qiling.";
+                                message: "Qarzingiz belgilangan chegaradan oshgani uchun buyurtma olish to'xtatildi. Hisobingizni to'ldiring.";
                                 type: string;
                                 status: string;
                                 is_read: boolean;
@@ -43575,6 +43607,7 @@ export interface operations {
                                 sold_out_at: string | null;
                                 closed_at: string | null;
                             }[];
+                            last_yields: unknown[];
                         };
                     };
                 };
@@ -43585,7 +43618,10 @@ export interface operations {
     "batch.store": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -43697,6 +43733,60 @@ export interface operations {
             };
             cookie?: never;
         };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    empty?: boolean | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            uuid: string;
+                            branch_id: number;
+                            product_id: number;
+                            product_name: string;
+                            product_variant_id: number | null;
+                            variant_name: string | null;
+                            unit: string | null;
+                            label: string | null;
+                            quantity_produced: number | null;
+                            quantity_left: number | null;
+                            /** @description P6-15: portions taken off with a reason (menu_batch_writeoffs) */
+                            written_off_quantity: number | null;
+                            is_open: boolean;
+                            started_at: string | null;
+                            sold_out_at: string | null;
+                            closed_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "batch.reopen": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
         requestBody?: never;
         responses: {
             200: {
@@ -43730,6 +43820,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
         };
     };
     "batch.writeOff": {
@@ -47161,7 +47252,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Filial topilmadi (yoki boshqa do'konniki) */
+            /** @description Filial topilmadi (yoki boshqa restoranniki) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47205,7 +47296,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Filial topilmadi (yoki boshqa do'konniki) */
+            /** @description Filial topilmadi (yoki boshqa restoranniki) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47393,7 +47484,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Hudud topilmadi (yoki boshqa do'konniki) */
+            /** @description Hudud topilmadi (yoki boshqa restoranniki) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48305,9 +48396,9 @@ export interface operations {
             query?: {
                 /** @description commission | topup | refund | adjustment | subscription | settlement | payout. */
                 type?: string;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 from?: string;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 to?: string;
                 /** @description 1–100, standart 25. */
                 per_page?: number;
@@ -48359,9 +48450,9 @@ export interface operations {
     "statement.show": {
         parameters: {
             query: {
-                /** @description Davr boshi, YYYY-MM-DD (do'kon vaqti). */
+                /** @description Davr boshi, YYYY-MM-DD (restoran vaqti). */
                 from: string;
-                /** @description Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi. */
+                /** @description Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi. */
                 to: string;
             };
             header?: never;
@@ -48481,9 +48572,9 @@ export interface operations {
     "statement.export": {
         parameters: {
             query: {
-                /** @description Davr boshi, YYYY-MM-DD (do'kon vaqti). */
+                /** @description Davr boshi, YYYY-MM-DD (restoran vaqti). */
                 from: string;
-                /** @description Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi. */
+                /** @description Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi. */
                 to: string;
                 /** @description Fayl turi. */
                 format: components["schemas"]["StatementFormat"];
@@ -48589,9 +48680,9 @@ export interface operations {
             query?: {
                 /** @description settlement | payout | ... */
                 type?: string;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 from?: string;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 to?: string;
                 /** @description 1–100, standart 25. */
                 per_page?: number;
@@ -49041,9 +49132,9 @@ export interface operations {
                 subject_type?: string;
                 /** @description subject_type bilan birga. */
                 subject_id?: number;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 from?: string;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 to?: string;
                 /** @description true: faqat to'lov turi keyin o'zgartirilgan sotuv cheklari (hisobchi uchun). */
                 tender_changed?: boolean;
@@ -52157,9 +52248,9 @@ export interface operations {
                 fiscal_status?: string;
                 /** @description Filial. */
                 branch_id?: number;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 from?: string;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 to?: string;
                 /** @description 1–100, standart 25. */
                 per_page?: number;
@@ -52219,9 +52310,9 @@ export interface operations {
             query?: {
                 /** @description pending | completed | rejected. */
                 status?: "pending" | "completed" | "rejected";
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 from?: string;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 to?: string;
                 /** @description 1–100, standart 25. */
                 per_page?: number;
@@ -56577,7 +56668,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Do'konga hisobot yuborilmaydi (`paused`), yuboradigan chat yo'q (`no_chat`) yoki bot sozlanmagan (`telegram_not_configured`) */
+            /** @description Restoranga hisobot yuborilmaydi (`paused`), yuboradigan chat yo'q (`no_chat`) yoki bot sozlanmagan (`telegram_not_configured`) */
             422: {
                 headers: {
                     [name: string]: unknown;

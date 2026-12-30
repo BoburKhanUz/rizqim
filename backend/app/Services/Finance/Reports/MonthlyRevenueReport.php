@@ -240,6 +240,6 @@ class MonthlyRevenueReport
 
     public static function channelLabel(string $channel): string
     {
-        return CommissionChannel::tryFrom($channel)?->label() ?? 'Kanal yozilmagan';
+        return CommissionChannel::tryFrom($channel)?->label() ?? 'Qayerdan kelgani yozilmagan';
     }
 }

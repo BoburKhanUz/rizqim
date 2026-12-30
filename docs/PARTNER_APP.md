@@ -316,7 +316,7 @@ Bayroq o'chiq do'konda ham, joylangan zahoti (boshqa hech narsa o'zgarmaydi, jav
 Bayroq o'chiq do'konning buyurtmasi (yaratish, qabul, bekor qilish, tafsilot) har so'rovda ko'pi bilan bitta qo'shimcha
 o'qish (`features`) qiladi; `FlagOffCostTest` shuni sanaydi.
 
-## 8. Boshqaruv ekranlari: «Band», «Bugun», SMS sozlamasi (H2)
+## 8. Boshqaruv ekranlari: «Pauza», «Bugun», SMS sozlamasi (H2)
 
 Hammasi shu `partner_app` bayrog'i bilan ochiladi, alohida yoqish yo'q. Ega uchun matn:
 [guides/hamkor-panel.md](guides/hamkor-panel.md) 9-bo'lim va [guides/hamkor-ilovasi.md](guides/hamkor-ilovasi.md).
@@ -324,7 +324,7 @@ Hammasi shu `partner_app` bayrog'i bilan ochiladi, alohida yoqish yo'q. Ega uchu
 **Ish vaqti.** Mijoz filialga faqat filialning ish vaqtida buyurtma bera oladi (o'z vaqti yo'q bo'lsa, do'konnikida). Deploydan oldin
 vaqtlarni tekshiring: [OPERATIONS.md](OPERATIONS.md) 52.1.
 
-**«Band» (pauza).** Filial 15 daqiqadan 2 soatgacha yoki ish vaqti oxirigacha yangi **onlayn** buyurtma olmaydi. Ilova va
+**«Pauza» (pauza).** Filial 15 daqiqadan 2 soatgacha yoki ish vaqti oxirigacha yangi **onlayn** buyurtma olmaydi. Ilova va
 panelda qo'yiladi va tugatiladi (`branches.manage`; filialga bog'langan menejer o'z filialida).
 
 | To'xtaydi | Davom etadi |

@@ -132,10 +132,10 @@ final class FeatureFlagAdmin
     /** The store chose prices by the kilometre and the flag is off: what its customers pay instead (null: the zones' prices) */
     private static function notByDistance(?Money $fee): string
     {
-        return "Diqqat: bu do'kon yetkazishni kilometr bo'yicha narxlaydi, bu funksiya esa o'chiq. Hozir " . match (true) {
+        return "Diqqat: bu restoran yetkazishni kilometr bo'yicha narxlaydi, bu funksiya esa o'chiq. Hozir " . match (true) {
             $fee === null => 'xaritadagi hududlar narxi amal qiladi.',
             $fee->isPositive() => 'har bir yetkazish ' . CustomerFormat::words($fee) . ' turadi, masofadan qat\'i nazar.',
-            default => "yetkazish hamma uchun BEPUL: do'konning umumiy yetkazish narxi 0 so'm.",
+            default => "yetkazish hamma uchun BEPUL: restoranning umumiy yetkazish narxi 0 so'm.",
         };
     }
 

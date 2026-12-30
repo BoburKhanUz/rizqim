@@ -133,7 +133,7 @@ class TelegramMessageHandler
         // (Phase 9: "confirmed" only when a row of the sender was written; the answer depends on the sender's own
         // rows alone, never on who else holds the number)
         $messages = [
-            [$written ? "✅ Telefon raqamingiz muvaffaqiyatli tasdiqlandi!" : "Raqamingiz o'zgartirilmadi: hisobingizdagi raqam SMS orqali tasdiqlangan.", [
+            [$written ? "✅ Telefon raqamingiz tasdiqlandi!" : "Raqamingiz o'zgartirilmadi: hisobingizdagi raqam SMS orqali tasdiqlangan.", [
                 'reply_markup' => ['remove_keyboard' => true],
             ]],
         ];
@@ -240,7 +240,7 @@ class TelegramMessageHandler
             $this->telegram->sendMessage($previousChatId, "⚠️ {$store->name} restorani buyurtmalari endi boshqa chatga yuboriladi: bu chat restorandan uzildi. Agar buni siz qilmagan bo'lsangiz, restoran egasiga xabar bering.");
         }
 
-        $linked = TelegramText::markdown("✅ *{store}* restorani ushbu chatga muvaffaqiyatli bog'landi!\n\nEndi barcha yangi buyurtmalar va bildirishnomalar shu yerga keladi.", ['store' => $store->name]);
+        $linked = TelegramText::markdown("✅ *{store}* restorani ushbu chatga bog'landi!\n\nEndi barcha yangi buyurtmalar va bildirishnomalar shu yerga keladi.", ['store' => $store->name]);
         $this->telegram->sendMessage($chatId, (string) $linked, $linked->options());
 
         return 'store_linked';
@@ -308,7 +308,7 @@ class TelegramMessageHandler
                 return null;
             });
         } catch (AccountBlockedException) {
-            $this->telegram->sendMessage($chatId, "⛔ Hisobingiz bloklangan. Savollar bo'lsa, RIZQIM yordam xizmatiga murojaat qiling.");
+            $this->telegram->sendMessage($chatId, "⛔ Hisobingiz bloklangan. Savollar bo'lsa, RIZQIM yordamiga murojaat qiling.");
 
             return 'employee_link_blocked';
         } catch (InviteRefusedException $refusal) {
@@ -319,7 +319,7 @@ class TelegramMessageHandler
 
         if ($account !== null) {
             if ($this->telegram->isConfigured()) {
-                $welcome = TelegramText::markdown("✅ *Rolingiz yangilandi!*\n\nSiz muvaffaqiyatli *{role}* roliga o'tdingiz!\nDo'kon: {store}", [
+                $welcome = TelegramText::markdown("✅ *Lavozimingiz o'zgardi!*\n\nEndi siz — *{role}*.\nRestoran: {store}", [
                     'role' => $account->role->label(),
                     'store' => $account->store->name ?? "Noma'lum",
                 ]);
@@ -330,7 +330,7 @@ class TelegramMessageHandler
         }
 
         if ($this->telegram->isConfigured()) {
-            $welcome = TelegramText::markdown("✅ *Tabriklaymiz!*\n\nSiz muvaffaqiyatli *{role}* sifatida ro'yxatdan o'tdingiz!\nDo'kon: {store}", [
+            $welcome = TelegramText::markdown("✅ *Tabriklaymiz!*\n\nSiz *{role}* bo'lib qo'shildingiz!\nRestoran: {store}", [
                 'role' => $employee->role->label(),
                 'store' => $employee->store->name ?? "Noma'lum",
             ]);
@@ -356,7 +356,7 @@ class TelegramMessageHandler
         $role = $existingUser ? $existingUser->role->value : 'customer';
 
         if ($role === 'customer' && (!$existingUser || !$existingUser->phone)) {
-            $welcomeText = TelegramText::markdown("👋 *Assalomu alaykum!*\n\nBizning mazali taomlarimizga buyurtma berish uchun iltimos, pastdagi tugmani bosib telefon raqamingizni tasdiqlang 👇\n\n")
+            $welcomeText = TelegramText::markdown("👋 *Assalomu alaykum!*\n\nBuyurtma berish uchun pastdagi tugmani bosib, telefon raqamingizni tasdiqlang 👇\n\n")
                 ->with($this->consentNotice());
             $keyboard = [
                 'keyboard' => [
@@ -377,14 +377,14 @@ class TelegramMessageHandler
         }
 
         if (in_array($role, [UserRole::OWNER->value, UserRole::MANAGER->value, UserRole::SUPER_ADMIN->value])) {
-            $welcomeText = TelegramText::markdown("👋 *Assalomu alaykum, {name}!*\n\nTizimga xush kelibsiz. Boshqaruv paneliga kirish uchun quyidagi tugmani bosing 👇", ['name' => $existingUser->name]);
-            $buttonText = '⚙️ Boshqaruv paneli';
+            $welcomeText = TelegramText::markdown("👋 *Assalomu alaykum, {name}!*\n\nHamkor paneliga kirish uchun quyidagi tugmani bosing 👇", ['name' => $existingUser->name]);
+            $buttonText = '⚙️ Hamkor paneli';
         } elseif ($role === UserRole::COURIER->value) {
             $welcomeText = TelegramText::markdown("👋 *Assalomu alaykum, {name}!*\n\nYangi buyurtmalarni qabul qilish va yetkazib berish holatini boshqarish uchun quyidagi tugmani bosing 👇", ['name' => $existingUser->name]);
             $buttonText = '🛵 Kuryer paneli';
         } else {
             // Customer with phone
-            $welcomeText = TelegramText::markdown("👋 *Assalomu alaykum!*\n\nBizning o'ta mazali va issiqqina fast-foodlarimizdan buyurtma berish uchun quyidagi tugmani bosing va ilovani ishga tushiring! 👇");
+            $welcomeText = TelegramText::markdown("👋 *Assalomu alaykum!*\n\nRestoranlardan buyurtma berish uchun quyidagi tugmani bosing 👇");
             $buttonText = '🍔 Buyurtma berish';
             $path = $this->storePath($storeUuid);
         }

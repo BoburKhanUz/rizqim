@@ -89,7 +89,7 @@ describe('Sertifikatlar', () => {
     const { calls, typing } = open();
     await screen.findByRole('table', { name: 'Sertifikatlar' });
     await typing.click(screen.getByRole('button', { name: 'Bloklangan' }));
-    await typing.type(screen.getByLabelText('Kod, xaridor yoki telefon'), 'K7QM');
+    await typing.type(screen.getByLabelText('Kod, mijoz yoki telefon'), 'K7QM');
     await waitFor(() => {
       const url = new URL(calls.filter((call) => call.url.includes('/owner/pos/vouchers?')).at(-1)!.url);
       expect(url.searchParams.get('status')).toBe('blocked');

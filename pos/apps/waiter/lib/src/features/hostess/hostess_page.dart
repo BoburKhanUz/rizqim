@@ -1037,15 +1037,15 @@ class _BookingTile extends StatelessWidget {
                             Icons.warning_amber_rounded,
                             // The desk takes no money: a deposit is a payment, and a cash one goes into a drawer
                             // (backend 409 deposit_needs_shift), so the guest pays it at the till
-                            "Bo'nak yetmaydi: ${d.missing.format()} (kerak ${d.required.format()}). "
-                            "Bo'nak kassada olinadi",
+                            "Zaklad yetmaydi: ${d.missing.format()} (kerak ${d.required.format()}). "
+                            "Zaklad kassada olinadi",
                             c.warningSoft,
                             c.warningSoftFg,
                           )
                         : _pill(
                             context,
                             Icons.check_circle_outline,
-                            "Bo'nak olingan: ${d.required.format()}",
+                            "Zaklad olingan: ${d.required.format()}",
                             c.successSoft,
                             c.successSoftFg,
                           ),

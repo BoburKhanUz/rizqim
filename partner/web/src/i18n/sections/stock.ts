@@ -43,7 +43,7 @@ const uz = {
   stock_kind_batch_open: 'Qozonga',
   stock_kind_return: 'Qaytdi',
   stock_kind_adjust: 'Sanoq tuzatishi',
-  stock_kind_waste: 'Chiqit',
+  stock_kind_waste: 'Hisobdan chiqarildi',
   stock_source_order_item: 'Buyurtma',
   stock_source_menu_batch: 'Qozon',
   stock_source_receipt: 'Kirim hujjati',

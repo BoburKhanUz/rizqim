@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data256.dart';
+import 'data257.dart';
 
 part 'post_v1_owner_pos_sync_import_response.g.dart';
 
@@ -22,7 +22,7 @@ class PostV1OwnerPosSyncImportResponse {
 
   final bool success;
   final String message;
-  final Data256 data;
+  final Data257 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1OwnerPosSyncImportResponseToJson(this);

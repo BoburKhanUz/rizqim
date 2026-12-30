@@ -51,7 +51,7 @@ class BranchDeletionReferencesTest extends TestCase
             ->assertJsonPath('data.staff', 2)
             ->assertJsonPath('data.devices', 1)
             ->assertJsonPath('data.zones', 1)
-            ->assertJsonPath('message', "Filialni o'chirib bo'lmaydi: unga 2 ta xodim, 1 ta faol qurilma (terminal), 1 ta yetkazib berish hududi biriktirilgan. Avval xodimlarni boshqa filialga o'tkazing, qurilmalarni bekor qiling va hududlarni boshqa filialga biriktiring yoki o'chiring. O'chirilsa ular butun do'konga tegishli bo'lib qolardi.");
+            ->assertJsonPath('message', "Filialni o'chirib bo'lmaydi: unga 2 ta xodim, 1 ta ulangan qurilma, 1 ta yetkazib berish hududi biriktirilgan. Avval xodimlarni boshqa filialga o'tkazing, qurilmalarni bekor qiling va hududlarni boshqa filialga biriktiring yoki o'chiring. O'chirilsa ular butun restoranga tegishli bo'lib qolardi.");
         $this->assertNotNull(Branch::find($this->doomed->id));
         $this->assertSame($this->doomed->id, (int) $manager->fresh()->branch_id);
 
@@ -59,7 +59,7 @@ class BranchDeletionReferencesTest extends TestCase
         $manager->forceFill(['branch_id' => $this->branch->id])->save();
         \App\Models\User::where('branch_id', $this->doomed->id)->update(['branch_id' => null]);
         $this->deleteDoomed()->assertStatus(422)->assertJsonPath('data.staff', 0)->assertJsonPath('data.devices', 1)
-            ->assertJsonPath('message', "Filialni o'chirib bo'lmaydi: unga 1 ta faol qurilma (terminal), 1 ta yetkazib berish hududi biriktirilgan. Avval xodimlarni boshqa filialga o'tkazing, qurilmalarni bekor qiling va hududlarni boshqa filialga biriktiring yoki o'chiring. O'chirilsa ular butun do'konga tegishli bo'lib qolardi.");
+            ->assertJsonPath('message', "Filialni o'chirib bo'lmaydi: unga 1 ta ulangan qurilma, 1 ta yetkazib berish hududi biriktirilgan. Avval xodimlarni boshqa filialga o'tkazing, qurilmalarni bekor qiling va hududlarni boshqa filialga biriktiring yoki o'chiring. O'chirilsa ular butun restoranga tegishli bo'lib qolardi.");
 
         Device::whereKey($terminal['device']->id)->update(['revoked_at' => now()]);
         $this->deleteDoomed()->assertStatus(422)->assertJsonPath('data.devices', 0)->assertJsonPath('data.zones', 1);

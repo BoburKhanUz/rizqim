@@ -51,7 +51,7 @@ test('a branch whose format has the flow off is told where to switch it on', asy
   api.terminal.moduleEnabled = false
   await openSignedIn(page, signIn, '/fiscal')
   await page.getByRole('tab', { name: 'Karta terminali' }).click()
-  await expect(page.getByText(/Bu filial formatida bank terminali oqimi o'chiq/)).toBeVisible()
+  await expect(page.getByText(/Bu filialda bank terminali bilan solishtirish o'chirilgan/)).toBeVisible()
   await expect(page.getByRole('form', { name: 'Chilonzor' })).toHaveCount(0)
 })
 
@@ -61,12 +61,12 @@ test('a till is marked as a smart kassa with its provider kassa id', async ({ pa
   await OPEN_TAB(page)
 
   const till = page.getByRole('form', { name: 'Kassa 1: smart-kassa' })
-  await expect(till.getByLabel('Provayder kassa raqami')).toBeDisabled()
+  await expect(till.getByLabel('Virtual kassa raqami')).toBeDisabled()
   await till.getByRole('checkbox', { name: /Smart-kassa/ }).check()
-  await till.getByLabel('Provayder kassa raqami').fill('RHMT-1')
+  await till.getByLabel('Virtual kassa raqami').fill('RHMT-1')
   await till.getByRole('button', { name: 'Saqlash' }).click()
 
-  await expect(till.getByText('Provayderda ulangan')).toBeVisible()
+  await expect(till.getByText('Virtual kassasi ulangan')).toBeVisible()
   expect(api.callsTo('PUT', '/v1/owner/fiscal/devices/dev-1')[0].body).toEqual({ smart_kassa: true, fiscal_kassa_id: 'RHMT-1' })
 })
 
@@ -84,13 +84,13 @@ test('the bank terminal total of a closed shift is entered, compared with the Z 
   await form.getByRole('button', { name: 'Solishtirish' }).click()
   await expect(form.getByText('Smenani tanlang.')).toBeVisible()
   await form.getByLabel('Smena').selectOption(SHIFT)
-  await form.getByLabel("Terminal kunlik jami (so'm)").fill('ko‘p')
+  await form.getByLabel("Bank terminalining kunlik jami (so'm)").fill('ko‘p')
   await form.getByRole('button', { name: 'Solishtirish' }).click()
   await expect(form.getByText("Summani so'mda kiriting (masalan 1250000).")).toBeVisible()
   expect(api.callsTo('PUT', /bank-reports/)).toHaveLength(0)
 
   // The terminal says 50 000 more than Rizqim's card money: a mismatch, and the owner is told it was reported
-  await form.getByLabel("Terminal kunlik jami (so'm)").fill('1 250 000')
+  await form.getByLabel("Bank terminalining kunlik jami (so'm)").fill('1 250 000')
   await form.getByRole('button', { name: 'Solishtirish' }).click()
   await expect(form.getByText(/Saqlandi\. Farq .*50.000.* egaga xabar yuborildi\./)).toBeVisible()
   expect(api.callsTo('PUT', `/v1/owner/fiscal/bank-reports/${SHIFT}`)[0].body).toEqual({ source: 'manual', bank_total: '1250000' })
@@ -102,7 +102,7 @@ test('the bank terminal total of a closed shift is entered, compared with the Z 
   await table.getByRole('button', { name: /hisobotini tuzatish/ }).click()
   await expect(form.getByLabel('Smena')).toHaveValue(SHIFT)
   await form.getByLabel('Qanday kiritiladi').selectOption('import')
-  await form.getByLabel('Terminal tranzaksiyalari').fill('000123;700000\n000124;500000')
+  await form.getByLabel("Bank terminalidagi to'lovlar").fill('000123;700000\n000124;500000')
   await form.getByRole('button', { name: 'Solishtirish' }).click()
   await expect(form.getByText(/Saqlandi\. Farq: 0/)).toBeVisible()
   expect(api.callsTo('PUT', `/v1/owner/fiscal/bank-reports/${SHIFT}`)[1].body).toEqual({
@@ -113,7 +113,7 @@ test('the bank terminal total of a closed shift is entered, compared with the Z 
     ],
   })
   await expect(table.getByText('Mos', { exact: true })).toBeVisible()
-  await expect(table.getByText('Tranzaksiyalar importi')).toBeVisible()
+  await expect(table.getByText("To'lovlar ro'yxatidan")).toBeVisible()
   // One row for the shift, replaced
   await expect(table.getByRole('row')).toHaveCount(2)
 
@@ -127,5 +127,5 @@ test('the bank terminal total of a closed shift is entered, compared with the Z 
   await page.getByRole('button', { name: 'Hisobotni ochish: 2026-10-21, Z 12' }).click()
   await expect(page.getByRole('article', { name: 'Z-hisobot № 12' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Bank terminali va Z' })).toBeVisible()
-  await expect(page.getByText('Tranzaksiyalar importi')).toBeVisible()
+  await expect(page.getByText("To'lovlar ro'yxatidan")).toBeVisible()
 })

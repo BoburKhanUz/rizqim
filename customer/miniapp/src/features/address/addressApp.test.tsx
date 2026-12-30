@@ -97,7 +97,7 @@ describe('no store here: "tell me" for a customer Telegram cannot reach', () => 
     );
     await flush();
   };
-  const button = () => screen.queryByRole('button', { name: "Do'kon ochilsa xabar bering" });
+  const button = () => screen.queryByRole('button', { name: "Restoran ochilsa xabar bering" });
 
   it.each([null, 'temp_1'])('the app does not promise it (telegram_id: %s)', async (id) => {
     inTheApp();

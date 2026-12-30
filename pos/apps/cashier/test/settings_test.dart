@@ -19,7 +19,7 @@ void main() {
         find.textContaining('Chek va schyot · LAN 192.168.1.50:9100 · 80 mm'),
         findsOneWidget,
       );
-      expect(find.textContaining('Sex markasi: Osh'), findsOneWidget);
+      expect(find.textContaining('Oshxona cheki: Osh'), findsOneWidget);
 
       await printInRealTime(tester, 'test-print-1');
       // Sinov sahifasida oʻ va kirill harflari bor: 80 mm (576 nuqta) rasm sifatida chiqadi
@@ -40,7 +40,7 @@ void main() {
 
       expect(find.text('Kassa 1'), findsOneWidget);
       expect(
-        find.text('Terminalni faqat menejer yoki ega uza oladi.'),
+        find.text('Kassani faqat menejer yoki ega uza oladi.'),
         findsOneWidget,
       );
     },
@@ -52,7 +52,7 @@ void main() {
     final P22 p = P22();
     await pumpHome(tester, p.h, name: 'Malika Rahimova');
     await openSection(tester, 'Sozlamalar');
-    await tapButton(tester, 'Terminalni uzish');
+    await tapButton(tester, 'Kassani uzish');
     await tester.tap(buttonLabeled('Uzish'));
     await tester.pumpAndSettle();
     expect(find.text('Kassani ulash'), findsOneWidget);

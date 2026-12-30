@@ -88,9 +88,9 @@ class CourierAssignedAlertTest extends TestCase
         $message = $this->messagesTo($this->courier)->sole();
         $this->assertSame(
             "🚚 *Yangi buyurtma biriktirildi!*\n\n"
-            . "🔢 *Buyurtma ID:* #{$order->short_code}\n"
+            . "🔢 *Buyurtma raqami:* #{$order->short_code}\n"
             . "📍 *Manzil:* Amir Temur 1\n"
-            . "💰 *Jami summa:* 50 000 UZS\n\n"
+            . "💰 *Jami summa:* 50 000 so'm\n\n"
             . "Ilovadan buyurtmani qabul qiling va yo'lga chiqing! 🚀",
             $message->params['text']
         );

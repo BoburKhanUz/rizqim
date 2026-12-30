@@ -59,7 +59,7 @@ describe('ZonesView: the list and the map', () => {
     renderPage(<ZonesView />);
     await screen.findByRole('button', { name: 'Markaz hududini ochish' });
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Yetkazish zonalari' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Yetkazish hududlari' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Yangi hudud' })).toBeEnabled();
     expect(screen.getByText('Yetkazish hududlari: xaritada chizing, narx va shartlarini belgilang')).toBeInTheDocument();
@@ -85,7 +85,7 @@ describe('ZonesView: the list and the map', () => {
     base({}, ['orders.view']);
     renderPage(<ZonesView />);
     expect(await screen.findByText("Bu amal uchun ruxsatingiz yo'q.")).toBeInTheDocument();
-    expect(screen.getByText("Yetkazish hududlarini faqat do'kon egasi o'zgartira oladi.")).toBeInTheDocument();
+    expect(screen.getByText("Yetkazish hududlarini faqat restoran egasi o'zgartira oladi.")).toBeInTheDocument();
   });
 
   it('opens a zone for editing when it is clicked on the map', async () => {

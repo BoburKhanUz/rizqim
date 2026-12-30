@@ -190,8 +190,8 @@ class PartitionsCheck implements AlertCheck
 
         $missing = PostgresStats::bounded(fn () => $this->paymentsWithoutStore(), 'payments_store_count');
         $what = is_int($missing)
-            ? "{$missing} ta to'lovning do'koni yo'q (kassa ularni ko'rmaydi)"
-            : "do'koni yo'q to'lovlarni sanab bo'lmadi (so'rov vaqtida tugamadi yoki xato berdi; kassa ularni ko'rmaydi)";
+            ? "{$missing} ta to'lovning restorani yo'q (kassa ularni ko'rmaydi)"
+            : "restorani yo'q to'lovlarni sanab bo'lmadi (so'rov vaqtida tugamadi yoki xato berdi; kassa ularni ko'rmaydi)";
 
         return [new AlertFinding('payments_store_nullable', "payments.store_id hali NULL bo'lishi mumkin: {$what}. Tekshirib, NOT NULL qadamini yakunlang (docs/OPERATIONS.md, 23-bo'lim)", [
             'missing' => is_int($missing) ? $missing : null,
@@ -235,7 +235,7 @@ class PartitionsCheck implements AlertCheck
             $where = implode(', ', array_filter([
                 filled($refused['table'] ?? null) ? "jadval {$refused['table']}" : null,
                 filled($refused['route'] ?? null) ? "yo'l {$refused['route']}" : null,
-                $store !== null ? "do'kon {$store}" : null,
+                $store !== null ? "restoran {$store}" : null,
             ]));
             $count = (int) ($refused['count'] ?? 1);
             $findings[] = new AlertFinding('tenant_rls_refused', "Qator himoyasi (RLS) yozuvni rad etdi: {$count} marta" . ($where !== '' ? " (oxirgisi: {$where})" : '') . ". Kassa yoki panel server xatosi oldi. Qonuniy amal rad etilgan bo'lsa darhol o'chiring: ildizdagi .env da TENANT_RLS=0, so'ng docker compose up -d (docs/OPERATIONS.md, 24-bo'lim)", [

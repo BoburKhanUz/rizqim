@@ -203,7 +203,7 @@ class StaffReview
 
         $problems = [];
         if ($this->storeId() === null) {
-            $problems[] = "STAFF_APP_REVIEW_STORE_ID bo'sh yoki raqam emas — sinov do'konining ID raqamini yozing";
+            $problems[] = "STAFF_APP_REVIEW_STORE_ID bo'sh yoki raqam emas — sinov restoranining ID raqamini yozing";
         }
         if (!is_string($phone) || preg_match(StaffPhoneLoginService::PHONE_PATTERN . 'D', $phone) !== 1) {
             $problems[] = "{$name}_PHONE bo'sh yoki noto'g'ri — +998 va 9 ta raqam bo'lishi shart";

@@ -176,7 +176,7 @@ class OnlinePickupRefundRoadsTest extends TestCase
             ->assertJsonPath('message', TillMoney::GIVEN_BACK_BY . " #{$order->short_code} buyurtmasini raqami bilan toping va «Pulni qaytarish»ni bosing.");
         $this->storeMark($order)->assertStatus(409)->assertJsonPath('data.reason', 'till_money');
         $this->platformMark($order)->assertStatus(422)->assertJsonPath('data.reason', 'till_money')->assertJsonPath('data.amount', '50000.00')
-            ->assertJsonPath('message', TillMoney::GIVEN_BACK_BY . " Qaytariladigan summa: 50 000 so'm. Ovqatxonaga ayting: kassada #{$order->short_code} buyurtmasini raqami bilan topib, «Pulni qaytarish»ni bossin.");
+            ->assertJsonPath('message', TillMoney::GIVEN_BACK_BY . " Qaytariladigan summa: 50 000 so'm. Restoranga ayting: kassada #{$order->short_code} buyurtmasini raqami bilan topib, «Pulni qaytarish»ni bossin.");
         $this->asPlatform(fn () => $this->adminJson('POST', '/orders/refunds-owed/settled-earlier', $this->confirmedSession($this->makeMember()), ['reason' => 'Avval qaytarilgan', 'orders' => [['uuid' => $order->uuid, 'amount' => '50000.00']]]))
             ->assertOk()->assertJsonPath('data.skipped.0.reason', 'till_money');
         $this->assertArrayNotHasKey(StoreOwnRefund::MANUAL_BY, $payment->refresh()->payload);
@@ -193,7 +193,7 @@ class OnlinePickupRefundRoadsTest extends TestCase
         $shift = $this->openShift('500000');
         $order = $this->pickup();
         $payment = $this->take($order);
-        $told = fn (string $sum) => TillMoney::GIVEN_BACK_BY . " {$sum} so'm. Ovqatxonaga ayting: kassada #{$order->short_code} buyurtmasini raqami bilan topib, «Pulni qaytarish»ni bossin.";
+        $told = fn (string $sum) => TillMoney::GIVEN_BACK_BY . " {$sum} so'm. Restoranga ayting: kassada #{$order->short_code} buyurtmasini raqami bilan topib, «Pulni qaytarish»ni bossin.";
 
         // Still being cooked: nothing is owed, the money is in the till
         $this->platformMark($order)->assertStatus(422)->assertJsonPath('code', 'till_money')->assertJsonPath('data.amount', '226000.00')->assertJsonPath('message', $told('Kassadagi summa: 226 000'));

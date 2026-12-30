@@ -17,7 +17,7 @@ use App\Traits\ApiResponse;
 use App\Models\Category;
 use App\Models\Product;
 
-#[Group('Catalog', "Mijoz uchun menyu: umumiy lenta yoki bitta do'kon menyusi.")]
+#[Group('Catalog', "Mijoz uchun menyu: umumiy lenta yoki bitta restoran menyusi.")]
 class CatalogController extends Controller
 {
     use ApiResponse;

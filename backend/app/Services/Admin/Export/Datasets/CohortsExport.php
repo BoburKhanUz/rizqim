@@ -31,12 +31,12 @@ final class CohortsExport extends ExportDataset
 
     public function sheet(): string
     {
-        return 'Kogorta';
+        return 'Mijozlar qaytishi';
     }
 
     public function label(): string
     {
-        return 'Ko\'rsatkichlar: mijozlar kogortasi';
+        return 'Ko\'rsatkichlar: qaytgan mijozlar';
     }
 
     public function rules(): array
@@ -46,7 +46,7 @@ final class CohortsExport extends ExportDataset
 
     public function headers(): array
     {
-        return ['Kogorta (oy)', 'Oy raqami', 'Mijozlar', 'Buyurtmalar', "GMV (so'm)", 'Qaytish (%)', "Komissiya (so'm)"];
+        return ['Birinchi buyurtma oyi', 'Oy raqami', 'Mijozlar', 'Buyurtmalar', "GMV (so'm)", 'Qaytish (%)', "Komissiya (so'm)"];
     }
 
     /** The alias the paged rows go under (the real table's name while the report is on) */

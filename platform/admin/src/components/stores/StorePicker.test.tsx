@@ -32,7 +32,7 @@ describe('StorePicker', () => {
     });
     renderPage(<Picker onPick={onPick} />);
     const user = userEvent.setup();
-    const box = screen.getByRole('combobox', { name: 'Ovqatxona' });
+    const box = screen.getByRole('combobox', { name: 'Restoran' });
     await user.type(box, 'lazz');
     await vi.waitFor(() => expect(callsTo('GET', '/stores/lookup').some((call) => call.query.get('q') === 'lazz')).toBe(true));
     expect(await screen.findByRole('option', { name: /Lazzat Burger/ })).toBeInTheDocument();
@@ -40,6 +40,6 @@ describe('StorePicker', () => {
     expect(onPick).toHaveBeenCalledWith(14);
     await user.click(screen.getByRole('button', { name: 'Tanlovni olib tashlash' }));
     expect(onPick).toHaveBeenLastCalledWith(null);
-    expect(screen.getByRole('combobox', { name: 'Ovqatxona' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Restoran' })).toBeInTheDocument();
   });
 });

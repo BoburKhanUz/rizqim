@@ -200,7 +200,7 @@ class _TerminalHomeState extends State<TerminalHome> {
         _notice = switch (e.reason) {
           'idle' => "Ekranga uzoq tegilmagani uchun ekran qulflandi. Davom etish uchun PIN tering.",
           'expired' ||
-          'unauthorized' => 'Sessiya tugadi. PIN bilan qayta kiring.',
+          'unauthorized' => 'Kirish vaqti tugadi. PIN bilan qayta kiring.',
           _ => null,
         };
       default:

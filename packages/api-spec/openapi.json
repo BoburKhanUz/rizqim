@@ -13,7 +13,7 @@
     ],
     "tags": [
         {
-            "name": "Ovqatxona arizasi",
+            "name": "Restoran arizasi",
             "description": "Hamkor bo'lish uchun ariza (sayt va bot)."
         },
         {
@@ -34,11 +34,11 @@
         },
         {
             "name": "Stores",
-            "description": "Do'konlar ro'yxati va baholash."
+            "description": "Restoranlar ro'yxati va baholash."
         },
         {
             "name": "Catalog",
-            "description": "Mijoz uchun menyu: umumiy lenta yoki bitta do'kon menyusi."
+            "description": "Mijoz uchun menyu: umumiy lenta yoki bitta restoran menyusi."
         },
         {
             "name": "Orders",
@@ -63,7 +63,7 @@
         },
         {
             "name": "Owner: catalog",
-            "description": "Do'kon menyusini boshqarish (menu.view — ko'rish, menu.manage — o'zgartirish). Kategoriya yaratish faqat superadmin uchun."
+            "description": "Restoran menyusini boshqarish (menu.view — ko'rish, menu.manage — o'zgartirish). Kategoriya yaratish faqat superadmin uchun."
         },
         {
             "name": "Owner: branch availability",
@@ -83,7 +83,7 @@
         },
         {
             "name": "Owner: settings",
-            "description": "Do'kon sozlamalari va fayl yuklash (ega)."
+            "description": "Restoran sozlamalari va fayl yuklash (ega)."
         },
         {
             "name": "Feature flags",
@@ -119,15 +119,15 @@
         },
         {
             "name": "Owner: devices",
-            "description": "Do'kon qurilmalari: terminal ulash kodi, nomini o'zgartirish, o'chirish (ega, menejer)."
+            "description": "Restoran qurilmalari: terminal ulash kodi, nomini o'zgartirish, o'chirish (ega, menejer)."
         },
         {
             "name": "Owner: staff access",
-            "description": "Xodim PIN kodi, roli va do'kon ruxsatlari jadvali."
+            "description": "Xodim PIN kodi, roli va restoran ruxsatlari jadvali."
         },
         {
             "name": "Owner: audit log",
-            "description": "Do'kon harakatlar jurnali (ega). Maxfiy ma'lumotlar va telefon raqamlari yashirilgan."
+            "description": "Restoran harakatlar jurnali (ega). Maxfiy ma'lumotlar va telefon raqamlari yashirilgan."
         },
         {
             "name": "Customer app",
@@ -167,7 +167,7 @@
         },
         {
             "name": "Owner: service fees",
-            "description": "Xizmat haqi (%) va joy narxi: do'kon va filial sozlamalari (P1-21, POS zal uchun). Telegram buyurtmalariga qo'llanmaydi."
+            "description": "Xizmat haqi (%) va joy narxi: restoran va filial sozlamalari (P1-21, POS zal uchun). Telegram buyurtmalariga qo'llanmaydi."
         },
         {
             "name": "Owner: billing",
@@ -301,7 +301,7 @@
         },
         {
             "name": "Owner: tips",
-            "description": "Choy puli: filial sozlamasi (shaxsiy yoki umumiy qozon), hisobot, tuzatish va qozonni bo'lish (P6-22)."
+            "description": "Choy puli: filial sozlamasi (shaxsiy yoki umumiy choy puli), hisobot, tuzatish va umumiy pulni bo'lish (P6-22)."
         },
         {
             "name": "POS: tips",
@@ -5454,7 +5454,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "An .xlsx file: sheet \"Kogorta\" and the info sheet",
+                        "description": "An .xlsx file: sheet \"Mijozlar qaytishi\" and the info sheet",
                         "content": {
                             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
                                 "schema": {
@@ -6354,7 +6354,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "An .xlsx file: sheet \"Ovqatxonalar\" and the info sheet",
+                        "description": "An .xlsx file: sheet \"Restoranlar\" and the info sheet",
                         "content": {
                             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
                                 "schema": {
@@ -11264,7 +11264,7 @@
                         "name": "from",
                         "in": "query",
                         "required": true,
-                        "description": "Davr boshi, YYYY-MM-DD (do'kon vaqti).",
+                        "description": "Davr boshi, YYYY-MM-DD (restoran vaqti).",
                         "schema": {
                             "type": "string"
                         }
@@ -11273,7 +11273,7 @@
                         "name": "to",
                         "in": "query",
                         "required": true,
-                        "description": "Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.",
+                        "description": "Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi.",
                         "schema": {
                             "type": "string"
                         }
@@ -11690,7 +11690,7 @@
                         "name": "from",
                         "in": "query",
                         "required": true,
-                        "description": "Davr boshi, YYYY-MM-DD (do'kon vaqti).",
+                        "description": "Davr boshi, YYYY-MM-DD (restoran vaqti).",
                         "schema": {
                             "type": "string"
                         }
@@ -11699,7 +11699,7 @@
                         "name": "to",
                         "in": "query",
                         "required": true,
-                        "description": "Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.",
+                        "description": "Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi.",
                         "schema": {
                             "type": "string"
                         }
@@ -51370,7 +51370,7 @@
                         }
                     },
                     "409": {
-                        "description": "Xodim taklifi (`invite_…`) qabul qilinmadi, hech narsa o'zgarmadi: bu Telegram hisobi boshqa do'konda ega yoki xodim (`reason: invite_account_in_another_store`), shu do'konning egasi (`reason: invite_owner_account`), yoki shu do'konning qo'lida yakunlanmagan yetkazishi bor kuryeri, taklif esa boshqa rolga (`reason: invite_courier_has_deliveries`)",
+                        "description": "Xodim taklifi (`invite_…`) qabul qilinmadi, hech narsa o'zgarmadi: bu Telegram hisobi boshqa restoranda ega yoki xodim (`reason: invite_account_in_another_store`), shu restoranning egasi (`reason: invite_owner_account`), yoki shu restoranning qo'lida yakunlanmagan yetkazishi bor kuryeri, taklif esa boshqa rolga (`reason: invite_courier_has_deliveries`)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -51539,7 +51539,7 @@
         "/v1/catalog/availability": {
             "get": {
                 "operationId": "menuAvailability.index",
-                "description": "What cannot be ordered right now on each active branch of the store (P1-21): `stopped` product/variant/modifier\nids (stop-list and branch switches, `stop_list` has reasons and `until`), `sold_out.variants` (batch stock:\n\"tugadi\") and the open `batches` with what is left. Refetch it on the `menu.availability_changed` event (public\nchannel `menu.{store_id}`). `is_open` (without `branch_id`): whether the branch would take a customer's order\nnow. The same data is in GET /catalog?store_id=… as `availability`.\n\nWave M2: without `branch_id` (the Mini App) it comes from the read model's availability overlay, at most 15 s\nold (App\\Domain\\Marketplace\\MarketplaceBrowse); with a branch (tills, staff screens) from the tables.",
+                "description": "What cannot be ordered right now on each active branch of the store (P1-21): `stopped` product/variant/modifier\nids (stop-list and branch switches, `stop_list` has reasons and `until`), `sold_out.variants` (batch stock:\n\"tugadi\") and the open `batches`, one row per dish with what is left in all its batches. With `branch_id` it is the\nstaff's answer (tills, staff screens): a dish whose open batch is at 0 stays on sale there with 0 left, and only a\nclosed batch makes it sold out; without it the customers', who stop at 0. Refetch it on the `menu.availability_changed` event (public\nchannel `menu.{store_id}`). `is_open` (without `branch_id`): whether the branch would take a customer's order\nnow. The same data is in GET /catalog?store_id=… as `availability`.\n\nWave M2: without `branch_id` (the Mini App) it comes from the read model's availability overlay, at most 15 s\nold (App\\Domain\\Marketplace\\MarketplaceBrowse); with a branch (tills, staff screens) from the tables.",
                 "summary": "Menu availability per branch",
                 "tags": [
                     "Catalog"
@@ -51781,28 +51781,16 @@
                                                                             ]
                                                                         },
                                                                         "label": {
-                                                                            "type": [
-                                                                                "string",
-                                                                                "null"
-                                                                            ]
+                                                                            "type": "string"
                                                                         },
                                                                         "quantity_produced": {
-                                                                            "type": [
-                                                                                "number",
-                                                                                "null"
-                                                                            ]
+                                                                            "type": "string"
                                                                         },
                                                                         "quantity_left": {
-                                                                            "type": [
-                                                                                "number",
-                                                                                "null"
-                                                                            ]
+                                                                            "type": "string"
                                                                         },
                                                                         "started_at": {
-                                                                            "type": [
-                                                                                "string",
-                                                                                "null"
-                                                                            ]
+                                                                            "type": "string"
                                                                         }
                                                                     },
                                                                     "required": [
@@ -55438,7 +55426,7 @@
                         "name": "store",
                         "in": "query",
                         "required": true,
-                        "description": "Do'kon uuid yoki id.",
+                        "description": "Restoran uuid yoki id.",
                         "schema": {
                             "type": "string"
                         }
@@ -62275,7 +62263,7 @@
                                                             },
                                                             "message": {
                                                                 "type": "string",
-                                                                "const": "Do'konda qarz limiti tugaganligi sababli buyurtma olish to'xtatildi. Iltimos to'lov qiling."
+                                                                "const": "Qarzingiz belgilangan chegaradan oshgani uchun buyurtma olish to'xtatildi. Hisobingizni to'ldiring."
                                                             },
                                                             "type": {
                                                                 "type": "string"
@@ -65417,7 +65405,7 @@
         "/v1/owner/batch-yield": {
             "get": {
                 "operationId": "batchYield.show",
-                "description": "P6-15, module `batches`: for the batches started between two business days (`from`, `to`, YYYY-MM-DD; default\ntoday; at most 93 days) what was cooked (`produced`), sold, written off, what is left and the unexplained\n`variance`, per batch (`batches`) and per day and dish (`days`); `write_offs` adds the written-off portions by\nreason and `in_sets` the portions of dishes sold inside a kompleks. Quantities are numbers in the batch's unit\n(portions, kg); percents are strings. Needs reports.view or batches.manage.",
+                "description": "P6-15, module `batches`: for the batches started between two business days (`from`, `to`, YYYY-MM-DD; default\ntoday; at most 93 days) what came out of them (`sold`, `written_off`) and what an open one still holds (`left`),\nper batch (`batches`) and per day and dish (`days`); `write_offs` adds the written-off portions by reason and\n`in_sets` the portions of dishes sold inside a kompleks. `produced` is the number guessed when the batch was\nopened; it, `variance` and the percents are data only and are shown to nobody. Quantities are numbers in the batch's unit\n(portions, kg); percents are strings. Needs reports.view or batches.manage.",
                 "summary": "Yield report (hosil hisoboti)",
                 "tags": [
                     "Owner: batches"
@@ -65709,7 +65697,7 @@
         "/v1/owner/batches": {
             "get": {
                 "operationId": "batch.index",
-                "description": "Open batches first (with what is left), then the latest closed ones. Branch-bound staff always get their own\nbranch.",
+                "description": "Open batches first, oldest first (with what is left; a dish may have several), then the latest closed ones.\nBranch-bound staff always get their own branch. `last_yields`: what the last pot of each dish really gave\n(`actual`: sold and written off), to start a new pot's number with; only pots that ended empty and sold something.",
                 "summary": "A branch's batches",
                 "tags": [
                     "Owner: batches"
@@ -65856,11 +65844,16 @@
                                                             "closed_at"
                                                         ]
                                                     }
+                                                },
+                                                "last_yields": {
+                                                    "type": "array",
+                                                    "items": {}
                                                 }
                                             },
                                             "required": [
                                                 "branch_id",
-                                                "batches"
+                                                "batches",
+                                                "last_yields"
                                             ]
                                         }
                                     },
@@ -65880,10 +65873,20 @@
             },
             "post": {
                 "operationId": "batch.store",
-                "description": "What the branch cooked of a product (`product_variant_id` null: the batch serves every variant, each using its\n`batch_consumption` per unit, e.g. 0.7 for a \"0.7 porsiya\"). One open batch per branch and product/variant: 422\notherwise.",
+                "description": "What the branch cooked of a product (`product_variant_id` null: the batch serves every variant, each using its\n`batch_consumption` per unit, e.g. 0.7 for a \"0.7 porsiya\"). One pot is one cooking: a second one opens also while\nthe first still has food. Opening closes the dish's empty batches (less left than its smallest portion) and those of\nan earlier business day started more than 12 hours ago (their counts stay). Send an Idempotency-Key so a retry does\nnot open the same pot twice; without one, the same person's same pot within 60 seconds, nothing sold from it yet, is\nanswered with the first one.",
                 "summary": "Open a batch",
                 "tags": [
                     "Owner: batches"
+                ],
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
                 ],
                 "requestBody": {
                     "required": true,
@@ -66065,8 +66068,8 @@
         "/v1/owner/batches/{id}/adjust": {
             "post": {
                 "operationId": "batch.adjust",
-                "description": "`add`: more was cooked (produced and left both grow). `quantity_left`: set what is left (a recount). One of\nthem is required.",
-                "summary": "Top up or correct a batch",
+                "description": "`quantity_left`: what is left now (a recount; it may be more than was written, `quantity_produced` stays). `add`:\nkept for installed apps (produced and left both grow; a new pot is a new batch). One of them is required.",
+                "summary": "Correct a batch",
                 "tags": [
                     "Owner: batches"
                 ],
@@ -66251,7 +66254,7 @@
         "/v1/owner/batches/{id}/close": {
             "post": {
                 "operationId": "batch.close",
-                "description": "A batch-tracked product is \"tugadi\" on the branch until a new batch opens. Closing a closed batch is a no-op.",
+                "description": "`empty: true` (\"Tugadi\"): the pot is empty whatever its count says: `quantity_left` becomes 0 and the batch closes\nin one step, nothing is written off. Without it the count stays. A batch-tracked product without another open\nbatch is \"tugadi\" until a new one opens. Closing a closed batch is a no-op.",
                 "summary": "Close a batch",
                 "tags": [
                     "Owner: batches"
@@ -66263,6 +66266,184 @@
                         "required": true,
                         "schema": {
                             "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "empty": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "uuid": {
+                                                    "type": "string"
+                                                },
+                                                "branch_id": {
+                                                    "type": "integer"
+                                                },
+                                                "product_id": {
+                                                    "type": "integer"
+                                                },
+                                                "product_name": {
+                                                    "type": "string"
+                                                },
+                                                "product_variant_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "variant_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "unit": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "quantity_produced": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "quantity_left": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "written_off_quantity": {
+                                                    "description": "P6-15: portions taken off with a reason (menu_batch_writeoffs)",
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "is_open": {
+                                                    "type": "boolean"
+                                                },
+                                                "started_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "sold_out_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "closed_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "uuid",
+                                                "branch_id",
+                                                "product_id",
+                                                "product_name",
+                                                "product_variant_id",
+                                                "variant_name",
+                                                "unit",
+                                                "label",
+                                                "quantity_produced",
+                                                "quantity_left",
+                                                "written_off_quantity",
+                                                "is_open",
+                                                "started_at",
+                                                "sold_out_at",
+                                                "closed_at"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/batches/{id}/reopen": {
+            "post": {
+                "operationId": "batch.reopen",
+                "description": "Undoes \"Tugadi\" or a closing of the same batch: it is sold from again with the count it had then, plus what canceled\norders gave back to it since. Not a batch of an earlier business day started more than 12 hours ago (422 `errors.batch`). Reopening an\nopen batch is a no-op. Audited (`menu.batch_reopened`).",
+                "summary": "Reopen a batch closed by mistake",
+                "tags": [
+                    "Owner: batches"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 ],
@@ -66391,6 +66572,9 @@
                                 }
                             }
                         }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -77419,7 +77603,7 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
-                        "description": "Filial topilmadi (yoki boshqa do'konniki)",
+                        "description": "Filial topilmadi (yoki boshqa restoranniki)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -77550,7 +77734,7 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "404": {
-                        "description": "Filial topilmadi (yoki boshqa do'konniki)",
+                        "description": "Filial topilmadi (yoki boshqa restoranniki)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -78170,7 +78354,7 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "404": {
-                        "description": "Hudud topilmadi (yoki boshqa do'konniki)",
+                        "description": "Hudud topilmadi (yoki boshqa restoranniki)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -80820,7 +81004,7 @@
                     {
                         "name": "from",
                         "in": "query",
-                        "description": "YYYY-MM-DD (do'kon vaqti).",
+                        "description": "YYYY-MM-DD (restoran vaqti).",
                         "schema": {
                             "type": "string"
                         }
@@ -80828,7 +81012,7 @@
                     {
                         "name": "to",
                         "in": "query",
-                        "description": "YYYY-MM-DD (do'kon vaqti).",
+                        "description": "YYYY-MM-DD (restoran vaqti).",
                         "schema": {
                             "type": "string"
                         }
@@ -81001,7 +81185,7 @@
                         "name": "from",
                         "in": "query",
                         "required": true,
-                        "description": "Davr boshi, YYYY-MM-DD (do'kon vaqti).",
+                        "description": "Davr boshi, YYYY-MM-DD (restoran vaqti).",
                         "schema": {
                             "type": "string"
                         }
@@ -81010,7 +81194,7 @@
                         "name": "to",
                         "in": "query",
                         "required": true,
-                        "description": "Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.",
+                        "description": "Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi.",
                         "schema": {
                             "type": "string"
                         }
@@ -81386,7 +81570,7 @@
                         "name": "from",
                         "in": "query",
                         "required": true,
-                        "description": "Davr boshi, YYYY-MM-DD (do'kon vaqti).",
+                        "description": "Davr boshi, YYYY-MM-DD (restoran vaqti).",
                         "schema": {
                             "type": "string"
                         }
@@ -81395,7 +81579,7 @@
                         "name": "to",
                         "in": "query",
                         "required": true,
-                        "description": "Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.",
+                        "description": "Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi.",
                         "schema": {
                             "type": "string"
                         }
@@ -81592,7 +81776,7 @@
                     {
                         "name": "from",
                         "in": "query",
-                        "description": "YYYY-MM-DD (do'kon vaqti).",
+                        "description": "YYYY-MM-DD (restoran vaqti).",
                         "schema": {
                             "type": "string"
                         }
@@ -81600,7 +81784,7 @@
                     {
                         "name": "to",
                         "in": "query",
-                        "description": "YYYY-MM-DD (do'kon vaqti).",
+                        "description": "YYYY-MM-DD (restoran vaqti).",
                         "schema": {
                             "type": "string"
                         }
@@ -83305,7 +83489,7 @@
                     {
                         "name": "from",
                         "in": "query",
-                        "description": "YYYY-MM-DD (do'kon vaqti).",
+                        "description": "YYYY-MM-DD (restoran vaqti).",
                         "schema": {
                             "type": "string"
                         }
@@ -83313,7 +83497,7 @@
                     {
                         "name": "to",
                         "in": "query",
-                        "description": "YYYY-MM-DD (do'kon vaqti).",
+                        "description": "YYYY-MM-DD (restoran vaqti).",
                         "schema": {
                             "type": "string"
                         }
@@ -93582,7 +93766,7 @@
                     {
                         "name": "from",
                         "in": "query",
-                        "description": "YYYY-MM-DD (do'kon vaqti).",
+                        "description": "YYYY-MM-DD (restoran vaqti).",
                         "schema": {
                             "type": "string"
                         }
@@ -93590,7 +93774,7 @@
                     {
                         "name": "to",
                         "in": "query",
-                        "description": "YYYY-MM-DD (do'kon vaqti).",
+                        "description": "YYYY-MM-DD (restoran vaqti).",
                         "schema": {
                             "type": "string"
                         }
@@ -93808,7 +93992,7 @@
                     {
                         "name": "from",
                         "in": "query",
-                        "description": "YYYY-MM-DD (do'kon vaqti).",
+                        "description": "YYYY-MM-DD (restoran vaqti).",
                         "schema": {
                             "type": "string"
                         }
@@ -93816,7 +94000,7 @@
                     {
                         "name": "to",
                         "in": "query",
-                        "description": "YYYY-MM-DD (do'kon vaqti).",
+                        "description": "YYYY-MM-DD (restoran vaqti).",
                         "schema": {
                             "type": "string"
                         }
@@ -105980,7 +106164,7 @@
         "/v1/owner/reports/accounting-export": {
             "get": {
                 "operationId": "report.accountingExport",
-                "description": "One .xlsx for the period (`from`, `to`: business days, at most 93): \"Kunlar\" (the day report per branch and\nday), \"Sotuv\" (dishes with MXIK, with the totals block that ends in the bills' total), \"Chiqimlar\" (cash taken\nout of the drawers), \"Qozon hosili\" and \"Hisobdan chiqarish\" (branches with batches) and \"Ma'lumot\" (store,\nperiod, limits). Recorded in the audit log. Rate limited (`report-csv`). The owner, and a manager with\n`costs.view` (or `costs.manage`), also gets \"Tannarx\", \"Foyda\" and \"Food cost %\" on \"Sotuv\" (the recorded cost of the sold\nlines, see GET /owner/reports/profit); for everyone else the workbook has no cost figure.",
+                "description": "One .xlsx for the period (`from`, `to`: business days, at most 93): \"Kunlar\" (the day report per branch and\nday), \"Sotuv\" (dishes with MXIK, with the totals block that ends in the bills' total), \"Chiqimlar\" (cash taken\nout of the drawers), \"Qozondan qancha chiqdi\" and \"Hisobdan chiqarish\" (branches with batches) and \"Ma'lumot\" (store,\nperiod, limits). Recorded in the audit log. Rate limited (`report-csv`). The owner, and a manager with\n`costs.view` (or `costs.manage`), also gets \"Tannarx\", \"Foyda\" and \"Food cost %\" on \"Sotuv\" (the recorded cost of the sold\nlines, see GET /owner/reports/profit); for everyone else the workbook has no cost figure.",
                 "summary": "Accountant's workbook (Excel)",
                 "tags": [
                     "Owner: reports"
@@ -107897,7 +108081,7 @@
                         }
                     },
                     "422": {
-                        "description": "Do'konga hisobot yuborilmaydi (`paused`), yuboradigan chat yo'q (`no_chat`) yoki bot sozlanmagan (`telegram_not_configured`)",
+                        "description": "Restoranga hisobot yuborilmaydi (`paused`), yuboradigan chat yo'q (`no_chat`) yoki bot sozlanmagan (`telegram_not_configured`)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -229632,7 +229816,7 @@
                 "description": "`name` (the place), `format` (restaurant, cafe, fast_food, canteen, coffee_shop, bakery, teahouse, catering,\nother), `source` (website — default — or telegram), `region_id` (GET /locations: an active region) or `city`, `owner_name`, `phone` (+998 XX XXX XX XX, spaces\nand dashes allowed), `tin` (STIR, 9 digits, optional), `comment` (optional, up to 1000). `website` must stay\nempty (a hidden field for bots). The same phone within 24 hours is taken once. Limited to 5 an hour and 20 a day\nper IP address (429); a phone is taken once a day, however many requests name it. The website also sends the visit's\n`utm_source`, `utm_medium` and `utm_campaign` (optional; each at most 32 characters of a-z, 0-9, _, ., -; lower-cased by\nthe server); they are stored with the application while the landing counter is switched on and dropped otherwise.\nAnswers 201 without any data about the application.",
                 "summary": "Leave an application to join RIZQIM",
                 "tags": [
-                    "Ovqatxona arizasi"
+                    "Restoran arizasi"
                 ],
                 "requestBody": {
                     "required": true,
@@ -235705,6 +235889,12 @@
                     "written_off_quantity": {
                         "type": "string"
                     },
+                    "closed_left": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "is_open": {
                         "type": "boolean"
                     },
@@ -235747,6 +235937,7 @@
                     "updated_at",
                     "oversold_quantity",
                     "written_off_quantity",
+                    "closed_left",
                     "is_open"
                 ],
                 "title": "MenuBatch"

@@ -15,7 +15,7 @@
   "status": 403,
   "response": {
     "success": false,
-    "message": "Do'kon rad etishni o'chirgan. Do'konga qo'ng'iroq qiling.",
+    "message": "Restoran rad etishni o'chirgan. Restoranga qo'ng'iroq qiling.",
     "data": {
       "reason": "decline_disabled"
     }

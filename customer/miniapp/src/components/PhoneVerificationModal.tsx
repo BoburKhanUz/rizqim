@@ -135,7 +135,7 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
     : say('Telefon raqamingiz', 'Номер телефона', 'Phone number');
   const phoneText = isChange
     ? say('Telefon raqamini o\'zgartirish uchun yangi raqamingizga SMS orqali tasdiqlash kodi yuboriladi:', 'Для смены номера на новый номер будет отправлен SMS-код подтверждения:', 'To change the number, we will send a code to the new one by SMS:')
-    : say('Buyurtmalaringizni tez va to\'g\'ri yetkazib berish uchun iltimos telefon raqamingizni kiriting:', 'Для быстрой доставки ваших заказов введите ваш номер телефона:', 'Enter your phone number so that your orders reach you quickly:');
+    : say('Buyurtmangiz tez va to\'g\'ri yetib borishi uchun telefon raqamingizni yozing:', 'Для быстрой доставки ваших заказов введите ваш номер телефона:', 'Enter your phone number so that your orders reach you quickly:');
   const codeText = say(`+998 ${phone.substring(0,2)} ${phone.substring(2,5)} ${phone.substring(5,7)} ${phone.substring(7,9)} raqamiga SMS kod yuborildi:`, `SMS код был отправлен на номер +998 ${phone}:`, `We sent a code by SMS to +998 ${phone}:`);
 
   return (
@@ -199,7 +199,7 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
           <div className="flex flex-col items-center">
             {countdown > 0 ? (
               <span className="flex min-h-11 items-center text-footnote text-fg-muted">
-                {say(`Kodni qayta yuborish (${countdown}s)`, `Повторная отправка через (${countdown}с)`, `Send again in ${countdown} s`)}
+                {say(`Kodni ${countdown} soniyadan keyin qayta olasiz`, `Повторная отправка через (${countdown}с)`, `Send again in ${countdown} s`)}
               </span>
             ) : (
               <Button variant="ghost" onClick={handleResendCode} disabled={isSubmitting}>

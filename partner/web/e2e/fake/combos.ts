@@ -76,16 +76,16 @@ export class FakeCombos {
 
   private slotsFrom(raw: unknown): { slots?: FakeSlot[]; errors?: Record<string, string[]> } {
     const slots = Array.isArray(raw) ? (raw as Array<Record<string, unknown>>) : []
-    if (slots.length === 0) return { errors: { slots: ["Komboda 1 tadan 8 tagacha slot bo'lishi kerak."] } }
+    if (slots.length === 0) return { errors: { slots: ["Komboda 1 tadan 8 tagacha qism bo'lishi kerak."] } }
     const errors: Record<string, string[]> = {}
     const result: FakeSlot[] = slots.map((slot, s) => {
       const name = String(slot.name ?? '').trim()
       const min = Number(slot.min_picks ?? 1)
       const max = Number(slot.max_picks ?? Math.max(1, min))
-      if (name === '') errors[`slots.${s}.name`] = ['Slot nomini yozing (masalan "Ichimlik").']
+      if (name === '') errors[`slots.${s}.name`] = ['Qism nomini yozing (masalan "Ichimlik").']
       if (min > max) errors[`slots.${s}.max_picks`] = ["Tanlovlar soni noto'g'ri."]
       const options = Array.isArray(slot.options) ? (slot.options as Array<Record<string, unknown>>) : []
-      if (options.filter((option) => option.is_default === true).length > 1) errors[`slots.${s}.options`] = ["Slotda bitta standart tanlov bo'ladi."]
+      if (options.filter((option) => option.is_default === true).length > 1) errors[`slots.${s}.options`] = ["Har qismda bitta standart tanlov bo'ladi."]
       return {
         id: ++this.counter,
         uuid: uuid(this.counter),

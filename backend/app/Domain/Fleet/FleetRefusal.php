@@ -16,7 +16,7 @@ final class FleetRefusal
     /** One person, two accounts: their shift at a store is open. */
     public static function storeShiftOpen(): CourierRefusal
     {
-        return new CourierRefusal("Do'kondagi smenangiz ochiq. Avval uni tugating.", 409, 'store_shift_open');
+        return new CourierRefusal("Restorandagi smenangiz ochiq. Avval uni tugating.", 409, 'store_shift_open');
     }
 
     /** The other way round, told to a store's courier. */

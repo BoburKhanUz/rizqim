@@ -20,7 +20,7 @@ class PosQrPaymentRepository {
   final PosOffline? offline;
 
   static const String offlineMessage =
-      "Internet yo'q: Click/Payme QR'ni server yaratadi. Statik QR orqali to'lovni qo'lda tasdiqlang yoki naqd/karta oling.";
+      "Internet yo'q: Click/Payme QR'ni server yaratadi. Doimiy QR orqali to'lovni qo'lda tasdiqlang yoki naqd/karta oling.";
 
   void _online() {
     if (offline?.active ?? false) {

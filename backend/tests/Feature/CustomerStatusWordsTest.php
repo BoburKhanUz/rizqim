@@ -41,7 +41,7 @@ class CustomerStatusWordsTest extends TestCase
         $order = $this->makeOrder(OrderStatus::PREPARING, ['order_type' => 'pickup']);
         $this->setStatus($order, $this->manager, 'ready')->assertOk();
         $text = $this->lastIn(self::CUSTOMER_CHAT)['text'];
-        $this->assertStringContainsString("Buyurtmangiz tayyor, olib ketishingiz mumkin!\n🆔 ID: #{$order->short_code}", $text);
+        $this->assertStringContainsString("Buyurtmangiz tayyor, olib ketishingiz mumkin!\n🔢 Raqami: #{$order->short_code}", $text);
         $this->assertStringContainsString("🏢 Kafe: Main Branch", $text);
         $this->assertStringContainsString('olib ketishingiz mumkin', $this->push($order));
         $this->assertSame('telegram_customer_ready', $this->feed()['type']);
@@ -60,12 +60,12 @@ class CustomerStatusWordsTest extends TestCase
     {
         $order = $this->makeOrder(OrderStatus::PREPARING);
         $this->setStatus($order, $this->manager, 'ready')->assertOk();
-        $this->assertSame("📦 Buyurtmangiz tayyor!\n🆔 ID: #{$order->short_code}\n🚴 Uni kuryer olib chiqadi.", $this->lastIn(self::CUSTOMER_CHAT)['text']);
+        $this->assertSame("📦 Buyurtmangiz tayyor!\n🔢 Raqami: #{$order->short_code}\n🚴 Uni kuryer olib chiqadi.", $this->lastIn(self::CUSTOMER_CHAT)['text']);
         $this->assertStringContainsString('kuryer olib chiqadi', $this->feed()['message']);
 
         $this->actingAs($this->manager, 'sanctum')->postJson("/api/v1/orders/{$order->uuid}/assign-courier", ['courier_id' => $this->courier->id])->assertOk();
         $this->assertStringStartsWith('🚴 Kuryer biriktirildi!', $this->lastIn(self::CUSTOMER_CHAT)['text']);
-        $this->assertSame('Kuryer tayinlandi 🚚', $this->feed()['title']);
+        $this->assertSame('Kuryer biriktirildi 🚚', $this->feed()['title']);
 
         // The courier's own feed speaks to the courier
         $items = $this->actingAs($this->courier->fresh(), 'sanctum')->getJson('/api/v1/notifications')->assertOk()->json('data.items');

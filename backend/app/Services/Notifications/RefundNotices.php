@@ -101,8 +101,8 @@ class RefundNotices
     public function returned(Order $order, Money $amount, ?string $by): void
     {
         $who = match ($by) {
-            StoreOwnRefund::REFUND_BY_CASH => 'Ovqatxona pulingizni naqd qaytardi',
-            StoreOwnRefund::REFUND_BY => 'Ovqatxona pulingizni qaytardi',
+            StoreOwnRefund::REFUND_BY_CASH => 'Restoran pulingizni naqd qaytardi',
+            StoreOwnRefund::REFUND_BY => 'Restoran pulingizni qaytardi',
             default => 'RIZQIM pulingizni qaytardi',
         };
         $sum = RefundRequestService::uzs($amount);
@@ -136,7 +136,7 @@ class RefundNotices
         $lines = [];
         if ($automatic->isPositive()) {
             $lines[] = RefundRequestService::uzs($automatic) . match (true) {
-                $byProvider && StoreOwnRefund::isStoreOwned($order) => " ovqatxonaning Paylov hisobidan to'lagan kartangizga qaytariladi.",
+                $byProvider && StoreOwnRefund::isStoreOwned($order) => " restoranning Paylov hisobidan to'lagan kartangizga qaytariladi.",
                 $byProvider => " to'lagan kartangizga qaytariladi.",
                 default => ' keshbek balansingizga qaytarildi.',
             };
@@ -154,8 +154,8 @@ class RefundNotices
         $sum = RefundRequestService::uzs($amount);
 
         return match ($by) {
-            StoreOwnRefund::REFUND_BY_CASH => "{$sum}ni ovqatxona naqd qaytaradi: " . CustomerRefundWords::askForCash($order),
-            StoreOwnRefund::REFUND_BY => "{$sum}ni ovqatxona o'z to'lov hisobidan qaytaradi.",
+            StoreOwnRefund::REFUND_BY_CASH => "{$sum}ni restoran naqd qaytaradi: " . CustomerRefundWords::askForCash($order),
+            StoreOwnRefund::REFUND_BY => "{$sum}ni restoran o'z to'lov hisobidan qaytaradi.",
             default => "{$sum}ni RIZQIM to'lagan usulingizga qaytaradi.",
         };
     }

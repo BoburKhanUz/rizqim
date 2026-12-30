@@ -201,6 +201,22 @@ describe('order', () => {
     assertNoMoneyButtons();
   });
 
+  it('sells on from an open pot whose guess is sold, without "0 left"', async () => {
+    const pot = (left: string) => ({ id: 1, product_id: 4, product_variant_id: null, quantity_produced: '10.000', quantity_left: left });
+    let left = '2.500';
+    mockFetch({ ...base(() => order()), 'GET /api/v1/pos/catalog': () => ok({ ...catalog, availability: { batches: [pot(left)] } }) });
+    const { unmount } = renderOrder();
+    await userEvent.click(await screen.findByRole('button', { name: "Taom qo'shish" }));
+    expect(await screen.findByRole('button', { name: /Qozon kabob/ })).toHaveTextContent(/2[.,]5/);
+    unmount();
+    left = '0.000';
+    renderOrder();
+    await userEvent.click(await screen.findByRole('button', { name: "Taom qo'shish" }));
+    const dish = await screen.findByRole('button', { name: /Qozon kabob/ });
+    expect(dish).toBeEnabled();
+    expect(dish).not.toHaveTextContent(/qoldi|Tugadi/i);
+  });
+
   it("shows another waiter's order read only", async () => {
     mockFetch(base(() => order({ waiter: { id: 9, name: 'Botir' }, items: [line(1, 'Choy', 'ready')] })));
     renderOrder();

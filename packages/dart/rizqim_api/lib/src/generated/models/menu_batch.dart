@@ -32,6 +32,7 @@ class MenuBatch {
     required this.updatedAt,
     required this.oversoldQuantity,
     required this.writtenOffQuantity,
+    required this.closedLeft,
     required this.isOpen,
     this.store,
     this.branch,
@@ -75,6 +76,8 @@ class MenuBatch {
   final String oversoldQuantity;
   @JsonKey(name: 'written_off_quantity')
   final String writtenOffQuantity;
+  @JsonKey(name: 'closed_left')
+  final String? closedLeft;
   @JsonKey(name: 'is_open')
   final bool isOpen;
   final Store? store;

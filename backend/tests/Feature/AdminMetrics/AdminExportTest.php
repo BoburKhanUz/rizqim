@@ -322,7 +322,7 @@ class AdminExportTest extends TestCase
 
         $devices = $this->dataRows($this->export('pos/devices', $superadmin)->assertOk());
         $this->assertSame(['=Offline', 'Online'], array_column($devices, 0));
-        $this->assertSame(['Oflayn', 'Onlayn'], array_column($devices, 8));
+        $this->assertSame(['Aloqa yo\'q', 'Onlayn'], array_column($devices, 8));
         $this->assertSame(['=Offline'], array_column($this->dataRows($this->export('pos/devices', $superadmin, ['state' => 'offline'])), 0));
         $this->assertSame(['=Offline'], array_column($this->dataRows($this->export('pos/devices', $superadmin, ['outdated' => 1])), 0));
 

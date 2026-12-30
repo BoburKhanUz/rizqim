@@ -174,7 +174,7 @@ class CostingSecurityFixesTest extends TestCase
             $this->api($bound, $method, "/owner/costing{$uri}", $body)
                 ->assertStatus(403)
                 ->assertJsonPath('data.reason', 'store_wide_only')
-                ->assertJsonPath('message', "Masalliq narxi va retseptlar butun do'kon uchun: ularni faqat egasi yoki butun do'kon menejeri o'zgartiradi.");
+                ->assertJsonPath('message', "Masalliq narxi va retseptlar butun restoran uchun: ularni faqat egasi yoki butun restoran menejeri o'zgartiradi.");
         }
         $this->assertSame($before, $this->books());
         $this->assertSame($audits, AuditLog::count());

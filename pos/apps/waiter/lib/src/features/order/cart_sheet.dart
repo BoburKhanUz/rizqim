@@ -84,7 +84,7 @@ class CartSheet extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: SheetHeader(title: 'Yangi bosqich'),
+                child: SheetHeader(title: 'Yangi taomlar'),
               ),
             ),
             Expanded(

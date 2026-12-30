@@ -164,7 +164,7 @@ describe('pairing a kitchen display', () => {
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByRole('button', { name: 'Kod yaratish' })).toBeEnabled();
     await typing.selectOptions(dialog.getByLabelText('Turi'), 'kds');
-    expect(await dialog.findByText('Oshxona ekrani (KDS) Asosiy tarifda bor.')).toBeInTheDocument();
+    expect(await dialog.findByText('Oshxona ekrani Asosiy tarifda bor.')).toBeInTheDocument();
     expect(dialog.getByRole('button', { name: 'Kod yaratish' })).toBeDisabled();
   });
 

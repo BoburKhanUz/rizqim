@@ -55,7 +55,7 @@ class MonthlyRevenueExport
         $writer->addRow(self::row(['GMV', $number($report['totals']['gmv'])]));
         $writer->addRow(self::row([]));
 
-        $writer->addRow(self::row(['Kanal', 'Buyurtmalar', 'GMV', 'Komissiya', 'Qaytarishlarda ayirilgan'], $bold));
+        $writer->addRow(self::row(['Qayerdan kelgan', 'Buyurtmalar', 'GMV', 'Komissiya', 'Qaytarishlarda ayirilgan'], $bold));
         foreach ($report['channels'] as $channel) {
             $writer->addRow(self::row([$channel['label'], (int) $channel['orders'], $number($channel['gmv']), $number($channel['commission']), $number($channel['commission_refunded'])]));
         }
@@ -70,9 +70,9 @@ class MonthlyRevenueExport
             $number($report['subscriptions']['outstanding']),
         ]));
 
-        $writer->addNewSheetAndMakeItCurrent()->setName('Ovqatxonalar');
+        $writer->addNewSheetAndMakeItCurrent()->setName('Restoranlar');
         $channels = array_column($report['channels'], 'label', 'channel');
-        $writer->addRow(self::row(['ID', 'Ovqatxona', 'Buyurtmalar', 'GMV', ...array_values($channels), 'Komissiya', 'Obuna', 'Jami'], $bold));
+        $writer->addRow(self::row(['ID', 'Restoran', 'Buyurtmalar', 'GMV', ...array_values($channels), 'Komissiya', 'Obuna', 'Jami'], $bold));
         foreach ($report['stores'] as $store) {
             $byChannel = array_map(fn (string $channel) => $number($store['commission_by_channel'][$channel] ?? Money::zero()), array_keys($channels));
             $writer->addRow(self::row([

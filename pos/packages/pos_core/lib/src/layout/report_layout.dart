@@ -16,7 +16,7 @@ PrintLayout layoutShiftReport(ShiftReport r, PaperWidth paper) {
   if (z) w.center('SMENA YOPILDI', bold: true);
   w.text('Smena: ${r.shiftNumber}');
   if (r.businessDate != null) {
-    w.text('Biznes kun: ${formatReceiptDate(r.businessDate!)}');
+    w.text('Savdo kuni: ${formatReceiptDate(r.businessDate!)}');
   }
   w.pair('Ochildi:', formatReceiptDateTime(r.openedAt));
   if (r.openedBy != null) w.text(r.openedBy!, align: PrintAlign.right);
@@ -110,9 +110,9 @@ PrintLayout layoutShiftReport(ShiftReport r, PaperWidth paper) {
       !r.advancesApplied.isZero ||
       !r.creditSales.isZero ||
       !r.creditRepayments.isZero) {
-    section('AVANS VA NASIYA');
-    amount("Olingan avans (bo'nak)", r.advancesReceived);
-    amount('Sotuvda ayirilgan avans', r.advancesApplied);
+    section('ZAKLAD VA NASIYA');
+    amount("Olingan zaklad", r.advancesReceived);
+    amount('Sotuvda ayirilgan zaklad', r.advancesApplied);
     amount('Nasiyaga yopilgan', r.creditSales);
     amount("Nasiya to'lovlari (kredit)", r.creditRepayments);
   }
@@ -165,7 +165,7 @@ PrintLayout layoutShiftReport(ShiftReport r, PaperWidth paper) {
       w.pair('Ochiq buyurtmalar:', '${r.openOrders} ta', bold: true);
     }
     if (r.fiscalPending > 0) {
-      w.pair('Fiskal kutmoqda:', '${r.fiscalPending} ta chek', bold: true);
+      w.pair('Fiskal chek kutilmoqda:', '${r.fiscalPending} ta', bold: true);
     }
   }
   w.divider();

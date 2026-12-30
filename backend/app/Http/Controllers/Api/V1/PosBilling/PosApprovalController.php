@@ -50,7 +50,7 @@ class PosApprovalController extends PosBillingController
 
         $device = $this->terminal($user);
         if ($device === null) {
-            return $this->error("Menejer tasdig'i faqat kassa terminalida (xodim PIN sessiyasida) beriladi.", ['reason' => 'terminal_required'], 422);
+            return $this->error("Menejer tasdig'i faqat kassada, xodim PIN bilan kirganda beriladi.", ['reason' => 'terminal_required'], 422);
         }
 
         $action = ApprovalAction::tryFrom((string) ($data['action'] ?? ''));

@@ -28,13 +28,13 @@ class Batches {
   final int productId;
   @JsonKey(name: 'product_variant_id')
   final int? productVariantId;
-  final String? label;
+  final String label;
   @JsonKey(name: 'quantity_produced')
-  final num? quantityProduced;
+  final String quantityProduced;
   @JsonKey(name: 'quantity_left')
-  final num? quantityLeft;
+  final String quantityLeft;
   @JsonKey(name: 'started_at')
-  final String? startedAt;
+  final String startedAt;
 
   Map<String, Object?> toJson() => _$BatchesToJson(this);
 }

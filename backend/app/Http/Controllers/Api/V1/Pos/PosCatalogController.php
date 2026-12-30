@@ -73,7 +73,7 @@ class PosCatalogController extends MenuStaffController
         $request->validate([
             'branch_id' => 'nullable|integer|min:1|max:999999999999999999',
             'channel' => ['nullable', 'string', 'in:pos_hall,pos_takeaway'],
-        ], ['channel.in' => "Kanal noto'g'ri: pos_hall yoki pos_takeaway."]);
+        ], ['channel.in' => "Buyurtma turi noto'g'ri (zal yoki olib ketish)."]);
 
         $branch = $this->branch($request, Permission::MENU_VIEW);
 
@@ -82,7 +82,7 @@ class PosCatalogController extends MenuStaffController
         if ($requested !== null && $requested !== '') {
             $store = Store::find($branch->store_id);
             if (!$store instanceof Store || !in_array((string) $requested, [(string) $store->id, (string) $store->uuid], true)) {
-                throw new HttpResponseException($this->error("Do'kon topilmadi.", [], 404));
+                throw new HttpResponseException($this->error("Restoran topilmadi.", [], 404));
             }
         }
 

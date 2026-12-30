@@ -73,7 +73,7 @@ enum PosSyncOperationType: string
     {
         return match ($this) {
             self::ORDER_OPEN => 'Buyurtma ochildi',
-            self::ORDER_ROUND => "Bosqich qo'shildi",
+            self::ORDER_ROUND => "Taom qo'shildi",
             self::ORDER_SEND => 'Oshxonaga yuborildi',
             self::ORDER_VOID => "Taom o'chirildi",
             self::ORDER_SERVED => 'Taom berildi',

@@ -7,7 +7,7 @@ Paket tilni, routerni va Telegram'ni bilmaydi: matnlar va til prop sifatida beri
 va `customer/miniapp/src/components/ui/` da faqat Mini App'ga xos qismlar qoladi: `StatusBadge`, `InlineError`, `Dialog` (til
 ombori bilan qoplagich), `PageHeader`, `ProductImage`, `BottomDock`, `MainButtonHost`, `DialogHost`. Formatlash:
 `customer/miniapp/src/lib/format.ts` (tilni `languageStore` dan olib `@rizqim/ui` ga uzatadi). Telegram:
-`customer/miniapp/src/lib/twa.ts`, `lib/dialogs.ts`, `hooks/useMainButton.ts`. Hamkor veb-panel (`partner/web`) shu paketni
+`customer/miniapp/src/lib/twa.ts`, `lib/dialogs.ts`, `hooks/useMainButton.ts`. Hamkor paneli (`partner/web`) shu paketni
 to'g'ridan-to'g'ri ishlatadi. Ulash va ishlatish: `packages/ts/ui/README.md`.
 
 Mavzu (light/dark) Mini App'da Telegram'dan olinadi: `lib/twa.ts` `<html data-theme>` ni `WebApp.colorScheme` bo'yicha qo'yadi va

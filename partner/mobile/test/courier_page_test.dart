@@ -187,7 +187,7 @@ void main() {
         : null;
     await choosing(tester, w);
     double top(String text) => tester.getTopLeft(find.text(text)).dy;
-    expect(top("Do'kon xodimlari"), lessThan(top('Sardor (Kuryer)')));
+    expect(top("Restoran xodimlari"), lessThan(top('Sardor (Kuryer)')));
     expect(top('Sardor (Kuryer)'), lessThan(top('RIZQIM kuryerlari')));
     expect(top('RIZQIM kuryerlari'), lessThan(top('Bekzod')));
     await back(tester);
