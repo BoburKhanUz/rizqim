@@ -436,7 +436,13 @@ class _CounterPageState extends State<CounterPage> with RefreshingState {
     var change = PosMoney.zero;
     if (outcome == null) {
       // No drawer here, as on the bill's page: it opens only with the payment's own answer
-      change = await ctl.refreshSale(told: told);
+      final LostRequestMemory memory = _scope.services.lostRequests;
+      final String scope = LostRequest.billPayScope(bill.uuid);
+      change = await ctl.refreshSale(
+        told: told,
+        sent: memory.cashUntold(scope),
+      );
+      if (change.isPositive) memory.cashTold(scope);
     } else {
       change = outcome.change;
       await ctl.paymentFinished(

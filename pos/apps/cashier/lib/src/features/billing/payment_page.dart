@@ -44,12 +44,20 @@ class PaymentOutcome {
   bool get orderClosed => order.isClosed;
 }
 
-/// The change of the bill's payments that are not in [told], as the server counted it (net of a tip kept from it).
-PosMoney untoldChange(PosBill bill, Set<String> told) =>
-    PosMoney.sum(<PosMoney>[
-      for (final PosPayment p in bill.payments)
-        if (!told.contains(p.uuid)) p.changeAmount ?? PosMoney.zero,
-    ]);
+/// The change of a payment this till sent and got no answer to ([sent]), found on the bill read back from the server.
+/// The server does not say which request a payment came with: it is known by its sum and the cash given. Any other new
+/// payment was taken elsewhere (the bill's page, another till), and its change was told there.
+PosMoney lostChange(PosBill bill, Set<String> told, Iterable<CashGiven> sent) {
+  final List<CashGiven> left = sent.toList();
+  return PosMoney.sum(<PosMoney>[
+    for (final PosPayment p in bill.payments)
+      if (p.tenderKind == PosTender.cash &&
+          p.tenderedAmount != null &&
+          !told.contains(p.uuid) &&
+          left.remove((amount: p.amount, given: p.tenderedAmount!)))
+        p.changeAmount ?? PosMoney.zero,
+  ]);
+}
 
 /// Qo'shilgan to'lov qatori (aralash to'lov uchun).
 class _Part {
@@ -113,7 +121,10 @@ class _PaymentPageState extends State<PaymentPage> {
       widget.told ??
       <String>{for (final PosPayment p in widget.bill.payments) p.uuid};
 
-  PosMoney _changeOf(PosBill bill) => untoldChange(bill, _told);
+  PosMoney _changeOf(PosBill bill) => PosMoney.sum(<PosMoney>[
+    for (final PosPayment p in bill.payments)
+      if (!_told.contains(p.uuid)) p.changeAmount ?? PosMoney.zero,
+  ]);
   final List<_Part> _parts = <_Part>[];
   PosTender _tab = PosTender.cash;
   late TenderDraft _draft = TenderDraft(amount: _remaining);
@@ -551,6 +562,13 @@ class _PaymentPageState extends State<PaymentPage> {
       _busy = true;
       _blocking = null;
     });
+    final LostRequestMemory memory = _scope.services.lostRequests;
+    final String scope = LostRequest.billPayScope(_bill.uuid);
+    memory.cashSent(scope, signature, <CashGiven>[
+      for (final PosTenderInput t in tenders)
+        if (t.tender == PosTender.cash && t.tendered != null)
+          (amount: t.amount, given: t.tendered!),
+    ]);
     try {
       final PosBillResult r = await _lost.run<PosBillResult>(
         context,
@@ -578,6 +596,8 @@ class _PaymentPageState extends State<PaymentPage> {
         );
       }
       if (!mounted) return;
+      // Told by this page and its outcome
+      memory.cashTold(scope);
       _bill = r.bill;
       _parts.clear();
       _tip.clear();
@@ -599,6 +619,8 @@ class _PaymentPageState extends State<PaymentPage> {
         );
       }
     } on PosConflict catch (e) {
+      // With no reason: the same request is still being worked on, it may yet be taken
+      if (e.reason != null) memory.cashRefused(scope, signature);
       if (e.reason == 'shift_not_open' || e.reason == PosReasons.shiftClosed) {
         // P3-35: closed by a Z meanwhile, no money taken: the shift is read again, a new one is needed
         if (e.reason == PosReasons.shiftClosed) unawaited(reloadShift(_scope));
@@ -607,6 +629,11 @@ class _PaymentPageState extends State<PaymentPage> {
         _refused(e, tenders);
       }
     } on Object catch (e) {
+      final int? status = e is PosException ? e.statusCode : null;
+      if (e is PosApprovalCancelled ||
+          (status != null && status >= 400 && status < 500)) {
+        memory.cashRefused(scope, signature);
+      }
       // An expired or used approval is asked for again on the next try
       if (e is PosApprovalRejected) {
         _tipApproval = null;

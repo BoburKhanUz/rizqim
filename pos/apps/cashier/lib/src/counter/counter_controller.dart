@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 
-import '../features/billing/payment_page.dart' show untoldChange;
+import '../features/billing/payment_page.dart' show lostChange;
 import '../features/order/frequent_items.dart';
 import '../features/order/kitchen_tickets.dart';
 import '../features/order/order_controller.dart'
@@ -13,6 +13,7 @@ import '../features/order/order_controller.dart'
 import '../features/order/order_draft.dart';
 import '../features/order/order_format.dart';
 import '../features/order/takeaway_widgets.dart' show pickupTimeLabel;
+import '../shell/lost_request_memory.dart' show CashGiven;
 import 'counter_format.dart';
 import 'counter_queue.dart';
 
@@ -819,12 +820,16 @@ class CounterController extends ChangeNotifier {
     _notify();
   }
 
-  /// To'lanmagan buyurtma serverdan (to'lov sahifasi to'lovsiz yopildi). Paid all the same (the answer was lost, or another till took the money): the sale is done. Returns the change of
-  /// the bill's payments that are not in [told] (of a part too, when the rest is still owed).
-  Future<PosMoney> refreshSale({required Set<String> told}) async =>
+  /// To'lanmagan buyurtma serverdan (to'lov sahifasi to'lovsiz yopildi). Paid all the same (the answer was lost, or
+  /// another till took the money): the sale is done. Returns the change of the payments this till got no answer to
+  /// ([lostChange]; of a part too, when the rest is still owed).
+  Future<PosMoney> refreshSale({
+    required Set<String> told,
+    required Iterable<CashGiven> sent,
+  }) async =>
       await _readSale(
         _bill?.uuid,
-        (PosBill? b) => b == null ? PosMoney.zero : untoldChange(b, told),
+        (PosBill? b) => b == null ? PosMoney.zero : lostChange(b, told, sent),
       ) ??
       PosMoney.zero;
 

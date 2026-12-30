@@ -502,6 +502,87 @@ void main() {
     },
   );
 
+  /// The order waits on the counter; its bill is paid somewhere else and the change is given there.
+  Future<void> leftUnpaid(WidgetTester tester) async {
+    await tapKey(tester, 'counter-pay');
+    await esc(tester);
+    expect(find.text("To'landi: ${uzs(5000)}"), findsOneWidget);
+    expect(key('paid-change'), findsNothing);
+  }
+
+  testWidgets(
+    'paid from its bill page on this till: the change told there is not told again on the counter',
+    (WidgetTester tester) async {
+      final P22 p = await atPayment(tester, FakeFiscalMode.issued);
+      await esc(tester);
+      await section(tester, 'Navbat');
+      await openBill(tester, p.state.orders.keys.single);
+      await tapText(tester, "To'lash: ", contains: true);
+      await enter(tester, 'tender-given', '10000');
+      await tapKey(tester, 'payment-submit');
+      expect(find.text('Qaytim: ${uzs(5000)}'), findsOneWidget);
+      await section(tester, 'Tez kassa');
+      await leftUnpaid(tester);
+      expect(talons(p), 1);
+    },
+  );
+
+  for (final bool alsoLost in <bool>[false, true]) {
+    testWidgets(
+      'paid at another till${alsoLost ? ", a payment sent here never reached the server" : ""}: '
+      'the change given there is not told here',
+      (WidgetTester tester) async {
+        final P22 p = await atPayment(tester, FakeFiscalMode.issued);
+        if (alsoLost) {
+          var lose = true;
+          p.h.adapter.respond = (RequestOptions o) {
+            if (!lose || !o.uri.path.endsWith('/payments')) return null;
+            lose = false;
+            throw DioException.connectionError(
+              requestOptions: o,
+              reason: 'down',
+            );
+          };
+          await enter(tester, 'tender-given', '20000');
+          await tapKey(tester, 'payment-submit');
+          await online(tester);
+        }
+        await settle(
+          tester,
+          p.h.data.billing.pay(
+            '${bills(p).single['uuid']}',
+            tenders: const <PosTenderInput>[
+              PosTenderInput.cash(
+                PosMoney.som(5000),
+                tendered: PosMoney.som(10000),
+              ),
+            ],
+          ),
+        );
+        await esc(tester);
+        expect(find.text("To'landi: ${uzs(5000)}"), findsOneWidget);
+        expect(key('paid-change'), findsNothing);
+      },
+    );
+  }
+
+  testWidgets(
+    'read back: another sum tried after the lost answer and refused: the change of the one that was taken',
+    (WidgetTester tester) async {
+      final P22 p = await atPayment(tester, FakeFiscalMode.issued);
+      loseAnswer(p);
+      await enter(tester, 'tender-given', '10000');
+      await tapKey(tester, 'payment-submit');
+      await online(tester);
+      await enter(tester, 'tender-given', '20000');
+      await tapKey(tester, 'payment-submit');
+      expect(bills(p).single['payments'], hasLength(1));
+      await esc(tester);
+      expect(find.text("To'landi: ${uzs(5000)}"), findsOneWidget);
+      expect(tester.widget<Text>(key('paid-change')).data, uzs(5000));
+    },
+  );
+
   testWidgets(
     'the lock key does not leave the page that waits for the receipt: the sale would be left unfinished',
     (WidgetTester tester) async {
