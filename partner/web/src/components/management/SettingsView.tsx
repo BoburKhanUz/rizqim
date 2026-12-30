@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CardSkeletons, InlineError, cx, PageHeader } from '@rizqim/ui';
+import { CardSkeletons, InlineError, PageHeader, Tabs } from '@rizqim/ui';
 import { useStoreSettings } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { useCan } from './access';
@@ -26,25 +26,7 @@ export function SettingsView() {
   return (
     <>
       <PageHeader title={t('nav_settings')} subtitle={t('settings_subtitle')} />
-      <div role="tablist" aria-label={t('nav_settings')} className="mb-6 flex gap-1 overflow-x-auto border-b border-line">
-        {tabs.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`settings-tab-${id}`}
-            aria-selected={current === id}
-            aria-controls={`settings-panel-${id}`}
-            onClick={() => setTab(id)}
-            className={cx(
-              'min-h-11 whitespace-nowrap border-b-2 px-4 text-body font-bold focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand',
-              current === id ? 'border-brand text-brand-soft-fg' : 'border-transparent text-fg-muted hover:text-fg',
-            )}
-          >
-            {t(`settings_tab_${id}`)}
-          </button>
-        ))}
-      </div>
+      <Tabs tabs={tabs.map((id) => ({ id, label: t(`settings_tab_${id}`) }))} value={current} onChange={setTab} label={t('nav_settings')} idPrefix="settings" />
       <div role="tabpanel" id={`settings-panel-${current}`} aria-labelledby={`settings-tab-${current}`} className="max-w-4xl">
         {current === 'store' && <StoreTab />}
         {current === 'fees' && <ServiceFeesForm />}
