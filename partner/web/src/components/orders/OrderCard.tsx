@@ -59,7 +59,7 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
       )}
       onClick={onOpen}
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           className="min-h-11 rounded-control text-left text-headline font-bold text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
@@ -123,7 +123,7 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
       <ul className="flex flex-col gap-0.5 text-footnote text-fg">
         {order.items.slice(0, ITEMS_SHOWN).map((item) => (
           <li key={item.id} className="flex justify-between gap-2">
-            <span className="min-w-0 truncate">
+            <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
               {item.product_name}
               {item.variant_name ? ` (${item.variant_name})` : ''}
             </span>
@@ -142,7 +142,7 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
       )}
       {order.courier?.name && <p className="text-caption text-fg-muted">{t('board_courier', { name: order.courier.name })}</p>}
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-bold text-fg">{formatMoney(order.total_price, language)}</span>
         {(order.status === 'canceled' || order.status === 'rejected' || order.status === 'refunded' || order.status === 'delivered') && (
           <StatusBadge status={order.status} label={statusLabel(language, order.status, order.type)} />

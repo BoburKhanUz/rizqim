@@ -415,7 +415,7 @@ function BoardColumn({ id, title, count, countLabel, emptyText, collapsed, onTog
     <section
       aria-labelledby={headingId}
       data-column={id}
-      className="flex w-72 max-w-full shrink-0 flex-col gap-2 rounded-card border border-line bg-surface-2 p-2 2xl:w-auto 2xl:min-w-0 2xl:flex-1 2xl:basis-0"
+      className="flex w-72 max-w-full shrink-0 flex-col gap-2 rounded-card border border-line bg-surface-2 p-2 lg:w-auto lg:min-w-56 lg:shrink lg:grow lg:basis-0"
     >
       <header className="flex min-h-11 items-center gap-2 px-1">
         <h2 id={headingId} className="flex-1 text-headline font-bold text-fg">
@@ -439,7 +439,7 @@ function BoardSkeleton({ label }: { label: string }) {
   return (
     <div className="flex gap-3 overflow-hidden" role="status" aria-busy="true" aria-label={label}>
       {BOARD_COLUMNS.map((column) => (
-        <div key={column.id} className="flex w-72 max-w-full shrink-0 flex-col gap-2 rounded-card border border-line bg-surface-2 p-2 2xl:flex-1">
+        <div key={column.id} className="flex w-72 max-w-full shrink-0 flex-col gap-2 rounded-card border border-line bg-surface-2 p-2 lg:w-auto lg:min-w-56 lg:shrink lg:grow lg:basis-0">
           <Skeleton className="h-6 w-32" />
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
