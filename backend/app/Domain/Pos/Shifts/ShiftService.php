@@ -492,7 +492,8 @@ final class ShiftService
      *
      * With the ways out of a refused receipt on (RefusedWaysOut), money that waits only for its receipt holds nobody: the
      * one who closes sees how many receipts are missing and for how much (409 `shift_has_pending_receipts`, `can_accept`)
-     * and closes with $acceptUnreceipted, alone and without a reason. Everything else that holds a Z holds it as before.
+     * and closes with $acceptUnreceipted, alone and without a reason; with $acceptedCount only over that many (sales and
+     * refunds), so that one gone missing since is shown first. Everything else that holds a Z holds it as before.
      *
      * @param  array<string|int, int>  $breakdown  banknote => count
      * @param  array{total: string, count?: int|null, terminal_ref?: string|null, note?: string|null}|null  $bankTerminal  P6-16: the bank terminal's day total
@@ -510,6 +511,7 @@ final class ShiftService
         ?Closure $applied = null,
         ?array $bankTerminal = null,
         bool $acceptUnreceipted = false,
+        ?int $acceptedCount = null,
     ): PosShift {
         $counted = Money::zero();
         $normalized = [];
@@ -541,8 +543,9 @@ final class ShiftService
         $openOrders = $this->openOrders($shift)->pluck('uuid')->all();
         $syncErrors = $this->syncErrors->blockingShift($shift);
         // Money that is all in and waits only for its receipt, when nothing else waits: the cashier may leave it so
-        $unreceipted = $this->unreceipted($pending);
-        $accepted = $unreceipted !== null && $acceptUnreceipted && !$force;
+        $unreceipted = $this->unreceipted($shift, $pending);
+        $accepted = $unreceipted !== null && $acceptUnreceipted && !$force
+            && ($acceptedCount === null || $unreceipted['sales']['count'] + $unreceipted['refunds']['count'] <= $acceptedCount);
         $receiptsHold = ($pending['bills'] !== [] || $pending['refunds'] !== []) && !$accepted;
 
         if ($syncErrors !== [] && $openOrders === [] && !$receiptsHold && !$force) {
@@ -727,25 +730,25 @@ final class ShiftService
     }
 
     /**
-     * How many sales and refunds wait only for their receipt, and for how much, when that is all that waits; null when
+     * How many sales and refunds wait only for their receipt, and for how much (of the sales: what this shift took), when that is all that waits; null when
      * nothing waits, when a bill's money is not all in, or with the ways out off: then only a manager closes over it.
      *
      * @param  array{bills: list<string>, refunds: list<string>}  $pending
      * @return array{sales: array{count: int, amount: string}, refunds: array{count: int, amount: string}}|null
      */
-    private function unreceipted(array $pending): ?array
+    private function unreceipted(PosShift $shift, array $pending): ?array
     {
         if (!RefusedWaysOut::on() || ($pending['bills'] === [] && $pending['refunds'] === [])) {
             return null;
         }
-        $sales = OrderBill::whereIn('uuid', $pending['bills'])->tap(CoveredOrders::waiting(...))->pluck('total');
+        $sales = OrderBill::whereIn('uuid', $pending['bills'])->tap(CoveredOrders::waiting(...))->pluck('id');
         if ($sales->count() !== count($pending['bills'])) {
             return null;
         }
         $refunds = PosRefund::whereIn('uuid', $pending['refunds'])->pluck('amount');
 
         return [
-            'sales' => ['count' => $sales->count(), 'amount' => Money::sum(...$sales->all())->toString()],
+            'sales' => ['count' => $sales->count(), 'amount' => CoveredOrders::takenBy((int) $shift->id, $sales->all())->toString()],
             'refunds' => ['count' => $refunds->count(), 'amount' => Money::sum(...$refunds->all())->toString()],
         ];
     }
@@ -759,7 +762,8 @@ final class ShiftService
         ['sales' => $sales, 'refunds' => $refunds] = $unreceipted;
 
         return implode(' ', array_filter([
-            $sales['count'] > 0 ? "{$sales['count']} ta sotuvning cheki chiqmagan, jami {$sum($sales['amount'])}. Pul smenaga kirgan." : null,
+            // No sum: the money of all of them was taken on an earlier shift
+            $sales['count'] > 0 ? "{$sales['count']} ta sotuvning cheki chiqmagan" . (Money::of($sales['amount'])->isPositive() ? ", jami {$sum($sales['amount'])}. Pul smenaga kirgan." : '.') : null,
             $refunds['count'] > 0 ? "{$refunds['count']} ta qaytarishning cheki chiqmagan, jami {$sum($refunds['amount'])}." : null,
             'Chek keyin chiqariladi.',
         ]));

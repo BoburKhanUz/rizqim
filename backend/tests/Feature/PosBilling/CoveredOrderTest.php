@@ -19,6 +19,8 @@ use App\Models\DiningTable;
 use App\Models\Hall;
 use App\Models\Order;
 use App\Models\OrderBill;
+use App\Models\OrderBillItem;
+use App\Models\Payment;
 use App\Models\PosRefund;
 use App\Models\PosShift;
 use App\Models\PosSyncOperation;
@@ -131,6 +133,89 @@ class CoveredOrderTest extends TestCase
         $this->assertStringContainsString("Cheki chiqmagan sotuvlar: 2 ta, 145 000 so'm", app(ShiftOwnerSummary::class)->text($shift->refresh(), (array) $shift->summary));
     }
 
+    public function test_a_bill_paid_over_two_shifts_says_what_this_one_took(): void
+    {
+        $first = $this->openShift('0');
+        $order = $this->posOrder([['Osh', '1', '100000']]);
+        $bill = $this->bill($order)->json('data.bills.0.uuid');
+        $this->pay($bill, [['tender' => 'cash', 'amount' => '60000']])->assertOk();
+        $this->close($first, ['force' => true, 'reason' => 'Kun tugadi', 'approval_token' => $this->approval('orders.cancel')])->assertOk();
+        $second = $this->openShift('0');
+        $this->fiscal->mode = 'failed';
+        $this->pay($bill, [['tender' => 'cash', 'amount' => '40000']])->assertOk();
+
+        $refusal = $this->close($second)->assertStatus(409)->assertJsonPath('data.unreceipted.sales', ['count' => 1, 'amount' => '40000.00']);
+        $this->assertSame("1 ta sotuvning cheki chiqmagan, jami 40 000 so'm. Pul smenaga kirgan. Chek keyin chiqariladi.", $refusal->json('message'));
+        $this->close($second, ['accept_unreceipted' => true])->assertOk()
+            ->assertJsonPath('data.expected_cash', '40000.00')
+            ->assertJsonPath('data.summary.unreceipted.sales', ['count' => 1, 'amount' => '40000.00'])
+            ->assertJsonPath('data.summary.sales.bills_total', '100000.00');
+    }
+
+    public function test_a_receipt_gone_missing_after_the_warning_is_shown_first(): void
+    {
+        $shift = $this->openShift('0');
+        $this->covered();
+        $this->close($shift, ['accept_unreceipted' => true, 'accepted_count' => 0])->assertStatus(409)->assertJsonPath('data.unreceipted.sales.count', 1);
+        $this->covered(total: '45000');
+
+        $this->close($shift, ['accept_unreceipted' => true, 'accepted_count' => 1])->assertStatus(409)
+            ->assertJsonPath('data.reason', 'shift_has_pending_receipts')->assertJsonPath('data.can_accept', true)
+            ->assertJsonPath('data.unreceipted.sales', ['count' => 2, 'amount' => '145000.00']);
+        // One of them came meanwhile: fewer than were shown is no news to ask about
+        $this->close($shift, ['accept_unreceipted' => true, 'accepted_count' => 3])->assertOk();
+    }
+
+    /**
+     * The best dishes of the day, as the owner's report has them.
+     *
+     * @return list<array{string, float, string}>
+     *
+     * @phpstan-impure
+     */
+    private function dishes(): array
+    {
+        return array_map(fn (array $row) => [$row['name'], (float) $row['quantity'], $row['revenue']], app(DayReport::class)
+            ->build($this->store->refresh(), [$this->branch], PosShift::firstOrFail()->business_date->toDateString(), true)['top_products']);
+    }
+
+    public function test_the_day_shows_the_dishes_of_a_covered_bill_once(): void
+    {
+        $this->openShift('0');
+        $order = $this->covered();
+        $this->assertSame([['Osh', 1.0, '100000.00']], $this->dishes());
+
+        $this->receiptComes($order);
+        $this->assertSame([['Osh', 1.0, '100000.00']], $this->dishes());
+
+        // Billed and paid again after an earlier bill was given back: what it repeats is known once it is paid
+        $bill = $this->billOf($order);
+        $bill->forceFill(['reopened_at' => now()])->save();
+        $again = $bill->replicate(['uuid']);
+        $again->forceFill(['uuid' => (string) Str::uuid(), 'number' => 2, 'status' => 'open', 'fiscal_status' => 'failed', 'reopened_at' => null, 'paid_at' => null])->save();
+        $line = OrderBillItem::where('bill_id', $bill->id)->firstOrFail()->replicate();
+        $line->forceFill(['bill_id' => $again->id])->save();
+        Payment::where('bill_id', $bill->id)->firstOrFail()->replicate(['uuid'])->forceFill(['uuid' => (string) Str::uuid(), 'bill_id' => $again->id])->save();
+        $this->assertSame([['Osh', 1.0, '100000.00']], $this->dishes());
+
+        config(['fiscal.refused_ways_out' => false]);
+        $this->assertSame([['Osh', 1.0, '100000.00']], $this->dishes());
+    }
+
+    public function test_a_place_kept_by_a_covered_order_says_which_order_it_is(): void
+    {
+        $this->openShift('0');
+        $order = $this->covered('failed', $this->table);
+        $delete = fn (string $uri) => $this->actingAs($this->owner, 'sanctum')->deleteJson('/api/v1/owner' . $uri)->assertStatus(422);
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+
+        $this->assertStringContainsString($order->short_code, $delete("/dining-tables/{$this->table->id}")->assertJsonPath('data.reason', 'table_in_use')->json('message'));
+        $this->assertStringContainsString($order->short_code, $delete("/halls/{$this->table->hall_id}")->assertJsonPath('data.reason', 'hall_in_use')->json('message'));
+        config(['fiscal.refused_ways_out' => false]);
+        $this->assertSame("Stolda ochiq buyurtma bor: avval uni yoping yoki ko'chiring.", $delete("/dining-tables/{$this->table->id}")->json('message'));
+    }
+
     public function test_the_provider_is_asked_once_more_even_when_the_cashier_accepts(): void
     {
         $shift = $this->openShift('0');
@@ -229,7 +314,7 @@ class CoveredOrderTest extends TestCase
         $shift = $this->openShift('0');
         $order = $this->posOrder([['Osh', '1', '100000']]);
         $payment = $this->pay($this->bill($order)->json('data.bills.0.uuid'), [['tender' => 'cash', 'amount' => '100000']])->assertOk()->json('data.payments.0.uuid')
-            ?? \App\Models\Payment::where('order_id', $order->id)->value('uuid');
+            ?? Payment::where('order_id', $order->id)->value('uuid');
         $this->fiscal->mode = 'failed';
         $this->posAs($this->manager, 'POST', '/refunds', ['payment_uuid' => $payment, 'amount' => '30000', 'reason' => 'Shikoyat', 'shift_uuid' => $shift->uuid])->assertCreated();
         $this->cashierToken = $this->pinAgain();

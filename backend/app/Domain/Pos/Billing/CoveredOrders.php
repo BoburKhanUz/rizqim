@@ -7,6 +7,8 @@ use App\Domain\Pos\Shifts\OrderStamp;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
+use App\Models\Payment;
+use App\Support\Money;
 use App\Models\OrderBill;
 use Illuminate\Contracts\Database\Query\Builder as AnyBuilder;
 use Illuminate\Database\Eloquent\Builder;
@@ -61,6 +63,18 @@ final class CoveredOrders
     }
 
     /**
+     * The end of a refusal over an order that the floor map no longer shows: which covered one of these it is.
+     *
+     * @param  Builder<Order>  $orders
+     */
+    public static function named(Builder $orders): string
+    {
+        $covered = self::among($orders);
+
+        return $covered === [] ? '' : ' Cheki kutilayotgan buyurtma: #' . Order::whereKey($covered[0])->value('short_code') . '.';
+    }
+
+    /**
      * Narrows a query on `order_bills` to the bills that were sold: the paid ones and, with the ways out on, those that
      * wait only for their receipt. A bill keeps the shift that took its money (order_bills.shift_id) when the receipt
      * comes, so it is one sale of that shift before and after.
@@ -76,6 +90,17 @@ final class CoveredOrders
         }
         $bills->where(fn ($query) => $query->where("{$as}.status", BillStatus::PAID->value)
             ->orWhere(fn ($query) => self::waiting($query, $as)));
+    }
+
+    /**
+     * Of the money on these bills, what the shift itself took: a bill paid over two shifts is one sale of the shift that
+     * covered it, which took only a part of the money.
+     *
+     * @param  array<int>  $billIds
+     */
+    public static function takenBy(int $shiftId, array $billIds): Money
+    {
+        return Money::of((string) Payment::whereIn('bill_id', $billIds)->where('shift_id', $shiftId)->where('status', PaymentStatus::PAID->value)->sum('amount'));
     }
 
     /**

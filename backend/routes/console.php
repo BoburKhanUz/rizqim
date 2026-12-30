@@ -113,6 +113,14 @@ Artisan::command('pos:alert-long-open', function (\App\Domain\Pos\Orders\PosOrde
 })->purpose('Alert the owner about POS hall orders open longer than the branch threshold (once per order)');
 Schedule::command('pos:alert-long-open')->everyTenMinutes()->withoutOverlapping(10);
 
+// The paid bills and the refunds our own check refused a receipt (a dish without MXIK): no receipt exists that the fiscal
+// sweep could retry, so each is asked for again once in some hours (App\Domain\Pos\Billing\MissingReceipts; nothing while
+// config('fiscal.refused_ways_out') is off)
+Artisan::command('pos:ask-missing-receipts', function (\App\Domain\Pos\Billing\MissingReceipts $receipts) {
+    $this->info($receipts->sweep() . ' missing receipt(s) asked for');
+})->purpose('Ask again for the receipts of paid bills and refunds that never got one (safe to run any time)');
+Schedule::command('pos:ask-missing-receipts')->everyTenMinutes()->withoutOverlapping(30);
+
 // Wave M5 S2 (review): the owner's ONE summary of the discounts a till gave without internet (and of those the server
 // refused) is sent at the latest 30 minutes after the first of them reached the server, also when the till never
 // syncs again (App\Domain\Pos\Sync\OfflineDiscounts::sendOverdue; the till's own batches send it sooner)

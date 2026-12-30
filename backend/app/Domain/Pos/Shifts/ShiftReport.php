@@ -84,7 +84,10 @@ final class ShiftReport
     /** Refunds of earlier, closed shifts' payments given on this one; `items` (review L, LH 4): the bills they belong to (no such key in an older Z). */
     public const LATE_REFUNDS = 'array{count: int, amount: string, items?: list<' . \App\Domain\Pos\Billing\LateRefundLines::LINE . '>}';
 
-    /** "Cheki chiqmagan sotuvlar": sales and refunds of the shift whose receipt is missing. */
+    /**
+     * "Cheki chiqmagan sotuvlar": sales and refunds of the shift whose receipt is missing. The amount of the sales is what
+     * this shift took for them (less than their total when a part was paid on an earlier one).
+     */
     public const UNRECEIPTED = 'array{sales: ' . self::COUNT_AMOUNT . ', refunds: ' . self::COUNT_AMOUNT . '}';
 
     /** One drawer movement, as the X/Z report and POST /pos/shifts/{uuid}/cash-movements show it. */
@@ -238,7 +241,10 @@ final class ShiftReport
             'generated_at' => now()->toIso8601String(),
             'period' => ['from' => $from->toIso8601String(), 'to' => $shift->closed_at?->toIso8601String()],
         ] + (RefusedWaysOut::on() ? ['unreceipted' => [
-            'sales' => $this->countAmount($bills->where('status', '!=', BillStatus::PAID)->pluck('total')),
+            'sales' => [
+                'count' => ($waiting = $bills->where('status', '!=', BillStatus::PAID))->count(),
+                'amount' => CoveredOrders::takenBy((int) $shift->id, $waiting->pluck('id')->all())->toString(),
+            ],
             'refunds' => $this->countAmount($refunds
                 // No bill and nothing recorded: money given back that is due no receipt (ShiftService::pendingReceipts)
                 ->reject(fn (PosRefund $refund) => in_array($refund->fiscal_status, ['issued', RefundService::NO_RECEIPT], true) || ($refund->fiscal_status === null && $refund->bill_id === null))
