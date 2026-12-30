@@ -1,0 +1,220 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rizqim_cashier/src/app.dart';
+import 'package:rizqim_ui/rizqim_ui.dart';
+
+import 'support/harness.dart';
+import 'support/look.dart';
+import 'support/order_helpers.dart';
+import 'support/p22.dart';
+
+/// Layout faults repaired in the design wave: what must stay in reach, in sight and big enough.
+void main() {
+  const Size tablet = Size(1280, 800);
+  const Size cheap = Size(1024, 600);
+  const Size phone = Size(390, 844);
+
+  Finder key(String k) => find.byKey(ValueKey<String>(k));
+
+  Future<P22> hall(WidgetTester tester, Size size) async {
+    final P22 p = await till();
+    busyHall(p);
+    await pumpHome(tester, p.h, size: size);
+    return p;
+  }
+
+  Future<void> toPayment(WidgetTester tester, String order) async {
+    await openBill(tester, order);
+    await tapButton(tester, 'Schyot tuzish');
+    await reach(tester, find.textContaining("To'lash: "));
+  }
+
+  for (final (String name, ThemeData theme) in <(String, ThemeData)>[
+    ('light', cashierTheme(RzTheme.light())),
+    ('dark', cashierTheme(RzTheme.dark())),
+  ]) {
+    testWidgets('a chosen chip differs in fill, edge and text; 48 px ($name)', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: Row(
+              children: <Widget>[
+                for (final bool on in <bool>[true, false])
+                  ChoiceChip(
+                    label: Text('$on'),
+                    selected: on,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onSelected: (_) {},
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      Color? text(String t) =>
+          DefaultTextStyle.of(tester.element(find.text(t))).style.color;
+      expect(text('true'), isNot(text('false')));
+      final WidgetStateProperty<Color?> fill = theme.chipTheme.color!;
+      expect(
+        fill.resolve(<WidgetState>{WidgetState.selected}),
+        isNot(fill.resolve(<WidgetState>{})),
+      );
+      expect(
+        tester.getSize(find.byType(ChoiceChip).last).height,
+        greaterThanOrEqualTo(48),
+      );
+    });
+  }
+
+  testWidgets('phone order: the bar keeps the arrow, the name and the menu', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = await hall(tester, phone);
+    await openOrder(tester, p.state.orders.keys.first);
+    expect(tester.takeException(), isNull);
+    final Rect back = tester.getRect(find.byType(BackButton));
+    final Rect more = tester.getRect(key('order-more'));
+    expect(back.overlaps(tester.getRect(find.text('25 mehmon'))), isFalse);
+    expect(more.right, lessThanOrEqualTo(phone.width));
+    await tester.tap(key('order-more'));
+    await tester.pumpAndSettle();
+    for (final String t in <String>[
+      "Ko'chirish",
+      'Birlashtirish',
+      'Buyurtmani bekor qilish',
+    ]) {
+      expect(find.text(t).hitTestable(), findsOneWidget, reason: t);
+    }
+    await tester.tap(key('order-merge'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsWidgets);
+  });
+
+  testWidgets(
+    '1024x600 order: the dishes keep room; the charges are a tap away',
+    (WidgetTester tester) async {
+      final P22 p = await hall(tester, cheap);
+      await openOrder(tester, p.state.orders.keys.first);
+      await reach(tester, menuTile(102));
+      final Finder list = find.ancestor(
+        of: find.textContaining('Yangi bosqich ('),
+        matching: find.byType(ListView),
+      );
+      expect(tester.getSize(list).height, greaterThan(140));
+      expect(
+        find.textContaining('Yangi bosqich (').hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text('Olib tashlash').hitTestable(), findsNothing);
+      await tester.tap(key('order-charges'));
+      await tester.pumpAndSettle();
+      expect(find.text('Olib tashlash').hitTestable(), findsWidgets);
+    },
+  );
+
+  testWidgets('the change stays on the screen after the payment', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = await hall(tester, tablet);
+    await toPayment(tester, p.state.orders.keys.elementAt(1));
+    await enter(tester, 'tender-given', '600000');
+    final String change = tester.widget<Text>(key('tender-change')).data!;
+    await tapKey(tester, 'payment-submit');
+    expect(find.textContaining('Buyurtma yopildi'), findsOneWidget);
+    expect(tester.widget<Text>(key('paid-change')).data, 'Qaytim: $change');
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    expect(key('paid-change'), findsNothing);
+  });
+
+  testWidgets('no change: the plain message', (WidgetTester tester) async {
+    final P22 p = await hall(tester, tablet);
+    await toPayment(tester, p.state.orders.keys.elementAt(1));
+    await tapKey(tester, 'payment-submit');
+    expect(find.textContaining('Buyurtma yopildi'), findsOneWidget);
+    expect(key('paid-change'), findsNothing);
+  });
+
+  testWidgets("phone payment: To'lash stands at the bottom, in one place", (
+    WidgetTester tester,
+  ) async {
+    final P22 p = await hall(tester, phone);
+    await toPayment(tester, p.state.orders.keys.first);
+    final Rect before = tester.getRect(key('payment-submit'));
+    expect(before.bottom, greaterThan(phone.height - 40));
+    await enter(tester, 'tender-given', '5000000');
+    expect(tester.getRect(key('payment-submit')), before);
+  });
+
+  testWidgets('phone hall: the second hall is in sight', (
+    WidgetTester tester,
+  ) async {
+    await hall(tester, phone);
+    // The tabs have the whole row (the test font is wider than the real one: the second may still start off it)
+    final Finder tabs = find.ancestor(
+      of: find.widgetWithText(ChoiceChip, 'Hovli · 1/3'),
+      matching: find.byType(SingleChildScrollView),
+    );
+    expect(tester.getSize(tabs.first).width, greaterThan(phone.width - 40));
+  });
+
+  testWidgets("phone bill: a dish's name has the width", (
+    WidgetTester tester,
+  ) async {
+    final P22 p = await hall(tester, phone);
+    await openBill(tester, p.state.orders.keys.first);
+    await tapButton(tester, 'Schyot tuzish');
+    final Finder name = find.textContaining('Achchiq-chuchuk');
+    final Finder quantity = find.textContaining('12 × ');
+    expect(
+      tester.getTopLeft(quantity).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(name).dy),
+    );
+  });
+
+  testWidgets("tablet shift: the sums stand side by side", (
+    WidgetTester tester,
+  ) async {
+    await hall(tester, tablet);
+    await section(tester, 'Smena');
+    expect(
+      tester.getTopLeft(find.text('Sof tushum')).dy,
+      tester.getTopLeft(find.text('Kassadagi naqd')).dy,
+    );
+  });
+
+  testWidgets('bookings open at the present hour, the rooms beside it', (
+    WidgetTester tester,
+  ) async {
+    await hall(tester, cheap);
+    await section(tester, 'Bronlar');
+    // The till's clock stands at 18:00
+    expect(find.text('19:00').hitTestable(), findsOneWidget);
+    expect(find.text('08:00').hitTestable(), findsNothing);
+    expect(find.text('2-xona').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('narrow online order card: "Qabul qilish" has the whole width', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = await till();
+    p.backend.seedDemo();
+    busyHall(p);
+    await pumpHome(tester, p.h, size: const Size(1100, 700));
+    await section(tester, 'Navbat');
+    final Finder accept = find.byWidgetPredicate(
+      (Widget w) => w.key.toString().contains('accept-'),
+    );
+    final Finder reject = find.byWidgetPredicate(
+      (Widget w) => w.key.toString().contains('reject-'),
+    );
+    expect(
+      tester.getTopLeft(reject.first).dy,
+      greaterThan(tester.getBottomLeft(accept.first).dy),
+    );
+    expect(tester.getSize(accept.first).width, greaterThan(240));
+  });
+}
