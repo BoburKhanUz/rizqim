@@ -8,6 +8,7 @@ import { Button, Card, CardSkeletons, cx, Dialog, EmptyState, Field, fieldClass,
 import { PIPELINE_STAGES, useApplications, useCreateApplication, type ApplicationRow } from '@/lib/api/stores';
 import { errorText, fieldError } from '@/lib/errors';
 import { when } from '@/lib/format';
+import { CHIP, chipTone } from '../chip';
 import { useCan } from '../AuthProvider';
 import { ExportButton } from '../ExportButton';
 import { useT } from '../I18nProvider';
@@ -18,9 +19,6 @@ import { day, SOURCE_LABEL } from './storesModel';
 // Ulash jarayoni (P4-22, docs/PHASE4_PLAN.md 4.3): applications by stage — ariza → tekshiruv → menyu → qurilmalar →
 // o'qitish → sinov → faol. On a wide screen a board (one column per stage), on a phone the same columns one under the
 // other. The overdue ones are marked in words; a card opens the application.
-
-const CHIP = 'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-footnote font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
-const chipTone = (on: boolean) => (on ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface text-fg hover:bg-surface-2');
 
 type View = 'open' | 'overdue' | 'mine' | 'rejected';
 

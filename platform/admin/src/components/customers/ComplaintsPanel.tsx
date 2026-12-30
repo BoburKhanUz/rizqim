@@ -6,12 +6,12 @@ import { Button, Card, CardSkeletons, cx, EmptyState, Field, fieldClass, InlineE
 import { COMPLAINT_FILTERS, DEFAULT_COMPLAINT_FILTERS, useComplaints, type ComplaintFilters, type ComplaintRow } from '@/lib/api/customers';
 import { errorText } from '@/lib/errors';
 import { when } from '@/lib/format';
+import { CHIP, chipTone } from '../chip';
 import { useT } from '../I18nProvider';
 import { SwitchRow } from '../SwitchRow';
 import { CannedRepliesDialog } from './CannedRepliesDialog';
 import { ComplaintDialog } from './ComplaintDialog';
 import { COMPLAINT_FILTER_LABEL, SUPPORT_TONE } from './customersModel';
-import { CHIP, chipTone } from './UsersPanel';
 
 // Shikoyatlar qutisi: every customer complaint with its support status. The open ones (new, in progress) come first, the
 // longest waiting on top; "Kutmoqda" marks one waiting longer than the backend's limit (and not answered by the store). A

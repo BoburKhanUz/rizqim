@@ -6,13 +6,11 @@ import { Button, CardSkeletons, cx, Dialog, EmptyState, Field, fieldClass, FormE
 import type { LucideIcon } from 'lucide-react';
 import { imageSrc, useLookup, type Named } from '@/lib/api/marketing';
 import { errorText } from '@/lib/errors';
+import { CHIP, chipTone } from '../chip';
 import { useT } from '../I18nProvider';
 import { imageProblem } from './marketingModel';
 
 // Small parts the tabs of Marketing share.
-
-const CHIP = 'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-footnote font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
-const chipTone = (on: boolean) => (on ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface text-fg hover:bg-surface-2');
 
 export function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (

@@ -6,6 +6,7 @@ import { ChevronRight, Megaphone, Search, ShieldAlert, Store } from 'lucide-reac
 import { Button, Card, CardSkeletons, cx, EmptyState, Field, fieldClass, formatMoney, InlineError, PageHeader, Pill } from '@rizqim/ui';
 import { DEFAULT_STORE_FILTERS, HEALTH_LEVELS, useStores, type StoreFilters, type StoreRow } from '@/lib/api/stores';
 import { errorText } from '@/lib/errors';
+import { CHIP, chipTone } from '../chip';
 import { useCan } from '../AuthProvider';
 import { ExportButton } from '../ExportButton';
 import { useT } from '../I18nProvider';
@@ -15,9 +16,6 @@ import { day, HEALTH_LABEL, HEALTH_TONE, statusTone } from './storesModel';
 
 // Ovqatxonalar (P4-22, docs/PHASE4_PLAN.md 4.3): every store with its health, plan and debt. The health chips count the
 // stores under the other filters; a row opens the 360° card. Phones are not in the list (the card has them).
-
-const CHIP = 'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-footnote font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
-const chipTone = (on: boolean) => (on ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface text-fg hover:bg-surface-2');
 
 export function StoresView() {
   const t = useT();
