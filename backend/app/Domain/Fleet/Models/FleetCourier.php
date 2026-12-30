@@ -20,12 +20,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $approved_by
  * @property \Illuminate\Support\Carbon|null $blocked_at
  * @property int|null $blocked_by
+ * @property int|null $zone_id where the person works; null: nobody has said, and they are offered nothing
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  */
 class FleetCourier extends Model
 {
-    protected $fillable = ['courier_id', 'state', 'consent_at', 'consent_version', 'approved_at', 'approved_by', 'blocked_at', 'blocked_by'];
+    protected $fillable = ['courier_id', 'state', 'consent_at', 'consent_version', 'approved_at', 'approved_by', 'blocked_at', 'blocked_by', 'zone_id'];
 
     protected function casts(): array
     {
@@ -37,6 +38,7 @@ class FleetCourier extends Model
             'approved_by' => 'integer',
             'blocked_at' => 'datetime',
             'blocked_by' => 'integer',
+            'zone_id' => 'integer',
         ];
     }
 

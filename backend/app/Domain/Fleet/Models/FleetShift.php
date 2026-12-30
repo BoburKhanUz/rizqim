@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property \Illuminate\Support\Carbon $seen_at
  * @property \Illuminate\Support\Carbon|null $ended_at
  * @property CourierShiftEndReason|null $end_reason
+ * @property int $missed_offers how many offers in a row ran out unanswered
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  */
@@ -29,7 +30,7 @@ class FleetShift extends Model
 {
     use HasPublicUuid;
 
-    protected $fillable = ['uuid', 'courier_id', 'device_id', 'started_at', 'seen_at', 'ended_at', 'end_reason'];
+    protected $fillable = ['uuid', 'courier_id', 'device_id', 'started_at', 'seen_at', 'ended_at', 'end_reason', 'missed_offers'];
 
     protected function casts(): array
     {
@@ -40,6 +41,7 @@ class FleetShift extends Model
             'seen_at' => 'datetime',
             'ended_at' => 'datetime',
             'end_reason' => CourierShiftEndReason::class,
+            'missed_offers' => 'integer',
         ];
     }
 
