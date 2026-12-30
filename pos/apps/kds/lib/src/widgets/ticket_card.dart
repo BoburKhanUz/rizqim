@@ -423,6 +423,28 @@ class _Header extends StatelessWidget {
         : OrderStatus.fromWire(ticket.status)?.staffLabel ?? ticket.status;
     final String accepted = storeHm(ticket.acceptedAt ?? ticket.createdAt);
     final TextStyle meta = KdsType.meta.copyWith(color: fg);
+    final Widget title = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Flexible(
+          child: Text(
+            // P6-14: kassa navbat raqami asosiy; buyurtma kodi pastdagi qatorda
+            ticketNumber(ticket),
+            key: ticket.queueNumber != null
+                ? const ValueKey<String>('queue-number')
+                : null,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: KdsType.code.copyWith(color: fg),
+          ),
+        ),
+        if (isNew) ...<Widget>[const SizedBox(width: 8), const NewBadge()],
+        if (plate != null && !voided) ...<Widget>[
+          const SizedBox(width: 10),
+          TablePlate(label: plate, color: fg),
+        ],
+      ],
+    );
 
     return Semantics(
       container: true,
@@ -434,37 +456,12 @@ class _Header extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Row(
-                    children: <Widget>[
-                      Flexible(
-                        child: Text(
-                          // P6-14: kassa navbat raqami asosiy; buyurtma kodi pastdagi qatorda
-                          ticketNumber(ticket),
-                          key: ticket.queueNumber != null
-                              ? const ValueKey<String>('queue-number')
-                              : null,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: KdsType.code.copyWith(color: fg),
-                        ),
-                      ),
-                      if (isNew) ...<Widget>[
-                        const SizedBox(width: 8),
-                        const NewBadge(),
-                      ],
-                      if (plate != null) ...<Widget>[
-                        const SizedBox(width: 10),
-                        TablePlate(label: plate, color: fg),
-                      ],
-                    ],
-                  ),
-                ),
-                if (voided)
-                  Expanded(child: VoidedHeadline(color: fg))
-                else ...<Widget>[
+            if (voided)
+              VoidedHeadRow(title: title, color: fg)
+            else
+              Row(
+                children: <Widget>[
+                  Expanded(child: title),
                   Icon(icon, color: fg, size: 26),
                   const SizedBox(width: 6),
                   Text(
@@ -472,13 +469,23 @@ class _Header extends StatelessWidget {
                     style: KdsType.timer.copyWith(color: fg),
                   ),
                 ],
-              ],
-            ),
+              ),
             const SizedBox(height: 4),
             Row(
               children: <Widget>[
                 Icon(typeIcon, color: fg, size: 20),
                 const SizedBox(width: 6),
+                // Cancelled: "O'CHIRILDI" needs the first row, the number must stay whole there
+                if (plate != null && voided) ...<Widget>[
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 180),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: TablePlate(label: plate, color: fg),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: Text.rich(
                     TextSpan(

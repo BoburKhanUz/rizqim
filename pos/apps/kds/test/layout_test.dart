@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 import 'package:rizqim_kds/src/board/board_view.dart';
@@ -18,6 +19,7 @@ void main() {
     String type = 'dine_in',
     String? table = '7',
     int? queue,
+    String? plate,
     bool voided = false,
   }) => BoardTicket(
     ticket: KitchenTicket.fromJson(<String, Object?>{
@@ -29,6 +31,7 @@ void main() {
       'hall_ref': table == null ? null : 'Xonalar',
       'table_ref': table,
       'queue_number': queue,
+      'table_label': plate,
       'waiting_seconds': 60,
       'items': <Object?>[
         <String, Object?>{
@@ -47,7 +50,12 @@ void main() {
     voided: voided,
   );
 
-  Future<void> pump(WidgetTester tester, Widget card) async {
+  Future<void> pump(
+    WidgetTester tester,
+    Widget card, {
+    double width = 600,
+    double font = 1,
+  }) async {
     tester.view
       ..physicalSize = const Size(700, 900)
       ..devicePixelRatio = 1;
@@ -58,7 +66,11 @@ void main() {
         home: Scaffold(
           body: Align(
             alignment: Alignment.topLeft,
-            child: SizedBox(width: 600, child: card),
+            child: MediaQuery.withClampedTextScaling(
+              minScaleFactor: font,
+              maxScaleFactor: font,
+              child: SizedBox(width: width, child: card),
+            ),
           ),
         ),
       ),
@@ -175,4 +187,71 @@ void main() {
       );
     });
   }
+
+  /// The whole text is drawn: nothing cut, nothing pushed out of the card.
+  void expectWhole(WidgetTester tester, String text, double width) {
+    final Finder f = find.text(text);
+    final RenderParagraph p = tester.renderObject<RenderParagraph>(
+      find.descendant(of: f, matching: find.byType(RichText)),
+    );
+    expect(p.didExceedMaxLines, isFalse, reason: '"$text" is cut');
+    expect(
+      p.size.width + 0.5,
+      greaterThanOrEqualTo(p.getMaxIntrinsicWidth(double.infinity)),
+      reason: '"$text" is cut',
+    );
+    final Rect r = tester.getRect(f);
+    expect(r.left, greaterThanOrEqualTo(0));
+    expect(r.right, lessThanOrEqualTo(width));
+  }
+
+  for (final double width in <double>[410, 370]) {
+    for (final double font in <double>[1, 1.2, 1.4]) {
+      testWidgets(
+        'a cancelled counter order, $width px, font $font: number, plate and word are whole',
+        (WidgetTester tester) async {
+          for (final int queue in <int>[17, 117]) {
+            for (final String plate in <String>['12', 'Ayvon 3']) {
+              await pump(
+                tester,
+                ticket(
+                  entry(
+                    type: 'pickup',
+                    table: null,
+                    queue: queue,
+                    plate: plate,
+                    voided: true,
+                  ),
+                ),
+                width: width,
+                font: font,
+              );
+              expectWhole(tester, '№$queue', width);
+              expectWhole(tester, TablePlate.text(plate), width);
+              expectWhole(tester, VoidBadge.label, width);
+              expect(
+                tester
+                    .getRect(find.text('№$queue'))
+                    .overlaps(tester.getRect(find.text(VoidBadge.label))),
+                isFalse,
+              );
+            }
+          }
+        },
+      );
+    }
+  }
+
+  testWidgets('a cancelled mangal order keeps a long place whole', (
+    WidgetTester tester,
+  ) async {
+    // The test font is one em a letter: this is as wide as "Katta banket zali" is on the tablet
+    await pump(
+      tester,
+      mangal(entry(table: 'Ayvon 3', voided: true)),
+      width: 440,
+    );
+    expectWhole(tester, 'Ayvon 3', 440);
+    expectWhole(tester, VoidBadge.label, 440);
+  });
 }

@@ -45,3 +45,26 @@ class VoidedHeadline extends StatelessWidget {
     ),
   );
 }
+
+/// Head row of a cancelled order. [title] (the number or the place) takes the width it needs, up to two thirds;
+/// "O'CHIRILDI" gets the rest and shrinks before the title is cut.
+class VoidedHeadRow extends StatelessWidget {
+  const VoidedHeadRow({super.key, required this.title, required this.color});
+
+  final Widget title;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (BuildContext context, BoxConstraints box) => Row(
+      children: <Widget>[
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: box.maxWidth * 2 / 3),
+          child: title,
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: VoidedHeadline(color: color)),
+      ],
+    ),
+  );
+}

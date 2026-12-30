@@ -114,6 +114,12 @@ class MangalCard extends StatelessWidget {
                 WaitLevel.warn => c.warning,
                 WaitLevel.late => c.danger,
               };
+        final Widget title = Text(
+          headline,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _place.copyWith(color: fg),
+        );
         return Semantics(
           container: true,
           label:
@@ -137,19 +143,12 @@ class MangalCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              headline,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: _place.copyWith(color: fg),
-                            ),
-                          ),
-                          if (entry.voided)
-                            Expanded(child: VoidedHeadline(color: fg))
-                          else ...<Widget>[
+                      if (entry.voided)
+                        VoidedHeadRow(title: title, color: fg)
+                      else
+                        Row(
+                          children: <Widget>[
+                            Expanded(child: title),
                             Icon(icon, color: fg, size: 26),
                             const SizedBox(width: 6),
                             Text(
@@ -157,8 +156,7 @@ class MangalCard extends StatelessWidget {
                               style: KdsType.timer.copyWith(color: fg),
                             ),
                           ],
-                        ],
-                      ),
+                        ),
                       const SizedBox(height: 4),
                       Wrap(
                         spacing: 8,
