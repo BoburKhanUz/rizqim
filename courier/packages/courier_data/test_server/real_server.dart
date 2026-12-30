@@ -7,7 +7,12 @@ import 'package:courier_data/courier_data.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:rizqim_api/rizqim_api.dart'
-    show PhoneLoginDevice, PhoneSignIn, RizqimClient, UserSession;
+    show
+        AccountSelectionRequiredException,
+        PhoneLoginDevice,
+        PhoneSignIn,
+        RizqimClient,
+        UserSession;
 
 import '../test/support/server_check.dart';
 
@@ -167,7 +172,7 @@ class RealCheckServer implements CheckServer {
 
   final Map<String, int> _asked = <String, int>{};
 
-  /// As the app signs in: a code by SMS, the code back.
+  /// As the app signs in: a code by SMS, the code back, and the account when the number has several.
   @override
   Future<UserSession> signIn(CheckPhone phone, CheckCourier courier) async {
     // Its own client: the sign-in is no part of what the two servers are compared by
@@ -182,12 +187,23 @@ class RealCheckServer implements CheckServer {
     await staff('pass_code_minute', <String, Object?>{'phone': courier.phone});
     await c.auth.remote.sendPhoneCode(courier.phone);
     _asked[courier.phone] = before + 1;
-    final PhoneSignIn signedIn = await c.auth.remote.verifyPhoneCode(
-      phone: courier.phone,
-      code: await smsCode(courier.phone, before + 1),
-      device: deviceOf(phone),
-      account: 'staff',
-    );
+    final String code = await smsCode(courier.phone, before + 1);
+    PhoneSignIn signedIn;
+    try {
+      signedIn = await c.auth.remote.verifyPhoneCode(
+        phone: courier.phone,
+        code: code,
+        device: deviceOf(phone),
+        account: 'staff',
+        fleet: true,
+      );
+    } on AccountSelectionRequiredException catch (e) {
+      signedIn = await c.auth.remote.selectPhoneAccount(
+        selectionToken: e.selectionToken,
+        userId: courier.id,
+        device: deviceOf(phone),
+      );
+    }
     return signedIn.session;
   }
 
