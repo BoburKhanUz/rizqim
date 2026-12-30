@@ -16,6 +16,9 @@ use App\Models\User;
  */
 final class RefusedWaysOut
 {
+    /** data.reason of the 403 when mayMark() says no */
+    public const OWNER_ONLY = 'owner_only';
+
     public static function on(): bool
     {
         return (bool) config('fiscal.refused_ways_out', false);

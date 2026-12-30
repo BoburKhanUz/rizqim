@@ -10,11 +10,13 @@
 use App\Domain\Courier\Http\Controllers\PosCourierCashController;
 use App\Http\Controllers\Api\V1\PosBilling\PosApprovalController;
 use App\Http\Controllers\Api\V1\PosBilling\PosBillController;
+use App\Http\Controllers\Api\V1\PosBilling\PosBillFiscalManualController;
 use App\Http\Controllers\Api\V1\PosBilling\PosFiscalReceiptController;
 use App\Http\Controllers\Api\V1\PosBilling\PosOrderRefundController;
 use App\Http\Controllers\Api\V1\PosBilling\PosRefundController;
 use App\Http\Controllers\Api\V1\PosBilling\PosShiftController;
 use App\Http\Middleware\EnsureIdempotency;
+use App\Http\Middleware\EnsureRefusedWaysOut;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->prefix('pos')->group(function () {
@@ -36,6 +38,10 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->pr
         Route::get('/fiscal-receipts/{uuid}', [PosFiscalReceiptController::class, 'show'])->whereUuid('uuid');
         Route::post('/orders/{uuid}/close', [PosBillController::class, 'close'])->whereUuid('uuid')->middleware($idempotent('pos.orders.close'));
     });
+
+    // A receipt made on another device, marked by hand (404 while config('fiscal.refused_ways_out') is off): pos.refund,
+    // or a manager's token
+    Route::post('/bills/{uuid}/fiscal-manual', [PosBillFiscalManualController::class, 'store'])->whereUuid('uuid')->middleware(['permission:pos.take_payment,pos.refund', EnsureRefusedWaysOut::class, $idempotent('pos.bills.fiscal_manual')]);
 
     // Review L (LH 3): a payment moved to the type it was really made with; pos.refund, or a manager's token
     Route::post('/payments/{uuid}/tender', [\App\Http\Controllers\Api\V1\PosBilling\PosPaymentTenderController::class, 'store'])->whereUuid('uuid')->middleware(['permission:pos.take_payment,pos.refund', $idempotent('pos.payments.tender')]);

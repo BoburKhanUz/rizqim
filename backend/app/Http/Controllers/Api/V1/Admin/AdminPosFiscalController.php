@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Domain\Fiscal\FiscalException;
+use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalService;
+use App\Domain\Fiscal\RefusedWaysOut;
 use App\Http\Requests\Admin\AdminRules;
 use App\Models\FiscalReceipt;
 use App\Services\Admin\AdminAudit;
@@ -34,7 +37,7 @@ class AdminPosFiscalController extends AdminController
      * Fiscal receipts (all stores)
      *
      * Newest first, pages (`page`, `per_page` 1-100, default 30). Filters: `status` (open: failed or pending, the
-     * default; failed; pending; issued; all), `driver` (the fiscal provider asked: sandbox, null, ..., external — a
+     * default; failed; pending; issued; withdrawn, with fiscal.refused_ways_out; all), `driver` (the fiscal provider asked: sandbox, null, ..., external — a
      * receipt Payme/Click registered), `store_id`, `from` / `to` (dates in Asia/Tashkent), `q` (uuid start or receipt
      * number). `summary`: open failed and pending receipts in all and per provider (`by_driver`, with the latest error).
      * `error` is the provider's reason, cut to 300 characters.
@@ -43,7 +46,7 @@ class AdminPosFiscalController extends AdminController
     public function index(Request $request): JsonResponse
     {
         $filters = $request->validate([
-            'status' => ['nullable', Rule::in(['open', 'failed', 'pending', 'issued', 'all'])],
+            'status' => ['nullable', Rule::in(['open', ...RefusedWaysOut::receiptStatuses(), 'all'])],
             'driver' => 'nullable|string|max:32',
             'store_id' => 'nullable|integer|min:1|max:999999999999999999',
             'from' => 'nullable|date_format:Y-m-d',
@@ -83,13 +86,16 @@ class AdminPosFiscalController extends AdminController
      * why). An issued receipt, or one recorded from Payme/Click: 422 `already_issued`.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array<string, mixed>}')]
-    #[ApiDocResponse(422, 'Issued already (already_issued)', type: self::ERROR)]
+    #[ApiDocResponse(422, 'Issued already (already_issued), or its sale was given back whole (receipt_withdrawn)', type: self::ERROR)]
     public function retry(Request $request, string $uuid): JsonResponse
     {
         $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
         $receipt = FiscalReceipt::where('uuid', strtolower($uuid))->first();
         if ($receipt === null) {
             return $this->notFound();
+        }
+        if ($receipt->status === FiscalReceiptStatus::WITHDRAWN) {
+            return $this->refuse(FiscalException::withdrawn()->getMessage(), FiscalException::RECEIPT_WITHDRAWN, 422);
         }
         if (!$this->fiscal->retryable($receipt)) {
             return $this->refuse("Chek allaqachon ro'yxatdan o'tgan.", 'already_issued', 422);

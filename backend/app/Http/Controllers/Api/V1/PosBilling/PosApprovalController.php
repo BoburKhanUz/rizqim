@@ -29,7 +29,7 @@ class PosApprovalController extends PosBillingController
      * `approver_not_allowed`. Only from a staff PIN session on a terminal (422 `terminal_required` otherwise). Both
      * people are in the audit log (`pos.approval_granted`, and `pos.approval_used` when the action consumes it).
      * Wave L: `action` names what the manager is asked for when the permission's name would mislead (now
-     * `pos.shift_opening_corrected`); it only goes to the audit log, one not known here is left out.
+     * `pos.shift_opening_corrected`, `pos.fiscal_manual_mark`); it only goes to the audit log, one not known here is left out.
      */
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: array{token: string, permission: string, expires_at: string, approved_by: array{id: int, name: string, role: string}}}')]
     public function store(Request $request, ManagerApprovalService $approvals): JsonResponse

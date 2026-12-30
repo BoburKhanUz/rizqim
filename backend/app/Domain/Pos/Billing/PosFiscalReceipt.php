@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\Billing;
 
 use App\Domain\Fiscal\FiscalSnapshot;
+use App\Domain\Fiscal\RefusedReceiptView;
 use App\Models\FiscalReceipt;
 use App\Support\Money;
 use Illuminate\Support\Str;
@@ -20,7 +21,7 @@ final class PosFiscalReceipt
 
     public const PAYMENT = 'array{form: \'cash\'|\'card\'|\'qr\', amount: string, prepayment: bool, credit: bool, card_type: string|null, transaction_id: string|null, card_last4: string|null}';
 
-    public const RECEIPT = 'array{uuid: string, type: \'sale\'|\'refund\'|\'advance\'|\'credit\', status: \'pending\'|\'issued\'|\'failed\', payment_form: \'cash\'|\'card\'|\'qr\'|\'mixed\', non_fiscal: bool, total: string, vat_total: string, fiscal_sign: string|null, receipt_number: string|null, qr_url: string|null, terminal_id: string|null, error: string|null, issued_at: string|null, created_at: string|null, branch_id: int|null, original_receipt_uuid: string|null, lines: list<' . self::LINE . '>, payments: list<' . self::PAYMENT . '>}';
+    public const RECEIPT = 'array{uuid: string, type: \'sale\'|\'refund\'|\'advance\'|\'credit\', status: \'pending\'|\'issued\'|\'failed\'|\'withdrawn\', payment_form: \'cash\'|\'card\'|\'qr\'|\'mixed\', non_fiscal: bool, total: string, vat_total: string, fiscal_sign: string|null, receipt_number: string|null, qr_url: string|null, terminal_id: string|null, error: string|null, issued_at: string|null, created_at: string|null, branch_id: int|null, original_receipt_uuid: string|null, lines: list<' . self::LINE . '>, payments: list<' . self::PAYMENT . '>, ' . RefusedReceiptView::TILL . '}';
 
     /** The `fiscal` object of a bill, refund, deposit or repayment: the receipt's state and, once there is one, the receipt itself. */
     public const FISCAL = 'array{status: string|null, receipt_uuid: string|null, error: string|null, receipt: ' . self::RECEIPT . '|null}';
@@ -52,7 +53,7 @@ final class PosFiscalReceipt
             'lines' => array_values(array_map(fn (array $row) => self::line($row), array_filter((array) ($receipt->lines ?? []), 'is_array'))),
             // Through the snapshot, so a receipt stored before a flag existed answers in today's shape (credit: false)
             'payments' => FiscalSnapshot::paymentsView($receipt->payments),
-        ];
+        ] + RefusedReceiptView::till($receipt);
     }
 
     /**

@@ -10,4 +10,6 @@ namespace App\Domain\Pos\Billing;
 enum ApprovalAction: string
 {
     case SHIFT_OPENING_CORRECTED = 'pos.shift_opening_corrected';
+    /** A receipt made on another device, marked by hand (config('fiscal.refused_ways_out')): asked for with pos.refund */
+    case FISCAL_MANUAL_MARK = 'pos.fiscal_manual_mark';
 }

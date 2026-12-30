@@ -86,6 +86,8 @@ trait TenancyWorld
         $district = (int) DB::table('districts')->insertGetId(['region_id' => $region, 'name_uz' => 'Chilonzor', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
         $this->world['A'] += ['region' => $region, 'district' => $district];
         $this->world['B'] += ['region' => $region, 'district' => $district];
+        // The routes of the ways out of a refused receipt exist only with it on
+        config(['fiscal.refused_ways_out' => true]);
         config(['services.telegram.bot_token' => 'tenancy-test-bot', 'services.telegram.bot_username' => 'tenancy_test_bot']);
         foreach (['A' => 'A-', 'B' => self::MARK] as $side => $prefix) {
             $this->buildSide($side, $prefix);

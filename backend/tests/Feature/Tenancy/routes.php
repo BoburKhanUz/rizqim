@@ -42,6 +42,8 @@ $o = fn (int|array $owner, int|array|null $manager = null, int|array|null $cashi
     'cashier' => $cashier ?? $owner,
 ];
 $branch = fn (array $s) => ['branch_id' => $s['branch']->id];
+// A receipt made on another device (App\Http\Requests\Fiscal\ManualMarkRules)
+$mark = fn (array $s) => ['terminal' => 'KASSA-7', 'number' => '123', 'issued_at' => '2026-06-15T12:30:00+05:00', 'amount' => '1000.00', 'reason' => 'Boshqa kassada'];
 
 $pos = [
     'POST api/v1/pos/approvals' => [
@@ -287,6 +289,7 @@ $pos = [
     ],
     'GET api/v1/pos/display/queue' => ['ok' => ['device' => 200], 'device' => 'display'],
     'GET api/v1/pos/display/state' => ['ok' => ['device' => 200], 'device' => 'display'],
+    'POST api/v1/pos/bills/{uuid}/fiscal-manual' => ['params' => fn (array $s) => ['uuid' => $s['paid_bill']->uuid], 'body' => $mark, 'ok' => $o(501, 501, 403)],
     'GET api/v1/pos/fiscal-receipts/{uuid}' => ['params' => fn (array $s) => ['uuid' => $s['fiscal_receipt']->uuid], 'ok' => $o(200)],
     'GET api/v1/pos/floor' => ['body' => $branch, 'ok' => $o(200)],
     'GET api/v1/pos/kitchen-tickets' => ['ok' => ['device' => 200]],
@@ -685,6 +688,8 @@ $owner = [
     'GET api/v1/owner/fiscal/readiness' => ['ok' => $o(200)],
     'GET api/v1/owner/fiscal/receipts' => ['body' => $branch, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/fiscal/receipts/{uuid}' => ['params' => $uuid('fiscal_receipt'), 'ok' => $o(200, 200, 403)],
+    'POST api/v1/owner/fiscal/receipts/{uuid}/manual' => ['params' => $uuid('failed_receipt'), 'body' => $mark, 'ok' => $o(501, 501, 403)],
+    'GET api/v1/owner/fiscal/receipts/{uuid}/rebuild-preview' => ['params' => $uuid('failed_receipt'), 'ok' => $o(501, 403, 403)],
     'POST api/v1/owner/fiscal/receipts/{uuid}/retry' => ['params' => $uuid('failed_receipt'), 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/fiscal/settings' => ['ok' => $o(200, 403, 403)],
     'PUT api/v1/owner/fiscal/settings' => ['body' => fn (array $s) => ['tax_regime' => 'vat'], 'ok' => $o(200, 403, 403)],
@@ -1208,6 +1213,9 @@ return [
     'not_tenant' => $notTenant,
     'known' => [],
     'uncovered' => [
+        'POST api/v1/pos/bills/{uuid}/fiscal-manual' => 'not built yet (501 not_implemented); another store\'s and another branch\'s bill are 404 in tests/Feature/PosBilling/FiscalManualRoutesTest.php. Whoever builds it removes this line',
+        'POST api/v1/owner/fiscal/receipts/{uuid}/manual' => 'not built yet (501 not_implemented); another store\'s and another branch\'s receipt are refused in tests/Feature/PosBilling/FiscalManualRoutesTest.php. Whoever builds it removes this line',
+        'GET api/v1/owner/fiscal/receipts/{uuid}/rebuild-preview' => 'not built yet (501 not_implemented); another store\'s and another branch\'s receipt are refused in tests/Feature/PosBilling/FiscalManualRoutesTest.php. Whoever builds it removes this line',
         'POST api/v1/owner/categories' => 'the platform category tree: super_admin only (EnsureUserHasRole:super_admin), no store actor gets past it',
         'POST api/v1/owner/settings/upload' => 'a multipart file upload; the harness sends JSON only',
         'POST api/v1/owner/pos/sync/import' => 'a multipart file upload (a till\'s rescue file); the harness sends JSON only. The file names its till: another store\'s is 404 device_not_found (PosSyncImportTest::test_another_stores_till_is_not_found)',
