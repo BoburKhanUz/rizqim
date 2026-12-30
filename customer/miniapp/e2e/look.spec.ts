@@ -192,6 +192,26 @@ test('a dish added in the middle of the menu brings the cart bar back, after a s
   await expect(bar).toHaveCSS('opacity', '1')
 })
 
+test('back from the cart: the cart bar is there, wherever the menu was left', async ({ page, api }) => {
+  giveLongMenu(api)
+  await page.goto(`/store/${api.store.uuid}`)
+  await page.getByRole('button', { name: "Qo'shish: Lavash" }).click()
+  const bar = page.getByTestId('cart-bar')
+  for (let step = 0; step < 6; step += 1) await scroll(page, 100)
+  await scroll(page, -40)
+  await expect(bar).toHaveCSS('opacity', '1')
+  const left = await page.evaluate(() => window.scrollY)
+  await bar.getByRole('link').click()
+  await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
+  await page.goBack()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(left)
+  await page.waitForTimeout(500)
+  await expect(bar).toHaveCSS('opacity', '1')
+  // The customer's own scroll still sends it away
+  for (let step = 0; step < 6; step += 1) await scroll(page, 40)
+  await expect(bar).toHaveCSS('opacity', '0')
+})
+
 test('the consent line lies on the tabs, from edge to edge', async ({ page }) => {
   await page.goto('/')
   const notice = (await page.getByTestId('consent-notice').boundingBox())!

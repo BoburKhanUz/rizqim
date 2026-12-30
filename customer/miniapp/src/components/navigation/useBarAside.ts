@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { takePlaced } from '../../features/appshell/scroll';
 import { useCartStore } from '../../store/cartStore';
 
 const DOWN = 32; // px of scrolling down, without a turn, before the bar goes
@@ -18,6 +19,12 @@ export function useBarAside(): [boolean, () => void] {
     const onScroll = () => {
       const y = Math.max(0, window.scrollY);
       if (y === last) return;
+      // Back from the cart: the page is put where it was left, nobody scrolled down
+      if (takePlaced(y)) {
+        last = turn = y;
+        setAside(false);
+        return;
+      }
       if (y > last !== last > turn && last !== turn) turn = last;
       last = y;
       const left = document.documentElement.scrollHeight - window.innerHeight - y;
