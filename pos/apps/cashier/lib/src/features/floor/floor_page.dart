@@ -7,6 +7,7 @@ import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../shell/destinations.dart';
+import '../billing/cashier_ui.dart' show hideChangeMessage;
 import '../../shell/pos_scope.dart';
 import '../../shell/routes.dart';
 import '../order/kitchen_tickets.dart';
@@ -187,6 +188,7 @@ class _FloorPageState extends State<FloorPage> {
     // P6-12: where the format has the «Tez kassa» section (kafe, lag'monxona), the button goes there
     final PosScope scope = PosScope.of(context);
     if (CashierDestination.counter.visibleFor(scope.session)) {
+      hideChangeMessage();
       scope.go(CashierDestination.counter);
       return;
     }

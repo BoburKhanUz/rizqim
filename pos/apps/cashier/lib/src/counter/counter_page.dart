@@ -117,6 +117,7 @@ class _CounterPageState extends State<CounterPage> {
     ctl.addListener(_publishDisplay);
     ctl.addListener(_syncPlate);
     ctl.addListener(_syncPaying);
+    ctl.addListener(_syncChange);
     unawaited(ctl.load());
     unawaited(ctl.queue.topUp());
     if (scope.session.queueCalling) {
@@ -152,6 +153,15 @@ class _CounterPageState extends State<CounterPage> {
       _awaiting?.release();
       _awaiting = null;
     }
+  }
+
+  CounterStage _lastStage = CounterStage.cart;
+
+  /// The next guest's cart begins here, with no other page opened: the change of the one before leaves the screen.
+  void _syncChange() {
+    final CounterStage stage = _ctl!.stage;
+    if (stage == CounterStage.cart && _lastStage != stage) hideChangeMessage();
+    _lastStage = stage;
   }
 
   CounterStage? _shownStage;
@@ -213,6 +223,7 @@ class _CounterPageState extends State<CounterPage> {
     _ctl?.removeListener(_publishDisplay);
     _ctl?.removeListener(_syncPlate);
     _ctl?.removeListener(_syncPaying);
+    _ctl?.removeListener(_syncChange);
     _awaiting?.release();
     _plate.dispose();
     _searchFocus.dispose();

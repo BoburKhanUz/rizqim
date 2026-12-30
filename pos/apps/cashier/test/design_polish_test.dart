@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_core/pos_core.dart';
+import 'package:pos_data/testing.dart';
+import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_cashier/src/app.dart';
+import 'package:rizqim_cashier/src/counter/counter_page.dart';
+import 'package:rizqim_cashier/src/shell/staff_sign_in_screen.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import 'support/harness.dart';
@@ -243,5 +249,75 @@ void main() {
       greaterThan(tester.getBottomLeft(accept.first).dy),
     );
     expect(tester.getSize(accept.first).width, greaterThan(240));
+  });
+
+  Future<void> roomPaidWithChange(WidgetTester tester, P22 p) async {
+    await toPayment(tester, p.state.orders.keys.elementAt(1));
+    await enter(tester, 'tender-given', '1000000');
+    await tapKey(tester, 'payment-submit');
+    expect(key('paid-change'), findsOneWidget);
+  }
+
+  for (final (String name, Future<void> Function(WidgetTester) go)
+      in <(String, Future<void> Function(WidgetTester))>[
+        ('the menu', (WidgetTester t) => section(t, 'Tez kassa')),
+        (
+          'the hall\'s button',
+          (WidgetTester t) async {
+            await t.tap(buttonLabeled('Tez kassa'));
+            await t.pumpAndSettle();
+          },
+        ),
+        (
+          'a key',
+          (WidgetTester t) async {
+            await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+            await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+            await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+            await t.pumpAndSettle();
+          },
+        ),
+      ]) {
+    for (final Size size in <Size>[tablet, cheap, phone]) {
+      testWidgets(
+        'to the counter by $name (${size.width.toInt()}): no change of the guest before',
+        (WidgetTester tester) async {
+          final P22 p = await till(counter: true);
+          busyHall(p);
+          await pumpHome(tester, p.h, size: size);
+          await roomPaidWithChange(tester, p);
+          await go(tester);
+          // The wide test font pushes the counter's header out at 1024 px
+          tester.takeException();
+          expect(find.byType(CounterPage).hitTestable(), findsOneWidget);
+          expect(key('paid-change'), findsNothing);
+        },
+      );
+    }
+  }
+
+  testWidgets('counter: a part paid with change, then the next guest', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = await till(counter: true);
+    await pumpHome(tester, p.h);
+    await section(tester, 'Tez kassa');
+    await tester.tap(menuTile(1));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'counter-pay');
+    await enter(tester, 'tender-amount', '2000');
+    await enter(tester, 'tender-given', '10000');
+    await tapKey(tester, 'payment-add');
+    await enter(tester, 'tender-amount', '');
+    await tapKey(tester, 'payment-submit');
+    expect(
+      find.textContaining('Qaytim: ${const PosMoney.som(8000).format()}'),
+      findsOneWidget,
+    );
+    await tapKey(tester, 'payment-submit');
+    expect(find.text('Keyingi mijoz'), findsOneWidget);
+    await tester.tap(menuTile(1));
+    await tester.pumpAndSettle();
+    expect(key('paid-change'), findsNothing);
   });
 }
