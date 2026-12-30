@@ -1536,13 +1536,15 @@ class PosOrderService implements PosOrderOpener
 
     /**
      * L review F2: whether the order was paid in a shift that is closed since. A closed shift and its day do not change:
-     * the sale stays theirs, the refund is the later day's, and the order is not cancelled any more.
+     * the sale stays theirs, the refund is the later day's, and the order is not cancelled any more. A part payment
+     * reversed on the open bill (RefundService::NO_RECEIPT) is no part of the sale: the shift that took it sold nothing.
      */
     public static function soldInClosedShift(Order $order): bool
     {
         return Payment::where('order_id', $order->id)
             ->whereIn('status', [PaymentStatus::PAID->value, PaymentStatus::REFUNDED->value])
             ->whereIn('shift_id', \App\Models\PosShift::where('store_id', $order->store_id)->where('status', '!=', \App\Domain\Pos\Shifts\ShiftStatus::OPEN->value)->select('id'))
+            ->whereNotIn('id', \App\Models\PosRefund::where('order_id', $order->id)->whereNotNull('bill_id')->whereNotNull('payment_id')->where('fiscal_status', \App\Domain\Pos\Billing\RefundService::NO_RECEIPT)->select('payment_id'))
             ->exists();
     }
 

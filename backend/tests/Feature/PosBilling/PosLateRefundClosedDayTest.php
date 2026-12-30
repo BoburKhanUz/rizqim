@@ -130,6 +130,15 @@ class PosLateRefundClosedDayTest extends TestCase
         $this->assertSame([], $this->report('channel-revenue', '2026-12-14')['rows']);
     }
 
+    /**
+     * The money of the reports: without the count of orders by their status now (it was open, it is cancelled) and what the
+     * cancelled ones were worth (`lost_revenue`).
+     */
+    private static function money(array $rows): array
+    {
+        return array_filter($rows, fn (string $key) => !preg_match('/^(sales|cancellations|branches)\./', $key) || preg_match('/(?<!lost_)revenue|amount|average/', $key), ARRAY_FILTER_USE_KEY);
+    }
+
     /** A table still open from yesterday, half of it paid then: it can be cancelled (it must be freed), the day stays. */
     public function test_an_open_order_half_paid_on_the_closed_day_is_cancelled_and_that_day_stays(): void
     {
@@ -139,11 +148,80 @@ class PosLateRefundClosedDayTest extends TestCase
         $this->refund((string) Payment::firstOrFail()->amount);
         $this->cancel($order)->assertOk();
         $this->assertSame('canceled', $order->refresh()->status->value);
-        // Only the count of orders by their status now (it was open, it is cancelled) and what the cancelled ones were worth
-        // (`lost_revenue`), no money of the day and no dish
-        $status = '/^(sales|cancellations|branches)\./';
-        $money = fn (array $rows) => array_filter($rows, fn (string $key) => !preg_match($status, $key) || preg_match('/(?<!lost_)revenue|amount|average/', $key), ARRAY_FILTER_USE_KEY);
-        $this->assertSame($money($was), $money($this->reports()));
+        $this->assertSame(self::money($was), self::money($this->reports()));
+    }
+
+    /**
+     * A part taken on the closed day and given back on the open bill (that day or the next) sold nothing there: the bill is
+     * sold and given back today, so the order is cancelled, and the closed day stays as it was.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    public function test_a_part_reversed_on_the_open_bill_does_not_make_the_sale_the_closed_days(bool $reversedToday): void
+    {
+        [$order, $bill] = $this->partTaken();
+        if ($reversedToday) {
+            $this->nextDay();
+        }
+        // A second part first, so the bill is not left empty (it would be voided)
+        $this->pay($bill, [['tender' => 'card', 'amount' => '10000', 'card_type' => 'humo', 'transaction_id' => 'RRN1']])->assertOk();
+        if (!$reversedToday) {
+            // Both of the closed day go back; the bill is made anew on the next
+            $this->giveBack($order, '10000');
+        }
+        $this->giveBack($order, '30000');
+        if (!$reversedToday) {
+            $this->nextDay();
+            $bill = (string) $this->bill($order->refresh())->assertCreated()->json('data.bills.0.uuid');
+        }
+        $was = $this->reports();
+        $this->pay($bill, [['tender' => 'cash', 'amount' => $reversedToday ? '120000' : '130000']])->assertOk()->assertJsonPath('data.bill.status', 'paid');
+        foreach (Payment::where('order_id', $order->id)->where('status', 'paid')->orderBy('id')->pluck('amount') as $amount) {
+            $this->giveBack($order, (string) $amount);
+        }
+        $this->assertSame('refunded', $order->refresh()->payment_status->value);
+        $this->posAs($this->cashier, 'GET', "/orders/{$order->uuid}/bills")->assertOk()->assertJsonPath('data.order.cancel_after_refund', true);
+
+        $this->cancel($order)->assertOk();
+        $this->assertSame('canceled', $order->refresh()->status->value);
+        $this->assertSame(self::money($was), self::money($this->reports()));
+    }
+
+    /** The same with the sale's own money of the closed day: a part that stood when the bill was paid keeps the order there. */
+    public function test_a_part_of_the_closed_day_that_stood_in_the_sale_still_refuses_the_cancel(): void
+    {
+        [$order, $bill] = $this->partTaken();
+        $this->pay($bill, [['tender' => 'cash', 'amount' => '10000']])->assertOk();
+        $this->giveBack($order, '10000');
+        $this->nextDay();
+        $this->pay($bill, [['tender' => 'cash', 'amount' => '100000']])->assertOk()->assertJsonPath('data.bill.status', 'paid');
+        $this->giveBack($order, '30000');
+        $this->giveBack($order, '100000');
+
+        $this->posAs($this->cashier, 'GET', "/orders/{$order->uuid}/bills")->assertOk()->assertJsonPath('data.order.cancel_after_refund', false);
+        $this->cancel($order)->assertStatus(409)->assertJsonPath('data.reason', 'sale_shift_closed');
+    }
+
+    /**
+     * A bill of 130 000, 30 000 of it taken in cash on the first day.
+     *
+     * @return array{0: Order, 1: string}
+     */
+    private function partTaken(): array
+    {
+        $order = $this->posOrder([['Osh', '1.5', '120000'], ['Choy', '2', '10000']], ['business_date' => '2026-12-14']);
+        OrderItem::where('order_id', $order->id)->update(['kitchen_status' => 'sent', 'sent_at' => now(), 'fire_mode' => 'now']);
+        $bill = (string) $this->bill($order)->json('data.bills.0.uuid');
+        $this->pay($bill, [['tender' => 'cash', 'amount' => '30000']])->assertOk()->assertJsonPath('data.bill.status', 'open');
+
+        return [$order, $bill];
+    }
+
+    /** The order's payment of this amount, given back whole on the shift open now. */
+    private function giveBack(Order $order, string $amount): void
+    {
+        $payment = Payment::where('order_id', $order->id)->where('amount', $amount)->where('status', 'paid')->firstOrFail();
+        $this->posAs($this->manager, 'POST', '/refunds', ['payment_uuid' => $payment->uuid, 'amount' => $amount, 'reason' => 'Xato', 'shift_uuid' => ($this->today ?? $this->yesterday)->uuid])->assertCreated();
     }
 
     /**
