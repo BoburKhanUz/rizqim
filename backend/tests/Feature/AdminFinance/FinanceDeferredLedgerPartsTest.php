@@ -85,10 +85,10 @@ class FinanceDeferredLedgerPartsTest extends TestCase
      * 100 000, 10 000 commission, paid to RIZQIM's Click only after delivery. The commission cannot be booked at
      * delivery nor when the payment lands; the late payment's settlement is booked (all 100 000 to the empty wallet).
      */
-    private function platformOrderWithDeferredCommission(): Order
+    private function platformOrderWithDeferredCommission(array $attributes = ['total_price' => 100000, 'commission_amount' => 10000]): Order
     {
         $this->failCommissions();
-        $order = $this->deliveredOrder('platform_click_unpaid', ['total_price' => 100000, 'commission_amount' => 10000]);
+        $order = $this->deliveredOrder('platform_click_unpaid', $attributes);
         $this->assertNotNull($order->settlement_failed_at);
         $this->assertSame(['0.00', '0.00'], $this->balances());
 
@@ -100,7 +100,7 @@ class FinanceDeferredLedgerPartsTest extends TestCase
         $this->assertSame(PaymentStatus::PAID, $order->payment_status);
         $this->assertNotNull($order->settlement_failed_at);
         $this->assertSame(2, (int) $order->settlement_attempts);
-        $this->assertSame(['0.00', '100000.00'], $this->balances());
+        $this->assertSame(['0.00', $order->total_price], $this->balances());
         $this->assertSame('0.00', $this->netCommission($order));
 
         return $order;
@@ -118,9 +118,9 @@ class FinanceDeferredLedgerPartsTest extends TestCase
     }
 
     /** @return array<string, mixed> the approved request */
-    private function refund(Order $order, string $amount): array
+    private function refund(Order $order, string $amount, ?string $kind = null): array
     {
-        $request = $this->adminCall('POST', "/orders/{$order->uuid}/refund-requests", $this->requester, ['amount' => $amount, 'reason' => 'Qisman qaytarish'])
+        $request = $this->adminCall('POST', "/orders/{$order->uuid}/refund-requests", $this->requester, ['amount' => $amount, 'reason' => 'Qisman qaytarish'] + ($kind !== null ? ['kind' => $kind] : []))
             ->assertCreated()->json('data');
 
         return $this->adminCall('POST', "/refund-requests/{$request['id']}/approve", $this->approver, ['reason' => 'Tasdiqlandi'])->assertOk()->json('data');
@@ -256,6 +256,27 @@ class FinanceDeferredLedgerPartsTest extends TestCase
         $this->assertSame('2000.00', OrderRefundRequest::find($first['id'])->execution['ledger_reversal']['commission']);
         $this->assertSame('3000.00', OrderRefundRequest::find($second['id'])->execution['ledger_reversal']['commission']);
         $this->assertSame(1, $this->commissionRows($order));
+    }
+
+    public function test_a_refund_of_the_delivery_fee_while_the_commission_was_deferred_takes_none_of_it_on_retry(): void
+    {
+        $order = $this->platformOrderWithDeferredCommission(['total_price' => 112000, 'delivery_price' => 12000, 'commission_amount' => 10000, 'commission_rate' => 10]);
+        $fee = $this->refund($order, '12000', 'delivery_fee');
+        $food = $this->refund($order->fresh(), '50000', 'goods');
+        $this->assertSame(['0.00', '50000.00'], $this->balances());
+
+        $this->repairCommissions();
+        $this->retry();
+        $this->retry();
+
+        $this->assertSame('5000.00', $this->netCommission($order));
+        $this->assertSame(['0.00', '45000.00'], $this->balances());
+        $this->assertSame([
+            [(int) $fee['id'], false, '0.00', '12000.00'],
+            [(int) $food['id'], false, '0.00', '50000.00'],
+            [(int) $food['id'], false, '5000.00', '0.00'],
+        ], $this->reversals($order));
+        $this->assertSame('5000.00', OrderRefundRequest::find($food['id'])->execution['ledger_reversal']['commission']);
     }
 
     /**
@@ -406,6 +427,25 @@ class FinanceDeferredLedgerPartsTest extends TestCase
         $this->assertSame('0.00', $this->netCommission($order));
         $this->assertSame(['0.00', '0.00'], $this->balances());
     }
+
+    /** The same when only the food went back, all of it: the retry books the commission and takes it all back, no bonus. */
+    public function test_a_referred_order_whose_food_was_refunded_before_the_retry_earns_no_bonus(): void
+    {
+        $this->referrer = $this->makeCustomer();
+        $this->customer->forceFill(['referred_by' => $this->referrer->id])->save();
+        $order = $this->platformOrderWithDeferredCommission(['total_price' => 112000, 'delivery_price' => 12000, 'commission_rate' => 10, 'commission_channel' => 'own_delivery', 'commission_amount' => 10000]);
+
+        $this->refund($order, '100000', 'goods');
+        $this->repairCommissions();
+        $this->retry();
+        $this->retry();
+
+        $this->assertSame('0.00', $this->netCommission($order));
+        $this->assertSame(['0.00', '12000.00'], $this->balances());
+        $this->assertSame([], $this->rewards());
+        $this->assertSame(0.0, $this->referrerBalance());
+    }
+
     /** Commission and settlement rows refused, then allowed again (nothing at all is booked while it is installed). */
     private function deliveredWithNothingBooked(string $how): Order
     {

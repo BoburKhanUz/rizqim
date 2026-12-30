@@ -324,6 +324,8 @@ da.)
 `delivery_zones` — ko'pburchak (GeoJSON, `jsonb`), chegara to'rtburchagi indekslangan, narx, minimal buyurtma, bepul
 yetkazish chegarasi, ustuvorlik, ixtiyoriy filial. PostGIS ishlatilmaydi. Batafsil: [ZONES.md](ZONES.md).
 Buyurtma yaratish ham shu `DeliveryQuoter` dan foydalanadi (P1-32), shuning uchun narx taklifi va buyurtma doim bir xil.
+`branch_delivery_tariffs` — filialning km bo'yicha narxi, versiyalar bilan (qator o'zgartirilmaydi). Do'kon qaysi usulda
+narxlashini (`stores.delivery_pricing_mode`) faqat `DeliveryPricing::modeOf` aytadi.
 
 ### Xabarlar va boshqalar
 
@@ -385,7 +387,7 @@ Redis navbati, uchta nom:
 
 | Qachon | Ish |
 |---|---|
-| har daqiqa | to'lanmagan onlayn buyurtmalarni bekor qilish (`CancelUnpaidOnlineOrdersJob`), yopilgandan keyin to'langanini do'kon ochilganda eslatish (`AskStoreAtOpeningJob`), kuryer kechikishini tekshirish (`CheckUnacceptedAssignmentsJob`), muddati o'tgan stop-list yozuvlari (`menu:expire-stop-list`), scheduler yurak urishi (`/health` uchun) |
+| har daqiqa | to'lanmagan onlayn buyurtmalarni bekor qilish (`CancelUnpaidOnlineOrdersJob`), yopilgandan keyin to'langanini do'kon ochilganda eslatish (`AskStoreAtOpeningJob`), tayyor bo'lib 5 daqiqa olib ketilmagan yetkazish buyurtmasini menejer va egaga bir marta aytish (`ReadyWaitingJob`, `self_delivery` yoqiq do'konda; flag yoqilguncha tayyor bo'lgani va bir soatdan eskisi aytilmaydi), kuryer kechikishini tekshirish (`CheckUnacceptedAssignmentsJob`), muddati o'tgan stop-list yozuvlari (`menu:expire-stop-list`), scheduler yurak urishi (`/health` uchun) |
 | har 10 daqiqa | hisob-kitobi yiqilgan yetkazilgan buyurtmalarni qayta yozish (`RetryFailedSettlementsJob`) |
 | har kuni 00:15 (Toshkent) | oylik hisob-fakturalar (`BillSubscriptionsJob`, idempotent) |
 | har kuni | eskirgan tokenlar (`auth:prune-tokens`, terminal tokenlariga tegmaydi), eski idempotency kalitlari |

@@ -482,6 +482,47 @@ void main() {
       );
     });
 
+    testWidgets('a ready delivery without a courier goes with who presses', (
+      WidgetTester tester,
+    ) async {
+      final OrdersWorld w = OrdersWorld();
+      w.server.stores.values.first.selfDelivery = true;
+      final FakeOrder o = w.server.addOrder(status: OrderStatus.ready);
+      await open(tester, w);
+      await openDetail(tester, o.uuid);
+      expect(
+        textIn(tester, 'detail-you-carry'),
+        "Kuryer biriktirilmagan. Buni bossangiz, buyurtmani o'zingiz yetkazasiz.",
+      );
+      // A courier may still be chosen
+      expect(byKey('detail-courier'), findsOneWidget);
+      await tapKey(tester, 'detail-step-on_the_way');
+      expect(o.status, OrderStatus.onTheWay);
+      expect(o.courier?.id, 31);
+      expect(byKey('detail-notice'), findsNothing);
+      expect(byKey('detail-you-carry'), findsNothing);
+      expect(byKey('detail-step-delivered'), findsOneWidget);
+    });
+
+    testWidgets('it says who was faster', (WidgetTester tester) async {
+      final OrdersWorld w = OrdersWorld();
+      w.server.stores.values.first.selfDelivery = true;
+      final FakeOrder o = w.server.addOrder(status: OrderStatus.ready);
+      final FakeStaff other = w.server.addStaff(
+        name: 'Dilshod',
+        branchId: 12,
+        permissions: <String>{'orders.view', 'orders.manage'},
+      );
+      await open(tester, w);
+      await openDetail(tester, o.uuid);
+      // Gone with somebody else, and this phone has not heard of it
+      o.courier = other;
+      w.server.move(o.uuid, OrderStatus.onTheWay, by: other.id);
+      await tapKey(tester, 'detail-step-on_the_way');
+      expect(textIn(tester, 'detail-notice'), 'Buyurtmani Dilshod olib ketdi.');
+      expect(o.courier, other);
+    });
+
     testWidgets('the steps of a courier need the right to send couriers', (
       WidgetTester tester,
     ) async {
@@ -950,6 +991,32 @@ void main() {
       await back(tester);
       await openDetail(tester, other.uuid);
       expect(byKey('detail-till-unpaid'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'priced by the kilometre: the km beside the address; otherwise none',
+    (WidgetTester tester) async {
+      for (final (AppLanguage language, num? km, String text)
+          in <(AppLanguage, num?, String)>[
+            (AppLanguage.uz, 4.6, 'Amir Temur 1 \u00b7\u00a04,6\u00a0km'),
+            (
+              AppLanguage.ru,
+              4.6,
+              'Amir Temur 1 \u00b7\u00a04,6\u00a0\u043a\u043c',
+            ),
+            (AppLanguage.en, 4.6, 'Amir Temur 1 \u00b7\u00a04.6\u00a0km'),
+            (AppLanguage.uz, 5, 'Amir Temur 1 \u00b7\u00a05\u00a0km'),
+            (AppLanguage.uz, null, 'Amir Temur 1'),
+          ]) {
+        final OrdersWorld w = OrdersWorld(language: language);
+        final FakeOrder o = w.server.addOrder()..distanceKm = km;
+        await open(tester, w);
+        await openDetail(tester, o.uuid);
+        expect(textIn(tester, 'detail-address'), text);
+        await back(tester);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
     },
   );
 }

@@ -7,27 +7,11 @@ part of 'data276.dart';
 // **************************************************************************
 
 Data276 _$Data276FromJson(Map<String, dynamic> json) => Data276(
-  period: Period5.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  summary: Summary5.fromJson(json['summary'] as Map<String, dynamic>),
-  byReason: (json['by_reason'] as List<dynamic>)
-      .map((e) => ByReason.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byActor: (json['by_actor'] as List<dynamic>)
-      .map((e) => ByActor.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  unpaidExpired: UnpaidExpired.fromJson(
-    json['unpaid_expired'] as Map<String, dynamic>,
-  ),
-  refunds: Refunds.fromJson(json['refunds'] as Map<String, dynamic>),
+  productId: (json['product_id'] as num).toInt(),
+  modifierGroups: json['modifier_groups'] as String,
 );
 
 Map<String, dynamic> _$Data276ToJson(Data276 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'summary': instance.summary,
-  'by_reason': instance.byReason,
-  'by_actor': instance.byActor,
-  'unpaid_expired': instance.unpaidExpired,
-  'refunds': instance.refunds,
+  'product_id': instance.productId,
+  'modifier_groups': instance.modifierGroups,
 };

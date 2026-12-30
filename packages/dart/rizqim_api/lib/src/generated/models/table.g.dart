@@ -7,13 +7,13 @@ part of 'table.dart';
 // **************************************************************************
 
 Table _$TableFromJson(Map<String, dynamic> json) => Table(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  kind: json['kind'] as String,
+  km: (json['km'] as num).toInt(),
+  fee: json['fee'] as String,
+  reachable: json['reachable'] as bool?,
 );
 
 Map<String, dynamic> _$TableToJson(Table instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'kind': instance.kind,
+  'km': instance.km,
+  'fee': instance.fee,
+  'reachable': instance.reachable,
 };

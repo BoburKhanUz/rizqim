@@ -2,9 +2,11 @@
 
 namespace App\Domain\Marketplace;
 
+use App\Domain\Delivery\DeliveryPricing;
 use App\Models\Order;
 use App\Models\Store;
 use App\Models\User;
+use App\Support\Money;
 
 /**
  * What a cached store card gets at read time: "open now" (its own, `opens_at` and its branches') from its schedule, the customer's own cash rule, and
@@ -61,12 +63,13 @@ final class StoreCards
     /**
      * What present() adds, for a store the controllers read from the tables (WorkingBranches::mark; the read model is off).
      *
+     * @param  Money|null  $deliveryFrom  the store's of DeliveryPricing::fromPrices, asked once for all the stores of a list
      * @return array<string, mixed>
      */
-    public static function ofStore(Store $store): array
+    public static function ofStore(Store $store, ?Money $deliveryFrom): array
     {
         $schedule = StoreSchedule::of($store);
-        $card = $store->toArray();
+        $card = DeliveryPricing::withFrom($store->toArray(), $deliveryFrom);
         $card['opens_at'] = StoreSchedule::opensAt($schedule);
         $card['branches'] = self::withOpen($card['branches'] ?? [], $schedule, 'id');
 

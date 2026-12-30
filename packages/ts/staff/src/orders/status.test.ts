@@ -7,6 +7,7 @@ import {
   FINISHED_STATUSES,
   GROUP_STATUSES,
   getOrderActions,
+  lesserStep,
   isStoreNews,
   isCancellation,
   isFinishedStatus,
@@ -112,6 +113,22 @@ describe('the next actions of a role', () => {
     expect(ids({ status: 'courier_assigned', order_type: 'delivery' }, 'manager')).toEqual(['pick_up']);
     expect(ids({ status: 'on_the_way', order_type: 'delivery' }, 'manager')).toEqual(['confirm_delivery']);
     expect(ids({ status: 'delivery', order_type: 'delivery' }, 'manager')).toEqual(['confirm_delivery']);
+  });
+
+  it('lets a ready delivery without a courier go out with whoever may carry it, and only where the server says so', () => {
+    expect(ids({ status: 'ready', order_type: 'delivery', can_send_out: true }, 'manager')).toEqual(['send_out', 'assign_courier', 'cancel']);
+    expect(getOrderActions({ status: 'ready', order_type: 'delivery', can_send_out: true }, 'manager')[0]).toMatchObject({ to: 'on_the_way', via: 'status', needsCourier: false, needsReason: false });
+    for (const can_send_out of [false, undefined]) expect(ids({ status: 'ready', order_type: 'delivery', can_send_out }, 'manager')).toEqual(['assign_courier', 'cancel']);
+    expect(ids({ status: 'ready', order_type: 'pickup', can_send_out: true }, 'manager')).toEqual(['hand_over', 'cancel']);
+  });
+
+  it('draws one of the two quieter: assigning while no courier is on shift, going oneself while one is', () => {
+    const both = getOrderActions({ status: 'ready', order_type: 'delivery', can_send_out: true }, 'manager');
+    expect(lesserStep(both, false)).toBe('assign_courier');
+    expect(lesserStep(both, true)).toBe('send_out');
+    // One of them alone is the next step
+    expect(lesserStep(both.filter((one) => one.id !== 'assign_courier'), true)).toBeNull();
+    expect(lesserStep(getOrderActions({ status: 'ready', order_type: 'delivery' }, 'manager'), false)).toBeNull();
   });
 
   it('does not offer to accept an online order nobody has paid yet, and announces it only once it is paid', () => {

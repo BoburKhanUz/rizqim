@@ -7,12 +7,12 @@ import 'package:json_annotation/json_annotation.dart';
 import 'type6.dart';
 import 'status6.dart';
 import 'payment_form.dart';
-import 'lines13.dart';
-import 'payments6.dart';
-import 'tender_marks5.dart';
+import 'lines10.dart';
+import 'payments3.dart';
+import 'tender_marks2.dart';
 import 'fiscal_failure_kind.dart';
-import 'revisions5.dart';
-import 'manual_mark5.dart';
+import 'revisions2.dart';
+import 'manual_mark2.dart';
 
 part 'data180.g.dart';
 
@@ -96,19 +96,19 @@ class Data180 {
   final int? subjectId;
   @JsonKey(name: 'original_receipt_uuid')
   final String? originalReceiptUuid;
-  final List<Lines13> lines;
-  final List<Payments6> payments;
+  final List<Lines10> lines;
+  final List<Payments3> payments;
   @JsonKey(name: 'tender_marks')
-  final List<TenderMarks5> tenderMarks;
+  final List<TenderMarks2> tenderMarks;
   @JsonKey(name: 'failure_kind')
   final FiscalFailureKind? failureKind;
   @JsonKey(name: 'may_be_registered')
   final bool? mayBeRegistered;
   @JsonKey(name: 'can_rebuild')
   final bool? canRebuild;
-  final List<Revisions5>? revisions;
+  final List<Revisions2>? revisions;
   @JsonKey(name: 'manual_mark')
-  final ManualMark5? manualMark;
+  final ManualMark2? manualMark;
 
   Map<String, Object?> toJson() => _$Data180ToJson(this);
 }

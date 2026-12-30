@@ -67,6 +67,7 @@ public class SessionCoreTest {
         final Map<String, String> values = new HashMap<>();
         int writes;
         volatile boolean unreadable;
+        volatile Thread askedToLeave; // who wrote the mark of a sign-out down
 
         @Override
         public synchronized String read(String name) {
@@ -82,6 +83,7 @@ public class SessionCoreTest {
         @Override
         public synchronized void write(Map<String, String> changes) {
             writes++;
+            if ("1".equals(changes.get(SIGNING_OUT))) askedToLeave = Thread.currentThread();
             for (Map.Entry<String, String> change : changes.entrySet()) {
                 if (change.getValue() == null) values.remove(change.getKey());
                 else values.put(change.getKey(), change.getValue());

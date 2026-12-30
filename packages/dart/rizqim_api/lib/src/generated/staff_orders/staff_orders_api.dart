@@ -111,6 +111,10 @@ abstract class StaffOrdersApi {
   /// Marking an order ready marks all its lines ready in the kitchen. The same status again answers 200 unchanged.
   /// P2-30: `on_the_way` (the assigned courier picked the order up: courier_assigned → on_the_way) with.
   /// orders.assign_courier; an order without an assigned courier is a 422 (assign one first).
+  /// Delivery stage 1, in a store with `self_delivery`: `on_the_way` of a `ready` delivery order without a courier with.
+  /// orders.manage: whoever asks carries it (they become its `courier`) and marks it `delivered` too. Draw it by.
+  /// `can_send_out` (no such key without the flag). Somebody else has taken it: the unchanged 200, whose message names.
+  /// them; a courier was assigned meanwhile: 409 `stale`, whose message names the courier.
   /// A POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends.
   /// at the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`.
   /// are a 422 with `data.reason` `pos_order`.

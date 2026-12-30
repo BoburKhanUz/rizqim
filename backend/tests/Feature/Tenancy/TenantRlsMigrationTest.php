@@ -48,6 +48,8 @@ class TenantRlsMigrationTest extends TestCase
         'staff_departures',
         // 2027_01_16_100200: the ways out of a refused receipt
         'fiscal_receipt_revisions', 'fiscal_manual_marks',
+        // 2027_01_18_100210: a branch's delivery prices by the kilometre
+        'branch_delivery_tariffs',
     ];
 
     private function state(): array

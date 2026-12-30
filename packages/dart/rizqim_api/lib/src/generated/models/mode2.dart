@@ -8,12 +8,10 @@ import 'package:json_annotation/json_annotation.dart';
 enum Mode2 {
   @JsonValue('single')
   single('single'),
-  @JsonValue('equal')
-  equal('equal'),
-  @JsonValue('items')
-  items('items'),
-  @JsonValue('by_guest')
-  byGuest('by_guest'),
+  @JsonValue('zones')
+  zones('zones'),
+  @JsonValue('distance')
+  distance('distance'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

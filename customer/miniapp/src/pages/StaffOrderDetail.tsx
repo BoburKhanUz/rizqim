@@ -17,6 +17,7 @@ import {
   stageRows,
   staffText,
   statusLabel,
+  takenByAnother,
   useBoardAction,
   useStaffOrder,
   isTillUnpaid,
@@ -24,6 +25,7 @@ import {
   type OrderAction,
   type StaffOrderDetail as StaffOrderDetailData,
 } from '@rizqim/staff';
+import { useAuthStore } from '../store/authStore';
 import { useLanguageStore } from '../store/languageStore';
 import { useRealtimeStore } from '../store/realtimeStore';
 import { hapticFeedback } from '../lib/telegram';
@@ -50,7 +52,7 @@ import { StaffCancelDialog } from '../components/CancelDialogs';
 import { getApiErrorMessage, getApiErrorStatus, getApiFieldError, logApiError } from '../lib/apiError';
 import { getPollInterval, POLL_INTERVAL_MS, pollingQueryOptions } from '../lib/polling';
 import { toAmount } from '../lib/money';
-import { formatDateTime, formatMoney, formatOrderCode, formatTime } from '../lib/format';
+import { formatDateTime, formatKm, formatMoney, formatOrderCode, formatTime } from '../lib/format';
 import { cleanAddress, mapRouteUrl, openExternalLink } from '../lib/openMap';
 import { formatWaiting, isWaiting, kitchenProgress, toOrderRef, waitingMinutes, waitingTone } from '../lib/staffOrders';
 import { getStaffCancelReasonLabel } from '../lib/cancelReasons';
@@ -87,10 +89,13 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
   // The cancel of an order that is with a courier; null: not asked
   const [cancelling, setCancelling] = useState<{ error: string | null } | null>(null);
 
+  const viewerId = useAuthStore((state) => state.user?.id);
   const board = useBoardAction({
     onMutate: () => hapticFeedback('medium'),
-    onSuccess: (_data, { action: sent }) => {
-      notificationOccurred('success');
+    onSuccess: (data, { action: sent }) => {
+      const taken = takenByAnother(sent, data, viewerId);
+      notificationOccurred(taken ? 'warning' : 'success');
+      if (taken) void showAlert(taken);
       reread();
       if (sent.to !== 'canceled') return;
       setCancelling(null);
@@ -206,7 +211,10 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
               <div className="flex flex-col gap-2 rounded-control bg-surface-2 p-3">
                 <p className="flex items-start gap-2 text-body font-medium text-fg">
                   <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand" />
-                  <span>{address}</span>
+                  <span>
+                    {address}
+                    {order.delivery.distance_km !== undefined && <span className="whitespace-nowrap font-normal text-fg-muted"> · {formatKm(order.delivery.distance_km)}</span>}
+                  </span>
                 </p>
                 {order.delivery.zone_name && <p className="text-footnote text-fg-muted">{tx('zone', { zone: order.delivery.zone_name })}</p>}
                 {mapUrl && (

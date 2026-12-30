@@ -63,7 +63,7 @@ class ContractSchemaTest extends TestCase
             'cash_collected', 'earnings',
         ],
         'deliveries' => [
-            'uuid', 'store_id', 'branch_id', 'order_id', 'courier_id', 'courier_kind', 'state', 'offer_expires_at', 'offers_count', 'assigned_by',
+            'uuid', 'store_id', 'branch_id', 'order_id', 'courier_id', 'courier_kind', 'self', 'state', 'offer_expires_at', 'offers_count', 'assigned_by',
             'sequence', 'assigned_at', 'accepted_at', 'picked_up_at', 'arrived_at', 'failed_at', 'completed_at', 'returned_at', 'ended_at', 'handover_pending', 'return_pending',
             'cash_to_collect', 'cash_booking', 'cash_booked_at', 'cash_held_by', 'cash_held_amount', 'food_no', 'food_gone_at', 'pay_mode', 'confirm_mode', 'confirm_result', 'code_attempts',
             'disputed', 'unpaid_online', 'arrived_lat', 'arrived_lng', 'arrived_distance_m', 'arrived_far', 'done_lat', 'done_lng', 'done_accuracy_m', 'dropoff_distance_m', 'fail_reason',
@@ -127,7 +127,7 @@ class ContractSchemaTest extends TestCase
             $this->assertNotNull($store);
             $this->assertFalse((bool) $store['nullable'], "{$table}.store_id must be NOT NULL");
         }
-        $this->assertCount(57, TenantRls::TABLES, 'the two of the refused receipts make 57, staff_departures 55; wave K1 takes the tables under row-level security from 37 to 45, H0 (the order alarm) to 48, K2 (CashSchemaTest) to 52');
+        $this->assertCount(58, TenantRls::TABLES, 'the kilometre prices (branch_delivery_tariffs) make 58, the two of the refused receipts 57, staff_departures 55; wave K1 takes the tables under row-level security from 37 to 45, H0 (the order alarm) to 48, K2 (CashSchemaTest) to 52');
 
         if (DB::getDriverName() !== 'pgsql') {
             return;

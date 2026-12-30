@@ -2,7 +2,7 @@
 
 import { Bike, CalendarClock, Clock, ShoppingBag, Utensils } from 'lucide-react';
 import { Button, cx, formatMoney, formatOrderCode, StatusBadge, type ButtonVariant } from '@rizqim/ui';
-import { actionLabel, isTillUnpaid, pickupForLaterWords, type OrderAction, type SeenAlert, type StaffOrder } from '@rizqim/staff';
+import { actionLabel, isTillUnpaid, pickupForLaterWords, type OrderAction, type OrderActionId, type SeenAlert, type StaffOrder } from '@rizqim/staff';
 import { orderTypeLabel, statusLabel } from '@/lib/labels';
 import { useI18n } from '../I18nProvider';
 import { channelLabel, waitingOf, type WaitTone } from './boardModel';
@@ -21,9 +21,11 @@ const ITEMS_SHOWN = 3;
 interface OrderCardProps {
   order: StaffOrder;
   now: number;
-  // The next step offered on the card itself (the rest are in the detail)
-  primary?: OrderAction;
-  busy: boolean;
+  // What is offered on the card itself (the rest is in the detail): the next step, or both ways out of a ready order without a
+  // courier (`quiet`: the one drawn quieter, lesserStep)
+  steps: OrderAction[];
+  quiet: OrderActionId | null;
+  busyAction: string | null;
   showBranch: boolean;
   // Phase 8 (H1-W): somebody has to have seen this paid order; null: nothing to say
   seen: SeenAlert | null;
@@ -32,13 +34,14 @@ interface OrderCardProps {
   onAction: (action: OrderAction) => void;
 }
 
-export function actionVariant(action: OrderAction): ButtonVariant {
+export function actionVariant(action: OrderAction, quiet: OrderActionId | null = null): ButtonVariant {
+  if (action.id === quiet) return 'secondary';
   if (action.destructive) return 'danger';
   return action.id === 'mark_ready' || action.id === 'hand_over' || action.id === 'confirm_delivery' ? 'success' : 'primary';
 }
 
 // One order on the board: number, type and channel, how long it has waited, the items, the total and its next step.
-export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, onOpen, onAction }: OrderCardProps) {
+export function OrderCard({ order, now, steps, quiet, busyAction, showBranch, seen, onSee, onOpen, onAction }: OrderCardProps) {
   const { t, language } = useI18n();
   const code = formatOrderCode(order);
   const waiting = waitingOf(order, now);
@@ -157,18 +160,20 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
 
       {seen && <SeenAlertStrip seen={seen} onSee={() => onSee(seen)} />}
 
-      {primary && (
+      {steps.map((step) => (
         <Button
-          variant={actionVariant(primary)}
-          loading={busy}
+          key={step.id}
+          variant={actionVariant(step, quiet)}
+          loading={busyAction === step.id}
+          disabled={busyAction !== null && busyAction !== step.id}
           onClick={(event) => {
             event.stopPropagation();
-            onAction(primary);
+            onAction(step);
           }}
         >
-          {actionLabel(primary.id, language)}
+          {actionLabel(step.id, language)}
         </Button>
-      )}
+      ))}
     </article>
   );
 }

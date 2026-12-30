@@ -2670,6 +2670,9 @@ class FakeCashierBackend {
           if (p['shift_uuid'] == shiftUuid) <String, Object?>{...p, '_bill': b},
   ];
 
+  /// Delivery stage 1: `self_delivery_cash` of the X/Z; `null`: a store without `self_delivery` (no such key).
+  List<Map<String, Object?>>? selfDeliveryCash;
+
   /// X/Z `late_payments`, `refunds.late` and `refunds.pending_qr` (the server always sends them, zero when there is
   /// none); a test sets what the open shift's report says.
   Map<String, Object?> latePayments = <String, Object?>{
@@ -2943,6 +2946,7 @@ class FakeCashierBackend {
       },
       // Wave X round 2: money taken offline that came after its shift had closed (not in sales, tenders or cash)
       'late_payments': Map<String, Object?>.of(latePayments),
+      'self_delivery_cash': ?selfDeliveryCash,
       'voids': <String, Object?>{'count': 0, 'amount': '0.00'},
       'refunds': <String, Object?>{
         'count': refundsIn.length,

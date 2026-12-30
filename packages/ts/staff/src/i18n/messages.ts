@@ -183,6 +183,8 @@ export const ACTION_LABELS: Record<string, Localized> = {
   mark_ready: { uz: "Tayyor bo'ldi", ru: 'Готово' },
   assign_courier: { uz: 'Kuryerni biriktirish', ru: 'Назначить курьера' },
   hand_over: { uz: 'Mijozga topshirish', ru: 'Выдать заказ' },
+  // The same step without a courier (delivery stage 1): the same words
+  send_out: { uz: "Yo'lga chiqdi", ru: 'В пути' },
   pick_up: { uz: "Yo'lga chiqdi", ru: 'В пути' },
   confirm_delivery: { uz: 'Yetkazib berildi', ru: 'Доставлен' },
   cancel: { uz: 'Bekor qilish', ru: 'Отменить заказ' },

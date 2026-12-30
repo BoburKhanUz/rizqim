@@ -24,6 +24,8 @@ enum SubjectType {
   devicePairingCode('DevicePairingCode'),
   @JsonValue('DeliveryZone')
   deliveryZone('DeliveryZone'),
+  @JsonValue('BranchDeliveryTariff')
+  branchDeliveryTariff('BranchDeliveryTariff'),
 
   /// The name has been replaced because it contains a keyword. Original name: `null`.
   @JsonValue(null)

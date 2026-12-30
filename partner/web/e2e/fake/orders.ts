@@ -78,6 +78,8 @@ const STAFF_REASONS = ['customer_request', 'no_show', 'out_of_stock', 'store_clo
 export class FakeOrders {
   orders: FakeOrder[] = []
   couriers: FakeCourier[] = [{ id: 31, name: 'Jasur Kuryer', phone: '+998935550011', telegram_username: 'jasur_k', branch_id: 1 }]
+  /** Delivery stage 1 (`self_delivery`), off as in every store until a test switches it on: whoever sends off a ready order carries it */
+  selfDelivery = false
   private counter = 100
 
   constructor(private readonly backend: FakeBackend) {}
@@ -125,6 +127,10 @@ export class FakeOrders {
     return this.backend.team.branches.find((branch) => branch.id === id)?.name ?? null
   }
 
+  private mayCarry(order: FakeOrder): boolean {
+    return this.selfDelivery && order.type === 'delivery' && order.status === 'ready' && order.courier === null && this.backend.account.permissions.includes('orders.manage')
+  }
+
   private row(order: FakeOrder) {
     const itemsReady = order.items.filter((item) => item.kitchen_status === 'ready').length
     const closed = FINISHED.includes(order.status)
@@ -154,6 +160,7 @@ export class FakeOrders {
       cancel_note: null,
       customer: order.customer,
       delivery: order.delivery,
+      ...(this.selfDelivery ? { can_send_out: this.mayCarry(order) } : {}),
       courier: order.courier,
       items_total: order.items.length,
       items_ready: itemsReady,
@@ -212,8 +219,13 @@ export class FakeOrders {
   }
 
   private move(order: FakeOrder, next: OrderStatus, body: Record<string, unknown>): Reply {
-    if (order.status === next) return ok(this.row(order))
-    if (!NEXT[order.status]?.includes(next)) {
+    const me = this.backend.account
+    if (order.status === next) {
+      const taken = this.selfDelivery && next === 'on_the_way' && order.courier && order.courier.id !== me.id
+      return ok(this.row(order), { message: taken ? `Buyurtmani ${order.courier!.name} olib ketdi.` : 'Buyurtma allaqachon shu holatda.' })
+    }
+    if (next === 'on_the_way' && this.mayCarry(order)) order.courier = { id: me.id, name: me.name, phone: null }
+    else if (!NEXT[order.status]?.includes(next)) {
       return fail(422, `Buyurtmani «${STATUS_LABELS[order.status]}» holatidan «${STATUS_LABELS[next]}» holatiga o'tkazib bo'lmaydi.`)
     }
     if (next === 'canceled' || next === 'rejected') {

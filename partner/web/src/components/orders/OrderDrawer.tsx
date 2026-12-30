@@ -3,8 +3,8 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Phone, X } from 'lucide-react';
-import { Button, cx, FOCUSABLE, formatDateTime, formatMoney, formatOrderCode, formatTime, IconButton, InlineError, keepTabInside, parseAmount, Skeleton, StatusBadge } from '@rizqim/ui';
-import { actionLabel, cancelReasonLabel, isTillUnpaid, paymentMethodLabel, pickupForLaterWords, type OrderAction, type StaffOrder, type StaffOrderDetail } from '@rizqim/staff';
+import { Button, cx, FOCUSABLE, formatDateTime, formatKm, formatMoney, formatOrderCode, formatTime, IconButton, InlineError, keepTabInside, parseAmount, Skeleton, StatusBadge } from '@rizqim/ui';
+import { actionLabel, cancelReasonLabel, isTillUnpaid, paymentMethodLabel, pickupForLaterWords, type OrderAction, type OrderActionId, type StaffOrder, type StaffOrderDetail } from '@rizqim/staff';
 import type { MessageKey } from '@/i18n';
 import { orderTypeLabel, statusLabel } from '@/lib/labels';
 import { useI18n } from '../I18nProvider';
@@ -20,6 +20,8 @@ interface OrderDrawerProps {
   detailError: boolean;
   onRetry: () => void;
   actions: OrderAction[];
+  // The one of them drawn quieter (lesserStep)
+  quiet: OrderActionId | null;
   busyAction: string | null;
   now: number;
   onAction: (action: OrderAction) => void;
@@ -28,7 +30,7 @@ interface OrderDrawerProps {
 
 // The detail of one order in a panel on the right: its actions, items with modifiers and weights and their kitchen state,
 // the note, customer and delivery (when the person may see them), money, and the status timeline.
-export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry, actions, busyAction, now, onAction, onClose }: OrderDrawerProps) {
+export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry, actions, quiet, busyAction, now, onAction, onClose }: OrderDrawerProps) {
   const { t, language } = useI18n();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -99,7 +101,7 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
           {actions.length > 0 && (
             <section aria-label={t('board_actions')} className="flex flex-wrap gap-2 max-sm:[&>*]:flex-auto">
               {actions.map((action) => (
-                <Button key={action.id} variant={actionVariant(action)} loading={busyAction === action.id} disabled={busyAction !== null && busyAction !== action.id} onClick={() => onAction(action)}>
+                <Button key={action.id} variant={actionVariant(action, quiet)} loading={busyAction === action.id} disabled={busyAction !== null && busyAction !== action.id} onClick={() => onAction(action)}>
                   {actionLabel(action.id, language)}
                 </Button>
               ))}
@@ -180,7 +182,11 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
 
           {shown.delivery && shown.delivery.address && (
             <DrawerSection title={t('board_delivery')}>
-              <p className="text-body text-fg">{shown.delivery.address}</p>
+              <p className="text-body text-fg">
+                {shown.delivery.address}
+                {/* By the kilometre: the fee was counted from the pin, which may stand nearer than the address says */}
+                {shown.delivery.distance_km !== undefined && <span className="whitespace-nowrap text-fg-muted"> · {formatKm(shown.delivery.distance_km, language)}</span>}
+              </p>
               {shown.delivery.zone_name && <p className="text-footnote text-fg-muted">{t('board_zone', { name: shown.delivery.zone_name })}</p>}
               {shown.courier?.name && (
                 <p className="text-footnote text-fg">

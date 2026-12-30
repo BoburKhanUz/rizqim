@@ -11,6 +11,7 @@ import { useLanguageStore } from '../store/languageStore';
 import { Button, Card, Field, InlineError, PageHeader, Section, Skeleton, Spinner, cx, fieldClass } from '../components/ui';
 import { FileButton } from '../components/staff/FileButton';
 import { Pill } from '../components/staff/Pill';
+import { SegmentedControl } from '../components/staff/SegmentedControl';
 import { Switch } from '../components/staff/Switch';
 import { Camera, Image as ImageIcon, MapPin, Store } from 'lucide-react';
 
@@ -134,6 +135,8 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
 
   // Delivery type toggles
   const [deliveryEnabled, setDeliveryEnabled] = useState(paySettings.delivery_enabled !== false);
+  // Delivery stage 1: who carries the orders, in a store the server says it of; elsewhere the switch above alone
+  const [deliveryBy, setDeliveryBy] = useState(paySettings.delivery_by);
   const [pickupEnabled, setPickupEnabled] = useState(paySettings.pickup_enabled !== false);
 
   const isMethodAllowed = (method: string) => {
@@ -249,7 +252,9 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
       min_order_amount: parseFloat(minOrderAmount) || 0,
       payment_settings: {
         delivery_fee: fee,
-        delivery_enabled: deliveryEnabled,
+        // The same switch in both words, for the server compares each with what it has stored
+        delivery_enabled: deliveryBy ? deliveryBy !== 'none' : deliveryEnabled,
+        ...(deliveryBy ? { delivery_by: deliveryBy } : {}),
         pickup_enabled: pickupEnabled,
         working_hours: {
           open: openTime,
@@ -416,12 +421,36 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
         {/* Logistics */}
         <Section title="Yetkazish va olib ketish">
           <Card className="flex flex-col gap-4">
-            <SwitchRow
-              title="Yetkazib berish"
-              description="Mijozlar uyiga buyurtma qilishlari mumkin"
-              checked={deliveryEnabled}
-              onChange={setDeliveryEnabled}
-            />
+            {deliveryBy ? (
+              <div className="flex flex-col gap-2">
+                <h3 className="text-body font-bold text-fg">{uz ? 'Kim yetkazadi' : 'Кто доставляет'}</h3>
+                <SegmentedControl
+                  label={uz ? 'Kim yetkazadi' : 'Кто доставляет'}
+                  segments={[
+                    { value: 'store', label: uz ? "O'zim yetkazaman" : 'Доставляю сам' },
+                    { value: 'none', label: uz ? 'Faqat olib ketish' : 'Только самовывоз' },
+                  ]}
+                  value={deliveryBy}
+                  onChange={(by) => {
+                    setDeliveryBy(by);
+                    // "Pickup only" without pickup would leave the customer nothing to choose
+                    if (by === 'none') setPickupEnabled(true);
+                  }}
+                />
+                <p className="text-footnote text-fg-muted">
+                  {deliveryBy === 'store'
+                    ? uz ? 'Buyurtmani kuryeringiz yoki xodimingiz olib boradi.' : 'Заказ везёт ваш курьер или сотрудник.'
+                    : uz ? "Yetkazish yo'q: mijoz o'zi oladi yoki taksi yuboradi." : 'Доставки нет: клиент забирает сам или присылает такси.'}
+                </p>
+              </div>
+            ) : (
+              <SwitchRow
+                title="Yetkazib berish"
+                description="Mijozlar uyiga buyurtma qilishlari mumkin"
+                checked={deliveryEnabled}
+                onChange={setDeliveryEnabled}
+              />
+            )}
             <SwitchRow
               title="Olib ketish"
               description="Mijozlar restorandan borib olib ketishlari mumkin"

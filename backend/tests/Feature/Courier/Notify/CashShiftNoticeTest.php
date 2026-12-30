@@ -85,7 +85,8 @@ class CashShiftNoticeTest extends TestCase
         Queue::fake([ReviewCashNotices::class]);
         $read = [];
         DB::listen(function ($query) use (&$read) {
-            if (preg_match('/"(features|courier_\w+|deliveries|telegram_\w+)"/', $query->sql, $match) === 1) {
+            // The report's own question about `self_delivery` (ShiftReport) is not the couriers' cash
+            if (preg_match('/"(features|courier_\w+|deliveries|telegram_\w+)"/', $query->sql, $match) === 1 && !in_array('self_delivery', $query->bindings, true)) {
                 $read[] = $match[1];
             }
         });

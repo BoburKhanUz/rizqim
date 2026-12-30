@@ -8,18 +8,14 @@ part of 'data274.dart';
 
 Data274 _$Data274FromJson(Map<String, dynamic> json) => Data274(
   productId: (json['product_id'] as num).toInt(),
-  quickMultipliers: (json['quick_multipliers'] as List<dynamic>?)
-      ?.map((e) => (e as num).toInt())
+  channels: json['channels'] as List<dynamic>,
+  prices: (json['prices'] as List<dynamic>)
+      .map((e) => Prices5.fromJson(e as Map<String, dynamic>))
       .toList(),
-  waitMinutes: (json['wait_minutes'] as num?)?.toInt(),
-  weightMode: json['weight_mode'] == null
-      ? null
-      : WeightBasis.fromJson(json['weight_mode'] as String),
 );
 
 Map<String, dynamic> _$Data274ToJson(Data274 instance) => <String, dynamic>{
   'product_id': instance.productId,
-  'quick_multipliers': instance.quickMultipliers,
-  'wait_minutes': instance.waitMinutes,
-  'weight_mode': instance.weightMode,
+  'channels': instance.channels,
+  'prices': instance.prices,
 };

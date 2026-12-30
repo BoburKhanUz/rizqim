@@ -7,7 +7,7 @@ part of 'online4.dart';
 // **************************************************************************
 
 Online4 _$Online4FromJson(Map<String, dynamic> json) => Online4(
-  subtotal: json['subtotal'] as String,
+  discount: json['discount'] as String,
   shortCode: json['short_code'] as String?,
   status: json['status'] as String,
   statusLabel: json['status_label'] as String,
@@ -22,8 +22,8 @@ Online4 _$Online4FromJson(Map<String, dynamic> json) => Online4(
   pickup: json['pickup'] == null
       ? null
       : Pickup37.fromJson(json['pickup'] as Map<String, dynamic>),
+  subtotal: json['subtotal'] as String,
   uuid: json['uuid'] as String,
-  discount: json['discount'] as String,
   deliveryPrice: json['delivery_price'] as String,
   serviceChargeAmount: json['service_charge_amount'] as String,
   placeFeeAmount: json['place_fee_amount'] as String,
@@ -34,13 +34,12 @@ Online4 _$Online4FromJson(Map<String, dynamic> json) => Online4(
   hallRef: json['hall_ref'] as String?,
   tableRef: json['table_ref'] as String?,
   cancelReason: json['cancel_reason'] as String?,
+  cancelNote: json['cancel_note'] as String?,
   waitingSeconds: (json['waiting_seconds'] as num).toInt(),
-  customer: json['customer'] == null
-      ? null
-      : Customer7.fromJson(json['customer'] as Map<String, dynamic>),
   delivery: json['delivery'] == null
       ? null
       : Delivery7.fromJson(json['delivery'] as Map<String, dynamic>),
+  closedAt: json['closed_at'] as String?,
   courier: json['courier'] == null
       ? null
       : Courier12.fromJson(json['courier'] as Map<String, dynamic>),
@@ -54,9 +53,11 @@ Online4 _$Online4FromJson(Map<String, dynamic> json) => Online4(
   acceptedAt: json['accepted_at'] as String?,
   preparingAt: json['preparing_at'] as String?,
   readyAt: json['ready_at'] as String?,
-  closedAt: json['closed_at'] as String?,
-  cancelNote: json['cancel_note'] as String?,
+  customer: json['customer'] == null
+      ? null
+      : Customer7.fromJson(json['customer'] as Map<String, dynamic>),
   tillUnpaid: json['till_unpaid'] as bool?,
+  canSendOut: json['can_send_out'] as bool?,
 );
 
 Map<String, dynamic> _$Online4ToJson(Online4 instance) => <String, dynamic>{
@@ -88,6 +89,7 @@ Map<String, dynamic> _$Online4ToJson(Online4 instance) => <String, dynamic>{
   'cancel_note': instance.cancelNote,
   'customer': instance.customer,
   'delivery': instance.delivery,
+  'can_send_out': instance.canSendOut,
   'courier': instance.courier,
   'items_total': instance.itemsTotal,
   'items_ready': instance.itemsReady,

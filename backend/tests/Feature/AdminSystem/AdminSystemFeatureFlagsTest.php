@@ -98,6 +98,42 @@ class AdminSystemFeatureFlagsTest extends TestCase
         $this->assertArrayNotHasKey('warning', $set(true));
     }
 
+    public function test_a_store_that_prices_by_the_kilometre_is_warned_of_the_fee_without_the_flag(): void
+    {
+        $flag = Features::DELIVERY_BY_DISTANCE;
+        $uri = "/system/feature-flags/{$flag}/stores/{$this->pilot->id}";
+        $set = fn (bool $active) => $this->adminJson('PUT', $uri, $this->superToken(), ['active' => $active, 'reason' => 'Pilot ovqatxona'])->assertOk()->json('data');
+        $reset = fn () => $this->adminJson('DELETE', "/system/feature-flags/stores/{$this->pilot->id}", $this->superToken(), ['reason' => 'Pilot tugadi'])->assertOk()->json('data');
+        $set(true);
+        $this->assertArrayNotHasKey('warning', $set(false), 'it chose nothing');
+
+        $branch = \App\Models\Branch::create(['store_id' => $this->pilot->id, 'name' => 'Filial', 'latitude' => 41.3, 'longitude' => 69.2, 'radius_km' => 5, 'status' => 'active']);
+        $this->pilot->forceFill(['delivery_pricing_mode' => 'distance'])->save();
+        $this->assertArrayNotHasKey('warning', $set(false), 'kilometres without numbers were never in force');
+        \App\Models\BranchDeliveryTariff::create(['store_id' => $this->pilot->id, 'branch_id' => $branch->id, 'version' => 1, 'base_fee' => 8000, 'included_km' => 2, 'per_km_fee' => 1500, 'max_fee' => 30000]);
+
+        $this->assertArrayNotHasKey('warning', $set(true));
+        $this->assertStringContainsString('BEPUL', $set(false)['warning'] ?? '');
+        $set(true);
+        $this->assertStringContainsString('BEPUL', $reset()['warning'] ?? '');
+        $this->pilot->forceFill(['payment_settings' => ['delivery_fee' => 12000]])->save();
+        $set(true);
+        $this->assertStringContainsString("12 000 so'm", $set(false)['warning'] ?? '');
+        $rows = $this->adminJson('GET', '/system/feature-flags/stores', $this->superToken())->assertOk()->json('data.data');
+        $this->assertSame([false, true], array_map(fn (array $row) => array_key_exists('warning', $row), $rows));
+
+        \App\Models\DeliveryZone::create(['store_id' => $this->pilot->id, 'name' => 'Markaz', 'delivery_price' => 5000, 'min_order_amount' => 0,
+            'polygon' => ['type' => 'Polygon', 'coordinates' => [[[69.26, 41.30], [69.30, 41.30], [69.30, 41.32], [69.26, 41.32], [69.26, 41.30]]]]]);
+        $this->assertStringContainsString('hududlar', $set(false)['warning'] ?? '');
+
+        // Both warnings at once: neither hides the other
+        config(['partner.alerts.queue' => 'default']);
+        Feature::for($this->pilot)->activate(Features::PARTNER_APP);
+        $both = $set(false)['warning'];
+        $this->assertStringContainsString('PARTNER_ALERTS_QUEUE=alerts', $both);
+        $this->assertStringContainsString('hududlar', $both);
+    }
+
     public function test_a_store_goes_back_to_the_defaults(): void
     {
         Feature::for($this->pilot)->activate(self::FLAG);

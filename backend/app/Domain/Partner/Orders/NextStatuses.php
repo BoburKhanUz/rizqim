@@ -2,6 +2,7 @@
 
 namespace App\Domain\Partner\Orders;
 
+use App\Domain\Delivery\SelfDelivery;
 use App\Enums\CancelReason;
 use App\Enums\OrderStatus;
 use App\Enums\Permission;
@@ -32,7 +33,7 @@ final class NextStatuses
         OrderStatus::DELIVERED, OrderStatus::CANCELED, OrderStatus::REJECTED,
     ];
 
-    public function __construct(private readonly StaffOrderScope $scope, private readonly OrderStatusService $statuses) {}
+    public function __construct(private readonly StaffOrderScope $scope, private readonly OrderStatusService $statuses, private readonly SelfDelivery $self) {}
 
     /**
      * @return list<string> in the order the statuses are declared
@@ -55,7 +56,9 @@ final class NextStatuses
         if ($to === OrderStatus::ACCEPTED && OrderSla::awaitsPayment($order)) {
             return false;
         }
-        if ($to === OrderStatus::ON_THE_WAY && ($order->courier_id === null || !$this->scope->allows($user, Permission::ORDERS_ASSIGN_COURIER, $order))) {
+        // Delivery stage 1: a ready order without a courier may be carried by whoever sends it off (SelfDelivery)
+        if ($to === OrderStatus::ON_THE_WAY && !$this->self->offers($order, $user)
+            && ($order->courier_id === null || !$this->scope->allows($user, Permission::ORDERS_ASSIGN_COURIER, $order))) {
             return false;
         }
         if ($to === OrderStatus::COURIER_ASSIGNED && (!$this->scope->allows($user, Permission::ORDERS_ASSIGN_COURIER, $order) || Gate::forUser($user)->denies('assignCourier', $order))) {

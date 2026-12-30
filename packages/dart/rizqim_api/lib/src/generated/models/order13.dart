@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'hall6.dart';
-import 'table4.dart';
+import 'table6.dart';
 import 'waiter7.dart';
 import 'discount_kind.dart';
 import 'pickup10.dart';
@@ -84,7 +84,7 @@ class Order13 {
   final int? branchId;
   final int version;
   final Hall6? hall;
-  final Table4? table;
+  final Table6? table;
   @JsonKey(name: 'hall_ref')
   final String? hallRef;
   @JsonKey(name: 'table_ref')

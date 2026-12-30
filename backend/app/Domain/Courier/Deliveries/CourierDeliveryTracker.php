@@ -25,6 +25,7 @@ use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Models\DeliveryDecline;
 use App\Domain\Courier\Notify\CustomerCourier;
 use App\Domain\Courier\Shifts\CourierShifts;
+use App\Domain\Delivery\SelfDelivery;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\Permission;
@@ -53,6 +54,8 @@ use Illuminate\Support\Facades\DB;
  *  - CODE_OK (`delivery_code_ok`, true): the courier's code was checked under this order's lock (HandoverCode);
  *  - OVERRIDE_LIMIT (`delivery_override_limit`, true): the staff hand the food over above the courier's cash limit
  *    (StaffDeliveries::pickup, which checked their permission; K2);
+ *  - SelfDelivery::OPTION (`self_delivery`, true), with the move that gives the order to its actor: they carry it themself
+ *    (`deliveries.self`): no shift, no code, no cash account, no pay;
  *  - FoodWord::OPTION: whose food the customer got, as a person decided (StaffIssues, "mark delivered"; K2). With `reassign_on_the_way`:
  *    the order is that courier's again and there is no hand-over to confirm; then the same option with the move to `delivered`.
  */
@@ -195,6 +198,7 @@ class CourierDeliveryTracker implements DeliveryTracker
 
         $cause = $this->cause($move);
         $byHand = $move->actor !== null && !$move->courierAutoPicked && $cause === null;
+        $self = !empty($move->options[SelfDelivery::OPTION]) && !$move->courierAutoPicked && (int) $courier->id === (int) $move->actor?->id;
         // An order that leaves in the same move was taken, not offered
         $offer = $move->to === OrderStatus::COURIER_ASSIGNED && $settings->offer_mode === OfferMode::OFFER
             && app(CourierShifts::class)->onShift((int) $courier->id, (int) $order->store_id);
@@ -202,6 +206,7 @@ class CourierDeliveryTracker implements DeliveryTracker
         $this->writer->save($delivery, [
             'branch_id' => $order->branch_id,
             'courier_id' => $courier->id,
+            'self' => $self,
             'state' => $offer ? DeliveryState::OFFERED : DeliveryState::ACCEPTED,
             'offer_expires_at' => $offer ? now()->addSeconds($settings->offer_timeout_s) : null,
             // Chosen by hand it starts over; the dispatcher's own offers are counted (config courier.offers.max_per_order)
@@ -212,7 +217,8 @@ class CourierDeliveryTracker implements DeliveryTracker
             'assigned_at' => now(),
             'accepted_at' => $offer ? null : now(),
             'sequence' => $offer ? 0 : $this->writer->nextSequence((int) $courier->id),
-        ]);
+            // They have no app to type the customer's code in
+        ] + ($self ? ['confirm_mode' => ConfirmationMode::NONE] : []));
 
         if ($former !== null) {
             $type = $cause ?? DeliveryEventType::REASSIGNED;
@@ -245,8 +251,10 @@ class CourierDeliveryTracker implements DeliveryTracker
     /** Move 4 with nobody next: the row waits for the next assignment of its order. */
     private function release(DeliveryMove $move): void
     {
-        // A button "olaman" sent for this assignment would send the order off with whoever the system picks
-        TelegramAction::query()->where('order_id', $move->order->id)->where('action', 'take')->whereNull('used_at')->delete();
+        // A button "olaman" sent for this assignment would send the order off with whoever the system picks. Where staff carry
+        // orders themselves it only runs out: a press draws the card again, with the buttons the order has now
+        $buttons = TelegramAction::query()->where('order_id', $move->order->id)->where('action', 'take')->whereNull('used_at');
+        SelfDelivery::on((int) $move->order->store_id) ? $buttons->where('expires_at', '>', now())->update(['expires_at' => now()->subSecond()]) : $buttons->delete();
 
         $delivery = $this->writer->of($move->order);
         if ($delivery === null || $delivery->state->isFinal() || $delivery->state === DeliveryState::RELEASED) {
@@ -409,14 +417,16 @@ class CourierDeliveryTracker implements DeliveryTracker
         if ($delivery === null || $delivery->state->isFinal()) {
             return;
         }
+        $staffs = $this->adoption->isWithSender($move->order, $delivery);
         $this->writer->save($delivery, [
             'state' => DeliveryState::CANCELED,
-            // Whoever holds it: a courier who never took over what another one lost has nothing to bring
-            'return_pending' => $delivery->isOnTheWay() && $delivery->cash_held_by !== null,
+            // Whoever holds it: a courier who never took over what another one lost has nothing to bring. Nor has the store's
+            // own staff who carried it themself, the courier it was given to not having confirmed yet
+            'return_pending' => !$staffs && $delivery->isOnTheWay() && $delivery->cash_held_by !== null,
             'handover_pending' => false,
             'offer_expires_at' => null,
             'ended_at' => now(),
-        ]);
+        ] + ($staffs ? ['cash_held_by' => null, 'cash_held_amount' => null] : []));
         $this->writer->journal($delivery, DeliveryEventType::CANCELED, $this->source($move), $move->actor?->id);
         event(new DeliveryUpdated($delivery));
         $holder = $delivery->cash_held_by;
@@ -448,10 +458,17 @@ class CourierDeliveryTracker implements DeliveryTracker
         $decided = FoodWord::in($move->options);
         $back = $decided !== null || $delivery->handoverFromId() === (int) $courier->id;
 
+        // Back with whoever had sent it off themself: theirs as before. With the food gone to a courier meanwhile it is an
+        // assignment like any other
+        $self = $back && (int) $order->self_by === (int) $courier->id;
+        if (!$self && (int) $order->self_by === (int) $courier->id) {
+            $order->update(['self_by' => null]);
+        }
+
         $this->writer->save($delivery, [
             // Given back to the one who still holds the food, or who has handed it over already: nothing is left to hand over
             'handover_pending' => !$back,
-        ] + $this->writer->given((int) $courier->id, $move->actor?->id));
+        ] + ($self ? ['self' => true, 'confirm_mode' => ConfirmationMode::NONE] : []) + ($delivery->self ? ['confirm_mode' => $this->adoption->confirmation($order)] : []) + $this->writer->given((int) $courier->id, $move->actor?->id));
         app(CustomerCourier::class)->certain($delivery);
         $this->writer->journal($delivery, DeliveryEventType::REASSIGNED, $this->source($move), $move->actor?->id, null, ['from' => $former, 'to' => (int) $courier->id, 'on_the_way' => true], $former);
         $this->writer->journal($delivery, DeliveryEventType::ASSIGNED, $this->source($move), $move->actor?->id);

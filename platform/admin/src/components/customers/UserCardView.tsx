@@ -369,6 +369,7 @@ function Orders({ user }: { user: UserCard }) {
                 <li key={refund.uuid} className="flex flex-col gap-1 px-4 py-3 text-footnote">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-fg">{uzs(refund.amount)}</span>
+                    {refund.kind === 'delivery_fee' && <span className="text-fg-muted">{t('orders_refundIsFee')}</span>}
                     <Pill tone={refund.status === 'approved' ? 'success' : refund.status === 'rejected' ? 'neutral' : 'warning'}>{refund.status_label}</Pill>
                     {refund.order && (
                       <Link href={`/orders/${refund.order.uuid}`} className="font-mono font-bold text-brand hover:underline">

@@ -96,6 +96,17 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     ru: 'Обычно это отмечает сам курьер в своём приложении.',
     en: 'The courier usually marks this in their own app.',
   ),
+  // No courier yet: whoever presses it carries the order
+  'orderDetail.youCarry': L10nText(
+    uz: "Kuryer biriktirilmagan. Buni bossangiz, buyurtmani o'zingiz yetkazasiz.",
+    ru: 'Курьер не назначен. Если нажмёте, заказ доставите вы сами.',
+    en: 'No courier is assigned. If you press this, you deliver the order yourself.',
+  ),
+  'orderDetail.takenBy': L10nText(
+    uz: 'Buyurtmani {name} olib ketdi.',
+    ru: 'Заказ уже везёт {name}.',
+    en: '{name} has already taken the order.',
+  ),
   'orderDetail.pos': L10nText(
     uz: 'Kassa buyurtmasi: kassada yopiladi yoki bekor qilinadi.',
     ru: 'Заказ с кассы: закрывается и отменяется на кассе.',
@@ -134,6 +145,11 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     uz: 'Yetkazish',
     ru: 'Доставка',
     en: 'Delivery',
+  ),
+  'orderDetail.km': L10nText(
+    uz: '{km}\u00a0km',
+    ru: '{km}\u00a0км',
+    en: '{km}\u00a0km',
   ),
   'orderDetail.zone': L10nText(
     uz: 'Hudud: {name}',

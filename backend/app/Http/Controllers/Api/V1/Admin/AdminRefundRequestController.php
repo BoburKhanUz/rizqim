@@ -28,7 +28,7 @@ use Illuminate\Validation\Rule;
 #[Group('Admin')]
 class AdminRefundRequestController extends AdminController
 {
-    private const REQUEST = 'array{id: int, uuid: string, amount: string, status: string, status_label: string, reason: string, requested_by: array{id: int, name: string}|null, requested_at: string|null, decided_by: array{id: int, name: string}|null, decided_at: string|null, decision_note: string|null, execution: array<string, mixed>|null, refund_by: string|null, mine: bool, can_decide: bool}';
+    private const REQUEST = 'array{id: int, uuid: string, amount: string, kind: string|null, food_only: bool, status: string, status_label: string, reason: string, requested_by: array{id: int, name: string}|null, requested_at: string|null, decided_by: array{id: int, name: string}|null, decided_at: string|null, decision_note: string|null, execution: array<string, mixed>|null, refund_by: string|null, mine: bool, can_decide: bool}';
 
     public function __construct(
         private readonly RefundRequestService $refunds,
@@ -54,7 +54,7 @@ class AdminRefundRequestController extends AdminController
         $status = $data['status'] ?? 'pending';
 
         $page = OrderRefundRequest::query()
-            ->with(['order:id,uuid,short_code,store_id,status,order_type,total_price,payment_method', 'store:id,name', 'requester:id,name', 'decider:id,name'])
+            ->with(['order:id,uuid,short_code,store_id,status,order_type,total_price,delivery_price,commission_amount,commission_rate,payment_method', 'store:id,name', 'requester:id,name', 'decider:id,name', 'orderRequests:id,order_id,amount,kind,status'])
             ->when($status !== 'all', fn (Builder $query) => $query->where('status', $status))
             ->when(isset($data['store_id']), fn (Builder $query) => $query->where('store_id', (int) $data['store_id']))
             ->orderByDesc('id')
@@ -86,15 +86,21 @@ class AdminRefundRequestController extends AdminController
      * `amount` (so'm, up to 2 decimals; more than 0 and at most the card's `refunds.refundable`: paid − refunded) and
      * `reason`. Only for a finished order (delivered, canceled, rejected, refunded: 422 `order_active` otherwise), one
      * pending request per order (409 `refund_request_pending`). The request waits for another member's approval.
+     *
+     * `kind`, of a delivered order: what the money is for. `goods` (also when not sent): the food; RIZQIM's commission
+     * goes back by the food's share. At most `refunds.goods_refundable`, or exactly `refunds.refundable`: everything that
+     * is left, the delivery fee with it. `delivery_fee`: the fee alone, at most `refunds.delivery_fee_refundable`; no
+     * commission goes back. More: 422 `amount_exceeds_kind`. The answer's `kind` is null for an order not delivered.
      */
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: ' . self::REQUEST . '}')]
-    #[ApiDocResponse(422, 'Too much (amount_exceeds_refundable, data.refundable) or the order is still in progress (order_active)', type: 'array{success: false, message: string, code: string, data: array{reason: string, refundable?: string}}')]
+    #[ApiDocResponse(422, 'Too much (amount_exceeds_refundable, data.refundable), more than what is left of what it is for (amount_exceeds_kind) or the order is still in progress (order_active)', type: 'array{success: false, message: string, code: string, data: array{reason: string, refundable?: string, kind?: string, goods_refundable?: string, delivery_fee_refundable?: string}}')]
     #[ApiDocResponse(409, 'Another request is pending (refund_request_pending)', type: 'array{success: false, message: string, code: string, data: array{reason: string}}')]
     public function store(Request $request, string $uuid): JsonResponse
     {
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'regex:/^\d{1,10}(\.\d{1,2})?$/'],
             'reason' => AdminRules::reason(),
+            'kind' => ['nullable', Rule::in(OrderRefundRequest::KINDS)],
         ], UzValidation::messages());
 
         $order = $this->orders->base()->where('orders.uuid', $uuid)->first();
@@ -103,13 +109,13 @@ class AdminRefundRequestController extends AdminController
         }
 
         try {
-            $refund = $this->refunds->request($order, $this->member($request), (string) $data['amount'], $data['reason']);
+            $refund = $this->refunds->request($order, $this->member($request), (string) $data['amount'], $data['reason'], $data['kind'] ?? null);
         } catch (AdminOrderException $e) {
             return $this->refuse($e->getMessage(), $e->reason, $e->status, $e->data);
         }
 
         AdminAudit::for($request)->subject($order)->store((int) $order->store_id)
-            ->changes([], ['refund_request_id' => (int) $refund->id, 'amount' => $refund->amount, 'status' => $refund->status])
+            ->changes([], ['refund_request_id' => (int) $refund->id, 'amount' => $refund->amount, 'kind' => $refund->kind, 'status' => $refund->status])
             ->meta(['short_code' => $order->short_code]);
 
         return $this->success($this->presenter->refundRequest($refund, $this->member($request)), "So'rov yaratildi. Tasdiq kutilmoqda.", 201);
@@ -125,7 +131,7 @@ class AdminRefundRequestController extends AdminController
      * balance at once, exactly that amount (mode `balance` when all of it did), any other share is a manual refund
      * (mode `manual`). `execution.manual_amount` is what the approver returns by hand in the provider's cabinet or in
      * cash (no provider refund API is called). The amount is checked again against what is refundable now (a payment
-     * the provider refunded since counts in full): 422 `amount_exceeds_refundable`. `reason` required.
+     * the provider refunded since counts in full): 422 `amount_exceeds_refundable`, `amount_exceeds_kind`. `reason` required.
      * Idempotent: a repeat (or the same Idempotency-Key) answers the same result; a request already decided otherwise
      * is 409 `refund_request_decided`.
      */
@@ -175,6 +181,7 @@ class AdminRefundRequestController extends AdminController
             $audit->changes(['refund_request_status' => OrderRefundRequest::PENDING], ['refund_request_status' => $refund->status])->meta(array_filter([
                 'refund_request_id' => (int) $refund->id,
                 'amount' => $refund->amount,
+                'kind' => $refund->kind,
                 'requested_by' => $refund->requested_by !== null ? (int) $refund->requested_by : null,
                 'execution' => $refund->execution,
             ], fn ($value) => $value !== null));

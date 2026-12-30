@@ -4,26 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'unsigned_tills.dart';
+import 'items14.dart';
 
 part 'data251.g.dart';
 
 @JsonSerializable()
 class Data251 {
-  const Data251({
-    required this.enforce,
-    required this.signingTills,
-    required this.unsignedTills,
-  });
+  const Data251({required this.items, required this.total});
 
   factory Data251.fromJson(Map<String, Object?> json) =>
       _$Data251FromJson(json);
 
-  final bool enforce;
-  @JsonKey(name: 'signing_tills')
-  final int signingTills;
-  @JsonKey(name: 'unsigned_tills')
-  final List<UnsignedTills> unsignedTills;
+  final List<Items14> items;
+  final String total;
 
   Map<String, Object?> toJson() => _$Data251ToJson(this);
 }

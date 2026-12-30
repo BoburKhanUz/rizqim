@@ -38,6 +38,8 @@ export interface FakeOrder {
   branch: { id: number; name: string }
   customer: string
   total: string
+  /** The delivery fee inside `total`; without it the refund dialog has nothing to choose */
+  delivery_price?: string
   paid: string
   payment_method: string
   created_at: string
@@ -89,6 +91,7 @@ export interface FakeRefundRequest {
   id: number
   order: string
   amount: string
+  kind?: 'goods' | 'delivery_fee' | null
   status: 'pending' | 'approved' | 'rejected'
   reason: string
   requested_by: { id: number; name: string }
@@ -262,8 +265,12 @@ export class FakeOrders {
       if (this.refunds.some((refund) => refund.order === order.uuid && refund.status === 'pending')) return fail(409, "Bu buyurtma bo'yicha so'rov allaqachon tasdiq kutmoqda.", { reason: 'refund_request_pending' })
       const refundable = this.refundable(order)
       if (!(Number(body.amount) > 0) || Number(body.amount) > refundable) return fail(422, 'Summa qaytariladigan puldan oshmasligi kerak.', { reason: 'amount_exceeds_refundable', refundable: refundable.toFixed(2) })
+      const left = this.leftByKind(order)
+      const kind = order.status !== 'delivered' ? null : body.kind === 'delivery_fee' || (left.goods === 0 && Number(body.amount) === left.fee) ? 'delivery_fee' : 'goods'
+      if (kind !== null && Number(body.amount) > (kind === 'goods' ? left.goods : left.fee) && !(kind === 'goods' && Number(body.amount) === refundable))
+        return fail(422, 'Taom uchun yoki yetkazish haqidan qolganidan oshmasligi kerak.', { reason: 'amount_exceeds_kind', kind, refundable: refundable.toFixed(2), goods_refundable: left.goods.toFixed(2), delivery_fee_refundable: left.fee.toFixed(2) })
       const refund: FakeRefundRequest = {
-        id: this.nextRefundId++, order: order.uuid, amount: Number(body.amount).toFixed(2), status: 'pending', reason: String(body.reason).trim(),
+        id: this.nextRefundId++, order: order.uuid, amount: Number(body.amount).toFixed(2), kind, status: 'pending', reason: String(body.reason).trim(),
         requested_by: actor, requested_at: new Date().toISOString(), decided_by: null, decided_at: null, decision_note: null,
       }
       this.refunds.push(refund)
@@ -307,6 +314,15 @@ export class FakeOrders {
     return Math.max(0, Number(order.paid) - approved)
   }
 
+  /** What is left of the food and of the delivery fee (RefundRequestService::leftByKind) */
+  private leftByKind(order: FakeOrder): { goods: number; fee: number } {
+    const refundable = this.refundable(order)
+    if (order.status !== 'delivered') return { goods: refundable, fee: 0 }
+    const given = (kind: string) => this.refunds.filter((refund) => refund.order === order.uuid && refund.status === 'approved' && refund.kind === kind).reduce((sum, refund) => sum + Number(refund.amount), 0)
+    const fee = Number(order.delivery_price ?? 0)
+    return { goods: Math.max(0, Math.min(refundable, Number(order.paid) - fee - given('goods'))), fee: Math.max(0, Math.min(refundable, fee - given('delivery_fee'))) }
+  }
+
   private row(order: FakeOrder) {
     return {
       uuid: order.uuid, short_code: order.short_code, status: order.status, status_label: LABELS[order.status] ?? order.status, status_group: groupOf(order.status),
@@ -335,10 +351,19 @@ export class FakeOrders {
     return order ? { uuid: order.uuid, short_code: order.short_code, status: order.status, status_label: LABELS[order.status], total: order.total, payment_method: order.payment_method } : null
   }
 
+  /** For the food without the delivery fee the order has (OrderRefundRequest::isFoodOnly) */
+  private foodOnly(refund: FakeRefundRequest): boolean {
+    const order = this.find(refund.order)
+    const fee = Number(order?.delivery_price ?? 0)
+    if (!order || refund.kind !== 'goods' || fee === 0) return false
+    const before = this.refunds.filter((row) => row.order === refund.order && row.id < refund.id && row.status === 'approved' && row.kind !== 'delivery_fee').reduce((sum, row) => sum + Number(row.amount), 0)
+    return before + Number(refund.amount) <= Number(order.total) - fee
+  }
+
   private presentRefund(refund: FakeRefundRequest, actor: { id: number }, can: (permission: string) => boolean) {
     const approvedManual = refund.status === 'approved' && this.find(refund.order)?.payment_method !== 'keshbek'
     return {
-      id: refund.id, uuid: `refund-${refund.id}`, amount: refund.amount, status: refund.status,
+      id: refund.id, uuid: `refund-${refund.id}`, amount: refund.amount, kind: refund.kind ?? null, food_only: this.foodOnly(refund), status: refund.status,
       status_label: refund.status === 'pending' ? 'Tasdiq kutilmoqda' : refund.status === 'approved' ? 'Tasdiqlandi' : 'Rad etildi',
       reason: refund.reason, requested_by: refund.requested_by, requested_at: refund.requested_at, decided_by: refund.decided_by, decided_at: refund.decided_at,
       decision_note: refund.decision_note,
@@ -368,10 +393,10 @@ export class FakeOrders {
       store: { ...order.store, phone: '+998 71 *** ** 00' },
       branch: { ...order.branch, address: 'Bunyodkor 5' },
       items: [{ id: 1, name: 'Osh', variant: null, modifiers: null, quantity: '2', unit_price: (Number(order.total) / 2).toFixed(2), total: order.total, void: false }],
-      totals: { subtotal: order.total, discount: '0.00', delivery_price: '0.00', service_charge: '0.00', place_fee: '0.00', total: order.total, commission: (Number(order.total) / 10).toFixed(2), payment_owner: order.storeRefunds ? 'STORE' : 'PLATFORM' },
+      totals: { subtotal: order.total, discount: '0.00', delivery_price: order.delivery_price ?? '0.00', service_charge: '0.00', place_fee: '0.00', total: order.total, commission: (Number(order.total) / 10).toFixed(2), payment_owner: order.storeRefunds ? 'STORE' : 'PLATFORM' },
       cancel: order.status === 'canceled' ? { reason: 'other', reason_label: 'Boshqa sabab', note: null } : null,
       payments: Number(order.paid) > 0 ? [{ uuid: `p-${order.short_code}`, provider: order.payment_method, amount: order.paid, status: order.storeRefunds?.length ? 'refunded' : 'paid', paid_at: order.created_at, manual_refund_required: false, manual_refund_approved: [], created_at: order.created_at }] : [],
-      refunds: { paid: order.paid, refunded: (Number(order.paid) - refundable).toFixed(2), refundable: refundable.toFixed(2), requests: requests.map((refund) => this.presentRefund(refund, actor, can)) },
+      refunds: { paid: order.paid, refunded: (Number(order.paid) - refundable).toFixed(2), refundable: refundable.toFixed(2), goods_refundable: this.leftByKind(order).goods.toFixed(2), delivery_fee_refundable: this.leftByKind(order).fee.toFixed(2), requests: requests.map((refund) => this.presentRefund(refund, actor, can)) },
       history: order.history.map((row, index) => ({ status: row.status, status_label: LABELS[row.status] ?? row.status, from_status: index > 0 ? order.history[index - 1]!.status : null, at: row.at, actor: row.actor ? { id: 1, name: row.actor, role: 'Operator', team: row.notes?.startsWith('Boshqaruv') ?? false } : null, notes: row.notes })),
       sla_timeline: [],
       sla_events: [],

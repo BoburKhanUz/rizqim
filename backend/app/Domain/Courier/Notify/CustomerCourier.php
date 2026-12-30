@@ -5,6 +5,7 @@ namespace App\Domain\Courier\Notify;
 use App\Domain\Courier\Enums\DeliveryEventType;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Models\DeliveryEvent;
+use App\Domain\Delivery\SelfDelivery;
 use App\Enums\NotificationType;
 use App\Models\Order;
 use App\Models\User;
@@ -53,7 +54,9 @@ class CustomerCourier
         if ($order->user === null || $courier === null || $order->channel->isPos()) {
             return;
         }
-        $who = $courier->name . (filled($courier->phone) ? ", {$courier->phone}" : '');
+        // Staff who carry it themselves: the store's number, not their own
+        $phone = SelfDelivery::carries($order, $courier) ? SelfDelivery::phone($order) : $courier->phone;
+        $who = $courier->name . (filled($phone) ? ", {$phone}" : '');
         app(NotificationRouter::class)->send($order->user, new NotificationMessage(
             NotificationType::ORDER_UPDATES,
             telegram: new TelegramContent(($changed ? '🚴 Kuryeringiz almashdi' : '🚴 Kuryer biriktirildi') . "\n🆔 ID: #{$order->short_code}\n👤 Kuryer: {$who}", log: ['user_id' => (int) $order->user->id, 'order_id' => (int) $order->id, 'type' => 'telegram_customer_courier_assigned']),

@@ -102,7 +102,7 @@ price_lock = migratsiyadan keyingi birinchi oy eski narxdan qimmat bo'lmasin (fa
   yozuvlari (qarzga va hamyondan), shu buyurtmalar bo'yicha keyinchalik qaytarilgan komissiya ayiriladi (to'liq
   qaytarishda — hammasi, qisman qaytarishda — faqat qaytarilgan ulushi, buyurtma butunlay chiqarilmaydi); referal
   mukofoti komissiya emas (eski, restoran to'lagan `commission` + izohli yozuv ham; yangilari `referral_bonus` turida —
-  RIZQIM to'laydi, buyurtma to'liq qaytarilsa −5 000 yozuv bilan qaytarib olinadi, faqat komissiyasi bonusdan kam
+  RIZQIM to'laydi, buyurtma to'liq yoki komissiyasining hammasi qaytarilsa −5 000 yozuv bilan qaytarib olinadi, faqat komissiyasi bonusdan kam
   bo'lmagan buyurtma uchun beriladi; OPERATIONS.md 31-bo'lim).
   Aynan 1 000 000 — chegirma yo'q, 1 000 000,01 — bor. Faqat asosiy narxga (qo'shimcha qurilmalarga emas).
 - Sinov = hisob-faktura yo'q; summa 0 bo'lsa ham chiqmaydi.
@@ -138,9 +138,18 @@ komissiya = asos × stavka        (tiyingacha, yarmi yuqoriga)
 - **Faqat yangi buyurtmalar.** Qarordan oldin berilgan buyurtma (keyin yetkazilsa ham, qaytarilsa ham) o'zining eski
   `commission_amount` i bilan qoladi; orqaga qayta hisoblash (backfill) yo'q.
 - Mijoz to'lagan pul avvalgidek to'liq do'kon hisobiga o'tadi: do'kon ulushi + komissiya = to'langan summa, tiyinigacha.
-- **Qisman qaytarish** avvalgidek mutanosib: komissiya va hisob-kitobning `qaytarilgan / to'langan` ulushi qaytadi. So'rovda
-  faqat summa bor, u nima uchun ekani (taommi, yetkazishmi) yo'q: faqat 12 000 lik yetkazish haqi qaytarilsa ham
-  komissiyaning 12 000 / 112 000 qismi (1 071,43) qaytadi. To'liq qaytarishda komissiya to'liq qaytadi.
+- **Qisman qaytarish** pul nima uchunligiga qarab (`order_refund_requests.kind`, faqat yetkazilgan buyurtmada):
+  - `goods` (taom; hech narsa aytilmasa ham shu): komissiyaning `taomdan qaytgan / (to'langan − yetkazish haqi)` ulushi
+    qaytadi: 100 000 + 12 000 dan 50 000 → 5 000. Hisob-kitobdan esa roppa-rosa qaytgan summa olinadi.
+  - `delivery_fee` (faqat haq): komissiya **tegilmaydi** (undan olinmagan), do'kondan 12 000 qaytadi. Keyin 100 000 taom
+    qaytsa, 10 000 komissiya to'liq qaytadi.
+  - Haqdan ko'pi bilan `min(delivery_price, total_price)`, taomdan ko'pi bilan qolgani. Taomdan ko'p summa faqat **qolganning
+    hammasi** bo'lsa qabul qilinadi (haq bilan birga); oradagi summa rad etiladi: qanchasi haq ekani noma'lum.
+  - **Eski buyurtma** (komissiya jamidan olingan, haq ham ichida) olinganini aynan qaytaradi: 12 000 haq → 1 200. Qaysi qoida
+    ekanini sana emas, buyurtmaning o'z yozuvi hal qiladi: `commission_amount` = `baseOf()` × `commission_rate` bo'lsa yangi
+    qoida, aks holda eski (`CommissionPolicy::feeIsInside`).
+  - **Eski so'rov** (`kind` = null) o'z ma'nosida qoladi: jamidan ulush. U bo'yicha yozilgan pul hech qachon qayta hisoblanmaydi.
+  - Hamma pul qaytsa, komissiya to'liq va bir marta qaytadi.
 - 1 000 000 so'mlik chegirma chegarasi va kredit limiti qoidasi o'zgarmadi (ular komissiyaning o'zini sanaydi); komissiya
   kamaygani uchun chegaraga biroz kechroq yetiladi. Do'st taklifi bonusi ham o'sha qoida bilan (komissiya ≥ 5 000):
   10% da **taomning o'zi** kamida 50 000 bo'lishi kerak (OPERATIONS.md 31-bo'lim).
@@ -201,7 +210,7 @@ RIZQIM ovqatxona uchun yig'gan pul ovqatxonaga yetishidan oldin uning qarzini yo
    `subscription_invoice_id`, payout yozuvlarida `payout_request_id`. Hamyonda payout ikki `payout` yozuvi (ushlangan va
    kartaga).
 4. **Qaytarish:** buyurtma to'liq yoki qisman qaytarilsa, o'sha ulushda qarzga qaytadi va tegishli hisob-faktura qayta ochiladi.
-   Qisman qaytarish (qaytarish so'rovlari) komissiya va hisob-kitobni pro-rata qaytaradi, har so'rov bir marta
+   Qisman qaytarish (qaytarish so'rovlari) hisob-kitobni qaytgan summada, komissiyani taom ulushida qaytaradi ("Komissiya asosi"), har so'rov bir marta
    (`order_ledger_reversals`). Yetkazilgan buyurtmaning hisob-kitobi yozilmay qolgan paytda (`settlement_failed_at`)
    tasdiqlangan qism ledger'da qaytaradigan narsa topmaydi (`execution.ledger_reversal_deferred`): hisob-kitobni yozgan
    qayta urinish (`SettlementRecoveryService`) o'sha zahoti shunday har qismni qaytaradi — jamlanib, har so'rov bir marta,

@@ -7,7 +7,7 @@ part of 'data535.dart';
 // **************************************************************************
 
 Data535 _$Data535FromJson(Map<String, dynamic> json) => Data535(
-  deliveryPrice: json['delivery_price'] as String,
+  serviceChargeAmount: json['service_charge_amount'] as String,
   shortCode: json['short_code'] as String?,
   status: json['status'] as String,
   statusLabel: json['status_label'] as String,
@@ -21,11 +21,11 @@ Data535 _$Data535FromJson(Map<String, dynamic> json) => Data535(
   awaitsPayment: json['awaits_payment'] as bool,
   pickup: json['pickup'] == null
       ? null
-      : Pickup50.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup47.fromJson(json['pickup'] as Map<String, dynamic>),
   subtotal: json['subtotal'] as String,
   discount: json['discount'] as String,
+  deliveryPrice: json['delivery_price'] as String,
   uuid: json['uuid'] as String,
-  serviceChargeAmount: json['service_charge_amount'] as String,
   placeFeeAmount: json['place_fee_amount'] as String,
   packagingAmount: json['packaging_amount'] as String,
   totalPrice: json['total_price'] as String,
@@ -37,16 +37,17 @@ Data535 _$Data535FromJson(Map<String, dynamic> json) => Data535(
   cancelNote: json['cancel_note'] as String?,
   customer: json['customer'] == null
       ? null
-      : Customer11.fromJson(json['customer'] as Map<String, dynamic>),
+      : Customer10.fromJson(json['customer'] as Map<String, dynamic>),
   delivery: json['delivery'] == null
       ? null
-      : Delivery11.fromJson(json['delivery'] as Map<String, dynamic>),
+      : Delivery10.fromJson(json['delivery'] as Map<String, dynamic>),
+  tillRefundDue: json['till_refund_due'] as String?,
   courier: json['courier'] == null
       ? null
-      : Courier17.fromJson(json['courier'] as Map<String, dynamic>),
+      : Courier16.fromJson(json['courier'] as Map<String, dynamic>),
   itemsTotal: (json['items_total'] as num).toInt(),
   itemsReady: (json['items_ready'] as num).toInt(),
-  tillRefundDue: json['till_refund_due'] as String?,
+  canMarkCashRefunded: json['can_mark_cash_refunded'] as bool,
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
   acceptedAt: json['accepted_at'] as String?,
@@ -54,22 +55,22 @@ Data535 _$Data535FromJson(Map<String, dynamic> json) => Data535(
   readyAt: json['ready_at'] as String?,
   closedAt: json['closed_at'] as String?,
   waitingSeconds: (json['waiting_seconds'] as num).toInt(),
-  canMarkCashRefunded: json['can_mark_cash_refunded'] as bool,
+  refundDue: json['refund_due'] as String?,
   statusHistory: (json['status_history'] as List<dynamic>)
-      .map((e) => StatusHistory3.fromJson(e as Map<String, dynamic>))
+      .map((e) => StatusHistory2.fromJson(e as Map<String, dynamic>))
       .toList(),
   refundBy: json['refund_by'] as String?,
   refundReturned: json['refund_returned'] as bool?,
-  refundDue: json['refund_due'] as String?,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items96.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items93.fromJson(e as Map<String, dynamic>))
       .toList(),
   nextStatuses: (json['next_statuses'] as List<dynamic>?)
       ?.map((e) => e as String)
       .toList(),
+  canSendOut: json['can_send_out'] as bool?,
   acceptedBy: json['accepted_by'] == null
       ? null
-      : AcceptedBy3.fromJson(json['accepted_by'] as Map<String, dynamic>),
+      : AcceptedBy2.fromJson(json['accepted_by'] as Map<String, dynamic>),
   tillUnpaid: json['till_unpaid'] as bool?,
 );
 
@@ -102,6 +103,7 @@ Map<String, dynamic> _$Data535ToJson(Data535 instance) => <String, dynamic>{
   'cancel_note': instance.cancelNote,
   'customer': instance.customer,
   'delivery': instance.delivery,
+  'can_send_out': instance.canSendOut,
   'courier': instance.courier,
   'items_total': instance.itemsTotal,
   'items_ready': instance.itemsReady,

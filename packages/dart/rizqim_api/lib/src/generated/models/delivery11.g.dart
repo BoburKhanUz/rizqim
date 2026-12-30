@@ -11,6 +11,7 @@ Delivery11 _$Delivery11FromJson(Map<String, dynamic> json) => Delivery11(
   latitude: json['latitude'] as num?,
   longitude: json['longitude'] as num?,
   zoneName: json['zone_name'] as String?,
+  distanceKm: json['distance_km'] as num?,
 );
 
 Map<String, dynamic> _$Delivery11ToJson(Delivery11 instance) =>
@@ -19,4 +20,5 @@ Map<String, dynamic> _$Delivery11ToJson(Delivery11 instance) =>
       'latitude': instance.latitude,
       'longitude': instance.longitude,
       'zone_name': instance.zoneName,
+      'distance_km': instance.distanceKm,
     };

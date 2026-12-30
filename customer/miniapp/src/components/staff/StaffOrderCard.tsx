@@ -4,6 +4,7 @@ import {
   actionLabel,
   getOrderActions,
   isTillUnpaid,
+  lesserStep,
   orderTypeLabel,
   paymentMethodLabel,
   pickupForLaterWords,
@@ -17,7 +18,7 @@ import { useLanguageStore } from '../../store/languageStore';
 import { hapticFeedback } from '../../lib/telegram';
 import { selectionChanged } from '../../lib/twa';
 import { toAmount } from '../../lib/money';
-import { formatMoney, formatOrderCode, formatTime } from '../../lib/format';
+import { formatKm, formatMoney, formatOrderCode, formatTime } from '../../lib/format';
 import { cleanAddress } from '../../lib/openMap';
 import { formatWaiting, KITCHEN_STATUSES, kitchenProgress, lineQuantity, toOrderRef, waitingMinutes, waitingTone } from '../../lib/staffOrders';
 import { useStaffText } from '../../hooks/useStaffText';
@@ -46,11 +47,13 @@ interface StaffOrderCardProps {
   onSee: (seen: SeenAlert) => void;
   // Phase 7 (K2): whether the courier has paid for the food they are about to take
   cashMark?: ReactNode;
+  // Delivery stage 1: a courier could take the order now, so giving it to one is the main step
+  courierOnShift?: boolean;
 }
 
 // An open order of GET /staff/orders: who and what, how long it has been waiting, how far the kitchen is, and the buttons
 // that move it on (the package decides which; the backend still checks each press).
-export function StaffOrderCard({ order, now, showBranch, couriers, courierId, onPickCourier, onAction, onCancel, busy, seen, onSee, cashMark }: StaffOrderCardProps) {
+export function StaffOrderCard({ order, now, showBranch, couriers, courierId, onPickCourier, onAction, onCancel, busy, seen, onSee, cashMark, courierOnShift = false }: StaffOrderCardProps) {
   const language = useLanguageStore((state) => state.language);
   const tx = useStaffText(ORDER_TEXT);
   // The lines of an order the kitchen is cooking are open at once: that is what the cook and the manager look for
@@ -62,6 +65,7 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
   const isDelivery = order.type === 'delivery';
   const TypeIcon = order.type === 'dine_in' ? Utensils : isDelivery ? Bike : ShoppingBag;
   const address = cleanAddress(order.delivery?.address, staffText('gpsLocation', language));
+  const distance = order.delivery?.distance_km;
   const code = formatOrderCode(order);
   const courierName = order.courier?.name || staffText('courierFallback', language);
   const preview = items.map((item) => `${item.product_name} ${lineQuantity(item, language)}`).join(', ');
@@ -72,13 +76,15 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
   const table = [order.hall_ref ? tx('hall', { hall: order.hall_ref }) : '', order.table_ref ? tx('table', { table: order.table_ref }) : ''].filter(Boolean).join(' · ');
 
   const actions = getOrderActions(toOrderRef(order), 'manager');
+  const quiet = lesserStep(actions, courierOnShift);
+  const sendOut = actions.find((action) => action.id === 'send_out');
   const actionButton = (action: OrderAction, extra: { fullWidth?: boolean } = {}) => {
     const look = ACTION_LOOK[action.id];
     const isCancel = action.id === 'cancel' || action.id === 'reject';
     return (
       <Button
         key={action.id}
-        variant={look.variant}
+        variant={action.id === quiet ? 'secondary' : look.variant}
         icon={look.icon}
         disabled={busy || (action.needsCourier && !courierId)}
         onClick={() => (isCancel ? onCancel(order, action.id === 'reject' ? 'reject' : 'cancel') : onAction(order, action))}
@@ -150,6 +156,7 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
         <p className="flex items-start gap-1.5 text-footnote text-fg">
           <MapPin aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-brand" />
           <span className="line-clamp-2">{address}</span>
+          {distance !== undefined && <span className="shrink-0 whitespace-nowrap text-fg-muted">{formatKm(distance)}</span>}
         </p>
       )}
 
@@ -197,6 +204,8 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
 
       {order.status === 'ready' && (isDelivery || actions.length > 0) && (
         <div className="flex flex-col gap-2">
+          {/* Needs no choice, so it stands before the couriers; its place never depends on who is at work */}
+          {sendOut && actionButton(sendOut, { fullWidth: true })}
           {isDelivery && (
             <>
               <label htmlFor={courierSelectId} className="flex items-center gap-1.5 text-footnote font-bold text-fg-muted">
@@ -221,7 +230,7 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
               </select>
             </>
           )}
-          <div className="flex flex-wrap gap-2">{actions.map((action) => actionButton(action))}</div>
+          <div className="flex flex-wrap gap-2">{actions.filter((action) => action !== sendOut).map((action) => actionButton(action))}</div>
         </div>
       )}
 

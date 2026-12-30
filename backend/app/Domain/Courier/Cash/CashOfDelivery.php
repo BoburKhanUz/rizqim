@@ -103,6 +103,12 @@ class CashOfDelivery
         return $courier !== null && (int) $courier->store_id === $storeId && $this->permissions->has($courier, Permission::COURIER_CASH_MANAGE);
     }
 
+    /** keepsTheCash() of the delivery's own courier; whoever of the staff carries it themself (`self`) is one, whatever their role. */
+    public function keepsTheCashOf(Delivery $delivery, int $courierId): bool
+    {
+        return ($delivery->self && $delivery->courier_id === $courierId) || $this->keepsTheCash(User::query()->find($courierId), (int) $delivery->store_id);
+    }
+
     /** Whether a delivered order makes any line. */
     public function hasAny(Order $order, Delivery $delivery): bool
     {
@@ -163,7 +169,7 @@ class CashOfDelivery
         if ($cash->isPositive()) {
             $this->put($account, $lines, CashEntryType::COLLECTED, $cash, $performedBy, $about);
         }
-        if ($then['self'] ?? $this->keepsTheCash(User::query()->find($account->courier_id), (int) $account->store_id)) {
+        if ($then['self'] ?? $this->keepsTheCashOf($delivery, $account->courier_id)) {
             // No more than they owe: who paid in before the pickup (as anybody may) has handed it over
             $over = Money::min($cash, $account->balance);
             if ($over->isPositive()) {
@@ -262,6 +268,6 @@ class CashOfDelivery
     private function isSelf(Delivery $delivery): bool
     {
         // Read, not the relation: a delivery that has just changed hands may still carry the former courier's
-        return $delivery->courier_id !== null && $this->keepsTheCash(User::query()->find($delivery->courier_id), (int) $delivery->store_id);
+        return $delivery->courier_id !== null && $this->keepsTheCashOf($delivery, $delivery->courier_id);
     }
 }

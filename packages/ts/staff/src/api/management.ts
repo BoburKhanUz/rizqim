@@ -109,6 +109,43 @@ export async function deleteDeliveryZone(api: StaffApi, id: number): Promise<voi
   unwrap(await api.client.DELETE('/v1/owner/delivery-zones/{id}', { params: { path: { id } } }));
 }
 
+// --- How deliveries are priced (/owner/delivery-pricing, owner only; docs/ZONES.md "Km bo'yicha narx") -----------------------
+
+export type DeliveryPricing = OkData<'deliveryPricing.show'>;
+export type DeliveryPricingMode = DeliveryPricing['mode'];
+export type DeliveryPricingBranch = DeliveryPricing['branches'][number];
+export type DeliveryPriceRow = OkData<'deliveryPricing.table'>[number];
+
+// The four numbers a delivery is priced by: amounts in whole so'm, km with at most one decimal
+export interface DistanceNumbers {
+  base_fee: number;
+  included_km: number;
+  per_km_fee: number;
+  max_fee: number;
+}
+
+// `mode`, `branches` or both, saved together. Left out, `free_delivery_from` stays as it is; null: never free.
+export interface DeliveryPricingInput {
+  mode?: DeliveryPricingMode;
+  branches?: Array<DistanceNumbers & { branch_id: number; free_delivery_from?: number | null }>;
+}
+
+// 403 with this reason: RIZQIM has not switched prices by the kilometre on for the store
+export const DELIVERY_BY_DISTANCE_OFF = 'delivery_by_distance_off';
+
+export async function fetchDeliveryPricing(api: StaffApi): Promise<DeliveryPricing> {
+  return unwrap(await api.client.GET('/v1/owner/delivery-pricing')).data;
+}
+
+export async function saveDeliveryPricing(api: StaffApi, input: DeliveryPricingInput): Promise<DeliveryPricing> {
+  return unwrap(await api.client.PUT('/v1/owner/delivery-pricing', { body: input })).data;
+}
+
+// What 1, 3, 5 and 10 km would cost by numbers that are not saved yet; `reachable`: within the radius of the branch.
+export async function fetchDeliveryPriceTable(api: StaffApi, branchId: number, numbers: DistanceNumbers): Promise<DeliveryPriceRow[]> {
+  return unwrap(await api.client.GET('/v1/owner/delivery-pricing/table', { params: { query: { branch_id: branchId, ...numbers } } })).data;
+}
+
 // --- Store settings (/owner/settings) --------------------------------------------------------------------------------------
 
 // GET /owner/settings (with the store's `timezone`)

@@ -132,6 +132,10 @@ final class ShiftOwnerSummary
         if ((int) ($report['online_orders']['count'] ?? 0) > 0) {
             $lines[] = 'Onlayn buyurtma puli: ' . $uzs($report['online_orders']['amount'] ?? 0) . ' (' . (int) $report['online_orders']['count'] . ' ta, naqd ' . $uzs($report['online_orders']['cash'] ?? 0) . '; tushum ichida)';
         }
+        // Delivery stage 1: what the staff who carried orders themselves were given at the door; the drawer knows nothing of it
+        foreach (array_filter((array) ($report['self_delivery_cash'] ?? []), is_array(...)) as $row) {
+            $lines[] = 'Yetkazishdan naqd: ' . ($row['name'] ?? 'Xodim') . ', ' . $uzs($row['amount'] ?? 0) . ' (' . (int) ($row['count'] ?? 0) . ' ta; kassa hisobida emas)';
+        }
         // Wave X round 2: money taken offline in an earlier, closed shift that reached the server after its Z (not in
         // the takings above and not in this shift's expected cash; revenue of this business day)
         if ((int) ($report['late_payments']['count'] ?? 0) > 0) {

@@ -9,6 +9,7 @@ import {
   getBoardActions,
   isPosOrderRefusal,
   performBoardAction,
+  takenByAnother,
   updateStaffOrderStatus,
 } from './board';
 import { StaffApiError } from './errors';
@@ -84,6 +85,9 @@ describe('board actions', () => {
     expect(ids('accepted', 'delivery', ['orders.view', 'kitchen.manage'])).toEqual(['start_preparing']); // a cook
     expect(ids('ready', 'delivery', OWNER)).toEqual(['assign_courier', 'cancel']);
     expect(ids('ready', 'pickup', ['orders.manage'])).toEqual(['hand_over']);
+    // Delivery stage 1: a cashier may carry the order, though they assign nobody
+    expect(getBoardActions({ status: 'ready', type: 'delivery', can_send_out: true }, ['orders.manage']).map((a) => a.id)).toEqual(['send_out']);
+    expect(getBoardActions({ status: 'ready', type: 'delivery', can_send_out: true }, OWNER).map((a) => a.id)).toEqual(['send_out', 'assign_courier', 'cancel']);
     expect(ids('courier_assigned', 'delivery', ['orders.manage'])).toEqual([]);
     expect(ids('delivered', 'delivery', OWNER)).toEqual([]);
   });
@@ -108,6 +112,19 @@ describe('board actions', () => {
     ]);
     expect(await calls[1]!.json()).toEqual({ courier_id: 9 });
     expect(await calls[2]!.json()).toEqual({ status: 'on_the_way' });
+  });
+});
+
+describe('an order somebody else has taken', () => {
+  it("says it in the server's words, to the second of the two only", async () => {
+    const order = makeStaffOrder({ status: 'on_the_way', courier: { id: 7, name: 'Dilshod', phone: null } });
+    mockFetch({ [`POST /api/v1/staff/orders/${order.uuid}/status`]: () => json({ success: true, message: 'Buyurtmani Dilshod olib ketdi.', data: order }) });
+    const action = { id: 'send_out', to: 'on_the_way', via: 'status' } as const;
+    const answer = await performBoardAction(testApi(), { uuid: order.uuid, action });
+    expect(takenByAnother(action, answer, 5)).toBe('Buyurtmani Dilshod olib ketdi.');
+    expect(takenByAnother(action, answer, 7)).toBeNull();
+    expect(takenByAnother(action, answer, null)).toBeNull();
+    expect(takenByAnother({ id: 'pick_up' }, answer, 5)).toBeNull();
   });
 });
 

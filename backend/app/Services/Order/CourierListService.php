@@ -41,6 +41,8 @@ class CourierListService
                 'name' => "{$u->name} ({$roleLabel})",
                 'phone' => $u->phone,
                 'telegram_username' => $u->telegram_username,
+                // Their role in this store: courier, manager or owner (the label in `name` is for reading)
+                'role' => $u->role->value,
                 'branch_id' => $u->branch_id,
                 // P1-24: the restaurant's own courier or the Rizqim fleet
                 'courier_type' => $u->courier_type->value,

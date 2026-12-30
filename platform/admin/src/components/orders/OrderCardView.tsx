@@ -14,7 +14,7 @@ import type { MessageKey } from '@/i18n';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { CancelDialog, DecideRefundDialog, MarkStoreRefundedDialog, MessageDialog, RefundRequestDialog, StatusDialog, StoreRefundReviewDialog } from './OrderDialogs';
-import { exactMoney, money, STAGE_LABEL, orderStatusLabel } from './ordersModel';
+import { exactMoney, money, refundAmount, STAGE_LABEL, orderStatusLabel } from './ordersModel';
 import { SlaBadge } from './SlaBadge';
 import { providerName, StoreRefundReviewSection, type StoreRefundAction } from './StoreRefundReviewSection';
 import { useNow } from './useNow';
@@ -394,7 +394,7 @@ function MoneySection({ order, onDecide }: { order: OrderCard; onDecide: (reques
               {order.refunds.requests.map((request) => (
                 <li key={request.id} className="flex flex-col gap-1.5 text-footnote" data-testid={`refund-${request.id}`}>
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-fg">{exactMoney(request.amount)}</span>
+                    <span className="font-bold text-fg">{refundAmount(request, t)}</span>
                     <Pill tone={request.status === 'approved' ? 'success' : request.status === 'rejected' ? 'danger' : 'warning'}>{request.status_label}</Pill>
                   </span>
                   <span className="break-words text-fg">{request.reason}</span>

@@ -20,11 +20,13 @@ class Data28 {
     required this.freeDeliveryApplies,
     required this.meetsMinOrder,
     required this.eta,
+    this.pricing,
+    this.distanceKm,
   });
 
   factory Data28.fromJson(Map<String, Object?> json) => _$Data28FromJson(json);
 
-  final Zone zone;
+  final Zone? zone;
   final Branch2 branch;
   @JsonKey(name: 'delivery_price')
   final String deliveryPrice;
@@ -35,6 +37,9 @@ class Data28 {
   @JsonKey(name: 'meets_min_order')
   final bool? meetsMinOrder;
   final Eta? eta;
+  final String? pricing;
+  @JsonKey(name: 'distance_km')
+  final num? distanceKm;
 
   Map<String, Object?> toJson() => _$Data28ToJson(this);
 }

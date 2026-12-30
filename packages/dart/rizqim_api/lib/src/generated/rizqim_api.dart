@@ -46,6 +46,7 @@ import 'owner_channel_revenue/owner_channel_revenue_api.dart';
 import 'owner_combos/owner_combos_api.dart';
 import 'owner_costing/owner_costing_api.dart';
 import 'owner_daily_menu/owner_daily_menu_api.dart';
+import 'owner_delivery_pricing/owner_delivery_pricing_api.dart';
 import 'owner_delivery_zones/owner_delivery_zones_api.dart';
 import 'owner_devices/owner_devices_api.dart';
 import 'owner_halls_and_tables/owner_halls_and_tables_api.dart';
@@ -162,6 +163,7 @@ class RizqimApi {
   OwnerCombosApi? _ownerCombos;
   OwnerCostingApi? _ownerCosting;
   OwnerDailyMenuApi? _ownerDailyMenu;
+  OwnerDeliveryPricingApi? _ownerDeliveryPricing;
   OwnerDeliveryZonesApi? _ownerDeliveryZones;
   OwnerDevicesApi? _ownerDevices;
   OwnerHallsAndTablesApi? _ownerHallsAndTables;
@@ -341,6 +343,9 @@ class RizqimApi {
 
   OwnerDailyMenuApi get ownerDailyMenu =>
       _ownerDailyMenu ??= OwnerDailyMenuApi(_dio, baseUrl: _baseUrl);
+
+  OwnerDeliveryPricingApi get ownerDeliveryPricing => _ownerDeliveryPricing ??=
+      OwnerDeliveryPricingApi(_dio, baseUrl: _baseUrl);
 
   OwnerDeliveryZonesApi get ownerDeliveryZones =>
       _ownerDeliveryZones ??= OwnerDeliveryZonesApi(_dio, baseUrl: _baseUrl);

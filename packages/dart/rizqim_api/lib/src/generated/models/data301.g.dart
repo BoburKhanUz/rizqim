@@ -6,42 +6,9 @@ part of 'data301.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data301 _$Data301FromJson(Map<String, dynamic> json) => Data301(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  role: json['role'] as String,
-  roleLabel: json['role_label'] as String,
-  branch: json['branch'] == null
-      ? null
-      : Branch14.fromJson(json['branch'] as Map<String, dynamic>),
-  courierType: json['courier_type'] as String?,
-  phone: json['phone'] as String?,
-  loginPhoneEnabled: json['login_phone_enabled'] as bool,
-  loginPhoneProof: json['login_phone_proof'] == null
-      ? null
-      : LoginPhoneProof.fromJson(json['login_phone_proof'] as String?),
-  hasPin: json['has_pin'] as bool,
-  staffCode: json['staff_code'] as String?,
-  telegramLinked: json['telegram_linked'] as bool,
-  invitePending: json['invite_pending'] as bool,
-  canEdit: json['can_edit'] as bool,
-  createdAt: json['created_at'] as String?,
-);
+Data301 _$Data301FromJson(Map<String, dynamic> json) =>
+    Data301(hallId: (json['hall_id'] as num).toInt());
 
 Map<String, dynamic> _$Data301ToJson(Data301 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'role': instance.role,
-  'role_label': instance.roleLabel,
-  'branch': instance.branch,
-  'courier_type': instance.courierType,
-  'phone': instance.phone,
-  'login_phone_enabled': instance.loginPhoneEnabled,
-  'login_phone_proof': instance.loginPhoneProof,
-  'has_pin': instance.hasPin,
-  'staff_code': instance.staffCode,
-  'telegram_linked': instance.telegramLinked,
-  'invite_pending': instance.invitePending,
-  'can_edit': instance.canEdit,
-  'created_at': instance.createdAt,
+  'hall_id': instance.hallId,
 };

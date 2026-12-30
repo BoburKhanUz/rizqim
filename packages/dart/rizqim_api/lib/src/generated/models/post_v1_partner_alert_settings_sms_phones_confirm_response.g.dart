@@ -12,7 +12,7 @@ _$PostV1PartnerAlertSettingsSmsPhonesConfirmResponseFromJson(
 ) => PostV1PartnerAlertSettingsSmsPhonesConfirmResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data351.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data354.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PartnerAlertSettingsSmsPhonesConfirmResponseToJson(

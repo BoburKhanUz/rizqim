@@ -2,6 +2,7 @@
 
 use App\Jobs\AskStoreAtOpeningJob;
 use App\Jobs\CancelUnpaidOnlineOrdersJob;
+use App\Jobs\ReadyWaitingJob;
 use App\Jobs\RetryFailedSettlementsJob;
 use App\Jobs\SweepMissedReferralBonusesJob;
 use App\Models\Order;
@@ -18,6 +19,8 @@ Artisan::command('inspire', function () {
 Schedule::job(new CancelUnpaidOnlineOrdersJob)->everyMinute()->withoutOverlapping(10);
 // Orders paid after closing: the store is asked, and the alarm rings, when it opens
 Schedule::job(new AskStoreAtOpeningJob)->everyMinute()->withoutOverlapping(10);
+// Delivery stage 1: a ready order nobody carries: the managers and the owner hear of it once
+Schedule::job(new ReadyWaitingJob)->everyMinute()->withoutOverlapping(10);
 
 // Wave P: Paylov payments still unconfirmed (getTransactions did not say `payed` yet) are checked again, and full
 // refunds Paylov did not answer are asked again (App\Services\Payment\Paylov\PaylovReconciler)

@@ -11,10 +11,12 @@ use App\Models\OrderRefundRequest;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\Admin\AdminPermissionService;
+use App\Services\Finance\Billing\CommissionPolicy;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\OrderTransitionException;
 use App\Services\Payment\StoreOwnRefund;
 use App\Support\Money;
+use Brick\Math\BigRational;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -47,6 +49,10 @@ use Illuminate\Support\Facades\DB;
  * Security review F1: the ledger share is NOT that ratio (a payment paid and cancelled before delivery would count as
  * both paid and refunded): it is what approved requests gave back after delivery of what was paid at delivery
  * (deliveryShareOf), and the whole order through the order's own refund path when that is everything paid at delivery.
+ * What the money is for (`kind`, docs/BILLING.md "Qisman qaytarish"): RIZQIM's commission is taken from the food alone, so
+ * a refund for the food (`goods`, also when nothing was said) gives it back by the food's share, one for the delivery fee
+ * (`delivery_fee`) gives none of it back. Each at most what is left of it (leftByKind); a sum above the food left is
+ * accepted only when it is everything that is left, else it would say neither how much of it is the fee nor that all is.
  *
  * Approving twice is a no-op (the same answer), under a row lock; the HTTP layer also honours Idempotency-Key.
  */
@@ -71,13 +77,67 @@ class RefundRequestService
     ) {}
 
     /**
-     * @return array{paid: Money, refunded: Money, refundable: Money, allocated: array<int, Money>}
+     * What balanceOf says of the order now, and `left`: how much of it a request may ask for, by what it is for.
+     *
+     * @return array{paid: Money, refunded: Money, refundable: Money, allocated: array<int, Money>, left: array{goods: Money, delivery_fee: Money}}
      */
     public function balance(Order $order): array
     {
-        return self::balanceOf(
-            StoreOwnRefund::withCash($order, Payment::query()->where('order_id', $order->id)->get(['id', 'provider', 'amount', 'status', 'payload', 'cancelled_at'])),
-            self::approvedRequests([(int) $order->id])->get(),
+        $payments = StoreOwnRefund::withCash($order, Payment::query()->where('order_id', $order->id)->get(['id', 'provider', 'amount', 'status', 'payload', 'cancelled_at']));
+        $approved = self::approvedRequests([(int) $order->id])->get();
+        $balance = self::balanceOf($payments, $approved);
+
+        return $balance + ['left' => self::leftByKind($order, $payments, $approved, $balance['refundable'])];
+    }
+
+    /**
+     * Of what is refundable, what is left of the food and of the delivery fee (each less what requests of its kind gave
+     * back; the fee at most min(delivery_price, total_price)). The two may add up to more than `refundable` after a
+     * refund that did not say what it was for: that sum is the limit of both. An order that was not delivered has no
+     * kinds: its commission was never booked.
+     *
+     * @param  iterable<Payment>  $payments
+     * @param  iterable<OrderRefundRequest>  $approved
+     * @return array{goods: Money, delivery_fee: Money}
+     */
+    public static function leftByKind(Order $order, iterable $payments, iterable $approved, Money $refundable): array
+    {
+        if ($order->status !== OrderStatus::DELIVERED) {
+            return ['goods' => $refundable, 'delivery_fee' => Money::zero()];
+        }
+        $share = self::deliveryShareOf($order, $payments, $approved);
+        $fee = CommissionPolicy::feeOf($order);
+        $left = fn (Money $of, Money $given) => Money::max(Money::zero(), Money::min($refundable, $of->minus($given)));
+
+        return [
+            'goods' => $left($share['paid']->minus($fee), $share['goods']),
+            'delivery_fee' => $left($fee, $share['delivery_fee']),
+        ];
+    }
+
+    /**
+     * @param  array{goods: Money, delivery_fee: Money}  $left
+     *
+     * @throws AdminOrderException when $amount is more than what is left of what it is for
+     */
+    private static function assertKindLeft(string $kind, Money $amount, Money $refundable, array $left): void
+    {
+        $most = $left[$kind];
+        // Everything that is left: the food, and the fee with it
+        if ($amount->isLessThanOrEqualTo($most) || ($kind === OrderRefundRequest::KIND_GOODS && $amount->equals($refundable))) {
+            return;
+        }
+
+        throw new AdminOrderException(
+            match (true) {
+                $kind === OrderRefundRequest::KIND_DELIVERY_FEE && !$most->isPositive() => "Bu buyurtmada qaytariladigan yetkazish haqi yo'q.",
+                $kind === OrderRefundRequest::KIND_DELIVERY_FEE => 'Yetkazish haqidan ' . self::uzs($most) . ' gacha qaytarish mumkin.',
+                !$most->isPositive() => "Taom uchun qaytariladigan pul yo'q. Faqat yetkazish haqi qoldi: " . self::uzs($left['delivery_fee']) . '.',
+                default => 'Taom uchun ' . self::uzs($most) . ' gacha qaytarish mumkin. Yetkazish haqi bilan birga qaytarish uchun hammasini tanlang: ' . self::uzs($refundable) . '.',
+            },
+            'amount_exceeds_kind',
+            422,
+            ['kind' => $kind, 'refundable' => $refundable->toString(), 'goods_refundable' => $left['goods']->toString(), 'delivery_fee_refundable' => $left['delivery_fee']->toString()],
         );
     }
 
@@ -93,7 +153,7 @@ class RefundRequestService
             ->whereIn('order_id', $orderIds)
             ->where('status', OrderRefundRequest::APPROVED)
             ->orderBy('id')
-            ->select(['id', 'order_id', 'amount', 'status', 'execution']);
+            ->select(['id', 'order_id', 'amount', 'kind', 'status', 'execution']);
     }
 
     /**
@@ -179,19 +239,30 @@ class RefundRequestService
      * only: RIZQIM's commission on it is decided by the review, never by a later part. balanceOf stays what may still
      * be refunded; this is only the ratio of the ledger reversal.
      *
+     * `goods`, `delivery_fee` — how much of `refunded` was for each (a request without a kind is in neither), and
+     * `commission` — how much of the order's commission goes back in all (commissionShare; null: `refunded` / `paid`,
+     * row by row, as before the kinds).
+     *
      * @param  iterable<Payment>  $payments  the order's payments (any status)
      * @param  iterable<OrderRefundRequest>  $approved  the order's approved requests (those to count)
-     * @return array{refunded: Money, paid: Money}
+     * @return array{refunded: Money, paid: Money, goods: Money, delivery_fee: Money, commission: BigRational|null}
      */
-    public static function deliveryShareOf(Order $order, iterable $payments, iterable $approved, ?Money $plus = null): array
+    public static function deliveryShareOf(Order $order, iterable $payments, iterable $approved, ?Money $plus = null, ?string $plusKind = null): array
     {
         $refunded = $plus ?? Money::zero();
+        $byKind = array_fill_keys(OrderRefundRequest::KINDS, Money::zero());
+        if ($plus !== null && $plusKind !== null) {
+            $byKind[$plusKind] = $plus;
+        }
         $touched = [];
         foreach ($approved as $request) {
             if (($request->execution['order_status_before'] ?? null) !== OrderStatus::DELIVERED->value) {
                 continue;
             }
             $refunded = $refunded->plus($request->amount);
+            if ($request->kind !== null) {
+                $byKind[$request->kind] = $byKind[$request->kind]->plus($request->amount);
+            }
             foreach (self::allocations($request) ?? [] as $share) {
                 $touched[$share['payment_id']] = true;
             }
@@ -225,7 +296,59 @@ class RefundRequestService
             $paid = $paid->plus($payment->amount);
         }
 
-        return ['refunded' => $refunded, 'paid' => $paid];
+        return ['refunded' => $refunded, 'paid' => $paid] + $byKind + ['commission' => self::commissionShare($order, $refunded, $paid, $byKind)];
+    }
+
+    /**
+     * How much of the order's commission goes back once $refunded of $paid was given back in all, $byKind of it for the
+     * food and for the delivery fee. The commission of an order is a percent of the food alone, so it goes back by the
+     * food given back of all the food: the fee neither brings any of it back nor is counted in what the food is a part
+     * of. An order whose snapshot was taken of the whole sum, the fee inside (CommissionPolicy::feeIsInside), gives it
+     * back by the whole sum, whatever the money was for. A request without a kind keeps what it took: its share of
+     * everything paid. Null while there are only such requests, so nothing already booked is ever worked out anew.
+     *
+     * @param  array<string, Money>  $byKind
+     */
+    private static function commissionShare(Order $order, Money $refunded, Money $paid, array $byKind): ?BigRational
+    {
+        $kinds = Money::sum(...array_values($byKind));
+        if (!$kinds->isPositive() || !$paid->isPositive()) {
+            return null;
+        }
+        $ratio = fn (Money $part, Money $of) => BigRational::of($part->toString())->dividedBy($of->toString());
+        $fee = CommissionPolicy::feeOf($order);
+        if ($fee->isZero() || CommissionPolicy::feeIsInside($order)) {
+            return BigRational::min(1, $ratio($refunded, $paid));
+        }
+
+        $share = $ratio($refunded->minus($kinds), $paid);
+        $food = $paid->minus($fee);
+        if ($food->isPositive()) {
+            $share = $share->plus($ratio($byKind[OrderRefundRequest::KIND_GOODS], $food));
+        }
+
+        return BigRational::min(1, $share);
+    }
+
+    /**
+     * What the approved requests gave back of one payment, in the order they were approved, and what for (OFD refund
+     * receipts: a refund of the delivery fee goes on the delivery's line).
+     *
+     * @param  iterable<OrderRefundRequest>  $approved
+     * @return list<array{kind: string|null, amount: Money}>
+     */
+    public static function partsOf(iterable $approved, int $paymentId): array
+    {
+        $parts = [];
+        foreach ($approved as $request) {
+            foreach (self::allocations($request) ?? [] as $share) {
+                if ($share['payment_id'] === $paymentId) {
+                    $parts[] = ['kind' => $request->kind, 'amount' => $share['amount']];
+                }
+            }
+        }
+
+        return $parts;
     }
 
     /**
@@ -257,11 +380,15 @@ class RefundRequestService
     }
 
     /**
+     * @param  string|null  $kind  what the money is for (OrderRefundRequest::KINDS). Not said: the food, the safe side:
+     *                             the commission goes back to the store with it, and a fee taken for food costs RIZQIM
+     *                             a tenth of the fee, where food taken for a fee would cost the store its commission
+     *
      * @throws AdminOrderException
      */
-    public function request(Order $order, User $requester, string $amount, string $reason): OrderRefundRequest
+    public function request(Order $order, User $requester, string $amount, string $reason, ?string $kind = null): OrderRefundRequest
     {
-        return DB::transaction(function () use ($order, $requester, $amount, $reason) {
+        return DB::transaction(function () use ($order, $requester, $amount, $reason, $kind) {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
             if (!$this->canRequest($order)) {
@@ -281,7 +408,7 @@ class RefundRequestService
             }
 
             $money = Money::of($amount);
-            $refundable = $this->balance($order)['refundable'];
+            ['refundable' => $refundable, 'left' => $left] = $this->balance($order);
             $this->assertPaylovRefundable($order, $money, $refundable);
             if (!$money->isPositive() || $money->isGreaterThan($refundable)) {
                 throw new AdminOrderException(
@@ -294,10 +421,16 @@ class RefundRequestService
                 );
             }
 
+            // Only the fee is left and all of it goes back: it is for the fee, whatever was said
+            $kind = !$left['goods']->isPositive() && $money->equals($left['delivery_fee']) ? OrderRefundRequest::KIND_DELIVERY_FEE : $kind ?? OrderRefundRequest::KIND_GOODS;
+            self::assertKindLeft($kind, $money, $refundable, $left);
+
             return OrderRefundRequest::create([
                 'order_id' => $order->id,
                 'store_id' => $order->store_id,
                 'amount' => $money->toString(),
+                // An order that was not delivered has no commission to share out: no kind, as before
+                'kind' => $order->status === OrderStatus::DELIVERED ? $kind : null,
                 'status' => OrderRefundRequest::PENDING,
                 'reason' => mb_substr(trim($reason), 0, 500),
                 'requested_by' => $requester->id,
@@ -348,13 +481,16 @@ class RefundRequestService
                 );
             }
             $this->assertPaylovRefundable($order, $amount, $balance['refundable']);
+            $approvedBefore = self::approvedRequests([(int) $order->id])->get();
+            if ($refund->kind !== null && $order->status === OrderStatus::DELIVERED) {
+                self::assertKindLeft($refund->kind, $amount, $balance['refundable'], self::leftByKind($order, $payments, $approvedBefore, $balance['refundable']));
+            }
 
             $statusBefore = $order->status;
             $now = now();
             $ledgerReversal = null;
 
             // F1: the ledger share counts only what was paid when delivery booked it and given back since
-            $approvedBefore = self::approvedRequests([(int) $order->id])->get();
             $deliveryShare = self::deliveryShareOf($order, $payments, $approvedBefore);
 
             // The whole order and nothing of it given back since delivery: the order's own refund path (ledger reversal
@@ -389,10 +525,11 @@ class RefundRequestService
                 $mode = collect($shares)->every(fn (array $share) => $share['kind'] === self::KIND_BALANCE) ? 'balance' : 'manual';
 
                 // P4-23: a part of a delivered order takes back the same share of the store's commission and settlement
-                // (pro-rata of what is given back in all; each request once, parts adding up to the whole reverse it all)
+                // (of what is given back in all; each request once, parts adding up to the whole reverse it all), the
+                // commission by what the money is for
                 if ($statusBefore === OrderStatus::DELIVERED) {
-                    $share = self::deliveryShareOf($order, $payments, $approvedBefore, $amount);
-                    $reversed = $this->ledger->reverseDeliveredOrderShare($order, (int) $refund->id, $share['refunded'], $share['paid'], (int) $approver->id);
+                    $share = self::deliveryShareOf($order, $payments, $approvedBefore, $amount, $refund->kind);
+                    $reversed = $this->ledger->reverseDeliveredOrderShare($order, (int) $refund->id, $share['refunded'], $share['paid'], (int) $approver->id, $share['commission']);
                     $ledgerReversal = array_map(fn (Money $value) => $value->toString(), $reversed);
                 }
             }

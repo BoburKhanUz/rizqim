@@ -2,8 +2,10 @@
 
 namespace App\Domain\Marketplace;
 
+use App\Domain\Delivery\DeliveryPricing;
 use App\Enums\StoreStatus;
 use App\Models\Store;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -31,14 +33,15 @@ final class StoreDirectory
         'payment_account_type',
     ];
 
-    /** What the read itself needs of a store (its reachability limit, the clock its hours are on): never in the JSON */
-    public const READ_COLUMNS = ['marketplace_offline_minutes', 'timezone'];
+    /** What the read itself needs of a store (its reachability limit, the clock its hours are on, how it prices delivery): never in the JSON */
+    public const READ_COLUMNS = ['marketplace_offline_minutes', 'timezone', 'delivery_pricing_mode'];
 
     public const BRANCH_COLUMNS = ['id', 'store_id', 'name', 'latitude', 'longitude', 'radius_km', 'address', 'phone'];
 
     public function __construct(
         private readonly ReadModelCache $cache,
         private readonly MarketplaceRevision $revisions,
+        private readonly DeliveryPricing $pricing,
     ) {}
 
     public static function enabled(): bool
@@ -51,10 +54,9 @@ final class StoreDirectory
      */
     public function areaOf(mixed $lat, mixed $lng, mixed $regionId, mixed $districtId): Area
     {
-        if ($lat && $lng && is_numeric($lat) && is_numeric($lng)) {
-            $grid = GeoGrid::make();
-
-            return new Area($grid->cellOf((float) $lat, (float) $lng), (float) $lat, (float) $lng);
+        $point = GeoGrid::point($lat, $lng);
+        if ($point !== null) {
+            return new Area(GeoGrid::make()->cellOf(...$point), ...$point);
         }
         if ($districtId) {
             return new Area('d:'.(int) $districtId);
@@ -92,8 +94,8 @@ final class StoreDirectory
         // Re-query the moved stores ($current was read before this query), keep the rest, and store the result so the
         // next request does not repeat it (a newer patch may overwrite it: each entry still names its own token)
         $fresh = [];
-        foreach ($this->query($area)->whereIn('id', $stale)->get() as $store) {
-            $fresh[(int) $store->id] = self::entry($store);
+        foreach ($this->entries($this->query($area)->whereIn('id', $stale)) as $entry) {
+            $fresh[$entry['id']] = $entry;
         }
         $entries = [];
         $tokens = [];
@@ -185,11 +187,9 @@ final class StoreDirectory
         $ids = array_map('intval', $this->query($area)->reorder()->pluck('id')->all());
         $before = $this->revisions->stores($ids);
 
-        $entries = [];
+        $entries = $this->entries($this->query($area));
         $tokens = [];
-        foreach ($this->query($area)->get() as $store) {
-            $entry = self::entry($store);
-            $entries[] = $entry;
+        foreach ($entries as $entry) {
             $tokens[$entry['id']] = (string) ($before[$entry['id']] ?? '');
         }
 
@@ -203,22 +203,35 @@ final class StoreDirectory
      */
     private function query(Area $area): Builder
     {
+        $byZones = ListedBranches::byZones();
         $query = Store::query()
             ->select([...self::CARD_COLUMNS, ...self::READ_COLUMNS])
             ->where('is_active', true)
             ->where('status', '!=', StoreStatus::PAYMENT_REQUIRED->value)
-            ->with(['branches' => fn ($q) => $q->select(self::BRANCH_COLUMNS)->orderBy('id')])
+            ->with(['branches' => fn ($q) => ListedBranches::reaching($q->select([...self::BRANCH_COLUMNS, 'status', 'is_active']), $byZones)->orderBy('id')])
             ->orderBy('id');
 
-        $this->whereArea($query, $area);
+        $this->whereArea($query, $area, $byZones);
 
         return WorkingBranches::mark($query);
     }
 
     /**
+     * @param  Builder<Store>  $query
+     * @return list<array{id: int, card: array<string, mixed>, schedule: array{flag: bool, hours: array{0: string, 1: string}|null, tz: string, branches: array<int, array{0: string, 1: string}|null>|null}, circles: list<array{0: float, 1: float, 2: float|null}>, offline_minutes: int|null}>
+     */
+    private function entries(Builder $query): array
+    {
+        $stores = $query->get();
+        $from = $this->pricing->fromPrices($stores);
+
+        return array_values($stores->map(fn (Store $store) => self::entry($store, $from[(int) $store->id] ?? null))->all());
+    }
+
+    /**
      * @return array{id: int, card: array<string, mixed>, schedule: array{flag: bool, hours: array{0: string, 1: string}|null, tz: string, branches: array<int, array{0: string, 1: string}|null>|null}, circles: list<array{0: float, 1: float, 2: float|null}>, offline_minutes: int|null}
      */
-    private static function entry(Store $store): array
+    private static function entry(Store $store, ?Money $deliveryFrom): array
     {
         $circles = [];
         foreach ($store->branches as $branch) {
@@ -228,6 +241,8 @@ final class StoreDirectory
             $radius = $branch->getRawOriginal('radius_km');
             $circles[] = [(float) $branch->latitude, (float) $branch->longitude, $radius !== null ? (float) $radius : null];
         }
+        // The card of a store that delivers by its zones leaves out the branches out of business, whose circles count
+        $store->setRelation('branches', $store->branches->filter(ListedBranches::has(...))->values()->makeHidden(['status', 'is_active']));
 
         $offline = $store->getAttribute('marketplace_offline_minutes');
         $card = $store->toArray();
@@ -235,7 +250,7 @@ final class StoreDirectory
 
         return [
             'id' => (int) $store->id,
-            'card' => $card,
+            'card' => DeliveryPricing::withFrom($card, $deliveryFrom),
             'schedule' => StoreSchedule::of($store),
             'circles' => $circles,
             'offline_minutes' => $offline !== null ? (int) $offline : null,
@@ -244,21 +259,24 @@ final class StoreDirectory
 
     /**
      * @param  Builder<Store>  $query
+     * @param  list<int>  $byZones  ListedBranches::byZones()
      */
-    public function whereArea(Builder $query, Area $area): void
+    private function whereArea(Builder $query, Area $area, array $byZones): void
     {
         if ($area->isCell()) {
             $geometry = GeoGrid::make()->geometry($area->key);
-            $query->whereHas('branches', function ($q) use ($geometry) {
-                $q->whereNotNull('latitude')->whereNotNull('longitude')->whereRaw(
+            $query->whereHas('branches', function ($q) use ($geometry, $byZones) {
+                ListedBranches::reaching($q, $byZones)->whereNotNull('latitude')->whereNotNull('longitude')->whereRaw(
                     '(6371 * acos(least(1, greatest(-1, cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?)) + sin(radians(?)) * sin(radians(latitude)))))) <= radius_km + ?',
                     [$geometry['lat'], $geometry['lng'], $geometry['lat'], $geometry['half_diagonal_km']],
                 );
             });
         } elseif (str_starts_with($area->key, 'd:')) {
-            $query->whereHas('branches', fn ($q) => $q->where('district_id', (int) substr($area->key, 2)));
+            $query->whereHas('branches', fn ($q) => ListedBranches::reaching($q, $byZones)->where('district_id', (int) substr($area->key, 2)));
         } elseif (str_starts_with($area->key, 'r:')) {
-            $query->whereHas('branches', fn ($q) => $q->where('region_id', (int) substr($area->key, 2)));
+            $query->whereHas('branches', fn ($q) => ListedBranches::reaching($q, $byZones)->where('region_id', (int) substr($area->key, 2)));
+        } else {
+            ListedBranches::anyOf($query, $byZones);
         }
     }
 }

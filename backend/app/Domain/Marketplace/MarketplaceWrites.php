@@ -13,6 +13,7 @@ namespace App\Domain\Marketplace;
  *   follows the store's own revision instead (StoreDirectory::snapshot re-reads a store whose token moved; the debt
  *   lock flipping moves it, RevisionMap); the raw balances on a card follow within `ttl.area` (120 s); checkout
  *   reads the debt live.
+ *   A zone counts too: which branches list a store depends on whether it delivers by zones (ListedBranches::byZones).
  * - global: categories, promos, payment_providers, settings (rare writes by the RIZQIM team).
  */
 final class MarketplaceWrites
@@ -23,6 +24,7 @@ final class MarketplaceWrites
         'payment_settings', 'status', 'credit_limit', 'open_time', 'close_time', 'min_order_amount', 'is_active',
         'deleted_at', 'timezone', 'marketplace_offline_minutes', 'slug', 'accept_cash', 'accept_click', 'accept_payme',
         'payment_account_type', // wave P: decides whether a card offers Paylov (Store::paylovConfigured)
+        'delivery_pricing_mode', // whether its zones are in force (ListedBranches::byZones)
     ];
 
     /** Columns of a branches row an area document shows or filters by */
@@ -30,6 +32,9 @@ final class MarketplaceWrites
         'store_id', 'name', 'latitude', 'longitude', 'radius_km', 'address', 'phone', 'region_id', 'district_id',
         'deleted_at', 'status', 'is_active', 'open_time', 'close_time',
     ];
+
+    /** Columns of a delivery_zones row by which a store is listed */
+    private const ZONE_COLUMNS = ['store_id', 'active'];
 
     private const GLOBAL_TABLES = ['categories', 'promos', 'payment_providers', 'settings'];
 
@@ -56,6 +61,7 @@ final class MarketplaceWrites
         $columns = match ($table) {
             'stores' => self::STORE_COLUMNS,
             'branches' => self::BRANCH_COLUMNS,
+            'delivery_zones' => self::ZONE_COLUMNS,
             default => null,
         };
         if ($columns === null) {

@@ -17,7 +17,7 @@ use Throwable;
 /**
  * Wave X7 ("Do'kon ochilsa xabar bering"): the hooks that notice a delivery area that may have grown, whoever saves
  * it (BranchService, the owner settings, the control centre): a branch created, moved, widened, resumed; a delivery
- * zone drawn, redrawn or switched on; a store that went live. Each queues NotifyAreaDemand for the store after commit,
+ * zone drawn, redrawn or switched on; a store that went live, or left its zones for another way of pricing. Each queues NotifyAreaDemand for the store after commit,
  * and only while some customer waits.
  *
  * "Somebody waits" is a flag in the cache (WAITING), never a query: the hook runs inside other code's save, and a
@@ -30,7 +30,7 @@ class AreaDemandServiceProvider extends ServiceProvider
 {
     private const BRANCH_COLUMNS = ['latitude', 'longitude', 'radius_km', 'status', 'is_active', 'store_id'];
 
-    private const STORE_COLUMNS = ['is_active', 'status'];
+    private const STORE_COLUMNS = ['is_active', 'status', 'delivery_pricing_mode'];
 
     private const ZONE_COLUMNS = ['polygon', 'active', 'branch_id'];
 

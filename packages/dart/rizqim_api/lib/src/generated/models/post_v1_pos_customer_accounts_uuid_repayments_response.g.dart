@@ -12,7 +12,7 @@ _$PostV1PosCustomerAccountsUuidRepaymentsResponseFromJson(
 ) => PostV1PosCustomerAccountsUuidRepaymentsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data432.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data435.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosCustomerAccountsUuidRepaymentsResponseToJson(

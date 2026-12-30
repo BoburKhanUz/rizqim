@@ -6,6 +6,7 @@ import type { Amount, Language } from './types';
 //
 //   formatMoney(25000)          uz "25 000 so'm"   ru "25 000 сум"   en "25,000 UZS"
 //   formatNumber(1234567)       uz/ru "1 234 567"  en "1,234,567"
+//   formatKm(4.6)               uz "4,6 km"        ru "4,6 км"       en "4.6 km"
 //   formatDate(iso)             uz "19-okt"        ru "19 окт."      en "Oct 19"     (+ the year when not this year)
 //   formatTime(iso)             "20:12" (24 h, every language)
 //   formatDateTime(iso)         uz "19-okt, 20:12" ru "19 окт., 20:12" en "Oct 19, 20:12"
@@ -33,6 +34,14 @@ export function formatNumber(value: Amount | null | undefined, language: Languag
 // An amount of so'm: "25 000 so'm" / "25 000 сум" / "25,000 UZS". A missing or non-numeric value is shown as 0.
 export function formatMoney(value: Amount | null | undefined, language: Language): string {
   return `${formatNumber(value, language)}${NBSP}${CURRENCY[language]}`;
+}
+
+const KM: Record<Language, string> = { uz: 'km', ru: 'км', en: 'km' };
+
+// A distance: "4,6 km" / "4,6 км" / "4.6 km", at most one decimal.
+export function formatKm(km: number, language: Language): string {
+  const text = String(Math.round(km * 10) / 10);
+  return `${language === 'en' ? text : text.replace('.', ',')}${NBSP}${KM[language]}`;
 }
 
 const UZ_MONTHS = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];

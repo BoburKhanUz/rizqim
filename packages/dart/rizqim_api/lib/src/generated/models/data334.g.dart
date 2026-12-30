@@ -7,19 +7,19 @@ part of 'data334.dart';
 // **************************************************************************
 
 Data334 _$Data334FromJson(Map<String, dynamic> json) => Data334(
-  branchId: (json['branch_id'] as num).toInt(),
+  count: Count9.fromJson(json['count'] as Map<String, dynamic>),
   seesMoney: json['sees_money'] as bool,
-  from: json['from'] as String,
-  to: json['to'] as String,
-  purchases: (json['purchases'] as List<dynamic>)
-      .map((e) => Purchases.fromJson(e as Map<String, dynamic>))
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows9.fromJson(e as Map<String, dynamic>))
       .toList(),
+  totals: json['totals'] == null
+      ? null
+      : Totals8.fromJson(json['totals'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data334ToJson(Data334 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
+  'count': instance.count,
   'sees_money': instance.seesMoney,
-  'from': instance.from,
-  'to': instance.to,
-  'purchases': instance.purchases,
+  'rows': instance.rows,
+  'totals': instance.totals,
 };

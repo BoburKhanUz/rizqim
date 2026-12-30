@@ -78,6 +78,16 @@ class DeliveryUnavailableException extends RuntimeException
         );
     }
 
+    /** Priced by the kilometre: the minimum is the whole store's, in the words of a store with one fee. */
+    public static function belowStoreMinOrder(Money $minOrderAmount, Money $subtotal): self
+    {
+        return new self(
+            self::BELOW_MIN_ORDER,
+            "Eng kam buyurtma summasi: " . self::uzs($minOrderAmount) . " UZS.",
+            ['min_order_amount' => $minOrderAmount->toString(), 'subtotal' => $subtotal->toString()],
+        );
+    }
+
     /**
      * "30 000" (tiyin shown only when there are any: "30 000.50"), without going through floats.
      */

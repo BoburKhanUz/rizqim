@@ -2,6 +2,7 @@
 
 namespace App\Domain\Marketplace;
 
+use App\Domain\Delivery\DeliveryPricing;
 use App\Domain\Pos\Brands\BrandMenu;
 use App\Enums\OrderChannel;
 use App\Enums\StoreStatus;
@@ -129,7 +130,7 @@ final class StoreMenu
 
         $status = $store->status->value ?? $store->status;
         $offline = $store->getAttribute('marketplace_offline_minutes');
-        $array = $store->toArray();
+        $array = DeliveryPricing::withFrom($store->toArray(), app(DeliveryPricing::class)->fromPrices([$store])[$storeId] ?? null);
         unset($array['marketplace_offline_minutes']);
         // Wave P (receipts): who sells the food (consumer law art. 28-1), only these fields; wave Q1: with the return
         // and refund conditions (e-commerce law art. 16)

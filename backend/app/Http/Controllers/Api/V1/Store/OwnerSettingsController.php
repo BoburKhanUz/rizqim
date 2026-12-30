@@ -10,10 +10,12 @@ use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use App\Traits\ApiResponse;
+use App\Domain\Delivery\SelfDelivery;
 use App\Models\Store;
 use App\Enums\UserRole;
 use App\Enums\StoreStatus;
 use App\Rules\WholeSom;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 #[Group('Owner: settings', "Do'kon sozlamalari va fayl yuklash (ega).")]
@@ -28,7 +30,7 @@ class OwnerSettingsController extends Controller
     private const PAYLOV_OUT = 'array{enabled?: bool, merchant_id?: string|null, available?: bool, unavailable_reason?: \'not_integrated\'|\'switched_off\', has_consumer_key?: bool, has_consumer_secret?: bool, has_username?: bool, has_password?: bool, has_callback_login?: bool, has_callback_password?: bool}';
 
     /** The store's payment_settings JSON as GET /owner/settings sends it (a legacy provider may be a bare boolean). */
-    private const SETTINGS_OUT = 'array{cash?: bool|' . self::PROVIDER_OUT . ', click?: bool|' . self::PROVIDER_OUT . ', payme?: bool|' . self::PROVIDER_OUT . ', uzum?: bool|' . self::PROVIDER_OUT . ', paynet?: bool|' . self::PROVIDER_OUT . ', paylov?: bool|' . self::PAYLOV_OUT . ', delivery_fee?: float|int|string, delivery_enabled?: bool, pickup_enabled?: bool, working_hours?: array{open?: string|null, close?: string|null}, allowed_methods?: list<string>}';
+    private const SETTINGS_OUT = 'array{cash?: bool|' . self::PROVIDER_OUT . ', click?: bool|' . self::PROVIDER_OUT . ', payme?: bool|' . self::PROVIDER_OUT . ', uzum?: bool|' . self::PROVIDER_OUT . ', paynet?: bool|' . self::PROVIDER_OUT . ', paylov?: bool|' . self::PAYLOV_OUT . ', delivery_fee?: float|int|string, delivery_enabled?: bool, delivery_by?: \'store\'|\'none\', pickup_enabled?: bool, working_hours?: array{open?: string|null, close?: string|null}, allowed_methods?: list<string>}';
 
     /** A provider in POST /owner/settings: `enabled`; with an own merchant account its credentials (a blank or masked secret keeps the stored one). */
     private const PROVIDER_IN = 'array{enabled?: bool, merchant_id?: string|null, service_id?: string|null, secret_key?: string|null}';
@@ -77,6 +79,9 @@ class OwnerSettingsController extends Controller
         }
 
         $paymentSettings = $this->settingsForOwner($store->payment_settings ?? []);
+        if (SelfDelivery::on((int) $store->id)) {
+            $paymentSettings['delivery_by'] = SelfDelivery::deliveryBy($store);
+        }
         // P4-32: `unavailable_reason` tells "not integrated yet" from "switched off by the RIZQIM team for a while"
         foreach (Store::unavailablePaymentMethods() as $method) {
             $paymentSettings[$method] = ['enabled' => false, 'available' => false, 'unavailable_reason' => Store::paymentMethodUnavailableReason($method) ?? 'not_integrated'];
@@ -137,6 +142,9 @@ class OwnerSettingsController extends Controller
      * callback_password (every one of them, or Paylov orders are paid to the platform); none of them is ever sent back
      * (has_consumer_secret...).
      *
+     * Delivery stage 1, in a store with `self_delivery`: `payment_settings.delivery_by` (`store` | `none`), who carries the
+     * orders: the same switch as `delivery_enabled`, which both answers keep. `rizqim` is a 422 for now.
+     *
      * Owner decision 1: an own-account credential equal to the platform's own one for that provider (Payme merchant_id /
      * secret_key, Click service_id / merchant_id / secret_key, Paylov merchant_id / consumer_key / consumer_secret /
      * password / callback_password; never a login alone) is a 422 with `code` and `data.reason` `platform_credential`
@@ -162,6 +170,7 @@ class OwnerSettingsController extends Controller
     // The nested rules below describe the object (BodyParameter); left in, Scramble would fold them into a list
     #[IgnoreParam('payment_settings.delivery_fee')]
     #[IgnoreParam('payment_settings.delivery_enabled')]
+    #[IgnoreParam('payment_settings.delivery_by')]
     #[IgnoreParam('payment_settings.pickup_enabled')]
     #[IgnoreParam('payment_settings.working_hours')]
     #[IgnoreParam('payment_settings.working_hours.open')]
@@ -182,7 +191,7 @@ class OwnerSettingsController extends Controller
     #[BodyParameter('tin', description: "P3-11: STIR, 9 ta raqam.", required: false, type: 'string|null')]
     #[BodyParameter('tax_regime', description: 'P3-11: vat | vat_simplified | turnover.', required: false, type: "'vat'|'vat_simplified'|'turnover'|null")]
     #[BodyParameter('fiscal_settings', description: 'P3-11: fiskal sozlamalar (PUT /owner/fiscal/settings kabi).', required: false, infer: false, type: 'array{enabled?: bool, driver?: string|null, charges?: array<string, array{name?: string|null, mxik?: string|null, package_code?: string|null, unit?: string|null}>, sandbox?: array{latency_ms?: int, fail_attempts?: int, failure_rate?: int, reject?: bool}, deposit_refund_receipt?: bool|null, retained_deposit_receipt?: bool|null}')]
-    #[BodyParameter('payment_settings', description: "To'lov va yetkazish sozlamalari (obyekt). Paylov callback_password (o'z hisobi): kamida 16 belgi.", required: true, infer: false, type: 'array{delivery_fee?: float|null, delivery_enabled?: bool|null, pickup_enabled?: bool|null, working_hours?: array{open?: string|null, close?: string|null}|null, cash?: ' . self::PROVIDER_IN . ', click?: ' . self::PROVIDER_IN . ', payme?: ' . self::PROVIDER_IN . ', uzum?: ' . self::PROVIDER_IN . ', paynet?: ' . self::PROVIDER_IN . ', paylov?: ' . self::PAYLOV_IN . '}')]
+    #[BodyParameter('payment_settings', description: "To'lov va yetkazish sozlamalari (obyekt). Paylov callback_password (o'z hisobi): kamida 16 belgi.", required: true, infer: false, type: 'array{delivery_fee?: float|null, delivery_enabled?: bool|null, delivery_by?: \'store\'|\'none\'|null, pickup_enabled?: bool|null, working_hours?: array{open?: string|null, close?: string|null}|null, cash?: ' . self::PROVIDER_IN . ', click?: ' . self::PROVIDER_IN . ', payme?: ' . self::PROVIDER_IN . ', uzum?: ' . self::PROVIDER_IN . ', paynet?: ' . self::PROVIDER_IN . ', paylov?: ' . self::PAYLOV_IN . '}')]
     public function update(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -220,6 +229,7 @@ class OwnerSettingsController extends Controller
         // stored (its `path`, or its `url` on this server) or an https URL on a host the platform lists
         // (filesystems.store_image_hosts); never any URL typed in. The value already stored, sent back unchanged,
         // never blocks a save
+        $carries = SelfDelivery::on((int) $store->id);
         $storeImage = function (string $attribute, mixed $value, \Closure $fail) use ($store) {
             if (!is_string($value) || $value === $store->getOriginal($attribute) || self::isStoreImage($value)) {
                 return;
@@ -248,6 +258,8 @@ class OwnerSettingsController extends Controller
             // Whole so'm; the panel and the Mini App send the whole form, so the stored fee sent back passes
             'payment_settings.delivery_fee' => ['nullable', 'numeric', 'min:0', new WholeSom($storedSettings['delivery_fee'] ?? null)],
             'payment_settings.delivery_enabled' => 'nullable|boolean',
+            // Delivery stage 1: only where the store has it (`self_delivery`); elsewhere an unknown key, as before
+            ...($carries ? ['payment_settings.delivery_by' => ['nullable', Rule::in(['store', 'none'])]] : []),
             'payment_settings.pickup_enabled' => 'nullable|boolean',
             'payment_settings.working_hours' => 'nullable|array',
             'payment_settings.working_hours.open' => 'nullable|string',
@@ -271,6 +283,9 @@ class OwnerSettingsController extends Controller
             }],
         ], [
             'name.required' => "Do'kon nomini kiriting.",
+            'payment_settings.delivery_by.in' => $request->input('payment_settings.delivery_by') === 'rizqim'
+                ? "RIZQIM kuryerlari hali ishlamayapti: hozircha buni tanlab bo'lmaydi."
+                : 'Yetkazishni kim qilishini tanlang.',
             'name.max' => "Do'kon nomi ko'pi bilan 255 belgi bo'lishi mumkin.",
             'timezone.required' => 'Vaqt mintaqasini kiriting.',
             'timezone.timezone' => "Vaqt mintaqasi noto'g'ri (masalan Asia/Tashkent).",
@@ -315,6 +330,13 @@ class OwnerSettingsController extends Controller
             if (isset($newSettings[$switch])) {
                 $currentSettings[$switch] = (bool) $newSettings[$switch];
             }
+        }
+
+        // Delivery stage 1: `delivery_by` is the same switch in words. A client of before sends the whole form back, both of them:
+        // the one that was changed counts
+        $by = $carries ? ($newSettings['delivery_by'] ?? null) : null;
+        if ($by !== null && $by !== SelfDelivery::deliveryBy((new Store)->forceFill(['payment_settings' => $storedSettings]))) {
+            $currentSettings['delivery_enabled'] = $by !== 'none';
         }
 
         foreach (['cash', 'click', 'payme', 'uzum', 'paynet', 'paylov'] as $provider) {

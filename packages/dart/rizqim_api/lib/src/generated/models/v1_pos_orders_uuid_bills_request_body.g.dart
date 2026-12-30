@@ -10,7 +10,7 @@ V1PosOrdersUuidBillsRequestBody _$V1PosOrdersUuidBillsRequestBodyFromJson(
   Map<String, dynamic> json,
 ) => V1PosOrdersUuidBillsRequestBody(
   version: (json['version'] as num).toInt(),
-  mode: Mode2.fromJson(json['mode'] as String),
+  mode: Mode4.fromJson(json['mode'] as String),
   parts: (json['parts'] as num?)?.toInt(),
   bills: (json['bills'] as List<dynamic>?)
       ?.map((e) => Bills4.fromJson(e as Map<String, dynamic>))

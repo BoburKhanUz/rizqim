@@ -6,6 +6,14 @@ import '../../l10n/l10n.dart';
 import '../orders/order_widgets.dart';
 import '../orders/order_words.dart';
 
+/// A distance as the web panel words it, at most one decimal: "4,6 km", "4,6 км", "4.6 km".
+String _kmWord(AppL10n tr, double km) {
+  final String n = km.toStringAsFixed(1).replaceFirst('.0', '');
+  return tr.t('orderDetail.km', <String, Object?>{
+    'km': tr.language == AppLanguage.en ? n : n.replaceFirst('.', ','),
+  });
+}
+
 /// Everything known of an order, for reading. Nothing here changes it.
 class OrderSections extends StatelessWidget {
   const OrderSections({
@@ -118,7 +126,21 @@ class OrderSections extends StatelessWidget {
             title: tr.t('orderDetail.delivery'),
             children: <Widget>[
               if (delivery?.address case final String address)
-                Text(address, style: plain),
+                Text.rich(
+                  TextSpan(
+                    text: address,
+                    children: <InlineSpan>[
+                      // By the kilometre: the fee was counted from the pin, which may stand nearer than the address says
+                      if (delivery?.distanceKm case final double km)
+                        TextSpan(
+                          text: ' ·\u00a0${_kmWord(tr, km)}',
+                          style: TextStyle(color: c.fgMuted),
+                        ),
+                    ],
+                  ),
+                  key: const Key('detail-address'),
+                  style: plain,
+                ),
               if (delivery?.zoneName case final String zone)
                 Text(
                   tr.t('orderDetail.zone', <String, Object?>{'name': zone}),

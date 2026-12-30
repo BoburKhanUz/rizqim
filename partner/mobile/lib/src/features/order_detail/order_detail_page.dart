@@ -199,6 +199,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   Future<void> _step(OrderStatus to) async {
     if (_sending || _away) return;
     final String? seen = _watch.order?.statusCode;
+    final bool alone = _watch.order?.courier == null;
     _sending = true;
     setState(() => _speak(_Say.nothing));
     try {
@@ -222,7 +223,23 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           );
         }
       }
-      await _orders.setStatus(widget.uuid, to);
+      final PartnerOrder after = await _orders.setStatus(widget.uuid, to);
+      final OrderCourier? taker = after.courier;
+      // Two people set out with it: the server leaves it with the first
+      if (to == OrderStatus.onTheWay &&
+          alone &&
+          taker != null &&
+          taker.id != widget.data.session.bootstrap?.userId) {
+        _note = OrderNote(
+          uuid: widget.uuid,
+          code: after.shortCode,
+          tone: NoticeTone.warning,
+          text: (AppL10n tr) => tr.t('orderDetail.takenBy', <String, Object?>{
+            'name': taker.name,
+          }),
+        );
+        _speak(_Say.note, about: _inStatus(after.statusCode));
+      }
     } on PartnerException catch (e) {
       _error = e;
       _speak(_Say.error, about: _whileRefused(e, seen));
@@ -365,6 +382,13 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     if (order.isPos && !order.isFinished)
       Text(
         tr.t('orderDetail.pos'),
+        textAlign: TextAlign.center,
+        style: RzType.footnote.copyWith(color: context.rz.fgMuted),
+      )
+    else if (_can(order).step == OrderStatus.onTheWay && order.courier == null)
+      Text(
+        tr.t('orderDetail.youCarry'),
+        key: const Key('detail-you-carry'),
         textAlign: TextAlign.center,
         style: RzType.footnote.copyWith(color: context.rz.fgMuted),
       )

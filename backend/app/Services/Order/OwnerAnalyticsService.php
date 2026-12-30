@@ -2,6 +2,7 @@
 
 namespace App\Services\Order;
 
+use App\Domain\Delivery\SelfDelivery;
 use App\Enums\OrderStatus;
 use App\Support\Money;
 use App\Support\Quantity;
@@ -379,7 +380,7 @@ class OwnerAnalyticsService
     }
 
     /**
-     * The couriers with the most delivered orders.
+     * The couriers with the most delivered orders. What staff carried themselves (SelfDelivery) is no courier's.
      *
      * @return list<array{id: int, name: string, delivered_count: int}>
      */
@@ -388,6 +389,7 @@ class OwnerAnalyticsService
         return $orders
             ->join('users', 'users.id', '=', 'orders.courier_id')
             ->where('orders.status', OrderStatus::DELIVERED->value)
+            ->tap(SelfDelivery::whereByCourier(...))
             ->groupBy('orders.courier_id', 'users.name')
             ->selectRaw('orders.courier_id AS id, users.name AS name, COUNT(*) AS delivered_count')
             ->orderByRaw('COUNT(*) DESC')

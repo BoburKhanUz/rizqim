@@ -111,10 +111,10 @@ class UserCardPresenter
 
     /**
      * Owner decision 3 (and rules A, B, review finding 1): the referrer's bonus for this (referred) customer — `granted`
-     * (the order that earned it; a bonus taken back on a full refund no longer counts) or `pending` with `reason`:
+     * (the order that earned it; a bonus taken back on a refund no longer counts) or `pending` with `reason`:
      * `booking_pending` (a qualifying order's ledger booking failed and is retried), `referrer_cap` (the referrer's
-     * monthly cap was reached when a qualifying order was delivered), `taken_back` (the bonus went back on a full
-     * refund; the next qualifying order earns it), `commission_below_bonus` (an order's commission was below the bonus),
+     * monthly cap was reached when a qualifying order was delivered), `taken_back` (the bonus went back on a refund
+     * of everything or of all the food; the next qualifying order earns it), `commission_below_bonus` (an order's commission was below the bonus),
      * `below_minimum` (a verified order below 50 000), `no_qualifying_order` (no delivered order whose payment the
      * platform verified: cash, keshbek and the store's own Click / Payme / Uzum / Paynet do not count) or `not_granted`
      * (a qualifying order delivered while the referral was not open, e.g. before the invite was linked).
@@ -172,7 +172,7 @@ class UserCardPresenter
             return $result('pending', 'referrer_cap', "Bonus kutilmoqda: taklif qiluvchining oylik chegarasi to'lgan (oyiga {$cap} ta bonus), #{$capped->short_code} uchun berilmadi." . $later, $capped);
         }
         if ($takenBack) {
-            return $result('pending', 'taken_back', "Bonus qaytarib olindi: uni bergan buyurtma to'liq qaytarilgan." . $later);
+            return $result('pending', 'taken_back', "Bonus qaytarib olindi: uni bergan buyurtmaning taom puli to'liq qaytarilgan." . $later);
         }
         if ($qualifying->isNotEmpty()) {
             return $result('pending', 'not_granted', "Bonus kutilmoqda: mos buyurtma taklif ochiq bo'lmagan paytda yetkazilgan (masalan, taklif keyin bog'langan)." . $later, $qualifying->first());
@@ -287,11 +287,12 @@ class UserCardPresenter
             ->whereIn('order_id', Order::query()->select('id')->where('user_id', $user->id))
             ->orderByDesc('id')
             ->limit(self::RECENT)
-            ->get(['id', 'uuid', 'order_id', 'amount', 'status', 'reason', 'created_at', 'decided_at'])
+            ->get(['id', 'uuid', 'order_id', 'amount', 'kind', 'status', 'reason', 'created_at', 'decided_at'])
             ->map(fn (OrderRefundRequest $refund) => [
                 'uuid' => (string) $refund->uuid,
                 'order' => $refund->order ? ['uuid' => (string) $refund->order->uuid, 'short_code' => $refund->order->short_code] : null,
                 'amount' => CustomerFormat::money($refund->amount),
+                'kind' => $refund->kind,
                 'status' => $refund->status,
                 'status_label' => match ($refund->status) {
                     OrderRefundRequest::APPROVED => 'Tasdiqlangan',

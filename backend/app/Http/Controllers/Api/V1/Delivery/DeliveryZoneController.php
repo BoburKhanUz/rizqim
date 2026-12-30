@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\Delivery;
 
+use App\Domain\Delivery\DeliveryPricing;
+use App\Domain\Delivery\DeliveryPricingMode;
 use App\Domain\Delivery\DeliveryQuoter;
 use App\Domain\Delivery\DeliveryUnavailableException;
 use App\Enums\StoreStatus;
@@ -30,13 +32,18 @@ class DeliveryZoneController extends Controller
      *
      * Active zones, highest priority first, without internal fields. `{store}` is the store's uuid (or numeric id).
      * `polygon` is a GeoJSON Polygon / MultiPolygon geometry with [lng, lat] positions. Money is a string with two decimals.
+     * Empty for a store that does not price its deliveries by zones.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: list<array{id: int, name: string, polygon: array{type: string, coordinates: list<mixed>}, delivery_price: string, min_order_amount: string, free_delivery_from: string|null, eta_minutes: int|null, priority: int}>}')]
-    public function index(string $store): JsonResponse
+    public function index(string $store, DeliveryPricing $pricing): JsonResponse
     {
         $found = $this->findStore($store);
         if ($found === null) {
             return $this->error("Do'kon topilmadi.", [], 404);
+        }
+        if ($pricing->modeOf($found) !== DeliveryPricingMode::ZONES) {
+            // Zones kept from before the store chose another way of pricing: no address is judged by them
+            return $this->success([]);
         }
 
         $zones = DeliveryZone::query()
@@ -68,13 +75,17 @@ class DeliveryZoneController extends Controller
      * (with `data.hours`, "09:00–18:00", when the branch is closed only at this hour).
      * Money is a string with two decimals. Optional `branch`: price as checkout would with that `branch_id` (the best
      * zone that branch serves); `branch_outside_zone` when it serves none covering the point.
+     *
+     * A store that prices by the kilometre answers `zone: null` and, besides, `pricing: "distance"` and `distance_km`: the
+     * km the price was counted from (one decimal; `branch.distance_km` is the straight line). The nearest open branch whose
+     * radius reaches the point serves it, whatever `branch` says; the minimum order is the store's own.
      */
     #[QueryParameter('store', description: "Do'kon uuid yoki id.", type: 'string')]
     #[QueryParameter('lat', description: 'Latitude of the delivery point.', type: 'float')]
     #[QueryParameter('lng', description: 'Longitude of the delivery point.', type: 'float')]
     #[QueryParameter('subtotal', description: "Cart total before delivery; enables the free-delivery and minimum-order checks.", type: 'string', required: false)]
     #[QueryParameter('branch', description: "Filial id: the branch the customer chose at checkout (P1-32).", type: 'int', required: false)]
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{zone: array{id: int, name: string, delivery_price: string, min_order_amount: string, free_delivery_from: string|null, eta_minutes: int|null}, branch: array{id: int, name: string, distance_km: float}, delivery_price: string, min_order_amount: string, free_delivery_applies: bool, meets_min_order: bool|null, eta: array{minutes: int}|null}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{zone: array{id: int, name: string, delivery_price: string, min_order_amount: string, free_delivery_from: string|null, eta_minutes: int|null}|null, branch: array{id: int, name: string, distance_km: float}, delivery_price: string, min_order_amount: string, free_delivery_applies: bool, meets_min_order: bool|null, eta: array{minutes: int}|null, pricing?: \'distance\', distance_km?: float}}')]
     #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string, hours?: string}}', description: "Manzilga yetkazib berib bo'lmaydi")]
     public function quote(Request $request, DeliveryQuoter $quoter): JsonResponse
     {

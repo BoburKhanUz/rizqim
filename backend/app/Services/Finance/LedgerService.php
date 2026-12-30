@@ -11,6 +11,8 @@ use App\Enums\PaymentStatus;
 use App\Enums\StoreStatus;
 use App\Enums\StoreTransactionType;
 use App\Support\Money;
+use Brick\Math\BigRational;
+use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Exception;
@@ -322,8 +324,9 @@ class LedgerService
      * store's debt or wallet. An order that does not qualify neither earns it nor uses the referral up.
      *
      * Exactly once per referred customer net of clawbacks (referralRewardedNet): once a bonus stands, no other order
-     * earns one; a full refund of the order that earned it takes it back (clawBackReferralReward) and the referral is
-     * open again for a later order. An order whose bonus was taken back, or that is no longer paid, never earns it.
+     * earns one; a refund that leaves RIZQIM no commission of the order that earned it (whereCommissionGivenBack) takes
+     * it back (clawBackReferralReward) and the referral is open again for a later order. An order whose bonus was taken
+     * back, whose commission was, or that is no longer paid, never earns it.
      * Rule B: at most ReferralService::MONTHLY_CAP_PER_REFERRER per referrer per month; at the cap nothing is granted
      * and the referral stays open.
      *
@@ -407,9 +410,9 @@ class LedgerService
                 return false;
             }
 
-            // A refunded order (its bonus taken back, or parts that reached everything paid) never earns it again
+            // A refunded order (its bonus taken back, or refunds that left none of its commission) never earns it again
             if (StoreTransaction::where('order_id', $order->id)->where('type', StoreTransactionType::REFERRAL_BONUS->value)->where('amount', '<', 0)->exists()
-                || \App\Models\OrderLedgerReversal::where('order_id', $order->id)->where('is_full', true)->exists()) {
+                || self::commissionGivenBack($order)) {
                 return false;
             }
 
@@ -457,8 +460,8 @@ class LedgerService
     }
 
     /**
-     * Review finding 1: the bonus the order earned goes back when the order is fully refunded (reverseDelivery, in the
-     * reversal's transaction): the referrer's balance −5 000 and a compensating REFERRAL_BONUS row (amount −5 000, no
+     * Review finding 1: the bonus the order earned goes back when the order is refunded in full, or in part with all of
+     * its commission (all the food, the delivery fee kept) — reverseDelivery, in the reversal's transaction: the referrer's balance −5 000 and a compensating REFERRAL_BONUS row (amount −5 000, no
      * effect on the store's balances, the note naming the referred customer and the order), so the monthly report nets
      * it out in the month it happens. Exactly once: only while the order's bonus rows still add up to more than 0,
      * under the locks the grant takes (store, then customer and referrer). The referrer's balance may go below zero (keshbek
@@ -505,6 +508,36 @@ class LedgerService
 
             return true;
         });
+    }
+
+    /**
+     * Narrows an orders query to the orders whose refunds left RIZQIM no commission: reversed in full, or a commission
+     * was booked and the reversals took all of it back (all the food refunded, the delivery fee kept). The referral
+     * bonus is paid out of that commission: such an order earns none (grantReferralReward, SweepMissedReferralBonusesJob)
+     * and gives back the one it earned (reverseDelivery). What was booked is counted as reverseDelivery counts it.
+     *
+     * @template TQuery of \Illuminate\Database\Eloquent\Builder<\App\Models\Order>|\Illuminate\Database\Query\Builder
+     *
+     * @param  TQuery  $query
+     * @return TQuery
+     */
+    public static function whereCommissionGivenBack($query)
+    {
+        $commission = StoreTransactionType::COMMISSION->value;
+        $booked = '(COALESCE((SELECT SUM(d.amount) FROM store_transactions d WHERE d.store_id = orders.store_id AND d.order_id = orders.id AND d.type = ? AND (d.notes IS NULL OR d.notes NOT LIKE ?)), 0)'
+            . ' - COALESCE((SELECT SUM(w.amount) FROM store_wallet_transactions w WHERE w.store_id = orders.store_id AND w.order_id = orders.id AND w.type = ?), 0))';
+        $reversed = "COALESCE((SELECT SUM(COALESCE((r.components->>'commission_wallet')::numeric, 0) + COALESCE((r.components->>'commission_debt')::numeric, 0)) FROM order_ledger_reversals r WHERE r.order_id = orders.id), 0)";
+        $bindings = [$commission, self::REFERRAL_NOTE . '%', $commission];
+
+        return $query->where(fn ($given) => $given
+            ->whereExists(fn ($full) => $full->selectRaw('1')->from('order_ledger_reversals as full_reversal')
+                ->whereColumn('full_reversal.order_id', 'orders.id')->where('full_reversal.is_full', true))
+            ->orWhereRaw("({$booked} > 0 AND {$reversed} >= {$booked})", [...$bindings, ...$bindings]));
+    }
+
+    private static function commissionGivenBack(\App\Models\Order $order): bool
+    {
+        return self::whereCommissionGivenBack(DB::table('orders')->where('orders.id', $order->id))->exists();
     }
 
     /**
@@ -692,12 +725,16 @@ class LedgerService
      * delivery booked (commission, settlement, debt payoff), pro-rata — $refunded is what has been given back of the
      * order in all, this part included, of $paid. Each request at most once; parts that add up to everything paid
      * reverse exactly what a full refund would, and the order's refund afterwards only the rest.
+     * $commissionShare: how much of the commission goes back in all, when it is not that same ratio: the commission is
+     * taken from the food alone, so it follows the food given back (RefundRequestService::deliveryShareOf). With it the
+     * settlement taken back is exactly the money given back, to the tiyin, however many rows the booking has. Null: a
+     * request without a kind, reversed row by row as it always was.
      *
      * @return array{commission: Money, settlement: Money, added_to_debt: Money}
      */
-    public function reverseDeliveredOrderShare(\App\Models\Order $order, int $refundRequestId, Money $refunded, Money $paid, ?int $performedBy = null): array
+    public function reverseDeliveredOrderShare(\App\Models\Order $order, int $refundRequestId, Money $refunded, Money $paid, ?int $performedBy = null, ?BigRational $commissionShare = null): array
     {
-        return $this->reverseDelivery($order, ['request' => $refundRequestId, 'refunded' => $refunded, 'paid' => $paid, 'catch_up' => false], $performedBy);
+        return $this->reverseDelivery($order, ['request' => $refundRequestId, 'refunded' => $refunded, 'paid' => $paid, 'commission' => $commissionShare, 'catch_up' => false], $performedBy);
     }
 
     /**
@@ -713,13 +750,13 @@ class LedgerService
      *
      * @return array{commission: Money, settlement: Money, added_to_debt: Money}
      */
-    public function reverseOutstandingShare(\App\Models\Order $order, int $refundRequestId, Money $refunded, Money $paid, ?int $performedBy = null): array
+    public function reverseOutstandingShare(\App\Models\Order $order, int $refundRequestId, Money $refunded, Money $paid, ?int $performedBy = null, ?BigRational $commissionShare = null): array
     {
-        return $this->reverseDelivery($order, ['request' => $refundRequestId, 'refunded' => $refunded, 'paid' => $paid, 'catch_up' => true], $performedBy);
+        return $this->reverseDelivery($order, ['request' => $refundRequestId, 'refunded' => $refunded, 'paid' => $paid, 'commission' => $commissionShare, 'catch_up' => true], $performedBy);
     }
 
     /**
-     * @param  array{request: int, refunded: Money, paid: Money, catch_up: bool}|null  $share  null: the whole order
+     * @param  array{request: int, refunded: Money, paid: Money, commission: BigRational|null, catch_up: bool}|null  $share  null: the whole order
      * @return array{commission: Money, settlement: Money, added_to_debt: Money}
      */
     private function reverseDelivery(\App\Models\Order $order, ?array $share, ?int $performedBy): array
@@ -784,6 +821,20 @@ class LedgerService
                 if ($take->isPositive()) {
                     $deltaInvoices[$invoiceId] = $take;
                 }
+            }
+            if (!$isFull && $share['commission'] !== null) {
+                // A request with a kind: the commission by its own share, the settlement exactly the money given back
+                $delta = array_replace($delta, self::shareOut(
+                    array_intersect_key($booked, ['commission_wallet' => true, 'commission_debt' => true]), $already, $share['commission'],
+                ));
+                $invoiceKeys = array_map(fn (int $id) => "invoice:{$id}", array_keys($bookedInvoices));
+                $settled = self::shareOut(
+                    array_intersect_key($booked, ['settlement_wallet' => true, 'payoff_commission' => true]) + array_combine($invoiceKeys, array_values($bookedInvoices)),
+                    $already + array_combine(array_map(fn (int $id) => "invoice:{$id}", array_keys($alreadyInvoices)), array_values($alreadyInvoices)),
+                    BigRational::of($share['refunded']->toString())->dividedBy($share['paid']->toString()),
+                );
+                $delta = array_replace($delta, array_intersect_key($settled, $booked));
+                $deltaInvoices = array_filter(array_combine(array_keys($bookedInvoices), array_map(fn (string $key) => $settled[$key], $invoiceKeys)), fn (Money $amount) => $amount->isPositive());
             }
 
             $debtBefore = Money::of($store->debt_balance);
@@ -861,9 +912,11 @@ class LedgerService
                 ]);
             }
 
-            // Review finding 1: the order is fully refunded (its own refund, or parts that reached everything paid): the
-            // referral bonus it earned goes back in this same transaction, once (store → customer → referrer locks)
-            if ($isFull) {
+            // Review finding 1: the order is fully refunded (its own refund, or parts that reached everything paid), or
+            // this reversal took the last of its commission (all the food, the fee kept): the referral bonus it earned
+            // goes back in this same transaction, once (store → customer → referrer locks). Only a reversal that takes
+            // commission itself: a replay or a catch-up of an order refunded before this rule claws nothing back
+            if ($isFull || ($delta['commission_wallet']->plus($delta['commission_debt'])->isPositive() && self::commissionGivenBack($order))) {
                 $this->clawBackReferralReward($order, $performedBy);
             }
 
@@ -883,6 +936,42 @@ class LedgerService
         return Money::of(\Brick\Math\BigDecimal::of($amount->toString())
             ->multipliedBy($refunded->toString())
             ->dividedBy($paid->toString(), Money::SCALE, \Brick\Math\RoundingMode::HalfUp));
+    }
+
+    /**
+     * What to take back now of the rows of one booked sum so that, with what was taken back before, it is $share of
+     * their total, rounded half-up once: each row's own share, and the tiyin the rows' roundings are off goes to the
+     * row with the most room. Never more than what is left of a row, never below nothing.
+     *
+     * @param  array<string, Money>  $booked
+     * @param  array<string, Money>  $already  by the same keys (others are not read)
+     * @return array<string, Money> by $booked's keys
+     */
+    private static function shareOut(array $booked, array $already, BigRational $share): array
+    {
+        $part = fn (Money $amount) => Money::of(BigRational::of($amount->toString())->multipliedBy($share)->toScale(Money::SCALE, RoundingMode::HalfUp));
+        $before = $left = $take = [];
+        foreach ($booked as $key => $amount) {
+            $before[$key] = $already[$key] ?? Money::zero();
+            $left[$key] = Money::max(Money::zero(), $amount->minus($before[$key]));
+            $take[$key] = Money::min($left[$key], Money::max(Money::zero(), $part($amount)->minus($before[$key])));
+        }
+
+        $off = Money::max(Money::zero(), $part(Money::sum(...array_values($booked)))->minus(Money::sum(...array_values($before))))
+            ->minus(Money::sum(...array_values($take)));
+        while (!$off->isZero()) {
+            $room = array_map(fn (string $key) => $off->isPositive() ? $left[$key]->minus($take[$key]) : $take[$key], array_combine(array_keys($take), array_keys($take)));
+            uasort($room, fn (Money $a, Money $b) => $b->compareTo($a));
+            $key = array_key_first($room);
+            if ($key === null || !$room[$key]->isPositive()) {
+                break;
+            }
+            $step = Money::min($room[$key], $off->abs());
+            $take[$key] = $off->isPositive() ? $take[$key]->plus($step) : $take[$key]->minus($step);
+            $off = $off->isPositive() ? $off->minus($step) : $off->plus($step);
+        }
+
+        return $take;
     }
 
     /**

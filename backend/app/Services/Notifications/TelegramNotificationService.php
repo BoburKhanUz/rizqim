@@ -2,6 +2,7 @@
 
 namespace App\Services\Notifications;
 
+use App\Domain\Delivery\SelfDelivery;
 use App\Domain\Pos\Takeaway\ScheduledPickup;
 use App\Enums\CancelReason;
 use App\Services\Admin\Orders\OrderSla;
@@ -416,7 +417,12 @@ class TelegramNotificationService
                 ];
                 break;
             case 'preparing':
-                if ($order->type === 'delivery') {
+                if (SelfDelivery::isForStaff($order)) {
+                    // Delivery stage 1: no courier to give it to: ready first, then whoever carries it
+                    $buttons[] = [
+                        ['text' => '✅ Tayyor', 'callback_data' => $createToken('ready')]
+                    ];
+                } elseif ($order->type === 'delivery') {
                     $buttons[] = [
                         ['text' => '🚚 Yetkazishga berish', 'callback_data' => $createToken('deliver')]
                     ];
@@ -431,9 +437,11 @@ class TelegramNotificationService
                 break;
             case 'ready':
                 $buttons[] = [
-                    $order->type === 'delivery'
-                        ? ['text' => '🚚 Yetkazishga berish', 'callback_data' => $createToken('deliver')]
-                        : ['text' => '✅ Mijozga topshirildi', 'callback_data' => $createToken('handover')]
+                    match (true) {
+                        SelfDelivery::isForStaff($order) => SelfDelivery::button($order),
+                        $order->type === 'delivery' => ['text' => '🚚 Yetkazishga berish', 'callback_data' => $createToken('deliver')],
+                        default => ['text' => '✅ Mijozga topshirildi', 'callback_data' => $createToken('handover')],
+                    }
                 ];
                 $buttons[] = [
                     ['text' => '❌ Bekor qilish', 'callback_data' => $createToken('abort')]
@@ -574,7 +582,11 @@ class TelegramNotificationService
 
         if ($delivery) {
             $courier = in_array($status, ['delivery', 'on_the_way'], true) ? $order->courier : null;
-            if ($courier) {
+            if (SelfDelivery::carries($order, $courier)) {
+                // Delivery stage 1: the store's own staff: the store's number, never the person's
+                $phone = SelfDelivery::phone($order);
+                $message->say("\n👤 *Olib boradi:* {person}", ['person' => $courier->name . ($phone !== null ? " ({$phone})" : '')]);
+            } elseif ($courier) {
                 $message->say("\n👤 *Kuryer:* {courier}", ['courier' => $courier->name . ($courier->phone ? " ({$courier->phone})" : '')]);
             }
 
@@ -582,7 +594,13 @@ class TelegramNotificationService
         }
 
         // Taken already: nobody is sent to the counter again
-        return $status === 'delivered' ? $message : $this->sayPickupPlace($message, $order);
+        if ($status === 'delivered') {
+            return $message;
+        }
+        $this->sayPickupPlace($message, $order);
+
+        // Delivery stage 1 (4.4): a store that delivers nothing: how else the food gets home
+        return $status === 'ready' && SelfDelivery::pickupOnly($order) ? $message->say("\n\n🚕 {how}", ['how' => SelfDelivery::PICKUP_TEXT]) : $message;
     }
 
     /** Where a pickup is taken from, and whom to call. */

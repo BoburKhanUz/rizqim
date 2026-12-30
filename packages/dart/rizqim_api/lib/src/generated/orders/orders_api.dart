@@ -204,6 +204,8 @@ abstract class OrdersApi {
   ///
   /// Only the transitions the order's state machine allows; cancelling or rejecting needs a `reason`. Answers 200.
   /// with the unchanged order when it is already in that status; 403/422 when the transition is not allowed.
+  /// Delivery stage 1, in a store with `self_delivery`: `on_the_way` without `courier_id` for a delivery order that has no.
+  /// courier: whoever asks carries it; without the flag the server picks a courier.
   /// A courier's answer is the courier shape of GET /orders (wave X, X8). For staff `user` and `courier` are.
   /// {id, name, phone} (round 2).
   @POST('/v1/orders/{uuid}/status')

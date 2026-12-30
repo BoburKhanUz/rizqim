@@ -16,17 +16,17 @@ Data451 _$Data451FromJson(Map<String, dynamic> json) => Data451(
   version: (json['version'] as num).toInt(),
   hall: json['hall'] == null
       ? null
-      : Hall10.fromJson(json['hall'] as Map<String, dynamic>),
+      : Hall7.fromJson(json['hall'] as Map<String, dynamic>),
   table: json['table'] == null
       ? null
-      : Table8.fromJson(json['table'] as Map<String, dynamic>),
+      : Table7.fromJson(json['table'] as Map<String, dynamic>),
   hallRef: json['hall_ref'] as String?,
   tableRef: json['table_ref'] as String?,
   tableLabel: json['table_label'] as String?,
   guestsCount: (json['guests_count'] as num?)?.toInt(),
   waiter: json['waiter'] == null
       ? null
-      : Waiter11.fromJson(json['waiter'] as Map<String, dynamic>),
+      : Waiter8.fromJson(json['waiter'] as Map<String, dynamic>),
   itemsCount: (json['items_count'] as num).toInt(),
   subtotal: json['subtotal'] as String,
   totalPrice: json['total_price'] as String,
@@ -38,16 +38,16 @@ Data451 _$Data451FromJson(Map<String, dynamic> json) => Data451(
   businessDate: json['business_date'] as String?,
   queue: json['queue'] == null
       ? null
-      : Queue9.fromJson(json['queue'] as Map<String, dynamic>),
+      : Queue6.fromJson(json['queue'] as Map<String, dynamic>),
   pickup: json['pickup'] == null
       ? null
-      : Pickup15.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup11.fromJson(json['pickup'] as Map<String, dynamic>),
   openedAt: json['opened_at'] as String?,
   closedAt: json['closed_at'] as String?,
   updatedAt: json['updated_at'] as String?,
   online: json['online'] == null
       ? null
-      : Online3.fromJson(json['online'] as Map<String, dynamic>),
+      : Online2.fromJson(json['online'] as Map<String, dynamic>),
   awaitsSeen: json['awaits_seen'] as bool?,
   tillPayable: json['till_payable'] as bool?,
   tillRefundDue: json['till_refund_due'] as String?,

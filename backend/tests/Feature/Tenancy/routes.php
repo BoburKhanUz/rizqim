@@ -659,6 +659,15 @@ $owner = [
     'GET api/v1/owner/delivery-zones/{id}' => ['params' => $id('zone'), 'ok' => $o(200, 403, 403)],
     'PATCH api/v1/owner/delivery-zones/{id}' => ['params' => $id('zone'), 'body' => fn (array $s) => ['delivery_price' => 12000], 'ok' => $o(200, 403, 403)],
     'DELETE api/v1/owner/delivery-zones/{id}' => ['params' => $id('zone'), 'ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/delivery-pricing' => ['ok' => $o(200, 403, 403)],
+    'PUT api/v1/owner/delivery-pricing' => [
+        'body' => fn (array $s) => ['branches' => [['branch_id' => $s['branch']->id, 'base_fee' => 9000, 'included_km' => 2, 'per_km_fee' => 1500, 'max_fee' => 30000]]],
+        'ok' => $o(200, 403, 403),
+    ],
+    'GET api/v1/owner/delivery-pricing/table' => [
+        'body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'base_fee' => 9000, 'included_km' => 2, 'per_km_fee' => 1500, 'max_fee' => 30000],
+        'ok' => $o(200, 403, 403),
+    ],
     'GET api/v1/owner/devices' => ['ok' => $o(200, 200, 403)],
     'POST api/v1/owner/devices/pairing-codes' => ['body' => fn (array $s) => ['type' => 'pos', 'branch_id' => $s['branch']->id, 'name' => 'Kassa 2'], 'ok' => $o(201, 201, 403)],
     'PATCH api/v1/owner/devices/{uuid}' => ['params' => fn (array $s) => ['uuid' => $s['kds']['device']->uuid], 'body' => fn (array $s) => ['name' => 'Oshxona'], 'ok' => $o(200, 200, 403)],

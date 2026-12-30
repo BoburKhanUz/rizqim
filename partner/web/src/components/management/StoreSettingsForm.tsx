@@ -5,7 +5,7 @@ import { Button, Card, Field, Section, fieldClass, FormError, Notice, Pill } fro
 import { getApiFieldError, useSaveStoreSettings, type StoreSettings } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { errorText } from './errors';
-import { Check, NumberField, PhoneField, hasTiyin, parseDecimal, phoneToInput } from './fields';
+import { Check, Choice, NumberField, PhoneField, hasTiyin, parseDecimal, phoneToInput } from './fields';
 import {
   draftFromSettings,
   inputFromDraft,
@@ -187,7 +187,21 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
       <Section title={t('settings_ordersSection')}>
         <Card className="flex flex-col gap-3">
           <Check checked={draft.isOpen} onChange={(value) => patch('isOpen', value)} label={t('settings_isOpen')} hint={t('settings_isOpenHint')} />
-          <Check checked={draft.deliveryEnabled} onChange={(value) => patch('deliveryEnabled', value)} label={t('settings_delivery')} hint={t('settings_deliveryHint')} />
+          {draft.deliveryBy === null ? (
+            <Check checked={draft.deliveryEnabled} onChange={(value) => patch('deliveryEnabled', value)} label={t('settings_delivery')} hint={t('settings_deliveryHint')} />
+          ) : (
+            <Choice
+              name="delivery_by"
+              legend={t('settings_deliveryBy')}
+              options={[
+                { id: 'store', label: t('settings_deliveryBy_store'), text: t('settings_deliveryBy_storeHint') },
+                { id: 'none', label: t('settings_deliveryBy_none'), text: t('settings_deliveryBy_noneHint') },
+              ]}
+              value={draft.deliveryBy}
+              // "Pickup only" without pickup would leave the customer nothing to choose
+              onChange={(by) => setDraft((previous) => ({ ...previous, deliveryBy: by, ...(by === 'none' ? { pickupEnabled: true } : {}) }))}
+            />
+          )}
           <Check checked={draft.pickupEnabled} onChange={(value) => patch('pickupEnabled', value)} label={t('settings_pickup')} hint={t('settings_pickupHint')} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <NumberField label={t('settings_deliveryFee')} value={draft.deliveryFee} onChange={(value) => patch('deliveryFee', value)} error={errors.delivery_fee} suffix="so'm" hint={t('settings_deliveryFeeHint')} />

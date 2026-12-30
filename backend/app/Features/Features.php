@@ -3,6 +3,7 @@
 namespace App\Features;
 
 use App\Models\Store;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -40,6 +41,18 @@ final class Features
     public const PARTNER_APP = 'partner_app';
 
     /**
+     * docs/PHASE8_COURIERS_PLAN.md 3: the store may price its deliveries by the kilometre (App\Domain\Delivery\DeliveryPricing).
+     * Off: the owner's choice of a way of pricing is not read, the routes answer 403 `delivery_by_distance_off`.
+     */
+    public const DELIVERY_BY_DISTANCE = 'delivery_by_distance';
+
+    /**
+     * Delivery stage 1 (docs/PHASE8_COURIERS_PLAN.md 4): whoever of the staff sends a delivery order without a courier on
+     * its way carries it themself (App\Domain\Delivery\SelfDelivery), and one message about a ready order nobody took.
+     */
+    public const SELF_DELIVERY = 'self_delivery';
+
+    /**
      * name => label (Uzbek, shown in the panel), description and the value for stores without an override.
      * `client: false` keeps a flag out of GET /features (forStore): the server alone reads it.
      *
@@ -70,6 +83,20 @@ final class Features
             'description' => "Ega va menejer telefonidagi ilova: yangi buyurtma signali (takroriy qo'ng'iroq, Telegram va SMS eslatma). O'chiq bo'lsa ilovaning yo'llari yopiq, buyurtma xabarlari avvalgidek keladi.",
             'default' => false,
             // As courier_app: no answer of a store without the app changes, GET /features included
+            'client' => false,
+        ],
+        self::DELIVERY_BY_DISTANCE => [
+            'label' => 'Km bo\'yicha yetkazish narxi',
+            'description' => "Do'kon o'zi yetkazganda narxni masofaga qarab belgilaydi: boshlang'ich narx, ichidagi km, 1 km narxi va eng ko'p haq. O'chiq bo'lsa narx avvalgidek: zonalar yoki bitta narx.",
+            'default' => false,
+            // As courier_app: the panel learns it from the routes themselves (403 `delivery_by_distance_off`)
+            'client' => false,
+        ],
+        self::SELF_DELIVERY => [
+            'label' => "Do'kon o'zi yetkazadi",
+            'description' => "Kuryer biriktirilmagan yetkazish buyurtmasini kim \"Yo'lga chiqdi\" qilsa, o'sha xodim yetkazadi. Tayyor buyurtma 5 daqiqa kutib qolsa menejer va egaga bitta xabar boradi. O'chiq bo'lsa avval kuryer biriktiriladi.",
+            'default' => false,
+            // The apps see it in the answers about an order and the store's settings
             'client' => false,
         ],
     ];
@@ -187,6 +214,26 @@ final class Features
         }
 
         return array_values(array_filter($storeIds, fn (int $id) => $read["{$flag}:{$id}"] === true));
+    }
+
+    /**
+     * When each of these stores had its own value of the flag written last; a store that follows the default is not in it.
+     *
+     * @param  list<int>  $storeIds
+     * @return array<int, Carbon>
+     */
+    public static function switchedAt(string $flag, array $storeIds): array
+    {
+        if ($storeIds === []) {
+            return [];
+        }
+        $scopes = [];
+        foreach ($storeIds as $id) {
+            $scopes[Feature::serializeScope((new Store)->forceFill(['id' => $id]))] = $id;
+        }
+
+        return DB::table('features')->where('name', $flag)->whereIn('scope', array_keys($scopes))->whereNotNull('updated_at')->pluck('updated_at', 'scope')
+            ->mapWithKeys(fn ($at, $scope) => [$scopes[$scope] => Carbon::parse($at)])->all();
     }
 
     /**

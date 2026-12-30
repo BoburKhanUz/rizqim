@@ -8,6 +8,9 @@ import {
   createPairingCode,
   deleteBranch,
   deleteDeliveryZone,
+  DELIVERY_BY_DISTANCE_OFF,
+  fetchDeliveryPriceTable,
+  fetchDeliveryPricing,
   fetchDeliveryZones,
   fetchManagedStaff,
   fetchRegionsAndDistricts,
@@ -17,12 +20,13 @@ import {
   importSyncFile,
   renameStoreDevice,
   revokeStoreDevice,
+  saveDeliveryPricing,
   saveServiceFee,
   saveStoreSettings,
+  type ZonePolygon,
   updateBranch,
   updateDeliveryZone,
   updateManagedStaff,
-  type ZonePolygon,
 } from './management';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -108,6 +112,30 @@ describe('delivery zones', () => {
     mockFetch({ 'POST /api/v1/owner/delivery-zones': () => json({ success: false, message: 'Xato', errors: { polygon: ["Ko'pburchak yopiq bo'lishi kerak."] } }, 422) });
     const error = await createDeliveryZone(testApi(), { name: 'X', polygon: POLYGON }).catch((e: unknown) => e);
     expect(getApiFieldError(error, 'polygon')).toBe("Ko'pburchak yopiq bo'lishi kerak.");
+  });
+});
+
+describe('how deliveries are priced', () => {
+  const NUMBERS = { base_fee: 8000, included_km: 2.5, per_km_fee: 1500, max_fee: 30000 };
+
+  it('reads, saves the way and the numbers together, and asks for a price table', async () => {
+    const pricing = { mode: 'distance', chosen: 'distance', min_order_amount: '0.00', branches: [] };
+    const { calls } = mockFetch({
+      'GET /api/v1/owner/delivery-pricing': () => ok(pricing),
+      'PUT /api/v1/owner/delivery-pricing': () => ok(pricing),
+      'GET /api/v1/owner/delivery-pricing/table': () => ok([{ km: 1, fee: '8000.00', reachable: true }]),
+    });
+    const api = testApi();
+    expect(await fetchDeliveryPricing(api)).toEqual(pricing);
+    await saveDeliveryPricing(api, { mode: 'distance', branches: [{ branch_id: 1, ...NUMBERS, free_delivery_from: null }] });
+    expect(await calls[1]!.json()).toEqual({ mode: 'distance', branches: [{ branch_id: 1, ...NUMBERS, free_delivery_from: null }] });
+    expect(await fetchDeliveryPriceTable(api, 1, NUMBERS)).toEqual([{ km: 1, fee: '8000.00', reachable: true }]);
+    expect(Object.fromEntries(new URL(calls[2]!.url).searchParams)).toEqual({ branch_id: '1', base_fee: '8000', included_km: '2.5', per_km_fee: '1500', max_fee: '30000' });
+  });
+
+  it('carries the reason of a store it is not switched on for', async () => {
+    mockFetch({ 'GET /api/v1/owner/delivery-pricing': () => json({ success: false, message: 'x', data: { reason: 'delivery_by_distance_off' } }, 403) });
+    await expect(fetchDeliveryPricing(testApi())).rejects.toMatchObject({ status: 403, reason: DELIVERY_BY_DISTANCE_OFF });
   });
 });
 

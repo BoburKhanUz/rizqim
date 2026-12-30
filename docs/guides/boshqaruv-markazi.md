@@ -304,7 +304,8 @@ yoziladi), fiskal chek, jurnal.
   **Mijozga yozish** — RIZQIM boti orqali.
 
 **Pulni qaytarish — ikki kishi bilan.** Operator yoki Yordam xodimi yakunlangan buyurtmada **Pulni qaytarishni
-so'rash**ni bosadi: summa (qaytarish mumkin bo'lgandan ko'p emas) va sabab. So'rov "Tasdiq kutilmoqda" bo'lib turadi —
+so'rash**ni bosadi: nima uchun (yetkazish haqi bo'lgan buyurtmada: hammasi, faqat taom yoki faqat yetkazish haqi), summa
+(qaytarish mumkin bo'lgandan ko'p emas) va sabab. Faqat yetkazish haqi qaytsa, RIZQIM komissiyasi o'zgarmaydi. So'rov "Tasdiq kutilmoqda" bo'lib turadi —
 uni **boshqa** xodim (Moliya yoki Superadmin) tasdiqlaydi yoki rad etadi; o'zingiz yaratgan so'rovni tasdiqlay olmaysiz.
 Tasdiq kutayotgan so'rovlar Moliya xodimiga Buyurtmalar sahifasining tepasida ko'rinadi.
 
@@ -1064,7 +1065,7 @@ Har bir amal oldidan markaz kerak bo'lsa **6 xonali kod** ("Amalni tasdiqlang" o
 
 *So'raydi: Operator, Yordam. Tasdiqlaydi: Moliya, Superadmin ("Pulni qaytarishni tasdiqlash"). O'zi so'ragan so'rovni tasdiqlab bo'lmaydi.*
 
-1. So'rovchi: **Buyurtmalar** → yakunlangan buyurtma kartasi → **Pulni qaytarishni so'rash**: summa (qaytarish mumkin bo'lgandan ko'p emas) va sabab.
+1. So'rovchi: **Buyurtmalar** → yakunlangan buyurtma kartasi → **Pulni qaytarishni so'rash**: nima uchun (taom yoki yetkazish haqi), summa (qaytarish mumkin bo'lgandan ko'p emas) va sabab.
 2. Tasdiqlovchi: **Buyurtmalar** sahifasi tepasidagi "Tasdiq kutilmoqda" ro'yxatidan so'rovni oching, summa va sababni tekshiring →
    **Tasdiqlash** (yoki rad etish; sabab bilan).
 3. Click, Payme yoki naqd bo'lsa, pulni **tasdiqlagan xodim o'zi** to'lov tizimi kabinetida (yoki naqd) qaytaradi. Keshbek mijozga o'zi qaytadi.

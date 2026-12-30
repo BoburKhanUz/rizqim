@@ -151,8 +151,11 @@ class AdminOrderPresenter
             ->with(['requester:id,name', 'decider:id,name'])
             ->orderByDesc('id')
             ->get();
+        $requests->each(fn (OrderRefundRequest $request) => $request->setRelation('order', $order)->setRelation('orderRequests', $requests));
         $approved = $requests->filter(fn (OrderRefundRequest $request) => $request->status === OrderRefundRequest::APPROVED)->sortBy('id')->values()->all();
-        $balance = RefundRequestService::balanceOf(StoreOwnRefund::withCash($order, $order->payments), $approved);
+        $payments = StoreOwnRefund::withCash($order, $order->payments);
+        $balance = RefundRequestService::balanceOf($payments, $approved);
+        $left = RefundRequestService::leftByKind($order, $payments, $approved, $balance['refundable']);
         $till = \App\Domain\Pos\Billing\TillMoney::detail($order, $order->payments);
         $can = fn (AdminPermission $permission) => $this->permissions->has($viewer, $permission);
 
@@ -268,6 +271,10 @@ class AdminOrderPresenter
                 'paid' => $balance['paid']->toString(),
                 'refunded' => $balance['refunded']->toString(),
                 'refundable' => $balance['refundable']->toString(),
+                // What a request may ask for the food and for the delivery fee (`kind`); "0.00": no fee to give back alone,
+                // so there is nothing to choose (no fee, not delivered, or Paylov, which gives back only everything)
+                'goods_refundable' => $left['goods']->toString(),
+                'delivery_fee_refundable' => $order->payment_method === 'paylov' ? '0.00' : $left['delivery_fee']->toString(),
                 'requests' => $requests->map(fn (OrderRefundRequest $request) => $this->refundRequest($request, $viewer))->all(),
             ],
             'history' => $histories->map(fn (OrderStatusHistory $row) => [
@@ -329,12 +336,15 @@ class AdminOrderPresenter
      */
     public function refundRequest(OrderRefundRequest $request, User $viewer): array
     {
-        $request->loadMissing(['requester:id,name', 'decider:id,name']);
+        $request->loadMissing(['requester:id,name', 'decider:id,name', 'orderRequests:id,order_id,amount,kind,status']);
 
         return [
             'id' => (int) $request->id,
             'uuid' => (string) $request->uuid,
             'amount' => $request->amount,
+            'kind' => $request->kind,
+            // Goods without the delivery fee the order has: the approver must not take the sum for all of it
+            'food_only' => $request->isFoodOnly(),
             'status' => $request->status,
             'status_label' => RefundRequestService::statusLabel($request->status),
             'reason' => $request->reason,

@@ -160,7 +160,7 @@ darhol sariq, 10 daqiqadan keyin qizil (`NoCourierOrdersSource`), lekin do'kon b
 - Alohida tugma, oyna, smena yoki kuryer hisobi yo'q. Kuryer biriktirish avvalgidek ishlayveradi. Kuryer allaqachon biriktirilgan bo'lsa, bu bosish bugungidek o'sha kuryerning olib ketishi.
 - **Kim bosa oladi**: buyurtmalarni yuritadigan har xodim (`orders.manage`): ega, menejer, kassir, ofitsiant. `courier_id` = bosgan xodim; server boshqa odamni **o'zi tanlamaydi**. "Yetkazildi" ni ham o'zi bosadi: bugungi qoida buyurtma egasi bo'lgan xodimga ruxsat beradi **[T]** (`OrderPolicy::changeStatus`).
 - **Mijoz** "Yo'lda" va ismni ko'radi. Telefon: do'kon raqami, xodimning shaxsiy raqami emas. Xarita yo'q.
-- **Pul**: haq do'konniki, kuryer haqi yozilmaydi, komissiya o'zgarmaydi. Naqd ega va menejerda bugungidek; boshqa xodimda ham darhol "olindi va topshirildi", **kuryer qarzi ochilmaydi**. Izi qolsin uchun smena hisobotida faqat o'qiladigan qator: "Yetkazishdan naqd: Dilshod, 112 000".
+- **Pul**: haq do'konniki, kuryer haqi yozilmaydi, komissiya o'zgarmaydi. Naqd ega va menejerda bugungidek; boshqa xodimda ham darhol "olindi va topshirildi", **kuryer qarzi ochilmaydi**. Izi qolsin uchun smena hisobotida faqat o'qiladigan qator: "Yetkazishdan naqd: Dilshod, 112 000". Summa yetkazilganda buyurtmaga yoziladi (`orders.self_cash`), keyingi qaytarish uni o'zgartirmaydi; har biri ko'pi bilan bitta Z da: odamning bugungi ish kunidagi o'z ochiq smenasi, bo'lmasa filialda birinchi yopilgan Z; smena ochilishidan 3 kundan ko'proq oldingisi kirmaydi (`SelfDeliveryCash`).
 
 ### 4.3. Bitta xabar
 
@@ -397,6 +397,9 @@ Mijozga kechirim sifatida faqat haq qaytarilsa, oddiy qisman qaytarish **noto'g'
 - **Naqd**: kassadan yoki keshbek bilan. **Onlayn**: Click va Payme qo'lda qaytarish ro'yxatiga; Paylov qisman qaytarishni bilmaydi **[T]**, mijozga keshbek taklif qilinadi.
 - **Fiskal chek**: sotuv chekida yetkazish alohida qator (Click) yoki `shipping` (Payme) **[T]**, demak aynan shu qatorga qaytarish cheki kerak. RIZQIM o'zi chek chiqaradigan yo'lda (`OfdMarketplaceOrders`) qaytarish cheki bor, qator nomi qo'shiladi. Click va Payme qisman qaytarishda chekni o'zi tuzatadimi:
   topilmadi, **ulardan so'raladi**.
+
+- **Qurildi (1E)**: komissiya ulushi har so'rovning turiga qarab (`RefundRequestService::commissionShare`), eski qoidadagi buyurtma o'z yozuvi bo'yicha (BILLING.md "Komissiya asosi"). Oynada tanlov: hammasi (sukutda, avvalgidek), faqat taom, faqat yetkazish haqi. Jadvaldagi
+  "RIZQIM kuryeri yetkazgan" ustuni (haq RIZQIM hisobidan) 2-bosqichda: bugun haqni ham do'kon oladi, demak u do'kondan qaytadi.
 
 ### 8.4. RIZQIM kuryerining naqd puli (keyinroq)
 

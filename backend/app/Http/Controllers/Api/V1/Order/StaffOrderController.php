@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Order;
 
+use App\Domain\Delivery\SelfDelivery;
 use App\Domain\Pos\Billing\OnlineTillPayment;
 use App\Enums\CancelReason;
 use App\Enums\OrderChannel;
@@ -53,9 +54,9 @@ class StaffOrderController extends Controller
 
     public const ITEM = 'array{id: int, product_name: string, variant_name: string|null, quantity: int|float, unit: string, quantity_label: string, modifiers: list<array{name: string, group_name?: string, quantity: int, price_delta?: string}>, kitchen_status: string, ready_at: string|null, round_no?: int|null, fire_mode?: string, station_id?: int|null, product_id?: int|null, category_id?: int|null, sent_at?: string|null, due_at?: string|null, seat_no?: int|null, note?: string|null, voided_at?: string|null, void_reason?: string|null, course_no?: int|null, weight_status?: string|null, wait_minutes?: int|null, moved_from?: string|null, split_from_id?: int|null, target_seconds?: int|null, late?: bool, unit_price?: string, modifiers_total?: string, total_price?: string}';
 
-    public const ORDER = 'array{uuid: string, short_code: string|null, status: string, status_label: string, type: string, channel: string, store_id: int, branch_id: int|null, branch_name: string|null, payment_method: string, payment_status: string, awaits_payment: bool, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null, subtotal: string, discount: string, delivery_price: string, service_charge_amount: string, place_fee_amount: string, packaging_amount: string, total_price: string, notes: string|null, guests_count: int|null, hall_ref: string|null, table_ref: string|null, cancel_reason: string|null, cancel_note: string|null, customer: array{name: string|null, phone: string|null}|null, delivery: array{address: string|null, latitude: float|null, longitude: float|null, zone_name: string|null}|null, courier: array{id: int, name: string|null, phone: string|null}|null, items_total: int, items_ready: int, items: list<' . self::ITEM . '>, created_at: string|null, updated_at: string|null, accepted_at: string|null, preparing_at: string|null, ready_at: string|null, closed_at: string|null, waiting_seconds: int, till_unpaid?: true}';
+    public const ORDER = 'array{uuid: string, short_code: string|null, status: string, status_label: string, type: string, channel: string, store_id: int, branch_id: int|null, branch_name: string|null, payment_method: string, payment_status: string, awaits_payment: bool, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null, subtotal: string, discount: string, delivery_price: string, service_charge_amount: string, place_fee_amount: string, packaging_amount: string, total_price: string, notes: string|null, guests_count: int|null, hall_ref: string|null, table_ref: string|null, cancel_reason: string|null, cancel_note: string|null, customer: array{name: string|null, phone: string|null}|null, delivery: array{address: string|null, latitude: float|null, longitude: float|null, zone_name: string|null, distance_km?: float}|null, can_send_out?: bool, courier: array{id: int, name: string|null, phone: string|null}|null, items_total: int, items_ready: int, items: list<' . self::ITEM . '>, created_at: string|null, updated_at: string|null, accepted_at: string|null, preparing_at: string|null, ready_at: string|null, closed_at: string|null, waiting_seconds: int, till_unpaid?: true}';
 
-    private const DETAIL = 'array{uuid: string, short_code: string|null, status: string, status_label: string, type: string, channel: string, store_id: int, branch_id: int|null, branch_name: string|null, payment_method: string, payment_status: string, awaits_payment: bool, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null, subtotal: string, discount: string, delivery_price: string, service_charge_amount: string, place_fee_amount: string, packaging_amount: string, total_price: string, notes: string|null, guests_count: int|null, hall_ref: string|null, table_ref: string|null, cancel_reason: string|null, cancel_note: string|null, customer: array{name: string|null, phone: string|null}|null, delivery: array{address: string|null, latitude: float|null, longitude: float|null, zone_name: string|null}|null, courier: array{id: int, name: string|null, phone: string|null}|null, items_total: int, items_ready: int, items: list<' . self::ITEM . '>, created_at: string|null, updated_at: string|null, accepted_at: string|null, preparing_at: string|null, ready_at: string|null, closed_at: string|null, waiting_seconds: int, till_unpaid?: true, status_history: list<array{from_status: string|null, status: string, created_at: string|null}>, refund_by: string|null, refund_returned: bool|null, refund_due: string|null, can_mark_cash_refunded: bool, till_refund_due: string|null, accepted_by?: array{id: int, name: string}|null, next_statuses?: list<string>}';
+    private const DETAIL = 'array{uuid: string, short_code: string|null, status: string, status_label: string, type: string, channel: string, store_id: int, branch_id: int|null, branch_name: string|null, payment_method: string, payment_status: string, awaits_payment: bool, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null, subtotal: string, discount: string, delivery_price: string, service_charge_amount: string, place_fee_amount: string, packaging_amount: string, total_price: string, notes: string|null, guests_count: int|null, hall_ref: string|null, table_ref: string|null, cancel_reason: string|null, cancel_note: string|null, customer: array{name: string|null, phone: string|null}|null, delivery: array{address: string|null, latitude: float|null, longitude: float|null, zone_name: string|null, distance_km?: float}|null, can_send_out?: bool, courier: array{id: int, name: string|null, phone: string|null}|null, items_total: int, items_ready: int, items: list<' . self::ITEM . '>, created_at: string|null, updated_at: string|null, accepted_at: string|null, preparing_at: string|null, ready_at: string|null, closed_at: string|null, waiting_seconds: int, till_unpaid?: true, status_history: list<array{from_status: string|null, status: string, created_at: string|null}>, refund_by: string|null, refund_returned: bool|null, refund_due: string|null, can_mark_cash_refunded: bool, till_refund_due: string|null, accepted_by?: array{id: int, name: string}|null, next_statuses?: list<string>}';
 
     protected const TICKET = 'array{uuid: string, short_code: string|null, status: string, type: string, channel: string, branch_id: int|null, hall_ref: string|null, table_ref: string|null, table_label: string|null, guests_count: int|null, notes: string|null, items_total: int, items_ready: int, items: list<' . self::ITEM . '>, created_at: string|null, accepted_at: string|null, preparing_at: string|null, ready_at: string|null, canceled_at: string|null, waiting_seconds: int, queue_number: int|null, pickup_status: \\App\\Domain\\Pos\\Orders\\PickupStatus|null, assembly: ' . \App\Domain\Pos\Kitchen\KitchenAssembly::SHAPE . '|null, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null}';
 
@@ -265,6 +266,10 @@ class StaffOrderController extends Controller
      * Marking an order ready marks all its lines ready in the kitchen. The same status again answers 200 unchanged.
      * P2-30: `on_the_way` (the assigned courier picked the order up: courier_assigned → on_the_way) with
      * orders.assign_courier; an order without an assigned courier is a 422 (assign one first).
+     * Delivery stage 1, in a store with `self_delivery`: `on_the_way` of a `ready` delivery order without a courier with
+     * orders.manage: whoever asks carries it (they become its `courier`) and marks it `delivered` too. Draw it by
+     * `can_send_out` (no such key without the flag). Somebody else has taken it: the unchanged 200, whose message names
+     * them; a courier was assigned meanwhile: 409 `stale`, whose message names the courier.
      * A POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends
      * at the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`
      * are a 422 with `data.reason` `pos_order`.
@@ -301,8 +306,10 @@ class StaffOrderController extends Controller
         $order = $this->find($user, $uuid, Permission::ORDERS_VIEW);
         $status = OrderStatus::from((string) $request->input('status'));
 
-        // P2-30: the pick-up is the assigned courier's; with none assigned the state machine would pick one by itself
-        if ($status === OrderStatus::ON_THE_WAY && $order->status !== OrderStatus::ON_THE_WAY) {
+        // P2-30: the pick-up is the assigned courier's; with none assigned the state machine would pick one by itself.
+        // Delivery stage 1: or, in a store with `self_delivery`, whoever sends a ready order off carries it themself
+        $self = $status === OrderStatus::ON_THE_WAY && app(SelfDelivery::class)->offers($order, $user);
+        if ($status === OrderStatus::ON_THE_WAY && $order->status !== OrderStatus::ON_THE_WAY && !$self) {
             if (!$this->scope->allows($user, Permission::ORDERS_ASSIGN_COURIER, $order)) {
                 return $this->error('Ruxsat etilmagan', [], 403);
             }
@@ -317,7 +324,9 @@ class StaffOrderController extends Controller
                 'cancel_note' => $status->isCancellation() ? $request->input('note') : null,
                 'notes' => "Xodim holatni o'zgartirdi: {$status->value} ({$user->name})",
                 'staff_request' => true,
-                'expect' => OrderStatus::tryFrom((string) $request->input('expect_status')),
+                SelfDelivery::OPTION => $self,
+                // Called back to the kitchen meanwhile: it does not leave with whoever saw it ready
+                'expect' => OrderStatus::tryFrom((string) $request->input('expect_status')) ?? ($self ? OrderStatus::READY : null),
                 'expect_money' => [
                     'refund' => RefundRoute::tryFrom((string) $request->input('refund')),
                     'amount' => $request->filled('paid_amount') ? Money::of((string) $request->input('paid_amount')) : null,
@@ -339,7 +348,7 @@ class StaffOrderController extends Controller
 
         return $this->success(
             $this->presenter->order($result->order->fresh() ?? $result->order, $user, true),
-            $result->changed ? 'Buyurtma holati yangilandi.' : 'Buyurtma allaqachon shu holatda.'
+            $result->changed ? 'Buyurtma holati yangilandi.' : (SelfDelivery::takenText($result->order, $user) ?? 'Buyurtma allaqachon shu holatda.')
         );
     }
 

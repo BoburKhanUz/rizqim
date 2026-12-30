@@ -1,11 +1,21 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { formatDate, formatDateTime, formatMoney, formatNumber, formatOrderCode, formatTime, NBSP } from './format';
+import { formatDate, formatDateTime, formatKm, formatMoney, formatNumber, formatOrderCode, formatTime, NBSP } from './format';
 import { useLanguageStore } from '../store/languageStore';
 
 // The tests read values with plain spaces; the app writes non-breaking ones
 const plain = (text: string) => text.replace(new RegExp(NBSP, 'g'), ' ');
 
 afterEach(() => useLanguageStore.setState({ language: 'uz' }));
+
+describe('formatKm', () => {
+  it('has at most one decimal, with the mark of each language, and never breaks', () => {
+    expect(formatKm(4.6, 'uz')).toBe(`4,6${NBSP}km`);
+    expect(formatKm(4.6, 'ru')).toBe(`4,6${NBSP}км`);
+    expect(formatKm(4.6, 'en')).toBe(`4.6${NBSP}km`);
+    expect(formatKm(10, 'uz')).toBe(`10${NBSP}km`);
+    expect(formatKm(0.32, 'uz')).toBe(`0,3${NBSP}km`);
+  });
+});
 
 describe('formatMoney', () => {
   it("groups thousands and adds the currency of each language", () => {

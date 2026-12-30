@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
@@ -112,6 +112,13 @@ describe('StaffOrderDetail', () => {
     expect(screen.getByText('Oshxona: 1/2 tayyor')).toBeInTheDocument();
   });
 
+  it('says the distance beside the address of a delivery priced by the kilometre', async () => {
+    order = detail({ delivery: { address: 'Chilonzor 9, 14-uy', latitude: 41.27, longitude: 69.2, zone_name: null, distance_km: 4.6 } });
+    renderDetail();
+    await settle();
+    expect(screen.getByText('Chilonzor 9, 14-uy')).toHaveTextContent(/^Chilonzor 9, 14-uy · 4,6\skm$/);
+  });
+
   it('shows the customer, the address, the courier, the notes and the sums the API sent', async () => {
     renderDetail();
     await settle();
@@ -119,6 +126,7 @@ describe('StaffOrderDetail', () => {
     expect(screen.getByText('Mijoz Test')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Qo'ng'iroq qilish: Mijoz Test/ })).toHaveAttribute('href', 'tel:+998909998877');
     expect(screen.getByText('Chilonzor 9, 14-uy')).toBeInTheDocument();
+    expect(screen.queryByText(/\skm$/)).not.toBeInTheDocument();
     expect(screen.getByText('Hudud: Markaz')).toBeInTheDocument();
     expect(screen.getByText('Jasur')).toBeInTheDocument();
     expect(screen.getByText('Qo‘ng‘iroq qilmang')).toBeInTheDocument();
@@ -179,6 +187,22 @@ describe('StaffOrderDetail', () => {
 
     const [post] = callsTo(calls, '/staff/orders/o-1/status', 'POST');
     expect(post!.body).toEqual({ status: 'ready' });
+  });
+
+  it('lets a ready delivery without a courier go out with the person, only where the server says so', async () => {
+    order = detail({ status: 'ready', courier: null });
+    renderDetail();
+    await settle();
+    expect(screen.queryByRole('button', { name: "Yo'lga chiqdi" })).not.toBeInTheDocument();
+    cleanup();
+    client.clear();
+
+    order = detail({ status: 'ready', courier: null, can_send_out: true });
+    renderDetail();
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: "Yo'lga chiqdi" }));
+    await settle();
+    expect(callsTo(calls, '/staff/orders/o-1/status', 'POST').map((post) => post.body)).toEqual([{ status: 'on_the_way' }]);
   });
 
   it('has no hand-over main button for a hall (POS) order', async () => {

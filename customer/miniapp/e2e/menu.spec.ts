@@ -262,6 +262,34 @@ test.describe('the delivery quote', () => {
     await expect(page.getByRole('button', { name: /^Buyurtma berish · 37.000\sso'm/ })).toBeEnabled() // 25 000 + 12 000
   })
 
+  test('by the kilometre: the store says its least price, the cart the price and the distance, and another address its own', async ({ page, api }) => {
+    api.distancePricing = { base_fee: 8000, included_km: 2, per_km_fee: 1500, max_fee: 30000 }
+    api.zoneRadiusKm = 50
+    const NEAR = { ...HOME, lat: 41.3, lng: 69.24 }
+    await page.addInitScript(
+      ({ key, addresses }) => {
+        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ state: { addresses, selectedAddressId: 1 }, version: 1 }))
+      },
+      { key: userStorageKey('address-storage'), addresses: [HOME, { ...NEAR, id: 3, title: 'Ish', address: 'Bunyodkor 3', is_default: false }] },
+    )
+    await openStore(page)
+    await expect(page.getByText(/^8.000\sso'mdan$/)).toBeVisible()
+    await dish(page, 'Lavash').getByRole('button', { name: "Qo'shish: Lavash" }).click()
+    await openCart(page)
+
+    const quoted = page.getByText(/^Yetkazish [\d\s]+so'm · taxminan [\d,]+\skm$/)
+    await expect(quoted).toBeVisible()
+    await expect(page.getByText(/daqiqa/)).toHaveCount(0)
+    const first = await quoted.textContent()
+    await page.getByRole('radio', { name: /Ish/ }).click()
+    await expect(quoted).not.toHaveText(first!)
+    await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
+    await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
+    const priced = Number(api.orders.at(-1)?.delivery_price)
+    expect(priced).toBeGreaterThan(8000)
+    expect(priced % 500).toBe(0)
+  })
+
   test('below the zone\'s minimum order the order cannot go, and says what the minimum is', async ({ page, api }) => {
     api.zoneMinOrder = 30000
     await seedAddresses(page, 1)

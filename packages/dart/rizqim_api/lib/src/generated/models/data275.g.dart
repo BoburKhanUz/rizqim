@@ -7,25 +7,13 @@ part of 'data275.dart';
 // **************************************************************************
 
 Data275 _$Data275FromJson(Map<String, dynamic> json) => Data275(
-  period: Period4.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  compare: json['compare'] as String?,
-  previousPeriod: json['previous_period'] == null
-      ? null
-      : PreviousPeriod.fromJson(
-          json['previous_period'] as Map<String, dynamic>,
-        ),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches4.fromJson(e as Map<String, dynamic>))
+  productId: (json['product_id'] as num).toInt(),
+  prices: (json['prices'] as List<dynamic>)
+      .map((e) => Prices6.fromJson(e as Map<String, dynamic>))
       .toList(),
-  totals: Totals5.fromJson(json['totals'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data275ToJson(Data275 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'compare': instance.compare,
-  'previous_period': instance.previousPeriod,
-  'branches': instance.branches,
-  'totals': instance.totals,
+  'product_id': instance.productId,
+  'prices': instance.prices,
 };

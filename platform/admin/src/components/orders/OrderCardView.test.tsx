@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPlatformOps, setPlatformOps } from '@/lib/realtime/platformOps';
@@ -127,6 +127,60 @@ describe('OrderCardView', () => {
     const item = await screen.findByTestId('refund-7');
     expect(within(item).getByText('Tasdiq kutilmoqda: uni boshqa xodim tasdiqlaydi')).toBeInTheDocument();
     expect(within(item).queryByRole('button', { name: 'Tasdiqlash' })).not.toBeInTheDocument();
+  });
+
+  it('asks what a part of a delivered order is for, and says it on the request', async () => {
+    const refunds = { paid: '112000.00', refunded: '0.00', refundable: '112000.00', goods_refundable: '100000.00', delivery_fee_refundable: '12000.00', requests: [] };
+    const { user, callsTo } = setup({
+      [`GET /orders/${UUID}`]: () => ok(card({ refunds })),
+      [`POST /orders/${UUID}/refund-requests`]: () => ok(refundRequest({ amount: '12000.00', kind: 'delivery_fee', mine: true, can_decide: false }), {}),
+    });
+    await user.click(await screen.findByRole('button', { name: "Pulni qaytarishni so'rash" }));
+    const dialog = await screen.findByRole('dialog', { name: "Pulni qaytarishni so'rash" });
+    const [kind, amount] = [within(dialog).getByLabelText('Nima uchun'), within(dialog).getByLabelText("Summa (so'm)")];
+    // Everything, as before; its sum is not to be edited: a part says what it is for
+    expect([(kind as HTMLSelectElement).value, (amount as HTMLInputElement).value, (amount as HTMLInputElement).readOnly]).toEqual(['all', '112000', true]);
+    const hint = 'Bir qismini qaytarish uchun taom yoki yetkazish haqini tanlang';
+    expect(within(dialog).getByText(hint)).toBeInTheDocument();
+    await user.selectOptions(kind, 'Faqat taom');
+    expect(within(dialog).queryByText(hint)).not.toBeInTheDocument();
+    expect(amount).toHaveValue('100000');
+    await user.clear(amount);
+    await user.type(amount, '105000');
+    expect(within(dialog).getByText(/100.000.so'm dan oshmasligi kerak/)).toBeInTheDocument();
+    await user.selectOptions(kind, 'Faqat yetkazish haqi');
+    expect(amount).toHaveValue('12000');
+    await user.type(within(dialog).getByLabelText('Sabab'), 'Kech yetkazildi');
+    await user.click(within(dialog).getByRole('button', { name: "So'rov yuborish" }));
+    await vi.waitFor(() => expect(callsTo('POST', `/orders/${UUID}/refund-requests`)[0]?.body).toEqual({ amount: '12000', kind: 'delivery_fee', reason: 'Kech yetkazildi' }));
+  });
+
+  it('sends the whole order as the food with the fee, and the fee alone without a choice when only it is left', async () => {
+    const refunds = { paid: '112000.00', refunded: '0.00', refundable: '112000.00', goods_refundable: '100000.00', delivery_fee_refundable: '12000.00', requests: [] };
+    const sent = { [`POST /orders/${UUID}/refund-requests`]: () => ok(refundRequest({ mine: true, can_decide: false }), {}) };
+    const send = async ({ user, callsTo }: ReturnType<typeof setup>) => {
+      await user.click(await screen.findByRole('button', { name: "Pulni qaytarishni so'rash" }));
+      const dialog = await screen.findByRole('dialog', { name: "Pulni qaytarishni so'rash" });
+      await user.type(within(dialog).getByLabelText('Sabab'), 'Taom kelmadi');
+      const choice = within(dialog).queryByLabelText('Nima uchun') !== null;
+      await user.click(within(dialog).getByRole('button', { name: "So'rov yuborish" }));
+      await vi.waitFor(() => expect(callsTo('POST', `/orders/${UUID}/refund-requests`)).toHaveLength(1));
+      return [choice, callsTo('POST', `/orders/${UUID}/refund-requests`)[0]?.body];
+    };
+    expect(await send(setup({ [`GET /orders/${UUID}`]: () => ok(card({ refunds })), ...sent }))).toEqual([true, { amount: '112000', kind: 'goods', reason: 'Taom kelmadi' }]);
+    cleanup();
+    const rest = { ...refunds, refunded: '100000.00', refundable: '12000.00', goods_refundable: '0.00', requests: [refundRequest({ amount: '12000.00', kind: 'delivery_fee', can_decide: false })] };
+    expect(await send(setup({ [`GET /orders/${UUID}`]: () => ok(card({ refunds: rest })), ...sent }))).toEqual([false, { amount: '12000', kind: 'delivery_fee', reason: 'Taom kelmadi' }]);
+    expect(within(screen.getByTestId('refund-7')).getByText(/12.000.so'm \(yetkazish haqi\)/)).toBeInTheDocument();
+  });
+
+  it('tells the approver that the sum is for the food alone, on the card and in the dialog', async () => {
+    const request = refundRequest({ amount: '50000.00', kind: 'goods', food_only: true });
+    const { user } = setup({ [`GET /orders/${UUID}`]: () => ok(card({ refunds: { paid: '112000.00', refunded: '0.00', refundable: '112000.00', requests: [request] } })) });
+    const item = await screen.findByTestId('refund-7');
+    expect(within(item).getByText(/50.000.so'm \(taom\)/)).toBeInTheDocument();
+    await user.click(within(item).getByRole('button', { name: 'Tasdiqlash' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Qaytarishni tasdiqlash' })).getByText(/50.000.so'm \(taom\)\. /)).toBeInTheDocument();
   });
 
   it('approves a refund request: four eyes decided by the backend, the manual part said in words', async () => {

@@ -12,7 +12,7 @@ _$PostV1PosKitchenTicketsRequestIdDismissResponseFromJson(
 ) => PostV1PosKitchenTicketsRequestIdDismissResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data442.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data445.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosKitchenTicketsRequestIdDismissResponseToJson(

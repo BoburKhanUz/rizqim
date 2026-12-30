@@ -13,10 +13,12 @@ import {
   OPEN_STATUSES,
   someOrderLeft,
   staffText,
+  takenByAnother,
   useBoardAction,
   isPosOrderRefusal,
   useBranchList,
   useCourierCashAccounts,
+  useCourierOnShift,
   useCouriers,
   useOpenDeliveries,
   useStaffOrderPages,
@@ -188,12 +190,17 @@ export default function ManagerDashboard() {
 
   // 2. Active couriers
   const { data: couriers = [] } = useCouriers();
+  // Delivery stage 1: asked only while an order may be carried by whoever is at the screen
+  const courierOnShift = useCourierOnShift(null, { enabled: orders.some((order) => order.can_send_out) });
 
   // 3. A button of an order (the package says which endpoint carries it; the backend says whether it may)
   const board = useBoardAction({
     onMutate: () => hapticFeedback('medium'),
-    onSuccess: (_data, variables) => {
-      notificationOccurred('success');
+    onSuccess: (data, variables) => {
+      // Somebody else was faster: the order goes with them
+      const taken = takenByAnother(variables.action, data, user?.id);
+      notificationOccurred(taken ? 'warning' : 'success');
+      if (taken) void showAlert(taken);
       cash.reread();
       if (variables.action.to === 'canceled' || variables.action.to === 'rejected') {
         setCancelRequest(null);
@@ -378,6 +385,7 @@ export default function ManagerDashboard() {
                 key={order.uuid}
                 order={order}
                 cashMark={cashMarkOf(order)}
+                courierOnShift={courierOnShift}
                 now={now}
                 showBranch={showBranches}
                 couriers={couriers}

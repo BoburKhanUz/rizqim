@@ -36,6 +36,16 @@ describe('DeliveryQuoteNote', () => {
     expect(screen.queryByText(/Minimal buyurtma/)).not.toBeInTheDocument();
   });
 
+  it('priced by the kilometre: the fee with the distance it was counted for, and no time', () => {
+    const byKm = { zone: null, eta: null, pricing: 'distance', distance_km: 4.6 };
+    const paid = note({ status: 'ready', quote: quote(byKm) });
+    expect(screen.getByRole('status')).toHaveTextContent(/^Yetkazish 12\s000\sso'm · taxminan 4,6\skmMinimal buyurtma: 30\s000\sso'm$/);
+    paid.unmount();
+
+    note({ status: 'ready', quote: quote({ ...byKm, delivery_price: '0.00', free_delivery_applies: true, min_order_amount: '0.00' }) });
+    expect(screen.getByRole('status')).toHaveTextContent(/^Yetkazish bepul · taxminan 4,6\skm$/);
+  });
+
   it('says that delivery is not possible there, and offers pickup', () => {
     const onChoosePickup = vi.fn();
     note({ status: 'refused', reason: 'outside_zone', message: 'Bu manzilga yetkazib berilmaydi. Boshqa manzilni tanlang.' }, onChoosePickup);

@@ -4,29 +4,38 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'payment10.dart';
-import 'bill8.dart';
-import 'order19.dart';
-import 'remainder.dart';
+import 'results3.dart';
+import 'unreadable.dart';
+import 'device24.dart';
 
 part 'data505.g.dart';
 
 @JsonSerializable()
 class Data505 {
   const Data505({
-    required this.payment,
-    required this.bill,
-    required this.order,
-    required this.remainder,
+    required this.serverTime,
+    required this.clockSkewSeconds,
+    required this.clockWarning,
+    required this.stoppedAt,
+    required this.results,
+    required this.unreadable,
+    required this.device,
   });
 
   factory Data505.fromJson(Map<String, Object?> json) =>
       _$Data505FromJson(json);
 
-  final Payment10 payment;
-  final Bill8 bill;
-  final Order19 order;
-  final Remainder? remainder;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
+  @JsonKey(name: 'clock_skew_seconds')
+  final int? clockSkewSeconds;
+  @JsonKey(name: 'clock_warning')
+  final bool clockWarning;
+  @JsonKey(name: 'stopped_at')
+  final int? stoppedAt;
+  final List<Results3> results;
+  final List<Unreadable> unreadable;
+  final Device24 device;
 
   Map<String, Object?> toJson() => _$Data505ToJson(this);
 }

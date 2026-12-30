@@ -15,13 +15,14 @@ import {
   useUpdateSla,
   type OrderCard,
   type OwedRefund,
+  type RefundKind,
   type RefundRequest,
   type SlaSettings,
 } from '@/lib/api/orders';
 import { ApiError } from '@/lib/api/client';
 import { errorText, fieldError } from '@/lib/errors';
 import { useT } from '../I18nProvider';
-import { exactMoney, parseAmountInput, orderStatusLabel } from './ordersModel';
+import { exactMoney, parseAmountInput, orderStatusLabel, refundAmount } from './ordersModel';
 import { providerName, type StoreRefundAction } from './StoreRefundReviewSection';
 
 // The action dialogs of Buyurtmalar. Each asks for a reason (3–500 characters, it goes into the audit log); the step-up
@@ -181,14 +182,21 @@ export function MessageDialog({ order, to, onDone, onClose }: { order: OrderCard
   );
 }
 
+// A part of a delivered order with a delivery fee says what it is for: RIZQIM's commission is taken from the food alone.
+// Opened with everything that is left, as it always was; no choice when only one of the two is left
 export function RefundRequestDialog({ order, onDone, onClose }: { order: OrderCard; onDone: (message: string) => void; onClose: () => void }) {
   const t = useT();
   const request = useRequestRefund();
   const [key] = useState(idempotencyKey);
-  const [amount, setAmount] = useState(String(Number(order.refunds.refundable)));
+  const { refundable, goods_refundable: goods = refundable, delivery_fee_refundable: fee = '0' } = order.refunds;
+  const most = { all: refundable, goods, delivery_fee: fee };
+  const choice = Number(fee) > 0 && Number(goods) > 0;
+  const [chosen, setChosen] = useState<'all' | RefundKind>('all');
+  const [amount, setAmount] = useState(String(Number(refundable)));
   const parsed = parseAmountInput(amount);
-  const tooMuch = parsed !== null && Number(parsed) > Number(order.refunds.refundable);
-  const amountError = amount !== '' && (parsed === null || tooMuch) ? t('orders_refundAmountInvalid', { amount: exactMoney(order.refunds.refundable) }) : fieldError(request.error, 'amount');
+  const tooMuch = parsed !== null && Number(parsed) > Number(most[chosen]);
+  const amountError = amount !== '' && (parsed === null || tooMuch) ? t('orders_refundAmountInvalid', { amount: exactMoney(most[chosen]) }) : fieldError(request.error, 'amount');
+  const kind: RefundKind | undefined = choice ? (chosen === 'delivery_fee' ? 'delivery_fee' : 'goods') : Number(fee) > 0 ? 'delivery_fee' : undefined;
   return (
     <ReasonForm
       title={t('orders_refundTitle')}
@@ -199,10 +207,44 @@ export function RefundRequestDialog({ order, onDone, onClose }: { order: OrderCa
       reasonError={fieldError(request.error, 'reason')}
       canSubmit={parsed !== null && !tooMuch}
       onClose={onClose}
-      onSubmit={(reason) => parsed && request.mutate({ uuid: order.uuid, amount: parsed, reason, key }, { onSuccess: () => onDone(t('orders_refundSent')) })}
+      onSubmit={(reason) => parsed && request.mutate({ uuid: order.uuid, amount: parsed, kind, reason, key }, { onSuccess: () => onDone(t('orders_refundSent')) })}
     >
-      <Field label={t('orders_refundAmount')} error={amountError}>
-        {(control) => <input {...control} data-autofocus type="text" inputMode="decimal" className={fieldClass} value={amount} onChange={(event) => setAmount(event.target.value)} />}
+      {choice && (
+        <Field label={t('orders_refundFor')} error={fieldError(request.error, 'kind')}>
+          {(control) => (
+            <select
+              {...control}
+              data-autofocus
+              className={fieldClass}
+              value={chosen}
+              onChange={(event) => {
+                const next = event.target.value as typeof chosen;
+                setChosen(next);
+                setAmount(String(Number(most[next])));
+              }}
+            >
+              {(['all', 'goods', 'delivery_fee'] as const).map((value) => (
+                <option key={value} value={value}>
+                  {t(`orders_refundFor_${value}`)}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
+      <Field label={t('orders_refundAmount')} error={amountError} hint={choice && chosen === 'all' ? t('orders_refundPartHint') : undefined}>
+        {(control) => (
+          <input
+            {...control}
+            data-autofocus={choice ? undefined : true}
+            type="text"
+            inputMode="decimal"
+            className={fieldClass}
+            readOnly={choice && chosen === 'all'}
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+          />
+        )}
       </Field>
     </ReasonForm>
   );
@@ -224,7 +266,7 @@ export function DecideRefundDialog({
   const t = useT();
   const decide = useDecideRefund();
   const [key] = useState(idempotencyKey);
-  const amount = exactMoney(request.amount);
+  const amount = refundAmount(request, t);
   return (
     <ReasonForm
       title={decision === 'approve' ? t('orders_approveTitle') : t('orders_rejectTitle')}

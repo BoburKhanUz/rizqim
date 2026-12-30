@@ -7,11 +7,27 @@ part of 'data167.dart';
 // **************************************************************************
 
 Data167 _$Data167FromJson(Map<String, dynamic> json) => Data167(
-  topupUuid: json['topup_uuid'] as String,
-  paymentUrl: json['payment_url'] as String,
+  id: (json['id'] as num).toInt(),
+  type: json['type'] as String,
+  amount: json['amount'] as String,
+  balanceBefore: json['balance_before'] as String,
+  balanceAfter: json['balance_after'] as String,
+  order: json['order'] == null
+      ? null
+      : Order.fromJson(json['order'] as Map<String, dynamic>),
+  referenceId: json['reference_id'] as String?,
+  notes: json['notes'] as String?,
+  createdAt: json['created_at'] as String,
 );
 
 Map<String, dynamic> _$Data167ToJson(Data167 instance) => <String, dynamic>{
-  'topup_uuid': instance.topupUuid,
-  'payment_url': instance.paymentUrl,
+  'id': instance.id,
+  'type': instance.type,
+  'amount': instance.amount,
+  'balance_before': instance.balanceBefore,
+  'balance_after': instance.balanceAfter,
+  'order': instance.order,
+  'reference_id': instance.referenceId,
+  'notes': instance.notes,
+  'created_at': instance.createdAt,
 };

@@ -4,32 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user.dart';
-import 'store.dart';
-import 'deletion6.dart';
+import 'device29.dart';
+import 'store8.dart';
+import 'branch23.dart';
+import 'branches11.dart';
+import 'app_release.dart';
 
 part 'data543.g.dart';
 
 @JsonSerializable()
 class Data543 {
   const Data543({
-    required this.user,
+    required this.device,
     required this.store,
-    required this.smsVerificationRequired,
-    this.deletion,
-    this.accountDeletion,
+    required this.branch,
+    required this.branches,
+    required this.appRelease,
   });
 
   factory Data543.fromJson(Map<String, Object?> json) =>
       _$Data543FromJson(json);
 
-  final User user;
-  final Store? store;
-  @JsonKey(name: 'sms_verification_required')
-  final bool smsVerificationRequired;
-  final Deletion6? deletion;
-  @JsonKey(name: 'account_deletion')
-  final bool? accountDeletion;
+  final Device29 device;
+  final Store8? store;
+  final Branch23? branch;
+  final List<Branches11> branches;
+  @JsonKey(name: 'app_release')
+  final AppRelease? appRelease;
 
   Map<String, Object?> toJson() => _$Data543ToJson(this);
 }

@@ -9,6 +9,7 @@ use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\FailReason;
 use App\Domain\Courier\Enums\CourierPayMode;
+use App\Domain\Delivery\SelfDelivery;
 use App\Features\Features;
 use App\Models\Branch;
 use App\Models\Concerns\BelongsToStore;
@@ -39,6 +40,7 @@ use Illuminate\Support\Carbon;
  * @property int $order_id
  * @property int|null $courier_id
  * @property CourierKind $courier_kind
+ * @property bool $self whoever of the staff sent the order off carries it (App\Domain\Delivery\SelfDelivery): no debt, no limit, no pay, no code
  * @property DeliveryState $state
  * @property \Illuminate\Support\Carbon|null $offer_expires_at
  * @property int $offers_count
@@ -88,7 +90,7 @@ class Delivery extends Model
     use HasPublicUuid;
 
     protected $fillable = [
-        'uuid', 'store_id', 'branch_id', 'order_id', 'courier_id', 'courier_kind', 'state', 'offer_expires_at', 'offers_count',
+        'uuid', 'store_id', 'branch_id', 'order_id', 'courier_id', 'courier_kind', 'self', 'state', 'offer_expires_at', 'offers_count',
         'assigned_by', 'sequence', 'assigned_at', 'accepted_at', 'picked_up_at', 'arrived_at', 'failed_at', 'completed_at', 'returned_at', 'ended_at',
         'handover_pending', 'return_pending', 'cash_to_collect', 'cash_booked_at', 'cash_booking', 'cash_held_by', 'cash_held_amount', 'food_no', 'food_gone_at', 'pay_mode',
         'confirm_mode', 'confirm_result', 'code_attempts', 'disputed', 'unpaid_online', 'arrived_lat', 'arrived_lng', 'arrived_distance_m', 'arrived_far', 'done_lat',
@@ -104,6 +106,7 @@ class Delivery extends Model
             'order_id' => 'integer',
             'courier_id' => 'integer',
             'courier_kind' => CourierKind::class,
+            'self' => 'boolean',
             'state' => DeliveryState::class,
             'offer_expires_at' => 'datetime',
             'offers_count' => 'integer',
@@ -199,18 +202,22 @@ class Delivery extends Model
     }
 
     /**
-     * Whether $staff cannot be taken off their store's staff yet: a store with the courier app, and a delivery in their name
-     * is not over, or food waits with them for its next courier. One rule for the owner's delete (OwnerEmployeeController)
-     * and an invite that would release the seat (InviteSeats).
+     * Whether $staff cannot be taken off their store's staff yet: in a store with the courier app a delivery in their name
+     * is not over, or food waits with them for its next courier; in any store they are out with an order they sent off themself.
+     * One rule for the owner's delete (OwnerEmployeeController) and an invite that would release the seat (InviteSeats).
      */
     public static function unfinishedWith(User $staff): bool
     {
-        return $staff->store_id !== null && Features::enabledInRequest(Features::COURIER_APP, (int) $staff->store_id)
+        if ($staff->store_id === null) {
+            return false;
+        }
+
+        return (Features::enabledInRequest(Features::COURIER_APP, (int) $staff->store_id)
             && self::query()->where('store_id', $staff->store_id)
                 ->where(fn (Builder $query) => $query
                     ->where(fn (Builder $own) => $own->where('courier_id', $staff->id)->whereIn('state', array_map(fn (DeliveryState $state) => $state->value, DeliveryState::active())))
                     ->orWhere(fn (Builder $held) => $held->where('cash_held_by', $staff->id)->whereIn('state', array_map(fn (DeliveryState $state) => $state->value, DeliveryState::active()))))
-                ->exists();
+                ->exists()) || SelfDelivery::isOutWith($staff);
     }
 
     /**

@@ -116,6 +116,33 @@ test('a delivery order is given to a courier and delivered', async ({ page, api,
   expect(statusRequests(api, order.uuid)).toEqual([{ status: 'on_the_way' }, { status: 'delivered' }])
 })
 
+// Delivery stage 1: a store with `self_delivery`
+test("a ready order without a courier goes with whoever presses \"Yo'lga chiqdi\"", async ({ page, api, signIn, reverb }) => {
+  void reverb
+  api.orders.selfDelivery = true
+  api.orders.couriers = []
+  const order = api.orders.add({ short_code: 'S5', type: 'delivery', status: 'ready' })
+  const taken = api.orders.add({ short_code: 'S6', type: 'delivery', status: 'ready' })
+  await openSignedIn(page, signIn, '/orders')
+  const card = page.getByRole('article', { name: '#S5' })
+  await expect(card.getByRole('button', { name: 'Kuryerni biriktirish' })).toBeVisible()
+
+  await card.getByRole('button', { name: "Yo'lga chiqdi" }).click()
+  await expect(card).toHaveAttribute('data-status', 'on_the_way')
+  await expect(card.getByText(`Kuryer: ${order.courier?.name}`)).toBeVisible()
+  await card.getByRole('button', { name: 'Yetkazib berildi' }).click()
+  await expect(card).toHaveAttribute('data-status', 'delivered')
+  expect(statusRequests(api, order.uuid)).toEqual([{ status: 'on_the_way' }, { status: 'delivered' }])
+
+  // Somebody else was faster, and this screen has not heard of it
+  taken.status = 'on_the_way'
+  taken.courier = { id: 77, name: 'Dilshod', phone: null }
+  const other = page.getByRole('article', { name: '#S6' })
+  await other.getByRole('button', { name: "Yo'lga chiqdi" }).click()
+  await expect(page.getByText('Buyurtmani Dilshod olib ketdi.')).toBeVisible()
+  await expect(other).toHaveAttribute('data-status', 'on_the_way')
+})
+
 test.describe('a rejection', () => {
   test('asks for a reason and sends it', async ({ page, api, signIn, reverb }) => {
     void reverb

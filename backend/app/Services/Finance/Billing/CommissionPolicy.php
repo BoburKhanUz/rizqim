@@ -51,6 +51,50 @@ class CommissionPolicy
     }
 
     /**
+     * Whether the delivery fee is inside what the order's commission was taken of: decided by the order's own snapshot
+     * (commission_amount, commission_rate), never by its date. True unless the snapshot is exactly baseOf() × its rate:
+     * an order placed before 30.12.2026, or one whose snapshot has no rate or fits neither rule. A refund of such an
+     * order gives its commission back by its share of everything paid, as it was taken. Without a fee, or when both
+     * rules give the same tiyin, the answer changes nothing.
+     */
+    public static function feeIsInside(Order $order): bool
+    {
+        $sums = self::sumsOf($order);
+        $rate = self::normalize($sums['commission_rate'] ?? null);
+        if ($rate === null || ($sums['commission_amount'] ?? null) === null) {
+            return true;
+        }
+
+        return !self::amountOf((string) $sums['total_price'], (string) ($sums['delivery_price'] ?? '0'), $rate)->equals((string) $sums['commission_amount']);
+    }
+
+    /**
+     * The delivery fee the customer really paid: a discount larger than the food eats into it, so never above the total.
+     */
+    public static function feeOf(Order $order): Money
+    {
+        $sums = self::sumsOf($order);
+
+        return Money::max(Money::zero(), Money::min($sums['delivery_price'] ?? '0', $sums['total_price'] ?? '0'));
+    }
+
+    /**
+     * The order's own sums; read from its row when the model was loaded without them.
+     *
+     * @return array<string, mixed>
+     */
+    private static function sumsOf(Order $order): array
+    {
+        $columns = ['total_price', 'delivery_price', 'commission_amount', 'commission_rate'];
+        $sums = $order->getAttributes();
+        if ($order->exists && array_diff($columns, array_keys($sums)) !== []) {
+            return (array) \Illuminate\Support\Facades\DB::table($order->getTable())->where('id', $order->getKey())->first($columns);
+        }
+
+        return $sums;
+    }
+
+    /**
      * Which channel an order placed through CreateOrderAction pays: a POS order the store's till rate, an aggregator's
      * its rate, a pickup the pickup rate, a delivery the RIZQIM courier rate when the store's deliveries go to the
      * RIZQIM fleet (stores.delivery_courier), else the own-delivery rate.

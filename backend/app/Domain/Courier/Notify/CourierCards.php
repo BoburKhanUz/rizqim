@@ -5,6 +5,7 @@ namespace App\Domain\Courier\Notify;
 use App\Domain\Courier\Contracts\DeliveryTracker;
 use App\Domain\Courier\Enums\TelegramOrderMessageKind;
 use App\Domain\Courier\Models\TelegramOrderMessage;
+use App\Domain\Delivery\SelfDelivery;
 use App\Enums\OrderType;
 use App\Features\Features;
 use App\Jobs\EditCourierCard;
@@ -34,13 +35,14 @@ class CourierCards
 
     /**
      * What SendTelegramRequest keeps of a card for $recipient; null: nothing (a store without the courier app, staff who
-     * are not the order's courier).
+     * are not the order's courier). Whoever carries the order themself (SelfDelivery) is its courier in any store.
      *
      * @return array{store_id: int, order_id: int, user_id: int}|null
      */
     public static function remembered(Order $order, User $recipient): ?array
     {
-        if ($order->order_type !== OrderType::DELIVERY || (int) $order->courier_id !== (int) $recipient->id || !self::applies((int) $order->store_id)) {
+        if ($order->order_type !== OrderType::DELIVERY || (int) $order->courier_id !== (int) $recipient->id
+            || (!SelfDelivery::isCarried($order) && !self::applies((int) $order->store_id))) {
             return null;
         }
 

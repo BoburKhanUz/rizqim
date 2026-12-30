@@ -2,6 +2,7 @@
 
 namespace App\Domain\Marketplace;
 
+use App\Domain\Delivery\DeliveryPricing;
 use App\Enums\BranchStatus;
 use App\Enums\StoreStatus;
 use App\Models\Branch;
@@ -149,6 +150,7 @@ final class PickupDirectory
             ->get()
             ->keyBy('id');
 
+        $deliveryFrom = app(DeliveryPricing::class)->fromPrices($stores);
         $entries = [];
         foreach ($nearest->keys() as $id) {
             $store = $stores->get($id);
@@ -171,7 +173,7 @@ final class PickupDirectory
 
             $entries[] = [
                 'id' => (int) $store->id,
-                'card' => $card,
+                'card' => DeliveryPricing::withFrom($card, $deliveryFrom[(int) $store->id] ?? null),
                 'schedule' => StoreSchedule::of($store),
                 'offline_minutes' => $offline !== null ? (int) $offline : null,
                 'points' => $points,

@@ -3,12 +3,15 @@
 namespace App\Services\Notifications;
 
 use App\Domain\Courier\Enums\DeliveryState;
+use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Notify\CourierCards;
 use App\Domain\Delivery\Geometry;
+use App\Domain\Delivery\SelfDelivery;
 use App\Enums\NotificationType;
 use App\Enums\OrderType;
 use App\Enums\UserRole;
+use App\Features\Features;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Admin\Orders\OrderSla;
@@ -16,6 +19,8 @@ use App\Services\Push\OrderPushMessages;
 use App\Services\Push\PushContent;
 use App\Services\Telegram\TelegramMessenger;
 use App\Services\Telegram\TelegramText;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -68,9 +73,11 @@ class OrderAlertService
     }
 
     /**
-     * Whoever has to act next after the order reached $status.
+     * Whoever has to act next after the order reached $status. Delivery stage 1, in a store with `self_delivery`: a ready
+     * order without a courier goes to the couriers who may take one now (on shift, with the courier app), else to the
+     * managers and the owner, who may carry it themselves. $except: whoever pressed it and has its card in front of them.
      */
-    public function statusChanged(Order $order, string $status): void
+    public function statusChanged(Order $order, string $status, ?int $except = null): void
     {
         try {
             // READY -> notify branch manager OR courier. P2-33: only a delivery order needs a courier (a pickup or hall
@@ -87,9 +94,12 @@ class OrderAlertService
                     $this->send($order->courier, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_courier_ready', $keyboard, $this->pushMessages->forCourier($order, assigned: false), CourierCards::remembered($order, $order->courier));
                 } else {
                     // Otherwise notify all couriers in this branch
+                    $self = SelfDelivery::on((int) $order->store_id);
                     $couriers = $this->router->onlyReachable(User::where('store_id', $order->store_id)
                         ->where('role', UserRole::COURIER->value)
-                        ->where('branch_id', $order->branch_id))
+                        ->where('branch_id', $order->branch_id)
+                        ->when($self && Features::enabledInRequest(Features::COURIER_APP, (int) $order->store_id), fn (Builder $query) => $query
+                            ->whereIn('id', CourierShift::query()->select('courier_id')->where('store_id', $order->store_id)->takesOrders())))
                         ->get();
                     if ($couriers->isNotEmpty()) {
                         // Wave X round 2 (R4): none of them is the order's courier yet, and the API shows a courier only
@@ -104,6 +114,12 @@ class OrderAlertService
                             $text->say("Menejer orqali o'zingizni biriktirishingizni so'rang.");
                             $this->send($courier, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_branch_couriers_ready', [], $this->pushMessages->forCourier($order, assigned: false));
                         }
+                    } elseif ($self) {
+                        $text = TelegramText::markdown("📦 *Buyurtma tayyor!*\n\n"
+                            . "🔢 *Buyurtma ID:* #{code}\n"
+                            . "📍 *Manzil:* {address}\n"
+                            . "Bo'sh kuryer yo'q: kim olib ketsa, \"Yo'lga chiqdi\"ni bossin.", ['code' => $order->short_code, 'address' => $displayAddress]);
+                        $this->toWhoMayCarry($order, $text, $this->pushMessages->forCourier($order, assigned: false), $except);
                     } else {
                         // Fallback: if no couriers are registered, notify managers/owners as they act as couriers
                         $managers = $this->router->onlyReachable(User::where('store_id', $order->store_id)
@@ -126,6 +142,41 @@ class OrderAlertService
             }
         } catch (\Exception $e) {
             Log::error("Failed to send telegram notification flow: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Delivery stage 1 (docs/PHASE8_COURIERS_PLAN.md 4.3): a ready order that nobody took for $minutes: to the managers and
+     * the owner, once (ReadyWaitingJob).
+     */
+    public function readyWaits(Order $order, int $minutes): void
+    {
+        [$displayAddress] = $this->addressAndKeyboard($order);
+        $text = TelegramText::markdown("⏰ *Tayyor buyurtma kutib qoldi!*\n\n"
+            . "🔢 *Buyurtma ID:* #{code}\n"
+            . "📍 *Manzil:* {address}\n"
+            . "{minutes} daqiqadan beri uni hech kim olib ketmadi.", ['code' => $order->short_code, 'address' => $displayAddress, 'minutes' => (string) $minutes]);
+        $this->toWhoMayCarry($order, $text, $this->pushMessages->forReadyWaiting($order, $minutes));
+    }
+
+    /** The managers who may act on the order and the owners, each with "Yo'lga chiqdi" under the message. */
+    private function toWhoMayCarry(Order $order, TelegramText $text, PushContent $push, ?int $except = null): void
+    {
+        /** @var Collection<int, User> $staff */
+        $staff = $this->router->onlyReachable(User::query()->where('store_id', $order->store_id)
+            ->when($except !== null, fn (Builder $query) => $query->whereKeyNot($except))
+            ->where(fn (Builder $query) => $query->where('role', UserRole::OWNER->value)
+                ->orWhere(fn (Builder $managers) => $managers->where('role', UserRole::MANAGER->value)
+                    ->where(fn (Builder $branch) => $branch->whereNull('branch_id')->when($order->branch_id, fn (Builder $own) => $own->orWhere('branch_id', $order->branch_id))))))
+            ->get();
+        if ($staff->isEmpty()) {
+            return;
+        }
+        [, $keyboard] = $this->addressAndKeyboard($order);
+        $keyboard = ['inline_keyboard' => [[SelfDelivery::button($order)], ...($keyboard['inline_keyboard'] ?? [])]];
+        foreach ($staff as $person) {
+            // One who cannot be told does not keep it from the next
+            rescue(fn () => $this->send($person, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_courier_ready', $keyboard, $push));
         }
     }
 

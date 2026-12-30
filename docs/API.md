@@ -81,7 +81,7 @@ Ikki qatlam:
 1. **Rol** (`users.role`): `super_admin`, `owner`, `manager`, `cashier`, `waiter`, `cook`, `courier`, `customer`.
    Ba'zi marshrutlar hali rolni tekshiradi (`role:owner`, `role:owner,manager`): pul yechish va to'ldirish, sozlamalar,
    `/owner/employees`, filial variantlari. P2-30 dan menyu (`/owner/products*`, `GET /owner/categories`: `menu.view` —
-   o'qish, `menu.manage` — o'zgartirish), kuryerlar (`GET /couriers`, `POST /orders/{uuid}/assign-courier`:
+   o'qish, `menu.manage` — o'zgartirish), kuryerlar (`GET /couriers` — har qatorda `role`: `courier`, `manager`, `owner`; `POST /orders/{uuid}/assign-courier`:
    `orders.assign_courier`) va `GET /owner/finance` (`finance.view`) rol emas, ruxsat bo'yicha.
 2. **Ruxsat** (`App\Enums\Permission`, masalan `orders.cancel`, `menu.manage`, `pos.take_payment`): har bir rolning
    standart to'plami bor, ega uni do'kon bo'yicha o'zgartira oladi (`PUT /owner/permissions`). Ba'zi ruxsatlarni
@@ -160,7 +160,7 @@ ga aylantiradi; boshqa klientlar (Dart) ham shunday qilishi kerak.
 | `phone_linked_to_several_accounts` | 409 | `/auth/phone/verify` | bir raqamda bir nechta mijoz |
 | `platform_account` | 403 | `/auth/telegram`, `/auth/phone/verify` | Telegram id yoki raqam faqat superadmin/RIZQIM jamoasi hisobida: token berilmaydi, "Boshqaruv markazidan kiring" (P4-25) |
 | `outside_zone` | 422 | `/delivery/quote` | nuqta hech qaysi hududda emas |
-| `zones_not_configured` | 422 | `/delivery/quote` | do'konda faol hudud yo'q |
+| `zones_not_configured` | 422 | `/delivery/quote` | do'konda faol hudud yo'q (yoki ega bitta narxni tanlagan): narx — do'konning `delivery_fee` i |
 | `branch_closed` | 422 | `/delivery/quote` | hududga xizmat qiladigan filial yopiq; faqat ish vaqti tufayli bo'lsa `data.hours` (`"09:00–18:00"`). Do'konning birorta filiali ishlamasa `data.store_closed: true`: manzildan qat'i nazar, `POST /orders` va `/orders/preview` da ham |
 | `branch_in_use` | 422 | `DELETE /owner/branches/{id}` | filialda buyurtmalar bor yoki u do'konning yagona filiali (P2-12); P2-33: filialga xodim, faol qurilma yoki hudud bog'langan (`data.staff`, `data.devices`, `data.zones` — soni) |
 | `too_many_rows` | 422 | `/owner/reports/export` | davrda CSV uchun buyurtmalar juda ko'p (`data.limit`), qisqaroq davr tanlang (P2-12) |
@@ -505,7 +505,7 @@ Barchasi `/api/v1` ostida. To'liq ro'yxat, parametrlar va javob shakllari — Op
 | Terminal | `POST /devices/pair`, `GET /terminal`, `GET /terminal/staff`, `POST/DELETE /devices/{uuid}/staff-session`, `DELETE /terminal`, `POST /terminal/sync-key` (M5 S3: navbat imzo kaliti, "Imzolangan navbat") | POS/KDS ulash va xodim PIN kirishi; `GET /terminal` da `branches` — terminal obuna bo'la oladigan filiallar, `GET /terminal/staff?role=cook,manager` — rol bo'yicha (P2-30); `DELETE /terminal` — terminal o'z tokeni bilan o'zini uzadi (P2-33, [AUTH.md](AUTH.md) 4-bo'lim) |
 | Xabar sozlamalari | `GET/PUT /me/notification-preferences`, `GET /notifications`, `POST /notifications/read` | qaysi xabar qaysi kanaldan, ilova ichidagi xabarlar |
 | Do'konlar va katalog | `GET /stores`, `GET /catalog`, `GET /catalog/availability`, `POST /stores/{id}/rate` | mijoz uchun do'konlar, menyu (kanal narxi bilan), mavjudlik, baho |
-| Manzil va xarita | `GET/POST/PUT/DELETE /addresses`, `GET /locations`, `GET /geocode/reverse`, `/geocode/search` | mijoz manzillari, viloyat/tuman, geokodlash proksisi |
+| Manzil va xarita | `GET/POST/PUT/DELETE /addresses`, `GET /locations`, `GET /geocode/reverse`, `/geocode/search` | mijoz manzillari (`latitude` −90…90, `longitude` −180…180, `POST /orders` dagidek; boshqasi 422), viloyat/tuman, geokodlash proksisi |
 | Yetkazish hududlari | `GET /stores/{store}/zones`, `GET /delivery/quote` | ochiq: hududlar va yetkazish narxi |
 | Buyurtmalar | `GET/POST /orders`, `POST /orders/{uuid}/status`, `/cancel`, `/complete`, `/assign-courier`, `GET /couriers` | yaratish (Idempotency-Key), ro'yxat, holat o'zgartirish, kuryer |
 | Xodim buyurtmalari (P2-11) | `GET /staff/orders`, `GET /staff/orders/{uuid}`, `POST /staff/orders/{uuid}/status` | filial doskasi (filtrlar, kursor), tafsilot, rolga qarab holat o'zgartirish |
@@ -628,6 +628,7 @@ Kim nima qila oladi:
 | `kitchen.manage` (oshpaz; ega va menejerda ham bor) | faqat `accepted → preparing` va `preparing → ready` |
 | `orders.cancel` (ega, menejer) | bekor qilish va rad etish (`reason` majburiy, `POST /orders/{uuid}/status` dagidek) |
 | `orders.assign_courier` (ega, menejer) | P2-30: biriktirilgan kuryer buyurtmani olib ketdi — `courier_assigned → on_the_way`. Kuryer biriktirilmagan buyurtma — 422 `courier_required` (avval `POST /orders/{uuid}/assign-courier`) |
+| `orders.manage`, do'konda `self_delivery` yoqiq | Yetkazish 1A: `ready` va kuryersiz buyurtma → `on_the_way`: so'ragan odamning o'zi yetkazadi (`courier` u bo'ladi), `delivered` ni ham u bosadi. Tugma `can_send_out` bo'yicha chiziladi (flag o'chiq do'konda bu kalit yo'q). Boshqasi olib ketgan bo'lsa o'zgarmagan 200, `message` da ismi; shu orada kuryer biriktirilgan bo'lsa 409 `stale`. `GET /owner/settings` da `payment_settings.delivery_by` (`store`\|`none`) — `delivery_enabled` ning o'zi, POST ikkalasini ham tushunadi (`rizqim` hozircha 422). X/Z hisobotda `self_delivery_cash` (o'qish uchun, hech bir jamiga kirmaydi): eshikda olingan to'liq naqd, keyin pul qaytarilsa ham o'zgarmaydi. Har bir yetkazish ko'pi bilan bitta Z da turadi: olib borgan odamning shu filialda bugungi ish kunidagi o'z ochiq smenasi bo'lsa o'shaniki, bo'lmasa filialda birinchi yopilgan Z niki; yopilguncha har bir ochiq smenaning X ida ko'rinadi. Smena ochilishidan 3 kundan ko'proq oldin yetkazilgani kirmaydi, smena ochiq paytdagisi doim kiradi; hali smena ochmagan filialda yozilmaydi. Flag yo'lda o'chirilsa ham bu buyurtma o'zi yetkazilgan bo'lib qoladi (qator, do'kon raqami, qarz yo'q). Kuryersiz `ready`/`preparing` buyurtmani kuryer nomlamasdan biriktirish endi egani tanlamaydi: 422 (kuryer topilmadi) |
 
 Ruxsat yo'q — 403, holat mashinasi ruxsat bermasa — 422, xuddi shu holat — 200 (o'zgarishsiz). P2-33: buyurtma
 oshxonadan chiqsa (`on_the_way`, `delivery`, `delivered`) uning hali `pending` qatorlari ham `ready` bo'ladi (taom
@@ -969,6 +970,13 @@ xil ([ZONES.md](ZONES.md)): `polygon` — GeoJSON `Polygon`/`MultiPolygon` (yoki
 Saqlashda tozalanadi, chegara to'rtburchagi (`bbox`) va maydon (`area_km2`) qayta hisoblanadi. `branch_id` — do'konning
 faol filiali yoki `null`. Narxlar 0–99 999 999, ko'pi bilan 2 kasr; `priority` −1000..1000; `eta_minutes` 1–600. Har
 o'zgarish jurnalga (`delivery_zone.created/updated/deleted`; shakl o'zgarsa `polygon_changed`). Ro'yxat qisqa — sahifasiz.
+
+**Yetkazib berish narxi usuli** (`GET` / `PUT /owner/delivery-pricing`, `GET /owner/delivery-pricing/table`; `zones.manage`,
+terminal PIN sessiyasidan emas; `delivery_by_distance` bayrog'i, o'chiq bo'lsa 403 `delivery_by_distance_off`). `mode`:
+`single`, `zones`, `distance`; har filialga to'rt raqam: `base_fee`, `included_km`, `per_km_fee`, `max_fee`; har filialning
+1, 3, 5, 10 km jadvali. `distance` tanlansa-yu, hech bir filialda raqam bo'lmasa — 422 `tariff_required`. O'z raqami
+yo'q filial (`own: false`) narxini olgan filialiga ergashadi: javobdagi hamma filialni qayta chizing. Qoidalar, maydonlar
+va formula: [ZONES.md](ZONES.md), «Km bo'yicha narx».
 
 **Filiallar.** Maydonlar: `name`, `phone`, `address`, `region_id`, `district_id` (shu viloyatniki), `latitude`,
 `longitude`, `radius_km` (0–100), `open_time`/`close_time` (`"HH:MM"`, ikkalasi birga yoki ikkalasi ham bo'sh),
@@ -4146,7 +4154,8 @@ commission, payment_owner), `cancel {reason, reason_label, note}`, `payments[]` 
 `manual_refund_approved[]` — shu to'lovga tushgan tasdiqlar va summalari; wave P, faqat Paylov'da, boshqalarda `null`:
 `confirmation` — `unconfirmed` | `confirmed` | `rejected` | `mismatch` | `cancelled`, `provider_refund` — Paylov orqali
 to'liq qaytarish: `requested` | `retrying` | `done` | `failed`), `refunds {paid, refunded, refundable,
-requests[]}`, `history[]`
+goods_refundable, delivery_fee_refundable, requests[]}` (oxirgi ikkitasi — taomdan va yetkazish haqidan qaytarish mumkin
+bo'lgani; haq `0.00` bo'lsa tanlaydigan narsa yo'q: haqsiz, yetkazilmagan yoki Paylov buyurtmasi), `history[]`
 (holat, vaqt, `actor {id, name, role, team}` — `team: true` RIZQIM jamoasi a'zosi, null — tizim, `notes`),
 `sla_timeline[]` (bosqich, boshlanishi, tugashi, necha daqiqa, kechikdimi), `sla_events[]`, `fiscal_receipts[]`,
 `audit[]` (oxirgi 50) va `actions` — shu a'zo hozir nima qila oladi: `can_cancel`, `cancel_reasons[]`, `transitions[]`,
@@ -4175,10 +4184,16 @@ o'z nomidan ishlaydi: `OrderPolicy` `platform` rolidagi a'zoga `orders.intervene
 
 ### Pulni qaytarish: so'rov va ikki kishilik tasdiq
 
-1. `POST /admin/orders/{uuid}/refund-requests {amount, reason}` (`Idempotency-Key` ixtiyoriy) — faqat yakunlangan
+1. `POST /admin/orders/{uuid}/refund-requests {amount, reason, kind?}` (`Idempotency-Key` ixtiyoriy) — faqat yakunlangan
    buyurtma (`delivered`, `canceled`, `rejected`, `refunded`; aks holda 422 `order_active`), summa 0 dan katta va
    **to'langan − qaytarilgan** dan oshmaydi (422 `amount_exceeds_refundable`, `data.refundable`), bir buyurtmada bir vaqtda
    bitta kutilayotgan so'rov (409 `refund_request_pending`). Holat `pending` ("Tasdiq kutilmoqda").
+   `kind` — yetkazilgan buyurtmada pul nima uchun: `goods` (taom; yuborilmasa ham shu) yoki `delivery_fee` (faqat yetkazish
+   haqi: komissiya qaytmaydi). Har biri o'zidan qolganidan oshmaydi, `goods` esa qolganning **hammasiga** ham teng bo'lishi
+   mumkin (haq bilan birga); aks holda 422 `amount_exceeds_kind` (`data.kind`, `refundable`, `goods_refundable`,
+   `delivery_fee_refundable`), tasdiqda ham qayta tekshiriladi. Faqat haq qolgan va hammasi so'ralsa, `kind` o'zi
+   `delivery_fee` bo'ladi. Javobdagi `kind` yetkazilmagan buyurtmada va eski so'rovlarda null. `food_only` (kartada,
+   navbatda va qarorda) — buyurtmada yetkazish haqi bor, bu summa esa faqat taom uchun.
 2. `POST /admin/refund-requests/{id}/approve {reason}` yoki `/reject {reason}` — **so'ragan a'zo emas** (403
    `four_eyes`, superadmin ham). `Idempotency-Key` yuboring: takror so'rov o'sha javobni qaytaradi va hech narsa ikki marta
    bajarilmaydi (jurnal ham ikki marta yozilmaydi). Bir xil qaror qayta yuborilsa ham shunday; boshqa qaror — 409
@@ -4359,8 +4374,9 @@ so'rov tasdiqlanayotganda ham qayta tekshiriladi (422 `amount_exceeds_refundable
 to'lov alohida hisoblanadi. Xabarlar va kartadagi summalar tiyin bo'lsa uni ham ko'rsatadi ("50 000,50 so'm").
 
 **Qismlarga bo'lib qaytarish va ledger (P4-23):** yetkazilgan buyurtmaning bir qismi tasdiqlanganda ovqatxona
-komissiyasi, o'tkazilgan pul va qarz yopilgani ham **shu ulushda** qaytariladi (`LedgerService::reverseDeliveredOrderShare`,
-tiyingacha half-up), `execution.ledger_reversal {commission, settlement, added_to_debt}`. Security review F1: ulush =
+komissiyasi, o'tkazilgan pul va qarz yopilgani ham qaytariladi (`LedgerService::reverseDeliveredOrderShare`, tiyingacha
+half-up): pul — quyidagi ulushda, komissiya — `kind` bo'yicha (BILLING.md "Komissiya asosi": taomniki taom ulushida, haqniki 0;
+`kind` = null eski so'rovda ikkalasi ham shu ulushda), `execution.ledger_reversal {commission, settlement, added_to_debt}`. Security review F1: ulush =
 yetkazilgandan keyin tasdiqlangan so'rovlar jami (shu so'rov bilan) / yetkazishda to'langan summa
 (`RefundRequestService::deliveryShareOf`: hali `paid` to'lovlar + yetkazilgandan keyin qaytarilganlar). Buyurtma
 yetkazilmasdan oldin to'lanib bekor qilingan to'lov (Payme/Paylov bekor qilishi, `payload.refunded_before_delivery`; bu
@@ -5480,7 +5496,7 @@ qoida); `pii.view` bilan istalgan 4+ raqam. Qator: `id`, `name`, `role`, `role_l
   keshbek va ovqatxonaning o'z Click/Payme/Uzum/Paynet hisobiga to'langanlar hisobga olinmaydi — `unverified_deliveries`
   shunday yetkazilganlar soni), `below_minimum`, `commission_below_bonus` (buyurtma komissiyasi bonusdan kam; komissiya yetkazish haqisiz
   hisoblanadi, ya'ni 10% da taomning o'zi 50 000 dan kam),
-  `referrer_cap` (taklif qiluvchining oylik chegarasi — 10 ta — to'lgan), `taken_back` (bonus to'liq qaytarishda qaytarib
+  `referrer_cap` (taklif qiluvchining oylik chegarasi — 10 ta — to'lgan), `taken_back` (bonus hammasi yoki taomning hammasi qaytarilganda qaytarib
   olingan, keyingi mos buyurtmada beriladi), `booking_pending` (hisob-kitobi qayta urinishda), `not_granted`; `label` —
   kartadagi o'zbekcha izoh. `referral_month` — kimnidir taklif qilgan foydalanuvchida `{count, cap, label: "Bu oy: N/10"}`
   (shu Toshkent oyidagi sof bonuslar), boshqalarda `null`),
@@ -5991,7 +6007,7 @@ Jurnal yozuvida qiymatning o'zi yo'q: faqat qaysi kalit, avval kiritilganmi va o
 | `PATCH /admin/system/districts/{id}` | `name`, `is_active`, `region_id` (boshqa viloyatga ko'chirish — faqat hech narsa ishlatmayotgan tuman, aks holda 422 `in_use`) + `reason` |
 | `DELETE /admin/system/districts/{id}` | `reason`. Filial yoki manzil ishlatayotgan tuman 422 `in_use` |
 | `GET /admin/system/feature-flags` | Kodda e'lon qilingan funksiyalar (`App\Features\Features`): `name`, `label`, `description`, `default`, `stores_on`, `stores_off`, `stores_total` |
-| `GET /admin/system/feature-flags/stores?q=&page=&per_page=` | Ovqatxonalar (nom bo'yicha) va har funksiya uchun `active` hamda `stored` (o'z qiymati bormi; `false` — standartga amal qiladi). O'qish hech narsa saqlamaydi |
+| `GET /admin/system/feature-flags/stores?q=&page=&per_page=` | Ovqatxonalar (nom bo'yicha) va har funksiya uchun `active` hamda `stored` (o'z qiymati bormi; `false` — standartga amal qiladi). O'qish hech narsa saqlamaydi. `warning` (ixtiyoriy, matn; yoqish va qaytarish javobida ham): signal umumiy navbatda ishlayapti; yoki do'kon km bo'yicha narx tanlagan, `delivery_by_distance` esa o'chiq — hozir qaysi narx amal qilishi (hududlar, umumiy narx yoki bepul). Ikkalasi bo'lsa ketma-ket |
 | `PUT /admin/system/feature-flags/{flag}/stores/{storeId}` | `active` (true / false) + `reason`. Pennant orqali (eski sahifadagi kabi). `courier_app` ni o'chirishda kuryerlar bilan hisob yopilmagan bo'lsa 409 `courier_cash_outstanding` (`couriers[{courier_id, name, balance, held}]`); `force: true` bilan baribir o'chadi: summalar auditga va do'kon egasiga boradi, balanslar o'zgarmaydi |
 | `DELETE /admin/system/feature-flags/stores/{storeId}` | `reason`. Ovqatxonaning o'z qiymatlari unutiladi (eski «Standartga qaytarish»). `courier_app` shu bilan o'chadigan bo'lsa yuqoridagi 409 va `force` |
 
@@ -7038,6 +7054,10 @@ ochiq/pauza/qarz holati jonli jadvallardan tekshiriladi (`MarketplaceCheckoutTes
   do'konniki). `opens_at` (`"09:00"` yoki `null`): yopiq do'konning eng yaqin ochilishi, do'kon vaqt mintaqasida. `branches[].is_open` va
   `/catalog/availability` (`branch_id` siz) dagi `branches[].is_open`: shu filial hozir oladimi. Olib ketish ro'yxatida
   `pickup_branch_id` — eng yaqin **ochiq** filial.
+- `branches[]`, masofa (`min_distance`) va joylashuv filtri faol emas yoki o'chirilgan (`is_active = false`) filialni
+  hisobga olmaydi; hamma filiali shunday do'kon `GET /stores` va lentada yo'q. Pauzadagi yoki yopiqlari bor (`is_open: false`).
+  Hududlar bilan yetkazadigan do'konda bu faqat `branches[]` ga tegishli: ro'yxat va masofa hamma filiali bo'yicha.
+- `lat` va `lng` haqiqiy nuqta bo'lmasa (−90…90, −180…180), koordinata yuborilmagandek javob beriladi.
 - `GET /stores?page=1&per_page=20`: `page` yoki `per_page` yuborilsa bitta sahifa (standart 20, ko'pi bilan 50, eng
   yaqini birinchi) va `meta: {page, per_page, total, last_page}`. Ularsiz — avvalgidek hamma do'kon, `meta` siz.
   `for=checkout` (savat) avvalgidek jonli bazadan; savat manzil nuqtasi bo'lsa `lat` va `lng` ni ham yuboradi.
@@ -7648,7 +7668,7 @@ kengaydi, qayta yoqildi; hudud chizildi yoki o'zgardi; do'kon faollashdi), `Noti
 Telegram orqali bir marta yozadi: "Hududingizda yangi do'kon ochildi: {do'kon}. Buyurtma berish uchun bosing."
 (do'kon sahifasini ochadigan Mini App tugmasi bilan) va so'rovni `fulfilled` qiladi. "Qoplaydi" — do'konlar
 ro'yxatining o'z qoidasi (ro'yxatdagi do'kon, filial radiusi nuqtaga yetadi), hududlari (zonalari) bor do'kon uchun
-esa nuqta faol hudud ichida ham bo'lishi kerak. Xabar `NotificationRouter` orqali "Buyurtma holati" turi bilan
+esa nuqta faol hudud ichida ham bo'lishi kerak. Faol emas yoki o'chirilgan filial hisobga olinmaydi (hududlari bor do'konda olinadi). Xabar `NotificationRouter` orqali "Buyurtma holati" turi bilan
 ketadi: bloklangan, Telegram'i yo'q yoki shu xabarlarni o'chirgan mijozga yozilmaydi (so'rov baribir yopiladi). Bot
 sozlanmagan bo'lsa so'rov kutadi. Har kecha 03:40 da (`area-demand:sweep`) barcha ochiq so'rovlar qayta tekshiriladi.
 Bir ishga tushishda bir mijozga **bitta** xabar ketadi: uning shu safar qoplangan boshqa so'rovlari xabarsiz yopiladi.

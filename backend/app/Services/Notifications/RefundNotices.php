@@ -63,10 +63,13 @@ class RefundNotices
             $by = $manual->isPositive() ? ($execution['refund_by'] ?? null) : null;
             $byProvider = ($execution['provider_refund'] ?? null) === 'paylov';
 
-            $this->tellStore($order, $manual, $automatic, $by, $byProvider);
+            // What it is for, when it is not the food: the store knows its sale stands
+            $for = $request->kind === OrderRefundRequest::KIND_DELIVERY_FEE && ($execution['mode'] ?? null) !== 'order_refunded' ? 'Yetkazish haqi uchun: ' : '';
+
+            $this->tellStore($order, $manual, $automatic, $by, $byProvider, $for);
             // The whole order refunded: its status has its own message to the customer, with the same words
             if (($execution['mode'] ?? null) !== 'order_refunded') {
-                $this->tellCustomer($order, $manual, $automatic, $by, $byProvider);
+                $this->tellCustomer($order, $manual, $automatic, $by, $byProvider, $for);
             }
         });
     }
@@ -107,7 +110,7 @@ class RefundNotices
             . "Pulni olmagan bo'lsangiz, shikoyat yuboring: Profil → Shikoyatlar.", "{$who}: {$sum}. Olmagan bo'lsangiz, shikoyat yuboring.");
     }
 
-    private function tellStore(Order $order, Money $manual, Money $automatic, ?string $by, bool $byProvider): void
+    private function tellStore(Order $order, Money $manual, Money $automatic, ?string $by, bool $byProvider, string $for): void
     {
         $sum = RefundRequestService::uzs($manual->isPositive() ? $manual : $automatic);
         [$type, $title, $text] = match (true) {
@@ -120,7 +123,7 @@ class RefundNotices
             !$byProvider && !$manual->isPositive() => [self::STORE_BALANCE, 'Mijozga pul qaytarildi', "{$sum} mijozning keshbek balansiga qaytarildi, sizdan hech narsa kerak emas."],
             default => [self::STORE_INFO, 'Mijozga pul qaytariladi', "Mijozga {$sum} qaytariladi. Pulni RIZQIM qaytaradi, sizdan hech narsa kerak emas."],
         };
-        $this->store($order, $type, $title, $text);
+        $this->store($order, $type, $title, $for . $text);
     }
 
     private function store(Order $order, string $type, string $title, string $text): void
@@ -128,7 +131,7 @@ class RefundNotices
         $this->store->send($order, "💸 {$title}\nBuyurtma #{$order->short_code}\n\n{$text}", new PushContent($title, "#{$order->short_code}: {$text}", $this->data($order), "refund-{$order->uuid}"), $type);
     }
 
-    private function tellCustomer(Order $order, Money $manual, Money $automatic, ?string $by, bool $byProvider): void
+    private function tellCustomer(Order $order, Money $manual, Money $automatic, ?string $by, bool $byProvider, string $for): void
     {
         $lines = [];
         if ($automatic->isPositive()) {
@@ -141,7 +144,7 @@ class RefundNotices
         if ($manual->isPositive()) {
             $lines[] = $this->byHand($order, $manual, $by);
         }
-        $text = implode("\n", $lines);
+        $text = $for . implode("\n", $lines);
         $this->customer($order, $manual->isPositive() || $byProvider ? self::PROMISED : self::TO_BALANCE, 'Pul qaytarish tasdiqlandi', "💸 Pul qaytarish tasdiqlandi\nBuyurtma #{$order->short_code}\n\n{$text}", $text);
     }
 

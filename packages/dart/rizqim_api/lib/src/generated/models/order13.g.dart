@@ -20,7 +20,7 @@ Order13 _$Order13FromJson(Map<String, dynamic> json) => Order13(
       : Hall6.fromJson(json['hall'] as Map<String, dynamic>),
   table: json['table'] == null
       ? null
-      : Table4.fromJson(json['table'] as Map<String, dynamic>),
+      : Table6.fromJson(json['table'] as Map<String, dynamic>),
   hallRef: json['hall_ref'] as String?,
   tableRef: json['table_ref'] as String?,
   tableLabel: json['table_label'] as String?,

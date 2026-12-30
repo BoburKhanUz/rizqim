@@ -18,11 +18,14 @@ use App\Models\Branch;
 use App\Models\MenuBatch;
 use App\Domain\CustomerApp\Orders\CheckoutRefusal;
 use App\Domain\CustomerApp\Orders\KeshbekHold;
+use App\Domain\Delivery\DeliveryPricing;
+use App\Domain\Delivery\DeliveryPricingMode;
 use App\Domain\Delivery\DeliveryQuote;
 use App\Domain\Delivery\DeliveryQuoter;
 use App\Domain\Delivery\DeliveryUnavailableException;
 use App\Domain\Delivery\ZoneResolver;
 use App\Domain\Marketplace\BranchHours;
+use App\Domain\Marketplace\ListedBranches;
 use App\Domain\Marketplace\StoreSchedule;
 use App\Domain\Marketplace\WorkingBranches;
 use App\Services\Catalog\BatchService;
@@ -50,6 +53,7 @@ class CreateOrderAction
         // P1-32: delivery zones price and route delivery orders (docs/ZONES.md)
         protected DeliveryQuoter $deliveryQuoter,
         protected ZoneResolver $zones,
+        protected DeliveryPricing $deliveryPricing,
     ) {}
 
     /**
@@ -211,7 +215,8 @@ class CreateOrderAction
             $customerAddress = $payload['address'] ?? null;
             // P1-32: a store with active delivery zones routes and prices delivery by them; without zones, the radius rule
             $deliveryQuote = null;
-            $zoneDelivery = $payload['type'] === 'delivery' && $this->zones->hasZones($store);
+            // (or by the kilometre): DeliveryPricing says which, the quoter does the rest
+            $pricing = $payload['type'] === 'delivery' ? $this->deliveryPricing->modeOf($store) : null;
             
             if ($payload['type'] === 'pickup') {
                 $branch = \App\Models\Branch::where('id', $payload['branch_id'])
@@ -227,20 +232,19 @@ class CreateOrderAction
                     throw self::branchClosed($branch, $store, $now);
                 }
                 $customerAddress = $branch->address ?? $store->address ?? 'Restoran filiali';
-            } elseif ($zoneDelivery) {
-                $deliveryQuote = $this->zoneQuote($store, $payload);
+            } elseif ($pricing !== null && $pricing !== DeliveryPricingMode::SINGLE) {
+                $deliveryQuote = $this->deliveryQuote($store, $payload, $pricing);
                 $branch = $deliveryQuote->branch;
             } elseif ($payload['type'] === 'delivery') {
                 $lat = $payload['latitude'] ?? null;
                 $lng = $payload['longitude'] ?? null;
                 
-                $branches = \App\Models\Branch::where('store_id', $storeId)
-                    ->where('status', \App\Enums\BranchStatus::ACTIVE->value)
+                [$branches, $paused] = ListedBranches::only(Branch::query()->where('store_id', $storeId))
                     // Two branches at the same distance: the lower id, as ZoneResolver::nearestOpenBranch
                     ->orderBy('id')
                     ->get()
-                    ->filter(fn (Branch $b) => BranchHours::works($b));
-                    
+                    ->partition(fn (Branch $b) => BranchHours::works($b));
+
                 if ($branches->isEmpty()) {
                     // Nobody works: closed, in the words of a store closed at this hour (with zones: DeliveryQuoter)
                     throw new Exception("Uzr, ushbu restoran hozir yopiq yoki ish vaqtidan tashqari.");
@@ -272,6 +276,11 @@ class CreateOrderAction
                     // Fallback to the first branch only if coordinates are missing
                     $closestBranch = $branches->first(fn (Branch $b) => $this->zones->isBranchOpen($b, $now, $store));
                     $closedBranch = $branches->first();
+                }
+                if (!$closestBranch && !$closedBranch) {
+                    // A paused one in reach: closed now, not too far
+                    $closedBranch = $paused->first(fn (Branch $b) => $b->latitude && $b->longitude && $b->radius_km
+                        && $this->calculateDistance($lat, $lng, $b->latitude, $b->longitude) <= $b->radius_km);
                 }
 
                 if (!$closestBranch) {
@@ -426,12 +435,15 @@ class CreateOrderAction
             $minOrderAmount = Money::of($store->min_order_amount);
             $meetsMinOrder = true;
             if ($deliveryQuote !== null) {
-                // The zone's minimum replaces the store's; the same zone instance, so fee, minimum and snapshot agree
+                // The zone's minimum replaces the store's (by the kilometre it is the store's); the same zone or tariff
+                // instance, so fee, minimum and snapshot agree
                 $deliveryQuote = $this->deliveryQuoter->reprice($deliveryQuote, $totalAmount);
                 $minOrderAmount = $deliveryQuote->minOrderAmount;
                 if ($deliveryQuote->meetsMinOrder === false) {
                     if (!$preview) {
-                        throw DeliveryUnavailableException::belowMinOrder($deliveryQuote->minOrderAmount, $totalAmount);
+                        throw $deliveryQuote->zone === null
+                            ? DeliveryUnavailableException::belowStoreMinOrder($deliveryQuote->minOrderAmount, $totalAmount)
+                            : DeliveryUnavailableException::belowMinOrder($deliveryQuote->minOrderAmount, $totalAmount);
                     }
                     $meetsMinOrder = false;
                 }
@@ -447,7 +459,7 @@ class CreateOrderAction
             $deliveryFee = Money::zero();
             $configuredFee = $store->payment_settings['delivery_fee'] ?? 0;
             if ($deliveryQuote !== null) {
-                // The zone's price (zero past its free-delivery threshold); whatever the client sent is never read
+                // The zone's or the tariff's price (zero past its free-delivery threshold); whatever the client sent is never read
                 $deliveryFee = $deliveryQuote->deliveryPrice;
             } elseif ($payload['type'] === 'delivery' && is_numeric($configuredFee)) {
                 $deliveryFee = Money::of($configuredFee);
@@ -580,10 +592,12 @@ class CreateOrderAction
                 'place_fee_amount' => $diningFees['place_fee']->toString(),
                 'guests_count' => $guests,
                 // P1-32: the zone as it was at checkout, so later zone edits never rewrite this order's history
-                'delivery_zone_id' => $deliveryQuote?->zone->id,
-                'delivery_zone_name' => $deliveryQuote?->zone->name,
-                'delivery_zone_price' => $deliveryQuote?->zone->deliveryPrice()->toString(),
+                'delivery_zone_id' => $deliveryQuote?->zone?->id,
+                'delivery_zone_name' => $deliveryQuote?->zone?->name,
+                'delivery_zone_price' => $deliveryQuote?->zone?->deliveryPrice()->toString(),
                 'delivery_min_order_amount' => $deliveryQuote?->minOrderAmount->toString(),
+                // By the kilometre: the tariff and the distance, likewise
+                'delivery_fee_breakdown' => $deliveryQuote?->breakdown(),
                 // P6-34: packaging lines and the pickup time
                 'packaging_amount' => $packaging['amount']->toString(),
                 'packaging_lines' => $packaging['lines'] !== [] ? $packaging['lines'] : null,
@@ -720,13 +734,14 @@ class CreateOrderAction
     }
 
     /**
-     * Zone delivery (P1-32): the zone covering the point and the branch that cooks it, through the same DeliveryQuoter
-     * as GET /delivery/quote. Without branch_id the quoter picks (the zone's branch, else the nearest open one); with
-     * it, that branch must serve a zone covering the point. Unpriced here: the cart is priced after the branch is known.
+     * Zone delivery (P1-32) and delivery by the kilometre: the zone covering the point (or the tariff) and the branch that
+     * cooks it, through the same DeliveryQuoter as GET /delivery/quote. Without branch_id the quoter picks (the zone's
+     * branch, else the nearest open one); with it, that branch must serve a zone covering the point (by the kilometre it is
+     * not read). Unpriced here: the cart is priced after the branch is known.
      *
      * @throws DeliveryUnavailableException
      */
-    private function zoneQuote(\App\Models\Store $store, array $payload): DeliveryQuote
+    private function deliveryQuote(\App\Models\Store $store, array $payload, DeliveryPricingMode $mode): DeliveryQuote
     {
         $lat = $payload['latitude'] ?? null;
         $lng = $payload['longitude'] ?? null;
@@ -743,13 +758,15 @@ class CreateOrderAction
             }
         }
 
-        return $this->deliveryQuoter->quote($store, (float) $lat, (float) $lng, null, null, $chosen);
+        return $this->deliveryQuoter->quote($store, (float) $lat, (float) $lng, null, null, $chosen, $mode);
     }
 
     /** Phase 8 (H2-F): the branch does not take orders at this hour, and the hours it does. */
     private static function branchClosed(Branch $branch, \App\Models\Store $store, \Carbon\CarbonImmutable $now): Exception
     {
-        return new Exception('Uzr, filial hozir yopiq. Filial ' . BranchHours::whenClosed($branch, $store, $now) . ' ishlaydi.');
+        $hours = BranchHours::whenClosed($branch, $store, $now);
+
+        return new Exception('Uzr, filial hozir yopiq.' . ($hours !== null ? " Filial {$hours} ishlaydi." : ''));
     }
 
     private function outOfStock(ProductVariant $variant, int|float|null $available = null): ValidationException

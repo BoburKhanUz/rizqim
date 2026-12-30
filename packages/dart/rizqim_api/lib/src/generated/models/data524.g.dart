@@ -6,9 +6,14 @@ part of 'data524.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data524 _$Data524FromJson(Map<String, dynamic> json) =>
-    Data524(alertReadyAt: json['alert_ready_at'] as String);
+Data524 _$Data524FromJson(Map<String, dynamic> json) => Data524(
+  alerts: (json['alerts'] as List<dynamic>)
+      .map((e) => Alerts5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  serverTime: json['server_time'] as String,
+);
 
 Map<String, dynamic> _$Data524ToJson(Data524 instance) => <String, dynamic>{
-  'alert_ready_at': instance.alertReadyAt,
+  'alerts': instance.alerts,
+  'server_time': instance.serverTime,
 };

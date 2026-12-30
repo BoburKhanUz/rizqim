@@ -10,9 +10,12 @@ import {
   courierOnCancel,
   getBoardActions,
   getApiErrorStatus,
+  lesserStep,
   statusLabel as staffStatusLabel,
+  takenByAnother,
   useBoardAction,
   useCourierApp,
+  useCourierOnShift,
   useSeenAlerts,
   useStaffOrder,
   useStaffOrderPages,
@@ -68,6 +71,7 @@ export function OrdersBoard() {
   const queryClient = useQueryClient();
   const access = useAccess();
   const permissions = access?.permissions ?? NO_PERMISSIONS;
+  const viewerId = access?.userId ?? null;
   const { branchId, branches } = useBranchScope();
   const { pollInterval } = useLiveOrders();
   // Phase 7 (K1): with the courier app an order can be cancelled after the hand-over too, with a warning
@@ -126,6 +130,9 @@ export function OrdersBoard() {
     return (Object.values(groups).flat() as StaffOrder[]).find((order) => order.uuid === selected) ?? detail.data;
   }, [selected, groups, detail.data]);
 
+  // Delivery stage 1: asked only while an order may be carried by whoever is at the screen
+  const courierOnShift = useCourierOnShift(permissions, { enabled: groups.ready.some((order) => order.can_send_out) });
+
   const [doneCollapsed, setDoneCollapsed] = useState(() => readStored(DONE_COLLAPSED_KEY) === '1');
   const toggleDone = () =>
     setDoneCollapsed((previous) => {
@@ -154,7 +161,10 @@ export function OrdersBoard() {
       try {
         const result = await mutation.mutateAsync({ uuid: order.uuid, action, ...extra });
         setDialog(null);
-        setNotice({ tone: 'success', text: t('board_done', { code: formatOrderCode(order), status: staffStatusLabel(result.status, language, order.type) }) });
+        // Somebody else was faster: the order goes with them
+        const taken = takenByAnother(action, result, viewerId);
+        if (taken) setNotice({ tone: 'error', text: taken });
+        else setNotice({ tone: 'success', text: t('board_done', { code: formatOrderCode(order), status: staffStatusLabel(result.status, language, order.type) }) });
       } catch (error) {
         // Phase 7 (K2): the courier's money (they pay in first, their account is in use) has its own words
         const message = cashRefusalText(error, t, language) ?? actionErrorMessage(error, t);
@@ -167,7 +177,7 @@ export function OrdersBoard() {
         setBusy(null);
       }
     },
-    [mutation, t, language, queryClient],
+    [mutation, t, language, queryClient, viewerId],
   );
 
   const runAction = useCallback(
@@ -284,14 +294,14 @@ export function OrdersBoard() {
                 >
                   {orders.map((order) => {
                     const actions = getBoardActions(order, permissions);
-                    const primary = actions.find((action) => !action.destructive);
                     return (
                       <li key={order.uuid}>
                         <OrderCard
                           order={order}
                           now={now}
-                          primary={primary}
-                          busy={busy?.uuid === order.uuid && busy.id === primary?.id}
+                          steps={actions.filter((action) => !action.destructive)}
+                          quiet={lesserStep(actions, courierOnShift)}
+                          busyAction={busy?.uuid === order.uuid ? busy.id : null}
                           showBranch={showBranch}
                           seen={seenAlerts.of(order)}
                           onSee={({ alert }) => void seenAlerts.see(alert)}
@@ -311,6 +321,7 @@ export function OrdersBoard() {
 
       {selected && selectedOrder && (
         <OrderDrawer
+          quiet={lesserStep(getBoardActions(detail.data ?? selectedOrder, permissions), courierOnShift)}
           order={selectedOrder}
           detail={detail.data}
           detailLoading={detail.isPending}

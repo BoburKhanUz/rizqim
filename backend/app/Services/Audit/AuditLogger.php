@@ -25,6 +25,38 @@ class AuditLogger
      */
     public function record(string $action, ?Model $subject = null, array $before = [], array $after = [], array $meta = [], array $context = []): AuditLog
     {
+        return AuditLog::create($this->entry($action, $subject, $before, $after, $meta, $context));
+    }
+
+    /**
+     * One entry for each of many new subjects of one store, as record() would write it, in one statement.
+     *
+     * @template TModel of Model
+     *
+     * @param  array<array-key, TModel>  $subjects  each with its store_id
+     * @param  callable(TModel): array<string, mixed>  $after
+     * @param  array<string, mixed>  $meta
+     */
+    public function recordEach(string $action, array $subjects, callable $after, array $meta = []): void
+    {
+        $actor = $this->currentUser();
+        $context = ['actor' => $actor, 'device' => $this->currentDevice($actor)];
+        $now = now();
+        AuditLog::query()->insert(array_values(array_map(
+            fn (Model $subject) => (new AuditLog($this->entry($action, $subject, [], $after($subject), $meta, $context)))->setCreatedAt($now)->getAttributes(),
+            $subjects,
+        )));
+    }
+
+    /**
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     * @param  array<string, mixed>  $meta
+     * @param  array{store_id?: ?int, branch_id?: ?int, actor?: ?User, device?: ?Device, ip?: ?string, user_agent?: ?string}  $context
+     * @return array<string, mixed>
+     */
+    private function entry(string $action, ?Model $subject, array $before, array $after, array $meta, array $context): array
+    {
         $actor = array_key_exists('actor', $context) ? $context['actor'] : $this->currentUser();
         $device = array_key_exists('device', $context) ? $context['device'] : $this->currentDevice($actor);
 
@@ -35,7 +67,7 @@ class AuditLogger
             ? $context['branch_id']
             : ($this->attribute($subject, 'branch_id') ?? $device?->branch_id);
 
-        return AuditLog::create([
+        return [
             'user_id' => $actor?->id,
             'device_id' => $device?->id,
             'store_id' => $storeId,
@@ -48,7 +80,7 @@ class AuditLogger
             'payload_json' => $meta ? AuditRedactor::clean($meta) : null,
             'ip' => array_key_exists('ip', $context) ? $context['ip'] : $this->ipOf($actor, $device),
             'user_agent' => isset($context['user_agent']) ? mb_substr($context['user_agent'], 0, 255) : null,
-        ]);
+        ];
     }
 
     /**

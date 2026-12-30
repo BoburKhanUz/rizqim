@@ -30,6 +30,8 @@ afterEach(() => setSession(null));
 const base = (over: Parameters<typeof mockFetch>[0] = {}, keys?: string[]) =>
   mockFetch({
     'GET /api/v1/me/permissions': () => permissions(keys),
+    // As in every store until RIZQIM switches it on (DeliveryPricingForm.test.tsx covers it on)
+    'GET /api/v1/owner/delivery-pricing': () => refusal("Bu bo'lim hozircha o'chiq.", 403, { data: { reason: 'delivery_by_distance_off' } }),
     'GET /api/v1/owner/branches': () => ok([makeBranch(), makeBranch({ id: 2, name: 'Yunusobod', latitude: null, longitude: null })]),
     'GET /api/v1/owner/delivery-zones': () => ok([makeZone(), makeZone({ id: 8, name: 'Chekka', active: false, branch_id: null, branch: null as never, free_delivery_from: null, eta_minutes: null, delivery_price: '0.00' })]),
     ...over,
@@ -50,6 +52,27 @@ describe('ZonesView: the list and the map', () => {
     expect(map).toHaveAttribute('data-zones', '2');
     expect(map).toHaveAttribute('data-branches', '1'); // the branch without coordinates is not on the map
     expect(map).toHaveAttribute('data-editing', 'no');
+  });
+
+  it('offers no choice of how deliveries are priced where the store has only the zones', async () => {
+    base();
+    renderPage(<ZonesView />);
+    await screen.findByRole('button', { name: 'Markaz hududini ochish' });
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Yetkazish zonalari' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yangi hudud' })).toBeEnabled();
+    expect(screen.getByText('Yetkazish hududlari: xaritada chizing, narx va shartlarini belgilang')).toBeInTheDocument();
+  });
+
+  it('keeps the zones when the choice of pricing could not be read, and asks for it again', async () => {
+    let attempt = 0;
+    const { calls } = base({ 'GET /api/v1/owner/delivery-pricing': () => (++attempt === 1 ? refusal('Server xatosi', 500) : refusal('x', 403, { data: { reason: 'delivery_by_distance_off' } })) });
+    renderPage(<ZonesView />);
+    await screen.findByRole('button', { name: 'Markaz hududini ochish' });
+    await userEvent.setup().click(within(screen.getByRole('alert')).getByRole('button', { name: 'Qayta urinish' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(calls.filter((call) => call.url.endsWith('/delivery-pricing'))).toHaveLength(2);
   });
 
   it('says so when there are no zones', async () => {

@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'links5.dart';
-import 'counts3.dart';
+import 'links3.dart';
+import 'counts.dart';
 
 part 'data206.g.dart';
 
@@ -45,8 +45,8 @@ class Data206 {
   final String status;
   @JsonKey(name: 'status_label')
   final String statusLabel;
-  final Links5 links;
-  final Counts3 counts;
+  final Links3 links;
+  final Counts counts;
   @JsonKey(name: 'created_at')
   final String? createdAt;
 

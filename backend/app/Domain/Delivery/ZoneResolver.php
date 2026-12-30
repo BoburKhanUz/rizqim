@@ -3,7 +3,7 @@
 namespace App\Domain\Delivery;
 
 use App\Domain\Marketplace\BranchHours;
-use App\Enums\BranchStatus;
+use App\Domain\Marketplace\ListedBranches;
 use App\Models\Branch;
 use App\Models\DeliveryZone;
 use App\Models\Store;
@@ -36,10 +36,8 @@ class ZoneResolver
             ->where('store_id', $store instanceof Store ? $store->id : $store)
             ->where('active', true)
             ->when($branchId !== null, fn ($query) => $query->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $branchId)))
-            ->when($branchId === null, fn ($query) => $query->where(fn ($query) => $query->whereNull('branch_id')->orWhereIn('branch_id', Branch::query()->select('id')
-                ->where('store_id', $store instanceof Store ? $store->id : $store)
-                ->where('status', '!=', BranchStatus::INACTIVE->value)
-                ->where(fn ($query) => $query->whereNull('is_active')->orWhere('is_active', true)))))
+            ->when($branchId === null, fn ($query) => $query->where(fn ($query) => $query->whereNull('branch_id')->orWhereIn('branch_id', ListedBranches::only(Branch::query()->select('id')
+                ->where('store_id', $store instanceof Store ? $store->id : $store)))))
             ->where('min_lat', '<=', $lat)->where('max_lat', '>=', $lat)
             ->where('min_lng', '<=', $lng)->where('max_lng', '>=', $lng)
             ->orderByDesc('priority')

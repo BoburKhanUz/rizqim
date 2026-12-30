@@ -89,6 +89,9 @@ class FakeStore {
   bool appOn = true;
   bool courierApp = false;
 
+  /// The `self_delivery` flag: whoever sends off a ready order without a courier carries it.
+  bool selfDelivery = false;
+
   /// With [courierApp]: how much cash (tiyin) a courier may owe before they pay in.
   int courierCashLimit = 0;
 }
@@ -209,6 +212,9 @@ class FakeOrder {
 
   /// `till_refund_due`: what the store's till still gives back of the money it took; `null`: an older server.
   String? tillRefundDue;
+
+  /// `delivery.distance_km`: only where the store prices by the kilometre.
+  num? distanceKm;
 
   bool get paid => paymentStatus == 'paid';
   bool get awaitsPayment =>
@@ -1679,6 +1685,7 @@ class FakePartnerServer {
                     'manager' => 'Menejer',
                     _ => 'Ega / Owner',
                   }})',
+              'role': s.role,
               'phone': s.phone,
               'telegram_username': null,
               'branch_id': s.branchId,
@@ -1810,7 +1817,9 @@ class FakePartnerServer {
     return can.contains('orders.manage') &&
         (to != OrderStatus.delivered ||
             o.type != OrderType.delivery ||
-            couriers) &&
+            couriers ||
+            // Who carries it themself says that it arrived
+            o.courier?.id == me.id) &&
         (!to.isCancellation || can.contains('orders.cancel'));
   }
 
@@ -1821,7 +1830,15 @@ class FakePartnerServer {
       to != OrderStatus.ready;
 
   /// `NextStatuses`: what [me] may set now.
-  static List<String> _nextStatuses(FakeOrder o, FakeStaff me) {
+  /// `SelfDelivery::offers`.
+  bool _selfCarries(FakeOrder o, FakeStaff me) =>
+      stores[o.storeId]!.selfDelivery &&
+      o.type == OrderType.delivery &&
+      o.status == OrderStatus.ready &&
+      o.courier == null &&
+      me.permissions.contains('orders.manage');
+
+  List<String> _nextStatuses(FakeOrder o, FakeStaff me) {
     final bool couriers = me.permissions.contains('orders.assign_courier');
     return <String>[
       for (final OrderStatus to in const <OrderStatus>[
@@ -1837,7 +1854,9 @@ class FakePartnerServer {
         if (o.status.canTransitionTo(to, o.type) &&
             !_tillOnly(o, to) &&
             !(to == OrderStatus.accepted && o.awaitsPayment) &&
-            (to != OrderStatus.onTheWay || o.courier != null && couriers) &&
+            (to != OrderStatus.onTheWay ||
+                o.courier != null && couriers ||
+                _selfCarries(o, me)) &&
             (to != OrderStatus.courierAssigned || couriers) &&
             _may(me, o, to))
           to.wire,
@@ -1892,9 +1911,11 @@ class FakePartnerServer {
     if (to.isCancellation && body['reason'] == null) {
       return _invalid('reason', 'Bekor qilish sababini tanlang.');
     }
+    final bool self = to == OrderStatus.onTheWay && _selfCarries(order, me);
     if (to == OrderStatus.onTheWay &&
         order.status != OrderStatus.onTheWay &&
-        order.courier == null) {
+        order.courier == null &&
+        !self) {
       return _refuse(
         422,
         'Avval buyurtmaga kuryer biriktiring.',
@@ -1912,7 +1933,9 @@ class FakePartnerServer {
     if (!order.status.canTransitionTo(to, order.type)) {
       return _refuse(422, _illegal(order.status, to));
     }
-    if (to == OrderStatus.onTheWay) {
+    if (self) {
+      order.courier = me;
+    } else if (to == OrderStatus.onTheWay) {
       final int due = _dueAtPickup(order);
       if (due > 0) {
         return _refuse(
@@ -2127,6 +2150,7 @@ class FakePartnerServer {
               'latitude': 41.311081,
               'longitude': 69.240562,
               'zone_name': null,
+              if (o.distanceKm case final num km) 'distance_km': km,
             }
           : null,
       'courier': o.courier == null

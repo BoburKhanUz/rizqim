@@ -7,31 +7,23 @@ part of 'data179.dart';
 // **************************************************************************
 
 Data179 _$Data179FromJson(Map<String, dynamic> json) => Data179(
-  receipt: Receipt.fromJson(json['receipt'] as Map<String, dynamic>),
-  canRebuild: json['can_rebuild'] as bool,
-  blockedReason: json['blocked_reason'] as String?,
-  blockedMessage: json['blocked_message'] as String?,
-  taxRegime: TaxRegime.fromJson(json['tax_regime'] as String?),
-  total: json['total'] as String,
-  vatTotal: VatTotal.fromJson(json['vat_total'] as Map<String, dynamic>),
-  currentRegimeVatTotal: json['current_regime_vat_total'] as String?,
-  oldLines: (json['old_lines'] as List<dynamic>)
-      .map((e) => OldLines.fromJson(e as Map<String, dynamic>))
+  data: (json['data'] as List<dynamic>)
+      .map((e) => Data178.fromJson(e as Map<String, dynamic>))
       .toList(),
-  newLines: (json['new_lines'] as List<dynamic>?)
-      ?.map((e) => NewLines.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  currentPage: (json['current_page'] as num).toInt(),
+  lastPage: (json['last_page'] as num).toInt(),
+  perPage: (json['per_page'] as num).toInt(),
+  total: (json['total'] as num).toInt(),
+  from: (json['from'] as num?)?.toInt(),
+  to: (json['to'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data179ToJson(Data179 instance) => <String, dynamic>{
-  'receipt': instance.receipt,
-  'can_rebuild': instance.canRebuild,
-  'blocked_reason': instance.blockedReason,
-  'blocked_message': instance.blockedMessage,
-  'tax_regime': instance.taxRegime,
+  'data': instance.data,
+  'current_page': instance.currentPage,
+  'last_page': instance.lastPage,
+  'per_page': instance.perPage,
   'total': instance.total,
-  'vat_total': instance.vatTotal,
-  'current_regime_vat_total': instance.currentRegimeVatTotal,
-  'old_lines': instance.oldLines,
-  'new_lines': instance.newLines,
+  'from': instance.from,
+  'to': instance.to,
 };

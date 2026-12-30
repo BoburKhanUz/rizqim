@@ -2,6 +2,7 @@
 
 namespace App\Services\Order;
 
+use App\Domain\Delivery\SelfDelivery;
 use App\Enums\CancelReason;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
@@ -74,6 +75,9 @@ class OrderStatusService
      *    new courier still gets their card. Without the option such a request is refused as before;
      *  - cancel_reason delivery_failed_*: only for a delivery order on its way in a store with the `courier_app` flag;
      *    the stock is not restored (CancelReason::restocks) and the cancellation records what was wasted.
+     * Delivery stage 1 (docs/PHASE8_COURIERS_PLAN.md 4.2): self_delivery (App\Domain\Delivery\SelfDelivery::asks): the actor
+     *    sends an order without a courier on its way and carries it themself: they become its courier, nobody is picked. Given
+     *    to somebody else meanwhile: 409 `stale`, naming them, whatever the request's status.
      * In a store with the `courier_app` flag every real move is shown to the bound DeliveryTracker (guard() before
      * anything is written, record() after); with the flag off, or nothing bound (wave K0), it is not even read.
      * guard() may also keep a cancellation of any reason from restoring the stock (DeliveryMove::withholdRestock).
@@ -125,6 +129,11 @@ class OrderStatusService
                 }
 
                 return new OrderTransitionResult($order, $from, false);
+            }
+
+            // Delivery stage 1: they meant to carry it themself, and it has a courier by now: that courier's pick-up is not theirs to mark
+            if (!empty($options[SelfDelivery::OPTION]) && $order->status->isWithCourier() && $order->courier_id !== null && (int) $order->courier_id !== (int) $actor?->id) {
+                throw OrderTransitionException::hasCourier($from, $order->order_type, (string) User::query()->whereKey($order->courier_id)->value('name'));
             }
 
             // Phase 8 (H1): decided on a screen that is out of date
@@ -201,13 +210,18 @@ class OrderStatusService
             $quiet = $recall || ($release && !$finishedMeanwhile) || $handover || ($to === OrderStatus::READY
                 && OrderStatusHistory::where('order_id', $order->id)->where('status', OrderStatus::READY->value)->exists());
 
-            $courier = $release ? null : $this->resolveCourier($order, $to, $actor, $courierId);
+            $self = !empty($options[SelfDelivery::OPTION]) && !$release && $actor !== null && $courierId === null && $order->courier_id === null && $to->isOnTheWay();
+            $courier = match (true) {
+                $release => null,
+                $self => SelfDelivery::carrier($actor, (int) $order->store_id) ?? throw OrderTransitionException::forbidden(),
+                default => $this->resolveCourier($order, $to, $actor, $courierId),
+            };
 
             // Phase 7 (K0): the delivery side of the move (a store with the `courier_app` flag and a bound tracker,
             // else null). guard() may refuse before anything is written
             $deliveries = $this->deliveryTracker($order);
             $move = $deliveries !== null
-                ? new \App\Domain\Courier\Contracts\DeliveryMove($order, $from, $to, $actor, $previousCourierId, $courier, $release, $options, $courier !== null && $courierId === null)
+                ? new \App\Domain\Courier\Contracts\DeliveryMove($order, $from, $to, $actor, $previousCourierId, $courier, $release, $options, $courier !== null && $courierId === null && !$self)
                 : null;
             if ($move !== null) {
                 $deliveries->guard($move);
@@ -216,7 +230,8 @@ class OrderStatusService
             $order->update(array_filter([
                 'status' => $to->value,
                 'courier_id' => $courier?->id,
-            ]) + $cancellation + ($release ? ['courier_id' => null] : []));
+            ]) + $cancellation + ($release ? ['courier_id' => null] : []) + ($self ? ['self_by' => $courier->id] : [])
+                + ($to === OrderStatus::DELIVERED ? app(\App\Domain\Pos\Shifts\SelfDeliveryCash::class)->brought($order) : []));
 
             if ($courier) {
                 $this->recordAssignment($order, $courier, $actor);
@@ -827,7 +842,13 @@ class OrderStatusService
                 ?? throw new OrderTransitionException("Smenada bo'sh kuryer topilmadi: avval kuryerni o'zingiz biriktiring.", 409, 'courier_unavailable');
         }
 
-        return $this->leastLoadedCourier($order) ?? throw OrderTransitionException::noCourier();
+        $picked = $this->leastLoadedCourier($order) ?? throw OrderTransitionException::noCourier();
+        // Delivery stage 1: where whoever sends the order off carries it, the owner is nobody's stand-in
+        if ($picked->role !== UserRole::COURIER && SelfDelivery::isStaffs($order)) {
+            throw OrderTransitionException::noCourier();
+        }
+
+        return $picked;
     }
 
     protected function recordAssignment(Order $order, User $courier, ?User $actor): void

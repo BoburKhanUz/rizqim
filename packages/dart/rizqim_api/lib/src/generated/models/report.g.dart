@@ -57,6 +57,9 @@ Report _$ReportFromJson(Map<String, dynamic> json) => Report(
   onlineOrders: json['online_orders'] == null
       ? null
       : OnlineOrders.fromJson(json['online_orders'] as Map<String, dynamic>),
+  selfDeliveryCash: (json['self_delivery_cash'] as List<dynamic>?)
+      ?.map((e) => SelfDeliveryCash.fromJson(e as Map<String, dynamic>))
+      .toList(),
   continued: json['continued'] == null
       ? null
       : Continued.fromJson(json['continued'] as Map<String, dynamic>),
@@ -81,6 +84,7 @@ Map<String, dynamic> _$ReportToJson(Report instance) => <String, dynamic>{
   'qr_providers': instance.qrProviders,
   'by_channel': instance.byChannel,
   'online_orders': instance.onlineOrders,
+  'self_delivery_cash': instance.selfDeliveryCash,
   'by_waiter': instance.byWaiter,
   'discounts': instance.discounts,
   'continued': instance.continued,

@@ -8,8 +8,11 @@ use App\Domain\Courier\Staff\CashOutstandingException;
 use App\Domain\Courier\Staff\OpenCash;
 use App\Domain\Courier\Staff\OwnerCashNotice;
 use App\Domain\Courier\Staff\StoreSwitchedOff;
+use App\Domain\Delivery\DeliveryPricing;
 use App\Features\Features;
 use App\Models\Store;
+use App\Services\Admin\Customers\CustomerFormat;
+use App\Support\Money;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Laravel\Pennant\Feature;
@@ -33,6 +36,8 @@ final class FeatureFlagAdmin
 
     /** partner_app is on while the alarm shares the ordinary queue */
     public const SHARED_ALARM_QUEUE = "Diqqat: buyurtma signali hozir umumiy navbatda (default) ishlaydi. Navbat 30 soniyadan ko'p kechiksa, signal o'z vaqtida chalinmaydi. Serverdagi `queue` xizmati `alerts` navbatini o'qiyotganini tekshirib, backend/.env da PARTNER_ALERTS_QUEUE=alerts qo'ying.";
+
+    public function __construct(private readonly DeliveryPricing $pricing) {}
 
     /**
      * @return list<array<string, mixed>>
@@ -96,7 +101,7 @@ final class FeatureFlagAdmin
         // Phase 7 (K1): what a store's couriers have in hand, shown before the switch goes off (and what is left after)
         $couriers = StoreSwitchedOff::counts(array_values($stores->map(fn (Store $store) => (int) $store->id)->all()));
 
-        return $stores->map(function (Store $store) use ($scopes, $stored, $couriers) {
+        $rows = $stores->map(function (Store $store) use ($scopes, $stored, $couriers) {
             $flags = [];
             foreach (Features::FLAGS as $name => $definition) {
                 $row = $stored->first(fn ($row) => $row->name === $name && $row->scope === $scopes[(int) $store->id]);
@@ -107,8 +112,31 @@ final class FeatureFlagAdmin
                 'store' => ['id' => (int) $store->id, 'name' => (string) $store->name, 'status' => $store->status->value],
                 'flags' => $flags,
                 'courier_app' => $flags[Features::COURIER_APP]['active'] || array_sum($couriers[(int) $store->id]) > 0 ? $couriers[(int) $store->id] : null,
-            ] + ($flags[Features::PARTNER_APP]['active'] && config('partner.alerts.queue') === 'default' ? ['warning' => self::SHARED_ALARM_QUEUE] : []);
+            ];
         })->values()->all();
+
+        $off = array_filter($rows, fn (array $row) => !$row['flags'][Features::DELIVERY_BY_DISTANCE]['active']);
+        $fees = $this->pricing->feesWithoutFlag(array_values(array_map(fn (array $row) => $row['store']['id'], $off)));
+
+        return array_map(function (array $row) use ($fees) {
+            $id = $row['store']['id'];
+            $warnings = [
+                ...($row['flags'][Features::PARTNER_APP]['active'] && config('partner.alerts.queue') === 'default' ? [self::SHARED_ALARM_QUEUE] : []),
+                ...(array_key_exists($id, $fees) ? [self::notByDistance($fees[$id])] : []),
+            ];
+
+            return $row + ($warnings !== [] ? ['warning' => implode(' ', $warnings)] : []);
+        }, $rows);
+    }
+
+    /** The store chose prices by the kilometre and the flag is off: what its customers pay instead (null: the zones' prices) */
+    private static function notByDistance(?Money $fee): string
+    {
+        return "Diqqat: bu do'kon yetkazishni kilometr bo'yicha narxlaydi, bu funksiya esa o'chiq. Hozir " . match (true) {
+            $fee === null => 'xaritadagi hududlar narxi amal qiladi.',
+            $fee->isPositive() => 'har bir yetkazish ' . CustomerFormat::words($fee) . ' turadi, masofadan qat\'i nazar.',
+            default => "yetkazish hamma uchun BEPUL: do'konning umumiy yetkazish narxi 0 so'm.",
+        };
     }
 
     /**

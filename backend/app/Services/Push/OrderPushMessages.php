@@ -2,6 +2,7 @@
 
 namespace App\Services\Push;
 
+use App\Domain\Delivery\SelfDelivery;
 use App\Domain\Pos\Takeaway\ScheduledPickup;
 use App\Models\Order;
 use App\Services\Notifications\CustomerRefundWords;
@@ -27,7 +28,7 @@ class OrderPushMessages
             'new' => ['Buyurtma qabul qilindi', "Buyurtmangiz {$code} yuborildi, do'kon tasdiqlashini kuting."],
             'accepted' => ['Buyurtma tasdiqlandi', "{$code} buyurtmangiz qabul qilindi, " . ($later ?? 'tez orada') . ' tayyorlanadi.'],
             'preparing' => ['Buyurtma tayyorlanmoqda', "{$code} buyurtmangiz hozir tayyorlanmoqda."],
-            'ready' => ['Buyurtma tayyor', $delivery ? "{$code} buyurtmangiz tayyor, kuryer olib chiqadi." : "{$code} buyurtmangiz tayyor, olib ketishingiz mumkin."],
+            'ready' => ['Buyurtma tayyor', $delivery ? "{$code} buyurtmangiz tayyor, kuryer olib chiqadi." : "{$code} buyurtmangiz tayyor" . (SelfDelivery::pickupOnly($order) ? '. ' . $this->pickupPlace($order) . SelfDelivery::PICKUP_TEXT : ', olib ketishingiz mumkin.')],
             'courier_assigned' => ['Kuryer tayinlandi', "{$code} buyurtmangizni kuryer olib chiqadi."],
             'delivery', 'on_the_way' => ["Buyurtma yo'lga chiqdi", "{$code} buyurtmangiz yo'lda."],
             'delivered' => $delivery
@@ -46,6 +47,14 @@ class OrderPushMessages
         };
 
         return new PushContent($title, $body, $this->data($order, 'order_updates'), $this->collapseKey($order));
+    }
+
+    /** Where from, and whom to call: what the customer passes on to a taxi driver. */
+    private function pickupPlace(Order $order): string
+    {
+        $address = $order->branch?->address ?: $order->store?->address;
+
+        return implode('', array_map(fn (string $part) => "{$part}. ", array_values(array_filter([(string) $address, (string) SelfDelivery::phone($order)]))));
     }
 
     /**
@@ -108,6 +117,12 @@ class OrderPushMessages
             $this->data($order, 'courier_tasks'),
             $this->collapseKey($order),
         );
+    }
+
+    /** Delivery stage 1: a ready delivery order nobody took for $minutes. */
+    public function forReadyWaiting(Order $order, int $minutes): PushContent
+    {
+        return new PushContent('Tayyor buyurtma kutib qoldi', "#{$order->short_code}: {$minutes} daqiqadan beri hech kim olib ketmadi.", $this->data($order, 'courier_tasks'), $this->collapseKey($order));
     }
 
     /**

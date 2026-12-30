@@ -7,7 +7,9 @@ part of 'data28.dart';
 // **************************************************************************
 
 Data28 _$Data28FromJson(Map<String, dynamic> json) => Data28(
-  zone: Zone.fromJson(json['zone'] as Map<String, dynamic>),
+  zone: json['zone'] == null
+      ? null
+      : Zone.fromJson(json['zone'] as Map<String, dynamic>),
   branch: Branch2.fromJson(json['branch'] as Map<String, dynamic>),
   deliveryPrice: json['delivery_price'] as String,
   minOrderAmount: json['min_order_amount'] as String,
@@ -16,6 +18,8 @@ Data28 _$Data28FromJson(Map<String, dynamic> json) => Data28(
   eta: json['eta'] == null
       ? null
       : Eta.fromJson(json['eta'] as Map<String, dynamic>),
+  pricing: json['pricing'] as String?,
+  distanceKm: json['distance_km'] as num?,
 );
 
 Map<String, dynamic> _$Data28ToJson(Data28 instance) => <String, dynamic>{
@@ -26,4 +30,6 @@ Map<String, dynamic> _$Data28ToJson(Data28 instance) => <String, dynamic>{
   'free_delivery_applies': instance.freeDeliveryApplies,
   'meets_min_order': instance.meetsMinOrder,
   'eta': instance.eta,
+  'pricing': instance.pricing,
+  'distance_km': instance.distanceKm,
 };

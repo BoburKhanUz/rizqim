@@ -59,6 +59,18 @@ class OrderTransitionException extends RuntimeException
     }
 
     /**
+     * Delivery stage 1: somebody set out to carry the order themself (option `self_delivery`) and it has a courier by now:
+     * the 409 of movedOn(), with who that is.
+     */
+    public static function hasCourier(OrderStatus $now, ?OrderType $type, string $courier): self
+    {
+        return new self($now->isOnTheWay() ? "Buyurtmani {$courier} olib ketdi. Ekranni yangilang." : "Buyurtmaga kuryer biriktirilgan: {$courier}. Ekranni yangilang.", 409, 'stale', [
+            'status' => $now->value,
+            'status_label' => $now->label($type),
+        ]);
+    }
+
+    /**
      * Phase 8 (H1 review M2): the money of the order is not what the person was shown (option `expect_money`: a payment
      * landed, or was given back): 409 with what the cancellation would do now.
      *

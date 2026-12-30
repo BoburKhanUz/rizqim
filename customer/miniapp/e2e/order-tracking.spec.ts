@@ -224,6 +224,18 @@ test('a store that does not follow its couriers: the page of before, asked once'
   expect(api.callsTo('GET', '/catalog')).toHaveLength(0)
 })
 
+// Delivery stage 1: somebody of the store carries it themself: no courier to follow, no code, the store's own phone
+test("an order the store carries itself: it is on its way, and the store's phone, nothing of a courier", async ({ page, api }) => {
+  const { block, map } = await open(page, api, 'unavailable', { delivery_code: null, store_phone: '+998712000000' })
+  await expect(page.getByText("Yo'lda", { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /T500/ }).first().click()
+  await expect(page.getByRole('link', { name: /\+998712000000/ })).toHaveAttribute('href', 'tel:+998712000000')
+  await expect(block).toHaveCount(0)
+  await expect(map).toHaveCount(0)
+  await expect(page.getByText(/kuryer/i)).toHaveCount(0)
+  await look(page, 'self-carried')
+})
+
 test('in Russian with text twice as big, nothing is cut off', async ({ page, api }) => {
   await page.addInitScript(() => localStorage.setItem('restaurant-language-store', JSON.stringify({ state: { language: 'ru' }, version: 0 })))
   const { block } = await open(page, api, 'delivering', { delivery_code: '4821' })

@@ -23,6 +23,7 @@ export function StoreCard({ store, isFavorite, onToggleFavorite, variant }: Stor
   const rating = Number(store.rating);
   const hasRating = rating > 0 && store.review_count > 0;
   const wide = variant === 'wide';
+  const feeFrom = Number(store.delivery_fee_from ?? 0);
 
   const content = (
     <>
@@ -57,10 +58,19 @@ export function StoreCard({ store, isFavorite, onToggleFavorite, variant }: Stor
           </div>
         </div>
         {store.description && <p className="line-clamp-2 text-footnote text-fg-muted">{store.description}</p>}
-        {store.min_order > 0 && (
-          <p className="mt-auto border-t border-line pt-2 text-caption text-fg-muted">
-            {t('minOrder')}: <span className="font-bold text-fg">{formatMoney(store.min_order)}</span>
-          </p>
+        {(store.min_order > 0 || feeFrom > 0) && (
+          <div className="mt-auto flex flex-col gap-0.5 border-t border-line pt-2 text-caption text-fg-muted">
+            {store.min_order > 0 && (
+              <p>
+                {t('minOrder')}: <span className="font-bold text-fg">{formatMoney(store.min_order)}</span>
+              </p>
+            )}
+            {feeFrom > 0 && (
+              <p>
+                {t('deliveryFrom')}: <span className="font-bold text-fg">{t('priceFrom', { amount: formatMoney(feeFrom) })}</span>
+              </p>
+            )}
+          </div>
         )}
       </Link>
       <FavoriteButton active={isFavorite} onToggle={onToggleFavorite} className="absolute right-1 top-1" />

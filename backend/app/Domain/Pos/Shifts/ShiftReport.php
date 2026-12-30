@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Shifts;
 
+use App\Domain\Delivery\SelfDelivery;
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\RefusedWaysOut;
 use App\Domain\Pos\Billing\BillStatus;
@@ -85,6 +86,13 @@ final class ShiftReport
     /** "Onlayn buyurtma puli": of the takings, the money of online pickup orders paid at the till (a Z kept before review L has no such key). */
     public const ONLINE_ORDERS = 'array{count: int, amount: string, cash: string}';
 
+    /**
+     * Delivery stage 1, "Yetkazishdan naqd": cash the customers gave to staff who carried the orders themselves
+     * (SelfDeliveryCash): each in one Z, whatever is refunded later. To read only: in no other sum of the report. Only in a
+     * store with `self_delivery`, or with such cash left from when it had it.
+     */
+    public const SELF_DELIVERY_CASH = 'list<array{user_id: int, name: string|null, count: int, amount: string}>';
+
     /** Refunds of earlier, closed shifts' payments given on this one; `items` (review L, LH 4): the bills they belong to (no such key in an older Z). */
     public const LATE_REFUNDS = 'array{count: int, amount: string, items?: list<' . \App\Domain\Pos\Billing\LateRefundLines::LINE . '>}';
 
@@ -98,7 +106,7 @@ final class ShiftReport
     public const MOVEMENT = 'array{uuid: string, type: string, category: string|null, amount: string, note: string|null, employee: array{id: int, name: string|null}|null, user: array{id: int, name: string|null}|null, approved_by: int|null, approver?: array{id: int, name: string|null}|null, created_at: string|null}';
 
     /** The fields of the X report (ShiftPresenter::SUMMARY adds the Z report's own). */
-    public const REPORT_FIELDS = 'shift_uuid: string, generated_at: string, unreceipted?: ' . self::UNRECEIPTED . ', manual_receipts?: ' . self::COUNT_AMOUNT . ', refunded_without_receipt?: ' . self::COUNT_AMOUNT . ', period: array{from: string, to: string|null}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, cards: list<array{card_type: string, count: int, amount: string}>, qr_providers: ' . \App\Domain\Pos\QrPayments\ShiftQrPayments::SHAPE . ', by_channel: list<array{channel: string, orders: int, amount: string}>, online_orders?: ' . self::ONLINE_ORDERS . ', by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline?: ' . self::COUNT_AMOUNT . ', complimentary?: ' . self::COUNT_AMOUNT . '}, continued?: ' . self::COUNT_AMOUNT . ', tender_changes?: ' . self::COUNT_AMOUNT . ', late_payments?: ' . self::LATE_PAYMENTS . ', voids: ' . self::COUNT_AMOUNT . ', batch_writeoffs: ' . \App\Domain\Pos\Menu\ShiftWriteOffs::SHAPE . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>, late?: ' . self::LATE_REFUNDS . ', pending_qr?: ' . self::COUNT_AMOUNT . '}, deposits: array{taken: array{count: int, amount: string, cash: string}, applied: ' . self::COUNT_AMOUNT . ', refunded: array{count: int, amount: string, cash: string}}, credit: array{sales: ' . self::COUNT_AMOUNT . ', repayments: array{count: int, amount: string, cash: string}}, tips: ' . \App\Domain\Pos\Tips\ShiftTips::SHAPE . ', vouchers: ' . \App\Domain\Pos\Vouchers\ShiftVouchers::SHAPE . ', banquets: ' . \App\Domain\Pos\Banquet\Payments\ShiftBanquets::SHAPE . ', cash: array{opening: string, sales: string, refunds: string, cash_in: string, cash_out: string, wages: string, purchases: string, deposits: string, deposit_refunds: string, repayments: string, tips: string, tip_payouts: string, vouchers: string, banquets: string, banquet_refunds: string, expected: string, opening_check?: ' . OpeningCheck::SHAPE . '}, movements: list<' . self::MOVEMENT . '>';
+    public const REPORT_FIELDS = 'shift_uuid: string, generated_at: string, unreceipted?: ' . self::UNRECEIPTED . ', manual_receipts?: ' . self::COUNT_AMOUNT . ', refunded_without_receipt?: ' . self::COUNT_AMOUNT . ', period: array{from: string, to: string|null}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, cards: list<array{card_type: string, count: int, amount: string}>, qr_providers: ' . \App\Domain\Pos\QrPayments\ShiftQrPayments::SHAPE . ', by_channel: list<array{channel: string, orders: int, amount: string}>, online_orders?: ' . self::ONLINE_ORDERS . ', self_delivery_cash?: ' . self::SELF_DELIVERY_CASH . ', by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline?: ' . self::COUNT_AMOUNT . ', complimentary?: ' . self::COUNT_AMOUNT . '}, continued?: ' . self::COUNT_AMOUNT . ', tender_changes?: ' . self::COUNT_AMOUNT . ', late_payments?: ' . self::LATE_PAYMENTS . ', voids: ' . self::COUNT_AMOUNT . ', batch_writeoffs: ' . \App\Domain\Pos\Menu\ShiftWriteOffs::SHAPE . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>, late?: ' . self::LATE_REFUNDS . ', pending_qr?: ' . self::COUNT_AMOUNT . '}, deposits: array{taken: array{count: int, amount: string, cash: string}, applied: ' . self::COUNT_AMOUNT . ', refunded: array{count: int, amount: string, cash: string}}, credit: array{sales: ' . self::COUNT_AMOUNT . ', repayments: array{count: int, amount: string, cash: string}}, tips: ' . \App\Domain\Pos\Tips\ShiftTips::SHAPE . ', vouchers: ' . \App\Domain\Pos\Vouchers\ShiftVouchers::SHAPE . ', banquets: ' . \App\Domain\Pos\Banquet\Payments\ShiftBanquets::SHAPE . ', cash: array{opening: string, sales: string, refunds: string, cash_in: string, cash_out: string, wages: string, purchases: string, deposits: string, deposit_refunds: string, repayments: string, tips: string, tip_payouts: string, vouchers: string, banquets: string, banquet_refunds: string, expected: string, opening_check?: ' . OpeningCheck::SHAPE . '}, movements: list<' . self::MOVEMENT . '>';
 
     /** The X report (and, as kept at closing, the Z report's body: ShiftPresenter::SUMMARY). */
     public const REPORT = 'array{' . self::REPORT_FIELDS . '}';
@@ -283,6 +291,7 @@ final class ShiftReport
                 'amount' => $this->sum($online->pluck('amount')),
                 'cash' => $this->sum($online->where('provider', PosTender::CASH->value)->pluck('amount')),
             ],
+        ] + (($carried = app(SelfDeliveryCash::class)->forShift($shift)) !== [] || SelfDelivery::on((int) $shift->store_id) ? ['self_delivery_cash' => $carried] : []) + [
             'by_waiter' => $byWaiter,
             'discounts' => [
                 'count' => $bills->filter(fn ($bill) => Money::of($bill->discount)->isPositive())->count(),

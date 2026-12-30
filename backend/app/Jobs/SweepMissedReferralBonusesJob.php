@@ -47,8 +47,8 @@ use Throwable;
  * orders of referred customers with no referral bonus row of their own, whose customer's referral is still open
  * (no net bonus on any of their orders, no legacy store-paid one). Review L3: the shapes the grant refuses for good
  * are left out where SQL says it cheaply: below the minimum, a commission below the bonus, cash and keshbek, a store's
- * own account other than a Paylov payment confirmed on read-back, a platform order with a keshbek share, an order a
- * full reversal refunded. What is left that can be refused for good (the cap or the referral as of the payment) is
+ * own account other than a Paylov payment confirmed on read-back, a platform order with a keshbek share, an order whose
+ * refunds left no commission. What is left that can be refused for good (the cap or the referral as of the payment) is
  * decided by the grant, and the newest come first, so a run never sits behind older refused ones: a real candidate is
  * reached unless more than LATE_PAYMENTS_PER_RUN newer late payments (cash and keshbek aside), or MAX_PER_RUN newer
  * late-paid, unbonused orders of open referrals the grant refuses, fall within WINDOW_DAYS. One customer's orders: the oldest of the batch first, at most one grant per run.
@@ -135,9 +135,8 @@ class SweepMissedReferralBonusesJob
             // Not granted nor taken back for this order
             ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('store_transactions as own')
                 ->whereColumn('own.order_id', 'orders.id')->where('own.type', $bonus))
-            // Not refunded in full by its parts (the grant refuses such an order for good)
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('order_ledger_reversals as full_reversal')
-                ->whereColumn('full_reversal.order_id', 'orders.id')->where('full_reversal.is_full', true))
+            // Its refunds did not take the whole commission back (the grant refuses such an order for good)
+            ->whereNot(fn ($query) => LedgerService::whereCommissionGivenBack($query))
             // The customer's referral still open (LedgerService::referralRewardedNet, decided again under the locks)
             ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('store_transactions as net')
                 ->where('net.type', $bonus)->whereIn('net.order_id', $customerOrders)

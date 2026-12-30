@@ -4,19 +4,24 @@ import { useMemo, useReducer, useState } from 'react';
 import { Eraser, Flag, Map as MapIcon, Plus, Shapes, Undo2, X } from 'lucide-react';
 import { Button, Card, CardSkeletons, EmptyState, InlineError, cx, formatMoney, PageHeader, FormError, Notice, Pill } from '@rizqim/ui';
 import {
+  DELIVERY_BY_DISTANCE_OFF,
   getApiFieldError,
   useCreateDeliveryZone,
   useDeleteDeliveryZone,
+  useDeliveryPricing,
   useDeliveryZones,
   useMenuBranches,
   useUpdateDeliveryZone,
+  type DeliveryPricingMode,
   type DeliveryZone,
   type ZoneInput,
 } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { useCan } from './access';
 import { ConfirmDialog } from './ConfirmDialog';
-import { errorText } from './errors';
+import { chosenMode } from './deliveryPricing';
+import { DeliveryPricingForm } from './DeliveryPricingForm';
+import { errorText, reasonOf } from './errors';
 import { countPoints, editorReducer, initialEditor, parseGeometry, shapesToGeometry } from './polygon';
 import { ZoneForm, type ZoneFormErrors } from './ZoneForm';
 import { ZoneMap } from './ZoneMap';
@@ -29,12 +34,18 @@ const NO_ERRORS: ZoneFormErrors = { fields: {}, form: null };
 // Delivery zones (zones.manage, the owner): the zones and the branches of the store on a map, a form per zone and a small
 // polygon editor on the map. The server decides what a polygon may be; its reason for a refusal (errors.polygon, Uzbek) is shown
 // beside the toolbar and in the form.
+//
+// Where RIZQIM has switched prices by the kilometre on for the store, the page starts with the choice of how deliveries are
+// priced (DeliveryPricingForm), and the zones are shown when that is by zones. Anywhere else (403) it is the zones alone.
 export function ZonesView() {
   const { t, language } = useI18n();
   const zones = useDeliveryZones();
+  const pricing = useDeliveryPricing();
   const branches = useMenuBranches();
   const access = useCan();
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
+  // The way of pricing picked on the screen and not saved yet
+  const [picked, setPicked] = useState<DeliveryPricingMode | null>(null);
   const [editor, dispatch] = useReducer(editorReducer, undefined, () => initialEditor());
   const [notice, setNotice] = useState<string | null>(null);
   const [errors, setErrors] = useState<ZoneFormErrors>(NO_ERRORS);
@@ -124,6 +135,11 @@ export function ZonesView() {
     );
   }
 
+  const priced = pricing.data ?? null;
+  const withZones = priced === null || (picked ?? chosenMode(priced)) === 'zones';
+  // A failure of the choice does not take the zones away
+  const pricingError = priced === null && pricing.isError && reasonOf(pricing.error) !== DELIVERY_BY_DISTANCE_OFF ? pricing.error : null;
+
   const drawing = editor.drawing !== null;
   const lastShape = editor.drawing !== null ? editor.shapes[editor.drawing] : undefined;
   const pointCount = countPoints(editor.shapes);
@@ -131,10 +147,10 @@ export function ZonesView() {
   return (
     <>
       <PageHeader
-        title={t('nav_zones')}
-        subtitle={t('zones_subtitle')}
+        title={t(priced ? 'zones_pricing_title' : 'nav_zones')}
+        subtitle={t(priced ? 'zones_pricing_subtitle' : 'zones_subtitle')}
         action={
-          !editing && (
+          !editing && withZones && (
             <Button icon={Plus} onClick={startCreate} disabled={!zones.isSuccess}>
               {t('zones_new')}
             </Button>
@@ -142,8 +158,17 @@ export function ZonesView() {
         }
       />
       <Notice message={notice} />
+      {priced && (
+        // Kept while a zone is drawn: what was typed is still there afterwards
+        <div hidden={editing}>
+          <DeliveryPricingForm pricing={priced} mode={picked ?? chosenMode(priced)} onMode={setPicked} hasZones={(zones.data ?? []).length > 0} />
+        </div>
+      )}
+      {pricingError !== null && (
+        <InlineError className="mb-4" title={t('loadErrorTitle')} message={errorText(pricingError, t)} retryLabel={t('retry')} retrying={pricing.isFetching} onRetry={() => void pricing.refetch()} />
+      )}
 
-      {zones.isPending ? (
+      {!withZones ? null : zones.isPending || pricing.isPending ? (
         <CardSkeletons count={3} lines={3} label={t('loading')} />
       ) : zones.isError ? (
         <InlineError title={t('loadErrorTitle')} message={errorText(zones.error, t)} retryLabel={t('retry')} retrying={zones.isFetching} onRetry={() => void zones.refetch()} />

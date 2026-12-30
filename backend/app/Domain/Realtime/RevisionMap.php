@@ -264,6 +264,7 @@ final class RevisionMap
         'stores' => [[self::STORE, 'id']],
         'branches' => [[self::STORE]],
         'delivery_zones' => [[self::STORE]],
+        'branch_delivery_tariffs' => [[self::STORE]],
         'service_fee_settings' => [[self::STORE]],
         'branch_takeaway_settings' => [[self::STORE]],
         'branch_packaging_rules' => [[self::STORE]],

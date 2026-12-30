@@ -263,6 +263,8 @@ export class FakeApi {
   stoppedModifierIds: number[] = []
   /** The delivery zone of the store (one zone: the branch's service area). Set zoneMinOrder to give it a minimum order. */
   zoneMinOrder = 0
+  /** The store prices by the kilometre (docs/ZONES.md): the quote has no zone and no time, the store says its least price. */
+  distancePricing: { base_fee: number; included_km: number; per_km_fee: number; max_fee: number } | null = null
   /** false: the store has drawn no zones yet, so GET /delivery/quote answers zones_not_configured. */
   zonesConfigured = true
   /** P6-34: the times GET /stores/{store}/branches/{branch}/pickup-slots offers; null: the branch takes no orders for later. */
@@ -535,6 +537,7 @@ export class FakeApi {
       id, uuid, name, address, logo, logo_url, banner, banner_url, description, is_open, is_premium, review_count,
       payment_settings, status, open_time, close_time, min_order_amount, min_order, delivery_fee, is_order_locked,
       branches: this.branches(),
+      ...this.feeFrom(),
     }
   }
 
@@ -597,7 +600,7 @@ export class FakeApi {
     }
     if (query.store_id !== this.store.uuid && query.store_id !== String(this.store.id)) return fail(404, 'Do\'kon topilmadi.')
     return ok({
-      store: { ...this.store, branches: this.branches(), ratings: [], accepting_orders: this.acceptingOrders, seller: this.seller },
+      store: { ...this.store, branches: this.branches(), ratings: [], ...this.feeFrom(), accepting_orders: this.acceptingOrders, seller: this.seller },
       categories: [CATEGORY],
       products: this.products,
       availability: this.availabilityBranches(),
@@ -678,6 +681,19 @@ export class FakeApi {
     return distanceKm({ lat, lng }, { lat: Number(BRANCH.latitude), lng: Number(BRANCH.longitude) }) <= (this.zoneRadiusKm ?? BRANCH.radius_km)
   }
 
+  private feeFrom() {
+    return this.distancePricing ? { delivery_fee_from: this.distancePricing.base_fee.toFixed(2) } : {}
+  }
+
+  /** The road is taken as 1.3 of the straight line, the fee rounded to 500 so'm (DistanceFee) */
+  private byDistance(lat: number, lng: number): { km: number; fee: number } | null {
+    const numbers = this.distancePricing
+    if (!numbers) return null
+    const km = Math.round(distanceKm({ lat, lng }, { lat: Number(BRANCH.latitude), lng: Number(BRANCH.longitude) }) * 1.3 * 10) / 10
+    const fee = Math.round((numbers.base_fee + numbers.per_km_fee * Math.max(0, km - numbers.included_km)) / 500) * 500
+    return { km, fee: Math.min(fee, numbers.max_fee) }
+  }
+
   // GET /delivery/quote?store=&lat=&lng=&subtotal= (docs/ZONES.md)
   private deliveryQuote(query: Record<string, string>): ApiReply {
     if (query.store !== this.store.uuid && query.store !== String(this.store.id)) return fail(404, "Do'kon topilmadi.")
@@ -688,15 +704,17 @@ export class FakeApi {
     if (!this.zoneCovers(lat, lng)) return reply(422, { success: false, message: 'Manzil yetkazib berish hududidan tashqarida.', data: { reason: 'outside_zone' } })
 
     const subtotal = query.subtotal === undefined ? null : Number(query.subtotal)
-    const fee = this.store.delivery_fee
+    const byDistance = this.byDistance(lat, lng)
+    const fee = byDistance?.fee ?? this.store.delivery_fee
     return ok({
-      zone: { id: 7, name: 'Markaz', delivery_price: fee.toFixed(2), min_order_amount: this.zoneMinOrder.toFixed(2), free_delivery_from: null, eta_minutes: 40 },
+      zone: byDistance ? null : { id: 7, name: 'Markaz', delivery_price: fee.toFixed(2), min_order_amount: this.zoneMinOrder.toFixed(2), free_delivery_from: null, eta_minutes: 40 },
       branch: { id: BRANCH.id, name: BRANCH.name, distance_km: 1.2 },
       delivery_price: fee.toFixed(2),
       min_order_amount: this.zoneMinOrder.toFixed(2),
       free_delivery_applies: false,
       meets_min_order: subtotal === null ? null : subtotal >= this.zoneMinOrder,
-      eta: { minutes: 40 },
+      eta: byDistance ? null : { minutes: 40 },
+      ...(byDistance ? { pricing: 'distance', distance_km: byDistance.km } : {}),
     })
   }
 
@@ -840,7 +858,8 @@ export class FakeApi {
     if (belowMinimum && !preview) {
       return reply(422, { success: false, message: 'Bu hududda eng kam buyurtma summasi.', data: { reason: 'below_minimum_order', min_order_amount: this.zoneMinOrder.toFixed(2), subtotal: subtotal.toFixed(2) } })
     }
-    const deliveryPrice = isDelivery ? this.store.delivery_fee : 0
+    const byDistance = typeof body.latitude === 'number' && typeof body.longitude === 'number' ? this.byDistance(body.latitude, body.longitude) : null
+    const deliveryPrice = isDelivery ? (byDistance?.fee ?? this.store.delivery_fee) : 0
     const total = (subtotal + deliveryPrice).toFixed(2)
     if (preview) {
       return ok({

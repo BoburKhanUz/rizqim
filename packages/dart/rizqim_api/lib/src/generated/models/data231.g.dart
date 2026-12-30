@@ -7,11 +7,17 @@ part of 'data231.dart';
 // **************************************************************************
 
 Data231 _$Data231FromJson(Map<String, dynamic> json) => Data231(
-  packages: (json['packages'] as List<dynamic>)
-      .map((e) => Packages.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  hallId: (json['hall_id'] as num).toInt(),
+  hallName: json['hall_name'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  isActive: json['is_active'] as bool,
+  rates: Rates5.fromJson(json['rates'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data231ToJson(Data231 instance) => <String, dynamic>{
-  'packages': instance.packages,
+  'hall_id': instance.hallId,
+  'hall_name': instance.hallName,
+  'branch_id': instance.branchId,
+  'is_active': instance.isActive,
+  'rates': instance.rates,
 };

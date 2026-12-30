@@ -1517,7 +1517,7 @@ buyurtmalarga **faqat bonusni** beradi (`LedgerService::grantMissedReferralBonus
   narsa yozmaydi): shuning uchun qaror **to'lov paytidagi holat bo'yicha** ham tekshiriladi — o'sha paytgacha yozilgan
   bonus va qaytarib olishlar bo'yicha mijozning bonusi turmagan bo'lishi va taklif qiluvchining to'lov oyidagi chegarasida
   joy bo'lishi kerak (`referralRewardedNet` / `ReferralService::monthlyBonusesOf`, `$asOf` bilan), hozirgi qoidalar
-  ham (hozirgi oy chegarasi, bonus turmagani, komissiya ≥ bonus, to'liq qaytarilmagan). Keyingi qaytarib olish, qayta
+  ham (hozirgi oy chegarasi, bonus turmagani, komissiya ≥ bonus, komissiyasi to'liq qaytarilmagan). Keyingi qaytarib olish, qayta
   ochilgan taklif yoki yangi oy rad etishni bekor qilmaydi.
 - **Faqat bonus (review L1+L2).** Har nomzod alohida tranzaksiyada: avval buyurtma qatori qulflanadi (hamma joydagi
   «buyurtma → ovqatxona → users» tartibi), qulf ostida qayta tekshiriladi — hali yetkazilgan, to'langan, belgisiz,
@@ -1589,8 +1589,9 @@ hisoblanadi — o'sha qismlar tasdiqlanganda ham shunday hisoblangan (`deliveryS
 **Referal bonusi va to'liq qaytgan qismlar (review L1).** `book` tartibi: komissiya va hisob-kitob → qismlarning
 catch-up'i → referal bonusi. Qismlar jami to'langanga yetgan bo'lsa catch-up komissiyani to'liq qaytaradi va `is_full`
 qatorini yozadi; bonus shundan keyin ko'riladi va `is_full` qatori bor buyurtmaga berilmaydi — bonus qatori umuman
-yozilmaydi (avval yozuv paytida hech narsa turmagan bo'lsa +5 000 / −5 000 juftligi yozilardi). Qismlar to'liqqa
-yetmagan bo'lsa bonus odatdagidek bir marta beriladi.
+yozilmaydi (avval yozuv paytida hech narsa turmagan bo'lsa +5 000 / −5 000 juftligi yozilardi). Taomning hammasi
+qaytib, yetkazish haqi qolgan bo'lsa ham shunday: komissiya to'liq qaytgan (`LedgerService::whereCommissionGivenBack`).
+Komissiyaning bir qismi qolgan bo'lsa bonus odatdagidek bir marta beriladi.
 
 **Kechikkan to'lovning hisob-kitobi yiqilsa (review H1).** Click, Payme va Paylov to'lov commit qilingandan keyin
 `PaymentPaid` ni yuboradi va tinglovchi xatosini faqat log'ga yozadi — javob baribir muvaffaqiyat (go-live review M1),
@@ -1697,14 +1698,15 @@ Tekshiruv: `ReferralConcurrencyTest` (ikki ulanish: keshbek checkout va bir vaqt
 
 **To'liq qaytarilgan buyurtma: bonus qaytarib olinadi (review 1).** Bonus bergan buyurtma to'liq qaytarilsa — qaysi yo'l
 bilan bo'lmasin (butun buyurtma uchun qaytarish so'rovi, tasdiqlangan ovqatxona kassasi qaytarishi, provayder tasdiqlagan
-qaytarish, naqd/platforma buyurtmasini bitta xodim qaytarishi, yoki tasdiqlangan qismlar to'langan hammasiga yetsa) —
+qaytarish, naqd/platforma buyurtmasini bitta xodim qaytarishi, yoki tasdiqlangan qismlar to'langan hammasiga yetsa),
+yoxud qismlar bilan komissiyasining hammasi qaytsa (taom to'liq qaytdi, yetkazish haqi qoldi) —
 `LedgerService::reverseDelivery` ning o'sha tranzaksiyasida `clawBackReferralReward`: taklif qiluvchi balansidan −5 000
 va qarama-qarshi `referral_bonus` yozuvi (`amount` −5 000, ovqatxona balansiga ta'sirsiz, izohi `Referral bonus taken
 back for referred user #<id>: order #<kod> refunded`). Bir marta: buyurtmaning bonus yozuvlari yig'indisi musbat
 bo'lgandagina, grant bilan bir xil qulflar ostida. Oylik hisobot uni qaytarish bo'lgan oyda ayiradi (`referral_bonuses`
 yig'indi, `referral_count` sof son). Shundan so'ng taklif **yana ochiq**: keyingi haqiqiy mos buyurtma bonusni bir marta
-oladi; qaytarib olingan buyurtmaning o'zi esa (yoki to'lovi endi `paid` emas) hech qachon olmaydi. Qisman qaytarish
-bonusni qaytarib olmaydi. Eski, ovqatxona to'lagan bonus (`commission` + izoh) qaytarib olinmaydi (RIZQIM uni
+oladi; qaytarib olingan buyurtmaning o'zi esa (yoki to'lovi endi `paid` emas) hech qachon olmaydi. Komissiyaning bir
+qismi qolsa bonus ham qoladi; bu qoidadan oldin qaytarilgan buyurtmalardan bonus o'z-o'zidan qaytarib olinmaydi. Eski, ovqatxona to'lagan bonus (`commission` + izoh) qaytarib olinmaydi (RIZQIM uni
 to'lamagan) va taklifni yopiq saqlaydi. Raqamlar (`ReferralClawbackTest`): 50 000 / komissiya 5 000 / bonus 5 000 →
 to'liq qaytarish → taklif qiluvchi 0, bitta +5 000 va bitta −5 000 yozuv, hisobot sof 0; qayta ishlash hech narsani
 o'zgartirmaydi; keyingi mos buyurtma yana bir marta beradi; «buyurtma → bonus → qaytarish» aylanishi taklif qiluvchini
@@ -3205,6 +3207,8 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_16_100300_add_store_number_index_to_fiscal_receipts_table` | `fiscal_receipts_store_id_number_index` (`store_id, upper(receipt_number)`) | **katta** (bo'lingan) | har bo'lakda `CONCURRENTLY`; uzilsa qayta ishga tushiriladi | yo'q |
 | `2027_01_16_110100_add_unreceipted_indexes_to_order_bills_and_pos_refunds` | qisman indekslar `order_bills_unreceipted_index`, `pos_refunds_unreceipted_index` | **katta** | `CONCURRENTLY` | yo'q |
 | `2027_01_16_120100_add_waiting_sale_index_to_pos_refunds` | qisman indeks `pos_refunds_waiting_sale_index` | **katta** | `CONCURRENTLY` | yo'q |
+| `2027_01_18_100200_add_delivery_pricing_columns` | `stores.delivery_pricing_mode`, `orders.delivery_fee_breakdown` (ikkalasi nullable, standart qiymatsiz) | **katta** (`orders`) | faqat metama'lumot: `ACCESS EXCLUSIVE` bir lahza, `locked()` (`stores` da `CHECK` bir necha yuz qatorni bir marta o'qiydi) | yo'q |
+| `2027_01_18_100210_create_branch_delivery_tariffs_table` | `branch_delivery_tariffs` (qator o'zgartirilmaydi, trigger), RLS ostida | yangi | tashqi kalitlar uchun `stores`, `branches`, `users` da bir lahzalik qulf | yo'q |
 | `2027_01_03_100300_add_shift_store_order_index_to_payments` | qisman indeks `payments_shift_store_order_index (store_id, order_id) WHERE shift_id IS NOT NULL AND status IN ('paid', 'refunded')` (foyda va kun hisoboti) | **katta** (`payments`, bo'linmagan) | `CONCURRENTLY`: kassaning `INSERT`/`UPDATE` ini to'xtatadigan qulf yo'q; jadvalni bir marta o'qiydi (million to'lovga ~1 s) va o'sha paytda ochiq tranzaksiyalar tugashini kutadi | yo'q. Narxi: har kassa to'loviga yana bitta indeks yozuvi (onlayn to'lovga yo'q) |
 | `2027_01_04_100100_add_branch_history_index_to_stock_movements` (V) | `stock_movements_branch_history_index (store_id, branch_id, id)`: «Harakatlar» sahifasi (filial bo'yicha, filtrsiz) va sahifani filialning eng yangi `id` si bilan chegaralash; dalil [scale/RESULTS_A.md](scale/RESULTS_A.md), 10-bo'lim | **katta** | `CONCURRENTLY`: `SHARE UPDATE EXCLUSIVE`, o'qish ham yozish ham to'xtamaydi; jadvalni bir marta o'qiydi (0,5 mln qator ~0,3 s; million qatorga ~0,6 s, taxmin) | yo'q. Narxi: har daftar qatoriga yana bitta indeks yozuvi (~40 bayt). Hech bir indeks o'chirilmaydi |
 
@@ -3246,6 +3250,7 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_11_100400_add_phone_sms_proof_to_users_table` | `users.phone_sms_proof` (nullable; 51-bo'lim) | **katta** (`users`) | faqat metama'lumot, `locked()` | yo'q. `down()` haqida yuqoridagidek: xodimning SMS bilan har kirishi shu ustunga yozadi |
 | `2027_01_13_100100_create_branch_pause_and_alert_setting_tables` | 2 ta yangi jadval: `branch_pauses` (tugaganidan keyin 180 kun), `partner_alert_settings` (signal SMS'i uchun qo'shimcha raqamlar: shaxsiy ma'lumot); do'kon siyosati (RLS) ostida, tashqi kalitlar `NO ACTION` | yangi (bo'sh) | tashqi kalitlar uchun `stores`, `branches`, `users` da qisqa `SHARE ROW EXCLUSIVE`, `locked()` | yo'q. `down()` ni pauzadagi filial bor paytda bajarmang: uni endi hech narsa o'zi ochmaydi |
 | `2027_01_13_100200_add_purpose_to_phone_verifications_table` | `phone_verifications.purpose` (nullable): SMS kod nima uchun yuborilgani | kichik (besh daqiqalik kodlar) | faqat metama'lumot, `locked()` | yo'q. `down()` kirish uchun bo'lmagan kodlarni o'chiradi |
+| `2027_01_18_100300_add_kind_to_order_refund_requests_table` | `order_refund_requests.kind` (nullable; `goods` yoki `delivery_fee`, `CHECK`). Eski qatorlar to'ldirilmaydi: null = eski ma'no (BILLING.md "Komissiya asosi") | kichik | faqat metama'lumot, `locked()`; `CHECK` `NOT VALID`, so'ng `VALIDATE` | yo'q. `down()` ni yangi kod ishlab turganda bajarmang: haq uchun qaytarilgani unutiladi. Eski kodga qaytishdan oldin yetkazish haqi uchun kutayotgan so'rovlarni hal qiling (tasdiqlang yoki rad eting): eski kod ularni butun buyurtmaning ulushi deb, komissiyasi bilan qaytaradi |
 
 9-bosqich migratsiyalarining hech biri `orders` ga tegmaydi. Tekshirilgan (C0-I1): `users` ga yozuvchi ochiq tranzaksiya 7 soniya turganda
 migratsiya 5 soniya qayta urinib kutdi, shu vaqt ichida `users` ga boshqa yozuvlar ko'pi bilan 0,3 s kutdi.
@@ -4227,3 +4232,19 @@ Har birida `store_id` va `receipt` (chek uuid). `docker compose logs backend que
 Ogohlantirish (`warning`) `A fiscal receipt was registered with the content it had before it was put right` — kutilgan
 holat: chek eski mazmuni bilan ro'yxatdan o'tgan ekan, qator shunga moslandi.
 
+
+## 55. Do'kon o'zi yetkazadi va kilometr narxi (yetkazish, 1-bosqich)
+
+Ikkalasi ham har do'konga alohida yoqiladi: boshqaruv markazi → Tizim → Tizim sozlamalari → **Funksiyalar**. Yangi versiyada o'chiq;
+o'chiq do'konda hech narsa o'zgarmaydi. Avval bitta do'konda bir necha kun sinang.
+
+| Bayroq | Yoqilganda | O'chirilsa |
+|---|---|---|
+| `self_delivery` («Do'kon o'zi yetkazadi») | Kuryer biriktirilmagan tayyor buyurtmada **Yo'lga chiqdi** ishlaydi: kim bossa, o'sha yetkazadi. Tayyor buyurtma 5 daqiqa turib qolsa, menejer va egaga bitta xabar boradi. Sozlamalarda **Kim yetkazadi** chiqadi | Yo'ldagi buyurtma oxirigacha shunday yetkaziladi, naqd puli smena hisobotidan yo'qolmaydi. Yangi buyurtmada yana kuryer kerak |
+| `delivery_by_distance` («Km bo'yicha yetkazish narxi») | Panelda **Yetkazish narxi** sahifasida «Km bo'yicha» tanlovi chiqadi; ega raqamlarni yozib saqlagach ishlaydi | Narx yana zonalardan yoki bitta narxdan olinadi. Berilgan buyurtmalarning narxi o'zgarmaydi. Do'konlar ro'yxati 2 daqiqagacha eski holatda turishi mumkin |
+
+Xodim olib kelgan naqd pul kassa hisobiga **kirmaydi**: X va Z hisobotda alohida qatorda turadi («Yetkazishdan naqd»), kassir uni
+xodimdan o'zi qabul qiladi. Qoidasi: xodimning shu filialda bugun ochgan o'z smenasi bo'lsa, o'sha smenaga; bo'lmasa, birinchi
+yopilgan smenaga. Smena ochilishidan 3 kundan oldinroq yetkazilgan pul hisobotga kirmaydi.
+
+Joylashda qo'shimcha ish yo'q: migratsiyalar qisqa, eski kod bilan ham ishlaydi.

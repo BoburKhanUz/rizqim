@@ -7,23 +7,31 @@ part of 'data182.dart';
 // **************************************************************************
 
 Data182 _$Data182FromJson(Map<String, dynamic> json) => Data182(
-  tin: json['tin'] as String?,
-  taxRegime: json['tax_regime'] == null
-      ? null
-      : TaxRegime.fromJson(json['tax_regime'] as String?),
-  fiscalSettings: FiscalSettings2.fromJson(
-    json['fiscal_settings'] as Map<String, dynamic>,
-  ),
-  drivers: (json['drivers'] as List<dynamic>).map((e) => e as String).toList(),
-  taxRegimes: (json['tax_regimes'] as List<dynamic>)
-      .map((e) => TaxRegimes2.fromJson(e as Map<String, dynamic>))
+  receipt: Receipt.fromJson(json['receipt'] as Map<String, dynamic>),
+  canRebuild: json['can_rebuild'] as bool,
+  blockedReason: json['blocked_reason'] as String?,
+  blockedMessage: json['blocked_message'] as String?,
+  taxRegime: TaxRegime.fromJson(json['tax_regime'] as String?),
+  total: json['total'] as String,
+  vatTotal: VatTotal.fromJson(json['vat_total'] as Map<String, dynamic>),
+  currentRegimeVatTotal: json['current_regime_vat_total'] as String?,
+  oldLines: (json['old_lines'] as List<dynamic>)
+      .map((e) => OldLines.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  newLines: (json['new_lines'] as List<dynamic>?)
+      ?.map((e) => NewLines.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data182ToJson(Data182 instance) => <String, dynamic>{
-  'tin': instance.tin,
+  'receipt': instance.receipt,
+  'can_rebuild': instance.canRebuild,
+  'blocked_reason': instance.blockedReason,
+  'blocked_message': instance.blockedMessage,
   'tax_regime': instance.taxRegime,
-  'fiscal_settings': instance.fiscalSettings,
-  'drivers': instance.drivers,
-  'tax_regimes': instance.taxRegimes,
+  'total': instance.total,
+  'vat_total': instance.vatTotal,
+  'current_regime_vat_total': instance.currentRegimeVatTotal,
+  'old_lines': instance.oldLines,
+  'new_lines': instance.newLines,
 };

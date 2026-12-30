@@ -7,19 +7,21 @@ part of 'data194.dart';
 // **************************************************************************
 
 Data194 _$Data194FromJson(Map<String, dynamic> json) => Data194(
-  currentPage: (json['current_page'] as num).toInt(),
-  data: (json['data'] as List<dynamic>)
-      .map((e) => Data193.fromJson(e as Map<String, dynamic>))
+  entryId: (json['entry_id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  ingredientId: (json['ingredient_id'] as num).toInt(),
+  reason: json['reason'] as String,
+  until: json['until'] as String?,
+  closedProductIds: (json['closed_product_ids'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
       .toList(),
-  perPage: (json['per_page'] as num).toInt(),
-  total: (json['total'] as num).toInt(),
-  lastPage: (json['last_page'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data194ToJson(Data194 instance) => <String, dynamic>{
-  'current_page': instance.currentPage,
-  'data': instance.data,
-  'per_page': instance.perPage,
-  'total': instance.total,
-  'last_page': instance.lastPage,
+  'entry_id': instance.entryId,
+  'branch_id': instance.branchId,
+  'ingredient_id': instance.ingredientId,
+  'reason': instance.reason,
+  'until': instance.until,
+  'closed_product_ids': instance.closedProductIds,
 };

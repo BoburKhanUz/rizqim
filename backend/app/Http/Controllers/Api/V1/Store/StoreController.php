@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Store;
 
+use App\Domain\Delivery\DeliveryPricing;
+use App\Domain\Marketplace\GeoGrid;
+use App\Domain\Marketplace\ListedBranches;
 use App\Domain\Marketplace\StoreCards;
 use App\Domain\Marketplace\WorkingBranches;
 use App\Http\Controllers\Controller;
@@ -62,18 +65,21 @@ class StoreController extends Controller
             }
         }
 
+        [$lat, $lng] = GeoGrid::point($lat, $lng) ?? [null, null];
+        $byZones = ListedBranches::byZones();
+
         $query = Store::query()
-            ->select('id', 'uuid', 'name', 'phone', 'address', 'logo', 'banner', 'description', 'is_open', 'is_premium', 'review_count', 'payment_settings', 'status', 'debt_balance', 'subscription_debt', 'credit_limit', 'open_time', 'close_time', 'min_order_amount', 'payment_account_type', 'timezone') // P4-21: subscription_debt, so is_order_locked counts only the commission debt; wave P: payment_account_type (Store::paylovConfigured), never in the JSON (Store::INTERNAL_ATTRIBUTES)
+            ->select('id', 'uuid', 'name', 'phone', 'address', 'logo', 'banner', 'description', 'is_open', 'is_premium', 'review_count', 'payment_settings', 'status', 'debt_balance', 'subscription_debt', 'credit_limit', 'open_time', 'close_time', 'min_order_amount', 'payment_account_type', 'timezone', 'delivery_pricing_mode') // P4-21: subscription_debt, so is_order_locked counts only the commission debt; wave P: payment_account_type (Store::paylovConfigured), never in the JSON (Store::INTERNAL_ATTRIBUTES)
             ->where('is_active', true)
             ->where('status', '!=', \App\Enums\StoreStatus::PAYMENT_REQUIRED->value)
             ->with(['branches' => function ($q) {
-                $q->select('id', 'store_id', 'name', 'latitude', 'longitude', 'radius_km', 'address', 'phone');
+                ListedBranches::only($q->select('id', 'store_id', 'name', 'latitude', 'longitude', 'radius_km', 'address', 'phone'));
             }]);
 
         // Filter by Radius (if coords are present)
         if ($lat && $lng) {
-            $query->whereHas('branches', function ($q) use ($lat, $lng) {
-                $q->whereRaw("
+            $query->whereHas('branches', function ($q) use ($lat, $lng, $byZones) {
+                ListedBranches::reaching($q, $byZones)->whereRaw("
                     (6371 * acos(
                         cos(radians(?)) * cos(radians(latitude)) * 
                         cos(radians(longitude) - radians(?)) + 
@@ -84,8 +90,8 @@ class StoreController extends Controller
 
             // Include distance to nearest branch
             $query->withCount([
-                'branches as min_distance' => function ($query) use ($lat, $lng) {
-                    $query->select(\DB::raw(
+                'branches as min_distance' => function ($query) use ($lat, $lng, $byZones) {
+                    ListedBranches::reaching($query->select(\DB::raw(
                         "MIN(
                             6371 * acos(
                                 cos(radians(?)) * cos(radians(latitude)) * 
@@ -93,20 +99,22 @@ class StoreController extends Controller
                                 sin(radians(?)) * sin(radians(latitude))
                             )
                         )"
-                    ))->setBindings([$lat, $lng, $lat]);
+                    ))->addBinding([$lat, $lng, $lat], 'select'), $byZones);
                 }
             ]);
             $query->orderBy('min_distance');
         } else {
             // Filter by Region/District fallback
             if ($districtId) {
-                $query->whereHas('branches', function ($q) use ($districtId) {
-                    $q->where('district_id', $districtId);
+                $query->whereHas('branches', function ($q) use ($districtId, $byZones) {
+                    ListedBranches::reaching($q, $byZones)->where('district_id', $districtId);
                 });
             } elseif ($regionId) {
-                $query->whereHas('branches', function ($q) use ($regionId) {
-                    $q->where('region_id', $regionId);
+                $query->whereHas('branches', function ($q) use ($regionId, $byZones) {
+                    ListedBranches::reaching($q, $byZones)->where('region_id', $regionId);
                 });
+            } else {
+                ListedBranches::anyOf($query, $byZones);
             }
         }
 
@@ -137,9 +145,11 @@ class StoreController extends Controller
             }
         }
             
+        $from = app(DeliveryPricing::class)->fromPrices($stores);
+
         return response()->json([
             'success' => true,
-            'data' => $stores->map(fn (Store $store) => (object) array_diff_key(StoreCards::ofStore($store), ['timezone' => true])),
+            'data' => $stores->map(fn (Store $store) => (object) array_diff_key(StoreCards::ofStore($store, $from[(int) $store->id] ?? null), ['timezone' => true])),
         ]);
     }
 }

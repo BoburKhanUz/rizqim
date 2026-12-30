@@ -9,6 +9,8 @@ use App\Jobs\SendTelegramRequest;
 use App\Jobs\SweepMissedReferralBonusesJob;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Services\Admin\Orders\RefundRequestService;
+use App\Services\Finance\LedgerService;
 use App\Services\Finance\SettlementRecoveryService;
 use App\Services\Order\OrderStatusService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -153,6 +155,33 @@ class ReferralMissedBonusSweepTest extends TestCase
         $this->assertNotContains($refunded->id, $this->rewardedOrders());
         $this->assertSame('0.00', (string) $otherReferrer->fresh()->balance);
         $this->assertNull($capped->fresh()->settlement_failed_at, 'a cap is not a failure');
+    }
+
+    /** All the food given back before the lost bonus was found: the commission is gone, so is what paid the bonus. */
+    public function test_an_order_whose_whole_commission_went_back_is_no_candidate(): void
+    {
+        $fee = ['total_price' => 112000, 'delivery_price' => 12000, 'commission_rate' => 10, 'commission_channel' => 'own_delivery', 'commission_amount' => 10000];
+        $refund = function (Order $order, string $amount): void {
+            $requests = app(RefundRequestService::class);
+            $member = fn () => $this->makeStaff(UserRole::SUPER_ADMIN, null, null, ['store_id' => null]);
+            $requests->approve($requests->request($order, $member(), $amount, 'Taom kelmadi', 'goods'), $member(), 'Tasdiq');
+        };
+        $order = $this->paidButBonusLost(attributes: $fee);
+        $refund($order, '100000');
+        $this->assertSame(OrderStatus::DELIVERED, $order->fresh()->status);
+        $this->travel(20)->minutes();
+
+        $this->assertSame([], SweepMissedReferralBonusesJob::candidates()->pluck('orders.id')->all());
+        $this->assertFalse(app(LedgerService::class)->grantMissedReferralBonus($order->fresh()));
+        $this->sweep();
+        $this->assertSame([], $this->rewards());
+
+        // Half of the food: half of the commission is still there, and so is the bonus
+        $half = $this->paidButBonusLost(attributes: $fee);
+        $refund($half, '50000');
+        $this->travel(20)->minutes();
+        $this->sweep();
+        $this->assertSame([$half->id], $this->rewardedOrders());
     }
 
     /**

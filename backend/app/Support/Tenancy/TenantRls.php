@@ -95,6 +95,9 @@ final class TenantRls
         // receipts made on another device. Written by tenant requests of their own store, by a RIZQIM admin and by the
         // retry job and sweep (the login role)
         'fiscal_receipt_revisions', 'fiscal_manual_marks',
+        // Delivery by the kilometre (migration 2027_01_18_100210): the versions of a branch's delivery prices. Written by the
+        // owner's page (a tenant request, its own store); read by it, by checkout, the quote and the store cards (the login role)
+        'branch_delivery_tariffs',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */

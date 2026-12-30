@@ -4,50 +4,25 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lan_role.dart';
-import 'hub5.dart';
-import 'devices4.dart';
+import 'ticket12.dart';
 
 part 'data444.g.dart';
 
 @JsonSerializable()
 class Data444 {
   const Data444({
-    required this.v,
-    required this.branchId,
-    required this.keyId,
-    required this.role,
-    required this.device,
-    required this.deviceKey,
-    required this.beaconKey,
-    required this.hub,
-    required this.hubSecret,
-    required this.devices,
-    required this.grant,
-    required this.clockWindowSeconds,
+    required this.requestId,
+    required this.claimed,
+    required this.ticket,
   });
 
   factory Data444.fromJson(Map<String, Object?> json) =>
       _$Data444FromJson(json);
 
-  final int v;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'key_id')
-  final int keyId;
-  final LanRole role;
-  final String device;
-  @JsonKey(name: 'device_key')
-  final String deviceKey;
-  @JsonKey(name: 'beacon_key')
-  final String beaconKey;
-  final Hub5 hub;
-  @JsonKey(name: 'hub_secret')
-  final String? hubSecret;
-  final List<Devices4>? devices;
-  final String? grant;
-  @JsonKey(name: 'clock_window_seconds')
-  final int clockWindowSeconds;
+  @JsonKey(name: 'request_id')
+  final String requestId;
+  final bool claimed;
+  final Ticket12? ticket;
 
   Map<String, Object?> toJson() => _$Data444ToJson(this);
 }

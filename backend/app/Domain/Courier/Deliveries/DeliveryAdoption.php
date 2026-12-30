@@ -11,6 +11,7 @@ use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Events\DeliveryReleased;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Shifts\CourierShifts;
+use App\Domain\Delivery\SelfDelivery;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Models\Order;
@@ -68,7 +69,10 @@ class DeliveryAdoption
         $former = $delivery->courier_id;
         $away = $order->status !== OrderStatus::COURIER_ASSIGNED;
         [$holder, $held] = [$delivery->cash_held_by, (string) $delivery->cash_held_amount];
-        $this->writer->save($delivery, [
+        // Sent off while the app was away by the very person who carries it: goodsWith() below asks the row
+        $was = (bool) $delivery->self;
+        $delivery->self = $away && (int) $order->self_by === $courierId;
+        $this->writer->save($delivery, ($delivery->self ? ['confirm_mode' => ConfirmationMode::NONE] : ($was ? ['confirm_mode' => $this->confirmation($order)] : [])) + [
             'branch_id' => $order->branch_id,
             'courier_id' => $courierId,
             'state' => $away ? DeliveryState::PICKED_UP : DeliveryState::ACCEPTED,
@@ -117,21 +121,33 @@ class DeliveryAdoption
         $former = $delivery->courier_id;
         $moved = $former !== $courierId;
         $onTheWay = $delivery->isOnTheWay();
+        $left = !$delivered && $this->isWithSender($order, $delivery);
         [$holder, $held] = [$delivery->cash_held_by, (string) $delivery->cash_held_amount];
         $this->writer->save($delivery, [
             'courier_id' => $courierId,
             'state' => $delivered ? DeliveryState::DELIVERED : DeliveryState::CANCELED,
             // What another courier did with the food while the app was off nobody knows
-            'return_pending' => !$delivered && !$moved && $onTheWay,
+            'return_pending' => !$delivered && !$moved && $onTheWay && !$left,
             'handover_pending' => false,
             'offer_expires_at' => null,
             'ended_at' => now(),
-        ] + ($delivered ? ['completed_at' => now()] : []) + ($delivered || $moved ? ['cash_held_by' => null, 'cash_held_amount' => null] : []));
-        $this->letGo($delivery, $holder, $held);
+        ] + ($delivered ? ['completed_at' => now()] : []) + ($delivered || $moved || $left ? ['cash_held_by' => null, 'cash_held_amount' => null] : []));
+        if (!$left) {
+            $this->letGo($delivery, $holder, $held);
+        }
         if ($moved && $former !== null && $courierId !== null) {
             $this->writer->journal($delivery, DeliveryEventType::REASSIGNED, DeliveryEventSource::LEGACY, null, null, ['from' => $former, 'to' => $courierId, 'on_the_way' => $onTheWay], $former);
         }
         $this->writer->journal($delivery, $delivered ? DeliveryEventType::DELIVERED : DeliveryEventType::CANCELED, DeliveryEventSource::LEGACY, null, null, ['filled' => true]);
+    }
+
+    /**
+     * Whether the food is with whoever sent the order off themself (SelfDelivery), given to a courier since or not: nobody asks
+     * them to bring it back in an app they do not have, and nothing of it is on their account.
+     */
+    public function isWithSender(Order $order, Delivery $delivery): bool
+    {
+        return $delivery->self || ($delivery->cash_held_by !== null && (int) $order->self_by === $delivery->cash_held_by);
     }
 
     /** The order is nobody's: the row waits for its next assignment, as after CourierDeliveryTracker::release(). */
@@ -192,16 +208,21 @@ class DeliveryAdoption
         return $by !== null && (int) $by !== $courierId ? (int) $by : null;
     }
 
+    /** The confirmation the store asks for now. */
+    public function confirmation(Order $order): ConfirmationMode
+    {
+        return app()->bound(DeliveryConfirmation::class) ? app(DeliveryConfirmation::class)->modeFor($order) : ConfirmationMode::NONE;
+    }
+
     /** An unsaved delivery of the order, with the confirmation the store asks for now. Every delivery is made here. */
     public function make(Order $order): Delivery
     {
-        $mode = app()->bound(DeliveryConfirmation::class) ? app(DeliveryConfirmation::class)->modeFor($order) : ConfirmationMode::NONE;
-
         return new Delivery([
             'store_id' => $order->store_id,
             'branch_id' => $order->branch_id,
             'order_id' => $order->id,
-            'confirm_mode' => $mode,
+            'self' => false,
+            'confirm_mode' => $this->confirmation($order),
             'offers_count' => 0,
             'code_attempts' => 0,
             'cash_to_collect' => DeliveryWriter::cashToCollect($order)->toString(),

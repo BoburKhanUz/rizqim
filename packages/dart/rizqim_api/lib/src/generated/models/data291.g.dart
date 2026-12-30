@@ -7,13 +7,41 @@ part of 'data291.dart';
 // **************************************************************************
 
 Data291 _$Data291FromJson(Map<String, dynamic> json) => Data291(
-  calendar: Calendar.fromJson(json['calendar'] as Map<String, dynamic>),
-  tariffs: (json['tariffs'] as List<dynamic>)
-      .map((e) => Tariffs.fromJson(e as Map<String, dynamic>))
+  period: Period11.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  channels: (json['channels'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
+  orders: (json['orders'] as num).toInt(),
+  accepted: (json['accepted'] as num).toInt(),
+  acceptanceRate: json['acceptance_rate'] as String?,
+  canceled: (json['canceled'] as num).toInt(),
+  cancelRate: json['cancel_rate'] as String?,
+  avgAcceptSeconds: (json['avg_accept_seconds'] as num?)?.toInt(),
+  avgPrepSeconds: (json['avg_prep_seconds'] as num?)?.toInt(),
+  ratings: Ratings.fromJson(json['ratings'] as Map<String, dynamic>),
+  closedMinutes: (json['closed_minutes'] as num?)?.toInt(),
+  closedMinutesFrom: json['closed_minutes_from'] as String?,
+  closedMinutesBy: json['closed_minutes_by'] == null
+      ? null
+      : ClosedMinutesBy.fromJson(
+          json['closed_minutes_by'] as Map<String, dynamic>,
+        ),
 );
 
 Map<String, dynamic> _$Data291ToJson(Data291 instance) => <String, dynamic>{
-  'calendar': instance.calendar,
-  'tariffs': instance.tariffs,
+  'period': instance.period,
+  'branch_id': instance.branchId,
+  'channels': instance.channels,
+  'orders': instance.orders,
+  'accepted': instance.accepted,
+  'acceptance_rate': instance.acceptanceRate,
+  'canceled': instance.canceled,
+  'cancel_rate': instance.cancelRate,
+  'avg_accept_seconds': instance.avgAcceptSeconds,
+  'avg_prep_seconds': instance.avgPrepSeconds,
+  'ratings': instance.ratings,
+  'closed_minutes': instance.closedMinutes,
+  'closed_minutes_from': instance.closedMinutesFrom,
+  'closed_minutes_by': instance.closedMinutesBy,
 };

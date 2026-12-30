@@ -90,6 +90,9 @@ function paylovInput(draft: PaylovDraft): Record<string, string | null> {
 export const PROVIDERS = ['cash', 'click', 'payme', 'paylov', 'uzum', 'paynet'] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
+// Delivery stage 1: who carries the orders. Only a store with `self_delivery` is sent it; elsewhere `delivery_enabled` alone says it
+export type DeliveryBy = 'store' | 'none';
+
 export interface SettingsDraft {
   name: string;
   timezone: string;
@@ -106,6 +109,8 @@ export interface SettingsDraft {
   minOrder: string;
   deliveryFee: string;
   deliveryEnabled: boolean;
+  // null: the server does not say it
+  deliveryBy: DeliveryBy | null;
   pickupEnabled: boolean;
   openTime: string;
   closeTime: string;
@@ -131,6 +136,7 @@ export function draftFromSettings(settings: StoreSettings): SettingsDraft {
     minOrder: String(settings.min_order_amount ?? 0),
     deliveryFee: String(payment.delivery_fee ?? 0),
     deliveryEnabled: payment.delivery_enabled !== false,
+    deliveryBy: payment.delivery_by ?? null,
     pickupEnabled: payment.pickup_enabled !== false,
     openTime: (hours.open ?? '09:00').slice(0, 5),
     closeTime: (hours.close ?? '22:00').slice(0, 5),
@@ -181,7 +187,9 @@ export function inputFromDraft(settings: StoreSettings, draft: SettingsDraft, nu
     min_order_amount: numbers.minOrder,
     payment_settings: {
       delivery_fee: numbers.deliveryFee,
-      delivery_enabled: draft.deliveryEnabled,
+      // The same switch in both words, for the server compares each with what it has stored
+      delivery_enabled: draft.deliveryBy === null ? draft.deliveryEnabled : draft.deliveryBy !== 'none',
+      ...(draft.deliveryBy === null ? {} : { delivery_by: draft.deliveryBy }),
       pickup_enabled: draft.pickupEnabled,
       working_hours: { open: draft.openTime, close: draft.closeTime },
       cash: { enabled: draft.providers.cash },

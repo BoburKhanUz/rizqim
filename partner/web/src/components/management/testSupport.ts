@@ -1,4 +1,4 @@
-import type { DeliveryZone, ManagedBranch, StaffMember, StoreDevice } from '@rizqim/staff';
+import type { DeliveryPricing, DeliveryPricingBranch, DeliveryZone, ManagedBranch, StaffMember, StoreDevice } from '@rizqim/staff';
 import { setSession } from '@/lib/session/client';
 import { json } from '@/test/helpers';
 
@@ -98,5 +98,43 @@ export const makeDevice = (over: Partial<StoreDevice> = {}): StoreDevice => ({
   last_seen_at: '2026-10-21T09:30:00+05:00',
   revoked_at: null,
   created_at: null,
+  ...over,
+});
+
+// Prices by the kilometre: 8 000 for the first 2 km, 1 500 for each further one, 30 000 at most
+export const makeTariff = (over: Partial<NonNullable<DeliveryPricingBranch['tariff']>> = {}): NonNullable<DeliveryPricingBranch['tariff']> => ({
+  base_fee: '8000.00',
+  included_km: '2.0',
+  per_km_fee: '1500.00',
+  max_fee: '30000.00',
+  free_delivery_from: null,
+  version: 1,
+  own: true,
+  branch_id: 1,
+  saved_at: '2027-01-18T10:00:00+05:00',
+  ...over,
+});
+
+export const makePricingBranch = (over: Partial<DeliveryPricingBranch> = {}): DeliveryPricingBranch => ({
+  id: 1,
+  name: 'Markaz',
+  works: true,
+  has_point: true,
+  radius_km: 5,
+  tariff: makeTariff(),
+  table: [
+    { km: 1, fee: '8000.00', reachable: true },
+    { km: 3, fee: '9500.00', reachable: true },
+    { km: 5, fee: '12500.00', reachable: true },
+    { km: 10, fee: '20000.00', reachable: false },
+  ],
+  ...over,
+});
+
+export const makePricing = (over: Partial<DeliveryPricing> = {}): DeliveryPricing => ({
+  mode: 'single',
+  chosen: null,
+  min_order_amount: '30000.00',
+  branches: [makePricingBranch()],
   ...over,
 });
