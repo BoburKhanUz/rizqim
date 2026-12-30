@@ -521,9 +521,9 @@ Barchasi `/api/v1` ostida. To'liq ro'yxat, parametrlar va javob shakllari — Op
 | Ega: hisobot | `GET /owner/analytics`, `POST /reports/export` | ko'rsatkichlar, CSV hisobot (Telegram'ga) |
 | Ega: boshqaruv (P2-12) | `/owner/branches`, `/owner/delivery-zones`, `/owner/staff`, `/owner/reports/sales`, `/owner/reports/top-products`, `/owner/reports/export`, `/owner/finance/ledger`, `/owner/finance/wallet`, `GET /owner/payouts`, `GET /owner/payments` | web panel uchun filiallar, hududlar, xodimlar, hisobotlar, moliya tarixi (12-bo'lim) |
 | POS sozlamalari (P3-13) | `GET /pos/bootstrap`, `GET /catalog?channel=pos_hall\|pos_takeaway`, `/owner/kitchen-stations`, `/owner/kitchen-station-routes`, `/owner/printers`, `/owner/branches/{id}/pos-settings` | terminal ishga tushishi, POS menyusi, sexlar va yo'naltirish, printerlar, filial POS sozlamalari ("POS sozlamalari (P3-13)" bo'limi) |
-| Ega: fiskal (P3-11) | `/owner/fiscal/settings`, `GET /owner/fiscal/readiness`, `GET /owner/fiscal/receipts`, `/owner/fiscal/receipts/{uuid}` (+ `retry`) | STIR, soliq rejimi, fiskal drayver, MXIK tayyorligi, cheklar va qayta yuborish ("Fiskal cheklar" bo'limi) |
+| Ega: fiskal (P3-11) | `/owner/fiscal/settings`, `GET /owner/fiscal/readiness`, `GET /owner/fiscal/receipts`, `/owner/fiscal/receipts/{uuid}` (+ `retry`, `rebuild-preview`, `manual`, `manual/photo`) | STIR, soliq rejimi, fiskal drayver, MXIK tayyorligi, cheklar va qayta yuborish ("Fiskal cheklar" bo'limi) |
 | POS: bron va nasiya (P3-17) | `/pos/bookings` (+ `calendar`, `{uuid}/confirm`, `/cancel`, `/no-show`, `/arrive`, `/items`, `/deposits`, `.../refund`, `.../retain`), `/pos/customer-accounts` (+ `debtors`, `{uuid}/statement`, `/repayments`, `/adjustments`, `/reminder`) | bron taqvimi va to'qnashuv, oldindan buyurtma, avans (bo'nak cheki), "Keldi", nasiya hisoblari va qarz to'lovi (kredit cheki) ("Bron, avans va nasiya (P3-17)" bo'limi) |
-| POS: schyot, to'lov va smena (P3-18) | `/pos/orders/{uuid}/bills`, `/pos/bills/{uuid}/print`, `/pos/bills/{uuid}/payments`, `/pos/bills/{uuid}/fiscal-retry`, `POST /pos/orders/{uuid}/close`, `POST /pos/refunds`, `/pos/shifts` (+ `current`, `{uuid}`, `/x-report`, `/cash-movements`, `/close`), `POST /pos/approvals` | schyot va bo'lish, aralash to'lov, sotuv cheki, smena ichida qaytarish, smena, X va Z, menejer PIN tasdig'i ("Schyot, to'lov va smena (P3-18)" bo'limi) |
+| POS: schyot, to'lov va smena (P3-18) | `/pos/orders/{uuid}/bills`, `/pos/bills/{uuid}/print`, `/pos/bills/{uuid}/payments`, `/pos/bills/{uuid}/fiscal-retry`, `/pos/bills/{uuid}/fiscal-manual`, `POST /pos/orders/{uuid}/close`, `POST /pos/refunds`, `/pos/shifts` (+ `current`, `{uuid}`, `/x-report`, `/cash-movements`, `/close`), `POST /pos/approvals` | schyot va bo'lish, aralash to'lov, sotuv cheki, smena ichida qaytarish, smena, X va Z, menejer PIN tasdig'i ("Schyot, to'lov va smena (P3-18)" bo'limi) |
 | Feature flag'lar | `GET /features` | do'kon bo'yicha yoqilgan imkoniyatlar |
 | Webhooklar | `POST /payments/click/webhook`, `/payments/payme/webhook`, `/payments/paylov/webhook`, `/telegram/webhook` | serverdan serverga, imzo bilan (Paylov: faqat Basic Auth, "Paylov webhook'i" bo'limi). Payme xatosida `message` — `{uz, ru, en}` obyekti (SetFiscalData xatolari bundan mustasno), tizim xatosi `-32400`, JSON emas `-32700`, noma'lum metod `-32601` (`data` = metod nomi); Click'da majburiy maydon yo'q bo'lsa `-8`. Ishga tushirish: [PAYMENTS_GO_LIVE.md](PAYMENTS_GO_LIVE.md) |
 | Xizmat | `GET /health` (va `/api/v1/health`), `POST /api/broadcasting/auth` | monitoring, real-time obuna |
@@ -2103,7 +2103,7 @@ xonali satr.
 | `GET /owner/fiscal/readiness` | `menu.view` yoki `settings.manage` | MXIK'siz taomlar va xizmatlar ro'yxati, STIR bormi |
 | `GET /owner/fiscal/receipts` | `finance.view` yoki `reports.view` | cheklar ro'yxati (yangisi birinchi, sahifalab): `status`, `type`, `payment_form`, `branch_id`, `subject_type` + `subject_id`, `from`/`to` (do'kon vaqti), `tender_changed` (to'lov turi keyin o'zgartirilganlari), `per_page` 1–100 |
 | `GET /owner/fiscal/receipts/{uuid}` | `finance.view` yoki `reports.view` | bitta chek: qatorlar, to'lovlar, fiskal belgi, QR, xato, urinishlar |
-| `POST /owner/fiscal/receipts/{uuid}/retry` | `settings.manage`, terminal sessiyasidan emas | `pending` yoki `failed` chekni darhol qayta yuborish (`issued` yoki Payme/Click cheki — 422 `already_issued`) |
+| `POST /owner/fiscal/receipts/{uuid}/retry` | `settings.manage`, terminal sessiyasidan emas | `pending` yoki `failed` chekni darhol qayta yuborish (`issued` yoki Payme/Click cheki — 422 `already_issued`); «Rad etilgan yoki javobsiz chekdan chiqish yo'llari» yoqilganda `accept_regime_change?` |
 | `GET /pos/fiscal-receipts/{uuid}` | `pos.take_payment` (chek filialida; terminal sessiyasi — terminal filiali) | P3-26: kassada chop etish uchun chek: `fiscal_sign`, `receipt_number`, `qr_url`, `terminal_id` (fiskal modul), `non_fiscal`, `issued_at`, `type`, `payment_form`, `total`, `vat_total`, `lines`, `payments`, `original_receipt_uuid`. Boshqa do'kon yoki filial cheki — 404 |
 | `PATCH /owner/products/{id}/fiscal` | `menu.manage` | P3-26: faqat taomning fiskal maydonlari (pastda) |
 
@@ -2160,6 +2160,72 @@ Testlar: `tests/Feature/FiscalIssuerTest.php` (to'rt chek turi, idempotentlik, v
 `issued`, rad etish, tashqi chek, qaytarish bog'lanishi), `FiscalLineBuilderTest.php` (QQS va yaxlitlash rejim
 bo'yicha, MXIK tayyorligi), `FiscalApiTest.php` (ruxsatlar va izolyatsiya).
 
+### Rad etilgan yoki javobsiz chekdan chiqish yo'llari
+
+Hammasi `FISCAL_REFUSED_WAYS_OUT` (`config('fiscal.refused_ways_out')`) yoqilganda (OPERATIONS.md §54). O'chiq
+(standart): yangi yo'llar 404, yangi maydonlar va parametrlar yo'q, javoblar avvalgidek.
+
+**Chek kartalaridagi yangi maydonlar.**
+
+| Qayerda | Maydonlar |
+|---|---|
+| Panel va boshqaruv markazi (ro'yxat qatori ham, bitta chek ham) | `failure_kind` (`refused` — provayder rad etdi, `unanswered` — javob kelmadi, `internal` — o'zimizning sabab bilan yuborilmadi, `null`), `may_be_registered` (provayderda bo'lishi mumkin), `can_rebuild`, `revisions[] {revision, lines, vat_total, tax_regime, driver, failure_kind, error, attempts, replaced_by {id, name}, replaced_at}` (eskisi birinchi, `0` — avval yuborilgani), `manual_mark {terminal, number, issued_at, sign, reason, has_photo, may_be_registered, marked_by, approved_by, by_rizqim, created_at}` yoki `null` |
+| Kassaning `fiscal.receipt` obyekti | faqat `failure_kind`, `may_be_registered` |
+
+Qo'lda belgilangan chek: `status: issued`, `driver: external`, `provider: manual`. Yangi holat `withdrawn` (hech qachon
+yuborilmaydi, qayta yuborilmaydi) ro'yxat filtrlarida ham qabul qilinadi.
+<!-- KUTILMOQDA R5: `withdrawn` va `waiting_sale` qachon qo'yiladi (to'liq/qisman qaytarish, bekor qilish), bill `ways_out` -->
+
+**Tuzatib qayta yuborish.** Mavjud qayta yuborish yo'llarining o'zi (`POST /pos/bills/{uuid}/fiscal-retry`,
+`POST /owner/fiscal/receipts/{uuid}/retry`, `POST /admin/pos/fiscal-receipts/{uuid}/retry`, buyurtma va smenani yopish):
+schyot va qaytarish cheki bugungi menyudagi MXIK, qadoq kodi, birlik, nom va QQS bilan ketadi; schyot chekining
+qatorlari menyudan, qaytarishniki ro'yxatdan o'tgan sotuv chekidan olinadi. Summa, miqdor, narx, to'lovlar va sotuv
+vaqti o'zgarmaydi; `uuid` va kalit o'sha. Provayder chekni ushlab turgan bo'lishi mumkin bo'lib, «yo'q» demasa —
+**o'sha eski qatorlar** ketadi; topsa — eski qatorlar bilan `issued`. Yangi qatorlarni tuzib bo'lmasa (MXIK yo'q) ham
+eskisi ketadi va `message` sababni aytadi.
+
+- 409 `sale_changed` — schyot jami chekdagidan boshqa: hech narsa yuborilmaydi.
+- 409 `tax_regime_changed` (`data.stored`, `data.current`) — sotuvdan keyin soliq rejimi o'zgargan; panel va boshqaruv
+  markazi `accept_regime_change: true` bilan yuboradi (kassa emas). <!-- KUTILMOQDA rejim: sukut bo'yicha sotuv kunidagi rejim -->
+
+`GET /owner/fiscal/receipts/{uuid}/rebuild-preview` (`settings.manage`, terminal sessiyasidan emas; hech narsa
+yubormaydi va o'zgartirmaydi): `{receipt, can_rebuild, blocked_reason, blocked_message, tax_regime {stored, current},
+total, vat_total {old, new}, old_lines[], new_lines[] | null}`; `new_lines` qatorida qo'shimcha `product_id` (taomni
+ochib kodini tuzatish uchun; xizmat va qaytarishda `null`). `blocked_reason`: `already_issued`, `receipt_withdrawn`,
+`platform_receipt`, `receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`,
+`original_receipt_invalid`, `not_rebuildable` (bo'nak, qarz to'lovi kabi cheklar: avvalgi qatorlari bilan ketadi).
+
+**Chek boshqa kassada chiqarilgan (qo'lda belgilash).** Uchala yo'lda `Idempotency-Key` majburiy.
+
+| Endpoint | Ruxsat | Javob |
+|---|---|---|
+| `POST /pos/bills/{uuid}/fiscal-manual` | `pos.refund`, yoki `pos.take_payment` + `approval_token` | `{bill, order}` |
+| `POST /owner/fiscal/receipts/{uuid}/manual` | `pos.refund`: ega va (o'z filialida) menejer; terminal sessiyasidan emas | chek kartasi |
+| `POST /admin/pos/fiscal-receipts/{uuid}/manual` | `stores.manage` + step-up + `reason` | chek kartasi |
+| `GET /owner/fiscal/receipts/{uuid}/manual/photo`, `GET /admin/pos/fiscal-receipts/{uuid}/manual/photo` | belgilash ruxsati (admin: `stores.manage`) | rasm; yo'q bo'lsa 404 |
+
+Tana: `terminal`, `number` (ko'pi bilan 64), `issued_at` (ISO 8601, vaqt mintaqasi bilan), `amount` (musbat o'nlik
+satr, sotuv summasiga teng), `reason` (3–500), `sign?`, `photo?` (JPG/PNG/WEBP, 10 MB; bunda `multipart`),
+`confirm_may_be_registered?`. Kassadagi tasdiq: `POST /pos/approvals {permission: "pos.refund", action:
+"pos.fiscal_manual_mark", bill_uuid, ...}` — token faqat shu schyotni belgilashga yaraydi (`bill_uuid` siz 422) va
+belgilash rad etilsa ishlatilmay qoladi. Schyot chekisiz bo'lsa ham (MXIK yo'qligidan yozilmagan) belgilanadi.
+Provayder avval so'raladi. Belgilangach schyot `paid`, buyurtma yopiladi, chek hech qachon yuborilmaydi.
+
+Rad javoblari (`data.reason`; boshqaruv markazida `code` ham):
+
+| Status | Sabab |
+|---|---|
+| 403 | `approval_required`, `approval_invalid`; `owner_only` (menejerlarga belgilash o'chirilgan bo'lsa) |
+| 409 | `already_issued` (provayderda bor ekan: yozib olindi), `may_be_registered` (`confirm_may_be_registered: true` va **yangi** kalit bilan qayta), `receipt_already_used` (`data.receipt_uuid`: bu kassa va raqam boshqa sotuvniki), `receipt_withdrawn`, `receipt_busy`, `bill_void`, `bill_not_covered` |
+| 422 | `amount_mismatch` (`data.expected`), `issued_at_invalid` (kelajakda yoki pul olinishidan oldin), `original_receipt_invalid` (qaytarish cheki sotuvnikidan oldin belgilanmaydi), `idempotency_conflict` |
+| 500 | `photo_failed` (rasm saqlanmadi, belgi ham yozilmadi) |
+
+Panel va boshqaruv markazining qayta yuborishida `already_issued` va `receipt_withdrawn` 422 bo'lib keladi.
+
+**Sinov (sandbox)** `fiscal_settings.sandbox` ga qo'shimcha: `reject_mxik` (shu MXIKli qator bor chek rad etiladi),
+`lose_answer` (`registered` | `not_registered` — javob yo'qoladi), `lose_answer_attempts` (1–50), `status_down`
+(holat so'roviga javob bermaydi).
+
 ## Schyot, to'lov va smena (P3-18)
 
 Kassa uchun: schyot (pre-check), hisobni bo'lish, to'lov, fiskal sotuv cheki, pul qaytarish, smena, X va
@@ -2184,6 +2250,7 @@ ishlatilgan, boshqa terminal yoki boshqa ruxsat uchun bo'lsa 403 `approval_expir
 kim so'radi), `pos.approval_used`. L to'lqini: ruxsat nomi chalg'itadigan amalda kassa `action` ni ham yuboradi (hozircha
 `pos.shift_opening_corrected` — boshlang'ich naqdni tuzatish, ruxsati `orders.cancel`): oyna sarlavhasi va jurnalning ikkala
 qatori (`action`) amalni o'z nomi bilan aytadi; tekshiriladigan ruxsat o'zgarmaydi, notanish qiymat tashlab ketiladi.
+`pos.fiscal_manual_mark` esa tokenni bitta schyotga bog'laydi (`bill_uuid`; «Fiskal cheklar»).
 
 ### Schyot va bo'lish
 
@@ -2315,7 +2382,7 @@ uni olgan smena shu terminalda ochiq ekan to'g'ri turga o'tkazadi; javob — `{b
 | sync `bill.pay` — `shift_uuid` yopiq smena, kassada keyingi smena ochiq (2-bosqich tekshiruvi) | — | to'lov ochiq smenaga **kechikkan** bo'lib yoziladi (`late_sync.pending: false`, `closed_shift`), `sale` kassa qatori yo'q, X/Z `late_payments`; javob shakli o'zgarmaydi |
 | `GET /pos/shifts/{uuid}/x-report` | xuddi shu | X hisobot. X to'lqini 2-bosqich (R1): X/Z da ixtiyoriy `late_payments: {count: int, amount: string, cash: string, tips?: string}` (`tips` — L to'lqini: ular bilan berilgan naqd choy puli, faqat bor bo'lsa; `cash.tips` va `cash.expected` ga kirmaydi) — kassa internetsiz olgan, serverga smenasi yopilgandan keyin yetib kelgan pul; kassaning keyingi smenasi uni qabul qiladi, lekin u `sales`, `by_tender`, `cards`, `by_channel`, `by_waiter` va `cash.expected` ga **kirmaydi** (kassa harakati yozilmaydi; eski Z da bu kalit yo'q). `refunds.late` endi ochiq smena yo'qligida berilgan (taqsimlanmagan karta) qaytarishlarni ham o'z ichiga oladi. `by_channel[].orders` va `by_waiter[]` bepul (100% chegirmali) buyurtmalarni ham sanaydi (summasi 0). L ko'rigi: `online_orders: {count, amount, cash}` — onlayn naqd olib ketish buyurtmalaridan shu smenada olingan pul; `sales`, `by_tender` va `cash` ning **ichida** (eski Z da kalit yo'q) |
 | `POST /pos/shifts/{uuid}/cash-movements {type, category, amount, note?, employee_id?, approval_token?}` | `pos.cash_in_out` yoki tasdiq | kassaga kirim/chiqim |
-| `POST /pos/shifts/{uuid}/close {counted_breakdown, force?, reason?, approval_token?}` | `pos.close_shift` | Z: smenani yopish |
+| `POST /pos/shifts/{uuid}/close {counted_breakdown, force?, reason?, approval_token?, accept_unreceipted?, accepted_count?}` | `pos.close_shift` | Z: smenani yopish |
 
 - **Biznes kun** — do'kon vaqt zonasida, filialning `business_day_starts_at` (standart 05:00) dan: 02:00 dagi sotuv
   oldingi kunniki. Smena, hisobot va **navbat raqami** (`orders.queue_number`, har biznes kun 1 dan, filial bo'yicha)
@@ -2340,6 +2407,20 @@ uni olgan smena shu terminalda ochiq ekan to'g'ri turga o'tkazadi; javob — `{b
   ochiq smenasi bo'lsa — filialning hammasi) bo'lsa 409 `shift_has_open_orders`, cheki kutilayotgan to'lov bo'lsa 409
   `shift_has_pending_receipts`. `force: true` + `reason` — `orders.cancel` (menejer) yoki uning tasdig'i bilan
   majburan yopish; ochiq buyurtmalar keyingi smenaga o'tadi.
+
+**Cheksiz sotuv smenani ushlamaydi** (`FISCAL_REFUSED_WAYS_OUT`). Pul to'liq olingan va faqat cheki kutilayotgan
+buyurtma `open_orders` ga, zal xaritasiga va xona bandligiga kirmaydi (holati o'zgarmaydi, chek kelsa o'zi yopiladi;
+stol yoki zalni o'chirishdagi 422 `table_in_use` / `hall_in_use` xabari shu buyurtma raqamini aytadi). Faqat cheklar
+yetishmayotgan bo'lsa 409 `shift_has_pending_receipts` da `can_accept: true` va
+`unreceipted: {sales: {count, amount}, refunds: {count, amount}}` (`sales.amount` — **shu smena olgan** pul). Kassir
+`accept_unreceipted: true` bilan menejersiz, sababsiz yopadi; `accepted_count` (unga ko'rsatilgan sotuv va
+qaytarishlar soni) yuborilsa va hozir undan ko'p bo'lsa, 409 qayta keladi. Ochiq buyurtma va sinxron xatolari
+avvalgidek ushlaydi.
+
+**X/Z `unreceipted`** (`{sales: {count, amount}, refunds: {count, amount}}`; o'chiq holatda va eski Z da kalit yo'q).
+Cheki kutilayotgan schyot — pulni olgan smenaning sotuvi (`sales.bills`, `discounts`, `by_waiter`, soatlik sotuv,
+buxgalter fayli, ish haqi, choy puli jamg'armasi); chek keyin kelsa ikkinchi marta sanalmaydi.
+<!-- KUTILMOQDA R5: X/Z `manual_receipts` va `refunded_without_receipt`; cheksiz schyotni qaytarish va bekor qilish (`POST /pos/refunds`, `fiscal.status` `waiting_sale` / `withdrawn`, bill `ways_out`) -->
 
 ### Real-time
 
@@ -4407,7 +4488,7 @@ Yetti ichki qoida (`kind`), har biri `alert_rules` jadvalida bitta qator (yo'q b
 | `failed_jobs_spike` | `window_minutes` ichida `threshold` va undan ko'p vazifa yiqildi | 10 ta, 15 daqiqa | diqqat |
 | `queue_backlog` | Navbatda `threshold` dan ko'p vazifa, yoki eng eskisi `threshold_secondary` daqiqadan beri kutmoqda (har navbat alohida) | 500 ta, 10 daqiqa | diqqat |
 | `pos_device_offline` | Faol ovqatxonaning kassasi yoki oshxona ekrani **ish vaqti ichida** `threshold` daqiqadan beri aloqada emas (har qurilma alohida) | 15 daqiqa | diqqat |
-| `fiscal_failures` | `window_minutes` ichida `threshold` va undan ko'p fiskal chek `failed` bo'ldi | 1 ta, 60 daqiqa | kritik |
+| `fiscal_failures` | `window_minutes` ichida `threshold` va undan ko'p fiskal chek `failed` bo'ldi. `FISCAL_REFUSED_WAYS_OUT` yoqilganda alohida topilma (subject `never_asked`, 1 tadan, kritik): bir kundan beri cheki umuman yozilmagan to'langan schyotlar va qaytarishlar (`details`: `bills`, `refunds`, `stores[{store_id, name, count}]` — ko'pi bilan 5) | 1 ta, 60 daqiqa | kritik |
 | `settlement_failures` | Hisobga yozilmagan (`settlement_failed_at`) buyurtmalar `threshold` va undan ko'p; review H1: alohida topilma (subject `unmarked`) — to'langan, platforma yig'gan, yetkazilgan, hisob-kitobi ham belgisi ham yo'q buyurtmalar (to'lovi 15 daqiqadan oldin, 30 kundan keyin tushgan; `details.oldest_paid_at`) shuncha va undan ko'p | 1 ta | kritik |
 | `backup_stale` | Oxirgi zaxira `threshold` soatdan eski (yoki hech qachon yozilmagan) | 26 soat | kritik |
 | `scheduler_stale` | Scheduler yurak urishi yo'q yoki `threshold` soniyadan eski | 180 soniya | kritik |
@@ -4950,9 +5031,10 @@ sana (`business_date`, `due_date`) — `Y-m-d`.
 | `POST /admin/pos/devices/{uuid}/revoke` | `stores.manage` + step-up + `reason` | Qurilmani o'chirish (`DeviceService::revoke`): tokenlar va sessiyalar darhol to'xtaydi. Kassada yuborilmagan oflayn amallar bo'lsa 409 `pending_ops` (`data.pending_ops`); `confirm_pending: true` bilan tasdiqlanadi (M5 S1) |
 | `GET /admin/pos/shifts?kind=&store_id=&from=&to=` | `devices.view` | Smenalar (faqat o'qish). `kind`: `difference` (yopilgan va kassa farqi bor; farq = sanalgan − hisobdagi, manfiy — pul yetishmaydi), `force_closed`, `open` |
 | `GET /admin/pos/shifts/{uuid}` | shu | Smena: Z-hisobot (`summary`), sanalgan pullar, kim majburan yopgani, kassaga qo'lda kirim-chiqim |
-| `GET /admin/pos/fiscal-receipts?status=&driver=&store_id=&from=&to=&q=` | `devices.view` | Fiskal cheklar. `status`: `open` (yiqilgan va kutilayotgan, odatda; eskilari ham), `failed`, `pending`, `issued`, `all`. `driver` — so'ralgan fiskal provayder. `summary.by_driver` — provayder bo'yicha xatolar va oxirgi xato. `retryable=false`: Payme/Click o'zi ro'yxatdan o'tkazgan chek (`driver=external`) |
+| `GET /admin/pos/fiscal-receipts?status=&driver=&store_id=&from=&to=&q=` | `devices.view` | Fiskal cheklar. `status`: `open` (yiqilgan va kutilayotgan, odatda; eskilari ham), `failed`, `pending`, `issued`, `withdrawn` (ways-out yoqilganda), `all`. Qatorlarda chek kartasining yangi maydonlari («Fiskal cheklar»). `driver` — so'ralgan fiskal provayder. `summary.by_driver` — provayder bo'yicha xatolar va oxirgi xato. `retryable=false`: Payme/Click o'zi ro'yxatdan o'tkazgan chek (`driver=external`) |
 | `GET /admin/pos/fiscal-receipts/{uuid}` | shu | Chek: to'liq xato, qatorlar va to'lovlar. Provayderning xom javobi ko'rsatilmaydi |
 | `POST /admin/pos/fiscal-receipts/{uuid}/retry` | `stores.manage` + step-up + `reason` | Hoziroq qayta yuborish (`FiscalService::retryNow`, egasining «Qayta yuborish»i bilan bir xil). Javob — chek; provayder yana rad etsa `status` o'zgarmaydi va `message` sababni aytadi. Ro'yxatdan o'tgan yoki `external` chekka 422 `already_issued` |
+| `POST /admin/pos/fiscal-receipts/{uuid}/manual`, `GET .../manual/photo` | `stores.manage` (POST: + step-up + `reason`, `Idempotency-Key`) | `FISCAL_REFUSED_WAYS_OUT`: chek boshqa kassada chiqarilgani ("Fiskal cheklar"). Yuqoridagi qayta yuborish shunda tuzatilgan ma'lumot bilan ketadi va `accept_regime_change?` oladi |
 | `GET /admin/pos/sync-errors?state=&status=&type=&store_id=&device=&from=&to=` | `devices.view` | Oflayn sinxron xatolari: qabul qilinmagan (`rejected`) va farq bilan qabul qilingan (`conflict`) amallar. `state`: `open` (hal qilinmagan, odatda), `resolved`, `all` |
 | `GET /admin/pos/sync-errors/{opId}` | shu | Xato kartasi: kassa yuborgan `payload` (kaliti telefon, karta, PIN, token, parol yoki maxfiy bo'lsa `***`) va serverdagi natija (`refs`) |
 | `POST /admin/pos/sync-errors/{opId}/resolve` | `stores.manage` + step-up + `reason` | `resolution`: `resolved` (qo'lda hal qilindi) yoki `dismissed` (hech narsa qilish kerak emas). `reason` hal qilish izohiga yoziladi. Hal qilingan qabul qilinmagan amal kassaning smenasi yopilishiga endi to'sqinlik qilmaydi |

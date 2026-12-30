@@ -237,6 +237,20 @@ to'lovlar ("Oldindan to'langan (avans)", "Nasiyaga" belgilari), chek raqami, xat
 Xato sabablari tushunarli yoziladi: "Taomda MXIK kodi yo'q. Menyuda kodni kiriting", "Do'kon STIRi kiritilmagan", "Xizmat haqi yoki
 joy puli uchun MXIK yo'q", "Fiskal xizmat hozir ishlamayapti. Birozdan so'ng qayta tekshiriladi" va boshqalar.
 
+**Chek rad etilsa yoki javob kelmasa** *(bu imkoniyatlar yoqilgan bo'lsa)*. Chek kartasida sababi yozilgan.
+
+*Tuzatib qayta yuborish (ega):*
+
+1. Chekni oching → **Qayta yuborish**. Eski va yangi ma'lumot yonma-yon chiqadi.
+2. Kod xato bo'lsa **MXIKni tuzatish** ni bosing, saqlang, qaytib kelib **Ma'lumotni yangilash**.
+3. **Tuzatib qayta yuborish**. Summa o'zgarmaydi, birinchi urinish tarixda qoladi.
+
+*Chek boshqa kassada chiqarilgan bo'lsa (ega yoki menejer):*
+
+1. Chekni oching → **Chek boshqa kassada chiqarilgan**.
+2. Kassa raqami, chek raqami, vaqti, summa va sababni yozing. Chek rasmi — bo'lsa qo'shing.
+3. Tasdiq belgisini qo'ying → **Belgilash**. Rizqim bu chekni boshqa yubormaydi.
+
 Cheklar tushmay qolgan kassa — bu "**Fiskal kutmoqda**" ([kassa qo'llanmasi](kassa.md#13-fiskal-chek-va-fiskal-kutmoqda)): kassir ularni
 **Navbat** bo'limida ko'radi, kutayotgan chek bor bo'lsa **smena yopilmaydi**.
 

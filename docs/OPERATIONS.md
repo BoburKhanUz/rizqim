@@ -3199,6 +3199,10 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 |---|---|---|---|---|
 | `2027_01_02_100200_add_waste_index_to_stock_movements` | qisman indeks `stock_movements_waste_index (store_id, branch_id, occurred_at) WHERE kind = 'waste'` (isrof hisoboti) | **katta**, lekin indeksga faqat `waste` qatorlari kiradi (do'konga bir necha sahifa) | `CONCURRENTLY`: `SHARE UPDATE EXCLUSIVE`, o'qish ham yozish ham to'xtamaydi; jadvalni bir marta o'qiydi | yo'q |
 | `2027_01_02_100210_merge_stock_ledger_history_indexes` | yangi `stock_movements_ingredient_history_index (ingredient_id, id)`, kengaytirilgan statistika `stock_movements_scope_statistics`, qisman `stock_movements_other_kinds_index ... WHERE kind <> 'sale'`, `ANALYZE stock_movements`; so'ng **o'chiriladi**: `stock_movements_history_index`, `stock_movements_ingredient_id_index`, `order_item_costs_store_id_sold_at_index` | **katta** (`stock_movements`, `order_item_costs`) | hammasi `CONCURRENTLY` (`CREATE` ham, `DROP` ham) va `ANALYZE`: `SHARE UPDATE EXCLUSIVE`; `CREATE STATISTICS` shu qulfni bir lahzaga oladi. Tartib: avval yangilari, keyin o'chirish — hech bir o'qish indekssiz qolmaydi. Jadvalni ikki marta o'qiydi (ikki indeks) + `ANALYZE` | yo'q. Eng uzun qadam: million daftar qatoriga bir necha soniya (taxmin; M o'lchamda 0,5 mln qator, soniyadan kam). `down()` ham `CONCURRENTLY` |
+| `2027_01_16_100100_add_refusal_columns_to_fiscal_receipts_table` | `fiscal_receipts`: `failure_kind`, `may_be_registered`, `revision`, `sent_revision`; oldin yuborilib ro'yxatdan o'tmagan cheklar `may_be_registered` deb belgilanadi (§54) | **katta** | ustunlar: faqat metama'lumot, qisqa `ACCESS EXCLUSIVE` (≤ 0,5 s kutadi, qayta urinadi); belgilash 500 talik bo'laklarda | yo'q |
+| `2027_01_16_100200_create_fiscal_revisions_and_manual_marks_tables` | `fiscal_receipt_revisions` (faqat qo'shiladi), `fiscal_manual_marks`, ikkalasi RLS ostida | yangi | tashqi kalitlar uchun `users` va `stores` da bir lahzalik qulf | yo'q |
+| `2027_01_16_100300_add_store_number_index_to_fiscal_receipts_table` | `fiscal_receipts_store_id_number_index` (`store_id, upper(receipt_number)`) | **katta** (bo'lingan) | har bo'lakda `CONCURRENTLY`; uzilsa qayta ishga tushiriladi | yo'q |
+| `2027_01_16_110100_add_unreceipted_indexes_to_order_bills_and_pos_refunds` | qisman indekslar `order_bills_unreceipted_index`, `pos_refunds_unreceipted_index` | **katta** | `CONCURRENTLY` | yo'q |
 | `2027_01_03_100300_add_shift_store_order_index_to_payments` | qisman indeks `payments_shift_store_order_index (store_id, order_id) WHERE shift_id IS NOT NULL AND status IN ('paid', 'refunded')` (foyda va kun hisoboti) | **katta** (`payments`, bo'linmagan) | `CONCURRENTLY`: kassaning `INSERT`/`UPDATE` ini to'xtatadigan qulf yo'q; jadvalni bir marta o'qiydi (million to'lovga ~1 s) va o'sha paytda ochiq tranzaksiyalar tugashini kutadi | yo'q. Narxi: har kassa to'loviga yana bitta indeks yozuvi (onlayn to'lovga yo'q) |
 | `2027_01_04_100100_add_branch_history_index_to_stock_movements` (V) | `stock_movements_branch_history_index (store_id, branch_id, id)`: «Harakatlar» sahifasi (filial bo'yicha, filtrsiz) va sahifani filialning eng yangi `id` si bilan chegaralash; dalil [scale/RESULTS_A.md](scale/RESULTS_A.md), 10-bo'lim | **katta** | `CONCURRENTLY`: `SHARE UPDATE EXCLUSIVE`, o'qish ham yozish ham to'xtamaydi; jadvalni bir marta o'qiydi (0,5 mln qator ~0,3 s; million qatorga ~0,6 s, taxmin) | yo'q. Narxi: har daftar qatoriga yana bitta indeks yozuvi (~40 bayt). Hech bir indeks o'chirilmaydi |
 
@@ -4158,3 +4162,62 @@ bilib, boshqasi hali bazada ishlayotgan bo'lsa, keshdagi qiymat (olib qo'yilgan 
 
 O'zgartirgach: `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`. Sinovlar: `tests/Feature/RedisAway` (Redis kerak emas) va
 `tests/Redis/RedisAwayRecoveryRedisTest.php` (haqiqiy Redis bilan, `--testsuite=Redis`).
+
+## 54. Rad etilgan yoki javobsiz chekdan chiqish yo'llari (`FISCAL_REFUSED_WAYS_OUT`)
+
+Xulq: POS_SPEC 4.5, API: API.md «Fiskal cheklar». Standart **o'chiq**: javoblar avvalgidek (chekning qanday yiqilgani
+baribir yozib boriladi).
+
+### 54.1. Yoqish
+
+Faqat shu kod bilan deploy **tugab**, hamma ishchi qayta ishga tushgandan keyin: eski koddagi ishchi urinish qanday
+tugaganini yozmaydi va rad etilgan, keyin javobsiz qolgan chek «provayderda yo'q» bo'lib ko'rinib qoladi.
+
+```bash
+# backend/.env
+FISCAL_REFUSED_WAYS_OUT=true
+docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler
+```
+
+### 54.2. Haqiqiy fiskal provayderni yoqishdan oldin (hammasi shart)
+
+- [ ] Buxgalter tasdiqladi: (a) soliqqa tushmagan, puli to'liq qaytarilgan sotuvga sotuv va qaytarish cheki
+  chiqarilmaydi; (b) kech tuzatilgan chekka sotuv kunidagi soliq rejimi va QQS qo'llanadi.
+- [ ] Provayder javob berdi: (1) rad etilgandan keyin o'sha id tuzatilgan mazmun bilan qayta yuboriladimi va «shu id
+  sizda bormi» so'rovi bormi (ikkalasi shart); (2) sotuv chekini qancha kechikib ro'yxatdan o'tkazish mumkin (kamida
+  24–48 soat); (3) boshqa qurilmada ro'yxatdan o'tgan sotuvga qaytarish cheki chiqariladimi (yo'q deb hisoblaymiz: u
+  ham qo'lda belgilanadi); (4) rad etish sababi kod va qator raqami bilan keladimi.
+- [ ] Drayver «bu id sizda bormi»ga javob bersa, `FiscalStatusQuery` ni bajaradi; har so'rovida ulanish va umumiy
+  timeout bor va bitta urinishning hamma so'rovlari `FISCAL_RETRY_LEASE_SECONDS` (120) ning **yarmidan** kam.
+- [ ] Sandbox do'konida uchta holat oxirigacha o'tildi (`fiscal_settings.sandbox`): **rad etilgan** (`reject_mxik`) —
+  tuzatib qayta yuborish; **yo'qolgan javob** (`lose_answer: registered` va `not_registered`, `status_down`) — ikki
+  chek chiqmasligi; **kechikkan** (`fail_attempts`) — smena cheksiz yopiladi, chek keyin chiqadi, ikki marta sanalmaydi.
+  Qo'lda belgilash ham kassada va panelda.
+
+### 54.3. Buyruq va jurnal
+
+- `php artisan pos:ask-missing-receipts` — scheduler har 10 daqiqada o'zi ishlatadi. Cheki umuman yozilmagan to'langan
+  schyot va qaytarishlar uchun chek so'raydi (har biri 3 soatda bir marta, oxirgi 10 daqiqada o'zgarganiga tegmaydi,
+  bir yurishda ko'pi bilan 100). Bayroq o'chiq — hech narsa qilmaydi.
+- Monitoring `fiscal_failures`, subject `never_asked` (kritik): bir kundan beri cheksiz. Odatda taomning MXIK kodi yo'q:
+  do'kon panelda **Fiskal tayyorlik** da kiritadi, chek o'zi chiqadi.
+- Audit: `fiscal.receipt_rebuilt` (ma'lumot tuzatildi), `fiscal.receipt_retried`, `pos.fiscal_manual_mark` (kassa va
+  panel), `admin.pos.fiscal_receipt_marked`, `admin.pos.fiscal_receipt_retried`; `pos.shift_closed` da
+  `accepted_unreceipted` (kassir cheklarsiz yopdi).
+
+<!-- KUTILMOQDA R5: qaytarish va bekor qilishning yangi audit yozuvlari va jurnal qatorlari -->
+
+### 54.4. `critical` log qatorlari
+
+Har birida `store_id` va `receipt` (chek uuid). `docker compose logs backend queue queue-sweep scheduler | grep -i "fiscal receipt"`.
+
+| Qator | Nima bo'lgan | Nima qilish |
+|---|---|---|
+| `The provider registered a fiscal receipt that was withdrawn or marked by hand meanwhile` | Biz bekor qilgan yoki boshqa kassada chiqqan deb belgilagan sotuvni provayder ham ro'yxatdan o'tkazgan: ikki chek yoki qaytarilgan sotuvning cheki | Do'kon va buxgalterga: provayder kabinetida (`receipt_number`, `fiscal_sign`) ortiqcha chek uchun qaytarish/tuzatish rasmiylashtiriladi |
+| `The provider registered a fiscal receipt otherwise than it is stored` | Saqlangan raqam, belgi yoki mazmun (`stored_revision`) javobdagidan (`registered_revision`) boshqa | Provayder kabinetida qaysi biri turganini tekshiring; ikkitasi bo'lsa yuqoridagidek |
+| `A fiscal receipt was registered with a content that is not kept` | Ro'yxatdan o'tgan mazmun (`registered_revision`) tarixda yo'q | Bo'lmasligi kerak: log va `fiscal_receipt_revisions` ni dasturchiga bering, chekning haqiqiy mazmunini provayderdan oling |
+| `A fiscal receipt was registered under a number that is marked by hand for another sale` | Bizning chek raqami boshqa sotuvga qo'lda yozilgan raqam bilan bir xil (`marked_receipt`) | O'sha belgidagi kassa/raqam xato yozilgan yoki bir qog'oz chek ikki sotuvga hisoblangan: do'kon bilan qog'oz chekni solishtiring |
+
+Ogohlantirish (`warning`) `A fiscal receipt was registered with the content it had before it was put right` — kutilgan
+holat: chek eski mazmuni bilan ro'yxatdan o'tgan ekan, qator shunga moslandi.
+

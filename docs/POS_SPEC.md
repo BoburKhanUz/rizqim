@@ -150,7 +150,8 @@ texnik qaror, egasi uchun farqi yo'q.
 - **Yopish (Z)** (`pos.close_shift`): kassir naqdni kupyura bo'yicha sanaydi, tizim kutilgan summa bilan solishtiradi,
   farq yoziladi. Ochiq buyurtma (xona, stol) qolsa smena yopilmaydi; menejer ularni boshqa smenaga o'tkazishi yoki
   majburan yopishi mumkin (sabab bilan). **Fiskal kutayotgan chek** (4.5) yoki offline'da kutib turgan amallar bo'lsa
-  ham yopilmaydi (5-bo'lim).
+  ham yopilmaydi (5-bo'lim). Istisno — chekdan chiqish yo'llari yoqilganda (4.5): pul olingan, faqat cheki yo'q sotuv
+  smenani ham, xonani ham ushlamaydi.
 - **Naqd nasiya to'lovi faqat ochiq smenada** (X to'lqini, audit F1): naqd pul kassa qutisiga tushadi, shuning
   uchun mijoz qarzini **naqd** to'lasa, to'lov smenasi ochiq kassa terminalida qabul qilinadi va o'sha smenaga
   yoziladi (`customer_account_entries.shift_id`; smena qatori pul amali uchun qulflanadi, Z uni o'tkazib yubormaydi).
@@ -524,6 +525,17 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
 | Bron avansini qaytarish (bron bekor) | sabab; hujjatlar: ariza, shaxsni tasdiqlovchi hujjat nusxasi, qaytarish dalolatnomasi, naqd bo'lsa chiqim orderi, asl bo'nak cheki. Chek chiqmaydi (4.4) | `bookings.manage` |
 | Bron avansini ushlab qolish (mehmon kelmadi yoki kech bekor qildi) | sabab; menejer tasdig'i; chek turi buxgalter bilan tekshiriladi (T3) | `bookings.manage` + menejer tasdig'i |
 | Onlayn to'langan / yetkazilgan buyurtmani platforma hisobida qaytarish | mavjud tartib | `orders.refund` (faqat superadmin, o'zgarmaydi) |
+
+**Cheki chiqmagan sotuv (ega qarorlari, 30.12.2026).** Amal qilishi uchun `FISCAL_REFUSED_WAYS_OUT` yoqilgan bo'lishi
+kerak (standart o'chiq).
+
+1. Puli olingan, cheki chiqmagan sotuv bo'lsa ham smena **menejersiz** yopiladi: kassir ogohlantirishni ko'radi, sotuv
+   Z'da turadi.
+2. Soliqqa umuman tushmagan sotuvning puli **to'liq** qaytarilsa, sotuv cheki ham, qaytarish cheki ham chiqarilmaydi
+   (haqiqiy provayderdan oldin **buxgalter tasdiqlashi kerak**). <!-- KUTILMOQDA R5: qaytarish va bekor qilish xulqi (uch holat, Z qatorlari, yopilgan smena) -->
+3. Boshqa kassada chiqarilgan chekni qo'lda belgilashda chek rasmi **ixtiyoriy** (raqam va sabab majburiy).
+4. Qo'lda belgilashni egadan tashqari do'kon **menejeri** ham qila oladi (`pos.refund`; kassada menejer PIN'i bilan
+   kassir ham).
 
 Hammasi harakatlar jurnaliga (kim, qaysi terminal, kim tasdiqladi, sabab, summa). Egaga Telegram/push ogohlantirishi:
 yuborilgandan keyingi o'chirish, `alerts.discount_percent` (standart 10%) dan kam bo'lmagan chegirma, `alerts.cash_out_amount`
@@ -1043,6 +1055,20 @@ bilan aniqlanadi.
   qo'lda qayta yuborish boshqa urinish ketayotgan chekni ikkinchi marta yubormaydi, kech kelgan "rad etildi" javobi
   chiqqan chekni buzmaydi.
 - Chek chiqmaguncha buyurtma yopilmaydi: kassada **"fiskal kutmoqda"** ro'yxati ko'rinadi.
+- **Rad etilgan yoki javobsiz chekdan chiqish yo'llari** (`FISCAL_REFUSED_WAYS_OUT`; o'chiq bo'lsa hammasi avvalgidek).
+  - Kassada rad etilgan chek: **«Chek rad etildi: {sabab}. Pul olingan, mijozdan qayta so'ramang. Menejerga ayting.»**
+    Javobsiz qolganida avvalgi so'zlar.
+  - **Tuzatib qayta yuborish:** menyuda MXIK yoki QQS tuzatiladi, o'sha chek yangi ma'lumot bilan ketadi. Summa,
+    miqdor, narx, to'lov va sotuv vaqti hech qachon o'zgarmaydi; avvalgi ma'lumot tarixda qoladi. Provayderda bo'lishi
+    mumkin bo'lgan chek, u «yo'q» demaguncha, o'sha eski ma'lumot bilan ketadi (ikki chek chiqmasin).
+  - Soliq rejimi sotuvdan keyin o'zgargan bo'lsa, odam tasdiqlamaguncha yangi rejimda yuborilmaydi. <!-- KUTILMOQDA rejim: sukut bo'yicha sotuv kunidagi rejim va QQS; buxgalter tasdiqlaydi -->
+  - **Smena va xona:** pul to'liq olingan, faqat cheki yo'q buyurtma smenani yopishga, stolga va xonaga to'sqinlik
+    qilmaydi. Kassir **«N ta sotuvning cheki chiqmagan, jami X so'm. Pul smenaga kirgan. Chek keyin chiqariladi.»** ni
+    ko'rib, «Smenani yopish» yoki «Navbatga o'tish» ni tanlaydi. Sotuv pulni olgan smenaniki bo'lib qoladi (X/Z
+    «Cheki chiqmagan sotuvlar»), chek kelganda ikkinchi marta sanalmaydi. Bo'lingan schyotning to'lanmagan qismi yoki
+    schyotga kirmagan taom buyurtmani avvalgidek ushlaydi.
+  - Cheki umuman yozilmagan schyot va qaytarish (MXIK yo'q) har 3 soatda qayta so'raladi; bir kundan oshsa RIZQIM
+    xabardor bo'ladi (OPERATIONS.md §54).
 - **Nol summali sotuv cheki chiqarilmaydi** (X to'lqini, audit M2). Summasi 0 bo'lgan chek fiskal hujjat sifatida
   yaroqsiz ("Chek summasi noldan katta bo'lishi kerak", `FiscalDocumentValidator`; provayderlar ham rad etadi),
   shuning uchun 100% chegirmali schyot **cheksiz** yopiladi: `fiscal_status` = `not_required`, "fiskal kutmoqda"
@@ -1060,7 +1086,8 @@ bilan aniqlanadi.
   va "Sotuv" ga kiradi (taomlar ro'yxat narxida, "Chegirmalar" qatori uni ayiradi, "Jami" = schyotlar jami); foyda
   hisobotida tushum chegirmadan oldin, bepul schyot to'liq `discount` da, `profit_after_discount` tannarxi ma'lum
   qatorlar chegirmasini bir marta ayiradi (food cost % ro'yxat narxiga nisbatan, har qanday chegirmali sotuv kabi).
-- Kutayotgan chek bor bo'lsa **smena yopilmaydi** (`FiscalIssuer::hasPending`).
+- Kutayotgan chek bor bo'lsa **smena yopilmaydi** (`FiscalIssuer::hasPending`; yuqoridagi yo'llar yoqilganda kassir
+  ogohlantirishni tasdiqlab yopadi).
 - Xato chek (MXIK, birlik, miqdor, summa yoki QQS) tuzatish cheki bilan to'g'rilanadi — nomuvofiqlik topilgan oy uchun
   soliq hisoboti muddatigacha. Uni qanday chiqarish provayder tanlangach aniqlanadi.
 
@@ -1078,6 +1105,11 @@ Agar bitta korxona cheklarni ham Rizqim'dan, ham alohida onlayn-NKMdan chiqarsa,
 marta hisoblanadi. Shuning uchun Rizqim chek chiqaradigan joyda eski kassa **o'sha sotuvga** chek chiqarmaydi. Bu
 o'rnatish yo'riqnomasiga va ega qo'llanmasiga yoziladi (P3-34). Mini App'ning Payme/Click cheki ham bitta marta:
 to'lov tizimi chiqargan chek `recordExternal` bilan yoziladi, POS u buyurtmaga qayta chek chiqarmaydi.
+
+**Boshqa kassada chiqarilgan chek** (provayder ishlamadi, chek zaxira kassadan berildi) Rizqim'da qo'lda belgilanadi:
+kassa raqami, chek raqami, vaqti, summa (sotuvnikiga teng), sabab; rasm ixtiyoriy. Rizqim u chekni boshqa hech qachon
+yubormaydi. Ikki chekdan himoya: provayder avval so'raladi; bizniki ketgan bo'lishi mumkin bo'lsa ikkinchi tasdiq
+so'raladi; bitta kassa + raqam bitta sotuvga (`FISCAL_REFUSED_WAYS_OUT`, 4.5).
 
 ### 4.8. Fiskal yo'l: B yoki A
 
