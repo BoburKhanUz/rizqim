@@ -28,6 +28,9 @@ final class FleetLine
 
     public const CUSTOMER = 'array{state: string, text: string}';
 
+    /** For a message that nobody draws again when a courier is found (the bot's card): true then too */
+    public const CALLED_TEXT = 'RIZQIM kuryeri chaqirildi';
+
     public const YOURS_TEXT = "Kuryer topilmadi, o'zingiz yetkazing";
 
     /** Before the food leaves the store: the statuses in which somebody is still looked for, or waited for */

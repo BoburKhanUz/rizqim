@@ -2,6 +2,7 @@
 
 namespace App\Domain\Fleet\Chain;
 
+use App\Domain\Fleet\FleetAssignments;
 use App\Domain\Fleet\FleetLine;
 use App\Enums\OrderStatus;
 use App\Models\Order;
@@ -30,14 +31,17 @@ final class StoreItself implements DeliveryProvider
     /** Told once: this is called with the turn, which comes once. */
     public function request(Order $order): void
     {
-        if (!FleetLine::isForStore($order)) {
+        $news = FleetLine::isForStore($order);
+        // By the owner's own choice, or with RIZQIM's couriers switched off, it is no news that it is theirs. That it is ready is: nobody
+        // was told while RIZQIM had it (OrderAlertService::statusChanged)
+        if (!$news && ($order->status !== OrderStatus::READY || $order->courier_id !== null || FleetAssignments::isUnpaid($order))) {
             return;
         }
         if ($order->status === OrderStatus::READY) {
             // "Tayyor buyurtma kutib qoldi" (ReadyWaitingJob) would say the same again within minutes
             Order::withoutTimestamps(fn () => Order::query()->whereKey($order->id)->whereNull('ready_alert_at')->update(['ready_alert_at' => now()]));
         }
-        $this->alerts->bringItYourself($order);
+        $news ? $this->alerts->bringItYourself($order) : $this->alerts->statusChanged($order, OrderStatus::READY->value);
     }
 
     public function cancel(Order $order): bool

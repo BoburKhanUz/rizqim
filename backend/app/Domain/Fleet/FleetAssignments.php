@@ -279,7 +279,8 @@ class FleetAssignments
     {
         $rows = TenantRls::asApp(fn () => FleetAssignment::query()->where('courier_id', $courierId)->whereIn('state', [FleetAssignmentState::OFFERED->value, FleetAssignmentState::ACCEPTED->value])->orderBy('id')->get());
         foreach ($rows as $row) {
-            $this->dropRow($row);
+            // Unanswered: said before it goes on, or they, still on shift, would be the next one asked
+            $this->passOn($row, DeliveryEventType::RELEASED, DeclineReason::NO_ANSWER) || $this->dropRow($row);
         }
     }
 
@@ -366,19 +367,26 @@ class FleetAssignments
     public function passOnOffer(User $courier): void
     {
         $row = $this->live((int) $courier->id);
-        if ($row?->state !== FleetAssignmentState::OFFERED) {
-            return;
+        if ($row !== null) {
+            $this->passOn($row, DeliveryEventType::DECLINED, DeclineReason::TOO_MANY_ORDERS);
         }
-        $this->tenant->runAs($row->store_id, function () use ($row, $courier) {
+    }
+
+    /** The unanswered offer of $row goes to somebody else: not to them again. False: it was none, or it is answered. */
+    private function passOn(FleetAssignment $row, DeliveryEventType $cause, DeclineReason $why): bool
+    {
+        return $this->tenant->runAs($row->store_id, function () use ($row, $cause, $why) {
             $order = $this->orderOf($row);
-            if ($order !== null) {
-                $this->locked($order, function (Order $locked) use ($courier) {
-                    $delivery = $this->adoption->adopt($locked);
-                    if ($delivery !== null && $this->takeBack($locked, [DeliveryState::OFFERED], DeliveryEventType::DECLINED, (int) $courier->id)) {
-                        DeliveryDecline::record($delivery, (int) $courier->id, DeclineReason::TOO_MANY_ORDERS);
-                    }
-                });
-            }
+
+            return $order !== null && $this->locked($order, function (Order $locked) use ($row, $cause, $why) {
+                $delivery = $this->adoption->adopt($locked);
+                if ($delivery === null || $delivery->state !== DeliveryState::OFFERED || $delivery->courier_kind !== CourierKind::FLEET || $delivery->courier_id !== $row->courier_id) {
+                    return false;
+                }
+                DeliveryDecline::record($delivery, $row->courier_id, $why);
+
+                return $this->takeBack($locked, [DeliveryState::OFFERED], $cause, $row->courier_id);
+            });
         });
     }
 

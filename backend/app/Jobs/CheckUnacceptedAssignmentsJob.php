@@ -74,8 +74,8 @@ class CheckUnacceptedAssignmentsJob implements ShouldQueue
      */
     private function check(TelegramMessenger $telegram, Collection $late): void
     {
-        // The order or its courier may be gone meanwhile
-        $late = $late->filter(fn (OrderAssignment $assignment) => $assignment->order !== null && $assignment->courier !== null);
+        // The order or its courier may be gone meanwhile. A RIZQIM courier who is late is taken off by itself (DeliveryChain)
+        $late = $late->filter(fn (OrderAssignment $assignment) => $assignment->order !== null && $assignment->courier !== null && $assignment->courier->role !== UserRole::FLEET_COURIER);
         $courierApp = Features::enabledAmong(Features::COURIER_APP, $late->map(fn (OrderAssignment $assignment) => (int) $assignment->order?->store_id)->all());
         [$withApp, $without] = $late->partition(fn (OrderAssignment $assignment) => in_array((int) $assignment->order?->store_id, $courierApp, true));
         $offered = $withApp->isEmpty() ? collect() : Delivery::query()->whereIn('order_id', $withApp->pluck('order_id')->all())

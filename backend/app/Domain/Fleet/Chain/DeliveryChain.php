@@ -142,7 +142,10 @@ class DeliveryChain
     public function lookAgain(Order $order, int $seconds): void
     {
         $job = (new LookAtDeliveryChain((int) $order->store_id, (int) $order->id))->delay(now()->addSeconds($seconds + 1));
-        DB::afterCommit(fn () => rescue(fn () => dispatch($job)));
+        // Not `fn () => dispatch($job)`: what it returns is sent when it is let go of, which would be outside the rescue
+        DB::afterCommit(fn () => rescue(function () use ($job) {
+            dispatch($job);
+        }));
     }
 
     /**
@@ -222,8 +225,9 @@ class DeliveryChain
             $this->orders->locked($order, function (Order $locked) {
                 $delivery = $this->adoption->adopt($locked);
                 if ($delivery?->state === DeliveryState::ACCEPTED && $delivery->pickup_due_at !== null) {
-                    $this->writer->save($delivery, ['pickup_due_at' => self::dueAt($delivery->accepted_at)]);
-                    $this->lookAgain($locked, (int) config('fleet.search.late_min') * 60);
+                    $due = self::dueAt($delivery->accepted_at)->min(self::lastCall($delivery->accepted_at ?? now()));
+                    $this->writer->save($delivery, ['pickup_due_at' => $due]);
+                    $this->lookAgain($locked, (int) ceil(now()->diffInSeconds($due)));
                 }
             });
 

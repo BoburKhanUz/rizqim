@@ -171,7 +171,8 @@ class FleetShifts
 
     /**
      * The courier of the zone to be asked first: approved, on shift and within its hours, with no order in hand, the one who has
-     * waited longest (since the shift began, or since the last order they had accepted was over). A question, not a promise: offer()
+     * waited longest (since the shift began, or since the last order they had accepted was over, or taken from
+     * them). A question, not a promise: offer()
      * asks again under its locks.
      *
      * @param  list<int>  $except
@@ -179,7 +180,7 @@ class FleetShifts
     public function longestWaiting(int $zoneId, array $except): ?int
     {
         $over = Models\FleetAssignment::query()->selectRaw('max(ended_at)')->whereColumn('fleet_assignments.courier_id', 'fleet_shifts.courier_id')
-            ->where('state', '!=', Enums\FleetAssignmentState::RELEASED->value);
+            ->whereNotNull('accepted_at');
 
         $courierId = TenantRls::asApp(fn () => FleetShift::query()->open()->select('fleet_shifts.courier_id')
             ->where('started_at', '>', now()->subHours((int) config('fleet.shift.max_hours')))

@@ -19,13 +19,14 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $store_id
  * @property FleetAssignmentState $state
  * @property \Illuminate\Support\Carbon|null $expires_at while offered
+ * @property \Illuminate\Support\Carbon|null $accepted_at null: an offer they never took
  * @property \Illuminate\Support\Carbon|null $ended_at
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  */
 class FleetAssignment extends Model
 {
-    protected $fillable = ['delivery_uuid', 'courier_id', 'store_id', 'state', 'expires_at', 'ended_at'];
+    protected $fillable = ['delivery_uuid', 'courier_id', 'store_id', 'state', 'expires_at', 'accepted_at', 'ended_at'];
 
     protected function casts(): array
     {
@@ -34,6 +35,7 @@ class FleetAssignment extends Model
             'store_id' => 'integer',
             'state' => FleetAssignmentState::class,
             'expires_at' => 'datetime',
+            'accepted_at' => 'datetime',
             'ended_at' => 'datetime',
         ];
     }

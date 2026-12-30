@@ -216,6 +216,69 @@ class FleetSearchTest extends TestCase
     }
 
     /** The job looks at the right second; what it does not find due it leaves. */
+    /** @return array<string, array{0: string, 1: bool}> */
+    public static function leavers(): array
+    {
+        return ['shift end' => ['shift', false], 'shift end, somebody else is free' => ['shift', true], 'sign-out' => ['sign-out', false], 'sign-out, somebody else is free' => ['sign-out', true]];
+    }
+
+    /** Whoever leaves with an unanswered offer is not asked again: the next one, or the store. */
+    #[DataProvider('leavers')]
+    public function test_a_courier_who_leaves_while_asked(string $how, bool $second): void
+    {
+        $phone = $this->onShift();
+        $order = $this->accepted();
+        $this->assertSame($phone['user']->id, $this->with($order));
+        $this->travel(1)->seconds();
+        $next = $second ? $this->onShift() : null;
+        $how === 'shift' ? $this->fleet($phone, 'POST', 'shift/end')->assertOk() : app(\App\Domain\Fleet\FleetShifts::class)->signOut($phone['user']->id);
+        $this->assertFalse(FleetShift::query()->where('courier_id', $phone['user']->id)->whereNull('ended_at')->exists());
+        $this->assertSame($second ? [['rizqim', null, 'offered'], $next['user']->id, 2] : [['store', 'nobody', 'released'], null, 1],
+            [$this->turn($order), $this->with($order), (int) $this->deliveryOf($order)->offers_count]);
+    }
+
+    /** Accepted and never came: that was their turn. An offer that was only taken back was not. */
+    public function test_a_no_show_goes_to_the_end_of_the_line(): void
+    {
+        $first = $this->onShift();
+        $this->travel(1)->seconds();
+        $second = $this->onShift();
+        $order = $this->accepted();
+        $this->assertSame($first['user']->id, $this->with($order));
+        app(FleetAssignments::class)->release($order);
+        $this->moved($order, OrderStatus::CANCELED);
+
+        $order = $this->accepted();
+        $this->assertSame($first['user']->id, $this->with($order), 'taken back, never answered: still the first');
+        $this->yes($first, $order);
+        $this->travel(5)->seconds();
+        app(FleetAssignments::class)->drop($order);
+        $this->assertSame($second['user']->id, $this->with($this->accepted()));
+    }
+
+    /** The queue is down: the acceptance stands, `fleet:tick` does the rest. */
+    public function test_a_queue_that_is_down_fails_nothing(): void
+    {
+        $this->work()->assertOk();
+        $order = $this->accepted();
+        $delivery = $this->deliveryOf($order);
+        $this->app->bind(\Illuminate\Contracts\Bus\Dispatcher::class, fn () => throw new \RuntimeException('the queue is down'));
+        $this->fleet($this->rizqimPhone, 'POST', "deliveries/{$delivery->uuid}/accept")->assertOk();
+        $this->assertSame('accepted', $this->turn($order)[2]);
+    }
+
+    /** The payment was committed and its event was lost: the provider's repeat starts the search, once. */
+    public function test_a_replayed_payment_starts_it_too(): void
+    {
+        $this->work()->assertOk();
+        $order = $this->newOrder(false, [], OrderStatus::PREPARING);
+        $payment = Payment::query()->where('order_id', $order->id)->firstOrFail();
+        event(new PaymentPaid($payment, replay: true));
+        $this->assertSame([['rizqim', null, 'offered'], 1], [$this->turn($order), (int) $this->deliveryOf($order)->offers_count]);
+        event(new PaymentPaid($payment, replay: true));
+        $this->assertSame(1, (int) $this->deliveryOf($order)->offers_count);
+    }
+
     public function test_a_job_is_queued_for_the_end_of_the_offer_and_of_the_wait(): void
     {
         $this->work()->assertOk();
@@ -302,6 +365,26 @@ class FleetSearchTest extends TestCase
         $this->later(120);
         $this->assertSame(['rizqim', null, 'picked_up'], $this->turn($order));
         $this->assertNull($this->deliveryOf($order)->pickup_due_at);
+    }
+
+    /** Called back to the kitchen after "Tayyor", and never finished there: nobody is late every five minutes, but the hour is the end. */
+    #[DataProvider('stores')]
+    public function test_a_recalled_line_holds_the_courier_an_hour_at_most(bool $elsewhere): void
+    {
+        $this->work()->assertOk();
+        $order = $this->accepted($elsewhere);
+        $this->yes($this->rizqimPhone, $order);
+        $this->moved($order, OrderStatus::PREPARING);
+        $this->later(17 * 60);
+        $this->moved($order, OrderStatus::READY);
+        \App\Models\OrderItem::query()->create(['order_id' => $order->id, 'product_name' => 'Osh', 'variant_name' => '', 'quantity' => 1, 'unit_price' => '100000.00', 'total_price' => '100000.00', 'kitchen_status' => 'pending']);
+        for ($minute = 18; $minute < 60; $minute++) {
+            $this->later(60);
+        }
+        $this->assertSame([['rizqim', null, 'accepted'], 'courier_assigned'], [$this->turn($order), $order->refresh()->status->value]);
+        $this->later(60);
+        $this->assertSame([['store', 'late', 'released'], null, 0], [$this->turn($order), $order->refresh()->courier_id, $this->live()]);
+        $this->assertCount(1, $this->alerts($order));
     }
 
     /** A store that says "Tayyor" to nobody: the food leaves all the same. */
@@ -719,7 +802,9 @@ class FleetSearchTest extends TestCase
             return [(string) $text, json_encode($keyboard, JSON_UNESCAPED_UNICODE)];
         };
         [$text, $buttons] = $card();
-        $this->assertStringContainsString('RIZQIM kuryeri qidirilmoqda', $text);
+        // A message already sent is not drawn again when a courier is found: it says nothing that is untrue then
+        $this->assertStringNotContainsString('qidirilmoqda', $text);
+        $this->assertStringContainsString('RIZQIM kuryeri chaqirildi', $text);
         $this->assertStringContainsString('Tayyor', $buttons);
         $this->assertStringNotContainsString('Yetkazishga berish', $buttons);
         $this->yes($this->rizqimPhone, $order);
@@ -745,6 +830,46 @@ class FleetSearchTest extends TestCase
         $this->travel(6)->minutes();
         dispatch_sync(new ReadyWaitingJob());
         $this->assertCount(1, $this->alerts($order), 'it was ready when they were told');
+    }
+
+    /** "KURYER KECHIKMOQDA" is of the store's own couriers: of RIZQIM's the store hears once, when the order is its own. */
+    #[DataProvider('stores')]
+    public function test_the_stores_check_of_late_couriers_is_not_theirs(bool $elsewhere): void
+    {
+        $this->work()->assertOk();
+        $this->makeStaff(\App\Enums\UserRole::MANAGER, $elsewhere ? null : $this->branch, $elsewhere ? $this->other : $this->store)
+            ->forceFill(['telegram_id' => '7003', 'branch_id' => ($order = $this->accepted($elsewhere))->branch_id])->save();
+        $this->yes($this->rizqimPhone, $order);
+        $this->moved($order, OrderStatus::PREPARING, OrderStatus::READY);
+        $this->travel(16)->minutes();
+        dispatch_sync(new \App\Jobs\CheckUnacceptedAssignmentsJob());
+        $this->assertCount(0, Http::recorded(fn ($request) => str_contains((string) ($request['text'] ?? ''), 'KECHIKMOQDA')));
+    }
+
+    /** The staff were not told "ready" while RIZQIM had it: they are, once it is theirs without another word. */
+    public function test_the_ready_alert_comes_back_with_the_order(): void
+    {
+        foreach (['switch', 'own', 'not ready'] as $how) {
+            config(['fleet.enabled' => true]);
+            $this->choose('rizqim');
+            $phone = $this->onShift();
+            $order = $this->accepted();
+            if ($how === 'switch') {
+                $this->yes($phone, $order);
+            }
+            $this->moved($order, OrderStatus::PREPARING, ...($how === 'not ready' ? [] : [OrderStatus::READY]));
+            app(\App\Services\Notifications\OrderAlertService::class)->statusChanged($order->refresh(), 'ready');
+            $said = fn () => Http::recorded(fn ($request) => str_contains((string) ($request['text'] ?? ''), 'Buyurtma tayyor') && str_contains((string) $request['text'], (string) $order->short_code) && (string) $request['chat_id'] === '7001')->count();
+            $this->assertSame(0, $said(), $how);
+            $how === 'switch' ? config(['fleet.enabled' => false]) : $this->choose('store');
+            $this->later(41);
+            $this->assertSame(['store', 'released', null], [$this->turn($order)[0], $this->turn($order)[2], $order->refresh()->courier_id], $how);
+            $this->assertSame($how === 'not ready' ? 0 : 1, $said(), $how);
+            dispatch_sync(new ReadyWaitingJob());
+            $this->later(60);
+            $this->assertSame([$how === 'not ready' ? 0 : 1, 0], [$said(), count(preg_grep("/yetkazing|kutib qoldi/", $this->alerts($order)) ?: [])], $how);
+            FleetShift::query()->whereNull('ended_at')->update(['ended_at' => now(), 'end_reason' => 'manual']);
+        }
     }
 
     // --- off

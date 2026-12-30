@@ -386,7 +386,7 @@ class TelegramNotificationService
 
         $line = FleetLine::forStaff($order, true);
         if ($line !== null) {
-            $message->say("\n🛵 {line}", ['line' => $line['text']]);
+            $message->say("\n🛵 {line}", ['line' => $line['state'] === FleetLine::SEARCHING ? FleetLine::CALLED_TEXT : $line['text']]);
         }
 
         if ($actorName) {

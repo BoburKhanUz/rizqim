@@ -97,7 +97,8 @@ oshxona "Tayyor" ni bosa oladi. Kuryer buyurtmaga "Tayyor" bilan yoziladi (`cour
 Bir buyurtmaga bitta qidiruv: restoran "RIZQIM yetkazadi" ni tanlagan, buyurtma oldindan to'langan bo'lsa qabul qilingan zahoti; keyin
 to'lansa to'langan zahoti. Naqd buyurtmani boshidan restoran yetkazadi.
 
-- Nomzod: tasdiqlangan, smenada, `fleet_couriers.zone_id` buyurtma filiali hududida, bo'sh, shu buyurtmani rad etmagan. Eng uzoq kutgani birinchi.
+- Nomzod: tasdiqlangan, smenada, `fleet_couriers.zone_id` buyurtma filiali hududida, bo'sh, shu buyurtmani rad etmagan. Eng uzoq kutgani birinchi
+  (qabul qilib kelmagani ham navbat oxiriga o'tadi).
   Bittasi so'raladi, 40 s; hammasi 180 s. Nomzod yo'q: kutilmaydi, darhol restoranga. Qidiruv ketayotganda smenaga chiqqan yoki bo'shagan ham hisobda.
 - Ketma-ket 2 taklifga javob bermagan kuryerga taklif bormaydi, ilovasi serverga murojaat qilguncha.
 - Restoranga **bir marta va butunlay** o'tadi (`deliveries.current_provider: store`, `provider_reason`): `nobody` (topilmadi), `gone` (kuryer olishdan
