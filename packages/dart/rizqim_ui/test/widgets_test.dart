@@ -228,6 +228,32 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a button as wide as its content does not shrink', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: whole + 20),
+            child: RzButton(
+              label: label,
+              icon: Icons.receipt_long_outlined,
+              size: RzButtonSize.lg,
+              onPressed: () {},
+            ),
+          ),
+        ),
+      );
+      expect(icon, findsNothing);
+      expect(cut(tester), isFalse);
+      final Finder button = find.byType(FilledButton);
+      expect(tester.getSize(button).width, whole + 20);
+      expect(
+        tester.getCenter(find.text(label)).dx,
+        closeTo(tester.getCenter(button).dx, 0.01),
+      );
+    });
+
     testWidgets('the spinner stays', (WidgetTester tester) async {
       await pump(tester, whole, loading: true);
       expect(

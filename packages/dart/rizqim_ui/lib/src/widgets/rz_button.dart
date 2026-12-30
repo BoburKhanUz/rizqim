@@ -234,6 +234,10 @@ class _RenderIconLabel extends RenderBox
     return _keepIcon || room + label <= box.maxWidth ? room : 0;
   }
 
+  /// Without the icon the button keeps the width it had with it: all there is.
+  double _width(BoxConstraints box, double room, double label) =>
+      room == 0 ? box.maxWidth : room + label;
+
   BoxConstraints _labelBox(BoxConstraints box, double room) => BoxConstraints(
     maxWidth: math.max(0, box.maxWidth - room),
     maxHeight: box.maxHeight,
@@ -247,7 +251,10 @@ class _RenderIconLabel extends RenderBox
         ? 0
         : _icon.getDryLayout(constraints.loosen()).height;
     return constraints.constrain(
-      Size(room + label.width, math.max(icon, label.height)),
+      Size(
+        _width(constraints, room, label.width),
+        math.max(icon, label.height),
+      ),
     );
   }
 
@@ -262,13 +269,21 @@ class _RenderIconLabel extends RenderBox
     _label.layout(_labelBox(constraints, room), parentUsesSize: true);
     size = constraints.constrain(
       Size(
-        room + _label.size.width,
+        _width(constraints, room, _label.size.width),
         math.max(_icon.size.height, _label.size.height),
       ),
     );
     final bool ltr = _direction == TextDirection.ltr;
     _place(_icon, ltr ? 0 : size.width - _icon.size.width);
-    _place(_label, ltr ? room : 0);
+    final double middle = (size.width - _label.size.width) / 2;
+    _place(
+      _label,
+      !_showIcon
+          ? middle
+          : ltr
+          ? room
+          : 0,
+    );
   }
 
   void _place(RenderBox child, double left) =>
