@@ -51,7 +51,8 @@ class FleetMirror
             $now = [
                 'state' => $state,
                 'expires_at' => $state === FleetAssignmentState::OFFERED ? $delivery->offer_expires_at : null,
-                'accepted_at' => $state === FleetAssignmentState::OFFERED ? null : ($row->accepted_at ?? $delivery->accepted_at ?? now()),
+                // Not of an offer that was cancelled before they answered
+                'accepted_at' => $state === FleetAssignmentState::OFFERED ? null : ($row->accepted_at ?? $delivery->accepted_at),
                 'ended_at' => $state->isLive() ? null : ($row->ended_at ?? now()),
             ];
             try {

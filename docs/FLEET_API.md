@@ -86,6 +86,7 @@ bir daqiqada `fleet:tick` oladi (push `released`). Oflayn bosilgan `picked_up` o
 `data.message: "Bu buyurtma endi sizda emas. Ovqatni olmang."`.
 Bitta istisno: "Oldim" **oflayn**, buyurtma restoranga o'tishidan **oldin** bosilgan bo'lsa ovqat kuryerda, op `applied`: buyurtma yana uniki, haq ham.
 Shart: restoran uni hali o'zi olib chiqmagan (`on_the_way` emas), bekor qilinmagan; kuryer uni rad etmagan va bu orada boshqa buyurtmani qabul qilmagan.
+To'lovi qaytarilgan buyurtma ham shunday: ovqat kuryerda, op `applied` (yopilgan yoki bekor qilingan buyurtmada emas).
 Vaqtga boshqa oflayn oplarga qancha ishonilsa shuncha ishoniladi (`sent_at` farqi, qabuldan oldin va kelajakda bo'lmaydi, 72 soatlik chegara). Boshqa
 buyurtma faqat taklif qilingan bo'lsa u keyingi kuryerga o'tadi. Menejer va egaga bitta xabar: "RIZQIM kuryeri ovqatni oldi, o'zingiz yetkazmang."
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Fleet\Models\FleetAssignment;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -15,12 +16,15 @@ return new class extends Migration
     /**
      * fleet_assignments.accepted_at: when the courier accepted the order; null, an offer they never took. Who has waited longest is told by
      * the last order they had accepted, one that was taken from them included. A table of the platform (TenantRls::PLATFORM_ONLY).
-     * Backfill: every row whose state says that it was accepted (few: RIZQIM's couriers are not switched on yet).
+     * Backfill: every row whose state says that it was accepted, a cancelled one where its delivery says so (few: RIZQIM's couriers are not switched on yet).
      */
     public function up(): void
     {
         $this->locked(fn () => DB::statement('ALTER TABLE fleet_assignments ADD COLUMN IF NOT EXISTS accepted_at timestamp(0) without time zone'));
-        FleetAssignment::query()->whereNull('accepted_at')->whereNotIn('state', ['offered', 'released'])->update(['accepted_at' => DB::raw('created_at')]);
+        FleetAssignment::query()->whereNull('accepted_at')->whereNotIn('state', ['offered', 'released'])
+            ->where(fn (Builder $answered) => $answered->where('state', '!=', 'canceled')
+                ->orWhereExists(DB::table('deliveries')->selectRaw('1')->whereColumn('deliveries.uuid', 'fleet_assignments.delivery_uuid')->whereNotNull('deliveries.accepted_at')))
+            ->update(['accepted_at' => DB::raw('created_at')]);
     }
 
     public function down(): void

@@ -97,6 +97,9 @@ class Delivery extends Model
     use BelongsToStore;
     use HasPublicUuid;
 
+    /** Not of the row: whoever saves it says that the food is in its courier's hands already, whatever became of the payment (FleetCarriage) */
+    public bool $foodIsOut = false;
+
     protected static function booted(): void
     {
         // Who may carry it, whoever writes the row
