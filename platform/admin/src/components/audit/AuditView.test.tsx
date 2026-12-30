@@ -51,6 +51,8 @@ describe('Harakatlar jurnali', () => {
     await user.type(screen.getByLabelText('Qidirish'), 'lazzat');
     await user.type(screen.getByLabelText('Amal'), 'admin.team');
     await user.type(screen.getByLabelText('Boshlanish sanasi'), '2026-10-01');
+    // What is typed counts on the phone's button at once: a folded filter is never unseen
+    expect(screen.getByRole('button', { name: 'Filtrlar (2)' })).toBeInTheDocument();
     // Nothing is asked per key
     expect(callsTo('GET', '/audit-logs')).toHaveLength(1);
 

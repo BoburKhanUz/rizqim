@@ -48,7 +48,8 @@ export function AuditView() {
     setApplied(EMPTY_AUDIT_FILTERS);
   };
 
-  const folded = Object.entries(applied).filter(([name, value]) => name !== 'q' && value !== '').length;
+  // What is typed, not only what is applied: a filter folded away before "Qo'llash" still counts
+  const folded = Object.entries(draft).filter(([name, value]) => name !== 'q' && value !== '').length;
   const entries = log.data?.pages.flatMap((page) => page.data) ?? [];
   return (
     <>
