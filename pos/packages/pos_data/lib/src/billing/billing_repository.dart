@@ -1,6 +1,7 @@
 import 'package:pos_core/pos_core.dart';
 import 'package:rizqim_api/rizqim_api.dart' show AuthScope;
 
+import '../fiscal/fiscal_receipt_models.dart';
 import '../http/pos_exceptions.dart';
 import '../http/pos_http.dart';
 import '../lan/pos_lan_route.dart';
@@ -49,10 +50,31 @@ class BillingRepository {
     }
   }
 
-  static PosBilling _billing(Object? data) =>
-      PosBilling.fromJson(dataObject(data));
-  static PosBillResult _result(Object? data) =>
-      PosBillResult.fromJson(dataObject(data));
+  bool _waysOut = false;
+
+  /// This server has the ways out of a missing receipt (`fiscal.refused_ways_out`), as seen on a receipt it answered with
+  /// ([PosFiscalReceiptDetail.knowsWaysOut]): a bill whose receipt was never written (our own check refused it) carries
+  /// none to tell by. `false` until one is seen: nothing new is offered.
+  bool get fiscalWaysOut => _waysOut;
+
+  void _notice(Iterable<PosBill> bills) {
+    for (final PosBill b in bills) {
+      final PosFiscalReceiptDetail? r = b.fiscal.receipt;
+      if (r != null) _waysOut = r.knowsWaysOut;
+    }
+  }
+
+  PosBilling _billing(Object? data) {
+    final PosBilling b = PosBilling.fromJson(dataObject(data));
+    _notice(b.bills);
+    return b;
+  }
+
+  PosBillResult _result(Object? data) {
+    final PosBillResult r = PosBillResult.fromJson(dataObject(data));
+    _notice(<PosBill>[r.bill]);
+    return r;
+  }
 
   /// `GET /pos/orders/{uuid}/bills` ([all] — bekor qilingan schyotlar ham).
   Future<PosBilling> bills(String orderUuid, {bool all = false}) async {
@@ -295,6 +317,51 @@ class BillingRepository {
     idempotencyKey: idempotencyKey,
     body: const <String, Object?>{},
   );
+
+  /// `POST /pos/bills/{uuid}/fiscal-manual` (R1): the sale's receipt was made on another device ([terminal], [number],
+  /// [issuedAt], the fiscal [sign] if the paper shows one). [amount] is the sale's. `pos.refund` or a manager's
+  /// [approvalToken] ([PosApprovalAction.fiscalManualMark]). The receipt becomes issued, the bill paid, the order closes
+  /// as after a late receipt. [PosConflict] `may_be_registered`: once more with [confirmMayBeRegistered] and a new key;
+  /// `already_issued`: the provider holds ours, it is recorded and the bill is paid. Online only, never queued.
+  Future<PosBillResult> fiscalManual(
+    String billUuid, {
+    required String terminal,
+    required String number,
+    required DateTime issuedAt,
+    required PosMoney amount,
+    required String reason,
+    String? sign,
+    bool confirmMayBeRegistered = false,
+    String? approvalToken,
+    String? idempotencyKey,
+  }) async {
+    _notOnLan(_tillOnly);
+    _onlineOnly("chekni qo'lda belgilash");
+    Object? raw;
+    final PosBillResult marked = await _http.mutate(
+      'POST',
+      '/v1/pos/bills/${_id(billUuid)}/fiscal-manual',
+      (Object? data) {
+        raw = data;
+        return _result(data);
+      },
+      idempotencyKey: idempotencyKey,
+      body: <String, Object?>{
+        'terminal': terminal,
+        'number': number,
+        // UTC with its "Z": the server refuses a time without an offset
+        'issued_at': issuedAt.toUtc().toIso8601String(),
+        'amount': amount.toApiString(),
+        'reason': reason,
+        'sign': ?sign,
+        if (confirmMayBeRegistered) 'confirm_may_be_registered': true,
+        'approval_token': ?approvalToken,
+      },
+    );
+    final PosOffline? o = offline;
+    if (o != null) await o.captureBillResult(raw);
+    return marked;
+  }
 
   /// `POST /pos/orders/{uuid}/close`: uzilib qolgan yopishni yakunlash. To'lanmagan — [PosConflict]
   /// `order_not_settled`.

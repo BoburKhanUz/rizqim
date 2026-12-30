@@ -236,6 +236,23 @@ class _RefundDialogState extends State<_RefundDialog> {
         await _notInCash(refund);
         if (!mounted) return;
       }
+      // The whole sale went back before its receipt was registered: no receipt of either will be sent
+      final bool neverReceipted =
+          refund.fiscal.isWithdrawn ||
+          (refund.fiscal.status == 'not_required' &&
+              !widget.reversal &&
+              widget.bill.awaitingReceipt);
+      if (neverReceipted) {
+        if ((refund.method ?? p.tender) == 'cash') {
+          ReceiptPrinter(scope).openDrawer();
+        }
+        showPosMessage(
+          context,
+          'Pul qaytarildi. Sotuv cheki chiqmagan edi, soliqqa hech narsa yuborilmaydi.',
+        );
+        Navigator.pop(context, refund);
+        return;
+      }
       if (refund.fiscal.status == 'not_required') {
         // Wave X: a payment reversed on an unpaid bill: no refund receipt exists or will come. Cash leaves the
         // drawer all the same
@@ -288,6 +305,7 @@ class _RefundDialogState extends State<_RefundDialog> {
         // P6-43: back to the certificate, never cash
         'voucher' =>
           '${refund.amount.format()} sertifikatga qaytdi: kassadan pul chiqmadi.',
+        _ when refund.fiscal.waitsForSale => "Pul qaytarildi. Qaytarish cheki sotuv chekidan keyin o'zi yuboriladi.",
         _ => '${refund.amount.format()} qaytarildi.',
       });
       Navigator.pop(context, refund);

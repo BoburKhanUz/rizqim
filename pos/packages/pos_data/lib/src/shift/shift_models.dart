@@ -1,6 +1,7 @@
 import 'package:pos_core/pos_core.dart';
 
 import '../bootstrap/bootstrap_models.dart';
+import '../http/pos_exceptions.dart';
 import '../json.dart';
 import '../menu_day/menu_day_models.dart';
 import '../terminal/terminal_flow_models.dart';
@@ -371,12 +372,64 @@ extension PosShiftReportAuditLines on PosShiftReport {
   /// Review L: `online_orders`, of the takings the money of online pickup orders paid at this till.
   PosReportTotal get onlineOrders => PosReportTotal.of(_raw, 'online_orders');
 
+  /// `unreceipted.sales` / `.refunds` (R1): money of this shift whose receipts are not issued. The sales are in the
+  /// figures above.
+  PosUnreceipted get unreceipted => PosUnreceipted.of(raw['unreceipted']);
+
+  /// `manual_receipts` (R1): sales whose receipt was made on another device and marked by hand.
+  PosReportTotal get manualReceipts => _loose(raw['manual_receipts']);
+
+  /// `refunded_without_receipt` (R1): sales given back whole before any receipt of theirs was registered.
+  PosReportTotal get refundedWithoutReceipt =>
+      _loose(raw['refunded_without_receipt']);
+
   PosReportTotal _part(String section, String key) {
     final PosJson? parent = _raw.objOrNull(section);
     return parent == null
         ? const PosReportTotal()
         : PosReportTotal.of(parent, key);
   }
+}
+
+/// A {count, amount} of a report line that must never cost the whole report: anything else reads as nothing.
+PosReportTotal _loose(Object? v) {
+  if (v is! Map) return const PosReportTotal();
+  final Object? count = v['count'];
+  return PosReportTotal(
+    count: count is num ? count.toInt() : int.tryParse('$count') ?? 0,
+    amount: PosMoney.tryParse(v['amount']) ?? PosMoney.zero,
+  );
+}
+
+/// R1: how many receipts are missing and for how much: in the X/Z (`unreceipted`) and in the refusal of a close (409
+/// `shift_has_pending_receipts`). An older server or Z does not send it: empty.
+class PosUnreceipted {
+  const PosUnreceipted({
+    this.sales = const PosReportTotal(),
+    this.refunds = const PosReportTotal(),
+  });
+
+  factory PosUnreceipted.of(Object? v) => v is! Map
+      ? const PosUnreceipted()
+      : PosUnreceipted(
+          sales: _loose(v['sales']),
+          refunds: _loose(v['refunds']),
+        );
+
+  /// What the refusal of a close offers to accept (`can_accept`); `null`: only the manager's forced close, as before
+  /// (an older server, or orders still open).
+  static PosUnreceipted? offered(PosConflict refusal) {
+    if (refusal.reason != 'shift_has_pending_receipts' ||
+        refusal.data['can_accept'] != true) {
+      return null;
+    }
+    return PosUnreceipted.of(refusal.data['unreceipted']);
+  }
+
+  final PosReportTotal sales;
+  final PosReportTotal refunds;
+
+  int get count => sales.count + refunds.count;
 }
 
 /// Oldingi (yopilgan) smenada sotilgan schyot uchun qaytarilgan pul: schyot raqami (`POSAB12CD-1`), sotilgan ish kuni

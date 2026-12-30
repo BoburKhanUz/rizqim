@@ -19,6 +19,7 @@ import '../order/discount_dialog.dart';
 import '../order/kitchen_tickets.dart';
 import '../order/order_format.dart' show comboPartLines;
 import 'cashier_ui.dart';
+import 'fiscal_words.dart';
 import 'payment_page.dart';
 import 'receipts.dart';
 import 'refund_dialog.dart';
@@ -319,7 +320,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
       } else {
         showPosMessage(
           context,
-          "Chek hali kutilmoqda: provayder javob bermadi. Birozdan keyin qayta urinib ko'ring.",
+          r.bill.fiscal.isRefused ? refusedReceiptText(r.bill.fiscal) : "Chek hali kutilmoqda: provayder javob bermadi. Birozdan keyin qayta urinib ko'ring.",
         );
       }
     });
@@ -946,6 +947,10 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
                         '${b.number}-schyot · ${b.total.format()}',
                         style: RzType.body.copyWith(color: c.fg),
                       ),
+                      if (_markedByHand(b)) ...<Widget>[
+                        const SizedBox(height: 4),
+                        _byHandPill(b),
+                      ],
                       Wrap(
                         spacing: 8,
                         children: <Widget>[
@@ -1250,6 +1255,19 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     );
   }
 
+  /// The receipt of this paid bill was made on another device ([madeElsewhere]).
+  bool _markedByHand(PosBill bill) {
+    final PosFiscalReceiptDetail? r = bill.fiscal.receipt;
+    return bill.isPaid && r != null && madeElsewhere(r);
+  }
+
+  Widget _byHandPill(PosBill bill) => TonePill(
+    key: ValueKey<String>('bill-manual-${bill.uuid}'),
+    label: "Qo'lda belgilangan",
+    tone: StatusTone.info,
+    icon: Icons.edit_note_rounded,
+  );
+
   Widget _billPanel(RzColors c, PosBill bill) {
     final PosSession session = _scope.session;
     final bool fiscalWaiting = bill.awaitingReceipt && bill.fiscal.isPending;
@@ -1259,14 +1277,20 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
       children: <Widget>[
         if (fiscalWaiting) ...<Widget>[
           NoticeBanner(
-            message: "Fiskal kutmoqda: pul olindi, sotuv cheki hali chiqmadi. Chek chiqmaguncha buyurtma yopilmaydi.",
-            icon: Icons.hourglass_top_rounded,
+            message: bill.fiscal.isRefused ? refusedReceiptText(bill.fiscal) : "Fiskal kutmoqda: pul olindi, sotuv cheki hali chiqmadi. Chek chiqmaguncha buyurtma yopilmaydi.",
+            icon: bill.fiscal.isRefused
+                ? Icons.warning_amber_rounded
+                : Icons.hourglass_top_rounded,
             action: RzButton(
               label: 'Qayta urinish',
               variant: RzButtonVariant.secondary,
               onPressed: _busy ? null : () => _retryFiscal(bill),
             ),
           ),
+          const SizedBox(height: 12),
+        ],
+        if (_markedByHand(bill)) ...<Widget>[
+          Align(alignment: Alignment.centerLeft, child: _byHandPill(bill)),
           const SizedBox(height: 12),
         ],
         BillPreview(
@@ -1407,6 +1431,11 @@ PosMoney depositShare(List<PosBill> bills, PosBill bill, PosMoney deposit) {
     "To'langan",
     StatusTone.success,
     Icons.check_circle_outline_rounded,
+  ),
+  _ when b.awaitingReceipt && b.fiscal.isRefused => (
+    'Chek rad etildi',
+    StatusTone.warning,
+    Icons.warning_amber_rounded,
   ),
   _ when b.awaitingReceipt => (
     'Fiskal kutmoqda',

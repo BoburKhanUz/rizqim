@@ -10,6 +10,7 @@ import '../features/billing/billing_page.dart';
 import '../features/billing/cashier_ui.dart'
     show hideChangeMessage, showPosMessage;
 import '../features/billing/qr_offline_guard.dart';
+import '../features/billing/receipts.dart' show madeElsewhere;
 import '../features/order/kitchen_missed_banner.dart';
 import '../features/order/kitchen_tickets.dart';
 import '../features/queue/kitchen_output_texts.dart';
@@ -251,6 +252,13 @@ class _HomeShellState extends State<HomeShell> {
               // Audit F5: the tax provider refused the receipt: asked again for a day (the owner may retry it), then
               // the sale leaves the list (the receipt prints from "Navbat" → closed orders once issued)
               await offline.saleFailed(sale.opId);
+              continue;
+            }
+            final PosFiscalReceiptDetail? receipt = bill.fiscal.receipt;
+            if (bill.fiscal.isWithdrawn ||
+                (receipt != null && madeElsewhere(receipt))) {
+              // Never comes, or the guest has the paper of another device: nothing to print here
+              await offline.salePrinted(sale.opId);
               continue;
             }
             // Not issued yet: tried again on the receipt event, the next sync or sign-in

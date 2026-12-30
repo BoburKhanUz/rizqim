@@ -13,6 +13,7 @@ import 'features/billing/payment_activity.dart';
 import 'features/billing/qr_offline_guard.dart';
 import 'features/courier_cash/unanswered_courier_cash.dart';
 import 'features/settings/cashier_prefs.dart';
+import 'features/shift/z_count_draft.dart';
 import 'hardware/cashier_hardware.dart';
 import 'lan/cashier_lan_hub.dart';
 import 'lan/lan_bill_prints.dart';
@@ -95,6 +96,9 @@ class CashierServices {
   /// M5 S5 (review M1): to'lov jarayonda (to'lov sahifasi, tez kassaning to'lovi): "Yangilash" kutadi.
   /// Audit F7: payments whose answer was lost, kept per bill for the run of the app (`LostRequest`).
   final LostRequestMemory lostRequests = LostRequestMemory();
+
+  /// The money counted for a Z that was put off for the sales with no receipt.
+  final ZCountDraft zCount = ZCountDraft();
 
   /// K2: the couriers' movements whose answer was lost, kept on the disk until the server settles them.
   final UnansweredCourierCash courierCash;

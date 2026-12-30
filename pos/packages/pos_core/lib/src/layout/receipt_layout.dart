@@ -119,14 +119,15 @@ PrintLayout layoutFiscalReceipt(FiscalReceipt r, PaperWidth paper) {
     w.center('Fiskal chek berilmaydi');
   } else if (r.type.hasFiscalSign) {
     final FiscalInfo? f = r.fiscal;
-    if (f == null || f.fiscalSign == null) {
+    if (f == null || (f.fiscalSign == null && !f.madeElsewhere)) {
       w.center("Fiskal ma'lumot kutilmoqda", bold: true);
       w.center("Chek fiskal belgisi keyinroq beriladi");
     } else {
       if (f.terminalId != null) w.text('Kassa: ${f.terminalId}');
       if (f.fiscalModuleId != null) w.text('FM: ${f.fiscalModuleId}');
       if (f.fiscalNumber != null) w.text('Fiskal chek: ${f.fiscalNumber}');
-      w.text('Fiskal belgi: ${f.fiscalSign}');
+      if (f.fiscalSign != null) w.text('Fiskal belgi: ${f.fiscalSign}');
+      if (f.madeElsewhere) w.text('Fiskal chek boshqa kassada chiqarilgan.');
       if (f.qrUrl != null) {
         w.feed();
         w.qr(f.qrUrl!, moduleSize: paper == PaperWidth.mm58 ? 5 : 6);

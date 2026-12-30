@@ -61,6 +61,7 @@ final class FiscalInfo {
     this.fiscalNumber,
     this.qrUrl,
     this.terminalId,
+    this.madeElsewhere = false,
   });
 
   /// Fiskal modul (FM) raqami.
@@ -77,6 +78,10 @@ final class FiscalInfo {
 
   /// Virtual kassa yoki terminal identifikatori.
   final String? terminalId;
+
+  /// The receipt was made on another device and written down by hand: [terminalId] and [fiscalNumber] are that
+  /// device's, there may be no sign, and nothing is awaited.
+  final bool madeElsewhere;
 }
 
 /// Fiskal chek: sotuv, qaytarish, bo'nak (avans), kredit (nasiya to'lovi).

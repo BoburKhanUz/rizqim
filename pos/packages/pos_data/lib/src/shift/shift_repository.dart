@@ -159,13 +159,16 @@ class ShiftRepository {
   }
 
   /// `POST /pos/shifts/{uuid}/close` (Z): [countedBreakdown] — kupyura (so'm) → soni. Ochiq buyurtmalar bo'lsa
-  /// [PosConflict] `shift_has_open_orders`; [force] + [reason] bilan majburan (menejer yoki tasdiq). P6-16:
+  /// [PosConflict] `shift_has_open_orders`; [force] + [reason] bilan majburan (menejer yoki tasdiq). [accepted]:
+  /// the money is all in and only receipts are missing ([PosUnreceipted.offered] in the refusal): the cashier has read
+  /// how many and for how much, no reason and no manager. More of them by then: the same refusal with the new numbers. P6-16:
   /// [bankTerminal] — bank terminalining kunlik jami; Z yozilgach Rizqim'dagi karta pul bilan solishtiriladi
   /// (javobdagi [PosShift.bankTerminal]) va smena yopilishiga hech qachon to'sqinlik qilmaydi.
   Future<PosShift> close(
     String shiftUuid, {
     required Map<int, int> countedBreakdown,
     bool force = false,
+    PosUnreceipted? accepted,
     String? reason,
     String? approvalToken,
     PosBankTerminalInput? bankTerminal,
@@ -176,6 +179,7 @@ class ShiftRepository {
       shiftUuid,
       countedBreakdown: countedBreakdown,
       force: force,
+      accepted: accepted,
       reason: reason,
       approvalToken: approvalToken,
       bankTerminal: bankTerminal,
@@ -214,6 +218,7 @@ class ShiftRepository {
     String shiftUuid, {
     required Map<int, int> countedBreakdown,
     bool force = false,
+    PosUnreceipted? accepted,
     String? reason,
     String? approvalToken,
     PosBankTerminalInput? bankTerminal,
@@ -229,6 +234,11 @@ class ShiftRepository {
           '${e.key}': e.value,
       },
       if (force) 'force': true,
+      if (accepted != null) ...<String, Object?>{
+        'accept_unreceipted': true,
+        // Zero: the refusal did not say how many
+        if (accepted.count > 0) 'accepted_count': accepted.count,
+      },
       'reason': ?reason,
       'approval_token': ?approvalToken,
       'bank_terminal': ?bankTerminal?.toJson(),

@@ -1258,6 +1258,13 @@ class FakePosState {
 
   // --- tasdiq --------------------------------------------------------------------------------------------------------
 
+  /// `fiscal.refused_ways_out`: an approval for `pos.fiscal_manual_mark` is given for one bill (`bill_uuid`) and is good
+  /// for nothing else (ManagerApprovalService).
+  bool bindsMarkApprovals = false;
+
+  /// The bound tokens → their bill.
+  final Map<String, String> _approvalBills = <String, String>{};
+
   FakeResponse _approve(Map<String, Object?> data) {
     final Map<String, Object?>? member = _member(data);
     final FakeResponse? rejected = _checkPin(member, data['pin']);
@@ -1270,7 +1277,17 @@ class FakePosState {
         'Bu xodim bu amalni tasdiqlay olmaydi.',
       );
     }
+    final bool bound =
+        bindsMarkApprovals && data['action'] == 'pos.fiscal_manual_mark';
+    if (bound && data['bill_uuid'] == null) {
+      return _fail(
+        422,
+        'validation_failed',
+        "Tasdiq qaysi schyot uchun so'ralayotganini yuboring.",
+      );
+    }
     final String token = 'approval-${++_seq}';
+    if (bound) _approvalBills[token] = '${data['bill_uuid']}';
     final DateTime expires = now().add(const Duration(seconds: 60));
     _approvals[token] = (permission: permission, used: false, expires: expires);
     return _ok(
@@ -1294,8 +1311,9 @@ class FakePosState {
   FakeResponse? authorize(
     Map<String, Object?> member,
     String permission,
-    Object? approvalToken,
-  ) => _authorize(member, permission, approvalToken);
+    Object? approvalToken, {
+    String? markOfBill,
+  }) => _authorize(member, permission, approvalToken, markOfBill: markOfBill);
 
   /// A refused change is rolled back on the server together with the approval it used: the token stands again.
   void releaseApproval(Object? token) {
@@ -1313,8 +1331,9 @@ class FakePosState {
   FakeResponse? _authorize(
     Map<String, Object?> member,
     String permission,
-    Object? approvalToken,
-  ) {
+    Object? approvalToken, {
+    String? markOfBill,
+  }) {
     if (permissionsOf(member).contains(permission)) return null;
     if (approvalToken == null) {
       return FakeResponse(403, <String, Object?>{
@@ -1328,7 +1347,9 @@ class FakePosState {
     }
     final ({String permission, bool used, DateTime expires})? a =
         _approvals['$approvalToken'];
-    if (a == null) return _fail(403, 'approval_invalid', 'Tasdiq yaroqsiz.');
+    if (a == null || _approvalBills['$approvalToken'] != markOfBill) {
+      return _fail(403, 'approval_invalid', 'Tasdiq yaroqsiz.');
+    }
     if (a.used) {
       return _fail(403, 'approval_used', 'Tasdiq allaqachon ishlatilgan.');
     }

@@ -148,8 +148,14 @@ class ShiftReportBody extends StatelessWidget {
           ),
         ],
         // Wave X: apart from the sales and the drawer (shown only when the server sends them and there are some)
-        if (v.auditLines.isNotEmpty) ...<Widget>[
+        if (v.auditLines.isNotEmpty || v.receiptLines.isNotEmpty) ...<Widget>[
           title('Alohida qaydlar'),
+          for (final String line in v.receiptLines)
+            Padding(
+              key: ValueKey<String>('x-receipts-${line.split(':').first}'),
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(line, style: RzType.body.copyWith(color: c.fg)),
+            ),
           for (final ReportAmount t in v.auditLines)
             AmountRow(
               key: ValueKey<String>('x-audit-${t.label.trim()}'),

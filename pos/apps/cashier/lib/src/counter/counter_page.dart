@@ -8,6 +8,7 @@ import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../features/billing/cashier_ui.dart';
+import '../features/billing/fiscal_words.dart';
 import '../features/billing/payment_activity.dart';
 import '../features/billing/payment_page.dart';
 import '../features/order/frequent_items.dart';
@@ -1393,7 +1394,9 @@ class _CounterPageState extends State<CounterPage> with RefreshingState {
         if (r.fiscalPending) ...<Widget>[
           NoticeBanner(
             key: const ValueKey<String>('counter-fiscal-wait'),
-            message: r.fiscalFailed
+            message: r.refused != null
+                ? refusedReceiptText(r.refused!)
+                : r.fiscalFailed
                 ? "Fiskal chek chiqmadi. Pul olingan, qayta olmang. «Navbat»da «Qayta urinish»ni bosing."
                 : "Fiskal chek kutilmoqda. Pul olingan, qayta olmang. Sotuv «Navbat»da turadi.",
             icon: r.fiscalFailed

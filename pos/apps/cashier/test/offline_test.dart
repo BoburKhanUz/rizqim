@@ -290,6 +290,88 @@ void main() {
   });
 
   testWidgets(
+    'the receipt of an offline sale was refused, then made on another device: nothing is printed, the sale is done with',
+    (WidgetTester tester) async {
+      final P22 p = await offlineTill(tester);
+      FakeSyncBackend(p.state);
+      await pumpHome(tester, p.h);
+      await goOffline(tester, p);
+      final PosOrder o = await drive(
+        tester,
+        p.h.data.orders.open(
+          channel: PosChannel.takeaway,
+          items: <PosLineInput>[
+            PosLineInput(
+              variantUuid: FakePosState.variantUuid(1),
+              quantity: PosQuantity.parse('1'),
+            ),
+          ],
+        ),
+      );
+      final PosBill bill = (await drive(
+        tester,
+        p.h.data.billing.createBills(o.uuid, version: o.version),
+      )).bills.single;
+      await drive(
+        tester,
+        p.h.data.billing.pay(
+          bill.uuid,
+          tenders: <PosTenderInput>[PosTenderInput.cash(bill.total)],
+          shiftUuid: p.h.data.session.shift?.uuid,
+        ),
+      );
+      p.backend
+        ..refusedWaysOut = true
+        ..fiscalMode = FakeFiscalMode.refused;
+      await reconnect(tester, p);
+      expect(p.h.data.offline!.salesToPrint, hasLength(1));
+
+      final PosOpenOrder open = (await drive(
+        tester,
+        p.h.data.orders.openOrders(),
+      )).single;
+      final PosBill refused = (await drive(
+        tester,
+        p.h.data.billing.bills(open.uuid),
+      )).bills.single;
+      expect(refused.fiscal.isRefused, isTrue);
+      final ApprovalToken token = await drive(
+        tester,
+        p.h.data.approvals.request(
+          permission: 'pos.refund',
+          userId: 2,
+          pin: '5926',
+          action: PosApprovalAction.fiscalManualMark,
+          billUuid: refused.uuid,
+        ),
+      );
+      await drive(
+        tester,
+        p.h.data.billing.fiscalManual(
+          refused.uuid,
+          terminal: 'EP000000000777',
+          number: '118',
+          issuedAt: p.h.now,
+          amount: refused.total,
+          reason: "Internet yo'q edi",
+          approvalToken: token.token,
+        ),
+      );
+      // Looked at again at the next sign-in
+      await drive(tester, p.h.client.auth.signOutStaff());
+      await tester.tap(find.text('Kamola Karimova'));
+      await tester.pumpAndSettle();
+      await typePin(tester, p.state.pins[3]!);
+      await tester.pumpAndSettle();
+      expect(p.h.data.offline!.salesToPrint, isEmpty);
+      expect(
+        p.receipts.where((String r) => r.contains('SOTUV CHEKI')),
+        isEmpty,
+      );
+    },
+  );
+
+  testWidgets(
     'an offline sale receipt prints once: paper out at sync is retried from the banner, a new sign-in does not reprint',
     (WidgetTester tester) async {
       final P22 p = await offlineTill(tester);

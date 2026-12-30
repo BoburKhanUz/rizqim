@@ -219,6 +219,25 @@ class PosFiscalState {
   final PosFiscalReceiptDetail? receipt;
 
   bool get isPending => status == 'pending' || status == 'failed';
+
+  /// The provider said no (R1): it does not come by itself, the owner's side has to put something right. An older server
+  /// does not tell a refusal from a missing answer: `false`, today's words. `pending` after a refusal: it is being sent
+  /// again.
+  bool get isRefused => status == 'failed' && receipt?.failureKind == 'refused';
+
+  /// Why, as the provider (or the server) put it.
+  String? get reasonText {
+    for (final String? t in <String?>[error, receipt?.error]) {
+      if (t != null && t.trim().isNotEmpty) return t.trim();
+    }
+    return null;
+  }
+
+  /// The sale was given back whole and its receipt is never sent (R1).
+  bool get isWithdrawn => status == 'withdrawn';
+
+  /// A refund's receipt that goes by itself after the sale's one (R1).
+  bool get waitsForSale => status == 'waiting_sale';
 }
 
 class PosBillItem {
