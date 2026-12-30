@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pos_core/pos_core.dart';
+import 'package:pos_data/pos_data.dart' show newIdempotencyKey;
 import 'package:rizqim_api/rizqim_api.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
@@ -100,7 +101,9 @@ class _KazanPanelState extends State<KazanPanel> {
     try {
       await action();
     } on ApiException catch (e) {
-      if (mounted) _toast(e.message, error: true);
+      if (mounted) {
+        _toast(e.errors['batch']?.firstOrNull ?? e.message, error: true);
+      }
     } finally {
       if (!_disposed) {
         setState(() {
@@ -174,10 +177,62 @@ class _KazanPanelState extends State<KazanPanel> {
     await _run(b.id, () => widget.service.finishBatch(b.id));
   }
 
-  /// Yangi qozon: yopilgan qozondan qayta ochish yoki ro'yxatdan taom tanlash.
+  /// Adashib bosilgan "Tugadi": o'sha qozon o'z soni bilan qaytadi. Eski serverda bu yo'l yo'q — unda yangi qozon, soni so'raladi.
+  Future<void> _reopen(KitchenBatch b) async {
+    bool older = false;
+    await _run(b.id, () async {
+      try {
+        await widget.service.reopenBatch(b.id);
+      } on ApiException catch (e) {
+        if (e.statusCode != 404 && e.statusCode != 405) rethrow;
+        older = true;
+      }
+      return null;
+    });
+    if (older && mounted) await _open(like: b);
+  }
+
+  /// Javobi kelmagan qozon: 5 daqiqa ichida aynan shuni yana ochish o'sha kalit bilan ketadi (server ikkinchisini ochmaydi).
+  ({String form, String key, DateTime at})? _unanswered;
+
+  Future<void> _sendNew(_NewBatch pot) async {
+    final String form =
+        '${pot.productId}|${pot.variantId}|${pot.quantity}|${pot.label}';
+    final ({String form, String key, DateTime at})? last = _unanswered;
+    final DateTime now = DateTime.now();
+    final String key =
+        last != null &&
+            last.form == form &&
+            now.difference(last.at) < const Duration(minutes: 5)
+        ? last.key
+        : newIdempotencyKey();
+    _unanswered = (form: form, key: key, at: now);
+    try {
+      await widget.service.openBatch(
+        branchId: widget.branchId,
+        productId: pot.productId,
+        productVariantId: pot.variantId,
+        quantity: pot.quantity,
+        label: pot.label,
+        idempotencyKey: key,
+      );
+      _unanswered = null;
+    } on ApiException catch (e) {
+      final int? status = e.statusCode;
+      // 409: shu kalitli birinchi so'rov hali bajarilmoqda
+      if (status != null && status < 500 && status != 409 && status != 429) {
+        _unanswered = null;
+      }
+      rethrow;
+    }
+  }
+
+  /// Yangi qozon: ro'yxatdan taom tanlash (eski serverda yopilgan qozondan ham).
   Future<void> _open({KitchenBatch? like}) async {
     List<BatchProduct> products = const <BatchProduct>[];
     if (like == null) {
+      if (_opening) return;
+      setState(() => _opening = true);
       try {
         products = await widget.service.batchProducts(
           branchId: widget.branchId,
@@ -185,6 +240,8 @@ class _KazanPanelState extends State<KazanPanel> {
       } on ApiException catch (e) {
         if (mounted) _toast(e.message, error: true);
         return;
+      } finally {
+        if (!_disposed) setState(() => _opening = false);
       }
       if (!mounted) return;
     }
@@ -194,16 +251,7 @@ class _KazanPanelState extends State<KazanPanel> {
           _OpenBatchDialog(like: like, products: products, data: _data),
     );
     if (result == null) return;
-    await _run(
-      null,
-      () => widget.service.openBatch(
-        branchId: widget.branchId,
-        productId: result.productId,
-        productVariantId: result.variantId,
-        quantity: result.quantity,
-        label: result.label,
-      ),
-    );
+    await _run(null, () => _sendNew(result));
   }
 
   @override
@@ -293,7 +341,8 @@ class _KazanPanelState extends State<KazanPanel> {
           for (final KitchenBatch b in closed)
             _ClosedRow(
               batch: b,
-              onReopen: () => unawaited(_open(like: b)),
+              busy: _busy.contains(b.id),
+              onReopen: () => unawaited(_reopen(b)),
             ),
         ],
       ],
@@ -499,9 +548,14 @@ class _BatchCard extends StatelessWidget {
 }
 
 class _ClosedRow extends StatelessWidget {
-  const _ClosedRow({required this.batch, required this.onReopen});
+  const _ClosedRow({
+    required this.batch,
+    required this.busy,
+    required this.onReopen,
+  });
 
   final KitchenBatch batch;
+  final bool busy;
   final VoidCallback onReopen;
 
   @override
@@ -524,6 +578,7 @@ class _ClosedRow extends StatelessWidget {
             label: 'Qayta ochish',
             size: RzButtonSize.lg,
             variant: RzButtonVariant.ghost,
+            loading: busy,
             onPressed: onReopen,
           ),
         ],

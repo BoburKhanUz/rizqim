@@ -415,20 +415,21 @@ class KitchenSetupService {
     return out;
   }
 
-  /// `POST /owner/batches`: yangi qozon. Taomning oldingi qozoni ochiq bo'lsa ham mumkin; bo'shaganini server yopadi.
+  /// `POST /owner/batches`: yangi qozon. Javobi yo'qolgan so'rov o'sha [idempotencyKey] bilan qaytarilsa, qozon bitta bo'ladi. Taomning oldingi qozoni ochiq bo'lsa ham mumkin; bo'shaganini server yopadi.
   Future<KitchenBatch?> openBatch({
     int? branchId,
     required int productId,
     int? productVariantId,
     required num quantity,
     String? label,
+    String? idempotencyKey,
   }) => _post(_batchesPath, <String, Object?>{
     'branch_id': ?branchId,
     'product_id': productId,
     'product_variant_id': ?productVariantId,
     'quantity': quantity,
     if (label != null && label.trim().isNotEmpty) 'label': label.trim(),
-  });
+  }, idempotencyKey: idempotencyKey);
 
   /// `POST /owner/batches/{id}/adjust {quantity_left}`: qayta sanash, qolgan miqdorni o'rnatish.
   Future<KitchenBatch?> setLeft(int id, num left, {String? reason}) =>
@@ -440,6 +441,11 @@ class KitchenSetupService {
   /// `POST /owner/batches/{id}/close {empty}`: "Tugadi" — qozon bo'shadi, taom keyingi qozongacha sotuvda bo'lmaydi.
   Future<KitchenBatch?> finishBatch(int id) =>
       _post('$_batchesPath/$id/close', const <String, Object?>{'empty': true});
+
+  /// `POST /owner/batches/{id}/reopen`: adashib bosilgan "Tugadi" qaytadi — o'sha qozon, o'sha paytdagi soni bilan.
+  /// Avvalgi kunning qozoni — 422 (tayyor gap); eski serverda bu yo'l yo'q: 404/405.
+  Future<KitchenBatch?> reopenBatch(int id) =>
+      _post('$_batchesPath/$id/reopen', null);
 
   /// Javobning `data` qismi (xarita).
   Future<Map<String, Object?>> _get(
@@ -459,10 +465,22 @@ class KitchenSetupService {
   }
 
   /// O'zgartirish: HTTP xatosi [ApiException]; 2xx javobni o'qib bo'lmasa — amal bajarilgan, natija `null`.
-  Future<KitchenBatch?> _post(String path, Map<String, Object?> body) async {
+  Future<KitchenBatch?> _post(
+    String path,
+    Map<String, Object?>? body, {
+    String? idempotencyKey,
+  }) async {
     final Response<Object?> response;
     try {
-      response = await _dio.post<Object?>(path, data: body);
+      response = await _dio.post<Object?>(
+        path,
+        data: body,
+        options: idempotencyKey == null
+            ? null
+            : Options(
+                headers: <String, Object?>{'Idempotency-Key': idempotencyKey},
+              ),
+      );
     } on DioException catch (e) {
       throw ApiException.from(e);
     }

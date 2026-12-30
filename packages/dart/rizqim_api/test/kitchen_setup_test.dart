@@ -170,14 +170,16 @@ void main() {
       'batches': <Object?>[],
       'last_yields': <Object?>[
         gave(90, '2026-10-22T06:00:00Z'),
-        gave(12.5, '2026-10-23T06:00:00Z', variant: 91),
+        gave(12.5, '2026-10-23T06:00:00Z', variant: 91)..['unit'] = 'kg',
         gave(0, '2026-10-24T06:00:00Z'),
         <String, Object?>{'broken': true},
       ],
     });
     final KitchenBatches answer = await service.batches(branchId: 3);
     expect(answer.lastOf(9, null)?.actual, 90);
+    expect(answer.lastOf(9, null)?.unit, isNull);
     expect(answer.lastOf(9, 91)?.actual, 12.5);
+    expect(answer.lastOf(9, 91)?.unit, 'kg');
     expect(answer.lastOf(9, 92), isNull);
     expect(answer.lastOf(8, null), isNull);
     // the only variant is the dish itself
@@ -210,6 +212,16 @@ void main() {
     expect(r[1].data, <String, Object?>{'quantity_left': 7});
     expect(r[2].path, '/v1/owner/batches/1/close');
     expect(r[2].data, <String, Object?>{'empty': true});
+  });
+
+  test('reopen has no body; a new pot carries its Idempotency-Key', () async {
+    adapter.handler = (RequestOptions o) => ok(batch());
+    expect((await service.reopenBatch(1))?.id, 1);
+    await service.openBatch(productId: 9, quantity: 5, idempotencyKey: 'k-1');
+    final List<RequestOptions> r = adapter.requests;
+    expect(r[0].path, '/v1/owner/batches/1/reopen');
+    expect(r[0].data, isNull);
+    expect(r[1].headers['Idempotency-Key'], 'k-1');
   });
 
   test(

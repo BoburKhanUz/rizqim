@@ -332,7 +332,7 @@ bo'lmasa: "Server bilan aloqa yo'q. Qoldiq eskirgan bo'lishi mumkin."
 | **Yangi qozon** | Yangi osh qo'ydingiz (oldingi qozon hali tugamagan bo'lsa ham) | **Yangi qozon** → **Taom**ni tanlang → **Taxminan nechta porsiya chiqadi** → (ixtiyoriy) **Qozon nomi** → **Ochish**. Shu taomning oldingi qozoni bo'lgan bo'lsa, son tayyor turadi va ostida "Oldingi qozondan 90 porsiya chiqqan" deb yoziladi; boshqacha bo'lsa, o'zgartiring |
 | **Tugadi** | Qozon bo'shadi | **Tugadi** → «Qozon bo'shadimi? "Osh" sotuvdan olinadi.» → **Tugadi**. Shu taomning boshqa qozoni ochiq bo'lsa: «"Osh" keyingi qozondan sotiladi.» |
 | **Sanash** | Qoldiq mos kelmayapti | **Sanash** → **Hozir qolgan miqdor**ni yozing → **Saqlash** |
-| **Qayta ochish** | **Tugadi** ni adashib bosdingiz | **Yaqinda yopilgan** ro'yxatida **Qayta ochish** → qozonda qolgan porsiyani yozing |
+| **Qayta ochish** | **Tugadi** ni adashib bosdingiz | **Yaqinda yopilgan** ro'yxatida **Qayta ochish**: qozon o'sha paytdagi soni bilan qaytadi. Avvalgi kunning qozoni qayta ochilmaydi, yangisini oching |
 
 **Misollar:**
 

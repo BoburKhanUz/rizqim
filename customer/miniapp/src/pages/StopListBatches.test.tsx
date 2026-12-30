@@ -439,6 +439,7 @@ describe('StopListBatches: the batches', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Qozonni ochish' }));
     await flush();
     expect(callsTo(calls, '/owner/batches', 'POST')[0]!.body).toEqual({ branch_id: 1, product_id: 9, quantity: 90 });
+    expect(callsTo(calls, '/owner/batches', 'POST')[0]!.idempotencyKey).toEqual(expect.any(String));
   });
 
   it('opens a new batch from the main button', async () => {

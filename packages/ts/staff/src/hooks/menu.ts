@@ -24,6 +24,7 @@ import {
 } from '../api/menu';
 import type { Category, Product } from '../types';
 import { useStaffApi } from './context';
+import { withActionKey } from './dispatch';
 import { staffKeys } from './keys';
 import type { MutationExtras, QueryExtras } from './orders';
 
@@ -150,9 +151,11 @@ function useBatchMutation<TVariables>(mutationFn: (variables: TVariables) => Pro
   });
 }
 
+// The same pot sent again after a lost answer goes with the same key: the server opens one
 export function useOpenBatch(options: MutationExtras<Batch, BatchInput> = {}) {
   const api = useStaffApi();
-  return useBatchMutation((input: BatchInput) => openBatch(api, input), options);
+  const queryClient = useQueryClient();
+  return useBatchMutation((input: BatchInput) => withActionKey(queryClient, ['open-batch', input], (key) => openBatch(api, input, key)), options);
 }
 
 export function useAdjustBatch(options: MutationExtras<Batch, { id: number; adjustment: BatchAdjustment }> = {}) {

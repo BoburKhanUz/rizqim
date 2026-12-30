@@ -374,7 +374,7 @@ qozoni ochiq bo'lsa, ular bitta kartochkada: tepada jami, ostida har qozonning o
 
 Kartochkada qoldiq va holati (**Ochiq**, **Yopilgan**) ko'rinadi. Tugmalar:
 
-- **Tugadi** — qozon bo'shadi, taom sotuvdan olinadi.
+- **Tugadi** — qozon bo'shadi, taom sotuvdan olinadi. Shu taomning boshqa qozoni ochiq bo'lsa, taom o'sha qozondan sotiladi.
 - **Qoldiqni to'g'rilash** — haqiqiy qoldiq boshqacha bo'lsa, **Haqiqiy qoldiq** ni yozing.
 - **Hisobdan chiqarish** — osh sotilmay qolgan yoki buzilgan bo'lsa (do'konda shu modul yoqilgan bo'lsa).
 
@@ -387,7 +387,8 @@ Misollar:
 
 **Hosil hisoboti**da har qozondan nechta porsiya chiqqani (**Sotildi**) va hisobdan chiqarilgani yoziladi.
 
-**Yopilganlarni ko'rsatish** eski qozonlarni ko'rsatadi. Oshpaz ham qozonni ocha va tugata oladi.
+**Yopilganlarni ko'rsatish** eski qozonlarni ko'rsatadi. Oshpaz ham qozonni ocha va tugata oladi. **Tugadi** adashib
+bosilgan bo'lsa, shu kunning o'zida oshxona ekranida **Qayta ochish** bosiladi: qozon o'sha paytdagi soni bilan qaytadi.
 
 ## 7. Xodimlar
 

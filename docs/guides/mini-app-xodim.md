@@ -176,7 +176,7 @@ uning qo'shimchalari ustida "Taom to'xtatilgan" yoziladi.
 3. **Qozonni ochish**.
 
 Ochiq qozon kartochkasida **Qoldi: 12 / 40** ko'rinadi. Tugmalar: **Sanash** (qoldiq mos kelmasa, **Hozirgi qoldiq** ni
-yozing) va **Tugadi** (qozon bo'shadi, taom sotuvdan olinadi). Yana osh pishirilsa, yangi qozon oching.
+yozing) va **Tugadi** (qozon bo'shadi, taom sotuvdan olinadi; boshqa qozoni ochiq bo'lsa, o'shandan sotiladi). Yana osh pishirilsa, yangi qozon oching.
 
 - **100 yozildi, 90 chiqdi:** qozon bo'shaganda **Tugadi** ni bosing.
 - **100 yozildi, 104 chiqdi: hech narsa qilinmaydi.** Qoldiq 0 bo'lsa ham kassa va ofitsiant sotaveradi. Qozon bo'shaganda **Tugadi** ni bosing.

@@ -135,7 +135,8 @@ Buyurtma yopilgan yoki bekor qilingan bo'lsa: "Buyurtma yopilgan: o'zgartirib bo
 
 1. **Taom qo'shish** ni bosing.
 2. Taom ro'yxati ochiladi. **Taom qidirish** maydoni, kategoriyalar. Tepada **choy va non** tez tugmalari bor ("+ Choy").
-   Tugamagan taomlarda qozon qoldig'i ko'rinadi ("Qoldi: 12"); **Tugadi** yozilgan taomni tanlab bo'lmaydi.
+   Qozondagi taomda qoldiq ko'rinadi ("Qoldi: 12"). Qoldiq 0 bo'lsa ham qozon ochiq ekan, taomni qo'shish mumkin; **Tugadi** yozilgan
+   taomni tanlab bo'lmaydi.
 3. Taomni qo'shing:
    - **Donali taom** — tugmadagi **+** bilan sonini oshiring (yoki bosing). **−** bilan kamaytiring.
    - **Kg bilan sotiladigan taom** (osh, qozon kabob) — klaviatura chiqadi: tez tugmalar yoki raqam yozing (`0.5`, `1.2`). Menyudagi qadam va
@@ -313,7 +314,7 @@ bo'lsa, tugma yo'q va ish yuqoridagidek ketadi. Batafsil — [restoran.md](resto
 | Ismim ro'yxatda yo'q | Sizga PIN qo'yilmagan. Menejerdan so'rang, keyin **Yangilash** |
 | Xona yoki stol ro'yxatda yo'q | Ega panelda **Zal va xonalar** bo'limida joy qo'shishi kerak. Joy faolligi o'chiq bo'lsa ham ko'rinmaydi |
 | **Sizda ochiq buyurtma yo'q** | Normal: **Bo'sh** yorlig'idan joy oching |
-| Taomni tanlab bo'lmayapti (**Tugadi**) | Taom tugagan (stop-list yoki qozon tugadi). Menejerga ayting; mehmonga boshqa taom taklif qiling |
+| Taomni tanlab bo'lmayapti (**Tugadi**) | Taom stop-listda yoki uning ochiq qozoni yo'q. Menejerga ayting; mehmonga boshqa taom taklif qiling |
 | **Qo'shish** tugmasi ishlamayapti | Taomning majburiy qo'shimchasini tanlamagansiz. Oynadagi izohga qarang |
 | Yuborilgan taomni o'chirmoqchiman | Ofitsiantda bu tugma yo'q. Kassir yoki menejerga ayting |
 | **Schyot so'ralgan** bo'lib turibdi, kassir kelmayapti | Kassirga og'zaki ayting. Kassa ekranida **Schyot so'raldi** belgisi turadi |

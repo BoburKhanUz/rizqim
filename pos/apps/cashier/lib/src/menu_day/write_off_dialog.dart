@@ -54,7 +54,11 @@ List<BatchChoice> openBatchChoices(PosCatalog catalog, {List<PosBatch>? pots}) {
         : product?.variants
               .where((PosVariant v) => v.id == b.variantId)
               .firstOrNull;
-    final String variantName = variant == null || variant.name.isEmpty
+    // Butun taomning qozoni (variantsiz) bitta variant nomi bilan atalmaydi
+    final bool wholeDish =
+        b.variantId == null && (product?.variants.length ?? 0) > 1;
+    final String variantName =
+        variant == null || variant.name.isEmpty || wholeDish
         ? ''
         : ' (${variant.name})';
     final String label = b.label == null || b.label!.isEmpty

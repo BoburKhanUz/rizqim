@@ -2,6 +2,7 @@ import type { Category, Product } from '../types';
 import type { StaffApi } from './client';
 import { unwrap } from './errors';
 import type { JsonRequest, OkData } from './types';
+import { newIdempotencyKey, withIdempotency } from './idempotency';
 
 // --- Products (the owner's menu) ------------------------------------------------------------------------------------
 
@@ -142,7 +143,7 @@ export interface LastYield {
   product_variant_id: number | null;
   quantity_produced: number;
   actual: number;
-  unit?: string | null; // as in the batch rows; portions when missing
+  unit?: string | null; // as in the batch rows; null: a pot of the whole dish, in portions. Missing on an older server
   started_at: string | null;
 }
 
@@ -164,8 +165,8 @@ export async function fetchBatches(api: StaffApi, options: { branchId?: number; 
 }
 
 // POST /owner/batches: opens a batch of a product (a pot of plov); a dish may have several open.
-export async function openBatch(api: StaffApi, input: BatchInput): Promise<Batch> {
-  const body = unwrap(await api.client.POST('/v1/owner/batches', { body: input }));
+export async function openBatch(api: StaffApi, input: BatchInput, key: string = newIdempotencyKey()): Promise<Batch> {
+  const body = unwrap(await api.client.POST('/v1/owner/batches', { body: input, ...withIdempotency(key) }));
   return body.data;
 }
 

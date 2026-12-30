@@ -46,6 +46,9 @@ const String guessSold =
 Map<String, Object?> body(RequestOptions r) =>
     (r.data! as Map<Object?, Object?>).cast<String, Object?>();
 
+/// `POST /owner/batches` ning o'zi (`/{id}/...` emas).
+bool opensPot(RequestOptions o) => o.uri.path.endsWith('/owner/batches');
+
 void main() {
   testWidgets(
     'the "Qozon" tab shows the open batches with what is left; at 0 a line says what to do',
@@ -304,49 +307,158 @@ void main() {
     },
   );
 
-  testWidgets('a closed batch can be reopened with a new quantity', (
+  testWidgets(
+    '"Qayta ochish" brings the pot back at once, with the count it had',
+    (WidgetTester tester) async {
+      final KdsHarness h = kazanKitchen();
+      await openKazan(tester, h);
+      await tester.tap(find.byKey(const ValueKey<String>('kazan-close-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('kazan-close-confirm')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('/ 40 porsiya'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey<String>('kazan-reopen-1')));
+      await tester.pumpAndSettle();
+      expect(h.backend.to('POST', '/owner/batches/1/reopen'), hasLength(1));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(h.backend.to('POST', '/owner/batches').where(opensPot), isEmpty);
+      expect(find.text('12'), findsOneWidget);
+      expect(find.text('/ 40 porsiya'), findsOneWidget);
+    },
+  );
+
+  testWidgets("an earlier day's pot: the server's sentence is shown as it is", (
     WidgetTester tester,
   ) async {
+    const String sentence =
+        "Avvalgi kunning qozonini qayta ochib bo'lmaydi. Yangi qozon oching.";
     final KdsHarness h = kazanKitchen();
+    h.backend.respond = (RequestOptions o) =>
+        o.method == 'POST' && o.uri.path.endsWith('/reopen')
+        ? const FakeResponse(422, <String, Object?>{
+            'success': false,
+            'message': sentence,
+            'errors': <String, Object?>{
+              'batch': <String>[sentence],
+            },
+          })
+        : null;
     await openKazan(tester, h);
     await tester.tap(find.byKey(const ValueKey<String>('kazan-reopen-3')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Mastava'), findsWidgets);
+    expect(find.text(sentence), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      find.byKey(const ValueKey<String>('kazan-reopen-3')),
+      findsOneWidget,
+    );
+  });
+
+  for (final int status in <int>[404, 405]) {
+    testWidgets(
+      'an older server ($status on reopen): a new pot of the dish with a quantity',
+      (WidgetTester tester) async {
+        final KdsHarness h = kazanKitchen();
+        h.backend.respond = (RequestOptions o) =>
+            o.method == 'POST' && o.uri.path.endsWith('/reopen')
+            ? FakeResponse(status, const <String, Object?>{
+                'success': false,
+                'message': 'Not Found',
+              })
+            : null;
+        await openKazan(tester, h);
+        await tester.tap(find.byKey(const ValueKey<String>('kazan-reopen-3')));
+        await tester.pumpAndSettle();
+        expect(find.text('Not Found'), findsNothing);
+        expect(find.textContaining('Mastava'), findsWidgets);
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('kazan-open-qty')),
+          '25',
+        );
+        await tester.pump();
+        await tester.tap(
+          find.byKey(const ValueKey<String>('kazan-open-confirm')),
+        );
+        await tester.pumpAndSettle();
+        final Map<String, Object?> sent = body(
+          h.backend.to('POST', '/owner/batches').where(opensPot).single,
+        );
+        expect(sent['product_id'], 3);
+        expect(sent['quantity'], 25);
+      },
+    );
+  }
+
+  /// "Yangi qozon" dan bitta taomni [quantity] bilan ochadi.
+  Future<void> openNew(WidgetTester tester, String quantity) async {
+    await tester.tap(find.byKey(const ValueKey<String>('kazan-open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('kazan-product')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Qozon kabob').last);
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey<String>('kazan-open-qty')),
-      '25',
+      quantity,
     );
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey<String>('kazan-open-confirm')));
     await tester.pumpAndSettle();
-    final Map<String, Object?> sent = body(
-      h.backend.to('POST', '/owner/batches').single,
-    );
-    expect(sent['product_id'], 3);
-    expect(sent['quantity'], 25);
+  }
+
+  testWidgets(
+    'the same pot again after a lost answer goes with the same key; the next pot has its own',
+    (WidgetTester tester) async {
+      final KdsHarness h = kazanKitchen();
+      bool lost = true;
+      h.backend.respond = (RequestOptions o) =>
+          lost && o.method == 'POST' && opensPot(o)
+          ? const FakeResponse(502, <String, Object?>{})
+          : null;
+      await openKazan(tester, h);
+      await openNew(tester, '35');
+      lost = false;
+      await openNew(tester, '35');
+      await openNew(tester, '35');
+      final List<Object?> keys = h.backend
+          .to('POST', '/owner/batches')
+          .where(opensPot)
+          .map((RequestOptions o) => o.headers['Idempotency-Key'])
+          .toList();
+      expect(keys, hasLength(3));
+      expect(keys.first, isA<String>());
+      expect(keys[1], keys[0]);
+      expect(keys[2], isNot(keys[0]));
+    },
+  );
+
+  testWidgets('a double tap on "Yangi qozon" opens one form', (
+    WidgetTester tester,
+  ) async {
+    final KdsHarness h = kazanKitchen();
+    await openKazan(tester, h);
+    final Finder button = find.byKey(const ValueKey<String>('kazan-open'));
+    await tester.tap(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
   });
 
   testWidgets('a refused action shows the server message and keeps the panel', (
     WidgetTester tester,
   ) async {
     final KdsHarness h = kazanKitchen();
-    h.backend.respond = (RequestOptions o) =>
-        o.method == 'POST' && o.uri.path.endsWith('/owner/batches')
+    h.backend.respond = (RequestOptions o) => o.method == 'POST' && opensPot(o)
         ? const FakeResponse(422, <String, Object?>{
             'success': false,
             'message': 'Bu taom sotuvda emas.',
           })
         : null;
     await openKazan(tester, h);
-    await tester.tap(find.byKey(const ValueKey<String>('kazan-reopen-3')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey<String>('kazan-open-qty')),
-      '10',
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey<String>('kazan-open-confirm')));
-    await tester.pumpAndSettle();
+    await openNew(tester, '10');
     expect(find.text('Bu taom sotuvda emas.'), findsOneWidget);
     expect(find.text("Qozon qoldig'i"), findsOneWidget);
   });

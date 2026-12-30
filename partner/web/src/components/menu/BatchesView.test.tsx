@@ -85,6 +85,27 @@ describe('the batches', () => {
     expect(await calls.find((call) => call.method === 'POST')!.json()).toEqual({ branch_id: 1, product_id: 8, product_variant_id: 22, quantity: 25.5, label: 'Kechki qozon' });
   });
 
+  it('a pot sent again after a lost answer goes with the same key', async () => {
+    let lost = true;
+    const { calls } = mockFetch(routes({ 'POST /api/v1/owner/batches': () => (lost ? json({ message: 'Bad gateway' }, 502) : json({ success: true, message: 'ok', data: batch({ id: 44 }) }, 201)) }, []));
+    renderPage(<BatchesView />);
+    const user = userEvent.setup();
+    await user.click((await screen.findAllByRole('button', { name: 'Qozon ochish' }))[0]!);
+    const dialog = await screen.findByRole('dialog');
+    await user.selectOptions(within(dialog).getByLabelText('Taom'), "Osh (Qozon bo'yicha)");
+    await user.type(within(dialog).getByLabelText('Taxminan nechta porsiya chiqadi'), '30');
+    const send = () => user.click(within(dialog).getByRole('button', { name: 'Qozon ochish' }));
+    const keys = () => calls.filter((call) => call.method === 'POST').map((call) => call.headers.get('Idempotency-Key'));
+    await send();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Qozon ochish' })).toBeEnabled());
+    lost = false;
+    await send();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(keys()).toHaveLength(2);
+    expect(keys()[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(keys()[1]).toBe(keys()[0]);
+  });
+
   it("shows the server's message when a batch cannot be opened", async () => {
     mockFetch(routes({ 'POST /api/v1/owner/batches': () => json({ message: "Bu taom uchun ochiq qozon allaqachon bor.", errors: { product_id: ["Bu taom uchun ochiq qozon allaqachon bor."] } }, 422) }, []));
     renderPage(<BatchesView />);
