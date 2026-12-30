@@ -33,6 +33,7 @@ function ReasonForm({
   title,
   text,
   submitLabel,
+  dismissLabel,
   tone = 'primary',
   busy,
   error,
@@ -45,6 +46,8 @@ function ReasonForm({
   title: string;
   text?: ReactNode;
   submitLabel: string;
+  // The way out; "Bekor qilish" would read as the action itself in a dialog that cancels something
+  dismissLabel?: string;
   tone?: 'primary' | 'danger';
   busy: boolean;
   error: string | null;
@@ -70,7 +73,7 @@ function ReasonForm({
         <FormError message={error} />
         <div className="flex gap-2 [&>*]:flex-1">
           <Button variant="secondary" onClick={onClose} disabled={busy}>
-            {t('cancel')}
+            {dismissLabel ?? t('cancel')}
           </Button>
           <Button type="submit" variant={tone} loading={busy} disabled={!canSubmit || !reasonOk(reason)}>
             {submitLabel}
@@ -91,6 +94,7 @@ export function CancelDialog({ order, onDone, onClose }: { order: OrderCard; onD
       title={t('orders_cancelTitle')}
       text={t('orders_cancelText')}
       submitLabel={t('orders_cancelConfirm')}
+      dismissLabel={t('keepAsIs')}
       tone="danger"
       busy={cancel.isPending}
       error={cancel.error ? errorText(cancel.error, t) : null}

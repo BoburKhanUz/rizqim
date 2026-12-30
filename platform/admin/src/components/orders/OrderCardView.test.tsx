@@ -76,6 +76,9 @@ describe('OrderCardView', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Buyurtmani bekor qilish' });
     await user.selectOptions(within(dialog).getByLabelText('Bekor qilish sababi'), 'other');
     await user.type(within(dialog).getByLabelText('Sabab'), 'Ovqatxona javob bermadi');
+    // The way out never reads as the cancellation itself
+    expect(within(dialog).queryByRole('button', { name: 'Bekor qilish' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: "Yo'q, qolsin" })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Ha, bekor qilish' }));
     await vi.waitFor(() => expect(callsTo('POST', `/orders/${UUID}/cancel`)[0]?.body).toEqual({ cancel_reason: 'other', reason: 'Ovqatxona javob bermadi' }));
     expect(await screen.findByText('Buyurtma bekor qilindi.')).toBeInTheDocument();

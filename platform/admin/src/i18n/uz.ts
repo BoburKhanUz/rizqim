@@ -31,6 +31,7 @@ export const uz = {
   loading: 'Yuklanmoqda...',
   close: 'Yopish',
   cancel: 'Bekor qilish',
+  keepAsIs: "Yo'q, qolsin",
   save: 'Saqlash',
   continue: 'Davom etish',
   copy: 'Nusxa olish',

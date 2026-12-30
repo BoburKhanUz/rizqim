@@ -265,6 +265,7 @@ function InvoiceActionDialog({ kind, uuid, onDone, onClose }: { kind: Action; uu
       title={t(kind === 'paid' ? 'pos_inv_paidTitle' : 'pos_inv_voidTitle')}
       text={t(kind === 'paid' ? 'pos_inv_paidText' : 'pos_inv_voidText')}
       submitLabel={t(kind === 'paid' ? 'pos_inv_paidConfirm' : 'pos_inv_voidConfirm')}
+      dismissLabel={kind === 'void' ? t('keepAsIs') : undefined}
       tone={kind === 'paid' ? 'primary' : 'danger'}
       busy={run.isPending}
       error={run.error ? errorText(run.error, t) : null}

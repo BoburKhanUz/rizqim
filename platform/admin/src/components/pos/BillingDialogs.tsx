@@ -157,6 +157,7 @@ function CancelDialog({ data, onDone, onClose }: DialogProps) {
       title={t('pos_cancel_title')}
       text={t('pos_cancel_text')}
       submitLabel={t('pos_cancel_confirm')}
+      dismissLabel={t('keepAsIs')}
       tone="danger"
       busy={action.isPending}
       error={action.error ? errorText(action.error, t) : null}
