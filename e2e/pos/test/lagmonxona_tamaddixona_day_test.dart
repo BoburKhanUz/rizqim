@@ -7,9 +7,10 @@
 /// its bill paid in two parts (cash and card), a refund, X and Z.
 ///
 /// Tamaddixona (`tamaddixona`: counter, phone mode — the owner sells from a phone with a PIN —, the kazan with its
-/// write-off; no kitchen display, no numbers): the owner fills the kazan, sells bowl after bowl, the last bowls are
-/// refused when the kazan is empty ("tugadi"), the bazaar is paid from the drawer, an order rung up by mistake is
-/// cancelled, the leftover of the second kazan is written off, a refund, the yield report adds up, X and Z.
+/// write-off; no kitchen display, no numbers): the owner fills the kazan (12 written), sells bowl after bowl; at 12 the
+/// Mini App stops, the phone sells the two bowls more the kazan gave; after "Tugadi" the next bowl is refused, the second
+/// kazan brings it back, the bazaar is paid from the drawer, an order rung up by mistake is cancelled, the leftover of the
+/// second kazan is written off, a refund, the yield report says what came out, X and Z.
 @Timeout(Duration(minutes: 6))
 library;
 
@@ -19,6 +20,7 @@ import 'package:pos_data/pos_data.dart';
 import 'package:test/test.dart';
 
 import 'support/menu.dart';
+import 'support/mini_app.dart';
 import 'support/pilot.dart';
 import 'support/stack.dart';
 
@@ -169,6 +171,7 @@ void main() {
     late int soup;
     late int kazan1;
     late int kazan2;
+    late MiniApp app;
     var bowls = 0;
     const PosMoney bazaar = PosMoney.som(60000);
 
@@ -211,9 +214,24 @@ void main() {
       phone = await day.device('phone', staffKey: 'owner', listen: true);
       menu = await day.menu(phone, PosChannel.takeaway);
       soup = day.seed.product("Sho'rva").productId;
+      app = MiniApp(day.config, day.seed);
     });
 
-    tearDownAll(() => day.dispose());
+    tearDownAll(() async {
+      app.close();
+      await day.dispose();
+    });
+
+    /// Whether the phone's menu sells the soup now.
+    Future<bool> onSale() async {
+      await phone.pos.catalog.refreshAvailability(
+        storeId: day.seed.storeId,
+        branchId: day.seed.branchId,
+      );
+      return phone.pos.catalog
+          .cached(PosChannel.takeaway)!
+          .isProductAvailable(menu.product("Sho'rva"));
+    }
 
     test('the owner chose "tamaddixona": the phone layout, the owner sells with a PIN, the kazan; no numbers, no display', () async {
       final PosFormat f = phone.bootstrap.format;
@@ -287,7 +305,22 @@ void main() {
       },
     );
 
-    test('the kazan is empty: the next bowl is refused ("tugadi"); the second kazan brings it back', () async {
+    test('the kazan is at its number: the Mini App stops, the owner sells the two bowls it still gives', () async {
+      expect(await app.soldOut("Sho'rva"), isTrue);
+      await app.refused(menu.variant("Sho'rva").uuid, 1, message: 'tugadi');
+      expect(await onSale(), isTrue);
+      await sell('6', <Dish>[Dish.of("Sho'rva", 2), Dish.of('Non', 2)]);
+      expect(bowls, 14);
+    });
+
+    test('"Tugadi": the next bowl is refused at the phone too; the second kazan brings it back', () async {
+      final Map<String, Object?> ended = await kazan(
+        'POST',
+        '/v1/owner/batches/$kazan1/close',
+        <String, Object?>{'empty': true},
+      );
+      expect(ended['is_open'], isFalse);
+      expect(ended['quantity_left'], 0);
       await expectLater(
         phone.pos.orders.open(
           channel: PosChannel.takeaway,
@@ -304,17 +337,18 @@ void main() {
               ),
         ),
       );
-      await phone.pos.catalog.refreshAvailability(
-        storeId: day.seed.storeId,
-        branchId: day.seed.branchId,
-      );
+      expect(await onSale(), isFalse);
+      // The window of the new kazan starts with what the last one gave; the owner cooked less this time
       expect(
-        phone.pos.catalog
-            .cached(PosChannel.takeaway)!
-            .isProductAvailable(menu.product("Sho'rva")),
-        isFalse,
+        lastYield(
+          await kazan(
+            'GET',
+            '/v1/owner/batches?branch_id=${day.seed.branchId}',
+          ),
+          soup,
+        ),
+        (written: 12, gave: 14),
       );
-      await kazan('POST', '/v1/owner/batches/$kazan1/close');
       final Map<String, Object?> second = await kazan(
         'POST',
         '/v1/owner/batches',
@@ -325,9 +359,11 @@ void main() {
         },
       );
       kazan2 = (second['id']! as num).toInt();
-      await sell('6', <Dish>[Dish.of("Sho'rva", 2), Dish.of('Non', 2)]);
-      await sell('7', <Dish>[Dish.of("Sho'rva", 3)], card: true);
-      expect(bowls, 17);
+      expect(await onSale(), isTrue);
+      expect(await app.soldOut("Sho'rva"), isFalse);
+      await sell('7', <Dish>[Dish.of("Sho'rva", 2), Dish.of('Non', 2)]);
+      await sell('8', <Dish>[Dish.of("Sho'rva", 3)], card: true);
+      expect(bowls, 19);
     });
 
     test('the bazaar is paid from the drawer; an order rung up by mistake is cancelled', () async {
@@ -370,8 +406,8 @@ void main() {
       expect(off.batch!.quantityLeft, PosQuantity.zero);
     });
 
-    test('X is the day to the so\'m (the bazaar out of the drawer); Z; the kazans add up', () async {
-      expect(day.paid, hasLength(7));
+    test('X is the day to the so\'m (the bazaar out of the drawer); Z; what came out of the kazans', () async {
+      expect(day.paid, hasLength(8));
       final PosShift z = await day.closeDay(
         cashOut: bazaar,
         bankTerminal: day.bankSlip(),
@@ -399,7 +435,20 @@ void main() {
       expect(n(total['sold']), bowls);
       expect(n(total['written_off']), 3);
       expect(n(total['left']), 0);
-      expect(n(total['variance']), 0);
+      expect(n(total['variance']), -2, reason: 'two bowls past the 12 written');
+      final Map<int, Map<String, Object?>> pots = <int, Map<String, Object?>>{
+        for (final Map<String, Object?> b in asList(yields['batches']))
+          n(b['id']).toInt(): b,
+      };
+      expect(pots.keys, <int>[kazan1, kazan2]);
+      expect(
+        <num>[n(pots[kazan1]!['sold']), n(pots[kazan1]!['written_off'])],
+        <num>[14, 0],
+      );
+      expect(
+        <num>[n(pots[kazan2]!['sold']), n(pots[kazan2]!['written_off'])],
+        <num>[5, 3],
+      );
     });
   });
 }
