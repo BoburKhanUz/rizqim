@@ -187,7 +187,7 @@ export function OrdersBoard() {
       <NoPhoneNotice updatedAt={active.dataUpdatedAt} />
 
       <div className="mb-4 flex flex-wrap items-end gap-3" role="search">
-        <div className="flex min-w-0 flex-[1_1_9rem] flex-col gap-1 sm:w-64 sm:flex-none">
+        <div className="flex min-w-0 flex-[1_1_9rem] flex-col gap-1 sm:w-72 sm:flex-none">
           <label htmlFor={searchId} className="text-footnote font-medium text-fg-muted max-sm:sr-only">
             {t('board_search')}
           </label>
