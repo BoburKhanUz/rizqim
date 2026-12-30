@@ -58,7 +58,7 @@ olib ketilgandan keyin bekor bo'lsa yozilgan haq (o'sha summa). `null`: olib ket
 yozilmagan kun ro'yxatda yo'q, eskisi birinchi. `cash_collected` doim `"0.00"`. To'langan/to'lanmagan belgisi hali yo'q.
 
 `payment.cash_to_collect` doim `"0.00"`: naqd buyurtma RIZQIM kuryeriga berilmaydi.
-Bir vaqtda bitta buyurtma; muddatlar RIZQIM niki (`config/fleet.php`): taklif 45 s, eshikda kutish 600 s, qaytarish 1200 s.
+Bir vaqtda bitta buyurtma; muddatlar RIZQIM niki (`config/fleet.php`): taklif 40 s, eshikda kutish 600 s, qaytarish 1200 s.
 
 Yo'q: `/cash`, joylashuv yuborish (`/courier/locations`), jonli kanal. Taklif push bilan keladi (`offer`), ilova smenada
 ro'yxatni `ETag` bilan 15 soniyada bir so'raydi. Joylashuv yo'q ekan, mijoz kartada kuryer nuqtasini ko'rmaydi (`no_signal`).
@@ -82,6 +82,36 @@ Qolgani `/courier/*` niki: `not_courier`, `not_found`, `not_assigned`, `offer_ex
 `data.message: "Buyurtma to'lovi bekor bo'lgan. Olib ketmang."`: ilova shu gapni ko'rsatadi. Buyurtma do'konga qaytadi, kuryer bo'sh. Bosmasa ham
 bir daqiqada `fleet:tick` oladi (push `released`). Oflayn bosilgan `picked_up` o'tadi: ovqat ketib bo'lgan.
 
+**Buyurtma restoranga o'tgan** (kuryer kech qoldi yoki buyurtma olib qo'yildi): `picked_up` ga `rejected`, `not_assigned`, `delivery: null` va
+`data.message: "Bu buyurtma endi sizda emas. Ovqatni olmang."`. Oflayn bosilgani ham shunday: buyurtma boshqaniki bo'lgan.
+
+**"Tayyor" dan oldin.** Kuryer qabul qilgan, lekin ovqat tayyor deyilmagan bo'lsa buyurtma holati o'zgarmaydi (`preparing`, `courier_id` yo'q):
+oshxona "Tayyor" ni bosa oladi. Kuryer buyurtmaga "Tayyor" bilan yoziladi (`courier_assigned`). "Oldim" undan oldin ham o'tadi.
+
+## Qidiruv (2B2)
+
+Bir buyurtmaga bitta qidiruv: restoran "RIZQIM yetkazadi" ni tanlagan, buyurtma oldindan to'langan bo'lsa qabul qilingan zahoti; keyin
+to'lansa to'langan zahoti. Naqd buyurtmani boshidan restoran yetkazadi.
+
+- Nomzod: tasdiqlangan, smenada, `fleet_couriers.zone_id` buyurtma filiali hududida, bo'sh, shu buyurtmani rad etmagan. Eng uzoq kutgani birinchi.
+  Bittasi so'raladi, 40 s; hammasi 180 s. Nomzod yo'q: kutilmaydi, darhol restoranga. Qidiruv ketayotganda smenaga chiqqan yoki bo'shagan ham hisobda.
+- Ketma-ket 2 taklifga javob bermagan kuryerga taklif bormaydi, ilovasi serverga murojaat qilguncha.
+- Restoranga **bir marta va butunlay** o'tadi (`deliveries.current_provider: store`, `provider_reason`): `nobody` (topilmadi), `gone` (kuryer olishdan
+  oldin tushib qoldi), `late` ("Tayyor" va "qabul + 15 daqiqa" ning keyingisidan 5 daqiqa o'tdi), `debt` (o'z hisobiga pul oladigan restoran qarz
+  chegarasida: qidiruv boshlanmaydi), `own` (restoranning o'zi oldi yoki "Kim yetkazadi" ni o'zgartirdi: xabar yo'q).
+- Restoran xodimi qidiruv paytida "Yo'lga chiqdi" ni bossa buyurtma uniki, taklif qaytarib olinadi.
+
+**Restoran ko'radi.** `GET /staff/orders`, `/staff/orders/{uuid}` va kassadagi onlayn buyurtmada `fleet` (boshqa buyurtmada kalitning o'zi yo'q):
+
+| `state` | `text` | `name`, `phone` |
+|---|---|---|
+| `searching` | RIZQIM kuryeri qidirilmoqda | `null` |
+| `found` | RIZQIM kuryeri: Ism, telefon | kuryerniki (mijoz telefonini ko'rmaydigan xodimga `null`) |
+| `yours` | Kuryer topilmadi, o'zingiz yetkazing | `null` |
+
+`yours` bo'lganda menejer va egaga bitta xabar (Telegram, push) boradi: manzil va telefon bilan. **Mijoz ko'radi** (o'z buyurtmasida, ovqat chiqquncha):
+`fleet: {state, text}`: `searching` "Kuryer qidirilmoqda", `found` "Kuryer kelmoqda", `store` "Buyurtmani restoran o'zi yetkazadi". Narx o'zgarmaydi.
+
 **Mijoz ma'lumoti** topshirilgandan 2 soat keyin yopiladi; `failed` da ovqat qaytarilgan vaqtdan (`times.returned_at`), do'kon hal qilmagan bo'lsa ham.
 
 ## Server ichida (2B2, 2D uchun)
@@ -93,7 +123,9 @@ bir daqiqada `fleet:tick` oladi (push `released`). Oflayn bosilgan `picked_up` o
   `orders.delivery_by = 'rizqim'` bo'lishi shart.
 - `release(Order, …, ?int $courierId): bool`: hali qabul qilinmagan taklifni oladi. `drop(Order, ?int $courierId): bool`: qabul qilinganini ham,
   olib ketilgunicha.
-- `Events\FleetCourierGone`: buyurtma kuryersiz qoldi, yana qidirish kerak.
+- `Events\FleetCourierGone`: buyurtma kuryersiz qoldi (qidiruvda keyingisi so'raladi, qabul qilingan bo'lsa restoranga o'tadi).
+- `Chain\DeliveryChain`: kim yetkazishi, navbat bilan (`RizqimCouriers`, `StoreItself`). Noor yoki Yandex `Chain\DeliveryProvider` ni bajaradigan yangi
+  klass va `PROVIDERS` dagi bitta qator bo'ladi. Haqiqat `deliveries` qatorida; aniq vaqtda `LookAtDeliveryChain` ishi qaraydi, u yo'qolsa `fleet:tick`.
 - `fleet:tick` (har daqiqa; kalit o'chiq bo'lsa oxirgi buyurtma va smena tugaguncha): muddati o'tgan takliflar, to'lovi qaytgan buyurtmalar va
   yopilmagan smenalar. Kalit o'chiq bo'lsa olinmaganini do'konga qaytaradi, smenalarni yopadi. Aniq soniyada qaytarish kerak bo'lsa qidiruv o'zi `release` qiladi.
 - `FleetCouriers::register(name, phone, consentVersion)` (telefonni SMS bilan tekshirish chaqiruvchining ishi), `approve`, `block`. `block` ovqati qo'lida

@@ -255,7 +255,7 @@ Kartochkada **Hozir ochiq** yoki **Hozir yopiq** ko'rinadi. Manzil, hudud va rad
 - **Profil** → **Balans va to'lovlar**: hamyon va qarz hisobi, **Balansni to'ldirish**, pul yechish so'rovi (karta raqami bilan). Batafsil — panelning
   [Moliya bo'limida](hamkor-panel.md#12-moliya).
 - **Profil** → **Tizim va ish vaqti sozlamalari**: **Do'kon sozlamalari** (logo, banner, **Do'kon ochiq**, **Ish vaqti**, **Yetkazib berish**,
-  **Olib ketish**, **To'lov tizimlari**). Yangi imkoniyat yoqilgan do'konda **Yetkazib berish** o'rnida **Kim yetkazadi** turadi.
+  **Olib ketish**, **To'lov tizimlari**). Yangi imkoniyat yoqilgan do'konda **Yetkazib berish** o'rnida **Kim yetkazadi** turadi ([nima tanlash mumkin](hamkor-panel.md)).
 - **Profil** → **Shikoyatlar va e'tirozlar**: mijoz shikoyatlariga javob yozish. Yangi shikoyat kelganda ovqatxonaning buyurtmalar
   chatiga va menejerlarga xabar boradi; javobingiz mijozga darhol yetib boradi.
 

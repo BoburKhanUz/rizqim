@@ -4275,3 +4275,18 @@ SELECT count(*) FROM fleet_shifts WHERE ended_at IS NULL;
 
 Bitta kuryerni bloklash ham shunday: olinmagan buyurtma darhol do'konga qaytadi, qo'lidagi ovqat oxirigacha boradi. Telefoni yo'qolgan yoki
 begona qo'lda bo'lsa bloklash yetmaydi: hamma seanslarini ham tugating, shunda mijoz manzili ham darhol yopiladi.
+
+### Qidiruv ishlayaptimi
+
+Muddatlar `backend/config/fleet.php` → `search` da (taklif 40 s, hammasi 180 s, yetib kelish 15 daqiqa, kechikish 5 daqiqa); ekranda sozlanmaydi, o'zgartirsa
+server va navbatlar qayta ishga tushiriladi. Aniq soniyada `queue` navbati qaraydi, u to'xtab qolsa `fleet:tick` har daqiqa tugatadi: buyurtma qolib
+ketmaydi, faqat bir daqiqagacha kech o'tadi. `fleet:tick` ko'rib chiqqan qidiruv va kechikkan kuryer sonini chiqaradi; doim noldan katta bo'lsa navbat ishlamayapti.
+
+```sql
+-- Hozir qidirilayotganlar (3 daqiqadan eskisi bo'lmasligi kerak)
+SELECT order_id, state, offers_count, search_ends_at FROM deliveries WHERE current_provider = 'rizqim' AND state IN ('released', 'offered');
+-- Oxirgi hafta nega restoranga o'tgan: nobody ko'p bo'lsa hududda kuryer kam
+SELECT provider_reason, count(*) FROM deliveries WHERE current_provider = 'store' AND created_at > now() - interval '7 days' GROUP BY 1;
+```
+
+Kuryer taklif olmasa: u tasdiqlangan, smenada va `fleet_couriers.zone_id` si restoran hududiga teng bo'lishi kerak (bo'sh hududga taklif bormaydi).

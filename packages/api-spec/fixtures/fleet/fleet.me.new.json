@@ -28,7 +28,7 @@
       "ingest": null,
       "settings": {
         "offer_mode": "offer",
-        "offer_timeout_s": 45,
+        "offer_timeout_s": 40,
         "decline_enabled": true,
         "decline_reasons": [
           "too_far",

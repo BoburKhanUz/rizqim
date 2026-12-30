@@ -247,7 +247,7 @@ class FleetDeliveriesTest extends TestCase
         $this->assertSame(array_keys($store['shift']), array_keys($me['shift']));
         $this->assertSame([...array_keys($store['courier']), 'kind', 'state'], array_keys($me['courier']));
         $this->assertSame([null, null, ['deliveries.manage'], 'fleet', 'approved'], [$me['courier']['store'], $me['courier']['branch'], $me['courier']['permissions'], $me['courier']['kind'], $me['courier']['state']]);
-        $this->assertSame([null, null, null, 1, 45], [$me['ingest'], $me['gps'], $me['cash'], $me['settings']['max_active'], $me['settings']['offer_timeout_s']]);
+        $this->assertSame([null, null, null, 1, 40], [$me['ingest'], $me['gps'], $me['cash'], $me['settings']['max_active'], $me['settings']['offer_timeout_s']]);
 
         // Nothing changed: 304; an offer changes it
         $etag = (string) $answer->headers->get('ETag');

@@ -179,7 +179,10 @@ bo'lgan buyurtma boshlanganidek tugaydi (`orders.delivery_by` — buyurtma beril
 - **Kim yetkazdi**: `deliveries.courier_kind`. `fleet` — haq RIZQIMniki; `own` (yoki yozuv yo'q) — hammasi pastdagi
   qoidalarsiz, avvalgidek: haq do'konniki.
 - RIZQIM kuryeri faqat **oldindan to'langan** va RIZQIM narxida berilgan buyurtmani oladi (409 `fleet_prepaid_only`,
-  `fleet_not_chosen`); naqd buyurtmani do'kon o'zi yetkazadi.
+  `fleet_not_chosen`); naqd buyurtmani restoran o'zi yetkazadi. Kuryer topilmasa yoki kech qolsa ham restoran yetkazadi: haq
+  uniki, `delivery_service` yozilmaydi. Mijoz to'lagani = restoran + kuryer + RIZQIM, har ikkala yo'lda ham.
+- **Qarz chegarasi**: pulni o'z hisobiga oladigan restoran qarz sababli to'xtatilgan bo'lsa (`is_order_locked`), qidiruv
+  boshlanmaydi, buyurtmani o'zi yetkazadi. Puli RIZQIMga tushadigan restoranga bu qoida yo'q: haq to'langan puldan olinadi.
 - **Ledger**: yetkazilganda `delivery_service` ("RIZQIM yetkazish xizmati") yozuvi, buyurtmaga bir marta (qisman unikal
   indeks). RIZQIM yig'gan pul: hisob-kitob to'liq kiradi, haq hamyondan darhol chiqadi. Do'kon o'z Click/Payme hisobiga olgan
   pul: haq do'kon qarziga yoziladi (kredit limiti komissiyadagidek). Netting do'kon qarzini faqat taom puli bilan yopadi.

@@ -618,7 +618,7 @@ class FakeCourierServer {
     j['code_attempts_left'] = confirmation == 'code' ? 5 : null;
     j['fail'] = null;
     j['offer_expires_at'] = state == 'offered'
-        ? isoUtc(_now.add(Duration(seconds: fleet ? 45 : 180)))
+        ? isoUtc(_now.add(Duration(seconds: fleet ? 40 : 180)))
         : null;
     if (branch != null) (j['pickup']! as Json).addAll(branch);
     if (fleet) {

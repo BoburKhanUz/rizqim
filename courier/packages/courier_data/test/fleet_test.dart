@@ -43,7 +43,7 @@ void main() {
       expect(me.courier.store.id, 0);
       expect(me.courier.branch, isNull);
       expect(<Object?>[me.ingest, me.gps, me.cash], everyElement(isNull));
-      expect(me.settings.offerTimeoutS, 45);
+      expect(me.settings.offerTimeoutS, 40);
       expect(
         CourierMe.fromJson(fixtures.data('fleet.me.new'))
             .courier
@@ -174,9 +174,9 @@ void main() {
         w.store.offers.single.offerExpiresAt!
             .difference(w.store.now())
             .inSeconds,
-        inInclusiveRange(29, 45),
+        inInclusiveRange(24, 40),
       );
-      pass(45);
+      pass(40);
       expect(w.store.offers, isEmpty);
       unawaited(w.close());
       async.flushMicrotasks();

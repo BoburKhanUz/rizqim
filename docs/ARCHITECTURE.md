@@ -329,6 +329,13 @@ narxlashini (`stores.delivery_pricing_mode`) faqat `DeliveryPricing::modeOf` ayt
 `fleet_zones`, `fleet_tariffs`, `fleet_entries` — RIZQIM kuryerlarining hududi, narxi va topgani (`App\Domain\Fleet`,
 `fleet.enabled` ostida): platforma jadvallari, do'kon rolida huquq yo'q (BILLING.md "RIZQIM kuryeri").
 
+**Kim yetkazadi, navbat bilan** (`App\Domain\Fleet\Chain`). Restoran "RIZQIM yetkazadi" ni tanlagan buyurtmada `DeliveryChain` avval RIZQIM kuryerini
+qidiradi, bo'lmasa restoranga beradi, bir marta. Holat `deliveries` da: `current_provider` (null: zanjir yo'q), `provider_reason`, `search_ends_at`,
+`pickup_due_at`. Uni yozadigan bitta joy bor (`DeliveryWriter::save` → `DeliveryChain::follow`), hammasi buyurtma qulfi ostida. Aniq vaqtda
+`LookAtDeliveryChain` (kechiktirilgan navbat ishi) qaraydi va qatorni qayta o'qiydi: kech, ikki marta yoki umuman kelmasa ham natija bitta;
+`fleet:tick` har daqiqa qolib ketganini ko'radi. Tashqi xizmat (Noor, Yandex) `DeliveryProvider` adapteri bo'lib qo'shiladi.
+Tartib va muddatlar: [FLEET_API.md](FLEET_API.md), "Qidiruv".
+
 ### Xabarlar va boshqalar
 
 - `notification_preferences` (tur × kanal sozlamalari), `notification_logs` (ilova ichidagi xabarlar ro'yxati),

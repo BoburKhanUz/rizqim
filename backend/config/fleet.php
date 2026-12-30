@@ -16,7 +16,7 @@ return [
     // The rules of a RIZQIM courier's delivery: the platform's, not the store's (docs plan 4 and 5.5). What a store decides
     // for a delivery of its order whoever brings it (the confirmation code) stays the store's
     'settings' => [
-        'offer_timeout_s' => 45,
+        'offer_timeout_s' => 40,
         'fail_wait_s' => 600,
         'fail_return_after_s' => 1200,
         'arrival_radius_m' => 150,

@@ -611,6 +611,10 @@ yo'q. Komissiya va hisob-kitobga tegmaydi: ular qaytarish tasdiqlanganda bir mar
 (`courier`) faqat `orders.manage` huquqi borlarga (standart: ega, menejer, kassir, ofitsiant). Oshpazga (`orders.view` +
 `kitchen.manage`) bu maydonlar `null`, izohdagi telefon raqami niqoblanadi (`+99890*****67`).
 
+**`fleet`** (`GET /staff/orders`, `/staff/orders/{uuid}`, `GET /pos/orders` dagi onlayn buyurtma): faqat "RIZQIM yetkazadi" ni tanlagan restoranning
+buyurtmasida: `{state: searching|found|yours, text, name, phone}`; boshqasida kalit yo'q. Mijozning o'z buyurtmasida `fleet: {state:
+searching|found|store, text}`. Ma'nosi va matnlari: [FLEET_API.md](FLEET_API.md), "Qidiruv".
+
 **`POST /staff/orders/{uuid}/status`** `{status, reason?, note?, expect_status?, refund?, paid_amount?}` — `status`:
 `accepted`, `preparing`, `ready`, `on_the_way` (P2-30), `delivered`, `canceled`, `rejected`. Phase 8 (ixtiyoriy, yo'q
 bo'lsa solishtirilmaydi): `expect_status` — odam ko'rgan holat; `refund` va `paid_amount` — bekor qilishda
