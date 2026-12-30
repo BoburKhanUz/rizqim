@@ -19,7 +19,7 @@ export function FloatingCartBar() {
   const { open: typing } = useKeyboard();
 
   // The tabs keep the count of the cart in sight meanwhile
-  const [aside, show] = useBarAside(`${totalItems}|${totalAmount}`);
+  const [aside, show] = useBarAside();
 
   if (totalItems === 0 || typing) return null;
 

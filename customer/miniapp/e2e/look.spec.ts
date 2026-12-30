@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { unreadable } from './catalogFlow'
 import { expect, test, userStorageKey } from './fixtures'
+import { giveLongMenu } from './scrollRestoreFlow'
 
 // How the pages sit on a narrow phone, in both builds (playwright.config.ts, SHARED): the tab a page belongs to, the
 // line its headings and cards share, words that stay whole, and nothing of the page under the floating cart bar.
@@ -167,6 +168,28 @@ test('the cart bar leaves the dishes while the page is scrolled down, and is bac
   await page.getByRole('button', { name: "Lavash: ko'paytirish" }).evaluate((button: HTMLElement) => button.click())
   await expect(bar).toHaveCSS('opacity', '1')
   await expect(bar.getByRole('link')).toContainText('2')
+})
+
+test('a dish added in the middle of the menu brings the cart bar back, after a scroll like a finger makes', async ({ page, api }) => {
+  giveLongMenu(api)
+  await page.goto(`/store/${api.store.uuid}`)
+  await page.getByRole('button', { name: "Qo'shish: Lavash" }).click()
+  const bar = page.getByTestId('cart-bar')
+  await expect(bar).toHaveCSS('opacity', '1')
+  for (let step = 0; step < 8; step += 1) await scroll(page, 100)
+  await expect(bar).toHaveCSS('opacity', '0')
+  // Pressed where it is, without a scroll of its own
+  const at = await page.evaluate(() => {
+    const boxes = [...document.querySelectorAll('button[aria-label^="Qo\'shish"]')].map((button) => button.getBoundingClientRect())
+    const box = boxes.find((one) => one.top > 150 && one.top < 420)!
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  })
+  await page.mouse.click(at.x, at.y)
+  await expect(bar.getByRole('link')).toContainText('2')
+  await expect(bar).toHaveCSS('opacity', '1')
+  // ... and it stays: not for one frame
+  await page.waitForTimeout(500)
+  await expect(bar).toHaveCSS('opacity', '1')
 })
 
 test('the consent line lies on the tabs, from edge to edge', async ({ page }) => {
