@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Hall;
 
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Enums\KitchenItemStatus;
 use App\Enums\OrderChannel;
 use App\Models\Branch;
@@ -26,6 +27,8 @@ use Illuminate\Support\Facades\DB;
  *
  * P6-26: `service_state` is the hostess' manual mark (`cleaning`, "tozalanmoqda") on a place with no open order and no
  * order opened there since the mark (TableStates); it is separate from `status`, so older clients keep working.
+ *
+ * An order whose money is all taken and that waits only for its receipt is not open here (CoveredOrders), as a paid one.
  *
  * A closed (seasonal) hall and an inactive place are left out unless an order is still open there. Open POS orders
  * without a place (in the hall without a table, takeaway) are listed apart.
@@ -61,6 +64,7 @@ class FloorState
             ->where('branch_id', $branch->id)
             ->whereIn('channel', [OrderChannel::POS_HALL->value, OrderChannel::POS_TAKEAWAY->value])
             ->whereNotIn('status', array_map(fn ($status) => $status->value, OrderQueryService::TERMINAL_STATUSES))
+            ->tap(CoveredOrders::without(...))
             ->with('waiter:id,name')
             ->orderBy('created_at')
             ->orderBy('id')

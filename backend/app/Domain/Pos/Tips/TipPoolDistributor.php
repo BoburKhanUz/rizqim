@@ -2,7 +2,7 @@
 
 namespace App\Domain\Pos\Tips;
 
-use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Pos\StaffPay\SalesAttribution;
 use App\Domain\Pos\StaffPay\StaffPaySettings;
@@ -423,7 +423,7 @@ final class TipPoolDistributor
             ? 'coalesce(order_bills.waiter_id, orders.waiter_id)'
             : 'orders.waiter_id';
         $rows = DB::table('order_bills')->join('orders', 'orders.id', '=', 'order_bills.order_id')
-            ->whereIn('order_bills.shift_id', $shiftIds)->where('order_bills.status', BillStatus::PAID->value)
+            ->whereIn('order_bills.shift_id', $shiftIds)->tap(CoveredOrders::sold(...))
             ->whereIn(DB::raw($waiter), $ids)
             ->groupBy(DB::raw($waiter))->selectRaw("{$waiter} as staff_id, sum(order_bills.total) as total")->get();
 

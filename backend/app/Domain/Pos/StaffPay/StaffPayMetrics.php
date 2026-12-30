@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\StaffPay;
 
 use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Booking\BookingStatus;
 use App\Domain\Pos\Setup\PosSettings;
 use App\Domain\Pos\Shifts\CashMovementType;
@@ -104,12 +105,13 @@ final class StaffPayMetrics
         // The person of a bill: its waiter (at payment, else the order's now), else the bill's maker
         $personOf = fn (object $row) => $person((int) (($atPayment ? ($row->bill_waiter_id ?? $row->waiter_id) : $row->waiter_id) ?? $row->created_by ?? 0));
 
-        // Paid bills: the shift's business day (a bill paid outside a shift: its paid_at's)
+        // Paid bills, and those that wait only for their receipt (CoveredOrders::sold): the shift's business day (a bill
+        // paid outside a shift: its paid_at's)
         $bills = DB::table('order_bills')
             ->join('orders', 'orders.id', '=', 'order_bills.order_id')
             ->leftJoin('pos_shifts', 'pos_shifts.id', '=', 'order_bills.shift_id')
             ->where('order_bills.branch_id', $branch->id)
-            ->where('order_bills.status', BillStatus::PAID->value)
+            ->tap(CoveredOrders::sold(...))
             ->where(fn ($query) => $query->whereBetween('pos_shifts.business_date', [$from, $to])
                 ->orWhere(fn ($query) => $query->whereNull('order_bills.shift_id')->whereBetween('order_bills.paid_at', $this->window($from, $to))))
             ->get(['order_bills.subtotal', 'order_bills.discount', 'order_bills.service_charge_amount', 'order_bills.paid_at', 'order_bills.created_by', 'order_bills.waiter_id as bill_waiter_id', 'orders.waiter_id', 'pos_shifts.business_date']);

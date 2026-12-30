@@ -8,6 +8,7 @@ use App\Models\OrderBillItem;
 use App\Models\OrderItem;
 use App\Support\Money;
 use App\Support\Quantity;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -41,20 +42,86 @@ final class BillableOrder
      */
     public static function of(Order $order): self
     {
-        $items = self::liveItems($order);
+        $taken = self::taken([(int) $order->id])->get();
 
-        $taken = OrderBill::query()
-            ->where('order_id', $order->id)
+        return self::from($order, self::liveItems($order), $taken, self::shares($taken->pluck('id')->all()));
+    }
+
+    /**
+     * Those of the orders that have nothing left to bill (isEmpty()), whatever their number read with three queries. One
+     * whose bills no longer fit it is not among them.
+     *
+     * @param  iterable<Order>  $orders
+     * @return list<int>
+     */
+    public static function fullyBilled(iterable $orders): array
+    {
+        $orders = collect($orders)->keyBy(fn (Order $order) => (int) $order->id);
+        if ($orders->isEmpty()) {
+            return [];
+        }
+        $ids = $orders->keys()->all();
+        $items = $bills = $shares = array_fill_keys($ids, []);
+        foreach (self::live($ids)->get() as $item) {
+            $items[(int) $item->order_id][(int) $item->id] = $item;
+        }
+        $orderOf = [];
+        foreach (self::taken($ids)->get() as $bill) {
+            $bills[(int) $bill->order_id][] = $bill;
+            $orderOf[(int) $bill->id] = (int) $bill->order_id;
+        }
+        foreach (self::shares(array_keys($orderOf)) as $share) {
+            $shares[$orderOf[(int) $share->bill_id]][] = $share;
+        }
+
+        $billed = [];
+        foreach ($orders as $id => $order) {
+            try {
+                if (self::from($order, $items[$id], collect($bills[$id]), collect($shares[$id]))->isEmpty()) {
+                    $billed[] = (int) $id;
+                }
+            } catch (PosActionException) {
+                continue;
+            }
+        }
+
+        return $billed;
+    }
+
+    /**
+     * The bills of the orders that are being paid or paid.
+     *
+     * @param  list<int>  $orderIds
+     * @return Builder<OrderBill>
+     */
+    private static function taken(array $orderIds): Builder
+    {
+        return OrderBill::query()
+            ->whereIn('order_id', $orderIds)
             ->current()
             ->where(fn ($query) => $query->where('status', BillStatus::PAID->value)
-                ->orWhereExists(fn ($payments) => $payments->selectRaw('1')->from('payments')->whereColumn('payments.bill_id', 'order_bills.id')))
-            ->get();
+                ->orWhereExists(fn ($payments) => $payments->selectRaw('1')->from('payments')->whereColumn('payments.bill_id', 'order_bills.id')));
+    }
 
-        $takenShares = OrderBillItem::query()
-            ->whereIn('bill_id', $taken->pluck('id'))
-            ->get()
-            ->groupBy('order_item_id');
+    /**
+     * @param  array<int>  $billIds
+     * @return Collection<int, OrderBillItem>
+     */
+    private static function shares(array $billIds): Collection
+    {
+        return OrderBillItem::query()->whereIn('bill_id', $billIds)->get()->toBase();
+    }
 
+    /**
+     * @param  array<int, OrderItem>  $items  the order's live lines by id
+     * @param  Collection<int, OrderBill>  $taken
+     * @param  Collection<int, OrderBillItem>  $shares  of those bills
+     *
+     * @throws PosActionException
+     */
+    private static function from(Order $order, array $items, Collection $taken, Collection $shares): self
+    {
+        $takenShares = $shares->groupBy('order_item_id');
         $remaining = [];
         $amounts = [];
         foreach ($items as $id => $item) {
@@ -118,15 +185,21 @@ final class BillableOrder
      */
     public static function liveItems(Order $order): array
     {
+        return self::live([(int) $order->id])->get()->keyBy('id')->all();
+    }
+
+    /**
+     * @param  list<int>  $orderIds
+     * @return Builder<OrderItem>
+     */
+    private static function live(array $orderIds): Builder
+    {
         return OrderItem::query()
-            ->where('order_id', $order->id)
+            ->whereIn('order_id', $orderIds)
             ->where('kitchen_status', '!=', 'void')
             ->whereNull('voided_at')
             ->where(self::claimed(...))
-            ->orderBy('id')
-            ->get()
-            ->keyBy('id')
-            ->all();
+            ->orderBy('id');
     }
 
     /**

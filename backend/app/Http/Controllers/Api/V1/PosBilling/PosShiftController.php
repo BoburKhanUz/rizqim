@@ -276,7 +276,10 @@ class PosShiftController extends PosBillingController
      * 500, 200, 100); the difference to the expected cash is kept. Refused while POS orders are open (409
      * `shift_has_open_orders`: the ones opened in this shift, or any of the branch when it is the last open shift) or
      * a sale's receipt is pending (409 `shift_has_pending_receipts`), unless `force: true` with a `reason` by someone
-     * with orders.cancel (or a manager's `approval_token` for it): open orders then wait for the next shift. The Z
+     * with orders.cancel (or a manager's `approval_token` for it): open orders then wait for the next shift. With
+     * `can_accept: true` in the 409 `shift_has_pending_receipts` the money is all in and only receipts are missing
+     * (`unreceipted`: {sales, refunds}, each {count, amount}): whoever closes may send the same request with
+     * `accept_unreceipted: true`, without a reason or a manager; the receipts are made later. The Z
      * report is kept in `summary`, numbered per branch (`z_number`) and sent to the owner in Telegram. P6-16: an
      * optional `bank_terminal` {`total` — the bank terminal's day total from its settlement slip, `count`,
      * `terminal_ref`, `note`} is compared with the shift's card money after the Z is written (`bank_terminal` of the
@@ -292,6 +295,8 @@ class PosShiftController extends PosBillingController
             'counted_breakdown' => 'present|array|max:20',
             'counted_breakdown.*' => 'integer|min:0|max:100000',
             'force' => 'nullable|boolean',
+            // The till showed how many receipts are missing and for how much, and the cashier closes all the same
+            'accept_unreceipted' => 'nullable|boolean',
             'reason' => 'nullable|string|max:500',
             'approval_token' => 'nullable|string|max:100',
             // P6-16: the bank terminal's day total from its settlement slip (optional; compared with the shift's card money)
@@ -319,6 +324,7 @@ class PosShiftController extends PosBillingController
             $this->terminal($user),
             $this->applied($request),
             $bank,
+            (bool) ($data['accept_unreceipted'] ?? false),
         );
 
         return $this->success($presenter->shift($shift, true), 'Smena yopildi.');

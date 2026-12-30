@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Reports;
 
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Billing\HandOver;
 use App\Domain\Pos\Setup\PosSettings;
 use App\Models\Branch;
@@ -95,7 +96,7 @@ final class HourlySales
             }
 
             $refunded = Money::of(DB::table('pos_refunds')->whereIn('shift_id', $shiftIds)->sum('amount'));
-            $billsTotal = (int) DB::table('order_bills')->whereIn('shift_id', $shiftIds)->where('status', 'paid')->count();
+            $billsTotal = (int) DB::table('order_bills')->whereIn('shift_id', $shiftIds)->tap(CoveredOrders::sold(...))->count();
         }
 
         $online = $this->online($store, array_values($branches->all()), $from, $to, $zone, $branch === null);

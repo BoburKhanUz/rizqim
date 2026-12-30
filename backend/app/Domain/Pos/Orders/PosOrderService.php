@@ -6,6 +6,7 @@ use App\Domain\Pos\Contracts\KitchenStationResolver;
 use App\Domain\Pos\Contracts\ManagerApprovals;
 use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Billing\BillableOrder;
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Pos\Contracts\PosOrderOpener;
 use App\Domain\Pos\Kitchen\Tickets\KitchenTicketRequests;
@@ -551,7 +552,7 @@ class PosOrderService implements PosOrderOpener
                 }
                 // Two devices opening a bill there at once: the table row is the lock
                 $table = DiningTable::whereKey($table->id)->lockForUpdate()->firstOrFail();
-                if (Order::where('table_id', $table->id)->whereIn('status', array_map(fn (OrderStatus $status) => $status->value, self::OPEN_STATUSES))->exists()) {
+                if (CoveredOrders::without(Order::where('table_id', $table->id)->whereIn('status', array_map(fn (OrderStatus $status) => $status->value, self::OPEN_STATUSES)))->exists()) {
                     throw new PosOrderException("Bu stolda ochiq hisob bor. Ro'yxatni yangilab, taomni o'sha hisobga o'tkazing.", 409, 'table_has_order');
                 }
                 if ($this->isWholeOrder($first, $itemId, $quantity)) {
@@ -1905,7 +1906,8 @@ class PosOrderService implements PosOrderOpener
     }
 
     /**
-     * A room seats one open order at a time (use merge for a second party); tables and tapchans take several.
+     * A room seats one open order at a time (use merge for a second party); tables and tapchans take several. An order
+     * whose money is all taken and that waits only for its receipt does not keep the room (CoveredOrders).
      */
     protected function assertSeatable(DiningTable $table, ?int $exceptOrderId): void
     {
@@ -1914,9 +1916,9 @@ class PosOrderService implements PosOrderOpener
         }
 
         if ($table->kind === DiningTableKind::ROOM) {
-            $busy = Order::where('table_id', $table->id)
+            $busy = CoveredOrders::without(Order::where('table_id', $table->id)
                 ->whereIn('status', array_map(fn (OrderStatus $status) => $status->value, self::OPEN_STATUSES))
-                ->when($exceptOrderId !== null, fn ($query) => $query->whereKeyNot($exceptOrderId))
+                ->when($exceptOrderId !== null, fn ($query) => $query->whereKeyNot($exceptOrderId)))
                 ->exists();
             if ($busy) {
                 throw new PosOrderException("Xona band: unda ochiq buyurtma bor. Ko'chirish o'rniga birlashtiring.", 422, 'table_occupied');
