@@ -89,6 +89,10 @@ describe('StoreCardView', () => {
         return ok(suspended);
       },
     });
+    // The red action is the last one of the card
+    const actions = within(await screen.findByRole('group', { name: 'Amallar' })).getAllByRole('button');
+    expect(actions.length).toBeGreaterThan(1);
+    expect(actions.at(-1)).toHaveTextContent("To'xtatish");
     await user.click(await screen.findByRole('button', { name: "To'xtatish" }));
     const dialog = screen.getByRole('dialog', { name: "Ovqatxonani to'xtatish" });
     expect(within(dialog).getByText(/Kassa ishlashda davom etadi/)).toBeInTheDocument();

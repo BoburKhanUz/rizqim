@@ -121,11 +121,6 @@ export function StoreCardView({ id, initialTab = 'overview' }: { id: number; ini
           {profile.is_order_locked && <p className="text-footnote text-danger-soft-fg">{t('stores_orderLocked')}</p>}
           {anyAction && (
             <div role="group" aria-label={t('stores_actions')} className="flex flex-wrap gap-2">
-              {actions.suspend && (
-                <Button variant="danger" icon={Ban} onClick={() => setDialog('suspend')}>
-                  {t('stores_suspend')}
-                </Button>
-              )}
               {actions.activate && (
                 <Button icon={CircleCheck} onClick={() => setDialog('activate')}>
                   {t('stores_activate')}
@@ -159,6 +154,11 @@ export function StoreCardView({ id, initialTab = 'overview' }: { id: number; ini
               {actions.owner_login_phone && (
                 <Button variant="secondary" icon={Smartphone} onClick={() => setDialog('owner_login_phone')}>
                   {t('stores_loginPhone')}
+                </Button>
+              )}
+              {actions.suspend && (
+                <Button variant="danger" icon={Ban} onClick={() => setDialog('suspend')}>
+                  {t('stores_suspend')}
                 </Button>
               )}
             </div>

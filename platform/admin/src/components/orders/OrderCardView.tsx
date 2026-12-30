@@ -168,11 +168,6 @@ export function OrderCardView({ uuid }: { uuid: string }) {
           {order.cancel && <p className="text-footnote text-danger-soft-fg">{t('orders_cancelInfo', { reason: [order.cancel.reason_label, order.cancel.note].filter(Boolean).join(' — ') || '—' })}</p>}
 
           <div role="group" aria-label={t('orders_actions')} className="flex flex-wrap gap-2">
-            {actions.can_cancel && (
-              <Button variant="danger" icon={Ban} onClick={() => setDialog({ kind: 'cancel' })}>
-                {t('orders_cancelAction')}
-              </Button>
-            )}
             {actions.can_intervene && actions.transitions.length > 0 && (
               <Button variant="secondary" icon={Wrench} onClick={() => setDialog({ kind: 'status' })}>
                 {t('orders_fixStatusAction')}
@@ -196,6 +191,11 @@ export function OrderCardView({ uuid }: { uuid: string }) {
             {actions.can_mark_store_refunded && (
               <Button variant="secondary" icon={CheckCircle2} onClick={() => setDialog({ kind: 'store-refunded' })}>
                 {t(order.refund_by ? 'orders_markStoreRefunded' : 'orders_markRizqimRefunded')}
+              </Button>
+            )}
+            {actions.can_cancel && (
+              <Button variant="danger" icon={Ban} onClick={() => setDialog({ kind: 'cancel' })}>
+                {t('orders_cancelAction')}
               </Button>
             )}
           </div>

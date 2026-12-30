@@ -72,6 +72,10 @@ describe('OrderCardView', () => {
       [`GET /orders/${UUID}`]: () => ok(active),
       [`POST /orders/${UUID}/cancel`]: () => ok(card({ status: 'canceled', status_label: 'Bekor qilindi', cancel: { reason: 'other', reason_label: 'Boshqa sabab', note: null } })),
     });
+    // The red action is the last one of the card
+    const actions = within(await screen.findByRole('group', { name: 'Amallar' })).getAllByRole('button');
+    expect(actions.length).toBeGreaterThan(1);
+    expect(actions.at(-1)).toHaveTextContent('Bekor qilish');
     await user.click(await screen.findByRole('button', { name: 'Bekor qilish' }));
     const dialog = await screen.findByRole('dialog', { name: 'Buyurtmani bekor qilish' });
     await user.selectOptions(within(dialog).getByLabelText('Bekor qilish sababi'), 'other');
