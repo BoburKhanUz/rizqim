@@ -40,6 +40,12 @@ final class Features
     public const PARTNER_APP = 'partner_app';
 
     /**
+     * docs/PHASE8_COURIERS_PLAN.md 3: the store may price its deliveries by the kilometre (App\Domain\Delivery\DeliveryPricing).
+     * Off: the owner's choice of a way of pricing is not read, the routes answer 403 `delivery_by_distance_off`.
+     */
+    public const DELIVERY_BY_DISTANCE = 'delivery_by_distance';
+
+    /**
      * name => label (Uzbek, shown in the panel), description and the value for stores without an override.
      * `client: false` keeps a flag out of GET /features (forStore): the server alone reads it.
      *
@@ -70,6 +76,13 @@ final class Features
             'description' => "Ega va menejer telefonidagi ilova: yangi buyurtma signali (takroriy qo'ng'iroq, Telegram va SMS eslatma). O'chiq bo'lsa ilovaning yo'llari yopiq, buyurtma xabarlari avvalgidek keladi.",
             'default' => false,
             // As courier_app: no answer of a store without the app changes, GET /features included
+            'client' => false,
+        ],
+        self::DELIVERY_BY_DISTANCE => [
+            'label' => 'Km bo\'yicha yetkazish narxi',
+            'description' => "Do'kon o'zi yetkazganda narxni masofaga qarab belgilaydi: boshlang'ich narx, ichidagi km, 1 km narxi va eng ko'p haq. O'chiq bo'lsa narx avvalgidek: zonalar yoki bitta narx.",
+            'default' => false,
+            // As courier_app: the panel learns it from the routes themselves (403 `delivery_by_distance_off`)
             'client' => false,
         ],
     ];

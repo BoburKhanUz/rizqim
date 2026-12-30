@@ -105,7 +105,9 @@ class StaffOrderPresenter
                 'latitude' => isset($order->shipping_address['latitude']) ? (float) $order->shipping_address['latitude'] : null,
                 'longitude' => isset($order->shipping_address['longitude']) ? (float) $order->shipping_address['longitude'] : null,
                 'zone_name' => $order->delivery_zone_name,
-            ] : null,
+            ]
+            // By the kilometre: the km the fee was counted from, beside the address the customer typed
+            + (isset($order->delivery_fee_breakdown['km']) ? ['distance_km' => (float) $order->delivery_fee_breakdown['km']] : []) : null,
             'courier' => $contact && $order->courier ? ['id' => (int) $order->courier->id, 'name' => $order->courier->name, 'phone' => $order->courier->phone] : null,
             // P3-12: a voided POS line is not counted; a served one is done
             'items_total' => $items->reject(fn (OrderItem $item) => $item->isVoid())->count(),

@@ -2,6 +2,8 @@
 
 namespace App\Domain\AreaDemand;
 
+use App\Domain\Delivery\DeliveryPricing;
+use App\Domain\Delivery\DeliveryPricingMode;
 use App\Domain\Delivery\ZoneResolver;
 use App\Domain\Marketplace\GeoGrid;
 use App\Domain\Marketplace\StoreDirectory;
@@ -24,8 +26,8 @@ use Illuminate\Support\Facades\Log;
  * Wave X7: tells the customers who asked ("Do'kon ochilsa xabar bering") that a store now delivers to their point.
  *
  * "Delivers" is the store list's own rule (StoreDirectory: a listed store, a branch whose radius reaches the point),
- * so a customer who opens the Mini App after the message sees the store on the list; and, for a store that drew
- * delivery zones, checkout's rule too (ZoneResolver: the point is inside an active zone), so the order is not refused
+ * so a customer who opens the Mini App after the message sees the store on the list; and, for a store that prices by
+ * delivery zones (DeliveryPricing), checkout's rule too (ZoneResolver: the point is inside an active zone), so the order is not refused
  * as out of zone. forStore() runs after a branch
  * or a store changed (NotifyAreaDemand): only the open requests inside the bounding box of each branch circle are
  * read, then tested exactly. sweep() is the nightly safety net: every open request against the cached area documents.
@@ -49,6 +51,7 @@ final class AreaDemandNotifier
     public function __construct(
         private readonly StoreDirectory $directory,
         private readonly ZoneResolver $zones,
+        private readonly DeliveryPricing $pricing,
         private readonly TelegramMessenger $telegram,
         private readonly NotificationRouter $router,
         private readonly NotificationPreferenceService $preferences,
@@ -68,8 +71,8 @@ final class AreaDemandNotifier
             return 0;
         }
 
-        // A store that drew delivery zones delivers only inside them (checkout's rule, ZoneResolver)
-        $zoned = $this->zones->hasZones((int) $store->id);
+        // A store with delivery zones delivers only inside them (checkout's rule, ZoneResolver)
+        $zoned = $this->pricing->modeOf((int) $store->id) === DeliveryPricingMode::ZONES;
         $closed = 0;
         /** @var array<int, true> $told customers written to in this run */
         $told = [];
@@ -122,7 +125,7 @@ final class AreaDemandNotifier
     public function sweep(): int
     {
         $closed = 0;
-        /** @var array<int, bool> $zoned store id => whether it has active zones */
+        /** @var array<int, bool> $zoned store id => whether it delivers by zones */
         $zoned = [];
         /** @var array<int, true> $told customers written to in this run */
         $told = [];
@@ -134,7 +137,7 @@ final class AreaDemandNotifier
                     $lng = (float) $request->lng;
                     foreach ($this->directory->stores($this->directory->areaOf($lat, $lng, null, null)) as $entry) {
                         $storeId = (int) $entry['id'];
-                        $zoned[$storeId] ??= $this->zones->hasZones($storeId);
+                        $zoned[$storeId] ??= $this->pricing->modeOf($storeId) === DeliveryPricingMode::ZONES;
                         if ($zoned[$storeId] && $this->zones->resolve($storeId, $lat, $lng) === null) {
                             continue;
                         }

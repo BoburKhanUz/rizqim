@@ -324,6 +324,8 @@ da.)
 `delivery_zones` — ko'pburchak (GeoJSON, `jsonb`), chegara to'rtburchagi indekslangan, narx, minimal buyurtma, bepul
 yetkazish chegarasi, ustuvorlik, ixtiyoriy filial. PostGIS ishlatilmaydi. Batafsil: [ZONES.md](ZONES.md).
 Buyurtma yaratish ham shu `DeliveryQuoter` dan foydalanadi (P1-32), shuning uchun narx taklifi va buyurtma doim bir xil.
+`branch_delivery_tariffs` — filialning km bo'yicha narxi, versiyalar bilan (qator o'zgartirilmaydi). Do'kon qaysi usulda
+narxlashini (`stores.delivery_pricing_mode`) faqat `DeliveryPricing::modeOf` aytadi.
 
 ### Xabarlar va boshqalar
 

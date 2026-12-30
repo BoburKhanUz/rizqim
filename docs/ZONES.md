@@ -154,7 +154,7 @@ buyurtmadagidek shu filial bo'yicha hisoblanadi. Cheklov: IP bo'yicha daqiqasiga
 | `data.reason` | Qachon |
 |---|---|
 | `outside_zone` | do'konning hududlari bor, nuqta birortasiga ham tushmadi ("... hududdan tashqarida") |
-| `zones_not_configured` | do'konda faol hudud yo'q (ega hali chizmagan) |
+| `zones_not_configured` | do'konda faol hudud yo'q (ega hali chizmagan) yoki ega bitta narxni tanlagan |
 | `branch_closed` | hudud topildi, lekin unga xizmat qiladigan filial hozir yopiq (faqat ish vaqti tufayli bo'lsa `data.hours`: `"09:00–18:00"`) |
 | `branch_outside_zone` | `branch` berilgan, lekin u nuqtani qamraydigan birorta hududga xizmat qilmaydi (yoki boshqa do'konniki) |
 
@@ -242,6 +242,64 @@ Mini App va mobil ilovalar savatda `GET /delivery/quote` (summa bilan, filial ta
 ko'rsatadi va xaritada `GET /stores/{store}/zones` hududlarini chizadi; buyurtmadagi yakuniy narx baribir serverda
 qayta hisoblanadi.
 
+## Narx usuli
+
+`stores.delivery_pricing_mode`: `single` (bitta narx), `zones` (hududlar), `distance` (km bo'yicha). Kuchda bo'lgan usulni
+faqat `App\Domain\Delivery\DeliveryPricing::modeOf` aytadi; buyurtma, narx so'rovi, hududlar ro'yxati, do'kon kartasi va
+«do'kon ochildi» xabarlari shundan so'raydi.
+
+- Bo'sh (ega tanlamagan) yoki `delivery_by_distance` bayrog'i o'chiq: eski qoida — faol hudud bo'lsa hududlar, bo'lmasa
+  bitta narx.
+- `single`: hududlar chizilgan bo'lsa ham bitta narx, filial radiusi bilan.
+- `zones`: eski qoidaning o'zi (faol hudud qolmasa — bitta narx).
+- `distance`: hech bir filialda raqam bo'lmasa, eski qoida.
+
+Usul almashganda hududlar o'chirilmaydi, faqat o'qilmaydi (`GET /stores/{store}/zones` bo'sh ro'yxat qaytaradi).
+
+## Km bo'yicha narx
+
+Bayroq `delivery_by_distance` (do'kon bo'yicha, standart o'chiq). Har filialning o'z raqamlari: boshlang'ich narx
+(`base_fee`), ichidagi km (`included_km`), 1 km narxi (`per_km_fee`), eng ko'p haq (`max_fee`).
+
+```
+km  = to'g'ri chiziq × 1.3 (courier.eta.detour_factor), 0,1 km gacha yaxlitlanadi
+haq = (base_fee + per_km_fee × max(0, km − included_km)) × band vaqt koeffitsiyenti, 500 so'mga yaxlitlanadi, max_fee dan oshmaydi
+```
+
+Misol: 8 000, 2 km, 1 500, 3,5 km to'g'ri chiziq → 4,6 km → 11 900 → **12 000 so'm**. Yagona hisoblagich —
+`DistanceFee`. Band vaqt koeffitsiyenti do'konda yo'q (1); u RIZQIM ning o'z tarifi uchun parametr.
+
+- **Filial**: radiusi (`radius_km`) manzilga yetadigan eng yaqin ochiq filial, teng bo'lsa kichik `id`. Mijoz tanlagan
+  `branch` e'tiborga olinmaydi (bitta narxli do'kondagidek). Radius do'konlar ro'yxatidagi masofaning o'zi bilan
+  tekshiriladi. Nuqtasi yoki radiusi yo'q filial yetkazmaydi. Hech biri yetmasa — `outside_zone`, yopiq bo'lsa —
+  `branch_closed`.
+- **Raqami yo'q filial** do'konning raqami bor birinchi (`id` bo'yicha) filiali narxida ishlaydi (`own: false`). O'sha
+  filial o'chirilsa, raqamlari shu filiallarga o'tadi.
+- **Minimal buyurtma** — do'konning `min_order_amount` i ("Eng kam buyurtma summasi: ..."). **Bepul chegara** —
+  `free_delivery_from` (ixtiyoriy, bo'sh: hech qachon bepul emas).
+- **Versiyalar**: `branch_delivery_tariffs` qatori o'zgartirilmaydi, har saqlash — yangi versiya va jurnal yozuvi
+  (`delivery_tariff.saved`). Xuddi shu raqamlar qayta saqlansa, versiya qo'shilmaydi. Ko'rish va buyurtma orasida narx
+  o'zgarsa, `expected_total` tufayli buyurtma berilmaydi (`total_changed`).
+- **Buyurtma**: `orders.delivery_fee_breakdown` — versiya, to'g'ri chiziq, km, to'rt raqam, yaxlitlashdan oldingi summa,
+  bepulmi. Mijoz javobida yo'q; xodim kartasida `delivery.distance_km`.
+
+`GET /delivery/quote` bunday do'konda `zone: null`, `eta: null` va qo'shimcha `pricing: "distance"`, `distance_km` (4.6)
+beradi; `branch.distance_km` — to'g'ri chiziq. Do'kon kartasi va sahifasida `delivery_fee_from` ("8000.00": yetkaza oladigan
+filiallarning eng kichik boshlang'ich narxi), `delivery_fee` ham shu qiymat; boshqa do'konlarda `delivery_fee_from` yo'q.
+
+### API (ega): `/api/v1/owner/delivery-pricing`
+
+`zones.manage`, terminal PIN sessiyasidan emas; bayroq o'chiq bo'lsa 403 `delivery_by_distance_off`.
+
+- `GET` — `mode` (kuchda), `chosen` (ega tanlagani yoki `null`), `min_order_amount`, `branches[]`: `id`, `name`, `works`,
+  `has_point`, `radius_km`, `tariff` (`base_fee`, `included_km`, `per_km_fee`, `max_fee`, `free_delivery_from`, `version`,
+  `own`, `branch_id`, `saved_at`) yoki `null`, `table` (`km`, `fee`, `reachable`) yoki `null`.
+- `PUT` — `mode` va/yoki `branches[]` (`branch_id` va to'rt raqam; `free_delivery_from` yuborilmasa o'zgarmaydi), birga
+  saqlanadi. `base_fee` va `max_fee` 500 ga karrali, `max_fee` ≥ `base_fee`, `included_km` 0–100 (0,1 qadam), narxlar butun
+  so'm. Raqamsiz `distance` — 422 `tariff_required`.
+- `GET .../table?base_fee=&included_km=&per_km_fee=&max_fee=&branch_id=` — yozilayotgan (saqlanmagan) raqamlar uchun 1, 3,
+  5, 10 km jadvali. `reachable`: filial radiusi yetadimi (`branch_id` yuborilmasa `null`).
+
 ## Hech kim yetkazmaydigan manzil (X7)
 
 Mijozning nuqtasi hech bir do'kon doirasiga tushmasa, Mini App bo'sh sahifa o'rniga uch yo'l ko'rsatadi:
@@ -266,7 +324,8 @@ qayerda do'kon ulash kerakligini shu ro'yxat aytadi. API: `docs/API.md`, "Yetkaz
 | Geometriya (tekshirish, chegara, maydon, nuqta, haversine) | `App\Domain\Delivery\Geometry` |
 | Hudud tanlash, eng yaqin ochiq filial, ish vaqti | `App\Domain\Delivery\ZoneResolver` |
 | Narx hisoblash | `App\Domain\Delivery\DeliveryQuoter`, `DeliveryQuote` |
-| Buyurtmaga ulash (P1-32) | `App\Actions\Order\CreateOrderAction::zoneQuote()`, rad etish `DeliveryUnavailableException` |
+| Narx usuli, km bo'yicha narx | `DeliveryPricing`, `DistanceFee`, `DistanceTariffs`, `DeliveryPricingSettings` (`App\Domain\Delivery`), `App\Models\BranchDeliveryTariff`, `Management\DeliveryPricingController`; testlar `DistanceFeeTest`, `tests/Feature/Delivery` |
+| Buyurtmaga ulash (P1-32) | `App\Actions\Order\CreateOrderAction::deliveryQuote()`, rad etish `DeliveryUnavailableException` |
 | Model | `App\Models\DeliveryZone` (saqlashda chegara va maydon hisoblanadi) |
 | Tekshiruv qoidasi | `App\Rules\ValidGeoJsonPolygon` |
 | Panel | hamkor paneli `partner/web`, `/zones` (xarita muharriri) |

@@ -2,6 +2,7 @@
 
 namespace App\Services\Store;
 
+use App\Domain\Delivery\DistanceTariffs;
 use App\Domain\Delivery\ZoneResolver;
 use App\Domain\Marketplace\BranchHours;
 use App\Domain\Partner\Pause\BranchPauses;
@@ -64,6 +65,7 @@ class BranchService
         private readonly AuditLogger $audit,
         private readonly ZoneResolver $zones,
         private readonly BranchPauses $pauses,
+        private readonly DistanceTariffs $tariffs,
     ) {}
 
     /**
@@ -254,9 +256,11 @@ class BranchService
             DB::transaction(function () use ($branch, $snapshot) {
                 // A pause or a setting being written this moment (it holds the row) is committed before the look below
                 Branch::query()->whereKey($branch->id)->lockForUpdate()->first(['id']);
+                $this->tariffs->handOver($branch);
                 // Phase 8: who gets the alarm of this branch's orders is a setting, not history: it goes with the branch;
-                // so do its SMS settings, and its pauses (the availability journal keeps when it was closed)
-                foreach (['order_alert_subscriptions', 'partner_alert_settings', 'branch_pauses'] as $table) {
+                // so do its SMS settings, its pauses (the availability journal keeps when it was closed) and its delivery
+                // prices (an order keeps the numbers it was priced with)
+                foreach (['order_alert_subscriptions', 'partner_alert_settings', 'branch_pauses', 'branch_delivery_tariffs'] as $table) {
                     DB::table($table)->where('branch_id', $branch->id)->delete();
                 }
                 $branch->delete();

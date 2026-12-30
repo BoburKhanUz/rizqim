@@ -113,6 +113,22 @@ class AreaDemandNotifyTest extends TestCase
         $this->assertCount(2, $this->sent());
     }
 
+    public function test_a_store_that_left_its_zones_for_the_kilometre_covers_its_radius(): void
+    {
+        $user = $this->customer('5050', '+998901110055');
+        $request = $this->ask($user, 40.783, 72.344);
+        $store = $this->marketStore('Km osh', 40.784, 72.345, 0.05);
+        DeliveryZone::create(['store_id' => $store->id, 'name' => 'Uzoqda', 'polygon' => $this->box(72.60, 41.10, 72.65, 41.15), 'delivery_price' => 5000, 'min_order_amount' => 0]);
+        $branch = Branch::where('store_id', $store->id)->firstOrFail();
+        $branch->update(['radius_km' => 5]);
+        $this->assertSame('open', $request->fresh()->status, 'outside every zone');
+
+        \Laravel\Pennant\Feature::for($store)->activate(\App\Features\Features::DELIVERY_BY_DISTANCE);
+        $numbers = ['base_fee' => '8000.00', 'included_km' => '2.0', 'per_km_fee' => '1500.00', 'max_fee' => '30000.00'];
+        app(\App\Domain\Delivery\DeliveryPricingSettings::class)->save($store, \App\Domain\Delivery\DeliveryPricingMode::DISTANCE, [['branch' => $branch, 'numbers' => $numbers]]);
+        $this->assertSame('fulfilled', $request->fresh()->status);
+    }
+
     public function test_a_store_with_zones_covers_only_what_its_zones_contain(): void
     {
         $request = $this->ask($this->customer('7009', '+998901110089'), 40.800, 72.300);

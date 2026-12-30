@@ -30,7 +30,7 @@ class TenantRlsPolicyTest extends TestCase
      * A trigger refuses every UPDATE of a visible row (migration 2026_11_01_100600; the stock ledger of wave A2:
      * 2026_12_30_100100): no own-row update to compare with
      */
-    private const APPEND_ONLY = ['audit_logs', 'stock_movements', 'fiscal_receipt_revisions'];
+    private const APPEND_ONLY = ['audit_logs', 'stock_movements', 'fiscal_receipt_revisions', 'branch_delivery_tariffs'];
 
     protected function setUp(): void
     {

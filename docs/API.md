@@ -160,7 +160,7 @@ ga aylantiradi; boshqa klientlar (Dart) ham shunday qilishi kerak.
 | `phone_linked_to_several_accounts` | 409 | `/auth/phone/verify` | bir raqamda bir nechta mijoz |
 | `platform_account` | 403 | `/auth/telegram`, `/auth/phone/verify` | Telegram id yoki raqam faqat superadmin/RIZQIM jamoasi hisobida: token berilmaydi, "Boshqaruv markazidan kiring" (P4-25) |
 | `outside_zone` | 422 | `/delivery/quote` | nuqta hech qaysi hududda emas |
-| `zones_not_configured` | 422 | `/delivery/quote` | do'konda faol hudud yo'q |
+| `zones_not_configured` | 422 | `/delivery/quote` | do'konda faol hudud yo'q (yoki ega bitta narxni tanlagan): narx — do'konning `delivery_fee` i |
 | `branch_closed` | 422 | `/delivery/quote` | hududga xizmat qiladigan filial yopiq; faqat ish vaqti tufayli bo'lsa `data.hours` (`"09:00–18:00"`). Do'konning birorta filiali ishlamasa `data.store_closed: true`: manzildan qat'i nazar, `POST /orders` va `/orders/preview` da ham |
 | `branch_in_use` | 422 | `DELETE /owner/branches/{id}` | filialda buyurtmalar bor yoki u do'konning yagona filiali (P2-12); P2-33: filialga xodim, faol qurilma yoki hudud bog'langan (`data.staff`, `data.devices`, `data.zones` — soni) |
 | `too_many_rows` | 422 | `/owner/reports/export` | davrda CSV uchun buyurtmalar juda ko'p (`data.limit`), qisqaroq davr tanlang (P2-12) |
@@ -969,6 +969,12 @@ xil ([ZONES.md](ZONES.md)): `polygon` — GeoJSON `Polygon`/`MultiPolygon` (yoki
 Saqlashda tozalanadi, chegara to'rtburchagi (`bbox`) va maydon (`area_km2`) qayta hisoblanadi. `branch_id` — do'konning
 faol filiali yoki `null`. Narxlar 0–99 999 999, ko'pi bilan 2 kasr; `priority` −1000..1000; `eta_minutes` 1–600. Har
 o'zgarish jurnalga (`delivery_zone.created/updated/deleted`; shakl o'zgarsa `polygon_changed`). Ro'yxat qisqa — sahifasiz.
+
+**Yetkazib berish narxi usuli** (`GET` / `PUT /owner/delivery-pricing`, `GET /owner/delivery-pricing/table`; `zones.manage`,
+terminal PIN sessiyasidan emas; `delivery_by_distance` bayrog'i, o'chiq bo'lsa 403 `delivery_by_distance_off`). `mode`:
+`single`, `zones`, `distance`; har filialga to'rt raqam: `base_fee`, `included_km`, `per_km_fee`, `max_fee`; har filialning
+1, 3, 5, 10 km jadvali. `distance` tanlansa-yu, hech bir filialda raqam bo'lmasa — 422 `tariff_required`. Qoidalar, maydonlar
+va formula: [ZONES.md](ZONES.md), «Km bo'yicha narx».
 
 **Filiallar.** Maydonlar: `name`, `phone`, `address`, `region_id`, `district_id` (shu viloyatniki), `latitude`,
 `longitude`, `radius_km` (0–100), `open_time`/`close_time` (`"HH:MM"`, ikkalasi birga yoki ikkalasi ham bo'sh),

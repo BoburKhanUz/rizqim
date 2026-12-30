@@ -163,7 +163,7 @@ class BranchDeletionReferencesTest extends TestCase
     {
         $id = $this->journalRow($table);
         $this->makeStaff(UserRole::COOK, $this->doomed);
-        $this->app->bind(BranchService::class, fn ($app) => new class ($app->make(\App\Services\Audit\AuditLogger::class), $app->make(\App\Domain\Delivery\ZoneResolver::class), $app->make(\App\Domain\Partner\Pause\BranchPauses::class)) extends BranchService {
+        $this->app->bind(BranchService::class, fn ($app) => new class ($app->make(\App\Services\Audit\AuditLogger::class), $app->make(\App\Domain\Delivery\ZoneResolver::class), $app->make(\App\Domain\Partner\Pause\BranchPauses::class), $app->make(\App\Domain\Delivery\DistanceTariffs::class)) extends BranchService {
             public function deletionRefusal(Branch $branch): ?string
             {
                 return null;
@@ -183,7 +183,7 @@ class BranchDeletionReferencesTest extends TestCase
     /** The check is taken out for its first call only (the moment before the row was written); later calls are real. */
     private function skipTheFirstCheck(): void
     {
-        $this->app->bind(BranchService::class, fn ($app) => new class ($app->make(\App\Services\Audit\AuditLogger::class), $app->make(\App\Domain\Delivery\ZoneResolver::class), $app->make(\App\Domain\Partner\Pause\BranchPauses::class)) extends BranchService {
+        $this->app->bind(BranchService::class, fn ($app) => new class ($app->make(\App\Services\Audit\AuditLogger::class), $app->make(\App\Domain\Delivery\ZoneResolver::class), $app->make(\App\Domain\Partner\Pause\BranchPauses::class), $app->make(\App\Domain\Delivery\DistanceTariffs::class)) extends BranchService {
             private bool $asked = false;
 
             public function deletionRefusal(Branch $branch): ?string
@@ -261,8 +261,8 @@ class BranchDeletionReferencesTest extends TestCase
         $refusing = array_values(array_intersect(array_map(fn ($row) => (string) $row->child, $rows), \App\Support\Tenancy\TenantRls::TABLES));
         // Phase 8, H0: an alert has its order's branch, so `orders` refuses first (Partner\ContractSchemaTest: a row cannot
         // name another branch's store); the alarm settings of the branch are deleted with it (BranchService::delete)
-        // H2: so are its SMS settings and its pauses
-        $notAsked = ['order_alerts', 'order_alert_subscriptions', 'partner_alert_settings', 'branch_pauses'];
+        // H2: so are its SMS settings, its pauses and its delivery prices by the kilometre
+        $notAsked = ['order_alerts', 'order_alert_subscriptions', 'partner_alert_settings', 'branch_pauses', 'branch_delivery_tariffs'];
         $asked = ['orders', ...BranchService::HISTORY_TABLES, ...BranchService::COURIER_TABLES, ...$notAsked];
         sort($refusing);
         sort($asked);

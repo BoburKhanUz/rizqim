@@ -2,6 +2,7 @@
 
 namespace App\Domain\Marketplace;
 
+use App\Domain\Delivery\DeliveryPricing;
 use App\Models\Order;
 use App\Models\Store;
 use App\Models\User;
@@ -66,7 +67,7 @@ final class StoreCards
     public static function ofStore(Store $store): array
     {
         $schedule = StoreSchedule::of($store);
-        $card = $store->toArray();
+        $card = DeliveryPricing::withFrom($store->toArray(), app(DeliveryPricing::class)->fromPrices([$store])[(int) $store->id] ?? null);
         $card['opens_at'] = StoreSchedule::opensAt($schedule);
         $card['branches'] = self::withOpen($card['branches'] ?? [], $schedule, 'id');
 

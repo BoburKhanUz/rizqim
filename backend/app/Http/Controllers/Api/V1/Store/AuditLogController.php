@@ -48,7 +48,7 @@ class AuditLogController extends Controller
             'user_id' => $id,
             'device_uuid' => 'nullable|uuid',
             'branch_id' => $id,
-            'subject_type' => 'nullable|string|in:Order,User,Device,Product,ProductVariant,Store,Branch,DevicePairingCode,DeliveryZone',
+            'subject_type' => 'nullable|string|in:Order,User,Device,Product,ProductVariant,Store,Branch,DevicePairingCode,DeliveryZone,BranchDeliveryTariff',
             'subject_id' => $id,
             'from' => 'nullable|date',
             'to' => 'nullable|date',

@@ -9,6 +9,7 @@
 use App\Http\Controllers\Api\V1\Management\BranchController;
 use App\Http\Controllers\Api\V1\Management\CustomerReportController;
 use App\Http\Controllers\Api\V1\Management\DailyReportSettingsController;
+use App\Http\Controllers\Api\V1\Management\DeliveryPricingController;
 use App\Http\Controllers\Api\V1\Management\DeliveryZoneManageController;
 use App\Http\Controllers\Api\V1\Management\FinanceHistoryController;
 use App\Http\Controllers\Api\V1\Management\FunnelReportController;
@@ -99,6 +100,13 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
             Route::get('/owner/delivery-zones/{id}', [DeliveryZoneManageController::class, 'show'])->where('id', RowId::ROUTE_PATTERN);
             Route::patch('/owner/delivery-zones/{id}', [DeliveryZoneManageController::class, 'update'])->where('id', RowId::ROUTE_PATTERN);
             Route::delete('/owner/delivery-zones/{id}', [DeliveryZoneManageController::class, 'destroy'])->where('id', RowId::ROUTE_PATTERN);
+
+            // Delivery by the kilometre (docs/PHASE8_COURIERS_PLAN.md 3): which way the store prices, and its branches' numbers
+            Route::middleware('feature:' . \App\Features\Features::DELIVERY_BY_DISTANCE)->group(function () {
+                Route::get('/owner/delivery-pricing', [DeliveryPricingController::class, 'show']);
+                Route::put('/owner/delivery-pricing', [DeliveryPricingController::class, 'update']);
+                Route::get('/owner/delivery-pricing/table', [DeliveryPricingController::class, 'table']);
+            });
         });
 
         Route::middleware('permission:staff.view')->group(function () {

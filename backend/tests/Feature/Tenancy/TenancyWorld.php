@@ -147,6 +147,8 @@ trait TenancyWorld
         $store->forceFill(['timezone' => 'Asia/Tashkent'])->save();
         // Phase 7 K1-S1: both stores have the courier app, so the order routes run with the delivery side behind them
         \Laravel\Pennant\Feature::for($store)->activate(\App\Features\Features::COURIER_APP);
+        // Delivery by the kilometre: its page is behind the flag
+        \Laravel\Pennant\Feature::for($store)->activate(\App\Features\Features::DELIVERY_BY_DISTANCE);
         $this->branch = $branch = $this->makeBranch($store, $p . 'Branch');
         $modules = [];
         foreach (PosModule::cases() as $module) {
@@ -442,6 +444,7 @@ trait TenancyWorld
             'type' => 'Polygon', 'coordinates' => [[[69.20, 41.28], [69.30, 41.28], [69.30, 41.34], [69.20, 41.34], [69.20, 41.28]]],
         ]]);
         $w['zone'] = $latest(\App\Models\DeliveryZone::class);
+        $this->own($o, 'PUT', '/owner/delivery-pricing', ['branches' => [['branch_id' => $branch, 'base_fee' => $p === 'A-' ? 8000 : 8500, 'included_km' => 2, 'per_km_fee' => $this->n('1500', true), 'max_fee' => 30000]]]);
         $this->own($o, 'POST', '/owner/room-tariffs', ['branch_id' => $branch, 'table_kind' => 'room', 'day_type' => 'weekday', 'price' => $this->n('300000')]);
         $w['room_tariff'] = $latest(\App\Models\RoomTariff::class);
         $this->own($o, 'POST', '/owner/auto-guest-items', ['branch_id' => $branch, 'product_variant_id' => $w['tea']->id, 'quantity_per_guest' => '0.5']);
