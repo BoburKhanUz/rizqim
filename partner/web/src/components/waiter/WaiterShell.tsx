@@ -106,7 +106,7 @@ function WaiterFrame({ branchId, connect, onLogout, children }: { branchId: numb
   const value: Waiter = { bootstrap: boot.data, user: boot.data.user, online, pollMs: live ? WAITER_LIVE_POLL_MS : WAITER_POLL_MS };
   return (
     <WaiterContext.Provider value={value}>
-      <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col">
+      <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col md:max-w-3xl">
         <header className="flex items-center gap-2 border-b border-line bg-surface px-3 py-1">
           <p className="min-w-0 flex-1 truncate text-footnote text-fg-muted">
             <span className="font-bold text-fg">{boot.data.branch.name}</span> · {boot.data.user.name}

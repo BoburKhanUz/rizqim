@@ -208,7 +208,8 @@ function Order({ order, offline }: { order: PosOrder; offline: boolean }) {
             </Button>
           )}
           <div className="flex gap-2 [&>*]:flex-1">
-            <Button variant="secondary" disabled={disabled} onClick={() => setView('menu')}>
+            {/* With nothing to send this is the next step of the order */}
+            <Button variant={toSend.length > 0 ? 'secondary' : 'primary'} disabled={disabled} onClick={() => setView('menu')}>
               {t('waiter_addItems')}
               {cart.length > 0 ? ` (${cart.length})` : ''}
             </Button>

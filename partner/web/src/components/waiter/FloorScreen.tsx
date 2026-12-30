@@ -62,7 +62,7 @@ export function FloorScreen() {
         {halls(floor.data, places).map((hall) => (
           <section key={hall.id} aria-label={hall.name} className="flex flex-col gap-2">
             <h2 className="text-footnote font-bold text-fg-muted">{hall.name}</h2>
-            <ul className="flex flex-col gap-2">
+            <ul className="grid grid-cols-1 items-start gap-2 md:grid-cols-2">
               {hall.places.map((place) => (
                 <PlaceCard key={place.table.id} place={place} disabled={offline} onOpen={() => setOpening(place)} />
               ))}
