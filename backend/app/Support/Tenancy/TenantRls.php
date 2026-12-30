@@ -91,6 +91,10 @@ final class TenantRls
         // what they had worked. Written when a job ends (the owner's request; an invite elsewhere or the console: the login
         // role), read by the pay statements and the tip pool
         'staff_departures',
+        // The ways out of a refused receipt (migration 2027_01_16_100200): the contents a receipt had before, and the
+        // receipts made on another device. Written by tenant requests of their own store, by a RIZQIM admin and by the
+        // retry job and sweep (the login role)
+        'fiscal_receipt_revisions', 'fiscal_manual_marks',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */

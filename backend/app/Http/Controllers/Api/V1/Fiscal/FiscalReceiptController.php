@@ -6,6 +6,7 @@ use App\Domain\Fiscal\FiscalPaymentForm;
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalReceiptType;
 use App\Domain\Fiscal\FiscalService;
+use App\Domain\Fiscal\RefusedWaysOut;
 use App\Domain\Pos\Billing\ReceiptTenderMarks;
 use App\Enums\Permission;
 use App\Http\Controllers\Api\V1\Management\ManagementController;
@@ -63,7 +64,7 @@ class FiscalReceiptController extends ManagementController
     public function index(Request $request): JsonResponse
     {
         $request->validate([
-            'status' => ['nullable', 'string', Rule::in(FiscalReceiptStatus::values())],
+            'status' => ['nullable', 'string', Rule::in(RefusedWaysOut::receiptStatuses())],
             'type' => ['nullable', 'string', Rule::in(array_map(fn (FiscalReceiptType $type) => $type->value, FiscalReceiptType::cases()))],
             'payment_form' => ['nullable', 'string', Rule::in(array_map(fn (FiscalPaymentForm $form) => $form->value, FiscalPaymentForm::cases()))],
             'branch_id' => UzValidation::rowId(),

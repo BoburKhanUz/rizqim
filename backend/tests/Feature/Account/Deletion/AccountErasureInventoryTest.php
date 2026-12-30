@@ -60,6 +60,8 @@ class AccountErasureInventoryTest extends TestCase
         'partner_alert_settings',
         // The name a store knew a former employee by
         'staff_departures',
+        // What was put right on a customer's receipt, and the receipt made for it on another device
+        'fiscal_receipt_revisions', 'fiscal_manual_marks',
     ];
 
     private const FREE_TEXT_COLUMN = '(note|comment|reason|description|body|message|name|title|label|error|payload)';

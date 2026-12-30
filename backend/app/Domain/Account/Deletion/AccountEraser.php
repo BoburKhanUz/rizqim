@@ -243,6 +243,10 @@ final class AccountEraser
             || DB::table('deliveries')->where('cash_held_by', $userId)->exists()
             || DB::table('deliveries')->where('assigned_by', $userId)->exists()
             || DB::table('courier_sync_issues')->where('resolved_by', $userId)->exists()
+            // Who wrote a receipt of another device down, whose PIN allowed it, who put a refused receipt right
+            || DB::table('fiscal_manual_marks')->where('marked_by', $userId)->exists()
+            || DB::table('fiscal_manual_marks')->where('approved_by', $userId)->exists()
+            || DB::table('fiscal_receipt_revisions')->where('replaced_by_user', $userId)->exists()
             // K2: what a courier and a store owe each other stays readable by name, and who counted the cash (every
             // hand-over has its entry, and the entry its `performed_by`)
             || DB::table('courier_cash_accounts')->where('courier_id', $userId)->exists()

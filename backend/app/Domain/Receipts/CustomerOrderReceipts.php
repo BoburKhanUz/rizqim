@@ -267,7 +267,7 @@ final class CustomerOrderReceipts
         $status = match ($receipt->status) {
             FiscalReceiptStatus::ISSUED => $url !== null ? self::READY : self::UNAVAILABLE,
             FiscalReceiptStatus::PENDING => self::PENDING,
-            FiscalReceiptStatus::FAILED => self::UNAVAILABLE,
+            FiscalReceiptStatus::FAILED, FiscalReceiptStatus::WITHDRAWN => self::UNAVAILABLE,
         };
 
         return [

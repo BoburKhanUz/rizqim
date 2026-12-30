@@ -46,6 +46,8 @@ class TenantRlsMigrationTest extends TestCase
         'branch_pauses', 'partner_alert_settings',
         // 2027_01_15_171000: who left a store
         'staff_departures',
+        // 2027_01_16_100200: the ways out of a refused receipt
+        'fiscal_receipt_revisions', 'fiscal_manual_marks',
     ];
 
     private function state(): array

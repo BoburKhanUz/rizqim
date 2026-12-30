@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\CashMovement;
+use App\Models\FiscalManualMark;
 use App\Models\FiscalReceipt;
+use App\Models\FiscalReceiptRevision;
 use App\Models\IdempotencyKey;
 use App\Models\Order;
 use App\Models\OrderBill;
@@ -56,6 +58,7 @@ class ModelFillableTest extends TestCase
             IdempotencyKey::class, PosShift::class, OrderStatusHistory::class, PosSyncOperation::class,
             CashMovement::class, PosTip::class, PosRefund::class, OrderChargeWaiver::class, PosApproval::class,
             StaffWorkSession::class, PosQrPayment::class,
+            FiscalReceiptRevision::class, FiscalManualMark::class,
         ];
 
         return collect($models)->mapWithKeys(fn (string $class) => [class_basename($class) => [$class]])->all();

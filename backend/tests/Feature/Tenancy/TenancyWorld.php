@@ -518,6 +518,16 @@ trait TenancyWorld
         $this->own($o, 'POST', "/owner/pos/vouchers/{$w['blocked_voucher']->uuid}/block", ['reason' => $p . 'Yo\'qoldi']);
         $w['failed_receipt'] = FiscalReceipt::where('store_id', $w['store']->id)->where('type', 'advance')->orderBy('id')->firstOrFail();
         $w['failed_receipt']->forceFill(['status' => 'failed', 'error' => 'tenancy: provider down'])->save();
+        // The ways out of a refused receipt: a content that was put right, and a receipt made on another device
+        \App\Models\FiscalReceiptRevision::create([
+            'store_id' => $w['store']->id, 'receipt_uuid' => $w['failed_receipt']->uuid, 'revision' => 0, 'lines' => [['name' => $p . 'Osh']],
+            'vat_total' => 0, 'tax_regime' => 'vat', 'driver' => 'sandbox', 'failure_kind' => 'refused', 'error' => $p . 'MXIK', 'attempts' => 1,
+            'replaced_by_user' => $w['owner']->id, 'replaced_at' => now(),
+        ]);
+        \App\Models\FiscalManualMark::create([
+            'store_id' => $w['store']->id, 'receipt_uuid' => (string) Str::uuid(), 'terminal' => $p . 'KASSA', 'number' => $p . '17', 'issued_at' => now(),
+            'reason' => $p . 'boshqa kassa', 'marked_by' => $w['owner']->id,
+        ]);
 
         // Banquets: one confirmed (its deposit paid), one under way today, one frozen
         $event = fn (string $date) => BanquetEvent::where('uuid', $this->own($o, 'POST', '/pos/banquets', [
