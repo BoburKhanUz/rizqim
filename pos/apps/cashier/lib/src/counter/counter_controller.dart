@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 
+import '../features/billing/payment_page.dart' show untoldChange;
 import '../features/order/frequent_items.dart';
 import '../features/order/kitchen_tickets.dart';
 import '../features/order/order_controller.dart'
@@ -798,7 +799,7 @@ class CounterController extends ChangeNotifier {
       return;
     }
     // One bill of several: the others are read
-    if (await _readSale(paid.uuid, (_) => change)) return;
+    if (await _readSale(paid.uuid, (_) => change) != null) return;
     if (settled) {
       _finish(paid, const <PosBill>[], change);
       return;
@@ -809,20 +810,24 @@ class CounterController extends ChangeNotifier {
     _notify();
   }
 
-  /// To'lanmagan buyurtma serverdan (to'lov sahifasi to'lovsiz yopildi).
-  Future<void> refreshSale() async {
-    // Paid all the same (the answer was lost, or another till took the money): the sale is done
-    await _readSale(_bill?.uuid, (_) => PosMoney.zero);
-  }
+  /// To'lanmagan buyurtma serverdan (to'lov sahifasi to'lovsiz yopildi). Paid all the same (the answer was lost, or another till took the money): the sale is done. Returns the change of
+  /// the bill's payments that are not in [told] (of a part too, when the rest is still owed).
+  Future<PosMoney> refreshSale({required Set<String> told}) async =>
+      await _readSale(
+        _bill?.uuid,
+        (PosBill? b) => b == null ? PosMoney.zero : untoldChange(b, told),
+      ) ??
+      PosMoney.zero;
 
   /// The order's bills as the server has them: all the money taken — the sale is done, else the unpaid bill is the one
-  /// to pay. [billUuid] is the bill that was on the payment page. `false`: not read, nothing changed.
-  Future<bool> _readSale(
+  /// to pay. [billUuid] is the bill that was on the payment page, [changeOf] its change (returned). `null`: not read,
+  /// nothing changed.
+  Future<PosMoney?> _readSale(
     String? billUuid,
     PosMoney Function(PosBill? bill) changeOf,
   ) async {
     final PosOrder? o = _order;
-    if (o == null) return true;
+    if (o == null) return PosMoney.zero;
     _busy = true;
     _notify();
     try {
@@ -835,12 +840,13 @@ class CounterController extends ChangeNotifier {
       final PosBill? here = live
           .where((PosBill b) => b.uuid == billUuid)
           .firstOrNull;
+      final PosMoney change = changeOf(here);
       final PosBill? owed = live.where(_owes).firstOrNull;
       final bool closed = billing.order.isClosed || !(_order?.isOpen ?? true);
       if (live.isNotEmpty &&
           (closed || (owed == null && !_unbilled(billing.order)))) {
-        _finish(here ?? live.last, live, changeOf(here));
-        return true;
+        _finish(here ?? live.last, live, change);
+        return change;
       }
       _bill = owed;
       _rest = owed == null && live.isNotEmpty
@@ -848,10 +854,10 @@ class CounterController extends ChangeNotifier {
           : null;
       // The next bill is a new request
       if (owed == null) _keys.remove('bill:${o.uuid}');
-      return true;
+      return change;
     } on PosException {
       // Keyingi bosishda
-      return false;
+      return null;
     } finally {
       _busy = false;
       _notify();

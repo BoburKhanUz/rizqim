@@ -44,6 +44,13 @@ class PaymentOutcome {
   bool get orderClosed => order.isClosed;
 }
 
+/// The change of the bill's payments that are not in [told], as the server counted it (net of a tip kept from it).
+PosMoney untoldChange(PosBill bill, Set<String> told) =>
+    PosMoney.sum(<PosMoney>[
+      for (final PosPayment p in bill.payments)
+        if (!told.contains(p.uuid)) p.changeAmount ?? PosMoney.zero,
+    ]);
+
 /// Qo'shilgan to'lov qatori (aralash to'lov uchun).
 class _Part {
   _Part(this.input, this.label);
@@ -69,6 +76,7 @@ class PaymentPage extends StatefulWidget {
     this.booking,
     this.depositAvailable = PosMoney.zero,
     this.billsCount = 1,
+    this.told,
   });
 
   static const String paidOffline =
@@ -84,6 +92,10 @@ class PaymentPage extends StatefulWidget {
   final PosMoney depositAvailable;
   final int billsCount;
 
+  /// The payments whose change is already said, for a caller that reads the bill back itself when the page closes with
+  /// no result (a lost answer): the page adds those it tells. `null`: the ones [bill] came with.
+  final Set<String>? told;
+
   @override
   State<PaymentPage> createState() => _PaymentPageState();
 }
@@ -92,14 +104,11 @@ class _PaymentPageState extends State<PaymentPage> {
   late PosBill _bill = widget.bill;
 
   /// Payments whose change is not this page's news: made before it, or a part whose change was already said.
-  late final Set<String> _told = <String>{
-    for (final PosPayment p in widget.bill.payments) p.uuid,
-  };
+  late final Set<String> _told =
+      widget.told ??
+      <String>{for (final PosPayment p in widget.bill.payments) p.uuid};
 
-  PosMoney _changeOf(PosBill bill) => PosMoney.sum(<PosMoney>[
-    for (final PosPayment p in bill.payments)
-      if (!_told.contains(p.uuid)) p.changeAmount ?? PosMoney.zero,
-  ]);
+  PosMoney _changeOf(PosBill bill) => untoldChange(bill, _told);
   final List<_Part> _parts = <_Part>[];
   PosTender _tab = PosTender.cash;
   late TenderDraft _draft = TenderDraft(amount: _remaining);

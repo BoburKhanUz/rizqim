@@ -417,31 +417,39 @@ class _CounterPageState extends State<CounterPage> with RefreshingState {
     final CounterController ctl = _ctl!;
     final PosBill? bill = await ctl.checkout(approve: _approve);
     if (bill == null || !mounted) return;
+    final Set<String> told = <String>{
+      for (final PosPayment p in bill.payments) p.uuid,
+    };
     final PaymentOutcome? outcome = await CashierRoutes.push<PaymentOutcome>(
       context,
-      PaymentPage(bill: bill, order: ctl.order),
+      PaymentPage(bill: bill, order: ctl.order, told: told),
     );
     if (!mounted) return;
+    var change = PosMoney.zero;
     if (outcome == null) {
-      await ctl.refreshSale();
+      // No drawer here, as on the bill's page: it opens only with the payment's own answer
+      change = await ctl.refreshSale(told: told);
     } else {
+      change = outcome.change;
       await ctl.paymentFinished(
         outcome.bill,
         order: outcome.order,
-        change: outcome.change,
+        change: change,
       );
-      if (!mounted) return;
-      if (ctl.receipt == null) {
-        // One bill of several (split at another till): its change is told here, the rest is paid on this screen
+    }
+    if (!mounted) return;
+    final CounterReceipt? r = ctl.receipt;
+    if (r == null) {
+      // A part is paid (one bill of several, a part payment): its change is told here, the rest is paid on this screen
+      if (outcome != null || change.isPositive) {
         showChangeMessage(
           context,
-          outcome.change,
+          change,
           "Qisman to'landi. Qoldi: ${ctl.total.format()}",
         );
       }
+      return;
     }
-    final CounterReceipt? r = ctl.receipt;
-    if (!mounted || r == null) return;
     // P6-32 (pay first): the cup stickers and the bag label go to the label printer; never waited for, never blocking
     _labels.printLater(_labels.forOrder(r.order, number: r.number));
     // A4: the talon goes with the sale receipt; no printer (phone mode) — the number is on the screen

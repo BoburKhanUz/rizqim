@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -350,6 +351,134 @@ void main() {
         <String>['5000.00', '10000.00'],
       );
       expect(talons(p), 1);
+    },
+  );
+
+  /// The next payment reaches the server, its answer does not. [asSaved] is what the server made of it.
+  void loseAnswer(P22 p, {void Function(Map<String, Object?>)? asSaved}) {
+    var lose = true;
+    p.h.adapter.respond = (RequestOptions o) {
+      if (!lose || o.method != 'POST' || !o.uri.path.endsWith('/payments')) {
+        return null;
+      }
+      lose = false;
+      p.state.handle(
+        o.method,
+        o.uri.path,
+        o.uri.queryParameters,
+        o.data,
+        (o.headers['Authorization'] as String?)?.replaceFirst('Bearer ', ''),
+        idempotencyKey: o.headers['Idempotency-Key'] as String?,
+      );
+      asSaved?.call(
+        (bills(p).last['payments']! as List<Object?>).last!
+            as Map<String, Object?>,
+      );
+      throw DioException.connectionError(requestOptions: o, reason: 'lost');
+    };
+  }
+
+  /// The till found the server again (until then the counter shows its own copy of the bill).
+  Future<void> online(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Internetsiz rejim'), findsNothing);
+  }
+
+  Future<P22> atPayment(WidgetTester tester, FakeFiscalMode mode) async {
+    final P22 p = await till(counter: true);
+    FakeSyncBackend(p.state);
+    p.backend.fiscalMode = mode;
+    await pumpHome(tester, p.h);
+    await section(tester, 'Tez kassa');
+    await tester.tap(menuTile(1));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'counter-pay');
+    return p;
+  }
+
+  for (final FakeFiscalMode mode in <FakeFiscalMode>[
+    FakeFiscalMode.issued,
+    FakeFiscalMode.pending,
+  ]) {
+    testWidgets(
+      "the payment's answer is lost, read back on leaving (${mode.name}): the change is shown",
+      (WidgetTester tester) async {
+        final P22 p = await atPayment(tester, mode);
+        loseAnswer(p);
+        await enter(tester, 'tender-given', '10000');
+        await tapKey(tester, 'payment-submit');
+        await online(tester);
+        await esc(tester);
+        expect(find.text("To'landi: ${uzs(5000)}"), findsOneWidget);
+        expect(tester.widget<Text>(key('paid-change')).data, uzs(5000));
+        expect(talons(p), 1);
+        expect(bills(p).single['payments'], hasLength(1));
+      },
+    );
+  }
+
+  testWidgets(
+    'read back: the change is what the server counted (a tip kept from it), not the money given',
+    (WidgetTester tester) async {
+      final P22 p = await atPayment(tester, FakeFiscalMode.issued);
+      loseAnswer(
+        p,
+        asSaved: (Map<String, Object?> payment) =>
+            payment['change_amount'] = '3000.00',
+      );
+      await enter(tester, 'tender-given', '10000');
+      await tapKey(tester, 'payment-submit');
+      await online(tester);
+      await esc(tester);
+      expect(tester.widget<Text>(key('paid-change')).data, uzs(3000));
+    },
+  );
+
+  testWidgets(
+    'read back: the change of a part already told on the payment page is not told again',
+    (WidgetTester tester) async {
+      final P22 p = await atPayment(tester, FakeFiscalMode.issued);
+      await enter(tester, 'tender-amount', '2000');
+      await enter(tester, 'tender-given', '10000');
+      await tapKey(tester, 'payment-add');
+      await enter(tester, 'tender-amount', '');
+      await tapKey(tester, 'payment-submit');
+      expect(find.text('Qaytim: ${uzs(8000)}'), findsOneWidget);
+      loseAnswer(p);
+      await enter(tester, 'tender-given', '4000');
+      await tapKey(tester, 'payment-submit');
+      await online(tester);
+      await esc(tester);
+      expect(find.text("To'landi: ${uzs(5000)}"), findsOneWidget);
+      expect(tester.widget<Text>(key('paid-change')).data, uzs(1000));
+    },
+  );
+
+  testWidgets(
+    'read back: a lost part payment leaves the rest, with its change',
+    (WidgetTester tester) async {
+      final P22 p = await atPayment(tester, FakeFiscalMode.issued);
+      loseAnswer(p);
+      await enter(tester, 'tender-amount', '2000');
+      await enter(tester, 'tender-given', '10000');
+      await tapKey(tester, 'payment-add');
+      await enter(tester, 'tender-amount', '');
+      await tapKey(tester, 'payment-submit');
+      await online(tester);
+      await esc(tester);
+      // The part added on the page: leaving asks first
+      if (find.text('Chiqish').evaluate().isNotEmpty) {
+        await tapText(tester, 'Chiqish');
+      }
+      expect(find.text("To'lov kutilmoqda"), findsOneWidget);
+      expect(find.text(uzs(3000)), findsWidgets);
+      expect(find.text('Qaytim: ${uzs(8000)}'), findsOneWidget);
+      // Told once: paying the rest exactly has no change
+      await tapKey(tester, 'counter-pay');
+      await tapKey(tester, 'payment-submit');
+      expect(find.text("To'landi: ${uzs(5000)}"), findsOneWidget);
+      expect(key('paid-change'), findsNothing);
     },
   );
 
