@@ -104,8 +104,8 @@ class CourierDeliveryTracker implements DeliveryTracker
         if ($delivery?->courier_kind === CourierKind::FLEET) {
             $this->refuseOverFleet($move, $delivery);
         }
-        // (a store without the courier app picks as it always has, whoever RIZQIM is asking)
-        if ($move->courierAutoPicked && $move->courier !== null && ($delivery?->courier_kind !== CourierKind::FLEET || Features::enabledInRequest(Features::COURIER_APP, (int) $move->order->store_id))) {
+        // (a store without the courier app, here for an order RIZQIM was asked for, picks as it always has)
+        if ($move->courierAutoPicked && $move->courier !== null && Features::enabledInRequest(Features::COURIER_APP, (int) $move->order->store_id)) {
             $this->refuseUnfit($move->courier, $move, $delivery);
         }
         if ($this->isPickup($move)) {
@@ -163,14 +163,16 @@ class CourierDeliveryTracker implements DeliveryTracker
     /**
      * A RIZQIM courier who has accepted is on their way to the store, or has the food: the store neither gives the order to
      * somebody else nor takes it from them (docs/PHASE8_COURIERS_PLAN.md 5.1); it goes back by itself when they fall out. An offer
-     * that nobody has accepted holds nobody up: it is withdrawn. So is an order whose food is back at the store. RIZQIM's team may
-     * release one that was not picked up.
+     * that nobody has accepted holds nobody up: it is withdrawn. So is an order whose food is back at the store: the staff have
+     * received it, or, in a store without the courier app, where nobody can say so, its courier has brought it. RIZQIM's team
+     * may release one that was not picked up.
      */
     private function refuseOverFleet(DeliveryMove $move, Delivery $delivery): void
     {
         $taken = $move->courier !== null && (int) $move->courier->id !== $delivery->courier_id;
         $byStore = $move->release && $move->actor?->store_id !== null;
-        $back = $delivery->state === DeliveryState::FAILED && $delivery->returned_at !== null && $delivery->cash_held_by === null;
+        $back = $delivery->state === DeliveryState::FAILED && $delivery->returned_at !== null
+            && ($delivery->cash_held_by === null || !Features::enabledInRequest(Features::COURIER_APP, (int) $move->order->store_id));
         if (($taken || $byStore) && $delivery->state !== DeliveryState::OFFERED && !$back) {
             throw FleetAssignments::isRizqims();
         }
