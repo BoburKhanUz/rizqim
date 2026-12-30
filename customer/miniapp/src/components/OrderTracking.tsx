@@ -83,26 +83,25 @@ export function OrderTracking({ order }: { order: Order }) {
 
   const [title, hint] = TITLES[view.state];
   return (
-    <>
-      <div className="mt-3 flex flex-col gap-3 rounded-control border border-line p-3" data-testid="order-tracking">
-        <div className="flex items-start gap-2">
-          <Bike aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-brand" />
-          <div className="flex min-w-0 flex-col gap-1">
-            {/* Read out when it changes: the state alone, never the minutes or the age that move with every answer */}
-            <p role="status" className="break-words text-body font-bold text-fg">
-              {t(title, { name: view.courierName ?? t('courier') })}
+    <div className="mt-3 flex flex-col gap-3 rounded-control border border-line p-3" data-testid="order-tracking">
+      <div className="flex items-start gap-2">
+        <Bike aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-brand" />
+        <div className="flex min-w-0 flex-col gap-1">
+          {/* Read out when it changes: the state alone, never the minutes or the age that move with every answer */}
+          <p role="status" className="break-words text-body font-bold text-fg">
+            {t(title, { name: view.courierName ?? t('courier') })}
+          </p>
+          {hint && <p className="text-footnote text-fg-muted">{t(hint)}</p>}
+          {view.etaMinutes !== null && (
+            <p className="text-footnote text-fg-muted">
+              <span className="text-body font-bold text-fg">{t('eta', { minutes: view.etaMinutes })}</span> <span className="block">{t('etaHint')}</span>
             </p>
-            {hint && <p className="text-footnote text-fg-muted">{t(hint)}</p>}
-            {view.etaMinutes !== null && (
-              <p className="text-footnote text-fg-muted">
-                <span className="text-body font-bold text-fg">{t('eta', { minutes: view.etaMinutes })}</span> <span className="block">{t('etaHint')}</span>
-              </p>
-            )}
-          </div>
+          )}
         </div>
-        {view.position && <CourierOnMap order={order} courier={view.position} store={view.pickup} ageS={view.positionAgeS ?? 0} />}
       </div>
+      {/* Above the map: it is needed at the door, and the map alone fills a small screen */}
       <OrderCourier order={order} titled={false} />
-    </>
+      {view.position && <CourierOnMap order={order} courier={view.position} store={view.pickup} ageS={view.positionAgeS ?? 0} />}
+    </div>
   );
 }

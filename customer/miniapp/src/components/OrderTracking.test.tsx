@@ -118,6 +118,11 @@ describe('what the customer reads in each state', () => {
 });
 
 describe('the map', () => {
+  it("comes after the customer's code: on a small screen it would push the code below the edge", async () => {
+    await show(reply(dataOf('delivering')), { ...ORDER, delivery_code: '4821' });
+    expect(screen.getByText('4821').compareDocumentPosition(screen.getByTestId('map'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('shows the courier, the address and the branch the order left from, and asks nobody else for a place', async () => {
     await show(reply(dataOf('delivering')));
     const map = screen.getByTestId('map');
