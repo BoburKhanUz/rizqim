@@ -193,7 +193,7 @@ Ilova bitta. Kirishda `fleet: true` yuboradi, `user.role` `fleet_courier` bo'lsa
   ko'rsatadi (ru va en da to'lov sababi `data.cause` dan). Internetsiz bosilib rad etilsa «Ovqat qo'lingizda bo'lsa, restoranga qo'ng'iroq qiling» deyiladi. Internetsiz, buyurtma qaytishidan oldin bosilgan bo'lsa qabul qilinadi va buyurtma ro'yxatga qaytadi.
 - **Bloklangan** (`courier.state: blocked`): qo'lida ovqat bo'lsa avval shuni yetkazadi, keyin faqat «Hisobingiz bloklangan» sahifasi
   chiqadi. Qabul qilgan, olinmagan buyurtmasi bo'lsa u restoranga o'tadi, telefon esa 60 daqiqa davomida yuborilmagan «Ovqatni oldim» ni yubora oladi;
-  yozuvlar yuborilguncha ilovadan chiqishga ruxsat yo'q, rad etilgani sahifadan oldin ko'rsatiladi. Ikkalasi ham bo'lmasa server darhol 401 beradi: ilova sababini bilmaydi, «Kirish vaqti tugadi» deydi. Qayta
+  yozuvlar yuborilguncha ilovadan chiqishga ruxsat yo'q (RIZQIM kuryerlari o'chirilib server 404 bersa, odatdagi ikkinchi savoldan keyin chiqadi), rad etilgani sahifadan oldin ko'rsatiladi. Ikkalasi ham bo'lmasa server darhol 401 beradi: ilova sababini bilmaydi, «Kirish vaqti tugadi» deydi. Qayta
   kirsa, to'g'ri koddan keyin 403 `account_blocked`: «Hisobingiz bloklangan. RIZQIM yordamiga murojaat qiling.»
 - **Daromadda** «To'langan» va «To'lanmagan» (`paid`, `unpaid`): RIZQIM o'tkazgan va hali o'tkazmagan pul. Server yubormasa ko'rinmaydi.
 

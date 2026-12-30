@@ -151,6 +151,45 @@ void main() {
     expect(w.session.accountBlocked, isFalse);
   });
 
+  for (final String waits in <String>['picked_up', 'delivered']) {
+    test(
+      'blocked, "$waits" waits and RIZQIM\'s couriers are switched off: '
+      'nobody will take it, so the usual second word lets them out',
+      () async {
+        final PhoneWorld w = await _started();
+        w.addRizqim();
+        final FakeDelivery d = w.server.addDelivery(
+          courierId: rizqim,
+          state: waits == 'picked_up' ? 'accepted' : 'at_customer',
+          storeName: 'Rizqim Burger',
+          confirmation: 'none',
+        );
+        await w.signIn(rizqim);
+        w.server.offline = true;
+        await (waits == 'picked_up'
+            ? w.store.pickedUp(d.uuid)
+            : w.store.delivered(d.uuid, cashCollected: false));
+        await w.idle();
+        w.server.block(rizqim);
+        w.server
+          ..offline = false
+          ..lockDelivery(d.uuid, times: 9);
+        await w.store.refresh();
+        expect(await w.session.signOut(confirmed: true), SignOutAnswer.refused);
+
+        w.server.fleetOn = false;
+        await w.store.refresh();
+        await w.store.syncNow();
+        await w.idle();
+        expect(w.session.phase, SessionPhase.active);
+        expect(w.store.pendingActions, hasLength(1));
+        expect(await w.session.signOut(), SignOutAnswer.needsConfirmation);
+        expect(await w.session.signOut(confirmed: true), SignOutAnswer.done);
+        expect(w.session.phase, SessionPhase.signedOut);
+      },
+    );
+  }
+
   test(
     'signing out with waiting actions needs a second word, and keeps them',
     () async {

@@ -503,6 +503,22 @@ void main() {
       await w.close();
     });
 
+    test('the shift ended by hand within the hour: the session ends with it, '
+        'approved again or not', () async {
+      final World w = phone();
+      await w.start(rizqim);
+      offer(w, state: 'accepted');
+      await w.store.refresh();
+      w.server.block(rizqim);
+      await w.store.refresh();
+      expect(w.store.session, CourierSession.active);
+      await w.store.endShift();
+      w.server.unblock(rizqim);
+      await w.store.refresh();
+      expect(w.store.session, CourierSession.expired);
+      await w.close();
+    });
+
     test('an accepted order and no word of the food: the session ends when the '
         'hour is over', () async {
       final World w = phone();

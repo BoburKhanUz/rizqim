@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Fleet;
 
+use App\Domain\Fleet\BlockedCourierFoodSource;
 use App\Domain\Fleet\Chain\DeliveryChain;
 use App\Domain\Fleet\Enums\FleetOffer;
 use App\Domain\Fleet\FleetAssignments;
@@ -17,6 +18,7 @@ use App\Jobs\LookAtDeliveryChain;
 use App\Jobs\ReadyWaitingJob;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Services\Admin\Attention\AttentionSource;
 use App\Services\Notifications\TelegramNotificationService;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\OrderTransitionException;
@@ -459,6 +461,11 @@ class FleetSearchTest extends TestCase
         $alerts = array_slice($this->alerts($order), $told);
         $this->assertCount(1, $alerts, implode("\n", $alerts));
         $this->assertStringContainsString("RIZQIM kuryeri ovqatni oldi", $alerts[0]);
+        // RIZQIM hears of it too when it is a courier they have blocked, until the food is brought
+        $this->assertContains(BlockedCourierFoodSource::class, array_map(fn ($source) => $source::class, iterator_to_array(app()->tagged(AttentionSource::TAG))));
+        $waits = app(BlockedCourierFoodSource::class)->collect(5);
+        $this->assertSame(str_contains($how, 'blocked') ? [1, ["/orders/{$order->uuid}"]] : [0, []], [$waits['count'], array_map(fn ($item) => $item->href, $waits['items'])]);
+        $this->assertStringNotContainsString((string) $this->customer->phone, json_encode($waits) ?: '');
         // Said again: once
         $this->assertSame('duplicate', $this->fleetSync($this->rizqimPhone, [$op])->json('data.results.0.status'));
         $this->assertCount($told + 1, $this->alerts($order));
@@ -467,6 +474,7 @@ class FleetSearchTest extends TestCase
         $this->assertSame('applied', $this->did($this->rizqimPhone, 'delivered', $delivery)['status']);
         $this->assertSame(['delivered', null, 0], [$order->refresh()->status->value, $order->settlement_error, $this->live()]);
         $this->assertSame(['90000.00', '10200.00', '11800.00'], $this->sides($order));
+        $this->assertSame(0, app(BlockedCourierFoodSource::class)->collect(5)['count']);
         // Their word was heard and the food is brought: a blocked one has nothing left to say
         $this->fleet($this->rizqimPhone, 'GET', 'me')->assertStatus(str_contains($how, 'blocked') ? 401 : 200);
     }

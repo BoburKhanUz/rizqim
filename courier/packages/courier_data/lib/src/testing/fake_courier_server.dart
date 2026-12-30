@@ -1765,6 +1765,8 @@ class FakeCourierServer {
     }
     final Json data = fixtures.data('courier.shift_end');
     data['shift'] = _shiftView(me, token);
+    // What a block left of the session goes with the shift (`FleetShifts::end`)
+    if (me.fleet && me.blocked) revoke(me.id);
     return _fixture('courier.shift_end', data: data);
   }
 

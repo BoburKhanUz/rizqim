@@ -4420,6 +4420,7 @@ siz — buyurtmasi bor 50 ta ovqatxona, eng zaifi birinchi. 5 daqiqa keshlanadi.
 | `order_unaccepted` | qabul qilish chegarasidan o'tgan yangi buyurtma | `critical` |
 | `order_late` | tayyorlash yoki yetkazish kechikkan | `warning`, chegaradan yana bir chegara ko'p kechiksa `critical` |
 | `order_no_courier` | tayyor, kuryeri yo'q yetkazib berish buyurtmasi | `warning`, 10 daqiqadan keyin `critical` |
+| `fleet_blocked_food` | ovqat RIZQIM bloklagan kuryerning qo'lida, topshirilguncha yoki qaytarilguncha (`App\Domain\Fleet\BlockedCourierFoodSource`) | `critical` |
 
 Har qator `href: /orders/{uuid}`.
 

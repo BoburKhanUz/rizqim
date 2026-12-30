@@ -30,7 +30,8 @@ Bugungi yo'l: `POST /auth/phone/send-code`, keyin `POST /auth/phone/verify`. Yan
   yoki qaytarilguncha yashaydi (yuqorida); `GET me` da `courier.state: "blocked"`. Chiqib ketsa qayta kirolmaydi.
 - **Bloklanguncha yuborilmagan "Oldim".** Bloklanganda qabul qilgan buyurtmasi bo'lsa u darhol restoranga o'tadi, sessiya esa (oxirgi qabul qilgani sal oldin o'tgan bo'lsa ham) restoranga
   o'tganidan keyin yana 60 daqiqa (`fleet.shift.blocked_word_min`) o'sha bir necha yo'l bilan ochiq turadi: telefon internetsiz bosilgan "Oldim" ni yubora oladi
-  (hal qilish qoidasi pastda, "Buyurtma restoranga o'tgan"). Vaqt o'tsa va ovqat qo'lida bo'lmasa `fleet:tick` chiqaradi. Ma'lum chegara: telefon bundan uzoq aloqasiz qolsa, "Oldim" yetib kelmaydi.
+  (hal qilish qoidasi pastda, "Buyurtma restoranga o'tgan"). Bloklanganidan 60 daqiqa o'tsa (buyurtma restoranga o'tolmay qolgan bo'lsa ham) va ovqat qo'lida bo'lmasa `fleet:tick` chiqaradi;
+  shu orada `shift/end` qilsa tokenlari o'sha zahoti o'chadi. Ovqat bloklangan kuryerda bo'lsa, topshirilguncha boshqaruv markazining "Diqqat talab qiladi" ro'yxatida turadi (`fleet_blocked_food`). Ma'lum chegara: telefon bundan uzoq aloqasiz qolsa, "Oldim" yetib kelmaydi.
 
 ## Yo'llar
 

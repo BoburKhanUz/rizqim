@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Domain\Fleet\BlockedCourierFoodSource;
 use App\Events\Broadcast\OpsOrderCreated;
 use App\Events\Broadcast\OpsOrderUpdated;
 use App\Events\OrderCancelled;
@@ -34,6 +35,7 @@ class AdminOrdersServiceProvider extends ServiceProvider
             UnacceptedOrdersSource::class,
             LateOrdersSource::class,
             NoCourierOrdersSource::class,
+            BlockedCourierFoodSource::class,
             UnseenPaidOrdersSource::class,
         ], AttentionSource::TAG);
     }

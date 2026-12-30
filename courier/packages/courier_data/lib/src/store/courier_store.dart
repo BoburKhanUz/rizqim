@@ -41,9 +41,11 @@ class SignOutCheck {
     required this.onTheWay,
     required this.waitingActions,
     this.blocked = false,
+    this.switchedOff = false,
   });
 
-  /// Deliveries with the food in the courier's hands: signing out is refused while there is one, and while [lost].
+  /// Deliveries with the food in the courier's hands: signing out is refused while there is one, and while [lost], unless
+  /// [switchedOff].
   final List<Delivery> onTheWay;
 
   /// Actions not yet sent: a second confirmation (they stay in the journal and go out at the next sign-in).
@@ -52,10 +54,14 @@ class SignOutCheck {
   /// RIZQIM has blocked the courier: there is no next sign-in.
   final bool blocked;
 
-  /// Signing out would lose the waiting actions for good.
-  bool get lost => blocked && waitingActions > 0;
+  /// RIZQIM's couriers are switched off (404 to everything): the server knows of no food with any of them, and takes
+  /// nothing that waits here. There is nothing to wait for.
+  final bool switchedOff;
 
-  bool get refused => onTheWay.isNotEmpty || lost;
+  /// Signing out would lose the waiting actions for good.
+  bool get lost => blocked && waitingActions > 0 && !switchedOff;
+
+  bool get refused => (onTheWay.isNotEmpty && !switchedOff) || lost;
   bool get needsConfirmation => !refused && waitingActions > 0;
 }
 
@@ -504,6 +510,8 @@ class CourierStore {
     ],
     waitingActions: pendingActions.length,
     blocked: _me?.courier.isBlocked ?? false,
+    // The list and the sync are shut together, and the list is asked again and again
+    switchedOff: isFleet && _refreshError?.reason == RefusalReason.notFound,
   );
 
   /// Ends the session on this phone: the customer data is deleted, the journal stays (the caller checks

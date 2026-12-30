@@ -50,15 +50,19 @@ class FleetAssignment extends Model
 
     /**
      * Accepted, and taken back so lately that the courier's phone may still say that the food had left with them (Fleet::mayFinish).
-     * The last they accepted alone: whoever has accepted another one since, or has this one again, has been heard.
+     * The last they accepted alone: whoever has accepted another one since, or has this one again, has been heard. Of a blocked courier
+     * only so long after the block, also of an order that could not be given back.
      *
      * @param  Builder<self>  $query
      */
     public function scopeMayBeOut(Builder $query): void
     {
+        $since = now()->subMinutes((int) config('fleet.shift.blocked_word_min'));
+        $query->whereNotExists(FleetCourier::query()->selectRaw('1')->whereColumn('fleet_couriers.courier_id', 'fleet_assignments.courier_id')
+            ->where('fleet_couriers.state', FleetCourierState::BLOCKED->value)->where('fleet_couriers.blocked_at', '<=', $since));
         $query->where(fn (Builder $any) => $any->where('state', FleetAssignmentState::ACCEPTED->value)
             ->orWhere(fn (Builder $fell) => $fell->where('state', FleetAssignmentState::RELEASED->value)->whereNotNull('accepted_at')
-                ->where('ended_at', '>', now()->subMinutes((int) config('fleet.shift.blocked_word_min')))
+                ->where('ended_at', '>', $since)
                 ->whereNotExists(self::query()->from('fleet_assignments as later')->selectRaw('1')->whereColumn('later.courier_id', 'fleet_assignments.courier_id')
                     ->whereColumn('later.id', '>', 'fleet_assignments.id')->whereNotNull('later.accepted_at'))));
     }

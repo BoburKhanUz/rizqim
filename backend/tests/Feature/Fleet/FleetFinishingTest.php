@@ -263,6 +263,45 @@ class FleetFinishingTest extends TestCase
         $this->renew($phone)->assertStatus(401);
     }
 
+    /** The order could not be given back, at the block or ever since: the session ends with the hour all the same. */
+    public function test_a_blocked_courier_whose_order_cannot_be_given_back_is_out_after_the_hour(): void
+    {
+        $phone = $this->signedIn();
+        $delivery = $this->taken(null, $phone);
+        $this->app->bind(FleetAssignments::class, StuckAssignments::class);
+        app(FleetCouriers::class)->block($this->rizqim, null, 'Shikoyat');
+        $this->assertSame('accepted', $delivery->refresh()->state->value);
+
+        $this->travel(58)->minutes();
+        $this->artisan('fleet:tick')->assertSuccessful();
+        $phone = $this->renewed($phone);
+        $this->fleet($phone, 'GET', 'me')->assertOk();
+        $this->travel(2)->minutes();
+        $this->fleet($phone, 'GET', 'me')->assertStatus(401);
+        $this->artisan('fleet:tick')->assertSuccessful();
+        $this->assertSame(0, DB::table('personal_access_tokens')->where('tokenable_id', $this->rizqim->id)->count());
+        $this->renew($phone)->assertStatus(401);
+
+        // Given back at last: no second hour begins
+        $this->app->offsetUnset(FleetAssignments::class);
+        $this->artisan('fleet:tick')->assertSuccessful();
+        $this->assertSame(['released', 'signed_out', false], [$delivery->refresh()->state->value, $this->fleetShift()->end_reason?->value, Fleet::mayFinish((int) $this->rizqim->id)]);
+    }
+
+    /** Their shift ended by hand within the hour: nothing is left to say, and the session does not wait for an approval. */
+    public function test_a_blocked_courier_who_ends_the_shift_is_out(): void
+    {
+        $phone = $this->signedIn();
+        $this->taken(null, $phone);
+        app(FleetCouriers::class)->block($this->rizqim, null, 'Shikoyat');
+        $this->fleet($phone, 'POST', 'shift/end')->assertOk()->assertJsonPath('data.shift.end_reason', 'manual');
+        $this->assertSame(0, DB::table('personal_access_tokens')->where('tokenable_id', $this->rizqim->id)->count());
+
+        app(FleetCouriers::class)->approve($this->rizqim, null);
+        $this->renew($phone)->assertStatus(401);
+        $this->fleet($phone, 'GET', 'me')->assertStatus(401);
+    }
+
     /** With nothing accepted there is nothing to hear: out at once, an offer that was on the screen included. */
     public function test_a_blocked_courier_who_had_accepted_nothing_is_out_at_once(): void
     {
@@ -398,5 +437,14 @@ class FleetFinishingTest extends TestCase
         $delivery = $this->bring($phone, $this->assigned(), 'returned');
         $this->travel(3)->hours();
         $this->assertNotNull($this->api($phone, 'GET', "deliveries/{$delivery->uuid}")->assertOk()->json('data.customer'));
+    }
+}
+
+/** Its courier's orders cannot be given back: a lock, a database that is down. */
+class StuckAssignments extends FleetAssignments
+{
+    public function letGo(int $courierId): void
+    {
+        throw new \RuntimeException('Not now.');
     }
 }

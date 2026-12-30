@@ -129,6 +129,11 @@ class FleetShifts
             app(FleetAssignments::class)->letGo($courierId);
             $ended = $this->close($shift, $reason);
             if ($ended !== null) {
+                if ($this->couriers->state($courierId) === FleetCourierState::BLOCKED) {
+                    // The session that a block left (FleetCouriers::block) goes with the shift: sweep() looks at open ones alone
+                    app(TokenService::class)->revokeAllForUser($courier);
+                }
+
                 return $ended;
             }
             if ($try === self::END_TRIES) {
@@ -209,12 +214,14 @@ class FleetShifts
             $ended += rescue(function () use ($shift, $late) {
                 $approved = $this->couriers->state($shift->courier_id) === FleetCourierState::APPROVED;
                 if (!$approved || !Fleet::enabled() || $this->signedOut($shift)) {
-                    app(FleetAssignments::class)->letGo($shift->courier_id);
-                    if (!$approved && !$this->signedOut($shift) && Fleet::mayFinish($shift->courier_id)) {
+                    // What cannot be given back now is tried again by the next sweep; no session lasts longer for it
+                    rescue(fn () => app(FleetAssignments::class)->letGo($shift->courier_id));
+                    $signedOut = $this->signedOut($shift);
+                    if (!$approved && !$signedOut && Fleet::mayFinish($shift->courier_id)) {
                         return false;
                     }
                     $closed = $this->close($shift, CourierShiftEndReason::SIGNED_OUT) !== null;
-                    if ($closed && !$approved) {
+                    if (!$approved && ($closed || !$signedOut)) {
                         // A session that a block left (FleetCouriers::block): the food is off their hands, or no word of it came
                         app(TokenService::class)->revokeAllForUser(User::query()->findOrFail($shift->courier_id));
                     }
