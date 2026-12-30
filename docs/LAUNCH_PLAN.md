@@ -154,6 +154,11 @@ ikkinchi yil oxirida taxminan 1 TB ga yetadi, shuning uchun eski buyurtmalarni a
 | Internetsiz o'chirishda ajratilgan taom | Bajarildi (PR #100, 30.12.2026): boshqa stolga ajratilgan bo'lak endi o'chirilgan taom bilan birga ketmaydi; yangi yilda yiqiladigan ikki sinov tuzatildi |
 | D: dizayn silliqlandi (Mini App, panel, admin, kassa, ofitsiant, oshxona, mijoz ekrani) | Bajarildi (PR #101, 30.12.2026): ranglar, logotip va jarayonlar o'sha; telefonda sig'maydigan jadvallar, kesilgan summalar va sababi yozilmagan tugmalar tuzatildi. "Tez kassa"da pul olingach fiskal chek kechiksa ham keyingi mijoz kutmaydi, bo'lingan hisob va qaytim to'g'ri aytiladi; ochiq hisobda qaytarilgan to'lov yana qarz bo'ladi |
 | Bo'lib to'lash, qaytim va chekdagi kam uchraydigan beshta xato | Bajarildi (PR #102, 30.12.2026): javobi yo'qolgan to'lov va ikki kassa bo'lib olgan hisobda qaytim to'g'ri aytiladi; ochiq hisobda qaytarilgan qism chekda chiqmaydi va buyurtmani bekor qilishga xalaqit bermaydi; kassa o'zi qulflansa ham talon chiqadi |
+| Rad etilgan yoki javobsiz soliq chekidan chiqish yo'llari | Bajarildi (PR #103, 30.12.2026), sukutda o'chiq (`FISCAL_REFUSED_WAYS_OUT`): savdo va smena yopilishi to'xtamaydi, chek keyin qayta yuboriladi yoki boshqa qurilma cheki raqami bilan yopiladi. Yoqishdan oldingi shartlar: [OPERATIONS.md](OPERATIONS.md), 54 |
+| Yangi sayt (rizqim.uz) va ochiq narxlar | Bajarildi (PR #104, 30.12.2026): haqiqiy ekranlar, barcha ovqatlanish turlari, ilovalar va POS narxlari. Aloqa telefoni va Telegram egasidan kutilyapti |
+| Komissiya faqat taomdan | Bajarildi (PR #104, 30.12.2026): 10% yetkazish haqidan olinmaydi, eski buyurtmalar o'zgarmaydi. [BILLING.md](BILLING.md) |
+| Ofitsiant telefoni kassa hisoblanmaydi | Bajarildi (PR #104, 30.12.2026): telefon smena yoki to'lov ishini qilmaguncha qo'shimcha kassa puli olinmaydi |
+| Yetkazish: do'kon o'zi, RIZQIM kuryeri, tashqi xizmatlar | Reja tayyor ([PHASE8_COURIERS_PLAN.md](PHASE8_COURIERS_PLAN.md)), 1-bosqich qurilmoqda |
 | L | Navbatda |
 
 ## P rejasi (egasi bilan kelishildi, 21.11.2026)
