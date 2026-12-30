@@ -163,7 +163,7 @@ function ListDialog({ id, canPay, onClose, onDone }: { id: number; canPay: boole
                   </span>
                   {row.paid_at && (
                     <span className="break-words text-caption text-success-soft-fg">
-                      {t('delivery_paidLine', { way: t(`delivery_way_${row.paid_way ?? 'card'}`), ref: row.paid_ref ?? '—', name: row.paid_by?.name ?? '—', time: when(row.paid_at) })}
+                      {t('delivery_paidLine', { way: t(row.paid_way === 'bank' ? 'delivery_way_bank' : 'delivery_way_card'), ref: row.paid_ref ?? '—', name: row.paid_by?.name ?? '—', time: when(row.paid_at) })}
                     </span>
                   )}
                 </span>

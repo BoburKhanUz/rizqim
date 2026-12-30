@@ -117,16 +117,16 @@ export function CouriersPanel({ canManage, onDone }: { canManage: boolean; onDon
   );
 }
 
-// A masked phone is shown, never written back
-const isMasked = (phone: string) => phone.includes('*');
-const digits = (phone: string) => phone.replace(/\D/g, '');
+// A masked phone is shown, never written back; an erased account has none
+const isWhole = (phone: string | null): phone is string => phone !== null && !phone.includes('*');
+const digits = (phone: string | null) => phone?.replace(/\D/g, '') ?? '';
 
 // A new courier, or the name and phone of one ($card) put right
 function PersonDialog({ card, onClose, onSaved }: { card?: CourierCard; onClose: () => void; onSaved: (card: CourierCard) => void }) {
   const t = useT();
   const change = useChangeCourier();
   const [name, setName] = useState(card?.name ?? '');
-  const [phone, setPhone] = useState(card ? (isMasked(card.phone) ? '' : card.phone) : '+998');
+  const [phone, setPhone] = useState(card ? (isWhole(card.phone) ? card.phone : '') : '+998');
   const title = t(card ? 'delivery_edit' : 'delivery_add');
   const keepsPhone = card !== undefined && (digits(phone) === '' || digits(phone) === digits(card.phone));
   const problems = { name: fieldError(change.error, 'name'), phone: fieldError(change.error, 'phone') };
@@ -143,7 +143,7 @@ function PersonDialog({ card, onClose, onSaved }: { card?: CourierCard; onClose:
           {(control) => <input {...control} data-autofocus required maxLength={100} autoComplete="off" className={fieldClass} value={name} onChange={(event) => setName(event.target.value)} />}
         </Field>
         <Field label={t('delivery_phone')} error={problems.phone}>
-          {(control) => <input {...control} required={!card} type="tel" autoComplete="off" placeholder={card?.phone} className={fieldClass} value={phone} onChange={(event) => setPhone(event.target.value)} />}
+          {(control) => <input {...control} required={!card} type="tel" autoComplete="off" placeholder={card?.phone ?? undefined} className={fieldClass} value={phone} onChange={(event) => setPhone(event.target.value)} />}
         </Field>
         <FormError message={change.error && !problems.name && !problems.phone ? errorText(change.error, t) : null} />
         <Button type="submit" loading={change.isPending} disabled={name.trim() === '' || (!keepsPhone && digits(phone).length < 9)}>
@@ -252,12 +252,12 @@ function CourierDialog({ id, canManage, onClose, onDone }: { id: number; canMana
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <StatePills row={card} />
-            {isMasked(card.phone) ? (
-              <span className="text-body text-fg-muted">{card.phone}</span>
-            ) : (
+            {isWhole(card.phone) ? (
               <a href={`tel:${card.phone}`} className="text-body text-link">
                 {card.phone}
               </a>
+            ) : (
+              <span className="text-body text-fg-muted">{card.phone}</span>
             )}
             {canManage && <IconButton icon={Pencil} label={t('delivery_edit')} onClick={() => setDoing('edit')} />}
           </div>

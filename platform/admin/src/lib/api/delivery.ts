@@ -3,55 +3,28 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ZonePolygon } from '@rizqim/ui/polygon';
 import { get, post, put } from './client';
-import type { Named } from './finance';
 import { idempotencyKey } from './orders';
+import type { Data } from './types';
 
-// Yetkazish (PHASE8 2D, docs/API.md "Yetkazish"): RIZQIM's own couriers. Typed by hand until the generated client is regenerated
-// (the shapes follow AdminDelivery*Controller). Money is a decimal string ("14450.00"), days are YYYY-MM-DD of Tashkent.
+// Yetkazish (PHASE8 2D, docs/API.md "Yetkazish"): RIZQIM's own couriers. The answers are the generated client's, what is sent is
+// typed here. Money is a decimal string ("14450.00"), days are YYYY-MM-DD of Tashkent.
 
 // --- Bugun -------------------------------------------------------------------------------------------------------------
 
-export interface DeliveryToday {
-  couriers: { id: number; name: string; zone: string | null; since: string; state: 'free' | 'offered' | 'accepted' | 'carrying' | 'returning'; state_label: string }[];
-  deliveries: { order: { uuid: string; short_code: string | null }; restaurant: string | null; courier: Named; state: string; state_label: string; since: string | null }[];
-  // Of today's delivery orders: with a RIZQIM courier, with the restaurant's own, nobody yet
-  counts: { orders: number; courier: number; restaurant: number; searching: number };
-  // Why the restaurant carried it, the most frequent first
-  reasons: { reason: string; label: string; count: number }[];
-}
+// `counts`, of today's delivery orders: with a RIZQIM courier, with the restaurant's own, nobody yet. `reasons`: why the restaurant
+// carried it
+export type DeliveryToday = Data<'admin.delivery.today'>;
 
 // --- Couriers ----------------------------------------------------------------------------------------------------------
 
-export type CourierState = 'new' | 'approved' | 'blocked';
-
-export interface CourierRow {
-  id: number;
-  name: string;
-  // Masked without pii.view
-  phone: string;
-  state: CourierState;
-  state_label: string;
-  // Blocked among the customers (Mijozlar), which makes the state `blocked` too: only there it is undone
-  account_blocked: boolean;
-  zone: Named | null;
-  on_shift: boolean;
-  // Blocked with food in hand: finishes that delivery and is signed out then
-  finishing: boolean;
-  // The sums are null without finance.view or payouts.approve
-  unpaid: string | null;
-  created_at: string | null;
-}
-
-export interface CourierCard extends CourierRow {
-  block_reason: string | null;
-  earnings: { from: string; to: string; total: string | null; paid: string | null; unpaid: string | null; deliveries: number };
-}
-
-export interface CourierPage {
-  data: CourierRow[];
-  next_cursor: string | null;
-  counts: Record<CourierState, number>;
-}
+// `counts`: by state
+export type CourierPage = Data<'admin.delivery.couriers'>;
+// `phone` is masked without pii.view. `account_blocked`: blocked among the customers (Mijozlar), which makes the state `blocked` too;
+// only there it is undone. `finishing`: blocked with food in hand, signed out after that delivery. The sums are null without
+// finance.view or payouts.approve
+export type CourierRow = CourierPage['data'][number];
+export type CourierState = CourierRow['state'];
+export type CourierCard = Data<'admin.delivery.couriers.courier'>;
 
 export interface CourierFilters {
   q: string;
@@ -65,82 +38,21 @@ export interface Period {
 
 // --- Payouts -----------------------------------------------------------------------------------------------------------
 
-export interface PayoutListRow {
-  id: number;
-  period_from: string;
-  period_to: string;
-  state: 'pending' | 'approved' | 'rejected';
-  state_label: string;
-  couriers: number;
-  paid_couriers: number;
-  amount: string;
-  paid_amount: string;
-  created_by: Named | null;
-  created_at: string | null;
-}
-
+// `next`: the week before this one, and what nobody has been paid of it and before it
+export type PayoutListPage = Data<'admin.delivery.payouts'>;
+export type PayoutListRow = PayoutListPage['data'][number];
+// `can_approve`: pending, and somebody else made it
+export type PayoutListCard = Data<'admin.delivery.payouts.list'>;
+export type CourierPayout = PayoutListCard['payouts'][number];
 export type PayWay = 'card' | 'bank';
-
-export interface CourierPayout {
-  courier: Named;
-  amount: string;
-  deliveries: number;
-  failed_trips: number;
-  paid_at: string | null;
-  paid_by: Named | null;
-  paid_way: PayWay | null;
-  paid_ref: string | null;
-}
-
-export interface PayoutListCard extends PayoutListRow {
-  approved_by: Named | null;
-  approved_at: string | null;
-  rejected_by: Named | null;
-  reject_reason: string | null;
-  // Pending, and somebody else made it
-  can_approve: boolean;
-  payouts: CourierPayout[];
-}
-
-export interface PayoutListPage {
-  // The week before this one, and what nobody has been paid of it and before it
-  next: { period_from: string; period_to: string; couriers: number; amount: string; made: boolean };
-  data: PayoutListRow[];
-  next_cursor: string | null;
-}
 
 // --- Zones and tariffs ---------------------------------------------------------------------------------------------------
 
-export interface BusyHours {
-  from: string;
-  to: string;
-}
-
-export interface FleetTariff {
-  version: number;
-  base_fee: string;
-  included_km: string;
-  per_km_fee: string;
-  max_fee: string;
-  busy_factor: string;
-  busy_hours: BusyHours[];
-  courier_share: string;
-  created_at: string | null;
-}
-
-export interface FleetZone {
-  id: number;
-  name: string;
-  is_open: boolean;
-  // A circle, or a polygon
-  center_lat: number | null;
-  center_lng: number | null;
-  radius_m: number | null;
-  geometry: ZonePolygon | null;
-  couriers: number;
-  // Every version, the one in force first
-  tariffs: FleetTariff[];
-}
+type ZoneRow = Data<'admin.delivery.zones'>['zones'][number];
+// A circle, or a polygon (the spec leaves the GeoJSON loose). `tariffs`: every version, the one in force first
+export type FleetZone = Omit<ZoneRow, 'geometry'> & { geometry: ZonePolygon | null };
+export type FleetTariff = ZoneRow['tariffs'][number];
+export type BusyHours = FleetTariff['busy_hours'][number];
 
 export interface ZoneInput {
   name: string;
@@ -252,7 +164,7 @@ export type ZoneChange =
   | { kind: 'tariff'; id: number; input: TariffInput };
 
 // Every change answers all the zones; a new shape also the names of the zones it lies over
-type ZonesAnswer = { zones: FleetZone[]; overlaps?: string[] };
+type ZonesAnswer = { zones: FleetZone[] } & Partial<Pick<Data<'admin.delivery.zones.saved'>, 'overlaps'>>;
 
 export function useChangeZone() {
   const client = useQueryClient();

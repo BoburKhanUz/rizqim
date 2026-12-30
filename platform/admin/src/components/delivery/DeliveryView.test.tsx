@@ -179,8 +179,11 @@ describe('DeliveryView: couriers', () => {
     await waitFor(() => expect(callsTo('PUT', '/delivery/couriers/41').map((call) => call.body)).toEqual([{ name: 'Bekzod Valiyev' }, { name: 'Bekzod Aliyev', phone: '901112233' }]));
   });
 
-  it('does not send a masked phone back', async () => {
-    const masked = courier({ phone: '+998 ** *** ** 67' });
+  it.each([
+    ['a masked phone', '+998 ** *** ** 67'],
+    ['the phone of an erased account', null],
+  ])('opens the card with %s and does not send it back', async (_, phone) => {
+    const masked = courier({ phone });
     const { user, callsTo } = setup({ 'GET /delivery/couriers/41': () => ok(masked), 'PUT /delivery/couriers/41': () => ok(masked) }, COURIERS);
     await user.click(await screen.findByRole('button', { name: /Bekzod Aliyev/ }));
     await user.click(await screen.findByRole('button', { name: "Ism va telefonni o'zgartirish" }));
