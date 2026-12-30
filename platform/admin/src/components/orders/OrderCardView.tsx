@@ -25,7 +25,10 @@ const REFUND_WORDS = {
   store_cash: { todo: 'orders_refundByCash', hint: 'orders_refundByCashHint', left: 'orders_refundByCashLeft', done: 'orders_refundByCashDone' },
 } as const satisfies Record<RefundBy, unknown>;
 
-// The backend's PaymentStatus; a value this build does not know is shown as it came
+// A backend value in words; one this build does not know is shown as it came
+const words = (t: ReturnType<typeof useT>, map: Record<string, MessageKey | undefined>, value: string) => (map[value] ? t(map[value]) : value);
+
+// PaymentStatus of the backend
 const PAYMENT_STATUS: Record<string, MessageKey | undefined> = {
   pending: 'orders_payment_pending',
   paid: 'orders_payment_paid',
@@ -34,6 +37,10 @@ const PAYMENT_STATUS: Record<string, MessageKey | undefined> = {
   expired: 'orders_payment_expired',
   refunded: 'orders_payment_refunded',
 };
+
+// FiscalReceiptType and FiscalReceiptStatus of the backend
+const RECEIPT_TYPE: Record<string, MessageKey | undefined> = { sale: 'orders_fiscalSale', refund: 'orders_fiscalRefund', advance: 'orders_fiscalAdvance', credit: 'orders_fiscalCredit' };
+const RECEIPT_STATUS: Record<string, MessageKey | undefined> = { pending: 'pos_fis_pending', issued: 'pos_fis_issued', failed: 'pos_fis_failed' };
 
 type Dialog =
   | { kind: 'cancel' }
@@ -354,7 +361,7 @@ function MoneySection({ order, onDecide }: { order: OrderCard; onDecide: (reques
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="font-bold text-fg">{payment.provider === 'cash' ? t('orders_providerCash') : providerName(payment.provider)}</span>
                   <span className="text-fg">{exactMoney(payment.amount)}</span>
-                  <Pill tone={payment.status === 'paid' ? 'success' : payment.status === 'refunded' ? 'neutral' : 'warning'}>{PAYMENT_STATUS[payment.status] ? t(PAYMENT_STATUS[payment.status]!) : payment.status}</Pill>
+                  <Pill tone={payment.status === 'paid' ? 'success' : payment.status === 'refunded' ? 'neutral' : 'warning'}>{words(t, PAYMENT_STATUS, payment.status)}</Pill>
                   {payment.manual_refund_required && <Pill tone="danger">{t('orders_paymentManual')}</Pill>}
                   {payment.refund_by && payment.refund_returned !== true && <Pill tone="warning">{t(REFUND_WORDS[payment.refund_by].todo)}</Pill>}
                   {payment.refund_by && payment.refund_returned === true && <Pill tone="success">{t(REFUND_WORDS[payment.refund_by].done)}</Pill>}
@@ -463,9 +470,9 @@ function FiscalSection({ order }: { order: OrderCard }) {
           <ul className="flex flex-col gap-2 text-footnote">
             {order.fiscal_receipts.map((receipt) => (
               <li key={receipt.uuid} className="flex flex-col gap-0.5">
-                <span className="text-fg">{t('orders_fiscalReceipt', { type: receipt.type, status: receipt.status, number: receipt.receipt_number ? ` · №${receipt.receipt_number}` : '' })}</span>
+                <span className="text-fg">{t('orders_fiscalReceipt', { type: words(t, RECEIPT_TYPE, receipt.type), status: words(t, RECEIPT_STATUS, receipt.status), number: receipt.receipt_number ? ` · №${receipt.receipt_number}` : '' })}</span>
                 <span className="text-caption text-fg-muted">
-                  {[receipt.provider, money(receipt.total), when(receipt.issued_at)].filter(Boolean).join(' · ')}
+                  {[receipt.provider && providerName(receipt.provider), money(receipt.total), when(receipt.issued_at)].filter(Boolean).join(' · ')}
                 </span>
                 {receipt.error && <span className="break-words text-caption text-danger-soft-fg">{receipt.error}</span>}
                 {receipt.qr_url && (
