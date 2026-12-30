@@ -1030,8 +1030,35 @@ class _PaymentPageState extends State<PaymentPage> {
     child: PosShortcutPage(actions: _pageActions, child: _page(context)),
   );
 
+  /// From this width the sum and the button stand beside the form.
+  static const double _wideFrom = 900;
+
+  /// On a phone "To'lash" stays at the bottom, under the thumb: above the form it was out of reach, and out of sight
+  /// once the change was read. The page's own bar, so that a message appears over it and never on it; it rises with
+  /// the keyboard.
+  Widget _submitBar(RzColors c) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(top: BorderSide(color: c.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: _submitArea(c),
+        ),
+      ),
+    ),
+  );
+
   Widget _page(BuildContext context) {
     final RzColors c = context.rz;
+    final bool bar =
+        _pending == null &&
+        !_nothingToPay &&
+        MediaQuery.sizeOf(context).width < _wideFrom;
     return Scaffold(
       backgroundColor: c.page,
       appBar: AppBar(
@@ -1039,6 +1066,11 @@ class _PaymentPageState extends State<PaymentPage> {
           widget.billsCount > 1 ? "To'lov · ${_bill.number}-schyot" : "To'lov",
         ),
       ),
+      bottomNavigationBar: bar
+          ? OfflineStatusBuilder(
+              builder: (BuildContext context, _) => _submitBar(c),
+            )
+          : null,
       // Review P6 wave 4 (C3): the page follows the till going offline and back (the QR panel's state)
       body: OfflineStatusBuilder(
         builder: (BuildContext context, _) => _pending != null
@@ -1112,36 +1144,10 @@ class _PaymentPageState extends State<PaymentPage> {
     final Widget entry = _entry(c);
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints box) {
-        if (box.maxWidth < 900) {
-          // The button stays at the bottom, under the thumb: above the form it was out of reach and out of sight
-          // once the change was read
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: <Widget>[
-                    _summary(c),
-                    const SizedBox(height: 16),
-                    entry,
-                  ],
-                ),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  border: Border(top: BorderSide(color: c.line)),
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                    child: _submitArea(c),
-                  ),
-                ),
-              ),
-            ],
+        if (box.maxWidth < _wideFrom) {
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: <Widget>[_summary(c), const SizedBox(height: 16), entry],
           );
         }
         return Row(

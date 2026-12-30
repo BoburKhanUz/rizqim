@@ -399,32 +399,54 @@ void showChangeMessage(BuildContext context, PosMoney change, String text) {
     showPosMessage(context, text);
     return;
   }
-  ScaffoldMessenger.maybeOf(context)
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        duration: const Duration(seconds: 10),
-        showCloseIcon: true,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                'Qaytim: ${change.format()}',
-                key: const ValueKey<String>('paid-change'),
-                style: RzType.display.copyWith(
-                  color: context.rz.surface,
-                  fontWeight: FontWeight.w800,
+  final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  messenger.hideCurrentSnackBar();
+  final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> shown =
+      messenger.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 10),
+          showCloseIcon: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Qaytim: ${change.format()}',
+                  key: const ValueKey<String>('paid-change'),
+                  style: RzType.display.copyWith(
+                    color: context.rz.surface,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-            ),
-            Text(text),
-          ],
+              Text(text),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+  _changeShown = (on: messenger, bar: shown);
+  unawaited(
+    shown.closed.then((_) {
+      if (identical(_changeShown?.bar, shown)) _changeShown = null;
+    }),
+  );
+}
+
+/// The change that is on the screen now.
+({
+  ScaffoldMessengerState on,
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason> bar,
+})?
+_changeShown;
+
+/// The next page is open: the change is handed over, and its message must not lie on that page's buttons.
+void hideChangeMessage() {
+  final ScaffoldMessengerState? messenger = _changeShown?.on;
+  _changeShown = null;
+  if (messenger != null && messenger.mounted) messenger.hideCurrentSnackBar();
 }
 
 /// Sabab so'rash (bekor qilish, qaytarish, majburan yopish). Tez tugmalar + matn; bo'sh bo'lmasa qaytadi.

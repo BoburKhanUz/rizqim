@@ -130,6 +130,33 @@ void main() {
     expect(key('paid-change'), findsNothing);
   });
 
+  testWidgets('the next order opened: the change is off its buttons', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = await hall(tester, tablet);
+    await toPayment(tester, p.state.orders.keys.elementAt(1));
+    await enter(tester, 'tender-given', '600000');
+    await tapKey(tester, 'payment-submit');
+    expect(key('paid-change'), findsOneWidget);
+    await openOrder(tester, p.state.orders.keys.first);
+    expect(key('paid-change'), findsNothing);
+  });
+
+  testWidgets('phone, a part paid: the message does not lie on the button', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = await hall(tester, phone);
+    await toPayment(tester, p.state.orders.keys.elementAt(1));
+    await enter(tester, 'tender-amount', '100000');
+    await enter(tester, 'tender-given', '150000');
+    await tapKey(tester, 'payment-add');
+    await enter(tester, 'tender-amount', '');
+    await tapKey(tester, 'payment-submit');
+    expect(find.textContaining("Qisman to'landi"), findsOneWidget);
+    expect(key('paid-change'), findsOneWidget);
+    expect(key('payment-submit').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('no change: the plain message', (WidgetTester tester) async {
     final P22 p = await hall(tester, tablet);
     await toPayment(tester, p.state.orders.keys.elementAt(1));
