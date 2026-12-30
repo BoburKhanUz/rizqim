@@ -183,7 +183,7 @@ class OrderReportService
 
                     if (strtolower($itemCategoryName) === strtolower($category->name)) {
                         // P1-21: weight and modifiers as sold ("1.5 kg Osh", "2x Burger (Pishloq)")
-                        $categoryItems[] = $item->displayLine() . " (" . number_format(Money::of($item->total_price)->toFloat(), 0, '.', '') . " so\'m)";
+                        $categoryItems[] = $item->displayLine() . " (" . number_format(Money::of($item->total_price)->toFloat(), 0, '.', '') . " so'm)";
                     }
                 }
                 $row[] = implode("\n", $categoryItems);

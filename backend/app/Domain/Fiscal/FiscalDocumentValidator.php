@@ -149,7 +149,7 @@ class FiscalDocumentValidator
                 throw FiscalException::invalid("Nasiyaga (kreditga) sotish faqat sotuv chekida (va uni qaytarishda) bo'ladi.");
             }
             if ($payment->prepayment && $payment->credit) {
-                throw FiscalException::invalid("Bitta to'lov ham bo\'nak hisobidan, ham nasiyaga bo'lishi mumkin emas.");
+                throw FiscalException::invalid("Bitta to'lov ham bo'nak hisobidan, ham nasiyaga bo'lishi mumkin emas.");
             }
             if (($payment->cardType !== null && mb_strlen($payment->cardType) > 32)
                 || ($payment->transactionId !== null && mb_strlen($payment->transactionId) > 128)) {
