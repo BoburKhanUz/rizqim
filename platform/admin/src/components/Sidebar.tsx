@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogOut } from 'lucide-react';
@@ -26,6 +27,18 @@ export function Sidebar({ items, userName, roles, open, onLogout }: SidebarProps
   const active = sectionOf(pathname)?.key;
   const main = items.filter((item) => !SYSTEM_KEYS.includes(item.key));
   const system = items.filter((item) => SYSTEM_KEYS.includes(item.key));
+
+  // A low window scrolls the menu: the open section is brought into view (only the menu moves, not the page)
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const box = nav.current;
+    const current = box?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!box || !current) return;
+    const frame = box.getBoundingClientRect();
+    const row = current.getBoundingClientRect();
+    if (row.bottom > frame.bottom) box.scrollTop += row.bottom - frame.bottom;
+    else if (row.top < frame.top) box.scrollTop -= frame.top - row.top;
+  }, [active, open]);
 
   const link = (item: NavItem) => {
     const Icon = item.icon;
@@ -54,22 +67,22 @@ export function Sidebar({ items, userName, roles, open, onLogout }: SidebarProps
         'z-20 flex w-64 shrink-0 flex-col gap-4 border-r border-line bg-surface p-3 print:hidden',
         // Tablet and desktop: a column that stays while the page scrolls. Narrow: a drawer under the top bar.
         'md:sticky md:top-0 md:h-screen md:w-60 lg:w-64',
-        open ? 'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:top-[53px] max-md:overflow-y-auto' : 'max-md:hidden',
+        open ? 'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:top-[53px] max-md:overflow-y-auto max-md:overscroll-contain' : 'max-md:hidden',
       )}
     >
-      <div className="hidden px-3 pb-2 pt-3 md:block">
+      <div className="hidden px-3 pt-1 md:block">
         <p className="text-headline font-bold text-fg">{t('appShortName')}</p>
         <p className="text-caption text-fg-muted">{t('appName')}</p>
       </div>
 
-      <nav aria-label={t('navAria')} className="flex flex-1 flex-col gap-4 overflow-y-auto">
-        <ul className="flex flex-col gap-1">{main.map(link)}</ul>
+      <nav ref={nav} aria-label={t('navAria')} className="flex flex-1 flex-col gap-3 overflow-y-auto overscroll-contain">
+        <ul className="flex flex-col">{main.map(link)}</ul>
         {system.length > 0 && (
           <div className="flex flex-col gap-1">
             <p id="nav-system-label" className="px-3 text-caption font-bold uppercase tracking-wide text-fg-muted">
               {t('nav_system')}
             </p>
-            <ul aria-labelledby="nav-system-label" className="flex flex-col gap-1">
+            <ul aria-labelledby="nav-system-label" className="flex flex-col">
               {system.map(link)}
             </ul>
           </div>

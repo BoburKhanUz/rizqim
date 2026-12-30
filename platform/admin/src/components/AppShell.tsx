@@ -35,6 +35,20 @@ export function AppShell({ children }: { children: ReactNode }) {
     setMenuOpen(false);
   }, [pathname]);
 
+  // The open drawer: Escape closes it and the page behind it stays still (from `md` up there is no drawer)
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.body.classList.add('max-md:overflow-hidden');
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.classList.remove('max-md:overflow-hidden');
+    };
+  }, [menuOpen]);
+
   // Ctrl+K (Cmd+K on a Mac) opens the search from anywhere
   const signedIn = state.status === 'ready';
   useEffect(() => {
@@ -111,6 +125,7 @@ function ShellFrame({ nav, userName, roles, menuOpen, onToggleMenu, onSearch, on
         <span className="min-w-0 flex-1 truncate text-headline font-bold text-fg">{t('appShortName')}</span>
         <IconButton icon={Search} label={t('search_button')} onClick={onSearch} />
       </header>
+      {menuOpen && <div aria-hidden="true" data-testid="menu-scrim" onClick={onToggleMenu} className="fixed inset-0 z-20 bg-scrim md:hidden print:hidden" />}
       <Sidebar items={nav} userName={userName} roles={roles} open={menuOpen} onLogout={onLogout} />
       <main id="content" className="min-w-0 flex-1 p-4 md:p-6 lg:p-8 print:p-0">
         {nav.every((item) => item.anyOf.length === 0) && <NoAccessBanner onLogout={onLogout} />}

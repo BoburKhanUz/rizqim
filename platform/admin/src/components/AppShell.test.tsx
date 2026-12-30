@@ -130,5 +130,13 @@ describe('AppShell', () => {
     await screen.findByText('page content');
     await user.click(screen.getByRole('button', { name: 'Menyuni ochish' }));
     expect(screen.getByRole('button', { name: 'Menyuni yopish' })).toHaveAttribute('aria-expanded', 'true');
+
+    // A tap beside the drawer or Escape closes it
+    await user.click(screen.getByTestId('menu-scrim'));
+    expect(screen.getByRole('button', { name: 'Menyuni ochish' })).toHaveAttribute('aria-expanded', 'false');
+    await user.click(screen.getByRole('button', { name: 'Menyuni ochish' }));
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Menyuni ochish' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('menu-scrim')).not.toBeInTheDocument();
   });
 });
