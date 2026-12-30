@@ -134,13 +134,13 @@ class PosSyncKeys {
     if (!signing) {
       return const PosSyncKeyRefused(
         notSigning,
-        'Server navbat imzosini hali yoqmagan.',
+        'Server internetsiz yozuvlarni tekshirishni hali yoqmagan.',
       );
     }
     if (_offline.store.hasPending || _offline.held) {
       return const PosSyncKeyRefused(
         queueNotEmpty,
-        "Navbatda yuborilmagan amallar bor: kalit navbat bo'shagandan keyin almashtiriladi.",
+        "Yuborilmagan yozuvlar bor: kalit hammasi yuborilgandan keyin almashtiriladi.",
       );
     }
     return null;

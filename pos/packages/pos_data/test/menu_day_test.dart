@@ -72,7 +72,7 @@ void main() {
       expect(menu.missing, isFalse);
       expect(menu.contains(3), isTrue);
       expect(menu.contains(2), isFalse);
-      expect(b.nextBatches.single.next.text, 'Keyingi partiya 12:30');
+      expect(b.nextBatches.single.next.text, 'Yangisi 12:30 da chiqadi');
       expect(b.nextBatches.single.next.label, 'Ikkinchi qozon');
       expect(b.nextBatches.single.next.quantity, const PosQuantity.whole(20));
       expect(b.setPartsOf(7)!.map((PosSetPart p) => p.display), <String>[
@@ -176,7 +176,7 @@ void main() {
           reason: 'off the menu, not coming back today',
         );
         expect(catalog.isOffMenu(osh), isFalse);
-        expect(catalog.nextBatchOf(osh)!.text, 'Keyingi partiya 12:30');
+        expect(catalog.nextBatchOf(osh)!.text, 'Yangisi 12:30 da chiqadi');
         expect(osh.nextBatch!.quantity, const PosQuantity.whole(15));
         expect(
           catalog.nextBatchOf(set),

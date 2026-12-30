@@ -11,7 +11,7 @@ import '../billing/cashier_ui.dart';
 
 /// M5 S4: the text of an export result for the screen ("Saqlandi" and where).
 String exportSavedText(SyncExportResult r) =>
-    "Navbat faylga saqlandi (${r.operations} ta amal, shundan ${r.payments} ta to'lov):\n${r.paths.join('\n')}";
+    "Yozuvlar faylga saqlandi (${r.operations} ta yozuv, shundan ${r.payments} ta to'lov):\n${r.paths.join('\n')}";
 
 /// Outcome of [runExport]: [text] is for the screen.
 typedef ExportOutcome = ({bool ok, String text, SyncExportResult? result});
@@ -27,7 +27,7 @@ Future<ExportOutcome> runExport(SyncExporter exporter) async {
   } on Object {
     return (
       ok: false,
-      text: "Navbatni faylga saqlab bo'lmadi. Keyinroq qayta urinib ko'ring.",
+      text: "Yozuvlarni faylga saqlab bo'lmadi. Keyinroq qayta urinib ko'ring.",
       result: null,
     );
   }
@@ -116,7 +116,7 @@ class _ZaxiraCardState extends State<ZaxiraCard> {
           children: <Widget>[
             Text(
               mirror?.directory == null
-                  ? "Zaxira papkasi yo'q: bu qurilmada navbat nusxasi saqlanmaydi."
+                  ? "Zaxira papkasi yo'q: bu qurilmada yozuvlar nusxasi saqlanmaydi."
                   : 'Zaxira papkasi: ${mirror!.directory!.path}',
               style: muted,
             ),
@@ -139,7 +139,7 @@ class _ZaxiraCardState extends State<ZaxiraCard> {
             if (restore != null && restore.restored > 0) ...<Widget>[
               const SizedBox(height: 8),
               Text(
-                '${restore.restored} ta amal zaxiradan tiklandi',
+                '${restore.restored} ta yozuv zaxiradan tiklandi',
                 key: const ValueKey<String>('zaxira-restored'),
                 style: RzType.body.copyWith(color: c.fg),
               ),
@@ -147,7 +147,7 @@ class _ZaxiraCardState extends State<ZaxiraCard> {
             if (restore != null && restore.kept > 0) ...<Widget>[
               const SizedBox(height: 4),
               Text(
-                "${restore.kept} ta amal tekshirib bo'lmagani uchun tiklanmadi: ular zaxira papkasida saqlandi",
+                "${restore.kept} ta yozuv tekshirib bo'lmagani uchun tiklanmadi: ular zaxira papkasida saqlandi",
                 key: const ValueKey<String>('zaxira-kept'),
                 style: muted,
               ),
@@ -157,7 +157,7 @@ class _ZaxiraCardState extends State<ZaxiraCard> {
               alignment: Alignment.centerLeft,
               child: RzButton(
                 key: const ValueKey<String>('zaxira-export'),
-                label: 'Navbatni faylga saqlash',
+                label: 'Yozuvlarni faylga saqlash',
                 icon: Icons.save_alt_rounded,
                 variant: RzButtonVariant.secondary,
                 onPressed: _busy ? null : () => unawaited(_save(exporter)),

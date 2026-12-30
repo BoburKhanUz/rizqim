@@ -154,7 +154,7 @@ class _BanquetPayDialogState extends State<BanquetPayDialog> {
               ),
               const SizedBox(height: 4),
               Text(
-                "Bo'nak (avans) cheki chiqadi. Qisman to'lash mumkin: qolgani o'sha sanaga yangi qator bo'lib qoladi.",
+                "Bo'nak cheki chiqadi. Qisman to'lash mumkin: qolgani o'sha sanaga yangi qator bo'lib qoladi.",
                 style: RzType.footnote.copyWith(color: c.fgMuted),
               ),
               const SizedBox(height: 12),

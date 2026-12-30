@@ -73,7 +73,7 @@ class _FiscalManualDialogState extends State<_FiscalManualDialog> {
   String? _token;
 
   static const List<String> _presets = <String>[
-    'Provayder ishlamadi',
+    'Soliq tizimi ishlamadi',
     "Internet yo'q edi",
     'Chek rad etildi',
   ];
@@ -153,7 +153,7 @@ class _FiscalManualDialogState extends State<_FiscalManualDialog> {
           ).fromStoreTime();
     setState(() {
       _error = terminal.isEmpty
-          ? 'Chekdagi kassa (terminal) raqamini yozing.'
+          ? 'Chekdagi kassa raqamini yozing.'
           : number.isEmpty
           ? 'Chek raqamini yozing.'
           : at == null
@@ -340,7 +340,7 @@ class _FiscalManualDialogState extends State<_FiscalManualDialog> {
                 bold: true,
               ),
               const SizedBox(height: 8),
-              _field('terminal', _terminal, 'Kassa (terminal) raqami'),
+              _field('terminal', _terminal, 'Kassa raqami'),
               const SizedBox(height: 8),
               _field('number', _number, 'Chek raqami'),
               const SizedBox(height: 8),

@@ -5,7 +5,7 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 import 'cashier_lan_hub.dart';
 import 'windows_firewall.dart';
 
-/// P6 lokal ko'prik: yuqori paneldagi "Lokal tarmoq: 3 qurilma" belgisi (faqat markaz kassada). Bosilsa — ulangan
+/// P6 lokal ko'prik: yuqori paneldagi "Ichki Wi-Fi: 3 qurilma" belgisi (faqat markaz kassada). Bosilsa — ulangan
 /// qurilmalar va qo'lda kiritiladigan manzil (IP/QR zaxirasi).
 class LanIndicator extends StatelessWidget {
   const LanIndicator({super.key, required this.hub, this.compact = false});
@@ -13,7 +13,7 @@ class LanIndicator extends StatelessWidget {
   final CashierLanHub hub;
   final bool compact;
 
-  static String label(int count) => 'Lokal tarmoq: $count qurilma';
+  static String label(int count) => 'Ichki Wi-Fi: $count qurilma';
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -105,7 +105,7 @@ class LanPeersDialog extends StatelessWidget {
               if (hub.link != null) ...<Widget>[
                 const SizedBox(height: 12),
                 const Text(
-                  "Qurilma markazni topmasa, sozlamalarda shu manzilni kiriting:",
+                  "Qurilma asosiy kassani topmasa, sozlamalarda shu manzilni kiriting:",
                 ),
                 const SizedBox(height: 4),
                 SelectableText(hub.link!),

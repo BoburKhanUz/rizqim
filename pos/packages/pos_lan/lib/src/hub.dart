@@ -73,7 +73,7 @@ class LanHub {
        _address = address ?? InternetAddress.anyIPv4,
        _port = port ?? credentials.port {
     if (!credentials.isHub) {
-      throw ArgumentError('Bu terminal filialning markazi emas.');
+      throw ArgumentError('Bu kassa filialning asosiy kassasi emas.');
     }
     _seq = LanSequence(_clock());
     _replay = LanReplayGuard(window: credentials.clockWindow);
@@ -136,7 +136,7 @@ class LanHub {
   /// The address devices reach it on (the beacon's).
   String get host => _host ?? advertisedHost ?? '127.0.0.1';
 
-  /// Devices connected now ("Lokal tarmoq: 3 qurilma").
+  /// Devices connected now ("Ichki Wi-Fi: 3 qurilma").
   List<LanPeerInfo> get peers => <LanPeerInfo>[
     for (final _Peer p in _peers)
       if (p.info != null) p.info!,
@@ -600,7 +600,7 @@ class LanHub {
         LanOpResult.refused(
           id is String ? id : '',
           'invalid_payload',
-          "Amal ma'lumotlari noto'g'ri.",
+          "Yozuv ma'lumotlari noto'g'ri.",
         ).toJson(),
       );
       return;

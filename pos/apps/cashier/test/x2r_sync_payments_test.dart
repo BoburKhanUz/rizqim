@@ -9,7 +9,7 @@ import 'package:rizqim_cashier/src/shell/limited_mode.dart';
 import 'support/harness.dart';
 import 'support/p22.dart';
 
-/// Wave X round 2 (audit au3 H1): money a sync operation recorded on no bill is settled from "Sinxronlash xatolari":
+/// Wave X round 2 (audit au3 H1): money a sync operation recorded on no bill is settled from "Tekshiriladigan yozuvlar":
 /// "Schyotga qo'yish" (a bill picker when the server asks which, the remainder after a split) and "Mijozga
 /// qaytarish" (a reason). `orders.cancel` and `pos.refund` decide who sees which; a closed order leaves only the
 /// refund; a late payment carries the "Kechikkan" badge.

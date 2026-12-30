@@ -67,7 +67,7 @@ void main() {
     // savat: izoh qo'shish va yuborish
     await tester.tap(find.bySemanticsLabel('Savat, 1 qator'));
     await tester.pumpAndSettle();
-    expect(find.text('Yangi bosqich'), findsOneWidget);
+    expect(find.text('Yangi taomlar'), findsOneWidget);
     await tester.tap(find.byTooltip('Izoh'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'shakarsiz');

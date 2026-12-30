@@ -14,7 +14,7 @@ const Storefront takesOrders = (
   delivery: null,
 );
 
-/// "Band": closed to the customers of the marketplace until a time, and to nobody else.
+/// "Pauza": closed to the customers of the marketplace until a time, and to nobody else.
 void main() {
   late Stack stack;
   setUpAll(() async => stack = await Stack.open());

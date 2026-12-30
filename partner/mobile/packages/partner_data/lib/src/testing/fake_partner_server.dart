@@ -1019,7 +1019,7 @@ class FakePartnerServer {
     if (accounts.isEmpty) {
       return _refuse(
         403,
-        "Bu raqam hech qaysi do'kon xodimiga biriktirilmagan. Do'kon egasidan "
+        "Bu raqam hech qaysi restoran xodimiga biriktirilmagan. Restoran egasidan "
         "raqamingizni xodimlar ro'yxatiga kiritishni so'rang.",
         reason: 'staff_account_not_found',
       );
@@ -2052,7 +2052,7 @@ class FakePartnerServer {
             if (o.type == OrderType.pickup && o.status != OrderStatus.newOrder)
               'no_show': 'Mijoz kelmadi',
             'out_of_stock': 'Mahsulot qolmagan',
-            'store_closed': "Do'kon yopiq",
+            'store_closed': "Restoran yopiq",
             'courier_unavailable': "Kuryer yo'q",
             'other': 'Boshqa sabab',
           }.entries)
@@ -2072,7 +2072,7 @@ class FakePartnerServer {
                     "Paylov rad etsa, pulni qo'lda qaytarish kerak bo'ladi."
               : "$sum so'm ${switch (o.refund) {
                   RefundRoute.balance => 'mijozning keshbek balansiga qaytadi.',
-                  RefundRoute.storeOwn => "mijozga qaytarilishi kerak: pulni ovqatxona o'z hisobidan qaytaradi.",
+                  RefundRoute.storeOwn => "mijozga qaytarilishi kerak: pulni restoran o'z hisobidan qaytaradi.",
                   _ => "mijozga qo'lda qaytarilishi kerak.",
                 }}"),
       'hold_required': money,

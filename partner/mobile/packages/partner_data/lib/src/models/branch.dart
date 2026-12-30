@@ -86,7 +86,7 @@ enum BranchState {
   /// Outside its working hours.
   offHours,
 
-  /// "Band": opens by itself at [StoreBranch.pausedUntil].
+  /// "Pauza": opens by itself at [StoreBranch.pausedUntil].
   paused,
 
   /// Closed in the branch's settings: only there it opens.

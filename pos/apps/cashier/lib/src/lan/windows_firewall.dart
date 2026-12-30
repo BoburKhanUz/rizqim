@@ -126,7 +126,7 @@ class WindowsFirewall {
   }
 }
 
-/// "No device can reach the hub" help in the hub's device list (and the settings' "Lokal tarmoq" section): the same
+/// "No device can reach the hub" help in the hub's device list (and the settings' "Ichki Wi-Fi" section): the same
 /// Wi-Fi, the manual address and, on Windows, the firewall rule with a one-tap fix. Shown only while no device is
 /// connected — a till without waiters or kitchen screens is normal, so nothing nags elsewhere.
 class LanReachHint extends StatefulWidget {
@@ -195,7 +195,7 @@ class _LanReachHintState extends State<LanReachHint> {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Text(
-          "Qurilma markazni topa olmasa: u kassa bilan bitta Wi-Fi yoki routerda bo'lsin (routerda «AP isolation» "
+          "Qurilma asosiy kassani topa olmasa: u kassa bilan bitta Wi-Fi yoki routerda bo'lsin (routerda «AP isolation» "
           "o'chiq), qurilma sozlamalarida pastdagi manzilni qo'lda kiriting.",
           style: RzType.footnote.copyWith(color: c.fgMuted),
         ),

@@ -168,11 +168,11 @@ void main() {
   testWidgets('lock button and staff menu', (WidgetTester tester) async {
     final CashierHarness h = CashierHarness();
     await pumpHome(tester, h);
-    // Kassirda "Terminalni uzish" yo'q
+    // Kassirda "Kassani uzish" yo'q
     await tester.tap(find.byTooltip('Xodim menyusi'));
     await tester.pumpAndSettle();
     expect(find.text('Ekranni qulflash'), findsWidgets);
-    expect(find.text('Terminalni uzish'), findsNothing);
+    expect(find.text('Kassani uzish'), findsNothing);
     await tester.tap(find.text("Mavzu: qorong'i"));
     await tester.pumpAndSettle();
     expect(h.settings.value, ThemeMode.dark);
@@ -193,7 +193,7 @@ void main() {
     await pumpHome(tester, h, name: 'Malika Rahimova');
     await tester.tap(find.byTooltip('Xodim menyusi'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Terminalni uzish'));
+    await tester.tap(find.text('Kassani uzish'));
     await tester.pumpAndSettle();
     await tester.tap(buttonLabeled('Uzish'));
     await tester.pumpAndSettle();

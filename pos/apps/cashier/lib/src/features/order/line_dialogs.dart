@@ -370,7 +370,7 @@ class _LineEditorState extends State<_LineEditor> {
                 segments: const <ButtonSegment<PosFireMode?>>[
                   ButtonSegment<PosFireMode?>(
                     value: null,
-                    label: Text('Bosqichdagidek'),
+                    label: Text('Hammasi bilan'),
                   ),
                   ButtonSegment<PosFireMode?>(
                     value: PosFireMode.now,

@@ -187,7 +187,7 @@ const List<PosShortcut> posShortcuts = <PosShortcut>[
   ),
   PosShortcut(
     keys: 'F9',
-    label: 'Pre-chek yoki chek nusxasini chop etish',
+    label: 'Schyot yoki chek nusxasini chop etish',
     scope: 'Schyot',
     bindings: <ShortcutActivator, Intent>{
       SingleActivator(LogicalKeyboardKey.f9, includeRepeats: false):

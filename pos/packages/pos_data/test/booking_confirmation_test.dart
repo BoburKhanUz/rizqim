@@ -167,7 +167,7 @@ void main() {
           'booking_confirmation': <String, Object?>{
             'auto_send': false,
             'sms': true,
-            'cancel_policy': '24 soat oldin bekor qilinsa bo\'nak qaytariladi.',
+            'cancel_policy': '24 soat oldin bekor qilinsa zaklad qaytariladi.',
           },
         }),
       );

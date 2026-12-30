@@ -93,7 +93,7 @@ void main() {
         await tapKey(tester, 'payment-submit');
         expect(
           find.textContaining(
-            "Sertifikatda yetarli mablag' yo'q: qoldiq ${uzs(10000)}",
+            "Sertifikatda pul yetmaydi: qoldiq ${uzs(10000)}",
           ),
           findsWidgets,
         );
@@ -195,7 +195,7 @@ void main() {
       // X: the certificate section and the cash in the drawer
       await tapButton(tester, 'X hisobot');
       expect(find.text('Sertifikatlar'), findsOneWidget);
-      expect(find.text("Sotildi (bo'nak) (1)"), findsOneWidget);
+      expect(find.text("Sotildi (tushum emas) (1)"), findsOneWidget);
       expect(
         find.byKey(const ValueKey<String>('x-cash-vouchers')),
         findsOneWidget,

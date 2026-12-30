@@ -6,7 +6,7 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 
 import 'kds_lan.dart';
 
-/// P6 lokal ko'prik: yuqori paneldagi kichik belgi — "Lokal tarmoq" (internet yo'q, doska markaz kassadan), "Internet
+/// P6 lokal ko'prik: yuqori paneldagi kichik belgi — "Ichki Wi-Fi" (internet yo'q, doska markaz kassadan), "Internet
 /// yo'q" (markaz ham yo'q); odatdagi rejimda ko'rinmaydi. Bosilsa — markaz va qo'lda manzil.
 class KdsLanBadge extends StatelessWidget {
   const KdsLanBadge({super.key, required this.lan, this.compact = false});
@@ -15,7 +15,7 @@ class KdsLanBadge extends StatelessWidget {
   final bool compact;
 
   static String? label(LanMode mode) => switch (mode) {
-    LanMode.lan => 'Lokal tarmoq',
+    LanMode.lan => 'Ichki Wi-Fi',
     LanMode.alone => "Internet yo'q",
     LanMode.cloud => null,
   };
@@ -31,8 +31,8 @@ class KdsLanBadge extends StatelessWidget {
       final Color color = viaHub ? c.warningSoftFg : c.dangerSoftFg;
       return Tooltip(
         message: viaHub
-            ? "Internet yo'q: buyurtmalar Wi-Fi orqali markaz kassadan keladi."
-            : "Internet ham, markaz kassa ham yo'q.",
+            ? "Internet yo'q: buyurtmalar Wi-Fi orqali asosiy kassadan keladi."
+            : "Internet ham, asosiy kassa ham yo'q.",
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: () => unawaited(
@@ -93,7 +93,7 @@ class _KdsLanDialogState extends State<KdsLanDialog> {
       final LanLink link = widget.lan.link;
       final RzColors c = context.rz;
       return AlertDialog(
-        title: const Text('Lokal tarmoq'),
+        title: const Text('Ichki Wi-Fi'),
         content: SizedBox(
           width: 420,
           child: Column(
@@ -102,8 +102,8 @@ class _KdsLanDialogState extends State<KdsLanDialog> {
             children: <Widget>[
               Text(
                 link.connected
-                    ? 'Markaz: ${link.hubName ?? 'kassa'} (${link.endpoint})'
-                    : 'Markaz: ${link.hubName ?? 'kassa'} — ulanmagan',
+                    ? 'Asosiy kassa: ${link.hubName ?? 'kassa'} (${link.endpoint})'
+                    : 'Asosiy kassa: ${link.hubName ?? 'kassa'} — ulanmagan',
               ),
               if (link.lastError != null && !link.connected)
                 Text(
@@ -114,7 +114,7 @@ class _KdsLanDialogState extends State<KdsLanDialog> {
               TextField(
                 controller: _address,
                 decoration: InputDecoration(
-                  labelText: 'Markaz manzili (ixtiyoriy)',
+                  labelText: 'Asosiy kassa manzili (ixtiyoriy)',
                   hintText: '192.168.1.20 yoki rizqim-lan://…',
                   errorText: _error,
                 ),

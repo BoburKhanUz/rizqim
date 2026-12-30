@@ -51,10 +51,10 @@ abstract final class SyncOpType {
     orderDiscount,
   ];
 
-  /// Ro'yxatdagi nomi ("Sinxronlash xatolari").
+  /// Ro'yxatdagi nomi ("Tekshiriladigan yozuvlar").
   static String label(String type) => switch (type) {
     orderOpen => 'Buyurtma ochildi',
-    orderRound => "Bosqich qo'shildi",
+    orderRound => "Taom qo'shildi",
     orderSend => 'Oshxonaga yuborildi',
     orderVoid => "Taom o'chirildi",
     orderServed => 'Taom berildi',

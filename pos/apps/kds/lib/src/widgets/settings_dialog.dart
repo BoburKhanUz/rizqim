@@ -6,7 +6,7 @@ import '../settings/kds_settings.dart';
 /// Ekran sozlamalari: ovoz, mavzu, shrift, kutish chegaralari, avtomatik chiqish. O'zgarish darhol qo'llanadi va
 /// qurilmada saqlanadi. Faqat PIN bilan kirilgan doskadan ochiladi (PIN ekranida sozlamalar yo'q).
 ///
-/// [onUnpair] berilsa (kirgan xodimda `devices.manage` bor: menejer yoki ega) oynada "Terminalni uzish" tugmasi bor:
+/// [onUnpair] berilsa (kirgan xodimda `devices.manage` bor: menejer yoki ega) oynada "Ekranni uzish" tugmasi bor:
 /// u oynani yopib [onUnpair] ni chaqiradi.
 Future<void> showKdsSettings(
   BuildContext context,
@@ -197,7 +197,7 @@ class _SettingsDialog extends StatelessWidget {
                         const Divider(height: 24),
                         row(
                           'Osh: oldindan chiqish',
-                          'Oldindan buyurtma muddatidan shuncha oldin doskaga chiqadi',
+                          'Oldindan buyurtma muddatidan shuncha oldin ekranga chiqadi',
                           dropdown<int>(
                             s.leadOsh.inMinutes,
                             <int>{
@@ -253,7 +253,7 @@ class _SettingsDialog extends StatelessWidget {
                     children: <Widget>[
                       if (onUnpair != null)
                         RzButton(
-                          label: 'Terminalni uzish',
+                          label: 'Ekranni uzish',
                           icon: Icons.link_off,
                           variant: RzButtonVariant.ghost,
                           onPressed: () {

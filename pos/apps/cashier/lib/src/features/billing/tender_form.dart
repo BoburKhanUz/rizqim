@@ -83,7 +83,7 @@ class TenderDraft {
       case PosTender.card:
         if (cardType == null) return 'Karta turini tanlang.';
         if (transactionId.trim().isEmpty) {
-          return 'Terminal chekidagi tranzaksiya raqamini kiriting.';
+          return 'Bank terminali chekidagi tranzaksiya raqamini kiriting.';
         }
         final String? last4 = cardLast4Error(cardLast4);
         if (last4 != null) return last4;

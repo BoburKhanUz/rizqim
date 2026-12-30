@@ -146,12 +146,12 @@ void main() {
       await typePin(tester, h.state.pin);
       await tester.tap(find.byTooltip('Sozlamalar'));
       await tester.pumpAndSettle();
-      await tester.tap(buttonLabeled('Terminalni uzish'));
+      await tester.tap(buttonLabeled('Ekranni uzish'));
       await tester.pumpAndSettle();
       await tester.tap(buttonLabeled('Uzish'));
       await tester.pumpAndSettle();
       expect(h.hub.open, isEmpty);
-      expect(find.text('Terminalni ulash'), findsOneWidget);
+      expect(find.text('Ekranni ulash'), findsOneWidget);
     },
   );
 
@@ -183,10 +183,7 @@ void main() {
           expect(h.hub.open.single.channels, isEmpty);
           expect(find.text('Jonli'), findsNothing);
           expect(find.text('Har 15 soniyada'), findsOneWidget);
-          expect(
-            find.byTooltip(RegExp("Real-time kanaliga ulanib bo'lmadi")),
-            findsOneWidget,
-          );
+          expect(find.byTooltip(RegExp("Tezkor aloqa yo'q")), findsOneWidget);
 
           // polling stays at 15 s (not 60 s) while the subscription is refused
           final int fetches = ticketFetches(h);

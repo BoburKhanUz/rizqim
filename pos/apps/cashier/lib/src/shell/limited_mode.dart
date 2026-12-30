@@ -39,7 +39,7 @@ class OfflineStatusBuilder extends StatelessWidget {
 
 /// Ish ekranining tepasidagi lenta (docs/POS_SPEC.md 5.4): cheklangan rejim, navbat va uning yoshi (15 daqiqa —
 /// sariq, 2 soat — qizil), fiskal cheklar navbati (24 / 40 / 48 soat), nima uchun YANGI buyurtma ochilmasligi
-/// (24 soatlik chegara; to'lov hech qachon to'xtamaydi), "Yuborish" va "Sinxronlash xatolari".
+/// (24 soatlik chegara; to'lov hech qachon to'xtamaydi), "Yuborish" va "Tekshiriladigan yozuvlar".
 ///
 /// M5 S1: kassa jurnalining o'qilmagan qatorlari va uzilgan ulanishdan qolgan, serverga yuborilmagan amallar
 /// ([PosOffline.warnings]) ham shu yerda — menejer "Tushunarli" bosguncha.
@@ -188,7 +188,7 @@ class SyncPriceBanner extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Text(
-                      'Narx serverda boshqacha: offlayn sotuv server narxida saqlandi',
+                      'Narx serverda boshqacha: internetsiz sotuv server narxida yozildi',
                       style: RzType.headline.copyWith(color: fg),
                     ),
                     for (final PosSyncPriceNotice n in notices.take(5))
@@ -198,7 +198,7 @@ class SyncPriceBanner extends StatelessWidget {
                       ),
                     if (notices.length > 5)
                       Text(
-                        "Yana ${notices.length - 5} ta — Sozlamalar → Sinxronlash xatolari",
+                        "Yana ${notices.length - 5} ta — Sozlamalar → Tekshiriladigan yozuvlar",
                         style: RzType.footnote.copyWith(color: fg),
                       ),
                   ],
@@ -221,9 +221,11 @@ String limitedModeTitle(OfflineStatus s) {
       if (s.clockWarning) return "Diqqat: qurilma soati noto'g'ri";
       return 'Diqqat: menejer tekshirsin';
     }
-    return 'Sinxronlash xatolari: ${s.errorsCount} ta — menejer ko\'rib chiqsin';
+    return 'Tekshiriladigan yozuvlar: ${s.errorsCount} ta — menejer ko\'rib chiqsin';
   }
-  if (s.online) return 'Aloqa tiklandi: offlayn amallar serverga yuborilmoqda';
+  if (s.online) {
+    return 'Aloqa tiklandi: internetsiz sotuvlar serverga yuborilmoqda';
+  }
   return switch (s.level) {
     OfflineLevel.alert =>
       "Internetsiz rejim: aloqa 2 soatdan ko'p yo'q — menejerga ayting",
@@ -240,17 +242,16 @@ List<String> limitedModeLines(OfflineStatus s, DateTime now) {
     if (s.active)
       <String>[
         if (s.queueSize == 0)
-          "Navbat bo'sh"
+          "Hammasi serverga yuborilgan"
         else
-          'Navbatda ${s.queueSize} ta amal (${s.queuedOrders} ta yangi buyurtma)',
+          'Hali yuborilmagan: ${s.queueSize} ta yozuv (${s.queuedOrders} ta yangi buyurtma)',
         if (oldest != null)
           'eng eskisi ${minutesLabel(now.difference(oldest).inMinutes)} oldin',
         if (!s.online && since != null) 'oxirgi aloqa ${hm(since)}',
       ].join(' · '),
     // The 24 h limit: only a NEW order is refused; the text itself says that open orders and payment go on
     if (s.active && !s.canOpenOrders && s.blockReason != null) s.blockReason!,
-    if (s.newOrdersBlocked)
-      "Navbatda 500 ta buyurtma: yangi buyurtma internet tiklangach ochiladi.",
+    if (s.newOrdersBlocked) "500 ta buyurtma hali serverga yuborilmagan: yangi buyurtma internet tiklangach ochiladi.",
     if (s.active) "Faqat naqd va karta. Smena yopish (Z), bo'lish, qaytarish, bron va nasiya — internet bilan.",
     switch (s.fiscalLevel) {
       FiscalQueueLevel.notice =>
@@ -283,7 +284,7 @@ String clockWarningLine(OfflineStatus s) {
       "Qurilma soati orqaga surilgan$amount: kassa vaqtni uzmasdan davom ettirdi, sotish va to'lov ishlaydi. "
           "$advice",
     TillClockIssue.changed =>
-      "Qurilma soati aloqa yo'q paytida o'zgargan$amount: internetsiz yozilgan amallar vaqti noaniq bo'lishi mumkin "
+      "Qurilma soati aloqa yo'q paytida o'zgargan$amount: internetsiz yozilgan sotuvlar vaqti noaniq bo'lishi mumkin "
           "(server tuzatadi). $advice",
     TillClockIssue.none =>
       "Qurilma soati serverdan 5 daqiqadan ko'p farq qiladi. $advice",
@@ -298,12 +299,12 @@ List<String> offlineWarningLines(PosOfflineWarnings w) => <String>[
         "bo'lishi mumkin: menejer kassadagi pul va cheklarni serverdagi sotuvlar bilan solishtirsin.",
   if (w.orphans.isNotEmpty)
     orphanQueueMessage(w.orphanOperations, w.orphanPayments),
-  if (w.held) "Kassa serverdan uzilgan: navbatdagi amallar o'chirilmadi, lekin serverga yuborilmayapti. Menejerga ayting.",
+  if (w.held) "Kassa serverdan uzilgan: yozuvlar o'chirilmadi, lekin serverga yuborilmayapti. Menejerga ayting.",
 ];
 
 /// Kassa serverdan uzilganda (egasi panelda o'chirgan yoki ulanish muddati tugagan) yuborilmay qolgan amallar haqida.
 String orphanQueueMessage(int operations, int payments) =>
-    "Kassa serverdan uzilgan edi: serverga yetmagan $operations ta amal"
+    "Kassa serverdan uzilgan edi: serverga yetmagan $operations ta yozuv"
     "${payments > 0 ? " (shundan $payments ta to'lov)" : ''} o'chirilmadi — shu kassada saqlab qo'yildi, lekin "
     "serverga yuborilmadi: bu sotuvlar serverda yo'q. Menejerga ayting va RIZQIM yordamiga murojaat qiling. "
     "Ilovani o'chirmang va uning ma'lumotlarini tozalamang.";
@@ -334,7 +335,7 @@ class UnsentQueueNotice extends StatelessWidget {
                 orphans.fold(0, (int n, PosOrphanQueue q) => n + q.payments),
               )
             : o.held
-            ? "Kassa serverdan uzildi: navbatdagi ${o.store.pendingCount} ta amal o'chirilmadi, lekin serverga "
+            ? "Kassa serverdan uzildi: ${o.store.pendingCount} ta yozuv o'chirilmadi, lekin serverga "
                   "yuborilmayapti. Menejerga ayting va RIZQIM yordamiga murojaat qiling. Ilovani o'chirmang."
             : null;
         if (text == null) return child;
@@ -346,7 +347,7 @@ class UnsentQueueNotice extends StatelessWidget {
               Semantics(
                 liveRegion: true,
                 container: true,
-                label: 'Yuborilmagan amallar',
+                label: 'Yuborilmagan yozuvlar',
                 child: Container(
                   key: const ValueKey<String>('unsent-queue-notice'),
                   width: double.infinity,
@@ -381,7 +382,7 @@ class UnsentQueueNotice extends StatelessWidget {
   }
 }
 
-/// Sozlamalardagi "Sinxronlash xatolari" (menejer va ega): serverda rad etilgan yoki farq bilan qo'llangan offlayn
+/// Sozlamalardagi "Tekshiriladigan yozuvlar" (menejer va ega): serverda rad etilgan yoki farq bilan qo'llangan offlayn
 /// amallar; "Hal qilindi" (qo'lda to'g'rilandi) yoki "Yopish" (hech narsa kerak emas).
 class SyncErrorsCard extends StatefulWidget {
   const SyncErrorsCard({super.key});
@@ -468,7 +469,7 @@ class _SyncErrorsCardState extends State<SyncErrorsCard> {
         PosScope.of(context).session.can('orders.cancel') &&
         !limitedMode(context);
     return PosCard(
-      title: 'Sinxronlash xatolari',
+      title: 'Tekshiriladigan yozuvlar',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -481,7 +482,7 @@ class _SyncErrorsCardState extends State<SyncErrorsCard> {
             const LoadingBox()
           else if (errors.isEmpty)
             Text(
-              "Xato yo'q: hamma offlayn amallar serverga yetib bordi.",
+              "Hammasi joyida: internetsiz sotuvlar serverga yetib bordi.",
               style: RzType.body.copyWith(color: c.fgMuted),
             )
           else

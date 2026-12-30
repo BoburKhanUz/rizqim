@@ -92,7 +92,7 @@ class _TenderChangeDialogState extends State<_TenderChangeDialog> {
     if (_to == PosTender.card) {
       if (_cardType == null) return 'Karta turini tanlang.';
       if (_txn.text.trim().isEmpty) {
-        return 'Terminal chekidagi tranzaksiya raqamini kiriting.';
+        return 'Bank terminali chekidagi tranzaksiya raqamini kiriting.';
       }
       final String? last4 = cardLast4Error(_last4.text);
       if (last4 != null) return last4;

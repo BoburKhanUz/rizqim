@@ -50,7 +50,7 @@ void main() {
     expect(who.indexOf("qo'shimcha"), lessThan(who.indexOf('menejerlarga')));
     expect(who, contains("ko'pi bilan 3 ta"));
     await tapKey(tester, 'sms-switch');
-    expect(find.textContaining("do'kon egasiga ham"), findsWidgets);
+    expect(find.textContaining("restoran egasiga ham"), findsWidgets);
     await tapKey(tester, 'sms-ask-cancel');
     expect(w.server.smsSettings.of(12).enabled, isTrue);
     expect(w.server.requestsTo('alert-settings', method: 'PUT'), isEmpty);

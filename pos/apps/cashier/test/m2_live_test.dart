@@ -17,7 +17,7 @@ void main() {
       expect(find.text('Jonli'), findsNothing);
       expect(find.text('Har 15 soniyada'), findsOneWidget);
       expect(
-        find.byTooltip(RegExp('Real-time javob bermayapti')),
+        find.byTooltip(RegExp('Tezkor aloqa javob bermayapti')),
         findsOneWidget,
       );
 

@@ -7,7 +7,7 @@ B2x2 |    Choyxona Bog'bon    |
 B2x2 |       Z-HISOBOT        |
 B    |                 SMENA YOPILDI                  |
      |Smena: 45                                       |
-     |Biznes kun: 22.10.2026                          |
+     |Savdo kuni: 22.10.2026                          |
      |Ochildi:                        22.10.2026 09:00|
      |                                         Dilnoza|
      |Yopildi:                        23.10.2026 01:10|
@@ -28,12 +28,12 @@ B    |TO'LOV TURLARI                                  |
      |Naqd (21):                            12 650 000|
      |Karta (12):                            7 300 000|
      |QR orqali (3):                         1 200 000|
-     |Avans hisobidan (3):                   2 500 000|
+     |Zaklad hisobidan (3):                  2 500 000|
      |Nasiyaga (1):                            500 000|
      |------------------------------------------------|
-B    |AVANS VA NASIYA                                 |
-     |Olingan avans (bo'nak):                3 000 000|
-     |Sotuvda ayirilgan avans:               2 500 000|
+B    |ZAKLAD VA NASIYA                                |
+     |Olingan zaklad:                        3 000 000|
+     |Sotuvda ayirilgan zaklad:              2 500 000|
      |Nasiyaga yopilgan:                       500 000|
      |Nasiya to'lovlari (kredit):              200 000|
      |------------------------------------------------|

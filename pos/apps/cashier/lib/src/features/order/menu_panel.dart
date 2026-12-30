@@ -282,7 +282,7 @@ class _MenuPanelState extends State<MenuPanel> {
                     const SizedBox(width: 8),
                     IconButton(
                       key: const ValueKey<String>('menu-ingredient-stop'),
-                      tooltip: 'Ingredient tugadi',
+                      tooltip: 'Masalliq tugadi',
                       icon: const Icon(Icons.no_food_outlined),
                       onPressed: () =>
                           unawaited(showIngredientStopSheet(context)),

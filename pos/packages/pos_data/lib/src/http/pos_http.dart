@@ -381,7 +381,7 @@ class PosHttp {
     if (!generic) return server;
     if (known != null) return known;
     return switch (status) {
-      401 => 'Sessiya tugadi. PIN bilan qayta kiring.',
+      401 => 'Kirish vaqti tugadi. PIN bilan qayta kiring.',
       403 => "Bu amal uchun ruxsat yo'q.",
       404 => "Topilmadi: u o'chirilgan yoki boshqa filialniki.",
       429 => "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.",

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
-/// "Marka chiqmayapti: kassani tekshiring" (docs/POS_SPEC.md 2.8): ofitsiant yuborgan taomning markasini 2 daqiqadan beri
+/// "Oshxona cheki chiqmayapti: kassani tekshiring" (docs/POS_SPEC.md 2.8): ofitsiant yuborgan taomning markasini 2 daqiqadan beri
 /// hech bir kassa chiqarmayapti. Bir qator, bosilmaydi; marka chiqsa yoki kassir yopsa o'zi yo'qoladi. Har daqiqada
 /// so'raladi; javob bo'lmasa ko'rinmaydi.
 class KitchenSilenceStrip extends StatefulWidget {
@@ -59,7 +59,7 @@ class _KitchenSilenceStripState extends State<KitchenSilenceStrip> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Marka chiqmayapti: kassani tekshiring',
+                  'Oshxona cheki chiqmayapti: kassani tekshiring',
                   style: RzType.body.copyWith(color: c.warningSoftFg),
                 ),
               ),

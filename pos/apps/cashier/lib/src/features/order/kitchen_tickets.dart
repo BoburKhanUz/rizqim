@@ -333,12 +333,12 @@ class KitchenPrintIssues extends ChangeNotifier {
   }
 }
 
-/// "Marka chop etilmadi" banneri: sotuvni to'xtatmaydi, "Qayta urinish" va "Yopish" bilan.
+/// "Oshxona cheki chop etilmadi" banneri: sotuvni to'xtatmaydi, "Qayta urinish" va "Yopish" bilan.
 class KitchenPrintBanner extends StatelessWidget {
   const KitchenPrintBanner({
     super.key,
     required this.issues,
-    this.title = 'Marka chop etilmadi',
+    this.title = 'Oshxona cheki chop etilmadi',
   });
 
   final KitchenPrintIssues issues;

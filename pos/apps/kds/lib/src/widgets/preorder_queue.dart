@@ -51,7 +51,7 @@ class PreorderQueue extends StatelessWidget {
       return const EmptyState(
         icon: Icons.event_available_outlined,
         title: "Oldindan buyurtma yo'q",
-        message: "Muddati belgilangan, hali yuborilmagan taomlar shu yerda chiqadi va vaqti yaqinlashganda doskaga o'tadi.",
+        message: "Muddati belgilangan, hali yuborilmagan taomlar shu yerda chiqadi va vaqti yaqinlashganda ekranga o'tadi.",
       );
     }
     return ListView.separated(
@@ -144,7 +144,7 @@ class _QueuedTile extends StatelessWidget {
                       },
                     ),
                     Text(
-                      'Doskada: ${storeHm(onBoardAt)}',
+                      'Ekranga chiqadi: ${storeHm(onBoardAt)}',
                       style: RzType.footnote.copyWith(color: c.fgMuted),
                     ),
                   ],

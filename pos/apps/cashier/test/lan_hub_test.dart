@@ -224,7 +224,7 @@ void main() {
   });
 
   testWidgets(
-    'the top bar shows "Lokal tarmoq: N qurilma" on the hub, and the address for the manual fallback',
+    'the top bar shows "Ichki Wi-Fi: N qurilma" on the hub, and the address for the manual fallback',
     (WidgetTester tester) async {
       final CashierLanHub hub = hubOf(pos);
       await tester.runAsync(() async {
@@ -240,8 +240,8 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Lokal tarmoq: 0 qurilma'), findsOneWidget);
-      await tester.tap(find.text('Lokal tarmoq: 0 qurilma'));
+      expect(find.text('Ichki Wi-Fi: 0 qurilma'), findsOneWidget);
+      await tester.tap(find.text('Ichki Wi-Fi: 0 qurilma'));
       await tester.pumpAndSettle();
       expect(
         find.text("Hozircha hech qanday qurilma ulanmagan."),

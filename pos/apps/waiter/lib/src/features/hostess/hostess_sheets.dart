@@ -615,8 +615,8 @@ class _BookingSheetState extends State<_BookingSheet> {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
-                        "Bo'nak kerak: ${deposit.format()} (kassada olinadi)"
-                        '${widget.rules!.depositRequiredToConfirm ? ": bo'naksiz bron tasdiqlanmaydi." : '.'}',
+                        "Zaklad kerak: ${deposit.format()} (kassada olinadi)"
+                        '${widget.rules!.depositRequiredToConfirm ? ": zakladsiz bron tasdiqlanmaydi." : '.'}',
                         style: RzType.footnote.copyWith(color: c.warningSoftFg),
                       ),
                     ),

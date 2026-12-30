@@ -98,9 +98,9 @@ class ShiftReportView {
   List<ReportAmount> get drawerIn => _lines(<(String, PosMoney)>[
     ('Naqd sotuv', cashSales),
     ("Naqd qarz to'lovi", cashRepayments),
-    ('Naqd bron avansi', cashDeposits),
+    ('Naqd bron zakladi', cashDeposits),
     ('Sertifikat sotuvi (naqd)', cashVouchers),
-    ('Tadbir avansi (naqd)', cashBanquets),
+    ('Tadbir zakladi (naqd)', cashBanquets),
     ('Choy puli (naqd)', cashTips),
     ('Kuryer puli olindi', fromCouriers),
     ('Kirim', cashIn - fromCouriers),
@@ -108,7 +108,7 @@ class ShiftReportView {
 
   List<ReportAmount> get drawerOut => _lines(<(String, PosMoney)>[
     ('Naqd qaytarish', cashRefunds),
-    ('Bron avansi qaytarildi', cashDepositRefunds),
+    ('Bron zakladi qaytarildi', cashDepositRefunds),
     ('Tadbir qaytarish (naqd)', cashBanquetRefunds),
     ('Bozorlik', purchases),
     ('Ish haqi', wages),
@@ -233,7 +233,7 @@ class ShiftReportView {
     final PosReportTotal pendingQr = report.pendingQrRefunds;
     return <String>[
       if (pendingQr.count > 0)
-        "QR qaytarish (${pendingQr.count} ta, ${pendingQr.amount.format()}) hali provayder javobini kutmoqda: "
+        "QR qaytarish (${pendingQr.count} ta, ${pendingQr.amount.format()}) hali to'lov tizimi javobini kutmoqda: "
             "tasdiqlangach keyingi smena hisobotida ko'rinadi.",
       if (report.latePayments.count > 0)
         "Kechikkan to'lovlar: oldingi smenada internetsiz olingan pul. Savdo, to'lov turlari va kassadagi naqd "
@@ -251,7 +251,7 @@ class ShiftReportView {
     final PosShiftVouchers v = vouchers;
     if (v.isEmpty) return const <ReportAmount>[];
     return <ReportAmount>[
-      ReportAmount("Sotildi (bo'nak)", v.soldAmount, count: v.soldCount),
+      ReportAmount("Sotildi (tushum emas)", v.soldAmount, count: v.soldCount),
       if (v.soldCash.isPositive) ReportAmount('  naqd', v.soldCash),
       if (v.soldCard.isPositive) ReportAmount('  karta', v.soldCard),
       if (v.soldQr.isPositive) ReportAmount('  QR', v.soldQr),
@@ -275,7 +275,7 @@ class ShiftReportView {
     final PosShiftBanquets b = banquets;
     if (b.isEmpty) return const <ReportAmount>[];
     return <ReportAmount>[
-      ReportAmount("Olindi (bo'nak)", b.takenAmount, count: b.takenCount),
+      ReportAmount("Olindi (zaklad)", b.takenAmount, count: b.takenCount),
       if (b.takenCash.isPositive) ReportAmount('  naqd', b.takenCash),
       if (b.takenCard.isPositive) ReportAmount('  karta', b.takenCard),
       if (b.takenQr.isPositive) ReportAmount('  QR', b.takenQr),

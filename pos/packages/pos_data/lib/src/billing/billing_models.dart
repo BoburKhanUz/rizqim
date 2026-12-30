@@ -195,7 +195,7 @@ class PosBill {
       status == 'paid' ||
       (status != 'void' && (payments.isNotEmpty || paidAmount.isPositive));
 
-  /// To'liq to'langan, sotuv cheki hali chiqmagan ("Fiskal kutmoqda").
+  /// To'liq to'langan, sotuv cheki hali chiqmagan ("Fiskal chek kutilmoqda").
   bool get awaitingReceipt => !isPaid && isTaken && !dueAmount.isPositive;
 }
 

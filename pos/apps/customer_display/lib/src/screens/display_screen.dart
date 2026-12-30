@@ -92,10 +92,10 @@ class _NotEnabled extends StatelessWidget {
     final String? error = controller.error;
     final DisplayMode mode = controller.settings.value.mode;
     final String reason = switch (mode) {
-      DisplayMode.cart => 'Filial formatida «Mijoz ekrani» moduli yoqilmagan.',
-      DisplayMode.board =>
-        'Filial formatida «Raqamni chaqirish» moduli yoqilmagan.',
-      DisplayMode.auto => 'Filial formatida «Mijoz ekrani» ham, «Raqamni chaqirish» ham yoqilmagan.',
+      DisplayMode.cart => '«Mijoz ekrani» bu filialda yoqilmagan.',
+      DisplayMode.board => '«Raqamni chaqirish» bu filialda yoqilmagan.',
+      DisplayMode.auto =>
+        '«Mijoz ekrani» ham, «Raqamni chaqirish» ham bu filialda yoqilmagan.',
     };
     return EmptyState(
       icon: Icons.visibility_off_outlined,
@@ -104,13 +104,13 @@ class _NotEnabled extends StatelessWidget {
           : "Bu ekran hozircha o'chirilgan",
       message:
           error ??
-          "$reason Egasi hamkor panelida Sozlamalar → Format sahifasidan yoqadi.",
+          "$reason Egasi hamkor panelida Sozlamalar → Filial turi sahifasidan yoqadi.",
     );
   }
 }
 
 /// Aloqa belgisi: faqat muammo bo'lganda ko'rinadi (jonli yoki ulanmoqda paytida mijozni chalg'itmaydi). P6: internet
-/// yo'q, lekin chek va raqamlar Wi-Fi orqali kassadan — kichik "Lokal tarmoq".
+/// yo'q, lekin chek va raqamlar Wi-Fi orqali kassadan — kichik "Ichki Wi-Fi".
 class _LinkChip extends StatelessWidget {
   const _LinkChip({required this.link});
 
@@ -135,7 +135,7 @@ class _LinkChip extends StatelessWidget {
       ),
       DisplayLink.lan => (
         'link-lan',
-        'Lokal tarmoq',
+        'Ichki Wi-Fi',
         Icons.lan_outlined,
         c.warningSoft,
         c.warningSoftFg,
