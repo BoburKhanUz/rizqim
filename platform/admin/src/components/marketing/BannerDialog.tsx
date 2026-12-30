@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Field, fieldClass, Switch } from '@rizqim/ui';
+import { Field, fieldClass } from '@rizqim/ui';
 import { useCreateBanner, useUpdateBanner, type Banner, type BannerInput } from '@/lib/api/marketing';
 import { errorText, fieldError } from '@/lib/errors';
 import { useT } from '../I18nProvider';
+import { SwitchRow } from '../SwitchRow';
 import { fromLocalInput, toLocalInput } from './marketingModel';
 import { ImageField, LookupPicker, ReasonDialog } from './MarketingParts';
 
@@ -95,7 +96,7 @@ export function BannerDialog({ banner, onDone, onClose }: { banner: Banner | nul
           {(control) => <input {...control} type="datetime-local" className={fieldClass} value={endsAt} onChange={(event) => setEndsAt(event.target.value)} />}
         </Field>
       </div>
-      <Switch checked={active} onChange={setActive} label={t('marketing_banner_active')} />
+      <SwitchRow checked={active} onChange={setActive} label={t('marketing_banner_active')} />
     </ReasonDialog>
   );
 }

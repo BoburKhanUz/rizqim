@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Field, fieldClass, Switch } from '@rizqim/ui';
+import { Field, fieldClass } from '@rizqim/ui';
 import {
   useAssignPlan,
   useCancelSubscription,
@@ -14,6 +14,7 @@ import {
 } from '@/lib/api/pos';
 import { errorText, fieldError } from '@/lib/errors';
 import { useT } from '../I18nProvider';
+import { SwitchRow } from '../SwitchRow';
 import { CHANNEL_LABEL, percentText } from './posModel';
 import { ReasonDialog } from './PosParts';
 
@@ -90,7 +91,7 @@ function AssignDialog({ data, onDone, onClose }: DialogProps) {
           </select>
         )}
       </Field>
-      {data.subscription && <Switch checked={immediately} onChange={setImmediately} label={t('pos_assign_immediately')} />}
+      {data.subscription && <SwitchRow checked={immediately} onChange={setImmediately} label={t('pos_assign_immediately')} />}
     </ReasonDialog>
   );
 }
@@ -165,7 +166,7 @@ function CancelDialog({ data, onDone, onClose }: DialogProps) {
       onClose={onClose}
       onSubmit={(reason) => action.mutate({ immediately, reason }, { onSuccess: () => onDone(t(immediately ? 'pos_cancel_doneNow' : 'pos_cancel_done')) })}
     >
-      <Switch checked={immediately} onChange={setImmediately} label={t('pos_cancel_immediately')} />
+      <SwitchRow checked={immediately} onChange={setImmediately} label={t('pos_cancel_immediately')} />
     </ReasonDialog>
   );
 }

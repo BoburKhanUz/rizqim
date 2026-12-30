@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import { Lock } from 'lucide-react';
-import { Field, fieldClass, Switch } from '@rizqim/ui';
+import { Field, fieldClass } from '@rizqim/ui';
 import { useCreateCode, useUpdateCode, type CodeInput, type CodeType, type PromoCode } from '@/lib/api/marketing';
 import { errorText, fieldError } from '@/lib/errors';
 import { useT } from '../I18nProvider';
+import { SwitchRow } from '../SwitchRow';
 import { fromLocalInput, toLocalInput, TYPE_LABEL } from './marketingModel';
 import { LookupPicker, ReasonDialog } from './MarketingParts';
 
@@ -144,7 +145,7 @@ export function CodeDialog({ code, onDone, onClose }: { code: PromoCode | null; 
       <Field label={t('marketing_code_expires')} hint={t('marketing_code_expiresHint')} error={err('expires_at')}>
         {(control) => <input {...control} type="datetime-local" className={fieldClass} value={expires} onChange={(event) => setExpires(event.target.value)} />}
       </Field>
-      <Switch checked={active} onChange={setActive} label={t('marketing_code_active')} />
+      <SwitchRow checked={active} onChange={setActive} label={t('marketing_code_active')} />
     </ReasonDialog>
   );
 }

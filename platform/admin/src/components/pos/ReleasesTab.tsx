@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { PackageOpen, Plus } from 'lucide-react';
-import { Button, Card, Field, fieldClass, Notice, Pill, Switch } from '@rizqim/ui';
+import { Button, Card, Field, fieldClass, Notice, Pill } from '@rizqim/ui';
 import type { MessageKey } from '@/i18n';
 import {
   DEFAULT_RELEASE_FILTERS,
@@ -23,6 +23,7 @@ import { errorText, fieldError } from '@/lib/errors';
 import { when } from '@/lib/format';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
+import { SwitchRow } from '../SwitchRow';
 import { Chip, ChipRow, ListState, ReasonDialog } from './PosParts';
 
 // Versiyalar (M5 S5-d): the registry of POS app versions. Reading needs devices.view; adding, editing, withdrawing, restoring and
@@ -322,7 +323,7 @@ function ReleaseDialog({ release, onClose, onDone }: { release: ReleaseRow | nul
       <Field label={t('pos_rel_notesField')} error={fieldError(action.error, 'notes')}>
         {(control) => <textarea {...control} rows={3} maxLength={2000} className={fieldClass} value={form.notes} onChange={(event) => set('notes', event.target.value)} />}
       </Field>
-      <Switch checked={form.is_minimum} onChange={(on) => set('is_minimum', on)} label={t('pos_rel_isMinimum')} />
+      <SwitchRow checked={form.is_minimum} onChange={(on) => set('is_minimum', on)} label={t('pos_rel_isMinimum')} />
       {form.is_minimum && (
         <Field label={t('pos_rel_minimumFromField')} hint={t('pos_rel_minimumFromHint')} error={fieldError(action.error, 'minimum_from')}>
           {(control) => <input {...control} type="date" className={fieldClass} value={form.minimum_from} onChange={(event) => set('minimum_from', event.target.value)} />}
