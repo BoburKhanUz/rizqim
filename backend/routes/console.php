@@ -321,6 +321,15 @@ Artisan::command('courier:offers-expire', function () {
     return 0;
 })->purpose('Pass on the delivery offers nobody answered (every minute)');
 Schedule::command('courier:offers-expire')->everyMinute()->withoutOverlapping(5);
+// RIZQIM's own couriers (docs/PHASE8_COURIERS_PLAN.md, stage 2): offers that ran out, orders whose kitchen began, shifts nobody
+// ended. Not run while FLEET_ENABLED is off
+Artisan::command('fleet:tick', function () {
+    $done = app(\App\Domain\Fleet\FleetAssignments::class)->tick() + ['shifts' => app(\App\Domain\Fleet\FleetShifts::class)->sweep()];
+    $this->info("{$done['expired']} offer(s) ran out, {$done['attached']} order(s) got their courier, {$done['closed']} closed, {$done['shifts']} shift(s) ended");
+
+    return 0;
+})->purpose('The clock of the RIZQIM couriers (every minute)');
+Schedule::command('fleet:tick')->everyMinute()->withoutOverlapping(5)->when(fn () => \App\Domain\Fleet\Fleet::enabled());
 // A courier's Telegram card that still shows a customer although the order is over (Telegram refused the edit)
 Artisan::command('courier:cards-sweep', function () {
     $this->info(app(\App\Domain\Courier\Notify\CourierCards::class)->sweep() . ' card(s) to rewrite');
