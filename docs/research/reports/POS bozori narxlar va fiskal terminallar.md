@@ -602,3 +602,24 @@ Sotuvchilarning o'z sahifalaridan, shu kuni o'qilgan [YB]. Uskuna va fiskal modu
   "amalda bozordan chiqqan" degan xulosa **noto'g'ri**. Mison uchinchi tarif (1,2 mln dan) qo'shgan. Qolganlari o'sha narxda.
 - RAOS sayti endi do'konlarga (chakana) mo'ljallangan: 249 000 / 449 000 / 799 000.
 - RIZQIM: 149 000 / 249 000 / 449 000 ([BILLING.md](../../BILLING.md)).
+
+### O'rnatish va uskuna narxlari (30.12.2026, sotuvchilar sahifasidan [YB])
+
+| O'rnatish | Shart |
+|---|---|
+| AliPos | 1 500 000 so'm (1 kassa, 1 printer, 1 soat o'qitish); qo'shimcha kassa yoki printer 250 000; o'qitish 150 000 so'm/soat; agregator ulash 100 $; EPOS fiskal 1 140 000–1 500 000 |
+| Biznex | pullik, kelishuv bo'yicha; uskunani ijaraga ham beradi |
+| VKassa | o'rnatish va uskuna alohida, narxi restoranga qarab |
+| Mison | ikki tarifda mijoz o'zi ulaydi; joyiga borib o'rnatish 1 200 000 so'm/oydan boshlanadigan tarifda |
+| iiko (Zetta) | alohida hisoblanadi |
+| Paloma365, Dastur-xon | bepul ishga tushirish / o'zi ulanadi |
+
+| Uskuna | Narx, so'm | Sotuvchi |
+|---|---|---|
+| Sensorli monoblok 15,6" (Windows) | 4 000 000 – 4 800 000 | [REGOS](https://regos.uz/ru/market) |
+| Ikki ekranli monoblok 15"+15" | 5 489 000 | [Rofeev](https://www.rofeev.uz/category/all) |
+| Chek printeri 80 mm, LAN (Xprinter XP-T80Q) | 490 000 | REGOS |
+| Kassa qutisi | 660 000 – 770 000 | Rofeev, REGOS |
+| 2D skaner | 310 000 – 790 000 | REGOS, Rofeev |
+| Sunmi V2s / D2 mini / T2s | [Rahmat katalogi](https://rhmt.uz/pos/products/), narxlar QQS bilan | Rahmat (Sunmi'ning vakolatli servisi, 12 shahar) |
+| Monobloklar, printerlar | 235 $ dan / 18 $ dan | [YesPOS](https://dokon.yespos.uz/catalog), butun O'zbekistonga yetkazadi |
