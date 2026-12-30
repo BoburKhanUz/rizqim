@@ -233,7 +233,7 @@ describe('OwnerPayments: payout request', () => {
     submitPayout();
     await settle();
 
-    expect(screen.getByText(new RegExp(`Maksimal yechish summasi: ${uzs(400000)}`))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`Ko'pi bilan ${uzs(400000)} yechsa bo'ladi`))).toBeInTheDocument();
     expect(posts()).toEqual([]);
   });
 

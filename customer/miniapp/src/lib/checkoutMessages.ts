@@ -135,7 +135,7 @@ const uz = {
   orderErrStoreClosed: "Restoran hozir yopiq yoki ish vaqtidan tashqari. Keyinroq urinib ko'ring.",
   orderErrBranchClosed: "Bu manzilga xizmat ko'rsatadigan filial hozir yopiq. Keyinroq urinib ko'ring yoki olib ketishni tanlang.",
   orderErrBranchClosedHours: "Bu manzilga xizmat ko'rsatadigan filial hozir yopiq. Filial {{hours}} ishlaydi.",
-  orderErrMenuChanged: "Savatdagi taomlardan biri menyuda yo'q yoki hozir sotilmaydi. Iltimos, savatni yangilang.",
+  orderErrMenuChanged: "Savatdagi taomlardan biri menyuda yo'q yoki hozir sotilmaydi. Uni savatdan olib tashlang.",
   orderErrBelowMinimum: "Savatdagi summa bu hudud uchun eng kam buyurtma summasidan kam. Yana taom qo'shing.",
   orderErrBelowMinimumAmount: "Bu hududda eng kam buyurtma summasi {{amount}}. Yana taom qo'shing.",
   orderErrNoConnection: "Internet bilan aloqa yo'q. Buyurtma yuborilganmi-yo'qmi, aniq emas: qaytadan urinib ko'ring, buyurtma ikki marta yaratilmaydi.",

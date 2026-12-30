@@ -313,7 +313,7 @@ describe('Cart: the delivery quote of the server', () => {
   it('shows the server\'s refusal of the order itself (below the minimum) in Uzbek', async () => {
     await renderCart([burger]);
     post.mockRejectedValue(
-      failedRequest(422, { success: false, message: 'Bu hududda eng kam buyurtma summasi: 30 000 UZS.', data: { reason: 'below_minimum_order', min_order_amount: '30000.00', subtotal: '20000.00' } }, '/orders'),
+      failedRequest(422, { success: false, message: 'Bu hududda eng kam buyurtma summasi: 30 000 so\'m.', data: { reason: 'below_minimum_order', min_order_amount: '30000.00', subtotal: '20000.00' } }, '/orders'),
     );
 
     fireEvent.click(orderButton());

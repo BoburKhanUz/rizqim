@@ -58,6 +58,20 @@ describe('describeOrderFailure', () => {
     expect(result.refreshMenu).toBe(true);
   });
 
+  // The sentences of CreateOrderAction, OrderLineBuilder and BatchService, and the older server's: the menu is asked for again
+  it.each([
+    "Uzr, 'Lavash' tugadi. Savatdan olib tashlang.",
+    "Uzr, 'Lavash' bu filialda hozir sotilmaydi. Savatdan olib tashlang.",
+    "Uzr, 'Pishloqli' bu filialda hozir sotilmaydi. Boshqasini tanlang.",
+    "Uzr, 'Lavash' bu yerda sotilmaydi. Savatdan olib tashlang.",
+    "Uzr, 'Lavash' yetmaydi (faqat 2 ta qoldi). Savatdagi sonini kamaytiring.",
+    "Uzr, 'Lavash' yetmaydi. Savatdagi sonini kamaytiring.",
+    "Uzr, 'Lavash' kam qoldi. Savatdagi sonini kamaytiring.",
+    "Uzr, 'Lavash' hozir ushbu filialda mavjud emas (tugadi). Iltimos, savatni yangilang.",
+  ])('asks for the menu again after: %s', (sentence) => {
+    expect(describeOrderFailure(failure(422, { message: 'The given data was invalid.', errors: { items: [sentence] } }))).toEqual({ message: sentence, refreshMenu: true, refreshQuote: false });
+  });
+
   it('shows the required-modifier sentence', () => {
     const result = describeOrderFailure(failure(422, { message: 'x', errors: { 'items.0.modifiers': ["'Burger (Katta)': 'Sous' tanlovi majburiy."] } }));
     expect(result.message).toContain('tanlovi majburiy');
@@ -75,7 +89,7 @@ describe('describeOrderFailure', () => {
   });
 
   it('keeps an Uzbek server message it has no special case for', () => {
-    expect(describeOrderFailure(failure(400, { message: "Eng kam buyurtma summasi: 30 000 UZS." })).message).toBe('Eng kam buyurtma summasi: 30 000 UZS.');
+    expect(describeOrderFailure(failure(400, { message: "Eng kam buyurtma summasi: 30 000 so'm." })).message).toBe("Eng kam buyurtma summasi: 30 000 so'm.");
   });
 });
 
