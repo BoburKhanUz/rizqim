@@ -17,6 +17,7 @@ import {
   stageRows,
   staffText,
   statusLabel,
+  takenByAnother,
   useBoardAction,
   useStaffOrder,
   isTillUnpaid,
@@ -24,6 +25,7 @@ import {
   type OrderAction,
   type StaffOrderDetail as StaffOrderDetailData,
 } from '@rizqim/staff';
+import { useAuthStore } from '../store/authStore';
 import { useLanguageStore } from '../store/languageStore';
 import { useRealtimeStore } from '../store/realtimeStore';
 import { hapticFeedback } from '../lib/telegram';
@@ -87,10 +89,13 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
   // The cancel of an order that is with a courier; null: not asked
   const [cancelling, setCancelling] = useState<{ error: string | null } | null>(null);
 
+  const viewerId = useAuthStore((state) => state.user?.id);
   const board = useBoardAction({
     onMutate: () => hapticFeedback('medium'),
-    onSuccess: (_data, { action: sent }) => {
-      notificationOccurred('success');
+    onSuccess: (data, { action: sent }) => {
+      const taken = takenByAnother(sent, data, viewerId);
+      notificationOccurred(taken ? 'warning' : 'success');
+      if (taken) void showAlert(taken);
       reread();
       if (sent.to !== 'canceled') return;
       setCancelling(null);

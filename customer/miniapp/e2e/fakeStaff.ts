@@ -150,6 +150,8 @@ export class FakeStaff {
     this.member({ id: 13, name: 'Sardor Kuryer', role: 'courier', branch: { id: 2, name: 'Yunusobod filiali' }, invite_pending: true }),
   ]
   readonly extras: Record<string, OrderExtras> = {}
+  /** Delivery stage 1 (`self_delivery`), off until a test switches it on: whoever sends off a ready order carries it */
+  selfDelivery = false
   /** The status changes asked of POST /staff/orders/{uuid}/status */
   private nextId = 100
   private readonly ctx: StaffContext
@@ -186,6 +188,24 @@ export class FakeStaff {
   }
 
   // --- orders (docs/API.md 9.1) ----------------------------------------------------------------------------------
+
+  private mayCarry(order: Order): boolean {
+    return this.selfDelivery && order.order_type === 'delivery' && order.status === 'ready' && !this.extras[order.uuid]?.courier
+  }
+
+  private changeStatus(order: Order, body: Record<string, unknown>): StaffReply {
+    const me = this.ctx.user()
+    const taker = this.extras[order.uuid]?.courier
+    if (this.selfDelivery && body.status === 'on_the_way' && order.status === 'on_the_way' && taker && taker.id !== me.id) {
+      return ok(this.row(order), { message: `Buyurtmani ${taker.name} olib ketdi.` })
+    }
+    if (body.status === 'on_the_way' && this.mayCarry(order)) {
+      this.extras[order.uuid] = { ...this.extras[order.uuid], courier: { id: me.id, name: me.name ?? '', phone: null } }
+      order.status = 'courier_assigned'
+    }
+    const answer = this.ctx.changeStatus(order, body)
+    return answer.status === 200 ? ok(this.row(order)) : answer
+  }
 
   private row(order: Order) {
     const extras = this.extras[order.uuid] ?? {}
@@ -230,6 +250,7 @@ export class FakeStaff {
       cancel_note: order.cancel_note,
       customer: { name: 'Mijoz Test', phone: '+998909998877' },
       delivery: order.address ? { address: order.address, latitude: shipping?.latitude ?? null, longitude: shipping?.longitude ?? null, zone_name: 'Markaz' } : null,
+      ...(this.selfDelivery ? { can_send_out: this.mayCarry(order) } : {}),
       courier: extras.courier ?? null,
       items_total: items.length,
       items_ready: items.filter((item) => item.kitchen_status === 'ready').length,
@@ -432,7 +453,7 @@ export class FakeStaff {
     if ((match = /^\/staff\/orders\/([^/]+)$/.exec(path)) && method === 'GET') return this.showOrder(match[1])
     if ((match = /^\/staff\/orders\/([^/]+)\/status$/.exec(path)) && method === 'POST') {
       const order = this.ctx.orders().find((candidate) => candidate.uuid === match![1])
-      return order ? this.ctx.changeStatus(order, input) : fail(404, 'Buyurtma topilmadi.')
+      return order ? this.changeStatus(order, input) : fail(404, 'Buyurtma topilmadi.')
     }
 
     if (method === 'GET' && path === '/owner/branches') {

@@ -5,9 +5,9 @@ import { formatLineQuantity, getItemModifiers, formatModifiers, waitingSecondsOf
 
 // The fields getOrderActions() and the cancel reasons read, from the staff shape (`type` there, `order_type` in Order).
 export function toOrderRef(
-  order: Pick<StaffOrder, 'status' | 'type' | 'short_code' | 'channel' | 'awaits_payment'>,
-): { status: OrderStatus; order_type: OrderType; short_code: string | null; channel: string; awaits_payment?: boolean } {
-  return { status: order.status as OrderStatus, order_type: order.type as OrderType, short_code: order.short_code, channel: order.channel, ...(order.awaits_payment ? { awaits_payment: true } : {}) };
+  order: Pick<StaffOrder, 'status' | 'type' | 'short_code' | 'channel' | 'awaits_payment' | 'can_send_out'>,
+): { status: OrderStatus; order_type: OrderType; short_code: string | null; channel: string; awaits_payment?: boolean; can_send_out?: boolean } {
+  return { status: order.status as OrderStatus, order_type: order.type as OrderType, short_code: order.short_code, channel: order.channel, ...(order.awaits_payment ? { awaits_payment: true } : {}), ...(order.can_send_out ? { can_send_out: true } : {}) };
 }
 
 // "x2" for pieces, "1,5 kg" for an item sold by weight (the same words in every list)

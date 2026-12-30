@@ -68,6 +68,12 @@ export class FakeStoreSettings {
       }
     }
 
+    // Delivery stage 1: known only to a store that has the key; of the two words the one that was changed counts
+    if ('delivery_by' in this.payment && typeof input.delivery_by === 'string') {
+      const was = this.payment.delivery_by
+      this.payment.delivery_by = input.delivery_by !== was ? input.delivery_by : input.delivery_enabled === false ? 'none' : 'store'
+      input.delivery_enabled = this.payment.delivery_by !== 'none'
+    }
     for (const key of ['delivery_fee', 'working_hours', 'delivery_enabled', 'pickup_enabled'] as const) if (input[key] !== undefined) this.payment[key] = input[key]
     for (const provider of PROVIDERS) {
       const requested = input[provider] as Record<string, unknown> | undefined

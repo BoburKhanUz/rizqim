@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
@@ -187,6 +187,22 @@ describe('StaffOrderDetail', () => {
 
     const [post] = callsTo(calls, '/staff/orders/o-1/status', 'POST');
     expect(post!.body).toEqual({ status: 'ready' });
+  });
+
+  it('lets a ready delivery without a courier go out with the person, only where the server says so', async () => {
+    order = detail({ status: 'ready', courier: null });
+    renderDetail();
+    await settle();
+    expect(screen.queryByRole('button', { name: "Yo'lga chiqdi" })).not.toBeInTheDocument();
+    cleanup();
+    client.clear();
+
+    order = detail({ status: 'ready', courier: null, can_send_out: true });
+    renderDetail();
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: "Yo'lga chiqdi" }));
+    await settle();
+    expect(callsTo(calls, '/staff/orders/o-1/status', 'POST').map((post) => post.body)).toEqual([{ status: 'on_the_way' }]);
   });
 
   it('has no hand-over main button for a hall (POS) order', async () => {

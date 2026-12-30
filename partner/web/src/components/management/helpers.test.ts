@@ -4,7 +4,7 @@ import { createTranslator } from '@/i18n';
 import { errorText, firstFieldError, reasonOf } from './errors';
 import { parseDecimal, phoneToE164, phoneToInput } from './fields';
 import { hoursText, clock } from './hours';
-import { cashOn, draftFromSettings, inputFromDraft, onlineOn, paylovCallbackPasswordTooShort, providerAvailable, unavailableReason } from './paymentSettings';
+import { cashOn, draftFromSettings, inputFromDraft, onlineOn, paylovCallbackPasswordTooShort, providerAvailable, unavailableReason, type SettingsDraft } from './paymentSettings';
 
 const t = createTranslator('uz');
 
@@ -120,6 +120,15 @@ describe('payment settings', () => {
     const draft = draftFromSettings(settings);
     expect(draft).toMatchObject({ deliveryEnabled: true, pickupEnabled: true, openTime: '09:00', closeTime: '22:00', deliveryFee: '0' });
     expect(draft.providers).toEqual({ cash: true, click: false, payme: false, paylov: false, uzum: false, paynet: false });
+  });
+
+  it('says who delivers in both words where the server does, and only the switch elsewhere', () => {
+    const by = { ...settings, payment_settings: { ...settings.payment_settings, delivery_by: 'store' as const } };
+    const sent = (draft: SettingsDraft, of = by) => inputFromDraft(of, draft, { minOrder: 0, deliveryFee: 0 }).payment_settings;
+    expect(sent({ ...draftFromSettings(by), deliveryBy: 'none' })).toMatchObject({ delivery_by: 'none', delivery_enabled: false });
+    expect(sent(draftFromSettings(by))).toMatchObject({ delivery_by: 'store', delivery_enabled: true });
+    expect(sent({ ...draftFromSettings(settings), deliveryEnabled: false }, settings as typeof by)).toMatchObject({ delivery_enabled: false });
+    expect(sent(draftFromSettings(settings), settings as typeof by)).not.toHaveProperty('delivery_by');
   });
 
   it('writes the request with the stored logo and banner and never switches an unavailable provider on', () => {

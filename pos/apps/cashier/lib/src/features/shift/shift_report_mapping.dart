@@ -201,6 +201,14 @@ class ShiftReportView {
         if (late.cash.isPositive) ReportAmount('  naqd', late.cash),
         if (late.tips.isPositive) ReportAmount('  naqd choy puli', late.tips),
       ],
+      // Delivery stage 1: who carried orders themselves and was paid in cash at the door
+      for (final ({String name, PosReportTotal total}) r
+          in report.selfDeliveryCash)
+        ReportAmount(
+          'Yetkazishdan naqd: ${r.name}',
+          r.total.amount,
+          count: r.total.count,
+        ),
     ];
   }
 
@@ -230,6 +238,8 @@ class ShiftReportView {
       if (report.latePayments.count > 0)
         "Kechikkan to'lovlar: oldingi smenada internetsiz olingan pul. Savdo, to'lov turlari va kassadagi naqd "
             "hisobiga kirmaydi.",
+      if (report.selfDeliveryCash.isNotEmpty)
+        'Yetkazishdan naqd: yetkazgan xodimdagi pul. Kassa hisobiga kirmagan.',
     ];
   }
 

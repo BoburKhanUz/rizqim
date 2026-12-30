@@ -482,6 +482,47 @@ void main() {
       );
     });
 
+    testWidgets('a ready delivery without a courier goes with who presses', (
+      WidgetTester tester,
+    ) async {
+      final OrdersWorld w = OrdersWorld();
+      w.server.stores.values.first.selfDelivery = true;
+      final FakeOrder o = w.server.addOrder(status: OrderStatus.ready);
+      await open(tester, w);
+      await openDetail(tester, o.uuid);
+      expect(
+        textIn(tester, 'detail-you-carry'),
+        "Kuryer biriktirilmagan. Buni bossangiz, buyurtmani o'zingiz yetkazasiz.",
+      );
+      // A courier may still be chosen
+      expect(byKey('detail-courier'), findsOneWidget);
+      await tapKey(tester, 'detail-step-on_the_way');
+      expect(o.status, OrderStatus.onTheWay);
+      expect(o.courier?.id, 31);
+      expect(byKey('detail-notice'), findsNothing);
+      expect(byKey('detail-you-carry'), findsNothing);
+      expect(byKey('detail-step-delivered'), findsOneWidget);
+    });
+
+    testWidgets('it says who was faster', (WidgetTester tester) async {
+      final OrdersWorld w = OrdersWorld();
+      w.server.stores.values.first.selfDelivery = true;
+      final FakeOrder o = w.server.addOrder(status: OrderStatus.ready);
+      final FakeStaff other = w.server.addStaff(
+        name: 'Dilshod',
+        branchId: 12,
+        permissions: <String>{'orders.view', 'orders.manage'},
+      );
+      await open(tester, w);
+      await openDetail(tester, o.uuid);
+      // Gone with somebody else, and this phone has not heard of it
+      o.courier = other;
+      w.server.move(o.uuid, OrderStatus.onTheWay, by: other.id);
+      await tapKey(tester, 'detail-step-on_the_way');
+      expect(textIn(tester, 'detail-notice'), 'Buyurtmani Dilshod olib ketdi.');
+      expect(o.courier, other);
+    });
+
     testWidgets('the steps of a courier need the right to send couriers', (
       WidgetTester tester,
     ) async {

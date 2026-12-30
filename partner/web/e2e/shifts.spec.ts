@@ -10,6 +10,8 @@ test('the Z report of a closed shift is read and printed', async ({ page, api, s
       ;(window as unknown as { printed: number }).printed += 1
     }
   })
+  // Delivery stage 1: who holds cash of deliveries they carried themselves
+  api.shifts.selfDeliveryCash = [{ user_id: 5, name: 'Dilshod', count: 2, amount: '112000.00' }]
   await openSignedIn(page, signIn, '/shifts')
 
   const list = page.getByRole('table', { name: 'Smenalar' })
@@ -30,6 +32,7 @@ test('the Z report of a closed shift is read and printed', async ({ page, api, s
   await expect(report.getByText(/1\s730\s000\sso'm/).first()).toBeVisible()
   await expect(report.getByText(/1\s720\s000\sso'm/).first()).toBeVisible()
   await expect(report.getByText(/Kam:\s10\s000\sso'm/)).toBeVisible()
+  await expect(report.getByText(/Yetkazishdan naqd: Dilshod, 112\s000\sso'm\. Bu pul kassa hisobiga kirmagan\./)).toBeVisible()
   await expect(report.getByText(/Kupyuralar:\s100\s000\s×\s17,\s10\s000\s×\s2/)).toBeVisible()
 
   // A closed shift's Z is one read: no X report is asked for

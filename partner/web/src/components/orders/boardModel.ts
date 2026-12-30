@@ -80,6 +80,8 @@ export function actionErrorMessage(error: unknown, t: Translate): string {
     case 404:
       return t('board_err_notFound');
     case 409:
+      // The order has moved on, or has a courier by now: the server says which, and who
+      if (error.reason === 'stale') return getApiErrorMessage(error) ?? t('board_err_conflict');
       // The person is the order's courier, and the customer has a code: the Mini App has the field for it
       return error.reason === 'confirmation_required' ? t('board_err_codeRequired') : t('board_err_conflict');
     case 422: {

@@ -57,6 +57,8 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
   const continued = report.continued;
   // Wave X round 2: the optional lines (complimentary bills, late and waiting refunds, late payments); null: not shown
   const extras = readShiftExtras(report);
+  // Delivery stage 1: cash given to staff who carried the orders themselves; to read only, in no sum of the report
+  const selfDelivery = report.self_delivery_cash ?? [];
   // Wave L: the drawer line by line, so that the lines add up to the expected cash; the owner's money is no expense
   const moves = readDrawerMoves(report);
   // Partial: a Z report kept from before these lines has none of them
@@ -151,6 +153,11 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
             )}
           </dl>
           <OpeningCheckLine shift={shift} />
+          {selfDelivery.length > 0 && (
+            <p className="text-footnote text-fg-muted print:text-fg" data-testid="self-delivery-cash">
+              {t('shift_selfDeliveryCash', { people: selfDelivery.map((row) => `${row.name ?? '—'}, ${money(row.amount)}`).join('; ') })}
+            </p>
+          )}
           {closed && denominations.length > 0 && (
             <p className="text-footnote text-fg-muted">
               {t('shift_banknotes')}: {denominations.map(([note, count]) => `${new Intl.NumberFormat('en').format(Number(note)).replace(/,/g, ' ')} × ${count}`).join(', ')}

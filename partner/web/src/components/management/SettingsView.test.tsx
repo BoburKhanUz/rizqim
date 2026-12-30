@@ -122,6 +122,23 @@ describe('SettingsView: the store tab', () => {
     });
   });
 
+  it('asks who delivers in one choice where the server says it, instead of the switch', async () => {
+    const own = { ...SETTINGS, payment_settings: { ...SETTINGS.payment_settings, delivery_by: 'store' } };
+    const { calls } = base({ 'GET /api/v1/owner/settings': () => ok(own), 'POST /api/v1/owner/settings': () => ok(null) });
+    const typing = userEvent.setup();
+    renderPage(<SettingsView />);
+    const choice = await screen.findByRole('group', { name: 'Kim yetkazadi' });
+    expect(within(choice).getAllByRole('radio')).toHaveLength(2);
+    expect(within(choice).getByRole('radio', { name: /^O'zim yetkazaman/ })).toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: /^Yetkazib berish/ })).not.toBeInTheDocument();
+
+    await typing.click(within(choice).getByRole('radio', { name: /^Faqat olib ketish/ }));
+    expect(screen.getByRole('checkbox', { name: /^Olib ketish/ })).toBeChecked();
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Sozlamalar saqlandi.');
+    expect((await calls.find((call) => call.method === 'POST')!.json()).payment_settings).toMatchObject({ delivery_by: 'none', delivery_enabled: false, pickup_enabled: true });
+  });
+
   it('toggles payment methods, keeps the not-yet-available ones off and shows the server refusal of a timezone', async () => {
     const { calls } = base({ 'POST /api/v1/owner/settings': () => refusal('Xato', 422, { errors: { timezone: ["Vaqt mintaqasi noto'g'ri (masalan Asia/Tashkent)."] } }) });
     const typing = userEvent.setup();

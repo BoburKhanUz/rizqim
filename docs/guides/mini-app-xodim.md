@@ -95,6 +95,7 @@ Tugmalar buyurtma holatiga qarab chiqadi:
 | Qabul qilindi | **Tayyorlashni boshlash**, **Bekor qilish** |
 | Tayyorlanmoqda | **Tayyor bo'ldi**, **Bekor qilish** |
 | Tayyor (yetkazish) | kuryerni tanlash va **Kuryerni biriktirish**, **Bekor qilish** |
+| Tayyor (yetkazish), yangi imkoniyat yoqilgan bo'lsa | yana **Yo'lga chiqdi**: buyurtmani o'zingiz olib borasiz |
 | Tayyor (olib ketish, zal) | **Mijozga topshirish**, **Bekor qilish** |
 | Kuryer kutilmoqda | **Yo'lga chiqdi** |
 | Yo'lda | **Yetkazib berildi** |
@@ -114,6 +115,10 @@ Sababsiz tasdiqlab bo'lmaydi. Yakunlangan buyurtmada sabab kartochkada ko'rinadi
 3. **Kuryerni biriktirish** ni bosing.
 
 Ro'yxat bo'sh bo'lsa, kuryer qo'shilmagan: **Xodimlar** bo'limidan qo'shing.
+
+**Kuryeringiz bo'lmasa** *(yangi imkoniyat yoqilgan do'konda)*: olib boradigan odam **Yo'lga chiqdi** ni bosadi, mijozga bergach
+**Yetkazib berildi** ni bosadi. Ikki kishi bossa, buyurtma birinchisida qoladi. Batafsil —
+[hamkor paneli qo'llanmasida](hamkor-panel.md#kuryeringiz-bolmasa).
 
 **Kuryerlar puli** sahifasining oxirida **Kuryerlar haqi** turadi: tanlangan kunlarda kim qancha yetkazgani va haqi. Pulni berib, **To'landi deb belgilash** ni
 bosing; bu belgi, kassadan pul yozilmaydi.
@@ -250,7 +255,7 @@ Kartochkada **Hozir ochiq** yoki **Hozir yopiq** ko'rinadi. Manzil, hudud va rad
 - **Profil** → **Balans va to'lovlar**: hamyon va qarz hisobi, **Balansni to'ldirish**, pul yechish so'rovi (karta raqami bilan). Batafsil — panelning
   [Moliya bo'limida](hamkor-panel.md#12-moliya).
 - **Profil** → **Tizim va ish vaqti sozlamalari**: **Do'kon sozlamalari** (logo, banner, **Do'kon ochiq**, **Ish vaqti**, **Yetkazib berish**,
-  **Olib ketish**, **To'lov tizimlari**).
+  **Olib ketish**, **To'lov tizimlari**). Yangi imkoniyat yoqilgan do'konda **Yetkazib berish** o'rnida **Kim yetkazadi** turadi.
 - **Profil** → **Shikoyatlar va e'tirozlar**: mijoz shikoyatlariga javob yozish. Yangi shikoyat kelganda ovqatxonaning buyurtmalar
   chatiga va menejerlarga xabar boradi; javobingiz mijozga darhol yetib boradi.
 

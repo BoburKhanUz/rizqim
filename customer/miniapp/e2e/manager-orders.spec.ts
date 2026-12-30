@@ -87,3 +87,27 @@ test('a manager has no branch filter and sees only their branch', async ({ page,
   await expect(page.getByText('#Y1')).toHaveCount(0)
   await expect(page.getByRole('combobox', { name: "Filial bo'yicha" })).toHaveCount(0)
 })
+
+// Delivery stage 1: a store with `self_delivery`
+test("a ready order without a courier goes with whoever presses \"Yo'lga chiqdi\"", async ({ page, api }) => {
+  api.signInAs('manager')
+  api.staff.selfDelivery = true
+  const order = api.addOrder({ status: 'ready', short_code: 'S500', order_type: 'delivery', type: 'delivery', address: 'Chilonzor 9' })
+  const taken = api.addOrder({ status: 'ready', short_code: 'S600', order_type: 'delivery', type: 'delivery', address: 'Chilonzor 10' })
+  await page.goto('/manager')
+  const card = page.getByRole('article', { name: 'Buyurtma #S500' })
+  await expect(card.getByRole('combobox', { name: 'Kuryerni biriktirish' })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Kuryerni biriktirish' })).toBeDisabled()
+
+  await card.getByRole('button', { name: "Yo'lga chiqdi" }).click()
+  await card.getByRole('button', { name: 'Yetkazib berildi' }).click()
+  await expect(card).toHaveCount(0)
+  expect(api.callsTo('POST', `/staff/orders/${order.uuid}/status`).map((call) => call.body)).toEqual([{ status: 'on_the_way' }, { status: 'delivered' }])
+
+  // Somebody else was faster, and this screen has not heard of it
+  taken.status = 'on_the_way'
+  api.staff.extras[taken.uuid] = { courier: { id: 77, name: 'Dilshod', phone: null } }
+  const other = page.getByRole('article', { name: 'Buyurtma #S600' })
+  await other.getByRole('button', { name: "Yo'lga chiqdi" }).click()
+  await expect(page.getByText('Buyurtmani Dilshod olib ketdi.')).toBeVisible()
+})

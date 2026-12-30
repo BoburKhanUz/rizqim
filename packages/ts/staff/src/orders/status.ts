@@ -96,6 +96,7 @@ export type OrderActionId =
   | 'mark_ready' // preparing -> ready
   | 'assign_courier' // ready -> courier_assigned (needs a courier)
   | 'hand_over' // ready -> delivered, for a pickup or dine-in order
+  | 'send_out' // ready -> on_the_way, a delivery without a courier: whoever presses it carries the order (delivery stage 1)
   | 'pick_up' // courier_assigned -> on_the_way
   | 'confirm_delivery' // on_the_way -> delivered
   | 'cancel'; // accepted / preparing / ready -> canceled (needs a reason)
@@ -127,7 +128,8 @@ const CANCEL = action('cancel', 'canceled', { needsReason: true, destructive: tr
 
 // The buttons a manager (or the owner) sees on an order, the next step first and the way out last.
 // A new online order nobody has paid yet is not the store's to accept (the server refuses it): it can only be rejected.
-function managerActions(order: Pick<Order, 'status' | 'order_type'> & { awaits_payment?: boolean }): OrderAction[] {
+// `can_send_out` (only in a store with `self_delivery`): this person may carry the ready order themself.
+function managerActions(order: Pick<Order, 'status' | 'order_type'> & { awaits_payment?: boolean; can_send_out?: boolean }): OrderAction[] {
   const delivery = order.order_type === 'delivery';
   switch (order.status) {
     case 'new': {
@@ -139,7 +141,7 @@ function managerActions(order: Pick<Order, 'status' | 'order_type'> & { awaits_p
     case 'preparing':
       return [action('mark_ready', 'ready'), CANCEL];
     case 'ready':
-      return [delivery ? action('assign_courier', 'courier_assigned', { needsCourier: true, via: 'assign-courier' }) : action('hand_over', 'delivered'), CANCEL];
+      return [...(delivery && order.can_send_out ? [action('send_out', 'on_the_way')] : []), delivery ? action('assign_courier', 'courier_assigned', { needsCourier: true, via: 'assign-courier' }) : action('hand_over', 'delivered'), CANCEL];
     case 'courier_assigned':
       return [action('pick_up', 'on_the_way')];
     case 'on_the_way':
@@ -169,9 +171,17 @@ export const isPosChannel = (channel: string | null | undefined): boolean => cha
 // The next actions the screen of `role` offers on `order`. An empty list for a finished order and for a role this
 // package has no screen for (the kitchen and cashier roles come with the kitchen display). A POS order ends only at the
 // till (the backend answers 422 `pos_order`), so it gets no action that would hand it over, cancel or reject it.
-export function getOrderActions(order: Pick<Order, 'status' | 'order_type'> & { channel?: string | null; awaits_payment?: boolean }, role: OrderActionRole | string): OrderAction[] {
+export function getOrderActions(order: Pick<Order, 'status' | 'order_type'> & { channel?: string | null; awaits_payment?: boolean; can_send_out?: boolean }, role: OrderActionRole | string): OrderAction[] {
   const actions = role === 'owner' || role === 'manager' ? managerActions(order) : role === 'courier' ? courierActions(order) : [];
   return isPosChannel(order.channel) ? actions.filter((action) => !isFinishedStatus(action.to)) : actions;
+}
+
+// Where an order may either be sent out by the person at the screen or be given to a courier: the step drawn quieter than the
+// other one (useCourierOnShift). Null: there are not both.
+export function lesserStep(actions: readonly OrderAction[], courierOnShift: boolean): OrderActionId | null {
+  const has = (id: OrderActionId) => actions.some((action) => action.id === id);
+  if (!has('send_out') || !has('assign_courier')) return null;
+  return courierOnShift ? 'send_out' : 'assign_courier';
 }
 
 // Paid at the checkout or in cash: such an order comes to the store as `new`; every other method is paid online.

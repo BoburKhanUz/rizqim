@@ -72,6 +72,38 @@ void main() {
   );
 
   testWidgets(
+    'cash of deliveries staff carried themselves: who has it, on the X and in print',
+    (WidgetTester tester) async {
+      final P22 p = P22();
+      p.state.openShift();
+      // Nobody yet: no line
+      p.backend.selfDeliveryCash = <Map<String, Object?>>[];
+      await pumpHome(tester, p.h);
+      await openSection(tester, 'Smena');
+      await tapKey(tester, 'x-report');
+      expect(find.text('Alohida qaydlar'), findsNothing);
+      await tapButton(tester, 'Yopish');
+
+      p.backend.selfDeliveryCash = <Map<String, Object?>>[
+        <String, Object?>{
+          'user_id': 7,
+          'name': 'Dilshod',
+          'count': 2,
+          'amount': '112000.00',
+        },
+      ];
+      await tapKey(tester, 'x-report');
+      expect(find.textContaining('Yetkazishdan naqd: Dilshod'), findsOneWidget);
+      expect(find.text(uzs(112000)), findsOneWidget);
+      expect(find.textContaining('Kassa hisobiga kirmagan'), findsOneWidget);
+      await tapButton(tester, 'Chop etish');
+      final String x = p.receipts.last;
+      expect(x, contains('Yetkazishdan naqd: Dilshod'));
+      expect(x, contains('112 000'));
+    },
+  );
+
+  testWidgets(
     'a pending QR refund warns before the Z and does not block it: the shift closes and the Z print tells it',
     (WidgetTester tester) async {
       final P22 p = P22();

@@ -319,6 +319,85 @@ describe('the orders board', () => {
     expect(await calls.find((call) => call.url.endsWith('/assign-courier'))!.json()).toEqual({ courier_id: 9 });
   });
 
+  describe('a ready delivery order without a courier', () => {
+    const OFF = () => json({ success: false, message: 'Kuryer ilovasi yoqilmagan.', data: { reason: 'courier_app_off' } }, 403);
+    const couriers = (...names: string[]) => () => ok(names.map((name, index) => ({ id: index + 5, name, phone: null, telegram_username: null, branch_id: 2, courier_type: 'own' })));
+    const ready = (over: Partial<StaffOrder> = {}) => makeOrder({ status: 'ready', can_send_out: true, ...over });
+    const cardOf = (order: StaffOrder) => screen.findByRole('article', { name: `#${order.short_code}` });
+
+    it('is as before where the server does not say who may carry it', async () => {
+      const order = makeOrder({ status: 'ready' });
+      const { calls } = mockFetch({ ...signIn(OWNER), 'GET /api/v1/staff/orders': serveOrders([order]) });
+      renderBoard();
+      const card = await cardOf(order);
+      expect(await within(card).findByRole('button', { name: 'Kuryerni biriktirish' })).toHaveClass('bg-brand');
+      expect(within(card).queryByRole('button', { name: "Yo'lga chiqdi" })).not.toBeInTheDocument();
+      expect(calls.some((call) => new URL(call.url).pathname === '/api/v1/couriers')).toBe(false);
+    });
+
+    it("goes out with whoever presses \"Yo'lga chiqdi\"; assigning stays, quieter, while no courier is at work", async () => {
+      const user = userEvent.setup();
+      const order = ready();
+      let gone = false;
+      const { calls } = mockFetch({
+        ...signIn(OWNER),
+        'GET /api/v1/dispatch/issues': OFF, 'GET /api/v1/dispatch/couriers/live': OFF,
+        'GET /api/v1/couriers': couriers('Aziz (Ega / Owner)'),
+        'GET /api/v1/staff/orders': (request) => serveOrders([gone ? { ...order, can_send_out: false, status: 'on_the_way', courier: { id: 1, name: 'Aziz', phone: null } } : order])(request),
+        [`POST /api/v1/staff/orders/${order.uuid}/status`]: () => {
+          gone = true;
+          return ok({ ...order, status: 'on_the_way', courier: { id: 1, name: 'Aziz', phone: null } });
+        },
+      });
+      renderBoard();
+      const card = await cardOf(order);
+      const go = await within(card).findByRole('button', { name: "Yo'lga chiqdi" });
+      expect(go).toHaveClass('bg-brand');
+      expect(within(card).getByRole('button', { name: 'Kuryerni biriktirish' })).not.toHaveClass('bg-brand');
+      await user.click(go);
+      expect(await calls.find((call) => call.method === 'POST' && call.url.endsWith('/status'))!.json()).toEqual({ status: 'on_the_way' });
+      expect(await within(column("Yo'lda")).findByRole('button', { name: 'Yetkazib berildi' })).toBeInTheDocument();
+      expect(within(column("Yo'lda")).getByText('Kuryer: Aziz')).toBeInTheDocument();
+    });
+
+    it('gives the main look to assigning while a courier is at work', async () => {
+      const order = ready();
+      mockFetch({ ...signIn(OWNER), 'GET /api/v1/dispatch/issues': OFF, 'GET /api/v1/dispatch/couriers/live': OFF, 'GET /api/v1/couriers': couriers('Bobur (Kuryer)'), 'GET /api/v1/staff/orders': serveOrders([order]) });
+      renderBoard();
+      const card = await cardOf(order);
+      await waitFor(() => expect(within(card).getByRole('button', { name: 'Kuryerni biriktirish' })).toHaveClass('bg-brand'));
+      // After the order's number, which opens it
+      expect(within(card).getAllByRole('button').slice(1).map((one) => one.textContent)).toEqual(["Yo'lga chiqdi", 'Kuryerni biriktirish']);
+      expect(within(card).getByRole('button', { name: "Yo'lga chiqdi" })).not.toHaveClass('bg-brand');
+    });
+
+    it('is the one step of a cashier, who assigns nobody', async () => {
+      const order = ready();
+      const { calls } = mockFetch({ ...signIn(['orders.view', 'orders.manage']), 'GET /api/v1/staff/orders': serveOrders([order]) });
+      renderBoard();
+      const card = await cardOf(order);
+      expect(await within(card).findByRole('button', { name: "Yo'lga chiqdi" })).toHaveClass('bg-brand');
+      expect(within(card).queryByRole('button', { name: 'Kuryerni biriktirish' })).not.toBeInTheDocument();
+      expect(calls.some((call) => /[/]couriers/.test(call.url))).toBe(false);
+    });
+
+    it.each([
+      ['taken by somebody else', () => ok({ ...ready(), status: 'on_the_way', courier: { id: 9, name: 'Dilshod', phone: null } }, { message: 'Buyurtmani Dilshod olib ketdi.' }), 'Buyurtmani Dilshod olib ketdi.'],
+      ['given to a courier meanwhile', () => json({ success: false, message: 'Buyurtmaga kuryer biriktirilgan: Bobur. Ekranni yangilang.', data: { reason: 'stale' } }, 409), 'Buyurtmaga kuryer biriktirilgan: Bobur. Ekranni yangilang.'],
+    ])("says in the server's words that it was %s, and reads the board again", async (_case, answer, words) => {
+      const user = userEvent.setup();
+      const order = ready();
+      const { calls } = mockFetch({ ...signIn(['orders.view', 'orders.manage']), 'GET /api/v1/staff/orders': serveOrders([order]), [`POST /api/v1/staff/orders/${order.uuid}/status`]: answer });
+      renderBoard();
+      const go = await within(await cardOf(order)).findByRole('button', { name: "Yo'lga chiqdi" });
+      const reads = () => calls.filter((call) => new URL(call.url).pathname === '/api/v1/staff/orders').length;
+      const before = reads();
+      await user.click(go);
+      expect(await screen.findByText(words)).toBeInTheDocument();
+      await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    });
+  });
+
   it('offers only what the permissions open (a cook starts and finishes cooking)', async () => {
     const fresh = makeOrder();
     const accepted = makeOrder({ status: 'accepted' });

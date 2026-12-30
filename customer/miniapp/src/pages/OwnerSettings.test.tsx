@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
@@ -126,6 +126,28 @@ describe('OwnerSettings: delivery and pickup switches', () => {
 
     expect(sent.delivery_enabled).toBe(true);
     expect(sent.pickup_enabled).toBe(false);
+  });
+});
+
+describe('OwnerSettings: who delivers', () => {
+  const choice = () => screen.getByRole('group', { name: 'Kim yetkazadi' });
+
+  it('is one choice in place of the switch where the server says it', async () => {
+    await renderSettings({ delivery_enabled: true, pickup_enabled: false, delivery_by: 'store' });
+    expect(screen.queryByRole('switch', { name: 'Yetkazib berish' })).not.toBeInTheDocument();
+    expect(within(choice()).getAllByRole('button').map((one) => one.textContent)).toEqual(["O'zim yetkazaman", 'Faqat olib ketish']);
+    expect(within(choice()).getByRole('button', { name: "O'zim yetkazaman" })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(within(choice()).getByRole('button', { name: 'Faqat olib ketish' }));
+    expect(pickupSwitch()).toBeChecked();
+    expect(await save()).toMatchObject({ delivery_by: 'none', delivery_enabled: false, pickup_enabled: true });
+  });
+
+  it('leaves the switch, and sends no such key, elsewhere', async () => {
+    await renderSettings({ delivery_enabled: true });
+    expect(screen.queryByRole('group', { name: 'Kim yetkazadi' })).not.toBeInTheDocument();
+    expect(deliverySwitch()).toBeChecked();
+    expect(await save()).not.toHaveProperty('delivery_by');
   });
 });
 

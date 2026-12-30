@@ -210,6 +210,16 @@ describe('the Z report', () => {
     expect(late).toHaveTextContent("Oldingi smenada olingan: bu smenaning tushumi va kassadagi naqdiga kirmaydi.");
   });
 
+  // Delivery stage 1
+  it('names who holds cash of deliveries, outside the till, only when somebody does', async () => {
+    const row = (user_id: number, name: string, amount: string) => ({ user_id, name, count: 1, amount });
+    const { article } = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary: report({ self_delivery_cash: [row(1, 'Dilshod', '112000.00'), row(2, 'Aziz', '45000.00')] }) }) });
+    expect(within(article).getByTestId('self-delivery-cash')).toHaveTextContent("Yetkazishdan naqd: Dilshod, 112 000 so'm; Aziz, 45 000 so'm. Bu pul kassa hisobiga kirmagan.");
+    cleanup();
+    const none = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary: report({ self_delivery_cash: [] }) }) });
+    expect(within(none.article).queryByTestId('self-delivery-cash')).not.toBeInTheDocument();
+  });
+
   // Review L, finding 2
   it('names the money of online orders taken at the till, only when there is some', async () => {
     const summary = report({ ...({ online_orders: { count: 2, amount: '96000.00', cash: '40000.00' } } as object) });

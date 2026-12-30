@@ -99,14 +99,17 @@ export interface StaffStatusChange {
   note?: string;
 }
 
-export async function updateStaffOrderStatus(api: StaffApi, change: StaffStatusChange): Promise<StaffOrder> {
+async function postStaffStatus(api: StaffApi, change: StaffStatusChange) {
   const cancellation = change.status === 'canceled' || change.status === 'rejected';
   const payload: StaffStatusBody = {
     status: change.status,
     ...(cancellation ? { reason: change.reason ?? null, ...(change.note ? { note: change.note } : {}) } : {}),
   };
-  const body = unwrap(await api.client.POST('/v1/staff/orders/{uuid}/status', { params: { path: { uuid: change.uuid } }, body: payload }));
-  return body.data;
+  return unwrap(await api.client.POST('/v1/staff/orders/{uuid}/status', { params: { path: { uuid: change.uuid } }, body: payload }));
+}
+
+export async function updateStaffOrderStatus(api: StaffApi, change: StaffStatusChange): Promise<StaffOrder> {
+  return (await postStaffStatus(api, change)).data;
 }
 
 // --- The buttons of a board card ------------------------------------------------------------------------------------
@@ -120,6 +123,8 @@ export const BOARD_ACTION_PERMISSIONS: Record<OrderActionId, readonly string[]> 
   mark_ready: ['orders.manage', 'kitchen.manage'],
   assign_courier: ['orders.assign_courier'],
   hand_over: ['orders.manage'],
+  // ready → on_the_way by whoever carries it themself; the server says who may (`can_send_out`)
+  send_out: ['orders.manage'],
   // courier_assigned → on_the_way: the assigned courier picked it up (POST /staff/orders/{uuid}/status)
   pick_up: ['orders.assign_courier'],
   confirm_delivery: ['orders.manage'],
@@ -128,8 +133,8 @@ export const BOARD_ACTION_PERMISSIONS: Record<OrderActionId, readonly string[]> 
 
 // The next actions of a board card for someone holding `permissions`: the staff screens' actions (orders/status.ts) less
 // the ones their permissions do not open.
-export function getBoardActions(order: { status: string; type: string; channel?: string | null; awaits_payment?: boolean }, permissions: readonly string[]): OrderAction[] {
-  const actions = getOrderActions({ status: order.status as OrderStatus, order_type: order.type as OrderType, channel: order.channel, awaits_payment: order.awaits_payment }, 'manager');
+export function getBoardActions(order: { status: string; type: string; channel?: string | null; awaits_payment?: boolean; can_send_out?: boolean }, permissions: readonly string[]): OrderAction[] {
+  const actions = getOrderActions({ status: order.status as OrderStatus, order_type: order.type as OrderType, channel: order.channel, awaits_payment: order.awaits_payment, can_send_out: order.can_send_out }, 'manager');
   return actions.filter((action) => BOARD_ACTION_PERMISSIONS[action.id].some((permission) => permissions.includes(permission)));
 }
 
@@ -138,21 +143,37 @@ export const isPosOrderRefusal = (err: unknown): boolean => isStaffApiError(err)
 
 export interface BoardActionRequest {
   uuid: string;
-  action: Pick<OrderAction, 'to' | 'via'>;
+  action: Pick<OrderAction, 'to' | 'via'> & { id?: OrderActionId };
   courierId?: number;
   reason?: StaffCancelReason;
   note?: string;
 }
 
+// The order as the server has it after the press; `message`: its own words (of the staff status endpoint)
+export interface BoardActionAnswer {
+  uuid: string;
+  status: string;
+  courier?: { id: number } | null;
+  message?: string;
+}
+
+// Of two people who pressed "Yo'lga chiqdi" the second is answered 200 with the order in the first one's hands: the server's
+// words name them. Null: the order is with `viewerId`, or something else was pressed.
+export const takenByAnother = (action: { id?: OrderActionId }, answer: BoardActionAnswer, viewerId: number | null | undefined): string | null =>
+  action.id === 'send_out' && viewerId != null && answer.courier != null && answer.courier.id !== viewerId ? (answer.message ?? null) : null;
+
 // Performs a board action on the endpoint that takes it: assign-courier for a courier, the staff status endpoint for
 // every status a board offers (the pick-up, on_the_way, included); the courier app's own `complete` stays on /orders.
-export async function performBoardAction(api: StaffApi, request: BoardActionRequest): Promise<{ uuid: string; status: string }> {
+export async function performBoardAction(api: StaffApi, request: BoardActionRequest): Promise<BoardActionAnswer> {
   const { uuid, action, courierId, reason, note } = request;
   if (action.via === 'assign-courier') {
     if (courierId === undefined) throw new Error('A courier is required to assign an order');
     return assignCourier(api, uuid, courierId);
   }
-  if (action.via === 'status' && isStaffStatusTarget(action.to)) return updateStaffOrderStatus(api, { uuid, status: action.to, reason, note });
+  if (action.via === 'status' && isStaffStatusTarget(action.to)) {
+    const { data, message } = await postStaffStatus(api, { uuid, status: action.to, reason, note });
+    return { ...data, message };
+  }
   return performOrderAction(api, request);
 }
 

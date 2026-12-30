@@ -76,6 +76,8 @@ const SYNC_ERROR = {
 }
 
 export class FakeShifts {
+  /** Delivery stage 1: cash of deliveries staff carried themselves; null: a store without `self_delivery` (no such key) */
+  selfDeliveryCash: Array<{ user_id: number; name: string; count: number; amount: string }> | null = null
   shifts: FakeShift[] = [
     {
       uuid: 's0000000-0000-4000-8000-000000000012',
@@ -115,7 +117,7 @@ export class FakeShifts {
     if ((match = /^\/v1\/pos\/shifts\/([\w-]+)(\/x-report)?$/.exec(path)) && req.method === 'GET') {
       const shift = this.shifts.find((candidate) => candidate.uuid === match![1])
       if (!shift) return fail(404, 'Smena topilmadi.')
-      const report = shiftReport(shift.uuid, shift.expected_cash ?? '900000.00')
+      const report = { ...shiftReport(shift.uuid, shift.expected_cash ?? '900000.00'), ...(this.selfDeliveryCash ? { self_delivery_cash: this.selfDeliveryCash } : {}) }
       if (match[2]) return ok({ shift, report })
       // P6-16: the bank terminal row of the Z (null until a day total is entered)
       return ok({ ...shift, summary: shift.status === 'closed' ? report : null, bank_terminal: this.backend.terminal.reportOf(shift.uuid) })

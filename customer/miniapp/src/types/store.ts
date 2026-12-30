@@ -62,6 +62,7 @@ export interface PaymentSettings {
   paylov?: boolean | PaymentProviderSettings;
   delivery_fee?: Amount; // a JSON column: whatever the owner's form saved
   delivery_enabled?: boolean;
+  delivery_by?: 'store' | 'none'; // delivery stage 1, a store with `self_delivery` only: delivery_enabled in other words
   pickup_enabled?: boolean;
   working_hours?: { open?: string; close?: string };
   allowed_methods?: string[];

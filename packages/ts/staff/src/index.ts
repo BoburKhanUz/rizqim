@@ -14,6 +14,7 @@ export {
   isOpenStatus,
   isOrderStatus,
   getOrderActions,
+  lesserStep,
   isPosChannel,
   ORDER_STATUSES,
   OPEN_STATUSES,
@@ -134,6 +135,7 @@ export * from './api/deliveryCode';
 export * from './orders/dispatch';
 export * from './orders/secondPress';
 export * from './hooks/dispatch';
+export * from './hooks/courierOnShift';
 export * from './i18n/dispatch';
 // Wave K2: the couriers' cash (/dispatch/cash*, and /courier/* for the courier themselves)
 export * from './api/courierCash';

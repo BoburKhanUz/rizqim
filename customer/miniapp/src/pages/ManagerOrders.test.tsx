@@ -2,17 +2,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { showAlert } from '../lib/dialogs';
 import { useAuthStore } from '../store/authStore';
 import { useLanguageStore } from '../store/languageStore';
 import { makeStore, makeUser } from '../test/factories';
 import { makeStaffItem, makeStaffOrder, staffOrdersResponse } from '../test/staffOrdersApi';
-import { callsTo, stubStaffApi, success, type FakeCall } from '../test/staffFetch';
+import { callsTo, reply, stubStaffApi, success, type FakeCall } from '../test/staffFetch';
 import ManagerDashboard from './ManagerDashboard';
 
 // The manager's orders on the staff board (GET /staff/orders): what a card says about the food, the kitchen and the wait,
 // and the owner's branch filter
 
 vi.mock('../lib/telegram', () => ({ hapticFeedback: vi.fn(), tg: { initDataUnsafe: {} } }));
+vi.mock('../lib/dialogs', () => ({ showAlert: vi.fn().mockResolvedValue(undefined) }));
 
 const NOW = new Date('2026-10-14T10:00:00.000Z');
 const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
@@ -192,6 +194,80 @@ describe('ManagerDashboard: an order card', () => {
     await settle();
 
     expect(screen.getByText(/Zalda · Zal A · Stol 12/)).toBeInTheDocument();
+  });
+});
+
+describe('ManagerDashboard: a ready delivery without a courier', () => {
+  const viewer = makeUser({ role: 'manager', name: 'Menejer Bobur' });
+  let couriers: Array<{ id: number; name: string }>;
+  let answer: () => unknown;
+  const card = () => screen.getByRole('article', { name: 'Buyurtma #S1' });
+  const button = (name: string) => within(card()).queryByRole('button', { name });
+
+  beforeEach(() => {
+    vi.mocked(showAlert).mockClear();
+    useAuthStore.getState().setAuth('token', viewer, makeStore(), false);
+    couriers = [{ id: 3, name: 'Ali (Ega / Owner)' }];
+    answer = () => success({ ...orders[0], status: 'on_the_way', courier: { id: viewer.id, name: viewer.name, phone: null } });
+    ({ calls } = stubStaffApi((call) => {
+      if (call.path === '/staff/orders') return staffOrdersResponse(orders, call.query);
+      if (call.path === '/staff/orders/s1/status') return answer();
+      if (call.path === '/dispatch/couriers/live') return reply(403, { success: false, message: 'Kuryer ilovasi yoqilmagan.', data: { reason: 'courier_app_off' } });
+      if (call.path === '/couriers') return success(couriers);
+      return success([]);
+    }));
+  });
+
+  it('is as before where the server does not say who may carry it', async () => {
+    orders = [makeStaffOrder({ uuid: 's1', short_code: 'S1', status: 'ready' })];
+    renderManager();
+    await settle();
+    expect(button("Yo'lga chiqdi")).toBeNull();
+    expect(button('Kuryerni biriktirish')).toHaveClass('bg-brand');
+    expect(callsTo(calls, '/dispatch/couriers/live')).toHaveLength(0);
+  });
+
+  it("goes out with the person who presses \"Yo'lga chiqdi\", the main button while no courier is at work", async () => {
+    orders = [makeStaffOrder({ uuid: 's1', short_code: 'S1', status: 'ready', can_send_out: true })];
+    renderManager();
+    await settle();
+    expect(button("Yo'lga chiqdi")).toHaveClass('bg-brand');
+    expect(button('Kuryerni biriktirish')).not.toHaveClass('bg-brand');
+    expect(within(card()).getByRole('combobox', { name: 'Kuryerni biriktirish' })).toBeInTheDocument();
+
+    fireEvent.click(button("Yo'lga chiqdi")!);
+    await settle();
+    expect(callsTo(calls, '/staff/orders/s1/status', 'POST').map((call) => call.body)).toEqual([{ status: 'on_the_way' }]);
+    expect(showAlert).not.toHaveBeenCalled();
+  });
+
+  it('gives the main look to assigning while a courier is at work, each button in its place', async () => {
+    couriers.push({ id: 4, name: 'Vali (Kuryer)' });
+    orders = [makeStaffOrder({ uuid: 's1', short_code: 'S1', status: 'ready', can_send_out: true })];
+    renderManager();
+    await settle();
+    expect(button('Kuryerni biriktirish')).toHaveClass('bg-brand');
+    expect(button("Yo'lga chiqdi")).not.toHaveClass('bg-brand');
+    const names = within(card()).getAllByRole('button').map((one) => one.textContent);
+    expect(names.indexOf("Yo'lga chiqdi")).toBeLessThan(names.indexOf('Kuryerni biriktirish'));
+  });
+
+  it("says in the server's words that somebody else took it, and reads the board again", async () => {
+    orders = [makeStaffOrder({ uuid: 's1', short_code: 'S1', status: 'ready', can_send_out: true })];
+    renderManager();
+    await settle();
+    answer = () => success({ ...orders[0], status: 'on_the_way', courier: { id: 99, name: 'Dilshod', phone: null } }, { message: 'Buyurtmani Dilshod olib ketdi.' });
+    fireEvent.click(button("Yo'lga chiqdi")!);
+    await settle();
+    expect(showAlert).toHaveBeenLastCalledWith('Buyurtmani Dilshod olib ketdi.');
+
+    const reads = callsTo(calls, '/staff/orders').length;
+    const stale = 'Buyurtmaga kuryer biriktirilgan: Vali. Ekranni yangilang.';
+    answer = () => reply(409, { success: false, message: stale, data: { reason: 'stale' } });
+    fireEvent.click(button("Yo'lga chiqdi")!);
+    await settle();
+    expect(showAlert).toHaveBeenLastCalledWith(stale);
+    expect(callsTo(calls, '/staff/orders').length).toBeGreaterThan(reads);
   });
 });
 

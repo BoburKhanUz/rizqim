@@ -174,6 +174,7 @@ Kartochkadagi tugma buyurtma holatiga qarab o'zgaradi:
 | Qabul qilindi | **Tayyorlashni boshlash** | Oshxonaga ketadi |
 | Tayyorlanmoqda | **Tayyor bo'ldi** | Tayyor ustuniga o'tadi |
 | Tayyor, yetkazish | **Kuryerni biriktirish** | Kuryer tanlanadi |
+| Tayyor, yetkazish *(yangi imkoniyat yoqilgan bo'lsa)* | **Yo'lga chiqdi** | Buyurtmani o'zingiz olib borasiz: [Kuryeringiz bo'lmasa](#kuryeringiz-bolmasa) |
 | Tayyor, olib ketish yoki zal | **Mijozga topshirish** | Buyurtma yakunlanadi |
 | Kuryer kutilmoqda | **Yo'lga chiqdi** | Kuryer yo'lga chiqdi |
 | Yo'lda | **Yetkazib berildi** | Buyurtma yakunlanadi |
@@ -216,6 +217,20 @@ Belgi bir marta qo'yiladi va qaytarib olinmaydi. Mijozga "ovqatxona pulingizni n
 
 "Bu filialda bo'sh kuryer yo'q" chiqsa, kuryer hali qo'shilmagan yoki boshqa filialda. [Xodimlar](#7-xodimlar) bo'limida kuryerni qo'shing.
 Buyurtma tafsilotida kuryer ismi ko'rinadi.
+
+### Kuryeringiz bo'lmasa
+
+*Yangi imkoniyat yoqilgan do'konda.* Kuryer shart emas: buyurtmani o'zingiz yoki xodimingiz olib boradi.
+
+1. Buyurtma tayyor bo'lgach, olib boradigan odam o'z telefonida **Yo'lga chiqdi** ni bosadi. Buyurtma uning nomiga yoziladi.
+2. Mijozga berib, naqd bo'lsa pulini olib, **Yetkazib berildi** ni bosadi.
+
+- Ikki kishi bossa, buyurtma birinchisida qoladi. Ikkinchisiga "Buyurtmani Dilshod olib ketdi." deb chiqadi.
+- Kuryeringiz bo'lsa, **Kuryerni biriktirish** oldingidek ishlaydi.
+- Olingan naqd pul smenaning X va Z hisobotida alohida yoziladi: "Yetkazishdan naqd: Dilshod, 112 000 so'm". Bu pul kassa hisobiga
+  kirmagan: uni xodimdan o'zingiz oling.
+- Umuman yetkazmasangiz: **Sozlamalar → Do'kon → Kim yetkazadi → Faqat olib ketish**. Mijoz o'zi olib ketadi yoki taksi yuboradi;
+  taksi pulini RIZQIM hisoblamaydi.
 
 ### Kuryerlar haqi
 
@@ -469,6 +484,7 @@ To'liq tushuntirish va kassirning standart qoidalari — [Kassa sozlash qo'llanm
   **Do'kon telefoni**, **Tavsif**, **Manzil**, **Xarita havolasi**.
 - **Buyurtma qabul qilish**: **Do'kon ochiq** (o'chirilsa, buyurtma qabul qilinmaydi), **Yetkazib berish**, **Olib ketish**,
   **Yetkazish narxi**, **Eng kam buyurtma**, **Ochilish vaqti**, **Yopilish vaqti**.
+  Yangi imkoniyat yoqilgan do'konda **Yetkazib berish** o'rnida **Kim yetkazadi** turadi: **O'zim yetkazaman** yoki **Faqat olib ketish**.
   Yetkazish zonasi chizilgan bo'lsa, narx va eng kam buyurtma zonadan olinadi; narx km bo'yicha bo'lsa, eng kam buyurtma shu yerdan olinadi.
 - **To'lov usullari**: **Naqd pul**, **Click**, **Payme**. **Tez orada** deb yozilganlari hali ulanmagan.
 

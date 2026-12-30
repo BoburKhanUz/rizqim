@@ -372,6 +372,15 @@ extension PosShiftReportAuditLines on PosShiftReport {
   /// Review L: `online_orders`, of the takings the money of online pickup orders paid at this till.
   PosReportTotal get onlineOrders => PosReportTotal.of(_raw, 'online_orders');
 
+  /// Delivery stage 1, `self_delivery_cash`: the cash of deliveries staff carried themselves, per person. To read only:
+  /// in no total and not in the drawer. Absent in a store without it.
+  List<({String name, PosReportTotal total})> get selfDeliveryCash =>
+      <({String name, PosReportTotal total})>[
+        if (raw['self_delivery_cash'] case final List<Object?> rows)
+          for (final Object? row in rows)
+            if (row is Map) (name: '${row['name'] ?? '—'}', total: _loose(row)),
+      ];
+
   /// `unreceipted.sales` / `.refunds` (R1): money of this shift whose receipts are not issued. The sales are in the
   /// figures above.
   PosUnreceipted get unreceipted => PosUnreceipted.of(raw['unreceipted']);

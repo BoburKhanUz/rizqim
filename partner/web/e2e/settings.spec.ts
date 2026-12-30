@@ -105,3 +105,24 @@ test("RIZQIM's own Payme key is refused under its field and nothing is saved", a
   await expect(page.getByText('Sozlamalar saqlandi.')).toBeVisible()
   expect(api.storeSettings.payment.payme).toMatchObject({ secret_key: 'osh-markazi-own-payme-key' })
 })
+
+// Delivery stage 1: a store with `self_delivery` has one choice in place of the delivery switch
+test('who delivers is one choice, and it is saved', async ({ page, api, signIn, reverb }) => {
+  void reverb
+  await openSignedIn(page, signIn, '/settings')
+  await expect(page.getByRole('checkbox', { name: /^Yetkazib berish/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Kim yetkazadi' })).toHaveCount(0)
+
+  api.storeSettings.payment.delivery_by = 'store'
+  await page.reload()
+  const choice = page.getByRole('group', { name: 'Kim yetkazadi' })
+  await expect(choice.getByRole('radio', { name: /^O'zim yetkazaman/ })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: /^Yetkazib berish/ })).toHaveCount(0)
+  await choice.getByRole('radio', { name: /^Faqat olib ketish/ }).check()
+  await page.getByRole('button', { name: 'Saqlash', exact: true }).click()
+  await expect(page.getByText('Sozlamalar saqlandi.')).toBeVisible()
+  expect(api.callsTo('POST', '/v1/owner/settings')[0]?.body).toMatchObject({ payment_settings: { delivery_by: 'none', delivery_enabled: false } })
+
+  await page.reload()
+  await expect(choice.getByRole('radio', { name: /^Faqat olib ketish/ })).toBeChecked()
+})

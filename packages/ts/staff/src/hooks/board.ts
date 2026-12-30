@@ -5,12 +5,14 @@ import {
   fetchStaffOrder,
   fetchStaffOrders,
   performBoardAction,
+  type BoardActionAnswer,
   type BoardActionRequest,
   type BranchListItem,
   type StaffOrderDetail,
   type StaffOrdersList,
   type StaffOrdersQuery,
 } from '../api/board';
+import { isStaffApiError } from '../api/errors';
 import { useStaffApi } from './context';
 import { staffKeys } from './keys';
 import type { MutationExtras, QueryExtras } from './orders';
@@ -59,7 +61,7 @@ export function useStaffOrder(uuid: string | undefined, options: QueryExtras<Sta
 
 // A board action (accept, reject, status, courier, cancel) on the endpoint that takes it; afterwards every board list,
 // the order's detail and the older order lists are refetched. The caller's own callbacks run as well.
-export function useBoardAction(options: MutationExtras<{ uuid: string; status: string }, BoardActionRequest> = {}) {
+export function useBoardAction(options: MutationExtras<BoardActionAnswer, BoardActionRequest> = {}) {
   const api = useStaffApi();
   const queryClient = useQueryClient();
   return useMutation({
@@ -69,6 +71,12 @@ export function useBoardAction(options: MutationExtras<{ uuid: string; status: s
       void queryClient.invalidateQueries({ queryKey: boardKeys.all });
       void queryClient.invalidateQueries({ queryKey: staffKeys.orders });
       return options.onSuccess?.(...args);
+    },
+    onError: (...args) => {
+      const [error, { action }] = args;
+      // The order has moved on under this screen: show where it is now
+      if (action.id === 'send_out' || (isStaffApiError(error) && error.reason === 'stale')) void queryClient.invalidateQueries({ queryKey: boardKeys.all });
+      return options.onError?.(...args);
     },
   });
 }

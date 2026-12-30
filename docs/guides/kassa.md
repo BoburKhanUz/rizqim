@@ -1108,6 +1108,9 @@ Kun oxirida:
 
 Z hisobotda yopish raqami (`Z-12`), smenadagi **Chegirmalar** summasi, kutilgan naqd, sanalgan naqd va farq bor. Egaga qisqa xulosa Telegram'ga boradi.
 
+**Yetkazishdan naqd: Dilshod** qatori *(yangi imkoniyat yoqilgan do'konda, X da ham)*: xodim buyurtmani o'zi yetkazib, olgan naqd pul.
+Bu pul xodimda, kassa hisobiga kirmagan.
+
 **Smena yopilmasa** — "Smena yopilmadi" va sababi chiqadi:
 
 - **Ochiq buyurtmalar: N ta** — ularni to'lang yoki bekor qiling. Ular **Zalga qaytish** orqali ko'rinadi.

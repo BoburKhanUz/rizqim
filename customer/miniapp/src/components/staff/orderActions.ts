@@ -10,6 +10,7 @@ export const ACTION_LOOK: Record<OrderAction['id'], { icon?: LucideIcon; variant
   mark_ready: { icon: PackageCheck, variant: 'success', basis: 'basis-40' },
   assign_courier: { icon: Bike, basis: 'basis-40' },
   hand_over: { icon: Check, variant: 'success', basis: 'basis-40' },
+  send_out: { icon: Bike, basis: 'basis-40' },
   pick_up: { icon: Bike, basis: 'basis-40' },
   confirm_delivery: { icon: Check, variant: 'success', basis: 'basis-40' },
   cancel: { variant: 'danger', basis: 'basis-28' },
