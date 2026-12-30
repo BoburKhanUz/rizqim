@@ -570,6 +570,20 @@ class PosReceiptRebuildTest extends TestCase
         $this->assertSame([self::RIGHT, '270000.00', '0.00', 'turnover', 2], [$now->lines[0]['mxik_code'], $now->total, $now->vat_total, $now->tax_regime, $now->revision]);
         $this->assertSame([[(int) $member->id], 'paid'], [FiscalReceiptRevision::pluck('replaced_by_user')->unique()->values()->all(), $this->billOf($receipt)->status->value]);
         $this->assertSame(2, AuditLog::where('action', 'admin.pos.fiscal_receipt_retried')->count());
+
+        // The store sees that it was RIZQIM, not who; the owner's own rebuild names its person
+        $mine = $this->refusedSale();
+        $this->product->forceFill(['mxik_code' => self::WRONG])->save();
+        $this->retryInPanel($mine)->assertOk();
+        $owners = $this->owner('GET', "/owner/fiscal/receipts/{$receipt->uuid}")->assertOk()->json('data.revisions');
+        $this->assertSame([[null, true], [null, true]], array_map(fn (array $kept) => [$kept['replaced_by'], $kept['by_rizqim']], $owners));
+        $this->assertStringNotContainsString($member->name, (string) json_encode($owners));
+        $rows = AuditLog::where('action', 'fiscal.receipt_rebuilt')->orderBy('id')->get();
+        $this->assertSame([null, null], [$rows[0]->user_id, $rows[1]->user_id]);
+        $this->assertTrue($rows[0]->payload_json['by_rizqim']);
+        $revision = $this->owner('GET', "/owner/fiscal/receipts/{$mine->uuid}")->assertOk()->json('data.revisions.0');
+        $this->assertSame([['id' => (int) $this->owner->id, 'name' => $this->owner->name], false], [$revision['replaced_by'], $revision['by_rizqim']]);
+        $this->assertSame([(int) $this->owner->id, false], [$rows[2]->user_id, array_key_exists('by_rizqim', $rows[2]->payload_json)]);
     }
 
     /**

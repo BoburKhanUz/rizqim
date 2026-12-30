@@ -14,8 +14,11 @@ use App\Support\Money;
  */
 final class RefusedReceiptView
 {
-    /** One content the receipt had before; the oldest first, `revision` 0 is what was sent first */
-    public const REVISION = 'array{revision: int, lines: list<array<string, mixed>>, vat_total: string, tax_regime: string|null, driver: string, failure_kind: ' . FiscalFailureKind::class . '|null, error: string|null, attempts: int, replaced_by: array{id: int, name: string}|null, replaced_at: string}';
+    /**
+     * One content the receipt had before; the oldest first, `revision` 0 is what was sent first. `replaced_by` null with
+     * `by_rizqim`: one of the RIZQIM team
+     */
+    public const REVISION = 'array{revision: int, lines: list<array<string, mixed>>, vat_total: string, tax_regime: string|null, driver: string, failure_kind: ' . FiscalFailureKind::class . '|null, error: string|null, attempts: int, replaced_by: array{id: int, name: string}|null, by_rizqim: bool, replaced_at: string}';
 
     /** The receipt of another device that was written down for this one; its photo is a request of its own */
     public const MARK = 'array{terminal: string, number: string, issued_at: string, sign: string|null, reason: string, has_photo: bool, may_be_registered: bool, marked_by: array{id: int, name: string}|null, approved_by: array{id: int, name: string}|null, by_rizqim: bool, created_at: string}';
@@ -26,7 +29,7 @@ final class RefusedReceiptView
     /** The keys of till() for a documented array shape */
     public const TILL = 'failure_kind?: ' . FiscalFailureKind::class . '|null, may_be_registered?: bool';
 
-    public const RELATIONS = ['revisions.replacedBy:id,name', 'manualMark.markedBy:id,name', 'manualMark.approvedBy:id,name'];
+    public const RELATIONS = ['revisions.replacedBy:id,name,role,platform_role,platform_roles', 'manualMark.markedBy:id,name', 'manualMark.approvedBy:id,name'];
 
     /**
      * The panel's and the admin's: how it failed, whether the provider may hold it, whether it can be sent again with
@@ -52,7 +55,10 @@ final class RefusedReceiptView
                 'failure_kind' => $kept->failure_kind?->value,
                 'error' => $kept->error,
                 'attempts' => (int) $kept->attempts,
-                'replaced_by' => $kept->replacedBy !== null ? ['id' => (int) $kept->replacedBy->id, 'name' => (string) $kept->replacedBy->name] : null,
+                // Which of the RIZQIM team it was is in the admin's audit log, as for a mark
+                'replaced_by' => $kept->replacedBy === null || $kept->replacedBy->isPlatformAccount() ? null
+                    : ['id' => (int) $kept->replacedBy->id, 'name' => (string) $kept->replacedBy->name],
+                'by_rizqim' => $kept->replacedBy?->isPlatformAccount() === true,
                 'replaced_at' => $kept->replaced_at->toIso8601String(),
             ])->all()),
             'manual_mark' => $receipt->manualMark !== null ? self::mark($receipt->manualMark) : null,

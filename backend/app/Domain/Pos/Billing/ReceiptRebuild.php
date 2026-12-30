@@ -100,11 +100,13 @@ final class ReceiptRebuild
         }
 
         if ((int) $after->revision !== (int) $before['revision']) {
+            // The store's log says that RIZQIM did it; who is in the admin's (RecordAdminAudit)
+            $rizqim = $by?->isPlatformAccount() === true;
             $this->audit->record('fiscal.receipt_rebuilt', $after, $before, $after->only(['revision', 'vat_total', 'tax_regime']), [
                 'receipt' => $after->uuid,
                 'status' => $after->status->value,
                 'mxik' => array_values(array_unique(array_column($after->lines, 'mxik_code'))),
-            ], ['store_id' => $after->store_id, 'branch_id' => $after->branch_id] + ($by !== null ? ['actor' => $by] : []));
+            ] + ($rizqim ? ['by_rizqim' => true] : []), ['store_id' => $after->store_id, 'branch_id' => $after->branch_id] + ($by !== null ? ['actor' => $rizqim ? null : $by] : []));
         }
 
         return new ReceiptSent($after, $kept);
