@@ -533,21 +533,19 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
               ],
             ),
             const SizedBox(height: 10),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: RzButton(
-                    key: ValueKey<String>('accept-${o.uuid}'),
-                    label: 'Qabul qilish',
-                    icon: Icons.check_rounded,
-                    variant: RzButtonVariant.success,
-                    size: RzButtonSize.lg,
-                    loading: busy,
-                    onPressed: busy ? null : () => _accept(o),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Tooltip(
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints box) {
+                final Widget accept = RzButton(
+                  key: ValueKey<String>('accept-${o.uuid}'),
+                  label: 'Qabul qilish',
+                  icon: Icons.check_rounded,
+                  variant: RzButtonVariant.success,
+                  size: RzButtonSize.lg,
+                  fullWidth: true,
+                  loading: busy,
+                  onPressed: busy ? null : () => _accept(o),
+                );
+                Widget reject({required bool fullWidth}) => Tooltip(
                   message: approvalNeeded
                       ? "Rad etish — menejer tasdig'i bilan"
                       : 'Rad etish',
@@ -557,10 +555,29 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
                     icon: approvalNeeded ? Icons.lock_outline_rounded : null,
                     variant: RzButtonVariant.danger,
                     size: RzButtonSize.lg,
+                    fullWidth: fullWidth,
                     onPressed: busy ? null : () => _reject(o),
                   ),
-                ),
-              ],
+                );
+                // Side by side "Qabul qilish" would be cut on a narrow card
+                if (box.maxWidth < 380) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      accept,
+                      const SizedBox(height: 8),
+                      reject(fullWidth: true),
+                    ],
+                  );
+                }
+                return Row(
+                  children: <Widget>[
+                    Expanded(child: accept),
+                    const SizedBox(width: 8),
+                    reject(fullWidth: false),
+                  ],
+                );
+              },
             ),
           ],
         ),
