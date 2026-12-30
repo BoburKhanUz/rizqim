@@ -25,6 +25,11 @@ use Illuminate\Support\Str;
  * permission on that one terminal, valid 60 seconds. The action then sends the token (`approval_token`) and consumes
  * it. The PIN check is StaffPinService's (same lockout and failure count as a sign-in); only the token's sha256 is
  * stored; the audit log records both people: who asked (`requested_by`) and who approved (the actor).
+ *
+ * A token may also be bound to one action on one record ($action with $subject, now ApprovalAction::FISCAL_MANUAL_MARK
+ * with the bill's uuid): the stored hash is then of the token with both, so it is found by that action on that record
+ * alone. The permission by itself would not do: a PIN typed for a mark on one bill would also give back money, or mark
+ * another bill, and a PIN typed for a refund would mark a receipt.
  */
 final class ManagerApprovalService implements ManagerApprovals
 {
@@ -59,14 +64,15 @@ final class ManagerApprovalService implements ManagerApprovals
     }
 
     /**
-     * Checks the manager's PIN on the terminal and issues the token. $action: what the till says it asked for.
+     * Checks the manager's PIN on the terminal and issues the token. $action: what the till says it asked for;
+     * $subject: the uuid of the one record it is good for (the token is then bound to both).
      *
      * @return array{token: string, expires_at: Carbon, manager: User, permission: string}
      *
      * @throws AuthTokenException wrong PIN, unknown person, locked out (StaffPinService)
      * @throws PosActionException the person does not hold the permission here
      */
-    public function grant(User $requester, Device $device, Permission $permission, ?int $userId, ?string $staffCode, string $pin, ?ApprovalAction $action = null): array
+    public function grant(User $requester, Device $device, Permission $permission, ?int $userId, ?string $staffCode, string $pin, ?ApprovalAction $action = null, ?string $subject = null): array
     {
         if (!in_array($permission->value, self::approvable(), true)) {
             throw PosActionException::invalid('approval_permission_invalid', "Bu amal uchun menejer tasdig'i berilmaydi.");
@@ -74,17 +80,17 @@ final class ManagerApprovalService implements ManagerApprovals
 
         $manager = $this->pins->verify($device, $userId, $staffCode, $pin);
 
-        $subject = $device->branch_id !== null ? Branch::find($device->branch_id) : Store::find($device->store_id);
-        if (!$this->permissions->allows($manager, $permission, $subject)) {
+        $place = $device->branch_id !== null ? Branch::find($device->branch_id) : Store::find($device->store_id);
+        if (!$this->permissions->allows($manager, $permission, $place)) {
             throw PosActionException::forbidden('approver_not_allowed', "{$manager->name} bu amalni tasdiqlay olmaydi: unda bu ruxsat yo'q.");
         }
 
         $token = Str::random(48);
         $expiresAt = now()->addSeconds(self::TTL_SECONDS);
 
-        DB::transaction(function () use ($token, $expiresAt, $device, $permission, $manager, $requester, $action) {
+        DB::transaction(function () use ($token, $expiresAt, $device, $permission, $manager, $requester, $action, $subject) {
             PosApproval::create([
-                'token_hash' => hash('sha256', $token),
+                'token_hash' => self::hashOf($token, $action, $subject),
                 'store_id' => $device->store_id,
                 'branch_id' => $device->branch_id,
                 'device_id' => $device->id,
@@ -99,7 +105,7 @@ final class ManagerApprovalService implements ManagerApprovals
                 'requested_by' => $requester->id,
                 'requested_by_name' => $requester->name,
                 'approved_by_name' => $manager->name,
-            ] + self::named($action), ['actor' => $manager, 'device' => $device, 'store_id' => $device->store_id, 'branch_id' => $device->branch_id]);
+            ] + self::named($action, $subject), ['actor' => $manager, 'device' => $device, 'store_id' => $device->store_id, 'branch_id' => $device->branch_id]);
         });
 
         return ['token' => $token, 'expires_at' => $expiresAt, 'manager' => $manager, 'permission' => $permission->value];
@@ -107,28 +113,15 @@ final class ManagerApprovalService implements ManagerApprovals
 
     /**
      * @param  ApprovalAction|null  $action  what it is used for, for the audit log
+     * @param  string|null  $subject  the record a bound token must have been given for, with $action
+     * @param  \DateTimeInterface|null  $askedAt  when the action was asked for, when something slow stood between (the
+     *                                            fiscal provider was asked first): the token had to be valid then
      */
-    public function consume(string $token, string $permission, ?int $deviceId, ?ApprovalAction $action = null): int
+    public function consume(string $token, string $permission, ?int $deviceId, ?ApprovalAction $action = null, ?string $subject = null, ?\DateTimeInterface $askedAt = null): int
     {
-        return DB::transaction(function () use ($token, $permission, $deviceId, $action) {
-            $approval = $token === '' ? null : PosApproval::where('token_hash', hash('sha256', $token))->lockForUpdate()->first();
+        return DB::transaction(function () use ($token, $permission, $deviceId, $action, $subject, $askedAt) {
+            $approval = $this->usable($token, $permission, $deviceId, $action, $subject, $askedAt, lock: true);
             $user = Auth::user();
-
-            if ($approval === null || ($user instanceof User && (int) $user->store_id !== (int) $approval->store_id)) {
-                throw PosActionException::forbidden('approval_invalid', "Menejer tasdig'i topilmadi. Menejer PIN'ini qayta kiriting.");
-            }
-            if ($approval->used_at !== null) {
-                throw PosActionException::forbidden('approval_used', "Menejer tasdig'i allaqachon ishlatilgan. Menejer PIN'ini qayta kiriting.");
-            }
-            if ($approval->expires_at->isPast()) {
-                throw PosActionException::forbidden('approval_expired', "Menejer tasdig'ining muddati o'tdi (60 soniya). Menejer PIN'ini qayta kiriting.");
-            }
-            if ($deviceId === null || (int) $approval->device_id !== $deviceId) {
-                throw PosActionException::forbidden('approval_wrong_device', "Menejer tasdig'i boshqa terminal uchun berilgan.");
-            }
-            if ($approval->permission !== $permission) {
-                throw PosActionException::forbidden('approval_wrong_permission', "Menejer tasdig'i boshqa amal uchun berilgan.");
-            }
 
             $approval->forceFill(['used_at' => now(), 'used_by' => $user instanceof User ? $user->id : null])->save();
 
@@ -136,7 +129,7 @@ final class ManagerApprovalService implements ManagerApprovals
                 'permission' => $permission,
                 'approved_by' => (int) $approval->manager_id,
                 'requested_by' => $approval->requested_by,
-            ] + self::named($action), [
+            ] + self::named($action, $subject), [
                 'actor' => $user instanceof User ? $user : null,
                 'device' => Device::find($approval->device_id),
                 'store_id' => (int) $approval->store_id,
@@ -145,6 +138,44 @@ final class ManagerApprovalService implements ManagerApprovals
 
             return (int) $approval->manager_id;
         });
+    }
+
+    /**
+     * Whose approval the token is, without using it: for an action that may still be refused after a slow step; it
+     * calls consume() with the same arguments in the transaction that carries it out.
+     *
+     * @throws PosActionException as consume()
+     */
+    public function approver(string $token, string $permission, ?int $deviceId, ?ApprovalAction $action = null, ?string $subject = null): User
+    {
+        return User::findOrFail($this->usable($token, $permission, $deviceId, $action, $subject)->manager_id);
+    }
+
+    /**
+     * @throws PosActionException 403 approval_invalid, approval_used, approval_expired, approval_wrong_device, approval_wrong_permission
+     */
+    private function usable(string $token, string $permission, ?int $deviceId, ?ApprovalAction $action, ?string $subject, ?\DateTimeInterface $askedAt = null, bool $lock = false): PosApproval
+    {
+        $approval = $token === '' ? null : PosApproval::where('token_hash', self::hashOf($token, $action, $subject))->when($lock, fn ($query) => $query->lockForUpdate())->first();
+        $user = Auth::user();
+
+        if ($approval === null || ($user instanceof User && (int) $user->store_id !== (int) $approval->store_id)) {
+            throw PosActionException::forbidden('approval_invalid', "Menejer tasdig'i topilmadi. Menejer PIN'ini qayta kiriting.");
+        }
+        if ($approval->used_at !== null) {
+            throw PosActionException::forbidden('approval_used', "Menejer tasdig'i allaqachon ishlatilgan. Menejer PIN'ini qayta kiriting.");
+        }
+        if ($approval->expires_at->isBefore($askedAt ?? now())) {
+            throw PosActionException::forbidden('approval_expired', "Menejer tasdig'ining muddati o'tdi (60 soniya). Menejer PIN'ini qayta kiriting.");
+        }
+        if ($deviceId === null || (int) $approval->device_id !== $deviceId) {
+            throw PosActionException::forbidden('approval_wrong_device', "Menejer tasdig'i boshqa terminal uchun berilgan.");
+        }
+        if ($approval->permission !== $permission) {
+            throw PosActionException::forbidden('approval_wrong_permission', "Menejer tasdig'i boshqa amal uchun berilgan.");
+        }
+
+        return $approval;
     }
 
     /**
@@ -166,10 +197,21 @@ final class ManagerApprovalService implements ManagerApprovals
     }
 
     /**
-     * @return array{action?: string}
+     * What is stored of a token. A bound one by another function: under the same, the three parts sent together as one
+     * token would be found as an unbound one.
      */
-    private static function named(?ApprovalAction $action): array
+    private static function hashOf(string $token, ?ApprovalAction $action, ?string $subject): string
     {
-        return $action === null ? [] : ['action' => $action->value];
+        return $action !== null && $subject !== null
+            ? hash('sha3-256', "{$token}|{$action->value}|" . strtolower($subject))
+            : hash('sha256', $token);
+    }
+
+    /**
+     * @return array{action?: string, subject?: string}
+     */
+    private static function named(?ApprovalAction $action, ?string $subject = null): array
+    {
+        return $action === null ? [] : ['action' => $action->value] + ($subject === null ? [] : ['subject' => strtolower($subject)]);
     }
 }

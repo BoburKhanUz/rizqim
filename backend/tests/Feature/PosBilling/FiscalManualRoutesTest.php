@@ -10,14 +10,15 @@ use App\Models\PosApproval;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
  * The contract of the new endpoints of config('fiscal.refused_ways_out') at the till and in the panel: not there while
- * it is off; on: who may call, what must be sent, and 501 `not_implemented` until each is built. The admin's:
- * Tests\Feature\AdminPos\AdminPosFiscalManualTest.
+ * it is off; on: who may call and what must be sent. What a mark does: ManualFiscalMarkTest; the admin's:
+ * Tests\Feature\AdminPos\AdminPosFiscalManualTest. The rebuild preview answers 501 `not_implemented` until it is built.
  */
 class FiscalManualRoutesTest extends TestCase
 {
@@ -31,6 +32,7 @@ class FiscalManualRoutesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('local');
         config(['fiscal.refused_ways_out' => true]);
         $this->setUpPosBilling();
         $this->openShift();
@@ -52,7 +54,7 @@ class FiscalManualRoutesTest extends TestCase
      */
     private function mark(array $extra = []): array
     {
-        return $extra + ['terminal' => 'KASSA-7', 'number' => '123', 'issued_at' => '2026-06-15T12:30:00+05:00', 'amount' => '130000.00', 'reason' => 'Internet yo\'q edi'];
+        return $extra + ['terminal' => 'KASSA-7', 'number' => '123', 'issued_at' => now()->toIso8601String(), 'amount' => '130000.00', 'reason' => 'Internet yo\'q edi'];
     }
 
     /** @param  array<string, mixed>  $data */
@@ -76,6 +78,7 @@ class FiscalManualRoutesTest extends TestCase
         $this->pos('POST', "/bills/{$this->bill}/fiscal-manual", $this->mark(['approval_token' => 'x']))->assertNotFound();
         $this->posAs($this->manager, 'POST', "/bills/{$this->bill}/fiscal-manual", [])->assertNotFound();
         $unknown('POST', $this->owner('manual'));
+        $unknown('GET', $this->owner('manual/photo'));
         $unknown('GET', $this->owner('rebuild-preview'));
     }
 
@@ -84,10 +87,12 @@ class FiscalManualRoutesTest extends TestCase
         $uri = "/bills/{$this->bill}/fiscal-manual";
         $this->pos('POST', $uri, $this->mark())->assertForbidden()->assertJsonPath('data.reason', 'approval_required')->assertJsonPath('data.permission', 'pos.refund');
 
-        $token = $this->approval('pos.refund');
-        $this->pos('POST', $uri, $this->mark(['approval_token' => $token]))->assertStatus(501)->assertJsonPath('data.reason', 'not_implemented');
-        $this->assertNull(PosApproval::sole()->used_at, 'a manager is not asked twice for an action that is not there yet');
-        $this->posAs($this->manager, 'POST', $uri, $this->mark())->assertStatus(501);
+        $token = (string) $this->pos('POST', '/approvals', [
+            'permission' => 'pos.refund', 'action' => 'pos.fiscal_manual_mark', 'bill_uuid' => $this->bill, 'user_id' => $this->manager->id, 'pin' => self::MANAGER_PIN,
+        ])->assertCreated()->json('data.token');
+        $this->pos('POST', $uri, $this->mark(['approval_token' => $token]))->assertStatus(409)->assertJsonPath('data.reason', 'bill_not_covered');
+        $this->assertNull(PosApproval::sole()->used_at, 'a manager is not asked twice when the mark was refused');
+        $this->posAs($this->manager, 'POST', $uri, $this->mark())->assertStatus(409);
         $this->posAs($this->manager, 'POST', '/bills/' . Str::uuid() . '/fiscal-manual', $this->mark())->assertNotFound();
         // Another person's sign-in on the till ends the cashier's
         $this->pos('POST', $uri, $this->mark(), $this->pinSession($this->till, $this->waiter))->assertForbidden();
@@ -97,15 +102,16 @@ class FiscalManualRoutesTest extends TestCase
     public function test_the_panel_is_for_the_owner_and_a_manager_of_the_branch(): void
     {
         $post = fn ($user) => $this->withHeader('Idempotency-Key', (string) Str::uuid())->as($user, 'POST', $this->owner('manual'), $this->mark());
-        $post($this->owner)->assertStatus(501)->assertJsonPath('data.reason', 'not_implemented');
-        $post($this->manager)->assertStatus(501);
+        $post($this->manager)->assertOk()->assertJsonPath('data.status', 'issued');
+        $post($this->owner)->assertOk();
+        $this->assertSame((int) $this->manager->id, (int) FiscalManualMark::sole()->marked_by);
         $post($this->cashier)->assertForbidden();
 
         // The owner's answer (managers may), in one place
         config(['fiscal.manual_mark.manager_may_mark' => false]);
         $post($this->manager)->assertForbidden()->assertJsonPath('data.reason', 'owner_only');
         $this->posAs($this->manager, 'POST', "/bills/{$this->bill}/fiscal-manual", $this->mark())->assertForbidden()->assertJsonPath('data.reason', 'owner_only');
-        $post($this->owner)->assertStatus(501);
+        $post($this->owner)->assertOk();
 
         // Another branch's receipt, another store's
         config(['fiscal.manual_mark.manager_may_mark' => true]);
@@ -125,7 +131,7 @@ class FiscalManualRoutesTest extends TestCase
         $this->as($this->manager, 'GET', $this->owner('rebuild-preview'))->assertForbidden();
     }
 
-    public function test_a_key_is_required_and_a_501_does_not_use_it(): void
+    public function test_a_key_is_required_and_is_good_for_one_mark(): void
     {
         $this->withBearer($this->cashierToken)->flushHeaders();
         $this->withBearer($this->cashierToken)->postJson("/api/v1/pos/bills/{$this->bill}/fiscal-manual", $this->mark())->assertStatus(428)->assertJsonPath('data.reason', 'idempotency_key_required');
@@ -133,10 +139,10 @@ class FiscalManualRoutesTest extends TestCase
         $this->as($this->owner, 'POST', $this->owner('manual'), $this->mark())->assertStatus(400)->assertJsonPath('data.reason', 'idempotency_key_required');
 
         $key = (string) Str::uuid();
-        foreach ([1, 2] as $ignored) {
-            $this->withHeader('Idempotency-Key', $key)->as($this->owner, 'POST', $this->owner('manual'), $this->mark())->assertStatus(501)->assertHeaderMissing('Idempotency-Replayed');
-        }
-        $this->assertSame(0, IdempotencyKey::where('key', $key)->count(), 'free for the day it is built');
+        $data = $this->mark();
+        $this->withHeader('Idempotency-Key', $key)->as($this->owner, 'POST', $this->owner('manual'), $data)->assertOk()->assertHeaderMissing('Idempotent-Replayed');
+        $this->withHeader('Idempotency-Key', $key)->as($this->owner, 'POST', $this->owner('manual'), $data)->assertOk()->assertHeader('Idempotent-Replayed');
+        $this->assertSame([1, 1], [IdempotencyKey::where('key', $key)->count(), FiscalManualMark::count()]);
     }
 
     public function test_what_must_be_sent(): void
@@ -154,9 +160,13 @@ class FiscalManualRoutesTest extends TestCase
                 $send($this->mark([$field => $value]))->assertStatus(422)->assertJsonValidationErrors([$field]);
             }
         }
-        foreach (['2026-06-15T07:30:00Z', '2026-06-15T07:30:00.123Z', '2026-06-15T12:30+05:00'] as $at) {
-            $send($this->mark(['issued_at' => $at, 'sign' => '900100', 'confirm_may_be_registered' => true]))->assertStatus(501);
+        $this->assertSame(0, FiscalManualMark::count());
+        foreach ([now()->utc()->format('Y-m-d\TH:i:s\Z'), now()->utc()->format('Y-m-d\TH:i:s.v\Z'), now('Asia/Tashkent')->format('Y-m-d\TH:iP')] as $n => $at) {
+            $this->receipt = $this->receiptOf((int) $this->store->id, (int) $this->branch->id);
+            $send($this->mark(['number' => "N-{$n}", 'issued_at' => $at, 'sign' => '900100', 'confirm_may_be_registered' => true]))->assertOk();
+            $this->assertEqualsWithDelta(now()->timestamp, FiscalManualMark::latest('id')->firstOrFail()->issued_at->timestamp, 90);
         }
+        $this->receipt = $this->receiptOf((int) $this->store->id, (int) $this->branch->id);
 
         // The owner's answer about the photo (optional), in one place
         config(['fiscal.manual_mark.photo_required' => true]);
@@ -165,6 +175,6 @@ class FiscalManualRoutesTest extends TestCase
         $upload = fn (UploadedFile $photo) => $this->flushHeaders()->actingAs($this->owner, 'sanctum')
             ->post($this->owner('manual'), $this->mark(['photo' => $photo]), ['Accept' => 'application/json', 'Idempotency-Key' => (string) Str::uuid()]);
         $upload(UploadedFile::fake()->create('chek.pdf', 10, 'application/pdf'))->assertStatus(422)->assertJsonValidationErrors(['photo']);
-        $upload(UploadedFile::fake()->create('chek.jpg', 100, 'image/jpeg'))->assertStatus(501);
+        $upload(UploadedFile::fake()->create('chek.jpg', 100, 'image/jpeg'))->assertOk()->assertJsonPath('data.manual_mark.has_photo', true);
     }
 }

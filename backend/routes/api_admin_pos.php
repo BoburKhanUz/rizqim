@@ -57,6 +57,10 @@ Route::prefix('pos')->name('pos.')->group(function () {
         Route::get('/ofd/daily-reports', [AdminPosOfdController::class, 'dailyReports'])->name('ofd_daily_reports');
     });
 
+    // The photo of a receipt made on another device: for who may mark one (a read: no step-up). 404 with the flag off
+    Route::get('/fiscal-receipts/{uuid}/manual/photo', [AdminPosFiscalManualController::class, 'photo'])->whereUuid('uuid')
+        ->middleware(['admin.can:stores.manage', EnsureRefusedWaysOut::class])->name('fiscal_receipt_photo');
+
     Route::middleware(['admin.can:stores.manage', 'admin.recent'])->group(function () {
         Route::post('/devices/{uuid}/revoke', [AdminPosDeviceController::class, 'revoke'])->whereUuid('uuid')->name('device_revoked');
         Route::post('/fiscal-receipts/{uuid}/retry', [AdminPosFiscalController::class, 'retry'])->whereUuid('uuid')->name('fiscal_receipt_retried');

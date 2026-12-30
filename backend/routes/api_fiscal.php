@@ -29,6 +29,8 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
     // another device. The owner, or a manager for their branch; never from a staff PIN session on a terminal
     Route::post('/owner/fiscal/receipts/{uuid}/manual', [FiscalManualMarkController::class, 'store'])->whereUuid('uuid')
         ->middleware(['not-staff-session', 'permission:pos.refund', EnsureRefusedWaysOut::class, 'idempotency.required:owner.fiscal.receipts.manual']);
+    Route::get('/owner/fiscal/receipts/{uuid}/manual/photo', [FiscalManualMarkController::class, 'photo'])->whereUuid('uuid')
+        ->middleware(['not-staff-session', 'permission:pos.refund', EnsureRefusedWaysOut::class]);
 
     // Settings and retries: never from a staff PIN session on a terminal
     Route::middleware(['not-staff-session', 'permission:settings.manage'])->group(function () {

@@ -43,7 +43,9 @@ $o = fn (int|array $owner, int|array|null $manager = null, int|array|null $cashi
 ];
 $branch = fn (array $s) => ['branch_id' => $s['branch']->id];
 // A receipt made on another device (App\Http\Requests\Fiscal\ManualMarkRules)
-$mark = fn (array $s) => ['terminal' => 'KASSA-7', 'number' => '123', 'issued_at' => '2026-06-15T12:30:00+05:00', 'amount' => '1000.00', 'reason' => 'Boshqa kassada'];
+$mark = fn (string $sale, array $of = []) => fn (array $s) => $of + ['terminal' => 'KASSA-7', 'number' => '123', 'issued_at' => '2026-06-10T12:00:00+05:00', 'amount' => (string) $s[$sale]->total, 'reason' => 'Boshqa kassada'];
+// The paid bill has one already: the same receipt again is the same answer
+$marked = fn (array $s) => $mark('paid_bill', ['terminal' => $s['manual_mark']->terminal, 'number' => $s['manual_mark']->number])($s);
 
 $pos = [
     'POST api/v1/pos/approvals' => [
@@ -289,7 +291,7 @@ $pos = [
     ],
     'GET api/v1/pos/display/queue' => ['ok' => ['device' => 200], 'device' => 'display'],
     'GET api/v1/pos/display/state' => ['ok' => ['device' => 200], 'device' => 'display'],
-    'POST api/v1/pos/bills/{uuid}/fiscal-manual' => ['params' => fn (array $s) => ['uuid' => $s['paid_bill']->uuid], 'body' => $mark, 'ok' => $o(501, 501, 403)],
+    'POST api/v1/pos/bills/{uuid}/fiscal-manual' => ['params' => fn (array $s) => ['uuid' => $s['paid_bill']->uuid], 'body' => $marked, 'ok' => $o(200, 200, 403)],
     'GET api/v1/pos/fiscal-receipts/{uuid}' => ['params' => fn (array $s) => ['uuid' => $s['fiscal_receipt']->uuid], 'ok' => $o(200)],
     'GET api/v1/pos/floor' => ['body' => $branch, 'ok' => $o(200)],
     'GET api/v1/pos/kitchen-tickets' => ['ok' => ['device' => 200]],
@@ -688,7 +690,8 @@ $owner = [
     'GET api/v1/owner/fiscal/readiness' => ['ok' => $o(200)],
     'GET api/v1/owner/fiscal/receipts' => ['body' => $branch, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/fiscal/receipts/{uuid}' => ['params' => $uuid('fiscal_receipt'), 'ok' => $o(200, 200, 403)],
-    'POST api/v1/owner/fiscal/receipts/{uuid}/manual' => ['params' => $uuid('failed_receipt'), 'body' => $mark, 'ok' => $o(501, 501, 403)],
+    'POST api/v1/owner/fiscal/receipts/{uuid}/manual' => ['params' => $uuid('failed_receipt'), 'body' => $mark('failed_receipt'), 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/fiscal/receipts/{uuid}/manual/photo' => ['params' => $uuid('fiscal_receipt'), 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/fiscal/receipts/{uuid}/rebuild-preview' => ['params' => $uuid('failed_receipt'), 'ok' => $o(501, 403, 403)],
     'POST api/v1/owner/fiscal/receipts/{uuid}/retry' => ['params' => $uuid('failed_receipt'), 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/fiscal/settings' => ['ok' => $o(200, 403, 403)],
@@ -1213,8 +1216,6 @@ return [
     'not_tenant' => $notTenant,
     'known' => [],
     'uncovered' => [
-        'POST api/v1/pos/bills/{uuid}/fiscal-manual' => 'not built yet (501 not_implemented); another store\'s and another branch\'s bill are 404 in tests/Feature/PosBilling/FiscalManualRoutesTest.php. Whoever builds it removes this line',
-        'POST api/v1/owner/fiscal/receipts/{uuid}/manual' => 'not built yet (501 not_implemented); another store\'s and another branch\'s receipt are refused in tests/Feature/PosBilling/FiscalManualRoutesTest.php. Whoever builds it removes this line',
         'GET api/v1/owner/fiscal/receipts/{uuid}/rebuild-preview' => 'not built yet (501 not_implemented); another store\'s and another branch\'s receipt are refused in tests/Feature/PosBilling/FiscalManualRoutesTest.php. Whoever builds it removes this line',
         'POST api/v1/owner/categories' => 'the platform category tree: super_admin only (EnsureUserHasRole:super_admin), no store actor gets past it',
         'POST api/v1/owner/settings/upload' => 'a multipart file upload; the harness sends JSON only',
