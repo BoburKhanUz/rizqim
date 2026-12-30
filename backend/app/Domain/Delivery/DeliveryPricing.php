@@ -39,6 +39,23 @@ final class DeliveryPricing
         return $this->zones->hasZones($storeId) ? DeliveryPricingMode::ZONES : DeliveryPricingMode::SINGLE;
     }
 
+    /**
+     * Of stores that have an active zone: those that price by them (modeOf() says ZONES), with one read for all.
+     *
+     * @param  list<int>  $storeIds
+     * @return list<int>
+     */
+    public function byZonesAmong(array $storeIds): array
+    {
+        $others = Store::query()->whereKey($storeIds)->whereIn('delivery_pricing_mode', [DeliveryPricingMode::SINGLE->value, DeliveryPricingMode::DISTANCE->value])
+            ->where(fn ($query) => $query->where('delivery_pricing_mode', DeliveryPricingMode::SINGLE->value)
+                ->orWhereIn('id', BranchDeliveryTariff::query()->select('store_id')))
+            ->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+        $others = $others === [] ? [] : Features::enabledAmong(Features::DELIVERY_BY_DISTANCE, $others);
+
+        return array_values(array_diff($storeIds, $others));
+    }
+
     /** What the owner chose, whether or not it is in force; null: never chose. */
     public function chosenBy(Store|int $store): ?DeliveryPricingMode
     {

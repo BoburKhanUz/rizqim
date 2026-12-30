@@ -66,6 +66,7 @@ class StoreController extends Controller
         }
 
         [$lat, $lng] = GeoGrid::point($lat, $lng) ?? [null, null];
+        $byZones = ListedBranches::byZones();
 
         $query = Store::query()
             ->select('id', 'uuid', 'name', 'phone', 'address', 'logo', 'banner', 'description', 'is_open', 'is_premium', 'review_count', 'payment_settings', 'status', 'debt_balance', 'subscription_debt', 'credit_limit', 'open_time', 'close_time', 'min_order_amount', 'payment_account_type', 'timezone', 'delivery_pricing_mode') // P4-21: subscription_debt, so is_order_locked counts only the commission debt; wave P: payment_account_type (Store::paylovConfigured), never in the JSON (Store::INTERNAL_ATTRIBUTES)
@@ -77,8 +78,8 @@ class StoreController extends Controller
 
         // Filter by Radius (if coords are present)
         if ($lat && $lng) {
-            $query->whereHas('branches', function ($q) use ($lat, $lng) {
-                ListedBranches::only($q)->whereRaw("
+            $query->whereHas('branches', function ($q) use ($lat, $lng, $byZones) {
+                ListedBranches::reaching($q, $byZones)->whereRaw("
                     (6371 * acos(
                         cos(radians(?)) * cos(radians(latitude)) * 
                         cos(radians(longitude) - radians(?)) + 
@@ -89,8 +90,8 @@ class StoreController extends Controller
 
             // Include distance to nearest branch
             $query->withCount([
-                'branches as min_distance' => function ($query) use ($lat, $lng) {
-                    ListedBranches::only($query->select(\DB::raw(
+                'branches as min_distance' => function ($query) use ($lat, $lng, $byZones) {
+                    ListedBranches::reaching($query->select(\DB::raw(
                         "MIN(
                             6371 * acos(
                                 cos(radians(?)) * cos(radians(latitude)) * 
@@ -98,22 +99,22 @@ class StoreController extends Controller
                                 sin(radians(?)) * sin(radians(latitude))
                             )
                         )"
-                    ))->addBinding([$lat, $lng, $lat], 'select'));
+                    ))->addBinding([$lat, $lng, $lat], 'select'), $byZones);
                 }
             ]);
             $query->orderBy('min_distance');
         } else {
             // Filter by Region/District fallback
             if ($districtId) {
-                $query->whereHas('branches', function ($q) use ($districtId) {
-                    ListedBranches::only($q)->where('district_id', $districtId);
+                $query->whereHas('branches', function ($q) use ($districtId, $byZones) {
+                    ListedBranches::reaching($q, $byZones)->where('district_id', $districtId);
                 });
             } elseif ($regionId) {
-                $query->whereHas('branches', function ($q) use ($regionId) {
-                    ListedBranches::only($q)->where('region_id', $regionId);
+                $query->whereHas('branches', function ($q) use ($regionId, $byZones) {
+                    ListedBranches::reaching($q, $byZones)->where('region_id', $regionId);
                 });
             } else {
-                ListedBranches::anyOf($query);
+                ListedBranches::anyOf($query, $byZones);
             }
         }
 

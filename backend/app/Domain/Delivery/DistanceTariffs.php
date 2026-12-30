@@ -65,9 +65,9 @@ final class DistanceTariffs
     }
 
     /**
-     * After numbers were saved for some branches: the $others without numbers of their own that would now go by other ones
-     * (the branch they went by got new ones, or one with a lower id got its first) get the ones they went by as their
-     * own. A price never changes because of a save for another branch.
+     * After numbers were saved for some branches. The $others without numbers of their own follow the branch they go by:
+     * its new numbers are theirs (an owner with one price for all edits it once). When they would go by another branch now
+     * (one with a lower id got its first numbers), they keep the ones they went by, as their own.
      *
      * @param  list<Branch>  $others  the store's branches nothing was saved for, locked by the caller with the store
      * @param  array<int, BranchDeliveryTariff>  $before  ofStore() of before the save
@@ -78,12 +78,10 @@ final class DistanceTariffs
         if ($before === [] || $others === []) {
             return;
         }
-        $numbers = $before[min(array_keys($before))]->numbers();
-        $after = $this->ofStore((int) $others[array_key_first($others)]->store_id);
-        if ($after[min(array_keys($after))]->numbers() !== $numbers) {
-            foreach ($others as $branch) {
-                $this->save($branch, $numbers);
-            }
+        $source = min(array_keys($before));
+        $after = $this->ofStore((int) $before[$source]->store_id);
+        if (min(array_keys($after)) !== $source) {
+            $this->giveOwn(array_values($others), $before[$source]);
         }
     }
 
@@ -101,9 +99,25 @@ final class DistanceTariffs
         if ($own === [] || min(array_keys($own)) !== (int) $branch->id) {
             return;
         }
-        $numbers = $own[(int) $branch->id]->numbers();
-        foreach (Branch::query()->where('store_id', $branch->store_id)->whereKeyNot(array_keys($own))->orderBy('id')->get() as $heir) {
-            $this->save($heir, $numbers);
+        $heirs = Branch::query()->where('store_id', $branch->store_id)->whereKeyNot(array_keys($own))->orderBy('id')->get(['id', 'store_id'])->all();
+        $this->giveOwn(array_values($heirs), $own[(int) $branch->id]);
+    }
+
+    /**
+     * The numbers as the first of their own of branches that have none, with an audit line each: written at once, however
+     * many there are.
+     *
+     * @param  list<Branch>  $branches
+     */
+    private function giveOwn(array $branches, BranchDeliveryTariff $from): void
+    {
+        $now = now();
+        foreach (array_chunk($branches, 500) as $chunk) {
+            BranchDeliveryTariff::query()->insert(array_map(fn (Branch $branch) => (new BranchDeliveryTariff($from->numbers() + [
+                'store_id' => (int) $branch->store_id, 'branch_id' => (int) $branch->id, 'version' => 1, 'created_by' => Auth::id(),
+            ]))->setCreatedAt($now)->getAttributes(), $chunk));
+            $saved = BranchDeliveryTariff::query()->whereIn('branch_id', array_map(fn (Branch $branch) => (int) $branch->id, $chunk))->orderBy('branch_id')->get();
+            $this->audit->recordEach('delivery_tariff.saved', $saved->all(), fn (BranchDeliveryTariff $tariff) => $tariff->numbers(), ['version' => 1]);
         }
     }
 

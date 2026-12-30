@@ -34,7 +34,7 @@ final class ReadModelCache
     private const DOWN_BACKOFF_SECONDS = 5;
 
     /** Bump when the shape of a document changes (a deploy's config:cache does the same by itself) */
-    private const SCHEMA = 'm2.7'; // the branches out of business (ListedBranches) are in no area document
+    private const SCHEMA = 'm2.7'; // the branches out of business (ListedBranches) are on no card of an area document
 
     private float $downUntil = 0.0;
 

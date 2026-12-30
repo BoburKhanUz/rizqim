@@ -973,8 +973,8 @@ o'zgarish jurnalga (`delivery_zone.created/updated/deleted`; shakl o'zgarsa `pol
 **Yetkazib berish narxi usuli** (`GET` / `PUT /owner/delivery-pricing`, `GET /owner/delivery-pricing/table`; `zones.manage`,
 terminal PIN sessiyasidan emas; `delivery_by_distance` bayrog'i, o'chiq bo'lsa 403 `delivery_by_distance_off`). `mode`:
 `single`, `zones`, `distance`; har filialga to'rt raqam: `base_fee`, `included_km`, `per_km_fee`, `max_fee`; har filialning
-1, 3, 5, 10 km jadvali. `distance` tanlansa-yu, hech bir filialda raqam bo'lmasa — 422 `tariff_required`. Bir filialga
-saqlash boshqasining narxini o'zgartirmaydi. Qoidalar, maydonlar
+1, 3, 5, 10 km jadvali. `distance` tanlansa-yu, hech bir filialda raqam bo'lmasa — 422 `tariff_required`. O'z raqami
+yo'q filial (`own: false`) narxini olgan filialiga ergashadi: javobdagi hamma filialni qayta chizing. Qoidalar, maydonlar
 va formula: [ZONES.md](ZONES.md), «Km bo'yicha narx».
 
 **Filiallar.** Maydonlar: `name`, `phone`, `address`, `region_id`, `district_id` (shu viloyatniki), `latitude`,
@@ -7055,6 +7055,7 @@ ochiq/pauza/qarz holati jonli jadvallardan tekshiriladi (`MarketplaceCheckoutTes
   `pickup_branch_id` — eng yaqin **ochiq** filial.
 - `branches[]`, masofa (`min_distance`) va joylashuv filtri faol emas yoki o'chirilgan (`is_active = false`) filialni
   hisobga olmaydi; hamma filiali shunday do'kon `GET /stores` va lentada yo'q. Pauzadagi yoki yopiqlari bor (`is_open: false`).
+  Hududlar bilan yetkazadigan do'konda bu faqat `branches[]` ga tegishli: ro'yxat va masofa hamma filiali bo'yicha.
 - `lat` va `lng` haqiqiy nuqta bo'lmasa (−90…90, −180…180), koordinata yuborilmagandek javob beriladi.
 - `GET /stores?page=1&per_page=20`: `page` yoki `per_page` yuborilsa bitta sahifa (standart 20, ko'pi bilan 50, eng
   yaqini birinchi) va `meta: {page, per_page, total, last_page}`. Ularsiz — avvalgidek hamma do'kon, `meta` siz.
@@ -7666,7 +7667,7 @@ kengaydi, qayta yoqildi; hudud chizildi yoki o'zgardi; do'kon faollashdi), `Noti
 Telegram orqali bir marta yozadi: "Hududingizda yangi do'kon ochildi: {do'kon}. Buyurtma berish uchun bosing."
 (do'kon sahifasini ochadigan Mini App tugmasi bilan) va so'rovni `fulfilled` qiladi. "Qoplaydi" — do'konlar
 ro'yxatining o'z qoidasi (ro'yxatdagi do'kon, filial radiusi nuqtaga yetadi), hududlari (zonalari) bor do'kon uchun
-esa nuqta faol hudud ichida ham bo'lishi kerak. Faol emas yoki o'chirilgan filial hisobga olinmaydi. Xabar `NotificationRouter` orqali "Buyurtma holati" turi bilan
+esa nuqta faol hudud ichida ham bo'lishi kerak. Faol emas yoki o'chirilgan filial hisobga olinmaydi (hududlari bor do'konda olinadi). Xabar `NotificationRouter` orqali "Buyurtma holati" turi bilan
 ketadi: bloklangan, Telegram'i yo'q yoki shu xabarlarni o'chirgan mijozga yozilmaydi (so'rov baribir yopiladi). Bot
 sozlanmagan bo'lsa so'rov kutadi. Har kecha 03:40 da (`area-demand:sweep`) barcha ochiq so'rovlar qayta tekshiriladi.
 Bir ishga tushishda bir mijozga **bitta** xabar ketadi: uning shu safar qoplangan boshqa so'rovlari xabarsiz yopiladi.

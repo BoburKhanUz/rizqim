@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\Request;
+use App\Rules\FiniteNumber;
 
 #[Group('Addresses', "Mijozning saqlangan manzillari.")]
 class AddressController extends Controller
@@ -29,8 +30,8 @@ class AddressController extends Controller
         $data = $request->validate([
             'title' => 'required|string|max:255',
             'address' => 'required|string',
-            'latitude' => 'nullable|numeric|between:-90,90',
-            'longitude' => 'nullable|numeric|between:-180,180',
+            'latitude' => ['bail', 'nullable', 'numeric', new FiniteNumber, 'between:-90,90'],
+            'longitude' => ['bail', 'nullable', 'numeric', new FiniteNumber, 'between:-180,180'],
             'apartment' => 'nullable|string|max:255',
             'entrance' => 'nullable|string|max:255',
             'floor' => 'nullable|string|max:255',
@@ -61,8 +62,8 @@ class AddressController extends Controller
         $data = $request->validate([
             'title' => 'string|max:255',
             'address' => 'string',
-            'latitude' => 'nullable|numeric|between:-90,90',
-            'longitude' => 'nullable|numeric|between:-180,180',
+            'latitude' => ['bail', 'nullable', 'numeric', new FiniteNumber, 'between:-90,90'],
+            'longitude' => ['bail', 'nullable', 'numeric', new FiniteNumber, 'between:-180,180'],
             'apartment' => 'nullable|string|max:255',
             'entrance' => 'nullable|string|max:255',
             'floor' => 'nullable|string|max:255',

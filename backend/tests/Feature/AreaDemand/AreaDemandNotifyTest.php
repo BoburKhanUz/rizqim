@@ -129,6 +129,19 @@ class AreaDemandNotifyTest extends TestCase
         $this->assertSame('fulfilled', $request->fresh()->status);
     }
 
+    public function test_in_a_store_with_zones_a_branch_switched_off_still_counts(): void
+    {
+        $request = $this->ask($this->customer('5052', '+998901110057'), 40.783, 72.344);
+        $store = $this->marketStore('Zonali osh', 40.784, 72.345, 5);
+        Branch::where('store_id', $store->id)->firstOrFail()->update(['status' => 'inactive']);
+        Branch::create(['store_id' => $store->id, 'name' => 'Uzoqdagi', 'latitude' => 41.0, 'longitude' => 72.345, 'radius_km' => 5, 'status' => 'active']);
+        $this->assertSame('fulfilled', $request->fresh()->status, 'the branch as it was opened');
+        $request->fresh()->update(['status' => 'open']);
+        \App\Models\DeliveryZone::create(['store_id' => $store->id, 'name' => 'Markaz', 'delivery_price' => 5000, 'min_order_amount' => 0,
+            'polygon' => ['type' => 'Polygon', 'coordinates' => [[[72.33, 40.77], [72.36, 40.77], [72.36, 40.80], [72.33, 40.80], [72.33, 40.77]]]]]);
+        $this->assertSame('fulfilled', $request->fresh()->status);
+    }
+
     public function test_a_branch_switched_off_covers_nobody_and_a_paused_one_does(): void
     {
         $request = $this->ask($this->customer('5051', '+998901110056'), 40.783, 72.344);

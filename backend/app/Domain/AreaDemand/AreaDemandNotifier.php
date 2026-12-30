@@ -77,8 +77,8 @@ final class AreaDemandNotifier
         $closed = 0;
         /** @var array<int, true> $told customers written to in this run */
         $told = [];
-        // The branches the store list goes by: one out of business serves nobody
-        $branches = ListedBranches::only(Branch::query())
+        // The branches the store list goes by: one out of business counts only where the zones decide
+        $branches = ListedBranches::reaching(Branch::query(), $zoned ? [(int) $store->id] : [])
             ->where('store_id', $store->id)
             ->whereNotNull('latitude')->whereNotNull('longitude')
             ->where('radius_km', '>', 0)

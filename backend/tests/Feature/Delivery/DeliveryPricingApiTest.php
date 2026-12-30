@@ -103,7 +103,7 @@ class DeliveryPricingApiTest extends TestCase
         ]])->assertOk()->assertJsonPath('data.branches.0.tariff.free_delivery_from', null)->assertJsonPath('data.branches.2.tariff.free_delivery_from', '100000.00');
     }
 
-    public function test_a_save_of_one_branch_changes_no_price_of_another(): void
+    public function test_a_branch_follows_the_one_it_goes_by_and_is_never_moved_to_another(): void
     {
         $this->distanceFlag();
         $third = $this->makeBranch($this->store, 'Third');
@@ -119,13 +119,42 @@ class DeliveryPricingApiTest extends TestCase
         $expected = [$this->branch->id => '5000.00', $this->otherBranch->id => '9000.00', $third->id => '9000.00', $fourth->id => '9000.00'];
         $this->assertSame($expected, $prices());
 
-        // The branch they go by is changed itself
+        $this->assertSame([[1, $this->owner->id, '9000.00'], [1, $this->owner->id, '9000.00']], BranchDeliveryTariff::query()->whereIn('branch_id', [$third->id, $fourth->id])->orderBy('branch_id')->get()
+            ->map(fn (BranchDeliveryTariff $own) => [$own->version, $own->created_by, $own->base_fee])->all());
+        $logs = AuditLog::query()->where('action', 'delivery_tariff.saved')->whereIn('branch_id', [$third->id, $fourth->id])->orderBy('branch_id')->get();
+        $this->assertSame([[$this->store->id, $third->id, $this->owner->id, '9000.00', 1], [$this->store->id, $fourth->id, $this->owner->id, '9000.00', 1]],
+            $logs->map(fn (AuditLog $log) => [$log->store_id, $log->branch_id, $log->user_id, $log->after['base_fee'], $log->payload_json['version']])->all());
+        $this->assertSame(BranchDeliveryTariff::query()->whereIn('branch_id', [$third->id, $fourth->id])->orderBy('branch_id')->pluck('id')->all(), $logs->pluck('model_id')->map(fn ($id) => (int) $id)->all());
+        $this->assertNotNull($logs[0]->created_at);
+
+        // The branch they go by is changed itself: one price for all is edited once
         BranchDeliveryTariff::query()->whereIn('branch_id', [$third->id, $fourth->id, $this->otherBranch->id])->delete();
         $before = BranchDeliveryTariff::query()->count();
-        $put($this->branch->id, 5000);
-        $this->assertSame($before, BranchDeliveryTariff::query()->count(), 'the same numbers: nobody needs any of their own');
-        $put($this->branch->id, 6000);
-        $this->assertSame([$this->branch->id => '6000.00', $this->otherBranch->id => '5000.00', $third->id => '5000.00', $fourth->id => '5000.00'], $prices());
+        $put($this->branch->id, 6000)->assertJsonPath('data.branches.1.tariff.own', false)->assertJsonPath('data.branches.1.tariff.version', 2);
+        $this->assertSame(['6000.00'], array_values(array_unique($prices())));
+        $this->assertSame($before + 1, BranchDeliveryTariff::query()->count(), 'one row for one branch');
+    }
+
+    public function test_followers_that_keep_their_numbers_are_written_at_once(): void
+    {
+        $this->distanceFlag();
+        $this->tariff($this->otherBranch, ['base_fee' => 9000]);
+        $count = function (int $followers): int {
+            foreach (range(1, $followers) as $i) {
+                $this->makeBranch($this->store, "Yana {$followers} {$i}");
+            }
+            BranchDeliveryTariff::query()->where('branch_id', '!=', $this->otherBranch->id)->delete();
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->as($this->owner, 'PUT', self::URL, ['branches' => [$this->numbers(['base_fee' => 5000])]])->assertOk();
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+        $count(1);
+        $few = $count(1);
+        $this->assertSame($few, $count(20));
+        $this->assertSame(24, BranchDeliveryTariff::query()->count());
     }
 
     public function test_the_table_of_typed_numbers_is_what_the_calculator_says_and_saves_nothing(): void

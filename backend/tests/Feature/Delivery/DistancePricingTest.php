@@ -271,6 +271,105 @@ class DistancePricingTest extends TestCase
         }
     }
 
+    public function test_a_number_too_big_for_json_is_refused_as_well(): void
+    {
+        $address = $this->customer->addresses()->create(['title' => 'Uy', 'address' => 'Ko\'cha', 'latitude' => 41.3, 'longitude' => 69.2]);
+        $json = fn (string $method, string $path, array $body, string $number) => $this->actingAs($this->customer, 'sanctum')
+            ->call($method, $path, server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], content: str_replace('"INF"', $number, (string) json_encode($body)));
+        $order = ['store_id' => $this->store->id, 'type' => 'delivery', 'payment_method' => 'cash', 'address' => 'Amir Temur 1',
+            'latitude' => self::LAT, 'longitude' => 'INF', 'items' => [['variant_id' => $this->variant->uuid, 'quantity' => 1]]];
+        foreach (['1e999', '-1e999'] as $number) {
+            foreach (['longitude' => [], 'latitude' => ['latitude' => 'INF', 'longitude' => self::LNG]] as $field => $point) {
+                foreach (['/api/v1/orders', '/api/v1/orders/preview'] as $path) {
+                    $json('POST', $path, $point + $order, $number)->assertStatus(422)->assertJsonValidationErrors($field);
+                }
+                $json('POST', '/api/v1/addresses', $point + ['title' => 'Uy', 'address' => 'Ko\'cha', 'latitude' => 41.3, 'longitude' => 'INF'], $number)->assertStatus(422)->assertJsonValidationErrors($field);
+                $json('PUT', "/api/v1/addresses/{$address->id}", [$field => 'INF'], $number)->assertStatus(422)->assertJsonValidationErrors($field);
+            }
+        }
+
+        // Of a pickup the point is no matter: whatever an old app sends with it
+        $pickup = ['type' => 'pickup', 'branch_id' => $this->branch->id] + $order;
+        foreach (['"abc"', '181', '1e999'] as $number) {
+            $json('POST', '/api/v1/orders/preview', $pickup, $number)->assertOk();
+            $json('POST', '/api/v1/orders', $pickup, $number)->assertCreated();
+            $this->assertEqualsWithDelta((float) $this->branch->longitude, Order::query()->latest('id')->firstOrFail()->shipping_address['longitude'], 0.0001);
+        }
+    }
+
+    public function test_a_store_whose_zone_covers_the_address_is_listed_whatever_branch_is_near(): void
+    {
+        // The branch nearby is out of business; the one that cooks is 21 km away and reaches 5: the zone is what counts
+        $this->otherBranch->update(['latitude' => 41.5, 'longitude' => 69.28, 'radius_km' => 5]);
+        $this->choose(null);
+        $this->distanceFlag(false);
+        foreach ([null, $this->otherBranch->id] as $bound) {
+            $zone = $this->makeZone(['branch_id' => $bound, 'min_order_amount' => 0]);
+            foreach ([['status' => BranchStatus::INACTIVE], ['is_active' => false]] as $off) {
+                $this->branch->update($off);
+                $this->quote()->assertOk();
+                $this->send('/api/v1/orders/preview')->assertOk();
+                foreach ([true, false] as $readModel) {
+                    config(['marketplace.read_model' => $readModel]);
+                    $card = $this->card();
+                    $this->assertNotNull($card);
+                    $this->assertEqualsWithDelta(0.306, (float) $card['min_distance'], 0.001, 'as it always was');
+                    $this->assertSame([$this->otherBranch->id], array_column($card['branches'], 'id'), 'but not on the card');
+                    $this->assertArrayNotHasKey('status', $card['branches'][0]);
+                    $this->assertTrue($this->inFeed());
+
+                    // Zones that are not in force list nobody, and one switched on again does at once
+                    $zone->update(['active' => false]);
+                    $this->assertNull($this->card());
+                    $this->assertFalse($this->inFeed());
+                    $zone->update(['active' => true]);
+                    $this->assertNotNull($this->card());
+                }
+                $this->assertNotNull(collect($this->getJson('/api/v1/stores?for=checkout&lat=' . self::LAT . '&lng=' . self::LNG)->json('data'))->firstWhere('id', $this->store->id));
+                $this->branch->update(['status' => BranchStatus::ACTIVE, 'is_active' => true]);
+            }
+            $zone->delete();
+        }
+
+        // Every branch off: as before this wave, on the list and closed
+        $this->makeZone();
+        $this->branch->update(['status' => BranchStatus::INACTIVE]);
+        $this->otherBranch->update(['status' => BranchStatus::INACTIVE]);
+        foreach ([true, false] as $readModel) {
+            config(['marketplace.read_model' => $readModel]);
+            $this->assertFalse($this->card()['is_open']);
+            $this->assertSame([], $this->listed()['branches']);
+        }
+        $this->otherBranch->update(['status' => BranchStatus::ACTIVE]);
+
+        // Another way of pricing chosen: the zones are drawn, and count for nothing, while the flag is on
+        $this->tariff($this->otherBranch);
+        foreach ([DeliveryPricingMode::DISTANCE, DeliveryPricingMode::SINGLE] as $mode) {
+            $this->choose($mode);
+            foreach ([true, false] as $readModel) {
+                config(['marketplace.read_model' => $readModel]);
+                $this->distanceFlag(false);
+                $this->choose($mode);
+                $this->app['cache']->clear();
+                $this->assertNotNull($this->card());
+                $this->distanceFlag();
+                $this->app['cache']->clear();
+                $this->assertNull($this->card());
+                $this->choose(DeliveryPricingMode::ZONES);
+                $this->assertNotNull($this->card(), 'at once');
+                $this->choose($mode);
+            }
+        }
+    }
+
+    private function inFeed(): bool
+    {
+        $this->app['auth']->forgetGuards();
+        $products = $this->actingAs($this->customer, 'sanctum')->getJson('/api/v1/catalog?lat=' . self::LAT . '&lng=' . self::LNG)->assertOk()->json('data.products');
+
+        return in_array($this->store->id, array_column($products, 'store_id'), true);
+    }
+
     public function test_a_paused_branch_in_reach_is_closed_now_and_not_too_far(): void
     {
         // The other branch is open and out of reach

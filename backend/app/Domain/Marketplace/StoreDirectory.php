@@ -203,14 +203,15 @@ final class StoreDirectory
      */
     private function query(Area $area): Builder
     {
+        $byZones = ListedBranches::byZones();
         $query = Store::query()
             ->select([...self::CARD_COLUMNS, ...self::READ_COLUMNS])
             ->where('is_active', true)
             ->where('status', '!=', StoreStatus::PAYMENT_REQUIRED->value)
-            ->with(['branches' => fn ($q) => ListedBranches::only($q->select(self::BRANCH_COLUMNS))->orderBy('id')])
+            ->with(['branches' => fn ($q) => ListedBranches::reaching($q->select([...self::BRANCH_COLUMNS, 'status', 'is_active']), $byZones)->orderBy('id')])
             ->orderBy('id');
 
-        $this->whereArea($query, $area);
+        $this->whereArea($query, $area, $byZones);
 
         return WorkingBranches::mark($query);
     }
@@ -240,6 +241,8 @@ final class StoreDirectory
             $radius = $branch->getRawOriginal('radius_km');
             $circles[] = [(float) $branch->latitude, (float) $branch->longitude, $radius !== null ? (float) $radius : null];
         }
+        // The card of a store that delivers by its zones leaves out the branches out of business, whose circles count
+        $store->setRelation('branches', $store->branches->filter(ListedBranches::has(...))->values()->makeHidden(['status', 'is_active']));
 
         $offline = $store->getAttribute('marketplace_offline_minutes');
         $card = $store->toArray();
@@ -256,23 +259,24 @@ final class StoreDirectory
 
     /**
      * @param  Builder<Store>  $query
+     * @param  list<int>  $byZones  ListedBranches::byZones()
      */
-    public function whereArea(Builder $query, Area $area): void
+    private function whereArea(Builder $query, Area $area, array $byZones): void
     {
         if ($area->isCell()) {
             $geometry = GeoGrid::make()->geometry($area->key);
-            $query->whereHas('branches', function ($q) use ($geometry) {
-                ListedBranches::only($q)->whereNotNull('latitude')->whereNotNull('longitude')->whereRaw(
+            $query->whereHas('branches', function ($q) use ($geometry, $byZones) {
+                ListedBranches::reaching($q, $byZones)->whereNotNull('latitude')->whereNotNull('longitude')->whereRaw(
                     '(6371 * acos(least(1, greatest(-1, cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?)) + sin(radians(?)) * sin(radians(latitude)))))) <= radius_km + ?',
                     [$geometry['lat'], $geometry['lng'], $geometry['lat'], $geometry['half_diagonal_km']],
                 );
             });
         } elseif (str_starts_with($area->key, 'd:')) {
-            $query->whereHas('branches', fn ($q) => ListedBranches::only($q)->where('district_id', (int) substr($area->key, 2)));
+            $query->whereHas('branches', fn ($q) => ListedBranches::reaching($q, $byZones)->where('district_id', (int) substr($area->key, 2)));
         } elseif (str_starts_with($area->key, 'r:')) {
-            $query->whereHas('branches', fn ($q) => ListedBranches::only($q)->where('region_id', (int) substr($area->key, 2)));
+            $query->whereHas('branches', fn ($q) => ListedBranches::reaching($q, $byZones)->where('region_id', (int) substr($area->key, 2)));
         } else {
-            ListedBranches::anyOf($query);
+            ListedBranches::anyOf($query, $byZones);
         }
     }
 }

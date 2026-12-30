@@ -80,6 +80,7 @@ class CatalogController extends Controller
             }
 
             [$lat, $lng] = GeoGrid::point($lat, $lng) ?? [null, null];
+            $byZones = ListedBranches::byZones();
 
             $query = Product::with(['store' => fn ($q) => WorkingBranches::mark($q->getQuery()), 'variants' => function($q) {
                 $q->where('is_active', true);
@@ -91,14 +92,14 @@ class CatalogController extends Controller
                 ->where('is_active', true)->where('is_open', true)->get()->filter->is_open->modelKeys();
 
             // Location filtering on store and operating hours check
-            $query->whereIn('store_id', $open)->whereHas('store', function ($sq) use ($lat, $lng, $regionId, $districtId) {
+            $query->whereIn('store_id', $open)->whereHas('store', function ($sq) use ($lat, $lng, $regionId, $districtId, $byZones) {
                 $sq->where('is_active', true)
                    ->where('status', '!=', \App\Enums\StoreStatus::PAYMENT_REQUIRED->value)
                    ->where('is_open', true);
 
                 if ($lat && $lng) {
-                    $sq->whereHas('branches', function ($bq) use ($lat, $lng) {
-                        ListedBranches::only($bq)->whereRaw("
+                    $sq->whereHas('branches', function ($bq) use ($lat, $lng, $byZones) {
+                        ListedBranches::reaching($bq, $byZones)->whereRaw("
                             (6371 * acos(
                                 cos(radians(?)) * cos(radians(latitude)) * 
                                 cos(radians(longitude) - radians(?)) + 
@@ -108,12 +109,12 @@ class CatalogController extends Controller
                     });
                 } else {
                     if ($districtId) {
-                        $sq->whereHas('branches', function ($bq) use ($districtId) {
-                            ListedBranches::only($bq)->where('district_id', $districtId);
+                        $sq->whereHas('branches', function ($bq) use ($districtId, $byZones) {
+                            ListedBranches::reaching($bq, $byZones)->where('district_id', $districtId);
                         });
                     } elseif ($regionId) {
-                        $sq->whereHas('branches', function ($bq) use ($regionId) {
-                            ListedBranches::only($bq)->where('region_id', $regionId);
+                        $sq->whereHas('branches', function ($bq) use ($regionId, $byZones) {
+                            ListedBranches::reaching($bq, $byZones)->where('region_id', $regionId);
                         });
                     }
                 }

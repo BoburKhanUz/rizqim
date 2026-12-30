@@ -277,9 +277,10 @@ Misol: 8 000, 2 km, 1 500, 3,5 km to'g'ri chiziq → 4,6 km → 11 900 → **12 
   hozir yopiq bo'lsa (ish vaqti, pauza yoki qo'lda) — `branch_closed`, `data.hours` faqat ish vaqti tufayli yopiqqa.
   Faol emas yoki o'chirilgan filial hisobga olinmaydi.
 - **Raqami yo'q filial** do'konning raqami bor birinchi (`id` bo'yicha) filiali narxida ishlaydi (`own: false`).
-  **Bir filialga saqlash boshqasining narxini o'zgartirmaydi**: o'sha filialning raqami o'zgarsa, `id` si kichikroq
-  filialga birinchi raqam yozilsa yoki o'sha filial o'chirilsa, u bilan ishlagan filiallar avvalgi raqamlarni o'ziniki
-  qilib oladi (`own: true`, o'z versiyasi va jurnal yozuvi bilan).
+  **O'sha filialning raqami o'zgarsa, u ham yangi raqamda ishlaydi** (`own: false` qoladi): hammasiga bitta narx qo'ygan
+  ega uni bir marta o'zgartiradi. Lekin u boshqa filial narxiga o'tib qolmaydi: `id` si kichikroq filialga birinchi raqam
+  yozilsa yoki o'sha filial o'chirilsa, avvalgi raqamlar uning o'ziniki bo'ladi (`own: true`, o'z versiyasi va jurnal
+  yozuvi bilan).
 - **Minimal buyurtma** — do'konning `min_order_amount` i ("Eng kam buyurtma summasi: ..."). **Bepul chegara** —
   `free_delivery_from` (ixtiyoriy, bo'sh: hech qachon bepul emas).
 - **Versiyalar**: `branch_delivery_tariffs` qatori o'zgartirilmaydi, har saqlash — yangi versiya va jurnal yozuvi
@@ -317,6 +318,10 @@ shartga qaraydi (`App\Domain\Marketplace\ListedBranches`): faol emas (`inactive`
 filial yo'qdek. Hamma filiali shunday do'kon ro'yxatdan chiqadi. Pauzadagi, qo'lda yopilgan yoki ish vaqtidan tashqaridagi
 filial hisobga olinadi: do'kon ro'yxatda qoladi, yopiq ko'rinadi, buyurtma `branch_closed` oladi.
 
+**Hududlar bilan yetkazadigan do'kon** (faol hududi bor va narx usuli hududlar) istisno: uning buyurtmasini radius emas,
+hudud hal qiladi, shuning uchun ro'yxat, masofa va xabarda hamma filialining doirasi avvalgidek sanaladi. Faqat
+kartasidagi `branches[]` da faol emas yoki o'chirilgan filial yo'q.
+
 ## Hech kim yetkazmaydigan manzil (X7)
 
 Mijozning nuqtasi hech bir do'kon doirasiga tushmasa, Mini App bo'sh sahifa o'rniga uch yo'l ko'rsatadi:
@@ -327,7 +332,7 @@ Mijozning nuqtasi hech bir do'kon doirasiga tushmasa, Mini App bo'sh sahifa o'rn
 3. **"Do'kon ochilsa xabar bering"**: mijozning so'rovi saqlanadi (nuqta 100 m gacha yaxlitlanadi). Shu nuqtani
    qoplaydigan do'kon paydo bo'lganda mijozga Telegram orqali bir marta xabar boradi. Mijoz so'rovni bekor qila oladi.
 
-"Qoplaydi" degani: do'kon ro'yxatda ko'rinadi va (faol emas yoki o'chirilgandan boshqa) filialining radiusi nuqtaga yetadi; do'kon hudud (zona) chizgan
+"Qoplaydi" degani: do'kon ro'yxatda ko'rinadi va filialining radiusi nuqtaga yetadi (qaysi filiallar: yuqorida); do'kon hudud (zona) chizgan
 bo'lsa, nuqta faol hududlardan birining ichida ham bo'lishi kerak. Tekshiruv filial yoki hudud saqlanganda va do'kon
 faollashganda navbat ishi bilan, har kecha esa to'liq qayta o'tadi.
 

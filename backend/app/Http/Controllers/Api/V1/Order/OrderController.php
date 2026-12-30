@@ -44,6 +44,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Rules\FiniteNumber;
 
 #[Group('Orders', 'Buyurtmalar: mijoz, ega, menejer va kuryer uchun.')]
 class OrderController extends Controller
@@ -352,8 +353,8 @@ class OrderController extends Controller
             'payment_method' => 'required|string|in:cash,click,payme,uzum,paynet,paylov,keshbek',
             'branch_id' => 'bail|required_if:type,pickup|nullable|integer|min:1|exists:branches,id',
             'address' => 'required_if:type,delivery|nullable|string',
-            'latitude' => 'required_if:type,delivery|nullable|numeric|between:-90,90',
-            'longitude' => 'required_if:type,delivery|nullable|numeric|between:-180,180',
+            'latitude' => ['bail', 'exclude_if:type,pickup', 'required_if:type,delivery', 'nullable', 'numeric', new FiniteNumber, 'between:-90,90'],
+            'longitude' => ['bail', 'exclude_if:type,pickup', 'required_if:type,delivery', 'nullable', 'numeric', new FiniteNumber, 'between:-180,180'],
             'notes' => 'nullable|string|max:500',
             'promo_code' => 'nullable|string|max:50',
             // P6-34: a pickup for later (module scheduled_pickup), an ISO time from GET /stores/{id}/branches/{branch}/pickup-slots
@@ -494,8 +495,8 @@ class OrderController extends Controller
             'items.*.combo.*.modifiers' => 'nullable|array|max:20',
             'type' => 'required|string|in:delivery,pickup,dine_in',
             'branch_id' => 'bail|required_if:type,pickup|nullable|integer|min:1|exists:branches,id',
-            'latitude' => 'required_if:type,delivery|nullable|numeric|between:-90,90',
-            'longitude' => 'required_if:type,delivery|nullable|numeric|between:-180,180',
+            'latitude' => ['bail', 'exclude_if:type,pickup', 'required_if:type,delivery', 'nullable', 'numeric', new FiniteNumber, 'between:-90,90'],
+            'longitude' => ['bail', 'exclude_if:type,pickup', 'required_if:type,delivery', 'nullable', 'numeric', new FiniteNumber, 'between:-180,180'],
             'promo_code' => 'nullable|string|max:50',
             'pickup_at' => 'nullable|date',
         ]);
