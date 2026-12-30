@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
-
+import 'package:rizqim_waiter/src/app.dart';
 import 'package:rizqim_waiter/src/common/fit_button.dart';
+
+import 'order_test.dart' show openAddSheet, openOwnOrder;
+import 'support/harness.dart';
 
 /// Positions and sizes that were repaired in the design wave (30.12.2026).
 void main() {
@@ -71,5 +74,67 @@ void main() {
       expect(cut(tester, send), isFalse);
       expect(cut(tester, bill), isFalse);
     });
+  });
+
+  testWidgets(
+    'add sheet: tea and bread scroll away, another category starts from its first dish',
+    (WidgetTester tester) async {
+      final WaiterHarness h = WaiterHarness();
+      for (var i = 0; i < 20; i++) {
+        for (final (int category, String name) in <(int, String)>[
+          (1, 'Ichimlik'),
+          (2, 'Taom'),
+        ]) {
+          h.state.products.add(
+            h.state.sampleProduct(
+              100 + category * 100 + i,
+              category,
+              '$name $i',
+              '9000.00',
+            ),
+          );
+        }
+      }
+      await openOwnOrder(tester, h);
+      await openAddSheet(tester);
+      final Offset quick = tester.getCenter(find.text('+ Choy'));
+      expect(
+        quick.dy,
+        greaterThan(tester.getCenter(find.byType(ChoiceChip).first).dy),
+      );
+
+      await tester.dragFrom(const Offset(200, 700), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(find.text('+ Choy').hitTestable(), findsNothing);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Taomlar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Osh').hitTestable(), findsOneWidget);
+    },
+  );
+
+  testWidgets('a count reads "2 ta" on the order', (WidgetTester tester) async {
+    await openOwnOrder(tester, WaiterHarness());
+    expect(find.text('2 ta'), findsOneWidget);
+    expect(find.text('1.5 kg (guruch)'), findsOneWidget);
+  });
+
+  testWidgets('the chosen chip has its own colour in both themes', (
+    WidgetTester tester,
+  ) async {
+    for (final ThemeData base in <ThemeData>[RzTheme.light(), RzTheme.dark()]) {
+      final ChipThemeData chip = waiterTheme(base).chipTheme;
+      expect(chip.selectedColor, isNotNull);
+      expect(chip.selectedColor, isNot(chip.backgroundColor));
+    }
+  });
+
+  testWidgets('rooms: the title follows the tab', (WidgetTester tester) async {
+    await pumpHome(tester, WaiterHarness());
+    expect(find.text('Mening xonalarim'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Hammasi, ')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mening xonalarim'), findsNothing);
+    expect(find.text('Xona va stollar'), findsOneWidget);
   });
 }
