@@ -150,6 +150,10 @@ class _StationPickerState extends State<StationPicker> {
         ? ''
         : ' · maqsad ${formatDuration(Duration(seconds: target))}';
     if (s.isExpo) return "$kind: buyurtmalarni yig'adi$goal";
+    // "Mangal" under "Mangal" says nothing
+    if (kind.toLowerCase() == s.name.trim().toLowerCase()) {
+      return target == null ? null : goal.substring(3);
+    }
     return s.kindLabel.isEmpty && target == null ? null : '$kind$goal';
   }
 }
@@ -190,16 +194,13 @@ class _StationTile extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(RzRadius.card),
           onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minWidth: 250,
-              maxWidth: 400,
-              minHeight: 88,
-            ),
+          child: Container(
+            // One width: the tiles and their tick boxes stand in columns
+            width: 284,
+            constraints: const BoxConstraints(minHeight: 88),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Icon(
                     icon,
@@ -207,7 +208,7 @@ class _StationTile extends StatelessWidget {
                     color: selected ? c.brandSoftFg : c.fgMuted,
                   ),
                   const SizedBox(width: 12),
-                  Flexible(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
