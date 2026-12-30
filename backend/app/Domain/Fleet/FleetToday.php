@@ -5,6 +5,7 @@ namespace App\Domain\Fleet;
 use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Fleet\Chain\ChainReason;
+use App\Domain\Fleet\Chain\DeliveryProvider;
 use App\Domain\Fleet\Enums\FleetAssignmentState;
 use App\Domain\Fleet\Models\FleetAssignment;
 use App\Domain\Fleet\Models\FleetCourier;
@@ -74,7 +75,7 @@ final class FleetToday
             ->where('orders.delivery_by', FleetAssignments::BY_RIZQIM)->where('orders.created_at', '>=', now(FleetTariff::TIMEZONE)->startOfDay()->utc())
             // The restaurant's: its turn by the chain, or carried by somebody of its own
             ->selectRaw('CASE WHEN deliveries.current_provider = ? OR (deliveries.courier_kind = ? AND (deliveries.courier_id IS NOT NULL OR deliveries.self)) THEN ? WHEN deliveries.courier_kind = ? AND deliveries.accepted_at IS NOT NULL THEN ? WHEN orders.status IN (?, ?, ?) AND orders.payment_status = ? AND orders.payment_method <> ? THEN ? END AS went',
-                ['store', CourierKind::OWN->value, 'restaurant', CourierKind::FLEET->value, 'courier', OrderStatus::ACCEPTED->value, OrderStatus::PREPARING->value, OrderStatus::READY->value, PaymentStatus::PAID->value, 'cash', 'searching'])
+                [DeliveryProvider::STORE, CourierKind::OWN->value, 'restaurant', CourierKind::FLEET->value, 'courier', OrderStatus::ACCEPTED->value, OrderStatus::PREPARING->value, OrderStatus::READY->value, PaymentStatus::PAID->value, 'cash', 'searching'])
             ->selectRaw('deliveries.provider_reason AS reason, COUNT(*) AS orders')->groupByRaw('1, 2')->get();
         $of = fn (string $went) => (int) $rows->where('went', $went)->sum('orders');
 

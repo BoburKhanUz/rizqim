@@ -4258,13 +4258,13 @@ Joylashda qo'shimcha ish yo'q: migratsiyalar qisqa, eski kod bilan ham ishlaydi.
 
 ## 56. RIZQIM kuryerlarini o'chirish (`FLEET_ENABLED`)
 
-O'chirsa bo'ladi, yo'lda buyurtma bo'lsa ham: ovqat do'kondan chiqqan bo'lsa oxirigacha yetkaziladi.
+O'chirsa bo'ladi, yo'lda buyurtma bo'lsa ham: ovqat restorandan chiqqan bo'lsa oxirigacha yetkaziladi.
 
 1. `backend/.env` da `FLEET_ENABLED=false`, keyin `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`
    (hammasi: biri eski qiymatda qolsa taklif davom etadi).
-2. Bir daqiqada `fleet:tick` o'zi: taklif qilingan va qabul qilingan, lekin **olinmagan** buyurtmalarni do'konga qaytaradi (do'kon xabar oladi va
+2. Bir daqiqada `fleet:tick` o'zi: taklif qilingan va qabul qilingan, lekin **olinmagan** buyurtmalarni restoranga qaytaradi (restoran xabar oladi va
    o'zi yetkazadi), bo'sh kuryerlarning smenasini yopadi. Ilovasi ular uchun yopiladi.
-3. Ovqati **qo'lida** bo'lgan kuryer shu yetkazishni topshiradi yoki do'konga qaytaradi; yangi buyurtma ololmaydi. Tugagach uning ham smenasi yopiladi.
+3. Ovqati **qo'lida** bo'lgan kuryer shu yetkazishni topshiradi yoki restoranga qaytaradi; yangi buyurtma ololmaydi. Tugagach uning ham smenasi yopiladi.
 4. Tekshirish (ikkalasi 0 bo'lsa tugagan, `fleet:tick` ham o'zi to'xtaydi):
 
 ```sql
@@ -4272,10 +4272,10 @@ SELECT count(*) FROM fleet_assignments WHERE state IN ('offered', 'accepted', 'c
 SELECT count(*) FROM fleet_shifts WHERE ended_at IS NULL;
 ```
 
-`carrying` uzoq tursa (kuryer telefoni o'chgan, ilovadan chiqib ketgan: o'chiq paytda qayta kirib bo'lmaydi): do'kon buyurtmani o'z sahifasida
+`carrying` uzoq tursa (kuryer telefoni o'chgan, ilovadan chiqib ketgan: o'chiq paytda qayta kirib bo'lmaydi): restoran buyurtmani o'z sahifasida
 «Topshirildi» yoki «Bekor qilish» bilan tugatadi. Kod yoki migratsiyani orqaga qaytarishdan oldin ikkala son 0 bo'lsin.
 
-Bitta kuryerni bloklash ham shunday: olinmagan buyurtma darhol do'konga qaytadi, qo'lidagi ovqat oxirigacha boradi. Telefoni yo'qolgan yoki
+Bitta kuryerni bloklash ham shunday: olinmagan buyurtma darhol restoranga qaytadi, qo'lidagi ovqat oxirigacha boradi. Telefoni yo'qolgan yoki
 begona qo'lda bo'lsa bloklash yetmaydi: hamma seanslarini ham tugating, shunda mijoz manzili ham darhol yopiladi.
 
 Boshqaruv markazida: Yetkazish → Kuryerlar → kuryer → **Bloklash**. U hamma telefonlardan ham chiqaradi, lekin qo'lida ovqat bo'lsa, faqat

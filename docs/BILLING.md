@@ -235,7 +235,7 @@ mijozda qolgan to'lov (to'lagani − qaytgani):
   indeks); rad etilgan ro'yxat yozuvlarini bo'shatadi, tasdiqlangani esa yo'q (trigger).
   - Ro'yxatni bir odam tuzadi, **boshqasi** tasdiqlaydi (superadmin ham istisno emas), so'ng har kuryer bitta-bitta "to'landi" deb belgilanadi:
     yo'li (`card` | `bank`) va o'tkazma raqami. Pulni odam bankda o'zi o'tkazadi, tizim hech narsa o'tkazmaydi. Belgi keyin o'zgarmaydi.
-  - Do'kon ledger'iga hech narsa yozilmaydi: kuryer haqi `platform_part` da allaqachon ayirilgan.
+  - Restoran ledger'iga hech narsa yozilmaydi: kuryer haqi `platform_part` da allaqachon ayirilgan.
   - `FLEET_ENABLED` o'chiq bo'lsa ham `fleet_entries` da yozuv bor ekan To'lovlar ochiq turadi (qarz to'lanib bo'lsin). Shuning uchun o'chiq
     paytda `GET /admin/me` va Bugun ro'yxati bittadan `EXISTS (fleet_entries)` so'raydi.
 - Sinov: `tests/Feature/Fleet/FleetPayoutsTest.php`, `FleetPayoutConcurrencyTest.php` (ikki ro'yxat, ikki tasdiq, ikki to'lov bir paytda);

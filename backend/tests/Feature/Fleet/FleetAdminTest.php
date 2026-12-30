@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Fleet;
 
+use App\Domain\Fleet\Chain\DeliveryProvider;
 use App\Domain\Fleet\FleetCouriers;
 use App\Domain\Fleet\Models\FleetEntry;
 use App\Domain\Fleet\Models\FleetTariff;
@@ -277,10 +278,10 @@ class FleetAdminTest extends TestCase
             $order = $this->rizqimOrder(OrderStatus::PREPARING);
             \App\Domain\Courier\Models\Delivery::query()->updateOrCreate(['order_id' => $order->id], ['store_id' => $order->store_id, 'state' => 'released', 'current_provider' => $provider, 'provider_reason' => $reason] + $more);
         };
-        $chained('store', 'nobody');
-        $chained('store', 'nobody');
-        $chained('store', 'late');
-        $chained('rizqim', null);
+        $chained(DeliveryProvider::STORE, 'nobody');
+        $chained(DeliveryProvider::STORE, 'nobody');
+        $chained(DeliveryProvider::STORE, 'late');
+        $chained(DeliveryProvider::RIZQIM, null);
         // Over before anybody carried them, or not paid (yet): nobody is looked for
         foreach ([OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED] as $over) {
             $this->rizqimOrder(OrderStatus::PREPARING)->forceFill(['status' => $over])->saveQuietly();
