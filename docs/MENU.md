@@ -82,6 +82,8 @@ taxmin bo'ladi; bir taomning bir nechta ochiq qozoni bo'lishi mumkin (birinchisi
   taomlar: boshqa taomda ochiq bo'sh qozon mijozga sotuvni to'xtatib turadi).
 - **"Tugadi"** — `close {empty: true}`: bitta qadamda qoldiq 0 bo'ladi va qozon yopiladi; bu hisobdan chiqarish emas.
   `empty` siz (eski ilovalar) qoldiq yozilganicha qoladi.
+- **Qayta ochish** — `reopen`: xato bosilgan "Tugadi"ni (yoki yopishni) qaytaradi: o'sha qozon, o'sha paytdagi soni bilan
+  (`menu_batches.closed_left`), yopiq turganda bekor qilingan buyurtmalar qaytargani qo'shiladi. Faqat shu biznes kunidagi qozon.
 - **"Sanash"** — `adjust {quantity_left}`: hozir qancha qolgani, yozilgan sondan ko'p ham bo'lishi mumkin
   (`quantity_produced` o'zgarmaydi). `add` faqat eski ilovalar uchun (ikkalasini oshiradi).
 - **Bekor qilish** qator o'z qozonidan olganini aynan shu qozonga qaytaradi, ko'p emas. Qozon shu orada yopilgan bo'lsa ham:
@@ -106,8 +108,9 @@ taxmin bo'ladi; bir taomning bir nechta ochiq qozoni bo'lishi mumkin (birinchisi
   yoqilgan hisobga hech narsa qo'shmaydi.
 - Xodimlar (`batches.manage`: ega, menejer, oshpaz): `GET /owner/batches?branch_id=&include_closed=1`,
   `POST /owner/batches {branch_id?, product_id, product_variant_id?, quantity, label?}`,
-  `POST /owner/batches/{id}/adjust {quantity_left | add, reason?}`, `POST /owner/batches/{id}/close {empty?}`. Har biri
-  harakatlar jurnaliga yoziladi (`menu.batch_opened`, `menu.batch_adjusted`, `menu.batch_closed`). Panelda
+  `POST /owner/batches/{id}/adjust {quantity_left | add, reason?}`, `POST /owner/batches/{id}/close {empty?}`,
+  `POST /owner/batches/{id}/reopen`. Har biri
+  harakatlar jurnaliga yoziladi (`menu.batch_opened`, `menu.batch_adjusted`, `menu.batch_closed`, `menu.batch_reopened`). Panelda
   "Qozon qoldig'i" ekrani (har 5 soniyada yangilanadi).
 
 ## 5. Stop-list

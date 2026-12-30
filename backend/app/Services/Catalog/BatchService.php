@@ -170,6 +170,39 @@ class BatchService
     }
 
     /**
+     * Undoes a mistaken "Tugadi" or closing: the same pot is sold from again, with the count it had then and what cancels
+     * gave back to it since. Only a pot of the current business day; an open one is left as it is.
+     *
+     * @throws ValidationException
+     */
+    public function reopen(MenuBatch $batch, ?User $actor): MenuBatch
+    {
+        return DB::transaction(function () use ($batch, $actor) {
+            /** @var MenuBatch $batch */
+            $batch = MenuBatch::whereKey($batch->id)->lock(StockLocks::mode())->firstOrFail();
+            if ($batch->closed_at === null) {
+                return $batch;
+            }
+            $branch = Branch::query()->with('store')->findOrFail($batch->branch_id);
+            if (BusinessDay::of($branch, $batch->started_at) < BusinessDay::of($branch)) {
+                throw ValidationException::withMessages(['batch' => "Avvalgi kunning qozonini qayta ochib bo'lmaydi. Yangi qozon oching."]);
+            }
+
+            $left = $batch->left()->plus($batch->closed_left ?? 0);
+            $batch->forceFill([
+                'closed_at' => null, 'closed_by' => null, 'closed_left' => null, 'quantity_left' => $left->toString(),
+                'sold_out_at' => $left->isZero() ? ($batch->sold_out_at ?? now()) : null,
+            ])->save();
+            $this->audit->record('menu.batch_reopened', $batch, [], [], ['quantity_left' => $left->toNumber()], [
+                'actor' => $actor, 'store_id' => (int) $batch->store_id, 'branch_id' => (int) $batch->branch_id,
+            ]);
+            $this->announce($batch, $left->isPositive());
+
+            return $batch;
+        });
+    }
+
+    /**
      * Ends the empty pots of earlier business days ("qozon bo'yicha" dishes only: with another dish the empty pot is what
      * stops the sale), so a new day's screen starts without them. Scheduled hourly (menu:close-empty-pots). Returns how many.
      */
@@ -208,7 +241,7 @@ class BatchService
     {
         $left = $batch->left();
         $batch->forceFill(['closed_at' => now(), 'closed_by' => $actor?->id]
-            + ($empty ? ['quantity_left' => '0', 'sold_out_at' => $batch->sold_out_at ?? now()] : []))->save();
+            + ($empty ? ['quantity_left' => '0', 'closed_left' => $left->toString(), 'sold_out_at' => $batch->sold_out_at ?? now()] : []))->save();
 
         $this->audit->record('menu.batch_closed', $batch, [], [], [
             'quantity_produced' => Quantity::normalize($batch->quantity_produced),

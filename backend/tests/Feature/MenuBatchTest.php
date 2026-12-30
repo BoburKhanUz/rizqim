@@ -217,12 +217,12 @@ class MenuBatchTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed> the main branch's entry of GET /catalog/availability
+     * @return array<string, mixed> the main branch's entry of GET /catalog/availability, as customers read it
      */
     protected function availability(): array
     {
         return $this->actingAs($this->customer, 'sanctum')
-            ->getJson("/api/v1/catalog/availability?store_id={$this->store->uuid}&branch_id={$this->branch->id}")
+            ->getJson("/api/v1/catalog/availability?store_id={$this->store->uuid}")
             ->assertOk()
             ->json('data.branches.0');
     }

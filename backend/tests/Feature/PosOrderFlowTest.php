@@ -384,22 +384,24 @@ class PosOrderFlowTest extends TestCase
             ->assertOk()->assertJsonPath('data.items.0.quantity_label', '2.5 kg')->assertJsonPath('data.items.0.total_price', '300000.00');
         $this->assertSame('0.500', $batch->refresh()->quantity_left);
 
-        // More than is left in the kazan
-        $this->pos($this->cashier, 'POST', "/pos/orders/{$order->uuid}/rounds", ['version' => 2, 'items' => [$this->line($this->plov, '1')]])
-            ->assertStatus(422)->assertJsonValidationErrors('items');
+        // More than is left in the open kazan: its number was a guess, the till sells on and the count stops at 0
+        $this->pos($this->cashier, 'POST', "/pos/orders/{$order->uuid}/rounds", ['version' => 2, 'items' => [$this->line($this->plov, '1')]])->assertOk();
+        $this->assertSame('0.000', $batch->refresh()->quantity_left);
 
-        // Voided before send: back to the kazan
-        $item = OrderItem::where('order_id', $order->id)->firstOrFail();
-        $this->pos($this->cashier, 'POST', "/pos/orders/{$order->uuid}/items/{$item->id}/void", ['version' => 2])->assertOk();
+        // Voided before send: back to the kazan, only what it gave
+        [$item, $over] = OrderItem::where('order_id', $order->id)->orderBy('id')->get()->all();
+        $this->pos($this->cashier, 'POST', "/pos/orders/{$order->uuid}/items/{$over->id}/void", ['version' => 3])->assertOk();
+        $this->assertSame('0.500', $batch->refresh()->quantity_left);
+        $this->pos($this->cashier, 'POST', "/pos/orders/{$order->uuid}/items/{$item->id}/void", ['version' => 4])->assertOk();
         $this->assertSame('3.000', $batch->refresh()->quantity_left);
 
         StopListEntry::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'subject_type' => 'product', 'subject_id' => $this->shashlik->product_id, 'reason' => "Go'sht tugadi"]);
-        $this->pos($this->cashier, 'POST', "/pos/orders/{$order->uuid}/rounds", ['version' => 3, 'items' => [$this->line($this->shashlik, 1)]])
+        $this->pos($this->cashier, 'POST', "/pos/orders/{$order->uuid}/rounds", ['version' => 5, 'items' => [$this->line($this->shashlik, 1)]])
             ->assertStatus(422)->assertJsonValidationErrors('items');
 
         // The batch-tracked plov without an open kazan is "tugadi"
         $batch->forceFill(['closed_at' => now()])->save();
-        $this->pos($this->cashier, 'POST', "/pos/orders/{$order->uuid}/rounds", ['version' => 3, 'items' => [$this->line($this->plov, '1')]])
+        $this->pos($this->cashier, 'POST', "/pos/orders/{$order->uuid}/rounds", ['version' => 5, 'items' => [$this->line($this->plov, '1')]])
             ->assertStatus(422);
     }
 

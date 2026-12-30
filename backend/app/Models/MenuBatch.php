@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property numeric-string $quantity_produced
  * @property numeric-string $quantity_left
+ * @property numeric-string|null $closed_left what "Tugadi" took off the count (BatchService::reopen gives it back)
  * @property \Illuminate\Support\Carbon $started_at
  * @property \Illuminate\Support\Carbon|null $sold_out_at
  * @property \Illuminate\Support\Carbon|null $closed_at

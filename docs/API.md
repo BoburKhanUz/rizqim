@@ -515,7 +515,7 @@ Barchasi `/api/v1` ostida. To'liq ro'yxat, parametrlar va javob shakllari — Op
 | Mijoz ekrani (P6-14) | `GET /pos/display/state`, `GET /pos/display/queue`, `POST /pos/display/cart` | mijoz ekrani qurilmasi (`display`, terminal tokeni): joriy chek, "Tayyorlanmoqda / Tayyor" taxtasi; kassa chekni ikkinchi ekranga yuboradi ("Mijoz ekrani (P6-14)" bo'limi) |
 | Promo, shikoyat | `POST /promo/validate`, `GET/POST /complaints`, `/complaints/{id}/reply`, `/escalate` | promo-kodni oldindan ko'rish, shikoyatlar |
 | Ega: menyu | `/owner/categories`, `/owner/products`, `DELETE /owner/products/{id}/image`, `/owner/modifier-groups`, `/owner/products/{id}/modifier-groups`, `/owner/products/{id}/channel-prices`, `/owner/branch-variants` | menyu, rasm, modifikatorlar, kanal narxlari, filial mavjudligi |
-| Ega: oshxona va stop-list | `/owner/batches` (+ `/adjust`, `/close {empty?}`), `/owner/stop-list` | qozonlar (bir taomda bir nechta), `last_yields`, stop-list |
+| Ega: oshxona va stop-list | `/owner/batches` (+ `/adjust`, `/close {empty?}`, `/reopen`), `/owner/stop-list` | qozonlar (bir taomda bir nechta), `last_yields`, stop-list |
 | Ega: xodimlar va kirish | `/owner/employees` (+ `invite`, `transfer`), `/owner/staff/{id}/pin`, `/owner/staff/{id}/role`, `/owner/permissions`, `/owner/devices` (+ `pairing-codes`, `revoke`), `/owner/audit-logs` | xodimlar, PIN, rollar, ruxsatlar, terminallar, jurnal |
 | Ega: moliya va sozlamalar | `/owner/finance`, `/owner/finance/top-up`, `/owner/payouts`, `/owner/settings` (+ `upload`), `/owner/service-fees`, `/owner/subscription`, `/owner/invoices` | balans, to'ldirish, pul yechish, sozlamalar, xizmat haqi, tarif |
 | Ega: hisobot | `GET /owner/analytics`, `POST /reports/export` | ko'rsatkichlar, CSV hisobot (Telegram'ga) |
@@ -6285,11 +6285,13 @@ Boshqa o'zgarishlar (hammasi qo'shimcha maydonlar):
   planned_at, time, quantity, label}`); POS katalogida mahsulot va variantda `next_batch`, mahsulotda `set_parts`.
   Menyuda bo'lmagan kunlik taomlar `stopped.products` va `stop_list` da ("Bugungi menyuda yo'q").
 - `GET /owner/batches`: har partiyada `written_off_quantity`; ochiqlari eng eskisi birinchi (bir taomda bir nechta bo'lishi
-  mumkin). Ro'yxat yonida `last_yields[{product_id, product_variant_id, quantity_produced, actual, started_at}]` — har
+  mumkin). Ro'yxat yonida `last_yields[{product_id, product_variant_id, unit, quantity_produced, actual, started_at}]` — har
   taomning oxirgi bo'shab tugagan qozonidan haqiqatda chiqqani.
 - `POST /owner/batches`: birinchi qozon ochiq bo'lsa ham 201 (avval 422 edi); shu taomning 0 dagi va avvalgi kungi qozonlarini
   yopadi. `Idempotency-Key` ixtiyoriy, lekin yuboring: takror bosish ikkinchi qozon ochmasin.
 - `POST /owner/batches/{id}/close {empty?: bool}`: `true` — "Tugadi": qoldiq 0 bo'lib yopiladi. Bo'lmasa avvalgidek.
+- `POST /owner/batches/{id}/reopen` (`batches.manage`, `Idempotency-Key` ixtiyoriy): xato yopilgan qozonni o'z soni bilan qaytaradi;
+  javob — ro'yxatdagi qator. Avvalgi biznes kun qozoni — 422 `errors.batch`; ochiq qozon — o'zgarishsiz 200.
 - `POST /owner/batches/{id}/adjust {quantity_left}`: endi `quantity_produced` ni oshirmaydi; `add` avvalgidek ikkalasini.
 - `availability.batches[]` — taomga bitta qator (yig'indi, eng eski qozonning `id` si).
 - Buyurtma qatori (`/pos/orders`, `/staff/kitchen/tickets`): kompleks qatorida `set_parts[]`.

@@ -17,7 +17,7 @@ final class LastYields
     /**
      * `actual`: sold + written off, and what a cancel brought back after the pot had ended.
      *
-     * @return list<array{product_id: int, product_variant_id: int|null, quantity_produced: int|float, actual: int|float, started_at: string|null}> one per dish and variant
+     * @return list<array{product_id: int, product_variant_id: int|null, unit: string|null, quantity_produced: int|float, actual: int|float, started_at: string|null}> one per dish and variant
      */
     public function ofBranch(int $branchId): array
     {
@@ -27,7 +27,7 @@ final class LastYields
 
         $pots = [];
         foreach ($dishes as $dish) {
-            $pot = MenuBatch::query()->where('branch_id', $branchId)->where('product_id', $dish->product_id)
+            $pot = MenuBatch::query()->with('variant:id,unit')->where('branch_id', $branchId)->where('product_id', $dish->product_id)
                 ->where('product_variant_id', $dish->product_variant_id)
                 ->whereNotNull('closed_at')->whereNotNull('sold_out_at')
                 ->whereExists(fn ($sold) => BatchYieldReport::soldLines($sold)->whereColumn('order_items.batch_id', 'menu_batches.id'))
@@ -42,6 +42,7 @@ final class LastYields
         return array_values(array_map(fn (MenuBatch $pot) => [
             'product_id' => (int) $pot->product_id,
             'product_variant_id' => $pot->product_variant_id !== null ? (int) $pot->product_variant_id : null,
+            'unit' => $pot->variant?->unit->value,
             'quantity_produced' => Quantity::of($pot->quantity_produced)->toNumber(),
             'actual' => Quantity::of($sold[(int) $pot->id] ?? 0)->plus($pot->written_off_quantity ?? 0)->plus($pot->left())->toNumber(),
             'started_at' => $pot->started_at->toJSON(),

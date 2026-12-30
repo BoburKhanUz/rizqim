@@ -125,6 +125,20 @@ class BatchController extends MenuStaffController
     }
 
     /**
+     * Reopen a batch closed by mistake
+     *
+     * Undoes "Tugadi" or a closing of the same batch: it is sold from again with the count it had then, plus what canceled
+     * orders gave back to it since. Only a batch of the current business day (422 `errors.batch` otherwise). Reopening an
+     * open batch is a no-op. Audited (`menu.batch_reopened`).
+     */
+    public function reopen(Request $request, int $id, BatchService $batches): JsonResponse
+    {
+        $batch = $batches->reopen($this->batch($request, $id), $request->user());
+
+        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Partiya qayta ochildi.');
+    }
+
+    /**
      * Write off unsold portions
      *
      * P6-15, module `batch_writeoff`: takes `quantity` off what the batch still holds, with a `reason` (unsold, spoiled,

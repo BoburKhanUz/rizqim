@@ -383,7 +383,7 @@ class SeveralPotsTest extends TestCase
         Carbon::setTestNow(now()->addHour());
         $tugadi = $this->pot(100);
         $this->assertSame([[
-            'product_id' => $this->osh->id, 'product_variant_id' => null, 'quantity_produced' => 8, 'actual' => 8, 'started_at' => $sold->started_at->toJSON(),
+            'product_id' => $this->osh->id, 'product_variant_id' => null, 'unit' => null, 'quantity_produced' => 8, 'actual' => 8, 'started_at' => $sold->started_at->toJSON(),
         ]], $this->board()['last_yields']);
 
         // "Tugadi" with 10 on the count: what was sold and written off
@@ -432,6 +432,8 @@ class SeveralPotsTest extends TestCase
         $rows = collect($this->board()['last_yields'])->mapWithKeys(fn (array $row) => [(int) $row['product_variant_id'] => $row['actual']])->all();
         ksort($rows);
         $this->assertSame([0 => 2, $this->portion->id => 3], $rows);
+        // `unit` as in the pots' rows: the variant's, null for a pot of the whole dish
+        $this->assertEqualsCanonicalizing([null, 'piece'], array_column($this->board()['last_yields'], 'unit'));
         $this->assertSame([], $this->owner('GET', "/batches?branch_id={$this->otherBranch->id}")->assertOk()->json('data.last_yields'));
     }
 
@@ -445,6 +447,69 @@ class SeveralPotsTest extends TestCase
 
         $this->assertSame(90, $this->board()['last_yields'][0]['actual']);
         $this->assertSame(10, $this->yieldOf($pot)['variance']);
+    }
+
+    private function reopen(MenuBatch $pot, array $headers = []): TestResponse
+    {
+        return $this->owner('POST', "/batches/{$pot->id}/reopen", [], $headers);
+    }
+
+    public function test_a_pot_ended_by_mistake_is_the_same_pot_again_with_its_count(): void
+    {
+        $pot = $this->pot(100);
+        $this->sell(60);
+        $back = $this->sell(5);
+        $this->empty($pot)->assertOk();
+        // Given back while it was closed
+        $this->setStatus($back, $this->owner, 'canceled')->assertOk();
+
+        $this->reopen($pot)->assertOk()->assertJsonPath('data.id', $pot->id)->assertJsonPath('data.is_open', true)
+            ->assertJsonPath('data.closed_at', null)->assertJsonPath('data.sold_out_at', null)
+            ->assertJsonPath('data.quantity_produced', 100)->assertJsonPath('data.quantity_left', 40);
+        $this->assertSame([], $this->availability()['sold_out']['variants']);
+        $this->assertSame([], $this->board()['last_yields']);
+        $this->sell(30);
+
+        // Pressed again: open already, nothing changes; ended for good, it is one pot with all it gave
+        $this->reopen($pot)->assertOk()->assertJsonPath('data.quantity_left', 10);
+        $this->assertSame(1, \App\Models\AuditLog::where('action', 'menu.batch_reopened')->count());
+        $this->empty($pot)->assertOk();
+        $this->assertSame([90, 1], [$this->board()['last_yields'][0]['actual'], MenuBatch::count()]);
+
+        // Again, with nothing left over from the first time
+        $this->reopen($pot)->assertOk()->assertJsonPath('data.quantity_left', 10);
+    }
+
+    public function test_reopening_keeps_what_a_plain_close_left_and_a_pot_at_zero_stays_at_zero(): void
+    {
+        $pot = $this->pot(10);
+        $this->owner('POST', "/batches/{$pot->id}/close")->assertOk();
+        $this->reopen($pot, ['Idempotency-Key' => 'r-1'])->assertOk()->assertJsonPath('data.quantity_left', 10);
+        $this->reopen($pot, ['Idempotency-Key' => 'r-1'])->assertOk()->assertHeader('Idempotent-Replayed');
+
+        $this->sell(10);
+        $next = $this->pot(5); // ends the empty one
+        $this->assertNotNull($pot->fresh()->closed_at);
+        $this->reopen($pot)->assertOk()->assertJsonPath('data.quantity_left', 0);
+        $this->assertNotNull($pot->fresh()->sold_out_at);
+        $this->assertNull($next->fresh()->closed_at);
+    }
+
+    public function test_only_a_pot_of_the_current_business_day_is_reopened_by_who_may(): void
+    {
+        $pot = $this->pot(10);
+        $this->empty($pot)->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+        $this->actingAs($this->cashier, 'sanctum')->postJson("/api/v1/owner/batches/{$pot->id}/reopen")->assertForbidden();
+        $this->owner('POST', '/batches/999999/reopen')->assertNotFound();
+
+        Carbon::setTestNow(Carbon::parse('2026-11-14 23:59:00', 'UTC')); // 04:59: still the 14th
+        $this->reopen($pot)->assertOk();
+        $this->empty($pot)->assertOk();
+        Carbon::setTestNow(Carbon::parse('2026-11-15 00:07:00', 'UTC'));
+        $this->reopen($pot)->assertStatus(422)->assertJsonPath('errors.batch.0', "Avvalgi kunning qozonini qayta ochib bo'lmaydi. Yangi qozon oching.");
+        $this->assertNotNull($pot->fresh()->closed_at);
     }
 
     // --- "Kassa sotaversin": the number is a guess, so staff sell on from an open pot at 0; customers stop there ---------
