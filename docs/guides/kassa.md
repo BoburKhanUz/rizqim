@@ -755,7 +755,8 @@ Qoidalar:
 
 - Naqd, karta, QR, bron avansi va nasiya to'lovi qaytariladi, smenasi yopilgan bo'lsa ham.
 - To'lovni **boshqa kassa** olgan va uning smenasi hali ochiq bo'lsa, pulni o'sha kassada qaytaring.
-- Chek chiqmagan ("Fiskal kutmoqda") schyotni qaytarib bo'lmaydi: avval chek chiqishini kuting. <!-- KUTILMOQDA R5: cheki chiqmagan sotuvni qaytarish va bekor qilish qadamlari -->
+- Chek chiqmagan ("Fiskal kutmoqda") schyotni qaytarib bo'lmaydi: avval chek chiqishini kuting. Yangi imkoniyat
+  yoqilgan bo'lsa, qaytarish mumkin (pastda).
 - Hisob bo'yicha kassada pul yetmasa, ilova ogohlantiradi. Pul haqiqatan bo'lsa, **Baribir qaytarish** ni bosing: farq Z da
   ko'rinadi, jurnalga hisob bo'yicha qancha naqd bo'lishi kerakligi yoziladi. Bo'lmasa, avval **Kirim** qiling.
 - Avansdan schyotga ayirilganidan, nasiyadan schyotga yozilganidan ko'p qaytarib bo'lmaydi.
@@ -763,6 +764,21 @@ Qoidalar:
   **mijoz foydasiga** turadi ("Ortiqcha to'lov") va keyingi nasiyasida ishlatiladi. Kassadan naqd berilmaydi.
 - Smena shu orada yopilgan bo'lsa ("Smena shu orada yopildi: pul olinmadi va qaytarilmadi"), hech narsa yozilmaydi. Yangi
   smenani oching va qaytaring.
+
+### Cheki chiqmagan sotuvning pulini qaytarish
+
+*(Yangi imkoniyat yoqilgan va kassa ilovasida shu schyotda **Pulni qaytarish** tugmasi ko'rinsa.)*
+
+1. Schyotni oching → **Pulni qaytarish** → to'lov, summa va sababni yozing (menejer tasdig'i bilan).
+2. Pulni mijozga bering. Keyin chiqadigan yozuvga qarang:
+   - **«Sotuv cheki chiqmagan edi, soliqqa hech narsa yuborilmaydi»** — boshqa hech narsa qilmang. Buyurtma ochiq qolgan
+     bo'lsa, qayta schyot chiqaring yoki bekor qiling.
+   - **Qaytarish cheki sotuv chekidan keyin o'zi yuboriladi** (bir qismi qaytgan yoki javob kelmagan) — kutish kifoya.
+3. Sotuv cheki boshqa kassada chiqarilgan bo'lsa, qaytarish chekini ham **o'sha kassada** chiqaring va menejerga ayting:
+   u panelda qo'lda belgilaydi.
+
+Sotuv smenasi yopilgan bo'lsa, pulni qaytarish mumkin, lekin buyurtma bekor qilinmaydi.
+
 
 ## 15. Bron, avans va "Keldi"
 

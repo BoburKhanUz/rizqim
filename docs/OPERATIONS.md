@@ -3203,6 +3203,7 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_16_100200_create_fiscal_revisions_and_manual_marks_tables` | `fiscal_receipt_revisions` (faqat qo'shiladi), `fiscal_manual_marks`, ikkalasi RLS ostida | yangi | tashqi kalitlar uchun `users` va `stores` da bir lahzalik qulf | yo'q |
 | `2027_01_16_100300_add_store_number_index_to_fiscal_receipts_table` | `fiscal_receipts_store_id_number_index` (`store_id, upper(receipt_number)`) | **katta** (bo'lingan) | har bo'lakda `CONCURRENTLY`; uzilsa qayta ishga tushiriladi | yo'q |
 | `2027_01_16_110100_add_unreceipted_indexes_to_order_bills_and_pos_refunds` | qisman indekslar `order_bills_unreceipted_index`, `pos_refunds_unreceipted_index` | **katta** | `CONCURRENTLY` | yo'q |
+| `2027_01_16_120100_add_waiting_sale_index_to_pos_refunds` | qisman indeks `pos_refunds_waiting_sale_index` | **katta** | `CONCURRENTLY` | yo'q |
 | `2027_01_03_100300_add_shift_store_order_index_to_payments` | qisman indeks `payments_shift_store_order_index (store_id, order_id) WHERE shift_id IS NOT NULL AND status IN ('paid', 'refunded')` (foyda va kun hisoboti) | **katta** (`payments`, bo'linmagan) | `CONCURRENTLY`: kassaning `INSERT`/`UPDATE` ini to'xtatadigan qulf yo'q; jadvalni bir marta o'qiydi (million to'lovga ~1 s) va o'sha paytda ochiq tranzaksiyalar tugashini kutadi | yo'q. Narxi: har kassa to'loviga yana bitta indeks yozuvi (onlayn to'lovga yo'q) |
 | `2027_01_04_100100_add_branch_history_index_to_stock_movements` (V) | `stock_movements_branch_history_index (store_id, branch_id, id)`: «Harakatlar» sahifasi (filial bo'yicha, filtrsiz) va sahifani filialning eng yangi `id` si bilan chegaralash; dalil [scale/RESULTS_A.md](scale/RESULTS_A.md), 10-bo'lim | **katta** | `CONCURRENTLY`: `SHARE UPDATE EXCLUSIVE`, o'qish ham yozish ham to'xtamaydi; jadvalni bir marta o'qiydi (0,5 mln qator ~0,3 s; million qatorga ~0,6 s, taxmin) | yo'q. Narxi: har daftar qatoriga yana bitta indeks yozuvi (~40 bayt). Hech bir indeks o'chirilmaydi |
 
@@ -4197,7 +4198,7 @@ docker compose up -d --force-recreate backend queue queue-reports queue-sweep sc
 ### 54.3. Buyruq va jurnal
 
 - `php artisan pos:ask-missing-receipts` — scheduler har 10 daqiqada o'zi ishlatadi. Cheki umuman yozilmagan to'langan
-  schyot va qaytarishlar uchun chek so'raydi (har biri 3 soatda bir marta, oxirgi 10 daqiqada o'zgarganiga tegmaydi,
+  schyot va qaytarishlar uchun chek so'raydi, sotuv chekini kutayotgan (`waiting_sale`) qaytarishlarni ham yakunlaydi (har biri 3 soatda bir marta, oxirgi 10 daqiqada o'zgarganiga tegmaydi,
   bir yurishda ko'pi bilan 100). Bayroq o'chiq — hech narsa qilmaydi.
 - Monitoring `fiscal_failures`, subject `never_asked` (kritik): bir kundan beri cheksiz. Odatda taomning MXIK kodi yo'q:
   do'kon panelda **Fiskal tayyorlik** da kiritadi, chek o'zi chiqadi.
@@ -4205,7 +4206,9 @@ docker compose up -d --force-recreate backend queue queue-reports queue-sweep sc
   panel), `admin.pos.fiscal_receipt_marked`, `admin.pos.fiscal_receipt_retried`; `pos.shift_closed` da
   `accepted_unreceipted` (kassir cheklarsiz yopdi).
 
-<!-- KUTILMOQDA R5: qaytarish va bekor qilishning yangi audit yozuvlari va jurnal qatorlari -->
+
+Cheki chiqmagan sotuvning puli qaytarilsa yangi audit nomi yo'q: odatdagi `pos.refund` / `pos.payment_reversed`.
+RIZQIM xodimi chekni tuzatib yuborsa, do'kon jurnalidagi `fiscal.receipt_rebuilt` da xodim o'rniga `by_rizqim` turadi.
 
 ### 54.4. `critical` log qatorlari
 

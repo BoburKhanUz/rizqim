@@ -244,6 +244,8 @@ joy puli uchun MXIK yo'q", "Fiskal xizmat hozir ishlamayapti. Birozdan so'ng qay
 1. Chekni oching → **Qayta yuborish**. Eski va yangi ma'lumot yonma-yon chiqadi.
 2. Kod xato bo'lsa **MXIKni tuzatish** ni bosing, saqlang, qaytib kelib **Ma'lumotni yangilash**.
 3. **Tuzatib qayta yuborish**. Summa o'zgarmaydi, birinchi urinish tarixda qoladi.
+4. Sotuvdan keyin soliq rejimi o'zgargan bo'lsa, chek **Sotuv kunidagi rejim bilan** ketadi. **Bugungi rejim bilan**ni
+   faqat buxgalter aytsa tanlang.
 
 *Chek boshqa kassada chiqarilgan bo'lsa (ega yoki menejer):*
 

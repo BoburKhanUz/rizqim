@@ -532,7 +532,12 @@ kerak (standart o'chiq).
 1. Puli olingan, cheki chiqmagan sotuv bo'lsa ham smena **menejersiz** yopiladi: kassir ogohlantirishni ko'radi, sotuv
    Z'da turadi.
 2. Soliqqa umuman tushmagan sotuvning puli **to'liq** qaytarilsa, sotuv cheki ham, qaytarish cheki ham chiqarilmaydi
-   (haqiqiy provayderdan oldin **buxgalter tasdiqlashi kerak**). <!-- KUTILMOQDA R5: qaytarish va bekor qilish xulqi (uch holat, Z qatorlari, yopilgan smena) -->
+   (haqiqiy provayderdan oldin **buxgalter tasdiqlashi kerak**).
+   Qaytarishda uch holat: hammasi qaytdi va soliqqa tushmagani aniq — ikkala chek ham bekor (`withdrawn`), ochiq
+   buyurtma qayta schyot qilinadi yoki bekor qilinadi; bir qismi qaytdi yoki javob yo'qolgan — qaytarish cheki sotuv
+   chekidan keyin o'zi ketadi (`waiting_sale`); chek boshqa kassada chiqqan — qaytarish cheki ham o'sha kassada
+   chiqarilib, qo'lda belgilanadi. Smenasi yopilgan sotuv o'sha kunning sotuvi bo'lib qoladi: buyurtma bekor
+   qilinmaydi (`sale_shift_closed`). X/Z: «Qo'lda belgilangan», «Chek chiqmasdan qaytarilgan».
 3. Boshqa kassada chiqarilgan chekni qo'lda belgilashda chek rasmi **ixtiyoriy** (raqam va sabab majburiy).
 4. Qo'lda belgilashni egadan tashqari do'kon **menejeri** ham qila oladi (`pos.refund`; kassada menejer PIN'i bilan
    kassir ham).
@@ -1061,7 +1066,8 @@ bilan aniqlanadi.
   - **Tuzatib qayta yuborish:** menyuda MXIK yoki QQS tuzatiladi, o'sha chek yangi ma'lumot bilan ketadi. Summa,
     miqdor, narx, to'lov va sotuv vaqti hech qachon o'zgarmaydi; avvalgi ma'lumot tarixda qoladi. Provayderda bo'lishi
     mumkin bo'lgan chek, u «yo'q» demaguncha, o'sha eski ma'lumot bilan ketadi (ikki chek chiqmasin).
-  - Soliq rejimi sotuvdan keyin o'zgargan bo'lsa, odam tasdiqlamaguncha yangi rejimda yuborilmaydi. <!-- KUTILMOQDA rejim: sukut bo'yicha sotuv kunidagi rejim va QQS; buxgalter tasdiqlaydi -->
+  - Qayta yuborilgan chek **sotuv kunidagi soliq rejimi va QQS** bilan ketadi (buxgalter tasdiqlaydi). Bugungi rejim —
+    faqat egasi (yoki RIZQIM) ataylab tanlasa; qaytarish cheki har doim sotuvniki.
   - **Smena va xona:** pul to'liq olingan, faqat cheki yo'q buyurtma smenani yopishga, stolga va xonaga to'sqinlik
     qilmaydi. Kassir **«N ta sotuvning cheki chiqmagan, jami X so'm. Pul smenaga kirgan. Chek keyin chiqariladi.»** ni
     ko'rib, «Smenani yopish» yoki «Navbatga o'tish» ni tanlaydi. Sotuv pulni olgan smenaniki bo'lib qoladi (X/Z

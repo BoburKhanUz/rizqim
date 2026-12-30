@@ -2169,31 +2169,34 @@ Hammasi `FISCAL_REFUSED_WAYS_OUT` (`config('fiscal.refused_ways_out')`) yoqilgan
 
 | Qayerda | Maydonlar |
 |---|---|
-| Panel va boshqaruv markazi (ro'yxat qatori ham, bitta chek ham) | `failure_kind` (`refused` — provayder rad etdi, `unanswered` — javob kelmadi, `internal` — o'zimizning sabab bilan yuborilmadi, `null`), `may_be_registered` (provayderda bo'lishi mumkin), `can_rebuild`, `revisions[] {revision, lines, vat_total, tax_regime, driver, failure_kind, error, attempts, replaced_by {id, name}, replaced_at}` (eskisi birinchi, `0` — avval yuborilgani), `manual_mark {terminal, number, issued_at, sign, reason, has_photo, may_be_registered, marked_by, approved_by, by_rizqim, created_at}` yoki `null` |
-| Kassaning `fiscal.receipt` obyekti | faqat `failure_kind`, `may_be_registered` |
+| Panel va boshqaruv markazi (ro'yxat qatori ham, bitta chek ham) | `failure_kind` (`refused` — provayder rad etdi, `unanswered` — javob kelmadi, `internal` — o'zimizning sabab bilan yuborilmadi, `null`), `may_be_registered` (provayderda bo'lishi mumkin), `can_rebuild`, `revisions[] {revision, lines, vat_total, tax_regime, driver, failure_kind, error, attempts, replaced_by {id, name}, by_rizqim, replaced_at}` (RIZQIM xodimi: `replaced_by: null`, `by_rizqim: true`) (eskisi birinchi, `0` — avval yuborilgani), `manual_mark {terminal, number, issued_at, sign, reason, has_photo, may_be_registered, marked_by, approved_by, by_rizqim, created_at}` yoki `null` |
+| Kassaning `fiscal.receipt` obyekti | faqat `failure_kind`, `may_be_registered`, `provider` (`manual` — qo'lda belgilangan) |
 
 Qo'lda belgilangan chek: `status: issued`, `driver: external`, `provider: manual`. Yangi holat `withdrawn` (hech qachon
 yuborilmaydi, qayta yuborilmaydi) ro'yxat filtrlarida ham qabul qilinadi.
-<!-- KUTILMOQDA R5: `withdrawn` va `waiting_sale` qachon qo'yiladi (to'liq/qisman qaytarish, bekor qilish), bill `ways_out` -->
+`withdrawn` va `waiting_sale` puli qaytarilganda qo'yiladi («Schyot, to'lov va smena» → «Cheki chiqmagan sotuvning puli»).
 
 **Tuzatib qayta yuborish.** Mavjud qayta yuborish yo'llarining o'zi (`POST /pos/bills/{uuid}/fiscal-retry`,
 `POST /owner/fiscal/receipts/{uuid}/retry`, `POST /admin/pos/fiscal-receipts/{uuid}/retry`, buyurtma va smenani yopish):
-schyot va qaytarish cheki bugungi menyudagi MXIK, qadoq kodi, birlik, nom va QQS bilan ketadi; schyot chekining
+rad etilgan schyot va qaytarish cheki bugungi menyudagi MXIK, qadoq kodi, birlik, nom va taomning QQS stavkasi bilan
+ketadi, soliq rejimi esa **sotuv kunidagi** bo'lib qoladi (qaytarishda — sotuv chekiniki); schyot chekining
 qatorlari menyudan, qaytarishniki ro'yxatdan o'tgan sotuv chekidan olinadi. Summa, miqdor, narx, to'lovlar va sotuv
 vaqti o'zgarmaydi; `uuid` va kalit o'sha. Provayder chekni ushlab turgan bo'lishi mumkin bo'lib, «yo'q» demasa —
-**o'sha eski qatorlar** ketadi; topsa — eski qatorlar bilan `issued`. Yangi qatorlarni tuzib bo'lmasa (MXIK yo'q) ham
+**o'sha eski qatorlar** ketadi (rad etilmagan, faqat javobsiz qolgan chek ham); topsa — eski qatorlar bilan `issued`. Yangi qatorlarni tuzib bo'lmasa (MXIK yo'q) ham
 eskisi ketadi va `message` sababni aytadi.
 
 - 409 `sale_changed` — schyot jami chekdagidan boshqa: hech narsa yuborilmaydi.
-- 409 `tax_regime_changed` (`data.stored`, `data.current`) — sotuvdan keyin soliq rejimi o'zgargan; panel va boshqaruv
-  markazi `accept_regime_change: true` bilan yuboradi (kassa emas). <!-- KUTILMOQDA rejim: sukut bo'yicha sotuv kunidagi rejim -->
+- `accept_regime_change: true` (faqat panel va boshqaruv markazi): sotuv cheki do'konning **bugungi** rejimida ketadi;
+  qaytarish chekida e'tiborga olinmaydi. Rejim o'zgargani uchun 409 yo'q.
 
 `GET /owner/fiscal/receipts/{uuid}/rebuild-preview` (`settings.manage`, terminal sessiyasidan emas; hech narsa
 yubormaydi va o'zgartirmaydi): `{receipt, can_rebuild, blocked_reason, blocked_message, tax_regime {stored, current},
-total, vat_total {old, new}, old_lines[], new_lines[] | null}`; `new_lines` qatorida qo'shimcha `product_id` (taomni
+total, vat_total {old, new}, current_regime_vat_total, old_lines[], new_lines[] | null}`; `new_lines` qatorida qo'shimcha `product_id` (taomni
 ochib kodini tuzatish uchun; xizmat va qaytarishda `null`). `blocked_reason`: `already_issued`, `receipt_withdrawn`,
 `platform_receipt`, `receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`,
-`original_receipt_invalid`, `not_rebuildable` (bo'nak, qarz to'lovi kabi cheklar: avvalgi qatorlari bilan ketadi).
+`original_receipt_invalid`, `not_rebuildable` (bo'nak, qarz to'lovi kabi cheklar: avvalgi qatorlari bilan ketadi),
+`only_unanswered` (provayder rad etmagan, faqat javob bermagan). `new_lines` va `vat_total.new` sotuv kuni rejimida;
+`current_regime_vat_total` — `accept_regime_change: true` bilan bo'ladigan QQS (`null`: tanlov yo'q).
 
 **Chek boshqa kassada chiqarilgan (qo'lda belgilash).** Uchala yo'lda `Idempotency-Key` majburiy.
 
@@ -2331,7 +2334,7 @@ menejer) yoki menejer tasdig'i. Schyotga tegishli to'lov (422 `refund_tender_inv
 pul ochiq smenadan chiqadi (`origin_shift_id`, X/Z/kun hisobotida `refunds.late.items`), hali boshqa kassada ochiq
 bo'lsa — 409 `refund_outside_shift`. `method: "cash"` — karta yoki qo'lda tasdiqlangan QR to'lovini naqd qaytarish
 (boshqasi 422 `refund_method_invalid`), to'lovdan qolganidan ko'p emas (422 `refund_exceeds_payment`), schyotning sotuv cheki
-chiqqan bo'lsa (409 `bill_not_fiscalized`), smena shu orada yopilmagan (409 `shift_closed`, P3-35), naqd
+chiqqan bo'lsa (409 `bill_not_fiscalized`; «Cheki chiqmagan sotuvning puli» bundan mustasno), smena shu orada yopilmagan (409 `shift_closed`, P3-35), naqd
 kassadagidan ko'p bo'lsa — 409 `not_enough_cash` + `data.expected_cash` (smena qulfi ostida), `cash_short_ok: true`
 bilan qayta yuborilsa yoziladi (tasdiq tokeni kuymaydi); jurnalda `cash_short: true` va `expected_cash` (kassada bo'lishi
 kerak bo'lgan naqd). Naqd kassadan chiqadi, karta va QR
@@ -2420,7 +2423,25 @@ avvalgidek ushlaydi.
 **X/Z `unreceipted`** (`{sales: {count, amount}, refunds: {count, amount}}`; o'chiq holatda va eski Z da kalit yo'q).
 Cheki kutilayotgan schyot — pulni olgan smenaning sotuvi (`sales.bills`, `discounts`, `by_waiter`, soatlik sotuv,
 buxgalter fayli, ish haqi, choy puli jamg'armasi); chek keyin kelsa ikkinchi marta sanalmaydi.
-<!-- KUTILMOQDA R5: X/Z `manual_receipts` va `refunded_without_receipt`; cheksiz schyotni qaytarish va bekor qilish (`POST /pos/refunds`, `fiscal.status` `waiting_sale` / `withdrawn`, bill `ways_out`) -->
+`manual_receipts` (`{count, amount}`) — cheki boshqa kassada chiqib qo'lda belgilangan schyotlar;
+`refunded_without_receipt` — soliqqa hech narsa tushmasdan to'liq qaytarilgan sotuvlar (bayroq yoqilganda; egaga
+xulosada ham qator).
+
+**Cheki chiqmagan sotuvning puli** (`FISCAL_REFUSED_WAYS_OUT`). Puli olingan, cheki kutilayotgan schyotdan
+`POST /pos/refunds` rad etilmaydi (o'chiq holatda 409 `bill_not_fiscalized`). Javobdagi `data.fiscal.status`:
+
+| Holat | `fiscal.status` | Keyin |
+|---|---|---|
+| Hamma to'lov qaytdi va sotuv provayderda aniq yo'q | `withdrawn` | sotuv cheki ham, qaytarishlar ham hech qachon yuborilmaydi. Buyurtma ochiq va sotuv shu smenaniki bo'lsa schyot `void` (qayta schyot yoki bekor qilish mumkin), aks holda `paid` bo'lib yopiladi |
+| Bir qismi qaytdi, yoki javob yo'qolgan | `waiting_sale` | sotuv cheki ketadi, keyin qaytarish cheki o'zi. Javob yo'qolgan bo'lib, provayder «yo'q» desa — `withdrawn` |
+| Sotuv cheki qo'lda belgilangan | `failed` (`failure_kind: internal`) | bizdan yuborilmaydi: o'sha kassada chiqarib, qaytarish cheki qo'lda belgilanadi |
+
+Qaytarishdan keyin ham schyot `paid_amount` = jami, `due_amount` = 0 (qayta to'lov 409 `bill_awaiting_fiscal`).
+Javobsiz qolgan va «bormi» so'rovini bilmaydigan provayderga ikkala chek yuboriladi;
+`config('fiscal.full_refund_without_receipts') = false` da ham (buxgalter shuni talab qilsa). Kassaning
+`GET /pos/orders/{uuid}/bills` schyotida (faqat cheki kutilayotganida) `ways_out: {mark, refund}`. Cheksiz sotilib
+smenasi yopilgan buyurtma bekor qilinmaydi: 409 `sale_shift_closed`, `cancel_after_refund: false`.
+
 
 ### Real-time
 
