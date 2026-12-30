@@ -64,8 +64,9 @@ use Throwable;
  *  - the same operation twice (op_id) or the same order twice (external_id): applied once;
  *  - an offline price is kept and the order flagged `offline_price`; a menu snapshot older than 24 h makes it a
  *    conflict for the manager (`stale_menu`);
- *  - a kazan or stock that ran short: the sale is kept, the quantity never goes below zero, the shortfall is recorded
- *    (menu_batches.oversold_quantity) and shown (`oversold`, conflict);
+ *  - a kazan or stock that ran short: the sale is kept, the quantity never goes below zero. Past the count of an OPEN
+ *    kazan it is a sale like any other (OpenPots::takeForStaff); with none open any more it is recorded
+ *    (menu_batches.oversold_quantity) and shown (`oversold`, conflict), as is a stock shortfall (`stock_short`);
  *  - an order that changed on the server so the operation no longer fits (closed or cancelled, a line sent or voided
  *    meanwhile, a room taken): rejected into "Sinxronlash xatolari" (a room taken: the order is opened without it and
  *    flagged instead, the guests were served);

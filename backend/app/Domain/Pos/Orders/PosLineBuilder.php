@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\Catalog\BatchService;
 use App\Services\Catalog\ChannelMenu;
 use App\Services\Catalog\MenuAvailability;
+use App\Services\Catalog\OpenPots;
 use App\Services\Order\OrderLineBuilder;
 use App\Support\Quantity;
 use Illuminate\Support\Carbon;
@@ -28,8 +29,9 @@ use Illuminate\Validation\ValidationException;
  * Prices and stores a round of POS lines (P3-12), with the same menu rules as a Mini App checkout (docs/MENU.md,
  * OrderLineBuilder): the variant's unit (whole pieces; kg/l at least min_quantity in quantity_step steps), modifiers
  * checked against the product's groups, the price of the order's channel (pos_hall / pos_takeaway, channel_prices),
- * the branch's stop-list and availability overrides, the variant stock and the kazan (menu_batches: the open batch of
- * the variant or product, batch_consumption per unit, "tugadi" when it runs out), and fiscal readiness (P3-11's
+ * the branch's stop-list and availability overrides, the variant stock and the kazan (menu_batches: the oldest open
+ * batch of the variant or product that holds the line, else the newest one, past its count: OpenPots; "tugadi" when none is
+ * open), and fiscal readiness (P3-11's
  * FiscalReadiness: no MXIK code, no sale in fiscal mode). Lines are never merged: each keeps its own note, seat and
  * firing.
  *
@@ -137,7 +139,7 @@ class PosLineBuilder
             ->get()
             ->keyBy(fn (ProductVariant $variant) => strtolower((string) $variant->uuid));
 
-        $stopList = $this->lines->stopList($branch);
+        $stopList = $this->lines->stopList($branch, true);
         $hiddenOnBranch = BranchProductVariant::where('branch_id', $branch->id)
             ->whereIn('variant_id', $variants->pluck('id')->all())
             ->where('is_active', false)
@@ -215,7 +217,7 @@ class PosLineBuilder
         foreach ($priced['lines'] as $line) {
             /** @var ProductVariant $variant */
             $variant = $line['variant'];
-            $batch = $line['batch'];
+            [$batch, $taken] = $line['batch'] ?? [null, null];
 
             $sold = [
                 'product_name' => $variant->product->name,
@@ -225,8 +227,7 @@ class PosLineBuilder
                 'modifiers' => $line['modifiers_snapshot'] ?: null,
                 'modifiers_total' => $line['modifiers_total']->toString(),
                 'total_price' => $line['total']->toString(),
-                'batch_id' => $batch?->id,
-                'batch_quantity' => $batch ? $line['quantity']->times(MenuAvailability::consumptionOf($variant))->toString() : null,
+                ...$this->fromBatch($batch, $line['quantity']->times(MenuAvailability::consumptionOf($variant)), $taken),
                 // What the line takes from the variant stock below (null: the variant is not under stock control)
                 'stock_taken' => $variant->stock !== null ? $line['quantity']->toString() : null,
                 'set_parts' => app(\App\Domain\Pos\Menu\MealSets::class)->partsFor($variant), // P6-15: a kompleks keeps its parts
@@ -394,6 +395,7 @@ class PosLineBuilder
             // Nothing taken: no kazan, no stock (release() gives nothing back for it)
             'batch_id' => null,
             'batch_quantity' => null,
+            'batch_taken' => null,
             'stock_taken' => null,
             'kitchen_status' => KitchenItemStatus::PENDING->value,
             'round_no' => $roundNo,
@@ -426,12 +428,13 @@ class PosLineBuilder
      * P3-31: stores a round a till sold offline (docs/POS_SPEC.md §5.3). The sale happened and the guest paid the
      * device's price, so nothing that could have changed meanwhile refuses it: the device's unit price (and modifier
      * prices) are kept (`price_source = offline_snapshot`), the stop-list, a hidden variant and the quantity rules are not
-     * checked again, the variant stock and the kazan give what they still have (never below zero) and whatever was
-     * missing is recorded (menu_batches.oversold_quantity) and flagged. Only a variant that is not this store's at all
-     * is refused (PosSyncException `variant_not_found`). Each line keeps the device's id (`client_line_id`).
+     * checked again, the variant stock and the kazan give what they still have (never below zero). Portions sold with
+     * no kazan open any more are recorded (menu_batches.oversold_quantity) and flagged, missing stock is flagged. Only a
+     * variant that is not this store's at all is refused (PosSyncException `variant_not_found`). Each line keeps the
+     * device's id (`client_line_id`).
      *
      * Returns the new lines and the flags for the manager: `offline_price` (the device's price differs from today's),
-     * `sold_while_unavailable` (stop-list, hidden or inactive), `oversold` (kazan), `stock_short`.
+     * `sold_while_unavailable` (stop-list, hidden or inactive), `oversold` (no open kazan), `stock_short`.
      *
      * P6-21 / P6-25: the device's course is kept while the module is on (dropped otherwise); a line waits for its weight
      * when the device says so (or by the product's default) and the module is on.
@@ -459,7 +462,7 @@ class PosLineBuilder
             ->get()
             ->keyBy(fn (ProductVariant $variant) => strtolower((string) $variant->uuid));
 
-        $stopList = $this->lines->stopList($branch);
+        $stopList = $this->lines->stopList($branch, true);
         $hiddenOnBranch = BranchProductVariant::where('branch_id', $branch->id)
             ->whereIn('variant_id', $variants->pluck('id')->all())
             ->where('is_active', false)
@@ -556,30 +559,23 @@ class PosLineBuilder
             ];
         }
 
-        // The kazan: what the open batch still holds; the rest is oversold (never below zero)
+        // The kazan, as online: the oldest open batch that holds the line, else the newest one, past its count (which never
+        // goes below zero). Oversold is only what was sold with none open any more
         $productIds = array_values(array_unique(array_map(fn (array $line) => (int) $line['variant']->product_id, $priced)));
         $open = MenuBatch::query()->where('branch_id', $branch->id)->whereIn('product_id', $productIds)->open()->orderBy('id')->lock(\App\Services\Catalog\StockLocks::mode())->get();
+        $pots = new OpenPots($open);
 
         $created = collect();
         foreach ($priced as $line) {
             /** @var ProductVariant $variant */
             $variant = $line['variant'];
             $name = $this->lines->nameOf($variant);
-            $batch = MenuAvailability::batchFor($variant, $open->where('product_id', $variant->product_id));
             $need = $line['quantity']->times(MenuAvailability::consumptionOf($variant));
-            $taken = Quantity::zero();
+            [$batch, $taken] = $pots->takeForStaff($variant, $need) ?? [null, null];
 
-            if ($batch !== null) {
-                $left = Quantity::of(MenuBatch::whereKey($batch->id)->value('quantity_left') ?? 0);
-                $taken = $left->isLessThan($need) ? $left : $need;
+            if ($batch !== null && $taken !== null) {
                 if ($taken->isPositive() && !$this->batches->consume($batch, $taken, ProductVariant::where('product_id', $batch->product_id)->get(['id', 'product_id', 'batch_consumption']))) {
                     $taken = Quantity::zero();
-                }
-                $short = $need->minus($taken);
-                if ($short->isPositive()) {
-                    MenuBatch::whereKey($batch->id)->increment('oversold_quantity', $short->toString()); // @phpstan-ignore argument.type
-                    MenuBatch::whereKey($batch->id)->whereNull('sold_out_at')->update(['sold_out_at' => now()]);
-                    $flags[] = ['flag' => 'oversold', 'line_id' => $line['client_line_id'] ?? null, 'name' => $name, 'batch_id' => (int) $batch->id, 'quantity' => $short->toString()];
                 }
             } elseif ($variant->product->batch_tracked) {
                 // No kazan open any more: the portions came from one that was closed meanwhile
@@ -616,8 +612,7 @@ class PosLineBuilder
                 'modifiers' => $line['modifiers_snapshot'] ?: null,
                 'modifiers_total' => $line['modifiers_total']->toString(),
                 'total_price' => $line['total']->toString(),
-                'batch_id' => $batch !== null && $taken->isPositive() ? $batch->id : null,
-                'batch_quantity' => $batch !== null && $taken->isPositive() ? $taken->toString() : null,
+                ...$this->fromBatch($batch, $need, $taken),
                 'stock_taken' => $stockTaken,
                 'set_parts' => app(\App\Domain\Pos\Menu\MealSets::class)->partsFor($variant), // P6-15: a kompleks keeps its parts
                 'combo_parts' => $line['combo_parts'], // P6-31
@@ -687,7 +682,7 @@ class PosLineBuilder
         if (!isset($line['combo']) && !$combos->hasCombos((int) $branch->store_id)) {
             return null;
         }
-        $blocked ??= $strict ? $combos->blockedFor($branch, $stopList) : ['products' => [], 'variants' => [], 'modifiers' => []];
+        $blocked ??= $strict ? $combos->blockedFor($branch, $stopList, true) : ['products' => [], 'variants' => [], 'modifiers' => []];
 
         return $combos->resolve($variant, (array) ($line['combo'] ?? []), $blocked, $menu, (int) $line['index'], $strict);
     }
@@ -726,7 +721,8 @@ class PosLineBuilder
      * total at its own unit price and modifiers, and the variant stock moved by the difference (taken only from what is
      * there: the fish was weighed, the sale is never refused for the stock; a variant that is not under stock control
      * is left alone). When it weighed less, what the line took beyond its real weight goes back: `stock_taken` follows,
-     * so a line sold without a count gives nothing back to a count the owner set afterwards.
+     * so a line sold without a count gives nothing back to a count the owner set afterwards. A line of a kazan the same:
+     * `batch_quantity` is its new weight, the count moves only by what it takes more or no longer needs.
      */
     public function reweigh(OrderItem $item, Quantity $weight): void
     {
@@ -751,6 +747,23 @@ class PosLineBuilder
                     $item->stock_taken = $weight->toString();
                 }
             }
+        }
+
+        if ($item->batch_id !== null && $before->isPositive()) {
+            $taken = $item->takenFromBatch();
+            $need = Quantity::of(Quantity::of($item->batch_quantity ?? $before->toString())->toBigDecimal()->multipliedBy($weight->toBigDecimal())->dividedBy($before->toBigDecimal(), 3, \Brick\Math\RoundingMode::HalfUp));
+            $batch = MenuBatch::whereKey($item->batch_id)->lock(\App\Services\Catalog\StockLocks::mode())->first();
+            if ($need->isLessThan($taken)) {
+                $this->batches->restore([(int) $item->batch_id => $taken->minus($need)]);
+                $taken = $need;
+            } elseif ($batch !== null && $batch->closed_at === null && $batch->left()->isPositive()) {
+                $more = $need->minus($taken);
+                $more = $batch->left()->isLessThan($more) ? $batch->left() : $more;
+                if ($more->isPositive() && $this->batches->consume($batch, $more, ProductVariant::where('product_id', $batch->product_id)->get(['id', 'product_id', 'batch_consumption']))) {
+                    $taken = $taken->plus($more);
+                }
+            }
+            $item->forceFill(['batch_quantity' => $need->toString(), 'batch_taken' => $taken->isLessThan($need) ? $taken->toString() : null]);
         }
 
         $item->forceFill([
@@ -779,8 +792,8 @@ class PosLineBuilder
     }
 
     /**
-     * Gives a voided line's stock and kazan portions back (the batch only while it is still open). The stock: what
-     * the line took when it was sold (`stock_taken`), not its quantity, and once: the line holds none afterwards.
+     * Gives a voided line's stock and kazan portions back: what the line took when it was sold (`stock_taken`,
+     * `batch_taken`), not its quantity. The stock once: the line holds none afterwards.
      */
     public function release(OrderItem $item): void
     {
@@ -791,7 +804,7 @@ class PosLineBuilder
         }
 
         if ($item->batch_id !== null) {
-            $this->batches->restore([(int) $item->batch_id => Quantity::of($item->batch_quantity ?? $item->getRawOriginal('quantity') ?? 0)]);
+            $this->batches->restore([(int) $item->batch_id => $item->takenFromBatch()]);
         }
     }
 
@@ -807,9 +820,24 @@ class PosLineBuilder
     }
 
     /**
-     * The open batch of each line (the variant's, else the product's), locked in id order; a batch-tracked product
-     * without one, or a batch with less left than the round needs, is "tugadi" (strict: 422; lenient: those lines are
-     * left out).
+     * What a line keeps of its kazan: the whole line as sold (`batch_quantity`: the yield counts it), and what the count
+     * gave when that is less (`batch_taken`, null: all of it).
+     *
+     * @return array{batch_id: int|null, batch_quantity: string|null, batch_taken: string|null}
+     */
+    private function fromBatch(?MenuBatch $batch, Quantity $need, ?Quantity $taken): array
+    {
+        return [
+            'batch_id' => $batch !== null ? (int) $batch->id : null,
+            'batch_quantity' => $batch !== null ? $need->toString() : null,
+            'batch_taken' => $batch !== null && $taken !== null && $taken->isLessThan($need) ? $taken->toString() : null,
+        ];
+    }
+
+    /**
+     * The open batch of each line and what it gives (OpenPots::takeForStaff), locked in id order: a till's line is never
+     * refused for the count of an open batch. A batch-tracked product without one is "tugadi" (strict: 422; lenient: that
+     * line is left out).
      *
      * @param  list<array<string, mixed>>  $lines
      * @return array{lines: list<array<string, mixed>>, batches: list<array{batch: MenuBatch, quantity: Quantity, variants: Collection<int, ProductVariant>}>}
@@ -825,47 +853,23 @@ class PosLineBuilder
             ->lock(\App\Services\Catalog\StockLocks::mode())
             ->get();
 
+        $pots = new OpenPots($open);
         $kept = [];
-        $needs = [];
         foreach ($lines as $line) {
             /** @var ProductVariant $variant */
             $variant = $line['variant'];
-            $batch = MenuAvailability::batchFor($variant, $open->where('product_id', $variant->product_id));
-
-            if ($batch === null && $variant->product->batch_tracked) {
+            $line['batch'] = $pots->takeForStaff($variant, $line['quantity']->times(MenuAvailability::consumptionOf($variant)));
+            if ($line['batch'] === null && $variant->product->batch_tracked) {
                 if (!$lenient) {
                     throw $this->soldOut($variant);
                 }
                 continue;
             }
 
-            $line['batch'] = $batch;
             $kept[] = $line;
-            if ($batch !== null) {
-                $needs[$batch->id] ??= ['batch' => $batch, 'quantity' => Quantity::zero(), 'variants' => collect()];
-                $needs[$batch->id]['quantity'] = $needs[$batch->id]['quantity']->plus($line['quantity']->times(MenuAvailability::consumptionOf($variant)));
-                $needs[$batch->id]['variants']->push($variant);
-            }
         }
 
-        ksort($needs);
-        foreach ($needs as $batchId => $need) {
-            if ($need['batch']->left()->isLessThan($need['quantity'])) {
-                if (!$lenient) {
-                    throw $this->soldOut($need['variants']->first(), $need['batch']);
-                }
-                $kept = array_values(array_filter($kept, fn (array $line) => $line['batch'] === null || (int) $line['batch']->id !== (int) $batchId));
-                unset($needs[$batchId]);
-                continue;
-            }
-
-            // Every variant the batch serves, for the "now sold out" announcement
-            $needs[$batchId]['variants'] = $need['batch']->product_variant_id !== null
-                ? $need['variants']->unique('id')->values()
-                : ProductVariant::where('product_id', $need['batch']->product_id)->get(['id', 'product_id', 'batch_consumption']);
-        }
-
-        return ['lines' => $kept, 'batches' => array_values($needs)];
+        return ['lines' => $kept, 'batches' => $pots->needs()];
     }
 
     /**
@@ -904,15 +908,8 @@ class PosLineBuilder
         ]);
     }
 
-    private function soldOut(ProductVariant $variant, ?MenuBatch $batch = null): ValidationException
+    private function soldOut(ProductVariant $variant): ValidationException
     {
-        $name = $this->lines->nameOf($variant);
-        $left = $batch?->left();
-
-        return ValidationException::withMessages([
-            'items' => $left !== null && $left->isPositive()
-                ? "'{$name}' qozonda yetarli emas (qoldi: {$left->format()})."
-                : "'{$name}' tugadi.",
-        ]);
+        return ValidationException::withMessages(['items' => "'{$this->lines->nameOf($variant)}' tugadi."]);
     }
 }

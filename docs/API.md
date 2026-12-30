@@ -515,7 +515,7 @@ Barchasi `/api/v1` ostida. To'liq ro'yxat, parametrlar va javob shakllari — Op
 | Mijoz ekrani (P6-14) | `GET /pos/display/state`, `GET /pos/display/queue`, `POST /pos/display/cart` | mijoz ekrani qurilmasi (`display`, terminal tokeni): joriy chek, "Tayyorlanmoqda / Tayyor" taxtasi; kassa chekni ikkinchi ekranga yuboradi ("Mijoz ekrani (P6-14)" bo'limi) |
 | Promo, shikoyat | `POST /promo/validate`, `GET/POST /complaints`, `/complaints/{id}/reply`, `/escalate` | promo-kodni oldindan ko'rish, shikoyatlar |
 | Ega: menyu | `/owner/categories`, `/owner/products`, `DELETE /owner/products/{id}/image`, `/owner/modifier-groups`, `/owner/products/{id}/modifier-groups`, `/owner/products/{id}/channel-prices`, `/owner/branch-variants` | menyu, rasm, modifikatorlar, kanal narxlari, filial mavjudligi |
-| Ega: oshxona va stop-list | `/owner/batches` (+ `/adjust`, `/close`), `/owner/stop-list` | qozon/partiya qoldig'i, stop-list |
+| Ega: oshxona va stop-list | `/owner/batches` (+ `/adjust`, `/close {empty?}`, `/reopen`), `/owner/stop-list` | qozonlar (bir taomda bir nechta), `last_yields`, stop-list |
 | Ega: xodimlar va kirish | `/owner/employees` (+ `invite`, `transfer`), `/owner/staff/{id}/pin`, `/owner/staff/{id}/role`, `/owner/permissions`, `/owner/devices` (+ `pairing-codes`, `revoke`), `/owner/audit-logs` | xodimlar, PIN, rollar, ruxsatlar, terminallar, jurnal |
 | Ega: moliya va sozlamalar | `/owner/finance`, `/owner/finance/top-up`, `/owner/payouts`, `/owner/settings` (+ `upload`), `/owner/service-fees`, `/owner/subscription`, `/owner/invoices` | balans, to'ldirish, pul yechish, sozlamalar, xizmat haqi, tarif |
 | Ega: hisobot | `GET /owner/analytics`, `POST /reports/export` | ko'rsatkichlar, CSV hisobot (Telegram'ga) |
@@ -918,7 +918,7 @@ satr (`"12000.00"`), sanalar do'kon vaqt mintaqasida (`stores.timezone`, standar
 | Modifikator guruhlari | guruh, modifikator, taomga ulash | `/owner/modifier-groups*`, `PUT /owner/products/{id}/modifier-groups` | `menu.manage` | bor |
 | Mahsulotlar | kanal narxlari | `GET/PUT /owner/products/{id}/channel-prices` | `menu.manage` | bor |
 | Stop-list | qo'shish, olib tashlash | `/owner/stop-list*` | `stoplist.manage` | bor |
-| Qozon qoldig'i | ochish, to'ldirish, yopish | `/owner/batches*` | `batches.manage` | bor |
+| Qozon qoldig'i | ochish, sanash, "Tugadi" | `/owner/batches*` | `batches.manage` | bor |
 | Filiallar | ro'yxat | `GET /owner/branches`, `GET /owner/branches/{id}` | buyurtma, menyu, xodim yoki hisobot ruxsati | yangi |
 | Filiallar | faol emas qilishdan oldin: unga nima bog'langan `{staff, devices, zones, open_orders}` | `GET /owner/branches/{id}/attached` | `branches.manage` (ega, menejer — o'z filiali) | yangi |
 | Filiallar | yaratish, o'chirish | `POST /owner/branches`, `DELETE /owner/branches/{id}` | `settings.manage` (ega) | yangi |
@@ -1493,8 +1493,8 @@ o'zgarmagan (boshqa qiymatlar avvalgidek `telegram` ga tushadi).
   `unavailable_reason` (`stopped` — stop-listda; `sold_out` — qozon/partiya tugagan; mahsulotda: stop-list yoki
   barcha variantlari tugagan; modifikatorda faqat `stopped`).
 - Shu kanalda yashirilgan taom/variant (`channel_prices.is_hidden`) ro'yxatda yo'q.
-- `availability` — shu filialning stop-listi, tugagan variantlar va ochiq qozonlari (`GET /catalog/availability` bilan bir xil
-  shakl, bitta filial uchun).
+- `availability` — shu filialning stop-listi, tugagan variantlar va ochiq qozonlari (`GET /catalog/availability` ning `branch_id` li
+  javobi: 0 dagi ochiq qozonli taom xodimga sotuvda qoladi, qozon yopilgach `sold_out`).
 
 ### Test va tekshiruv
 
@@ -2628,7 +2628,7 @@ bormaydi). Komissiya olinmaydi.
 yuborilganda), `due_at` (oldindan buyurtma vaqti). Narx — kanal narxi (`pos_hall` / `pos_takeaway`). Stop-list,
 filialda yashirilgan taom, qoldiq (faqat qoldiq hisobi yoqilgan variant; `stock: null` — hisobsiz, hech qachon rad
 etilmaydi, [MENU.md](MENU.md)), qozon (`menu_batches`: ochiq qozondan `batch_consumption` bo'yicha ayiriladi,
-yetmasa yoki qozon yopiq bo'lsa "tugadi") — 422. Fiskal rejimda MXIK'siz taom — 422 `mxik_missing` (P3-11).
+soni yetmasa ham sotiladi, ochiq qozon bo'lmasa "tugadi") — 422. Fiskal rejimda MXIK'siz taom — 422 `mxik_missing` (P3-11).
 
 **Choy-non.** Zal buyurtmasi ochilganda va mehmon qo'shilganda har mehmonga `quantity_per_guest` (donali taomda
 yuqoriga yaxlitlanadi: 0.5 choynak × 3 mehmon = 2) avtomatik qator bo'lib qo'shiladi (ochishda 1-bosqichda,
@@ -2965,8 +2965,9 @@ shu orada oshxonaga ketgan), `bill_not_found`, `bill_paid`, `bill_void`, `items_
   Vaqt 300 soniyadan ko'p surilsa — `device_time_clamped` belgisi (`device_time`, `used_time`; ma'lumot uchun). Shu
   vaqt `offline_created_at`, `payments.offline_paid_at` va `fiscal_receipts.sold_at` ga yoziladi;
   `pos_sync_operations.occurred_at` — qurilma aytgan vaqt.
-- **Qozon/qoldiq yetmadi** (qoldiq — faqat hisobi yoqilgan variantda) — sotuv saqlanadi, qoldiq 0 dan pastga tushmaydi, kamomad
-  `menu_batches.oversold_quantity` ga yoziladi (`oversold`, `stock_short`) — `conflict`.
+- **Qozon/qoldiq yetmadi** (qoldiq — faqat hisobi yoqilgan variantda) — sotuv saqlanadi, qoldiq 0 dan pastga tushmaydi. Ochiq
+  qozon sonidan oshgani oddiy sotuv (`applied`); ochiq qozon qolmagan bo'lsa miqdor `menu_batches.oversold_quantity` ga
+  yoziladi (`oversold`) — `conflict`; qoldiq yetmasa `stock_short` — `conflict`.
 - **Pul** hech qachon rad etilmaydi: schyot shu orada to'langan yoki buyurtma bekor qilingan bo'lsa to'lov baribir
   yoziladi va buyurtma `refund_needed` (bekor qilingan) yoki `payment_unallocated` deb belgilanadi (audit
   `pos.offline_payment_unallocated`). Server hisobidan kam to'langan — `underpaid`, ko'p — `overpaid` (naqd ortig'i
@@ -6283,7 +6284,16 @@ Boshqa o'zgarishlar (hammasi qo'shimcha maydonlar):
 - `GET /pos/catalog` va `GET /catalog/availability`: `availability.next_batches[]` (`{id, uuid, product_id, product_variant_id,
   planned_at, time, quantity, label}`); POS katalogida mahsulot va variantda `next_batch`, mahsulotda `set_parts`.
   Menyuda bo'lmagan kunlik taomlar `stopped.products` va `stop_list` da ("Bugungi menyuda yo'q").
-- `GET /owner/batches`: har partiyada `written_off_quantity`.
+- `GET /owner/batches`: har partiyada `written_off_quantity`; ochiqlari eng eskisi birinchi (bir taomda bir nechta bo'lishi
+  mumkin). Ro'yxat yonida `last_yields[{product_id, product_variant_id, unit, quantity_produced, actual, started_at}]` — har
+  taomning oxirgi bo'shab tugagan qozonidan haqiqatda chiqqani.
+- `POST /owner/batches`: birinchi qozon ochiq bo'lsa ham 201 (avval 422 edi); shu taomning 0 dagi va avvalgi kungi qozonlarini
+  yopadi. `Idempotency-Key` ixtiyoriy, lekin yuboring: takror bosish ikkinchi qozon ochmasin.
+- `POST /owner/batches/{id}/close {empty?: bool}`: `true` — "Tugadi": qoldiq 0 bo'lib yopiladi. Bo'lmasa avvalgidek.
+- `POST /owner/batches/{id}/reopen` (`batches.manage`, `Idempotency-Key` ixtiyoriy): xato yopilgan qozonni o'z soni bilan qaytaradi;
+  javob — ro'yxatdagi qator. Avvalgi biznes kun qozoni — 422 `errors.batch`; ochiq qozon — o'zgarishsiz 200.
+- `POST /owner/batches/{id}/adjust {quantity_left}`: endi `quantity_produced` ni oshirmaydi; `add` avvalgidek ikkalasini.
+- `availability.batches[]` — taomga bitta qator (yig'indi, eng eski qozonning `id` si).
 - Buyurtma qatori (`/pos/orders`, `/staff/kitchen/tickets`): kompleks qatorida `set_parts[]`.
 - X/Z hisobot (`shift.summary`, `/pos/shifts/{uuid}/x-report`): `batch_writeoffs {count, items[]}`.
 - `menu.availability_changed` sababi: `daily_menu`, `batch_plan` (`items` bo'sh: qayta so'rang).

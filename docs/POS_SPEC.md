@@ -274,8 +274,8 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
   tugmalar**; yoki filial sozlasa, mehmon soniga qarab **avtomatik "choy-non" qatori** (`auto_guest_items`, 2.7).
 - **Bosqichlar.** Xona hisobiga taom bir necha marta qo'shiladi (choy → salat va six → osh → yana choy). Har bir
   qo'shish — bosqich (`round_no`), vaqti va kim qo'shgani bilan.
-- **Qozon/partiya:** qozon bo'yicha sotiladigan taomda qolgan porsiya katta raqam bilan ko'rinadi; tugasa taom
-  "tugadi" bo'ladi va Telegram menyusida ham darhol yopiladi (mavjud mexanizm).
+- **Qozon/partiya:** qozon bo'yicha sotiladigan taomda qolgan porsiya katta raqam bilan ko'rinadi; 0 bo'lsa taom
+  Telegram menyusida darhol yopiladi, kassa va ofitsiant esa "Tugadi" bosilguncha sotaveradi ([MENU.md](MENU.md) §4).
 - **Stop-list:** "tugadi" belgisi va sababi ko'rinadi; tanlab bo'lmaydi.
 - **Fiskal rejimda** MXIK kodi yo'q taom yoki xizmat sotilmaydi (4.3).
 - Har bir qatorga izoh ("piyozsiz"), mehmon raqami (hisobni bo'lish uchun), **"hozir yuborish" yoki "ushlab turish"**
@@ -1267,7 +1267,7 @@ Asosiy qoida: **server haqiqat manbai, lekin bo'lib o'tgan sotuv va olingan pul 
 |---|---|
 | Offline buyurtma ikki marta keldi | `op_id` va `external_id` bo'yicha bitta bo'ladi |
 | Offline narx serverdagi joriy narxdan farq qiladi | Taom (yoki qo'shimcha) menyu nusxasi olingandan beri shu narxda bo'lgan bo'lsa offline narx qabul qilinadi (mijoz shuni to'lagan), buyurtma "offline narx" belgisi bilan. Bunday narx hech qachon bo'lmagan bo'lsa (P3-35: narxlar tarixi `menu_price_history`) — server narxi qo'yiladi, amal `offline_price_mismatch` to'qnashuvi sifatida menejerga tushadi, narx past bo'lsa egaga xabar boradi. Menyu nusxasi 24 soatdan eski bo'lsa — menejer ko'rib chiqishi uchun belgilanadi |
-| Qozon yoki zaxira yetmadi (boshqa kanal sotib bo'lgan; zaxira — faqat ega qoldiq hisobini yoqqan variantda, `stock: null` variant hisobsiz sotiladi) | Sotuv qabul qilinadi, qoldiq 0 ga tushadi, yetmagan miqdor "ortiqcha sotilgan" sifatida jurnalga yoziladi va menejerga ko'rsatiladi |
+| Qozon yopilgan yoki zaxira yetmadi (ochiq qozonning soni yetmasa — oddiy sotuv; boshqa kanal sotib bo'lgan; zaxira — faqat ega qoldiq hisobini yoqqan variantda, `stock: null` variant hisobsiz sotiladi) | Sotuv qabul qilinadi, qoldiq 0 ga tushadi, yetmagan miqdor "ortiqcha sotilgan" sifatida jurnalga yoziladi va menejerga ko'rsatiladi |
 | Buyurtma serverda shu orada o'zgargan (masalan, onlayn buyurtmani mijoz bekor qilgan) | Server holati ustun. Amal **mazmunan** sig'masa (buyurtma yopilgan yoki bekor qilingan, o'chirilayotgan taom shu orada oshxonaga ketgan) rad etiladi va **"Sinxronlash xatolari"** ro'yxatiga tushadi (kassa sozlamalari, `orders.cancel` huquqi), menejer qo'lda hal qiladi. Versiya zanjiri solishtirilmaydi: oshxonaning "tayyor"i ham versiyani oshiradi va zararsiz bosqichni rad ettirardi |
 | Raqami «Tayyor» bo'lgan, hali to'lanmagan kassa (olib ketish) buyurtmasi (V to'lqini) | Yopilgan ham, bekor qilingan ham emas, shuning uchun onlayndagi qoidalar bilan qabul qilinadi: oshxonaga yuborilmagan qatorni o'chirish (`order.void`) qo'llanadi va qoldig'i qaytadi; schyot (`bill.create`), to'lov va yopish odatdagidek. Ilgari ikkalasi `order_closed` bilan rad etilar, to'lov esa "taqsimlanmagan to'lov" bo'lib qolar edi. Oshxonaga ketgan (demak pishgan ham) qator oflaynda o'chirilmaydi (`line_sent`: menejer tasdig'i server orqali), ya'ni sinxron orqali pishgan taomning qoldig'i hech qachon qaytarilmaydi. Bunday buyurtmaning boshqa o'zgarishlari (bosqich, yuborish, chegirma) va zaldagi `ready` buyurtma (tadbir hisob-kitobi uchun qayta ochilgan) `order_closed` bo'lib qoladi. Oxirgi qator oflaynda o'chirilsa kassa bekor qilishni so'ramaydi (bekor qilish navbatga yozilmaydi), "internet tiklangach bekor qiling" deydi |
 | Offline ochilgan stol yoki xona serverda band | Mehmonlar xizmat olgan: buyurtma joysiz ochiladi va menejer uchun belgilanadi |
@@ -1679,10 +1679,10 @@ tasdig'i matnida xona puli, minimal summa va xizmat haqi foizi aytiladi (2.7).
   muddatidan oldin (masalan, osh uchun 2 soat oldin) KDS'dagi vaqt navbatida ko'radi. "Keldi" bosilganda qatorlar
   ushlab turilgan holda xona hisobiga o'tadi.
 - **"Keldi" hech qachon rad etilmaydi** (X to'lqini, audit H3). Oldindan buyurtma qilingan taomni mehmon kelgan
-  paytda olib bo'lmasa (qozonda yetmaydi yoki qozon yopilgan, stop-list, qoldiq yo'q, filialda yashirilgan, fiskal
+  paytda olib bo'lmasa (qozon yopilgan, stop-list, qoldiq yo'q, filialda yashirilgan, fiskal
   rejimda MXIK yo'q) — hisob baribir ochiladi: bunday qator ham **ushlab turilgan** holda, bugungi narxda qo'shiladi,
   lekin qoldiq va qozondan **hech narsa ayirilmaydi** va qatorda sabab turadi (`unavailable_reason`, masalan
-  "'Osh' qozonda yetarli emas (qoldi: 1 kg)"): xodim uni ko'radi. Olib bo'ladigan qatorlar odatdagidek qo'shiladi
+  "'Osh' tugadi."): xodim uni ko'radi. Olib bo'ladigan qatorlar odatdagidek qo'shiladi
   (qoldiq va qozon ayiriladi). Belgilangan qator **yuborilganda** har qanday qator kabi qayta tekshiriladi: mavjud
   bo'lsa narxi, qoldig'i va qozon ulushi o'sha paytda olinadi va belgi o'chadi; hali ham mavjud bo'lmasa yuborish
   422 `item_unavailable` (sabab bilan), hech narsa ayirilmaydi — xodim qatorni o'chiradi yoki almashtiradi.
@@ -1740,7 +1740,7 @@ schyot olib keladi, mijoz markaziy kassada to'laydi (gibrid). Osh tushgacha tuga
 | Nima | Qanday |
 |---|---|
 | Ekran | Tez kassa: katta tugmalar, 1–3 bosishda buyurtma, **qozon hisoblagichlari** ekranning yuqorisida (qozon raqami, qolgan porsiya) |
-| Qozon | Mavjud `menu_batches`: qozon ochiladi (porsiya soni), har sotuv ulushga qarab kamaytiradi (1 / 0.75 / 0.7 / 0.5 / 2), nolda "tugadi" — kassada, ofitsiantda va Telegram menyusida bir vaqtda. Kg bilan olib ketish ham qozondan kamayadi |
+| Qozon | Mavjud `menu_batches`: qozon ochiladi (porsiya soni), har sotuv ulushga qarab kamaytiradi (1 / 0.75 / 0.7 / 0.5 / 2), nolda Telegram menyusida "tugadi", kassa va ofitsiant "Tugadi" bosilguncha sotadi. Kg bilan olib ketish ham qozondan kamayadi |
 | Stol | Ixtiyoriy: stolsiz ("zalda") yoki oddiy stol raqami |
 | Xizmat haqi, joy narxi | Odatda yo'q, ba'zan bor |
 | Biznes kun | Osh tongda tayyor bo'ladi: biznes kun erta boshlanishi mumkin (masalan, 04:00) |

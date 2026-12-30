@@ -15,13 +15,13 @@ use App\Models\ProductVariant;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\Quantity;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Batch / kazan stock (P1-21): staff open a batch (how much was cooked), correct or top it up, and close it. Orders
+ * Batch / kazan stock (P1-21): staff open a batch (how much was cooked; a second one while the first still has food is
+ * a second pot), correct what is left, and end it ("Tugadi"). Orders
  * take from it in CreateOrderAction and cancellations give back (OrderStatusService) under row locks, so concurrent
  * checkouts never sell more than is left. Every staff action is audited; availability changes are broadcast.
  */
@@ -31,6 +31,13 @@ class BatchService
         protected AuditLogger $audit,
     ) {}
 
+    /**
+     * A new pot ("qozon": one pot is one cooking), also while an earlier one of the dish still has food. In the same
+     * transaction it ends the dish's pots that are at 0 and those of an earlier business day (yesterday's osh is not sold
+     * with today's): their counts stay, nothing is written off.
+     *
+     * @throws ValidationException
+     */
     public function open(Branch $branch, Product $product, ?ProductVariant $variant, Quantity $produced, ?string $label, ?User $actor): MenuBatch
     {
         if ((int) $product->store_id !== (int) $branch->store_id || ($variant && (int) $variant->product_id !== (int) $product->id)) {
@@ -40,57 +47,57 @@ class BatchService
             throw ValidationException::withMessages(['quantity' => "Miqdor noldan katta bo'lishi kerak."]);
         }
 
-        try {
-            return DB::transaction(function () use ($branch, $product, $variant, $produced, $label, $actor) {
-                $exists = MenuBatch::query()
-                    ->where('branch_id', $branch->id)
-                    ->where('product_id', $product->id)
-                    ->when($variant, fn ($query) => $query->where('product_variant_id', $variant->id), fn ($query) => $query->whereNull('product_variant_id'))
-                    ->open()
-                    ->lock(StockLocks::mode())
-                    ->exists();
-                if ($exists) {
-                    throw $this->alreadyOpen();
+        $branch->loadMissing('store');
+
+        return DB::transaction(function () use ($branch, $product, $variant, $produced, $label, $actor) {
+            // Pots are always locked in id order, as a sale locks them (StockLocks). A pot of the whole dish takes over
+            // from any variant's; one variant's pot only from that variant's
+            $earlier = MenuBatch::query()
+                ->where('branch_id', $branch->id)
+                ->where('product_id', $product->id)
+                ->when($variant, fn ($query) => $query->where('product_variant_id', $variant->id))
+                ->open()
+                ->orderBy('id')
+                ->lock(StockLocks::mode())
+                ->get();
+            $today = BusinessDay::of($branch);
+            foreach ($earlier as $pot) {
+                if ($pot->left()->isZero() || BusinessDay::of($branch, $pot->started_at) < $today) {
+                    $this->end($pot, $actor, ['by_new_batch' => true]);
                 }
-
-                $batch = MenuBatch::create([
-                    'store_id' => $branch->store_id,
-                    'branch_id' => $branch->id,
-                    'product_id' => $product->id,
-                    'product_variant_id' => $variant?->id,
-                    'label' => $label !== null && trim($label) !== '' ? mb_substr(trim($label), 0, 100) : null,
-                    'quantity_produced' => $produced->toString(),
-                    'quantity_left' => $produced->toString(),
-                    'started_at' => now(),
-                    'opened_by' => $actor?->id,
-                ]);
-
-                $this->audit->record('menu.batch_opened', $batch, [], [], [
-                    'product' => $product->name,
-                    'variant' => $variant?->name,
-                    'quantity' => $produced->toNumber(),
-                    'label' => $batch->label,
-                ], ['actor' => $actor, 'store_id' => (int) $branch->store_id, 'branch_id' => (int) $branch->id]);
-
-                // P6-15: the plan "keyingi partiya HH:MM" this batch keeps is done
-                app(BatchPlans::class)->started($batch);
-
-                $this->announce($batch, true);
-
-                return $batch;
-            });
-        } catch (QueryException $e) {
-            // Two staff opening the same batch at once: the partial unique index lets one through
-            if (str_contains($e->getMessage(), 'menu_batches_one_open')) {
-                throw $this->alreadyOpen();
             }
 
-            throw $e;
-        }
+            $batch = MenuBatch::create([
+                'store_id' => $branch->store_id,
+                'branch_id' => $branch->id,
+                'product_id' => $product->id,
+                'product_variant_id' => $variant?->id,
+                'label' => $label !== null && trim($label) !== '' ? mb_substr(trim($label), 0, 100) : null,
+                'quantity_produced' => $produced->toString(),
+                'quantity_left' => $produced->toString(),
+                'started_at' => now(),
+                'opened_by' => $actor?->id,
+            ]);
+
+            $this->audit->record('menu.batch_opened', $batch, [], [], [
+                'product' => $product->name,
+                'variant' => $variant?->name,
+                'quantity' => $produced->toNumber(),
+                'label' => $batch->label,
+            ], ['actor' => $actor, 'store_id' => (int) $branch->store_id, 'branch_id' => (int) $branch->id]);
+
+            // P6-15: the plan "keyingi partiya HH:MM" this batch keeps is done
+            app(BatchPlans::class)->started($batch);
+
+            $this->announce($batch, true);
+
+            return $batch;
+        });
     }
 
     /**
-     * Top up (`add`, e.g. a second kazan: produced and left both grow) or correct what is left (`left`).
+     * Correct what is left (`left`, "Sanash"; it may be more than was written: the number written when the pot was opened
+     * stays), or top up (`add`, installed apps: produced and left both grow).
      */
     public function adjust(MenuBatch $batch, ?Quantity $add, ?Quantity $left, ?string $reason, ?User $actor): MenuBatch
     {
@@ -118,9 +125,6 @@ class BatchService
                     throw ValidationException::withMessages(['quantity_left' => "Qoldiq manfiy bo'lishi mumkin emas."]);
                 }
                 $newLeft = $left;
-                if ($newLeft->isGreaterThan($produced)) {
-                    $produced = $newLeft;
-                }
             }
 
             $batch->forceFill([
@@ -142,28 +146,107 @@ class BatchService
         });
     }
 
-    public function close(MenuBatch $batch, ?User $actor): MenuBatch
+    /**
+     * Ends a pot. `$empty` ("Tugadi"): the pot is empty whatever its count says; what the count still held becomes 0 in the
+     * same step, neither written off nor "left". Without it the count stays.
+     */
+    public function close(MenuBatch $batch, ?User $actor, bool $empty = false): MenuBatch
     {
-        return DB::transaction(function () use ($batch, $actor) {
+        return DB::transaction(function () use ($batch, $actor, $empty) {
             /** @var MenuBatch $batch */
             $batch = MenuBatch::whereKey($batch->id)->lock(StockLocks::mode())->firstOrFail();
             if ($batch->closed_at !== null) {
                 return $batch;
             }
 
-            $batch->forceFill(['closed_at' => now(), 'closed_by' => $actor?->id])->save();
+            $this->end($batch, $actor, $empty ? ['empty' => true] : [], $empty);
 
-            $this->audit->record('menu.batch_closed', $batch, [], [], [
-                'quantity_produced' => Quantity::normalize($batch->quantity_produced),
-                'quantity_left' => Quantity::normalize($batch->quantity_left),
-            ], ['actor' => $actor]);
-
-            // Closing a tracked product's batch makes it "tugadi"; an untracked one is back to plain stock
+            // Closing a tracked product's last batch makes it "tugadi"; an untracked one is back to plain stock
             $tracked = (bool) Product::whereKey($batch->product_id)->value('batch_tracked');
             $this->announce($batch, !$tracked);
 
             return $batch;
         });
+    }
+
+    /**
+     * Undoes a mistaken "Tugadi" or closing: the same pot is sold from again, with the count it had then and what cancels
+     * gave back to it since. Only a pot of the current business day; an open one is left as it is.
+     *
+     * @throws ValidationException
+     */
+    public function reopen(MenuBatch $batch, ?User $actor): MenuBatch
+    {
+        return DB::transaction(function () use ($batch, $actor) {
+            /** @var MenuBatch $batch */
+            $batch = MenuBatch::whereKey($batch->id)->lock(StockLocks::mode())->firstOrFail();
+            if ($batch->closed_at === null) {
+                return $batch;
+            }
+            $branch = Branch::query()->with('store')->findOrFail($batch->branch_id);
+            if (BusinessDay::of($branch, $batch->started_at) < BusinessDay::of($branch)) {
+                throw ValidationException::withMessages(['batch' => "Avvalgi kunning qozonini qayta ochib bo'lmaydi. Yangi qozon oching."]);
+            }
+
+            $left = $batch->left()->plus($batch->closed_left ?? 0);
+            $batch->forceFill([
+                'closed_at' => null, 'closed_by' => null, 'closed_left' => null, 'quantity_left' => $left->toString(),
+                'sold_out_at' => $left->isZero() ? ($batch->sold_out_at ?? now()) : null,
+            ])->save();
+            $this->audit->record('menu.batch_reopened', $batch, [], [], ['quantity_left' => $left->toNumber()], [
+                'actor' => $actor, 'store_id' => (int) $batch->store_id, 'branch_id' => (int) $batch->branch_id,
+            ]);
+            $this->announce($batch, $left->isPositive());
+
+            return $batch;
+        });
+    }
+
+    /**
+     * Ends the empty pots of earlier business days ("qozon bo'yicha" dishes only: with another dish the empty pot is what
+     * stops the sale), so a new day's screen starts without them. Scheduled hourly (menu:close-empty-pots). Returns how many.
+     */
+    public function closeEmptyOfEarlierDays(): int
+    {
+        $closed = 0;
+        $empty = MenuBatch::query()->open()->where('quantity_left', 0)
+            ->whereHas('product', fn ($query) => $query->where('batch_tracked', true))
+            ->with('branch.store')->orderBy('id')->get();
+        foreach ($empty as $pot) {
+            if ($pot->branch === null || BusinessDay::of($pot->branch, $pot->started_at) >= BusinessDay::of($pot->branch)) {
+                continue;
+            }
+            $closed += DB::transaction(function () use ($pot) {
+                $pot = MenuBatch::whereKey($pot->id)->open()->where('quantity_left', 0)->lock(StockLocks::mode())->first();
+                if ($pot === null) {
+                    return 0;
+                }
+                $this->end($pot, null, ['day_over' => true]);
+                // The tills sold on from it at 0: "tugadi" for them now (unless another pot is open)
+                $this->announce($pot, false);
+
+                return 1;
+            });
+        }
+
+        return $closed;
+    }
+
+    /**
+     * Closes a pot the caller holds locked and audits it; telling the menus is the caller's.
+     *
+     * @param  array<string, bool>  $why
+     */
+    private function end(MenuBatch $batch, ?User $actor, array $why = [], bool $empty = false): void
+    {
+        $left = $batch->left();
+        $batch->forceFill(['closed_at' => now(), 'closed_by' => $actor?->id]
+            + ($empty ? ['quantity_left' => '0', 'closed_left' => $left->toString(), 'sold_out_at' => $batch->sold_out_at ?? now()] : []))->save();
+
+        $this->audit->record('menu.batch_closed', $batch, [], [], [
+            'quantity_produced' => Quantity::normalize($batch->quantity_produced),
+            'quantity_left' => $left->toNumber(),
+        ] + $why, ['actor' => $actor, 'store_id' => (int) $batch->store_id, 'branch_id' => (int) $batch->branch_id]);
     }
 
     /**
@@ -275,6 +358,11 @@ class BatchService
             return !$before->isLessThan($consumption) && $after->isLessThan($consumption);
         });
         if ($ended->isNotEmpty()) {
+            // Still on sale while another pot of the dish can give it
+            $others = $this->otherPots($batch);
+            $ended = $ended->reject(fn (ProductVariant $variant) => OpenPots::canGive($variant, $others));
+        }
+        if ($ended->isNotEmpty()) {
             event(new MenuAvailabilityChangedBroadcast((int) $batch->store_id, (int) $batch->branch_id, $ended->map(fn (ProductVariant $variant) => [
                 'type' => 'variant',
                 'id' => (int) $variant->id,
@@ -286,8 +374,9 @@ class BatchService
     }
 
     /**
-     * Gives a cancelled order's portions back to the batches they came from, while those are still open (a closed
-     * batch's count is final). Batch id order, after the variants, like checkout locks them.
+     * Gives a cancelled order's portions back to the batches they came from, never to another. A batch that was closed
+     * since stays closed and is not sold from again; the portions stand in its count.
+     * Batch id order, after the variants, like checkout locks them.
      *
      * @param  array<int, Quantity>  $quantities  batch id => quantity
      */
@@ -306,28 +395,39 @@ class BatchService
 
             if ($restored === 1 && ($batch = MenuBatch::find($batchId))) {
                 $this->announce($batch, true);
+            } elseif ($restored === 0) {
+                // sold_out_at stays: the pot had ended empty (LastYields)
+                MenuBatch::whereKey($batchId)->whereNotNull('closed_at')->increment('quantity_left', $quantity->toString()); // @phpstan-ignore argument.type
             }
         }
     }
 
     /**
-     * menu.availability_changed for the variants the batch serves.
+     * menu.availability_changed for the variants the batch serves. `$available`: what the batch alone makes of them; when it
+     * ended or ran out, another open pot of the dish decides.
      */
     private function announce(MenuBatch $batch, bool $available): void
     {
-        $ids = $batch->product_variant_id !== null
-            ? [(int) $batch->product_variant_id]
-            : ProductVariant::where('product_id', $batch->product_id)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $variants = ProductVariant::query()
+            ->when($batch->product_variant_id !== null, fn ($query) => $query->whereKey($batch->product_variant_id), fn ($query) => $query->where('product_id', $batch->product_id))
+            ->get(['id', 'product_id', 'batch_consumption']);
+        $others = $available && $batch->closed_at === null ? collect() : $this->otherPots($batch);
 
-        event(new MenuAvailabilityChangedBroadcast((int) $batch->store_id, (int) $batch->branch_id, array_map(fn (int $id) => [
+        event(new MenuAvailabilityChangedBroadcast((int) $batch->store_id, (int) $batch->branch_id, $variants->map(fn (ProductVariant $variant) => [
             'type' => 'variant',
-            'id' => $id,
-            'available' => $available,
-        ], $ids), 'batch'));
+            'id' => (int) $variant->id,
+            'available' => OpenPots::of($variant, $others)->isEmpty() ? $available : OpenPots::canGive($variant, $others),
+        ])->values()->all(), 'batch'));
     }
 
-    private function alreadyOpen(): ValidationException
+    /**
+     * The dish's other open pots on the branch.
+     *
+     * @return Collection<int, MenuBatch>
+     */
+    private function otherPots(MenuBatch $batch): Collection
     {
-        return ValidationException::withMessages(['product_id' => "Bu taom uchun filialda ochiq partiya bor. Avval uni yoping yoki miqdorini o'zgartiring."]);
+        return MenuBatch::query()->where('branch_id', $batch->branch_id)->where('product_id', $batch->product_id)
+            ->whereKeyNot($batch->id)->open()->orderBy('id')->get()->toBase();
     }
 }

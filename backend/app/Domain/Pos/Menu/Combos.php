@@ -259,16 +259,17 @@ class Combos
 
     /**
      * What a branch cannot sell now, for the option checks: the stop-list as OrderLineBuilder::stopList reads it (with
-     * today's menu and closed sets) plus the sold-out (batch) and branch-hidden variants.
+     * today's menu and closed sets) plus the sold-out (batch; $staff: as the staff's channels see it) and branch-hidden
+     * variants.
      *
      * @param  array<string, array<int, ?string>>  $stopList
      * @return array{products: array<int, ?string>, variants: array<int, ?string>, modifiers: array<int, ?string>}
      */
-    public function blockedFor(?Branch $branch, array $stopList): array
+    public function blockedFor(?Branch $branch, array $stopList, bool $staff = false): array
     {
         $variants = $stopList[StopListSubject::VARIANT->value];
         if ($branch !== null) {
-            foreach (app(MenuAvailability::class)->soldOutVariantIds($branch) as $variantId) {
+            foreach (app(MenuAvailability::class)->soldOutVariantIds($branch, $staff) as $variantId) {
                 $variants[(int) $variantId] ??= 'tugadi';
             }
             foreach (BranchProductVariant::where('branch_id', $branch->id)->where('is_active', false)->get(['variant_id', 'hidden_reason']) as $row) {

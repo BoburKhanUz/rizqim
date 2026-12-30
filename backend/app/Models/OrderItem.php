@@ -46,6 +46,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $combo_parent_id
  * @property int|null $brand_id P6-55
  * @property array{id: int, name: string, code: string, color: string}|null $brand P6-55: the brand snapshot
+ * @property numeric-string|null $batch_taken what of batch_quantity the kazan's count gave (null: all of it; less: a staff line sold past the count, OpenPots)
  * @property numeric-string|null $stock_taken what the line took from its variant's stock (null: none)
  *
  * @property string|null $moved_from review L (LH 7): the place the dish was moved from (PosOrderService::moveItem)
@@ -65,7 +66,7 @@ class OrderItem extends Model
     protected $fillable = [
         'order_id', 'product_variant_id', 'product_name', 'variant_name', 'quantity', 'unit_price', 'total_price',
         'created_at', 'updated_at', 'deleted_at', 'unit', 'modifiers', 'modifiers_total', 'batch_id',
-        'batch_quantity', 'kitchen_status', 'ready_at', 'round_no', 'fire_mode', 'station_id', 'sent_at', 'due_at',
+        'batch_quantity', 'batch_taken', 'kitchen_status', 'ready_at', 'round_no', 'fire_mode', 'station_id', 'sent_at', 'due_at',
         'added_by', 'voided_at', 'voided_by', 'void_reason', 'seat_no', 'note', 'client_line_id', 'price_source',
         'set_parts', 'course_no', 'weight_status', 'weight_basis', 'weighed_by', 'weighed_at', 'combo_parts',
         'combo_parent_id', 'brand_id', 'brand', 'stock_taken', 'void_restock', 'mxik_code', 'package_code', 'vat_rate', 'unavailable_reason',
@@ -73,10 +74,10 @@ class OrderItem extends Model
     ];
 
     /**
-     * Not part of any response: the variant stock the line took (PosLineBuilder, CreateOrderAction) and the fiscal
-     * snapshot (read by AccountingExport only).
+     * Not part of any response: the variant stock and kazan portions the line took (PosLineBuilder, CreateOrderAction)
+     * and the fiscal snapshot (read by AccountingExport only).
      */
-    protected $hidden = ['moved_from', 'split_from_id', 'stock_taken', 'void_restock', 'auto_guest', 'mxik_code', 'package_code', 'vat_rate'];
+    protected $hidden = ['moved_from', 'split_from_id', 'stock_taken', 'batch_taken', 'void_restock', 'auto_guest', 'mxik_code', 'package_code', 'vat_rate'];
 
     protected $casts = [
         'unit' => \App\Enums\MenuUnit::class,
@@ -278,6 +279,12 @@ class OrderItem extends Model
     public function batch(): BelongsTo
     {
         return $this->belongsTo(MenuBatch::class);
+    }
+
+    /** What the line took from its kazan's count, and gives back when it is canceled: never more. */
+    public function takenFromBatch(): \App\Support\Quantity
+    {
+        return \App\Support\Quantity::of($this->batch_taken ?? $this->batch_quantity ?? $this->getRawOriginal('quantity') ?? 0);
     }
 
     // --- P3-12: POS lines -----------------------------------------------------------------------------------------
