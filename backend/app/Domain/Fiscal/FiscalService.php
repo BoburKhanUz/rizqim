@@ -119,7 +119,7 @@ class FiscalService implements FiscalIssuer
         $store = $this->store($document);
         $provider = mb_substr(trim($provider), 0, 32);
         if ($provider === '' || trim($document->idempotencyKey) === '') {
-            throw FiscalException::invalid("Tashqi chek uchun chek xizmati nomi va chek kaliti kerak.");
+            throw FiscalException::invalid("Tashqi chek uchun soliq tizimi nomi va chek kaliti kerak.");
         }
 
         $data = $this->externalFields($providerData);
@@ -348,7 +348,7 @@ class FiscalService implements FiscalIssuer
                 $this->markIssued($receipt, $gateway->register($receipt, $receipt->toDocument(), $store), (int) $receipt->revision);
             } else {
                 // Nothing left: written only while the receipt is still this attempt's
-                $this->scheduleRetry($receipt, "Soliq cheki xizmati chek holatini juda sekin aytdi, keyinroq qayta uriniladi.", $token, $doubt);
+                $this->scheduleRetry($receipt, "Soliq tizimi chek holatini juda sekin aytdi, keyinroq qayta uriniladi.", $token, $doubt);
             }
         } catch (FiscalGatewayException $e) {
             $e->retryable
@@ -356,7 +356,7 @@ class FiscalService implements FiscalIssuer
                 : $this->markFailed($receipt, $e->getMessage(), $token, FiscalFailureKind::REFUSED, $doubt);
         } catch (Throwable $e) {
             report($e);
-            $this->scheduleRetry($receipt, "Soliq cheki xizmati bilan bog'lanib bo'lmadi.", $token, $sent || $doubt);
+            $this->scheduleRetry($receipt, "Soliq tizimi bilan bog'lanib bo'lmadi.", $token, $sent || $doubt);
         }
 
         return $receipt->fresh();

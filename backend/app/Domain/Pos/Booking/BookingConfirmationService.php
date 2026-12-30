@@ -150,7 +150,7 @@ class BookingConfirmationService
         // The minimum spend: the booking's own, else the room's — the order's own rule (DiningFeeCalculator)
         $minimum = $this->fees->minimumSpend($booking->min_spend, $main, $guests);
         if ($minimum !== null) {
-            $add('min_spend', 'Eng kam buyurtma', $minimum['per_person'] !== null
+            $add('min_spend', 'Minimal summa', $minimum['per_person'] !== null
                 ? self::money($minimum['per_person']) . ' kishi boshiga (jami ' . self::money($minimum['amount']) . ')'
                 : self::money($minimum['amount']));
         }

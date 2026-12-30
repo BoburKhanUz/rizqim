@@ -89,7 +89,7 @@ class PosBookingMinSpendTest extends TestCase
     }
 
     /**
-     * A confirmed booking for tonight 19:00, its confirmation's "Eng kam buyurtma" value, and the order opened when the
+     * A confirmed booking for tonight 19:00, its confirmation's "Minimal summa" value, and the order opened when the
      * guests arrive with 10 shashlik (180 000) on it. Returns [booking uuid, confirmation min spend value, order JSON].
      *
      * @param  array<string, mixed>  $overrides

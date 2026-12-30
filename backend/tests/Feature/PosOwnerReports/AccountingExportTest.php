@@ -241,16 +241,16 @@ class AccountingExportTest extends TestCase
 
         $sheets = $this->workbook('from=2026-11-14&to=2026-11-14');
 
-        $this->assertSame(['Kunlar', 'Sotuv', 'Chiqimlar', 'Qozon hosili', 'Hisobdan chiqarish', "Ma'lumot"], array_keys($sheets));
-        $this->assertSame(['Sana', 'Filial', 'Taom', 'Birlik', 'Sotildi', 'Hisobdan chiqarildi', 'Qoldi'], $sheets['Qozon hosili'][0]);
-        $this->assertSame(['2026-11-14', $this->branch->name, 'Osh', 'piece', 0, 3, 7], $sheets['Qozon hosili'][1]);
+        $this->assertSame(['Kunlar', 'Sotuv', 'Chiqimlar', 'Qozondan qancha chiqdi', 'Hisobdan chiqarish', "Ma'lumot"], array_keys($sheets));
+        $this->assertSame(['Sana', 'Filial', 'Taom', 'Birlik', 'Sotildi', 'Hisobdan chiqarildi', 'Qoldi'], $sheets['Qozondan qancha chiqdi'][0]);
+        $this->assertSame(['2026-11-14', $this->branch->name, 'Osh', 'piece', 0, 3, 7], $sheets['Qozondan qancha chiqdi'][1]);
         $this->assertSame(['Sana', 'Filial', 'Taom', 'Miqdor', 'Birlik', 'Sabab', 'Kim'], $sheets['Hisobdan chiqarish'][0]);
         $this->assertSame(['2026-11-14', $this->branch->name, 'Osh', 3, 'piece', 'Sotilmay qoldi', $this->owner->name], $sheets['Hisobdan chiqarish'][1]);
 
         // "Qoldi" is of the pots still open: a closed one is what came out of it
         $this->app['auth']->forgetGuards();
         $this->actingAs($this->owner, 'sanctum')->postJson("/api/v1/owner/batches/{$batch->id}/close")->assertOk();
-        $closed = $this->workbook('from=2026-11-14&to=2026-11-14')['Qozon hosili'][1];
+        $closed = $this->workbook('from=2026-11-14&to=2026-11-14')['Qozondan qancha chiqdi'][1];
         $this->assertSame([0, 3], array_slice($closed, 4, 2));
         $this->assertContains($closed[6] ?? '', ['', null]);
         Carbon::setTestNow();

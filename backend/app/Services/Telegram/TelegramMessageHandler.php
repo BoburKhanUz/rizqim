@@ -308,7 +308,7 @@ class TelegramMessageHandler
                 return null;
             });
         } catch (AccountBlockedException) {
-            $this->telegram->sendMessage($chatId, "⛔ Hisobingiz bloklangan. Savollar bo'lsa, RIZQIM yordam xizmatiga murojaat qiling.");
+            $this->telegram->sendMessage($chatId, "⛔ Hisobingiz bloklangan. Savollar bo'lsa, RIZQIM yordamiga murojaat qiling.");
 
             return 'employee_link_blocked';
         } catch (InviteRefusedException $refusal) {

@@ -119,7 +119,7 @@ final class PosSyncImport
         $verified = SyncSignature::verifiesFile($device, $file->kid, $file->signedBytes, $file->mac);
         if ($verified === null) {
             $this->refused('key_unavailable', $file, $device, $actor, $storeId);
-            throw new PosSyncImportException('key_unavailable', "Bu kassaning imzo kaliti serverda yo'q (kassa uzilganiga " . SyncSignature::KEEP_REVOKED_DAYS . " kundan oshgan yoki kalit yangilangan): faylni tekshirib bo'lmaydi. RIZQIM qo'llab-quvvatlashiga yozing.");
+            throw new PosSyncImportException('key_unavailable', "Bu kassaning imzo kaliti serverda yo'q (kassa uzilganiga " . SyncSignature::KEEP_REVOKED_DAYS . " kundan oshgan yoki kalit yangilangan): faylni tekshirib bo'lmaydi. RIZQIM yordamiga yozing.");
         }
         if (!$verified) {
             $this->refused('file_mac_invalid', $file, $device, $actor, $storeId);

@@ -293,7 +293,7 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
 - **Minimal summa** ("obyazalovka") — xona uchun yoki kishi boshiga (`dining_tables.min_spend`, `min_spend_mode`).
   Brondan ochilgan buyurtmada (`orders.booking_id`, birlashtirishdan keyin ham) bronda mehmon bilan kelishilgan
   `bookings.min_spend` amal qiladi (butun bron uchun; xonanikidan katta yoki kichik bo'lsa ham), bronda yo'q bo'lsa —
-  xonaniki. Bron tasdig'idagi "Eng kam buyurtma" bilan bitta qoida (`DiningFeeCalculator::minimumSpend`). Taomlar
+  xonaniki. Bron tasdig'idagi "Minimal summa" bilan bitta qoida (`DiningFeeCalculator::minimumSpend`). Taomlar
   yetmasa, schyotda **farq qatori** chiqadi (`orders.min_spend_topup_amount`). Uni olib tashlash faqat menejer
   PIN'i bilan.
 - **Choy-non kishi boshiga.** Filial sozlasa, mehmon soniga qarab avtomatik qator (`auto_guest_items`): masalan, har

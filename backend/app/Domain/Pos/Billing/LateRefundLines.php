@@ -55,7 +55,7 @@ final class LateRefundLines
      */
     public static function text(array $line, \Closure $som): string
     {
-        $methods = ['cash' => 'naqd', 'card' => 'karta', 'qr' => 'QR', 'prepayment' => 'avansga', 'account' => 'nasiyadan', 'voucher' => 'sertifikatga'];
+        $methods = ['cash' => 'naqd', 'card' => 'karta', 'qr' => 'QR', 'prepayment' => 'zakladga', 'account' => 'nasiyadan', 'voucher' => 'sertifikatga'];
         $date = is_string($line['sale_date'] ?? null) ? implode('.', array_reverse(explode('-', $line['sale_date']))) : null;
         $method = (string) ($line['method'] ?? '');
 

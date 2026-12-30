@@ -323,7 +323,7 @@ class BatchService
             /** @var MenuBatch $batch */
             $batch = MenuBatch::whereKey($batch->id)->lock(StockLocks::mode())->firstOrFail();
             if ($batch->closed_at !== null) {
-                throw ValidationException::withMessages(['batch' => "Yopilgan qozondan hisobdan chiqarib bo'lmaydi."]);
+                throw ValidationException::withMessages(['batch' => "Qozon yopilgan: undagi taomni hisobdan chiqarib bo'lmaydi."]);
             }
 
             $wasLeft = $batch->left();

@@ -314,7 +314,7 @@ final class BankTerminalReconciler
         $to = ($shift->closed_at ?? now())->toImmutable();
         $totals = $gateway instanceof SmartKassaGateway ? $gateway->cardTotals($device, $store, $from, $to) : null;
         if ($totals === null) {
-            throw PosActionException::conflict('provider_report_unavailable', "Soliq cheki xizmati kunlik karta hisobotini bermadi: uni qo'lda kiriting.");
+            throw PosActionException::conflict('provider_report_unavailable', "Karta hisoboti kelmadi: bank terminali jamini qo'lda kiriting.");
         }
 
         // Review 11 M3: a UzQR payment is a card payment on the receipt (so the provider counts it with the kassa's

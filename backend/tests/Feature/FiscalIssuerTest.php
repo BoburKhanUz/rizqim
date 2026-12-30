@@ -365,7 +365,7 @@ class FiscalIssuerTest extends TestCase
 
         $result = $this->issuer()->issue($this->document());
         $this->assertSame('pending', $result->status);
-        $this->assertSame("Soliq cheki xizmati bilan bog'lanib bo'lmadi.", $result->error); // no internals leak
+        $this->assertSame("Soliq tizimi bilan bog'lanib bo'lmadi.", $result->error); // no internals leak
 
         $this->travel(31)->seconds();
         $this->artisan('fiscal:retry-pending')->assertSuccessful();

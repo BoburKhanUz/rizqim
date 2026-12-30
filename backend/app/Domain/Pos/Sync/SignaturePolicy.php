@@ -186,7 +186,7 @@ final class SignaturePolicy
             $seqs = implode(', ', array_map(fn (PosSyncOperation $op) => '№' . $op->seq, array_slice($gaps, 0, 5)));
             $this->alerts->send((int) $device->store_id, "⚠️ «{$name}»: kassadagi internetsiz yozuvlardan ba'zilari yo'qolgan.\n"
                 . "Internetsiz paytda yozilgan yozuvlar serverga ketma-ket kelmadi: {$seqs} yozuvdan oldingi yozuv(lar) yetishmayapti.\n"
-                . "Kelgan yozuvlar qabul qilindi. Shu kassaning sotuvlari va smena pulini tekshiring; sababi noma'lum bo'lsa RIZQIM qo'llab-quvvatlashiga yozing.");
+                . "Kelgan yozuvlar qabul qilindi. Shu kassaning sotuvlari va smena pulini tekshiring; sababi noma'lum bo'lsa RIZQIM yordamiga yozing.");
             // Only now: a message that could not be handed over does not silence the next one. Kept in the audit log,
             // not in the cache (a deploy or a Redis restart must not send it twice): numbers only
             $this->audit->record(self::AUDIT_OWNER_TOLD, $device, [], [], [

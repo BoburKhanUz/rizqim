@@ -25,9 +25,9 @@ final class BanquetFiscalLines
     public function advance(Store $store, Money $amount, BanquetPaymentKind $kind): FiscalLine
     {
         $name = match ($kind) {
-            BanquetPaymentKind::DEPOSIT => 'Tadbir zakladi (avans)',
-            BanquetPaymentKind::INTERIM => "Tadbir uchun oraliq to'lov (avans)",
-            BanquetPaymentKind::FINAL => "Tadbir uchun to'lov (avans)",
+            BanquetPaymentKind::DEPOSIT => 'Tadbir zakladi',
+            BanquetPaymentKind::INTERIM => "Tadbir uchun oraliq to'lov",
+            BanquetPaymentKind::FINAL => "Tadbir uchun to'lov",
         };
         $setting = BanquetSetting::where('store_id', $store->id)->first();
 

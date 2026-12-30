@@ -107,7 +107,7 @@ class StoreDeviceController extends Controller
 
         $this->devices->revoke($device, $user, false, $confirmed);
 
-        return $this->success($device->refresh()->toPublicArray(), "Qurilma o'chirildi. Undagi hamma xodim hisobidan chiqarildi.");
+        return $this->success($device->refresh()->toPublicArray(), "Qurilma o'chirildi. Undagi xodimlar endi bu qurilmada ishlay olmaydi.");
     }
 
     /**

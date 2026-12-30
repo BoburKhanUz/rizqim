@@ -127,7 +127,7 @@ class FiscalLineBuilderTest extends TestCase
     public function test_charges_take_their_codes_from_the_store_settings(): void
     {
         $deposit = $this->lines()->forCharge($this->store, 'deposit', Money::of(1000000));
-        $this->assertSame(['Avans (bron)', '10202002004000001', 'xizmat', '1.000', '1000000.00', '12', '107142.86'], [
+        $this->assertSame(['Zaklad (bron)', '10202002004000001', 'xizmat', '1.000', '1000000.00', '12', '107142.86'], [
             $deposit->name, $deposit->mxikCode, $deposit->unit, $deposit->quantity->toString(), $deposit->unitPrice->toString(), $deposit->vatRate, $deposit->vatAmount->toString(),
         ]);
         $this->assertSame('10202002003000002', $this->lines()->forCharge($this->store, 'booking_fee', Money::of(50000))->mxikCode);

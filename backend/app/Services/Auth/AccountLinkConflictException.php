@@ -11,7 +11,7 @@ class AccountLinkConflictException extends \RuntimeException
     public function __construct()
     {
         parent::__construct(
-            "Bu telefon raqami boshqa hisobga bog'langan. Hisoblarni birlashtirish uchun qo'llab-quvvatlash xizmatiga murojaat qiling."
+            "Bu telefon raqami boshqa hisobga bog'langan. Hisoblarni birlashtirish uchun RIZQIM yordamiga murojaat qiling."
         );
     }
 }
