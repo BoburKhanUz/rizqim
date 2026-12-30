@@ -4,7 +4,7 @@ Ega (va ega ruxsat bergan xodim) uchun. Omborga **kelganini** siz yozasiz, **ket
 qozon ochilganda. Buzilganini hisobdan chiqarasiz, vaqti-vaqti bilan sanab, qoldiqni haqiqatga moslaysiz. Kassa, to'lov va chek avvalgidek ishlaydi: qoldiq minusga tushsa ham sotuv to'xtamaydi.
 
 Hammasi [hamkor panelining](hamkor-panel.md) **Ombor** bo'limida: **Qoldiq**, **Harakatlar**, **Kirim**, **Sanoq**,
-**Chiqit**, **Retseptsiz taomlar**.
+**Hisobdan chiqarish**, **Retseptsiz taomlar**.
 
 **Eng muhim qoida: avval kirimni kiriting, keyin sanang.** Omborda turgan, lekin sanoqdan keyin yozilgan mahsulot ikki
 marta hisoblanadi.
@@ -77,13 +77,13 @@ shu masalliqning harakatlari ochiladi.
 | **Qaytdi** | oshxonaga yuborilmasdan o'chirilgan taom masalliqlari |
 | **Kirim bekor qilindi** | xato kirim qaytarildi |
 | **Sanoq tuzatishi** | tasdiqlangan sanoqdagi farq |
-| **Chiqit** | hisobdan chiqarilgan yoki pishirilib, to'lovsiz o'chirilgan taom masalliqlari |
+| **Hisobdan chiqarildi** | hisobdan chiqarilgan yoki pishirilib, to'lovsiz o'chirilgan taom masalliqlari |
 
 **Qoldi** ustuni har harakatdan keyin qancha qolganini ko'rsatadi, **Manba** — qaysi buyurtma, qozon, kirim, sanoq yoki
 hisobdan chiqarish.
 
 Oshxonaga yuborilgan taom keyin o'chirilsa, masalliq qaytmaydi (taom pishgan hisoblanadi). To'lovdan oldin o'chirilgan
-bunday taom [Chiqit](#chiqit) ga tushadi. Pul qaytarilsa ham masalliq qaytmaydi.
+bunday taom [hisobdan chiqarilganlar](#hisobdan-chiqarish) ro'yxatiga tushadi. Pul qaytarilsa ham masalliq qaytmaydi.
 
 ## 5. Qoldiq nega minusga tushadi
 
@@ -97,9 +97,9 @@ Minusdagi qator qizil bo'ladi: "minusda — kirim kiritilmaganmi?".
 | Retseptda miqdor yoki **Chiqishi** xato | Retseptni tuzating. Faqat keyingi sotuvlarga ta'sir qiladi |
 
 Qoldiqni qo'lda yozib o'zgartirib bo'lmaydi: uni [Sanoq](#sanoq) to'g'rilaydi, buzilganini esa
-[Chiqit](#chiqit) kamaytiradi.
+[hisobdan chiqarish](#hisobdan-chiqarish) kamaytiradi.
 
-## 6. Qozon retsepti: partiya birligi
+## 6. Qozon retsepti: porsiya bilan sanaladi
 
 Qozon bo'yicha sotiladigan taomda masalliq **qozon ochilganda** ketadi, porsiya sotilganda emas. Retseptning
 **Chiqishi** qozonda sanaladigan birlikda bo'lishi shart.
@@ -126,7 +126,7 @@ ayriladi. Retseptdan oldin sotilgan porsiyalar hisobotda "retseptsiz" bo'lib qol
 | **Menejer** | standart bo'yicha qoldiq va kirim; narx va summani faqat tannarx ruxsati bilan |
 | Ruxsat berilgan xodim (masalan, oshpaz) | faqat **kg va dona** (litr); narx va summa hech qachon |
 
-Ruxsatni ega **Huquqlar** bo'limida beradi:
+Ruxsatni ega **Ruxsatlar** bo'limida beradi:
 
 - **Ombor qoldig'ini ko'rish** — qoldiq va harakatlarni ko'rish;
 - **Omborga kirim qilish** — kirim yozish va bekor qilish, hisobdan chiqarish, "kam qoldi" chegarasini qo'yish (ko'rish
@@ -184,7 +184,7 @@ Foyda hisobotida **Haqiqiy xarid narxida** foizi shuni ko'rsatadi.
   hisoblanadi. Kirim masalliqning umumiy narxini yangilaydi, lekin bu narx faqat hali kirim qilmagan filiallarda,
   menyu jadvalida va "narx o'zgarsa" hisobida ishlatiladi.
 - **Summasiz kirim** (boshlang'ich qoldiq, sovg'a) o'rtacha xarid narxini o'zgartirmaydi.
-- Kirim yozmaydigan do'konda hech narsa o'zgarmaydi. Birorta ham retsepti yo'q do'konda sotuvlar ombordan ayrilmaydi.
+- Kirim yozmaydigan restoranda hech narsa o'zgarmaydi. Birorta ham retsepti yo'q restoranda sotuvlar ombordan ayrilmaydi.
 - Kamdan-kam holatda dastur sotilgan taomni ombordan ayira olmasa, uning tannarxi baribir yoziladi, ombordagi farq
   esa keyingi sanoqda to'g'rilanadi.
 
@@ -220,7 +220,7 @@ ko'radi. Filialda boshqa odam ochgan sanoq tugamagan bo'lsa, yangisini ocha olma
 Tekshirish sahifasi ochilganda va tasdiqlashda dastur **avval oxirgi sotuvlarni ombordan ayiradi** (odatda bu har 5
 daqiqada bo'ladi), keyin solishtiradi. Shuning uchun sanoqdan bir-ikki daqiqa oldin sotilgan taom ikki marta
 ayrilmaydi va sanoqni yuborgan zahoti tasdiqlash mumkin. Sanoqdan sal oldin **pishirilib bekor qilingan taom** ham
-shu paytda chiqitga yoziladi: u ham ikki marta ayrilmaydi, kutish shart emas. Internetsiz ishlagan kassaning sotuvlari bundan mustasno:
+shu paytda hisobdan chiqarilgan deb yoziladi: u ham ikki marta ayrilmaydi, kutish shart emas. Internetsiz ishlagan kassaning sotuvlari bundan mustasno:
 avval kassa ulanib, sotuvlarini yuborsin.
 
 Menejer o'zi ochgan, yuborgan yoki qator kiritgan sanoqni o'zi tasdiqlay olmaydi. Ega tasdiqlay oladi. Sanoq
@@ -240,52 +240,51 @@ Guruch:
 | Boshida (o'tgan dushanba sanalgani) | 20 kg |
 | Kirim (hafta davomida) | 50 kg |
 | Me'yor bo'yicha sarf (retsept va sotuv) | 38 kg |
-| Chiqit (to'kilgan, hisobdan chiqarilgan) | 2 kg |
+| Hisobdan chiqarildi (buzilgan, to'kilgan) | 2 kg |
 | Oxirida (bugun sanaldi) | 24 kg |
 
 - **Haqiqiy sarf** = boshida + kirim − oxirida = 20 + 50 − 24 = **46 kg**.
-- **Farq** = haqiqiy sarf − me'yor − chiqit = 46 − 38 − 2 = **6 kg**. Bu **kamomad**: 6 kg guruch qayerga ketgani
+- **Farq** = haqiqiy sarf − me'yor − hisobdan chiqarilgan = 46 − 38 − 2 = **6 kg**. Bu **kamomad**: 6 kg guruch qayerga ketgani
   tushuntirilmagan (me'yorning 15,8 foizi). 1 kg 12 000 so'm bo'lsa, 72 000 so'm.
 - Daftarda 20 + 50 − 38 − 2 = 30 kg turishi kerak edi, 24 kg sanaldi. Tasdiqlagandan keyin qoldiq 24 kg bo'ladi.
 
 **Farq** noldan katta bo'lsa **kamomad**, kichik bo'lsa **ortiqcha**. Farq o'g'irlik degani emas: avval retsept
-me'yorini, qozon **Chiqishi** ni, yozilmagan kirim va chiqitni, retseptsiz taomlarni tekshiring.
+me'yorini, qozon **Chiqishi** ni, yozilmagan kirim va hisobdan chiqarishlarni, retseptsiz taomlarni tekshiring.
 
 Birinchi sanoqda solishtiradigan narsa yo'q: faqat daftarda va sanaldi ko'rinadi. So'm summalarini faqat tannarx
 ruxsati borlar ko'radi. **Kamomad** yoki **Ortiqcha** jami yonida **qisman** yozuvi bo'lsa, narxi yo'q masalliqning farqi
 jamiga kirmagan.
 
-Sanoq tasdiqlangandan keyin undan **oldingi** kirim yoki chiqit bekor qilinsa, u o'sha davrning hisobotidan chiqadi:
+Sanoq tasdiqlangandan keyin undan **oldingi** kirim yoki hisobdan chiqarish bekor qilinsa, u o'sha davrning hisobotidan chiqadi:
 davrning farqi o'zgaradi va **kech kelgan yozuvlar** belgisi chiqadi. Qoldiq esa darrov o'zgaradi, uni keyingi sanoq
 to'g'rilaydi.
 
-## Chiqit
-
+## Hisobdan chiqarish
 Buzilgan, muddati o'tgan, to'kilgan yoki xodimlar yegan **masalliq**ni ombordan chiqarish.
 
-1. **Ombor** → **Chiqit** → **Hisobdan chiqarish**.
+1. **Ombor** → **Hisobdan chiqarish** bo'limi → **Hisobdan chiqarish** tugmasi.
 2. **Sabab**: **Buzildi**, **Muddati o'tdi**, **To'kildi yoki tushib ketdi**, **Xodimlar ovqati** yoki **Boshqa sabab**
    (izoh majburiy).
 3. Masalliq, miqdor va birlikni yozing. Summa yozilmaydi.
 
 - Kirim yozadigan odamlar chiqaradi va u darrov kuchga kiradi.
 - Miqdor qoldiqdan ko'p chiqsa, tasdiq so'raladi: kg o'rniga g yozilmaganini tekshiring.
-- Xato yozilgan bo'lsa, ega yoki menejer **Bekor qilish** ni bosadi: masalliq omborga qaytadi. Bekor qilingan chiqit
-  **o'zi yozilgan vaqtga tegishli**: o'sha kunning chiqit hisobotidan chiqadi, orada sanoq bo'lgan bo'lsa ham hisob
+- Xato yozilgan bo'lsa, ega yoki menejer **Bekor qilish** ni bosadi: masalliq omborga qaytadi. Bekor qilingan yozuv
+  **o'zi yozilgan vaqtga tegishli**: o'sha kunning hisobdan chiqarishlar hisobotidan chiqadi, orada sanoq bo'lgan bo'lsa ham hisob
   to'g'ri qoladi.
 
 Sahifadagi hisobot ikki qismdan iborat, ular bir-biriga qo'shilmaydi:
 
-- **Masalliq chiqiti** — hisobdan chiqarilganlar va **pishirilib bekor qilingan taomlar**: oshxonaga yuborilgan, keyin
+- **Hisobdan chiqarilgan masalliq** — buzilgan, to'kilgan va **pishirilib bekor qilingan taomlar**: oshxonaga yuborilgan, keyin
   to'lovdan oldin o'chirilgan taom masalliqlari o'zi yoziladi. Kassada o'chirishda **Taom pishmagan: qoldiqqa qaytarish**
-  belgilansa, yozilmaydi: bu chiqit emas, buni taomni o'chirish huquqi bor odamning o'zi hal qiladi. Bu hisob shu imkoniyat do'koningizda ishga tushgan kundan boshlanadi: eski o'chirishlar
+  belgilansa, yozilmaydi: bu hisobdan chiqarish emas, buni taomni o'chirish ruxsati bor odamning o'zi hal qiladi. Bu hisob shu imkoniyat restoraningizda ishga tushgan kundan boshlanadi: eski o'chirishlar
   qo'shilmaydi. Bekor qilingan onlayn buyurtmalar ham kirmaydi.
-- **Tayyor taom chiqiti** — qozondan hisobdan chiqarilgan porsiyalar. Ombordan qayta ayrilmaydi: masalliqlar qozon
+- **Hisobdan chiqarilgan tayyor taom** — qozondan hisobdan chiqarilgan porsiyalar. Ombordan qayta ayrilmaydi: masalliqlar qozon
   ochilganda ketgan.
 
 Summa yonida **qisman** yozuvi bo'lsa, chiqarilgan masalliqning bir qismi narxsiz yozilgan (o'sha paytda masalliqning
 narxi yo'q edi): summa to'liq emas, faqat narxi ma'lum qismi. Miqdor esa to'liq. Bu yozuv hisobdan chiqarilganlar
-ro'yxatidagi summada va **Tayyor taom chiqiti** da ham chiqadi (retsepti yoki narxi yo'q qozon summaga kirmagan).
+ro'yxatidagi summada va **Hisobdan chiqarilgan tayyor taom** da ham chiqadi (retsepti yoki narxi yo'q qozon summaga kirmagan).
 
 To'lovdan keyin, lekin taom pishayotganda bekor qilingan buyurtma qatori ham (masalliqni qaytarish belgilanmagan
 bo'lsa) shu yerga **pishirilib bekor qilingan taom** bo'lib tushadi, bir marta.
@@ -298,7 +297,7 @@ Har masalliqqa filial bo'yicha chegara qo'ying: **Qoldiq** sahifasida **Chegara*
 kam yuritilayotgan bo'lsa, shu kunlar sarfiga qarab hisoblanadi.
 
 **Kechki Telegram xabari.** Kunlik hisobotdan keyin alohida qisqa xabar keladi: kam qolgan masalliqlar, tasdiq kutayotgan
-sanoqlar va o'sha kungi hisobdan chiqarishlar soni. Unda **so'm yo'q**. Hisobot do'kon **guruhiga** borsa, guruhda
+sanoqlar va o'sha kungi hisobdan chiqarishlar soni. Unda **so'm yo'q**. Hisobot restoran **guruhiga** borsa, guruhda
 faqat masalliq nomi va chegarasi yoziladi, qancha qolgani yozilmaydi (sanayotgan xodim qoldiqni bilmasligi kerak);
 qoldiq miqdori faqat eganing shaxsiy chatiga boradi. Aytadigan gap bo'lmasa, kelmaydi. O'chirish:
 kunlik hisobot sozlamalaridagi **Ombor xabari (kam qolgan masalliqlar)**.
