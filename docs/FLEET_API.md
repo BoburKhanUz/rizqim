@@ -26,7 +26,7 @@ Bugungi yo'l: `POST /auth/phone/send-code`, keyin `POST /auth/phone/verify`. Yan
   **`store: null`** (bugungi ilova `store` ni majburiy deb o'qiydi). Tanlash `POST /auth/phone/select-account`, yana `device.type: courier`.
 - Yangilash (`/auth/refresh`), chiqish (`/auth/logout`, `/logout-all`) va push (`PUT`, `DELETE /devices/{uuid}/push-token`) bugungidek.
   Boshqa har qanday yo'l bu tokenga 401 beradi, jonli kanallar ham.
-- Bloklangan kuryer: hamma tokeni o'chadi (401), qayta kirolmaydi (403 `staff_account_not_found`). Ovqati qo'lida bo'lsa tokeni u topshirilguncha
+- Bloklangan kuryer: hamma tokeni o'chadi (401), qayta kirolmaydi: to'g'ri koddan keyin 403 `account_blocked` (kod noto'g'ri bo'lsa odatdagi 422, eski ilovaga `staff_account_not_found`). Ovqati qo'lida bo'lsa tokeni u topshirilguncha
   yoki qaytarilguncha yashaydi (yuqorida); `GET me` da `courier.state: "blocked"`. Chiqib ketsa qayta kirolmaydi.
 
 ## Yo'llar

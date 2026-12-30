@@ -73,6 +73,6 @@ buyurtmasi yo'q kun ham bo'lishi mumkin.
 | "Bekor qilindi! Mijozga bermang" | Ovqatni restoranga qaytaring |
 | "Bu buyurtma endi sizda emas. Ovqatni olmang." | Kech qoldingiz yoki buyurtma sizdan olingan. Ovqatni restoranda qoldiring |
 | "Hisobingiz bloklangan" | RIZQIM yordamiga murojaat qiling. Bloklanganingizda ovqat qo'lingizda bo'lsa, avval uni yetkazasiz, bu sahifa keyin chiqadi |
-| "Kirish vaqti tugadi", qayta kirsangiz "raqami ro'yxatda yo'q" | RIZQIM yordamiga murojaat qiling |
+| "Kirish vaqti tugadi" | Telefon raqamingiz va SMS kod bilan qayta kiring. Hisobingiz bloklangan bo'lsa, shunda aytiladi |
 | Smena o'zi yopilib qolgan | Telefon uzoq vaqt aloqasiz qolgan yoki smena juda uzoq davom etgan. Qayta boshlang |
 | Yangi telefon oldingiz | Eski telefonda **Sozlamalar** dan chiqing, yangisida SMS kod bilan kiring |

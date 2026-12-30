@@ -11,10 +11,12 @@ use App\Domain\CustomerApp\Identity\DeviceInfo;
 use App\Domain\CustomerApp\Identity\IdentityRefusal;
 use App\Domain\CustomerApp\Identity\ReviewAccount;
 use App\Domain\CustomerApp\Identity\UnknownPhoneSms;
+use App\Domain\Fleet\FleetCouriers;
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use App\Models\Store;
+use App\Services\Auth\AccountBlockedException;
 use App\Services\Auth\AccountLinkingService;
 use App\Services\Auth\DeviceService;
 use App\Services\Auth\PhoneOtpService;
@@ -307,6 +309,10 @@ class PhoneLoginController extends Controller
             // P4-25: a superadmin / platform number is no staff account either; it signs in through the control center
             if ($this->linking->platformAccountHoldsPhone($request->phone)) {
                 return $this->error((new PlatformAccountSignInException())->getMessage(), ['reason' => PlatformAccountSignInException::REASON], 403);
+            }
+            // The code was right: a blocked RIZQIM courier hears why, not that nobody knows them
+            if ($fleet && app(FleetCouriers::class)->isBlockedOn($request->phone)) {
+                throw new AccountBlockedException();
             }
 
             return $this->error("Bu raqam hech qaysi restoran xodimiga biriktirilmagan. Restoran egasidan raqamingizni xodimlar ro'yxatiga kiritishni so'rang.", ['reason' => 'staff_account_not_found'], 403);

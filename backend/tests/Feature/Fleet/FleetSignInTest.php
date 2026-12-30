@@ -118,10 +118,47 @@ class FleetSignInTest extends TestCase
         $this->fleet($phone, 'GET', 'deliveries')->assertOk();
         app(FleetCouriers::class)->block($courier, null, 'Shikoyat');
         $this->fleet($phone, 'GET', 'me')->assertStatus(401);
-        $this->signIn()->assertStatus(403)->assertJsonPath('data.reason', 'staff_account_not_found');
+        $this->signIn()->assertStatus(403)->assertJsonPath('data.reason', 'account_blocked');
         // Applying again is not a way out of a block
         $this->assertSame((int) $courier->id, (int) app(FleetCouriers::class)->register('Boshqa', self::PHONE, '2')->id);
         $this->signIn()->assertStatus(403);
+    }
+
+    /** Why they cannot come in is told to whoever has the phone, after the right code: to nobody else, and to no other app. */
+    public function test_a_blocked_one_is_told_so_after_the_right_code_only(): void
+    {
+        $courier = $this->fleetCourier(true, self::PHONE);
+        $this->travel(61)->seconds();
+        $this->postJson('/api/v1/auth/phone/send-code', ['phone' => self::PHONE])->assertOk();
+        $wrong = fn () => $this->postJson('/api/v1/auth/phone/verify', ['fleet' => true, 'account' => 'staff', 'phone' => self::PHONE, 'code' => end($this->codes) === '111111' ? '222222' : '111111',
+            'device' => ['type' => 'courier', 'uuid' => (string) Str::uuid(), 'name' => 'Telefon', 'platform' => 'android']]);
+        $before = $wrong()->assertStatus(422)->json();
+        app(FleetCouriers::class)->block($courier, null, 'Shikoyat');
+        $this->travel(61)->seconds();
+        $sent = $this->postJson('/api/v1/auth/phone/send-code', ['phone' => self::PHONE])->assertOk();
+        $this->assertStringNotContainsString('blocked', (string) $sent->getContent());
+        $this->assertSame($before, $wrong()->assertStatus(422)->json());
+
+        $refused = $this->signIn()->assertStatus(403)->assertJsonPath('data', ['reason' => 'account_blocked']);
+        $this->assertStringStartsWith('Hisobingiz bloklangan.', $refused->json('message'));
+        $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $courier->id]);
+        $this->signIn([])->assertStatus(403)->assertJsonPath('data.reason', 'staff_account_not_found');
+        $this->signIn(['fleet' => true], 'web')->assertStatus(403)->assertJsonPath('data.reason', 'staff_account_not_found');
+        // RIZQIM's couriers are switched off: as if there were none
+        config(['fleet.enabled' => false]);
+        $this->signIn()->assertStatus(403)->assertJsonPath('data.reason', 'staff_account_not_found');
+        config(['fleet.enabled' => true]);
+
+        // The same person at a store: that account, without a question
+        $store = $this->atTheStoreToo();
+        $this->signIn()->assertOk()->assertJsonPath('data.user.id', $store->id);
+    }
+
+    /** Blocked by the support team (users.blocked_at), not in the couriers' list. */
+    public function test_an_account_the_support_team_blocked_is_told_so_too(): void
+    {
+        $this->fleetCourier(true, self::PHONE)->forceFill(['blocked_at' => now()])->save();
+        $this->signIn()->assertStatus(403)->assertJsonPath('data.reason', 'account_blocked');
     }
 
     public function test_one_person_is_on_one_shift(): void
