@@ -135,8 +135,11 @@ class OrderLineTile extends StatelessWidget {
   /// Review L (LH 7): taomni boshqa stolga ko'chirish (stoldagi buyurtmada).
   final VoidCallback? onMove;
 
-  String get _quantityText =>
-      item.quantityLabel ?? item.quantity.label(item.unit);
+  /// "1.5 kg", "4 ta": the server writes a count as a bare number.
+  String get _quantityText {
+    final String text = item.quantityLabel ?? item.quantity.label(item.unit);
+    return num.tryParse(text) == null ? text : '$text ta';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -174,7 +177,10 @@ class OrderLineTile extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         _quantityText,
-                        style: RzType.body.copyWith(color: c.fgMuted),
+                        style: RzType.headline.copyWith(
+                          color: voided ? c.fgSubtle : c.fg,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       if (mods.isNotEmpty)
                         Text(
@@ -378,7 +384,7 @@ class LineBadges extends StatelessWidget {
           borderRadius: BorderRadius.circular(RzRadius.control),
           // A small badge, a finger-sized target
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 40),
+            constraints: const BoxConstraints(minHeight: 48),
             child: Center(widthFactor: 1, child: body),
           ),
         ),
