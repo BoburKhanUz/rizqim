@@ -734,7 +734,7 @@ class OrderController extends Controller
     /**
      * Couriers an order can be assigned to (orders.assign_courier)
      *
-     * The store's couriers (and staff who deliver), with a label for their role. P2-30: by the orders.assign_courier
+     * The store's couriers (and staff who deliver), with their `role` (courier, manager, owner) and a label for it. P2-30: by the orders.assign_courier
      * permission (owner and manager by default), not the role; staff tied to a branch get their branch's couriers.
      */
     #[Group('Couriers')]

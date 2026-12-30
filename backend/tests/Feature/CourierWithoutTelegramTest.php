@@ -153,6 +153,16 @@ class CourierWithoutTelegramTest extends TestCase
         $this->assertSame(['app-courier-token-1'], $this->fcmTokens());
     }
 
+    public function test_the_courier_list_says_who_is_a_courier_by_role(): void
+    {
+        $rows = $this->actingAs($this->manager, 'sanctum')->getJson('/api/v1/couriers')->assertOk()->json('data');
+        $roles = array_column($rows, 'role', 'id');
+        $this->assertSame(['courier', 'manager', 'owner'], [$roles[$this->courier->id], $roles[$this->manager->id], $roles[$this->owner->id]]);
+        foreach ($rows as $row) {
+            $this->assertSame(['id', 'name', 'phone', 'telegram_username', 'role', 'branch_id', 'courier_type'], array_keys($row));
+        }
+    }
+
     public function test_the_courier_list_offers_app_only_couriers(): void
     {
         $courier = $this->appCourier(CourierType::FLEET);
