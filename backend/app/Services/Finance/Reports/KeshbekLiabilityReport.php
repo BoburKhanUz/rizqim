@@ -354,6 +354,8 @@ class KeshbekLiabilityReport
         return self::keshbekOrderRows($start, $end, [
             ['store_wallet_transactions', StoreTransactionType::SETTLEMENT, 'l.amount', null],
             ['store_transactions', StoreTransactionType::TOPUP, '-l.amount', null],
+            // The fee of a RIZQIM delivery came with the settlement and left at once: never the store's
+            ['store_wallet_transactions', StoreTransactionType::DELIVERY_SERVICE, 'l.amount', null],
         ]);
     }
 

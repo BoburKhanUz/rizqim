@@ -41,7 +41,15 @@ class MonthlyRevenueExport
         // Owner decision 3: the referral bonuses RIZQIM paid out of its own income, and what is left after them
         $writer->addRow(self::row(["Do'st taklifi bonuslari (RIZQIM to'lagan)", $number($report['totals']['referral_bonuses'])]));
         $writer->addRow(self::row(['Bonuslar soni', (int) $report['totals']['referral_count']]));
-        $writer->addRow(self::row(['Bonuslardan keyingi daromad', $number($report['totals']['net'])], $bold));
+        if (isset($report['delivery'])) {
+            foreach ([
+                "RIZQIM yetkazish xizmati: mijozlar to'lagan haq" => 'fees', 'Kuryerlar haqi' => 'courier_pay',
+                'Haqdan RIZQIMga qolgani' => 'platform_part', 'Qaytarishlarda RIZQIM zimmasiga olgani' => 'refunded',
+            ] as $label => $key) {
+                $writer->addRow(self::row([$label, $number($report['delivery'][$key])]));
+            }
+        }
+        $writer->addRow(self::row([isset($report['delivery']) ? 'Bonuslar va yetkazishdan keyingi daromad' : 'Bonuslardan keyingi daromad', $number($report['totals']['net'])], $bold));
         $writer->addRow(self::row(['Buyurtmalar', (int) $report['totals']['orders']]));
         $writer->addRow(self::row(['GMV', $number($report['totals']['gmv'])]));
         $writer->addRow(self::row([]));

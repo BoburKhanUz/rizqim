@@ -88,6 +88,7 @@ final class StatementResult
      */
     public function toArray(bool $admin = false): array
     {
+        $has = fn (StatementLine $line): bool => !$line->isDeliveryService() || $this->lineCount($line) > 0;
         $accounts = [];
         foreach (StatementAccount::cases() as $account) {
             $data = $this->accounts[$account->value];
@@ -101,7 +102,7 @@ final class StatementResult
                     'label' => $line->label(),
                     'amount' => $data['lines'][$line->value]['amount'] ?? '0.00',
                     'count' => $data['lines'][$line->value]['count'] ?? 0,
-                ], StatementLine::shownFor($account)),
+                ], array_values(array_filter(StatementLine::shownFor($account), $has))),
             ];
         }
 
@@ -119,7 +120,7 @@ final class StatementResult
                 'label' => $row['key']->label(),
                 'amount' => $row['amount'],
                 'net_effect' => $row['net_effect'],
-            ], $this->summary),
+            ], array_values(array_filter($this->summary, fn (array $row) => array_filter($row['key']->lines(), $has) !== []))),
             'net' => $this->net,
             'info' => $this->info,
             'checks' => ['balanced' => true],
