@@ -23196,7 +23196,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description An .xlsx file: sheet "Kogorta" and the info sheet */
+            /** @description An .xlsx file: sheet "Mijozlar qaytishi" and the info sheet */
             200: {
                 headers: {
                     /** @example attachment; filename=.xlsx */
@@ -23434,7 +23434,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description An .xlsx file: sheet "Ovqatxonalar" and the info sheet */
+            /** @description An .xlsx file: sheet "Restoranlar" and the info sheet */
             200: {
                 headers: {
                     /** @example attachment; filename=.xlsx */
@@ -24871,9 +24871,9 @@ export interface operations {
     "admin.finance.stores.statement": {
         parameters: {
             query: {
-                /** @description Davr boshi, YYYY-MM-DD (do'kon vaqti). */
+                /** @description Davr boshi, YYYY-MM-DD (restoran vaqti). */
                 from: string;
-                /** @description Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi. */
+                /** @description Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi. */
                 to: string;
             };
             header?: never;
@@ -25002,9 +25002,9 @@ export interface operations {
     "admin.finance.stores.statement_export": {
         parameters: {
             query: {
-                /** @description Davr boshi, YYYY-MM-DD (do'kon vaqti). */
+                /** @description Davr boshi, YYYY-MM-DD (restoran vaqti). */
                 from: string;
-                /** @description Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi. */
+                /** @description Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi. */
                 to: string;
                 /** @description Fayl turi. */
                 format: components["schemas"]["StatementFormat"];
@@ -37962,7 +37962,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Xodim taklifi (`invite_…`) qabul qilinmadi, hech narsa o'zgarmadi: bu Telegram hisobi boshqa do'konda ega yoki xodim (`reason: invite_account_in_another_store`), shu do'konning egasi (`reason: invite_owner_account`), yoki shu do'konning qo'lida yakunlanmagan yetkazishi bor kuryeri, taklif esa boshqa rolga (`reason: invite_courier_has_deliveries`) */
+            /** @description Xodim taklifi (`invite_…`) qabul qilinmadi, hech narsa o'zgarmadi: bu Telegram hisobi boshqa restoranda ega yoki xodim (`reason: invite_account_in_another_store`), shu restoranning egasi (`reason: invite_owner_account`), yoki shu restoranning qo'lida yakunlanmagan yetkazishi bor kuryeri, taklif esa boshqa rolga (`reason: invite_courier_has_deliveries`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -39390,7 +39390,7 @@ export interface operations {
     "deliveryZone.quote": {
         parameters: {
             query: {
-                /** @description Do'kon uuid yoki id. */
+                /** @description Restoran uuid yoki id. */
                 store: string;
                 /** @description Latitude of the delivery point. */
                 lat: number;
@@ -42357,7 +42357,7 @@ export interface operations {
                                 /** @constant */
                                 title: "To'lov Talab Qilinadi ⚠️";
                                 /** @constant */
-                                message: "Do'konda qarz limiti tugaganligi sababli buyurtma olish to'xtatildi. Iltimos to'lov qiling.";
+                                message: "Qarzingiz belgilangan chegaradan oshgani uchun buyurtma olish to'xtatildi. Hisobingizni to'ldiring.";
                                 type: string;
                                 status: string;
                                 is_read: boolean;
@@ -47252,7 +47252,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Filial topilmadi (yoki boshqa do'konniki) */
+            /** @description Filial topilmadi (yoki boshqa restoranniki) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47296,7 +47296,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Filial topilmadi (yoki boshqa do'konniki) */
+            /** @description Filial topilmadi (yoki boshqa restoranniki) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47484,7 +47484,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Hudud topilmadi (yoki boshqa do'konniki) */
+            /** @description Hudud topilmadi (yoki boshqa restoranniki) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48396,9 +48396,9 @@ export interface operations {
             query?: {
                 /** @description commission | topup | refund | adjustment | subscription | settlement | payout. */
                 type?: string;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 from?: string;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 to?: string;
                 /** @description 1–100, standart 25. */
                 per_page?: number;
@@ -48450,9 +48450,9 @@ export interface operations {
     "statement.show": {
         parameters: {
             query: {
-                /** @description Davr boshi, YYYY-MM-DD (do'kon vaqti). */
+                /** @description Davr boshi, YYYY-MM-DD (restoran vaqti). */
                 from: string;
-                /** @description Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi. */
+                /** @description Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi. */
                 to: string;
             };
             header?: never;
@@ -48572,9 +48572,9 @@ export interface operations {
     "statement.export": {
         parameters: {
             query: {
-                /** @description Davr boshi, YYYY-MM-DD (do'kon vaqti). */
+                /** @description Davr boshi, YYYY-MM-DD (restoran vaqti). */
                 from: string;
-                /** @description Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi. */
+                /** @description Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi. */
                 to: string;
                 /** @description Fayl turi. */
                 format: components["schemas"]["StatementFormat"];
@@ -48680,9 +48680,9 @@ export interface operations {
             query?: {
                 /** @description settlement | payout | ... */
                 type?: string;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 from?: string;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 to?: string;
                 /** @description 1–100, standart 25. */
                 per_page?: number;
@@ -49132,9 +49132,9 @@ export interface operations {
                 subject_type?: string;
                 /** @description subject_type bilan birga. */
                 subject_id?: number;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 from?: string;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 to?: string;
                 /** @description true: faqat to'lov turi keyin o'zgartirilgan sotuv cheklari (hisobchi uchun). */
                 tender_changed?: boolean;
@@ -52248,9 +52248,9 @@ export interface operations {
                 fiscal_status?: string;
                 /** @description Filial. */
                 branch_id?: number;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 from?: string;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 to?: string;
                 /** @description 1–100, standart 25. */
                 per_page?: number;
@@ -52310,9 +52310,9 @@ export interface operations {
             query?: {
                 /** @description pending | completed | rejected. */
                 status?: "pending" | "completed" | "rejected";
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 from?: string;
-                /** @description YYYY-MM-DD (do'kon vaqti). */
+                /** @description YYYY-MM-DD (restoran vaqti). */
                 to?: string;
                 /** @description 1–100, standart 25. */
                 per_page?: number;
@@ -56668,7 +56668,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Do'konga hisobot yuborilmaydi (`paused`), yuboradigan chat yo'q (`no_chat`) yoki bot sozlanmagan (`telegram_not_configured`) */
+            /** @description Restoranga hisobot yuborilmaydi (`paused`), yuboradigan chat yo'q (`no_chat`) yoki bot sozlanmagan (`telegram_not_configured`) */
             422: {
                 headers: {
                     [name: string]: unknown;

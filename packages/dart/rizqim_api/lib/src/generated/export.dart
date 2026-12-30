@@ -99,7 +99,7 @@ export 'promo_codes/promo_codes_api.dart';
 export 'reports/reports_api.dart';
 export 'kitchen/kitchen_api.dart';
 export 'staff_orders/staff_orders_api.dart';
-export 'ovqatxona_arizasi/ovqatxona_arizasi_api.dart';
+export 'restoran_arizasi/restoran_arizasi_api.dart';
 export 'fallback/fallback_api.dart';
 // Data classes
 export 'models/address.dart';
