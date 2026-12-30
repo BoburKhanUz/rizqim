@@ -292,18 +292,26 @@ void main() {
     return asMap(asMap(r.data)['data']);
   }
 
-  /// The cook's own calls (PIN session on the kitchen display): kazans and plans.
+  /// The cook's own calls (PIN session on the kitchen display): kazans and plans. The whole rush is one minute here, so
+  /// the cook's 300 requests a minute may be spent: a 429 waits for the time it names.
   Future<Map<String, Object?>> cookCall(
     String method,
     String path, [
     Map<String, Object?>? body,
   ]) async {
-    final Response<Object?> r = await kds.client.dio.request<Object?>(
-      path,
-      data: body,
-      options: Options(method: method),
-    );
-    return asMap(asMap(r.data)['data']);
+    try {
+      final Response<Object?> r = await kds.client.dio.request<Object?>(
+        path,
+        data: body,
+        options: Options(method: method),
+      );
+      return asMap(asMap(r.data)['data']);
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 429) rethrow;
+      final String? wait = e.response?.headers.value('retry-after');
+      await Future<void>.delayed(Duration(seconds: int.parse(wait!) + 1));
+      return cookCall(method, path, body);
+    }
   }
 
   /// What [till] knows of the dish now: on sale or not, and the kazans' numbers added up in its one row.
