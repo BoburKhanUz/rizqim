@@ -4182,6 +4182,8 @@ docker compose up -d --force-recreate backend queue queue-reports queue-sweep sc
 
 ### 54.2. Haqiqiy fiskal provayderni yoqishdan oldin (hammasi shart)
 
+- [ ] `FISCAL_REFUSED_WAYS_OUT` **yoqilgan** (54.1). O'chiq qolsa, soliq rejimi o'zgargan do'konda sotuv va avans
+  qaytarish cheklari bugungi rejim va QQS bilan ketadi, sotuv kunidagisi bilan emas.
 - [ ] Buxgalter tasdiqladi: (a) soliqqa tushmagan, puli to'liq qaytarilgan sotuvga sotuv va qaytarish cheki
   chiqarilmaydi; (b) kech tuzatilgan chekka sotuv kunidagi soliq rejimi va QQS qo'llanadi.
 - [ ] Provayder javob berdi: (1) rad etilgandan keyin o'sha id tuzatilgan mazmun bilan qayta yuboriladimi va «shu id
