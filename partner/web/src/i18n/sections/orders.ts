@@ -25,6 +25,8 @@ export const orders = defineSection({
     board_filterChannel: 'Kanal',
     board_filterAll: 'Hammasi',
     board_clearFilters: 'Filtrlarni tozalash',
+    board_noPhoneShort: "Buyurtmaga tayyor telefon yo'q",
+    board_noPhoneMore: "Tayyor telefon yo'q: batafsil",
     board_noMatch: 'Bu filtrlar bo\'yicha buyurtma topilmadi',
     board_truncated: "Doskada eng so'nggi 500 ta faol buyurtma ko'rsatilgan.",
 
@@ -144,6 +146,8 @@ export const orders = defineSection({
     board_filterChannel: 'Канал',
     board_filterAll: 'Все',
     board_clearFilters: 'Сбросить фильтры',
+    board_noPhoneShort: 'Нет телефона для заказов',
+    board_noPhoneMore: 'Нет готового телефона: подробнее',
     board_noMatch: 'По этим фильтрам заказов нет',
     board_truncated: 'На доске показаны последние 500 активных заказов.',
 
@@ -256,6 +260,8 @@ export const orders = defineSection({
     board_filterChannel: 'Channel',
     board_filterAll: 'All',
     board_clearFilters: 'Clear filters',
+    board_noPhoneShort: 'No phone ready for orders',
+    board_noPhoneMore: 'No phone is ready: details',
     board_noMatch: 'No orders match these filters',
     board_truncated: 'The board shows the latest 500 active orders.',
 
