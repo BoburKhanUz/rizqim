@@ -18,6 +18,15 @@ final class FleetWall
     /** Their own routes: closed from the first moment (Http\Middleware\EnterFleet) */
     private const OWN = 'api/v1/fleet/courier/';
 
+    /** Of those, what the food that is out needs to be brought: no offer, no new shift */
+    private const FINISH = [
+        self::OWN . 'me',
+        self::OWN . 'deliveries',
+        self::OWN . 'deliveries/{uuid}',
+        self::OWN . 'sync',
+        self::OWN . 'shift/end',
+    ];
+
     /** What any app does with its own session; nothing of a store is behind them */
     private const SESSION = [
         'api/v1/auth/logout',
@@ -32,11 +41,18 @@ final class FleetWall
             return true;
         }
         $route = $request->route();
-        if (!Fleet::enabled() || !$route instanceof Route) {
+        if (!$route instanceof Route || !self::opens($route->uri())) {
             return false;
         }
 
-        return self::opens($route->uri());
+        // Switched off: only for whoever has food to bring, and of their own routes only those that finish it (EnsureFleetCourier)
+        return Fleet::enabled() || Fleet::finishing((int) $user->id);
+    }
+
+    /** Whether the route is one that finishes a delivery: for a courier with food who was blocked, or while all of it is switched off. */
+    public static function finishes(string $uri): bool
+    {
+        return in_array($uri, self::FINISH, true);
     }
 
     public static function opens(string $uri): bool

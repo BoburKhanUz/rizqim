@@ -42,7 +42,7 @@ class FleetDeliveries extends CourierDeliveries
      */
     public function listed(User $courier): array
     {
-        $rows = TenantRls::asApp(fn () => FleetAssignment::query()->where('courier_id', $courier->id)
+        $rows = TenantRls::asApp(fn () => FleetAssignment::query()->reachable()->where('courier_id', $courier->id)
             ->where(fn (Builder $mine) => $mine->whereIn('state', FleetAssignmentState::live())
                 ->orWhere(fn (Builder $back) => $back->where('state', FleetAssignmentState::RETURNED->value)->where('ended_at', '>=', now()->subDays(self::RETURNED_DAYS))))
             ->orderBy('id')->get(['delivery_uuid', 'store_id'])->toBase()->mapWithKeys(fn (FleetAssignment $row) => [$row->delivery_uuid => $row->store_id])->all());
@@ -58,7 +58,7 @@ class FleetDeliveries extends CourierDeliveries
      */
     public function past(User $courier, Carbon $from, Carbon $to, ?array $after): array
     {
-        $rows = TenantRls::asApp(fn () => FleetAssignment::query()->where('courier_id', $courier->id)
+        $rows = TenantRls::asApp(fn () => FleetAssignment::query()->reachable()->where('courier_id', $courier->id)
             ->whereIn('state', [FleetAssignmentState::DELIVERED->value, FleetAssignmentState::CANCELED->value])
             ->where('ended_at', '>=', $from->copy()->utc())->where('ended_at', '<', $to->copy()->utc())
             ->when($after !== null, fn (Builder $query) => $query->whereRaw('(ended_at, id) < (?, ?)', [$after['at'] ?? '', $after['id'] ?? 0]))

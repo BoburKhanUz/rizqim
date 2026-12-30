@@ -2,6 +2,7 @@
 
 namespace App\Domain\Courier\Cash;
 
+use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\CourierCashAccount;
 use App\Domain\Courier\Models\Delivery;
@@ -21,8 +22,8 @@ class CashPeople
     {
         return CourierCashAccount::query()->where('store_id', $storeId)->where('courier_id', $courierId)->exists()
             || $this->orders->assignableStaff($storeId, null)->whereKey($courierId)->exists()
-            // Food taken before the accounts were kept
-            || Delivery::query()->where('store_id', $storeId)->where('cash_held_by', $courierId)->exists();
+            // Food taken before the accounts were kept. Not by a RIZQIM courier: they have no account with a store
+            || Delivery::query()->where('store_id', $storeId)->where('cash_held_by', $courierId)->where('courier_kind', CourierKind::OWN->value)->exists();
     }
 
     /**

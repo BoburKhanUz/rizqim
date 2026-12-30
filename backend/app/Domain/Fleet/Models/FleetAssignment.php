@@ -3,6 +3,8 @@
 namespace App\Domain\Fleet\Models;
 
 use App\Domain\Fleet\Enums\FleetAssignmentState;
+use App\Domain\Fleet\Enums\FleetCourierState;
+use App\Domain\Fleet\Fleet;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -42,5 +44,18 @@ class FleetAssignment extends Model
     public function scopeLive(Builder $query): void
     {
         $query->whereIn('state', FleetAssignmentState::live());
+    }
+
+    /**
+     * What its courier may read and move: theirs, now or once. Of a blocked one, and of everybody while RIZQIM's couriers are switched
+     * off, only the delivery whose food is with them (Fleet::finishing).
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeReachable(Builder $query): void
+    {
+        $query->where(fn (Builder $open) => $open->whereIn('state', FleetAssignmentState::food())
+            ->when(Fleet::enabled(), fn (Builder $any) => $any->orWhereNotExists(FleetCourier::query()->select('id')
+                ->whereColumn('fleet_couriers.courier_id', 'fleet_assignments.courier_id')->where('fleet_couriers.state', FleetCourierState::BLOCKED->value))));
     }
 }

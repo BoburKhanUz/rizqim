@@ -37,7 +37,8 @@ use Illuminate\Http\Request;
  *
  * Every /fleet/courier/* route: 404 `not_found` while RIZQIM's couriers are switched off; 401 for a blocked courier; 403
  * `not_courier` for any other account; 403 `fleet_not_approved` until RIZQIM has approved them (but for GET me). A write needs
- * an Idempotency-Key.
+ * an Idempotency-Key. Switched off or blocked with food in hand: that delivery is finished (GET me, deliveries, sync, shift/end),
+ * the other routes are 404.
  */
 #[Group('RIZQIM courier', 'RIZQIM kuryeri: smena, yetkazishlar, sinxronlash.')]
 class FleetCourierController extends Controller

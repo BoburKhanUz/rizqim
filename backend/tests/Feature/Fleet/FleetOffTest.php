@@ -6,6 +6,7 @@ use App\Domain\Courier\Models\Delivery;
 use App\Domain\Fleet\Enums\FleetOffer;
 use App\Domain\Fleet\Models\FleetAssignment;
 use App\Enums\OrderStatus;
+use App\Services\Admin\Stores\StoreProvisioner;
 use App\Services\Auth\StaffPhoneLoginService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -104,6 +105,15 @@ class FleetOffTest extends TestCase
         $order = $this->rizqimOrder(OrderStatus::READY);
         $this->assertArrayNotHasKey('delivery_by', $order->toArray());
         $this->assertStringNotContainsString('delivery_by', (string) $this->actingAs($this->owner, 'sanctum')->getJson('/api/v1/orders')->assertOk()->getContent());
+    }
+
+    /** The accounts stay when the switch goes off: a store may still take on a person under the same phone. */
+    public function test_off_the_phone_of_a_rizqim_courier_is_free_for_a_store(): void
+    {
+        config(['fleet.enabled' => false]);
+        $this->assertFalse(StoreProvisioner::phoneTaken((string) $this->rizqim->phone));
+        app(StaffPhoneLoginService::class)->vouch($this->owner, '+998931234567');
+        $this->assertTrue(StoreProvisioner::phoneTaken('+998931234567'));
     }
 
     public function test_the_clock_runs_only_when_on(): void

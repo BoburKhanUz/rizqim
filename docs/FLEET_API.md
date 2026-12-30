@@ -6,6 +6,12 @@ Kodda `fleet`, odamga "RIZQIM kuryeri".
 **Kalit.** `FLEET_ENABLED` (sukut bo'yicha o'chiq). O'chiq bo'lsa `/v1/fleet/*` 404 `not_found` beradi va qolgan hamma narsa bugungidek.
 `TENANT_RLS=1` siz yoqilmaydi (`app:check-production`).
 
+**Boshlangani tugaydi.** Kalit o'chganda yoki kuryer bloklanganda ovqati qo'lida bo'lgan kuryer (`picked_up`, `at_customer`, qaytarilmagan
+`failed`, qaytarilishi kerak `canceled`) shu bitta yetkazishni tugatadi. Unga ochiq: `GET me`, `GET deliveries`, `GET deliveries/{uuid}`,
+`POST sync`, `POST shift/end` (ovqat qo'lida ekan 409 `active_deliveries`), chiqish, push va `/auth/refresh`. Qolgan yo'llari 404 `not_found`:
+bu chiqarib yuborish emas. Faqat shu yetkazish ko'rinadi, boshqasi va tarix yo'q. Oxirgi amaldan keyin 404 (kalit o'chiq) yoki 401 (bloklangan):
+ilova navbatini bo'shatib chiqadi. Kimdadir ovqat bor ekan, kalit o'chiq bo'lsa ham boshqalar 404 o'rniga 401 yoki 403 `not_courier` oladi.
+
 ## Kirish
 
 Bugungi yo'l: `POST /auth/phone/send-code`, keyin `POST /auth/phone/verify`. Yangi maydon bitta:
@@ -20,7 +26,8 @@ Bugungi yo'l: `POST /auth/phone/send-code`, keyin `POST /auth/phone/verify`. Yan
   **`store: null`** (bugungi ilova `store` ni majburiy deb o'qiydi). Tanlash `POST /auth/phone/select-account`, yana `device.type: courier`.
 - Yangilash (`/auth/refresh`), chiqish (`/auth/logout`, `/logout-all`) va push (`PUT`, `DELETE /devices/{uuid}/push-token`) bugungidek.
   Boshqa har qanday yo'l bu tokenga 401 beradi, jonli kanallar ham.
-- Bloklangan kuryer: hamma tokeni o'chadi (401), qayta kirolmaydi (403 `staff_account_not_found`).
+- Bloklangan kuryer: hamma tokeni o'chadi (401), qayta kirolmaydi (403 `staff_account_not_found`). Ovqati qo'lida bo'lsa tokeni u topshirilguncha
+  yoki qaytarilguncha yashaydi (yuqorida); `GET me` da `courier.state: "blocked"`. Chiqib ketsa qayta kirolmaydi.
 
 ## Yo'llar
 
@@ -47,6 +54,8 @@ ro'yxatni `ETag` bilan 15 soniyada bir so'raydi. Joylashuv yo'q ekan, mijoz kart
 | `data.reason` | HTTP | Matn |
 |---|---|---|
 | `fleet_not_approved` | 403 | Arizangiz ko'rib chiqilmoqda. Tasdiqlangach xabar beramiz. (faqat `GET me` ochiq) |
+| `return_not_confirmed` | 409 | Avval ovqat qaytganini tasdiqlang. (yetkazilmagan ovqat qaytgani tasdiqlanmay turib do'kon o'z kuryeriga bersa) |
+| `payment_canceled` | 409 | Buyurtma to'lovi bekor bo'lgan. Olib ketmang. (do'kon kuryer nomidan "Oldi" ni bossa) |
 | `store_shift_open` | 409 | Do'kondagi smenangiz ochiq. Avval uni tugating. |
 | `fleet_shift_open` | 409 | RIZQIM kuryeri smenangiz ochiq. Avval uni tugating. (`POST /courier/shift/start` da) |
 | `fleet_courier` | 409 | Buyurtmani RIZQIM kuryeri olib ketadi. (do'kon qabul qilingan buyurtmani boshqaga bersa yoki olib qo'ysa) |
@@ -54,6 +63,12 @@ ro'yxatni `ETag` bilan 15 soniyada bir so'raydi. Joylashuv yo'q ekan, mijoz kart
 Qolgani `/courier/*` niki: `not_courier`, `not_found`, `not_assigned`, `offer_expired`, `already_picked_up`, `active_deliveries`,
 `shift_on_other_device`, `device_mismatch`, `device_invalid`, `notifications_required`, `app_outdated`. `sync` da begona yoki yo'q `uuid`:
 `rejected`, `not_assigned`, `delivery: null`.
+
+**To'lov qaytgan** (qabul bilan olish orasida Payme yoki Paylov to'lovni bekor qildi): `picked_up` ga `rejected`, `not_assigned`, `delivery: null` va
+`data.message: "Buyurtma to'lovi bekor bo'lgan. Olib ketmang."`: ilova shu gapni ko'rsatadi. Buyurtma do'konga qaytadi, kuryer bo'sh. Bosmasa ham
+bir daqiqada `fleet:tick` oladi (push `released`). Oflayn bosilgan `picked_up` o'tadi: ovqat ketib bo'lgan.
+
+**Mijoz ma'lumoti** topshirilgandan 2 soat keyin yopiladi; `failed` da ovqat qaytarilgan vaqtdan (`times.returned_at`), do'kon hal qilmagan bo'lsa ham.
 
 ## Server ichida (2B2, 2D uchun)
 
@@ -65,5 +80,7 @@ Qolgani `/courier/*` niki: `not_courier`, `not_found`, `not_assigned`, `offer_ex
 - `release(Order, …, ?int $courierId): bool`: hali qabul qilinmagan taklifni oladi. `drop(Order, ?int $courierId): bool`: qabul qilinganini ham,
   olib ketilgunicha.
 - `Events\FleetCourierGone`: buyurtma kuryersiz qoldi, yana qidirish kerak.
-- `fleet:tick` (har daqiqa): muddati o'tgan takliflar va yopilmagan smenalar. Aniq soniyada qaytarish kerak bo'lsa qidiruv o'zi `release` qiladi.
-- `FleetCouriers::register(name, phone, consentVersion)` (telefonni SMS bilan tekshirish chaqiruvchining ishi), `approve`, `block`.
+- `fleet:tick` (har daqiqa; kalit o'chiq bo'lsa oxirgi buyurtma va smena tugaguncha): muddati o'tgan takliflar, to'lovi qaytgan buyurtmalar va
+  yopilmagan smenalar. Kalit o'chiq bo'lsa olinmaganini do'konga qaytaradi, smenalarni yopadi. Aniq soniyada qaytarish kerak bo'lsa qidiruv o'zi `release` qiladi.
+- `FleetCouriers::register(name, phone, consentVersion)` (telefonni SMS bilan tekshirish chaqiruvchining ishi), `approve`, `block`. `block` ovqati qo'lida
+  bo'lganni o'sha zahoti chiqarmaydi; telefon begona qo'lda bo'lsa ustiga `TokenService::revokeAllForUser`.

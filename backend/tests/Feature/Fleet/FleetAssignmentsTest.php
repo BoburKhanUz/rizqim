@@ -226,14 +226,28 @@ class FleetAssignmentsTest extends TestCase
         $delivery = $this->carried($this->taken($this->rizqimOrder(OrderStatus::READY)), 'returned');
         $staff = fn (string $path, array $body) => $this->actingAs($this->owner, 'sanctum')->postJson("/api/v1/dispatch/deliveries/{$delivery->uuid}/{$path}", $body, ['Idempotency-Key' => (string) Str::uuid()]);
         // The courier says so, the store has not
-        $staff('reassign', ['courier_id' => $this->courier->id])->assertStatus(409)->assertJsonPath('data.reason', 'fleet_courier');
+        $staff('reassign', ['courier_id' => $this->courier->id])->assertStatus(409)->assertJsonPath('data.reason', 'return_not_confirmed')->assertJsonPath('message', 'Avval ovqat qaytganini tasdiqlang.');
         $staff('returned', ['result' => 'received'])->assertOk();
         $staff('reassign', ['courier_id' => $this->courier->id])->assertOk();
         $this->assertSame([(int) $this->courier->id, 'own'], [(int) $delivery->refresh()->courier_id, $delivery->courier_kind->value]);
         $this->assertSame(0, CourierSyncIssue::query()->count());
     }
 
-    /** At once: every token, and what was not picked up; the food that is with them stays theirs to bring. */
+    /** Food in a RIZQIM courier's hands opens no account with the store: neither a debt nor a limit can be written on them. */
+    public function test_a_store_keeps_no_cash_account_of_a_rizqim_courier(): void
+    {
+        $this->carried($this->taken(), 'picked_up');
+        $manager = fn (string $method, string $path, array $body) => $this->actingAs($this->owner, 'sanctum')->json($method, "/api/v1/dispatch/cash/{$path}", $body, ['Idempotency-Key' => (string) Str::uuid()]);
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+        $manager('PUT', "{$this->rizqim->id}/limit", ['cash_limit' => '100000.00'])->assertNotFound();
+        $manager('POST', "{$this->rizqim->id}/charge", ['amount' => '50000.00', 'reason' => 'other', 'note' => 'Ovqat'])->assertNotFound();
+        $this->assertSame(0, DB::table('courier_cash_accounts')->where('courier_id', $this->rizqim->id)->count());
+        // Their own courier is found
+        $manager('PUT', "{$this->courier->id}/limit", ['cash_limit' => '100000.00'])->assertOk();
+    }
+
+    /** At once: every token, and what was not picked up; whoever has food keeps the session to bring it (FleetFinishingTest). */
     public function test_a_blocked_courier_is_out_and_their_order_is_the_stores_again(): void
     {
         $delivery = $this->taken();
@@ -254,6 +268,7 @@ class FleetAssignmentsTest extends TestCase
         $this->setStatus($carried->order, $this->owner, 'delivered')->assertOk();
         $this->artisan('fleet:tick')->assertSuccessful();
         $this->assertSame([['delivered'], false], [$this->mirrored($carried), $this->fleetShift($carrier['user'])->isOpen()]);
+        $this->assertSame(0, DB::table('personal_access_tokens')->where('tokenable_id', $carrier['user']->id)->count());
     }
 
     /** Signed out everywhere: the same, without a block. */
