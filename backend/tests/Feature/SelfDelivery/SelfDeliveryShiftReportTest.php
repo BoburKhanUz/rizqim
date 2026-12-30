@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\SelfDelivery;
 
+use App\Domain\Pos\Shifts\BusinessDay;
 use App\Domain\Pos\Shifts\ShiftOwnerSummary;
 use App\Domain\Pos\Shifts\ShiftReport;
+use App\Domain\Pos\Shifts\ShiftService;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\Payment;
@@ -101,7 +103,9 @@ class SelfDeliveryShiftReportTest extends TestCase
 
     private function shiftOf(User $person, ?int $branchId = null): PosShift
     {
-        return PosShift::create(['store_id' => $this->store->id, 'branch_id' => $branchId ?? $this->branch->id, 'business_date' => today(), 'status' => 'open',
+        $branch = $branchId === null ? $this->branch : $this->otherBranch;
+
+        return PosShift::create(['store_id' => $this->store->id, 'branch_id' => $branch->id, 'business_date' => BusinessDay::of($branch), 'status' => 'open',
             'opened_by' => $person->id, 'opened_at' => now(), 'opening_cash' => '0']);
     }
 
@@ -113,7 +117,8 @@ class SelfDeliveryShiftReportTest extends TestCase
 
     private function close(PosShift $shift): void
     {
-        $this->pos('POST', "/shifts/{$shift->uuid}/close", ['counted_cash' => '100000', 'counted_breakdown' => ['100000' => 1]])->assertOk();
+        // The service itself: days later the till's session is over
+        app(ShiftService::class)->close($this->cashier->fresh(), $shift->refresh(), ['100000' => 1], false, null, null, null);
     }
 
     public function test_a_refund_later_takes_nothing_from_what_was_brought(): void
@@ -142,19 +147,64 @@ class SelfDeliveryShiftReportTest extends TestCase
         $this->assertSame([$this->waiter->id => '20000.00'], $this->told($next));
         $this->assertSame([$this->waiter->id => '10000.00'], $this->told($this->shift));
 
-        // Two open at once: the carrier's own, for the others the one opened first
+        // Two open at once: the carrier's own; the others' cash waits in both, for the Z that comes first
         $this->travel(1)->minutes();
         $own = $this->shiftOf($this->manager);
         $this->carry($this->manager, ['total_price' => 30000]);
-        $this->assertSame([[$this->waiter->id => '20000.00'], [$this->manager->id => '30000.00']], [$this->told($next), $this->told($own)]);
-        // Whoever closes takes only their own; what comes after goes to the other
+        $both = [$this->waiter->id => '20000.00', $this->manager->id => '30000.00'];
+        $this->assertSame([[$this->waiter->id => '20000.00'], $both], [$this->told($next), $this->sorted($own)]);
         $this->close($own);
+        $this->assertSame([[], $both], [$this->told($next), $this->sorted($own)]);
+        // Their shift is over: what comes after goes to the other
         $this->carry($this->manager, ['total_price' => 40000]);
-        $this->assertSame([[$this->waiter->id => '20000.00', $this->manager->id => '40000.00'], [$this->manager->id => '30000.00']],
-            [array_replace([$this->waiter->id => null], $this->told($next)), $this->told($own)]);
+        $this->assertSame([[$this->manager->id => '40000.00'], $both], [$this->told($next), $this->sorted($own)]);
         $this->close($next);
         $this->assertSame([], $this->told($this->shiftOf($this->owner)));
-        $this->assertSame([$this->waiter->id => '20000.00', $this->manager->id => '40000.00'], array_replace([$this->waiter->id => null], $this->told($next)));
+        $this->assertSame([[$this->manager->id => '40000.00'], $both], [$this->told($next), $this->sorted($own)]);
+    }
+
+    /** @return array<int, string> told(), the waiter first */
+    private function sorted(PosShift $shift): array
+    {
+        return array_filter(array_replace([$this->waiter->id => null], $this->told($shift)));
+    }
+
+    public function test_a_shift_forgotten_open_takes_nothing_from_todays_z(): void
+    {
+        // On another till, a week ago: the manager's
+        $forgotten = $this->shiftOf($this->manager);
+        $this->travel(7)->days();
+        $today = $this->shiftOf($this->owner);
+        $this->carry($this->waiter, ['total_price' => 112000]);
+        $this->carry($this->manager, ['total_price' => 30000]);
+        $all = [$this->waiter->id => '112000.00', $this->manager->id => '30000.00'];
+        $this->assertSame([$all, $all], [$this->sorted($today), $this->sorted($forgotten)]);
+        $this->close($today);
+        $this->assertSame([$all, []], [$this->sorted($today), $this->told($forgotten)]);
+
+        // With one of today beside the forgotten one, theirs waits for today's, whichever of the others closes first
+        $own = $this->shiftOf($this->manager);
+        $this->carry($this->manager, ['total_price' => 40000]);
+        $this->close($forgotten);
+        $this->assertSame([[], [$this->manager->id => '40000.00']], [$this->told($forgotten), $this->told($own)]);
+    }
+
+    public function test_a_till_not_used_for_months_does_not_find_all_of_them(): void
+    {
+        $this->close($this->shift);
+        $this->carry($this->waiter, ['total_price' => 10000]);
+        $this->travel(90)->days();
+        $this->carry($this->waiter, ['total_price' => 20000]);
+        $this->travel(2)->days();
+        $shift = $this->shiftOf($this->owner);
+        $this->assertSame([$this->waiter->id => '20000.00'], $this->told($shift));
+        // Open for long: what was delivered meanwhile counts all the same
+        $this->carry($this->waiter, ['total_price' => 30000]);
+        $this->travel(10)->days();
+        $this->assertSame([$this->waiter->id => '50000.00'], $this->told($shift));
+        $this->close($shift);
+        $this->assertSame([$this->waiter->id => '50000.00'], $this->told($shift));
+        $this->assertSame([], $this->told($this->shiftOf($this->owner)));
     }
 
     public function test_a_branch_that_never_opened_a_till_keeps_nothing_for_the_first_one(): void

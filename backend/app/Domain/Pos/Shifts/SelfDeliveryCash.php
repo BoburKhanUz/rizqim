@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\Shifts;
 
 use App\Domain\Delivery\SelfDelivery;
+use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\PosShift;
@@ -16,11 +17,15 @@ use Illuminate\Support\Facades\DB;
  * store is used to, so it is a line to read and no part of the expected cash.
  *
  * The sum is written on the order as it is delivered (`self_cash`) and stays: a refund later is the refund's business. Each
- * stands in exactly one Z: until a Z has it (`self_cash_shift_id`) it is shown by, and goes into the Z of, the carrier's own
- * open shift in the branch, else the branch's shift that was opened first; with none open it waits for the next one.
+ * stands in one Z, never in two: with an own shift of today's business day open in the branch it waits for that one, else for
+ * the Z that closes first in the branch (`self_cash_shift_id`); until then every open shift's X shows it. A shift forgotten open
+ * so takes nothing from today's. What was brought more than BEFORE_DAYS before a shift opened is not its: a till nobody used
+ * for months would show all of them.
  */
 final class SelfDeliveryCash
 {
+    private const BEFORE_DAYS = 3;
+
     /**
      * What the order's delivery writes with its status; asked under the order's lock, before the write. Nothing in a branch that
      * has never opened a till: no Z will ever ask, and a first one would find months of it.
@@ -66,16 +71,16 @@ final class SelfDeliveryCash
 
     private function waiting(PosShift $shift): Builder
     {
-        /** @var list<int> $openers in the order their shifts were opened */
-        $openers = PosShift::query()->where('store_id', $shift->store_id)->where('branch_id', $shift->branch_id)->where('status', ShiftStatus::OPEN->value)
-            ->orderBy('opened_at')->orderBy('id')->pluck('opened_by', 'id')->map(fn ($id) => (int) $id)->all();
-        $orders = $this->orders($shift)->whereNull('orders.self_cash_shift_id');
-        $own = (int) $shift->opened_by;
-        $isOwn = array_search($own, $openers, true) === (int) $shift->id;
+        // Those who have a shift of their own today, on another till: theirs waits for it
+        $elsewhere = PosShift::query()->where('store_id', $shift->store_id)->where('branch_id', $shift->branch_id)->where('status', ShiftStatus::OPEN->value)
+            ->where('business_date', BusinessDay::of($shift->branch()->firstOrFail()))->pluck('opened_by', 'id')->map(fn ($id) => (int) $id);
+        if ($elsewhere->has($shift->id)) {
+            $elsewhere = $elsewhere->reject(fn (int $opener) => $opener === (int) $shift->opened_by);
+        }
 
-        return array_key_first($openers) === (int) $shift->id
-            ? $orders->where(fn (Builder $mine) => $mine->whereNotIn('orders.self_by', array_values(array_unique($openers)))->when($isOwn, fn (Builder $mine) => $mine->orWhere('orders.self_by', $own)))
-            : ($isOwn ? $orders->where('orders.self_by', $own) : $orders->whereRaw('1 = 0'));
+        return $this->orders($shift)->whereNull('orders.self_cash_shift_id')->whereNotIn('orders.self_by', $elsewhere->unique()->values()->all())
+            ->whereExists(fn (Builder $done) => $done->selectRaw('1')->from('order_status_histories as done')->whereColumn('done.order_id', 'orders.id')
+                ->where('done.status', OrderStatus::DELIVERED->value)->where('done.created_at', '>=', $shift->opened_at->copy()->subDays(self::BEFORE_DAYS)));
     }
 
     private function orders(PosShift $shift): Builder
