@@ -72,10 +72,18 @@ class FleetReportsTest extends TestCase
 
     public function test_the_owners_and_the_teams_lists_show_the_new_row(): void
     {
-        $this->brought($this->store);
-        $this->brought($this->store, attributes: ['payment_owner' => 'STORE']);
         $owner = \App\Models\User::create(['name' => 'Ega', 'phone' => '+998901110055', 'password' => bcrypt('x'), 'role' => 'owner', 'store_id' => $this->store->id]);
         $get = fn (string $path) => $this->actingAs($owner->fresh(), 'sanctum')->getJson("/api/v1/owner/finance{$path}")->assertOk();
+        // The filter's word for it: with RIZQIM's couriers on, or where there is such a row; else the answer it always was
+        $named = fn (string $path) => $get($path)->json('data.rizqim_delivery');
+        $this->assertSame([true, true], [$named('/ledger'), $named('/wallet')]);
+        config(['fleet.enabled' => false]);
+        $this->assertArrayNotHasKey('rizqim_delivery', $get('/ledger')->json('data'));
+        config(['fleet.enabled' => true]);
+        $this->brought($this->store);
+        $this->brought($this->store, attributes: ['payment_owner' => 'STORE']);
+        config(['fleet.enabled' => false]);
+        $this->assertSame([true, true], [$named('/ledger'), $named('/wallet?type=payout')]);
         foreach (['', '/ledger', '/wallet', '/ledger?type=delivery_service', '/wallet?type=delivery_service'] as $path) {
             $this->assertStringContainsString('"delivery_service"', (string) $get($path)->getContent(), $path);
         }

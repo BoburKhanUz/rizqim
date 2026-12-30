@@ -5,7 +5,7 @@ import { Button, Field, fieldClass, FormError } from '@rizqim/ui';
 import type { DeliveryZone, ManagedBranch, ZoneInput, ZonePolygon } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { Check, NumberField, hasTiyin, parseDecimal } from './fields';
-import { parseGeometry, shapesToGeometry, type Shape } from './polygon';
+import { parseGeometry, shapesToGeometry, type Shape } from '@rizqim/ui/polygon';
 
 export interface ZoneFormErrors {
   fields: Record<string, string>;

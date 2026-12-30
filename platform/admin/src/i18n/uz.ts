@@ -8,6 +8,7 @@ export const uz = {
   nav_today: 'Bugun',
   nav_metrics: "Ko'rsatkichlar",
   nav_orders: 'Buyurtmalar',
+  nav_delivery: 'Yetkazish',
   nav_stores: 'Restoranlar',
   nav_pos: 'POS va obunalar',
   nav_finance: 'Moliya',

@@ -297,7 +297,7 @@ final class ErasureInventory
         'branch_delivery_tariffs.created_by', 'branch_pauses.created_by', 'branch_pauses.ended_by', 'branch_terminal_setups.updated_by', 'campaigns.created_by', 'cash_movements.approved_by',
         'cash_movements.employee_id', 'cash_movements.user_id', 'client_error_groups.resolved_by', 'combos.created_by',
         'complaint_replies.author_id', 'complaints.assigned_to', 'complaints.resolved_by',
-        'fleet_entries.courier_id', 'fleet_tariffs.created_by', 'fleet_zones.created_by',
+        'fleet_entries.courier_id', 'fleet_payout_lists.created_by', 'fleet_payout_lists.decided_by', 'fleet_payouts.courier_id', 'fleet_payouts.paid_by', 'fleet_tariffs.created_by', 'fleet_zones.created_by',
         'courier_cash_accounts.courier_id', 'courier_cash_entries.courier_id', 'courier_cash_entries.performed_by', 'courier_cash_handovers.courier_id',
         'courier_cash_handovers.received_by', 'courier_earnings.courier_id', 'courier_earnings.paid_by',
         'fleet_assignments.courier_id', 'fleet_couriers.approved_by', 'fleet_couriers.blocked_by', 'fleet_couriers.courier_id', 'fleet_ops.courier_id', 'fleet_shifts.courier_id',

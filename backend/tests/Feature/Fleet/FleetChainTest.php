@@ -328,11 +328,11 @@ class FleetChainTest extends TestCase
         app(OrderStatusService::class)->transition($failed->refresh(), OrderStatus::CANCELED, null, ['cancel_reason' => 'delivery_failed_absent']);
 
         $this->assertSame([
-            'total' => '30600.00', 'deliveries' => 2, 'cash_collected' => '0.00',
+            'total' => '30600.00', 'paid' => '0.00', 'unpaid' => '30600.00', 'deliveries' => 2, 'cash_collected' => '0.00',
             'days' => [['date' => '2027-03-01', 'deliveries' => 1, 'amount' => '10200.00'], ['date' => '2027-03-02', 'deliveries' => 1, 'amount' => '20400.00']],
         ], $this->fleet($this->rizqimPhone, 'GET', 'earnings')->assertOk()->json('data'));
         $this->assertSame(['20400.00', 1], array_values(array_intersect_key($this->fleet($this->rizqimPhone, 'GET', 'earnings?from=2027-03-02&to=2027-03-02')->assertOk()->json('data'), ['total' => 1, 'deliveries' => 1])));
-        $this->assertSame(['total' => '0.00', 'deliveries' => 0, 'cash_collected' => '0.00', 'days' => []], $this->fleet($this->rizqimPhone, 'GET', 'earnings?from=2027-01-01&to=2027-01-02')->assertOk()->json('data'));
+        $this->assertSame(['total' => '0.00', 'paid' => '0.00', 'unpaid' => '0.00', 'deliveries' => 0, 'cash_collected' => '0.00', 'days' => []], $this->fleet($this->rizqimPhone, 'GET', 'earnings?from=2027-01-01&to=2027-01-02')->assertOk()->json('data'));
         $this->fleet($this->rizqimPhone, 'GET', 'earnings?from=2026-01-01&to=2027-03-02')->assertStatus(422);
         $this->fleet($this->phone($this->fleetCourier(false)), 'GET', 'earnings')->assertStatus(403)->assertJsonPath('data.reason', 'fleet_not_approved');
         config(['fleet.enabled' => false]);

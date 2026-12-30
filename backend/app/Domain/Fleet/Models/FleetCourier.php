@@ -4,6 +4,7 @@ namespace App\Domain\Fleet\Models;
 
 use App\Domain\Fleet\Enums\FleetCourierState;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -48,5 +49,24 @@ class FleetCourier extends Model
     public function courier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'courier_id');
+    }
+
+    /** The state the team is shown: blocked also when the account is blocked among the customers' (users.blocked_at). */
+    public function shown(): FleetCourierState
+    {
+        return $this->courier?->blocked_at !== null ? FleetCourierState::BLOCKED : $this->state;
+    }
+
+    /**
+     * Couriers of that shown() state.
+     *
+     * @param  Builder<FleetCourier>  $query
+     */
+    public function scopeInState(Builder $query, FleetCourierState $state): void
+    {
+        $account = fn (Builder $user) => $user->whereNotNull('blocked_at');
+        $state === FleetCourierState::BLOCKED
+            ? $query->where(fn (Builder $either) => $either->where('state', $state)->orWhereHas('courier', $account))
+            : $query->where('state', $state)->whereDoesntHave('courier', $account);
     }
 }

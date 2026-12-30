@@ -16,6 +16,8 @@
     "message": "OK",
     "data": {
       "total": "38400.00",
+      "paid": "12800.00",
+      "unpaid": "25600.00",
       "deliveries": 2,
       "cash_collected": "0.00",
       "days": [

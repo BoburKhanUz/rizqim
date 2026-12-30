@@ -228,7 +228,18 @@ mijozda qolgan to'lov (to'lagani − qaytgani):
   ko'targan qaytarish `refunds` ga kirmaydi: `net` 90 000, kuryer aybi bilan qaytganda ham.
 - Akt: `wallet_delivery_service`, `debt_delivery_service`, `debt_delivery_service_returned` qatorlari va xulosadagi
   `delivery_service` faqat yozuvi bor do'konda chiqadi. "Yetkazib berish haqi" (ma'lumot bloki) RIZQIM yetkazganlarini ham sanaydi.
-- Sinov: `tests/Feature/Fleet/FleetMoneyPropertyTest.php` — kim yetkazgani × pul kimda × narx × qaytarish, tiyinigacha.
+- **Kuryerga to'lov** (`App\Domain\Fleet\Payouts\FleetPayouts`; markazda Yetkazish → To'lovlar). Haftada bir ro'yxat: o'tgan dushanba–yakshanba
+  (Toshkent kunlari) oxirigacha yozilgan va hali hech bir ro'yxatda bo'lmagan `fleet_entries`, har kuryerga bitta summa. Bir hafta uchun bitta
+  jonli ro'yxat (qisman unikal indeks). Kech yozilgan haq keyingi ro'yxatga tushadi; summasi 0 yoki manfiy kuryer ro'yxatga kirmaydi, haqi
+  keyingisiga o'tadi. Yozuv **bitta** to'lovda bo'ladi (`fleet_payout_entries`, `released_at` bo'sh qatorlar bo'yicha qisman unikal
+  indeks); rad etilgan ro'yxat yozuvlarini bo'shatadi, tasdiqlangani esa yo'q (trigger).
+  - Ro'yxatni bir odam tuzadi, **boshqasi** tasdiqlaydi (superadmin ham istisno emas), so'ng har kuryer bitta-bitta "to'landi" deb belgilanadi:
+    yo'li (`card` | `bank`) va o'tkazma raqami. Pulni odam bankda o'zi o'tkazadi, tizim hech narsa o'tkazmaydi. Belgi keyin o'zgarmaydi.
+  - Do'kon ledger'iga hech narsa yozilmaydi: kuryer haqi `platform_part` da allaqachon ayirilgan.
+  - `FLEET_ENABLED` o'chiq bo'lsa ham `fleet_entries` da yozuv bor ekan To'lovlar ochiq turadi (qarz to'lanib bo'lsin). Shuning uchun o'chiq
+    paytda `GET /admin/me` va Bugun ro'yxati bittadan `EXISTS (fleet_entries)` so'raydi.
+- Sinov: `tests/Feature/Fleet/FleetPayoutsTest.php`, `FleetPayoutConcurrencyTest.php` (ikki ro'yxat, ikki tasdiq, ikki to'lov bir paytda);
+  `tests/Feature/Fleet/FleetMoneyPropertyTest.php` — kim yetkazgani × pul kimda × narx × qaytarish, tiyinigacha.
 
 ### Qarzning ikki qismi (kredit limiti faqat komissiya qarzi)
 

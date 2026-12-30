@@ -24,6 +24,11 @@ const config: NextConfig = {
       '@tanstack/react-query': './node_modules/@tanstack/react-query',
       '@rizqim/api-client': './node_modules/@rizqim/api-client',
       '@rizqim/ui': './node_modules/@rizqim/ui/src/index.ts',
+      // The zone map of @rizqim/ui: its own entries, and the two libraries it draws with
+      '@rizqim/ui/map': './node_modules/@rizqim/ui/src/map/index.ts',
+      '@rizqim/ui/polygon': './node_modules/@rizqim/ui/src/map/polygon.ts',
+      leaflet: './node_modules/leaflet',
+      'react-leaflet': './node_modules/react-leaflet',
     },
   },
   poweredByHeader: false,

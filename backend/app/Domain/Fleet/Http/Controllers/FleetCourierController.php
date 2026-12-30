@@ -167,9 +167,10 @@ class FleetCourierController extends Controller
      *
      * The shape of GET /courier/earnings, of all stores together: the days `from`..`to` in Tashkent (left out: the last 30; 90 at
      * most: 422), `total` and `days[].amount` with the trips that ended without a hand-over, `deliveries` without them. A day
-     * is here when something was earned on it. `cash_collected` is always "0.00".
+     * is here when something was earned on it. `cash_collected` is always "0.00". Besides: `paid` and `unpaid`, what of `total` RIZQIM
+     * has transferred to the courier and what it has not yet (it pays once a week).
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::EARNINGS . '}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . FleetShapes::EARNINGS . '}')]
     #[ApiDocResponse(403, 'not_courier, fleet_not_approved', type: CourierShapes::ERROR)]
     public function earnings(CourierEarningsRequest $request): JsonResponse
     {

@@ -9,7 +9,10 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/styles.css",
+    "./map": "./src/map/index.ts",
+    "./map.css": "./src/map/zoneMap.css",
+    "./polygon": "./src/map/polygon.ts"
   },
   "files": [
     "src"

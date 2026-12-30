@@ -25,7 +25,10 @@ export type TwoFactorSetup = Data<'admin.auth.2fa_setup'>;
 // 2fa/verify: the session; 2fa/confirm: the same and the recovery codes (shown once)
 export type SessionResult = Data<'admin.auth.2fa_confirm'>;
 export type AdminMember = SessionResult['member'];
-export type AdminMe = Data<'admin.auth.me'>;
+// `delivery`: what is open of Yetkazish (docs/API.md); absent while RIZQIM's couriers are switched off. Typed by hand until the
+// generated client is regenerated
+export type DeliveryAccess = 'all' | 'payouts';
+export type AdminMe = Data<'admin.auth.me'> & { delivery?: DeliveryAccess };
 export type AdminSessionRow = Data<'admin.auth.sessions'>[number];
 
 // --- Team --------------------------------------------------------------------------------------------------------------

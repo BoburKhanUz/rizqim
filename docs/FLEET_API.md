@@ -50,12 +50,13 @@ olib ketilgandan keyin bekor bo'lsa yozilgan haq (o'sha summa). `null`: olib ket
 **`GET earnings`**: `from`, `to` = `YYYY-MM-DD` (ikkalasi ham kiradi; bo'lmasa oxirgi 30 kun; ko'pi 90 kun, oshsa 422). `ETag` yo'q.
 
 ```json
-{"success": true, "message": "OK", "data": {"total": "30600.00", "deliveries": 2, "cash_collected": "0.00",
+{"success": true, "message": "OK", "data": {"total": "30600.00", "paid": "0.00", "unpaid": "30600.00", "deliveries": 2, "cash_collected": "0.00",
  "days": [{"date": "2027-03-01", "deliveries": 1, "amount": "10200.00"}, {"date": "2027-03-02", "deliveries": 1, "amount": "20400.00"}]}}
 ```
 
 `deliveries` faqat topshirilganlari; `total` va `amount` da olib ketilib, topshirilmagan yo'l haqi ham bor (shu misolda 2-mart). Haq
-yozilmagan kun ro'yxatda yo'q, eskisi birinchi. `cash_collected` doim `"0.00"`. To'langan/to'lanmagan belgisi hali yo'q.
+yozilmagan kun ro'yxatda yo'q, eskisi birinchi. `cash_collected` doim `"0.00"`. `paid` — shu kunlar haqidan RIZQIM o'tkazib bo'lgani (haftalik to'lov ro'yxatida
+"to'landi" deb belgilangan), `unpaid` = `total` − `paid`.
 
 `payment.cash_to_collect` doim `"0.00"`: naqd buyurtma RIZQIM kuryeriga berilmaydi.
 Bir vaqtda bitta buyurtma; muddatlar RIZQIM niki (`config/fleet.php`): taklif 40 s, eshikda kutish 600 s, qaytarish 1200 s.

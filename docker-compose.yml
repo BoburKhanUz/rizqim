@@ -585,6 +585,9 @@ services:
       API_BASE_URL: http://backend/api
       # Sessiya cookie'si faqat HTTPS orqali (production). false faqat http:// orqali sinash uchun
       SESSION_COOKIE_SECURE: ${ADMIN_SESSION_COOKIE_SECURE:-true}
+      # Yetkazish hududlari xaritasi: plitkalar hamkor panelidagidek (faqat https://)
+      MAP_TILE_URL: ${PARTNER_MAP_TILE_URL:-}
+      MAP_ATTRIBUTION: ${PARTNER_MAP_ATTRIBUTION:-}
     depends_on:
       backend:
         condition: service_healthy

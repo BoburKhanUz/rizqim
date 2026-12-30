@@ -8,7 +8,7 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     // @rizqim/ui is linked from packages/ts/ and compiled as source: its imports of react, lucide-react and
     // @tanstack/react-query must resolve to this app's copies (one React, one query context)
-    dedupe: ['react', 'react-dom', 'lucide-react', '@tanstack/react-query', '@rizqim/api-client', '@rizqim/ui'],
+    dedupe: ['react', 'react-dom', 'lucide-react', '@tanstack/react-query', '@rizqim/api-client', '@rizqim/ui', 'leaflet', 'react-leaflet'],
   },
   test: {
     environment: 'jsdom',

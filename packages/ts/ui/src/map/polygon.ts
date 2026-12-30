@@ -1,4 +1,5 @@
-import type { ZonePolygon } from '@rizqim/staff';
+// What a zone is saved as (GeoJSON)
+export type ZonePolygon = { type: 'Polygon'; coordinates: number[][][] } | { type: 'MultiPolygon'; coordinates: number[][][][] };
 
 // Geometry of a delivery zone as the map editor works with it. GeoJSON (what the API takes and gives) keeps [longitude,
 // latitude]; Leaflet wants [latitude, longitude]: everything inside the editor is [lat, lng] and converts at the edges.
@@ -79,6 +80,14 @@ export function shapesToGeometry(shapes: Shape[]): ZonePolygon | null {
   if (complete.length === 0) return null;
   const polygons = complete.map((shape) => [toRing(shape.outer), ...shape.holes.filter((hole) => hole.length >= 3).map(toRing)]);
   return polygons.length === 1 ? { type: 'Polygon', coordinates: polygons[0]! } : { type: 'MultiPolygon', coordinates: polygons };
+}
+
+// A circle as a shape of `points` points (RIZQIM's zones may be circles; the map draws polygons only)
+export function circleShape([lat, lng]: LatLng, radiusM: number, points = 24): Shape {
+  const north = radiusM / 111_320;
+  const east = north / Math.cos((lat * Math.PI) / 180);
+  const at = (index: number) => (index * 2 * Math.PI) / points;
+  return { outer: Array.from({ length: points }, (_, index): LatLng => [round6(lat + north * Math.cos(at(index))), round6(lng + east * Math.sin(at(index)))]), holes: [] };
 }
 
 export const countPoints = (shapes: Shape[]): number => shapes.reduce((sum, shape) => sum + shape.outer.length, 0);

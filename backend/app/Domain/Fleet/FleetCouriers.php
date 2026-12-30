@@ -5,11 +5,13 @@ namespace App\Domain\Fleet;
 use App\Domain\Fleet\Enums\FleetCourierState;
 use App\Domain\Fleet\Models\FleetCourier;
 use App\Enums\UserRole;
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Auth\StaffPhoneLoginService;
 use App\Services\Auth\TokenService;
 use App\Support\Tenancy\TenantRls;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -58,6 +60,104 @@ class FleetCouriers
         }));
     }
 
+    /**
+     * Added by RIZQIM's team, who took the contract on paper and vouch for the phone; not approved yet. A phone that has a courier
+     * already answers that one, untouched (`added` false).
+     *
+     * @return array{courier: User, added: bool}
+     */
+    public function add(string $name, string $phone, ?int $zoneId, User $by): array
+    {
+        if (preg_match(StaffPhoneLoginService::PHONE_PATTERN, $phone) !== 1) {
+            throw new \InvalidArgumentException('A login phone is +998 and nine digits.');
+        }
+
+        return DB::transaction(function () use ($name, $phone, $zoneId, $by) {
+            self::lockPhone($phone);
+            $known = User::query()->where('phone', $phone)->where('role', UserRole::FLEET_COURIER->value)->orderBy('id')->first();
+            if ($known !== null) {
+                return ['courier' => $known, 'added' => false];
+            }
+            $courier = new User();
+            $courier->forceFill(['name' => trim($name), 'role' => UserRole::FLEET_COURIER, 'phone' => $phone])->save();
+            // As in register(): after the first save
+            $courier->forceFill(['phone_verified_at' => now(), 'phone_verified_via' => User::PHONE_VIA_VOUCHED])->save();
+            FleetCourier::query()->create(['courier_id' => $courier->id, 'state' => FleetCourierState::NEW, 'zone_id' => $zoneId]);
+            $this->audit->record('fleet.courier_registered', $courier, [], ['state' => FleetCourierState::NEW->value, 'zone_id' => $zoneId], ['by' => 'admin'], ['actor' => $by]);
+
+            return ['courier' => $courier, 'added' => true];
+        });
+    }
+
+    /**
+     * The name and the phone put right; $phone null: as it is. Another phone is vouched for by whoever wrote it, frees the one before
+     * for somebody else, and ends every session: they sign in with the new one. But for a blocked courier with food, who could not
+     * sign in again: that session ends with the food, as in block(). `saved` false: another courier has the phone (`courier`).
+     *
+     * @return array{courier: User, saved: bool}
+     */
+    public function correct(User $courier, string $name, ?string $phone, User $by): array
+    {
+        if ($phone !== null && preg_match(StaffPhoneLoginService::PHONE_PATTERN, $phone) !== 1) {
+            throw new \InvalidArgumentException('A login phone is +998 and nine digits.');
+        }
+
+        $moved = DB::transaction(function () use ($courier, $name, $phone, $by): User|bool {
+            if ($phone !== null) {
+                self::lockPhone($phone);
+                $known = User::query()->where('phone', $phone)->where('role', UserRole::FLEET_COURIER->value)->whereKeyNot($courier->id)->orderBy('id')->first();
+                if ($known !== null) {
+                    return $known;
+                }
+            }
+            $row = User::query()->whereKey($courier->id)->lockForUpdate()->firstOrFail();
+            $before = ['name' => $row->name, 'phone' => $row->phone];
+            $after = ['name' => trim($name), 'phone' => $phone ?? $row->phone];
+            if ($before === $after) {
+                return false;
+            }
+            $row->forceFill($after)->save();
+            $moved = $before['phone'] !== $after['phone'];
+            if ($moved) {
+                // As in register(): after the save that sets it
+                $row->forceFill(['phone_verified_at' => now(), 'phone_verified_via' => User::PHONE_VIA_VOUCHED])->save();
+            }
+            $this->audit->record('fleet.courier_saved', $courier, $before, $after, [], ['actor' => $by]);
+
+            return $moved;
+        });
+        if ($moved instanceof User) {
+            return ['courier' => $moved, 'saved' => false];
+        }
+        if ($moved && !($this->state((int) $courier->id) === FleetCourierState::BLOCKED && Fleet::finishing((int) $courier->id))) {
+            $this->tokens->revokeAllForUser($courier);
+        }
+
+        return ['courier' => $courier, 'saved' => true];
+    }
+
+    /** Where they work from now on; null: nowhere, and nothing is offered to them. What they carry already they bring. */
+    public function setZone(User $courier, ?int $zoneId, User $by): void
+    {
+        DB::transaction(function () use ($courier, $zoneId, $by) {
+            $row = FleetCourier::query()->where('courier_id', $courier->id)->lockForUpdate()->firstOrFail();
+            if ($row->zone_id === $zoneId) {
+                return;
+            }
+            $from = $row->zone_id;
+            $row->update(['zone_id' => $zoneId]);
+            $this->audit->record('fleet.courier_zone', $courier, ['zone_id' => $from], ['zone_id' => $zoneId], [], ['actor' => $by]);
+        });
+    }
+
+    /** What was written when they were blocked last. */
+    public function blockReason(int $courierId): ?string
+    {
+        $reason = AuditLog::query()->where('action', 'fleet.courier_blocked')->where('model_type', (new User())->getMorphClass())->where('model_id', $courierId)->latest('id')->first()?->payload_json['reason'] ?? null;
+
+        return is_string($reason) ? $reason : null;
+    }
+
     public function state(int $courierId): ?FleetCourierState
     {
         return $this->of($courierId)?->state;
@@ -97,10 +197,17 @@ class FleetCouriers
         return $approved && User::query()->whereKey($courierId)->where('role', UserRole::FLEET_COURIER->value)->whereNull('blocked_at')->whereNull('erased_at')->exists();
     }
 
-    /** New or blocked: from now on they may work (a blocked one signs in again). */
+    /**
+     * New or blocked: from now on they may work (a blocked one signs in again). A session that a block left for the food (block()) goes
+     * on, unless the phone was changed meanwhile (correct()): it is of the phone before.
+     */
     public function approve(User $courier, ?User $by): void
     {
-        $this->move($courier, FleetCourierState::APPROVED, $by, ['approved_at' => now(), 'approved_by' => $by?->id, 'blocked_at' => null, 'blocked_by' => null]);
+        $blockedAt = $this->move($courier, FleetCourierState::APPROVED, $by, ['approved_at' => now(), 'approved_by' => $by?->id, 'blocked_at' => null, 'blocked_by' => null]);
+        // Nobody blocked signs in: a phone verified since then is one that correct() wrote
+        if ($blockedAt !== null && User::query()->whereKey($courier->id)->where('phone_verified_at', '>=', $blockedAt)->exists()) {
+            $this->tokens->revokeAllForUser($courier);
+        }
     }
 
     /**
@@ -122,17 +229,21 @@ class FleetCouriers
     /**
      * @param  array<string, mixed>  $with
      * @param  array<string, mixed>  $meta
+     * @return CarbonInterface|null since when they had been blocked
      */
-    private function move(User $courier, FleetCourierState $to, ?User $by, array $with, array $meta = []): void
+    private function move(User $courier, FleetCourierState $to, ?User $by, array $with, array $meta = []): ?CarbonInterface
     {
-        TenantRls::asApp(fn () => DB::transaction(function () use ($courier, $to, $by, $with, $meta) {
+        return TenantRls::asApp(fn () => DB::transaction(function () use ($courier, $to, $by, $with, $meta) {
             $row = FleetCourier::query()->where('courier_id', $courier->id)->lockForUpdate()->firstOrFail();
             $from = $row->state;
             if ($from === $to) {
-                return;
+                return null;
             }
+            $blockedAt = $row->blocked_at;
             $row->update(['state' => $to] + $with);
             $this->audit->record('fleet.courier_' . $to->value, $courier, ['state' => $from->value], ['state' => $to->value], $meta, $by !== null ? ['actor' => $by] : []);
+
+            return $blockedAt;
         }));
     }
 

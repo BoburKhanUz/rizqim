@@ -175,6 +175,25 @@ final class FleetZones
         return $zoneId !== null && TenantRls::asApp(fn () => FleetZone::query()->whereKey($zoneId)->where('is_open', true)->exists());
     }
 
+    /**
+     * Every zone with every version of its prices, the newest first: the control centre's.
+     *
+     * @return list<array{zone: FleetZone, tariffs: list<FleetTariff>}>
+     */
+    public function all(): array
+    {
+        $tariffs = FleetTariff::query()->orderByDesc('version')->get()->groupBy('zone_id');
+
+        return array_values(FleetZone::query()->orderBy('id')->get()
+            ->map(fn (FleetZone $zone) => ['zone' => $zone, 'tariffs' => array_values($tariffs->get($zone->id)?->all() ?? [])])->all());
+    }
+
+    /** @return list<string> the names of the other zones, open or not, that $zone lies over: a branch there gets the first of them (tariffAt()) */
+    public function under(FleetZone $zone): array
+    {
+        return array_values(FleetZone::query()->whereKeyNot($zone->id)->orderBy('id')->get()->filter(fn (FleetZone $other) => $zone->overlaps($other))->map(fn (FleetZone $other) => $other->name)->all());
+    }
+
     /** The tariff in force at a point (a branch's): null outside every open zone. */
     public function tariffAt(float $lat, float $lng): ?FleetTariff
     {

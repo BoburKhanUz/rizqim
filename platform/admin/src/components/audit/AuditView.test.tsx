@@ -43,6 +43,12 @@ describe('Harakatlar jurnali', () => {
     expect(screen.queryByRole('button', { name: 'Yana yuklash' })).toBeNull();
   });
 
+  it("says the actions of RIZQIM's delivery in words", async () => {
+    setup(() => page([entry(3, { action: 'fleet_tariff.saved' }), entry(2, { action: 'fleet_zone.closed' }), entry(1, { action: 'admin.delivery.payouts.paid' })]));
+    const rows = within(await screen.findByRole('list', { name: 'Jurnal yozuvlari' })).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining('Yetkazish narxlari saqlandi'), expect.stringContaining('Yetkazish hududi yopildi'), expect.stringContaining("Kuryerga to'landi deb belgilandi")]);
+  });
+
   it('sends the filters together when applied, and clears them', async () => {
     const { callsTo, user } = setup(() => page([]));
     await screen.findByText('Bu filtrlar bo\'yicha yozuv topilmadi');

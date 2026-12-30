@@ -2,7 +2,7 @@ import { act, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '@/test/helpers';
 import ZoneMapCanvas, { type ZoneMapProps } from './ZoneMapCanvas';
-import { initialEditor, parseGeometry } from './polygon';
+import { initialEditor, parseGeometry } from '@rizqim/ui/polygon';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
 

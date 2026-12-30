@@ -75,7 +75,8 @@ class FleetTariff extends Model
             'per_km_fee' => $this->per_km_fee,
             'max_fee' => $this->max_fee,
             'busy_factor' => $this->busy_factor,
-            'busy_hours' => $this->busy_hours ?? [],
+            // jsonb keeps the keys in an order of its own
+            'busy_hours' => array_map(fn (array $hours) => ['from' => $hours['from'], 'to' => $hours['to']], $this->busy_hours ?? []),
             'courier_share' => $this->courier_share,
         ];
     }

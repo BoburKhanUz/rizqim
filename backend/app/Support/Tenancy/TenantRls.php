@@ -111,6 +111,8 @@ final class TenantRls
         'fleet_couriers', 'fleet_shifts', 'fleet_assignments', 'fleet_ops',
         // Where they work, for how much, and what each earned
         'fleet_zones', 'fleet_tariffs', 'fleet_entries',
+        // What they were paid
+        'fleet_payout_lists', 'fleet_payouts', 'fleet_payout_entries',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */

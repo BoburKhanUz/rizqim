@@ -70,6 +70,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // RIZQIM's own couriers (routes/api_fleet.php)
             'fleet.enter' => \App\Domain\Fleet\Http\Middleware\EnterFleet::class,
             'fleet.courier' => \App\Domain\Fleet\Http\Middleware\EnsureFleetCourier::class,
+            // Yetkazish of the control centre (routes/api_admin_delivery.php)
+            'fleet.admin' => \App\Domain\Fleet\Http\Middleware\EnterFleetAdmin::class,
         ]);
         // Always after authentication, wherever a group lists it: it reads the authenticated caller
         $middleware->appendToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\BindTenant::class);

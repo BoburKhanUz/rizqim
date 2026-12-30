@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Domain\Fleet\Payouts\FleetPayoutsExport;
 use App\Enums\CohortSegmentKind;
 use App\Services\Admin\Export\Datasets\ApplicationsExport;
 use App\Services\Admin\Export\Datasets\AuditLogsExport;
@@ -106,6 +107,17 @@ class AdminExportController extends AdminController
      */
     #[ApiDocResponse(200, 'An .xlsx file: sheet "Balanslar" and the info sheet', type: 'string')]
     public function balances(Request $request, BalancesExport $dataset): BinaryFileResponse
+    {
+        return $this->download($request, $dataset);
+    }
+
+    /**
+     * Export a week's courier payouts
+     *
+     * `list_id` of GET /admin/delivery/payouts: a row a courier. Needs admin.export and admin.finance.view or admin.payouts.approve.
+     */
+    #[ApiDocResponse(200, 'An .xlsx file: sheet "To\'lovlar" and the info sheet', type: 'string')]
+    public function deliveryPayouts(Request $request, FleetPayoutsExport $dataset): BinaryFileResponse
     {
         return $this->download($request, $dataset);
     }

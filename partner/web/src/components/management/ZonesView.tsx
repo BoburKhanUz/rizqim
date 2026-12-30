@@ -22,7 +22,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { chosenMode } from './deliveryPricing';
 import { DeliveryPricingForm } from './DeliveryPricingForm';
 import { errorText, reasonOf } from './errors';
-import { countPoints, editorReducer, initialEditor, parseGeometry, shapesToGeometry } from './polygon';
+import { countPoints, editorReducer, initialEditor, parseGeometry, shapesToGeometry } from '@rizqim/ui/polygon';
 import { ZoneForm, type ZoneFormErrors } from './ZoneForm';
 import { ZoneMap } from './ZoneMap';
 

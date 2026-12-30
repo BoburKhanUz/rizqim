@@ -4,6 +4,7 @@ import { Button, Dialog } from '@rizqim/ui';
 import type { AuditEntry } from '@/lib/api/types';
 import { when } from '@/lib/format';
 import { useT } from '../I18nProvider';
+import { actionWords } from './auditWords';
 
 // A value of a changed field as one readable line
 function show(value: unknown): string {
@@ -24,8 +25,9 @@ export function changedFields(before: Record<string, unknown> | null, after: Rec
 export function AuditDetail({ entry, onClose }: { entry: AuditEntry; onClose: () => void }) {
   const t = useT();
   const rows = changedFields(entry.before, entry.after);
+  const words = actionWords(entry.action);
   const info: Array<[string, string | null]> = [
-    [t('audit_what'), entry.action],
+    [t('audit_what'), words ? `${t(words)} (${entry.action})` : entry.action],
     [t('audit_who'), entry.actor?.name ?? t('audit_system')],
     [t('audit_when'), when(entry.created_at)],
     [t('audit_subject'), entry.subject_type ? `${entry.subject_type}${entry.subject_id ? ` #${entry.subject_id}` : ''}` : null],
