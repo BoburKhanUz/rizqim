@@ -56,12 +56,13 @@ interface OwnerProps {
   text: string;
   onClick?: () => void | Promise<unknown>;
   enabled?: boolean;
+  waiting?: boolean;
   progress?: boolean;
   visible?: boolean;
 }
 
-function Owner({ text, onClick = () => {}, enabled, progress, visible }: OwnerProps) {
-  useMainButton({ text, onClick, enabled, progress, visible });
+function Owner({ text, onClick = () => {}, enabled, waiting, progress, visible }: OwnerProps) {
+  useMainButton({ text, onClick, enabled, waiting, progress, visible });
   return null;
 }
 
@@ -257,6 +258,22 @@ describe.each(['6.0', '8.0'])("useMainButton inside Telegram %s (Telegram's Main
     expect(mainButton.isActive).toBe(false);
     pressNative();
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('looks off with a reason on it, and not while it only waits for an answer', () => {
+    const style = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) =>
+      (element as HTMLElement).style.cssText.includes('--rz-brand') ? ({ color: 'rgb(194, 65, 12)' } as CSSStyleDeclaration)
+        : (element as HTMLElement).style.cssText.includes('--rz-surface') ? ({ color: 'rgb(255, 255, 255)' } as CSSStyleDeclaration)
+          : style(element));
+    const onClick = vi.fn();
+    const { rerender } = render(<Owner text="Buyurtma berish" onClick={onClick} enabled={false} waiting />);
+    expect(mainButton).toMatchObject({ color: '#c2410c', isActive: false });
+    pressNative();
+    expect(onClick).not.toHaveBeenCalled();
+    rerender(<Owner text="Manzilni tanlang" onClick={onClick} enabled={false} />);
+    expect(mainButton).toMatchObject({ color: '#ffffff', isActive: false });
+    vi.mocked(window.getComputedStyle).mockRestore();
   });
 
   it('paints the button again when Telegram switches the theme', () => {

@@ -943,14 +943,18 @@ export default function Cart() {
     return null;
   };
 
+  const blockReason = blockedBy();
+
   // The checkout action is Telegram's MainButton (or its stand-in in the bottom dock). The variant sheet takes it
   // over while it is open and gives it back when it closes (useMainButton keeps a stack); while an address is being
   // edited the form's own Save/Cancel are the actions, so it steps aside.
   useMainButton({
     // The total is only ever the server's: without it the button names no sum (and cannot be pressed)
-    text: blockedBy() ?? (total === null ? t('cartOrderButtonPlain') : t('cartOrderButton', { total: formatMoney(total) })),
+    text: blockReason ?? (total === null ? t('cartOrderButtonPlain') : t('cartOrderButton', { total: formatMoney(total) })),
     onClick: handlePlaceOrder,
     enabled: !isOrderDisabled,
+    // Every +/- asks for the quote and the total again: the button does not blink grey for it
+    waiting: isOrderDisabled && !offline && blockReason === null,
     progress: isOrdering,
     visible: items.length > 0 && !orderSuccess && !showAddressForm,
   });

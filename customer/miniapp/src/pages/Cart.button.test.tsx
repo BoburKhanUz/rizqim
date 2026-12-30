@@ -147,4 +147,10 @@ describe("the cart's button", () => {
   it('gives no reason for a promo code the server refused: the code goes, and the total is asked for again', async () => {
     expect((await show({ preview: 'refused', promoRefused: true })).text).toBe('Buyurtma berish');
   });
+
+  it('keeps the colour of the action while the answer is on its way: +/- in the cart is not a blink', async () => {
+    expect(await show({ quote: 'loading', preview: 'loading' })).toEqual({ text: 'Buyurtma berish', colour: 'orange', enabled: false });
+    cleanup();
+    expect(await show({ preview: 'loading' })).toEqual({ text: 'Buyurtma berish', colour: 'orange', enabled: false });
+  });
 });
