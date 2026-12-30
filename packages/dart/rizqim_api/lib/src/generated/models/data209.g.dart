@@ -7,23 +7,15 @@ part of 'data209.dart';
 // **************************************************************************
 
 Data209 _$Data209FromJson(Map<String, dynamic> json) => Data209(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  productId: (json['product_id'] as num).toInt(),
-  productName: json['product_name'] as String,
-  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
-  isActive: json['is_active'] as bool,
-  parts: (json['parts'] as List<dynamic>)
-      .map((e) => Parts3.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  links: Links7.fromJson(json['links'] as Map<String, dynamic>),
+  counts: Counts5.fromJson(json['counts'] as Map<String, dynamic>),
+  totals: Totals2.fromJson(json['totals'] as Map<String, dynamic>),
+  collecting: json['collecting'] as bool,
 );
 
 Map<String, dynamic> _$Data209ToJson(Data209 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'product_id': instance.productId,
-  'product_name': instance.productName,
-  'prices': instance.prices,
-  'is_active': instance.isActive,
-  'parts': instance.parts,
+  'links': instance.links,
+  'counts': instance.counts,
+  'totals': instance.totals,
+  'collecting': instance.collecting,
 };

@@ -2,6 +2,9 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
@@ -19,6 +22,7 @@ import '../models/pos_courier_cash_payout_request.dart';
 import '../models/pos_courier_cash_receive_request.dart';
 import '../models/post_v1_pos_approvals_response.dart';
 import '../models/post_v1_pos_bill_print_requests_request_id_printed_response.dart';
+import '../models/post_v1_pos_bills_uuid_fiscal_manual_response.dart';
 import '../models/post_v1_pos_bills_uuid_fiscal_retry_response.dart';
 import '../models/post_v1_pos_bills_uuid_payments_response.dart';
 import '../models/post_v1_pos_bills_uuid_print_request_response.dart';
@@ -65,7 +69,7 @@ abstract class PosBillingApi {
   /// `approver_not_allowed`. Only from a staff PIN session on a terminal (422 `terminal_required` otherwise). Both.
   /// people are in the audit log (`pos.approval_granted`, and `pos.approval_used` when the action consumes it).
   /// Wave L: `action` names what the manager is asked for when the permission's name would mislead (now.
-  /// `pos.shift_opening_corrected`); it only goes to the audit log, one not known here is left out.
+  /// `pos.shift_opening_corrected`, `pos.fiscal_manual_mark`); it only goes to the audit log, one not known here is left out.
   ///
   /// [idempotencyKey] - Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.
   @POST('/v1/pos/approvals')
@@ -99,6 +103,35 @@ abstract class PosBillingApi {
   posBillPrintRequestPrinted({
     @Path('requestId') required String requestId,
     @Header('Idempotency-Key') String? idempotencyKey,
+  });
+
+  /// Mark a bill's receipt as made on another device.
+  ///
+  /// For a bill whose money is taken and whose receipt is not issued (also one our own check refused, that has no.
+  /// receipt yet). pos.refund, or a manager's `approval_token` for pos.refund (`action`.
+  /// `pos.fiscal_manual_mark`; 403 `approval_required`); while only the owner may mark: 403 `owner_only`. The provider.
+  /// is asked first. The receipt becomes issued, the bill paid, the order closes. With `photo`: multipart. 409.
+  /// `already_issued` (the provider holds ours: it is recorded and the bill paid), `may_be_registered` (send again with.
+  /// `confirm_may_be_registered` and a new key), `receipt_already_used`, `receipt_withdrawn`, `receipt_busy`; 422.
+  /// `amount_mismatch`, `issued_at_invalid`. Not built yet: 501 `not_implemented`.
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  ///
+  /// [photo] - Maximum file size: 10240 kilobytes.
+  @MultiPart()
+  @POST('/v1/pos/bills/{uuid}/fiscal-manual')
+  Future<PostV1PosBillsUuidFiscalManualResponse> posBillFiscalManualStore({
+    @Path('uuid') required String uuid,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Part(name: 'terminal') required String terminal,
+    @Part(name: 'number') required String number,
+    @Part(name: 'issued_at') required DateTime issuedAt,
+    @Part(name: 'amount') required String amount,
+    @Part(name: 'reason') required String reason,
+    @Part(name: 'sign') String? sign,
+    @Part(name: 'photo') File? photo,
+    @Part(name: 'confirm_may_be_registered') bool? confirmMayBeRegistered,
+    @Part(name: 'approval_token') String? approvalToken,
   });
 
   /// Ask again for a bill's receipt.

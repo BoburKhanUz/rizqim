@@ -6,9 +6,12 @@ part of 'data223.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data223 _$Data223FromJson(Map<String, dynamic> json) =>
-    Data223(deleted: json['deleted'] as bool);
+Data223 _$Data223FromJson(Map<String, dynamic> json) => Data223(
+  extras: (json['extras'] as List<dynamic>)
+      .map((e) => Extras.fromJson(e as Map<String, dynamic>))
+      .toList(),
+);
 
 Map<String, dynamic> _$Data223ToJson(Data223 instance) => <String, dynamic>{
-  'deleted': instance.deleted,
+  'extras': instance.extras,
 };

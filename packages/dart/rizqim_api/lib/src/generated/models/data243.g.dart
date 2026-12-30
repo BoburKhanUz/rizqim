@@ -13,9 +13,9 @@ Data243 _$Data243FromJson(Map<String, dynamic> json) => Data243(
   port: (json['port'] as num).toInt(),
   hub: json['hub'] == null
       ? null
-      : Hub3.fromJson(json['hub'] as Map<String, dynamic>),
+      : Hub.fromJson(json['hub'] as Map<String, dynamic>),
   candidates: (json['candidates'] as List<dynamic>)
-      .map((e) => Candidates3.fromJson(e as Map<String, dynamic>))
+      .map((e) => Candidates.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

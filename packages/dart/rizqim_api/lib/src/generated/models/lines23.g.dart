@@ -7,15 +7,45 @@ part of 'lines23.dart';
 // **************************************************************************
 
 Lines23 _$Lines23FromJson(Map<String, dynamic> json) => Lines23(
-  ingredientId: (json['ingredient_id'] as num).toInt(),
-  name: json['name'] as String?,
-  baseUnit: json['base_unit'] as String?,
-  quantity: json['quantity'] as String,
+  uuid: json['uuid'] as String,
+  userId: (json['user_id'] as num?)?.toInt(),
+  userName: json['user_name'] as String?,
+  role: json['role'] as String?,
+  roleLabel: json['role_label'] as String?,
+  metrics: Metrics6.fromJson(json['metrics'] as Map<String, dynamic>),
+  components: (json['components'] as List<dynamic>)
+      .map((e) => Components9.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  gross: json['gross'] as String,
+  advances: json['advances'] as String,
+  tipsPaid: json['tips_paid'] as String,
+  adjustment: json['adjustment'] as String,
+  adjustmentReason: json['adjustment_reason'] as String?,
+  payable: json['payable'] as String,
+  paid: json['paid'] as bool,
+  paidAt: json['paid_at'] as String?,
+  paidMethod: json['paid_method'] as String?,
+  paidNote: json['paid_note'] as String?,
+  cashMovementId: (json['cash_movement_id'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Lines23ToJson(Lines23 instance) => <String, dynamic>{
-  'ingredient_id': instance.ingredientId,
-  'name': instance.name,
-  'base_unit': instance.baseUnit,
-  'quantity': instance.quantity,
+  'uuid': instance.uuid,
+  'user_id': instance.userId,
+  'user_name': instance.userName,
+  'role': instance.role,
+  'role_label': instance.roleLabel,
+  'metrics': instance.metrics,
+  'components': instance.components,
+  'gross': instance.gross,
+  'advances': instance.advances,
+  'tips_paid': instance.tipsPaid,
+  'adjustment': instance.adjustment,
+  'adjustment_reason': instance.adjustmentReason,
+  'payable': instance.payable,
+  'paid': instance.paid,
+  'paid_at': instance.paidAt,
+  'paid_method': instance.paidMethod,
+  'paid_note': instance.paidNote,
+  'cash_movement_id': instance.cashMovementId,
 };

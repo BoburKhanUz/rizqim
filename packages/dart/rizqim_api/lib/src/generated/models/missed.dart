@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'kitchen_ticket_kind.dart';
-import 'order11.dart';
+import 'order12.dart';
 
 part 'missed.g.dart';
 
@@ -57,7 +57,7 @@ class Missed {
   final String? orderNote;
   @JsonKey(name: 'item_ids')
   final List<int> itemIds;
-  final Order11 order;
+  final Order12 order;
 
   Map<String, Object?> toJson() => _$MissedToJson(this);
 }

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines38.dart';
+import 'lines40.dart';
 
 part 'next_invoice.g.dart';
 
@@ -26,7 +26,7 @@ class NextInvoice {
   final String issuedOn;
   final bool trial;
   final num amount;
-  final List<Lines38> lines;
+  final List<Lines40> lines;
 
   Map<String, Object?> toJson() => _$NextInvoiceToJson(this);
 }

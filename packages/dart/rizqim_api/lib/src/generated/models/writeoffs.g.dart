@@ -10,7 +10,7 @@ Writeoffs _$WriteoffsFromJson(Map<String, dynamic> json) => Writeoffs(
   uuid: json['uuid'] as String,
   occurredAt: json['occurred_at'] as String,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines28.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines30.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

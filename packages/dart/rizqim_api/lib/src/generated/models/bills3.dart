@@ -4,13 +4,13 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'packaging_lines14.dart';
-import 'banquet_lines7.dart';
-import 'fiscal37.dart';
-import 'items48.dart';
-import 'payments44.dart';
-import 'tips9.dart';
-import 'ticket14.dart';
+import 'packaging_lines15.dart';
+import 'banquet_lines8.dart';
+import 'fiscal38.dart';
+import 'items49.dart';
+import 'payments48.dart';
+import 'tips10.dart';
+import 'ticket16.dart';
 
 part 'bills3.g.dart';
 
@@ -73,11 +73,11 @@ class Bills3 {
   @JsonKey(name: 'packaging_amount')
   final String packagingAmount;
   @JsonKey(name: 'packaging_lines')
-  final List<PackagingLines14> packagingLines;
+  final List<PackagingLines15> packagingLines;
   @JsonKey(name: 'banquet_amount')
   final String banquetAmount;
   @JsonKey(name: 'banquet_lines')
-  final List<BanquetLines7> banquetLines;
+  final List<BanquetLines8> banquetLines;
   final String total;
   @JsonKey(name: 'paid_amount')
   final String paidAmount;
@@ -95,15 +95,15 @@ class Bills3 {
   final String? printedAt;
   @JsonKey(name: 'paid_at')
   final String? paidAt;
-  final Fiscal37 fiscal;
-  final List<Items48> items;
-  final List<Payments44> payments;
+  final Fiscal38 fiscal;
+  final List<Items49> items;
+  final List<Payments48> payments;
   @JsonKey(name: 'tips_amount')
   final String tipsAmount;
-  final List<Tips9> tips;
+  final List<Tips10> tips;
   @JsonKey(name: 'service_charge_notice')
   final String? serviceChargeNotice;
-  final Ticket14? ticket;
+  final Ticket16? ticket;
   @JsonKey(name: 'created_at')
   final String? createdAt;
 

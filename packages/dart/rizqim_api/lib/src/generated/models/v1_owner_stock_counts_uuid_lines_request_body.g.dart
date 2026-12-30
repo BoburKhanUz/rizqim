@@ -10,7 +10,7 @@ V1OwnerStockCountsUuidLinesRequestBody
 _$V1OwnerStockCountsUuidLinesRequestBodyFromJson(Map<String, dynamic> json) =>
     V1OwnerStockCountsUuidLinesRequestBody(
       lines: (json['lines'] as List<dynamic>)
-          .map((e) => Lines25.fromJson(e as Map<String, dynamic>))
+          .map((e) => Lines27.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
 

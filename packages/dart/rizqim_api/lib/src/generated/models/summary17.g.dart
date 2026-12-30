@@ -34,7 +34,7 @@ Summary17 _$Summary17FromJson(Map<String, dynamic> json) => Summary17(
   refunds: Refunds10.fromJson(json['refunds'] as Map<String, dynamic>),
   deposits: Deposits4.fromJson(json['deposits'] as Map<String, dynamic>),
   credit: Credit6.fromJson(json['credit'] as Map<String, dynamic>),
-  tips: Tips14.fromJson(json['tips'] as Map<String, dynamic>),
+  tips: Tips15.fromJson(json['tips'] as Map<String, dynamic>),
   vouchers: Vouchers4.fromJson(json['vouchers'] as Map<String, dynamic>),
   banquets: Banquets3.fromJson(json['banquets'] as Map<String, dynamic>),
   cash: Cash6.fromJson(json['cash'] as Map<String, dynamic>),

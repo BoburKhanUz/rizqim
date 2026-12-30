@@ -6,30 +6,9 @@ part of 'data442.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data442 _$Data442FromJson(Map<String, dynamic> json) => Data442(
-  id: (json['id'] as num).toInt(),
-  orderUuid: json['order_uuid'] as String,
-  state: OrderAlertState.fromJson(json['state'] as String),
-  ackedAt: json['acked_at'] as String?,
-  ackedBy: json['acked_by'] == null
-      ? null
-      : AckedBy.fromJson(json['acked_by'] as Map<String, dynamic>),
-  ackVia: json['ack_via'] == null
-      ? null
-      : OrderAlertAckVia.fromJson(json['ack_via'] as String),
-  ackReason: json['ack_reason'] == null
-      ? null
-      : OrderAlertAckReason.fromJson(json['ack_reason'] as String),
-  version: (json['version'] as num).toInt(),
-);
+Data442 _$Data442FromJson(Map<String, dynamic> json) =>
+    Data442(requestId: json['request_id'] as String);
 
 Map<String, dynamic> _$Data442ToJson(Data442 instance) => <String, dynamic>{
-  'id': instance.id,
-  'order_uuid': instance.orderUuid,
-  'state': instance.state,
-  'acked_at': instance.ackedAt,
-  'acked_by': instance.ackedBy,
-  'ack_via': instance.ackVia,
-  'ack_reason': instance.ackReason,
-  'version': instance.version,
+  'request_id': instance.requestId,
 };

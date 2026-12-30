@@ -13,23 +13,18 @@ class PackagingLines41 {
     required this.name,
     required this.quantity,
     required this.unit,
-    required this.unitPrice,
     required this.amount,
-    required this.removed,
   });
 
   factory PackagingLines41.fromJson(Map<String, Object?> json) =>
       _$PackagingLines41FromJson(json);
 
   @JsonKey(name: 'rule_id')
-  final int? ruleId;
+  final int ruleId;
   final String name;
   final int quantity;
-  final String? unit;
-  @JsonKey(name: 'unit_price')
-  final String? unitPrice;
+  final String unit;
   final String amount;
-  final bool removed;
 
   Map<String, Object?> toJson() => _$PackagingLines41ToJson(this);
 }

@@ -7,11 +7,13 @@ part of 'data190.dart';
 // **************************************************************************
 
 Data190 _$Data190FromJson(Map<String, dynamic> json) => Data190(
-  branchId: (json['branch_id'] as num).toInt(),
-  ingredientId: (json['ingredient_id'] as num).toInt(),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  ingredients: (json['ingredients'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
 );
 
 Map<String, dynamic> _$Data190ToJson(Data190 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'ingredient_id': instance.ingredientId,
+  'ingredients': instance.ingredients,
 };

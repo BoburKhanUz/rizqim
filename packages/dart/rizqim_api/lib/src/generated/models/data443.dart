@@ -8,35 +8,13 @@ part 'data443.g.dart';
 
 @JsonSerializable()
 class Data443 {
-  const Data443({
-    required this.orderUuid,
-    required this.shortCode,
-    required this.amount,
-    required this.orderTotal,
-    required this.orderType,
-    required this.customerName,
-    required this.decidedAt,
-    this.billRefund,
-  });
+  const Data443({required this.requestId});
 
   factory Data443.fromJson(Map<String, Object?> json) =>
       _$Data443FromJson(json);
 
-  @JsonKey(name: 'order_uuid')
-  final String orderUuid;
-  @JsonKey(name: 'short_code')
-  final String? shortCode;
-  final String amount;
-  @JsonKey(name: 'order_total')
-  final String orderTotal;
-  @JsonKey(name: 'order_type')
-  final String orderType;
-  @JsonKey(name: 'customer_name')
-  final String? customerName;
-  @JsonKey(name: 'decided_at')
-  final String? decidedAt;
-  @JsonKey(name: 'bill_refund')
-  final bool? billRefund;
+  @JsonKey(name: 'request_id')
+  final String requestId;
 
   Map<String, Object?> toJson() => _$Data443ToJson(this);
 }

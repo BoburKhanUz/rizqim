@@ -4,20 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'voucher.dart';
-import 'entries3.dart';
+import 'vouchers.dart';
+import 'meta.dart';
 
 part 'data262.g.dart';
 
 @JsonSerializable()
 class Data262 {
-  const Data262({required this.voucher, required this.entries});
+  const Data262({required this.vouchers, required this.meta});
 
   factory Data262.fromJson(Map<String, Object?> json) =>
       _$Data262FromJson(json);
 
-  final Voucher voucher;
-  final List<Entries3> entries;
+  final List<Vouchers> vouchers;
+  final Meta meta;
 
   Map<String, Object?> toJson() => _$Data262ToJson(this);
 }

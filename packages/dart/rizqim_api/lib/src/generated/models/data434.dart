@@ -4,69 +4,16 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'type6.dart';
-import 'status6.dart';
-import 'payment_form.dart';
-import 'lines62.dart';
-import 'payments39.dart';
-
 part 'data434.g.dart';
 
 @JsonSerializable()
 class Data434 {
-  const Data434({
-    required this.uuid,
-    required this.type,
-    required this.status,
-    required this.paymentForm,
-    required this.nonFiscal,
-    required this.total,
-    required this.vatTotal,
-    required this.fiscalSign,
-    required this.receiptNumber,
-    required this.qrUrl,
-    required this.terminalId,
-    required this.error,
-    required this.issuedAt,
-    required this.createdAt,
-    required this.branchId,
-    required this.originalReceiptUuid,
-    required this.lines,
-    required this.payments,
-  });
+  const Data434({required this.stored});
 
   factory Data434.fromJson(Map<String, Object?> json) =>
       _$Data434FromJson(json);
 
-  final String uuid;
-  final Type6 type;
-  final Status6 status;
-  @JsonKey(name: 'payment_form')
-  final PaymentForm paymentForm;
-  @JsonKey(name: 'non_fiscal')
-  final bool nonFiscal;
-  final String total;
-  @JsonKey(name: 'vat_total')
-  final String vatTotal;
-  @JsonKey(name: 'fiscal_sign')
-  final String? fiscalSign;
-  @JsonKey(name: 'receipt_number')
-  final String? receiptNumber;
-  @JsonKey(name: 'qr_url')
-  final String? qrUrl;
-  @JsonKey(name: 'terminal_id')
-  final String? terminalId;
-  final String? error;
-  @JsonKey(name: 'issued_at')
-  final String? issuedAt;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'original_receipt_uuid')
-  final String? originalReceiptUuid;
-  final List<Lines62> lines;
-  final List<Payments39> payments;
+  final bool stored;
 
   Map<String, Object?> toJson() => _$Data434ToJson(this);
 }

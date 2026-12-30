@@ -4,26 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'account.dart';
-import 'member.dart';
-import 'usage.dart';
+import 'accounts2.dart';
+import 'meta7.dart';
 
 part 'data418.g.dart';
 
 @JsonSerializable()
 class Data418 {
-  const Data418({
-    required this.account,
-    required this.member,
-    required this.usage,
-  });
+  const Data418({required this.accounts, required this.meta});
 
   factory Data418.fromJson(Map<String, Object?> json) =>
       _$Data418FromJson(json);
 
-  final Account account;
-  final Member member;
-  final Usage usage;
+  final List<Accounts2> accounts;
+  final Meta7 meta;
 
   Map<String, Object?> toJson() => _$Data418ToJson(this);
 }

@@ -4,6 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'sandbox_lost_answer.dart';
+
 part 'sandbox3.g.dart';
 
 @JsonSerializable()
@@ -13,6 +15,10 @@ class Sandbox3 {
     this.failAttempts,
     this.failureRate,
     this.reject,
+    this.rejectMxik,
+    this.loseAnswer,
+    this.loseAnswerAttempts,
+    this.statusDown,
   });
 
   factory Sandbox3.fromJson(Map<String, Object?> json) =>
@@ -25,6 +31,14 @@ class Sandbox3 {
   @JsonKey(name: 'failure_rate')
   final int? failureRate;
   final bool? reject;
+  @JsonKey(name: 'reject_mxik')
+  final List<String>? rejectMxik;
+  @JsonKey(name: 'lose_answer')
+  final SandboxLostAnswer? loseAnswer;
+  @JsonKey(name: 'lose_answer_attempts')
+  final int? loseAnswerAttempts;
+  @JsonKey(name: 'status_down')
+  final bool? statusDown;
 
   Map<String, Object?> toJson() => _$Sandbox3ToJson(this);
 }

@@ -10,12 +10,12 @@ part 'data336.g.dart';
 
 @JsonSerializable()
 class Data336 {
-  const Data336({required this.already, required this.receipt});
+  const Data336({required this.replayed, required this.receipt});
 
   factory Data336.fromJson(Map<String, Object?> json) =>
       _$Data336FromJson(json);
 
-  final bool already;
+  final bool replayed;
   final Receipt2 receipt;
 
   Map<String, Object?> toJson() => _$Data336ToJson(this);

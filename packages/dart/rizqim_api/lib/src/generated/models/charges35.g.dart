@@ -25,7 +25,7 @@ Charges35 _$Charges35FromJson(Map<String, dynamic> json) => Charges35(
   serviceChargeNotice: json['service_charge_notice'] as String?,
   packagingAmount: json['packaging_amount'] as String,
   packagingLines: (json['packaging_lines'] as List<dynamic>)
-      .map((e) => PackagingLines39.fromJson(e as Map<String, dynamic>))
+      .map((e) => PackagingLines40.fromJson(e as Map<String, dynamic>))
       .toList(),
   waivers: (json['waivers'] as List<dynamic>)
       .map((e) => Waivers30.fromJson(e as Map<String, dynamic>))

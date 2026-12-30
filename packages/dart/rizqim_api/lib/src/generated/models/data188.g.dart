@@ -6,14 +6,9 @@ part of 'data188.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data188 _$Data188FromJson(Map<String, dynamic> json) => Data188(
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-);
+Data188 _$Data188FromJson(Map<String, dynamic> json) =>
+    Data188(id: (json['id'] as num).toInt());
 
 Map<String, dynamic> _$Data188ToJson(Data188 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'ingredients': instance.ingredients,
+  'id': instance.id,
 };

@@ -11,7 +11,7 @@ _$PatchV1PosBookingsUuidItemsItemResponseFromJson(Map<String, dynamic> json) =>
     PatchV1PosBookingsUuidItemsItemResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data404.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data407.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PatchV1PosBookingsUuidItemsItemResponseToJson(

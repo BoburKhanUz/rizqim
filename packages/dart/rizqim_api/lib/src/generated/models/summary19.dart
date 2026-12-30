@@ -6,7 +6,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'by_method14.dart';
 import 'by_staff8.dart';
-import 'corrections18.dart';
+import 'corrections19.dart';
 
 part 'summary19.g.dart';
 
@@ -35,7 +35,7 @@ class Summary19 {
   final String unassigned;
   @JsonKey(name: 'by_staff')
   final List<ByStaff8> byStaff;
-  final Corrections18 corrections;
+  final Corrections19 corrections;
 
   Map<String, Object?> toJson() => _$Summary19ToJson(this);
 }

@@ -4,12 +4,12 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'hall10.dart';
-import 'table8.dart';
-import 'waiter11.dart';
-import 'queue9.dart';
-import 'pickup15.dart';
-import 'online3.dart';
+import 'hall7.dart';
+import 'table5.dart';
+import 'waiter8.dart';
+import 'queue6.dart';
+import 'pickup11.dart';
+import 'online2.dart';
 
 part 'data448.g.dart';
 
@@ -63,8 +63,8 @@ class Data448 {
   @JsonKey(name: 'branch_id')
   final int branchId;
   final int version;
-  final Hall10? hall;
-  final Table8? table;
+  final Hall7? hall;
+  final Table5? table;
   @JsonKey(name: 'hall_ref')
   final String? hallRef;
   @JsonKey(name: 'table_ref')
@@ -73,7 +73,7 @@ class Data448 {
   final String? tableLabel;
   @JsonKey(name: 'guests_count')
   final int? guestsCount;
-  final Waiter11? waiter;
+  final Waiter8? waiter;
   @JsonKey(name: 'items_count')
   final int itemsCount;
   final String subtotal;
@@ -91,15 +91,15 @@ class Data448 {
   final int? bookingId;
   @JsonKey(name: 'business_date')
   final String? businessDate;
-  final Queue9? queue;
-  final Pickup15? pickup;
+  final Queue6? queue;
+  final Pickup11? pickup;
   @JsonKey(name: 'opened_at')
   final String? openedAt;
   @JsonKey(name: 'closed_at')
   final String? closedAt;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
-  final Online3? online;
+  final Online2? online;
   @JsonKey(name: 'awaits_seen')
   final bool? awaitsSeen;
   @JsonKey(name: 'till_payable')

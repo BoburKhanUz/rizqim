@@ -4,17 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'by12.dart';
+
 part 'corrections13.g.dart';
 
 @JsonSerializable()
 class Corrections13 {
-  const Corrections13({required this.count, required this.amount});
+  const Corrections13({
+    required this.amount,
+    required this.mode,
+    required this.staffId,
+    required this.reason,
+    required this.by,
+    required this.approvedBy,
+    required this.createdAt,
+  });
 
   factory Corrections13.fromJson(Map<String, Object?> json) =>
       _$Corrections13FromJson(json);
 
-  final int count;
   final String amount;
+  final String mode;
+  @JsonKey(name: 'staff_id')
+  final int? staffId;
+  final String? reason;
+  final By12? by;
+  @JsonKey(name: 'approved_by')
+  final int? approvedBy;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Corrections13ToJson(this);
 }

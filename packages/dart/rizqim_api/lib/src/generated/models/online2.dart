@@ -8,7 +8,7 @@ import 'pickup12.dart';
 import 'customer5.dart';
 import 'delivery5.dart';
 import 'courier10.dart';
-import 'items42.dart';
+import 'items43.dart';
 
 part 'online2.g.dart';
 
@@ -111,7 +111,7 @@ class Online2 {
   final int itemsTotal;
   @JsonKey(name: 'items_ready')
   final int itemsReady;
-  final List<Items42> items;
+  final List<Items43> items;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')

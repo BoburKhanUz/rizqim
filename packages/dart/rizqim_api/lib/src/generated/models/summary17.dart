@@ -21,7 +21,7 @@ import 'batch_writeoffs4.dart';
 import 'refunds10.dart';
 import 'deposits4.dart';
 import 'credit6.dart';
-import 'tips14.dart';
+import 'tips15.dart';
 import 'vouchers4.dart';
 import 'banquets3.dart';
 import 'cash6.dart';
@@ -93,7 +93,7 @@ class Summary17 {
   final Refunds10 refunds;
   final Deposits4 deposits;
   final Credit6 credit;
-  final Tips14 tips;
+  final Tips15 tips;
   final Vouchers4 vouchers;
   final Banquets3 banquets;
   final Cash6 cash;

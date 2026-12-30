@@ -119,6 +119,82 @@ class _PosBillingApi implements PosBillingApi {
   }
 
   @override
+  Future<PostV1PosBillsUuidFiscalManualResponse> posBillFiscalManualStore({
+    required String uuid,
+    required String idempotencyKey,
+    required String terminal,
+    required String number,
+    required DateTime issuedAt,
+    required String amount,
+    required String reason,
+    String? sign,
+    File? photo,
+    bool? confirmMayBeRegistered,
+    String? approvalToken,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{r'Idempotency-Key': idempotencyKey};
+    _headers.removeWhere((k, v) => v == null);
+    final _data = FormData();
+    _data.fields.add(MapEntry('terminal', terminal));
+    _data.fields.add(MapEntry('number', number));
+    _data.fields.add(MapEntry('issued_at', issuedAt.toIso8601String()));
+    _data.fields.add(MapEntry('amount', amount));
+    _data.fields.add(MapEntry('reason', reason));
+    if (sign != null) {
+      _data.fields.add(MapEntry('sign', sign));
+    }
+    if (photo != null) {
+      _data.files.add(
+        MapEntry(
+          'photo',
+          MultipartFile.fromFileSync(
+            photo.path,
+            filename: photo.path.split(Platform.pathSeparator).last,
+          ),
+        ),
+      );
+    }
+    if (confirmMayBeRegistered != null) {
+      _data.fields.add(
+        MapEntry(
+          'confirm_may_be_registered',
+          confirmMayBeRegistered.toString(),
+        ),
+      );
+    }
+    if (approvalToken != null) {
+      _data.fields.add(MapEntry('approval_token', approvalToken));
+    }
+    final _options = _setStreamType<PostV1PosBillsUuidFiscalManualResponse>(
+      Options(
+            method: 'POST',
+            headers: _headers,
+            extra: _extra,
+            contentType: 'multipart/form-data',
+          )
+          .compose(
+            _dio.options,
+            '/v1/pos/bills/${uuid}/fiscal-manual',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late PostV1PosBillsUuidFiscalManualResponse _value;
+    try {
+      _value = PostV1PosBillsUuidFiscalManualResponse.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
   Future<PostV1PosBillsUuidFiscalRetryResponse> posBillFiscalRetry({
     required String uuid,
     String? idempotencyKey,

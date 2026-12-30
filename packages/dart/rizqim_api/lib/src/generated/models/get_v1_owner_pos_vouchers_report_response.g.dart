@@ -11,7 +11,7 @@ _$GetV1OwnerPosVouchersReportResponseFromJson(Map<String, dynamic> json) =>
     GetV1OwnerPosVouchersReportResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data261.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data263.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1OwnerPosVouchersReportResponseToJson(

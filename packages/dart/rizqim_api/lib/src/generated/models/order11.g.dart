@@ -17,17 +17,17 @@ Order11 _$Order11FromJson(Map<String, dynamic> json) => Order11(
   version: (json['version'] as num).toInt(),
   hall: json['hall'] == null
       ? null
-      : Hall5.fromJson(json['hall'] as Map<String, dynamic>),
+      : Hall4.fromJson(json['hall'] as Map<String, dynamic>),
   table: json['table'] == null
       ? null
-      : Table3.fromJson(json['table'] as Map<String, dynamic>),
+      : Table2.fromJson(json['table'] as Map<String, dynamic>),
   hallRef: json['hall_ref'] as String?,
   tableRef: json['table_ref'] as String?,
   tableLabel: json['table_label'] as String?,
   guestsCount: (json['guests_count'] as num?)?.toInt(),
   waiter: json['waiter'] == null
       ? null
-      : Waiter6.fromJson(json['waiter'] as Map<String, dynamic>),
+      : Waiter5.fromJson(json['waiter'] as Map<String, dynamic>),
   openedBy: (json['opened_by'] as num).toInt(),
   uuid: json['uuid'] as String,
   bookingId: (json['booking_id'] as num?)?.toInt(),
@@ -57,18 +57,18 @@ Order11 _$Order11FromJson(Map<String, dynamic> json) => Order11(
   packagingAmount: json['packaging_amount'] as String,
   pickup: json['pickup'] == null
       ? null
-      : Pickup9.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup8.fromJson(json['pickup'] as Map<String, dynamic>),
   totalPrice: json['total_price'] as String,
-  charges: Charges8.fromJson(json['charges'] as Map<String, dynamic>),
+  charges: Charges7.fromJson(json['charges'] as Map<String, dynamic>),
   offline: json['offline'] == null
       ? null
-      : Offline5.fromJson(json['offline'] as Map<String, dynamic>),
+      : Offline4.fromJson(json['offline'] as Map<String, dynamic>),
   queue: json['queue'] == null
       ? null
-      : Queue4.fromJson(json['queue'] as Map<String, dynamic>),
+      : Queue3.fromJson(json['queue'] as Map<String, dynamic>),
   rounds: (json['rounds'] as num).toInt(),
   courses: (json['courses'] as List<dynamic>)
-      .map((e) => Courses3.fromJson(e as Map<String, dynamic>))
+      .map((e) => Courses2.fromJson(e as Map<String, dynamic>))
       .toList(),
   weightPending: (json['weight_pending'] as num).toInt(),
   discountBy: (json['discount_by'] as num?)?.toInt(),

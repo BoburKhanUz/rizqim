@@ -10,7 +10,7 @@ Receipts _$ReceiptsFromJson(Map<String, dynamic> json) => Receipts(
   uuid: json['uuid'] as String,
   occurredAt: json['occurred_at'] as String,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines27.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines29.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

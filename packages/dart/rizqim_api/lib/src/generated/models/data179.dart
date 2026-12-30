@@ -4,33 +4,47 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'receipt.dart';
 import 'tax_regime.dart';
-import 'fiscal_settings.dart';
-import 'tax_regimes.dart';
+import 'vat_total.dart';
+import 'old_lines.dart';
+import 'new_lines.dart';
 
 part 'data179.g.dart';
 
 @JsonSerializable()
 class Data179 {
   const Data179({
-    required this.tin,
+    required this.receipt,
+    required this.canRebuild,
+    required this.blockedReason,
+    required this.blockedMessage,
     required this.taxRegime,
-    required this.fiscalSettings,
-    required this.drivers,
-    required this.taxRegimes,
+    required this.total,
+    required this.vatTotal,
+    required this.oldLines,
+    required this.newLines,
   });
 
   factory Data179.fromJson(Map<String, Object?> json) =>
       _$Data179FromJson(json);
 
-  final String? tin;
+  final Receipt receipt;
+  @JsonKey(name: 'can_rebuild')
+  final bool canRebuild;
+  @JsonKey(name: 'blocked_reason')
+  final String? blockedReason;
+  @JsonKey(name: 'blocked_message')
+  final String? blockedMessage;
   @JsonKey(name: 'tax_regime')
-  final TaxRegime? taxRegime;
-  @JsonKey(name: 'fiscal_settings')
-  final FiscalSettings fiscalSettings;
-  final List<String> drivers;
-  @JsonKey(name: 'tax_regimes')
-  final List<TaxRegimes> taxRegimes;
+  final TaxRegime taxRegime;
+  final String total;
+  @JsonKey(name: 'vat_total')
+  final VatTotal vatTotal;
+  @JsonKey(name: 'old_lines')
+  final List<OldLines> oldLines;
+  @JsonKey(name: 'new_lines')
+  final List<NewLines>? newLines;
 
   Map<String, Object?> toJson() => _$Data179ToJson(this);
 }

@@ -11,7 +11,7 @@ GetV1StaffAlertsResponse _$GetV1StaffAlertsResponseFromJson(
 ) => GetV1StaffAlertsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data518.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data521.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1StaffAlertsResponseToJson(

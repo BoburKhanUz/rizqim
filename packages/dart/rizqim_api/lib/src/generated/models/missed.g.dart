@@ -23,7 +23,7 @@ Missed _$MissedFromJson(Map<String, dynamic> json) => Missed(
   itemIds: (json['item_ids'] as List<dynamic>)
       .map((e) => (e as num).toInt())
       .toList(),
-  order: Order11.fromJson(json['order'] as Map<String, dynamic>),
+  order: Order12.fromJson(json['order'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$MissedToJson(Missed instance) => <String, dynamic>{

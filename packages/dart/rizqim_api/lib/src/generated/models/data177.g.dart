@@ -40,6 +40,14 @@ Data177 _$Data177FromJson(Map<String, dynamic> json) => Data177(
   tenderMarks: (json['tender_marks'] as List<dynamic>)
       .map((e) => TenderMarks2.fromJson(e as Map<String, dynamic>))
       .toList(),
+  failureKind: json['failure_kind'] == null
+      ? null
+      : FiscalFailureKind.fromJson(json['failure_kind'] as String),
+  mayBeRegistered: json['may_be_registered'] as bool?,
+  canRebuild: json['can_rebuild'] as bool?,
+  revisions: (json['revisions'] as List<dynamic>?)
+      ?.map((e) => Revisions2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data177ToJson(Data177 instance) => <String, dynamic>{
@@ -70,4 +78,8 @@ Map<String, dynamic> _$Data177ToJson(Data177 instance) => <String, dynamic>{
   'lines': instance.lines,
   'payments': instance.payments,
   'tender_marks': instance.tenderMarks,
+  'failure_kind': instance.failureKind,
+  'may_be_registered': instance.mayBeRegistered,
+  'can_rebuild': instance.canRebuild,
+  'revisions': instance.revisions,
 };

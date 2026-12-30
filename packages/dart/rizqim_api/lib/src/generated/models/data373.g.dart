@@ -7,19 +7,13 @@ part of 'data373.dart';
 // **************************************************************************
 
 Data373 _$Data373FromJson(Map<String, dynamic> json) => Data373(
-  settlement: Settlement4.fromJson(json['settlement'] as Map<String, dynamic>),
-  bill: Bill.fromJson(json['bill'] as Map<String, dynamic>),
-  excessShort: json['excess_short'] == null
-      ? null
-      : ExcessShort.fromJson(json['excess_short'] as Map<String, dynamic>),
-  refundEntries: (json['refund_entries'] as List<dynamic>)
-      .map((e) => RefundEntries.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  schedule: Schedule2.fromJson(json['schedule'] as Map<String, dynamic>),
+  entry: Entry2.fromJson(json['entry'] as Map<String, dynamic>),
+  fiscal: Fiscal22.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data373ToJson(Data373 instance) => <String, dynamic>{
-  'settlement': instance.settlement,
-  'bill': instance.bill,
-  'excess_short': instance.excessShort,
-  'refund_entries': instance.refundEntries,
+  'schedule': instance.schedule,
+  'entry': instance.entry,
+  'fiscal': instance.fiscal,
 };

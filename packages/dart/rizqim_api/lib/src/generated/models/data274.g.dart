@@ -7,27 +7,19 @@ part of 'data274.dart';
 // **************************************************************************
 
 Data274 _$Data274FromJson(Map<String, dynamic> json) => Data274(
-  period: Period5.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  summary: Summary5.fromJson(json['summary'] as Map<String, dynamic>),
-  byReason: (json['by_reason'] as List<dynamic>)
-      .map((e) => ByReason.fromJson(e as Map<String, dynamic>))
+  productId: (json['product_id'] as num).toInt(),
+  quickMultipliers: (json['quick_multipliers'] as List<dynamic>?)
+      ?.map((e) => (e as num).toInt())
       .toList(),
-  byActor: (json['by_actor'] as List<dynamic>)
-      .map((e) => ByActor.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  unpaidExpired: UnpaidExpired.fromJson(
-    json['unpaid_expired'] as Map<String, dynamic>,
-  ),
-  refunds: Refunds.fromJson(json['refunds'] as Map<String, dynamic>),
+  waitMinutes: (json['wait_minutes'] as num?)?.toInt(),
+  weightMode: json['weight_mode'] == null
+      ? null
+      : WeightBasis.fromJson(json['weight_mode'] as String),
 );
 
 Map<String, dynamic> _$Data274ToJson(Data274 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'summary': instance.summary,
-  'by_reason': instance.byReason,
-  'by_actor': instance.byActor,
-  'unpaid_expired': instance.unpaidExpired,
-  'refunds': instance.refunds,
+  'product_id': instance.productId,
+  'quick_multipliers': instance.quickMultipliers,
+  'wait_minutes': instance.waitMinutes,
+  'weight_mode': instance.weightMode,
 };

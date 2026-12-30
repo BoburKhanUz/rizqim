@@ -21,7 +21,7 @@ Data529 _$Data529FromJson(Map<String, dynamic> json) => Data529(
   awaitsPayment: json['awaits_payment'] as bool,
   pickup: json['pickup'] == null
       ? null
-      : Pickup47.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup45.fromJson(json['pickup'] as Map<String, dynamic>),
   subtotal: json['subtotal'] as String,
   discount: json['discount'] as String,
   uuid: json['uuid'] as String,
@@ -37,13 +37,13 @@ Data529 _$Data529FromJson(Map<String, dynamic> json) => Data529(
   cancelNote: json['cancel_note'] as String?,
   customer: json['customer'] == null
       ? null
-      : Customer10.fromJson(json['customer'] as Map<String, dynamic>),
+      : Customer9.fromJson(json['customer'] as Map<String, dynamic>),
   delivery: json['delivery'] == null
       ? null
-      : Delivery10.fromJson(json['delivery'] as Map<String, dynamic>),
+      : Delivery9.fromJson(json['delivery'] as Map<String, dynamic>),
   courier: json['courier'] == null
       ? null
-      : Courier16.fromJson(json['courier'] as Map<String, dynamic>),
+      : Courier15.fromJson(json['courier'] as Map<String, dynamic>),
   itemsTotal: (json['items_total'] as num).toInt(),
   itemsReady: (json['items_ready'] as num).toInt(),
   tillRefundDue: json['till_refund_due'] as String?,
@@ -56,20 +56,20 @@ Data529 _$Data529FromJson(Map<String, dynamic> json) => Data529(
   waitingSeconds: (json['waiting_seconds'] as num).toInt(),
   canMarkCashRefunded: json['can_mark_cash_refunded'] as bool,
   statusHistory: (json['status_history'] as List<dynamic>)
-      .map((e) => StatusHistory2.fromJson(e as Map<String, dynamic>))
+      .map((e) => StatusHistory.fromJson(e as Map<String, dynamic>))
       .toList(),
   refundBy: json['refund_by'] as String?,
   refundReturned: json['refund_returned'] as bool?,
   refundDue: json['refund_due'] as String?,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items92.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items91.fromJson(e as Map<String, dynamic>))
       .toList(),
   nextStatuses: (json['next_statuses'] as List<dynamic>?)
       ?.map((e) => e as String)
       .toList(),
   acceptedBy: json['accepted_by'] == null
       ? null
-      : AcceptedBy2.fromJson(json['accepted_by'] as Map<String, dynamic>),
+      : AcceptedBy.fromJson(json['accepted_by'] as Map<String, dynamic>),
   tillUnpaid: json['till_unpaid'] as bool?,
 );
 

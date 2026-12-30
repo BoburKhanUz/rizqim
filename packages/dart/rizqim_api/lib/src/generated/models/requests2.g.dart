@@ -23,7 +23,7 @@ Requests2 _$Requests2FromJson(Map<String, dynamic> json) => Requests2(
   itemIds: (json['item_ids'] as List<dynamic>)
       .map((e) => (e as num).toInt())
       .toList(),
-  order: Order10.fromJson(json['order'] as Map<String, dynamic>),
+  order: Order11.fromJson(json['order'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Requests2ToJson(Requests2 instance) => <String, dynamic>{

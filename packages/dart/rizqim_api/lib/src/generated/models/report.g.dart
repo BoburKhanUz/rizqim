@@ -34,7 +34,7 @@ Report _$ReportFromJson(Map<String, dynamic> json) => Report(
   refunds: Refunds8.fromJson(json['refunds'] as Map<String, dynamic>),
   deposits: Deposits2.fromJson(json['deposits'] as Map<String, dynamic>),
   credit: Credit4.fromJson(json['credit'] as Map<String, dynamic>),
-  tips: Tips12.fromJson(json['tips'] as Map<String, dynamic>),
+  tips: Tips13.fromJson(json['tips'] as Map<String, dynamic>),
   vouchers: Vouchers2.fromJson(json['vouchers'] as Map<String, dynamic>),
   banquets: Banquets.fromJson(json['banquets'] as Map<String, dynamic>),
   cash: Cash4.fromJson(json['cash'] as Map<String, dynamic>),

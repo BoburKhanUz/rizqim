@@ -4,41 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'form.dart';
+
 part 'payments5.g.dart';
 
 @JsonSerializable()
 class Payments5 {
   const Payments5({
-    required this.uuid,
-    required this.kind,
-    required this.kindLabel,
-    required this.dueDate,
+    required this.form,
     required this.amount,
-    required this.status,
-    required this.statusLabel,
-    required this.tender,
-    required this.paidAt,
-    required this.fiscalReceiptUuid,
+    required this.prepayment,
+    required this.credit,
+    required this.cardType,
+    required this.transactionId,
+    required this.cardLast4,
   });
 
   factory Payments5.fromJson(Map<String, Object?> json) =>
       _$Payments5FromJson(json);
 
-  final String uuid;
-  final String kind;
-  @JsonKey(name: 'kind_label')
-  final String kindLabel;
-  @JsonKey(name: 'due_date')
-  final String? dueDate;
+  final Form form;
   final String amount;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final String? tender;
-  @JsonKey(name: 'paid_at')
-  final String? paidAt;
-  @JsonKey(name: 'fiscal_receipt_uuid')
-  final String? fiscalReceiptUuid;
+  final bool prepayment;
+  final bool credit;
+  @JsonKey(name: 'card_type')
+  final String? cardType;
+  @JsonKey(name: 'transaction_id')
+  final String? transactionId;
+  @JsonKey(name: 'card_last4')
+  final String? cardLast4;
 
   Map<String, Object?> toJson() => _$Payments5ToJson(this);
 }

@@ -4,156 +4,44 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'pickup45.dart';
-import 'customer9.dart';
-import 'delivery9.dart';
-import 'courier15.dart';
-import 'items90.dart';
-import 'status_history.dart';
-import 'accepted_by.dart';
+import 'user37.dart';
+import 'store7.dart';
+import 'branches7.dart';
+import 'linked_stores.dart';
+import 'features.dart';
+import 'alert.dart';
+import 'app.dart';
 
 part 'data526.g.dart';
 
 @JsonSerializable()
 class Data526 {
   const Data526({
-    required this.deliveryPrice,
-    required this.shortCode,
-    required this.status,
-    required this.statusLabel,
-    required this.type,
-    required this.channel,
-    required this.storeId,
-    required this.branchId,
-    required this.branchName,
-    required this.paymentMethod,
-    required this.paymentStatus,
-    required this.awaitsPayment,
-    required this.pickup,
-    required this.subtotal,
-    required this.discount,
-    required this.uuid,
-    required this.serviceChargeAmount,
-    required this.placeFeeAmount,
-    required this.packagingAmount,
-    required this.totalPrice,
-    required this.notes,
-    required this.guestsCount,
-    required this.hallRef,
-    required this.tableRef,
-    required this.cancelReason,
-    required this.cancelNote,
-    required this.customer,
-    required this.delivery,
-    required this.courier,
-    required this.itemsTotal,
-    required this.itemsReady,
-    required this.tillRefundDue,
-    required this.createdAt,
-    required this.updatedAt,
-    required this.acceptedAt,
-    required this.preparingAt,
-    required this.readyAt,
-    required this.closedAt,
-    required this.waitingSeconds,
-    required this.canMarkCashRefunded,
-    required this.statusHistory,
-    required this.refundBy,
-    required this.refundReturned,
-    required this.refundDue,
-    required this.items,
-    this.nextStatuses,
-    this.acceptedBy,
-    this.tillUnpaid,
+    required this.user,
+    required this.store,
+    required this.branches,
+    required this.linkedStores,
+    required this.permissions,
+    required this.features,
+    required this.alert,
+    required this.app,
+    required this.serverTime,
   });
 
   factory Data526.fromJson(Map<String, Object?> json) =>
       _$Data526FromJson(json);
 
-  final String uuid;
-  @JsonKey(name: 'short_code')
-  final String? shortCode;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final String type;
-  final String channel;
-  @JsonKey(name: 'store_id')
-  final int storeId;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'branch_name')
-  final String? branchName;
-  @JsonKey(name: 'payment_method')
-  final String paymentMethod;
-  @JsonKey(name: 'payment_status')
-  final String paymentStatus;
-  @JsonKey(name: 'awaits_payment')
-  final bool awaitsPayment;
-  final Pickup45? pickup;
-  final String subtotal;
-  final String discount;
-  @JsonKey(name: 'delivery_price')
-  final String deliveryPrice;
-  @JsonKey(name: 'service_charge_amount')
-  final String serviceChargeAmount;
-  @JsonKey(name: 'place_fee_amount')
-  final String placeFeeAmount;
-  @JsonKey(name: 'packaging_amount')
-  final String packagingAmount;
-  @JsonKey(name: 'total_price')
-  final String totalPrice;
-  final String? notes;
-  @JsonKey(name: 'guests_count')
-  final int? guestsCount;
-  @JsonKey(name: 'hall_ref')
-  final String? hallRef;
-  @JsonKey(name: 'table_ref')
-  final String? tableRef;
-  @JsonKey(name: 'cancel_reason')
-  final String? cancelReason;
-  @JsonKey(name: 'cancel_note')
-  final String? cancelNote;
-  final Customer9? customer;
-  final Delivery9? delivery;
-  final Courier15? courier;
-  @JsonKey(name: 'items_total')
-  final int itemsTotal;
-  @JsonKey(name: 'items_ready')
-  final int itemsReady;
-  final List<Items90> items;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
-  @JsonKey(name: 'accepted_at')
-  final String? acceptedAt;
-  @JsonKey(name: 'preparing_at')
-  final String? preparingAt;
-  @JsonKey(name: 'ready_at')
-  final String? readyAt;
-  @JsonKey(name: 'closed_at')
-  final String? closedAt;
-  @JsonKey(name: 'waiting_seconds')
-  final int waitingSeconds;
-  @JsonKey(name: 'till_unpaid')
-  final bool? tillUnpaid;
-  @JsonKey(name: 'status_history')
-  final List<StatusHistory> statusHistory;
-  @JsonKey(name: 'refund_by')
-  final String? refundBy;
-  @JsonKey(name: 'refund_returned')
-  final bool? refundReturned;
-  @JsonKey(name: 'refund_due')
-  final String? refundDue;
-  @JsonKey(name: 'can_mark_cash_refunded')
-  final bool canMarkCashRefunded;
-  @JsonKey(name: 'till_refund_due')
-  final String? tillRefundDue;
-  @JsonKey(name: 'accepted_by')
-  final AcceptedBy? acceptedBy;
-  @JsonKey(name: 'next_statuses')
-  final List<String>? nextStatuses;
+  final User37 user;
+  final Store7 store;
+  final List<Branches7> branches;
+  @JsonKey(name: 'linked_stores')
+  final List<LinkedStores> linkedStores;
+  final List<String> permissions;
+  final Features features;
+  final Alert alert;
+  final App app;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data526ToJson(this);
 }
