@@ -355,11 +355,11 @@ describe('new orders in the shell', () => {
     renderShell();
     const mute = await screen.findByRole('button', { name: "Yangi buyurtma ovozini o'chirish" });
     // No click on the page yet: the browser does not allow sound, the bar says how to allow it
-    expect(screen.getByText('Ovoz chiqishi uchun sahifaning istalgan joyini bir marta bosing')).toBeInTheDocument();
+    expect(screen.getByText('Ovoz chiqishi uchun ekranga bir marta bosing')).toBeInTheDocument();
     await user.click(mute);
     expect(window.localStorage.getItem('rz_order_sound')).toBe('off');
     expect(screen.getByRole('button', { name: 'Yangi buyurtma ovozini yoqish' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByText('Ovoz chiqishi uchun sahifaning istalgan joyini bir marta bosing')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ovoz chiqishi uchun ekranga bir marta bosing')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Yangi buyurtma ovozini yoqish' }));
     expect(window.localStorage.getItem('rz_order_sound')).toBe('on');
   });

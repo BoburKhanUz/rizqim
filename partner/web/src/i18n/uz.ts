@@ -53,7 +53,7 @@ export const uz = {
   liveHint: "Real-time ulanmagan: ro'yxat so'rov bilan yangilanadi",
   soundMute: "Yangi buyurtma ovozini o'chirish",
   soundUnmute: 'Yangi buyurtma ovozini yoqish',
-  soundNeedsClick: 'Ovoz chiqishi uchun sahifaning istalgan joyini bir marta bosing',
+  soundNeedsClick: 'Ovoz chiqishi uchun ekranga bir marta bosing',
   newOrdersCount: '{{n}} ta yangi buyurtma',
 
   // Kirish

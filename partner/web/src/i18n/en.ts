@@ -53,7 +53,7 @@ export const en: Messages = {
   liveHint: 'No real-time connection: the list refreshes by polling',
   soundMute: 'Mute the new order sound',
   soundUnmute: 'Turn on the new order sound',
-  soundNeedsClick: 'Click anywhere on the page once to allow the sound',
+  soundNeedsClick: 'Click the page once to allow the sound',
   newOrdersCount: '{{n}} new orders',
 
   loginTitle: 'Sign in to the partner dashboard',
