@@ -3853,7 +3853,7 @@ tegishli bo'lmagan email bilan urinishlar jurnalga emas, ilova logiga (daqiqasig
 
 | Endpoint | Nima |
 |---|---|
-| `GET /admin/me` (yoki `GET /admin/auth/me`) | `{member, platform_roles, platform_role, permissions, two_factor_enabled, recovery_codes_left, last_login_at, session}`; `member` da ham `platform_roles`, `platform_role_labels` va asosiy rol `platform_role` / `platform_role_label`; `permissions` — barcha rollarning birlashmasi |
+| `GET /admin/me` (yoki `GET /admin/auth/me`) | `{member, platform_roles, platform_role, permissions, two_factor_enabled, recovery_codes_left, last_login_at, session}`; `member` da ham `platform_roles`, `platform_role_labels` va asosiy rol `platform_role` / `platform_role_label`; `permissions` — barcha rollarning birlashmasi. `delivery: "all"\|"payouts"` — Yetkazish bo'limi ochiq (`payouts`: RIZQIM kuryerlari o'chiq, faqat to'lovlar); yo'q bo'lsa bo'lim ko'rinmaydi |
 | `POST /admin/auth/logout` | joriy sessiyani yopadi |
 | `GET /admin/auth/sessions` | mening jonli sessiyalarim (`current` — shu sessiya) |
 | `DELETE /admin/auth/sessions/{id}` | sessiyani yopadi; boshqasini yopish uchun step-up kerak |
@@ -5266,6 +5266,22 @@ qaytarilgan buyurtma kirmaydi. Obuna: oyning bekor qilinmagan hisob-fakturalari.
 yozuvi bor bo'lsa `delivery {deliveries, failed_trips, fees, courier_pay, platform_part, refunded, commission_kept, net}` va `totals.delivery` (BILLING.md). `.../export` — xuddi shu `.xlsx`
 ("Umumiy", "Ovqatxonalar"; summalar son, matnlar — ovqatxona nomi ham — doim matn katakchasi: `=` bilan boshlangan nom
 formula bo'lib qolmaydi).
+
+### Yetkazish: RIZQIM kuryerlari (`/admin/delivery/*`)
+
+`FLEET_ENABLED` o'chiq bo'lsa 404; `payouts*` esa `fleet_entries` da yozuv bor ekan ochiq. Har yozish step-up so'raydi va jurnalga tushadi.
+Mijoz haqida hech narsa chiqmaydi. Telefonlar `pii.view` siz yashirin.
+
+| Endpoint | Ruxsat | Nima |
+|---|---|---|
+| `GET today` | `delivery.view` | `couriers[]` (smenadagilar, `state`), `deliveries[]` (yo'ldagilar), `counts {orders, courier, restaurant, searching}` (bugun), `reasons[]` (restoranga o'tganlar sababi) |
+| `GET couriers?q&state&cursor`, `GET couriers/{id}?from&to` | `delivery.view` | ro'yxat va `counts`; karta: `earnings {from, to, total, paid, unpaid, deliveries}`, `unpaid` (hammasi) |
+| `POST couriers {name, phone, zone_id?}`, `POST couriers/{id}/approve`, `POST couriers/{id}/block {reason}`, `PUT couriers/{id}/zone {zone_id}` | `couriers.manage` | javob — karta; 409 `courier_exists` |
+| `GET zones` | `delivery.view` | `zones[]`, har birida `tariffs[]` (yangisi birinchi) |
+| `POST zones`, `PUT zones/{id}`, `PUT zones/{id}/open {is_open}`, `POST zones/{id}/tariff` | `couriers.manage` | javob — hamma hududlar |
+| `GET payouts`, `GET payouts/{id}` | `delivery.view` **yoki** `payouts.approve` | `next` (o'tgan hafta: necha kuryer, qancha, `made`) va ro'yxatlar; bittasida `payouts[]`, `can_approve` |
+| `POST payouts`, `POST payouts/{id}/approve`, `/reject {reason}`, `/paid {courier_id, way: card\|bank, ref}` | `payouts.approve` | `Idempotency-Key`. 409 `list_exists`, `list_decided`, `not_approved`, `already_paid`; 422 `nothing_to_pay`; 403 `four_eyes` (tuzgan odam tasdiqlay olmaydi) |
+| `GET /admin/exports/delivery/payouts?list_id=` | `export` + ro'yxatni ko'rish | `.xlsx` |
 
 ### Keshbek hisoboti
 

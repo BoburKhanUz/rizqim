@@ -373,7 +373,7 @@ Yandex Eats Andijonda 2024-yil yanvardan ishlaydi **[V]**, Noorda do'konlar uchu
 | RIZQIM | 11 800 | 11 800 | 10 000 | 10 000 |
 
 - `delivery_service` = mijoz to'lagan haq, buyurtma **topshirilganda** bir marta (yagona indeks). Kuryer topilmay do'kon yetkazsa yozilmaydi: haq o'z-o'zidan do'konda qoladi.
-- `courier_pay = haq × ulush`, tiyingacha yarim-yuqori; `platform_part = haq − courier_pay` (ayirma, ikkinchi marta yaxlitlanmaydi).
+- `courier_pay = haq × ulush`, tiyingacha yarim-yuqori; `platform_part = mijoz haqqa haqiqatda to'lagani, min(delivery_price, total_price), − courier_pay` (ayirma, ikkinchi marta yaxlitlanmaydi; chegirma haqni yesa manfiy: BILLING.md).
 - **Qisman qaytarish to'g'ri chiqadi.** Bugun u "qaytgan / to'langan" nisbatida **[T]** (`LedgerService::prorate`). `total − haq` yozilsa 50 000 so'mlik taom qaytganda do'kondan 44 642,86 olinib, 5 357,14 RIZQIM zarariga qolardi.
 - Do'kon pulni **o'z** Click/Payme hisobiga olsa (`Store::collectsOwnPayments` **[T]** `Store.php:319`): tushum yozilmaydi, `delivery_service` qarz bo'ladi. Qarz chegarasiga yetgan do'konda RIZQIM kuryeri qidirilmaydi, do'kon o'zi yetkazadi.
 - Tuzoq: netting tushgan pul bilan avval do'kon qarzini yopadi **[T]**. `delivery_service` summasi do'konniki emas: nettingga `total − delivery_service` beriladi. Hammasi bitta tranzaksiyada.

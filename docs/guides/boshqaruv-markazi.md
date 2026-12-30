@@ -25,29 +25,30 @@ Qo'llanma oddiy tilda yozilgan. Nimadan boshlash kerak:
 5. [Bugun (bosh sahifa)](#bugun-bosh-sahifa)
 6. [Ko'rsatkichlar](#korsatkichlar)
 7. [Buyurtmalar](#buyurtmalar)
-8. [Ovqatxonalar](#ovqatxonalar)
-9. [POS va obunalar](#pos-va-obunalar)
-10. [Moliya](#moliya)
-11. [Mijozlar va yordam](#mijozlar-va-yordam)
-12. [Marketing](#marketing)
-13. [Monitoring](#monitoring)
-14. [Integratsiyalar](#integratsiyalar)
+8. [Yetkazish](#yetkazish)
+9. [Ovqatxonalar](#ovqatxonalar)
+10. [POS va obunalar](#pos-va-obunalar)
+11. [Moliya](#moliya)
+12. [Mijozlar va yordam](#mijozlar-va-yordam)
+13. [Marketing](#marketing)
+14. [Monitoring](#monitoring)
+15. [Integratsiyalar](#integratsiyalar)
 
 **Tizim**
 
-15. [Tizim sozlamalari](#tizim-sozlamalari)
-16. [Jamoa](#jamoa)
-17. [Rollar](#rollar)
-18. [Harakatlar jurnali](#harakatlar-jurnali)
-19. [Sessiyalarim](#sessiyalarim)
-20. [Excel eksport](#excel-eksport)
+16. [Tizim sozlamalari](#tizim-sozlamalari)
+17. [Jamoa](#jamoa)
+18. [Rollar](#rollar)
+19. [Harakatlar jurnali](#harakatlar-jurnali)
+20. [Sessiyalarim](#sessiyalarim)
+21. [Excel eksport](#excel-eksport)
 
 **Qo'llanma va ma'lumotnoma**
 
-21. [Kundalik ishlar: qadamma-qadam](#kundalik-ishlar-qadamma-qadam)
-22. [Qayta tasdiq (kod) va sabab qachon so'raladi](#qayta-tasdiq-kod-va-sabab-qachon-soraladi)
-23. [Telefon raqamlarini kim ko'radi](#telefon-raqamlarini-kim-koradi)
-24. [Xatolar va yechimlar](#xatolar-va-yechimlar)
+22. [Kundalik ishlar: qadamma-qadam](#kundalik-ishlar-qadamma-qadam)
+23. [Qayta tasdiq (kod) va sabab qachon so'raladi](#qayta-tasdiq-kod-va-sabab-qachon-soraladi)
+24. [Telefon raqamlarini kim ko'radi](#telefon-raqamlarini-kim-koradi)
+25. [Xatolar va yechimlar](#xatolar-va-yechimlar)
 
 ## Birinchi ishga tushirish
 
@@ -124,7 +125,7 @@ Har bir tiklash kodi **bir marta** ishlaydi. Kodlar kam qolsa, "Sessiyalarim" sa
 
 ## Menyu va qidiruv
 
-Chapdagi menyuda bo'limlar shu tartibda: **Bugun, Ko'rsatkichlar, Buyurtmalar, Ovqatxonalar, POS va obunalar, Moliya, Mijozlar va yordam,
+Chapdagi menyuda bo'limlar shu tartibda: **Bugun, Ko'rsatkichlar, Buyurtmalar, Yetkazish, Ovqatxonalar, POS va obunalar, Moliya, Mijozlar va yordam,
 Marketing, Monitoring, Integratsiyalar**, so'ng **Tizim** guruhi (**Tizim sozlamalari**, Jamoa, Rollar, Harakatlar jurnali, Sessiyalarim).
 Sizga ruxsat berilmagan bo'limlar menyuda ko'rinmaydi: bu normal, ruxsatni rolingiz belgilaydi ([Rollar](#rollar)). "Sessiyalarim"
 hammada bor. Kirgandan keyin sizni rolingiz ruxsat bergan birinchi bo'lim kutib oladi (odatda **Bugun**).
@@ -173,6 +174,7 @@ ko'rasiz (masalan Operator pul yechish so'rovlarini ko'rmaydi). Bu yerda nimalar
 | Muddati o'tgan hisob-fakturalar | POS obunasi to'lanmagan. Moliya eslatma yuboradi |
 | Mijozga qaytarilmagan pul | To'langan buyurtma bekor qilingan yoki rad etilgan, puli hali mijozga qaytmagan. Qatorda kim qaytarishi yozilgan. RIZQIM qaytaradigan bo'lsa: kabinetda qaytaring va kartada **RIZQIM pulni qaytardi** ni bosing. Ovqatxona qaytaradigan bo'lsa: eslating, qaytargach belgilang. Puli kassada olingan bo'lsa: eslating, belgilanmaydi — kassa qaytargach qator o'zi yo'qoladi |
 | Pul yechish so'rovlari | Ovqatxona pul yechishni so'radi, Moliya tasdig'ini kutmoqda |
+| Kuryerlar to'lovi | Haftalik ro'yxat tuzilgan, boshqa xodim tasdiqlashi kerak ([Yetkazish](#yetkazish)) |
 | To'lanmay qolgan to'ldirishlar | Ovqatxona Click/Payme orqali balansni to'ldirishni boshlagan, lekin to'lov kelmagan. Kabinetni tekshiring |
 | Qabul qilinmagan, kechikkan, kuryersiz buyurtmalar; tizim ogohlantirishlari | Buyurtmalar va Monitoring bo'limlari (ularning qo'llanmasiga qarang) |
 
@@ -337,6 +339,38 @@ o'rtacha qabul qilish va tayyorlash vaqti, bekor qilish ulushi va reyting. Eng z
 | "O'zingiz yaratgan so'rovni tasdiqlay ... olmaysiz" | Boshqa xodimdan (Moliya) tasdiqlashni so'rang |
 | "Mijozning Telegram akkaunti yo'q" | Mijozga bot orqali yozib bo'lmaydi; ovqatxonaga yozing |
 | "Buyurtmani «...» holatidan «...» holatiga o'tkazib bo'lmaydi" | Buyurtma shu orada o'zgargan: sahifani yangilang |
+
+## Yetkazish
+
+**Yetkazish** — RIZQIM'ning o'z kuryerlari. Bo'lim faqat RIZQIM kuryerlari yoqilgan paytda ko'rinadi. Ko'rish — "Yetkazishni ko'rish" ruxsati
+(Operator, Moliya, "Faqat ko'rish"); kuryer, hudud va narxni o'zgartirish — faqat Superadmin; to'lovlar — "Pul yechishni tasdiqlash" ruxsati.
+
+**Bugun.** Kim smenada, kim yo'lda, bugun nechta buyurtma RIZQIM kuryeriga, nechtasi restoranning o'ziga tushgan va nega.
+
+**Kuryerlar.** Shartnoma qog'ozda. Keyin:
+
+1. **Kuryer qo'shish**: ism va telefon. Kuryer shu raqam bilan kuryer ilovasiga kiradi.
+2. Kartasida hududini tanlang va **Ishga ruxsat berish** ni bosing. Shu paytgacha u buyurtma olmaydi.
+3. **Bloklash** (sabab bilan): kuryer hamma telefonlardan chiqariladi. Qo'lida ovqat bo'lsa, avval shuni yetkazadi, keyin chiqariladi.
+
+Kartada tanlangan kunlar uchun haqi, yetkazishlari va to'lanmagan puli ham bor.
+
+**Hudud va tarif.** **Hudud qo'shish** → nomi → xaritada chegarasini nuqtama-nuqta bosing → **Chizib bo'ldim** → **Saqlash**. So'ng narxlarni
+yozing: asosiy narx va unga kiradigan km, keyingi har km, eng ko'p narx, tig'iz soat ustamasi, kuryer ulushi (85%). Pastdagi misol 3,5 km uchun
+mijoz qancha to'lashini va kuryer qancha olishini ko'rsatadi. Narxi yo'q hududni ochib bo'lmaydi. Yangi narx keyingi buyurtmadan amal qiladi.
+
+**To'lovlar.** Haftada bir, dushanba kuni, o'tgan hafta uchun:
+
+1. **Ro'yxat tuzish**: har kuryerga hali to'lanmagan haqi yoziladi. Kech yozilgan haq keyingi ro'yxatga tushadi.
+2. **Boshqa xodim** tekshirib **Tasdiqlash** ni bosadi. Tuzgan odam tasdiqlay olmaydi, superadmin ham. Xato bo'lsa **Rad etish**: haqlar
+   bo'shaydi, ro'yxat qayta tuziladi.
+3. Pulni bankda **o'zingiz o'tkazing**, keyin har kuryerga **To'landi**: kartaga yoki hisob raqamiga, o'tkazma raqami. Bu belgi o'zgarmaydi.
+
+| Ko'ringan | Sabab va nima qilish kerak |
+|---|---|
+| Bo'limda faqat "To'lovlar" bor | RIZQIM kuryerlari o'chirilgan, lekin to'lanmagan haq qolishi mumkin: uni to'lang |
+| "Bu hafta uchun ro'yxat tuzilgan" | Ro'yxatni pastdan oching. Xato bo'lsa rad eting va qayta tuzing |
+| Kuryer ro'yxatda yo'q | O'tgan haftada haqi yo'q yoki summasi 0 dan kam: keyingi ro'yxatga o'tadi |
 
 ## Ovqatxonalar
 
@@ -587,6 +621,7 @@ katta tuzatish "Tasdiq kutilmoqda" bo'ladi va balans **tasdiqlanguncha o'zgarmay
 
 Tanlangan oy (Toshkent vaqti) uchun **RIZQIM daromadi**: komissiya (shu oyda yetkazilgan va qaytarilmagan buyurtmalardan; qisman
 qaytarilganlari ayirilgan), kanallar bo'yicha komissiya, obuna hisob-fakturalari (hisoblangan, to'langan, qolgan) va ovqatxonalar kesimi.
+RIZQIM kuryerlari ishlagan oyda **RIZQIM kuryerlari** bo'limi ham bor: yetkazish haqlari, kuryerlar haqi va RIZQIMda qolgani (manfiy bo'lishi mumkin).
 **Excel yuklab olish** ("Eksport" ruxsati bilan) hisobotni faylga yozadi.
 
 | Ko'ringan | Sabab va nima qilish kerak |
@@ -1028,7 +1063,7 @@ Shu sahifada 2FA holati, qolgan tiklash kodlari soni va **"Yangi tiklash kodlari
 ## Excel eksport
 
 Buyurtmalar, Ovqatxonalar, Ulash jarayoni (arizalar), Moliya (pul yechish so'rovlari, to'ldirishlar, balans va qarzlar), POS (hisob-fakturalar,
-qurilmalar), Harakatlar jurnali ro'yxatlarida va Ko'rsatkichlar → Kogorta jadvalida **Excel yuklab olish** tugmasi bor. Tugma faqat **Eksport** ruxsati borlarga
+qurilmalar), kuryerlar to'lov ro'yxati, Harakatlar jurnali ro'yxatlarida va Ko'rsatkichlar → Kogorta jadvalida **Excel yuklab olish** tugmasi bor. Tugma faqat **Eksport** ruxsati borlarga
 ko'rinadi (standart: Moliya va Superadmin; rollar sahifasida o'zgartiriladi).
 
 - Fayl ekrandagi **filtrlar bo'yicha** tayyorlanadi: avval filtrni qo'ying, keyin yuklang. Fayl: birinchi varaq — ma'lumotlar,
@@ -1160,6 +1195,10 @@ Kod bir marta ishlaydi: hozirgina ishlatilgan kodni qayta kiritsangiz, "keyingi 
 | Buyurtmalar | bekor qilish, holatni tuzatish, ovqatxona/mijozga yozish | ha | ha | |
 | Buyurtmalar | pulni qaytarishni so'rash / tasdiqlash / rad etish | ha | ha | tasdiqlovchi boshqa xodim |
 | Buyurtmalar | SLA chegaralarini o'zgartirish | ha | ha | |
+| Yetkazish | kuryer qo'shish, ruxsat berish, hududi; hudud va narx | ha | yo'q | faqat Superadmin |
+| Yetkazish | kuryerni bloklash | ha | ha | faqat Superadmin |
+| Yetkazish | to'lov ro'yxati: tuzish, tasdiqlash, to'landi | ha | yo'q | tasdiqlovchi boshqa xodim |
+| Yetkazish | to'lov ro'yxatini rad etish | ha | ha | |
 | Ovqatxonalar | to'xtatish, faollashtirish, kredit limiti, ko'rsatish, Telegram havola, egasiga yozish | ha | ha | |
 | Ovqatxonalar | ovqatxona yaratish, arizani rad etish, "Faol" bosqichi, ommaviy e'lon | ha | ha | |
 | Ovqatxonalar | izoh, vazifa, bosqichni ko'chirish, ro'yxat, ariza qo'shish | yo'q | yo'q | |

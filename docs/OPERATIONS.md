@@ -3214,6 +3214,7 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_19_100220_add_delivery_service_unique_indexes` | qisman unikal indekslar `store_transactions_delivery_service_unique`, `store_wallet_transactions_delivery_service_unique` (`order_id`, faqat `delivery_service` yechimlari) | **katta**, indeksga hozircha hech narsa kirmaydi | `CONCURRENTLY`; jadvalni bir marta o'qiydi | yo'q |
 | `2027_01_19_100300_add_zone_to_fleet_couriers` | `fleet_couriers.zone_id` (kuryer ishlaydigan hudud), `fleet_shifts.missed_offers` | kichik | bir lahzalik `ACCESS EXCLUSIVE`, `locked()`; indeks `CONCURRENTLY` | yo'q |
 | `2027_01_19_100310_add_delivery_chain_columns` | `deliveries.current_provider`, `provider_reason`, `search_ends_at`, `pickup_due_at` (hammasi nullable, standart qiymatsiz) va ikkita qisman indeks | **katta** (`deliveries`), indekslarga hozircha hech narsa kirmaydi | ustunlar: faqat metama'lumot, `locked()`; `CHECK` `NOT VALID` + `VALIDATE`; indekslar `CONCURRENTLY` | yo'q |
+| `2027_01_19_100400_create_fleet_payout_tables` | `fleet_payout_lists`, `fleet_payouts`, `fleet_payout_entries` (kuryerlarga haftalik to'lov); platforma jadvallari: `rizqim_tenant` da huquq yo'q | bo'sh jadvallar | yo'q | yo'q |
 | `2027_01_03_100300_add_shift_store_order_index_to_payments` | qisman indeks `payments_shift_store_order_index (store_id, order_id) WHERE shift_id IS NOT NULL AND status IN ('paid', 'refunded')` (foyda va kun hisoboti) | **katta** (`payments`, bo'linmagan) | `CONCURRENTLY`: kassaning `INSERT`/`UPDATE` ini to'xtatadigan qulf yo'q; jadvalni bir marta o'qiydi (million to'lovga ~1 s) va o'sha paytda ochiq tranzaksiyalar tugashini kutadi | yo'q. Narxi: har kassa to'loviga yana bitta indeks yozuvi (onlayn to'lovga yo'q) |
 | `2027_01_04_100100_add_branch_history_index_to_stock_movements` (V) | `stock_movements_branch_history_index (store_id, branch_id, id)`: «Harakatlar» sahifasi (filial bo'yicha, filtrsiz) va sahifani filialning eng yangi `id` si bilan chegaralash; dalil [scale/RESULTS_A.md](scale/RESULTS_A.md), 10-bo'lim | **katta** | `CONCURRENTLY`: `SHARE UPDATE EXCLUSIVE`, o'qish ham yozish ham to'xtamaydi; jadvalni bir marta o'qiydi (0,5 mln qator ~0,3 s; million qatorga ~0,6 s, taxmin) | yo'q. Narxi: har daftar qatoriga yana bitta indeks yozuvi (~40 bayt). Hech bir indeks o'chirilmaydi |
 
@@ -4275,3 +4276,7 @@ SELECT count(*) FROM fleet_shifts WHERE ended_at IS NULL;
 
 Bitta kuryerni bloklash ham shunday: olinmagan buyurtma darhol do'konga qaytadi, qo'lidagi ovqat oxirigacha boradi. Telefoni yo'qolgan yoki
 begona qo'lda bo'lsa bloklash yetmaydi: hamma seanslarini ham tugating, shunda mijoz manzili ham darhol yopiladi.
+
+Boshqaruv markazida: Yetkazish → Kuryerlar → kuryer → **Bloklash**. U hamma telefonlardan ham chiqaradi, lekin qo'lida ovqat bo'lsa, faqat
+topshirib yoki qaytarib bo'lgach. O'chiq paytda bo'limdan faqat **To'lovlar** qoladi: kuryerlarga qarz to'lanib bo'lguncha
+(BILLING.md, "Kuryerga to'lov"). Kod orqaga qaytarilsa ham `fleet_payout*` jadvallari o'chirilmasin: kimga nima to'langani shu yerda.
