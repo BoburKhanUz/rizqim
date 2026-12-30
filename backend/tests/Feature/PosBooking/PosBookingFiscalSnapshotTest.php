@@ -7,9 +7,11 @@ use App\Domain\Fiscal\FiscalLineBuilder;
 use App\Domain\Fiscal\FiscalService;
 use App\Domain\Pos\Contracts\CustomerAccountLedger;
 use App\Models\CustomerAccount;
+use App\Models\FiscalReceipt;
 use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -140,5 +142,43 @@ class PosBookingFiscalSnapshotTest extends TestCase
         $this->api($this->cashier, 'POST', "/api/v1/pos/bookings/{$uuid}/items", ['product_variant_uuid' => $foreign->uuid, 'quantity' => 1])
             ->assertUnprocessable()->assertJsonPath('data.reason', 'validation')->assertJsonValidationErrors(['product_variant_uuid']);
         $this->api($this->cashier, 'POST', "/api/v1/pos/bookings/{$uuid}/items", ['quantity' => 1])->assertUnprocessable();
+    }
+
+    /**
+     * The store went over to turnover tax between the two. The refund gives back the VAT the advance was registered with;
+     * with the ways out off it says the store's regime of now, as it always did.
+     */
+    #[TestWith([true, 'vat', '12', '53571.43', '10202002001000003'])]
+    #[TestWith([false, 'turnover', '0', '0.00', '10202002001000009'])]
+    public function test_a_deposits_refund_is_in_the_regime_of_its_advance(bool $on, string $regime, string $rate, string $vat, string $mxik): void
+    {
+        config(['fiscal.refused_ways_out' => $on]);
+        $uuid = $this->booked();
+        $payment = $this->takeDeposit($uuid, '500000', 'card')->assertCreated()->json('data.payment.uuid');
+        $settings = $this->store->fresh()->fiscal_settings;
+        $settings['charges']['deposit']['mxik'] = '10202002001000009';
+        $this->store->forceFill(['tax_regime' => 'turnover', 'fiscal_settings' => $settings])->save();
+
+        $refund = $this->api($this->manager, 'POST', "/api/v1/pos/bookings/{$uuid}/deposits/{$payment}/refund", ['reason' => "Mehmon bekor qildi"])->assertOk();
+        $this->assertPrintable($refund->json('data.fiscal'), 'refund', '500000.00', true);
+        $receipt = FiscalReceipt::where('type', 'refund')->sole();
+        $this->assertSame([$regime, $rate, $vat, $mxik, !$on], [$receipt->tax_regime, $receipt->lines[0]['vat_rate'], $receipt->vat_total, $receipt->lines[0]['mxik_code'], $receipt->lines[0]['no_vat']]);
+    }
+
+    /** The advance was registered without a code, before the fiscal mode: the code is today's, the VAT still its own. */
+    public function test_an_advance_of_before_the_fiscal_mode_is_refunded_with_todays_code(): void
+    {
+        config(['fiscal.refused_ways_out' => true]);
+        $settings = $this->store->fiscal_settings;
+        config(['fiscal.charges.deposit.mxik' => null]);
+        $this->store->forceFill(['fiscal_settings' => ['enabled' => false, 'deposit_refund_receipt' => true]])->save();
+        $uuid = $this->booked();
+        $payment = $this->takeDeposit($uuid, '500000')->assertCreated()->json('data.payment.uuid');
+        $this->assertSame('', FiscalReceipt::sole()->lines[0]['mxik_code']);
+        $this->store->forceFill(['tax_regime' => 'turnover', 'fiscal_settings' => $settings])->save();
+
+        $this->api($this->manager, 'POST', "/api/v1/pos/bookings/{$uuid}/deposits/{$payment}/refund", ['reason' => 'Kasal'])->assertOk()->assertJsonPath('data.fiscal.status', 'issued');
+        $receipt = FiscalReceipt::where('type', 'refund')->sole();
+        $this->assertSame(['vat', '12', '10202002001000003'], [$receipt->tax_regime, $receipt->lines[0]['vat_rate'], $receipt->lines[0]['mxik_code']]);
     }
 }

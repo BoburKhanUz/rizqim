@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Booking;
 
+use App\Domain\Fiscal\AdvanceRefundLine;
 use App\Domain\Fiscal\FiscalDocument;
 use App\Domain\Fiscal\FiscalIssuer;
 use App\Domain\Fiscal\FiscalIssueResult;
@@ -188,18 +189,20 @@ class BookingDepositService
 
         $store = Store::findOrFail($booking->store_id);
         if (PosSettingsReader::fiscalFlag($store, 'deposit_refund_receipt')) {
+            $advance = AdvanceRefundLine::of($store, $payment->fiscal_receipt_uuid, $amount, fn () => app(FiscalLineBuilder::class)->forCharge($store, 'deposit', $amount));
             $this->issue($payment, 'settle', new FiscalDocument(
                 FiscalReceiptType::REFUND,
                 (int) $booking->store_id,
                 (int) $booking->branch_id,
                 $deviceId,
-                [app(FiscalLineBuilder::class)->forCharge($store, 'deposit', $amount)],
+                [$advance->line],
                 [new FiscalPayment(self::formOf($payment->tender), $amount, cardType: $payment->card_type, transactionId: $payment->transaction_id)],
                 $amount,
                 "booking_deposit:{$payment->uuid}:refund",
                 $payment->fiscal_receipt_uuid,
                 'booking_payment',
                 (int) $payment->id,
+                taxRegime: $advance->regime,
             ));
         }
 
