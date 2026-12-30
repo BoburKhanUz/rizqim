@@ -100,7 +100,7 @@ async function renderCart(items: CartItem[]) {
   await flush();
 }
 
-const orderButton = () => screen.getByRole('button', { name: /^(Buyurtma berish|Tugaganlarni olib tashlang|Yangi narxlarni tasdiqlang|Bu manzilga yetkazib berilmaydi)/ }) as HTMLButtonElement;
+const orderButton = () => screen.getByRole('button', { name: /^(Buyurtma berish|Tugaganlarni olib tashlang|Yangi narxlarni tasdiqlang|Bu manzilga yetkazib berilmaydi|Minimal buyurtma: |Summani hisoblab bo'lmadi)/ }) as HTMLButtonElement;
 const lastAlert = () => useDialogQueue.getState().queue.at(-1)?.message;
 // The list item of a dish by its exact name (the sold-out banner repeats the names inside longer sentences)
 const line = (name: RegExp) => screen.getByText(new RegExp(`^${name.source}$`)).closest('li') as HTMLElement;
@@ -128,18 +128,18 @@ describe('Cart: lines of the new menu', () => {
   it('shows the chosen modifiers, the price of the line with them, and the weight as "1,5 kg"', async () => {
     await renderCart([burger, meat]);
 
-    const burgerLine = line(/Burger \(Standart\)/);
+    const burgerLine = line(/Burger/);
     expect(within(burgerLine).getByText(/Pishloqli · \+3\s000\sso'm/)).toBeInTheDocument();
     expect(within(burgerLine).getByText("66 000 so'm")).toBeInTheDocument(); // (30 000 + 3 000) × 2
 
-    const meatLine = line(/Qazi \(Standart\)/);
+    const meatLine = line(/Qazi/);
     expect(within(meatLine).getByText("180 000 so'm")).toBeInTheDocument(); // 120 000 × 1,5
     expect(within(meatLine).getByText(/120\s000\sso'm \/ kg · 1,5\skg/)).toBeInTheDocument();
   });
 
   it('moves a weighed line in the step of the item and removes it at the minimum', async () => {
     await renderCart([cola, { ...meat, quantity: 1 }]);
-    const meatLine = () => line(/Qazi \(Standart\)/);
+    const meatLine = () => line(/Qazi/);
 
     fireEvent.click(within(meatLine()).getByRole('button', { name: "Qazi (Standart): ko'paytirish" }));
     expect(useCartStore.getState().items.find((item) => item.id === '2-v-meat')?.quantity).toBe(1.5);
@@ -173,8 +173,8 @@ describe('Cart: dishes that sold out', () => {
     availability = [{ branch_id: 5, stopped: { products: [], variants: [3], modifiers: [] }, sold_out: { variants: [] } }];
     await renderCart([burger, cola]);
 
-    expect(within(line(/Cola \(Standart\)/)).getByText('Tugadi')).toBeInTheDocument();
-    expect(within(line(/Burger \(Standart\)/)).queryByText('Tugadi')).not.toBeInTheDocument();
+    expect(within(line(/Cola/)).getByText('Tugadi')).toBeInTheDocument();
+    expect(within(line(/Burger/)).queryByText('Tugadi')).not.toBeInTheDocument();
     expect(screen.getAllByRole('alert').map((alert) => alert.textContent).join(' ')).toContain("Savatdagi ba'zi taomlar hozir buyurtma qilinmaydi");
     expect(orderButton()).toBeDisabled();
     expect(orderButton()).toHaveTextContent('Tugaganlarni olib tashlang');
@@ -196,7 +196,7 @@ describe('Cart: dishes that sold out', () => {
     availability = [{ branch_id: 5, stopped: { products: [], variants: [], modifiers: [5] }, sold_out: { variants: [] } }];
     await renderCart([burger]);
 
-    expect(within(line(/Burger \(Standart\)/)).getByText(/"Pishloqli" tugadi/)).toBeInTheDocument();
+    expect(within(line(/Burger/)).getByText(/"Pishloqli" tugadi/)).toBeInTheDocument();
     expect(orderButton()).toBeDisabled();
   });
 
@@ -288,6 +288,7 @@ describe('Cart: the delivery quote of the server', () => {
     expect(screen.getByText('Minimal buyurtma miqdori yetarli emas')).toBeInTheDocument();
     expect(screen.getByText(/kamida 100\s000\sso'm/)).toBeInTheDocument();
     expect(orderButton()).toBeDisabled();
+    expect(orderButton()).toHaveTextContent("Minimal buyurtma: 100 000 so'm"); // the note above is at the end of the page
   });
 
   it('keeps the store fee and minimum for a store that has drawn no zones', async () => {
@@ -306,6 +307,7 @@ describe('Cart: the delivery quote of the server', () => {
 
     expect(screen.getByRole('button', { name: 'Qayta urinish' })).toBeInTheDocument();
     expect(orderButton()).toBeDisabled();
+    expect(orderButton()).toHaveTextContent("Summani hisoblab bo'lmadi");
   }, 10_000);
 
   it('shows the server\'s refusal of the order itself (below the minimum) in Uzbek', async () => {
@@ -421,7 +423,7 @@ describe('Cart: prices of the menu as it is now', () => {
     await renderCart([burger, { ...cola, quantity: 2 }]); // cola was added at 8 000
     await settle();
 
-    const colaLine = line(/Cola \(Standart\)/);
+    const colaLine = line(/Cola/);
     expect(within(colaLine).getByText("24 000 so'm")).toBeInTheDocument(); // 12 000 × 2, what the server charges
     expect(within(colaLine).getByText(/Narxi o'zgardi: 16\s000\sso'm → 24\s000\sso'm/)).toBeInTheDocument();
     expect(screen.getByText("Ba'zi taomlarning narxi o'zgardi")).toBeInTheDocument();
@@ -451,7 +453,7 @@ describe('Cart: prices of the menu as it is now', () => {
     await renderCart([burger]);
     await settle();
 
-    const burgerLine = line(/Burger \(Standart\)/);
+    const burgerLine = line(/Burger/);
     expect(within(burgerLine).getByText(/Pishloqli · \+5\s000\sso'm/)).toBeInTheDocument();
     expect(within(burgerLine).getByText("70 000 so'm")).toBeInTheDocument(); // (30 000 + 5 000) × 2
     expect(orderButton()).toHaveTextContent('Yangi narxlarni tasdiqlang');
@@ -463,8 +465,8 @@ describe('Cart: prices of the menu as it is now', () => {
     const fetches = () => get.mock.calls.filter(([url]) => url === '/stores' || /^\/catalog\?/.test(url)).length;
     const before = fetches();
 
-    fireEvent.click(within(line(/Cola \(Standart\)/)).getByRole('button', { name: "Cola (Standart): ko'paytirish" }));
-    fireEvent.click(within(line(/Cola \(Standart\)/)).getByRole('button', { name: "Cola (Standart): ko'paytirish" }));
+    fireEvent.click(within(line(/Cola/)).getByRole('button', { name: "Cola (Standart): ko'paytirish" }));
+    fireEvent.click(within(line(/Cola/)).getByRole('button', { name: "Cola (Standart): ko'paytirish" }));
     await settle();
 
     expect(useCartStore.getState().items[0].quantity).toBe(3);

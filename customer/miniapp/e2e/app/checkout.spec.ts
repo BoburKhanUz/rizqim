@@ -53,7 +53,7 @@ test('it never arrived: "not sent", the cart stays, and the next press makes the
   // Pressed from the end of the cart, seen all the same
   await expect(page.getByText(/Buyurtma yuborilmagan/)).toBeInViewport()
   await look(page, 'cart-not-sent')
-  await expect(page.getByText('Lavash (Standart)')).toBeVisible()
+  await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
   expect(api.orders).toHaveLength(0)
   await orderButton(page).click()
   await expect(accepted(page)).toBeVisible()

@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { logApiError } from '../lib/apiError';
-import { cartLineTotal, quantityOfVariant, useCartStore } from '../store/cartStore';
+import { cartLineTotal, quantityOfVariant, useCartStore, type CartItem } from '../store/cartStore';
 import { useAddressStore } from '../store/useAddressStore';
 import type { Address } from '../store/useAddressStore';
 import { hapticFeedback } from '../lib/telegram';
@@ -50,6 +50,7 @@ import { nearestBranchId, openBranches, pickupBranchHint } from '../lib/pickupBr
 import { useBackLayer, useOffline } from '../platform/hooks';
 import { useLanguageStore, type TranslationKey } from '../store/languageStore';
 import { parseAmount, toAmount } from '../lib/money';
+import { cartLineTitle } from '../lib/cartLineTitle';
 import { DEFAULT_STORE_ADDRESS, getProductBasePrice, getStoreInfo, parsePrice } from '../lib/catalog';
 import { ORDERS_KEY } from '../hooks/useOrders';
 import AddressLocationField from '../features/address/AddressLocationField';
@@ -294,6 +295,7 @@ export default function Cart() {
   // The menu of the cart's store; null until it has loaded (nothing is judged against a menu that is not there)
   const loadedProducts = catalog && catalog.storeId === cartStoreId ? catalog.products : null;
   const storeProducts = loadedProducts ?? NO_PRODUCTS;
+  const titleOf = (item: CartItem) => cartLineTitle(item, storeProducts.find((product) => product.id === item.productId)?.variants?.length);
   // Audit au4 F5: the saved prices of the cart are only a guess until the menu has loaded, so no order before it has
   const isMenuReady = loadedProducts !== null;
   const isMenuFailed = !isMenuReady && cartStoreId !== undefined && catalogFailedFor === cartStoreId;
@@ -1026,7 +1028,7 @@ export default function Cart() {
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <div className="flex min-w-0 flex-col items-start gap-2">
             <p className="text-body font-bold">{t('cartLineProblemsTitle')}</p>
-            <p className="text-footnote">{t('cartLineProblemsText', { names: lineProblems.map((issue) => issue.item.name).join(', ') })}</p>
+            <p className="text-footnote">{t('cartLineProblemsText', { names: lineProblems.map((issue) => titleOf(issue.item)).join(', ') })}</p>
             <Button variant="secondary" onClick={removeUnavailableLines}>
               {t('cartRemoveSoldOut')}
             </Button>
@@ -1039,7 +1041,7 @@ export default function Cart() {
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <div className="flex min-w-0 flex-col items-start gap-2">
             <p className="text-body font-bold">{t('cartPriceChangedTitle')}</p>
-            <p className="text-footnote">{t('cartPriceChangedText', { names: priceChanges.map((issue) => issue.item.name).join(', ') })}</p>
+            <p className="text-footnote">{t('cartPriceChangedText', { names: priceChanges.map((issue) => titleOf(issue.item)).join(', ') })}</p>
             <Button variant="secondary" onClick={acceptNewPrices}>
               {t('cartAcceptPrices')}
             </Button>
@@ -1298,7 +1300,7 @@ export default function Cart() {
               <li key={item.id} className="flex gap-3 p-3">
                 <ProductImage src={item.image} className={cx('size-14 rounded-control', lineBlocked && 'opacity-50 grayscale')} />
                 <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-body font-bold text-fg">{item.name}</p>
+                  <p className="line-clamp-2 text-body font-bold text-fg">{titleOf(item)}</p>
                   {item.combo && item.combo.length > 0 && (
                     <ul aria-label={t('cartComboParts')} className="mt-0.5 text-footnote text-fg-muted">
                       {item.combo.map((part, index) => (

@@ -21,7 +21,7 @@ test('home: a plain dish goes into the cart from its card at once, without loadi
 
   // The cart and the order are the ones a full product made
   await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
-  await expect(page.getByText('Lavash (Standart)')).toBeVisible()
+  await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: /Olib ketish/ }).click()
   await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
   await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
@@ -41,7 +41,7 @@ test('home: a dish with options loads its store menu and opens the same sheet as
   await sheet.getByRole('button', { name: /^Tasdiqlash/ }).click()
 
   await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
-  await expect(page.getByRole('listitem').filter({ hasText: 'Burger (Standart)' }).getByText(/Pishloqli/)).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Burger' }).getByText(/Pishloqli/)).toBeVisible()
 })
 
 test('home: search finds a dish by its restaurant among the cards', async ({ page, api }) => {

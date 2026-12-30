@@ -298,6 +298,6 @@ test.describe('the service area', () => {
     expect(api.orders).toHaveLength(0)
     expect(api.callsTo('POST', '/orders')).toHaveLength(0)
     // The cart is still there
-    await expect(page.getByText('Lavash (Standart)')).toBeVisible()
+    await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
   })
 })
