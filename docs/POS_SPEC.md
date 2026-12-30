@@ -1927,7 +1927,7 @@ PIN bilan qoladi. Ega har bir rolni do'kon bo'yicha hamkor panelidagi "Ruxsatlar
 | Avansni ushlab qolish | `bookings.manage` + menejer tasdig'i | ✓ | ✓ |  |  |  |
 | Nasiya hisoblari: ochish, limit, qarz to'lovini qabul qilish (kredit cheki), qarzdorlar | **`customer_accounts.manage` (yangi)** | ✓ | ✓ |  |  |  |
 | KDS: "tayyor", qaytarish | `kitchen.manage` | ✓ | ✓ |  |  | ✓ |
-| Qozon ochish, to'ldirish, yopish | `batches.manage` | ✓ | ✓ |  |  | ✓ |
+| Qozon ochish, sanash, "Tugadi" | `batches.manage` | ✓ | ✓ |  |  | ✓ |
 | Stop-list | `stoplist.manage` | ✓ | ✓ |  |  |  |
 | Kuryer biriktirish (yetkazish buyurtmasi) | `orders.assign_courier` | ✓ | ✓ |  |  |  |
 | Menyuni ko'rish | `menu.view` | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -2085,7 +2085,7 @@ jadvallar va endpointlar: [MENU.md](MENU.md) §12, [API.md](API.md) "Bugungi men
 1. **Menyusi belgilanmagan kun to'xtatmaydi.** Kunlik taom faqat shu kun menyusida bo'lsa sotiladi; menyu qo'yilmagan kunda hamma narsa sotiladi.
 2. **Kompleks — bitta qator.** Narx va fiskal qator mahsulotniki, oshxona esa `set_parts` ni ko'radi; qatorda tarkib sotuv paytidagidek qoladi.
 3. **Keyingi partiya va hisobdan chiqarish.** "Tugadi" yonida "keyingi partiya HH:MM"; hisobdan chiqarish sabab bilan yoziladi va smenaning Z hisobotida chiqadi.
-4. **Hosil hisoboti.** Tayyorlangan − sotilgan − hisobdan chiqarilgan − qolgan = tushuntirilmagan farq; nolga yaqin bo'lishi kerak.
+4. **Hosil hisoboti.** Qozondan nechta porsiya chiqqani (sotilgan + hisobdan chiqarilgan). Ochilishda yozilgan son taxmin: farq ham, foiz ham ko'rsatilmaydi.
 5. **Kassa uchun (2-bosqich).** Kassir ekrani bootstrapdagi `daily_menu`, `next_batches`, `meal_sets` va katalogdagi `next_batch`/`set_parts`
    dan chizadi; hisobdan chiqarish `POST /owner/batches/{id}/write-off` (PIN sessiya bilan ishlaydi, Idempotency-Key bilan).
 6. **Menejer PIN'i bilan hisobdan chiqarish (P6-19, egasi tavsiyani tanladi).** `batches.manage` menejer tasdig'i bilan

@@ -108,7 +108,7 @@ window.RZ_I18N.uz = {
   'fm.lead': "Joyingiz turini tanlaysiz, kassa shunga moslashadi. Keyin tarifingizdagi imkoniyatlarni yoqib-o'chirasiz.",
   'fm.show': "Joyga mos imkoniyatlar",
   'fm.pot.t': "Qozonda nechta porsiya qoldi",
-  'fm.pot.d': "Har sotuvda kamayadi. Qozon bo'shasa, taomda \"tugadi\" chiqadi.",
+  'fm.pot.d': "Oshpaz taxminiy sonni yozadi, dastur har sotuvda kamaytiradi. Qozon bo'shasa, \"Tugadi\" bosiladi.",
   'fm.pot.alt': "Qozon qoldig'i: osh, 40 porsiyadan 14 tasi qolgan",
   'fm.skewer.t': "Kabob six bilan sanaladi",
   'fm.skewer.d': "Mangalchi katta raqamni uzoqdan ham ko'radi. Osh va go'sht kg bilan ham sotiladi.",
