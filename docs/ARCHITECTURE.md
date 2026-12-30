@@ -326,6 +326,8 @@ yetkazish chegarasi, ustuvorlik, ixtiyoriy filial. PostGIS ishlatilmaydi. Batafs
 Buyurtma yaratish ham shu `DeliveryQuoter` dan foydalanadi (P1-32), shuning uchun narx taklifi va buyurtma doim bir xil.
 `branch_delivery_tariffs` — filialning km bo'yicha narxi, versiyalar bilan (qator o'zgartirilmaydi). Do'kon qaysi usulda
 narxlashini (`stores.delivery_pricing_mode`) faqat `DeliveryPricing::modeOf` aytadi.
+`fleet_zones`, `fleet_tariffs`, `fleet_entries` — RIZQIM kuryerlarining hududi, narxi va topgani (`App\Domain\Fleet`,
+`fleet.enabled` ostida): platforma jadvallari, do'kon rolida huquq yo'q (BILLING.md "RIZQIM kuryeri").
 
 ### Xabarlar va boshqalar
 

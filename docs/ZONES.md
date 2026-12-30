@@ -297,6 +297,22 @@ Panel (`/zones`): bayroq yoqilgan do'konda sahifa boshida usul tanlovi, km bo'yi
 serverning narx jadvali turadi; bayroq o'chiq bo'lsa (403) sahifa faqat hududlardan iborat. Mini App manzil ostida
 "Yetkazish 12 000 so'm · taxminan 4,6 km", do'kon kartasida "8 000 so'mdan" deydi; xodim buyurtmada km ni manzil yonida ko'radi.
 
+## RIZQIM tarifi (`fleet.enabled`, standart o'chiq)
+
+RIZQIM kuryerlari ishlaydigan hudud (`fleet_zones`: doira, 100–3 000 m, yoki shuncha joyga sig'adigan ko'pburchak) va uning
+narxi (`fleet_tariffs`: `base_fee`, `included_km`, `per_km_fee`, `max_fee`, `busy_hours` + `busy_factor`, `courier_share`,
+standart 85%). Yozuvchi va o'quvchi bitta: `App\Domain\Fleet\FleetZones`. Raqamlarni egasi beradi: narxsiz hudud ochilmaydi.
+Tarif qatori o'zgartirilmaydi, har saqlash — yangi versiya va jurnal yozuvi.
+
+- **Kim tanlay oladi**: "Kim yetkazadi" da `rizqim` faqat kalit yoqilgan va do'konning biror filiali ochiq, narxi bor hudud
+  ichida bo'lsa taklif qilinadi (`GET /owner/settings` → `payment_settings.delivery_by_options`); aks holda 422, avvalgidek.
+  Tanlov `stores.delivery_by` da. Hudud yopilsa do'kon o'zi, o'z narxida yetkazadi; tanlov saqlanadi.
+- **Narx**: yuqoridagi formula, o'sha `DistanceFee`; band vaqt — Toshkent soati bo'yicha. Qaysi manzilga va eng kam buyurtma
+  do'konning o'z usulidan (hudud, km yoki bitta narx); narx va "bepul emas" — RIZQIMdan. `GET /delivery/quote` da
+  `delivery_by: "rizqim"`.
+- **Buyurtma**: `orders.delivery_by = rizqim` va `delivery_fee_breakdown` (`fleet_zone_id`, versiya, `courier_share` ham).
+  Naqd buyurtma ham shu haqda, lekin uni do'kon yetkazadi. Pul taqsimoti: [BILLING.md](BILLING.md), "RIZQIM kuryeri".
+
 ### API (ega): `/api/v1/owner/delivery-pricing`
 
 `zones.manage`, terminal PIN sessiyasidan emas; bayroq o'chiq bo'lsa 403 `delivery_by_distance_off`.
