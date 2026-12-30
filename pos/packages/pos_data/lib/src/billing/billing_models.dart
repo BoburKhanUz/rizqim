@@ -414,13 +414,15 @@ class PosBilling {
   final List<PosRefund> refunds;
 
   /// Every payment of the order went back. After a sale whose receipt never came (R5) the server leaves an open order
-  /// unpaid, as if never sold (`pending`): its refunds tell it.
+  /// unpaid, as if never sold (`pending`): its refunds tell it, also when the lost sale was found registered after all
+  /// and the refund has a receipt of its own. Not a payment reversed on an unpaid bill (`not_required`).
   bool get givenBackInFull =>
       order.paymentStatus == 'refunded' ||
       (!order.isClosed &&
           !bills.any((PosBill b) => b.isTaken) &&
           refunds.any(
-            (PosRefund r) => r.fiscal.isWithdrawn || r.fiscal.waitsForSale,
+            (PosRefund r) =>
+                r.fiscal.status != null && r.fiscal.status != 'not_required',
           ));
 }
 

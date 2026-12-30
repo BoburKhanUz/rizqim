@@ -255,6 +255,34 @@ void main() {
         expect((await covered()).waysOut, isNull);
       });
 
+      test('whole, and the lost sale was found registered: the order still waits for the cashier', () {
+        // Both receipts go; the bill is void, the order open and unpaid
+        PosBilling billing(String refundReceipt) => PosBilling.fromJson(
+          PosJson(<String, Object?>{
+            'order': <String, Object?>{
+              'uuid': 'o',
+              'status': 'preparing',
+              'payment_status': 'pending',
+              'version': 5,
+              'closed_at': null,
+            },
+            'bills': const <Object?>[],
+            'refunds': <Object?>[
+              <String, Object?>{
+                'uuid': 'r',
+                'amount': '40000.00',
+                'fiscal': <String, Object?>{'status': refundReceipt},
+              },
+            ],
+          }),
+        );
+        for (final String sent in <String>['issued', 'pending', 'failed']) {
+          expect(billing(sent).givenBackInFull, isTrue, reason: sent);
+        }
+        // A payment reversed on an unpaid bill is not a sale given back
+        expect(billing('not_required').givenBackInFull, isFalse);
+      });
+
       test('a bill with no receipt at all tells the ways out too', () {
         final PosBill bill = PosBill.fromJson(
           const PosJson(<String, Object?>{
