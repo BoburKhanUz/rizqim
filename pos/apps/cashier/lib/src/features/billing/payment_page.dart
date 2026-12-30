@@ -857,6 +857,10 @@ class _PaymentPageState extends State<PaymentPage> {
     change: _changeOf(r.bill),
   );
 
+  /// Paid, the receipt is still on its way ("Keyinroq", Esc).
+  PaymentOutcome get _later =>
+      PaymentOutcome(bill: _bill, orderClosed: false, change: _changeOf(_bill));
+
   Future<void> _afterPayment(
     PosBillResult r, {
     required bool openDrawer,
@@ -980,7 +984,7 @@ class _PaymentPageState extends State<PaymentPage> {
 
   Future<void> _escape() async {
     if (_pending != null) {
-      _close(PaymentOutcome(bill: _bill, orderClosed: false));
+      _close(_later);
       return;
     }
     if (_started) {
@@ -1131,8 +1135,7 @@ class _PaymentPageState extends State<PaymentPage> {
             RzButton(
               label: 'Keyinroq (Navbatda kuzatish)',
               variant: RzButtonVariant.ghost,
-              onPressed: () =>
-                  _close(PaymentOutcome(bill: _bill, orderClosed: false)),
+              onPressed: () => _close(_later),
             ),
           ],
         ),

@@ -423,7 +423,18 @@ class _CounterPageState extends State<CounterPage> {
       );
     }
     final CounterReceipt? r = ctl.receipt;
-    if (r == null || !mounted) return;
+    if (!mounted) return;
+    if (r == null) {
+      // Paid, but the sale stays open until its receipt comes: no paid screen to show the change on
+      if (outcome != null && outcome.change.isPositive) {
+        showChangeMessage(
+          context,
+          outcome.change,
+          'Pul olindi, fiskal chek kutilmoqda.',
+        );
+      }
+      return;
+    }
     // P6-32 (pay first): the cup stickers and the bag label go to the label printer; never waited for, never blocking
     _labels.printLater(_labels.forOrder(r.order, number: r.number));
     // A4: the talon goes with the sale receipt; no printer (phone mode) — the number is on the screen

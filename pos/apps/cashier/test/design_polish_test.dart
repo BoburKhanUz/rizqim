@@ -389,4 +389,31 @@ void main() {
     expect(inMessage('Buyurtma yopildi'), findsOneWidget);
     expect(inMessage('Chek printeri sozlanmagan'), findsOneWidget);
   });
+
+  for (final bool esc in <bool>[true, false]) {
+    testWidgets('counter, the receipt is late (${esc ? 'Esc' : 'Keyinroq'})', (
+      WidgetTester tester,
+    ) async {
+      final P22 p = await till(counter: true);
+      p.backend.fiscalMode = FakeFiscalMode.pending;
+      await pumpHome(tester, p.h);
+      await section(tester, 'Tez kassa');
+      await tester.tap(menuTile(1));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'counter-pay');
+      await enter(tester, 'tender-given', '10000');
+      await tapKey(tester, 'payment-submit');
+      if (esc) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+      } else {
+        await tapText(tester, 'Keyinroq', contains: true);
+      }
+      expect(find.byType(CounterPage), findsOneWidget);
+      expect(
+        tester.widget<Text>(key('paid-change')).data,
+        'Qaytim: ${const PosMoney.som(5000).format()}',
+      );
+    });
+  }
 }
