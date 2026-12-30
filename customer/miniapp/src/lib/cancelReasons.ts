@@ -14,7 +14,7 @@ export { CANCEL_NOTE_MAX_LENGTH, getStaffCancelReasons, STAFF_CANCEL_REASONS };
 const CUSTOMER_LABELS: Record<CancelReason, Record<Lang, string>> = {
   customer_request: { uz: "Sizning so'rovingizga ko'ra", ru: 'По вашей просьбе', en: 'At your request' },
   no_show: { uz: 'Buyurtma olib ketilmadi', ru: 'Заказ не был забран', en: 'The order was not picked up' },
-  out_of_stock: { uz: 'Mahsulot qolmagan', ru: 'Нет в наличии', en: 'Out of stock' },
+  out_of_stock: { uz: 'Taom qolmagan', ru: 'Нет в наличии', en: 'Out of stock' },
   store_closed: { uz: "Restoran hozir ishlamayapti", ru: 'Ресторан сейчас не работает', en: 'The restaurant is closed right now' },
   courier_unavailable: { uz: "Bo'sh kuryer topilmadi", ru: 'Свободный курьер не найден', en: 'No free courier was found' },
   payment_timeout: {

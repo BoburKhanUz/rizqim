@@ -29,7 +29,7 @@ const TEXT = {
   deposits: { uz: 'Olingan zaklad', ru: 'Принятые авансы' },
   repayments: { uz: "Qarz to'lovlari", ru: 'Погашения долга' },
   // Wave X round 2: the optional lines of the report (shown only when there is something in them)
-  complimentary: { uz: 'shundan mehmon hisobidan', ru: 'из них за счёт заведения' },
+  complimentary: { uz: 'shundan restoran hisobidan', ru: 'из них за счёт заведения' },
   refundsLate: { uz: "shundan oldingi smena to'lovlari", ru: 'из них по оплатам прошлой смены' },
   refundsPendingQr: { uz: 'QR qaytarish kutilmoqda', ru: 'Ожидается возврат QR' },
   latePayments: { uz: "Kechikib kelgan to'lovlar", ru: 'Оплаты с опозданием' },

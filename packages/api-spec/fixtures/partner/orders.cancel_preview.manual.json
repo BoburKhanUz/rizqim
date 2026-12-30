@@ -27,7 +27,7 @@
         },
         {
           "value": "out_of_stock",
-          "label": "Mahsulot qolmagan"
+          "label": "Taom qolmagan"
         },
         {
           "value": "store_closed",

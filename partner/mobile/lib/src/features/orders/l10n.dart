@@ -285,7 +285,7 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'The customer did not come',
   ),
   'orders.reason.out_of_stock': L10nText(
-    uz: 'Mahsulot qolmagan',
+    uz: 'Taom qolmagan',
     ru: 'Нет в наличии',
     en: 'Out of stock',
   ),

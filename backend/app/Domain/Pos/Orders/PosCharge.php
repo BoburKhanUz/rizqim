@@ -20,7 +20,7 @@ enum PosCharge: string
             self::SERVICE_CHARGE => 'Xizmat haqi',
             self::PLACE_FEE => 'Joy puli',
             self::ROOM_FEE => 'Xona puli',
-            self::MIN_SPEND_TOPUP => 'Eng kam summa farqi',
+            self::MIN_SPEND_TOPUP => 'Minimal summa farqi',
         };
     }
 

@@ -188,7 +188,7 @@ Bu tugmalar kartochkada emas, kartochkani ochganda **Amallar** bo'limida turadi 
 1. Buyurtma kartochkasini bosib oching.
 2. **Amallar** bo'limida **Rad etish** (yangi buyurtma uchun) yoki **Bekor qilish** (qabul qilingan buyurtma uchun) tugmasini bosing.
 3. **Sababni tanlang** ro'yxatidan sababni belgilang. Sabablar: **Mijoz so'rovi**, **Mijoz kelmadi** (faqat olib ketish uchun),
-   **Mahsulot qolmagan**, **Restoran yopiq**, **Kuryer yo'q** (faqat yetkazish uchun), **To'lov muddati o'tdi**, **Boshqa sabab**.
+   **Taom qolmagan**, **Restoran yopiq**, **Kuryer yo'q** (faqat yetkazish uchun), **To'lov muddati o'tdi**, **Boshqa sabab**.
 4. Xohlasangiz **Izoh (ixtiyoriy)** yozing.
 5. **Rad etish** yoki **Bekor qilish** tugmasi bilan tasdiqlang. Fikringiz o'zgarsa — **Orqaga**.
 

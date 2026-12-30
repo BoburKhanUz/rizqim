@@ -263,7 +263,7 @@ describe('ManagerDashboard: open orders and the archive', () => {
     await settle();
 
     expect(screen.getByText('Mijoz kelmadi')).toBeInTheDocument();
-    expect(screen.getByText('Mahsulot qolmagan')).toBeInTheDocument();
+    expect(screen.getByText('Taom qolmagan')).toBeInTheDocument();
     expect(screen.getByText('"Lavash tugadi"')).toBeInTheDocument();
     expect(screen.getByText('#C3')).toBeInTheDocument();
   });
@@ -307,7 +307,7 @@ describe('ManagerDashboard: cancelling and rejecting', () => {
 
     expect(posts()).toEqual([]);
     expect(within(dialog).getByRole('button', { name: 'Rad etish' })).toBeDisabled();
-    expect(reasonLabels()).toEqual(["Mijoz so'rovi", 'Mahsulot qolmagan', "Restoran yopiq", "Kuryer yo'q", 'Boshqa sabab']);
+    expect(reasonLabels()).toEqual(["Mijoz so'rovi", 'Taom qolmagan', "Restoran yopiq", "Kuryer yo'q", 'Boshqa sabab']);
   });
 
   it('rejects with the chosen reason and note, then closes', async () => {
@@ -317,7 +317,7 @@ describe('ManagerDashboard: cancelling and rejecting', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Rad etish' }));
     const dialog = screen.getByRole('dialog');
-    fireEvent.click(within(dialog).getByLabelText('Mahsulot qolmagan'));
+    fireEvent.click(within(dialog).getByLabelText('Taom qolmagan'));
     fireEvent.change(within(dialog).getByLabelText(/Izoh/), { target: { value: ' Lavash tugadi ' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Rad etish' }));
     await settle();

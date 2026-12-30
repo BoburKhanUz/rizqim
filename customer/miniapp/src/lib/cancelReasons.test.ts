@@ -12,7 +12,7 @@ describe('labels', () => {
   it.each([
     ['customer_request', "Mijoz so'rovi"],
     ['no_show', 'Mijoz kelmadi'],
-    ['out_of_stock', 'Mahsulot qolmagan'],
+    ['out_of_stock', 'Taom qolmagan'],
     ['store_closed', "Restoran yopiq"],
     ['courier_unavailable', "Kuryer yo'q"],
     ['payment_timeout', "To'lov muddati o'tdi"],
@@ -27,7 +27,7 @@ describe('labels', () => {
   it.each([
     ['customer_request', "Sizning so'rovingizga ko'ra"],
     ['no_show', 'Buyurtma olib ketilmadi'],
-    ['out_of_stock', 'Mahsulot qolmagan'],
+    ['out_of_stock', 'Taom qolmagan'],
     ['store_closed', "Restoran hozir ishlamayapti"],
     ['courier_unavailable', "Bo'sh kuryer topilmadi"],
     ['payment_timeout', "To'lov belgilangan vaqtda amalga oshirilmadi"],

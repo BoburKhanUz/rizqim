@@ -33,7 +33,7 @@ enum CancelReason: string
         return match ($this) {
             self::CUSTOMER_REQUEST => "Mijoz so'rovi",
             self::NO_SHOW => 'Mijoz kelmadi',
-            self::OUT_OF_STOCK => 'Mahsulot qolmagan',
+            self::OUT_OF_STOCK => 'Taom qolmagan',
             self::STORE_CLOSED => "Restoran yopiq",
             self::COURIER_UNAVAILABLE => "Kuryer yo'q",
             self::PAYMENT_TIMEOUT => "To'lov muddati o'tdi",
@@ -52,7 +52,7 @@ enum CancelReason: string
         return match ($this) {
             self::CUSTOMER_REQUEST => "Sizning so'rovingizga ko'ra",
             self::NO_SHOW => 'Buyurtma olib ketilmadi',
-            self::OUT_OF_STOCK => 'Mahsulot qolmagan',
+            self::OUT_OF_STOCK => 'Taom qolmagan',
             self::STORE_CLOSED => "Restoran hozir ishlamayapti",
             self::COURIER_UNAVAILABLE => "Bo'sh kuryer topilmadi",
             self::PAYMENT_TIMEOUT => "To'lov belgilangan vaqtda amalga oshirilmadi",

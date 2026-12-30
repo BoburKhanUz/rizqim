@@ -2051,7 +2051,7 @@ class FakePartnerServer {
             'customer_request': "Mijoz so'rovi",
             if (o.type == OrderType.pickup && o.status != OrderStatus.newOrder)
               'no_show': 'Mijoz kelmadi',
-            'out_of_stock': 'Mahsulot qolmagan',
+            'out_of_stock': 'Taom qolmagan',
             'store_closed': "Restoran yopiq",
             'courier_unavailable': "Kuryer yo'q",
             'other': 'Boshqa sabab',

@@ -976,7 +976,7 @@ Har kartochkada: raqam (`#E101`), qayerdan kelgani, turi (**Yetkazish**, **Olib 
 - **Qabul qilish** — "Qabul qilindi: #E101." va oshxona buyurtmani qayerdan bilishi: "Oshxona cheki shu kassadan chiqadi", "Oshxona cheki «Kassa 2»
   kassasidan chiqadi; chiqmasa, shu yerda xabar chiqadi", "Oshxona ekranida ko'rinadi" yoki "Oshxonada ekran ham, printer ham yo'q:
   buyurtmani oshxonaga o'zingiz ayting". Vaqtga olingan buyurtma oshxonaga keyinroq, vaqtiga qarab ketadi. Mijozga xabar ketadi.
-- **Rad etish** — sabab tanlanadi: **Mahsulot qolmagan**, **Restoran yopiq**, **Mijoz so'rovi**, **Kuryer yo'q**, **Boshqa sabab**.
+- **Rad etish** — sabab tanlanadi: **Taom qolmagan**, **Restoran yopiq**, **Mijoz so'rovi**, **Kuryer yo'q**, **Boshqa sabab**.
   Kassirga menejer tasdig'i kerak. Mijozga xabar boradi.
 
 Qabul qilingan onlayn buyurtmaning keyingi qadamlari (tayyor, kuryer, yetkazish) — panelda yoki Mini App'da

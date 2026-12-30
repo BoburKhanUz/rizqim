@@ -122,7 +122,7 @@ class PosOnlineOrderItem {
 
 /// Rad etish sababi (`POST /pos/orders/{uuid}/reject` `cancel_reason`, backend `CancelReason`).
 enum PosRejectReason {
-  outOfStock('out_of_stock', 'Mahsulot qolmagan'),
+  outOfStock('out_of_stock', 'Taom qolmagan'),
   storeClosed('store_closed', "Restoran yopiq"),
   customerRequest('customer_request', "Mijoz so'rovi"),
   courierUnavailable('courier_unavailable', "Kuryer yo'q"),

@@ -103,7 +103,7 @@ Tugmalar buyurtma holatiga qarab chiqadi:
 ### Rad etish yoki bekor qilish
 
 1. **Rad etish** (yangi buyurtma) yoki **Bekor qilish** ni bosing.
-2. Ochilgan oynada sababni tanlang (masalan, **Mahsulot qolmagan**, **Restoran yopiq**, **Mijoz so'rovi**, **Boshqa sabab**).
+2. Ochilgan oynada sababni tanlang (masalan, **Taom qolmagan**, **Restoran yopiq**, **Mijoz so'rovi**, **Boshqa sabab**).
 3. Xohlasangiz izoh yozing va tasdiqlang.
 
 Sababsiz tasdiqlab bo'lmaydi. Yakunlangan buyurtmada sabab kartochkada ko'rinadi.
