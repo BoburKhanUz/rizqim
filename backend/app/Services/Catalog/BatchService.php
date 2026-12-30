@@ -9,6 +9,7 @@ use App\Events\Broadcast\MenuAvailabilityChangedBroadcast;
 use App\Models\Branch;
 use App\Models\MenuBatch;
 use App\Models\MenuBatchWriteOff;
+use App\Models\OrderItem;
 use App\Models\PosShift;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -27,14 +28,20 @@ use Illuminate\Validation\ValidationException;
  */
 class BatchService
 {
+    /** A pot started within these hours is still today's, also when the business day turned meanwhile (ofEarlierDay). */
+    private const NIGHT_HOURS = 12;
+
+    /** The same pot sent again within these seconds is the same press (openedJustNow). */
+    private const REPEAT_SECONDS = 60;
+
     public function __construct(
         protected AuditLogger $audit,
     ) {}
 
     /**
      * A new pot ("qozon": one pot is one cooking), also while an earlier one of the dish still has food. In the same
-     * transaction it ends the dish's pots that are at 0 and those of an earlier business day (yesterday's osh is not sold
-     * with today's): their counts stay, nothing is written off.
+     * transaction it ends the dish's empty pots (OpenPots::isEmpty) and those of an earlier day (yesterday's osh is not sold
+     * with today's): the counts of the latter stay, nothing is written off. The same pot sent twice is opened once.
      *
      * @throws ValidationException
      */
@@ -49,21 +56,34 @@ class BatchService
 
         $branch->loadMissing('store');
 
+        $label = $label !== null && trim($label) !== '' ? mb_substr(trim($label), 0, 100) : null;
+
         return DB::transaction(function () use ($branch, $product, $variant, $produced, $label, $actor) {
+            // One new pot of a dish at a time: a repeated request waits here and then sees the first one's pot
+            Product::whereKey($product->id)->lock(StockLocks::mode())->first(['id']);
+
             // Pots are always locked in id order, as a sale locks them (StockLocks). A pot of the whole dish takes over
-            // from any variant's; one variant's pot only from that variant's
+            // from any variant's; one variant's pot from that variant's, and from an earlier day's of the whole dish
             $earlier = MenuBatch::query()
                 ->where('branch_id', $branch->id)
                 ->where('product_id', $product->id)
-                ->when($variant, fn ($query) => $query->where('product_variant_id', $variant->id))
+                ->when($variant, fn ($query) => $query->where(fn ($query) => $query->where('product_variant_id', $variant->id)->orWhereNull('product_variant_id')))
                 ->open()
                 ->orderBy('id')
                 ->lock(StockLocks::mode())
                 ->get();
-            $today = BusinessDay::of($branch);
+            $repeated = $this->openedJustNow($earlier, $variant, $produced, $label, $actor);
+            if ($repeated !== null) {
+                return $repeated;
+            }
+            $variants = ProductVariant::query()->where('product_id', $product->id)->get();
+            $wholeDish = null;
             foreach ($earlier as $pot) {
-                if ($pot->left()->isZero() || BusinessDay::of($branch, $pot->started_at) < $today) {
-                    $this->end($pot, $actor, ['by_new_batch' => true]);
+                $takenOver = $variant === null || $pot->product_variant_id !== null;
+                $empty = OpenPots::isEmpty($pot, $variants);
+                if (($takenOver && $empty) || $this->ofEarlierDay($branch, $pot)) {
+                    $this->end($pot, $actor, ['by_new_batch' => true], $empty);
+                    $wholeDish = $takenOver ? $wholeDish : $pot;
                 }
             }
 
@@ -72,7 +92,7 @@ class BatchService
                 'branch_id' => $branch->id,
                 'product_id' => $product->id,
                 'product_variant_id' => $variant?->id,
-                'label' => $label !== null && trim($label) !== '' ? mb_substr(trim($label), 0, 100) : null,
+                'label' => $label,
                 'quantity_produced' => $produced->toString(),
                 'quantity_left' => $produced->toString(),
                 'started_at' => now(),
@@ -90,9 +110,40 @@ class BatchService
             app(BatchPlans::class)->started($batch);
 
             $this->announce($batch, true);
+            if ($wholeDish !== null) {
+                // The variants the new pot does not serve were sold from it
+                $this->announce($wholeDish, !Product::whereKey($product->id)->value('batch_tracked'));
+            }
 
             return $batch;
         });
+    }
+
+    /**
+     * The pot the same person opened in the last minute with the same dish, variant, number and label, and that sold nothing
+     * yet: a request sent again without an Idempotency-Key, not a second cooking.
+     *
+     * @param  Collection<int, MenuBatch>  $open  locked by the caller
+     */
+    private function openedJustNow(Collection $open, ?ProductVariant $variant, Quantity $produced, ?string $label, ?User $actor): ?MenuBatch
+    {
+        return $actor === null ? null : $open->last(fn (MenuBatch $pot) => (int) $pot->opened_by === (int) $actor->id
+            && $pot->started_at >= now()->subSeconds(self::REPEAT_SECONDS)
+            && ($pot->product_variant_id === null ? null : (int) $pot->product_variant_id) === ($variant === null ? null : (int) $variant->id)
+            && $pot->label === $label
+            && $produced->compareTo($pot->quantity_produced) === 0
+            && $produced->compareTo($pot->left()) === 0
+            && !OrderItem::withTrashed()->where('batch_id', $pot->id)->exists());
+    }
+
+    /**
+     * Whether the pot is of an earlier day: of an earlier business day, and started more than 12 hours ago. A pot the
+     * night shift opened at 23:00 or 04:30 is still sold from when the business day turns at 05:00.
+     */
+    private function ofEarlierDay(Branch $branch, MenuBatch $pot): bool
+    {
+        return $pot->started_at < now()->subHours(self::NIGHT_HOURS)
+            && BusinessDay::of($branch, $pot->started_at) < BusinessDay::of($branch);
     }
 
     /**
@@ -171,7 +222,7 @@ class BatchService
 
     /**
      * Undoes a mistaken "Tugadi" or closing: the same pot is sold from again, with the count it had then and what cancels
-     * gave back to it since. Only a pot of the current business day; an open one is left as it is.
+     * gave back to it since. Never a pot of an earlier day (ofEarlierDay); an open one is left as it is.
      *
      * @throws ValidationException
      */
@@ -184,7 +235,7 @@ class BatchService
                 return $batch;
             }
             $branch = Branch::query()->with('store')->findOrFail($batch->branch_id);
-            if (BusinessDay::of($branch, $batch->started_at) < BusinessDay::of($branch)) {
+            if ($this->ofEarlierDay($branch, $batch)) {
                 throw ValidationException::withMessages(['batch' => "Avvalgi kunning qozonini qayta ochib bo'lmaydi. Yangi qozon oching."]);
             }
 
@@ -203,25 +254,27 @@ class BatchService
     }
 
     /**
-     * Ends the empty pots of earlier business days ("qozon bo'yicha" dishes only: with another dish the empty pot is what
-     * stops the sale), so a new day's screen starts without them. Scheduled hourly (menu:close-empty-pots). Returns how many.
+     * Ends the empty pots of earlier days (OpenPots::isEmpty, ofEarlierDay), so a new day's screen starts without them.
+     * "Qozon bo'yicha" dishes only: with another dish the empty pot is what stops the sale. Scheduled hourly
+     * (menu:close-empty-pots). Returns how many.
      */
     public function closeEmptyOfEarlierDays(): int
     {
         $closed = 0;
-        $empty = MenuBatch::query()->open()->where('quantity_left', 0)
+        $open = MenuBatch::query()->open()->where('started_at', '<', now()->subHours(self::NIGHT_HOURS))
             ->whereHas('product', fn ($query) => $query->where('batch_tracked', true))
-            ->with('branch.store')->orderBy('id')->get();
-        foreach ($empty as $pot) {
-            if ($pot->branch === null || BusinessDay::of($pot->branch, $pot->started_at) >= BusinessDay::of($pot->branch)) {
+            ->with(['branch.store', 'product.variants'])->lazyById(200);
+        foreach ($open as $pot) {
+            $variants = $pot->product->variants ?? collect();
+            if ($pot->branch === null || !OpenPots::isEmpty($pot, $variants) || !$this->ofEarlierDay($pot->branch, $pot)) {
                 continue;
             }
-            $closed += DB::transaction(function () use ($pot) {
-                $pot = MenuBatch::whereKey($pot->id)->open()->where('quantity_left', 0)->lock(StockLocks::mode())->first();
-                if ($pot === null) {
+            $closed += DB::transaction(function () use ($pot, $variants) {
+                $pot = MenuBatch::whereKey($pot->id)->open()->lock(StockLocks::mode())->first();
+                if ($pot === null || !OpenPots::isEmpty($pot, $variants)) {
                     return 0;
                 }
-                $this->end($pot, null, ['day_over' => true]);
+                $this->end($pot, null, ['day_over' => true], true);
                 // The tills sold on from it at 0: "tugadi" for them now (unless another pot is open)
                 $this->announce($pot, false);
 
@@ -233,7 +286,8 @@ class BatchService
     }
 
     /**
-     * Closes a pot the caller holds locked and audits it; telling the menus is the caller's.
+     * Closes a pot the caller holds locked and audits it; telling the menus is the caller's. `$empty`: it ended empty (its
+     * yield is known, LastYields); a rest on its count goes to closed_left.
      *
      * @param  array<string, bool>  $why
      */
@@ -389,15 +443,15 @@ class BatchService
                 continue;
             }
 
-            $restored = MenuBatch::whereKey($batchId)
-                ->whereNull('closed_at')
-                ->increment('quantity_left', $quantity->toString(), ['sold_out_at' => null]); // @phpstan-ignore argument.type
-
-            if ($restored === 1 && ($batch = MenuBatch::find($batchId))) {
+            // Locked once: whether it is open must not change between reading it and giving back
+            $batch = MenuBatch::whereKey($batchId)->lock(StockLocks::mode())->first();
+            if ($batch === null) {
+                continue;
+            }
+            // Of a closed one sold_out_at stays: the pot had ended empty (LastYields)
+            MenuBatch::whereKey($batchId)->increment('quantity_left', $quantity->toString(), $batch->closed_at === null ? ['sold_out_at' => null] : []); // @phpstan-ignore argument.type
+            if ($batch->closed_at === null) {
                 $this->announce($batch, true);
-            } elseif ($restored === 0) {
-                // sold_out_at stays: the pot had ended empty (LastYields)
-                MenuBatch::whereKey($batchId)->whereNotNull('closed_at')->increment('quantity_left', $quantity->toString()); // @phpstan-ignore argument.type
             }
         }
     }

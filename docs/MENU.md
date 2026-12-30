@@ -76,22 +76,32 @@ taxmin bo'ladi; bir taomning bir nechta ochiq qozoni bo'lishi mumkin (birinchisi
   tashqari. `order_items.batch_quantity` — butun qator (hosilga shu kiradi), `batch_taken` — sondan haqiqatda olgani
   (`null` — hammasi). `quantity_left` hech qachon manfiy bo'lmaydi. Ular uchun taom "Tugadi" bosilganda, qozon yopilganda
   yoki stop-list bilan tugaydi; ochiq qozon bo'lmasa — "tugadi".
-- **Yangi qozon** shu tranzaksiyada shu taomning 0 dagi va avvalgi biznes kunda ochilgan qozonlarini yopadi (variantsiz
-  qozon — variantlarnikini ham). Qoldig'i yozilganicha qoladi, hech narsa o'zi hisobdan chiqarilmaydi. 0 dagi qozon
-  "Tugadi", yangi qozon yoki keyingi biznes kungacha ochiq turadi (soatlik `menu:close-empty-pots`, faqat "qozon bo'yicha"
-  taomlar: boshqa taomda ochiq bo'sh qozon mijozga sotuvni to'xtatib turadi).
+- **Yangi qozon** shu tranzaksiyada shu taomning bo'sh va avvalgi kunda ochilgan qozonlarini yopadi (variantsiz qozon —
+  variantlarnikini ham; variant qozoni — o'zinikini va butun taomning avvalgi kungisini). Avvalgi kun qozonining qoldig'i
+  yozilganicha qoladi, hech narsa o'zi hisobdan chiqarilmaydi. Bo'sh qozon "Tugadi", yangi qozon yoki keyingi kungacha
+  ochiq turadi (soatlik `menu:close-empty-pots`, faqat "qozon bo'yicha" taomlar: boshqa taomda ochiq bo'sh qozon mijozga
+  sotuvni to'xtatib turadi).
+- **Bo'sh qozon** — 0 da yoki qoldig'i u beradigan eng kichik porsiyadan kam (0.7 lik porsiyada 0.2; kg da — eng kam
+  buyurtma). Yopilganda "Tugadi" kabi tugaydi: qoldiq 0 (`closed_left` da saqlanadi), `last_yields` uni hisobga oladi.
+- **Avvalgi kun qozoni** — biznes kuni oldingi **va** ochilganiga 12 soatdan oshgan. Tunda 23:00 yoki 04:30 da ochilgan
+  qozon 05:00 da yopilmaydi. Yangi qozon, `reopen` va soatlik buyruqda bitta qoida.
+- **Takror bosish**: shu xodim shu taom, variant, son va nom bilan 60 soniya ichida yana yuborsa va birinchisidan hali
+  hech narsa sotilmagan bo'lsa, yangi qozon ochilmaydi, birinchisi qaytadi. Bir vaqtda ikkita bir xil qozon ochilsa,
+  ularga har xil nom yoziladi.
 - **"Tugadi"** — `close {empty: true}`: bitta qadamda qoldiq 0 bo'ladi va qozon yopiladi; bu hisobdan chiqarish emas.
   `empty` siz (eski ilovalar) qoldiq yozilganicha qoladi.
 - **Qayta ochish** — `reopen`: xato bosilgan "Tugadi"ni (yoki yopishni) qaytaradi: o'sha qozon, o'sha paytdagi soni bilan
-  (`menu_batches.closed_left`), yopiq turganda bekor qilingan buyurtmalar qaytargani qo'shiladi. Faqat shu biznes kunidagi qozon.
+  (`menu_batches.closed_left`), yopiq turganda bekor qilingan buyurtmalar qaytargani qo'shiladi. Avvalgi kun qozoni ochilmaydi.
 - **"Sanash"** — `adjust {quantity_left}`: hozir qancha qolgani, yozilgan sondan ko'p ham bo'lishi mumkin
   (`quantity_produced` o'zgarmaydi). `add` faqat eski ilovalar uchun (ikkalasini oshiradi).
 - **Bekor qilish** qator o'z qozonidan olganini aynan shu qozonga qaytaradi, ko'p emas. Qozon shu orada yopilgan bo'lsa ham:
   u yopiq qoladi va undan sotilmaydi, son faqat hisobi uchun.
 - **`last_yields`** (`GET /owner/batches`): har taom (va variant) bo'yicha oxirgi yopilgan, biror narsa sotgan va bo'shab
-  tugagan qozon: `actual` = sotilgan + hisobdan chiqarilgan. Qoldiq bilan yopilgan qozon hisobga olinmaydi, undan
+  tugagan qozon: `actual` = sotilgan + hisobdan chiqarilgan. Offline kassaning "Tugadi"dan keyin kelgan sotuvi ham
+  kiradi: qator oxirgi yopilgan qozonga yoziladi (`batch_taken` = 0, bekor qilinsa songa hech narsa qaytmaydi). Qoldiq bilan yopilgan qozon hisobga olinmaydi, undan
   oldingisi olinadi.
-- Snapshotlarda (`availability`, POS katalog) bir taom (variant) — bitta qator: eng eski qozonning `id` si, sonlar yig'indisi.
+- Snapshotlarda (`availability`, POS katalog) bir taom (variant) — bitta qator: sonlar yig'indisi va hali taomi bor eng eski
+  qozonning `id` si (hammasi bo'sh bo'lsa — eng eskisi): o'rnatilgan kassalar shu `id` dan hisobdan chiqaradi.
 - Taom **"qozon bo'yicha sotiladi"** (`products.batch_tracked`) bo'lsa, filialda ochiq partiya bo'lmasa ham "tugadi".
   Belgilanmagan taom partiyasiz sotiladi (qoldiq hisobi yoqilgan bo'lsa — oddiy qoldiq bilan). `GET /owner/branch-variants` ham har bir taomda
   `batch_tracked` ni beradi (P2-30).

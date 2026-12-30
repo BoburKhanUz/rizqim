@@ -2967,7 +2967,7 @@ shu orada oshxonaga ketgan), `bill_not_found`, `bill_paid`, `bill_void`, `items_
   `pos_sync_operations.occurred_at` — qurilma aytgan vaqt.
 - **Qozon/qoldiq yetmadi** (qoldiq — faqat hisobi yoqilgan variantda) — sotuv saqlanadi, qoldiq 0 dan pastga tushmaydi. Ochiq
   qozon sonidan oshgani oddiy sotuv (`applied`); ochiq qozon qolmagan bo'lsa miqdor `menu_batches.oversold_quantity` ga
-  yoziladi (`oversold`) — `conflict`; qoldiq yetmasa `stock_short` — `conflict`.
+  yoziladi, qator oxirgi yopilgan qozonniki bo'ladi va hosiliga kiradi (`oversold`) — `conflict`; qoldiq yetmasa `stock_short` — `conflict`.
 - **Pul** hech qachon rad etilmaydi: schyot shu orada to'langan yoki buyurtma bekor qilingan bo'lsa to'lov baribir
   yoziladi va buyurtma `refund_needed` (bekor qilingan) yoki `payment_unallocated` deb belgilanadi (audit
   `pos.offline_payment_unallocated`). Server hisobidan kam to'langan — `underpaid`, ko'p — `overpaid` (naqd ortig'i
@@ -6287,13 +6287,14 @@ Boshqa o'zgarishlar (hammasi qo'shimcha maydonlar):
 - `GET /owner/batches`: har partiyada `written_off_quantity`; ochiqlari eng eskisi birinchi (bir taomda bir nechta bo'lishi
   mumkin). Ro'yxat yonida `last_yields[{product_id, product_variant_id, unit, quantity_produced, actual, started_at}]` — har
   taomning oxirgi bo'shab tugagan qozonidan haqiqatda chiqqani.
-- `POST /owner/batches`: birinchi qozon ochiq bo'lsa ham 201 (avval 422 edi); shu taomning 0 dagi va avvalgi kungi qozonlarini
-  yopadi. `Idempotency-Key` ixtiyoriy, lekin yuboring: takror bosish ikkinchi qozon ochmasin.
+- `POST /owner/batches`: birinchi qozon ochiq bo'lsa ham 201 (avval 422 edi); shu taomning bo'sh va avvalgi kungi (ochilganiga
+  12 soatdan oshgan) qozonlarini yopadi. `Idempotency-Key` ixtiyoriy, lekin yuboring: takror bosish ikkinchi qozon ochmasin.
+  Shu xodimning xuddi shunday qozoni 60 soniya ichida takrorlansa va undan hali sotilmagan bo'lsa, javob — birinchisi (201).
 - `POST /owner/batches/{id}/close {empty?: bool}`: `true` — "Tugadi": qoldiq 0 bo'lib yopiladi. Bo'lmasa avvalgidek.
 - `POST /owner/batches/{id}/reopen` (`batches.manage`, `Idempotency-Key` ixtiyoriy): xato yopilgan qozonni o'z soni bilan qaytaradi;
-  javob — ro'yxatdagi qator. Avvalgi biznes kun qozoni — 422 `errors.batch`; ochiq qozon — o'zgarishsiz 200.
+  javob — ro'yxatdagi qator. Avvalgi biznes kun qozoni (ochilganiga 12 soatdan oshgan) — 422 `errors.batch`; ochiq qozon — o'zgarishsiz 200.
 - `POST /owner/batches/{id}/adjust {quantity_left}`: endi `quantity_produced` ni oshirmaydi; `add` avvalgidek ikkalasini.
-- `availability.batches[]` — taomga bitta qator (yig'indi, eng eski qozonning `id` si).
+- `availability.batches[]` — taomga bitta qator (yig'indi, hali taomi bor eng eski qozonning `id` si).
 - Buyurtma qatori (`/pos/orders`, `/staff/kitchen/tickets`): kompleks qatorida `set_parts[]`.
 - X/Z hisobot (`shift.summary`, `/pos/shifts/{uuid}/x-report`): `batch_writeoffs {count, items[]}`.
 - `menu.availability_changed` sababi: `daily_menu`, `batch_plan` (`items` bo'sh: qayta so'rang).
