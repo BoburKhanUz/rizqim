@@ -195,6 +195,9 @@ class FakeOrder {
   DateTime updatedAt;
   FakeStaff? courier;
 
+  /// Whose turn it is to bring it, as the server sends it; `null`: a store without RIZQIM's couriers.
+  Json? fleet;
+
   /// Part of [total]; the lines cost the rest.
   String packaging = '0.00';
 
@@ -2160,6 +2163,7 @@ class FakePartnerServer {
               'name': o.courier!.name,
               'phone': o.courier!.phone,
             },
+      if (o.fleet case final Json fleet) 'fleet': fleet,
       'items_total': 1,
       'items_ready': cooked ? 1 : 0,
       'items': <Json>[

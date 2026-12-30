@@ -161,6 +161,27 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     ru: 'Курьер: {name}',
     en: 'Courier: {name}',
   ),
+  // A store that chose "RIZQIM yetkazadi"
+  'orderDetail.fleet.searching': L10nText(
+    uz: 'RIZQIM kuryeri qidirilmoqda',
+    ru: 'Ищем курьера RIZQIM',
+    en: 'Looking for a RIZQIM courier',
+  ),
+  'orderDetail.fleet.found': L10nText(
+    uz: 'RIZQIM kuryeri',
+    ru: 'Курьер RIZQIM',
+    en: 'RIZQIM courier',
+  ),
+  'orderDetail.fleet.named': L10nText(
+    uz: 'RIZQIM kuryeri: {name}',
+    ru: 'Курьер RIZQIM: {name}',
+    en: 'RIZQIM courier: {name}',
+  ),
+  'orderDetail.fleet.yours': L10nText(
+    uz: "Kuryer topilmadi, o'zingiz yetkazing",
+    ru: 'Курьер не нашёлся, доставьте сами',
+    en: 'No courier found, deliver it yourself',
+  ),
   'orderDetail.noCourier': L10nText(
     uz: 'Kuryer hali biriktirilmagan',
     ru: 'Курьер ещё не назначен',

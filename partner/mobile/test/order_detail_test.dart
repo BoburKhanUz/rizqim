@@ -799,6 +799,37 @@ void main() {
     }
   });
 
+  testWidgets("whose turn it is to bring an order with RIZQIM's couriers", (
+    WidgetTester tester,
+  ) async {
+    Map<String, Object?> fleet(String state, [String? name, String? phone]) =>
+        <String, Object?>{
+          'state': state,
+          'text': 'server: $state',
+          'name': name,
+          'phone': phone,
+        };
+    for (final (Map<String, Object?> sent, String line)
+        in <(Map<String, Object?>, String)>[
+          (fleet('searching'), 'RIZQIM kuryeri qidirilmoqda'),
+          (fleet('found', 'Jasur', '+998935550011'), 'RIZQIM kuryeri: Jasur'),
+          (fleet('found'), 'RIZQIM kuryeri'),
+          (fleet('yours'), "Kuryer topilmadi, o'zingiz yetkazing"),
+          (fleet('new_one'), 'server: new_one'),
+        ]) {
+      final OrdersWorld w = OrdersWorld();
+      final FakeOrder o = w.server.addOrder(status: OrderStatus.preparing)
+        ..fleet = sent;
+      await open(tester, w);
+      await openDetail(tester, o.uuid);
+      expect(find.text(line), findsOneWidget, reason: line);
+      expect(find.text('Kuryer hali biriktirilmagan'), findsNothing);
+      if (sent['phone'] != null) {
+        expect(byKey('detail-call-courier'), findsOneWidget);
+      }
+    }
+  });
+
   group('the customer', () {
     testWidgets('is called by the number the server gave', (
       WidgetTester tester,
