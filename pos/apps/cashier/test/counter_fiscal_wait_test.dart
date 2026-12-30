@@ -188,6 +188,171 @@ void main() {
     expect(waits, findsNothing);
   });
 
+  /// Another till splits the order on the payment page in two and takes the second half.
+  Future<String> halfPaidElsewhere(WidgetTester tester, P22 p) async {
+    final String uuid = p.state.orders.keys.single;
+    final PosBilling halves = await settle(
+      tester,
+      p.h.data.billing.createBills(
+        uuid,
+        version: p.state.orders[uuid]!['version']! as int,
+        split: const PosSplit.equal(2),
+      ),
+    );
+    expect(halves.bills, hasLength(2));
+    await settle(
+      tester,
+      p.h.data.billing.pay(
+        halves.bills.last.uuid,
+        tenders: <PosTenderInput>[PosTenderInput.cash(halves.bills.last.total)],
+      ),
+    );
+    return uuid;
+  }
+
+  for (final FakeFiscalMode mode in <FakeFiscalMode>[
+    FakeFiscalMode.issued,
+    FakeFiscalMode.pending,
+  ]) {
+    testWidgets(
+      'split at another till, one half paid there (${mode.name}): the other half is still owed here',
+      (WidgetTester tester) async {
+        final P22 p = await till(counter: true);
+        p.backend.fiscalMode = mode;
+        await pumpHome(tester, p.h);
+        await section(tester, 'Tez kassa');
+        for (var i = 0; i < 2; i++) {
+          await tester.tap(menuTile(1));
+          await tester.pumpAndSettle();
+        }
+        await tapKey(tester, 'counter-pay');
+        final String uuid = await halfPaidElsewhere(tester, p);
+        await esc(tester);
+        expect(find.text("To'lov kutilmoqda"), findsOneWidget);
+        expect(key('counter-next'), findsNothing);
+        expect(talons(p), 0);
+        expect(find.text(uzs(5000)), findsWidgets);
+
+        // The other half here: now it is done, with the whole sum
+        await tapKey(tester, 'counter-pay');
+        await enter(tester, 'tender-given', '10000');
+        await tapKey(tester, 'payment-submit');
+        if (mode == FakeFiscalMode.pending) await esc(tester);
+        expect(find.text("To'landi: ${uzs(10000)}"), findsOneWidget);
+        expect(tester.widget<Text>(key('paid-change')).data, uzs(5000));
+        expect(talons(p), 1);
+        expect(p.backend.bills[uuid], hasLength(3));
+        for (final Map<String, Object?> b in bills(p)) {
+          if (b['status'] != 'void') expect(b['payments'], hasLength(1));
+        }
+
+        // Both receipts are waited for, not only this till's
+        if (mode == FakeFiscalMode.issued) return;
+        expect(waits, findsOneWidget);
+        p.backend.issuePending();
+        await tester.pump(const Duration(seconds: 20));
+        await tester.pumpAndSettle();
+        expect(waits, findsNothing);
+        expect(p.state.orders[uuid]!['status'], 'delivered');
+      },
+    );
+  }
+
+  testWidgets('one half paid here: the other half stays to be paid', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = await till(counter: true);
+    p.backend.fiscalMode = FakeFiscalMode.pending;
+    await pumpHome(tester, p.h);
+    await section(tester, 'Tez kassa');
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(menuTile(1));
+      await tester.pumpAndSettle();
+    }
+    await tapKey(tester, 'counter-pay');
+    await esc(tester);
+    final String uuid = p.state.orders.keys.single;
+    await settle(
+      tester,
+      p.h.data.billing.createBills(
+        uuid,
+        version: p.state.orders[uuid]!['version']! as int,
+        split: const PosSplit.equal(2),
+      ),
+    );
+    // The bill on the counter is gone: left once more, the first half is the one to pay
+    await tapKey(tester, 'counter-pay');
+    await esc(tester);
+    await tapKey(tester, 'counter-pay');
+    await enter(tester, 'tender-given', '7000');
+    await tapKey(tester, 'payment-submit');
+    await esc(tester);
+    expect(find.text("To'lov kutilmoqda"), findsOneWidget);
+    expect(find.text(uzs(5000)), findsWidgets);
+    expect(find.text('Qaytim: ${uzs(2000)}'), findsOneWidget);
+    expect(talons(p), 0);
+    await tapKey(tester, 'counter-pay');
+    expect(key('paid-change'), findsNothing);
+    await tapKey(tester, 'payment-submit');
+    await esc(tester);
+    expect(find.text("To'landi: ${uzs(10000)}"), findsOneWidget);
+    expect(key('paid-change'), findsNothing);
+    expect(talons(p), 1);
+  });
+
+  testWidgets(
+    'the bill is paid at another till and a dish is on no bill yet: the dish is owed',
+    (WidgetTester tester) async {
+      final P22 p = await till(counter: true);
+      p.backend.fiscalMode = FakeFiscalMode.pending;
+      await pumpHome(tester, p.h);
+      await section(tester, 'Tez kassa');
+      await tester.tap(menuTile(1));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'counter-pay');
+      final String uuid = p.state.orders.keys.single;
+      await settle(
+        tester,
+        p.h.data.billing.pay(
+          '${bills(p).single['uuid']}',
+          tenders: const <PosTenderInput>[
+            PosTenderInput.cash(PosMoney.som(5000)),
+          ],
+        ),
+      );
+      p.state.orders[uuid]!['bill_locked'] = false;
+      await settle(
+        tester,
+        p.h.data.orders.addRound(
+          uuid,
+          version: p.state.orders[uuid]!['version']! as int,
+          items: <PosLineInput>[
+            PosLineInput(
+              variantUuid: FakePosState.variantUuid(1),
+              quantity: const PosQuantity.whole(2),
+            ),
+          ],
+        ),
+      );
+      await esc(tester);
+      expect(find.text("To'lov kutilmoqda"), findsOneWidget);
+      expect(find.text(uzs(10000)), findsWidgets);
+      expect(talons(p), 0);
+      // «To'lash» bills the new dishes alone
+      await tapKey(tester, 'counter-pay');
+      await tapKey(tester, 'payment-submit');
+      await esc(tester);
+      expect(find.text("To'landi: ${uzs(15000)}"), findsOneWidget);
+      expect(
+        <Object?>[
+          for (final Map<String, Object?> b in bills(p)) b['paid_amount'],
+        ],
+        <String>['5000.00', '10000.00'],
+      );
+      expect(talons(p), 1);
+    },
+  );
+
   testWidgets('phone: the same, with the next guest one tap away', (
     WidgetTester tester,
   ) async {

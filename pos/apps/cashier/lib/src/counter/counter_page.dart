@@ -425,11 +425,20 @@ class _CounterPageState extends State<CounterPage> with RefreshingState {
     if (outcome == null) {
       await ctl.refreshSale();
     } else {
-      ctl.paymentFinished(
+      await ctl.paymentFinished(
         outcome.bill,
-        orderClosed: outcome.orderClosed,
+        order: outcome.order,
         change: outcome.change,
       );
+      if (!mounted) return;
+      if (ctl.receipt == null) {
+        // One bill of several (split at another till): its change is told here, the rest is paid on this screen
+        showChangeMessage(
+          context,
+          outcome.change,
+          "Qisman to'landi. Qoldi: ${ctl.total.format()}",
+        );
+      }
     }
     final CounterReceipt? r = ctl.receipt;
     if (!mounted || r == null) return;

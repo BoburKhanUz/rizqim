@@ -30,15 +30,18 @@ import 'voucher_tender.dart';
 class PaymentOutcome {
   const PaymentOutcome({
     required this.bill,
-    required this.orderClosed,
+    required this.order,
     this.change = PosMoney.zero,
   });
 
   final PosBill bill;
 
+  /// The order as the payment's answer told it: closed, or what is still owed (another bill, dishes on no bill).
+  final PosBillingOrder order;
+
   /// The change of what was paid on this page, as the server counted it: shown once more after the page closes.
   final PosMoney change;
-  final bool orderClosed;
+  bool get orderClosed => order.isClosed;
 }
 
 /// Qo'shilgan to'lov qatori (aralash to'lov uchun).
@@ -851,15 +854,11 @@ class _PaymentPageState extends State<PaymentPage> {
     navigator.pop(outcome);
   }
 
-  PaymentOutcome _outcome(PosBillResult r) => PaymentOutcome(
-    bill: r.bill,
-    orderClosed: r.order.isClosed,
-    change: _changeOf(r.bill),
-  );
+  PaymentOutcome _outcome(PosBillResult r) =>
+      PaymentOutcome(bill: r.bill, order: r.order, change: _changeOf(r.bill));
 
   /// Paid, the receipt is still on its way ("Keyinroq", Esc).
-  PaymentOutcome get _later =>
-      PaymentOutcome(bill: _bill, orderClosed: false, change: _changeOf(_bill));
+  PaymentOutcome get _later => _outcome(_pending!);
 
   Future<void> _afterPayment(
     PosBillResult r, {

@@ -648,6 +648,8 @@ savat uchun pul olmaydi. «Tozalash» qulfni olib yangi sotuvni boshlaydi (ochiq
 **Tez kassada chek kechiksa.** Pul to'liq olingan-u, fiskal chek hali chiqmagan bo'lsa (2.9, 4.5), kassir uchun sotuv tugagan:
 raqam, talon va qaytim ko'rsatiladi, «Fiskal chek kutilmoqda» deb yoziladi va keyingi mijozga darhol xizmat qilinadi. Buyurtma
 serverda ochiq qoladi, «Navbat»dagi «Fiskal kutmoqda» ro'yxatida talon raqami bilan turadi; chek chiqqanda server uni yopadi.
+Sotuv faqat buyurtmaning **hamma** puli olinganda tugaydi: boshqa kassa bo'lgan schyotning bir qismi to'langan bo'lsa yoki
+schyotga kirmagan taom qolgan bo'lsa, qolgan summa shu ekranda «To'lov kutilmoqda» bo'lib turadi.
 
 **Raqam qayerdan olinadi (internetsiz ham takrorlanmaydi).**
 

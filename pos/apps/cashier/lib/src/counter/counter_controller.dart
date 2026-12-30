@@ -37,7 +37,13 @@ class CounterReceipt {
     this.number,
     this.ticket,
     this.change = PosMoney.zero,
+    this.bills = const <PosBill>[],
   });
+
+  /// All the order's bills when another till split it ([bill] is the one paid here); empty: [bill] alone.
+  final List<PosBill> bills;
+
+  List<PosBill> get _all => bills.isEmpty ? <PosBill>[bill] : bills;
 
   /// The change to hand over: on the screen until the next customer.
   final PosMoney change;
@@ -53,15 +59,18 @@ class CounterReceipt {
   final int? number;
   final PosQueueTicket? ticket;
 
-  PosMoney get total => bill.total;
+  PosMoney get total =>
+      PosMoney.sum(<PosMoney>[for (final PosBill b in _all) b.total]);
 
   /// The money is taken, the fiscal receipt is still on its way: the server keeps the order open ("Fiskal kutmoqda" in
   /// "Navbat") and closes it itself when the receipt comes.
-  bool get fiscalPending => bill.awaitingReceipt && bill.fiscal.isPending;
+  bool get fiscalPending =>
+      _all.any((PosBill b) => b.awaitingReceipt && b.fiscal.isPending);
 
-  CounterReceipt withBill(PosBill next) => CounterReceipt(
+  CounterReceipt withBills(PosBill next, List<PosBill> all) => CounterReceipt(
     order: order,
     bill: next,
+    bills: all,
     lines: lines,
     paidAt: paidAt,
     number: number,
@@ -119,6 +128,9 @@ class CounterController extends ChangeNotifier {
   PosOrder? _order;
   PosBill? _bill;
   CounterReceipt? _receipt;
+
+  /// A part of the order is paid and no bill of the rest is known: what is still owed.
+  PosMoney? _rest;
   StreamSubscription<PosCatalog>? _catalogSub;
   final StreamController<OrderNotice> _notices =
       StreamController<OrderNotice>.broadcast();
@@ -398,7 +410,8 @@ class CounterController extends ChangeNotifier {
   }
 
   /// To'lanadigan summa: schyot bo'lsa — schyotniki.
-  PosMoney get total => _bill?.dueAmount ?? _order?.totalPrice ?? estimate;
+  PosMoney get total =>
+      _bill?.dueAmount ?? _rest ?? _order?.totalPrice ?? estimate;
 
   // --- menyu ----------------------------------------------------------------------------------------------------------
 
@@ -628,7 +641,7 @@ class CounterController extends ChangeNotifier {
       final PosOrder? order = _order ?? await _open(approve);
       if (order == null) return null;
       final PosBill? open = _bill;
-      if (open != null && !open.isPaid) return open;
+      if (open != null && _owes(open)) return open;
       final PosBilling billing = await approve<PosBilling>(
         (String? token) => data.billing.createBills(
           order.uuid,
@@ -637,9 +650,7 @@ class CounterController extends ChangeNotifier {
           idempotencyKey: token == null ? _key('bill:${order.uuid}') : null,
         ),
       );
-      final PosBill? bill = billing.bills
-          .where((PosBill b) => !b.isPaid && b.status != 'void')
-          .firstOrNull;
+      final PosBill? bill = billing.bills.where(_owes).firstOrNull;
       _bill = bill;
       if (bill == null) {
         _emit(
@@ -760,25 +771,103 @@ class CounterController extends ChangeNotifier {
     );
   }
 
-  /// To'lov sahifasi qaytdi: schyot to'landimi. Puli to'liq olingan bo'lsa sotuv mijoz uchun yakunlandi ([receipt]) —
-  /// fiskal chek hali kutilayotgan bo'lsa ham: keyingi mijoz kutmaydi, pul qayta so'ralmaydi, chek "Navbat"da kuzatiladi.
-  void paymentFinished(
-    PosBill? paid, {
-    required bool orderClosed,
+  static bool _owes(PosBill b) =>
+      !b.isPaid && !b.awaitingReceipt && b.status != 'void';
+
+  /// Dishes on no bill. The server cannot count them ([PosBillingOrder.unbilledAmount] is zero then) when a paid bill
+  /// no longer fits the order: the order's own sum tells.
+  static bool _unbilled(PosBillingOrder o) =>
+      o.unbilledAmount.isPositive ||
+      (o.billsOutOfDate && o.totalPrice > o.billedAmount);
+
+  /// To'lov sahifasi qaytdi: [paid] to'landi. Buyurtmaning puli to'liq olingan bo'lsa sotuv mijoz uchun yakunlandi
+  /// ([receipt]) — fiskal chek hali kutilayotgan bo'lsa ham: keyingi mijoz kutmaydi, pul qayta so'ralmaydi, chek
+  /// "Navbat"da kuzatiladi. Boshqa kassa bo'lgan buyurtmaning bir qismi bo'lsa — qolgani shu ekranda to'lanadi.
+  Future<void> paymentFinished(
+    PosBill paid, {
+    required PosBillingOrder order,
     PosMoney change = PosMoney.zero,
-  }) {
-    final PosOrder? o = _order;
-    if (o == null) return;
-    if (paid != null) _bill = paid;
-    final PosBill? b = _bill;
-    if (b == null || !(b.isPaid || b.awaitingReceipt || orderClosed)) {
-      _notify();
+  }) async {
+    final bool settled =
+        order.isClosed ||
+        (!_owes(paid) &&
+            !_unbilled(order) &&
+            order.paidAmount >= order.billedAmount);
+    if (settled && order.billedAmount <= paid.total) {
+      _finish(paid, const <PosBill>[], change);
       return;
     }
-    final PosQueueTicket? ticket = b.ticket;
+    // One bill of several: the others are read
+    if (await _readSale(paid.uuid, (_) => change)) return;
+    if (settled) {
+      _finish(paid, const <PosBill>[], change);
+      return;
+    }
+    _bill = null;
+    _rest = order.totalPrice - order.paidAmount;
+    _keys.remove('bill:${order.uuid}');
+    _notify();
+  }
+
+  /// To'lanmagan buyurtma serverdan (to'lov sahifasi to'lovsiz yopildi).
+  Future<void> refreshSale() async {
+    // Paid all the same (the answer was lost, or another till took the money): the sale is done
+    await _readSale(_bill?.uuid, (_) => PosMoney.zero);
+  }
+
+  /// The order's bills as the server has them: all the money taken — the sale is done, else the unpaid bill is the one
+  /// to pay. [billUuid] is the bill that was on the payment page. `false`: not read, nothing changed.
+  Future<bool> _readSale(
+    String? billUuid,
+    PosMoney Function(PosBill? bill) changeOf,
+  ) async {
+    final PosOrder? o = _order;
+    if (o == null) return true;
+    _busy = true;
+    _notify();
+    try {
+      final PosBilling billing = await data.billing.bills(o.uuid);
+      final List<PosBill> live = <PosBill>[
+        for (final PosBill b in billing.bills)
+          if (b.status != 'void') b,
+      ];
+      await _reloadOrder();
+      final PosBill? here = live
+          .where((PosBill b) => b.uuid == billUuid)
+          .firstOrNull;
+      final PosBill? owed = live.where(_owes).firstOrNull;
+      final bool closed = billing.order.isClosed || !(_order?.isOpen ?? true);
+      if (live.isNotEmpty &&
+          (closed || (owed == null && !_unbilled(billing.order)))) {
+        _finish(here ?? live.last, live, changeOf(here));
+        return true;
+      }
+      _bill = owed;
+      _rest = owed == null && live.isNotEmpty
+          ? billing.order.totalPrice - billing.order.billedAmount
+          : null;
+      // The next bill is a new request
+      if (owed == null) _keys.remove('bill:${o.uuid}');
+      return true;
+    } on PosException {
+      // Keyingi bosishda
+      return false;
+    } finally {
+      _busy = false;
+      _notify();
+    }
+  }
+
+  void _finish(PosBill bill, List<PosBill> bills, PosMoney change) {
+    final PosOrder? o = _order;
+    if (o == null) return;
+    _bill = bill;
+    _rest = null;
+    final PosQueueTicket? ticket = bill.ticket;
     _receipt = CounterReceipt(
       order: o,
-      bill: b,
+      bill: bill,
+      bills: bills,
       lines: <String>[
         for (final DraftLine l in _lines)
           '${l.quantity.label(l.variant.unit)} x ${l.name}',
@@ -791,39 +880,22 @@ class CounterController extends ChangeNotifier {
     _notify();
   }
 
-  /// To'lanmagan buyurtma serverdan (to'lov sahifasi to'lovsiz yopildi).
-  Future<void> refreshSale() async {
-    final PosOrder? o = _order;
-    if (o == null) return;
-    try {
-      final PosBilling billing = await data.billing.bills(o.uuid);
-      _bill = billing.bills.where((PosBill b) => b.status != 'void').lastOrNull;
-      await _reloadOrder();
-      // Paid all the same (the answer was lost, or another till took the money): the sale is done
-      if ((_bill?.isPaid ?? false) ||
-          (_bill?.awaitingReceipt ?? false) ||
-          !(_order?.isOpen ?? true)) {
-        paymentFinished(_bill, orderClosed: !(_order?.isOpen ?? true));
-        return;
-      }
-    } on PosException {
-      // Keyingi bosishda
-    }
-    _notify();
-  }
-
   /// The paid sale on the screen waits for its fiscal receipt: has it come.
   Future<void> refreshReceipt() async {
     final CounterReceipt? r = _receipt;
     if (r == null || !r.fiscalPending) return;
     try {
       final PosBilling billing = await data.billing.bills(r.order.uuid);
-      final PosBill? now = billing.bills
+      final List<PosBill> live = <PosBill>[
+        for (final PosBill b in billing.bills)
+          if (b.status != 'void') b,
+      ];
+      final PosBill? now = live
           .where((PosBill b) => b.uuid == r.bill.uuid)
           .firstOrNull;
       // The next guest may have begun meanwhile
       if (now == null || !identical(_receipt, r)) return;
-      _receipt = r.withBill(now);
+      _receipt = r.withBills(now, live);
       _notify();
     } on PosException {
       // Keyingi hodisada
@@ -894,6 +966,7 @@ class CounterController extends ChangeNotifier {
     _multiplier = 1;
     _order = null;
     _bill = null;
+    _rest = null;
     _receipt = null;
     _number = null;
     _numberTaken = false;
