@@ -108,7 +108,8 @@ test('the first store is on the first screen of a phone, the other filters one t
 })
 
 test('the numbers of a two-column table are on the screen of a phone', async ({ page, signIn }) => {
-  await openSignedIn(page, signIn, '/marketing?tab=landing')
+  await openSignedIn(page, signIn, '/marketing')
+  await page.getByRole('tab', { name: 'Sayt', exact: true }).click()
   const number = page.getByRole('table', { name: "Sahifalar bo'yicha" }).getByRole('cell').first()
   await expect(number).toBeInViewport({ ratio: 1 })
 })
