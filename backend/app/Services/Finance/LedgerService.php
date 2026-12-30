@@ -304,6 +304,12 @@ class LedgerService
         // 2. Settle full amount if collected by the platform
         $settlement = $this->settlePlatformOrder($order, $performedBy);
 
+        // A RIZQIM courier brought it: the fee the store collected on its own account is a debt, and the courier earned
+        if ($order->payment_owner !== 'PLATFORM') {
+            $settlement = $this->bookDeliveryService($order, \App\Domain\Fleet\FleetCarriage::feeOf($order), $performedBy) || $settlement;
+        }
+        app(\App\Domain\Fleet\FleetEarnings::class)->delivered($order);
+
         return ['commission' => $commission, 'settlement' => $settlement];
     }
 
@@ -688,8 +694,47 @@ class LedgerService
             }
 
             // P4-23 (netting): keshbek, Click, Payme alike — the store's debt first (oldest invoices, then the commission
-            // debt, a row each), the rest to the wallet
-            $this->settleWithNetting($lockedStore, $total, $order, $performedBy);
+            // debt, a row each), the rest to the wallet. Not with the fee of a delivery RIZQIM's courier made: that is
+            // RIZQIM's, it comes in with the settlement and goes out in a row of its own
+            $service = \App\Domain\Fleet\FleetCarriage::feeOf($order);
+            $this->settleWithNetting($lockedStore, $total, $order, $performedBy, $service);
+            $this->bookDeliveryService($order, $service, $performedBy);
+
+            return true;
+        });
+    }
+
+    /**
+     * The fee of a delivery RIZQIM's courier made, which the customer paid with the order: out of the wallet the settlement
+     * just reached, or, where the store collected the money itself, onto its debt (which blocks it at the limit as a
+     * commission does). Once per order (unique indexes stand behind the check). Returns whether it booked it now.
+     */
+    private function bookDeliveryService(\App\Models\Order $order, Money $fee, ?int $performedBy): bool
+    {
+        if (!$fee->isPositive()) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($order, $fee, $performedBy) {
+            $store = Store::where('id', $order->store_id)->lock(Store::ledgerLock())->firstOrFail();
+            if (StoreWalletTransaction::where('order_id', $order->id)->where('type', StoreTransactionType::DELIVERY_SERVICE->value)->exists()
+                || StoreTransaction::where('order_id', $order->id)->where('type', StoreTransactionType::DELIVERY_SERVICE->value)->exists()) {
+                return false;
+            }
+
+            if ($order->payment_owner === 'PLATFORM') {
+                $wallet = $this->bookOrderRow($store, $order, StoreWalletTransaction::class, StoreTransactionType::DELIVERY_SERVICE, Money::of($store->wallet_balance), $fee->negated(), $performedBy, "RIZQIM delivery of order #{$order->short_code}");
+                $store->forceFill(['wallet_balance' => $wallet->toString()])->save();
+
+                return true;
+            }
+
+            $debt = $this->bookOrderRow($store, $order, StoreTransaction::class, StoreTransactionType::DELIVERY_SERVICE, Money::of($store->debt_balance), $fee, $performedBy, "RIZQIM delivery of order #{$order->short_code}");
+            $store->forceFill(['debt_balance' => $debt->toString()])->save();
+            if ($this->exceedsCreditLimit($store, $debt) && $this->hasStatus($store, StoreStatus::ACTIVE)) {
+                $store->forceFill(['status' => StoreStatus::PAYMENT_REQUIRED->value])->save();
+                event(new \App\Events\StoreBalanceLow($store));
+            }
 
             return true;
         });
@@ -711,13 +756,14 @@ class LedgerService
      * paid —, the wallet settlement out of the wallet, and whatever the wallet no longer holds added to the debt
      * instead of overdrawing it. Review finding 1: the referral bonus the order earned is taken back (clawBackReferralReward). P4-23: after parts reversed
      * through reverseDeliveredOrderShare only the rest is reversed. Callers hold the order lock; StoreBalanceLow, if
-     * the debt now blocks the store, fires after commit.
+     * the debt now blocks the store, fires after commit. An order a RIZQIM courier brought: the store gives back what it
+     * bears of it, and with $courierFault nothing (FleetCarriage::storePart); the rest is RIZQIM's (`platform`).
      *
-     * @return array{commission: Money, settlement: Money, added_to_debt: Money}
+     * @return array{commission: Money, settlement: Money, added_to_debt: Money, platform?: Money}
      */
-    public function reverseDeliveredOrder(\App\Models\Order $order, ?int $performedBy = null): array
+    public function reverseDeliveredOrder(\App\Models\Order $order, ?int $performedBy = null, bool $courierFault = false): array
     {
-        return $this->reverseDelivery($order, null, $performedBy);
+        return $this->reverseDelivery($order, null, $performedBy, $courierFault);
     }
 
     /**
@@ -729,12 +775,15 @@ class LedgerService
      * taken from the food alone, so it follows the food given back (RefundRequestService::deliveryShareOf). With it the
      * settlement taken back is exactly the money given back, to the tiyin, however many rows the booking has. Null: a
      * request without a kind, reversed row by row as it always was.
+     * $storePart: of an order a RIZQIM courier brought, how much of $refunded the store bears (FleetCarriage::storePart):
+     * its commission and its settlement less the fee go back by that part of the food, $commissionShare is not asked, and
+     * the rest is RIZQIM's (`platform`). Null: the store carried it.
      *
-     * @return array{commission: Money, settlement: Money, added_to_debt: Money}
+     * @return array{commission: Money, settlement: Money, added_to_debt: Money, platform?: Money}
      */
-    public function reverseDeliveredOrderShare(\App\Models\Order $order, int $refundRequestId, Money $refunded, Money $paid, ?int $performedBy = null, ?BigRational $commissionShare = null): array
+    public function reverseDeliveredOrderShare(\App\Models\Order $order, int $refundRequestId, Money $refunded, Money $paid, ?int $performedBy = null, ?BigRational $commissionShare = null, ?Money $storePart = null): array
     {
-        return $this->reverseDelivery($order, ['request' => $refundRequestId, 'refunded' => $refunded, 'paid' => $paid, 'commission' => $commissionShare, 'catch_up' => false], $performedBy);
+        return $this->reverseDelivery($order, ['request' => $refundRequestId, 'refunded' => $refunded, 'paid' => $paid, 'commission' => $commissionShare, 'catch_up' => false, 'store' => $storePart], $performedBy);
     }
 
     /**
@@ -748,20 +797,21 @@ class LedgerService
      * per request, unique), and is `is_full` only when the order has no full reversal yet (one per order). Callers hold
      * the order lock (SettlementRecoveryService::reverseDeferredParts).
      *
-     * @return array{commission: Money, settlement: Money, added_to_debt: Money}
+     * @return array{commission: Money, settlement: Money, added_to_debt: Money, platform?: Money}
      */
-    public function reverseOutstandingShare(\App\Models\Order $order, int $refundRequestId, Money $refunded, Money $paid, ?int $performedBy = null, ?BigRational $commissionShare = null): array
+    public function reverseOutstandingShare(\App\Models\Order $order, int $refundRequestId, Money $refunded, Money $paid, ?int $performedBy = null, ?BigRational $commissionShare = null, ?Money $storePart = null): array
     {
-        return $this->reverseDelivery($order, ['request' => $refundRequestId, 'refunded' => $refunded, 'paid' => $paid, 'commission' => $commissionShare, 'catch_up' => true], $performedBy);
+        return $this->reverseDelivery($order, ['request' => $refundRequestId, 'refunded' => $refunded, 'paid' => $paid, 'commission' => $commissionShare, 'catch_up' => true, 'store' => $storePart], $performedBy);
     }
 
     /**
-     * @param  array{request: int, refunded: Money, paid: Money, commission: BigRational|null, catch_up: bool}|null  $share  null: the whole order
-     * @return array{commission: Money, settlement: Money, added_to_debt: Money}
+     * @param  array{request: int, refunded: Money, paid: Money, commission: BigRational|null, catch_up: bool, store: Money|null}|null  $share  null: the whole order
+     * @param  bool  $courierFault  of the whole order: RIZQIM bears what is given back now
+     * @return array{commission: Money, settlement: Money, added_to_debt: Money, platform?: Money}
      */
-    private function reverseDelivery(\App\Models\Order $order, ?array $share, ?int $performedBy): array
+    private function reverseDelivery(\App\Models\Order $order, ?array $share, ?int $performedBy, bool $courierFault = false): array
     {
-        return DB::transaction(function () use ($order, $share, $performedBy) {
+        return DB::transaction(function () use ($order, $share, $performedBy, $courierFault) {
             $store = Store::where('id', $order->store_id)->lock(Store::ledgerLock())->firstOrFail();
             $nothing = ['commission' => Money::zero(), 'settlement' => Money::zero(), 'added_to_debt' => Money::zero()];
             $debtRows = fn () => StoreTransaction::where('store_id', $store->id)->where('order_id', $order->id);
@@ -810,7 +860,14 @@ class LedgerService
 
             // This reversal's target: everything (a full refund, or parts that reached what was paid), else the share
             $isFull = $share === null || !$share['paid']->isPositive() || $share['refunded']->isGreaterThanOrEqualTo($share['paid']);
-            $target = fn (Money $amount) => $isFull ? $amount : self::prorate($amount, $share['refunded'], $share['paid']);
+
+            // A RIZQIM courier brought it: the fee was never the store's, and what the store does not bear is RIZQIM's
+            $fleet = $this->fleetReversal($order, $share, $courierFault, $reversals, $debtRows, $walletRows);
+            if ($fleet !== null) {
+                $booked['settlement_wallet'] = $booked['settlement_wallet']->minus($fleet['fee']);
+                $isFull = $isFull && $fleet['share']->isEqualTo(1);
+            }
+            $target = fn (Money $amount) => $isFull || $share === null ? $amount : self::prorate($amount, $share['refunded'], $share['paid']);
             $delta = [];
             foreach ($booked as $key => $amount) {
                 $delta[$key] = Money::max(Money::zero(), $target($amount)->minus($already[$key]));
@@ -822,16 +879,17 @@ class LedgerService
                     $deltaInvoices[$invoiceId] = $take;
                 }
             }
-            if (!$isFull && $share['commission'] !== null) {
-                // A request with a kind: the commission by its own share, the settlement exactly the money given back
+            if (!$isFull && ($fleet !== null || $share['commission'] !== null)) {
+                // A request with a kind: the commission by its own share, the settlement exactly the money given back.
+                // Of a RIZQIM delivery (the whole order too): both by what the store bears of the food
                 $delta = array_replace($delta, self::shareOut(
-                    array_intersect_key($booked, ['commission_wallet' => true, 'commission_debt' => true]), $already, $share['commission'],
+                    array_intersect_key($booked, ['commission_wallet' => true, 'commission_debt' => true]), $already, $fleet['share'] ?? $share['commission'],
                 ));
                 $invoiceKeys = array_map(fn (int $id) => "invoice:{$id}", array_keys($bookedInvoices));
                 $settled = self::shareOut(
                     array_intersect_key($booked, ['settlement_wallet' => true, 'payoff_commission' => true]) + array_combine($invoiceKeys, array_values($bookedInvoices)),
                     $already + array_combine(array_map(fn (int $id) => "invoice:{$id}", array_keys($alreadyInvoices)), array_values($alreadyInvoices)),
-                    BigRational::of($share['refunded']->toString())->dividedBy($share['paid']->toString()),
+                    $fleet['share'] ?? BigRational::of($share['refunded']->toString())->dividedBy($share['paid']->toString()),
                 );
                 $delta = array_replace($delta, array_intersect_key($settled, $booked));
                 $deltaInvoices = array_filter(array_combine(array_keys($bookedInvoices), array_map(fn (string $key) => $settled[$key], $invoiceKeys)), fn (Money $amount) => $amount->isPositive());
@@ -866,6 +924,10 @@ class LedgerService
                 $debt = $this->bookRefund($store, $order, StoreTransaction::class, $debt, $shortfall, $performedBy, "Settlement the wallet no longer covered, added to the debt, for {$label}");
             }
 
+            if ($fleet !== null && $fleet['credit']->isPositive()) {
+                $debt = $this->bookOrderRow($store, $order, StoreTransaction::class, StoreTransactionType::DELIVERY_SERVICE, $debt, $fleet['credit']->negated(), $performedBy, "RIZQIM bears its part of {$label}");
+            }
+
             // Same rules as a commission (blocks an active store at the limit) and a top-up (unblocks under it)
             $store->forceFill(['debt_balance' => $debt->toString(), 'wallet_balance' => $wallet->toString()])->save();
             // P4-23: the invoices this money had paid are unpaid again (a void one stays void: its share is commission debt)
@@ -893,8 +955,9 @@ class LedgerService
                 DB::afterCommit(fn () => event(new \App\Events\StoreBalanceLow($store)));
             }
 
-            $reversedSomething = collect($delta)->contains(fn (Money $amount) => $amount->isPositive()) || $deltaInvoices !== [];
+            $reversedSomething = collect($delta)->contains(fn (Money $amount) => $amount->isPositive()) || $deltaInvoices !== [] || ($fleet !== null && $fleet['platform']->isPositive());
             if ($reversedSomething) {
+                $kept = array_reduce(['commission_wallet', 'commission_debt'], fn (Money $sum, string $key) => $sum->plus($booked[$key])->minus($already[$key])->minus($delta[$key]), Money::zero());
                 \App\Models\OrderLedgerReversal::create([
                     'order_id' => $order->id,
                     'store_id' => $store->id,
@@ -907,7 +970,10 @@ class LedgerService
                         'payoff_invoices' => array_map(fn (Money $amount) => $amount->toString(), $deltaInvoices),
                         'added_to_debt' => $shortfall->toString(),
                         'invoices_reopened' => $reopened,
-                    ] + ($hasOwnRow ? ['catch_up_for_request' => $share['request']] : []),
+                    ] + ($fleet !== null ? ['platform' => $fleet['platform']->toString(), 'delivery_service' => $fleet['credit']->toString()]
+                        // A refunded order's commission counts nowhere any more (MonthlyRevenueReport): what of it RIZQIM keeps
+                        + ($share === null && $kept->isPositive() ? ['commission_kept' => $kept->toString()] : []) : [])
+                        + ($hasOwnRow ? ['catch_up_for_request' => $share['request']] : []),
                     'performed_by' => $performedBy,
                 ]);
             }
@@ -924,8 +990,61 @@ class LedgerService
                 'commission' => $delta['commission_wallet']->plus($delta['commission_debt']),
                 'settlement' => $delta['settlement_wallet']->plus($delta['payoff_commission'])->plus(Money::sum(...array_values($deltaInvoices))),
                 'added_to_debt' => $shortfall,
-            ];
+            ] + ($fleet !== null ? ['platform' => $fleet['platform']] : []);
         });
+    }
+
+    /**
+     * What is different when an order a RIZQIM courier brought is given back (docs/BILLING.md "RIZQIM kuryeri"); null when
+     * the store carried it.
+     * - `fee`: the part of the wallet settlement that left again as the delivery service, so not to be taken back;
+     * - `share`: how much of the food the store bears in all by now, of its commission and its money alike;
+     * - `platform`: what RIZQIM bears of the money given back, less what earlier reversals recorded;
+     * - `credit`: the same to be written off the debt of a store that collected the money, and gives it back, itself.
+     * A part given back before the order was booked waits for the booking (reverseOutstandingShare).
+     *
+     * @param  array{request: int, refunded: Money, paid: Money, commission: BigRational|null, catch_up: bool, store: Money|null}|null  $share
+     * @param  \Illuminate\Support\Collection<int, \App\Models\OrderLedgerReversal>  $reversals
+     * @param  \Closure(): \Illuminate\Database\Eloquent\Builder<StoreTransaction>  $debtRows
+     * @param  \Closure(): \Illuminate\Database\Eloquent\Builder<StoreWalletTransaction>  $walletRows
+     * @return array{fee: Money, share: BigRational, platform: Money, credit: Money}|null
+     */
+    private function fleetReversal(\App\Models\Order $order, ?array $share, bool $courierFault, \Illuminate\Support\Collection $reversals, \Closure $debtRows, \Closure $walletRows): ?array
+    {
+        if (!\App\Domain\Fleet\FleetDelivery::isOf($order)) {
+            return null;
+        }
+        [$refunded, $paid, $storePart] = [$share['refunded'] ?? Money::of($order->total_price), $share['paid'] ?? Money::of($order->total_price), $share['store'] ?? null];
+        if ($share === null) {
+            $approved = \App\Services\Admin\Orders\RefundRequestService::approvedRequests([(int) $order->id])->get();
+            $parts = Money::sum(...$approved->filter(fn (\App\Models\OrderRefundRequest $part) => ($part->execution['order_status_before'] ?? null) === \App\Enums\OrderStatus::DELIVERED->value)
+                ->map(fn (\App\Models\OrderRefundRequest $part) => Money::of($part->amount))->values()->all());
+            $storePart = \App\Domain\Fleet\FleetCarriage::storePart($order, $paid, $approved, [
+                'amount' => Money::max(Money::zero(), $paid->minus($parts)), 'kind' => \App\Models\OrderRefundRequest::KIND_GOODS, 'fault' => $courierFault,
+            ]);
+        }
+        if ($storePart === null) {
+            return null;
+        }
+        // An order given back before its booking succeeded: the courier earned all the same
+        app(\App\Domain\Fleet\FleetEarnings::class)->delivered($order);
+
+        $service = StoreTransactionType::DELIVERY_SERVICE->value;
+        $fee = Money::of($walletRows()->where('type', $service)->sum('amount'))->negated();
+        $orderFee = \App\Services\Finance\Billing\CommissionPolicy::feeOf($order);
+        // Whether delivery is on the ledger yet: by its service row, or of an order without a fee, by its marker
+        $isBooked = $fee->isPositive() || $debtRows()->where('type', $service)->exists() || (!$orderFee->isPositive() && $order->settlement_failed_at === null);
+        $food = Money::max(Money::zero(), $paid->minus($orderFee));
+        $before = Money::sum(...$reversals->map(fn (\App\Models\OrderLedgerReversal $reversal) => Money::of((string) ($reversal->components['platform'] ?? '0')))->values()->all());
+        $platform = $share === null || $isBooked
+            ? Money::max(Money::zero(), $refunded->minus($storePart)->minus($before)) : Money::zero();
+
+        return [
+            'fee' => $fee,
+            'share' => $food->isPositive() ? BigRational::of($storePart->toString())->dividedBy($food->toString()) : BigRational::one(),
+            'platform' => $platform,
+            'credit' => $isBooked && $order->payment_owner !== 'PLATFORM' ? $platform : Money::zero(),
+        ];
     }
 
     /**
@@ -981,11 +1100,21 @@ class LedgerService
      */
     private function bookRefund(Store $store, \App\Models\Order $order, string $ledger, Money $before, Money $change, ?int $performedBy, string $notes, ?int $invoiceId = null): Money
     {
+        return $this->bookOrderRow($store, $order, $ledger, StoreTransactionType::REFUND, $before, $change, $performedBy, $notes, $invoiceId);
+    }
+
+    /**
+     * One row of an order in the debt or wallet ledger; returns the new balance.
+     *
+     * @param class-string<StoreTransaction|StoreWalletTransaction> $ledger
+     */
+    private function bookOrderRow(Store $store, \App\Models\Order $order, string $ledger, StoreTransactionType $type, Money $before, Money $change, ?int $performedBy, string $notes, ?int $invoiceId = null): Money
+    {
         $after = $before->plus($change);
 
         $ledger::create(($invoiceId !== null ? ['subscription_invoice_id' => $invoiceId] : []) + [
             'store_id' => $store->id,
-            'type' => StoreTransactionType::REFUND->value,
+            'type' => $type->value,
             'amount' => $change->toString(),
             'balance_before' => $before->toString(),
             'balance_after' => $after->toString(),
@@ -1000,9 +1129,10 @@ class LedgerService
 
     /**
      * P4-23: a platform-collected order's money: the debt first (NettingService, one row per invoice and one for the
-     * commission debt, each carrying the order), the rest to the wallet as the order's settlement.
+     * commission debt, each carrying the order), the rest to the wallet as the order's settlement. $service of it is not
+     * the store's (the fee of a RIZQIM delivery) and pays no debt: it goes to the wallet, where its own row takes it.
      */
-    private function settleWithNetting(Store $lockedStore, Money $settlementAmount, \App\Models\Order $order, ?int $performedBy): void
+    private function settleWithNetting(Store $lockedStore, Money $settlementAmount, \App\Models\Order $order, ?int $performedBy, Money $service): void
     {
         $provider = match ((string) $order->payment_method) {
             'keshbek' => 'Keshbek',
@@ -1014,13 +1144,13 @@ class LedgerService
 
         $netting = $this->netting->payDebt(
             $lockedStore,
-            $settlementAmount,
+            $settlementAmount->minus($service),
             "{$provider} " . self::ORDER_PAYMENT_NOTE . $order->short_code,
             ['order_id' => $order->id, 'reference_id' => $order->uuid],
             $performedBy,
         );
 
-        $remainder = $netting->remainder();
+        $remainder = $netting->remainder()->plus($service);
         if ($remainder->isPositive()) {
             $this->addSettlement($lockedStore, $remainder, $order, null, $performedBy);
         }

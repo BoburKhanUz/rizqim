@@ -395,7 +395,8 @@ class SettlementRecoveryService
         foreach ($parts as $request) {
             // Security review F1: the share of what was paid at delivery (payments refunded before it take no part)
             $upTo = RefundRequestService::deliveryShareOf($order, $payments, $approved->filter(fn (OrderRefundRequest $other) => (int) $other->id <= (int) $request->id));
-            $taken = $this->ledger->reverseOutstandingShare($order, (int) $request->id, $upTo['refunded'], $upTo['paid'], $performedBy, $upTo['commission']);
+            $taken = $this->ledger->reverseOutstandingShare($order, (int) $request->id, $upTo['refunded'], $upTo['paid'], $performedBy, $upTo['commission'],
+                \App\Domain\Fleet\FleetCarriage::storePart($order, $upTo['paid'], $approved->filter(fn (OrderRefundRequest $other) => (int) $other->id <= (int) $request->id)));
             if (collect($taken)->every(fn (Money $value) => $value->isZero())) {
                 continue;
             }

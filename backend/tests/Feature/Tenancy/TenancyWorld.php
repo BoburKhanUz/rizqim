@@ -690,6 +690,8 @@ trait TenancyWorld
             // Telegram message is unique by chat and message id, so each side gets its own
             'deliveries' => fn (array $w, string $p) => ['state' => 'accepted', 'cash_held_by' => null, 'cash_held_amount' => null],
             'delivery_events' => fn (array $w, string $p) => ['type' => 'offered'],
+            'fleet_zones' => fn (array $w, string $p) => ['geometry' => null, 'center_lat' => 41.3, 'center_lng' => 69.2, 'radius_m' => 1000],
+            'fleet_tariffs' => fn (array $w, string $p) => ['base_fee' => 13500, 'max_fee' => 31500, 'included_km' => 2, 'busy_factor' => 1, 'busy_hours' => null, 'courier_share' => 85],
             'courier_sync_issues' => fn (array $w, string $p) => ['reason' => 'too_old'],
             // RIZQIM's courier: an accepted delivery (one busy row per courier; an offer alone has its end)
             'fleet_assignments' => fn (array $w, string $p) => ['courier_id' => $w['owner']->id, 'state' => 'accepted', 'expires_at' => null, 'ended_at' => null],

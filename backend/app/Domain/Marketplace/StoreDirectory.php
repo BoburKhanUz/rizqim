@@ -34,7 +34,7 @@ final class StoreDirectory
     ];
 
     /** What the read itself needs of a store (its reachability limit, the clock its hours are on, how it prices delivery): never in the JSON */
-    public const READ_COLUMNS = ['marketplace_offline_minutes', 'timezone', 'delivery_pricing_mode'];
+    public const READ_COLUMNS = ['marketplace_offline_minutes', 'timezone', 'delivery_pricing_mode', 'delivery_by'];
 
     public const BRANCH_COLUMNS = ['id', 'store_id', 'name', 'latitude', 'longitude', 'radius_km', 'address', 'phone'];
 

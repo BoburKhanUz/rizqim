@@ -18,12 +18,15 @@ use App\Services\Finance\Payouts\PayoutService;
 enum StatementLine: string
 {
     case WALLET_COLLECTED = 'wallet_collected';
+    case WALLET_DELIVERY_SERVICE = 'wallet_delivery_service';
     case WALLET_COMMISSION = 'wallet_commission';
     case WALLET_COMMISSION_RETURNED = 'wallet_commission_returned';
     case WALLET_REFUND_CLAWBACK = 'wallet_refund_clawback';
     case WALLET_PAYOUT_NETTING = 'wallet_payout_netting';
     case WALLET_PAYOUTS = 'wallet_payouts';
     case WALLET_ADJUSTMENTS = 'wallet_adjustments';
+    case DEBT_DELIVERY_SERVICE = 'debt_delivery_service';
+    case DEBT_DELIVERY_SERVICE_RETURNED = 'debt_delivery_service_returned';
     case DEBT_COMMISSION = 'debt_commission';
     case DEBT_REFERRAL_LEGACY = 'debt_referral_legacy';
     case DEBT_COMMISSION_RETURNED = 'debt_commission_returned';
@@ -72,6 +75,7 @@ enum StatementLine: string
                 },
                 StoreTransactionType::PAYOUT => $nettedNote ? self::WALLET_PAYOUT_NETTING : self::WALLET_PAYOUTS,
                 StoreTransactionType::ADJUSTMENT => self::WALLET_ADJUSTMENTS,
+                StoreTransactionType::DELIVERY_SERVICE => $sign < 0 ? self::WALLET_DELIVERY_SERVICE : self::OTHER,
                 // No writer books these on the wallet
                 StoreTransactionType::TOPUP, StoreTransactionType::SUBSCRIPTION, StoreTransactionType::REFERRAL_BONUS => self::OTHER,
             };
@@ -95,6 +99,11 @@ enum StatementLine: string
                 default => self::OTHER,
             },
             StoreTransactionType::ADJUSTMENT => self::DEBT_ADJUSTMENTS,
+            StoreTransactionType::DELIVERY_SERVICE => match (true) {
+                $sign > 0 => self::DEBT_DELIVERY_SERVICE,
+                $sign < 0 => self::DEBT_DELIVERY_SERVICE_RETURNED,
+                default => self::OTHER,
+            },
             StoreTransactionType::REFERRAL_BONUS => self::PLATFORM_REFERRAL_BONUS,
             // No writer books these on the debt
             StoreTransactionType::SETTLEMENT, StoreTransactionType::PAYOUT => self::OTHER,
@@ -165,7 +174,7 @@ enum StatementLine: string
     public function account(): ?StatementAccount
     {
         return match ($this) {
-            self::WALLET_COLLECTED, self::WALLET_COMMISSION, self::WALLET_COMMISSION_RETURNED, self::WALLET_REFUND_CLAWBACK,
+            self::WALLET_COLLECTED, self::WALLET_DELIVERY_SERVICE, self::WALLET_COMMISSION, self::WALLET_COMMISSION_RETURNED, self::WALLET_REFUND_CLAWBACK,
             self::WALLET_PAYOUT_NETTING, self::WALLET_PAYOUTS, self::WALLET_ADJUSTMENTS => StatementAccount::WALLET,
             self::OTHER => null,
             default => StatementAccount::DEBT,
@@ -186,16 +195,25 @@ enum StatementLine: string
         ));
     }
 
+    /** A line of a store RIZQIM delivers for: any other statement does not have it, not even with a zero (StatementResult). */
+    public function isDeliveryService(): bool
+    {
+        return in_array($this, [self::WALLET_DELIVERY_SERVICE, self::DEBT_DELIVERY_SERVICE, self::DEBT_DELIVERY_SERVICE_RETURNED], true);
+    }
+
     public function label(): string
     {
         return match ($this) {
             self::WALLET_COLLECTED => 'RIZQIM orqali kelgan pul (hamyonga)',
+            self::WALLET_DELIVERY_SERVICE => 'RIZQIM yetkazish xizmati (hamyondan)',
             self::WALLET_COMMISSION => 'Komissiya (hamyondan)',
             self::WALLET_COMMISSION_RETURNED => 'Qaytarilgan komissiya (hamyonga)',
             self::WALLET_REFUND_CLAWBACK => 'Qaytarishda qaytarib olingan pul (hamyondan)',
             self::WALLET_PAYOUT_NETTING => "Pul yechishdan qarzga o'tkazilgan",
             self::WALLET_PAYOUTS => "Restoranga o'tkazilgan pul",
             self::WALLET_ADJUSTMENTS => "Qo'lda tuzatishlar (hamyon)",
+            self::DEBT_DELIVERY_SERVICE => 'RIZQIM yetkazish xizmati (qarzga)',
+            self::DEBT_DELIVERY_SERVICE_RETURNED => "Qaytarishda RIZQIM o'z zimmasiga olgan pul (qarzdan)",
             self::DEBT_COMMISSION => 'Komissiya (qarzga)',
             self::DEBT_REFERRAL_LEGACY => "Do'st taklifi bonusi (eski: restoran to'lagan)",
             self::DEBT_COMMISSION_RETURNED => 'Qaytarilgan komissiya (qarzdan)',

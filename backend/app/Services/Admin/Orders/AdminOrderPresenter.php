@@ -359,7 +359,8 @@ class AdminOrderPresenter
             'refund_by' => $this->refundByOf($request),
             'mine' => (int) $request->requested_by === (int) $viewer->id,
             'can_decide' => $this->refunds->canDecide($request, $viewer),
-        ];
+            // RIZQIM bears it, not the store: a RIZQIM courier spoiled or lost the order
+        ] + ($request->isCourierFault() ? ['fault' => $request->fault] : []);
     }
 
     /**

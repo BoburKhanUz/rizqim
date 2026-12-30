@@ -308,7 +308,7 @@ class OrderStatusService
 
             if ($to === OrderStatus::REFUNDED) {
                 // The food was delivered, so no stock comes back; the store's ledger first, then the customer's keshbek
-                if ($ledgerNote = $this->reverseDelivery($order, $actor)) {
+                if ($ledgerNote = $this->reverseDelivery($order, $actor, !empty($options['courier_fault']))) {
                     $notes[] = $ledgerNote;
                 }
                 $this->refundKeshbek($order);
@@ -350,6 +350,9 @@ class OrderStatusService
             // Phase 7 (K0): the delivery row and the courier's money follow the move, in its transaction
             if ($move !== null) {
                 $deliveries->record($move);
+            }
+            if ($to->isCancellation()) {
+                app(\App\Domain\Fleet\FleetEarnings::class)->canceled($order);
             }
 
             if ($to === OrderStatus::DELIVERED) {
@@ -598,6 +601,8 @@ class OrderStatusService
                 'refunded_by_provider' => $to === OrderStatus::REFUNDED ? !empty($options['refunded_by_provider']) : null,
                 // Owner decision 4: the two-person check a store-owned delivered order's refund went through
                 'two_person_check' => $to === OrderStatus::REFUNDED ? ($options['two_person_check'] ?? null) : null,
+                // RIZQIM bears this refund, not the store
+                'courier_fault' => $to === OrderStatus::REFUNDED && !empty($options['courier_fault']) ? true : null,
                 'total_price' => in_array($to, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED], true) ? $order->total_price : null,
                 'payment_method' => $order->payment_method,
             ], fn ($value) => $value !== null),
@@ -664,7 +669,7 @@ class OrderStatusService
      *
      * @throws OrderTransitionException
      */
-    public function refund(Order $order, ?User $actor, string $reason, bool $refundedByProvider = false, ?string $twoPersonCheck = null): OrderTransitionResult
+    public function refund(Order $order, ?User $actor, string $reason, bool $refundedByProvider = false, ?string $twoPersonCheck = null, bool $courierFault = false): OrderTransitionResult
     {
         if (trim($reason) === '') {
             throw new OrderTransitionException("Qaytarish sababini kiriting.", 422, 'reason');
@@ -675,6 +680,8 @@ class OrderStatusService
             'refunded_by_provider' => $refundedByProvider,
             // Owner decision 4: required for a delivered order paid into the store's own account (see transition)
             'two_person_check' => $twoPersonCheck,
+            // The RIZQIM courier who brought it is to blame: RIZQIM bears it, not the store
+            'courier_fault' => $courierFault ?: null,
         ], fn ($value) => $value !== null));
     }
 
@@ -1101,15 +1108,16 @@ class OrderStatusService
     /**
      * Undoes what delivery booked to the store (LedgerService::reverseDeliveredOrder); returns the history note.
      */
-    protected function reverseDelivery(Order $order, ?User $actor): ?string
+    protected function reverseDelivery(Order $order, ?User $actor, bool $courierFault = false): ?string
     {
-        $reversed = $this->ledger->reverseDeliveredOrder($order, $actor?->id);
+        $reversed = $this->ledger->reverseDeliveredOrder($order, $actor?->id, $courierFault);
         $uzs = fn (Money $amount) => number_format($amount->toFloat(), 0, '.', ' ') . ' UZS';
 
         $parts = array_filter([
             $reversed['commission']->isPositive() ? "komissiya {$uzs($reversed['commission'])} qaytarildi" : null,
             $reversed['settlement']->isPositive() ? "do'konga o'tkazilgan {$uzs($reversed['settlement'])} qaytarib olindi" : null,
             $reversed['added_to_debt']->isPositive() ? "shundan {$uzs($reversed['added_to_debt'])} hamyonda yo'qligi uchun qarzga yozildi" : null,
+            ($reversed['platform'] ?? null)?->isPositive() ? "{$uzs($reversed['platform'])} RIZQIM hisobidan" : null,
         ]);
 
         return $parts ? 'Moliya: ' . implode(', ', $parts) . '.' : null;

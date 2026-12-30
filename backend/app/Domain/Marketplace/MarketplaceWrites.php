@@ -25,6 +25,7 @@ final class MarketplaceWrites
         'deleted_at', 'timezone', 'marketplace_offline_minutes', 'slug', 'accept_cash', 'accept_click', 'accept_payme',
         'payment_account_type', // wave P: decides whether a card offers Paylov (Store::paylovConfigured)
         'delivery_pricing_mode', // whether its zones are in force (ListedBranches::byZones)
+        'delivery_by', // the fee its card says (DeliveryPricing::fromPrices)
     ];
 
     /** Columns of a branches row an area document shows or filters by */
@@ -36,7 +37,7 @@ final class MarketplaceWrites
     /** Columns of a delivery_zones row by which a store is listed */
     private const ZONE_COLUMNS = ['store_id', 'active'];
 
-    private const GLOBAL_TABLES = ['categories', 'promos', 'payment_providers', 'settings'];
+    private const GLOBAL_TABLES = ['categories', 'promos', 'payment_providers', 'settings', 'fleet_zones', 'fleet_tariffs'];
 
     public function __construct(private readonly MarketplaceRevision $revisions) {}
 

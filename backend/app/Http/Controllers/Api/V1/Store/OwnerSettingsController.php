@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use App\Traits\ApiResponse;
 use App\Domain\Delivery\SelfDelivery;
+use App\Domain\Fleet\FleetDelivery;
 use App\Models\Store;
 use App\Enums\UserRole;
 use App\Enums\StoreStatus;
@@ -30,7 +31,7 @@ class OwnerSettingsController extends Controller
     private const PAYLOV_OUT = 'array{enabled?: bool, merchant_id?: string|null, available?: bool, unavailable_reason?: \'not_integrated\'|\'switched_off\', has_consumer_key?: bool, has_consumer_secret?: bool, has_username?: bool, has_password?: bool, has_callback_login?: bool, has_callback_password?: bool}';
 
     /** The store's payment_settings JSON as GET /owner/settings sends it (a legacy provider may be a bare boolean). */
-    private const SETTINGS_OUT = 'array{cash?: bool|' . self::PROVIDER_OUT . ', click?: bool|' . self::PROVIDER_OUT . ', payme?: bool|' . self::PROVIDER_OUT . ', uzum?: bool|' . self::PROVIDER_OUT . ', paynet?: bool|' . self::PROVIDER_OUT . ', paylov?: bool|' . self::PAYLOV_OUT . ', delivery_fee?: float|int|string, delivery_enabled?: bool, delivery_by?: \'store\'|\'none\', pickup_enabled?: bool, working_hours?: array{open?: string|null, close?: string|null}, allowed_methods?: list<string>}';
+    private const SETTINGS_OUT = 'array{cash?: bool|' . self::PROVIDER_OUT . ', click?: bool|' . self::PROVIDER_OUT . ', payme?: bool|' . self::PROVIDER_OUT . ', uzum?: bool|' . self::PROVIDER_OUT . ', paynet?: bool|' . self::PROVIDER_OUT . ', paylov?: bool|' . self::PAYLOV_OUT . ', delivery_fee?: float|int|string, delivery_enabled?: bool, delivery_by?: \'store\'|\'rizqim\'|\'none\', delivery_by_options?: list<string>, pickup_enabled?: bool, working_hours?: array{open?: string|null, close?: string|null}, allowed_methods?: list<string>}';
 
     /** A provider in POST /owner/settings: `enabled`; with an own merchant account its credentials (a blank or masked secret keeps the stored one). */
     private const PROVIDER_IN = 'array{enabled?: bool, merchant_id?: string|null, service_id?: string|null, secret_key?: string|null}';
@@ -81,6 +82,11 @@ class OwnerSettingsController extends Controller
         $paymentSettings = $this->settingsForOwner($store->payment_settings ?? []);
         if (SelfDelivery::on((int) $store->id)) {
             $paymentSettings['delivery_by'] = SelfDelivery::deliveryBy($store);
+            $fleet = app(FleetDelivery::class);
+            if ($fleet->isOfferedTo($store)) {
+                $paymentSettings['delivery_by'] = $fleet->deliveryBy($store);
+                $paymentSettings['delivery_by_options'] = ['store', FleetDelivery::RIZQIM, 'none'];
+            }
         }
         // P4-32: `unavailable_reason` tells "not integrated yet" from "switched off by the RIZQIM team for a while"
         foreach (Store::unavailablePaymentMethods() as $method) {
@@ -143,7 +149,8 @@ class OwnerSettingsController extends Controller
      * (has_consumer_secret...).
      *
      * Delivery stage 1, in a store with `self_delivery`: `payment_settings.delivery_by` (`store` | `none`), who carries the
-     * orders: the same switch as `delivery_enabled`, which both answers keep. `rizqim` is a 422 for now.
+     * orders: the same switch as `delivery_enabled`, which both answers keep. `rizqim` (RIZQIM's
+     * couriers, at RIZQIM's prices) only where `delivery_by_options` offers it; a 422 elsewhere.
      *
      * Owner decision 1: an own-account credential equal to the platform's own one for that provider (Payme merchant_id /
      * secret_key, Click service_id / merchant_id / secret_key, Paylov merchant_id / consumer_key / consumer_secret /
@@ -191,7 +198,7 @@ class OwnerSettingsController extends Controller
     #[BodyParameter('tin', description: "P3-11: STIR, 9 ta raqam.", required: false, type: 'string|null')]
     #[BodyParameter('tax_regime', description: 'P3-11: vat | vat_simplified | turnover.', required: false, type: "'vat'|'vat_simplified'|'turnover'|null")]
     #[BodyParameter('fiscal_settings', description: 'P3-11: fiskal sozlamalar (PUT /owner/fiscal/settings kabi).', required: false, infer: false, type: 'array{enabled?: bool, driver?: string|null, charges?: array<string, array{name?: string|null, mxik?: string|null, package_code?: string|null, unit?: string|null}>, sandbox?: array{latency_ms?: int, fail_attempts?: int, failure_rate?: int, reject?: bool}, deposit_refund_receipt?: bool|null, retained_deposit_receipt?: bool|null}')]
-    #[BodyParameter('payment_settings', description: "To'lov va yetkazish sozlamalari (obyekt). Paylov callback_password (o'z hisobi): kamida 16 belgi.", required: true, infer: false, type: 'array{delivery_fee?: float|null, delivery_enabled?: bool|null, delivery_by?: \'store\'|\'none\'|null, pickup_enabled?: bool|null, working_hours?: array{open?: string|null, close?: string|null}|null, cash?: ' . self::PROVIDER_IN . ', click?: ' . self::PROVIDER_IN . ', payme?: ' . self::PROVIDER_IN . ', uzum?: ' . self::PROVIDER_IN . ', paynet?: ' . self::PROVIDER_IN . ', paylov?: ' . self::PAYLOV_IN . '}')]
+    #[BodyParameter('payment_settings', description: "To'lov va yetkazish sozlamalari (obyekt). Paylov callback_password (o'z hisobi): kamida 16 belgi.", required: true, infer: false, type: 'array{delivery_fee?: float|null, delivery_enabled?: bool|null, delivery_by?: \'store\'|\'rizqim\'|\'none\'|null, pickup_enabled?: bool|null, working_hours?: array{open?: string|null, close?: string|null}|null, cash?: ' . self::PROVIDER_IN . ', click?: ' . self::PROVIDER_IN . ', payme?: ' . self::PROVIDER_IN . ', uzum?: ' . self::PROVIDER_IN . ', paynet?: ' . self::PROVIDER_IN . ', paylov?: ' . self::PAYLOV_IN . '}')]
     public function update(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -230,6 +237,9 @@ class OwnerSettingsController extends Controller
         // (filesystems.store_image_hosts); never any URL typed in. The value already stored, sent back unchanged,
         // never blocks a save
         $carries = SelfDelivery::on((int) $store->id);
+        $fleet = app(FleetDelivery::class);
+        // Chosen before and sent back with the whole form: kept, also when the zone has closed since
+        $byRizqim = $carries && ($fleet->isOn($store) || $fleet->isOfferedTo($store));
         $storeImage = function (string $attribute, mixed $value, \Closure $fail) use ($store) {
             if (!is_string($value) || $value === $store->getOriginal($attribute) || self::isStoreImage($value)) {
                 return;
@@ -259,7 +269,7 @@ class OwnerSettingsController extends Controller
             'payment_settings.delivery_fee' => ['nullable', 'numeric', 'min:0', new WholeSom($storedSettings['delivery_fee'] ?? null)],
             'payment_settings.delivery_enabled' => 'nullable|boolean',
             // Delivery stage 1: only where the store has it (`self_delivery`); elsewhere an unknown key, as before
-            ...($carries ? ['payment_settings.delivery_by' => ['nullable', Rule::in(['store', 'none'])]] : []),
+            ...($carries ? ['payment_settings.delivery_by' => ['nullable', Rule::in(['store', 'none', ...($byRizqim ? [FleetDelivery::RIZQIM] : [])])]] : []),
             'payment_settings.pickup_enabled' => 'nullable|boolean',
             'payment_settings.working_hours' => 'nullable|array',
             'payment_settings.working_hours.open' => 'nullable|string',
@@ -335,8 +345,15 @@ class OwnerSettingsController extends Controller
         // Delivery stage 1: `delivery_by` is the same switch in words. A client of before sends the whole form back, both of them:
         // the one that was changed counts
         $by = $carries ? ($newSettings['delivery_by'] ?? null) : null;
-        if ($by !== null && $by !== SelfDelivery::deliveryBy((new Store)->forceFill(['payment_settings' => $storedSettings]))) {
+        $chosen = $store->delivery_by;
+        if ($by !== null && $by !== $fleet->deliveryBy($store)) {
             $currentSettings['delivery_enabled'] = $by !== 'none';
+            // "none" leaves the choice between the other two as it was
+            $chosen = match ($by) {
+                FleetDelivery::RIZQIM => FleetDelivery::RIZQIM,
+                'store' => null,
+                default => $chosen,
+            };
         }
 
         foreach (['cash', 'click', 'payme', 'uzum', 'paynet', 'paylov'] as $provider) {
@@ -375,7 +392,7 @@ class OwnerSettingsController extends Controller
         }
 
         try {
-            $this->saveStore($store, $request, $currentSettings, $fiscalUpdate, $sellerUpdate);
+            $this->saveStore($store, $request, $currentSettings, $fiscalUpdate, $sellerUpdate, $chosen);
         } catch (\App\Services\Payment\PlatformCredentialException $e) {
             \Illuminate\Support\Facades\RateLimiter::hit($limiterKey, self::PLATFORM_CREDENTIAL_WINDOW_SECONDS);
 
@@ -413,7 +430,7 @@ class OwnerSettingsController extends Controller
      * @param  array<string, mixed>  $fiscalUpdate
      * @param  array<string, string|null>  $sellerUpdate
      */
-    private function saveStore(Store $store, Request $request, array $paymentSettings, array $fiscalUpdate, array $sellerUpdate): void
+    private function saveStore(Store $store, Request $request, array $paymentSettings, array $fiscalUpdate, array $sellerUpdate, ?string $deliveryBy): void
     {
         // Wave F review: under the store's row lock, with the RIZQIM team's fiscal keys as stored right now
         \App\Domain\Fiscal\FiscalSettings::saveKeepingTeamKeys($store, $fiscalUpdate, fn (array $fiscalUpdate) => $store->update([
@@ -428,7 +445,8 @@ class OwnerSettingsController extends Controller
         ] + ($request->has('phone') ? ['phone' => $request->phone] : []) // a client that never sends phone keeps it
             + $request->only(['name', 'timezone']) // P2-12
             + $fiscalUpdate // P3-11
-            + $sellerUpdate)); // Wave P (receipts)
+            + $sellerUpdate // Wave P (receipts)
+            + ['delivery_by' => $deliveryBy]));
     }
 
     /**

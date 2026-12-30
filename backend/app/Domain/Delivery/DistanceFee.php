@@ -2,6 +2,7 @@
 
 namespace App\Domain\Delivery;
 
+use App\Domain\Fleet\Models\FleetTariff;
 use App\Models\BranchDeliveryTariff;
 use App\Support\Money;
 use Brick\Math\BigDecimal;
@@ -42,7 +43,7 @@ final class DistanceFee
      * @param  string  $busyFactor  how much dearer a busy hour is ("1.2"). A store's tariff has none and its screens do not
      *                              offer one: it is for RIZQIM's own tariff
      */
-    public static function between(BranchDeliveryTariff $tariff, float $straightKm, string $busyFactor = '1'): self
+    public static function between(BranchDeliveryTariff|FleetTariff $tariff, float $straightKm, string $busyFactor = '1'): self
     {
         if (!is_finite($straightKm) || $straightKm < 0) {
             throw new InvalidArgumentException('A distance must be a finite number of kilometres, not below zero.');
@@ -55,12 +56,12 @@ final class DistanceFee
     }
 
     /** The fee for a given distance by road, as the price table shows it. */
-    public static function forKm(BranchDeliveryTariff $tariff, string|int $km, string $busyFactor = '1'): self
+    public static function forKm(BranchDeliveryTariff|FleetTariff $tariff, string|int $km, string $busyFactor = '1'): self
     {
         return self::count($tariff, BigDecimal::of($km), $busyFactor);
     }
 
-    private static function count(BranchDeliveryTariff $tariff, BigDecimal $km, string $busyFactor, ?string $straightKm = null, ?string $detourFactor = null): self
+    private static function count(BranchDeliveryTariff|FleetTariff $tariff, BigDecimal $km, string $busyFactor, ?string $straightKm = null, ?string $detourFactor = null): self
     {
         if (BigDecimal::of($busyFactor)->isLessThan(1)) {
             // The base is the lowest fee: a busy hour only adds to it

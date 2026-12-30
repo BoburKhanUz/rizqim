@@ -5,7 +5,8 @@
 | without a store, who carries the orders of any store that were paid online.
 |
 | `enabled` is the switch of the whole server. Off: /v1/fleet/* answers 404, nobody signs in as a RIZQIM courier, and every
-| answer, query and behaviour of the stores' own couriers is what it was. On only with TENANT_RLS=1 (app:check-production) and
+| answer, query and behaviour of the stores' own couriers is what it was; no store may choose RIZQIM and no new order is priced
+| by its tariff (one already on its way is finished and booked as it began). On only with TENANT_RLS=1 (app:check-production) and
 | once every server runs the code that can read a delivery of kind `fleet`.
 */
 

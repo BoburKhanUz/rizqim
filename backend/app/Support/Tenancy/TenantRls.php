@@ -107,7 +107,11 @@ final class TenantRls
      * what the default privileges gave, scripts/db-roles.sh does it again on every run (it holds the same names:
      * TenantRlsInventoryTest compares them), and setupProblems() asks. Read through asApp() by App\Domain\Fleet alone.
      */
-    public const PLATFORM_ONLY = ['fleet_couriers', 'fleet_shifts', 'fleet_assignments', 'fleet_ops'];
+    public const PLATFORM_ONLY = [
+        'fleet_couriers', 'fleet_shifts', 'fleet_assignments', 'fleet_ops',
+        // Where they work, for how much, and what each earned
+        'fleet_zones', 'fleet_tariffs', 'fleet_entries',
+    ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */
     public const POLICY = "store_id = nullif(current_setting('app.store_id', true), '')::bigint";

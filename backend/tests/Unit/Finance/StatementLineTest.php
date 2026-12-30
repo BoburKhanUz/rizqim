@@ -25,6 +25,7 @@ class StatementLineTest extends TestCase
         //         account, type, sign, order, payout, referral note, netted note
         $cases = [
             [StatementLine::WALLET_COLLECTED, $w, 'settlement', 1, true, false, false, false],
+            [StatementLine::WALLET_DELIVERY_SERVICE, $w, 'delivery_service', -1, true, false, false, false],
             [StatementLine::WALLET_COMMISSION, $w, 'commission', -1, true, false, false, false],
             [StatementLine::WALLET_COMMISSION_RETURNED, $w, 'refund', 1, true, false, false, false],
             [StatementLine::WALLET_REFUND_CLAWBACK, $w, 'refund', -1, true, false, false, false],
@@ -34,6 +35,8 @@ class StatementLineTest extends TestCase
             [StatementLine::WALLET_PAYOUTS, $w, 'payout', -1, false, false, false, false],
             [StatementLine::WALLET_ADJUSTMENTS, $w, 'adjustment', 1, false, false, false, false],
             [StatementLine::WALLET_ADJUSTMENTS, $w, 'adjustment', -1, false, false, false, false],
+            [StatementLine::DEBT_DELIVERY_SERVICE, $d, 'delivery_service', 1, true, false, false, false],
+            [StatementLine::DEBT_DELIVERY_SERVICE_RETURNED, $d, 'delivery_service', -1, true, false, false, false],
             [StatementLine::DEBT_COMMISSION, $d, 'commission', 1, true, false, false, false],
             [StatementLine::DEBT_REFERRAL_LEGACY, $d, 'commission', 1, true, false, true, false],
             [StatementLine::DEBT_COMMISSION_RETURNED, $d, 'refund', -1, true, false, false, false],
@@ -56,6 +59,8 @@ class StatementLineTest extends TestCase
             [StatementLine::OTHER, $w, 'referral_bonus', 1, true, false, false, false],
             [StatementLine::OTHER, $d, 'settlement', 1, true, false, false, false],
             [StatementLine::OTHER, $d, 'payout', -1, false, true, false, false],
+            [StatementLine::OTHER, $w, 'delivery_service', 1, true, false, false, false],
+            [StatementLine::OTHER, $d, 'delivery_service', 0, true, false, false, false],
             [StatementLine::OTHER, $w, 'gift', 1, false, false, false, false],
             [StatementLine::OTHER, $d, '', 1, false, false, false, false],
         ];
@@ -97,7 +102,7 @@ class StatementLineTest extends TestCase
             }
         }
 
-        $this->assertSame(2 * 9 * 3 * 16, $seen);
+        $this->assertSame(2 * 10 * 3 * 16, $seen);
         // Order beats payout on a debt top-up (a platform-collected order's netting), whatever else is set
         $this->assertSame(StatementLine::DEBT_COLLECTED_NETTING, StatementLine::classify(StatementAccount::DEBT, 'topup', -1, true, true, false, false));
         // A referral bonus is the platform's whatever its sign; an unknown type is never guessed
@@ -137,11 +142,11 @@ class StatementLineTest extends TestCase
         }
 
         $shown = [...StatementLine::shownFor(StatementAccount::WALLET), ...StatementLine::shownFor(StatementAccount::DEBT)];
-        $this->assertCount(17, $shown);
+        $this->assertCount(20, $shown);
         foreach ($shown as $line) {
             $this->assertArrayHasKey($line->value, $owners, "{$line->value} is in no summary row");
         }
-        $this->assertCount(17, $owners);
+        $this->assertCount(20, $owners);
         $this->assertNotContains(StatementLine::OTHER, $shown);
         $this->assertNotContains(StatementLine::PLATFORM_REFERRAL_BONUS, $shown);
         $this->assertSame([StatementSummaryRow::PAYOUT_NETTING], array_values(array_filter(StatementSummaryRow::cases(), fn (StatementSummaryRow $row) => $row->isTransfer())));

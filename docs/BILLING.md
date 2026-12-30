@@ -119,7 +119,7 @@ price_lock = migratsiyadan keyingi birinchi oy eski narxdan qimmat bo'lmasin (fa
 
 - Egasi qarori, 22.11.2026: olib ketish (`pickup`) komissiyasi 5% dan 10% ga, RIZQIM kuryeri (`rizqim_courier`) komissiyasi 15% dan 10% ga o'zgartirildi; o'z yetkazishi 10%, zal 0%, agregator 0% o'zgarmadi. Standart `config/billing.php` da; ochiq buyurtmalar snapshot'ini saqlaydi, do'kon stavkasi (`commission_overrides`) o'zgarmaydi, migratsiya kerak emas.
 - Egasi qarori, 30.12.2026: bozor bilan solishtirilgach (yiriklar 20–30%, [tahlil](research/reports/Agregatorlar%20komissiyasi.md)) 10% o'zgarmay qoldi.
-- Egasi qarori, 22.11.2026 (yetkazish haqi, hozircha kod yo'q): RIZQIM kuryeri yetkazganda mijoz alohida yetkazish haqini to'laydi; u RIZQIM'ga tushadi (keyin kuryerga beriladi) va **aralash usulda** narxlanadi: asosiy narx + har kilometr uchun qo'shimcha + gavjum vaqtlarda kichik ustama. Bu kuryer ilovasi bilan birga quriladi (ROADMAP, 7-bosqich). Do'konning o'z kuryeri yetkazsa, do'konning o'z yetkazish narxi hozirgidek qoladi.
+- Egasi qarori, 22.11.2026 (yetkazish haqi; kodi pastda, "RIZQIM kuryeri: yetkazish haqi va qaytarish", kalit o'chiq): RIZQIM kuryeri yetkazganda mijoz alohida yetkazish haqini to'laydi; u RIZQIM'ga tushadi (keyin kuryerga beriladi) va **aralash usulda** narxlanadi: asosiy narx + har kilometr uchun qo'shimcha + gavjum vaqtlarda kichik ustama. Bu kuryer ilovasi bilan birga quriladi (ROADMAP, 7-bosqich). Do'konning o'z kuryeri yetkazsa, do'konning o'z yetkazish narxi hozirgidek qoladi.
 
 **Komissiya asosi** (egasi qarori, 30.12.2026): komissiya faqat **taomdan** olinadi, yetkazish haqidan **hech qachon** —
 do'kon kuryeri yetkazsa ham, RIZQIM kuryeri yetkazsa ham.
@@ -168,6 +168,58 @@ komissiya = asos × stavka        (tiyingacha, yarmi yuqoriga)
   o'zgarmaydi. Yangi do'kon (`StoreProvisioner`, arizadan yaratish) foizsiz yaratiladi — kanal stavkalari ishlaydi;
   yagona foiz kerak bo'lsa admin API'da `flat_rate` beriladi.
 - `Store::commissionRate()` (eski ekranlar uchun bitta foiz) — `own_delivery` stavkasi.
+
+### RIZQIM kuryeri: yetkazish haqi va qaytarish (8-bosqich, 2B1)
+
+`fleet.enabled` (`FLEET_ENABLED`, standart o'chiq) ostida. O'chiq bo'lsa hech narsa o'zgarmaydi; o'chirilgan paytda yo'lda
+bo'lgan buyurtma boshlanganidek tugaydi (`orders.delivery_by` — buyurtma berilgandagi yozuv, kalit emas).
+
+- **Narx**: do'kon "Kim yetkazadi: RIZQIM" ni tanlagan bo'lsa (`stores.delivery_by = rizqim`), haq — RIZQIM tarifi
+  (`fleet_tariffs`, [ZONES.md](ZONES.md)). Kim yetkazmasin mijoz shu haqni to'laydi. Haq hech qachon bepul emas.
+- **Kim yetkazdi**: `deliveries.courier_kind`. `fleet` — haq RIZQIMniki; `own` (yoki yozuv yo'q) — hammasi pastdagi
+  qoidalarsiz, avvalgidek: haq do'konniki.
+- RIZQIM kuryeri faqat **oldindan to'langan** va RIZQIM narxida berilgan buyurtmani oladi (409 `fleet_prepaid_only`,
+  `fleet_not_chosen`); naqd buyurtmani do'kon o'zi yetkazadi.
+- **Ledger**: yetkazilganda `delivery_service` ("RIZQIM yetkazish xizmati") yozuvi, buyurtmaga bir marta (qisman unikal
+  indeks). RIZQIM yig'gan pul: hisob-kitob to'liq kiradi, haq hamyondan darhol chiqadi. Do'kon o'z Click/Payme hisobiga olgan
+  pul: haq do'kon qarziga yoziladi (kredit limiti komissiyadagidek). Netting do'kon qarzini faqat taom puli bilan yopadi.
+- **Kuryer haqi**: haqning buyurtmadagi ulushi (standart 85%), tiyingacha, yarmi yuqoriga (`deliveries.courier_pay`); qolgani
+  `platform_part` — ayirma, alohida yaxlitlanmaydi. Kuryerning puli `fleet_entries` da (faqat qo'shiladi, `op_id` bir marta)
+  va **hech qachon qaytarib olinmaydi**.
+- Haq — mijoz **haqiqatda to'lagani**: `min(delivery_price, total_price)`. Chegirma haqni ham yesa, kuryer ulushi qolganidan.
+- **Kuryer aybi** (`order_refund_requests.fault = courier`): qaytgan pulni RIZQIM ko'taradi, do'kon hisobi tegilmaydi,
+  komissiya joyida. Faqat RIZQIM kuryeri yetkazgan buyurtmada (422 `not_by_fleet_courier`), hisob-kitobi yozilgandan keyin
+  (409 `settlement_pending`).
+
+Misol: taom 100 000 + haq 12 000 = 112 000, komissiya 10%, kuryer ulushi 85%. Har qatorda uchtasining yig'indisi =
+mijozda qolgan to'lov (to'lagani − qaytgani):
+
+| Holat | Do'kon | Kuryer | RIZQIM | Mijozga qaytdi |
+|---|---|---|---|---|
+| RIZQIM kuryeri yetkazdi | 90 000 | 10 200 | 11 800 | — |
+| Do'kon o'zi yetkazdi | 102 000 | — | 10 000 | — |
+| Eshikda olinmadi (`delivery_failed_*`), bekor qilindi | 0 | 10 200 | −10 200 | 112 000 |
+| Do'kon yetkazdi, eshikda olinmadi | 0 | — | 0 | 112 000 |
+| Hammasi qaytarildi (taom yomon) | 0 | 10 200 | −10 200 | 112 000 |
+| Taomning yarmi qaytarildi | 45 000 | 10 200 | 6 800 | 50 000 |
+| Taom to'liq qaytarildi, haq qoldi | 0 | 10 200 | 1 800 | 100 000 |
+| Faqat haq qaytarildi | 90 000 | 10 200 | −200 | 12 000 |
+| Hammasi, kuryer aybi | 90 000 | 10 200 | −100 200 | 112 000 |
+| Taomning yarmi, kuryer aybi | 90 000 | 10 200 | −38 200 | 50 000 |
+| Do'kon yetkazdi, faqat haq qaytarildi | 90 000 | — | 10 000 | 12 000 |
+
+- Do'kon pulni **o'z hisobiga** olgan bo'lsa natija aynan shu; u 112 000 ni o'zida ushlab, 22 000 qarzdor bo'ladi
+  (haq + komissiya). Qaytarganda mijozga pulni o'zi beradi, RIZQIM ko'targan qismi qarzidan yechiladi (manfiy
+  `delivery_service` yozuvi).
+- Eshikda olinmagan buyurtma hech qachon ledger'ga tushmaydi, `delivery_service` yozuvi ham yo'q. Yo'lda boshqa sabab bilan
+  bekor qilingan (eshikkacha bormagan) buyurtma uchun kuryerga haq yozilmaydi.
+- To'lov tizimining (Click, Payme) o'z ushlanmasi bu hisoblarda yo'q: hech bir ledger uni bilmaydi.
+- Qaytarishlarda RIZQIM ko'targani — `order_ledger_reversals.components.platform`; to'liq qaytarishda joyida qolgan
+  komissiya — `commission_kept`. Oylik hisobotdagi `delivery` bloki (haqlar, kuryerlar haqi, `platform_part`, `refunded`,
+  `net`) shulardan yig'iladi va `totals.net` ga kiradi.
+- Akt: `wallet_delivery_service`, `debt_delivery_service`, `debt_delivery_service_returned` qatorlari va xulosadagi
+  `delivery_service` faqat yozuvi bor do'konda chiqadi. "Yetkazib berish haqi" (ma'lumot bloki) RIZQIM yetkazganlarini ham sanaydi.
+- Sinov: `tests/Feature/Fleet/FleetMoneyPropertyTest.php` — kim yetkazgani × pul kimda × narx × qaytarish, tiyinigacha.
 
 ### Qarzning ikki qismi (kredit limiti faqat komissiya qarzi)
 

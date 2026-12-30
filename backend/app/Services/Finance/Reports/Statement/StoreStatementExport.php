@@ -121,7 +121,9 @@ class StoreStatementExport
             $add(["To'lov usuli: {$method['method']}", $method['amount'], $method['count']]);
         }
         $add(['Chegirmalar', $info['discounts']]);
-        $add(['Yetkazib berish haqi', $info['delivery_fees']]);
+        // Of a RIZQIM delivery the fee left the store again: the row "RIZQIM yetkazish xizmati" of the statement itself
+        $served = array_filter(StatementLine::cases(), fn (StatementLine $line) => $line->isDeliveryService() && $result->lineCount($line) > 0) !== [];
+        $add([$served ? 'Yetkazib berish haqi (RIZQIM yetkazganlari bilan birga)' : 'Yetkazib berish haqi', $info['delivery_fees']]);
         $add(['Qisman qaytarilgan', $info['partially_refunded']]);
 
         if ($admin) {

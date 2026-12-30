@@ -28,7 +28,7 @@ use Illuminate\Validation\Rule;
 #[Group('Admin')]
 class AdminRefundRequestController extends AdminController
 {
-    private const REQUEST = 'array{id: int, uuid: string, amount: string, kind: string|null, food_only: bool, status: string, status_label: string, reason: string, requested_by: array{id: int, name: string}|null, requested_at: string|null, decided_by: array{id: int, name: string}|null, decided_at: string|null, decision_note: string|null, execution: array<string, mixed>|null, refund_by: string|null, mine: bool, can_decide: bool}';
+    private const REQUEST = 'array{id: int, uuid: string, amount: string, kind: string|null, food_only: bool, fault?: \'courier\', status: string, status_label: string, reason: string, requested_by: array{id: int, name: string}|null, requested_at: string|null, decided_by: array{id: int, name: string}|null, decided_at: string|null, decision_note: string|null, execution: array<string, mixed>|null, refund_by: string|null, mine: bool, can_decide: bool}';
 
     public function __construct(
         private readonly RefundRequestService $refunds,
@@ -91,9 +91,12 @@ class AdminRefundRequestController extends AdminController
      * goes back by the food's share. At most `refunds.goods_refundable`, or exactly `refunds.refundable`: everything that
      * is left, the delivery fee with it. `delivery_fee`: the fee alone, at most `refunds.delivery_fee_refundable`; no
      * commission goes back. More: 422 `amount_exceeds_kind`. The answer's `kind` is null for an order not delivered.
+     *
+     * `fault: "courier"`: a RIZQIM courier spoiled or lost the order. RIZQIM bears the refund and the store nothing; the
+     * answer then says `fault` too. 422 `not_by_fleet_courier` when no RIZQIM courier brought the order.
      */
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: ' . self::REQUEST . '}')]
-    #[ApiDocResponse(422, 'Too much (amount_exceeds_refundable, data.refundable), more than what is left of what it is for (amount_exceeds_kind) or the order is still in progress (order_active)', type: 'array{success: false, message: string, code: string, data: array{reason: string, refundable?: string, kind?: string, goods_refundable?: string, delivery_fee_refundable?: string}}')]
+    #[ApiDocResponse(422, 'Too much (amount_exceeds_refundable, data.refundable), more than what is left of what it is for (amount_exceeds_kind), the order is still in progress (order_active), or no RIZQIM courier brought it (`fault` given: not_by_fleet_courier)', type: 'array{success: false, message: string, code: string, data: array{reason: string, refundable?: string, kind?: string, goods_refundable?: string, delivery_fee_refundable?: string}}')]
     #[ApiDocResponse(409, 'Another request is pending (refund_request_pending)', type: 'array{success: false, message: string, code: string, data: array{reason: string}}')]
     public function store(Request $request, string $uuid): JsonResponse
     {
@@ -101,6 +104,7 @@ class AdminRefundRequestController extends AdminController
             'amount' => ['required', 'numeric', 'regex:/^\d{1,10}(\.\d{1,2})?$/'],
             'reason' => AdminRules::reason(),
             'kind' => ['nullable', Rule::in(OrderRefundRequest::KINDS)],
+            'fault' => ['nullable', Rule::in([OrderRefundRequest::FAULT_COURIER])],
         ], UzValidation::messages());
 
         $order = $this->orders->base()->where('orders.uuid', $uuid)->first();
@@ -109,13 +113,13 @@ class AdminRefundRequestController extends AdminController
         }
 
         try {
-            $refund = $this->refunds->request($order, $this->member($request), (string) $data['amount'], $data['reason'], $data['kind'] ?? null);
+            $refund = $this->refunds->request($order, $this->member($request), (string) $data['amount'], $data['reason'], $data['kind'] ?? null, isset($data['fault']));
         } catch (AdminOrderException $e) {
             return $this->refuse($e->getMessage(), $e->reason, $e->status, $e->data);
         }
 
         AdminAudit::for($request)->subject($order)->store((int) $order->store_id)
-            ->changes([], ['refund_request_id' => (int) $refund->id, 'amount' => $refund->amount, 'kind' => $refund->kind, 'status' => $refund->status])
+            ->changes([], ['refund_request_id' => (int) $refund->id, 'amount' => $refund->amount, 'kind' => $refund->kind] + ($refund->isCourierFault() ? ['fault' => $refund->fault] : []) + ['status' => $refund->status])
             ->meta(['short_code' => $order->short_code]);
 
         return $this->success($this->presenter->refundRequest($refund, $this->member($request)), "So'rov yaratildi. Tasdiq kutilmoqda.", 201);

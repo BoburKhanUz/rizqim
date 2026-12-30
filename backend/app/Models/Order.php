@@ -38,6 +38,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property numeric-string|null $delivery_zone_price
  * @property numeric-string|null $delivery_min_order_amount
  * @property array<string, mixed>|null $delivery_fee_breakdown what a fee by the kilometre was counted from (DeliveryQuote::breakdown)
+ * @property string|null $delivery_by `rizqim`: placed and priced as one RIZQIM delivers (App\Domain\Fleet\FleetDelivery)
  *
  * P3-12: POS hall orders (hall, table, waiter, terminal, optimistic lock, room fee and minimum spend lines)
  * @property int|null $hall_id
