@@ -162,8 +162,8 @@ describe('StoreCardView', () => {
     expect(save).toBeDisabled();
     await user.selectOptions(within(dialog).getByLabelText("To'lov hisobi"), 'own_account');
     expect(within(dialog).getByText(/Kalitlarni egasi hamkor panelida kiritadi/)).toBeInTheDocument();
-    await user.clear(within(dialog).getByLabelText("Payoutdan keyin hamyonda qoladigan summa (so'm)"));
-    await user.type(within(dialog).getByLabelText("Payoutdan keyin hamyonda qoladigan summa (so'm)"), '50 000');
+    await user.clear(within(dialog).getByLabelText("Pul yechilgandan keyin hamyonda qoladigan summa (so'm)"));
+    await user.type(within(dialog).getByLabelText("Pul yechilgandan keyin hamyonda qoladigan summa (so'm)"), '50 000');
     await user.click(save);
     expect(await screen.findByText("To'lov hisobi sozlamalari saqlandi.")).toBeInTheDocument();
     expect(callsTo('PUT', '/stores/12/payment-account')[0]?.body).toEqual({ payment_account_type: 'own_account', min_payout_reserve: '50000', reason: "O'z Payme kassasi" });

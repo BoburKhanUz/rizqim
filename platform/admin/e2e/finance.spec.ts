@@ -20,10 +20,10 @@ async function confirmStepUp(page: Page) {
 test('a payout nets the debt first and asks for a reason and the step-up', async ({ page, api, signIn }) => {
   await openSignedIn(page, signIn, '/finance')
   await expect(page.getByRole('heading', { name: 'Moliya', level: 1 })).toBeVisible()
-  await expect(page.getByRole('tab', { name: 'Payoutlar (2)' })).toHaveAttribute('aria-selected', 'true')
-  await page.getByRole('button', { name: 'Payout #12ni ochish' }).click()
+  await expect(page.getByRole('tab', { name: "Pul yechish so'rovlari (2)" })).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('button', { name: "#12 pul yechish so'rovini ochish" }).click()
 
-  const card = page.getByRole('dialog', { name: 'Payout #12' })
+  const card = page.getByRole('dialog', { name: "Pul yechish so'rovi #12" })
   const breakdown = card.getByRole('region', { name: 'Hisob' })
   await expect(breakdown).toContainText('Hisoblangan')
   await expect(breakdown).toContainText('OB-202609-3')
@@ -32,14 +32,14 @@ test('a payout nets the debt first and asks for a reason and the step-up', async
   await expect(breakdown).toContainText(/102\s000/)
   await card.getByRole('button', { name: 'Tasdiqlash' }).click()
 
-  const form = page.getByRole('dialog', { name: 'Payoutni tasdiqlash' })
+  const form = page.getByRole('dialog', { name: "Pul yechish so'rovini tasdiqlash" })
   const submit = form.getByRole('button', { name: 'Tasdiqlash' })
   await expect(submit).toBeDisabled()
   await form.getByLabel('Sabab', { exact: true }).fill("Kartaga o'tkazildi")
   await submit.click()
   await confirmStepUp(page)
   await expect(page.getByText(/Tasdiqlandi: 102\s000\sso'm kartaga, 298\s000\sso'm qarzga/)).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Payout #12' })).toContainText("O'tkazildi")
+  await expect(page.getByRole('dialog', { name: "Pul yechish so'rovi #12" })).toContainText("O'tkazildi")
 
   expect(api.finance.decisions).toHaveLength(1)
   expect(api.finance.decisions[0]).toMatchObject({ what: 'payouts', id: 12, decision: 'approve', reason: "Kartaga o'tkazildi" })
@@ -50,15 +50,15 @@ test('a payout nets the debt first and asks for a reason and the step-up', async
 test('a payout of a million needs a second member', async ({ page, api, signIn }) => {
   api.addMember({ name: 'Nodira Moliya', email: 'nodira@rizqim.uz', platform_role: 'finance', twoFactor: true })
   await openSignedIn(page, signIn, '/finance?payout=20')
-  const card = page.getByRole('dialog', { name: 'Payout #20' })
+  const card = page.getByRole('dialog', { name: "Pul yechish so'rovi #20" })
   await expect(card).toContainText('Bu summani ikki xodim tasdiqlaydi.')
   await card.getByRole('button', { name: 'Birinchi tasdiq' }).click()
-  const form = page.getByRole('dialog', { name: 'Payoutni tasdiqlash' })
+  const form = page.getByRole('dialog', { name: "Pul yechish so'rovini tasdiqlash" })
   await form.getByLabel('Sabab', { exact: true }).fill('Hujjatlar joyida')
   await form.getByRole('button', { name: 'Birinchi tasdiq' }).click()
   await confirmStepUp(page)
   await expect(page.getByText('Birinchi tasdiq yozildi. Endi boshqa xodim tasdiqlashi kerak.')).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Payout #20' })).toContainText('ikkinchi tasdiqni boshqa xodim beradi')
+  await expect(page.getByRole('dialog', { name: "Pul yechish so'rovi #20" })).toContainText('ikkinchi tasdiqni boshqa xodim beradi')
   expect(api.finance.payouts.find((payout) => payout.id === 20)?.status).toBe('pending')
 
   // Another member: it waits in the second-approval queue; their approval pays it out
@@ -67,9 +67,9 @@ test('a payout of a million needs a second member', async ({ page, api, signIn }
   const queue = page.getByRole('region', { name: 'Ikkinchi tasdiq kutilmoqda' })
   await expect(queue).toContainText('Somsa Markazi')
   await queue.getByRole('button', { name: "Ko'rish" }).click()
-  const second = page.getByRole('dialog', { name: 'Payout #20' })
+  const second = page.getByRole('dialog', { name: "Pul yechish so'rovi #20" })
   await second.getByRole('button', { name: 'Tasdiqlash' }).click()
-  const secondForm = page.getByRole('dialog', { name: 'Payoutni tasdiqlash' })
+  const secondForm = page.getByRole('dialog', { name: "Pul yechish so'rovini tasdiqlash" })
   await secondForm.getByLabel('Sabab', { exact: true }).fill("Ikkinchi tasdiq, o'tkazildi")
   await secondForm.getByRole('button', { name: 'Tasdiqlash' }).click()
   await expect(page.getByText(/Tasdiqlandi: 1\s380\s000\sso'm kartaga, 120\s000\sso'm qarzga/)).toBeVisible()
@@ -156,7 +156,7 @@ test.describe('phone width', () => {
   test('every tab and the payout card fit a phone', async ({ page, signIn }) => {
     await openSignedIn(page, signIn, '/finance')
     await expect(page.getByRole('heading', { name: 'Moliya', level: 1 })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Payout #12ni ochish' })).toBeVisible()
+    await expect(page.getByRole('button', { name: "#12 pul yechish so'rovini ochish" })).toBeVisible()
     await noHorizontalScroll(page)
     for (const tab of [/^To'ldirishlar/, /^Hisob-kitob xatolari/, /^Balans va qarzlar/, /^Qo'lda tuzatish/, /^Oylik hisobot/]) {
       await page.getByRole('tab', { name: tab }).click()
@@ -164,9 +164,9 @@ test.describe('phone width', () => {
       await noHorizontalScroll(page)
     }
     await expect(page.getByTestId('report-total')).toBeVisible()
-    await page.getByRole('tab', { name: /^Payoutlar/ }).click()
-    await page.getByRole('button', { name: 'Payout #12ni ochish' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Payout #12' })
+    await page.getByRole('tab', { name: /^Pul yechish so'rovlari/ }).click()
+    await page.getByRole('button', { name: "#12 pul yechish so'rovini ochish" }).click()
+    const dialog = page.getByRole('dialog', { name: "Pul yechish so'rovi #12" })
     await expect(dialog.getByRole('region', { name: 'Hisob' })).toBeVisible()
     await expect.poll(async () => (await dialog.boundingBox())!.y + (await dialog.boundingBox())!.height).toBeLessThanOrEqual(740)
     const box = (await dialog.boundingBox())!

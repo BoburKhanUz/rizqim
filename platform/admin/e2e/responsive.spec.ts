@@ -81,7 +81,7 @@ test('the role matrix scrolls inside its own card and a team dialog fits the scr
 
 test('page tabs are one row on a phone, with the open one in sight', async ({ page, signIn }) => {
   await openSignedIn(page, signIn, '/pos?tab=sync')
-  for (const [url, name] of [['/pos?tab=sync', /^Sinxron xatolari/], ['/stores/broadcasts', "E'lonlar"], ['/finance', /^Payoutlar/]] as const) {
+  for (const [url, name] of [['/pos?tab=sync', /^Sinxron xatolari/], ['/stores/broadcasts', "E'lonlar"], ['/finance', /^Pul yechish so'rovlari/]] as const) {
     await page.goto(url)
     const row = url.startsWith('/stores') ? page.getByRole('navigation', { name: "Ovqatxonalar bo'limi" }) : page.getByRole('tablist').first()
     const open = row.getByRole(url.startsWith('/stores') ? 'link' : 'tab', { name })
