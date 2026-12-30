@@ -171,11 +171,15 @@ uning qo'shimchalari ustida "Taom to'xtatilgan" yoziladi.
 ### Qozon
 
 1. **Qozon** yorlig'ida **Yangi qozon ochish** ni bosing.
-2. **Taom**, kerak bo'lsa **Variant** (yoki **Hamma variantlar**), **Necha porsiya (miqdor)**, **Izoh (ixtiyoriy)** ni yozing.
+2. **Taom**, kerak bo'lsa **Variant** (yoki **Hamma variantlar**), **Taxminan nechta porsiya chiqadi**, **Izoh (ixtiyoriy)** ni yozing.
+   Shu taomning oldingi qozoni bo'lgan bo'lsa, son tayyor turadi: "Oldingi qozondan 90 porsiya chiqqan".
 3. **Qozonni ochish**.
 
-Ochiq qozon kartochkasida **Qoldi: 12 / 40** ko'rinadi. Tugmalar: **To'ldirish** (yana pishirilganda **Qancha qo'shiladi** yoki **Hozirgi qoldiq**),
-**Yopish** (qolgan miqdor hisobdan chiqadi). Tugasa, **Tugadi** belgisi chiqadi.
+Ochiq qozon kartochkasida **Qoldi: 12 / 40** ko'rinadi. Tugmalar: **Sanash** (qoldiq mos kelmasa, **Hozirgi qoldiq** ni
+yozing) va **Tugadi** (qozon bo'shadi, taom sotuvdan olinadi). Yana osh pishirilsa, yangi qozon oching.
+
+- **100 yozildi, 90 chiqdi:** qozon bo'shaganda **Tugadi** ni bosing.
+- **100 yozildi, 104 chiqdi: hech narsa qilinmaydi.** Qoldiq 0 bo'lsa ham kassa va ofitsiant sotaveradi. Qozon bo'shaganda **Tugadi** ni bosing.
 
 ## 6. Xodimlar va PIN (ega)
 

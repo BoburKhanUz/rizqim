@@ -246,4 +246,27 @@ void main() {
     expect(find.textContaining('Yangi bosqich'), findsNothing);
     expect(FakePosState.variantUuid(4), isNotEmpty);
   });
+
+  testWidgets(
+    'the guess of an open pot is sold: the dish stays on sale, with no "0 left"',
+    (WidgetTester tester) async {
+      final CashierHarness h = CashierHarness();
+      ((h.state.availability['batches']! as List<Object?>).single!
+              as Map<String, Object?>)['quantity_left'] =
+          0;
+      h.state.seedOrder(tableId: 1);
+      await pumpHome(tester, h);
+      await openPlace(tester, '1-xona');
+      expect(find.textContaining('Qoldi: 0'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp(r'^Osh, .*Tugadi')), findsNothing);
+      await tester.tap(menuTile(3));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Qozonda qoldi'), findsNothing);
+      await tester.tap(find.text('0.5').last);
+      await tester.pump();
+      await tester.tap(buttonLabeled("Qo'shish: 0.5 kg (guruch)"));
+      await tester.pumpAndSettle();
+      expect(find.text('0.5 kg (guruch)'), findsOneWidget);
+    },
+  );
 }

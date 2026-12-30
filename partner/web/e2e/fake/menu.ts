@@ -490,7 +490,7 @@ export class FakeMenu {
     }
     if (req.method === 'GET' && path === '/v1/owner/batches') {
       const branch = this.branchOf(req.query)
-      return typeof branch === 'number' ? ok({ branch_id: branch, batches: [] }) : branch
+      return typeof branch === 'number' ? ok({ branch_id: branch, batches: [], last_yields: [] }) : branch
     }
 
     // P6-15: batch plans, the daily menu and the yield report

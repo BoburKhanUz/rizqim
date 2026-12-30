@@ -40,7 +40,7 @@ const report = (over: Record<string, unknown> = {}) => ({
   branch_id: 1,
   from: '2026-11-14',
   to: '2026-11-14',
-  batches: [batchRow()],
+  batches: [batchRow(), batchRow({ id: 42, uuid: 'b-42', label: '2-qozon', is_open: false, closed_at: '2026-11-14T09:00:00Z', produced: 100, sold: 90, written_off: 0, left: 0, variance: 10 })],
   days: [{ business_date: '2026-11-14', product_id: 7, product_name: 'Osh', unit: 'piece', batches: 1, produced: 40, sold: 30.5, written_off: 4, left: 3, variance: 2.5, sold_percent: '76.3', written_off_percent: '10.0' }],
   write_offs: [{ reason: 'unsold', label: 'Sotilmay qoldi', count: 2, quantity: 4 }],
   in_sets: [{ business_date: '2026-11-14', product_id: 9, name: 'Mastava', unit: 'piece', quantity: 12 }],
@@ -67,21 +67,25 @@ function routes(extra: Record<string, (request: Request) => Response | Promise<R
 }
 
 describe('Hosil hisoboti', () => {
-  it('shows what was cooked, sold, written off and left per day and per batch, as the server worked it out', async () => {
+  it('shows what came out of each pot, per day and per batch, and nothing of the guess', async () => {
     const { calls } = mockFetch(routes());
     renderPage(<YieldView />);
 
     const days = await screen.findByRole('table', { name: "Kunlar bo'yicha" });
     const row = within(days).getAllByRole('row')[1]!;
     expect(row).toHaveTextContent('Osh');
-    expect(row).toHaveTextContent('40');
-    expect(row).toHaveTextContent('30,5');
-    expect(row).toHaveTextContent('+2,5');
-    expect(row).toHaveTextContent('76,3%');
+    expect(row).toHaveTextContent('30,5 porsiya');
+    const headers = (table: HTMLElement) => within(table).getAllByRole('columnheader').map((cell) => cell.textContent);
+    expect(headers(days)).toEqual(['Kun', 'Taom', 'Sotildi', 'Hisobdan chiqarildi']);
 
     const batches = screen.getByRole('table', { name: 'Partiyalar' });
+    expect(headers(batches)).toEqual(['Boshlandi', 'Taom', 'Sotildi', 'Hisobdan chiqarildi', 'Qoldi', 'Holati']);
     expect(within(batches).getByText('1-qozon')).toBeInTheDocument();
     expect(within(batches).getByText('Ochiq')).toBeInTheDocument();
+    // 100 was the guess, 90 came out: only the 90 is said
+    const cells = within(within(batches).getAllByRole('row')[2]!).getAllByRole('cell').map((cell) => cell.textContent);
+    expect(cells.slice(1)).toEqual(['Osh2-qozon', '90 porsiya', '—', '—', 'Yopilgan']);
+    expect(screen.queryByText(/Farq|Taxmin|%/)).not.toBeInTheDocument();
     expect(screen.getByText('2 marta, 4')).toBeInTheDocument();
     expect(screen.getByText('Kompleks ichida sotilgan')).toBeInTheDocument();
 

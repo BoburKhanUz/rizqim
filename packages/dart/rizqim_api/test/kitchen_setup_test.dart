@@ -140,11 +140,14 @@ void main() {
         'branch_id': 3,
         'batches': <Object?>[batch(left: 0), batch(id: 2, open: false)],
       });
-      final List<KitchenBatch> list = await service.batches(
+      final KitchenBatches answer = await service.batches(
         branchId: 3,
         includeClosed: true,
       );
-      expect(list.first.isSoldOut, isTrue);
+      final List<KitchenBatch> list = answer.batches;
+      expect(answer.lastYields, isEmpty, reason: 'an older server');
+      expect(answer.lastOf(9, null), isNull);
+      expect(list.first.isGuessSold, isTrue);
       expect(list.first.fractionLeft, 0);
       expect(list.last.isOpen, isFalse);
       expect(list.first.title, 'Osh');
@@ -153,7 +156,35 @@ void main() {
     },
   );
 
-  test('open, refill, recount and close send the documented bodies', () async {
+  test('last_yields: what the last pot of a dish or a variant gave', () async {
+    Map<String, Object?> gave(num actual, String at, {int? variant}) =>
+        <String, Object?>{
+          'product_id': 9,
+          'product_variant_id': variant,
+          'quantity_produced': 100,
+          'actual': actual,
+          'started_at': at,
+        };
+    adapter.handler = (RequestOptions o) => ok(<String, Object?>{
+      'branch_id': 3,
+      'batches': <Object?>[],
+      'last_yields': <Object?>[
+        gave(90, '2026-10-22T06:00:00Z'),
+        gave(12.5, '2026-10-23T06:00:00Z', variant: 91),
+        gave(0, '2026-10-24T06:00:00Z'),
+        <String, Object?>{'broken': true},
+      ],
+    });
+    final KitchenBatches answer = await service.batches(branchId: 3);
+    expect(answer.lastOf(9, null)?.actual, 90);
+    expect(answer.lastOf(9, 91)?.actual, 12.5);
+    expect(answer.lastOf(9, 92), isNull);
+    expect(answer.lastOf(8, null), isNull);
+    // the only variant is the dish itself
+    expect(answer.lastOf(9, 91, onlyVariant: true)?.actual, 12.5);
+  });
+
+  test('open, recount and "Tugadi" send the documented bodies', () async {
     adapter.handler = (RequestOptions o) => ok(batch());
     await service.openBatch(
       branchId: 3,
@@ -162,9 +193,8 @@ void main() {
       quantity: 40,
       label: ' 1-qozon ',
     );
-    await service.refill(1, 10, reason: 'Yana pishirildi');
     await service.setLeft(1, 7);
-    final KitchenBatch? closed = await service.closeBatch(1);
+    final KitchenBatch? closed = await service.finishBatch(1);
     expect(closed?.id, 1);
 
     final List<RequestOptions> r = adapter.requests;
@@ -177,19 +207,16 @@ void main() {
       'label': '1-qozon',
     });
     expect(r[1].path, '/v1/owner/batches/1/adjust');
-    expect(r[1].data, <String, Object?>{
-      'add': 10,
-      'reason': 'Yana pishirildi',
-    });
-    expect(r[2].data, <String, Object?>{'quantity_left': 7});
-    expect(r[3].path, '/v1/owner/batches/1/close');
+    expect(r[1].data, <String, Object?>{'quantity_left': 7});
+    expect(r[2].path, '/v1/owner/batches/1/close');
+    expect(r[2].data, <String, Object?>{'empty': true});
   });
 
   test(
     'a refused batch action is an ApiException with the server message',
     () async {
       adapter.handler = (RequestOptions o) =>
-          refuse(422, 'Bu taom uchun ochiq qozon bor.');
+          refuse(422, "Bu taom qozon bo'yicha sotilmaydi.");
       await expectLater(
         service.openBatch(productId: 9, quantity: 5),
         throwsA(
@@ -198,7 +225,7 @@ void main() {
               .having(
                 (ApiException e) => e.message,
                 'message',
-                'Bu taom uchun ochiq qozon bor.',
+                "Bu taom qozon bo'yicha sotilmaydi.",
               ),
         ),
       );
@@ -209,7 +236,7 @@ void main() {
     'a 2xx the app cannot read still means the action happened (null result)',
     () async {
       adapter.handler = (RequestOptions o) => ok('weird');
-      expect(await service.closeBatch(1), isNull);
+      expect(await service.finishBatch(1), isNull);
     },
   );
 

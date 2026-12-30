@@ -249,6 +249,50 @@ void main() {
   );
 
   testWidgets(
+    'write-off: two open pots of one dish are chosen apart, each with its own number',
+    (WidgetTester tester) async {
+      final P22 p = P22();
+      p.state.format = _format(<String>['batches', 'batch_writeoff']);
+      p.state.openShift();
+      final Map<String, Object?> pot =
+          ((p.state.availability['batches']! as List<Object?>).single!
+                  as Map<String, Object?>)
+              .cast<String, Object?>();
+      p.backend.pots = <Map<String, Object?>>[
+        <String, Object?>{
+          ...pot,
+          'id': 71,
+          'label': null,
+          'quantity_left': 3,
+          'started_at': '2026-10-22T05:00:00Z',
+        },
+        <String, Object?>{
+          ...pot,
+          'id': 72,
+          'label': null,
+          'quantity_left': 5,
+          'started_at': '2026-10-22T08:30:00Z',
+        },
+      ];
+      await pumpHome(tester, p.h, name: 'Malika Rahimova');
+      await openSection(tester, 'Smena');
+      await tapKey(tester, 'batch-writeoff');
+      expect(
+        find.text('Osh (Choyxona oshi) · ochilgan 10:00 · qoldi 3 kg'),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.text('Osh (Choyxona oshi) · ochilgan 13:30 · qoldi 5 kg'),
+      );
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'writeoff-submit');
+      expect(p.backend.batchWriteOffs.single['quantity'], 5);
+      expect(p.backend.pots!.last['quantity_left'], 0);
+      expect(p.backend.pots!.first['quantity_left'], 3);
+    },
+  );
+
+  testWidgets(
     'a cashier writes off with a manager\'s PIN on the spot: the PIN pad opens on submit, cancel keeps the form',
     (WidgetTester tester) async {
       final P22 p = P22();

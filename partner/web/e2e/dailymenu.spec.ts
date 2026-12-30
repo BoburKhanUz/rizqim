@@ -65,7 +65,7 @@ test('a kompleks is made of dishes, switched off and deleted', async ({ page, ap
   expect(api.menu.mealSets).toHaveLength(0)
 })
 
-test('the yield report shows what each batch made, sold, wrote off and left', async ({ page, api, signIn, reverb }) => {
+test('the yield report shows what came out of each batch', async ({ page, api, signIn, reverb }) => {
   void reverb
   const day = '2026-11-14'
   api.menu.yieldRows = {
@@ -85,10 +85,10 @@ test('the yield report shows what each batch made, sold, wrote off and left', as
 
   const days = page.getByRole('table', { name: "Kunlar bo'yicha" })
   await expect(days.getByText('Osh')).toBeVisible()
-  await expect(days.getByText('75,0%')).toBeVisible()
+  await expect(days.getByText('30 porsiya')).toBeVisible()
   const batches = page.getByRole('table', { name: 'Partiyalar' })
   await expect(batches.getByText('1-qozon')).toBeVisible()
-  await expect(batches.getByText('+3')).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Farq' })).toHaveCount(0)
   await expect(page.getByText('Kompleks ichida sotilgan')).toBeVisible()
   await expect(page.getByText(/Mastava/)).toBeVisible()
   expect(api.callsTo('GET', '/v1/owner/batch-yield').at(-1)!.query).toMatchObject({ branch_id: '1', from: day, to: day })

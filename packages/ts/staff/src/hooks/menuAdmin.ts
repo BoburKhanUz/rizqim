@@ -160,7 +160,7 @@ export function useBranchesBatches(branchIds: readonly number[], options: { refe
     combine: (results) =>
       results.map((result, index) => ({
         branchId: branchIds[index] as number,
-        batches: result.data ?? [],
+        batches: result.data?.batches ?? [],
         isPending: result.isPending,
         isError: result.isError,
       })),

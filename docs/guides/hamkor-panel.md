@@ -365,17 +365,29 @@ Sahifa har 5 soniyada yangilanadi.
 
 1. **Qozon** bo'limida **Qozon ochish** ni bosing.
 2. **Taom** va kerak bo'lsa **Variant** ni tanlang (variant tanlanmasa, taomning hamma variantlari shu qozondan oladi).
-3. **Qancha tayyorlandi** — porsiya yoki kg hisobida.
+3. **Taxminan nechta porsiya chiqadi** — bu taxmin. Shu taomning oldingi qozoni bo'lgan bo'lsa, son tayyor turadi va ostida
+   "Oldingi qozondan 90 porsiya chiqqan" deb yoziladi; boshqacha bo'lsa, o'zgartiring.
 4. **Izoh (ixtiyoriy)**: masalan, "Tushlik qozoni". Qozonni ochish bilan tasdiqlang.
 
-Qozon ochilgach, kartochkada **Qoldiq** va holati (**Ochiq**, **Tugadi**, **Yopilgan**) ko'rinadi. Tugmalar:
+Bitta qozon — bitta pishirish: yana osh pishirilsa, yangi qozon oching (oldingisi hali tugamagan bo'lsa ham). Bir taomning ikki
+qozoni ochiq bo'lsa, ular bitta kartochkada: tepada jami, ostida har qozonning o'z soni va tugmalari.
 
-- **To'ldirish** — yana pishirilganda **Qancha qo'shildi** ni yozing.
+Kartochkada qoldiq va holati (**Ochiq**, **Yopilgan**) ko'rinadi. Tugmalar:
+
+- **Tugadi** — qozon bo'shadi, taom sotuvdan olinadi.
 - **Qoldiqni to'g'rilash** — haqiqiy qoldiq boshqacha bo'lsa, **Haqiqiy qoldiq** ni yozing.
-- **Yopish** — qozon tugadi. Qolgan miqdor sotilmaydi.
+- **Hisobdan chiqarish** — osh sotilmay qolgan yoki buzilgan bo'lsa (do'konda shu modul yoqilgan bo'lsa).
 
-Qozon tugasa, taom o'zi "tugadi" bo'ladi. **Yopilganlarni ko'rsatish** eski qozonlarni ko'rsatadi.
-Oshpaz ham qozonni ocha va yopa oladi.
+Misollar:
+
+- **100 yozildi, 90 chiqdi:** qozon bo'shaganda **Tugadi** ni bosing. Hisobotda 90 porsiya bo'ladi.
+- **100 yozildi, 104 chiqdi: hech narsa qilinmaydi.** Qoldiq 0 bo'lgach "Taxmindagi son sotildi. Qozon bo'shasa, Tugadi ni bosing" deb
+  turadi, kassa va ofitsiant sotaveradi. Hisobotda 104 porsiya bo'ladi. Telegram va QR menyu 0 da to'xtaydi; osh hali ko'p bo'lsa,
+  **Qoldiqni to'g'rilash** bilan qolganini yozing.
+
+**Hosil hisoboti**da har qozondan nechta porsiya chiqqani (**Sotildi**) va hisobdan chiqarilgani yoziladi.
+
+**Yopilganlarni ko'rsatish** eski qozonlarni ko'rsatadi. Oshpaz ham qozonni ocha va tugata oladi.
 
 ## 7. Xodimlar
 

@@ -288,6 +288,8 @@ class PosBatchInfo {
     this.productName,
     this.variantId,
     this.unit,
+    this.label,
+    this.startedAt,
     this.quantityProduced = PosQuantity.zero,
     this.writtenOff = PosQuantity.zero,
     this.isOpen = true,
@@ -299,6 +301,8 @@ class PosBatchInfo {
     productName: j.strOrNull('product_name'),
     variantId: j.intOrNull('product_variant_id'),
     unit: j.strOrNull('unit'),
+    label: j.strOrNull('label'),
+    startedAt: j.dateOrNull('started_at'),
     quantityProduced: j.quantity('quantity_produced'),
     quantityLeft: j.quantity('quantity_left'),
     writtenOff: j.quantity('written_off_quantity'),
@@ -310,6 +314,8 @@ class PosBatchInfo {
   final String? productName;
   final int? variantId;
   final String? unit;
+  final String? label;
+  final DateTime? startedAt;
   final PosQuantity quantityProduced;
   final PosQuantity quantityLeft;
   final PosQuantity writtenOff;

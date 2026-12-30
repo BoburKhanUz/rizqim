@@ -28,7 +28,7 @@ boshlagan kuni qiling. Birinchi qoldiqni [Sanoq](#sanoq) orqali kiritsa ham bo'l
 - Bu mahsulot uchun hozir pul to'lamayotgan bo'lsangiz, **to'langan summa** ni bo'sh qoldiring. Narx o'zgarmaydi.
 - Agar qoldiqda allaqachon minus tursa (sotuvlar ayrilib bo'lgan), sanaganingizga shu minusni qo'shib yozing. Masalan,
   guruch qoldig'i **−3 kg**, omborda esa 20 kg bor: **23 kg** kirim qiling.
-- Birinchi kirimdan **oldin** ochilgan qozonlar ombordan ayrilmaydi (keyin ustiga qo'shilsa ham): ularning masallig'i
+- Birinchi kirimdan **oldin** ochilgan qozonlar ombordan ayrilmaydi: ularning masallig'i
   siz sanashingizdan oldin ketgan.
 - Summasiz kiritilgan qoldiq qo'lda yozilgan narxda baholanadi. Foyda hisobotida bu **haqiqiy xarid narxi**
   hisoblanmaydi — birinchi summali kirimgacha.
@@ -73,7 +73,7 @@ shu masalliqning harakatlari ochiladi.
 |---|---|
 | **Kirim** | siz yozgan kirim |
 | **Sotuv** | sotilgan taomga ketgan |
-| **Qozonga** | qozon ochilganda yoki to'ldirilganda ketgan |
+| **Qozonga** | qozon ochilganda ketgan |
 | **Qaytdi** | oshxonaga yuborilmasdan o'chirilgan taom masalliqlari |
 | **Kirim bekor qilindi** | xato kirim qaytarildi |
 | **Sanoq tuzatishi** | tasdiqlangan sanoqdagi farq |
@@ -107,7 +107,7 @@ Qozon bo'yicha sotiladigan taomda masalliq **qozon ochilganda** ketadi, porsiya 
 Misol: osh qozoni porsiyada sanaladi. Retsept: **Chiqishi — 50 porsiya**: guruch 5 kg, go'sht 4 kg.
 
 - **100 porsiyali** qozon ochildi: ombordan guruch 10 kg, go'sht 8 kg ketadi.
-- Keyin qozonga yana **20 porsiya** qo'shildi: yana guruch 2 kg, go'sht 1,6 kg ketadi.
+- Keyin **20 porsiyali** yangi qozon ochildi: yana guruch 2 kg, go'sht 1,6 kg ketadi.
 - Bu porsiyalar sotilganda guruch va go'sht qayta ayrilmaydi. Faqat qo'shimchalar (masalan, qo'shimcha go'sht) ayriladi.
 - Qozon yopilsa yoki qolgani hisobdan chiqarilsa, omborga hech narsa qaytmaydi.
 
@@ -115,7 +115,7 @@ Xato misol: qozon **kg** da sanalsa-yu, retseptda **Chiqishi — 50** porsiya de
 ketadi. Birinchi qozondan keyin **Harakatlar** da **Qozonga** qatorlarini tekshirib ko'ring.
 
 Qozon ochishdan **oldin** retsept yozilgan bo'lishi kerak. Retseptsiz ochilgan qozon retsept yozilgunicha ombordan
-hech narsa ayirmaydi; retsept yozilgach, butun qozon (keyingi qo'shimchalari ham) o'sha birinchi retsept bo'yicha
+hech narsa ayirmaydi; retsept yozilgach, butun qozon o'sha birinchi retsept bo'yicha
 ayriladi. Retseptdan oldin sotilgan porsiyalar hisobotda "retseptsiz" bo'lib qoladi.
 
 ## 7. Kim nimani ko'radi

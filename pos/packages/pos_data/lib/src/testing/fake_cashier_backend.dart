@@ -155,6 +155,9 @@ class FakeCashierBackend {
       return _onlineDecision(x!.group(1)!, x.group(2)!, r);
     }
     if (m == 'GET' && p == '/v1/pos/shifts/current') return _current();
+    if (m == 'GET' && p == '/v1/owner/batches') {
+      return _ok(<String, Object?>{'batches': _pots});
+    }
     if (m == 'POST' &&
         (x = _match(r'^/v1/owner/batches/(\d+)/write-off$', p)) != null) {
       return _writeOff(int.parse(x!.group(1)!), r);
@@ -3865,6 +3868,12 @@ class FakeCashierBackend {
   }
 
   /// `POST /owner/batches/{id}/write-off` (P6-15): `batches.manage` + `batch_writeoff` moduli.
+  /// Har qozon alohida (`GET /owner/batches`); `null` — menyudagi qoldiqning o'zi (u bir taomga bitta qator beradi).
+  List<Map<String, Object?>>? pots;
+
+  List<Object?> get _pots =>
+      pots ?? state.availability['batches']! as List<Object?>;
+
   FakeResponse _writeOff(int batchId, FakeRequest r) {
     final Map<String, Object?>? format = state.format;
     if (format != null) {
@@ -3886,10 +3895,8 @@ class FakeCashierBackend {
     if (key != null && _writeOffByKey.containsKey(key)) {
       return _ok(_writeOffByKey[key]!, status: 201);
     }
-    final List<Object?> batches =
-        state.availability['batches']! as List<Object?>;
     Map<String, Object?>? batch;
-    for (final Object? b in batches) {
+    for (final Object? b in _pots) {
       if (b is Map<String, Object?> && b['id'] == batchId) batch = b;
     }
     if (batch == null) return _fail(404, null, 'Partiya topilmadi.');

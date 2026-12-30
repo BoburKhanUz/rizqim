@@ -118,8 +118,9 @@ qo'yilmagan kunda hamma taom sotiladi, kassa faqat "Bugungi menyu belgilanmagan"
 
 ## 9. "Tugadi" va "Keyingi partiya"
 
-Osh qozondan porsiyalab sotiladi: oshpaz qozonni ochganda necha porsiya chiqqanini kiritadi, har sotuv qoldiqdan
-ayiriladi. Qozon tugasa:
+Osh qozondan porsiyalab sotiladi: oshpaz qozonni ochganda taxminan nechta porsiya chiqishini kiritadi, har
+sotuv qoldiqdan ayiriladi. Son — taxmin: qoldiq 0 bo'lsa ham qozon ochiq turguncha kassa sotaveradi (100 yozildi, 104 chiqdi:
+hech narsa qilinmaydi). Oshpaz **Tugadi** ni bosgach:
 
 - Taom tugmasi kulrang, ostida **Tugadi**. Ega yoki oshpaz keyingi qozonni rejalashtirgan bo'lsa — "**Keyingi partiya
   12:30**". Mijozga shu vaqtni ayting.
@@ -229,15 +230,15 @@ tartib.
 4. Kassalarni, oshxona ekranini va raqamlar taxtasini kod bilan ulang ([mijoz-ekrani.md](mijoz-ekrani.md),
    [oshxona-ekrani.md](oshxona-ekrani.md)). Ikki kassa bo'lsa — ikkalasi o'z raqamlarini oladi, to'qnashmaydi.
 5. Har kuni: oshpaz qozonni ochadi (necha porsiya), keyingisini **Qozon** sahifasida **Keyingi partiya** bilan
-   rejalashtiradi; kechqurun qolgani **hisobdan chiqariladi**. Ertasi kuni **Hosil hisoboti**: tayyorlangan = sotilgan +
-   hisobdan chiqarilgan + qolgan; farq noldan katta bo'lsa — qayerdadir yozilmagan porsiya bor.
+   rejalashtiradi; kechqurun qolgani **hisobdan chiqariladi**. Ertasi kuni **Hosil hisoboti**da har qozondan nechta
+   porsiya chiqqani ko'rinadi.
 
 ### Somsaxona yoki tamaddixona
 
 1. **Format** → **Somsaxona** (yoki **Tamaddixona**). Yoqiladi: tez kassa, **telefon rejimi**, partiya va hisobdan
    chiqarish.
 2. Kassani telefonga o'rnating va ulang. Printer ixtiyoriy.
-3. Har tandir (partiya) chiqqanda sonini kiriting — tugaganda kassa "Tugadi" deydi; kechqurun qolganini hisobdan
+3. Har tandir (partiya) chiqqanda sonini kiriting, tugaganda **Tugadi** ni bosing; kechqurun qolganini hisobdan
    chiqaring. Ega o'zi kassir bo'lsa PIN tasdig'i so'ralmaydi.
 
 ### Stolovaya

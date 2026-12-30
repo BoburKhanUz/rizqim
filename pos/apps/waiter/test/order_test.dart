@@ -78,6 +78,27 @@ void main() {
     },
   );
 
+  testWidgets(
+    'the guess of an open pot is sold: the dish stays on sale, with no "0 left"',
+    (WidgetTester tester) async {
+      final WaiterHarness h = WaiterHarness();
+      ((h.state.availability['batches']! as List<Object?>).single!
+              as Map<String, Object?>)['quantity_left'] =
+          0;
+      await openOwnOrder(tester, h);
+      await openAddSheet(tester);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Taomlar'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Qoldi:'), findsNothing);
+      expect(find.text('Tugadi'), findsNothing);
+      await tester.tap(find.text('Osh'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('2').last);
+      await tester.pump();
+      expect(buttonLabeled('Qo\'shish: 2 kg (guruch)'), findsOneWidget);
+    },
+  );
+
   testWidgets('adds a round: quick buttons, kg keypad, modifiers, then sends', (
     WidgetTester tester,
   ) async {

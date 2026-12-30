@@ -93,6 +93,7 @@ export {
 export type { JsonBody, JsonRequest, OkData } from './api/types';
 export * from './api/orders';
 export * from './api/menu';
+export * from './format/batches';
 export * from './api/team';
 export * from './api/settings';
 export * from './api/payments';

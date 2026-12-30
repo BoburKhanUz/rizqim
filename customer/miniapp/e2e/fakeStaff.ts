@@ -55,6 +55,7 @@ export interface FakeBatch {
   started_at: string | null
   sold_out_at: string | null
   closed_at: string | null
+  actual?: number
 }
 
 export interface FakeStaffMember {
@@ -329,10 +330,11 @@ export class FakeStaff {
     const quantity = Number(body.quantity)
     if (!product) return fail(422, 'The given data was invalid.', { product_id: ['Taom topilmadi.'] })
     if (!(quantity > 0)) return fail(422, 'The given data was invalid.', { quantity: ["Miqdor noldan katta bo'lsin."] })
-    if (this.batches.some((batch) => batch.is_open && batch.branch_id === branch && batch.product_id === product.id)) {
-      return fail(422, 'The given data was invalid.', { product_id: [`'${product.name}' uchun bu filialda qozon allaqachon ochiq.`] })
-    }
     const variant = body.product_variant_id ? product.variants.find((candidate) => candidate.id === Number(body.product_variant_id)) : null
+    // One pot is one cooking: a new one leaves the pots with food open and closes the empty ones of the dish
+    for (const pot of this.batches) {
+      if (pot.is_open && pot.branch_id === branch && pot.product_id === product.id && pot.product_variant_id === (variant?.id ?? null) && (pot.quantity_left ?? 0) <= 0) this.closeBatch(pot)
+    }
     const batch: FakeBatch = {
       id: ++this.nextId,
       uuid: `batch-${this.nextId}`,
@@ -352,6 +354,19 @@ export class FakeStaff {
     }
     this.batches.push(batch)
     return created(batch)
+  }
+
+  private closeBatch(batch: FakeBatch): void {
+    batch.is_open = false
+    batch.closed_at = iso(0)
+    batch.actual = (batch.quantity_produced ?? 0) - (batch.quantity_left ?? 0)
+  }
+
+  // What the last pot of each dish gave. This fake sells nothing: a pot gave what it was opened with less its last count
+  private lastYields(branch: number) {
+    const last = new Map<string, FakeBatch>()
+    for (const batch of this.batches) if (!batch.is_open && batch.branch_id === branch && batch.actual) last.set(`${batch.product_id}/${batch.product_variant_id}`, batch)
+    return [...last.values()].map((batch) => ({ product_id: batch.product_id, product_variant_id: batch.product_variant_id, quantity_produced: batch.quantity_produced, actual: batch.actual, started_at: batch.started_at }))
   }
 
   private adjustBatch(id: number, body: Record<string, unknown>): StaffReply {
@@ -497,15 +512,15 @@ export class FakeStaff {
 
     if (method === 'GET' && path === '/owner/batches') {
       const branch = this.requestBranch(query)
-      return typeof branch === 'number' ? ok({ branch_id: branch, batches: this.batches.filter((batch) => batch.branch_id === branch && (batch.is_open || query.include_closed)) }) : branch
+      return typeof branch === 'number' ? ok({ branch_id: branch, batches: this.batches.filter((batch) => batch.branch_id === branch && (batch.is_open || query.include_closed)), last_yields: this.lastYields(branch) }) : branch
     }
     if (method === 'POST' && path === '/owner/batches') return this.openBatch(input)
     if ((match = /^\/owner\/batches\/(\d+)\/adjust$/.exec(path)) && method === 'POST') return this.adjustBatch(Number(match[1]), input)
     if ((match = /^\/owner\/batches\/(\d+)\/close$/.exec(path)) && method === 'POST') {
       const batch = this.batches.find((candidate) => candidate.id === Number(match![1]))
       if (!batch) return fail(404, 'Qozon topilmadi.')
-      batch.is_open = false
-      batch.closed_at = iso(0)
+      this.closeBatch(batch)
+      if (input.empty === true) batch.quantity_left = 0
       return ok(batch)
     }
 

@@ -315,22 +315,34 @@ Bu ofitsiantning ishi: oshxona ekrani uni faqat ko'rsatadi, bosib qaytarib bo'lm
 ## 12. Qozon paneli
 
 **Qozon** yorlig'i (ruxsati borlarga: oshpaz, menejer, ega) — osh va boshqa qozonda pishadigan taomlar qoldig'i. Qozonda pishirilib,
-porsiyalab sotiladigan taom shu yerda sanaladi. Kassa va ofitsiant buyurtma olganda qoldiq o'zi kamayadi; qoldiq tugasa taom
-**Tugadi** bo'ladi va Telegram menyusida ham darhol yopiladi.
+porsiyalab sotiladigan taom shu yerda sanaladi. **Bitta qozon — bitta pishirish**: yana osh qo'ydingizmi, **Yangi qozon** oching.
+Kassa va ofitsiant buyurtma olganda qoldiq o'zi kamayadi.
 
-Panelda filialning ochiq qozonlari: taom nomi, qolgan porsiya (katta raqam), pishirilgan soni (`12 / 60`), qachon ochilgani va
-rangli chiziq: **yashil** — yetarli, **sariq** — 20% dan kam qoldi, **qizil** — **TUGADI**. Panel o'zi yangilanadi (va **Yangilash**
-tugmasi bor). Aloqa bo'lmasa: "Server bilan aloqa yo'q. Qoldiq eskirgan bo'lishi mumkin."
+Qozon ochganda yozgan soningiz — **taxmin**. Osh qozondan qancha chiqsa, shuncha sotiladi; qozon bo'shaganini siz aytasiz: **Tugadi**.
+
+Panelda filialning ochiq qozonlari: taom nomi, qoldiq (katta raqam) va ochilganda yozilgan son (`12 / 60`), qachon ochilgani va
+rangli chiziq: **yashil** — yetarli, **sariq** — 20% dan kam qoldi. Bir taomning ikki qozoni ochiq bo'lsa, ular bitta kartochkada:
+tepada jami, ostida har qozonning o'z soni va o'z tugmalari. Panel o'zi yangilanadi (va **Yangilash** tugmasi bor). Aloqa
+bo'lmasa: "Server bilan aloqa yo'q. Qoldiq eskirgan bo'lishi mumkin."
 
 **Amallar:**
 
 | Amal | Qachon | Qanday |
 |---|---|---|
-| **Yangi qozon** | Yangi osh qo'ydingiz | **Yangi qozon** → **Taom**ni tanlang → **Nechta porsiya pishirildi** → (ixtiyoriy) **Qozon nomi** → **Ochish** |
-| **Qo'shish** | Yana pishirdingiz | Qozon kartochkasida `+5`, `+10`, `+20` tugmalari yoki o'zingiz son yozasiz ("**yana pishirildi**") |
-| **Sanash** | Qoldiq mos kelmayapti | **Sanash** → **Hozir qolgan miqdor**ni yozing → **Saqlash**. Qoldiq shu songa tuzatiladi (sabab: "Oshxonada sanaldi") |
-| **Yopish** | Qozon tugadi yoki tashlandi | **Yopish** → "qozonni yopamizmi?" → **Yopish**. Yopilgach yangi qozon ochilguncha taom menyuda **tugadi** turadi |
-| **Qayta ochish** | Yopishni adashib bosdingiz | **Yaqinda yopilgan** ro'yxatida **Qayta ochish** |
+| **Yangi qozon** | Yangi osh qo'ydingiz (oldingi qozon hali tugamagan bo'lsa ham) | **Yangi qozon** → **Taom**ni tanlang → **Taxminan nechta porsiya chiqadi** → (ixtiyoriy) **Qozon nomi** → **Ochish**. Shu taomning oldingi qozoni bo'lgan bo'lsa, son tayyor turadi va ostida "Oldingi qozondan 90 porsiya chiqqan" deb yoziladi; boshqacha bo'lsa, o'zgartiring |
+| **Tugadi** | Qozon bo'shadi | **Tugadi** → "Qozon bo'shadimi? Bu Osh sotuvdan olinadi." → **Tugadi** |
+| **Sanash** | Qoldiq mos kelmayapti | **Sanash** → **Hozir qolgan miqdor**ni yozing → **Saqlash** |
+| **Qayta ochish** | **Tugadi** ni adashib bosdingiz | **Yaqinda yopilgan** ro'yxatida **Qayta ochish** → qozonda qolgan porsiyani yozing |
+
+**Misollar:**
+
+- **100 yozildi, 90 chiqdi.** Osh tugadi, ekranda esa hali 10 turibdi: **Tugadi** ni bosing. Bo'ldi. Hisobotda 90 porsiya yoziladi,
+  keyingi qozon ochilganda son 90 dan boshlanadi.
+- **100 yozildi, 104 chiqdi: hech narsa qilinmaydi.** Qoldiq 0 bo'lgach kartochkada "Taxmindagi son sotildi. Qozon bo'shasa, Tugadi ni
+  bosing" deb turadi. Kassa va ofitsiant sotaveradi, qozon bo'shaganda **Tugadi** ni bosing. Hisobotda 104 porsiya bo'ladi.
+- Qoldiq 0 bo'lganda Telegram menyusi va QR menyu mijozga taomni sotmaydi. Osh hali ko'p bo'lsa, **Sanash** bilan qolganini yozing:
+  ular ham yana sotadi.
+- Osh haqiqatan sotilmay qolgan yoki buzilgan bo'lsa, u panelda yoki kassada **hisobdan chiqariladi**.
 
 Qozon bo'lmasa: "Qozon bo'yicha sotiladigan taomlar qozon ochilmaguncha menyuda 'tugadi' turadi. 'Yangi qozon' tugmasi bilan oching."
 **Shuning uchun har kuni birinchi osh qo'yilganda qozonni ochishni unutmang**, aks holda osh sotilmaydi.

@@ -530,7 +530,7 @@ Rollar va nimalar qila oladi:
 | Nasiya hisobini ochish, limitni o'zgartirish | ha | ha | | | |
 | Avansni qaytarish yoki ushlab qolish | ha | ha | menejer tasdig'i bilan | | |
 | Oshxona ekranida "tayyor" | ha | ha | | | ha |
-| Qozon ochish, to'ldirish, yopish | ha | ha | | | ha |
+| Qozon ochish, sanash, "Tugadi" | ha | ha | | | ha |
 | Smena hisobotlari, nasiya qarzdorlari | ha | ha | | | |
 
 **Menejer tasdig'i** degani: menejer yoki ega kassada o'z PIN'ini kiritadi. Shuning uchun **har bir filialda kamida bitta menejerning
