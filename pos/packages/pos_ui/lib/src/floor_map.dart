@@ -392,16 +392,28 @@ class FloorTile extends StatelessWidget {
                         ),
                       const Spacer(),
                       // One line of the name, the sum and the marks fit from 64 px
-                      if (item.amount != null && (full || !roomy && fits(64)))
-                        Text(
-                          item.amount!.format(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: (large ? RzType.title : RzType.footnote)
-                              .copyWith(
-                                color: c.fg,
-                                fontWeight: FontWeight.w700,
-                              ),
+                      if (item.amount != null &&
+                          (full ||
+                              fits(64) &&
+                                  (!roomy ||
+                                      _oneLine(
+                                        context,
+                                        nameStyle,
+                                        box.maxWidth - 40,
+                                      ))))
+                        // A long sum is drawn smaller: cut, it reads as another sum
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            item.amount!.format(),
+                            maxLines: 1,
+                            style: (large ? RzType.title : RzType.footnote)
+                                .copyWith(
+                                  color: c.fg,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
                         ),
                       if (badges.isNotEmpty) badgeRow,
                     ],
@@ -413,6 +425,22 @@ class FloorTile extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Whether the name takes one line in [width] (beside its two icons).
+  bool _oneLine(BuildContext context, TextStyle style, double width) {
+    final TextPainter name = TextPainter(
+      text: TextSpan(
+        text: item.label,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout(maxWidth: width);
+    final bool fits = !name.didExceedMaxLines;
+    name.dispose();
+    return fits;
   }
 }
 
