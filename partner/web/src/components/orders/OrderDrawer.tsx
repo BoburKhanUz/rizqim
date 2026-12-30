@@ -97,7 +97,7 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
 
         <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-4">
           {actions.length > 0 && (
-            <section aria-label={t('board_actions')} className="flex flex-wrap gap-2">
+            <section aria-label={t('board_actions')} className="flex flex-wrap gap-2 max-sm:[&>*]:flex-auto">
               {actions.map((action) => (
                 <Button key={action.id} variant={actionVariant(action)} loading={busyAction === action.id} disabled={busyAction !== null && busyAction !== action.id} onClick={() => onAction(action)}>
                   {actionLabel(action.id, language)}
