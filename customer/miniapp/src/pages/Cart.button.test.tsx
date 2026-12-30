@@ -153,4 +153,37 @@ describe("the cart's button", () => {
     cleanup();
     expect(await show({ preview: 'loading' })).toEqual({ text: 'Buyurtma berish', colour: 'orange', enabled: false });
   });
+
+  // Every state there is. A row is the first that fits; '*': whatever it is
+  const ORDER = "Buyurtma berish · 35 000 so'm";
+  type Row = [type: string, address: string, quote: string, preview: string, below: '*' | boolean, text: string, colour: 'orange' | 'grey', enabled: boolean];
+  const TABLE: Row[] = [
+    ['delivery', 'none', '*', '*', '*', 'Yetkazish manzilini tanlang', 'grey', false],
+    ['delivery', 'no pin', '*', '*', '*', 'Manzilni xaritada belgilang', 'grey', false],
+    ['delivery', 'pin', 'error', '*', '*', 'Yetkazish narxi hisoblanmadi', 'grey', false],
+    // The preview knows the minimum before the quote does
+    ['delivery', 'pin', 'loading', 'ready', true, "Minimal buyurtma: 30 000 so'm", 'grey', false],
+    ['delivery', 'pin', 'loading', 'ready', false, ORDER, 'orange', false],
+    ['delivery', 'pin', 'loading', 'loading', '*', 'Buyurtma berish', 'orange', false],
+    ['delivery', 'pin', 'loading', 'error', '*', "Summani hisoblab bo'lmadi", 'grey', false],
+    ['delivery', 'pin', 'loading', 'refused', '*', 'Buyurtma berilmaydi: sababi pastda', 'grey', false],
+    ['delivery', 'pin', 'ready', '*', true, "Minimal buyurtma: 30 000 so'm", 'grey', false],
+    ['pickup', '*', '*', '*', true, "Minimal buyurtma: 40 000 so'm", 'grey', false],
+    // Below: a delivery with its quote, and a pickup whatever the quote and the address are
+    ['*', '*', '*', 'ready', false, ORDER, 'orange', true],
+    ['*', '*', '*', 'loading', false, 'Buyurtma berish', 'orange', false],
+    ['*', '*', '*', 'error', false, "Summani hisoblab bo'lmadi", 'grey', false],
+    ['*', '*', '*', 'refused', false, 'Buyurtma berilmaydi: sababi pastda', 'grey', false],
+  ];
+  const TYPES = ['delivery', 'pickup'] as const;
+  const ADDRESSES = ['pin', 'none', 'no pin'] as const;
+  const QUOTES = ['ready', 'loading', 'error'] as const;
+  const PREVIEWS = ['ready', 'loading', 'error', 'refused'] as const;
+  const states = TYPES.flatMap((type) => ADDRESSES.flatMap((address) => QUOTES.flatMap((quote) => PREVIEWS.flatMap((preview) => [false, true].map((below) => ({ type, address, quote, preview, below }))))));
+
+  it.each(states)('$type, address: $address, quote $quote, preview $preview, below the minimum: $below', async (state) => {
+    const wanted = [state.type, state.address, state.quote, state.preview, state.below];
+    const row = TABLE.find((cells) => wanted.every((value, column) => cells[column] === '*' || cells[column] === value))!;
+    expect(await show(state)).toEqual({ text: row[5], colour: row[6], enabled: row[7] });
+  });
 });
