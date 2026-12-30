@@ -54,8 +54,8 @@ Ekran pastida tugmalar bor. Lavozimga qarab:
 - **Menejer**: **Buyurtmalar**, **Stop-list**, **Profil**.
 - **Kuryer**: **Yetkazishlar**, **Profil**.
 
-Qolgan bo'limlar (**Stop-list va qozon**, **Filiallar va ish vaqti**, **Balans va to'lovlar**, **Tizim va ish vaqti sozlamalari**,
-**Shikoyatlar va e'tirozlar**) **Profil** ekranida ro'yxat bo'lib turadi (ega uchun **Restoran sozlamalari**, menejer uchun **Filial**).
+Qolgan bo'limlar (**Stop-list va qozon**, **Filiallar va ish vaqti**, **Balans va to'lovlar**, **Restoran ma'lumotlari va ish vaqti**,
+**Shikoyatlar**) **Profil** ekranida ro'yxat bo'lib turadi (ega uchun **Restoran sozlamalari**, menejer uchun **Filial**).
 
 ## 4. Buyurtmalar (ega va menejer)
 
@@ -246,7 +246,7 @@ Kartochkada **Hozir ochiq** yoki **Hozir yopiq** ko'rinadi. Manzil, hudud va rad
 ## 9. Hisobot, balans va sozlamalar (ega)
 
 - **Hisobot** (ega ochiladigan birinchi ekran): **Bugun**, **Hafta**, **Oy**, **Yil**. Umumiy savdo, to'lov turlari bo'yicha taqsimot,
-  **Eng ko'p sotilganlar**, **Kuryerlar reytingi**. Tepadagi **Hisobotlar va eksport** tugmasi (yoki **Profil** → **Hisobotlar va
+  **Eng ko'p sotilganlar**, **Kuryerlar reytingi**. Tepadagi **Tushum va Excel hisobot** tugmasi (yoki **Profil** → **Hisobotlar va
   eksport**) istalgan davr hisobotini va CSV faylini ochadi.
   **Batafsil tahlil** (ochilganda yuklanadi): oldingi davrga nisbatan tushum, buyurtmalar va o'rtacha chek farqi ("+150 000 so'm · +12%",
   oldingi davrda 0 bo'lsa foiz o'rniga **—**), hafta kunlari bo'yicha tushum va eng ko'p bekor qilish sabablari (uchtagacha). Asos —
@@ -258,9 +258,9 @@ Kartochkada **Hozir ochiq** yoki **Hozir yopiq** ko'rinadi. Manzil, hudud va rad
   kiritiladi ([tannarx.md](tannarx.md)).
 - **Profil** → **Balans va to'lovlar**: hamyon va qarz hisobi, **Balansni to'ldirish**, pul yechish so'rovi (karta raqami bilan). Batafsil — panelning
   [Moliya bo'limida](hamkor-panel.md#12-moliya).
-- **Profil** → **Tizim va ish vaqti sozlamalari**: **Restoran sozlamalari** (logo, banner, **Restoran ochiq**, **Ish vaqti**, **Yetkazib berish**,
+- **Profil** → **Restoran ma'lumotlari va ish vaqti**: **Restoran sozlamalari** (logo, banner, **Restoran ochiq**, **Ish vaqti**, **Yetkazib berish**,
   **Olib ketish**, **To'lov tizimlari**). Yangi imkoniyat yoqilgan restoranda **Yetkazib berish** o'rnida **Kim yetkazadi** turadi.
-- **Profil** → **Shikoyatlar va e'tirozlar**: mijoz shikoyatlariga javob yozish. Yangi shikoyat kelganda restoranning buyurtmalar
+- **Profil** → **Shikoyatlar**: mijoz shikoyatlariga javob yozish. Yangi shikoyat kelganda restoranning buyurtmalar
   chatiga va menejerlarga xabar boradi; javobingiz mijozga darhol yetib boradi.
 
 ## 10. Kuryer: yetkazish qadamlari
