@@ -29,7 +29,7 @@ export function PageHeader({ title, subtitle, back = false, action }: PageHeader
         />
       )}
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-title font-bold text-fg">{title}</h1>
+        <h1 className="line-clamp-2 break-words text-title font-bold text-fg">{title}</h1>
         {subtitle && <p className="truncate text-footnote text-fg-muted">{subtitle}</p>}
       </div>
       {action}

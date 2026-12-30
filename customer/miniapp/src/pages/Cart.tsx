@@ -1169,7 +1169,8 @@ export default function Cart() {
                                   <span className="shrink-0 rounded-control border border-line bg-surface px-1.5 py-0.5 text-caption font-bold text-fg-muted">{t('cartDefaultAddress')}</span>
                                 )}
                               </span>
-                              <span className="block truncate text-footnote text-fg-muted"><AddressText>{addr.address}</AddressText></span>
+                              {/* Two lines: the street, which tells one address from another, comes after the city and the district */}
+                              <span className="line-clamp-2 text-footnote text-fg-muted"><AddressText>{addr.address}</AddressText></span>
                               {/* Audit au4 F3: the apartment and floor go to the courier with the order */}
                               {details && <span className="block truncate text-caption text-fg-muted" data-testid="address-details">{details}</span>}
                               {!hasMapPoint && (
