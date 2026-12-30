@@ -321,7 +321,7 @@ describe('the orders board', () => {
 
   describe('a ready delivery order without a courier', () => {
     const OFF = () => json({ success: false, message: 'Kuryer ilovasi yoqilmagan.', data: { reason: 'courier_app_off' } }, 403);
-    const couriers = (...names: string[]) => () => ok(names.map((name, index) => ({ id: index + 5, name, phone: null, telegram_username: null, branch_id: 2, courier_type: 'own' })));
+    const couriers = (...names: string[]) => () => ok(names.map((name, index) => ({ id: index + 5, name, role: name.endsWith('(Kuryer)') ? 'courier' : 'manager', phone: null, telegram_username: null, branch_id: 2, courier_type: 'own' })));
     const ready = (over: Partial<StaffOrder> = {}) => makeOrder({ status: 'ready', can_send_out: true, ...over });
     const cardOf = (order: StaffOrder) => screen.findByRole('article', { name: `#${order.short_code}` });
 

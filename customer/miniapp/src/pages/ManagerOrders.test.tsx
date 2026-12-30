@@ -199,7 +199,7 @@ describe('ManagerDashboard: an order card', () => {
 
 describe('ManagerDashboard: a ready delivery without a courier', () => {
   const viewer = makeUser({ role: 'manager', name: 'Menejer Bobur' });
-  let couriers: Array<{ id: number; name: string }>;
+  let couriers: Array<{ id: number; name: string; role: string }>;
   let answer: () => unknown;
   const card = () => screen.getByRole('article', { name: 'Buyurtma #S1' });
   const button = (name: string) => within(card()).queryByRole('button', { name });
@@ -207,7 +207,7 @@ describe('ManagerDashboard: a ready delivery without a courier', () => {
   beforeEach(() => {
     vi.mocked(showAlert).mockClear();
     useAuthStore.getState().setAuth('token', viewer, makeStore(), false);
-    couriers = [{ id: 3, name: 'Ali (Ega / Owner)' }];
+    couriers = [{ id: 3, name: 'Ali (Ega / Owner)', role: 'owner' }];
     answer = () => success({ ...orders[0], status: 'on_the_way', courier: { id: viewer.id, name: viewer.name, phone: null } });
     ({ calls } = stubStaffApi((call) => {
       if (call.path === '/staff/orders') return staffOrdersResponse(orders, call.query);
@@ -242,7 +242,7 @@ describe('ManagerDashboard: a ready delivery without a courier', () => {
   });
 
   it('gives the main look to assigning while a courier is at work, each button in its place', async () => {
-    couriers.push({ id: 4, name: 'Vali (Kuryer)' });
+    couriers.push({ id: 4, name: 'Vali (Kuryer)', role: 'courier' });
     orders = [makeStaffOrder({ uuid: 's1', short_code: 'S1', status: 'ready', can_send_out: true })];
     renderManager();
     await settle();

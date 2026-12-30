@@ -6,9 +6,8 @@ import { useCouriers } from './orders';
 
 const REREAD_MS = 60_000;
 
-// GET /couriers names managers and the owner too; the role stands only after the name, as the server words it. Should the
-// words change, no more than the look of the two buttons does.
-const isCourier = ({ name }: { name: string }): boolean => name.endsWith('(Kuryer)');
+// GET /couriers names managers and the owner too.
+const isCourier = ({ role }: { role?: string }): boolean => role === 'courier';
 
 // Whether a courier could take an order now: on shift in a store with the courier app, on the list in one without it (nobody
 // there says when they work). False while it is not known, and for a person who assigns nobody. `permissions` null: not known on

@@ -7,7 +7,7 @@ const LIVE = 'GET /api/v1/dispatch/couriers/live';
 const LIST = 'GET /api/v1/couriers';
 const ASSIGN = ['orders.manage', 'orders.assign_courier'];
 const live = (on_shift: boolean) => ({ courier: { id: 7, name: 'Bobur' }, on_shift, online: on_shift, needs_reassign: false, active_deliveries: 0, last_seen_s: null, position: null });
-const person = (name: string) => ({ id: 7, name, phone: null, telegram_username: null, branch_id: null, courier_type: 'own' });
+const person = (name: string, role: string) => ({ id: 7, name, role, phone: null, telegram_username: null, branch_id: null, courier_type: 'own' });
 const OFF = () => json({ success: false, message: 'Kuryer ilovasi yoqilmagan.', data: { reason: 'courier_app_off' } }, 403);
 
 afterEach(() => vi.unstubAllGlobals());
@@ -27,10 +27,10 @@ describe('useCourierOnShift', () => {
   });
 
   it('counts the couriers of a store without the app, never its manager or owner', async () => {
-    mockFetch({ [LIVE]: OFF, [LIST]: () => ok([person('Ali (Ega / Owner)'), person('Bobur (Kuryer)')]) });
+    mockFetch({ [LIVE]: OFF, [LIST]: () => ok([person('Ali (Ega / Owner)', 'owner'), person('Bobur (Kuryer)', 'courier')]) });
     const couriers = setup(ASSIGN);
     await waitFor(() => expect(couriers.result.current).toBe(true));
-    const { calls } = mockFetch({ [LIVE]: OFF, [LIST]: () => ok([person('Ali (Ega / Owner)'), person('Vali (Menejer)')]) });
+    const { calls } = mockFetch({ [LIVE]: OFF, [LIST]: () => ok([person('Ali (Ega / Owner)', 'owner'), person('Vali (Kuryer)', 'manager')]) });
     const alone = setup(ASSIGN);
     await waitFor(() => expect(calls).toHaveLength(2));
     expect(alone.result.current).toBe(false);
