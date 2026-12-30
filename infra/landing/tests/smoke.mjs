@@ -64,7 +64,7 @@ for (const width of [360, 768, 1440]) {
   assert.match(await page.locator('h1').innerText(), /Станьте партнёром/);
   // FAQ: answers come from the dictionary, prices in them from site.config.js
   await page.locator('[data-faq="commission"] summary').click();
-  assert.match(await page.locator('[data-faq-ans="commission"]').innerText(), /^10% от полной суммы/);
+  assert.match(await page.locator('[data-faq-ans="commission"]').innerText(), /^10% от суммы блюд/);
   await page.locator('[data-faq="fiscal"] summary').click();
   assert.match(await page.locator('[data-faq-ans="fiscal"]').innerText(), /^Скоро/);
   // prices: a real table, the same numbers in both languages
