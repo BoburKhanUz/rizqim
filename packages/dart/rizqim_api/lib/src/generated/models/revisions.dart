@@ -21,6 +21,7 @@ class Revisions {
     required this.error,
     required this.attempts,
     required this.replacedBy,
+    required this.byRizqim,
     required this.replacedAt,
   });
 
@@ -40,6 +41,8 @@ class Revisions {
   final int attempts;
   @JsonKey(name: 'replaced_by')
   final ReplacedBy? replacedBy;
+  @JsonKey(name: 'by_rizqim')
+  final bool byRizqim;
   @JsonKey(name: 'replaced_at')
   final String replacedAt;
 

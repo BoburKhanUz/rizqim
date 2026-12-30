@@ -5,6 +5,8 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'unreceipted4.dart';
+import 'manual_receipts4.dart';
+import 'refunded_without_receipt4.dart';
 import 'period17.dart';
 import 'sales12.dart';
 import 'by_tender6.dart';
@@ -55,6 +57,8 @@ class Summary18 {
     required this.cash,
     required this.movements,
     this.unreceipted,
+    this.manualReceipts,
+    this.refundedWithoutReceipt,
     this.onlineOrders,
     this.continued,
     this.tenderChanges,
@@ -71,6 +75,10 @@ class Summary18 {
   @JsonKey(name: 'generated_at')
   final String generatedAt;
   final Unreceipted4? unreceipted;
+  @JsonKey(name: 'manual_receipts')
+  final ManualReceipts4? manualReceipts;
+  @JsonKey(name: 'refunded_without_receipt')
+  final RefundedWithoutReceipt4? refundedWithoutReceipt;
   final Period17 period;
   final Sales12 sales;
   @JsonKey(name: 'by_tender')

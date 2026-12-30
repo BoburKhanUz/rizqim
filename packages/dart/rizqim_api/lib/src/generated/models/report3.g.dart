@@ -44,6 +44,16 @@ Report3 _$Report3FromJson(Map<String, dynamic> json) => Report3(
   unreceipted: json['unreceipted'] == null
       ? null
       : Unreceipted5.fromJson(json['unreceipted'] as Map<String, dynamic>),
+  manualReceipts: json['manual_receipts'] == null
+      ? null
+      : ManualReceipts5.fromJson(
+          json['manual_receipts'] as Map<String, dynamic>,
+        ),
+  refundedWithoutReceipt: json['refunded_without_receipt'] == null
+      ? null
+      : RefundedWithoutReceipt5.fromJson(
+          json['refunded_without_receipt'] as Map<String, dynamic>,
+        ),
   onlineOrders: json['online_orders'] == null
       ? null
       : OnlineOrders5.fromJson(json['online_orders'] as Map<String, dynamic>),
@@ -62,6 +72,8 @@ Map<String, dynamic> _$Report3ToJson(Report3 instance) => <String, dynamic>{
   'shift_uuid': instance.shiftUuid,
   'generated_at': instance.generatedAt,
   'unreceipted': instance.unreceipted,
+  'manual_receipts': instance.manualReceipts,
+  'refunded_without_receipt': instance.refundedWithoutReceipt,
   'period': instance.period,
   'sales': instance.sales,
   'by_tender': instance.byTender,

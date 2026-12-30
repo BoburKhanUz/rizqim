@@ -33,6 +33,7 @@ Receipt5 _$Receipt5FromJson(Map<String, dynamic> json) => Receipt5(
       ? null
       : FiscalFailureKind.fromJson(json['failure_kind'] as String),
   mayBeRegistered: json['may_be_registered'] as bool?,
+  provider: json['provider'] as String?,
 );
 
 Map<String, dynamic> _$Receipt5ToJson(Receipt5 instance) => <String, dynamic>{
@@ -56,4 +57,5 @@ Map<String, dynamic> _$Receipt5ToJson(Receipt5 instance) => <String, dynamic>{
   'payments': instance.payments,
   'failure_kind': instance.failureKind,
   'may_be_registered': instance.mayBeRegistered,
+  'provider': instance.provider,
 };

@@ -3135,8 +3135,8 @@ export interface paths {
          * @description `reason`. A pending or failed receipt is sent to the provider at once (a failed one becomes pending first). The
          *     answer is the receipt afterwards; it stays failed or pending when the provider still refuses (the message says
          *     why). An issued receipt, or one recorded from Payme/Click: 422 `already_issued`. With fiscal.refused_ways_out on:
-         *     the same rebuild as the owner's retry; 409, nothing sent: `tax_regime_changed` (`stored`, `current`; again with
-         *     `accept_regime_change: true`), `sale_changed`.
+         *     the same rebuild as the owner's retry, in the tax regime of the day of the sale (today's with
+         *     `accept_regime_change: true`); 409, nothing sent: `sale_changed`.
          */
         post: operations["admin.pos.fiscal_receipt_retried"];
         delete?: never;
@@ -9531,9 +9531,14 @@ export interface paths {
          *     asked: when it turns out to hold the receipt after all, the retry records that one, with its old lines.
          *     `can_rebuild` false (`new_lines` null): `blocked_reason` says why (`already_issued`, `receipt_withdrawn`,
          *     `platform_receipt`, `receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`,
-         *     `original_receipt_invalid`; `not_rebuildable`: not the receipt of a bill or a refund), and a retry sends the same
-         *     lines (`sale_changed` with another total: it answers 409). `tax_regime` with two different values: the retry asks
-         *     for `accept_regime_change`. Another store's receipt: 404.
+         *     `original_receipt_invalid`; `not_rebuildable`: not the receipt of a bill or a refund; `only_unanswered`: the
+         *     provider did not refuse it, only did not answer), and a retry sends the same lines (`sale_changed` with another
+         *     total: it answers 409).
+         *
+         *     `new_lines` and `vat_total.new` keep the tax regime of the day of the sale (`tax_regime.stored`; a refund: its
+         *     sale's), and the retry sends them so without asking. `current_regime_vat_total`: the VAT with
+         *     `accept_regime_change: true`, in the store's regime of today (`tax_regime.current`); null: there is nothing to
+         *     choose (a refund, or lines that cannot be made). Another store's receipt: 404.
          */
         get: operations["fiscalRebuildPreview.show"];
         put?: never;
@@ -9559,10 +9564,10 @@ export interface paths {
          *     first); the answer is the receipt afterwards. An issued receipt, or one recorded from Payme/Click: 422; one whose
          *     sale was given back whole: 422 `receipt_withdrawn`.
          *
-         *     With fiscal.refused_ways_out on the receipt of a bill or a refund goes with its fiscal data of today (the
+         *     With fiscal.refused_ways_out on the refused receipt of a bill or a refund goes with its fiscal data of today (the
          *     rebuild-preview shows them) unless the provider may hold the first one; the message says why when they could not be
-         *     taken. 409, nothing sent: `tax_regime_changed` (`stored`, `current`): ask the person and send
-         *     `accept_regime_change: true`; `sale_changed`: the bill's total is not the receipt's.
+         *     taken. The tax regime stays that of the day of the sale; `accept_regime_change: true` sends a sale in the store's
+         *     regime of today (ignored for a refund). 409, nothing sent: `sale_changed`: the bill's total is not the receipt's.
          */
         post: operations["fiscalReceipt.retry"];
         delete?: never;
@@ -14216,9 +14221,9 @@ export interface paths {
          *     asks the fiscal provider again (same receipt, never a second one; P3-35: a receipt the provider refused is sent
          *     again too); issued: the bill is paid and the order closed when every bill is. Needs pos.take_payment.
          *
-         *     With fiscal.refused_ways_out on the receipt goes with today's fiscal data of the menu (MXIK, package code, unit,
-         *     VAT); its total, payments and time are those of the sale. 409, nothing sent: `tax_regime_changed` (`stored`,
-         *     `current`: the owner says yes in the panel), `sale_changed` (the bill's total is not the receipt's).
+         *     With fiscal.refused_ways_out on a refused receipt goes with today's fiscal data of the menu (MXIK, package code,
+         *     unit, a product's VAT rate); its total, payments, time and tax regime are those of the sale. 409, nothing sent:
+         *     `sale_changed` (the bill's total is not the receipt's).
          */
         post: operations["posBill.fiscalRetry"];
         delete?: never;
@@ -16613,8 +16618,12 @@ export interface paths {
          *     A payment on a bill that is NOT paid yet (a part payment) is reversed by the same request: `amount` must be the
          *     whole payment (422 `reversal_must_be_full`, `left`), the money goes back by its tender, no REFUND receipt is asked
          *     for (`fiscal.status` = `not_required`: there is no sale receipt), the bill left without a payment becomes `void`
-         *     and the order may be billed again, changed or cancelled. A covered bill waiting for its receipt stays 409
-         *     `bill_not_fiscalized`.
+         *     and the order may be billed again, changed or cancelled.
+         *
+         *     A bill all paid whose sale receipt never came (`fiscal.refused_ways_out` on; else 409 `bill_not_fiscalized`): the
+         *     money goes back at once. `fiscal.status` = `waiting_sale`: the REFUND receipt follows the sale's by itself. `withdrawn`:
+         *     all of the money is back and the sale was never registered, so neither receipt is sent; the bill is `void` and the
+         *     order may be billed again or cancelled, or, when the shift that sold it is closed, the order is closed as refunded.
          */
         post: operations["posRefund.store"];
         delete?: never;
@@ -30187,6 +30196,7 @@ export interface operations {
                                         id: number;
                                         name: string;
                                     } | null;
+                                    by_rizqim: boolean;
                                     replaced_at: string;
                                 }[];
                                 manual_mark?: {
@@ -30373,7 +30383,7 @@ export interface operations {
             content: {
                 "application/json": {
                     reason: string;
-                    /** @description The tax regime changed since the sale and the lines may go in the new one (fiscal.refused_ways_out). */
+                    /** @description Send a sale in the store's tax regime of today, not in that of its own day; ignored for a refund (fiscal.refused_ways_out). */
                     accept_regime_change?: boolean | null;
                 };
             };
@@ -30402,7 +30412,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description tax_regime_changed, sale_changed (fiscal.refused_ways_out) */
+            /** @description sale_changed (fiscal.refused_ways_out) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -48876,6 +48886,7 @@ export interface operations {
                                         id: number;
                                         name: string;
                                     } | null;
+                                    by_rizqim: boolean;
                                     replaced_at: string;
                                 }[];
                                 manual_mark?: {
@@ -49007,6 +49018,7 @@ export interface operations {
                                     id: number;
                                     name: string;
                                 } | null;
+                                by_rizqim: boolean;
                                 replaced_at: string;
                             }[];
                             manual_mark?: {
@@ -49154,6 +49166,7 @@ export interface operations {
                                     id: number;
                                     name: string;
                                 } | null;
+                                by_rizqim: boolean;
                                 replaced_at: string;
                             }[];
                             manual_mark?: {
@@ -49320,6 +49333,7 @@ export interface operations {
                                         id: number;
                                         name: string;
                                     } | null;
+                                    by_rizqim: boolean;
                                     replaced_at: string;
                                 }[];
                                 manual_mark?: {
@@ -49354,6 +49368,7 @@ export interface operations {
                                 old: string;
                                 new: string | null;
                             };
+                            current_regime_vat_total: string | null;
                             old_lines: {
                                 name: string;
                                 mxik_code: string;
@@ -49491,6 +49506,7 @@ export interface operations {
                                     id: number;
                                     name: string;
                                 } | null;
+                                by_rizqim: boolean;
                                 replaced_at: string;
                             }[];
                             manual_mark?: {
@@ -49517,7 +49533,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description tax_regime_changed, sale_changed (fiscal.refused_ways_out) */
+            /** @description sale_changed (fiscal.refused_ways_out) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -64213,6 +64229,7 @@ export interface operations {
                                     }[];
                                     failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                     may_be_registered?: boolean;
+                                    provider?: string | null;
                                 } | null;
                             };
                         };
@@ -64458,6 +64475,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -64514,6 +64535,7 @@ export interface operations {
                                         }[];
                                         failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                         may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -65396,6 +65418,10 @@ export interface operations {
                                         total: string;
                                         paid_amount: string;
                                         due_amount: string;
+                                        ways_out?: {
+                                            mark: boolean;
+                                            refund: boolean;
+                                        };
                                         guests_share: number | null;
                                         seat_no: number | null;
                                         per_guest_amount: string | null;
@@ -65452,6 +65478,7 @@ export interface operations {
                                                 }[];
                                                 failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                                 may_be_registered?: boolean;
+                                                provider?: string | null;
                                             } | null;
                                         };
                                         items: {
@@ -65597,6 +65624,7 @@ export interface operations {
                                                 }[];
                                                 failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                                 may_be_registered?: boolean;
+                                                provider?: string | null;
                                             } | null;
                                         };
                                         created_at: string | null;
@@ -65723,6 +65751,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -65779,6 +65811,7 @@ export interface operations {
                                         }[];
                                         failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                         may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -65952,6 +65985,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -66008,6 +66045,7 @@ export interface operations {
                                         }[];
                                         failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                         may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -66124,7 +66162,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description tax_regime_changed, sale_changed (fiscal.refused_ways_out) */
+            /** @description sale_changed (fiscal.refused_ways_out) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -66221,6 +66259,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -66277,6 +66319,7 @@ export interface operations {
                                         }[];
                                         failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                         may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -66457,6 +66500,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -66513,6 +66560,7 @@ export interface operations {
                                         }[];
                                         failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                         may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -67948,6 +67996,7 @@ export interface operations {
                                     }[];
                                     failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                     may_be_registered?: boolean;
+                                    provider?: string | null;
                                 } | null;
                             };
                         };
@@ -68136,6 +68185,7 @@ export interface operations {
                                     }[];
                                     failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                     may_be_registered?: boolean;
+                                    provider?: string | null;
                                 } | null;
                             };
                         };
@@ -68323,6 +68373,7 @@ export interface operations {
                                     }[];
                                     failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                     may_be_registered?: boolean;
+                                    provider?: string | null;
                                 } | null;
                             };
                         };
@@ -70713,6 +70764,7 @@ export interface operations {
                                     }[];
                                     failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                     may_be_registered?: boolean;
+                                    provider?: string | null;
                                 } | null;
                             };
                         };
@@ -71116,6 +71168,7 @@ export interface operations {
                             }[];
                             failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                             may_be_registered?: boolean;
+                            provider?: string | null;
                         };
                     };
                 };
@@ -73176,6 +73229,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -73232,6 +73289,7 @@ export interface operations {
                                         }[];
                                         failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                         may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -73377,6 +73435,7 @@ export interface operations {
                                         }[];
                                         failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                         may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 created_at: string | null;
@@ -73493,6 +73552,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -73549,6 +73612,7 @@ export interface operations {
                                         }[];
                                         failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                         may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -73694,6 +73758,7 @@ export interface operations {
                                         }[];
                                         failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                         may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 created_at: string | null;
@@ -74502,6 +74567,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -74558,6 +74627,7 @@ export interface operations {
                                         }[];
                                         failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                         may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -74703,6 +74773,7 @@ export interface operations {
                                         }[];
                                         failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                         may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 created_at: string | null;
@@ -79836,6 +79907,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -79892,6 +79967,7 @@ export interface operations {
                                         }[];
                                         failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                         may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -80404,6 +80480,7 @@ export interface operations {
                                     }[];
                                     failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
                                     may_be_registered?: boolean;
+                                    provider?: string | null;
                                 } | null;
                             };
                             created_at: string | null;
@@ -80671,6 +80748,14 @@ export interface operations {
                                         count: number;
                                         amount: string;
                                     };
+                                };
+                                manual_receipts?: {
+                                    count: number;
+                                    amount: string;
+                                };
+                                refunded_without_receipt?: {
+                                    count: number;
+                                    amount: string;
                                 };
                                 period: {
                                     from: string;
@@ -80958,6 +81043,14 @@ export interface operations {
                                             count: number;
                                             amount: string;
                                         };
+                                    };
+                                    manual_receipts?: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                    refunded_without_receipt?: {
+                                        count: number;
+                                        amount: string;
                                     };
                                     period: {
                                         from: string;
@@ -81297,6 +81390,14 @@ export interface operations {
                                         count: number;
                                         amount: string;
                                     };
+                                };
+                                manual_receipts?: {
+                                    count: number;
+                                    amount: string;
+                                };
+                                refunded_without_receipt?: {
+                                    count: number;
+                                    amount: string;
                                 };
                                 period: {
                                     from: string;
@@ -81919,6 +82020,14 @@ export interface operations {
                                         amount: string;
                                     };
                                 };
+                                manual_receipts?: {
+                                    count: number;
+                                    amount: string;
+                                };
+                                refunded_without_receipt?: {
+                                    count: number;
+                                    amount: string;
+                                };
                                 period: {
                                     from: string;
                                     to: string | null;
@@ -82431,6 +82540,14 @@ export interface operations {
                                         count: number;
                                         amount: string;
                                     };
+                                };
+                                manual_receipts?: {
+                                    count: number;
+                                    amount: string;
+                                };
+                                refunded_without_receipt?: {
+                                    count: number;
+                                    amount: string;
                                 };
                                 period: {
                                     from: string;

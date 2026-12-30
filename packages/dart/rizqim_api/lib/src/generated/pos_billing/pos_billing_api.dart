@@ -143,9 +143,9 @@ abstract class PosBillingApi {
   /// asks the fiscal provider again (same receipt, never a second one; P3-35: a receipt the provider refused is sent.
   /// again too); issued: the bill is paid and the order closed when every bill is. Needs pos.take_payment.
   ///
-  /// With fiscal.refused_ways_out on the receipt goes with today's fiscal data of the menu (MXIK, package code, unit,.
-  /// VAT); its total, payments and time are those of the sale. 409, nothing sent: `tax_regime_changed` (`stored`,.
-  /// `current`: the owner says yes in the panel), `sale_changed` (the bill's total is not the receipt's).
+  /// With fiscal.refused_ways_out on a refused receipt goes with today's fiscal data of the menu (MXIK, package code,.
+  /// unit, a product's VAT rate); its total, payments, time and tax regime are those of the sale. 409, nothing sent:.
+  /// `sale_changed` (the bill's total is not the receipt's).
   ///
   /// [idempotencyKey] - Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.
   @POST('/v1/pos/bills/{uuid}/fiscal-retry')
@@ -406,8 +406,12 @@ abstract class PosBillingApi {
   /// A payment on a bill that is NOT paid yet (a part payment) is reversed by the same request: `amount` must be the.
   /// whole payment (422 `reversal_must_be_full`, `left`), the money goes back by its tender, no REFUND receipt is asked.
   /// for (`fiscal.status` = `not_required`: there is no sale receipt), the bill left without a payment becomes `void`.
-  /// and the order may be billed again, changed or cancelled. A covered bill waiting for its receipt stays 409.
-  /// `bill_not_fiscalized`.
+  /// and the order may be billed again, changed or cancelled.
+  ///
+  /// A bill all paid whose sale receipt never came (`fiscal.refused_ways_out` on; else 409 `bill_not_fiscalized`): the.
+  /// money goes back at once. `fiscal.status` = `waiting_sale`: the REFUND receipt follows the sale's by itself. `withdrawn`:.
+  /// all of the money is back and the sale was never registered, so neither receipt is sent; the bill is `void` and the.
+  /// order may be billed again or cancelled, or, when the shift that sold it is closed, the order is closed as refunded.
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/pos/refunds')

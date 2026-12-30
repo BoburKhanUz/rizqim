@@ -36,6 +36,7 @@ class Receipt8 {
     required this.payments,
     this.failureKind,
     this.mayBeRegistered,
+    this.provider,
   });
 
   factory Receipt8.fromJson(Map<String, Object?> json) =>
@@ -74,6 +75,7 @@ class Receipt8 {
   final FiscalFailureKind? failureKind;
   @JsonKey(name: 'may_be_registered')
   final bool? mayBeRegistered;
+  final String? provider;
 
   Map<String, Object?> toJson() => _$Receipt8ToJson(this);
 }

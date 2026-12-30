@@ -6,6 +6,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'packaging_lines15.dart';
 import 'banquet_lines8.dart';
+import 'ways_out8.dart';
 import 'fiscal38.dart';
 import 'items49.dart';
 import 'payments48.dart';
@@ -49,6 +50,7 @@ class Bills3 {
     required this.serviceChargeNotice,
     required this.ticket,
     required this.createdAt,
+    this.waysOut,
   });
 
   factory Bills3.fromJson(Map<String, Object?> json) => _$Bills3FromJson(json);
@@ -83,6 +85,8 @@ class Bills3 {
   final String paidAmount;
   @JsonKey(name: 'due_amount')
   final String dueAmount;
+  @JsonKey(name: 'ways_out')
+  final WaysOut8? waysOut;
   @JsonKey(name: 'guests_share')
   final int? guestsShare;
   @JsonKey(name: 'seat_no')

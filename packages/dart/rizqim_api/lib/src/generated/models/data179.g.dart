@@ -14,6 +14,7 @@ Data179 _$Data179FromJson(Map<String, dynamic> json) => Data179(
   taxRegime: TaxRegime.fromJson(json['tax_regime'] as String?),
   total: json['total'] as String,
   vatTotal: VatTotal.fromJson(json['vat_total'] as Map<String, dynamic>),
+  currentRegimeVatTotal: json['current_regime_vat_total'] as String?,
   oldLines: (json['old_lines'] as List<dynamic>)
       .map((e) => OldLines.fromJson(e as Map<String, dynamic>))
       .toList(),
@@ -30,6 +31,7 @@ Map<String, dynamic> _$Data179ToJson(Data179 instance) => <String, dynamic>{
   'tax_regime': instance.taxRegime,
   'total': instance.total,
   'vat_total': instance.vatTotal,
+  'current_regime_vat_total': instance.currentRegimeVatTotal,
   'old_lines': instance.oldLines,
   'new_lines': instance.newLines,
 };

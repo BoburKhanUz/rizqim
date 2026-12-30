@@ -226,9 +226,14 @@ abstract class OwnerFiscalApi {
   /// asked: when it turns out to hold the receipt after all, the retry records that one, with its old lines.
   /// `can_rebuild` false (`new_lines` null): `blocked_reason` says why (`already_issued`, `receipt_withdrawn`,.
   /// `platform_receipt`, `receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`,.
-  /// `original_receipt_invalid`; `not_rebuildable`: not the receipt of a bill or a refund), and a retry sends the same.
-  /// lines (`sale_changed` with another total: it answers 409). `tax_regime` with two different values: the retry asks.
-  /// for `accept_regime_change`. Another store's receipt: 404.
+  /// `original_receipt_invalid`; `not_rebuildable`: not the receipt of a bill or a refund; `only_unanswered`: the.
+  /// provider did not refuse it, only did not answer), and a retry sends the same lines (`sale_changed` with another.
+  /// total: it answers 409).
+  ///
+  /// `new_lines` and `vat_total.new` keep the tax regime of the day of the sale (`tax_regime.stored`; a refund: its.
+  /// sale's), and the retry sends them so without asking. `current_regime_vat_total`: the VAT with.
+  /// `accept_regime_change: true`, in the store's regime of today (`tax_regime.current`); null: there is nothing to.
+  /// choose (a refund, or lines that cannot be made). Another store's receipt: 404.
   @GET('/v1/owner/fiscal/receipts/{uuid}/rebuild-preview')
   Future<GetV1OwnerFiscalReceiptsUuidRebuildPreviewResponse>
   fiscalRebuildPreviewShow({@Path('uuid') required String uuid});
@@ -239,10 +244,10 @@ abstract class OwnerFiscalApi {
   /// first); the answer is the receipt afterwards. An issued receipt, or one recorded from Payme/Click: 422; one whose.
   /// sale was given back whole: 422 `receipt_withdrawn`.
   ///
-  /// With fiscal.refused_ways_out on the receipt of a bill or a refund goes with its fiscal data of today (the.
+  /// With fiscal.refused_ways_out on the refused receipt of a bill or a refund goes with its fiscal data of today (the.
   /// rebuild-preview shows them) unless the provider may hold the first one; the message says why when they could not be.
-  /// taken. 409, nothing sent: `tax_regime_changed` (`stored`, `current`): ask the person and send.
-  /// `accept_regime_change: true`; `sale_changed`: the bill's total is not the receipt's.
+  /// taken. The tax regime stays that of the day of the sale; `accept_regime_change: true` sends a sale in the store's.
+  /// regime of today (ignored for a refund). 409, nothing sent: `sale_changed`: the bill's total is not the receipt's.
   @POST('/v1/owner/fiscal/receipts/{uuid}/retry')
   Future<PostV1OwnerFiscalReceiptsUuidRetryResponse> fiscalReceiptRetry({
     @Path('uuid') required String uuid,

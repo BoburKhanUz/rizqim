@@ -22,6 +22,7 @@ class Data179 {
     required this.taxRegime,
     required this.total,
     required this.vatTotal,
+    required this.currentRegimeVatTotal,
     required this.oldLines,
     required this.newLines,
   });
@@ -41,6 +42,8 @@ class Data179 {
   final String total;
   @JsonKey(name: 'vat_total')
   final VatTotal vatTotal;
+  @JsonKey(name: 'current_regime_vat_total')
+  final String? currentRegimeVatTotal;
   @JsonKey(name: 'old_lines')
   final List<OldLines> oldLines;
   @JsonKey(name: 'new_lines')

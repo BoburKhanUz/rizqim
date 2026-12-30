@@ -22,6 +22,7 @@ Revisions3 _$Revisions3FromJson(Map<String, dynamic> json) => Revisions3(
   replacedBy: json['replaced_by'] == null
       ? null
       : ReplacedBy3.fromJson(json['replaced_by'] as Map<String, dynamic>),
+  byRizqim: json['by_rizqim'] as bool,
   replacedAt: json['replaced_at'] as String,
 );
 
@@ -36,5 +37,6 @@ Map<String, dynamic> _$Revisions3ToJson(Revisions3 instance) =>
       'error': instance.error,
       'attempts': instance.attempts,
       'replaced_by': instance.replacedBy,
+      'by_rizqim': instance.byRizqim,
       'replaced_at': instance.replacedAt,
     };

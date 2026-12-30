@@ -51,6 +51,9 @@ Bills5 _$Bills5FromJson(Map<String, dynamic> json) => Bills5(
       ? null
       : Ticket18.fromJson(json['ticket'] as Map<String, dynamic>),
   createdAt: json['created_at'] as String?,
+  waysOut: json['ways_out'] == null
+      ? null
+      : WaysOut9.fromJson(json['ways_out'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Bills5ToJson(Bills5 instance) => <String, dynamic>{
@@ -72,6 +75,7 @@ Map<String, dynamic> _$Bills5ToJson(Bills5 instance) => <String, dynamic>{
   'total': instance.total,
   'paid_amount': instance.paidAmount,
   'due_amount': instance.dueAmount,
+  'ways_out': instance.waysOut,
   'guests_share': instance.guestsShare,
   'seat_no': instance.seatNo,
   'per_guest_amount': instance.perGuestAmount,

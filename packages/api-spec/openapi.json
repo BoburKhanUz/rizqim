@@ -28862,6 +28862,9 @@
                                                                                 "name"
                                                                             ]
                                                                         },
+                                                                        "by_rizqim": {
+                                                                            "type": "boolean"
+                                                                        },
                                                                         "replaced_at": {
                                                                             "type": "string"
                                                                         }
@@ -28876,6 +28879,7 @@
                                                                         "error",
                                                                         "attempts",
                                                                         "replaced_by",
+                                                                        "by_rizqim",
                                                                         "replaced_at"
                                                                     ]
                                                                 }
@@ -29348,7 +29352,7 @@
         "/v1/admin/pos/fiscal-receipts/{uuid}/retry": {
             "post": {
                 "operationId": "admin.pos.fiscal_receipt_retried",
-                "description": "`reason`. A pending or failed receipt is sent to the provider at once (a failed one becomes pending first). The\nanswer is the receipt afterwards; it stays failed or pending when the provider still refuses (the message says\nwhy). An issued receipt, or one recorded from Payme/Click: 422 `already_issued`. With fiscal.refused_ways_out on:\nthe same rebuild as the owner's retry; 409, nothing sent: `tax_regime_changed` (`stored`, `current`; again with\n`accept_regime_change: true`), `sale_changed`.",
+                "description": "`reason`. A pending or failed receipt is sent to the provider at once (a failed one becomes pending first). The\nanswer is the receipt afterwards; it stays failed or pending when the provider still refuses (the message says\nwhy). An issued receipt, or one recorded from Payme/Click: 422 `already_issued`. With fiscal.refused_ways_out on:\nthe same rebuild as the owner's retry, in the tax regime of the day of the sale (today's with\n`accept_regime_change: true`); 409, nothing sent: `sale_changed`.",
                 "summary": "Retry a receipt now",
                 "tags": [
                     "Admin"
@@ -29380,7 +29384,7 @@
                                             "boolean",
                                             "null"
                                         ],
-                                        "description": "The tax regime changed since the sale and the lines may go in the new one (fiscal.refused_ways_out)."
+                                        "description": "Send a sale in the store's tax regime of today, not in that of its own day; ignored for a refund (fiscal.refused_ways_out)."
                                     }
                                 },
                                 "required": [
@@ -29442,7 +29446,7 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "409": {
-                        "description": "tax_regime_changed, sale_changed (fiscal.refused_ways_out)",
+                        "description": "sale_changed (fiscal.refused_ways_out)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -83065,6 +83069,9 @@
                                                                                 "name"
                                                                             ]
                                                                         },
+                                                                        "by_rizqim": {
+                                                                            "type": "boolean"
+                                                                        },
                                                                         "replaced_at": {
                                                                             "type": "string"
                                                                         }
@@ -83079,6 +83086,7 @@
                                                                         "error",
                                                                         "attempts",
                                                                         "replaced_by",
+                                                                        "by_rizqim",
                                                                         "replaced_at"
                                                                     ]
                                                                 }
@@ -83648,6 +83656,9 @@
                                                                     "name"
                                                                 ]
                                                             },
+                                                            "by_rizqim": {
+                                                                "type": "boolean"
+                                                            },
                                                             "replaced_at": {
                                                                 "type": "string"
                                                             }
@@ -83662,6 +83673,7 @@
                                                             "error",
                                                             "attempts",
                                                             "replaced_by",
+                                                            "by_rizqim",
                                                             "replaced_at"
                                                         ]
                                                     }
@@ -84267,6 +84279,9 @@
                                                                     "name"
                                                                 ]
                                                             },
+                                                            "by_rizqim": {
+                                                                "type": "boolean"
+                                                            },
                                                             "replaced_at": {
                                                                 "type": "string"
                                                             }
@@ -84281,6 +84296,7 @@
                                                             "error",
                                                             "attempts",
                                                             "replaced_by",
+                                                            "by_rizqim",
                                                             "replaced_at"
                                                         ]
                                                     }
@@ -84486,7 +84502,7 @@
         "/v1/owner/fiscal/receipts/{uuid}/rebuild-preview": {
             "get": {
                 "operationId": "fiscalRebuildPreview.show",
-                "description": "settings.manage. The receipt's lines as stored and as a retry would send them today: a bill's from the menu, a\nrefund's from the registered sale receipt (`product_id` null). Nothing is sent or changed, and the provider is not\nasked: when it turns out to hold the receipt after all, the retry records that one, with its old lines.\n`can_rebuild` false (`new_lines` null): `blocked_reason` says why (`already_issued`, `receipt_withdrawn`,\n`platform_receipt`, `receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`,\n`original_receipt_invalid`; `not_rebuildable`: not the receipt of a bill or a refund), and a retry sends the same\nlines (`sale_changed` with another total: it answers 409). `tax_regime` with two different values: the retry asks\nfor `accept_regime_change`. Another store's receipt: 404.",
+                "description": "settings.manage. The receipt's lines as stored and as a retry would send them today: a bill's from the menu, a\nrefund's from the registered sale receipt (`product_id` null). Nothing is sent or changed, and the provider is not\nasked: when it turns out to hold the receipt after all, the retry records that one, with its old lines.\n`can_rebuild` false (`new_lines` null): `blocked_reason` says why (`already_issued`, `receipt_withdrawn`,\n`platform_receipt`, `receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`,\n`original_receipt_invalid`; `not_rebuildable`: not the receipt of a bill or a refund; `only_unanswered`: the\nprovider did not refuse it, only did not answer), and a retry sends the same lines (`sale_changed` with another\ntotal: it answers 409).\n\n`new_lines` and `vat_total.new` keep the tax regime of the day of the sale (`tax_regime.stored`; a refund: its\nsale's), and the retry sends them so without asking. `current_regime_vat_total`: the VAT with\n`accept_regime_change: true`, in the store's regime of today (`tax_regime.current`); null: there is nothing to\nchoose (a refund, or lines that cannot be made). Another store's receipt: 404.",
                 "summary": "A refused receipt with its fiscal data put right (preview)",
                 "tags": [
                     "Owner: fiscal"
@@ -84878,6 +84894,9 @@
                                                                             "name"
                                                                         ]
                                                                     },
+                                                                    "by_rizqim": {
+                                                                        "type": "boolean"
+                                                                    },
                                                                     "replaced_at": {
                                                                         "type": "string"
                                                                     }
@@ -84892,6 +84911,7 @@
                                                                     "error",
                                                                     "attempts",
                                                                     "replaced_by",
+                                                                    "by_rizqim",
                                                                     "replaced_at"
                                                                 ]
                                                             }
@@ -85071,6 +85091,12 @@
                                                         "new"
                                                     ]
                                                 },
+                                                "current_regime_vat_total": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "old_lines": {
                                                     "type": "array",
                                                     "items": {
@@ -85224,6 +85250,7 @@
                                                 "tax_regime",
                                                 "total",
                                                 "vat_total",
+                                                "current_regime_vat_total",
                                                 "old_lines",
                                                 "new_lines"
                                             ]
@@ -85247,7 +85274,7 @@
         "/v1/owner/fiscal/receipts/{uuid}/retry": {
             "post": {
                 "operationId": "fiscalReceipt.retry",
-                "description": "settings.manage. A pending or failed receipt is sent to the provider at once (a failed one becomes pending\nfirst); the answer is the receipt afterwards. An issued receipt, or one recorded from Payme/Click: 422; one whose\nsale was given back whole: 422 `receipt_withdrawn`.\n\nWith fiscal.refused_ways_out on the receipt of a bill or a refund goes with its fiscal data of today (the\nrebuild-preview shows them) unless the provider may hold the first one; the message says why when they could not be\ntaken. 409, nothing sent: `tax_regime_changed` (`stored`, `current`): ask the person and send\n`accept_regime_change: true`; `sale_changed`: the bill's total is not the receipt's.",
+                "description": "settings.manage. A pending or failed receipt is sent to the provider at once (a failed one becomes pending\nfirst); the answer is the receipt afterwards. An issued receipt, or one recorded from Payme/Click: 422; one whose\nsale was given back whole: 422 `receipt_withdrawn`.\n\nWith fiscal.refused_ways_out on the refused receipt of a bill or a refund goes with its fiscal data of today (the\nrebuild-preview shows them) unless the provider may hold the first one; the message says why when they could not be\ntaken. The tax regime stays that of the day of the sale; `accept_regime_change: true` sends a sale in the store's\nregime of today (ignored for a refund). 409, nothing sent: `sale_changed`: the bill's total is not the receipt's.",
                 "summary": "Retry a receipt now",
                 "tags": [
                     "Owner: fiscal"
@@ -85653,6 +85680,9 @@
                                                                     "name"
                                                                 ]
                                                             },
+                                                            "by_rizqim": {
+                                                                "type": "boolean"
+                                                            },
                                                             "replaced_at": {
                                                                 "type": "string"
                                                             }
@@ -85667,6 +85697,7 @@
                                                             "error",
                                                             "attempts",
                                                             "replaced_by",
+                                                            "by_rizqim",
                                                             "replaced_at"
                                                         ]
                                                     }
@@ -85806,7 +85837,7 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "409": {
-                        "description": "tax_regime_changed, sale_changed (fiscal.refused_ways_out)",
+                        "description": "sale_changed (fiscal.refused_ways_out)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -135715,6 +135746,12 @@
                                                                 },
                                                                 "may_be_registered": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "provider": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -136624,6 +136661,21 @@
                                                         "due_amount": {
                                                             "type": "string"
                                                         },
+                                                        "ways_out": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "mark": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "refund": {
+                                                                    "type": "boolean"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "mark",
+                                                                "refund"
+                                                            ]
+                                                        },
                                                         "guests_share": {
                                                             "type": [
                                                                 "integer",
@@ -136908,6 +136960,12 @@
                                                                         },
                                                                         "may_be_registered": {
                                                                             "type": "boolean"
+                                                                        },
+                                                                        "provider": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -140695,6 +140753,21 @@
                                                                                 "due_amount": {
                                                                                     "type": "string"
                                                                                 },
+                                                                                "ways_out": {
+                                                                                    "type": "object",
+                                                                                    "properties": {
+                                                                                        "mark": {
+                                                                                            "type": "boolean"
+                                                                                        },
+                                                                                        "refund": {
+                                                                                            "type": "boolean"
+                                                                                        }
+                                                                                    },
+                                                                                    "required": [
+                                                                                        "mark",
+                                                                                        "refund"
+                                                                                    ]
+                                                                                },
                                                                                 "guests_share": {
                                                                                     "type": [
                                                                                         "integer",
@@ -140979,6 +141052,12 @@
                                                                                                 },
                                                                                                 "may_be_registered": {
                                                                                                     "type": "boolean"
+                                                                                                },
+                                                                                                "provider": {
+                                                                                                    "type": [
+                                                                                                        "string",
+                                                                                                        "null"
+                                                                                                    ]
                                                                                                 }
                                                                                             },
                                                                                             "required": [
@@ -141781,6 +141860,12 @@
                                                                                                 },
                                                                                                 "may_be_registered": {
                                                                                                     "type": "boolean"
+                                                                                                },
+                                                                                                "provider": {
+                                                                                                    "type": [
+                                                                                                        "string",
+                                                                                                        "null"
+                                                                                                    ]
                                                                                                 }
                                                                                             },
                                                                                             "required": [
@@ -142183,6 +142268,21 @@
                                                         "due_amount": {
                                                             "type": "string"
                                                         },
+                                                        "ways_out": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "mark": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "refund": {
+                                                                    "type": "boolean"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "mark",
+                                                                "refund"
+                                                            ]
+                                                        },
                                                         "guests_share": {
                                                             "type": [
                                                                 "integer",
@@ -142467,6 +142567,12 @@
                                                                         },
                                                                         "may_be_registered": {
                                                                             "type": "boolean"
+                                                                        },
+                                                                        "provider": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -143127,7 +143233,7 @@
         "/v1/pos/bills/{uuid}/fiscal-retry": {
             "post": {
                 "operationId": "posBill.fiscalRetry",
-                "description": "For a bill whose payments cover it but whose sale receipt is not issued (\"fiskal kutmoqda\": pending or failed):\nasks the fiscal provider again (same receipt, never a second one; P3-35: a receipt the provider refused is sent\nagain too); issued: the bill is paid and the order closed when every bill is. Needs pos.take_payment.\n\nWith fiscal.refused_ways_out on the receipt goes with today's fiscal data of the menu (MXIK, package code, unit,\nVAT); its total, payments and time are those of the sale. 409, nothing sent: `tax_regime_changed` (`stored`,\n`current`: the owner says yes in the panel), `sale_changed` (the bill's total is not the receipt's).",
+                "description": "For a bill whose payments cover it but whose sale receipt is not issued (\"fiskal kutmoqda\": pending or failed):\nasks the fiscal provider again (same receipt, never a second one; P3-35: a receipt the provider refused is sent\nagain too); issued: the bill is paid and the order closed when every bill is. Needs pos.take_payment.\n\nWith fiscal.refused_ways_out on a refused receipt goes with today's fiscal data of the menu (MXIK, package code,\nunit, a product's VAT rate); its total, payments, time and tax regime are those of the sale. 409, nothing sent:\n`sale_changed` (the bill's total is not the receipt's).",
                 "summary": "Ask again for a bill's receipt",
                 "tags": [
                     "POS: billing"
@@ -143277,6 +143383,21 @@
                                                         },
                                                         "due_amount": {
                                                             "type": "string"
+                                                        },
+                                                        "ways_out": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "mark": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "refund": {
+                                                                    "type": "boolean"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "mark",
+                                                                "refund"
+                                                            ]
                                                         },
                                                         "guests_share": {
                                                             "type": [
@@ -143562,6 +143683,12 @@
                                                                         },
                                                                         "may_be_registered": {
                                                                             "type": "boolean"
+                                                                        },
+                                                                        "provider": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -144214,7 +144341,7 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "409": {
-                        "description": "tax_regime_changed, sale_changed (fiscal.refused_ways_out)",
+                        "description": "sale_changed (fiscal.refused_ways_out)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -144544,6 +144671,21 @@
                                                         "due_amount": {
                                                             "type": "string"
                                                         },
+                                                        "ways_out": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "mark": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "refund": {
+                                                                    "type": "boolean"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "mark",
+                                                                "refund"
+                                                            ]
+                                                        },
                                                         "guests_share": {
                                                             "type": [
                                                                 "integer",
@@ -144828,6 +144970,12 @@
                                                                         },
                                                                         "may_be_registered": {
                                                                             "type": "boolean"
+                                                                        },
+                                                                        "provider": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -145666,6 +145814,21 @@
                                                         "due_amount": {
                                                             "type": "string"
                                                         },
+                                                        "ways_out": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "mark": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "refund": {
+                                                                    "type": "boolean"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "mark",
+                                                                "refund"
+                                                            ]
+                                                        },
                                                         "guests_share": {
                                                             "type": [
                                                                 "integer",
@@ -145950,6 +146113,12 @@
                                                                         },
                                                                         "may_be_registered": {
                                                                             "type": "boolean"
+                                                                        },
+                                                                        "provider": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -152062,6 +152231,12 @@
                                                                 },
                                                                 "may_be_registered": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "provider": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -152963,6 +153138,12 @@
                                                                 },
                                                                 "may_be_registered": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "provider": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -153858,6 +154039,12 @@
                                                                 },
                                                                 "may_be_registered": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "provider": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -163047,6 +163234,12 @@
                                                                 },
                                                                 "may_be_registered": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "provider": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -164558,6 +164751,12 @@
                                                 },
                                                 "may_be_registered": {
                                                     "type": "boolean"
+                                                },
+                                                "provider": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -173535,6 +173734,21 @@
                                                             "due_amount": {
                                                                 "type": "string"
                                                             },
+                                                            "ways_out": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "mark": {
+                                                                        "type": "boolean"
+                                                                    },
+                                                                    "refund": {
+                                                                        "type": "boolean"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "mark",
+                                                                    "refund"
+                                                                ]
+                                                            },
                                                             "guests_share": {
                                                                 "type": [
                                                                     "integer",
@@ -173819,6 +174033,12 @@
                                                                             },
                                                                             "may_be_registered": {
                                                                                 "type": "boolean"
+                                                                            },
+                                                                            "provider": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
                                                                             }
                                                                         },
                                                                         "required": [
@@ -174621,6 +174841,12 @@
                                                                             },
                                                                             "may_be_registered": {
                                                                                 "type": "boolean"
+                                                                            },
+                                                                            "provider": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
                                                                             }
                                                                         },
                                                                         "required": [
@@ -175078,6 +175304,21 @@
                                                             "due_amount": {
                                                                 "type": "string"
                                                             },
+                                                            "ways_out": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "mark": {
+                                                                        "type": "boolean"
+                                                                    },
+                                                                    "refund": {
+                                                                        "type": "boolean"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "mark",
+                                                                    "refund"
+                                                                ]
+                                                            },
                                                             "guests_share": {
                                                                 "type": [
                                                                     "integer",
@@ -175362,6 +175603,12 @@
                                                                             },
                                                                             "may_be_registered": {
                                                                                 "type": "boolean"
+                                                                            },
+                                                                            "provider": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
                                                                             }
                                                                         },
                                                                         "required": [
@@ -176164,6 +176411,12 @@
                                                                             },
                                                                             "may_be_registered": {
                                                                                 "type": "boolean"
+                                                                            },
+                                                                            "provider": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
                                                                             }
                                                                         },
                                                                         "required": [
@@ -179855,6 +180108,21 @@
                                                             "due_amount": {
                                                                 "type": "string"
                                                             },
+                                                            "ways_out": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "mark": {
+                                                                        "type": "boolean"
+                                                                    },
+                                                                    "refund": {
+                                                                        "type": "boolean"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "mark",
+                                                                    "refund"
+                                                                ]
+                                                            },
                                                             "guests_share": {
                                                                 "type": [
                                                                     "integer",
@@ -180139,6 +180407,12 @@
                                                                             },
                                                                             "may_be_registered": {
                                                                                 "type": "boolean"
+                                                                            },
+                                                                            "provider": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
                                                                             }
                                                                         },
                                                                         "required": [
@@ -180941,6 +181215,12 @@
                                                                             },
                                                                             "may_be_registered": {
                                                                                 "type": "boolean"
+                                                                            },
+                                                                            "provider": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
                                                                             }
                                                                         },
                                                                         "required": [
@@ -205060,6 +205340,21 @@
                                                         "due_amount": {
                                                             "type": "string"
                                                         },
+                                                        "ways_out": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "mark": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "refund": {
+                                                                    "type": "boolean"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "mark",
+                                                                "refund"
+                                                            ]
+                                                        },
                                                         "guests_share": {
                                                             "type": [
                                                                 "integer",
@@ -205344,6 +205639,12 @@
                                                                         },
                                                                         "may_be_registered": {
                                                                             "type": "boolean"
+                                                                        },
+                                                                        "provider": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -206870,7 +207171,7 @@
         "/v1/pos/refunds": {
             "post": {
                 "operationId": "posRefund.store",
-                "description": "Gives back `amount` of a payment (`payment_uuid`) of a paid bill out of the open shift of this terminal (or\n`shift_uuid`). The payment may be of an earlier, closed shift: that shift and its Z stay as they are, and the refund\nstands in this one's X/Z under `refunds.late` with the bill's number and date. 409 `refund_outside_shift` when the\npayment's own shift is still open on another till (refund it there), 422 `refund_tender_invalid` for one that\nis not a bill's, 422 `refund_exceeds_payment` beyond what is left of it, 409 `bill_not_fiscalized` before the sale\nreceipt is issued, 409 `shift_closed` when the shift closed meanwhile. 409 `not_enough_cash` (`expected_cash`) when\nthe drawer should hold less: ask the cashier, and send the same body with `cash_short_ok: true` to give it anyway.\n`method: \"cash\"` gives a card payment (or a QR confirmed by hand) back in cash; 422 `refund_method_invalid` for any\nother tender. `reason` is required. Needs pos.refund, or a manager's `approval_token` for it (403 `approval_required`).\nCash leaves the drawer; P3-35: a deposit part (`prepayment`) goes back to the booking's deposit (409\n`reverse_exceeds_applied`), a nasiya part (`account`) comes off the customer's debt (409 `reverse_exceeds_charge`,\n`more_than_debt` when it was repaid); neither moves cash. A REFUND receipt naming the sale receipt is asked for\n(`fiscal`; its payment marked `prepayment` / `credit` for those parts); the owner is told in Telegram.\n\nA payment on a bill that is NOT paid yet (a part payment) is reversed by the same request: `amount` must be the\nwhole payment (422 `reversal_must_be_full`, `left`), the money goes back by its tender, no REFUND receipt is asked\nfor (`fiscal.status` = `not_required`: there is no sale receipt), the bill left without a payment becomes `void`\nand the order may be billed again, changed or cancelled. A covered bill waiting for its receipt stays 409\n`bill_not_fiscalized`.",
+                "description": "Gives back `amount` of a payment (`payment_uuid`) of a paid bill out of the open shift of this terminal (or\n`shift_uuid`). The payment may be of an earlier, closed shift: that shift and its Z stay as they are, and the refund\nstands in this one's X/Z under `refunds.late` with the bill's number and date. 409 `refund_outside_shift` when the\npayment's own shift is still open on another till (refund it there), 422 `refund_tender_invalid` for one that\nis not a bill's, 422 `refund_exceeds_payment` beyond what is left of it, 409 `bill_not_fiscalized` before the sale\nreceipt is issued, 409 `shift_closed` when the shift closed meanwhile. 409 `not_enough_cash` (`expected_cash`) when\nthe drawer should hold less: ask the cashier, and send the same body with `cash_short_ok: true` to give it anyway.\n`method: \"cash\"` gives a card payment (or a QR confirmed by hand) back in cash; 422 `refund_method_invalid` for any\nother tender. `reason` is required. Needs pos.refund, or a manager's `approval_token` for it (403 `approval_required`).\nCash leaves the drawer; P3-35: a deposit part (`prepayment`) goes back to the booking's deposit (409\n`reverse_exceeds_applied`), a nasiya part (`account`) comes off the customer's debt (409 `reverse_exceeds_charge`,\n`more_than_debt` when it was repaid); neither moves cash. A REFUND receipt naming the sale receipt is asked for\n(`fiscal`; its payment marked `prepayment` / `credit` for those parts); the owner is told in Telegram.\n\nA payment on a bill that is NOT paid yet (a part payment) is reversed by the same request: `amount` must be the\nwhole payment (422 `reversal_must_be_full`, `left`), the money goes back by its tender, no REFUND receipt is asked\nfor (`fiscal.status` = `not_required`: there is no sale receipt), the bill left without a payment becomes `void`\nand the order may be billed again, changed or cancelled.\n\nA bill all paid whose sale receipt never came (`fiscal.refused_ways_out` on; else 409 `bill_not_fiscalized`): the\nmoney goes back at once. `fiscal.status` = `waiting_sale`: the REFUND receipt follows the sale's by itself. `withdrawn`:\nall of the money is back and the sale was never registered, so neither receipt is sent; the bill is `void` and the\norder may be billed again or cancelled, or, when the shift that sold it is closed, the order is closed as refunded.",
                 "summary": "Refund a payment",
                 "tags": [
                     "POS: billing"
@@ -207252,6 +207553,12 @@
                                                                 },
                                                                 "may_be_registered": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "provider": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -208228,6 +208535,36 @@
                                                             "required": [
                                                                 "sales",
                                                                 "refunds"
+                                                            ]
+                                                        },
+                                                        "manual_receipts": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "amount"
+                                                            ]
+                                                        },
+                                                        "refunded_without_receipt": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "amount"
                                                             ]
                                                         },
                                                         "period": {
@@ -209489,6 +209826,36 @@
                                                                         "required": [
                                                                             "sales",
                                                                             "refunds"
+                                                                        ]
+                                                                    },
+                                                                    "manual_receipts": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "count": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "amount": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "count",
+                                                                            "amount"
+                                                                        ]
+                                                                    },
+                                                                    "refunded_without_receipt": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "count": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "amount": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "count",
+                                                                            "amount"
                                                                         ]
                                                                     },
                                                                     "period": {
@@ -210863,6 +211230,36 @@
                                                             "required": [
                                                                 "sales",
                                                                 "refunds"
+                                                            ]
+                                                        },
+                                                        "manual_receipts": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "amount"
+                                                            ]
+                                                        },
+                                                        "refunded_without_receipt": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "amount"
                                                             ]
                                                         },
                                                         "period": {
@@ -213552,6 +213949,36 @@
                                                                 "refunds"
                                                             ]
                                                         },
+                                                        "manual_receipts": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "amount"
+                                                            ]
+                                                        },
+                                                        "refunded_without_receipt": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "amount"
+                                                            ]
+                                                        },
                                                         "period": {
                                                             "type": "object",
                                                             "properties": {
@@ -215664,6 +216091,36 @@
                                                             "required": [
                                                                 "sales",
                                                                 "refunds"
+                                                            ]
+                                                        },
+                                                        "manual_receipts": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "amount"
+                                                            ]
+                                                        },
+                                                        "refunded_without_receipt": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "amount"
                                                             ]
                                                         },
                                                         "period": {

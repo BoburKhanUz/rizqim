@@ -33,6 +33,7 @@ Data437 _$Data437FromJson(Map<String, dynamic> json) => Data437(
       ? null
       : FiscalFailureKind.fromJson(json['failure_kind'] as String),
   mayBeRegistered: json['may_be_registered'] as bool?,
+  provider: json['provider'] as String?,
 );
 
 Map<String, dynamic> _$Data437ToJson(Data437 instance) => <String, dynamic>{
@@ -56,4 +57,5 @@ Map<String, dynamic> _$Data437ToJson(Data437 instance) => <String, dynamic>{
   'payments': instance.payments,
   'failure_kind': instance.failureKind,
   'may_be_registered': instance.mayBeRegistered,
+  'provider': instance.provider,
 };
