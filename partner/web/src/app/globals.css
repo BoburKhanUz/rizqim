@@ -77,7 +77,8 @@
   td:empty {
     display: none;
   }
-  td > .flex {
+  td > .flex,
+  td > div > .flex:not(.flex-col) {
     justify-content: flex-end;
   }
   td > span.flex-col {
