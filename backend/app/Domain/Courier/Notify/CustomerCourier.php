@@ -26,13 +26,15 @@ class CustomerCourier
 {
     /**
      * The delivery's courier is certain now. Call it inside the order's lock, before the move writes its own line in the
-     * journal; the message goes out after the commit, and never breaks the move.
+     * journal; the message goes out after the commit, and never breaks the move. $attached: a RIZQIM courier who accepted before
+     * the order could have one (the journal has the line already): this is when the customer hears of them.
      */
-    public function certain(Delivery $delivery): void
+    public function certain(Delivery $delivery, bool $attached = false): void
     {
         $courierId = $delivery->courier_id;
         $heard = DeliveryEvent::query()->where('delivery_id', $delivery->id)
             ->whereIn('type', [DeliveryEventType::ACCEPTED->value, DeliveryEventType::ASSIGNED->value, DeliveryEventType::PICKED_UP->value])
+            ->when($attached, fn ($query) => $query->where('courier_id', '!=', $courierId))
             ->orderByDesc('id')->value('courier_id');
         if ($courierId === null || ($heard !== null && (int) $heard === $courierId)) {
             return;

@@ -3,6 +3,7 @@
 namespace App\Domain\Courier\Deliveries;
 
 use App\Domain\Courier\Contracts\CourierCashBook;
+use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Enums\CourierPayMode;
 use App\Domain\Courier\Enums\DeliveryEventSource;
 use App\Domain\Courier\Enums\DeliveryEventType;
@@ -11,6 +12,7 @@ use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Models\DeliveryEvent;
 use App\Domain\Delivery\Geometry;
+use App\Domain\Fleet\FleetMirror;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\User;
@@ -57,11 +59,16 @@ class DeliveryWriter
     {
         [$from, $held] = [$delivery->cash_held_by, $delivery->cash_held_amount];
         [$food, $goneAt] = [(int) $delivery->food_no, $delivery->food_gone_at];
+        $fleet = $delivery->exists && $delivery->getOriginal('courier_kind') === CourierKind::FLEET;
         $delivery->fill($attributes);
         $delivery->version = $delivery->exists ? $delivery->version + 1 : 1;
         $delivery->save();
         if ($from !== $delivery->cash_held_by || $held !== $delivery->cash_held_amount) {
             app(CourierCashBook::class)->moved($delivery, $from, $delivery->cash_held_by);
+        }
+        // RIZQIM's courier has it, or had: the platform's own record of it follows, in the same transaction
+        if ($fleet || $delivery->courier_kind === CourierKind::FLEET) {
+            app(FleetMirror::class)->follow($delivery);
         }
         // Another food of the order is out. The order has one end, which is its last food's; this says of the one before it that it was
         // cooked for nothing, and the stock sweep needs no more (WastedDeliveries)
@@ -121,7 +128,8 @@ class DeliveryWriter
     public function goodsWith(Order $order, Delivery $delivery, int $courierId): array
     {
         $settings = CourierSettings::forStore((int) $order->store_id);
-        $payMode = $settings->pay_mode;
+        // What a RIZQIM courier earns is RIZQIM's to pay, by no rule of the store
+        $payMode = $delivery->courier_kind === CourierKind::FLEET ? null : $settings->pay_mode;
         unset($this->payAmounts[$order->id]);
         if ($payMode === CourierPayMode::PER_DELIVERY) {
             $this->payAmounts[$order->id] = Money::of($settings->pay_amount)->toString();
@@ -144,6 +152,7 @@ class DeliveryWriter
     {
         return [
             'courier_id' => $courierId,
+            'courier_kind' => CourierKind::OWN,
             'self' => false,
             'state' => DeliveryState::PICKED_UP,
             'offers_count' => 0,

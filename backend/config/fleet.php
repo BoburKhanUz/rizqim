@@ -1,0 +1,33 @@
+<?php
+
+/*
+| RIZQIM's own couriers (docs/PHASE8_COURIERS_PLAN.md, stage 2; `fleet` in the code, "RIZQIM kuryeri" to people). A courier
+| without a store, who carries the orders of any store that were paid online.
+|
+| `enabled` is the switch of the whole server. Off: /v1/fleet/* answers 404, nobody signs in as a RIZQIM courier, and every
+| answer, query and behaviour of the stores' own couriers is what it was. On only with TENANT_RLS=1 (app:check-production) and
+| once every server runs the code that can read a delivery of kind `fleet`.
+*/
+
+return [
+    'enabled' => filter_var(env('FLEET_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+
+    // The rules of a RIZQIM courier's delivery: the platform's, not the store's (docs plan 4 and 5.5). What a store decides
+    // for a delivery of its order whoever brings it (the confirmation code) stays the store's
+    'settings' => [
+        'offer_timeout_s' => 45,
+        'fail_wait_s' => 600,
+        'fail_return_after_s' => 1200,
+        'arrival_radius_m' => 150,
+        // One order at a time in the first version (plan 4)
+        'max_active' => 1,
+    ],
+
+    // The text of the consent (oferta) a courier accepted: fleet_couriers.consent_version
+    'consent_version' => env('FLEET_CONSENT_VERSION', '1'),
+
+    'shift' => [
+        // A shift older than this gets no new offer and ends once nothing is on the way
+        'max_hours' => 16,
+    ],
+];

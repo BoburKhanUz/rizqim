@@ -54,6 +54,12 @@ class AssignUserRoleCommand extends Command
             return self::FAILURE;
         }
 
+        // Nor a RIZQIM courier: an account of its own, made and approved by App\Domain\Fleet\FleetCouriers
+        if ($role === UserRole::FLEET_COURIER) {
+            $this->error("'fleet_courier' roli bu yerda berilmaydi: RIZQIM kuryerining alohida hisobi bo'ladi.");
+            return self::FAILURE;
+        }
+
         $needsStore = in_array($role, UserRole::storeRoles(), true);
         $store = null;
         $branch = null;

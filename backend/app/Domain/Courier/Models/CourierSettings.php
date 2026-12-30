@@ -5,6 +5,7 @@ namespace App\Domain\Courier\Models;
 use App\Domain\Courier\Enums\ConfirmationMode;
 use App\Domain\Courier\Enums\EndShiftWithCash;
 use App\Domain\Courier\Enums\OfferMode;
+use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Enums\CourierPayMode;
 use App\Models\Concerns\BelongsToStore;
 use Illuminate\Database\Eloquent\Model;
@@ -73,6 +74,21 @@ class CourierSettings extends Model
             'pay_amount' => 'decimal:2',
             'cash_limit' => 'decimal:2',
         ];
+    }
+
+    /**
+     * What the delivery's courier goes by: the store's settings, or RIZQIM's own for its courier (config/fleet.php `settings`):
+     * they work for every store by one set of rules. Not for what the store decides whoever carries (confirmation, the kitchen).
+     */
+    public static function forDelivery(Delivery $delivery): self
+    {
+        return $delivery->courier_kind === CourierKind::FLEET ? self::ofFleet((int) $delivery->store_id) : self::forStore((int) $delivery->store_id);
+    }
+
+    /** RIZQIM's own rules, for a delivery of $storeId or for none */
+    public static function ofFleet(?int $storeId = null): self
+    {
+        return (new self)->forceFill(['store_id' => $storeId, 'decline_enabled' => true] + (array) config('fleet.settings') + (array) config('courier.settings'));
     }
 
     /**

@@ -19,6 +19,9 @@ enum UserRole: string
     // viewer). No store-level permission, no customer features, no partner web / Mini App / POS sign-in: only the
     // admin API with its own token (App\Auth\AdminTokenGuard)
     case PLATFORM = 'platform';
+    // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: RIZQIM's own courier ("RIZQIM kuryeri"). No store, so not a store role: the
+    // token opens /v1/fleet/courier/* and nothing else (App\Domain\Fleet\FleetWall). The person's state is fleet_couriers'
+    case FLEET_COURIER = 'fleet_courier';
 
     public function label(): string
     {
@@ -33,6 +36,7 @@ enum UserRole: string
             self::COOK => 'Cook',
             self::HOSTESS => 'Hostess',
             self::PLATFORM => 'Platform team',
+            self::FLEET_COURIER => 'RIZQIM courier',
         };
     }
 
@@ -52,6 +56,7 @@ enum UserRole: string
             self::COOK => 'Oshpaz',
             self::HOSTESS => 'Hostes',
             self::PLATFORM => 'RIZQIM jamoasi',
+            self::FLEET_COURIER => 'RIZQIM kuryeri',
         };
     }
 
@@ -100,7 +105,7 @@ enum UserRole: string
             self::OWNER => 50,
             self::MANAGER => 40,
             self::CASHIER, self::WAITER, self::COOK, self::HOSTESS, self::COURIER => 10,
-            self::CUSTOMER, self::PLATFORM => 0,
+            self::CUSTOMER, self::PLATFORM, self::FLEET_COURIER => 0,
         };
     }
 }

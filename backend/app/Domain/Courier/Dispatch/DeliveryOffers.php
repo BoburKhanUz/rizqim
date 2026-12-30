@@ -5,6 +5,7 @@ namespace App\Domain\Courier\Dispatch;
 use App\Domain\Courier\Contracts\CourierNotifier;
 use App\Domain\Courier\Deliveries\DeliveryHandBack;
 use App\Domain\Courier\Deliveries\DeliveryAdoption;
+use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Enums\DeclineReason;
 use App\Domain\Courier\Enums\DeliveryEventType;
 use App\Domain\Courier\Enums\DeliveryState;
@@ -61,7 +62,7 @@ class DeliveryOffers
         return $this->orders->locked($order, function (Order $locked) {
             $current = $this->adoption->adopt($locked);
             // Accepted, declined or offered to somebody else since it was read
-            if ($current === null || $current->state !== DeliveryState::OFFERED || $current->offer_expires_at === null || $current->offer_expires_at->isFuture()) {
+            if ($current === null || $current->courier_kind !== CourierKind::OWN || $current->state !== DeliveryState::OFFERED || $current->offer_expires_at === null || $current->offer_expires_at->isFuture()) {
                 return false;
             }
             DeliveryDecline::record($current, (int) $current->courier_id, DeclineReason::NO_ANSWER);
@@ -92,6 +93,7 @@ class DeliveryOffers
      */
     private function open(): Builder
     {
-        return Delivery::query()->where('state', DeliveryState::OFFERED->value);
+        // RIZQIM's are its own to follow (App\Domain\Fleet\FleetAssignments::tick)
+        return Delivery::query()->where('state', DeliveryState::OFFERED->value)->where('courier_kind', CourierKind::OWN->value);
     }
 }

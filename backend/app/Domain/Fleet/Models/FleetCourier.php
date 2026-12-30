@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Domain\Fleet\Models;
+
+use App\Domain\Fleet\Enums\FleetCourierState;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Whether a RIZQIM courier may work, and the consent they gave. A table of the platform (TenantRls::PLATFORM_ONLY): read and
+ * written by App\Domain\Fleet\FleetCouriers.
+ *
+ * @property int $id
+ * @property int $courier_id users.id
+ * @property FleetCourierState $state
+ * @property \Illuminate\Support\Carbon|null $consent_at
+ * @property string|null $consent_version
+ * @property \Illuminate\Support\Carbon|null $approved_at
+ * @property int|null $approved_by
+ * @property \Illuminate\Support\Carbon|null $blocked_at
+ * @property int|null $blocked_by
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ */
+class FleetCourier extends Model
+{
+    protected $fillable = ['courier_id', 'state', 'consent_at', 'consent_version', 'approved_at', 'approved_by', 'blocked_at', 'blocked_by'];
+
+    protected function casts(): array
+    {
+        return [
+            'courier_id' => 'integer',
+            'state' => FleetCourierState::class,
+            'consent_at' => 'datetime',
+            'approved_at' => 'datetime',
+            'approved_by' => 'integer',
+            'blocked_at' => 'datetime',
+            'blocked_by' => 'integer',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function courier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'courier_id');
+    }
+}

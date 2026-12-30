@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Stores;
 
+use App\Domain\Fleet\Fleet;
 use App\Domain\Marketplace\BranchHours;
 use App\Domain\Pos\Setup\FormatProfile;
 use App\Enums\PaymentAccountType;
@@ -159,6 +160,8 @@ class StoreProvisioner
         return User::query()
             ->where('phone', $phone)
             ->where('role', '!=', UserRole::CUSTOMER->value)
+            // One phone may have a store's account and that of a RIZQIM courier (docs/PHASE8_COURIERS_PLAN.md, 11.1)
+            ->when(Fleet::enabled(), fn ($query) => $query->where('role', '!=', UserRole::FLEET_COURIER->value))
             ->when(!$employees, fn ($query) => $query->where(fn ($query) => $query->whereNotNull('platform_role')
                 ->orWhereNotIn('role', array_map(fn (UserRole $role) => $role->value, UserRole::assignableStaffRoles()))))
             ->when($exceptUserId !== null, fn ($query) => $query->whereKeyNot($exceptUserId))

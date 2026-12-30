@@ -100,6 +100,15 @@ final class TenantRls
         'branch_delivery_tariffs',
     ];
 
+    /**
+     * Tables of the platform that name a store but are none of its business: where else a RIZQIM courier is (stage 2 of
+     * docs/PHASE8_COURIERS_PLAN.md, 11.1), what they are paid. The tenant role has no right on them at all: a statement of a
+     * store's request that names one fails (SQLSTATE 42501) instead of showing other stores' rows. Their migration revokes
+     * what the default privileges gave, scripts/db-roles.sh does it again on every run (it holds the same names:
+     * TenantRlsInventoryTest compares them), and setupProblems() asks. Read through asApp() by App\Domain\Fleet alone.
+     */
+    public const PLATFORM_ONLY = ['fleet_couriers', 'fleet_shifts', 'fleet_assignments', 'fleet_ops'];
+
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */
     public const POLICY = "store_id = nullif(current_setting('app.store_id', true), '')::bigint";
 
@@ -151,6 +160,7 @@ final class TenantRls
      *   denied" inside a tenant transaction).
      * - unprotected: a table of TABLES whose row-level security is off or whose policy is not the agreed one
      *   (unprotectedTables()).
+     * - platform_open, only with FLEET_ENABLED: the tenant role has a right on a table of PLATFORM_ONLY.
      *
      * @return array<string, string> Uzbek texts for the operator
      *
@@ -209,7 +219,27 @@ final class TenantRls
                 . "Siyosatni tiklang (3-bosqich migratsiyasi hali yurmagan bo'lsa: avval TENANT_RLS'siz ishga tushiring) yoki himoyani o'chiring: TENANT_RLS=0 (docs/OPERATIONS.md, 24-bo'lim)";
         }
 
+        if ((bool) config('fleet.enabled', false) && ($open = self::openPlatformTables($role)) !== []) {
+            $problems['platform_open'] = "FLEET_ENABLED=1, lekin {$role} roli RIZQIM kuryerlari jadvallarini o'qiy oladi (" . self::names($open) . "): do'kon tranzaksiyasi kuryerning boshqa do'konlardagi ishini ko'rishi mumkin. "
+                . $fix;
+        }
+
         return $problems;
+    }
+
+    /**
+     * Tables of PLATFORM_ONLY on which the tenant role has a right after all.
+     *
+     * @return list<object{name: string}>
+     */
+    private static function openPlatformTables(string $role): array
+    {
+        return DB::select(
+            "SELECT t.name FROM unnest(?::text[]) AS t(name) JOIN pg_class c ON c.oid = to_regclass(format('%I.%I', current_schema(), t.name))
+              WHERE EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname = ?) AND has_table_privilege(?, c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
+              ORDER BY t.name",
+            ['{' . implode(',', self::PLATFORM_ONLY) . '}', $role, $role],
+        );
     }
 
     /**
@@ -259,7 +289,7 @@ final class TenantRls
 
     /**
      * Tables, views, sequences and functions of the schema (partitions left out: never named by a statement) that the
-     * login role may use and the tenant role may not, and the schema itself.
+     * login role may use and the tenant role may not, and the schema itself. Not those of PLATFORM_ONLY: there it must not.
      *
      * @return list<object{name: string}>
      */
@@ -267,7 +297,7 @@ final class TenantRls
     {
         return DB::select(
             "SELECT c.relname::text AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-              WHERE n.nspname = current_schema() AND NOT c.relispartition AND (
+              WHERE n.nspname = current_schema() AND NOT c.relispartition AND NOT c.relname = ANY (?::text[]) AND (
                     (c.relkind IN ('r', 'p', 'v', 'm') AND EXISTS (SELECT 1 FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p
                         WHERE has_table_privilege(current_user, c.oid, p) AND NOT has_table_privilege(?, c.oid, p)))
                  OR (c.relkind = 'S' AND has_sequence_privilege(current_user, c.oid, 'USAGE') AND NOT has_sequence_privilege(?, c.oid, 'USAGE')))
@@ -277,7 +307,7 @@ final class TenantRls
              UNION ALL
              SELECT 'schema ' || current_schema() WHERE NOT has_schema_privilege(?, current_schema(), 'USAGE')
              ORDER BY 1",
-            [$role, $role, $role, $role],
+            ['{' . implode(',', [...self::PLATFORM_ONLY, ...array_map(fn (string $table) => $table . '_id_seq', self::PLATFORM_ONLY)]) . '}', $role, $role, $role, $role],
         );
     }
 
@@ -313,9 +343,9 @@ final class TenantRls
      * TENANT_RLS is on but the tenant role could not be taken: the request went on as the login role, WITHOUT
      * row-level security. Said in the log by a request that met it (at most once a minute per process); the alert
      * does not depend on this line: the monitoring check asks the database itself every minute (setupProblems()).
-     * Never throws.
+     * $refused: a closed request (TenantContext::closed()), which did not go on. Never throws.
      */
-    public static function unavailable(Throwable $e, int $storeId): void
+    public static function unavailable(Throwable $e, ?int $storeId, bool $refused = false): void
     {
         // One line a minute per process, not one per request (a role lost at lunch would write thousands). No cache:
         // nothing here may fail the request. A clock set back (tests) counts as a minute gone
@@ -326,7 +356,7 @@ final class TenantRls
         self::$unavailableLoggedAt = $now;
 
         try {
-            Log::critical('tenant_rls: cannot switch to the tenant role, this request runs WITHOUT row-level security (run db-roles, then app:check-production)', [
+            Log::critical('tenant_rls: cannot switch to the tenant role, this request ' . ($refused ? 'was refused' : 'runs WITHOUT row-level security') . ' (run db-roles, then app:check-production)', [
                 'role' => (string) config('database.tenant_rls.role'),
                 'store_id' => $storeId,
                 'route' => self::route(),
@@ -353,7 +383,7 @@ final class TenantRls
      * customer's bonus stand at any store, and how many has the referrer this month" (LedgerService::grantReferralReward) an audit line for no store
      * (AuditLog::performInsert) and a row of the availability journal (AvailabilityJournal::record: it must never fail the save it records), and "is this short code taken by an order of
      * any store" (Order::shortCodeTaken: the unique index spans every store), and whether a person's own other accounts
-     * hear their stores' alarm (LinkedPhones::hearing). Every use carries a comment saying which rows it needs and why that is safe. Keep the
+     * hear their stores' alarm (LinkedPhones::hearing), and the tables of PLATFORM_ONLY (App\Domain\Fleet). Every use carries a comment saying which rows it needs and why that is safe. Keep the
      * callback to the statements that need it and load their results inside it (a lazy cursor read later runs as the tenant role
      * again). Outside a tenant transaction, and with TENANT_RLS off, it only calls $callback (in reads mode a select
      * inside it is then not wrapped: it runs as the login role, as before). A transaction opened

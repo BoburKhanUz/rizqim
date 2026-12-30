@@ -245,6 +245,12 @@ final class RevisionMap
         'courier_cash_entries' => [[self::NONE, "the account's journal: every row is written with its account's balance, whose write moves the courier; the pages that list it read live"]],
         'courier_cash_handovers' => [[self::NONE, 'cash that changed hands: written with an entry and the account; the pages that list it read live']],
         'courier_earnings' => [[self::NONE, 'what a delivery earned: written with the delivery and the shift, which move the courier; GET /courier/earnings reads live']],
+        // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: RIZQIM's couriers. GET /fleet/courier/me and /deliveries (ConditionalGet `user`)
+        // change with their shift, their state and their deliveries (the row above)
+        'fleet_shifts' => [[self::USER, 'courier_id']],
+        'fleet_couriers' => [[self::USER, 'courier_id']],
+        'fleet_assignments' => [[self::NONE, "which store has a RIZQIM courier's delivery: written with the delivery, whose write moves the courier"]],
+        'fleet_ops' => [[self::NONE, 'op_id registry of POST /fleet/courier/sync: read by the sync handler only']],
         // Phase 8, wave H0 (the partner's mobile app): GET /staff/alerts is a conditional GET on the branch
         'order_alerts' => [[self::BRANCH]],
         'order_alert_deliveries' => [[self::NONE, 'the rings, reminders and SMS of an alert with their receipts: measuring only, no polled or live body holds them']],

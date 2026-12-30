@@ -5,6 +5,7 @@ namespace App\Domain\Courier\Deliveries;
 use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Contracts\DeliveryConfirmation;
 use App\Domain\Courier\Enums\ConfirmationMode;
+use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Enums\DeliveryEventSource;
 use App\Domain\Courier\Enums\DeliveryEventType;
 use App\Domain\Courier\Enums\DeliveryState;
@@ -53,7 +54,7 @@ class DeliveryAdoption
             }
         } elseif ($order->status->isCancellation() || ($courierId !== null && in_array($order->status, [OrderStatus::DELIVERED, OrderStatus::REFUNDED], true))) {
             $this->close($order, $delivery, $courierId);
-        } elseif ($delivery->state !== DeliveryState::RELEASED) {
+        } elseif ($delivery->state !== DeliveryState::RELEASED && !$this->waitsForTheOrder($order, $delivery)) {
             $this->release($delivery);
         }
         if ($former !== null && ($former !== $delivery->courier_id || $delivery->state->isFinal())) {
@@ -61,6 +62,16 @@ class DeliveryAdoption
         }
 
         return $delivery;
+    }
+
+    /**
+     * A RIZQIM courier has it, or was offered it, and the order does not say so yet: they are looked for while the kitchen works,
+     * the order gets its courier with the acceptance (FleetAssignments). Nothing to bring in line.
+     */
+    private function waitsForTheOrder(Order $order, Delivery $delivery): bool
+    {
+        return $delivery->courier_kind === CourierKind::FLEET && $delivery->state->isBeforePickup() && $order->courier_id === null
+            && in_array($order->status, [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY], true);
     }
 
     /** The order is with this courier: so is its delivery, as far on as the order is. */
@@ -75,6 +86,7 @@ class DeliveryAdoption
         $this->writer->save($delivery, ($delivery->self ? ['confirm_mode' => ConfirmationMode::NONE] : ($was ? ['confirm_mode' => $this->confirmation($order)] : [])) + [
             'branch_id' => $order->branch_id,
             'courier_id' => $courierId,
+            'courier_kind' => CourierKind::OWN,
             'state' => $away ? DeliveryState::PICKED_UP : DeliveryState::ACCEPTED,
             'offer_expires_at' => null,
             'handover_pending' => false,
@@ -125,6 +137,7 @@ class DeliveryAdoption
         [$holder, $held] = [$delivery->cash_held_by, (string) $delivery->cash_held_amount];
         $this->writer->save($delivery, [
             'courier_id' => $courierId,
+        ] + ($moved ? ['courier_kind' => CourierKind::OWN] : []) + [
             'state' => $delivered ? DeliveryState::DELIVERED : DeliveryState::CANCELED,
             // What another courier did with the food while the app was off nobody knows
             'return_pending' => !$delivered && !$moved && $onTheWay && !$left,
@@ -158,6 +171,7 @@ class DeliveryAdoption
         $this->writer->save($delivery, [
             'state' => DeliveryState::RELEASED,
             'courier_id' => null,
+            'courier_kind' => CourierKind::OWN,
             'offer_expires_at' => null,
             'handover_pending' => false,
             'assigned_by' => null,
@@ -221,6 +235,7 @@ class DeliveryAdoption
             'store_id' => $order->store_id,
             'branch_id' => $order->branch_id,
             'order_id' => $order->id,
+            'courier_kind' => CourierKind::OWN,
             'self' => false,
             'confirm_mode' => $this->confirmation($order),
             'offers_count' => 0,

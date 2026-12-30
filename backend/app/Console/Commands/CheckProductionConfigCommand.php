@@ -287,6 +287,10 @@ class CheckProductionConfigCommand extends Command
 
             return [];
         }
+        if ((bool) config('fleet.enabled') && !TenantRls::enabled()) {
+            // A RIZQIM courier belongs to no store: the database is what stands behind the code for them
+            $problems['fleet'] = "FLEET_ENABLED=1, lekin TENANT_RLS o'chiq: RIZQIM kuryerlari faqat qator darajasidagi himoya (RLS) bilan ishlaydi. TENANT_RLS=1 qiling yoki FLEET_ENABLED=0";
+        }
         if (TenantRls::enabled() && $problems === []) {
             $this->info("Qator himoyasi (RLS): yoqilgan, do'kon so'rovlarining tranzaksiyalari " . TenantRls::role() . ' roli bilan ishlaydi.');
         }

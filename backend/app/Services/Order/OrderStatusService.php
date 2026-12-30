@@ -3,6 +3,8 @@
 namespace App\Services\Order;
 
 use App\Domain\Delivery\SelfDelivery;
+use App\Domain\Fleet\Fleet;
+use App\Domain\Fleet\FleetAssignments;
 use App\Enums\CancelReason;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
@@ -213,6 +215,8 @@ class OrderStatusService
             $self = !empty($options[SelfDelivery::OPTION]) && !$release && $actor !== null && $courierId === null && $order->courier_id === null && $to->isOnTheWay();
             $courier = match (true) {
                 $release => null,
+                // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: RIZQIM's courier who has accepted this very order. Never asked for by a request
+                isset($options[FleetAssignments::COURIER]) => FleetAssignments::accepter($order, $options[FleetAssignments::COURIER]) ?? throw OrderTransitionException::invalidCourier(),
                 $self => SelfDelivery::carrier($actor, (int) $order->store_id) ?? throw OrderTransitionException::forbidden(),
                 default => $this->resolveCourier($order, $to, $actor, $courierId),
             };
@@ -221,7 +225,7 @@ class OrderStatusService
             // else null). guard() may refuse before anything is written
             $deliveries = $this->deliveryTracker($order);
             $move = $deliveries !== null
-                ? new \App\Domain\Courier\Contracts\DeliveryMove($order, $from, $to, $actor, $previousCourierId, $courier, $release, $options, $courier !== null && $courierId === null && !$self)
+                ? new \App\Domain\Courier\Contracts\DeliveryMove($order, $from, $to, $actor, $previousCourierId, $courier, $release, $options, $courier !== null && $courierId === null && !$self && !isset($options[FleetAssignments::COURIER]))
                 : null;
             if ($move !== null) {
                 $deliveries->guard($move);
@@ -499,11 +503,12 @@ class OrderStatusService
     }
 
     /**
-     * The bound DeliveryTracker when the order's store has the `courier_app` flag, else null.
+     * The bound DeliveryTracker when the order's store has the `courier_app` flag or a RIZQIM courier has the order, else null.
      */
     protected function deliveryTracker(Order $order): ?\App\Domain\Courier\Contracts\DeliveryTracker
     {
-        return $this->courierAppOn($order) ? app(\App\Domain\Courier\Contracts\DeliveryTracker::class) : null;
+        // A store without the courier app may have its orders brought by RIZQIM: such an order's delivery follows it all the same
+        return $this->courierAppOn($order) || (Fleet::enabled() && FleetAssignments::tracks($order)) ? app(\App\Domain\Courier\Contracts\DeliveryTracker::class) : null;
     }
 
     /**
@@ -837,7 +842,7 @@ class OrderStatusService
 
         // Phase 7 (K1-S2): in a store with the courier app the system gives an order only to somebody on shift who has
         // not declined it and has a hand free; with nobody, the staff choose
-        if ($this->deliveryTracker($order) !== null && app()->bound(\App\Domain\Courier\Contracts\DeliveryDispatcher::class)) {
+        if ($this->courierAppOn($order) && app()->bound(\App\Domain\Courier\Contracts\DeliveryDispatcher::class)) {
             return app(\App\Domain\Courier\Dispatch\OrderDispatcher::class)->choose($order)
                 ?? throw new OrderTransitionException("Smenada bo'sh kuryer topilmadi: avval kuryerni o'zingiz biriktiring.", 409, 'courier_unavailable');
         }

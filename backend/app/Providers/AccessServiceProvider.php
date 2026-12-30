@@ -115,6 +115,11 @@ class AccessServiceProvider extends ServiceProvider
                 return false;
             }
 
+            // A RIZQIM courier's opens their own routes and no store's (docs/PHASE8_COURIERS_PLAN.md, 9)
+            if ($tokenable instanceof User && !\App\Domain\Fleet\FleetWall::lets($tokenable, request())) {
+                return false;
+            }
+
             $deviceId = $accessToken->getAttribute('device_id');
             if ($deviceId === null) {
                 return true;

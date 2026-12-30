@@ -17,6 +17,10 @@ use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Tracking\CourierSignals;
 use App\Domain\Courier\Tracking\Gps;
+use App\Domain\Fleet\Fleet;
+use App\Domain\Fleet\FleetCouriers;
+use App\Domain\Fleet\FleetRefusal;
+use App\Domain\Fleet\FleetShifts;
 use App\Enums\OrderStatus;
 use App\Features\Features;
 use App\Http\Middleware\EnsureFeature;
@@ -24,6 +28,7 @@ use App\Models\Device;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Auth\PermissionService;
+use App\Services\Auth\StaffPhoneLoginService;
 use App\Services\Order\OrderStatusService;
 use App\Support\Money;
 use Illuminate\Auth\AuthenticationException;
@@ -85,6 +90,7 @@ class CourierShifts
         $changed = false;
 
         $shift = DB::transaction(function () use ($courier, $device, $takeover, $storeId, &$changed) {
+            $this->refuseOnFleetShift($courier);
             $open = $this->lockOpen((int) $courier->id, $storeId);
             $this->refuseIfGone($courier, $storeId);
             if ($open === null) {
@@ -135,6 +141,24 @@ class CourierShifts
         $this->reconcile((int) $courier->id, $storeId);
 
         return $shift;
+    }
+
+    /**
+     * One person may be RIZQIM's courier too, under the same login phone: never on both shifts at once. No query while RIZQIM's
+     * couriers are switched off.
+     *
+     * @throws CourierRefusal 409 `fleet_shift_open`
+     */
+    private function refuseOnFleetShift(User $courier): void
+    {
+        $phone = Fleet::enabled() ? StaffPhoneLoginService::loginPhone($courier) : null;
+        if ($phone === null) {
+            return;
+        }
+        FleetCouriers::lockPhone($phone);
+        if (app(FleetShifts::class)->openUnderPhone($phone)) {
+            throw FleetRefusal::fleetShiftOpen();
+        }
     }
 
     /**

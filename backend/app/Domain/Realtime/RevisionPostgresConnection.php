@@ -38,6 +38,11 @@ use Throwable;
  * follows run as the login role in tests exactly as they do after a real COMMIT.
  *
  * A statement that must reach another store's or a platform row inside a tenant transaction: TenantRls::asApp().
+ *
+ * The closed mode (TenantContext::closed(), the RIZQIM couriers' requests): the tenant role is taken without a store as well
+ * (`app.store_id` is empty and the policies match no row), for every statement outside a transaction, whatever table it
+ * names and whatever TENANT_RLS_READS says. And it is not fail-open: where the role cannot be taken the request fails. A
+ * transaction keeps the store it was opened with: one opened before runAs() reads nothing inside it.
  */
 class RevisionPostgresConnection extends PostgresConnection
 {
@@ -76,8 +81,8 @@ class RevisionPostgresConnection extends PostgresConnection
 
         parent::beginTransaction();
 
-        if ($this->tenantLevel === null && $this->appRoleDepth === 0 && ($storeId = $this->storeToEnter()) !== null) {
-            $this->enterTenantRole($storeId);
+        if ($this->tenantLevel === null && $this->appRoleDepth === 0 && $this->entersTenantRole()) {
+            $this->enterTenantRole(app(TenantContext::class)->storeId());
         }
     }
 
@@ -263,7 +268,7 @@ class RevisionPostgresConnection extends PostgresConnection
         $this->forgetLeftTenantLevel();
 
         if ($this->tenantLevel !== null || $this->appRoleDepth > 0 || $this->pretending
-            || $this->storeToEnter() === null || !self::writesTenantTable((string) $query)) {
+            || !$this->entersTenantRole() || (!app(TenantContext::class)->isClosed() && !self::writesTenantTable((string) $query))) {
             return $write();
         }
 
@@ -291,8 +296,11 @@ class RevisionPostgresConnection extends PostgresConnection
 
     private function readsUnderPolicy(string $query): bool
     {
-        return $this->tenantLevel === null && $this->appRoleDepth === 0 && !$this->pretending && TenantRls::readsEnabled()
-            && $this->storeToEnter() !== null && self::readsTenantTable($query);
+        if ($this->tenantLevel !== null || $this->appRoleDepth > 0 || $this->pretending || !TenantRls::enabled()) {
+            return false;
+        }
+
+        return $this->entersTenantRole() && (app(TenantContext::class)->isClosed() || (TenantRls::readsEnabled() && self::readsTenantTable($query)));
     }
 
     /**
@@ -331,14 +339,16 @@ class RevisionPostgresConnection extends PostgresConnection
         return isset(self::$tenantTables[strtolower($match[1])]);
     }
 
-    /** The store to take the tenant role for: null when unbound, switched off, or on the owner's connection */
-    private function storeToEnter(): ?int
+    /** Whether a transaction opened now takes the tenant role: a store is bound or every one is shut, switched on, not the owner's connection */
+    private function entersTenantRole(): bool
     {
-        if ($this->tenantRoleUnavailable || $this->getName() === OwnerConnection::NAME || !TenantRls::enabled()) {
-            return null;
+        if ($this->getName() === OwnerConnection::NAME || !TenantRls::enabled()) {
+            return false;
         }
+        $tenant = app(TenantContext::class);
 
-        return app(TenantContext::class)->storeId();
+        // Closed: tried every time, also after a switch that failed. Going on without the policies is no answer there
+        return $tenant->isClosed() || ($tenant->storeId() !== null && !$this->tenantRoleUnavailable);
     }
 
     /**
@@ -348,9 +358,12 @@ class RevisionPostgresConnection extends PostgresConnection
      * member: `app:check-production` refuses such a setup at start, this is the request that meets it anyway): the
      * transaction is started again without it and runs as the login role, as with TENANT_RLS off, said once per
      * connection (TenantRls::unavailable: a critical log line and the monitoring alert). A lost connection is not
-     * that: it fails the transaction as it would at its first query.
+     * that: it fails the transaction as it would at its first query. Nor may a closed request (TenantContext::closed()) go
+     * on: it has no store, and as the login role it would see every one's.
+     *
+     * $storeId null: closed, no store named. The empty setting is what the policies read as "no row".
      */
-    private function enterTenantRole(int $storeId): void
+    private function enterTenantRole(?int $storeId): void
     {
         $role = TenantRls::role();
 
@@ -360,11 +373,15 @@ class RevisionPostgresConnection extends PostgresConnection
             }
             $this->getPdo()->exec("SET LOCAL ROLE \"{$role}\"; SET LOCAL app.store_id = '{$storeId}'");
         } catch (Throwable $e) {
-            if ($this->causedByLostConnection($e)) {
+            $closed = app(TenantContext::class)->isClosed();
+            if ($closed || $this->causedByLostConnection($e)) {
                 try {
                     $this->rollBack();
                 } catch (Throwable) {
                     // the level is reset by the failed rollback (handleRollBackException)
+                }
+                if ($closed) {
+                    TenantRls::unavailable($e, $storeId, refused: true);
                 }
 
                 throw $e;

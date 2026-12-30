@@ -691,6 +691,8 @@ trait TenancyWorld
             'deliveries' => fn (array $w, string $p) => ['state' => 'accepted', 'cash_held_by' => null, 'cash_held_amount' => null],
             'delivery_events' => fn (array $w, string $p) => ['type' => 'offered'],
             'courier_sync_issues' => fn (array $w, string $p) => ['reason' => 'too_old'],
+            // RIZQIM's courier: an accepted delivery (one busy row per courier; an offer alone has its end)
+            'fleet_assignments' => fn (array $w, string $p) => ['courier_id' => $w['owner']->id, 'state' => 'accepted', 'expires_at' => null, 'ended_at' => null],
             'telegram_order_messages' => fn (array $w, string $p) => ['kind' => 'courier_card', 'chat_id' => (int) $w['owner']->id, 'message_id' => (int) $w['owner']->id],
             // Phase 7, K2 (the couriers' cash): a hand-over to the store's staff without a till, one line that adds up, an earning
             // (the CHECKs of 2027_01_12_100100)

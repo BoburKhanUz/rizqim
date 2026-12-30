@@ -227,7 +227,7 @@ class Order extends Model
     // Wave P review: the platform's review of a store-initiated provider refund is internal (control centre only: the
     // admin order card reads it explicitly); never serialized into the customer's, the store's or the POS order JSON
     // fiscal_route (wave F): who issues the order's receipt, an internal decision (MarketplaceFiscalRoute)
-    protected $hidden = ['store_refund_review_at', 'seller_snapshot', 'fiscal_route', 'store_asked_at', 'delivery_fee_breakdown', 'ready_alert_at', 'self_by', 'self_cash', 'self_cash_shift_id'];
+    protected $hidden = ['store_refund_review_at', 'seller_snapshot', 'fiscal_route', 'store_asked_at', 'delivery_fee_breakdown', 'delivery_by', 'ready_alert_at', 'self_by', 'self_cash', 'self_cash_shift_id'];
 
     /** The column default, so an order just created reads its channel like one loaded back (P1-21). */
     protected $attributes = [

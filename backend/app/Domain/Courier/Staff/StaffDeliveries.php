@@ -10,6 +10,7 @@ use App\Domain\Courier\Deliveries\DeliveryHandBack;
 use App\Domain\Courier\Deliveries\DeliveryMoves;
 use App\Domain\Courier\Deliveries\DeliveryPresenter;
 use App\Domain\Courier\Deliveries\DeliveryWriter;
+use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Enums\DeliveryEventSource;
 use App\Domain\Courier\Enums\DeliveryEventType;
 use App\Domain\Courier\Enums\DeliveryState;
@@ -17,6 +18,7 @@ use App\Domain\Courier\Enums\FailureDecision;
 use App\Domain\Courier\Enums\ReturnResult;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Fleet\FleetAssignments;
 use App\Enums\CancelReason;
 use App\Enums\OrderStatus;
 use App\Enums\Permission;
@@ -148,6 +150,9 @@ class StaffDeliveries
             }
             if ($delivery->state->hasLeftStore()) {
                 throw OrderTransitionException::alreadyPickedUp();
+            }
+            if ($delivery->courier_kind === CourierKind::FLEET) {
+                throw FleetAssignments::isRizqims();
             }
             $former = $delivery->courier_id;
             $this->handBack->release($delivery, DeliveryEventType::RELEASED, $staff, DeliveryEventSource::DISPATCH);

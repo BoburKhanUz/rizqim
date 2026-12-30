@@ -187,7 +187,8 @@ class OrderAlertService
     public function courierAssigned(Order $order, ?User $courier): void
     {
         try {
-            if ($courier !== null && $this->router->reachable($courier)) {
+            // A RIZQIM courier has just accepted it in their app: this card, with the address and the sum, is a store's own
+            if ($courier !== null && $courier->role !== UserRole::FLEET_COURIER && $this->router->reachable($courier)) {
                 [$displayAddress, $keyboard] = $this->addressAndKeyboard($order);
 
                 // Phase 7 (K1): in a store with the courier app the push is the CourierNotifier's (offer or assigned)

@@ -12,6 +12,7 @@ use App\Domain\Courier\Enums\CashBooking;
 use App\Domain\Courier\Enums\ConfirmationMode;
 use App\Domain\Courier\Enums\ConfirmResult;
 use App\Domain\Courier\Enums\CourierIssueReason;
+use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Enums\CourierOpType;
 use App\Domain\Courier\Enums\DeliveryEventSource;
 use App\Domain\Courier\Enums\DeliveryEventType;
@@ -26,6 +27,10 @@ use App\Domain\Courier\Models\DeliveryDecline;
 use App\Domain\Courier\Notify\CustomerCourier;
 use App\Domain\Courier\Shifts\CourierShifts;
 use App\Domain\Delivery\SelfDelivery;
+use App\Domain\Fleet\Events\FleetCourierGone;
+use App\Domain\Fleet\Fleet;
+use App\Domain\Fleet\FleetAssignments;
+use App\Domain\Fleet\FleetCouriers;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\Permission;
@@ -95,7 +100,11 @@ class CourierDeliveryTracker implements DeliveryTracker
             return;
         }
 
-        if ($move->courierAutoPicked && $move->courier !== null) {
+        if ($delivery?->courier_kind === CourierKind::FLEET) {
+            $this->refuseOverFleet($move, $delivery);
+        }
+        // (a store without the courier app picks as it always has, whoever RIZQIM is asking)
+        if ($move->courierAutoPicked && $move->courier !== null && ($delivery?->courier_kind !== CourierKind::FLEET || Features::enabledInRequest(Features::COURIER_APP, (int) $move->order->store_id))) {
             $this->refuseUnfit($move->courier, $move, $delivery);
         }
         if ($this->isPickup($move)) {
@@ -130,6 +139,11 @@ class CourierDeliveryTracker implements DeliveryTracker
                 $this->deliver($move);
             }
         }
+        if ($move->to === OrderStatus::PREPARING && $move->order->courier_id === null && Fleet::enabled()) {
+            // A RIZQIM courier who accepted before the kitchen began: the order gets them now. A move of its own, after this one
+            $order = $move->order;
+            DB::afterCommit(fn () => rescue(fn () => app(FleetAssignments::class)->attach($order)));
+        }
     }
 
     // --- guard()
@@ -142,6 +156,22 @@ class CourierDeliveryTracker implements DeliveryTracker
         $declined = $delivery !== null && DeliveryDecline::query()->where('delivery_id', $delivery->id)->where('courier_id', $courier->id)->exists();
         if ($declined || !app(CourierShifts::class)->onShift((int) $courier->id, (int) $move->order->store_id)) {
             throw new OrderTransitionException("Smenada bo'sh kuryer topilmadi: avval kuryerni o'zingiz biriktiring.", 409, 'courier_unavailable');
+        }
+    }
+
+    /**
+     * A RIZQIM courier who has accepted is on their way to the store, or has the food: the store neither gives the order to
+     * somebody else nor takes it from them (docs/PHASE8_COURIERS_PLAN.md 5.1); it goes back by itself when they fall out. An offer
+     * that nobody has accepted holds nobody up: it is withdrawn. So is an order whose food is back at the store. RIZQIM's team may
+     * release one that was not picked up.
+     */
+    private function refuseOverFleet(DeliveryMove $move, Delivery $delivery): void
+    {
+        $taken = $move->courier !== null && (int) $move->courier->id !== $delivery->courier_id;
+        $byStore = $move->release && $move->actor?->store_id !== null;
+        $back = $delivery->state === DeliveryState::FAILED && $delivery->returned_at !== null && $delivery->cash_held_by === null;
+        if (($taken || $byStore) && $delivery->state !== DeliveryState::OFFERED && !$back) {
+            throw FleetAssignments::isRizqims();
         }
     }
 
@@ -192,6 +222,13 @@ class CourierDeliveryTracker implements DeliveryTracker
         $order = $move->order;
         $settings = CourierSettings::forStore((int) $order->store_id);
         $delivery = $this->writer->of($order);
+        if ($delivery?->courier_kind === CourierKind::FLEET && $delivery->courier_id === (int) $courier->id && !$delivery->state->hasLeftStore()) {
+            // Accepted already (FleetAssignments::accept): the order gets its courier now, and the customer hears of them
+            app(CustomerCourier::class)->certain($delivery, attached: true);
+            event(new DeliveryUpdated($delivery));
+
+            return false;
+        }
         $former = $delivery->courier_id ?? $move->previousCourierId;
         $former = $former === (int) $courier->id ? null : $former;
         $delivery ??= $this->adoption->make($order);
@@ -206,6 +243,7 @@ class CourierDeliveryTracker implements DeliveryTracker
         $this->writer->save($delivery, [
             'branch_id' => $order->branch_id,
             'courier_id' => $courier->id,
+            'courier_kind' => CourierKind::OWN,
             'self' => $self,
             'state' => $offer ? DeliveryState::OFFERED : DeliveryState::ACCEPTED,
             'offer_expires_at' => $offer ? now()->addSeconds($settings->offer_timeout_s) : null,
@@ -261,9 +299,11 @@ class CourierDeliveryTracker implements DeliveryTracker
             return;
         }
         $former = $delivery->courier_id;
+        $fleet = $delivery->courier_kind === CourierKind::FLEET;
         $this->writer->save($delivery, [
             'state' => DeliveryState::RELEASED,
             'courier_id' => null,
+            'courier_kind' => CourierKind::OWN,
             'offer_expires_at' => null,
             'assigned_by' => null,
             'assigned_at' => null,
@@ -276,6 +316,9 @@ class CourierDeliveryTracker implements DeliveryTracker
             event(new DeliveryReleased($delivery, $former));
             $this->tell(fn (CourierNotifier $notifier, User $from) => $notifier->released($delivery, $from), $former);
             app(CourierShifts::class)->settleLater($former, (int) $delivery->store_id);
+        }
+        if ($fleet && $former !== null) {
+            event(new FleetCourierGone((int) $delivery->store_id, (int) $delivery->order_id, (string) $delivery->uuid, $former, $this->cause($move) ?? DeliveryEventType::RELEASED, accepted: true));
         }
     }
 
@@ -301,6 +344,14 @@ class CourierDeliveryTracker implements DeliveryTracker
         ] + ($offered ? ['sequence' => $this->writer->nextSequence($courierId)] : []) + $this->writer->goodsWith($move->order, $delivery, $courierId));
         $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, $this->source($move), $move->actor?->id, $op);
         event(new DeliveryUpdated($delivery));
+        if ($delivery->courier_kind === CourierKind::FLEET) {
+            // Meets a block on the courier's own row: it sees the pickup, or the pickup comes after it and is refused
+            if ($courierId === (int) $move->actor?->id && !app(FleetCouriers::class)->mayWork($courierId)) {
+                throw new OrderTransitionException('Bu buyurtma endi sizga biriktirilmagan.', 409, 'not_assigned');
+            }
+
+            return;
+        }
         // Meets an end of the shift on the shift's row (CourierShifts::end)
         app(CourierShifts::class)->lockOpen($courierId, (int) $delivery->store_id);
     }
