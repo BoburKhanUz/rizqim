@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -835,6 +837,33 @@ void main() {
       expect(find.textContaining("Qisman to'landi"), findsNothing);
     },
   );
+
+  for (final String reason in <String>['idle', 'expired']) {
+    testWidgets(
+      'signed out by itself ($reason) while the last half of a split order waits for its receipt: the talon is printed once',
+      (WidgetTester tester) async {
+        final P22 p = await atPayment(tester, FakeFiscalMode.pending);
+        await halfPaidElsewhere(tester, p);
+        await esc(tester);
+        await tapKey(tester, 'counter-pay');
+        await enter(tester, 'tender-given', '7500');
+        await tapKey(tester, 'payment-submit');
+        expect(find.text('Fiskal kutmoqda'), findsOneWidget);
+        expect(talons(p), 0);
+        // The other half is read from the server: slower than the PIN screen comes
+        final Completer<void> read = Completer<void>();
+        p.h.adapter.holdPaths['/bills'] = read;
+        p.h.services.auth.signOutStaff(reason: reason).ignore();
+        await tester.pumpAndSettle();
+        expect(find.byType(StaffSignInScreen), findsOneWidget);
+        read.complete();
+        await tester.pumpAndSettle();
+        expect(find.byType(StaffSignInScreen), findsOneWidget);
+        expect(key('paid-change'), findsNothing);
+        expect(talons(p), 1);
+      },
+    );
+  }
 
   testWidgets(
     'the shift does not close over a waiting receipt: the way leads to «Navbat», where it is',

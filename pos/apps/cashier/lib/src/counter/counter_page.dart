@@ -449,6 +449,7 @@ class _CounterPageState extends State<CounterPage> with RefreshingState {
         outcome.bill,
         order: outcome.order,
         change: change,
+        leaving: signedOut != null,
       );
     }
     if (!mounted) return;
