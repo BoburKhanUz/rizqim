@@ -626,6 +626,34 @@ void main() {
   }
 
   testWidgets(
+    'signed out while one half of a split order waits for its receipt: no change on the PIN screen',
+    (WidgetTester tester) async {
+      final P22 p = await atPayment(tester, FakeFiscalMode.pending);
+      await esc(tester);
+      final String uuid = p.state.orders.keys.single;
+      await settle(
+        tester,
+        p.h.data.billing.createBills(
+          uuid,
+          version: p.state.orders[uuid]!['version']! as int,
+          split: const PosSplit.equal(2),
+        ),
+      );
+      await tapKey(tester, 'counter-pay');
+      await esc(tester);
+      await tapKey(tester, 'counter-pay');
+      await enter(tester, 'tender-given', '7500');
+      await tapKey(tester, 'payment-submit');
+      expect(find.text('Fiskal kutmoqda'), findsOneWidget);
+      p.h.services.auth.signOutStaff(reason: 'expired').ignore();
+      await tester.pumpAndSettle();
+      expect(find.byType(StaffSignInScreen), findsOneWidget);
+      expect(key('paid-change'), findsNothing);
+      expect(find.textContaining("Qisman to'landi"), findsNothing);
+    },
+  );
+
+  testWidgets(
     'the shift does not close over a waiting receipt: the way leads to «Navbat», where it is',
     (WidgetTester tester) async {
       await paid(tester);

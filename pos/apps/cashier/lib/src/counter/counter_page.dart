@@ -455,7 +455,9 @@ class _CounterPageState extends State<CounterPage> with RefreshingState {
     final CounterReceipt? r = ctl.receipt;
     if (r == null) {
       // A part is paid (one bill of several, a part payment): its change is told here, the rest is paid on this screen
-      if (outcome != null || change.isPositive) {
+      // (not over the PIN screen: a locked till shows no guest's change)
+      if (_scope.services.auth.staff != null &&
+          (outcome != null || change.isPositive)) {
         showChangeMessage(
           context,
           change,
