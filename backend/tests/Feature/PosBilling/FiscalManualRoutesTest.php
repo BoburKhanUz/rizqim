@@ -101,7 +101,7 @@ class FiscalManualRoutesTest extends TestCase
         $post($this->manager)->assertStatus(501);
         $post($this->cashier)->assertForbidden();
 
-        // The owner's open question, in one place
+        // The owner's answer (managers may), in one place
         config(['fiscal.manual_mark.manager_may_mark' => false]);
         $post($this->manager)->assertForbidden()->assertJsonPath('data.reason', 'owner_only');
         $this->posAs($this->manager, 'POST', "/bills/{$this->bill}/fiscal-manual", $this->mark())->assertForbidden()->assertJsonPath('data.reason', 'owner_only');
@@ -158,7 +158,7 @@ class FiscalManualRoutesTest extends TestCase
             $send($this->mark(['issued_at' => $at, 'sign' => '900100', 'confirm_may_be_registered' => true]))->assertStatus(501);
         }
 
-        // The owner's open question about the photo, in one place
+        // The owner's answer about the photo (optional), in one place
         config(['fiscal.manual_mark.photo_required' => true]);
         $send($this->mark())->assertStatus(422)->assertJsonValidationErrors(['photo']);
         $this->pos('POST', "/bills/{$this->bill}/fiscal-manual", $this->mark())->assertStatus(422)->assertJsonValidationErrors(['photo']);

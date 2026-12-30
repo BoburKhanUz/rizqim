@@ -12,7 +12,9 @@ use App\Models\User;
  * Off (the default): every answer is what it was before. What is known of a receipt is written down all the same
  * (failure_kind, may_be_registered), so the flag can be turned on for receipts of the days before.
  *
- * The owner's open questions are answered HERE and nowhere else: a caller asks these methods, never the config.
+ * The owner's answers (30.12.2026: managers may mark too, the photo is optional, no receipts after a full refund of a
+ * sale that never had one; the accountant is still to confirm the last) stand HERE and nowhere else: a caller asks
+ * these methods, never the config.
  */
 final class RefusedWaysOut
 {
