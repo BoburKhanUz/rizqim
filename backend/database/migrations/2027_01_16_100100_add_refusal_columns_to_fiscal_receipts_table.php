@@ -67,6 +67,10 @@ return new class extends Migration
         }
     }
 
+    /**
+     * A batch at a time, each UPDATE a transaction of its own: no row stays locked while the next batch is read. The
+     * reads go by (status, next_attempt_at), never through the issued receipts (EXPLAIN on 200 000 rows).
+     */
     private function markUnknown(): void
     {
         $after = 0;

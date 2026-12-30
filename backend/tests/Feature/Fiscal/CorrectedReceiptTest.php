@@ -14,7 +14,10 @@ use App\Models\FiscalReceipt;
 use App\Models\FiscalReceiptRevision;
 use App\Support\Money;
 use App\Support\Quantity;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -229,6 +232,122 @@ class CorrectedReceiptTest extends TestCase
         $row = $receipt->fresh();
         $this->assertSame([FiscalReceiptStatus::ISSUED, '66', self::OSH_MXIK, 2], [$row->status, $row->receipt_number, $this->mxik($row), $row->revision]);
         $this->assertSame([self::OSH_MXIK, self::NEW_MXIK], $row->revisions->map(fn (FiscalReceiptRevision $kept) => $kept->lines[0]['mxik_code'])->all());
+    }
+
+    /**
+     * The first send hangs past its lease; "not there", so corrected lines go out, and that send ends as $second says;
+     * then the first one is answered: registered, number 66.
+     */
+    private function answeredLate(Closure $second, ?Closure $between = null): FiscalReceipt
+    {
+        $receipt = null;
+        $this->refusedSale(function (FiscalReceipt $running) use (&$receipt, $second, $between) {
+            $receipt = $running;
+            $this->travel(config('fiscal.retry.lease_seconds') + 1)->seconds();
+            $this->gateway->answers[] = $second;
+            $this->service()->resend($running->fresh(), $this->corrected());
+            $between !== null && $between($running->fresh());
+
+            return ScriptedGateway::registered('66');
+        });
+
+        return $receipt->fresh();
+    }
+
+    public function test_the_first_sends_late_answer_is_recorded_when_the_new_content_got_none(): void
+    {
+        $row = $this->answeredLate(ScriptedGateway::silent());
+        $this->assertSame([FiscalReceiptStatus::ISSUED, '66', self::OSH_MXIK, false, null], [$row->status, $row->receipt_number, $this->mxik($row), $row->may_be_registered, $row->next_attempt_at]);
+
+        // The next sweep has nothing to ask and nothing to change
+        $this->gateway->status = fn () => ScriptedGateway::registered('67');
+        $this->travel(1)->hours();
+        $this->service()->sweep();
+        $this->assertSame(['66', self::OSH_MXIK], [$row->fresh()->receipt_number, $this->mxik($row)]);
+    }
+
+    public function test_the_first_sends_late_answer_is_recorded_while_the_new_content_is_on_its_way(): void
+    {
+        Log::spy();
+        $row = null;
+        $this->refusedSale(function (FiscalReceipt $running) use (&$row) {
+            $row = $running;
+            // The second attempt starts while the first hangs, and is answered after it
+            $this->travel(config('fiscal.retry.lease_seconds') + 1)->seconds();
+            $first = new \ReflectionMethod($this->service(), 'markIssued');
+            $this->gateway->answers[] = function () use ($first, $running) {
+                $first->invoke($this->service(), $running, ScriptedGateway::registered('66'), 0);
+
+                return ScriptedGateway::registered('67');
+            };
+            $this->service()->resend($running->fresh(), $this->corrected());
+
+            throw FiscalGatewayException::unavailable('...');
+        });
+
+        $this->assertSame([FiscalReceiptStatus::ISSUED, '66', self::OSH_MXIK], [$row->fresh()->status, $row->fresh()->receipt_number, $this->mxik($row)]);
+        Log::shouldHaveReceived('critical')->once()->withArgs(fn (string $message, array $context) => $context['receipt'] === $row->uuid && $context['receipt_number'] === '67');
+    }
+
+    public function test_a_late_answer_that_cannot_be_recorded_any_more_is_said_aloud(): void
+    {
+        Log::spy();
+        // Found meanwhile, and recorded with the content sent last
+        $row = $this->answeredLate(ScriptedGateway::silent(), function (FiscalReceipt $receipt) {
+            $this->gateway->status = fn () => ScriptedGateway::registered('66');
+            $this->service()->retryNow($receipt);
+        });
+
+        $this->assertSame([FiscalReceiptStatus::ISSUED, self::NEW_MXIK], [$row->status, $this->mxik($row)]);
+        Log::shouldHaveReceived('critical')->once()->withArgs(fn (string $message, array $context) => $context['receipt'] === $row->uuid && $context['registered_revision'] === 0 && $context['stored_revision'] === 1);
+    }
+
+    public function test_all_the_requests_of_one_attempt_fit_into_half_of_its_lease(): void
+    {
+        // The OFD sends a receipt at most twice in one attempt (once more with a new time); its status() asks no one
+        $this->assertLessThanOrEqual(config('fiscal.retry.lease_seconds') / 2, 2 * config('fiscal.ofd_marketplace.timeout'));
+        $this->assertLessThanOrEqual(config('fiscal.ofd_marketplace.timeout'), config('fiscal.ofd_marketplace.connect_timeout'));
+    }
+
+    public function test_an_attempt_that_was_told_nothing_for_its_whole_lease_sends_nothing(): void
+    {
+        $receipt = $this->refusedSale();
+        $this->gateway->status = function () {
+            $this->travel(config('fiscal.retry.lease_seconds') + 1)->seconds();
+
+            return null;
+        };
+        $row = $this->service()->retryNow($receipt);
+
+        $this->assertSame(['register:' . self::OSH_MXIK, 'status'], $this->gateway->asked);
+        $this->assertSame([FiscalReceiptStatus::PENDING, false], [$row->status, $row->may_be_registered]);
+        $this->assertNotNull($row->next_attempt_at);
+    }
+
+    public function test_a_registration_we_were_told_of_and_could_not_write_leaves_the_doubt(): void
+    {
+        $asked = $this->refusedSale();
+        $retried = $this->refusedSale(document: $this->document(key: 'sale-2'));
+        $this->gateway->status = fn () => ScriptedGateway::registered();
+        $fails = true;
+        FiscalReceipt::updating(function (FiscalReceipt $row) use (&$fails) {
+            if ($fails && $row->isDirty('status') && $row->status === FiscalReceiptStatus::ISSUED) {
+                throw new RuntimeException('the database is away');
+            }
+        });
+
+        try {
+            $this->service()->askProvider($asked);
+            $this->fail('the failure was swallowed');
+        } catch (RuntimeException) {
+        }
+        $this->assertSame([FiscalReceiptStatus::FAILED, true], [$asked->fresh()->status, $asked->fresh()->may_be_registered]);
+        $row = $this->service()->retryNow($retried);
+        $this->assertSame([FiscalReceiptStatus::PENDING, true], [$row->status, $row->may_be_registered]);
+
+        $fails = false;
+        $this->assertSame(ProviderAnswer::FOUND, $this->service()->askProvider($asked)->answer);
+        $this->assertSame([FiscalReceiptStatus::ISSUED, false], [$asked->fresh()->status, $asked->fresh()->may_be_registered]);
     }
 
     public function test_a_registration_found_before_the_new_content_ever_left_is_of_the_old_one(): void

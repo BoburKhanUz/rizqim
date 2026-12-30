@@ -13,7 +13,9 @@ use App\Models\FiscalReceipt;
 use App\Support\Money;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -120,6 +122,55 @@ class ManualReceiptMarkTest extends TestCase
         $this->assertSame(0, FiscalReceipt::where('idempotency_key', 'sale-3')->count());
         // The same number on another kassa is another receipt
         $this->assertSame(FiscalReceiptStatus::ISSUED, $this->service()->recordManual($this->document(key: 'sale-2'), $this->mark(terminal: 'kassa-8'))->status);
+    }
+
+    public function test_a_receipt_we_registered_ourselves_covers_no_other_sale(): void
+    {
+        // Our own receipt of another sale: terminal VK-1, number 77
+        $own = $this->refusedSale(fn () => ScriptedGateway::registered());
+        $refused = $this->refusedSale(document: $this->document(key: 'sale-2'));
+
+        foreach (['sale-2', 'sale-3'] as $key) {
+            $e = $this->assertRefused(FiscalException::RECEIPT_ALREADY_USED, 409, fn () => $this->service()->recordManual($this->document(key: $key), $this->mark('77', terminal: ' vk-1 ')));
+            $this->assertSame($own->uuid, $e->context['receipt_uuid']);
+        }
+        $this->assertSame([FiscalReceiptStatus::FAILED, 0, 0], [$refused->fresh()->status, FiscalManualMark::count(), FiscalReceipt::where('idempotency_key', 'sale-3')->count()]);
+
+        // Another device's number 77 and our other numbers are free
+        $this->assertSame(FiscalReceiptStatus::ISSUED, $this->service()->recordManual($this->document(key: 'sale-2'), $this->mark('77'))->status);
+        $this->assertSame(FiscalReceiptStatus::ISSUED, $this->service()->recordManual($this->document(key: 'sale-3'), $this->mark('78', terminal: 'VK-1'))->status);
+    }
+
+    public function test_a_receipt_registered_under_a_number_that_was_marked_is_recorded_and_said_aloud(): void
+    {
+        $this->refusedSale();
+        $marked = $this->service()->recordManual($this->document(key: 'sale-1'), $this->mark('77', terminal: 'vk-1'));
+        Log::spy();
+        $this->assertSame(FiscalReceiptStatus::ISSUED, $this->refusedSale(fn () => ScriptedGateway::registered(), $this->document(key: 'sale-2'))->status);
+        $this->issuer()->recordExternal($this->document(key: 'sale-3'), 'payme', ['receipt_number' => '77', 'terminal_id' => 'VK-1']);
+
+        Log::shouldHaveReceived('critical')->twice()->withArgs(fn (string $message, array $context) => $context['marked_receipt'] === $marked->uuid);
+    }
+
+    public function test_a_mark_and_a_registration_of_one_number_wait_for_each_other(): void
+    {
+        config(['fiscal.idempotency.lock_timeout_ms' => 100, 'database.connections.other' => config('database.connections.' . DB::getDefaultConnection())]);
+        $this->refusedSale();
+        $other = DB::connection('other');
+        try {
+            // Of the session: a transaction opened on it would hold back this connection's after-commit work
+            $other->select('SELECT pg_advisory_lock(hashtextextended(?, 0))', ["fiscal-number:{$this->store->id}:VK-1:77"]);
+
+            $this->assertRefused(FiscalException::RECEIPT_BUSY, 409, fn () => $this->service()->recordManual($this->document(key: 'sale-1'), $this->mark('77', terminal: 'vk-1')));
+            // The registration is not lost: it is asked for again
+            $late = $this->refusedSale(fn () => ScriptedGateway::registered(), $this->document(key: 'sale-2'));
+            $this->assertSame([FiscalReceiptStatus::PENDING, true], [$late->status, $late->may_be_registered]);
+        } finally {
+            $other->select('SELECT pg_advisory_unlock_all()');
+            DB::purge('other');
+        }
+        $this->gateway->status = fn () => ScriptedGateway::registered();
+        $this->assertSame(FiscalReceiptStatus::ISSUED, $this->service()->retryNow($late)->status);
     }
 
     public function test_the_sum_and_the_time_are_the_sales(): void

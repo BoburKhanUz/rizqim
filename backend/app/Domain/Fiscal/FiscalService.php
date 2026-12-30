@@ -15,6 +15,7 @@ use App\Models\PosRefund;
 use App\Models\Store;
 use App\Models\User;
 use App\Support\Money;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -294,10 +295,15 @@ class FiscalService implements FiscalIssuer
             // A retry asks first: the provider may have taken the receipt just before an earlier attempt timed out
             $known = $receipt->attempts > 1 ? $gateway->status($receipt, $store) : null;
             if ($known !== null) {
-                $this->markIssued($receipt, $known, $token, (int) $receipt->sent_revision);
+                // It holds the receipt: should the write below fail, that stays known
+                $doubt = true;
+                $this->markIssued($receipt, $known, (int) $receipt->sent_revision);
             } elseif ($this->sends($receipt, $token)) {
                 $sent = true;
-                $this->markIssued($receipt, $gateway->register($receipt, $receipt->toDocument(), $store), $token, (int) $receipt->revision);
+                $this->markIssued($receipt, $gateway->register($receipt, $receipt->toDocument(), $store), (int) $receipt->revision);
+            } else {
+                // Nothing left: written only while the receipt is still this attempt's
+                $this->scheduleRetry($receipt, "Fiskal provayder chek holatini juda sekin aytdi, keyinroq qayta uriniladi.", $token, $doubt);
             }
         } catch (FiscalGatewayException $e) {
             $e->retryable
@@ -314,10 +320,14 @@ class FiscalService implements FiscalIssuer
     /**
      * The content that leaves now is the receipt's own: noted before the first send of a corrected content, so that a
      * registration found later is known to be of it and not of the one before (a content that was never corrected needs
-     * no note). False when the receipt is not this attempt's any more: nothing is sent then.
+     * no note). False when the receipt is not this attempt's any more, or its lease passed while the provider was asked
+     * for the status (another attempt may start at any moment): nothing is sent then.
      */
     private function sends(FiscalReceipt $receipt, string $token): bool
     {
+        if (!$receipt->isLeased()) {
+            return false;
+        }
         if ((int) $receipt->sent_revision === (int) $receipt->revision) {
             return true;
         }
@@ -404,7 +414,10 @@ class FiscalService implements FiscalIssuer
             return $word(ProviderAnswer::NOT_THERE);
         }
 
-        $this->markIssued($row, $known, null, (int) $row->sent_revision);
+        // Known from here on, also when the write of the registration fails
+        FiscalReceipt::whereKey($row->id)->whereIn('status', [FiscalReceiptStatus::PENDING->value, FiscalReceiptStatus::FAILED->value])
+            ->where('may_be_registered', false)->update(['may_be_registered' => true, 'updated_at' => now()]);
+        $this->markIssued($row, $known, (int) $row->sent_revision);
 
         return $word(ProviderAnswer::FOUND);
     }
@@ -609,11 +622,14 @@ class FiscalService implements FiscalIssuer
         if ($revision === (int) $row->revision) {
             return [];
         }
-        Log::warning('A fiscal receipt was registered with the content it had before it was put right', ['store_id' => $row->store_id, 'receipt' => $row->uuid, 'registered' => $revision, 'stored' => $row->revision]);
+        $context = ['store_id' => $row->store_id, 'receipt' => $row->uuid, 'registered_revision' => $revision, 'stored_revision' => (int) $row->revision];
         $held = $row->revisions->firstWhere('revision', $revision);
         if (!$held instanceof FiscalReceiptRevision) {
+            Log::critical('A fiscal receipt was registered with a content that is not kept', $context);
+
             return [];
         }
+        Log::warning('A fiscal receipt was registered with the content it had before it was put right', $context);
 
         return $this->replaced($row, $held->lines, (string) $held->vat_total, $held->tax_regime, null) + ['sent_revision' => (int) $row->revision + 1];
     }
@@ -660,8 +676,30 @@ class FiscalService implements FiscalIssuer
         ];
     }
 
+    /**
+     * The paper receipt is not one we registered ourselves for another sale of the store, as the provider wrote its
+     * terminal and number (letter case apart). Index: fiscal_receipts_store_id_number_index.
+     */
+    private function assertNumberFree(int $storeId, ManualReceiptMark $mark, string $uuid): void
+    {
+        try {
+            // A savepoint: a wait that ran out must not spoil the caller's transaction
+            DB::transaction(fn () => FiscalReceiptLock::acquireNumber($storeId, $mark->terminal, $mark->number));
+        } catch (QueryException $e) {
+            // 55P03: a receipt is being registered under this very number, or marked with it
+            throw $e->getCode() === '55P03' ? FiscalException::busy() : $e;
+        }
+
+        $own = FiscalReceipt::where('store_id', $storeId)->whereNotNull('receipt_number')->whereRaw('upper(receipt_number) = ?', [$mark->number])
+            ->whereRaw('upper(terminal_id) = ?', [$mark->terminal])->where('status', FiscalReceiptStatus::ISSUED->value)->where('uuid', '!=', $uuid)->value('uuid');
+        if ($own !== null) {
+            throw FiscalException::receiptAlreadyUsed((string) $own);
+        }
+    }
+
     private function writeMark(FiscalReceipt $receipt, ManualReceiptMark $mark, ?FiscalReceipt $before, bool $doubt): void
     {
+        $this->assertNumberFree((int) $receipt->store_id, $mark, $receipt->uuid);
         try {
             // A savepoint: a refused insert must not spoil the caller's transaction
             DB::transaction(fn () => FiscalManualMark::create([
@@ -895,7 +933,7 @@ class FiscalService implements FiscalIssuer
                     $validate();
                 }
 
-                return FiscalReceiptLock::writing($storeId, $document->idempotencyKey, fn () => FiscalReceipt::create($attributes + [
+                $receipt = FiscalReceiptLock::writing($storeId, $document->idempotencyKey, fn () => FiscalReceipt::create($attributes + [
                     'store_id' => $store->id,
                     'branch_id' => $document->branchId,
                     'device_id' => $document->deviceId,
@@ -912,6 +950,12 @@ class FiscalService implements FiscalIssuer
                     'original_receipt_id' => $original?->id,
                     'sold_at' => $document->soldAt,
                 ]));
+                // Registered already (recordExternal); a mark by hand checks its number itself (writeMark)
+                if ($receipt->status === FiscalReceiptStatus::ISSUED && $receipt->provider !== self::MANUAL_PROVIDER) {
+                    $this->ownNumber($storeId, $receipt->uuid, $receipt->terminal_id, $receipt->receipt_number);
+                }
+
+                return $receipt;
             });
         } catch (UniqueConstraintViolationException $e) {
             // Only a path without the lock (or a uuid collision) gets here: the receipt that holds the key
@@ -920,18 +964,20 @@ class FiscalService implements FiscalIssuer
     }
 
     /**
-     * The provider registered it. Written by the attempt holding the lease ($token), or with no token (a receipt the
-     * payment provider registered itself, or one the provider was asked about) over anything but issued; a provider's
-     * "issued" also wins over a `failed` an earlier attempt wrote. $revision: the content it was registered with (null:
-     * the row's).
+     * The provider registered it: written over anything but an answer that is final (issued, withdrawn), whoever holds
+     * the receipt by now. An attempt that hung past its lease says what is true all the same, and the one that took over
+     * has nothing to add: its refusal is not written over an issued receipt. $revision: the content it was registered
+     * with (null: the row's); the content of an earlier one is put back (contentHeld).
+     *
+     * Where it cannot be written any more, and says something else than what is stored, only a person can settle it.
      */
-    private function markIssued(FiscalReceipt $receipt, FiscalProviderResponse $response, ?string $token = null, ?int $revision = null): void
+    private function markIssued(FiscalReceipt $receipt, FiscalProviderResponse $response, ?int $revision = null): void
     {
-        $written = $this->settle($receipt, function (FiscalReceipt $row) use ($response, $token, $revision): ?array {
-            if ($row->status !== FiscalReceiptStatus::FAILED
-                && !($row->status === FiscalReceiptStatus::PENDING && ($token === null || $row->lease_token === $token))) {
+        $written = $this->settle($receipt, function (FiscalReceipt $row) use ($response, $revision): ?array {
+            if (!in_array($row->status, [FiscalReceiptStatus::FAILED, FiscalReceiptStatus::PENDING], true)) {
                 return null;
             }
+            $this->ownNumber((int) $row->store_id, $row->uuid, $response->terminalId, $response->receiptNumber);
 
             return [
                 'status' => FiscalReceiptStatus::ISSUED,
@@ -952,13 +998,47 @@ class FiscalService implements FiscalIssuer
             return;
         }
 
-        // An attempt that hung past its lease comes back after a person decided without it: two receipts of one sale, or
-        // one of a sale that was given back. Nothing here can undo it: the accountant must know
         $now = FiscalReceipt::whereKey($receipt->id)->first();
-        if ($now !== null && ($now->status === FiscalReceiptStatus::WITHDRAWN || ($now->driver === 'external' && $now->provider === self::MANUAL_PROVIDER))) {
-            Log::critical('The provider registered a fiscal receipt that was withdrawn or marked by hand meanwhile', [
+        if ($now === null) {
+            return;
+        }
+        $differs = fn (?string $stored, ?string $answered) => $stored !== null && $answered !== null && $stored !== $answered;
+        $problem = match (true) {
+            // A person decided without it: two receipts of one sale, or one of a sale that was given back
+            $now->status === FiscalReceiptStatus::WITHDRAWN,
+            $now->driver === 'external' && $now->provider === self::MANUAL_PROVIDER => 'The provider registered a fiscal receipt that was withdrawn or marked by hand meanwhile',
+            // Issued with another number, or with another content than the one this answer is about
+            $differs($now->receipt_number, $response->receiptNumber), $differs($now->fiscal_sign, $response->fiscalSign),
+            $revision !== null && $revision !== (int) $now->revision => 'The provider registered a fiscal receipt otherwise than it is stored',
+            default => null,
+        };
+        if ($problem !== null) {
+            Log::critical($problem, [
                 'store_id' => $now->store_id, 'receipt' => $now->uuid, 'status' => $now->status->value,
                 'receipt_number' => $response->receiptNumber, 'terminal_id' => $response->terminalId, 'fiscal_sign' => $response->fiscalSign,
+                'stored_number' => $now->receipt_number, 'registered_revision' => $revision, 'stored_revision' => (int) $now->revision,
+            ]);
+        }
+    }
+
+    /**
+     * A receipt of ours is registered under this terminal and number: from now on no hand-made mark takes them
+     * (writeMark), and one that already did is said aloud, since a registration is never refused. The lock makes the two
+     * wait for each other; it is held until the caller's transaction ends.
+     */
+    private function ownNumber(int $storeId, string $uuid, ?string $terminal, ?string $number): void
+    {
+        $terminal = ManualReceiptMark::normalise((string) $terminal);
+        $number = ManualReceiptMark::normalise((string) $number);
+        if ($terminal === '' || $number === '') {
+            return;
+        }
+
+        FiscalReceiptLock::acquireNumber($storeId, $terminal, $number);
+        $marked = FiscalManualMark::where('store_id', $storeId)->where('terminal', $terminal)->where('number', $number)->where('receipt_uuid', '!=', $uuid)->value('receipt_uuid');
+        if ($marked !== null) {
+            Log::critical('A fiscal receipt was registered under a number that is marked by hand for another sale', [
+                'store_id' => $storeId, 'receipt' => $uuid, 'terminal_id' => $terminal, 'receipt_number' => $number, 'marked_receipt' => (string) $marked,
             ]);
         }
     }
