@@ -166,7 +166,7 @@ class _MyTipsPageState extends State<MyTipsPage> {
             const _Note(
               icon: Icons.groups_outlined,
               text:
-                  "Filialda choy puli umumiy choy puliga tushadi: ulushingiz kun oxirida menejer bo'lganda chiqadi. "
+                  "Filialda hamma choy puli bir joyga yig'iladi: ulushingiz kun oxirida menejer bo'lganda chiqadi. "
                   "Bu yerda faqat sizga to'g'ridan-to'g'ri berilgani.",
             ),
           if (pool) const SizedBox(height: 12),

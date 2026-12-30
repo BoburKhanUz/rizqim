@@ -1054,7 +1054,7 @@ Naqd **choy pulini** ofitsiantga berish esa **Chiqim** dan emas, **Smena** ekran
 **Chiqim** yonida turadi; **Choy puli** imkoniyati yoqilgan va kassada naqd choy puli bor bo'lsa ko'rinadi). Buning uchun menejer ruxsati
 (**tips.manage**) yoki **menejer PIN'i** kerak (kirim-chiqim ruxsatiga qo'shimcha: tugma bosilganda ilova PIN so'raydi). Oynada **Kassadagi naqd choy puli**, **Oldin berilgan**
 va **Berilmagan** ko'rinadi; **Kimga** — xodim, **Summa**, **Izoh**, keyin **Berish**. Berilgan summa kassadagi berilmagan naqd choy
-pulidan va xodimga shu kun uchun tegishli naqd choy pulidan (shaxsiy choy puli + yopilgan qozondagi ulushi − allaqachon berilgani) oshmaydi. Qoidada choy puli ish haqiga kirsa, berilgani hisob-kitobdan ayriladi. X va Z da u
+pulidan va xodimga shu kun uchun tegishli naqd choy pulidan (shaxsiy choy puli + yopilgan umumiy puldan ulushi − allaqachon berilgani) oshmaydi. Qoidada choy puli ish haqiga kirsa, berilgani hisob-kitobdan ayriladi. X va Z da u
 ish haqi qatoriga kirmaydi ([choy-puli-va-ish-haqi.md](choy-puli-va-ish-haqi.md#5-kassadan-tolash-va-choy-pulini-berish)). Internetsiz
 rejimda kirim-chiqim kabi bu tugma ham ishlamaydi.
 

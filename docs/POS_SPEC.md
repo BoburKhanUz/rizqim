@@ -2174,7 +2174,7 @@ soliq, ijtimoiy to'lov yo'q) — faqat ofitsiant va xodim pul hisobi. Modul `sta
      schyotni qoplaganda buyurtmaning ofitsianti schyotga yoziladi (`order_bills.waiter_id`), o'tkazishdan oldin to'langan
      schyotlar birinchi ofitsiantda qoladi, keyingilari yangisiga. `current_waiter` — buyurtmaning hamma schyoti hisoblash
      paytidagi (oxirgi) ofitsiantga, o'tkazishdan oldin to'langanlari ham. Sozlama o'zgarsa qoralama keyingi hisoblashda
-     yangisini oladi, yopilgan hisob-kitob o'zgarmaydi. Choy puli qozonining "sotuv ulushi" qoidasi va X/Z ning
+     yangisini oladi, yopilgan hisob-kitob o'zgarmaydi. Umumiy choy pulini bo'lishdagi "sotuv ulushi" qoidasi va X/Z ning
      `by_waiter` bo'limi (schyot va uning to'lovlari schyotning shu ofitsiantiga) ham shu sozlamaga amal qiladi.
    - *Tadbir* — filialning yopilgan broni, buyurtmasining ofitsianti shu xodim, bron boshlangan biznes kun.
    - *Avans* — davrda filial kassasidan xodimga berilgan `wage` chiqimi (`advance`, `daily_wage`): to'lanadigan summadan
@@ -2220,7 +2220,7 @@ soliq, ijtimoiy to'lov yo'q) — faqat ofitsiant va xodim pul hisobi. Modul `sta
    vaqti. Oldingi biznes kunda ochiq qolgani keyingi kelishda chetga olinadi (`abandoned`) va menejer oxirini kiritguncha
    hisobga kirmaydi; 24 soatdan uzuni ham. Xodim xodimlar ro'yxatidan chiqarilsa, uning shu kungi ochiq ish vaqti o'sha
    daqiqada tugaydi (oldingi biznes kundan qolgani chetga olinadi); u ochgan, keyin boshqasi yopgan kassa smenasi ham u
-   ketgan vaqtgacha hisoblanadi (ish haqi soati va choy puli qozonida). Menejer panelda ish vaqtini qo'shadi, tuzatadi, o'chiradi — sabab bilan, jurnalga
+   ketgan vaqtgacha hisoblanadi (ish haqi soati va umumiy choy pulini bo'lishda). Menejer panelda ish vaqtini qo'shadi, tuzatadi, o'chiradi — sabab bilan, jurnalga
    (ko'pi bilan 24 soat, boshqasi bilan ustma-ust emas, kelajakda emas). Bootstrap'da `staff_pay {clock, session}`.
    Internetsiz belgilash (sinxronlash amali) hozircha yo'q.
 8. **Ruxsatlar.** `staff_pay.view` (ega, menejer: qoidalar, ish vaqti, hisob-kitobni ko'rish) va `staff_pay.manage` (ega;
@@ -2264,7 +2264,7 @@ Mavjud xizmat haqi qatori (`service_fee_settings`: do'kon, filial yoki zal qator
    qoplashi kerak; qaytim = berilgan − to'lov − choy puli. `tip_staff_id` — kassir tanlagan xodim (shaxsiy rejimda; bo'lmasa
    buyurtma ofitsianti). Buyurtma ofitsiantidan boshqa xodim faqat filialning choy puli rollaridan (`roles`, standart —
    ofitsiantlar; aks holda 422 `tip_staff_not_eligible`) va `tips.manage` yoki menejer tasdig'i bilan (`tip_approval_token`,
-   bir marta; yo'q bo'lsa 403 `approval_required`, `permission: tips.manage`) — hammasi pul olinmasdan. Qozon rejimida tanlov
+   bir marta; yo'q bo'lsa 403 `approval_required`, `permission: tips.manage`) — hammasi pul olinmasdan. Umumiy choy puli rejimida tanlov
    ahamiyatsiz. Kassa ilovasi bunday tanlovda menejer PIN'ini so'raydi; bootstrap `tips.roles` tanlovni cheklaydi. Har choy
    puli — `pos_tips` qatori (to'lov, schyot, smena, biznes kun, usul `cash|card|qr`, manba `tender|change`, rejim, xodim,
    tasdiqlagan menejer). Onlayn to'lovda modul yo'q bo'lsa 403 `module_disabled` (pul olinmasdan); internetsiz olingan
@@ -2276,47 +2276,47 @@ Mavjud xizmat haqi qatori (`service_fee_settings`: do'kon, filial yoki zal qator
 2. **Tushum emas.** Choy puli to'lov emas: fiskal chekda yo'q (chek = schyot jami), `sales`, `by_tender` va savdo
    hisobotlariga kirmaydi. **Mijoz bergan jami = chek jami + choy puli.** Qaytarish choy puliga hech qachon tegmaydi (menejer
    sabab bilan tuzatadi).
-3. **X/Z.** `tips` bo'limi: soni, jami, usul bo'yicha, shaxsiy, qozon, biriktirilmagan, xodim bo'yicha, tuzatishlar. Naqd
+3. **X/Z.** `tips` bo'limi: soni, jami, usul bo'yicha, shaxsiy, umumiy, biriktirilmagan, xodim bo'yicha, tuzatishlar. Naqd
    choy puli kassada turadi: `cash.tips` (olingan holicha; tuzatish kassadagi naqdni o'zgartirmaydi) kutilgan naqdga
    qo'shiladi; xodimga berilgani — `wage` chiqimi, kategoriya `tips` (`cash.tip_payouts`, `cash.wages` ga kirmaydi).
    **Choy pulini berish:** `tips.manage` yoki menejer tasdig'i (token bir marta ishlatiladi va `pos.cash_in_out` o'rniga ham
    o'tadi); summa smenaning naqd choy pulidan shu smenadan berilganini ayirganidan oshmaydi (409 `tip_payout_exceeds_tips`,
    `available`) va xodimga smenaning biznes kunida naqd tegishlisidan oshmaydi (409 `tip_payout_exceeds_owed`, `owed`):
-   filialdagi shu kungi shaxsiy naqd choy puli (tuzatishlar bilan) + shu kunning **yopilgan** qozon bo'linishidagi ulushi −
-   shu kun filial kassalaridan unga berilgan choy puli. Kassadan berilmagan qozon ulushi ish haqi hisob-kitobi bilan
+   filialdagi shu kungi shaxsiy naqd choy puli (tuzatishlar bilan) + shu kunning umumiy pulning **yopilgan** bo'linishidagi ulushi −
+   shu kun filial kassalaridan unga berilgan choy puli. Umumiy puldan kassadan berilmagan ulush ish haqi hisob-kitobi bilan
    to'lanadi (17-bo'lim: berilgani u yerda ayriladi). Karta choy puli bank terminalida schyot bilan birga o'tadi: karta
    tranzaksiyasi = to'lov + choy puli (P6-16 solishtirish, `breakdown.tips`). Egaga Z xabarida "Choy puli" qatori.
 4. **Sozlama** (`pos_tip_settings`, filialga bitta, egasi o'zgartiradi, audit `settings.tips_changed`): `mode` `personal` yoki
    `pool`; `pool_rule` — `equal` (ishlaganlarga teng), `hours` (ishlagan daqiqasiga), `sales` (xizmat qilgan buyurtmalarining
    to'langan schyotlari), `role_weights` (rol ulushi, 0,01–100, standart 1); `pool_period` — `day` (biznes kun) yoki `shift`;
-   `roles` — qozonda qatnashadigan rollar (ega emas; standart — ofitsiantlar). Har choy puli olingandagi rejimini saqlaydi.
-5. **Qozonni bo'lish** (`pos_tip_distributions` + qatorlar): davrdagi `pool` choy pullari (tuzatishlar bilan). Kimlar:
+   `roles` — umumiy puldan ulush oladigan rollar (ega emas; standart — ofitsiantlar). Har choy puli olingandagi rejimini saqlaydi.
+5. **Umumiy pulni bo'lish** (`pos_tip_distributions` + qatorlar): davrdagi `pool` choy pullari (tuzatishlar bilan). Kimlar:
    sozlamadagi rollardan davrda ishlaganlar, keyin ishdan ketganlar ham, o'sha kungi roli bilan (`staff_departures`; o'sha kuni roli o'zgargan bo'lsa bitta ulush, `roles` dagi rollarda ishlagan daqiqalari bilan) — P6-23 ish vaqtlari (ochig'i hozirgacha), ular ochgan kassa smenalari, ikkalasi
    ham bo'lmasa xizmat qilgan buyurtmalari yoki olgan to'lovlarining birinchi va oxirgisi oralig'i (davrga qirqilib, ustma-ust
    qismi bir marta); yoki menejerning o'z ro'yxati (`participants`, ixtiyoriy daqiqalar bilan): faqat shu filial (yoki butun
    do'kon) xodimlari va roli sozlamadagi `roles` dan bo'lganlar (aks holda 422 `staff_not_found` / `staff_not_in_pool`);
-   hisoblayotgan menejer o'zini ro'yxatga qo'sha olmaydi (403 `tips_pool_self`; egasi qo'sha oladi, menejer roli qozonda
+   hisoblayotgan menejer o'zini ro'yxatga qo'sha olmaydi (403 `tips_pool_self`; egasi qo'sha oladi, menejer roli bo'linishda
    bo'lsa). Audit `pos.tips_distribution_computed` ro'yxat va har ulushni saqlaydi. **Davr majburiy:** `pool_period: day` —
    biznes kun bo'yicha (smena berilsa 422 `tips_pool_period_day`), `shift` — smena bo'yicha (smenasiz 422
    `tips_pool_period_shift`; panel kunning yopilgan smenalarini taklif qiladi). Bir sanada kunlik bo'linish va smena
    bo'linishlari birga bo'lmaydi (qaysi biri avval bo'lsa, ikkinchisi 409 `tips_pool_period_conflict`) — choy puli ikki
    marta sanalmaydi. Bir vaqtda ikki birinchi hisob: ikkinchisi 409 `tips_distribution_busy`. Hamma asos 0 bo'lsa — teng
-   (saqlangan `rule: equal`). **Yaxlitlash (qoldiq qoidasi):** qozonning butun so'mi nisbatda bo'linadi, har ulush pastga
+   (saqlangan `rule: equal`). **Yaxlitlash (qoldiq qoidasi):** umumiy pulning butun so'mi nisbatda bo'linadi, har ulush pastga
    yaxlitlanadi; ortgan so'mlar (odamlar sonidan kam) bittadan eng katta qoldiqlarga (teng bo'lsa — kattaroq asos, keyin kichik
-   xodim id) beriladi; so'mdan kichik tiyin qoldig'i eng katta ulushga. Qatorlar yig'indisi har doim qozonga teng. Hisob
-   saqlanadi, yopilguncha qayta hisoblanadi; yopilganda muzlaydi (qozon hisoblangandan keyin o'zgargan bo'lsa yopish 409
-   `tips_distribution_stale`; qozon musbat, lekin uni oladigan xodim yo'q — 409 `tips_distribution_unassigned`), shu kun
+   xodim id) beriladi; so'mdan kichik tiyin qoldig'i eng katta ulushga. Qatorlar yig'indisi har doim umumiy pulga teng. Hisob
+   saqlanadi, yopilguncha qayta hisoblanadi; yopilganda muzlaydi (umumiy pul hisoblangandan keyin o'zgargan bo'lsa yopish 409
+   `tips_distribution_stale`; umumiy pul musbat, lekin uni oladigan xodim yo'q — 409 `tips_distribution_unassigned`), shu kun
    yoki smena choy pullari endi tuzatilmaydi.
 6. **Tuzatish** (`tips.manage`; kassada — menejer PIN tasdig'i): choy puli endi `amount` bo'lib `mode`/`staff_id` ga
    boradi, sabab majburiy. Asl qator qoladi; tuzatish ishorali qator(lar) (`kind: correction`, `corrects_id`): summa farqi,
    yoki eski egadan − va yangisiga +. Shu sababli xodim va rejim bo'yicha yig'indilar doim aniq. Tuzatilgan jami 0 dan olingan
    summagacha (har usulda; ko'p bo'lsa 422 `tip_correction_too_high`): tuzatish xatoni to'g'irlaydi yoki choy pulini boshqaga
    o'tkazadi, pul o'ylab topmaydi; kassaning kutilgan naqdini o'zgartirmaydi. Tuzatish choy pulini qamrab olgan bo'linishlarni
-   avval qulflaydi (bir vaqtdagi yopish kutadi va qozon o'zgarganini ko'radi). Audit `pos.tip_corrected`.
-7. **P6-23 bilan.** Ish haqining `tips` qismi shu daftarni o'qiydi (shaxsiy choy puli va **yopilgan** qozon
+   avval qulflaydi (bir vaqtdagi yopish kutadi va umumiy pul o'zgarganini ko'radi). Audit `pos.tip_corrected`.
+7. **P6-23 bilan.** Ish haqining `tips` qismi shu daftarni o'qiydi (shaxsiy choy puli va **yopilgan** umumiy
    bo'linishlarining ulushlari, `PosTipsStaffTips`: ochiq bo'linish hali qayta hisoblanishi mumkin, shuning uchun ish haqi
-   qozon ulushini bo'linish yopilgandan keyin ko'radi); choy puli ega qo'shmasa ish haqiga kirmaydi.
-8. **Ruxsatlar.** `tips.manage` (menejer standart; ega): tuzatish, qozonni bo'lish va yopish; o'qish — `reports.view`; sozlama —
+   umumiy puldan ulushni bo'linish yopilgandan keyin ko'radi); choy puli ega qo'shmasa ish haqiga kirmaydi.
+8. **Ruxsatlar.** `tips.manage` (menejer standart; ega): tuzatish, umumiy pulni bo'lish va yopish; o'qish — `reports.view`; sozlama —
    `settings.manage`. Kassada `GET /pos/tips`: `tips.manage`, `pos.close_shift` yoki `reports.view` bo'lmasa (ofitsiant) faqat
    o'ziniki va faqat o'z ulushi: `amount` va `original_amount` — ulushi, `staff` — o'zi, `holders` va `corrections` faqat
    o'ziniki (kim qilgani ko'rsatilmaydi), `recorded_by` yo'q.

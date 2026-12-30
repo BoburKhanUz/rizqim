@@ -6342,7 +6342,7 @@ Mavjud endpointlarga qo'shimchalar:
 
 Qoidalar, hisob va yaxlitlash: [POS_SPEC.md](POS_SPEC.md) §18. Hammasi `/api/v1` ostida. Egasining yo'llari PIN sessiyasidan
 emas; filialga biriktirilgan xodim faqat o'z filialida. Modullar faqat sozlashni yopadi (`pos.module:service_charge_rules`,
-`pos.module:tips` → 403 `module_disabled`): o'qish, hisobot, tuzatish va qozonni bo'lish so'ramaydi. Pul — o'nlik satr, sanalar —
+`pos.module:tips` → 403 `module_disabled`): o'qish, hisobot, tuzatish va umumiy pulni bo'lish so'ramaydi. Pul — o'nlik satr, sanalar —
 biznes kun `YYYY-MM-DD`.
 
 | Yo'l | Ruxsat | Qisqacha |
@@ -6354,9 +6354,9 @@ biznes kun `YYYY-MM-DD`.
 | `GET /owner/pos/tips?branch_id&from&to` | `reports.view` | hisobot (≤ 92 kun, standart bugun): `{totals, by_day[{business_date, amount, personal, pool, cash, card, qr, distributions[], undistributed}], by_staff[{staff_id, name, role, personal, pool_share, pool_share_closed, total}], undistributed, staff[]}` |
 | `GET /owner/pos/tips/entries?branch_id&from&to&staff_id` | `reports.view` | choy pullari (yangisi birinchi, 500 tagacha, `truncated`): har biri `{uuid, method, source, amount, original_amount, mode, staff, holders[], business_date, order_uuid, bill_uuid, payment_uuid, shift_uuid, recorded_by, closed, corrections[], created_at}` |
 | `POST /owner/pos/tips/{uuid}/corrections {amount?, mode, staff_id?, reason}` | `tips.manage` | tuzatish (sabab majburiy). 409 `tips_period_closed`; 422 `nothing_to_correct`, `staff_not_found`. Audit `pos.tip_corrected` |
-| `GET /owner/pos/tips/distributions?branch_id&from&to` | `reports.view` | `{pool_period: day\|shift` (filialning hozirgi davri)`, distributions[]}` — qozon bo'linishlari: `{uuid, business_date, shift_uuid, rule, roles, role_weights, pool_amount, tips_count, distributed, status: open\|closed, computed_at, closed_at, closed_by, manual_participants, lines[{staff_id, name, role, basis, amount}]}` |
+| `GET /owner/pos/tips/distributions?branch_id&from&to` | `reports.view` | `{pool_period: day\|shift` (filialning hozirgi davri)`, distributions[]}` — umumiy pul bo'linishlari: `{uuid, business_date, shift_uuid, rule, roles, role_weights, pool_amount, tips_count, distributed, status: open\|closed, computed_at, closed_at, closed_by, manual_participants, lines[{staff_id, name, role, basis, amount}]}` |
 | `POST /owner/pos/tips/distributions {branch_id, business_date, shift_uuid?, participants?[{staff_id, minutes?}]}` | `tips.manage` | hisoblash/qayta hisoblash (saqlanadi). `pool_period` majburiy: `day` — `shift_uuid` berilmaydi (422 `tips_pool_period_day`), `shift` — berilishi shart (422 `tips_pool_period_shift`); bir sanada kunlik va smena bo'linishi birga bo'lmaydi (409 `tips_pool_period_conflict`). `participants`: filial xodimlari, roli sozlamadagi `roles` dan (422 `staff_not_found`, `staff_not_in_pool` + `data.staff_ids`); chaqiruvchi o'zini qo'sha olmaydi, egadan boshqa (403 `tips_pool_self`). 409 `tips_distribution_closed`, `tips_distribution_busy` (bir vaqtda ikki birinchi hisob: qayta urining); 422 smena boshqa kunniki. Audit `pos.tips_distribution_computed` (`participants`, `shares`) |
-| `POST /owner/pos/tips/distributions/{uuid}/close` | `tips.manage` | muzlatish. 409 `tips_distribution_stale` (`data.pool_amount`), `tips_distribution_unassigned` (qozon musbat, oladigan xodim yo'q: `data.pool_amount`, `data.distributed`), `tips_distribution_closed`. Ish haqi qozon ulushini faqat yopilgan bo'linishdan oladi. Audit `pos.tips_distribution_closed` |
+| `POST /owner/pos/tips/distributions/{uuid}/close` | `tips.manage` | muzlatish. 409 `tips_distribution_stale` (`data.pool_amount`), `tips_distribution_unassigned` (umumiy pul musbat, oladigan xodim yo'q: `data.pool_amount`, `data.distributed`), `tips_distribution_closed`. Ish haqi umumiy puldan ulushni faqat yopilgan bo'linishdan oladi. Audit `pos.tips_distribution_closed` |
 | `GET /pos/tips?shift_uuid` | `orders.view` | smena (standart — terminalning ochiq smenasi, yo'q bo'lsa bugungi biznes kun) choy pullari: `{shift_uuid, business_date, own_only, summary, tips[]}`; `tips.manage`/`pos.close_shift`/`reports.view` yo'q xodim (ofitsiant) — faqat o'ziniki va o'z ulushi (`amount`/`original_amount` — ulushi, `staff` — o'zi, `holders`/`corrections` faqat o'ziniki, `by`/`approved_by`/`recorded_by` — `null`) |
 | `POST /pos/tips/{uuid}/corrections {amount?, mode, staff_id?, reason, approval_token?}` | `tips.manage` yoki menejer tasdig'i (`tips.manage` endi tasdiqlanadigan ruxsat) | `Idempotency-Key` majburiy. Xatolar egasinikidek, 403 `approval_required`. `amount` olingan summadan oshmaydi (422 `tip_correction_too_high`, `data.original_amount`; egasining yo'lida ham); kutilgan naqdni o'zgartirmaydi |
 
@@ -6378,7 +6378,7 @@ Mavjud endpointlarga qo'shimchalar:
   menejer tasdig'i `approval_token` (`tips.manage` uchun; bir marta, `pos.cash_in_out` o'rniga ham o'tadi; yo'q bo'lsa 403
   `approval_required`, `data.permission: tips.manage`). 409 `tip_payout_exceeds_tips` (`data.available`: smenaning naqd choy
   puli − shu smenadan berilgan), `tip_payout_exceeds_owed` (`data.owed`: xodimning shu biznes kundagi shaxsiy naqd choy puli +
-  yopilgan qozon ulushi − berilgani).
+  yopilgan umumiy puldan ulush − berilgani).
 - Bank terminali (`rizqim_breakdown`): `tips`; karta tranzaksiyasi summasi to'lov + choy puli.
 - `GET /owner/service-fees`: har qatorda `service_charge_rules`, `service_charge_notice`.
 - `GET /pos/bootstrap`: `tips {enabled, mode, pool_rule, pool_period, roles[]}` (`roles` — choy puli beriladigan rollar).
@@ -6420,7 +6420,7 @@ Mavjud endpointlarga qo'shimchalar:
 - Hisob-kitob qatori: `tips_paid` — davrda kassadan berilgan choy puli (`wage`/`tips`), qoidada `tips` qismi bo'lsa
   ayriladi: `payable = gross − advances − tips_paid + adjustment` (qism yo'q bo'lsa 0). Migratsiya `2026_11_13_110100`.
 - Ishdan ketgan xodim: davrda ishlagan bo'lsa qatori bor (`user_name`, `role` — o'sha paytdagi, `staff_departures`, migratsiya
-  `2027_01_15_171000`), `…/pay` kassadan ham ishlaydi; choy puli qozoni va `wage`/`tips` chiqimi ham shunday.
+  `2027_01_15_171000`), `…/pay` kassadan ham ishlaydi; umumiy choy puli bo'linishi va `wage`/`tips` chiqimi ham shunday.
 - Davrda roli o'zgargan xodim: bitta qator, `components` da har rolning qismlari, `detail` "Ofitsiant, 01.11–09.11: 5% × …" ko'rinishida;
   `role` — oxirgisi. Rollaridan birining qoidasi bo'lmasa, qatori bo'lsa ham `warnings` da `no_rule`. Migratsiya `2027_01_15_195100`
   (`staff_departures.changed_to`). Maydonlar o'zgarmagan.

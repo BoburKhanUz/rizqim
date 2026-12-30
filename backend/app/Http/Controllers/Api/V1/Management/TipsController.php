@@ -39,7 +39,7 @@ use Illuminate\Validation\ValidationException;
  * Never from a terminal PIN session; a branch-bound caller works on their own branch only. Every change is audited.
  * Tips are not revenue: none of this touches sales, receipts or refunds.
  */
-#[Group('Owner: tips', "Choy puli: filial sozlamasi (shaxsiy yoki umumiy choy puli), hisobot, tuzatish va qozonni bo'lish (P6-22).")]
+#[Group('Owner: tips', "Choy puli: filial sozlamasi (shaxsiy yoki umumiy choy puli), hisobot, tuzatish va umumiy pulni bo'lish (P6-22).")]
 class TipsController extends ManagementController
 {
     private const SETTINGS = 'array{settings: ' . TipSettings::VIEW . ', options: array{modes: list<array{key: string, label: string}>, pool_rules: list<array{key: string, label: string}>, pool_periods: list<array{key: string, label: string}>, roles: list<array{key: string, label: string}>}}';

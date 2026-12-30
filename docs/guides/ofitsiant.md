@@ -301,7 +301,7 @@ bo'lsa, tugma yo'q va ish yuqoridagidek ketadi. Batafsil — [restoran.md](resto
 - **Ishga keldim / Ishdan ketdim.** Ega ish haqi qoidalarini va ish vaqti belgilashni yoqqan bo'lsa, ishga kirgach tepada "Ish vaqtingiz
   belgilanmagan — Ishga keldim" lentasi chiqadi; menyuda (⋮) ham shu tugma bor. Ketishda menyuda **Ishdan ketdim** (ilova "Ishdan ketdingizmi?"
   deb so'raydi va ochiq stollaringizni boshqa ofitsiantga berishni eslatadi; ishda bo'lsangiz menyuda "… dan ishdasiz" yoziladi). Ish haqi va
-  choy puli qozoni shu vaqtdan hisoblanadi. Internet kerak: aloqa bo'lmasa "Ish vaqtini belgilash uchun internet kerak" deydi, aloqa
+  umumiy choy pulini bo'lish shu vaqtdan hisoblanadi. Internet kerak: aloqa bo'lmasa "Ish vaqtini belgilash uchun internet kerak" deydi, aloqa
   qaytgach qayta bosing.
 
 ## 12. Muammolar va yechimlar

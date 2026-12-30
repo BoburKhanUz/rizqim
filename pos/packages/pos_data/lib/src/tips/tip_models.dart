@@ -21,7 +21,7 @@ enum PosTipMode {
 }
 
 /// `GET /pos/bootstrap` → `tips` (P6-22): to'lov ekrani choy pulini so'raydimi ([enabled] — `tips` moduli) va filial
-/// rejimi. Shaxsiy rejimda kassir xodimni tanlashi mumkin (sukut bo'yicha buyurtma ofitsianti); qozonni kassa
+/// rejimi. Shaxsiy rejimda kassir xodimni tanlashi mumkin (sukut bo'yicha buyurtma ofitsianti); umumiy pulni kassa
 /// hisoblamaydi.
 class PosTipSettings {
   const PosTipSettings({
@@ -98,7 +98,7 @@ class PosTipHolder {
 
   final PosTipMode mode;
 
-  /// Shaxsiy choy puli kimga (`null` — qozon yoki hali hech kimga).
+  /// Shaxsiy choy puli kimga (`null` — umumiy pul yoki hali hech kimga).
   final PosRef? staff;
   final PosMoney amount;
 }
@@ -187,7 +187,7 @@ class PosTip {
   final String? paymentUuid;
   final String? shiftUuid;
 
-  /// Yopilgan qozon bo'linishi qamraydi: tuzatib bo'lmaydi.
+  /// Yopilgan umumiy pul bo'linishi qamraydi: tuzatib bo'lmaydi.
   final bool closed;
   final List<PosTipCorrection> corrections;
   final DateTime? createdAt;

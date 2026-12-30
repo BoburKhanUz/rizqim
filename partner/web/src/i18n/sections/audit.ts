@@ -69,7 +69,7 @@ export const audit = defineSection({
     audit_a_settings_service_charge_rules_changed: "Xizmat haqi qoidalari o'zgardi", // P6-22
     audit_a_settings_tips_changed: "Choy puli sozlamasi o'zgardi",
     audit_a_pos_tip_corrected: 'Choy puli tuzatildi',
-    audit_a_pos_tips_distribution_computed: "Choy puli qozoni bo'lindi",
+    audit_a_pos_tips_distribution_computed: "Umumiy choy puli bo'lindi",
     audit_a_pos_tips_distribution_closed: "Choy puli bo'linishi yopildi",
     audit_a_subscription_started: 'Tarif biriktirildi',
     audit_a_subscription_plan_change_scheduled: "Tarif keyingi oydan o'zgaradi",

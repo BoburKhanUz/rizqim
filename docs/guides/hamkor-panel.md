@@ -476,7 +476,7 @@ Har bir o'zgarish harakatlar jurnaliga yoziladi.
 Qatordagi chiqindi savat belgisi → **O'chirish**. Xodim restorandan olib tashlanadi va ilovalarga kira olmaydi. Buni faqat ega qiladi.
 
 Xodimga to'lanmagan ish haqi bo'lsa, oyna buni aytadi: yopilgan hisob-kitobdagi to'lanmagan summa va hali yopilgan hisob-kitobga
-kirmagan ishlagan kunlari, kuryerning to'lanmagan yetkazish haqi. O'chirishga bu xalaqit bermaydi: ishlagan kunlari hisob-kitobda va choy puli qozonida o'sha paytdagi
+kirmagan ishlagan kunlari, kuryerning to'lanmagan yetkazish haqi. O'chirishga bu xalaqit bermaydi: ishlagan kunlari hisob-kitobda va umumiy choy pulini bo'lishda o'sha paytdagi
 ismi va lavozimi bilan qoladi, pulini keyin ham to'laysiz (qarang: [Choy puli va ish haqi](choy-puli-va-ish-haqi.md)).
 
 ### Ruxsatlar: xodim nimani o'zi qiladi

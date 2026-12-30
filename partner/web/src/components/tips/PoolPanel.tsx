@@ -14,7 +14,7 @@ import { formatMinutes, todayIso } from '../staffpay/describe';
 import type { Distribution } from './api';
 import { useCloseDistribution, useComputeDistribution, useDistributions } from './hooks';
 
-// "Qozonni bo'lish": the split of the branch's tip pool per business day or, when the branch's pool period is `shift`,
+// "Umumiy pulni bo'lish": the split of the branch's tip pool per business day or, when the branch's pool period is `shift`,
 // per closed shift of the day (by the branch's rule: equal, by hours, by sales or by role weights), computed by the
 // server in whole so'm (the so'm left over to the largest remainders) and recomputed until a manager closes it; a
 // closed split freezes the period's tips and only then counts in staff pay. The server refuses a split of the wrong

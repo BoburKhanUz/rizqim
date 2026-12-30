@@ -165,8 +165,8 @@ export class FakeTips {
     if (req.method === 'POST' && path === '/distributions') {
       // The branch's pool period is enforced like the server does (one split per day, or one per shift)
       const shiftUuid = typeof body?.shift_uuid === 'string' ? body.shift_uuid : null
-      if (this.settings.pool_period === 'day' && shiftUuid !== null) return fail(422, "Qozon savdo kuni bo'yicha bo'linadi: smenani tanlamang.", undefined, { reason: 'tips_pool_period_day' })
-      if (this.settings.pool_period === 'shift' && shiftUuid === null) return fail(422, "Qozon smena bo'yicha bo'linadi: smenani tanlang.", undefined, { reason: 'tips_pool_period_shift' })
+      if (this.settings.pool_period === 'day' && shiftUuid !== null) return fail(422, "Umumiy choy puli savdo kuni bo'yicha bo'linadi: smenani tanlamang.", undefined, { reason: 'tips_pool_period_day' })
+      if (this.settings.pool_period === 'shift' && shiftUuid === null) return fail(422, "Umumiy choy puli smena bo'yicha bo'linadi: smenani tanlang.", undefined, { reason: 'tips_pool_period_shift' })
       if (this.split?.status === 'closed') return fail(409, "Bu choy puli bo'linishi yopilgan: qayta hisoblab bo'lmaydi.", undefined, { reason: 'tips_distribution_closed' })
       this.split ??= { uuid: 'dddddddd-0000-4000-8000-000000000001', status: 'open', shift_uuid: shiftUuid }
       return ok(this.distribution())

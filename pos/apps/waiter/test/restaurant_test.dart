@@ -453,7 +453,7 @@ void main() {
       await openMenu(tester);
       await tester.tap(find.text('Mening choy pulim'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('umumiy choy puliga'), findsOneWidget);
+      expect(find.textContaining("bir joyga yig'iladi"), findsOneWidget);
       expect(find.text("Hali choy puli yo'q"), findsOneWidget);
     });
 

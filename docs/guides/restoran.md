@@ -168,7 +168,7 @@ ni tanlaydi:
 
 Misol: Aziz stolni ochdi, 20:00 da 400 000 so'mlik schyot to'landi, 20:30 da stol Botirga berildi, 21:30 da 600 000 so'mlik schyot to'landi.
 **To'lov paytidagi ofitsiant** bilan Azizning sotuvi 400 000, Botirniki 600 000; **Stolning oxirgi ofitsianti** bilan Aziz 0, Botir 1 000 000.
-Bu qoida ofitsiantlarning ish haqidagi sotuviga, qozonning "savdosiga qarab" bo'linishiga va X/Z dagi **Ofitsiantlar** bo'limiga bir xil
+Bu qoida ofitsiantlarning ish haqidagi sotuviga, umumiy pulning "savdosiga qarab" bo'linishiga va X/Z dagi **Ofitsiantlar** bo'limiga bir xil
 amal qiladi. Choy puli kassirning tanlovi yoki to'lov paytidagi ofitsiantga yoziladi. Batafsil —
 [choy-puli-va-ish-haqi.md](choy-puli-va-ish-haqi.md#stol-boshqa-ofitsiantga-otsa-sotuv-kimga).
 
@@ -188,7 +188,7 @@ hisobotiga qo'shilmaydi, qaytarishga ham tegmaydi. Choy pulini kassir to'lov pay
    (standart — ofitsiantlar) bor. Buyurtmaning ofitsiantidan **boshqa** xodimga yozish uchun **To'lash** bosilganda **menejer PIN'i**
    so'raladi (tagida "Buyurtma ofitsiantidan boshqa xodimga — menejer tasdig'i bilan." yozuvi turadi). Ruxsatsiz yoki noto'g'ri xodim
    bo'lsa, server to'lovni **olishdan oldin** aniq xabar bilan to'xtatadi: pul olinmaydi. Xodim tanlanmasa, choy puli
-   hech kimga biriktirilmaydi (menejer keyin beradi). **Umumiy choy puli** rejimida choy puli umumiy choy puliga tushadi va kun yoki smena
+   hech kimga biriktirilmaydi (menejer keyin beradi). **Umumiy choy puli** rejimida hamma choy puli bir joyga yig'iladi va kun yoki smena
    oxirida eganing qoidasi bo'yicha bo'linadi.
 5. Pastda ikki alohida jami ko'rinadi: **Chek: …, choy puli: …**. Mehmon bergan jami = chek jami + choy puli.
 6. **To'lash**.
@@ -214,7 +214,7 @@ hisobga olinadi ([tez-kassa.md](tez-kassa.md#12-z-va-bank-terminalining-kunlik-j
 
 ### Smena oxirida
 
-- X va Z hisobotda **Choy puli** alohida bo'lim: soni, jami, usul bo'yicha, shaxsiy va qozon, xodim bo'yicha. Savdo jamiga kirmaydi.
+- X va Z hisobotda **Choy puli** alohida bo'lim: soni, jami, usul bo'yicha, shaxsiy va umumiy, xodim bo'yicha. Savdo jamiga kirmaydi.
 - **Naqd choy puli kassada turadi**: kassadagi kutilgan naqdga qo'shiladi. Uni ofitsiantlarga smena oxirida berasiz: **Smena** ekranidagi
   **Choy pulini berish** tugmasi (kassadan chiqim, kategoriya "Choy puli"). Buning uchun menejer ruxsati (`tips.manage`) yoki **menejer
   PIN'i** kerak. Berilgan summa kassadagi berilmagan naqd choy pulidan va xodimga shu kun uchun tegishli naqd choy pulidan oshmaydi. X va Z da u
@@ -225,12 +225,12 @@ hisobga olinadi ([tez-kassa.md](tez-kassa.md#12-z-va-bank-terminalining-kunlik-j
 - Choy pulini noto'g'ri yozgan bo'lsangiz (boshqa xodimga, boshqa summa) — menejer sabab bilan **tuzatadi**; asl yozuv qoladi. Tuzatilgan
   jami 0 dan asl summagacha bo'ladi va kassadagi naqdga tegmaydi.
 - Qaytarish (pulni qaytarish) choy pulini **hech qachon** o'zgartirmaydi. Choy pulini qaytarish kerak bo'lsa, menejer tuzatadi.
-- Umumiy choy puli bo'lingach, qozon ulushi ish haqida faqat qozon **yopilganda** hisobga kiradi.
+- Umumiy choy puli bo'lingach, xodimning ulushi ish haqida faqat bo'linish **yopilganda** hisobga kiradi.
 
 ### Ofitsiant: "Mening choy pulim"
 
 Ofitsiant ilovasida tepadagi menyu (⋮) → **Mening choy pulim**: bugungi (kassa smenasi bo'lsa — shu smenaning) choy pullaringiz,
-tepada jami summa va "N ta to'lovdan". Faqat o'zingiznikini ko'rasiz: boshqa xodimning nomi, summasi va tuzatishlari ko'rinmaydi. Filialda choy puli umumiy choy puliga tushsa, sizning ulushingiz kun oxirida menejer qozonni bo'lgandan
+tepada jami summa va "N ta to'lovdan". Faqat o'zingiznikini ko'rasiz: boshqa xodimning nomi, summasi va tuzatishlari ko'rinmaydi. Filialda hamma choy puli bir joyga yig'ilsa, sizning ulushingiz kun oxirida menejer umumiy pulni bo'lgandan
 keyin chiqadi. Choy pulini kassir to'lovda yozadi: bu sahifa faqat ko'rsatadi.
 
 ## 6. Schyotdagi xizmat haqi e'loni
@@ -330,7 +330,7 @@ tez kassa buyurtmasini **stolga olib kelish** turiga o'tkazadi, shuning uchun xi
 | "Menejer tasdig'i kerak" | Sizda o'tkazish ruxsati yo'q: menejer yoki ega o'z PIN'ini kiritadi |
 | Choy puli maydoni yo'q | **Choy puli** imkoniyati o'chiq. Pulni oldingiday faqat schyot bilan oling, egaga ayting |
 | To'lovda choy puli boshqa xodimga yozilmayapti, menejer PIN'ini so'raydi | Buyurtmaning ofitsiantidan boshqa xodimga yozish menejer PIN'i bilan. Xodim choy puli lavozimlaridan (standart — ofitsiant) bo'lishi kerak |
-| **Choy pulini berish** tugmasi o'chiq yoki summa rad etildi | Kassada berilmagan naqd choy puli qolmagan yoki xodimga shu kun uchun shuncha naqd choy puli tegishli emas (qozon ulushi qozon yopilgach tegishli bo'ladi). Karta/QR choy pulini kassadan berib bo'lmaydi |
+| **Choy pulini berish** tugmasi o'chiq yoki summa rad etildi | Kassada berilmagan naqd choy puli qolmagan yoki xodimga shu kun uchun shuncha naqd choy puli tegishli emas (umumiy puldan ulush bo'linish yopilgach tegishli bo'ladi). Karta/QR choy pulini kassadan berib bo'lmaydi |
 | Berilgan choy puli ish haqidan ayrilmadi | Ish haqi qoidasida **Choy pulini qo'shish** qismi yo'q: u holda bu mehmonning xodimga bergani, ish haqidan ayrilmaydi |
 | Choy puli noto'g'ri odamga yozildi | Menejerga ayting: u **Choy puli** sahifasida (panelda) yoki kassada sabab bilan tuzatadi |
 | Schyot "Og'irlik kutilmoqda" deb chiqmayapti | Tortilmagan taom bor. Og'irlikni kiriting yoki qatorni o'chiring |
@@ -342,7 +342,7 @@ tez kassa buyurtmasini **stolga olib kelish** turiga o'tkazadi, shuning uchun xi
 
 1. **Kassa sozlamalari → Filial turi** da **Restoran** (yoki **Kafe**, **Kabobxona**, **Baliqxona**) profilini tanlang: kerakli
    imkoniyatlar o'zi yoqiladi. Keyin ularni bittalab o'chirish yoki qo'shish mumkin ([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam)).
-2. **Choy puli va xizmat haqi** sahifasida (panelda **Choy puli**) choy puli rejimi, qozon qoidasi va xizmat haqi qoidalari
+2. **Choy puli va xizmat haqi** sahifasida (panelda **Choy puli**) choy puli rejimi, umumiy pulni bo'lish qoidasi va xizmat haqi qoidalari
    ([choy-puli-va-ish-haqi.md](choy-puli-va-ish-haqi.md)).
 3. **Menyu** da taom sahifasi → **Kassada sotish (six, og'irlik)**: ×N tugmalari, mangal vaqti (daqiqa) va "Og'irlikni keyin
    kiritish" (xom yoki pishgan). Faqat kabobxona va baliqxona uchun.
@@ -350,9 +350,9 @@ tez kassa buyurtmasini **stolga olib kelish** turiga o'tkazadi, shuning uchun xi
    bo'yicha faqat ega va menejerda; **Ruxsatlar** sahifasida o'zgartirish mumkin ([ega-pos-sozlash.md](ega-pos-sozlash.md#10-xodimlar-va-pin)).
 5. Ofitsiantlarga ish haqi qoidalari — [choy-puli-va-ish-haqi.md](choy-puli-va-ish-haqi.md#3-ish-haqi-qoidalari).
 6. **Ish haqi → Ish haqi qoidalari → Hisob davri va sotuv** da **Stol boshqa ofitsiantga o'tsa, sotuv** ni tanlang: **To'lov paytidagi
-   ofitsiant** (standart) yoki **Stolning oxirgi ofitsianti** (4-bo'lim). U ish haqiga, qozonning "savdosiga qarab" bo'linishiga va
+   ofitsiant** (standart) yoki **Stolning oxirgi ofitsianti** (4-bo'lim). U ish haqiga, umumiy pulning "savdosiga qarab" bo'linishiga va
    kassadagi X/Z **Ofitsiantlar** bo'limiga bir xil amal qiladi.
 7. Choy puli qoidalari: choy puli faqat **Qatnashadigan lavozimlar** dagi xodimga yoziladi; boshqasiga — menejer PIN'i bilan. Naqd choy
-   pulini kassadan berish **tips.manage** ruxsati yoki menejer PIN'i bilan, kassadagi naqd choy pulidan oshmaydi. Qozon **Davr**
-   (**Savdo kuni** yoki **Smena**) qat'iy: davrga qarab butun kun yoki smena alohida bo'linadi, ikkalasini aralashtirib bo'lmaydi; qozon
-   ulushi ish haqida faqat qozon **yopilgach** hisobga kiradi. Batafsil — [choy-puli-va-ish-haqi.md](choy-puli-va-ish-haqi.md#24-qozonni-bolish-va-yopish).
+   pulini kassadan berish **tips.manage** ruxsati yoki menejer PIN'i bilan, kassadagi naqd choy pulidan oshmaydi. Umumiy pulni bo'lishda **Davr**
+   (**Savdo kuni** yoki **Smena**) qat'iy: davrga qarab butun kun yoki smena alohida bo'linadi, ikkalasini aralashtirib bo'lmaydi; umumiy puldan
+   ulush ish haqida faqat bo'linish **yopilgach** hisobga kiradi. Batafsil — [choy-puli-va-ish-haqi.md](choy-puli-va-ish-haqi.md#24-umumiy-pulni-bolish-va-yopish).
