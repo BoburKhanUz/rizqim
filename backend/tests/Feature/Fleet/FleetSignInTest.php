@@ -144,6 +144,11 @@ class FleetSignInTest extends TestCase
         $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $courier->id]);
         $this->signIn([])->assertStatus(403)->assertJsonPath('data.reason', 'staff_account_not_found');
         $this->signIn(['fleet' => true], 'web')->assertStatus(403)->assertJsonPath('data.reason', 'staff_account_not_found');
+    }
+
+    public function test_a_blocked_one_with_an_account_at_a_store_signs_in_to_that(): void
+    {
+        app(FleetCouriers::class)->block($this->fleetCourier(true, self::PHONE), null, 'Shikoyat');
         // RIZQIM's couriers are switched off: as if there were none
         config(['fleet.enabled' => false]);
         $this->signIn()->assertStatus(403)->assertJsonPath('data.reason', 'staff_account_not_found');
