@@ -12,6 +12,7 @@ import 'payments4.dart';
 import 'tender_marks3.dart';
 import 'fiscal_failure_kind.dart';
 import 'revisions3.dart';
+import 'manual_mark3.dart';
 
 part 'data178.g.dart';
 
@@ -49,6 +50,7 @@ class Data178 {
     this.mayBeRegistered,
     this.canRebuild,
     this.revisions,
+    this.manualMark,
   });
 
   factory Data178.fromJson(Map<String, Object?> json) =>
@@ -105,6 +107,8 @@ class Data178 {
   @JsonKey(name: 'can_rebuild')
   final bool? canRebuild;
   final List<Revisions3>? revisions;
+  @JsonKey(name: 'manual_mark')
+  final ManualMark3? manualMark;
 
   Map<String, Object?> toJson() => _$Data178ToJson(this);
 }

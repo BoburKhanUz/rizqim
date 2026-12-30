@@ -4,8 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'unreceipted4.dart';
 import 'period17.dart';
-import 'sales8.dart';
+import 'sales12.dart';
 import 'by_tender6.dart';
 import 'cards4.dart';
 import 'qr_providers4.dart';
@@ -18,7 +19,7 @@ import 'tender_changes4.dart';
 import 'late_payments5.dart';
 import 'voids5.dart';
 import 'batch_writeoffs5.dart';
-import 'refunds11.dart';
+import 'refunds15.dart';
 import 'deposits5.dart';
 import 'credit7.dart';
 import 'tips16.dart';
@@ -53,6 +54,7 @@ class Summary18 {
     required this.banquets,
     required this.cash,
     required this.movements,
+    this.unreceipted,
     this.onlineOrders,
     this.continued,
     this.tenderChanges,
@@ -68,8 +70,9 @@ class Summary18 {
   final String shiftUuid;
   @JsonKey(name: 'generated_at')
   final String generatedAt;
+  final Unreceipted4? unreceipted;
   final Period17 period;
-  final Sales8 sales;
+  final Sales12 sales;
   @JsonKey(name: 'by_tender')
   final List<ByTender6> byTender;
   final List<Cards4> cards;
@@ -90,7 +93,7 @@ class Summary18 {
   final Voids5 voids;
   @JsonKey(name: 'batch_writeoffs')
   final BatchWriteoffs5 batchWriteoffs;
-  final Refunds11 refunds;
+  final Refunds15 refunds;
   final Deposits5 deposits;
   final Credit7 credit;
   final Tips16 tips;

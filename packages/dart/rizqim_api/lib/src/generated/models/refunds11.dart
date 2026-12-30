@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'by_method10.dart';
-import 'late_value5.dart';
-import 'pending_qr4.dart';
+import 'by_method6.dart';
+import 'late_value3.dart';
+import 'pending_qr2.dart';
 
 part 'refunds11.g.dart';
 
@@ -26,13 +26,13 @@ class Refunds11 {
   final int count;
   final String amount;
   @JsonKey(name: 'by_method')
-  final List<ByMethod10> byMethod;
+  final List<ByMethod6> byMethod;
 
   /// The name has been replaced because it contains a keyword. Original name: `late`.
   @JsonKey(name: 'late')
-  final LateValue5? lateValue;
+  final LateValue3? lateValue;
   @JsonKey(name: 'pending_qr')
-  final PendingQr4? pendingQr;
+  final PendingQr2? pendingQr;
 
   Map<String, Object?> toJson() => _$Refunds11ToJson(this);
 }

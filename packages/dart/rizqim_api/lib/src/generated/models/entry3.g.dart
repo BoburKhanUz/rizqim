@@ -24,7 +24,7 @@ Entry3 _$Entry3FromJson(Map<String, dynamic> json) => Entry3(
       : User27.fromJson(json['user'] as Map<String, dynamic>),
   approvedBy: json['approved_by'] == null
       ? null
-      : ApprovedBy3.fromJson(json['approved_by'] as Map<String, dynamic>),
+      : ApprovedBy8.fromJson(json['approved_by'] as Map<String, dynamic>),
   note: json['note'] as String?,
   createdAt: json['created_at'] as String?,
 );

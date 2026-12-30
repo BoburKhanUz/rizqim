@@ -13,6 +13,8 @@ class V1PosShiftsUuidCloseRequestBody {
   const V1PosShiftsUuidCloseRequestBody({
     required this.countedBreakdown,
     this.force,
+    this.acceptUnreceipted,
+    this.acceptedCount,
     this.reason,
     this.approvalToken,
     this.bankTerminal,
@@ -24,6 +26,14 @@ class V1PosShiftsUuidCloseRequestBody {
   @JsonKey(name: 'counted_breakdown')
   final List<int> countedBreakdown;
   final bool? force;
+
+  /// The till showed how many receipts are missing and for how much, and the cashier closes all the same
+  @JsonKey(name: 'accept_unreceipted')
+  final bool? acceptUnreceipted;
+
+  /// How many of them the till showed (sales and refunds together)
+  @JsonKey(name: 'accepted_count')
+  final int? acceptedCount;
   final String? reason;
   @JsonKey(name: 'approval_token')
   final String? approvalToken;

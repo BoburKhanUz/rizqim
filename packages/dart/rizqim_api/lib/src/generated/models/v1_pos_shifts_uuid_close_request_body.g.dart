@@ -13,6 +13,8 @@ V1PosShiftsUuidCloseRequestBody _$V1PosShiftsUuidCloseRequestBodyFromJson(
       .map((e) => (e as num).toInt())
       .toList(),
   force: json['force'] as bool?,
+  acceptUnreceipted: json['accept_unreceipted'] as bool?,
+  acceptedCount: (json['accepted_count'] as num?)?.toInt(),
   reason: json['reason'] as String?,
   approvalToken: json['approval_token'] as String?,
   bankTerminal: json['bank_terminal'] == null
@@ -25,6 +27,8 @@ Map<String, dynamic> _$V1PosShiftsUuidCloseRequestBodyToJson(
 ) => <String, dynamic>{
   'counted_breakdown': instance.countedBreakdown,
   'force': instance.force,
+  'accept_unreceipted': instance.acceptUnreceipted,
+  'accepted_count': instance.acceptedCount,
   'reason': instance.reason,
   'approval_token': instance.approvalToken,
   'bank_terminal': instance.bankTerminal,

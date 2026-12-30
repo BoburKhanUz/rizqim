@@ -48,6 +48,9 @@ Data180 _$Data180FromJson(Map<String, dynamic> json) => Data180(
   revisions: (json['revisions'] as List<dynamic>?)
       ?.map((e) => Revisions5.fromJson(e as Map<String, dynamic>))
       .toList(),
+  manualMark: json['manual_mark'] == null
+      ? null
+      : ManualMark5.fromJson(json['manual_mark'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data180ToJson(Data180 instance) => <String, dynamic>{
@@ -82,4 +85,5 @@ Map<String, dynamic> _$Data180ToJson(Data180 instance) => <String, dynamic>{
   'may_be_registered': instance.mayBeRegistered,
   'can_rebuild': instance.canRebuild,
   'revisions': instance.revisions,
+  'manual_mark': instance.manualMark,
 };

@@ -48,6 +48,9 @@ Receipt _$ReceiptFromJson(Map<String, dynamic> json) => Receipt(
   revisions: (json['revisions'] as List<dynamic>?)
       ?.map((e) => Revisions4.fromJson(e as Map<String, dynamic>))
       .toList(),
+  manualMark: json['manual_mark'] == null
+      ? null
+      : ManualMark4.fromJson(json['manual_mark'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$ReceiptToJson(Receipt instance) => <String, dynamic>{
@@ -82,4 +85,5 @@ Map<String, dynamic> _$ReceiptToJson(Receipt instance) => <String, dynamic>{
   'may_be_registered': instance.mayBeRegistered,
   'can_rebuild': instance.canRebuild,
   'revisions': instance.revisions,
+  'manual_mark': instance.manualMark,
 };

@@ -30,6 +30,7 @@ import '../models/type6.dart';
 import '../models/v1_owner_branches_branch_terminal_flow_request_body.dart';
 import '../models/v1_owner_fiscal_bank_reports_uuid_request_body.dart';
 import '../models/v1_owner_fiscal_devices_uuid_request_body.dart';
+import '../models/v1_owner_fiscal_receipts_uuid_retry_request_body.dart';
 import '../models/v1_owner_fiscal_settings_request_body.dart';
 import '../models/v1_owner_fiscal_uzqr_tills_uuid_request_body.dart';
 
@@ -184,8 +185,8 @@ abstract class OwnerFiscalApi {
   /// provider `manual`) and is never sent; its bill is paid and the order closes. With `photo`: multipart. 409.
   /// `already_issued` (the provider holds ours: it is recorded), `may_be_registered` (send again with.
   /// `confirm_may_be_registered`), `receipt_already_used` (this terminal and number are another sale's),.
-  /// `receipt_withdrawn`, `receipt_busy`; 422 `amount_mismatch`, `issued_at_invalid`. Not built yet: 501.
-  /// `not_implemented`.
+  /// `receipt_withdrawn`, `receipt_busy`, `bill_void`; 422 `amount_mismatch`, `issued_at_invalid`,.
+  /// `original_receipt_invalid` (a refund's receipt before its sale's).
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   ///
@@ -211,13 +212,23 @@ abstract class OwnerFiscalApi {
     @Part(name: 'confirm_may_be_registered') bool? confirmMayBeRegistered,
   });
 
+  /// The photo of a receipt made on another device.
+  ///
+  /// As it was uploaded with the mark (private storage), for who may mark: pos.refund, a manager for their own branch.
+  /// 404 when the receipt has none (`manual_mark.has_photo` on its card).
+  @GET('/v1/owner/fiscal/receipts/{uuid}/manual/photo')
+  Future<dynamic> fiscalManualMarkPhoto({@Path('uuid') required String uuid});
+
   /// A refused receipt with its fiscal data put right (preview).
   ///
-  /// settings.manage. The receipt's lines as stored and as today's menu gives them; nothing is sent or changed.
-  /// `can_rebuild` false: `blocked_reason` says why (`already_issued`, `receipt_withdrawn`, `platform_receipt`,.
-  /// `receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`), and a retry sends the.
-  /// same lines. `tax_regime` with two different values: the retry asks for `accept_regime_change`. Another store's.
-  /// receipt: 404. Not built yet: 501 `not_implemented`.
+  /// settings.manage. The receipt's lines as stored and as a retry would send them today: a bill's from the menu, a.
+  /// refund's from the registered sale receipt (`product_id` null). Nothing is sent or changed, and the provider is not.
+  /// asked: when it turns out to hold the receipt after all, the retry records that one, with its old lines.
+  /// `can_rebuild` false (`new_lines` null): `blocked_reason` says why (`already_issued`, `receipt_withdrawn`,.
+  /// `platform_receipt`, `receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`,.
+  /// `original_receipt_invalid`; `not_rebuildable`: not the receipt of a bill or a refund), and a retry sends the same.
+  /// lines (`sale_changed` with another total: it answers 409). `tax_regime` with two different values: the retry asks.
+  /// for `accept_regime_change`. Another store's receipt: 404.
   @GET('/v1/owner/fiscal/receipts/{uuid}/rebuild-preview')
   Future<GetV1OwnerFiscalReceiptsUuidRebuildPreviewResponse>
   fiscalRebuildPreviewShow({@Path('uuid') required String uuid});
@@ -227,9 +238,15 @@ abstract class OwnerFiscalApi {
   /// settings.manage. A pending or failed receipt is sent to the provider at once (a failed one becomes pending.
   /// first); the answer is the receipt afterwards. An issued receipt, or one recorded from Payme/Click: 422; one whose.
   /// sale was given back whole: 422 `receipt_withdrawn`.
+  ///
+  /// With fiscal.refused_ways_out on the receipt of a bill or a refund goes with its fiscal data of today (the.
+  /// rebuild-preview shows them) unless the provider may hold the first one; the message says why when they could not be.
+  /// taken. 409, nothing sent: `tax_regime_changed` (`stored`, `current`): ask the person and send.
+  /// `accept_regime_change: true`; `sale_changed`: the bill's total is not the receipt's.
   @POST('/v1/owner/fiscal/receipts/{uuid}/retry')
   Future<PostV1OwnerFiscalReceiptsUuidRetryResponse> fiscalReceiptRetry({
     @Path('uuid') required String uuid,
+    @Body() V1OwnerFiscalReceiptsUuidRetryRequestBody? body,
   });
 
   /// Fiscal settings.

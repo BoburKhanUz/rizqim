@@ -7,7 +7,7 @@ import 'package:json_annotation/json_annotation.dart';
 import 'order_status.dart';
 import 'reasons.dart';
 import 'refund_route.dart';
-import 'refunds13.dart';
+import 'refunds18.dart';
 
 part 'data531.g.dart';
 
@@ -33,7 +33,7 @@ class Data531 {
   @JsonKey(name: 'paid_amount')
   final String paidAmount;
   final RefundRoute refund;
-  final List<Refunds13> refunds;
+  final List<Refunds18> refunds;
   final String text;
   @JsonKey(name: 'hold_required')
   final bool holdRequired;

@@ -8,14 +8,13 @@ part 'approved_by.g.dart';
 
 @JsonSerializable()
 class ApprovedBy {
-  const ApprovedBy({required this.id, required this.name, required this.role});
+  const ApprovedBy({required this.id, required this.name});
 
   factory ApprovedBy.fromJson(Map<String, Object?> json) =>
       _$ApprovedByFromJson(json);
 
   final int id;
   final String name;
-  final String role;
 
   Map<String, Object?> toJson() => _$ApprovedByToJson(this);
 }

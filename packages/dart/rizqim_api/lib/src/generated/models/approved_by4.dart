@@ -14,7 +14,7 @@ class ApprovedBy4 {
       _$ApprovedBy4FromJson(json);
 
   final int id;
-  final String? name;
+  final String name;
 
   Map<String, Object?> toJson() => _$ApprovedBy4ToJson(this);
 }

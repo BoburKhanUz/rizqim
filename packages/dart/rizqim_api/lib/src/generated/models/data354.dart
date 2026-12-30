@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'approved_by.dart';
+import 'approved_by6.dart';
 
 part 'data354.g.dart';
 
@@ -25,7 +25,7 @@ class Data354 {
   @JsonKey(name: 'expires_at')
   final String expiresAt;
   @JsonKey(name: 'approved_by')
-  final ApprovedBy approvedBy;
+  final ApprovedBy6 approvedBy;
 
   Map<String, Object?> toJson() => _$Data354ToJson(this);
 }

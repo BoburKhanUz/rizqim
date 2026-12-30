@@ -28879,6 +28879,93 @@
                                                                         "replaced_at"
                                                                     ]
                                                                 }
+                                                            },
+                                                            "manual_mark": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "terminal": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "number": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "issued_at": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "sign": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "reason": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "has_photo": {
+                                                                        "type": "boolean"
+                                                                    },
+                                                                    "may_be_registered": {
+                                                                        "type": "boolean"
+                                                                    },
+                                                                    "marked_by": {
+                                                                        "type": [
+                                                                            "object",
+                                                                            "null"
+                                                                        ],
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "name"
+                                                                        ]
+                                                                    },
+                                                                    "approved_by": {
+                                                                        "type": [
+                                                                            "object",
+                                                                            "null"
+                                                                        ],
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "name"
+                                                                        ]
+                                                                    },
+                                                                    "by_rizqim": {
+                                                                        "type": "boolean"
+                                                                    },
+                                                                    "created_at": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "terminal",
+                                                                    "number",
+                                                                    "issued_at",
+                                                                    "sign",
+                                                                    "reason",
+                                                                    "has_photo",
+                                                                    "may_be_registered",
+                                                                    "marked_by",
+                                                                    "approved_by",
+                                                                    "by_rizqim",
+                                                                    "created_at"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
@@ -29063,7 +29150,7 @@
         "/v1/admin/pos/fiscal-receipts/{uuid}/manual": {
             "post": {
                 "operationId": "admin.pos.fiscal_receipt_marked",
-                "description": "As the store's own POST /owner/fiscal/receipts/{uuid}/manual, with the same fields and refusals (`code` beside\n`data.reason`). The answer is the receipt's card. Not built yet: 501 `not_implemented`.",
+                "description": "As the store's own POST /owner/fiscal/receipts/{uuid}/manual, with the same fields and refusals (`code` beside\n`data.reason`). The answer is the receipt's card.",
                 "summary": "Mark a receipt as made on another device",
                 "tags": [
                     "Admin"
@@ -29094,9 +29181,13 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
+                                    "reason": {
+                                        "type": "string",
+                                        "minLength": 3,
+                                        "maxLength": 500
+                                    },
                                     "terminal": {
                                         "type": "string",
-                                        "description": "The other device: its terminal (fiscal module) number and the receipt's number on it",
                                         "maxLength": 64
                                     },
                                     "number": {
@@ -29117,7 +29208,6 @@
                                             "string",
                                             "null"
                                         ],
-                                        "description": "The fiscal sign, when the paper shows one",
                                         "maxLength": 64
                                     },
                                     "photo": {
@@ -29129,57 +29219,25 @@
                                         "contentMediaType": "application/octet-stream",
                                         "description": "Maximum file size: 10240 kilobytes."
                                     },
-                                    "reason": {
-                                        "type": "string",
-                                        "minLength": 3,
-                                        "maxLength": 500
-                                    },
                                     "confirm_may_be_registered": {
                                         "type": [
                                             "boolean",
                                             "null"
-                                        ],
-                                        "description": "The second yes after 409 `may_be_registered`: our own receipt may be registered too"
+                                        ]
                                     }
                                 },
                                 "required": [
+                                    "reason",
                                     "terminal",
                                     "number",
                                     "issued_at",
-                                    "amount",
-                                    "reason"
+                                    "amount"
                                 ]
                             }
                         }
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "No such receipt (not_found)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -29206,6 +29264,78 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "description": "No such receipt (not_found)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "admin": []
+                    }
+                ]
+            }
+        },
+        "/v1/admin/pos/fiscal-receipts/{uuid}/manual/photo": {
+            "get": {
+                "operationId": "admin.pos.fiscal_receipt_photo",
+                "description": "As it was uploaded with the mark (private storage); admin.stores.manage, as the mark itself. 404 when the receipt\nhas none (`manual_mark.has_photo` on its card).",
+                "summary": "The photo of a receipt made on another device",
+                "tags": [
+                    "Admin"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The image (JPEG, PNG or WEBP)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            },
+                            "image/*": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "description": "No such receipt, or it has no photo (not_found)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -29218,7 +29348,7 @@
         "/v1/admin/pos/fiscal-receipts/{uuid}/retry": {
             "post": {
                 "operationId": "admin.pos.fiscal_receipt_retried",
-                "description": "`reason`. A pending or failed receipt is sent to the provider at once (a failed one becomes pending first). The\nanswer is the receipt afterwards; it stays failed or pending when the provider still refuses (the message says\nwhy). An issued receipt, or one recorded from Payme/Click: 422 `already_issued`.",
+                "description": "`reason`. A pending or failed receipt is sent to the provider at once (a failed one becomes pending first). The\nanswer is the receipt afterwards; it stays failed or pending when the provider still refuses (the message says\nwhy). An issued receipt, or one recorded from Payme/Click: 422 `already_issued`. With fiscal.refused_ways_out on:\nthe same rebuild as the owner's retry; 409, nothing sent: `tax_regime_changed` (`stored`, `current`; again with\n`accept_regime_change: true`), `sale_changed`.",
                 "summary": "Retry a receipt now",
                 "tags": [
                     "Admin"
@@ -29244,6 +29374,13 @@
                                         "type": "string",
                                         "minLength": 3,
                                         "maxLength": 500
+                                    },
+                                    "accept_regime_change": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ],
+                                        "description": "The tax regime changed since the sale and the lines may go in the new one (fiscal.refused_ways_out)."
                                     }
                                 },
                                 "required": [
@@ -29303,6 +29440,16 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "409": {
+                        "description": "tax_regime_changed, sale_changed (fiscal.refused_ways_out)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -82935,6 +83082,93 @@
                                                                         "replaced_at"
                                                                     ]
                                                                 }
+                                                            },
+                                                            "manual_mark": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "terminal": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "number": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "issued_at": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "sign": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "reason": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "has_photo": {
+                                                                        "type": "boolean"
+                                                                    },
+                                                                    "may_be_registered": {
+                                                                        "type": "boolean"
+                                                                    },
+                                                                    "marked_by": {
+                                                                        "type": [
+                                                                            "object",
+                                                                            "null"
+                                                                        ],
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "name"
+                                                                        ]
+                                                                    },
+                                                                    "approved_by": {
+                                                                        "type": [
+                                                                            "object",
+                                                                            "null"
+                                                                        ],
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "name"
+                                                                        ]
+                                                                    },
+                                                                    "by_rizqim": {
+                                                                        "type": "boolean"
+                                                                    },
+                                                                    "created_at": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "terminal",
+                                                                    "number",
+                                                                    "issued_at",
+                                                                    "sign",
+                                                                    "reason",
+                                                                    "has_photo",
+                                                                    "may_be_registered",
+                                                                    "marked_by",
+                                                                    "approved_by",
+                                                                    "by_rizqim",
+                                                                    "created_at"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
@@ -83431,6 +83665,93 @@
                                                             "replaced_at"
                                                         ]
                                                     }
+                                                },
+                                                "manual_mark": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "terminal": {
+                                                            "type": "string"
+                                                        },
+                                                        "number": {
+                                                            "type": "string"
+                                                        },
+                                                        "issued_at": {
+                                                            "type": "string"
+                                                        },
+                                                        "sign": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "reason": {
+                                                            "type": "string"
+                                                        },
+                                                        "has_photo": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "may_be_registered": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "marked_by": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "name"
+                                                            ]
+                                                        },
+                                                        "approved_by": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "name"
+                                                            ]
+                                                        },
+                                                        "by_rizqim": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "created_at": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "terminal",
+                                                        "number",
+                                                        "issued_at",
+                                                        "sign",
+                                                        "reason",
+                                                        "has_photo",
+                                                        "may_be_registered",
+                                                        "marked_by",
+                                                        "approved_by",
+                                                        "by_rizqim",
+                                                        "created_at"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -83482,7 +83803,7 @@
         "/v1/owner/fiscal/receipts/{uuid}/manual": {
             "post": {
                 "operationId": "fiscalManualMark.store",
-                "description": "pos.refund: the owner, and a manager for their own branch (while the owner lets managers: else 403 `owner_only`);\nnever from a terminal PIN session. The provider is asked first. The receipt becomes issued (driver `external`,\nprovider `manual`) and is never sent; its bill is paid and the order closes. With `photo`: multipart. 409\n`already_issued` (the provider holds ours: it is recorded), `may_be_registered` (send again with\n`confirm_may_be_registered`), `receipt_already_used` (this terminal and number are another sale's),\n`receipt_withdrawn`, `receipt_busy`; 422 `amount_mismatch`, `issued_at_invalid`. Not built yet: 501\n`not_implemented`.",
+                "description": "pos.refund: the owner, and a manager for their own branch (while the owner lets managers: else 403 `owner_only`);\nnever from a terminal PIN session. The provider is asked first. The receipt becomes issued (driver `external`,\nprovider `manual`) and is never sent; its bill is paid and the order closes. With `photo`: multipart. 409\n`already_issued` (the provider holds ours: it is recorded), `may_be_registered` (send again with\n`confirm_may_be_registered`), `receipt_already_used` (this terminal and number are another sale's),\n`receipt_withdrawn`, `receipt_busy`, `bill_void`; 422 `amount_mismatch`, `issued_at_invalid`,\n`original_receipt_invalid` (a refund's receipt before its sale's).",
                 "summary": "Mark a receipt as made on another device",
                 "tags": [
                     "Owner: fiscal"
@@ -83573,32 +83894,6 @@
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -83989,6 +84284,93 @@
                                                             "replaced_at"
                                                         ]
                                                     }
+                                                },
+                                                "manual_mark": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "terminal": {
+                                                            "type": "string"
+                                                        },
+                                                        "number": {
+                                                            "type": "string"
+                                                        },
+                                                        "issued_at": {
+                                                            "type": "string"
+                                                        },
+                                                        "sign": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "reason": {
+                                                            "type": "string"
+                                                        },
+                                                        "has_photo": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "may_be_registered": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "marked_by": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "name"
+                                                            ]
+                                                        },
+                                                        "approved_by": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "name"
+                                                            ]
+                                                        },
+                                                        "by_rizqim": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "created_at": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "terminal",
+                                                        "number",
+                                                        "issued_at",
+                                                        "sign",
+                                                        "reason",
+                                                        "has_photo",
+                                                        "may_be_registered",
+                                                        "marked_by",
+                                                        "approved_by",
+                                                        "by_rizqim",
+                                                        "created_at"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -84030,6 +84412,73 @@
                                 }
                             }
                         }
+                    },
+                    "403": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/fiscal/receipts/{uuid}/manual/photo": {
+            "get": {
+                "operationId": "fiscalManualMark.photo",
+                "description": "As it was uploaded with the mark (private storage), for who may mark: pos.refund, a manager for their own branch.\n404 when the receipt has none (`manual_mark.has_photo` on its card).",
+                "summary": "The photo of a receipt made on another device",
+                "tags": [
+                    "Owner: fiscal"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The image (JPEG, PNG or WEBP)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            },
+                            "image/*": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "description": "No such receipt, or it has no photo",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -84037,7 +84486,7 @@
         "/v1/owner/fiscal/receipts/{uuid}/rebuild-preview": {
             "get": {
                 "operationId": "fiscalRebuildPreview.show",
-                "description": "settings.manage. The receipt's lines as stored and as today's menu gives them; nothing is sent or changed.\n`can_rebuild` false: `blocked_reason` says why (`already_issued`, `receipt_withdrawn`, `platform_receipt`,\n`receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`), and a retry sends the\nsame lines. `tax_regime` with two different values: the retry asks for `accept_regime_change`. Another store's\nreceipt: 404. Not built yet: 501 `not_implemented`.",
+                "description": "settings.manage. The receipt's lines as stored and as a retry would send them today: a bill's from the menu, a\nrefund's from the registered sale receipt (`product_id` null). Nothing is sent or changed, and the provider is not\nasked: when it turns out to hold the receipt after all, the retry records that one, with its old lines.\n`can_rebuild` false (`new_lines` null): `blocked_reason` says why (`already_issued`, `receipt_withdrawn`,\n`platform_receipt`, `receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`,\n`original_receipt_invalid`; `not_rebuildable`: not the receipt of a bill or a refund), and a retry sends the same\nlines (`sale_changed` with another total: it answers 409). `tax_regime` with two different values: the retry asks\nfor `accept_regime_change`. Another store's receipt: 404.",
                 "summary": "A refused receipt with its fiscal data put right (preview)",
                 "tags": [
                     "Owner: fiscal"
@@ -84053,19 +84502,6 @@
                     }
                 ],
                 "responses": {
-                    "501": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -84459,6 +84895,93 @@
                                                                     "replaced_at"
                                                                 ]
                                                             }
+                                                        },
+                                                        "manual_mark": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "properties": {
+                                                                "terminal": {
+                                                                    "type": "string"
+                                                                },
+                                                                "number": {
+                                                                    "type": "string"
+                                                                },
+                                                                "issued_at": {
+                                                                    "type": "string"
+                                                                },
+                                                                "sign": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "reason": {
+                                                                    "type": "string"
+                                                                },
+                                                                "has_photo": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "may_be_registered": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "marked_by": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "name"
+                                                                    ]
+                                                                },
+                                                                "approved_by": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "name"
+                                                                    ]
+                                                                },
+                                                                "by_rizqim": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "created_at": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "terminal",
+                                                                "number",
+                                                                "issued_at",
+                                                                "sign",
+                                                                "reason",
+                                                                "has_photo",
+                                                                "may_be_registered",
+                                                                "marked_by",
+                                                                "approved_by",
+                                                                "by_rizqim",
+                                                                "created_at"
+                                                            ]
                                                         }
                                                     },
                                                     "required": [
@@ -84714,6 +85237,9 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -84721,7 +85247,7 @@
         "/v1/owner/fiscal/receipts/{uuid}/retry": {
             "post": {
                 "operationId": "fiscalReceipt.retry",
-                "description": "settings.manage. A pending or failed receipt is sent to the provider at once (a failed one becomes pending\nfirst); the answer is the receipt afterwards. An issued receipt, or one recorded from Payme/Click: 422; one whose\nsale was given back whole: 422 `receipt_withdrawn`.",
+                "description": "settings.manage. A pending or failed receipt is sent to the provider at once (a failed one becomes pending\nfirst); the answer is the receipt afterwards. An issued receipt, or one recorded from Payme/Click: 422; one whose\nsale was given back whole: 422 `receipt_withdrawn`.\n\nWith fiscal.refused_ways_out on the receipt of a bill or a refund goes with its fiscal data of today (the\nrebuild-preview shows them) unless the provider may hold the first one; the message says why when they could not be\ntaken. 409, nothing sent: `tax_regime_changed` (`stored`, `current`): ask the person and send\n`accept_regime_change: true`; `sale_changed`: the bill's total is not the receipt's.",
                 "summary": "Retry a receipt now",
                 "tags": [
                     "Owner: fiscal"
@@ -84736,6 +85262,23 @@
                         }
                     }
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "accept_regime_change": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "200": {
                         "description": "",
@@ -85127,6 +85670,93 @@
                                                             "replaced_at"
                                                         ]
                                                     }
+                                                },
+                                                "manual_mark": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "terminal": {
+                                                            "type": "string"
+                                                        },
+                                                        "number": {
+                                                            "type": "string"
+                                                        },
+                                                        "issued_at": {
+                                                            "type": "string"
+                                                        },
+                                                        "sign": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "reason": {
+                                                            "type": "string"
+                                                        },
+                                                        "has_photo": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "may_be_registered": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "marked_by": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "name"
+                                                            ]
+                                                        },
+                                                        "approved_by": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "name"
+                                                            ]
+                                                        },
+                                                        "by_rizqim": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "created_at": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "terminal",
+                                                        "number",
+                                                        "issued_at",
+                                                        "sign",
+                                                        "reason",
+                                                        "has_photo",
+                                                        "may_be_registered",
+                                                        "marked_by",
+                                                        "approved_by",
+                                                        "by_rizqim",
+                                                        "created_at"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -85170,7 +85800,13 @@
                         }
                     },
                     "422": {
-                        "description": "",
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "409": {
+                        "description": "tax_regime_changed, sale_changed (fiscal.refused_ways_out)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -85178,9 +85814,6 @@
                                 }
                             }
                         }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -126275,7 +126908,7 @@
         "/v1/pos/approvals": {
             "post": {
                 "operationId": "posApproval.store",
-                "description": "The staff member signed in on the terminal (a staff PIN session) lacks a permission for an action (a void after\nthe bill, a discount, a reprint, a refund, cash out, nasiya...): a manager types their own staff id (or staff\ncode) and PIN on that terminal. The answer is a one-time `token` for that one `permission` on that terminal,\nvalid 60 seconds: send it as `approval_token` with the action. The PIN check and lockout are the sign-in's\n(wrong PIN 422 `pin_invalid`, locked 429 `pin_locked` with Retry-After); a manager without the permission 403\n`approver_not_allowed`. Only from a staff PIN session on a terminal (422 `terminal_required` otherwise). Both\npeople are in the audit log (`pos.approval_granted`, and `pos.approval_used` when the action consumes it).\nWave L: `action` names what the manager is asked for when the permission's name would mislead (now\n`pos.shift_opening_corrected`, `pos.fiscal_manual_mark`); it only goes to the audit log, one not known here is left out.",
+                "description": "The staff member signed in on the terminal (a staff PIN session) lacks a permission for an action (a void after\nthe bill, a discount, a reprint, a refund, cash out, nasiya...): a manager types their own staff id (or staff\ncode) and PIN on that terminal. The answer is a one-time `token` for that one `permission` on that terminal,\nvalid 60 seconds: send it as `approval_token` with the action. The PIN check and lockout are the sign-in's\n(wrong PIN 422 `pin_invalid`, locked 429 `pin_locked` with Retry-After); a manager without the permission 403\n`approver_not_allowed`. Only from a staff PIN session on a terminal (422 `terminal_required` otherwise). Both\npeople are in the audit log (`pos.approval_granted`, and `pos.approval_used` when the action consumes it).\nWave L: `action` names what the manager is asked for when the permission's name would mislead (now\n`pos.shift_opening_corrected`); it only goes to the audit log, one not known here is left out. `pos.fiscal_manual_mark`\n(fiscal.refused_ways_out; with permission pos.refund) also needs `bill_uuid`: the token is then good for marking\nthat bill's receipt and for nothing else (422 without the bill, 404 for one that is not of this branch).",
                 "summary": "Manager approval (PIN on the terminal)",
                 "tags": [
                     "POS: billing"
@@ -126343,6 +126976,13 @@
                                             "null"
                                         ],
                                         "maxLength": 64
+                                    },
+                                    "bill_uuid": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "uuid"
                                     }
                                 },
                                 "required": [
@@ -141321,7 +141961,7 @@
         "/v1/pos/bills/{uuid}/fiscal-manual": {
             "post": {
                 "operationId": "posBillFiscalManual.store",
-                "description": "For a bill whose money is taken and whose receipt is not issued (also one our own check refused, that has no\nreceipt yet). pos.refund, or a manager's `approval_token` for pos.refund (`action`\n`pos.fiscal_manual_mark`; 403 `approval_required`); while only the owner may mark: 403 `owner_only`. The provider\nis asked first. The receipt becomes issued, the bill paid, the order closes. With `photo`: multipart. 409\n`already_issued` (the provider holds ours: it is recorded and the bill paid), `may_be_registered` (send again with\n`confirm_may_be_registered` and a new key), `receipt_already_used`, `receipt_withdrawn`, `receipt_busy`; 422\n`amount_mismatch`, `issued_at_invalid`. Not built yet: 501 `not_implemented`.",
+                "description": "For a bill whose money is taken and whose receipt is not issued (also one our own check refused, that has no\nreceipt yet). pos.refund, or a manager's `approval_token` (403 `approval_required`): POST /pos/approvals with\n`permission` pos.refund, `action` `pos.fiscal_manual_mark` and this bill's `bill_uuid`; the token is good for this\nbill's mark alone (any other: 403 `approval_invalid`) and stays unused when the mark is refused. While only the\nowner may mark: 403 `owner_only`. The provider is asked first. The receipt becomes issued, the bill paid, the order\ncloses. With `photo`: multipart. 409 `already_issued` (the provider holds ours: it is recorded and the bill paid),\n`may_be_registered` (send again with `confirm_may_be_registered` and a new key), `receipt_already_used`,\n`receipt_withdrawn`, `receipt_busy`, `bill_not_covered`, `bill_void`; 422 `amount_mismatch`, `issued_at_invalid`.",
                 "summary": "Mark a bill's receipt as made on another device",
                 "tags": [
                     "POS: billing"
@@ -141416,22 +142056,6 @@
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -142490,6 +143114,12 @@
                                 }
                             }
                         }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -142497,7 +143127,7 @@
         "/v1/pos/bills/{uuid}/fiscal-retry": {
             "post": {
                 "operationId": "posBill.fiscalRetry",
-                "description": "For a bill whose payments cover it but whose sale receipt is not issued (\"fiskal kutmoqda\": pending or failed):\nasks the fiscal provider again (same receipt, never a second one; P3-35: a receipt the provider refused is sent\nagain too); issued: the bill is paid and the order closed when every bill is. Needs pos.take_payment.",
+                "description": "For a bill whose payments cover it but whose sale receipt is not issued (\"fiskal kutmoqda\": pending or failed):\nasks the fiscal provider again (same receipt, never a second one; P3-35: a receipt the provider refused is sent\nagain too); issued: the bill is paid and the order closed when every bill is. Needs pos.take_payment.\n\nWith fiscal.refused_ways_out on the receipt goes with today's fiscal data of the menu (MXIK, package code, unit,\nVAT); its total, payments and time are those of the sale. 409, nothing sent: `tax_regime_changed` (`stored`,\n`current`: the owner says yes in the panel), `sale_changed` (the bill's total is not the receipt's).",
                 "summary": "Ask again for a bill's receipt",
                 "tags": [
                     "POS: billing"
@@ -143582,6 +144212,16 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "409": {
+                        "description": "tax_regime_changed, sale_changed (fiscal.refused_ways_out)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -207551,6 +208191,45 @@
                                                         "generated_at": {
                                                             "type": "string"
                                                         },
+                                                        "unreceipted": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "sales": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "count": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "amount": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "count",
+                                                                        "amount"
+                                                                    ]
+                                                                },
+                                                                "refunds": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "count": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "amount": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "count",
+                                                                        "amount"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "sales",
+                                                                "refunds"
+                                                            ]
+                                                        },
                                                         "period": {
                                                             "type": "object",
                                                             "properties": {
@@ -208772,6 +209451,45 @@
                                                                     },
                                                                     "generated_at": {
                                                                         "type": "string"
+                                                                    },
+                                                                    "unreceipted": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "sales": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "count": {
+                                                                                        "type": "integer"
+                                                                                    },
+                                                                                    "amount": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "count",
+                                                                                    "amount"
+                                                                                ]
+                                                                            },
+                                                                            "refunds": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "count": {
+                                                                                        "type": "integer"
+                                                                                    },
+                                                                                    "amount": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "count",
+                                                                                    "amount"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "sales",
+                                                                            "refunds"
+                                                                        ]
                                                                     },
                                                                     "period": {
                                                                         "type": "object",
@@ -210107,6 +210825,45 @@
                                                         },
                                                         "generated_at": {
                                                             "type": "string"
+                                                        },
+                                                        "unreceipted": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "sales": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "count": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "amount": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "count",
+                                                                        "amount"
+                                                                    ]
+                                                                },
+                                                                "refunds": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "count": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "amount": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "count",
+                                                                        "amount"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "sales",
+                                                                "refunds"
+                                                            ]
                                                         },
                                                         "period": {
                                                             "type": "object",
@@ -212457,7 +213214,7 @@
         "/v1/pos/shifts/{uuid}/close": {
             "post": {
                 "operationId": "posShift.close",
-                "description": "`counted_breakdown`: the cash counted, banknote => count (200000, 100000, 50000, 20000, 10000, 5000, 2000, 1000,\n500, 200, 100); the difference to the expected cash is kept. Refused while POS orders are open (409\n`shift_has_open_orders`: the ones opened in this shift, or any of the branch when it is the last open shift) or\na sale's receipt is pending (409 `shift_has_pending_receipts`), unless `force: true` with a `reason` by someone\nwith orders.cancel (or a manager's `approval_token` for it): open orders then wait for the next shift. The Z\nreport is kept in `summary`, numbered per branch (`z_number`) and sent to the owner in Telegram. P6-16: an\noptional `bank_terminal` {`total` — the bank terminal's day total from its settlement slip, `count`,\n`terminal_ref`, `note`} is compared with the shift's card money after the Z is written (`bank_terminal` of the\nanswer; a difference above the branch's threshold alerts the owner); it never keeps the shift from closing and is\nignored while the branch's format has no terminal_card_flow. Needs pos.close_shift.",
+                "description": "`counted_breakdown`: the cash counted, banknote => count (200000, 100000, 50000, 20000, 10000, 5000, 2000, 1000,\n500, 200, 100); the difference to the expected cash is kept. Refused while POS orders are open (409\n`shift_has_open_orders`: the ones opened in this shift, or any of the branch when it is the last open shift) or\na sale's receipt is pending (409 `shift_has_pending_receipts`), unless `force: true` with a `reason` by someone\nwith orders.cancel (or a manager's `approval_token` for it): open orders then wait for the next shift. With\n`can_accept: true` in the 409 `shift_has_pending_receipts` the money is all in and only receipts are missing\n(`unreceipted`: {sales, refunds}, each {count, amount}): whoever closes may send the same request with\n`accept_unreceipted: true`, without a reason or a manager; the receipts are made later. `accepted_count` (the\ncounts shown, sales and refunds together): when more are missing by now, the 409 comes again with the new numbers. The Z\nreport is kept in `summary`, numbered per branch (`z_number`) and sent to the owner in Telegram. P6-16: an\noptional `bank_terminal` {`total` — the bank terminal's day total from its settlement slip, `count`,\n`terminal_ref`, `note`} is compared with the shift's card money after the Z is written (`bank_terminal` of the\nanswer; a difference above the branch's threshold alerts the owner); it never keeps the shift from closing and is\nignored while the branch's format has no terminal_card_flow. Needs pos.close_shift.",
                 "summary": "Close the shift (Z)",
                 "tags": [
                     "POS: billing"
@@ -212502,6 +213259,22 @@
                                             "boolean",
                                             "null"
                                         ]
+                                    },
+                                    "accept_unreceipted": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ],
+                                        "description": "The till showed how many receipts are missing and for how much, and the cashier closes all the same"
+                                    },
+                                    "accepted_count": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "description": "How many of them the till showed (sales and refunds together)",
+                                        "minimum": 0,
+                                        "maximum": 100000
                                     },
                                     "reason": {
                                         "type": [
@@ -212739,6 +213512,45 @@
                                                         },
                                                         "generated_at": {
                                                             "type": "string"
+                                                        },
+                                                        "unreceipted": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "sales": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "count": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "amount": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "count",
+                                                                        "amount"
+                                                                    ]
+                                                                },
+                                                                "refunds": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "count": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "amount": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "count",
+                                                                        "amount"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "sales",
+                                                                "refunds"
+                                                            ]
                                                         },
                                                         "period": {
                                                             "type": "object",
@@ -214814,6 +215626,45 @@
                                                         },
                                                         "generated_at": {
                                                             "type": "string"
+                                                        },
+                                                        "unreceipted": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "sales": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "count": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "amount": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "count",
+                                                                        "amount"
+                                                                    ]
+                                                                },
+                                                                "refunds": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "count": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "amount": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "count",
+                                                                        "amount"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "sales",
+                                                                "refunds"
+                                                            ]
                                                         },
                                                         "period": {
                                                             "type": "object",

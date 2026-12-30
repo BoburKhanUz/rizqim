@@ -10,7 +10,7 @@ Summary17 _$Summary17FromJson(Map<String, dynamic> json) => Summary17(
   shiftUuid: json['shift_uuid'] as String,
   generatedAt: json['generated_at'] as String,
   period: Period16.fromJson(json['period'] as Map<String, dynamic>),
-  sales: Sales6.fromJson(json['sales'] as Map<String, dynamic>),
+  sales: Sales9.fromJson(json['sales'] as Map<String, dynamic>),
   byTender: (json['by_tender'] as List<dynamic>)
       .map((e) => ByTender5.fromJson(e as Map<String, dynamic>))
       .toList(),
@@ -31,7 +31,7 @@ Summary17 _$Summary17FromJson(Map<String, dynamic> json) => Summary17(
   batchWriteoffs: BatchWriteoffs4.fromJson(
     json['batch_writeoffs'] as Map<String, dynamic>,
   ),
-  refunds: Refunds10.fromJson(json['refunds'] as Map<String, dynamic>),
+  refunds: Refunds13.fromJson(json['refunds'] as Map<String, dynamic>),
   deposits: Deposits4.fromJson(json['deposits'] as Map<String, dynamic>),
   credit: Credit6.fromJson(json['credit'] as Map<String, dynamic>),
   tips: Tips15.fromJson(json['tips'] as Map<String, dynamic>),
@@ -41,6 +41,9 @@ Summary17 _$Summary17FromJson(Map<String, dynamic> json) => Summary17(
   movements: (json['movements'] as List<dynamic>)
       .map((e) => Movements4.fromJson(e as Map<String, dynamic>))
       .toList(),
+  unreceipted: json['unreceipted'] == null
+      ? null
+      : Unreceipted3.fromJson(json['unreceipted'] as Map<String, dynamic>),
   onlineOrders: json['online_orders'] == null
       ? null
       : OnlineOrders3.fromJson(json['online_orders'] as Map<String, dynamic>),
@@ -66,6 +69,7 @@ Summary17 _$Summary17FromJson(Map<String, dynamic> json) => Summary17(
 Map<String, dynamic> _$Summary17ToJson(Summary17 instance) => <String, dynamic>{
   'shift_uuid': instance.shiftUuid,
   'generated_at': instance.generatedAt,
+  'unreceipted': instance.unreceipted,
   'period': instance.period,
   'sales': instance.sales,
   'by_tender': instance.byTender,

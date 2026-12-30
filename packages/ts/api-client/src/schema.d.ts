@@ -3091,9 +3091,30 @@ export interface paths {
         /**
          * Mark a receipt as made on another device
          * @description As the store's own POST /owner/fiscal/receipts/{uuid}/manual, with the same fields and refusals (`code` beside
-         *     `data.reason`). The answer is the receipt's card. Not built yet: 501 `not_implemented`.
+         *     `data.reason`). The answer is the receipt's card.
          */
         post: operations["admin.pos.fiscal_receipt_marked"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/fiscal-receipts/{uuid}/manual/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The photo of a receipt made on another device
+         * @description As it was uploaded with the mark (private storage); admin.stores.manage, as the mark itself. 404 when the receipt
+         *     has none (`manual_mark.has_photo` on its card).
+         */
+        get: operations["admin.pos.fiscal_receipt_photo"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3113,7 +3134,9 @@ export interface paths {
          * Retry a receipt now
          * @description `reason`. A pending or failed receipt is sent to the provider at once (a failed one becomes pending first). The
          *     answer is the receipt afterwards; it stays failed or pending when the provider still refuses (the message says
-         *     why). An issued receipt, or one recorded from Payme/Click: 422 `already_issued`.
+         *     why). An issued receipt, or one recorded from Payme/Click: 422 `already_issued`. With fiscal.refused_ways_out on:
+         *     the same rebuild as the owner's retry; 409, nothing sent: `tax_regime_changed` (`stored`, `current`; again with
+         *     `accept_regime_change: true`), `sale_changed`.
          */
         post: operations["admin.pos.fiscal_receipt_retried"];
         delete?: never;
@@ -9463,10 +9486,31 @@ export interface paths {
          *     provider `manual`) and is never sent; its bill is paid and the order closes. With `photo`: multipart. 409
          *     `already_issued` (the provider holds ours: it is recorded), `may_be_registered` (send again with
          *     `confirm_may_be_registered`), `receipt_already_used` (this terminal and number are another sale's),
-         *     `receipt_withdrawn`, `receipt_busy`; 422 `amount_mismatch`, `issued_at_invalid`. Not built yet: 501
-         *     `not_implemented`.
+         *     `receipt_withdrawn`, `receipt_busy`, `bill_void`; 422 `amount_mismatch`, `issued_at_invalid`,
+         *     `original_receipt_invalid` (a refund's receipt before its sale's).
          */
         post: operations["fiscalManualMark.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/fiscal/receipts/{uuid}/manual/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The photo of a receipt made on another device
+         * @description As it was uploaded with the mark (private storage), for who may mark: pos.refund, a manager for their own branch.
+         *     404 when the receipt has none (`manual_mark.has_photo` on its card).
+         */
+        get: operations["fiscalManualMark.photo"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9482,11 +9526,14 @@ export interface paths {
         };
         /**
          * A refused receipt with its fiscal data put right (preview)
-         * @description settings.manage. The receipt's lines as stored and as today's menu gives them; nothing is sent or changed.
-         *     `can_rebuild` false: `blocked_reason` says why (`already_issued`, `receipt_withdrawn`, `platform_receipt`,
-         *     `receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`), and a retry sends the
-         *     same lines. `tax_regime` with two different values: the retry asks for `accept_regime_change`. Another store's
-         *     receipt: 404. Not built yet: 501 `not_implemented`.
+         * @description settings.manage. The receipt's lines as stored and as a retry would send them today: a bill's from the menu, a
+         *     refund's from the registered sale receipt (`product_id` null). Nothing is sent or changed, and the provider is not
+         *     asked: when it turns out to hold the receipt after all, the retry records that one, with its old lines.
+         *     `can_rebuild` false (`new_lines` null): `blocked_reason` says why (`already_issued`, `receipt_withdrawn`,
+         *     `platform_receipt`, `receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`,
+         *     `original_receipt_invalid`; `not_rebuildable`: not the receipt of a bill or a refund), and a retry sends the same
+         *     lines (`sale_changed` with another total: it answers 409). `tax_regime` with two different values: the retry asks
+         *     for `accept_regime_change`. Another store's receipt: 404.
          */
         get: operations["fiscalRebuildPreview.show"];
         put?: never;
@@ -9511,6 +9558,11 @@ export interface paths {
          * @description settings.manage. A pending or failed receipt is sent to the provider at once (a failed one becomes pending
          *     first); the answer is the receipt afterwards. An issued receipt, or one recorded from Payme/Click: 422; one whose
          *     sale was given back whole: 422 `receipt_withdrawn`.
+         *
+         *     With fiscal.refused_ways_out on the receipt of a bill or a refund goes with its fiscal data of today (the
+         *     rebuild-preview shows them) unless the provider may hold the first one; the message says why when they could not be
+         *     taken. 409, nothing sent: `tax_regime_changed` (`stored`, `current`): ask the person and send
+         *     `accept_regime_change: true`; `sale_changed`: the bill's total is not the receipt's.
          */
         post: operations["fiscalReceipt.retry"];
         delete?: never;
@@ -13469,7 +13521,9 @@ export interface paths {
          *     `approver_not_allowed`. Only from a staff PIN session on a terminal (422 `terminal_required` otherwise). Both
          *     people are in the audit log (`pos.approval_granted`, and `pos.approval_used` when the action consumes it).
          *     Wave L: `action` names what the manager is asked for when the permission's name would mislead (now
-         *     `pos.shift_opening_corrected`, `pos.fiscal_manual_mark`); it only goes to the audit log, one not known here is left out.
+         *     `pos.shift_opening_corrected`); it only goes to the audit log, one not known here is left out. `pos.fiscal_manual_mark`
+         *     (fiscal.refused_ways_out; with permission pos.refund) also needs `bill_uuid`: the token is then good for marking
+         *     that bill's receipt and for nothing else (422 without the bill, 404 for one that is not of this branch).
          */
         post: operations["posApproval.store"];
         delete?: never;
@@ -14132,12 +14186,13 @@ export interface paths {
         /**
          * Mark a bill's receipt as made on another device
          * @description For a bill whose money is taken and whose receipt is not issued (also one our own check refused, that has no
-         *     receipt yet). pos.refund, or a manager's `approval_token` for pos.refund (`action`
-         *     `pos.fiscal_manual_mark`; 403 `approval_required`); while only the owner may mark: 403 `owner_only`. The provider
-         *     is asked first. The receipt becomes issued, the bill paid, the order closes. With `photo`: multipart. 409
-         *     `already_issued` (the provider holds ours: it is recorded and the bill paid), `may_be_registered` (send again with
-         *     `confirm_may_be_registered` and a new key), `receipt_already_used`, `receipt_withdrawn`, `receipt_busy`; 422
-         *     `amount_mismatch`, `issued_at_invalid`. Not built yet: 501 `not_implemented`.
+         *     receipt yet). pos.refund, or a manager's `approval_token` (403 `approval_required`): POST /pos/approvals with
+         *     `permission` pos.refund, `action` `pos.fiscal_manual_mark` and this bill's `bill_uuid`; the token is good for this
+         *     bill's mark alone (any other: 403 `approval_invalid`) and stays unused when the mark is refused. While only the
+         *     owner may mark: 403 `owner_only`. The provider is asked first. The receipt becomes issued, the bill paid, the order
+         *     closes. With `photo`: multipart. 409 `already_issued` (the provider holds ours: it is recorded and the bill paid),
+         *     `may_be_registered` (send again with `confirm_may_be_registered` and a new key), `receipt_already_used`,
+         *     `receipt_withdrawn`, `receipt_busy`, `bill_not_covered`, `bill_void`; 422 `amount_mismatch`, `issued_at_invalid`.
          */
         post: operations["posBillFiscalManual.store"];
         delete?: never;
@@ -14160,6 +14215,10 @@ export interface paths {
          * @description For a bill whose payments cover it but whose sale receipt is not issued ("fiskal kutmoqda": pending or failed):
          *     asks the fiscal provider again (same receipt, never a second one; P3-35: a receipt the provider refused is sent
          *     again too); issued: the bill is paid and the order closed when every bill is. Needs pos.take_payment.
+         *
+         *     With fiscal.refused_ways_out on the receipt goes with today's fiscal data of the menu (MXIK, package code, unit,
+         *     VAT); its total, payments and time are those of the sale. 409, nothing sent: `tax_regime_changed` (`stored`,
+         *     `current`: the owner says yes in the panel), `sale_changed` (the bill's total is not the receipt's).
          */
         post: operations["posBill.fiscalRetry"];
         delete?: never;
@@ -16742,7 +16801,11 @@ export interface paths {
          *     500, 200, 100); the difference to the expected cash is kept. Refused while POS orders are open (409
          *     `shift_has_open_orders`: the ones opened in this shift, or any of the branch when it is the last open shift) or
          *     a sale's receipt is pending (409 `shift_has_pending_receipts`), unless `force: true` with a `reason` by someone
-         *     with orders.cancel (or a manager's `approval_token` for it): open orders then wait for the next shift. The Z
+         *     with orders.cancel (or a manager's `approval_token` for it): open orders then wait for the next shift. With
+         *     `can_accept: true` in the 409 `shift_has_pending_receipts` the money is all in and only receipts are missing
+         *     (`unreceipted`: {sales, refunds}, each {count, amount}): whoever closes may send the same request with
+         *     `accept_unreceipted: true`, without a reason or a manager; the receipts are made later. `accepted_count` (the
+         *     counts shown, sales and refunds together): when more are missing by now, the 409 comes again with the new numbers. The Z
          *     report is kept in `summary`, numbered per branch (`z_number`) and sent to the owner in Telegram. P6-16: an
          *     optional `bank_terminal` {`total` — the bank terminal's day total from its settlement slip, `count`,
          *     `terminal_ref`, `note`} is compared with the shift's card money after the Z is written (`bank_terminal` of the
@@ -30126,6 +30189,25 @@ export interface operations {
                                     } | null;
                                     replaced_at: string;
                                 }[];
+                                manual_mark?: {
+                                    terminal: string;
+                                    number: string;
+                                    issued_at: string;
+                                    sign: string | null;
+                                    reason: string;
+                                    has_photo: boolean;
+                                    may_be_registered: boolean;
+                                    marked_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    approved_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    by_rizqim: boolean;
+                                    created_at: string;
+                                } | null;
                             }[];
                             current_page: number;
                             last_page: number;
@@ -30201,21 +30283,18 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
-                    /** @description The other device: its terminal (fiscal module) number and the receipt's number on it */
+                    reason: string;
                     terminal: string;
                     number: string;
                     /** Format: date-time */
                     issued_at: string;
                     amount: string;
-                    /** @description The fiscal sign, when the paper shows one */
                     sign?: string | null;
                     /**
                      * Format: binary
                      * @description Maximum file size: 10240 kilobytes.
                      */
                     photo?: string | null;
-                    reason: string;
-                    /** @description The second yes after 409 `may_be_registered`: our own receipt may be registered too */
                     confirm_may_be_registered?: boolean | null;
                 };
             };
@@ -30246,7 +30325,32 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            501: {
+        };
+    };
+    "admin.pos.fiscal_receipt_photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image (JPEG, PNG or WEBP) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                    "image/*": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such receipt, or it has no photo (not_found) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30269,6 +30373,8 @@ export interface operations {
             content: {
                 "application/json": {
                     reason: string;
+                    /** @description The tax regime changed since the sale and the lines may go in the new one (fiscal.refused_ways_out). */
+                    accept_regime_change?: boolean | null;
                 };
             };
         };
@@ -30289,6 +30395,15 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description tax_regime_changed, sale_changed (fiscal.refused_ways_out) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -48763,6 +48878,25 @@ export interface operations {
                                     } | null;
                                     replaced_at: string;
                                 }[];
+                                manual_mark?: {
+                                    terminal: string;
+                                    number: string;
+                                    issued_at: string;
+                                    sign: string | null;
+                                    reason: string;
+                                    has_photo: boolean;
+                                    may_be_registered: boolean;
+                                    marked_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    approved_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    by_rizqim: boolean;
+                                    created_at: string;
+                                } | null;
                             }[];
                             current_page: number;
                             last_page: number;
@@ -48875,6 +49009,25 @@ export interface operations {
                                 } | null;
                                 replaced_at: string;
                             }[];
+                            manual_mark?: {
+                                terminal: string;
+                                number: string;
+                                issued_at: string;
+                                sign: string | null;
+                                reason: string;
+                                has_photo: boolean;
+                                may_be_registered: boolean;
+                                marked_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                approved_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                by_rizqim: boolean;
+                                created_at: string;
+                            } | null;
                         };
                     };
                 };
@@ -49003,6 +49156,25 @@ export interface operations {
                                 } | null;
                                 replaced_at: string;
                             }[];
+                            manual_mark?: {
+                                terminal: string;
+                                number: string;
+                                issued_at: string;
+                                sign: string | null;
+                                reason: string;
+                                has_photo: boolean;
+                                may_be_registered: boolean;
+                                marked_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                approved_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                by_rizqim: boolean;
+                                created_at: string;
+                            } | null;
                         };
                     };
                 };
@@ -49017,7 +49189,32 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            501: {
+        };
+    };
+    "fiscalManualMark.photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image (JPEG, PNG or WEBP) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                    "image/*": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such receipt, or it has no photo */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49125,6 +49322,25 @@ export interface operations {
                                     } | null;
                                     replaced_at: string;
                                 }[];
+                                manual_mark?: {
+                                    terminal: string;
+                                    number: string;
+                                    issued_at: string;
+                                    sign: string | null;
+                                    reason: string;
+                                    has_photo: boolean;
+                                    may_be_registered: boolean;
+                                    marked_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    approved_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    by_rizqim: boolean;
+                                    created_at: string;
+                                } | null;
                             };
                             can_rebuild: boolean;
                             blocked_reason: string | null;
@@ -49172,14 +49388,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "fiscalReceipt.retry": {
@@ -49191,7 +49399,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    accept_regime_change?: boolean | null;
+                };
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -49279,12 +49493,32 @@ export interface operations {
                                 } | null;
                                 replaced_at: string;
                             }[];
+                            manual_mark?: {
+                                terminal: string;
+                                number: string;
+                                issued_at: string;
+                                sign: string | null;
+                                reason: string;
+                                has_photo: boolean;
+                                may_be_registered: boolean;
+                                marked_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                approved_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                by_rizqim: boolean;
+                                created_at: string;
+                            } | null;
                         };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: {
+            /** @description tax_regime_changed, sale_changed (fiscal.refused_ways_out) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49292,6 +49526,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            422: components["responses"]["ValidationException"];
         };
     };
     "fiscalSettings.show": {
@@ -61856,6 +62091,8 @@ export interface operations {
                     staff_code?: string | null;
                     pin: string;
                     action?: string | null;
+                    /** Format: uuid */
+                    bill_uuid?: string | null;
                 };
             };
         };
@@ -65659,14 +65896,6 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "posBill.fiscalRetry": {
@@ -65895,6 +66124,15 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description tax_regime_changed, sale_changed (fiscal.refused_ways_out) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "posBill.pay": {
@@ -80424,6 +80662,16 @@ export interface operations {
                             report: {
                                 shift_uuid: string;
                                 generated_at: string;
+                                unreceipted?: {
+                                    sales: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                    refunds: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                };
                                 period: {
                                     from: string;
                                     to: string | null;
@@ -80701,6 +80949,16 @@ export interface operations {
                                 report: {
                                     shift_uuid: string;
                                     generated_at: string;
+                                    unreceipted?: {
+                                        sales: {
+                                            count: number;
+                                            amount: string;
+                                        };
+                                        refunds: {
+                                            count: number;
+                                            amount: string;
+                                        };
+                                    };
                                     period: {
                                         from: string;
                                         to: string | null;
@@ -81030,6 +81288,16 @@ export interface operations {
                             summary: {
                                 shift_uuid: string;
                                 generated_at: string;
+                                unreceipted?: {
+                                    sales: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                    refunds: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                };
                                 period: {
                                     from: string;
                                     to: string | null;
@@ -81578,6 +81846,10 @@ export interface operations {
                 "application/json": {
                     counted_breakdown: number[];
                     force?: boolean | null;
+                    /** @description The till showed how many receipts are missing and for how much, and the cashier closes all the same */
+                    accept_unreceipted?: boolean | null;
+                    /** @description How many of them the till showed (sales and refunds together) */
+                    accepted_count?: number | null;
                     reason?: string | null;
                     approval_token?: string | null;
                     /** @description P6-16: the bank terminal's day total from its settlement slip (optional; compared with the shift's card money) */
@@ -81637,6 +81909,16 @@ export interface operations {
                             summary: {
                                 shift_uuid: string;
                                 generated_at: string;
+                                unreceipted?: {
+                                    sales: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                    refunds: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                };
                                 period: {
                                     from: string;
                                     to: string | null;
@@ -82140,6 +82422,16 @@ export interface operations {
                             report: {
                                 shift_uuid: string;
                                 generated_at: string;
+                                unreceipted?: {
+                                    sales: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                    refunds: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                };
                                 period: {
                                     from: string;
                                     to: string | null;

@@ -15,7 +15,7 @@ Data531 _$Data531FromJson(Map<String, dynamic> json) => Data531(
   paidAmount: json['paid_amount'] as String,
   refund: RefundRoute.fromJson(json['refund'] as String),
   refunds: (json['refunds'] as List<dynamic>)
-      .map((e) => Refunds13.fromJson(e as Map<String, dynamic>))
+      .map((e) => Refunds18.fromJson(e as Map<String, dynamic>))
       .toList(),
   text: json['text'] as String,
   holdRequired: json['hold_required'] as bool,
