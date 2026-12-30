@@ -41,7 +41,7 @@ class FleetWallTest extends TestCase
     /** What the wall opens, all of it. A new line here is a decision about a courier who belongs to no store */
     private const OPEN = [
         'DELETE api/v1/devices/{uuid}/push-token',
-        'GET api/v1/fleet/courier/deliveries', 'GET api/v1/fleet/courier/deliveries/{uuid}', 'GET api/v1/fleet/courier/me',
+        'GET api/v1/fleet/courier/deliveries', 'GET api/v1/fleet/courier/deliveries/{uuid}', 'GET api/v1/fleet/courier/earnings', 'GET api/v1/fleet/courier/me',
         'POST api/v1/auth/logout', 'POST api/v1/auth/logout-all',
         'POST api/v1/fleet/courier/deliveries/{uuid}/accept', 'POST api/v1/fleet/courier/deliveries/{uuid}/decline',
         'POST api/v1/fleet/courier/shift/end', 'POST api/v1/fleet/courier/shift/start', 'POST api/v1/fleet/courier/sync',
@@ -161,7 +161,7 @@ class FleetWallTest extends TestCase
             $sorted = array_map(fn ($name) => is_string($name) ? explode(':', $name, 2)[0] : $name::class, $router->gatherRouteMiddleware($route));
             $this->assertSame([EnterFleet::class, CourierEnvelope::class], array_values(array_slice(array_diff($sorted, [SetApiLocale::class]), 0, 2)), $route->uri());
         }
-        $this->assertSame(8, $found);
+        $this->assertSame(9, $found);
     }
 
     /** A handler that forgot to name a store: nothing of any store, by a model or past it. */

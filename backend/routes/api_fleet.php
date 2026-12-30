@@ -29,6 +29,9 @@ Route::middleware(['fleet.enter', 'courier.envelope', 'auth:sanctum', 'not-staff
         Route::post('/deliveries/{uuid}/accept', [FleetDeliveryController::class, 'accept'])->whereUuid('uuid')->middleware('idempotency.required:fleet.accept');
         Route::post('/deliveries/{uuid}/decline', [FleetDeliveryController::class, 'decline'])->whereUuid('uuid')->middleware('idempotency.required:fleet.decline');
 
+        // Read when its page opens, not polled: no ETag
+        Route::get('/earnings', [FleetCourierController::class, 'earnings']);
+
         Route::post('/sync', [FleetDeliveryController::class, 'sync']);
     });
 });

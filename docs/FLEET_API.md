@@ -34,12 +34,26 @@ Hammasi `/v1/fleet/courier/` ostida. So'rov, javob, `ETag`/304 va `Idempotency-K
 | `GET deliveries` (`scope`, `from`, `to`, `cursor`) | har yetkazishda `store: {"name": "…"}`. Hamma do'konniki bitta ro'yxatda; tarix kunlari Toshkent vaqtida |
 | `GET deliveries/{uuid}` | `store`. O'ziniki bo'lmagani 404 `not_found` |
 | `POST deliveries/{uuid}/accept`, `/decline` | bir xil. Rad etilgan yoki javobsiz qolgan buyurtma shu kuryerga qayta taklif qilinmaydi |
+| `GET earnings` (`from`, `to`) | hamma do'konniki birga, kunlar Toshkent vaqtida; pastda |
 | `POST sync` | bitta to'plamda bir necha do'kon bo'lishi mumkin; `results[].delivery.store` |
 
-`earning` hozir `null`: haq 2B1 da. `payment.cash_to_collect` doim `"0.00"`: naqd buyurtma RIZQIM kuryeriga berilmaydi.
+**`earning`** (ro'yxat, bitta yetkazish, `sync` javobi): `"10200.00"`, so'm, satr. Taklifdayoq bor: yo'l keltiradigan haq; topshirilgach yoki
+olib ketilgandan keyin bekor bo'lsa yozilgan haq (o'sha summa). `null`: olib ketilmasdan bekor qilingan yoki kuryerniki bo'lmay qolgan.
+
+**`GET earnings`**: `from`, `to` = `YYYY-MM-DD` (ikkalasi ham kiradi; bo'lmasa oxirgi 30 kun; ko'pi 90 kun, oshsa 422). `ETag` yo'q.
+
+```json
+{"success": true, "message": "OK", "data": {"total": "30600.00", "deliveries": 2, "cash_collected": "0.00",
+ "days": [{"date": "2027-03-01", "deliveries": 1, "amount": "10200.00"}, {"date": "2027-03-02", "deliveries": 1, "amount": "20400.00"}]}}
+```
+
+`deliveries` faqat topshirilganlari; `total` va `amount` da olib ketilib, topshirilmagan yo'l haqi ham bor (shu misolda 2-mart). Haq
+yozilmagan kun ro'yxatda yo'q, eskisi birinchi. `cash_collected` doim `"0.00"`. To'langan/to'lanmagan belgisi hali yo'q.
+
+`payment.cash_to_collect` doim `"0.00"`: naqd buyurtma RIZQIM kuryeriga berilmaydi.
 Bir vaqtda bitta buyurtma; muddatlar RIZQIM niki (`config/fleet.php`): taklif 45 s, eshikda kutish 600 s, qaytarish 1200 s.
 
-Yo'q: `/cash`, `/earnings`, joylashuv yuborish (`/courier/locations`), jonli kanal. Taklif push bilan keladi (`offer`), ilova smenada
+Yo'q: `/cash`, joylashuv yuborish (`/courier/locations`), jonli kanal. Taklif push bilan keladi (`offer`), ilova smenada
 ro'yxatni `ETag` bilan 15 soniyada bir so'raydi. Joylashuv yo'q ekan, mijoz kartada kuryer nuqtasini ko'rmaydi (`no_signal`).
 
 ## Kodlar (yangilari)
@@ -49,7 +63,7 @@ ro'yxatni `ETag` bilan 15 soniyada bir so'raydi. Joylashuv yo'q ekan, mijoz kart
 | `fleet_not_approved` | 403 | Arizangiz ko'rib chiqilmoqda. Tasdiqlangach xabar beramiz. (faqat `GET me` ochiq) |
 | `store_shift_open` | 409 | Do'kondagi smenangiz ochiq. Avval uni tugating. |
 | `fleet_shift_open` | 409 | RIZQIM kuryeri smenangiz ochiq. Avval uni tugating. (`POST /courier/shift/start` da) |
-| `fleet_courier` | 409 | Buyurtmani RIZQIM kuryeri olib ketadi. (do'kon qabul qilingan buyurtmani boshqaga bersa yoki olib qo'ysa) |
+| `fleet_courier` | 409 | Buyurtmani RIZQIM kuryeri olib ketadi. (do'kon qabul qilingan yoki olib ketilgan buyurtmani boshqaga bersa yoki olib qo'ysa; ovqat do'konga qaytgach mumkin) |
 
 Qolgani `/courier/*` niki: `not_courier`, `not_found`, `not_assigned`, `offer_expired`, `already_picked_up`, `active_deliveries`,
 `shift_on_other_device`, `device_mismatch`, `device_invalid`, `notifications_required`, `app_outdated`. `sync` da begona yoki yo'q `uuid`:

@@ -4,6 +4,8 @@ namespace App\Domain\Fleet;
 
 use App\Domain\Courier\Deliveries\CourierDeliveries;
 use App\Domain\Courier\Deliveries\DeliveryPresenter;
+use App\Domain\Courier\Enums\CourierKind;
+use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Fleet\Enums\FleetAssignmentState;
@@ -82,8 +84,10 @@ class FleetDeliveries extends CourierDeliveries
      */
     public function one(User $courier, string $uuid): array
     {
-        return $this->inStore($courier, $uuid, function (int $storeId) use ($courier, $uuid) {
-            return $this->presenter->forCourier($this->readable($courier, $uuid), $courier) + self::store($storeId);
+        return $this->inStore($courier, $uuid, function () use ($courier, $uuid) {
+            $delivery = $this->readable($courier, $uuid);
+
+            return self::told($this->presenter->forCourier($delivery, $courier), $delivery);
         });
     }
 
@@ -98,13 +102,19 @@ class FleetDeliveries extends CourierDeliveries
     }
 
     /**
-     * What a RIZQIM courier's answers say besides the shape every courier reads: whose food it is.
+     * $shape, which every courier reads, as a RIZQIM courier does: whose food it is, and what the way brings them (`earning`: written
+     * once it is theirs, before that what it will be; null of an order that ended before they had the food).
      *
-     * @return array{store: array{name: string}}
+     * @param  array<string, mixed>  $shape
+     * @return array<string, mixed>
      */
-    public static function store(int $storeId): array
+    public static function told(array $shape, Delivery $delivery): array
     {
-        return ['store' => ['name' => (string) Store::query()->whereKey($storeId)->value('name')]];
+        $theirs = $delivery->courier_kind === CourierKind::FLEET;
+        $earning = !$theirs || ($delivery->courier_pay === null && $delivery->state === DeliveryState::CANCELED) ? null
+            : $delivery->courier_pay ?? FleetEarnings::payOf($delivery->order)->toString();
+
+        return array_replace($shape, ['earning' => $earning, 'store' => ['name' => (string) Store::query()->whereKey($delivery->store_id)->value('name')]]);
     }
 
     protected function query(User $courier): Builder
@@ -139,9 +149,8 @@ class FleetDeliveries extends CourierDeliveries
             $shapes += $this->tenant->runAs($storeId, function () use ($courier, $stores, $storeId, $only, $history) {
                 $query = $this->query($courier)->whereIn('uuid', array_keys($stores, $storeId, true))->with(DeliveryPresenter::RELATIONS);
                 $only($query);
-                $store = self::store($storeId);
 
-                return $query->get()->toBase()->mapWithKeys(fn (Delivery $delivery) => [$delivery->uuid => $this->presenter->forCourier($delivery, $courier, $history) + $store])->all();
+                return $query->get()->toBase()->mapWithKeys(fn (Delivery $delivery) => [$delivery->uuid => self::told($this->presenter->forCourier($delivery, $courier, $history), $delivery)])->all();
             });
         }
 
