@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setSession } from '@/lib/session/client';
@@ -60,6 +60,22 @@ const receipt = (over: Record<string, unknown> = {}) => ({
 });
 const issued = (over: Record<string, unknown> = {}) => receipt({ status: 'issued', error: null, failure_kind: null, can_rebuild: false, ...over });
 
+const mark = (over: Record<string, unknown> = {}) => ({
+  terminal: 'EP000222',
+  number: '4217',
+  issued_at: '2026-10-21T10:30:00+05:00',
+  sign: '998877',
+  reason: "Internet yo'q edi",
+  has_photo: false,
+  may_be_registered: false,
+  marked_by: { id: 3, name: 'Aziza' },
+  approved_by: null,
+  by_rizqim: false,
+  created_at: '2026-10-21T12:00:00+05:00',
+  ...over,
+});
+const marked = (over: Record<string, unknown> = {}) => issued({ driver: 'external', provider: 'manual', terminal_id: 'EP000222', receipt_number: '4217', manual_mark: mark(over) });
+
 const preview = (over: Record<string, unknown> = {}) => ({
   receipt: receipt(),
   can_rebuild: true,
@@ -78,6 +94,7 @@ const page = (rows: unknown[]) => ok({ data: rows, current_page: 1, last_page: 1
 
 const RETRY = 'POST /api/v1/owner/fiscal/receipts/r1/retry';
 const PREVIEW = 'GET /api/v1/owner/fiscal/receipts/r1/rebuild-preview';
+const PHOTO = 'GET /api/v1/owner/fiscal/receipts/r1/manual/photo';
 const MARK = 'POST /api/v1/owner/fiscal/receipts/r1/manual';
 
 // Opens the receipt `state` describes; `routes` may change it
@@ -240,8 +257,23 @@ describe('Tuzatib qayta yuborish', () => {
     expect(dialog.queryByText(/Chek ma'lumoti o'zgarmagan/)).not.toBeInTheDocument();
   });
 
+  it('gives the server\'s words when the old lines went because the new ones could not be made', async () => {
+    const said = "Chek hali ro'yxatdan o'tmadi: Provayder rad etdi. \"Osh\" uchun MXIK kodi yo'q.";
+    const { dialog, typing } = await toPreview({ now: receipt() }, { [PREVIEW]: () => ok(blocked('mxik_missing')), [RETRY]: () => json({ success: true, message: said, data: receipt({ attempts: 2 }) }) });
+    await typing.click(dialog.getByRole('button', { name: 'Qayta yuborish' }));
+    await waitFor(() => expect(dialog.getAllByRole('status').some((status) => status.textContent === said)).toBe(true));
+  });
+
+  it('sends a receipt that is not made anew as it is, without a warning', async () => {
+    const { dialog, typing, posts } = await toPreview({ now: receipt() }, { [PREVIEW]: () => ok(blocked('not_rebuildable')), [RETRY]: () => ok(issued()) });
+    expect(dialog.getByRole('note')).toHaveTextContent(/^Bunday chek \(bo'nak, vaucher yoki nasiya to'lovi\) qayta tuzilmaydi: u avvalgi ma'lumoti bilan yuboriladi\.$/);
+    await typing.click(dialog.getByRole('button', { name: 'Qayta yuborish' }));
+    expect(await dialog.findByText("Chek ro'yxatdan o'tdi.")).toBeInTheDocument();
+    expect(posts()).toHaveLength(1);
+  });
+
   it('tells when the receipt went out and was refused again', async () => {
-    const { dialog, typing } = await toPreview({ now: receipt() }, { [PREVIEW]: () => ok(preview()), [RETRY]: () => ok(receipt({ attempts: 2 })) });
+    const { dialog, typing } = await toPreview({ now: receipt() }, { [PREVIEW]: () => ok(preview()), [RETRY]: () => json({ success: true, message: '', data: receipt({ attempts: 2 }) }) });
     await typing.click(dialog.getByRole('button', { name: 'Tuzatib qayta yuborish' }));
     expect(await dialog.findByText("Chek qayta yuborildi, lekin hali ro'yxatdan o'tmadi.")).toBeInTheDocument();
     expect(dialog.getByRole('alert')).toHaveTextContent('Chek rad etildi');
@@ -268,23 +300,41 @@ describe('Tuzatib qayta yuborish', () => {
     expect(within(dialog.getByRole('region', { name: 'Yangi' })).getAllByRole('listitem')).toHaveLength(3);
   });
 
-  it('asks for a yes to the new tax regime the preview names', async () => {
-    const { dialog, typing, posts } = await toPreview({ now: receipt() }, { [PREVIEW]: () => ok(preview({ tax_regime: { stored: 'vat', current: 'turnover' } })), [RETRY]: () => ok(receipt()) });
-    expect(dialog.getByText(/Sotuvdan keyin soliq rejimi o'zgargan\. Sotuv paytida: .+ Hozir: .+/)).toBeInTheDocument();
-    const go = dialog.getByRole('button', { name: 'Tuzatib qayta yuborish' });
-    expect(go).toBeDisabled();
-    await typing.click(dialog.getByRole('checkbox', { name: 'Chek yangi rejimda yuborilsin' }));
-    await typing.click(go);
+  const CHANGED = { tax_regime: { stored: 'vat', current: 'turnover' }, vat_total: { old: '8250.00', new: '8200.00' }, current_regime_vat_total: '0.00' };
+
+  it('keeps the regime of the sale\'s day when it has changed since, with both VAT sums in sight', async () => {
+    const { dialog, typing, posts } = await toPreview({ now: receipt() }, { [PREVIEW]: () => ok(preview(CHANGED)), [RETRY]: () => ok(issued()) });
+    expect(dialog.getByText("Soliq rejimi sotuvdan keyin o'zgargan.")).toBeInTheDocument();
+    const ofSale = dialog.getByRole('radio', { name: /^Sotuv kunidagi rejim bilan/ });
+    expect(ofSale).toBeChecked();
+    expect(ofSale.closest('label')).toHaveTextContent(/QQS jami: 8\D?200/);
+    expect(dialog.getByRole('radio', { name: /^Bugungi rejim bilan/ }).closest('label')).toHaveTextContent(/QQS jami: 0 so'm/);
+    await typing.click(dialog.getByRole('button', { name: 'Tuzatib qayta yuborish' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(await posts()[0]!.text()).toBe('');
+  });
+
+  it('sends under today\'s regime only when that was chosen', async () => {
+    const { dialog, typing, posts } = await toPreview({ now: receipt() }, { [PREVIEW]: () => ok(preview(CHANGED)), [RETRY]: () => ok(issued()) });
+    await typing.click(dialog.getByRole('radio', { name: /^Bugungi rejim bilan/ }));
+    expect(within(dialog.getByLabelText('QQS jami')).getAllByRole('definition').at(-1)).toHaveTextContent("0 so'm");
+    await typing.click(dialog.getByRole('button', { name: 'Tuzatib qayta yuborish' }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(await posts()[0]!.json()).toEqual({ accept_regime_change: true });
   });
 
-  it('asks for it when only the server noticed (409 tax_regime_changed)', async () => {
+  it('says nothing of the regime while it is the same', async () => {
+    const { dialog } = await toPreview({ now: receipt() }, { [PREVIEW]: () => ok(preview()) });
+    expect(dialog.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('leaves only today\'s regime when the server refuses the other (409 tax_regime_changed)', async () => {
     let asked = 0;
     const { dialog, typing, posts } = await toPreview({ now: receipt() }, { [PREVIEW]: () => ok(preview()), [RETRY]: () => (asked++ === 0 ? refuse(409, 'tax_regime_changed', 'x', { stored: 'vat', current: 'turnover' }) : ok(receipt())) });
     await typing.click(dialog.getByRole('button', { name: 'Tuzatib qayta yuborish' }));
-    expect(await dialog.findByText("Sotuvdan keyin soliq rejimi o'zgargan. Yangi rejimda yuborishni tasdiqlang.")).toBeInTheDocument();
-    await typing.click(dialog.getByRole('checkbox', { name: 'Chek yangi rejimda yuborilsin' }));
+    expect(await dialog.findByText(/^Chek yuborilmadi: sotuvdan keyin soliq rejimi o'zgargan\./)).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Tuzatib qayta yuborish' })).toBeDisabled();
+    await typing.click(dialog.getByRole('radio', { name: /^Bugungi rejim bilan/ }));
     await typing.click(dialog.getByRole('button', { name: 'Tuzatib qayta yuborish' }));
     await waitFor(() => expect(posts()).toHaveLength(2));
     expect(await posts()[1]!.json()).toEqual({ accept_regime_change: true });
@@ -299,6 +349,7 @@ describe('Tuzatib qayta yuborish', () => {
     ['sale_changed', 'summa, miqdor yoki narx boshqacha chiqdi', true],
     ['mxik_missing', "MXIK kodi yo'q. Avval kodni kiriting. Server matni.", true],
     ['invalid_document', "Chek ma'lumotida xato bor, shuning uchun yuborib bo'lmaydi. Server matni.", true],
+    ['original_receipt_invalid', "avval sotuvning o'z cheki ro'yxatdan o'tishi kerak. Server matni.", true],
     ['something_new', 'Server matni.', true],
   ])('says why there is no preview: %s', async (reason, text, sendable) => {
     const { dialog } = await toPreview({ now: receipt() }, { [PREVIEW]: () => ok(blocked(reason)) });
@@ -325,7 +376,8 @@ describe('Tuzatib qayta yuborish', () => {
     [422, 'already_issued', "Chek allaqachon ro'yxatdan o'tgan"],
     [422, 'receipt_withdrawn', 'uning cheki endi yuborilmaydi'],
     [409, 'platform_receipt', 'Bu chekni RIZQIM chiqaradi'],
-    [409, 'sale_changed', 'summa, miqdor yoki narx boshqacha chiqdi'],
+    [409, 'sale_changed', 'Schyot summasi chekdagi summaga teng emas, shuning uchun chek yuborilmadi.'],
+    [422, 'original_receipt_invalid', "avval sotuvning o'z cheki ro'yxatdan o'tishi kerak. Server matni."],
     [422, 'mxik_missing', "MXIK kodi yo'q. Avval kodni kiriting. Server matni."],
     [422, 'invalid_document', "yuborib bo'lmaydi. Server matni."],
     [422, 'idempotency_conflict', 'turi yoki summasi boshqa chek bor'],
@@ -343,6 +395,54 @@ describe('Tuzatib qayta yuborish', () => {
     await typing.click(dialog.getByRole('button', { name: 'Qayta yuborish' }));
     expect(await dialog.findByText("Chek ro'yxatdan o'tdi.")).toBeInTheDocument();
     expect(posts()).toHaveLength(1);
+  });
+});
+
+describe('the receipt of the other till', () => {
+  const picture = () => new Response(new Uint8Array([255, 216, 255]), { status: 200, headers: { 'Content-Type': 'image/jpeg' } });
+  const revoked = vi.fn();
+  beforeEach(() => {
+    revoked.mockClear();
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:chek'), revokeObjectURL: revoked }));
+  });
+
+  it('says what the paper says, who wrote it and who agreed, each once', async () => {
+    const { dialog } = await openReceipt({ now: marked({ approved_by: { id: 1, name: 'Bobur' }, may_be_registered: true }) });
+    const facts = dialog.getByRole('region', { name: 'Boshqa kassadagi chek' });
+    for (const text of ['EP000222', '4217', '998877', "Internet yo'q edi", 'Aziza', 'Bobur']) expect(facts).toHaveTextContent(text);
+    expect(dialog.getAllByText('EP000222')).toHaveLength(1);
+    expect(within(facts).getByRole('note')).toHaveTextContent('Unda summa ikki marta hisoblangan.');
+    expect(dialog.queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('names the RIZQIM team when it marked the receipt', async () => {
+    const { dialog } = await openReceipt({ now: marked({ by_rizqim: true, marked_by: null }) });
+    expect(dialog.getByRole('region', { name: 'Boshqa kassadagi chek' })).toHaveTextContent('RIZQIM jamoasi');
+  });
+
+  it('shows the photo, says when it cannot be drawn, and lets its URL go', async () => {
+    const { dialog, calls } = await openReceipt({ now: marked({ has_photo: true }) }, { [PHOTO]: picture });
+    const photo = await dialog.findByRole('img', { name: 'Chek rasmi' });
+    expect(photo).toHaveAttribute('src', 'blob:chek');
+    expect(calls.find((call) => call.url.endsWith('/manual/photo'))!.headers.get('Authorization')).toMatch(/^Bearer /);
+    fireEvent.error(photo);
+    expect(dialog.getByRole('alert')).toHaveTextContent("Chek rasmini ko'rsatib bo'lmadi");
+    cleanup();
+    expect(revoked).toHaveBeenCalledWith('blob:chek');
+  });
+
+  it('says that the photo did not load, and tries again', async () => {
+    let asked = 0;
+    const { dialog, typing } = await openReceipt({ now: marked({ has_photo: true }) }, { [PHOTO]: () => (asked++ === 0 ? json({ success: false, message: 'Chek rasmi topilmadi.', data: [] }, 404) : picture()) });
+    expect(await dialog.findByText("Chek rasmini ko'rsatib bo'lmadi")).toBeInTheDocument();
+    await typing.click(dialog.getByRole('button', { name: 'Qayta urinish' }));
+    expect(await dialog.findByRole('img', { name: 'Chek rasmi' })).toBeInTheDocument();
+  });
+
+  it('does not ask for the photo for someone who may not mark, and says that there is one', async () => {
+    const { dialog, calls } = await openReceipt({ now: marked({ has_photo: true }) }, {}, OWNER.filter((key) => key !== 'pos.refund'));
+    expect(dialog.getByText(/^Qo'shilgan, uni egasi yoki menejer/)).toBeInTheDocument();
+    expect(calls.some((call) => call.url.endsWith('/manual/photo'))).toBe(false);
   });
 });
 
@@ -451,6 +551,9 @@ describe('Chek boshqa kassada chiqarilgan', () => {
     [409, 'receipt_already_used', { receipt_uuid: 'abcd1234-0000' }, 'boshqa sotuvga yozilgan (ABCD1234)'],
     [422, 'amount_mismatch', { expected: '77000.00' }, "Rizqimdagi summaga teng bo'lishi kerak: 77"],
     [422, 'issued_at_invalid', {}, "Chek vaqti to'lovdan oldin"],
+    [409, 'bill_not_covered', {}, "Schyot hali to'liq to'lanmagan. Avval to'lovni oling"],
+    [409, 'bill_void', {}, 'Bu schyot bekor qilingan.'],
+    [422, 'original_receipt_invalid', {}, "avval sotuvning o'z cheki ro'yxatdan o'tishi kerak. Server matni."],
     [403, 'owner_only', {}, "faqat do'kon egasi belgilay oladi"],
     [501, 'not_implemented', {}, 'Bu amal hali tayyor emas.'],
     [404, 'x', {}, 'Chek topilmadi yoki bu amal hozircha yoqilmagan.'],

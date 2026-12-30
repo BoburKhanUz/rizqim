@@ -7,7 +7,6 @@ import { Button, FormError, InlineError, Skeleton, buttonClasses, formatMoney, t
 import { useFiscalRebuildPreview, type FiscalRebuildPreview } from '@rizqim/staff';
 import type { Translate } from '@/i18n';
 import { useI18n } from '../I18nProvider';
-import { Check } from '../management/fields';
 import { labelFor } from '../reports/format';
 import { Pill } from '../reports/ui';
 import { isFinalRefusal, reasonText, refusalText } from './receiptRefusal';
@@ -36,7 +35,7 @@ export function RebuildStep({
   uuid: string;
   // The provider's reason: it may name the wrong line
   error: string | null;
-  // 409 `tax_regime_changed`: the server asked although the preview did not say so
+  // 409 `tax_regime_changed`: a server that does not send under the regime of the sale's day; only today's is left
   regimeAsked: RegimeChange | null;
   canEditMenu: boolean;
   busy: boolean;
@@ -47,13 +46,18 @@ export function RebuildStep({
 }) {
   const { t, language } = useI18n();
   const preview = useFiscalRebuildPreview(uuid);
-  const [agreed, setAgreed] = useState(false);
+  // The regime of the sale's day stays unless the person chooses today's
+  const [today, setToday] = useState(false);
   const data = preview.data;
   const lines = data?.can_rebuild ? data.new_lines : null;
   const blocked = data && !lines ? data.blocked_reason : null;
-  const seen = data?.can_rebuild && data.tax_regime.stored !== null && data.tax_regime.current !== null && data.tax_regime.stored !== data.tax_regime.current ? data.tax_regime : null;
+  const { stored = null, current = null } = data?.can_rebuild ? data.tax_regime : {};
+  const seen = stored !== null && current !== null && stored !== current ? { stored, current } : null;
   const regime = regimeAsked ?? seen;
   const changed = data !== undefined && lines !== null && (lines.length !== data.old_lines.length || lines.some((line, index) => changesOf(data.old_lines[index]!, line, t, language).length > 0));
+  const acceptToday = regime !== null && today;
+  // An advance, a voucher, a debt paid back: there is nothing to build anew, and nothing wrong with sending it as it is
+  const unchanged = blocked === 'not_rebuildable';
   const sendable = !preview.isPending && !isFinalRefusal(blocked) && blocked !== 'receipt_busy';
 
   return (
@@ -74,12 +78,12 @@ export function RebuildStep({
             </p>
           )}
           <Comparison old={data.old_lines} lines={lines} error={error} canEditMenu={canEditMenu} onOpenSettings={() => onOpenTab('settings')} />
-          <OldAndNew label={t('fiscal_rc_vat')} old={formatMoney(data.vat_total.old, language)} now={formatMoney(data.vat_total.new ?? data.vat_total.old, language)} />
+          <OldAndNew label={t('fiscal_rc_vat')} old={formatMoney(data.vat_total.old, language)} now={formatMoney((regime && today && data.current_regime_vat_total) || data.vat_total.new || data.vat_total.old, language)} />
         </>
       ) : (
-        <div role="note" className="flex flex-col items-start gap-2 break-words rounded-control bg-warning-soft px-3 py-2.5 text-footnote text-warning-soft-fg">
+        <div role="note" className={`flex flex-col items-start gap-2 break-words rounded-control px-3 py-2.5 text-footnote ${unchanged ? 'bg-surface-2 text-fg' : 'bg-warning-soft text-warning-soft-fg'}`}>
           <p>{reasonText(blocked, data.blocked_message, t, language)}</p>
-          {sendable && <p>{t('fiscal_rc_rb_sameLines')}</p>}
+          {sendable && !unchanged && <p>{t('fiscal_rc_rb_sameLines')}</p>}
           {blocked === 'mxik_missing' && (
             <Button variant="secondary" onClick={() => onOpenTab('readiness')}>
               {t('fiscal_rc_rb_openReadiness')}
@@ -94,12 +98,15 @@ export function RebuildStep({
         </Button>
       )}
 
-      {regime && (
-        <div className="flex flex-col gap-1 rounded-control bg-warning-soft px-3 py-2.5 text-warning-soft-fg">
-          <p className="text-footnote font-bold">{t('fiscal_rc_rb_regime', { stored: labelFor(t, 'fiscal_regime_', regime.stored), current: labelFor(t, 'fiscal_regime_', regime.current) })}</p>
+      {regime && sendable && (
+        <fieldset disabled={busy} className="flex flex-col gap-1 rounded-control bg-warning-soft px-3 py-2.5 text-warning-soft-fg">
+          <legend className="sr-only">{t('fiscal_rc_regime')}</legend>
+          <p className="text-footnote font-bold">{t('fiscal_rc_rb_regime')}</p>
+          <RegimeOption checked={!today} onChoose={() => setToday(false)} label={t('fiscal_rc_rb_regimeOfSale')} regime={regime.stored} vat={data?.can_rebuild ? data.vat_total.new : null} />
+          <RegimeOption checked={today} onChoose={() => setToday(true)} label={t('fiscal_rc_rb_regimeOfToday')} regime={regime.current} vat={data?.can_rebuild ? data.current_regime_vat_total : null} />
+          {today && lines && <p className="text-footnote">{t('fiscal_rc_rb_regimeLines')}</p>}
           <p className="text-footnote">{t('fiscal_rc_rb_regimeHint')}</p>
-          <Check label={t('fiscal_rc_rb_regimeAgree')} checked={agreed} onChange={setAgreed} disabled={busy} />
-        </div>
+        </fieldset>
       )}
 
       <FormError message={failure} />
@@ -108,12 +115,26 @@ export function RebuildStep({
           {t('fiscal_rc_back')}
         </Button>
         {sendable && (
-          <Button onClick={() => onSend(regime !== null)} loading={busy} disabled={regime !== null && !agreed}>
-            {changed ? t('fiscal_rc_rb_send') : t('fiscal_rc_retry')}
+          <Button onClick={() => onSend(acceptToday)} loading={busy} disabled={regimeAsked !== null && !today}>
+            {changed || acceptToday ? t('fiscal_rc_rb_send') : t('fiscal_rc_retry')}
           </Button>
         )}
       </div>
     </div>
+  );
+}
+
+function RegimeOption({ checked, onChoose, label, regime, vat }: { checked: boolean; onChoose: () => void; label: string; regime: string | null; vat: string | null | undefined }) {
+  const { t, language } = useI18n();
+  return (
+    <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
+      <input type="radio" name="fiscal-regime" checked={checked} onChange={onChoose} className="mt-0.5 size-5 shrink-0 accent-[var(--rz-brand)]" />
+      <span className="flex min-w-0 flex-col break-words text-footnote">
+        <span className="text-body font-bold">{label}</span>
+        <span>{labelFor(t, 'fiscal_regime_', regime)}</span>
+        {vat && <span>{t('fiscal_rc_rb_regimeVat', { vat: formatMoney(vat, language) })}</span>}
+      </span>
+    </label>
   );
 }
 

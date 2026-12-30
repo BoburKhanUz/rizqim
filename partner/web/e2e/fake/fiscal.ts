@@ -56,6 +56,7 @@ export interface FakeReceipt {
   may_be_registered?: boolean
   can_rebuild?: boolean
   revisions?: unknown[]
+  manual_mark?: Record<string, unknown> | null
 }
 
 interface FakeLine {
@@ -178,6 +179,7 @@ export class FakeFiscal {
       tax_regime: { stored: receipt.tax_regime, current: this.taxRegime },
       total: receipt.total,
       vat_total: { old: receipt.vat_total, new: receipt.vat_total },
+      ...(receipt.tax_regime !== this.taxRegime ? { current_regime_vat_total: '0.00' } : {}),
       old_lines: receipt.lines,
       new_lines: this.linesOfToday(receipt).map((line) => ({ ...line, product_id: this.backend.menu.products.find((product) => product.name === line.name)?.id ?? null })),
     }
@@ -190,6 +192,10 @@ export class FakeFiscal {
     if (Number(field('amount')) !== Number(receipt.total)) return fail(422, "Chek summasi to'g'ri emas.", undefined, { reason: 'amount_mismatch', expected: receipt.total })
     if (receipt.may_be_registered && !field('confirm_may_be_registered')) return fail(409, "Chek soliqqa ketgan bo'lishi mumkin.", undefined, { reason: 'may_be_registered' })
     Object.assign(receipt, { status: 'issued', driver: 'external', provider: 'manual', error: null, failure_kind: null, may_be_registered: false, can_rebuild: false, terminal_id: field('terminal'), receipt_number: field('number'), issued_at: field('issued_at') })
+    receipt.manual_mark = {
+      terminal: field('terminal'), number: field('number'), issued_at: field('issued_at'), sign: field('sign'), reason: field('reason'), has_photo: field('photo') !== null,
+      may_be_registered: Boolean(field('confirm_may_be_registered')), marked_by: { id: 1, name: 'Aziza' }, approved_by: null, by_rizqim: false, created_at: new Date().toISOString(),
+    }
     return ok(receipt)
   }
 
@@ -215,10 +221,14 @@ export class FakeFiscal {
       const rows = this.receipts.filter((receipt) => (!req.query.status || receipt.status === req.query.status) && (!req.query.type || receipt.type === req.query.type))
       return ok({ data: rows, current_page: 1, last_page: 1, per_page: 25, total: rows.length, from: rows.length ? 1 : null, to: rows.length || null })
     }
-    if ((match = /^\/v1\/owner\/fiscal\/receipts\/([\w-]+)\/(rebuild-preview|manual)$/.exec(path))) {
+    if ((match = /^\/v1\/owner\/fiscal\/receipts\/([\w-]+)\/(rebuild-preview|manual|manual\/photo)$/.exec(path))) {
       const receipt = this.receipts.find((candidate) => candidate.uuid === match![1])
       if (!receipt || receipt.failure_kind === undefined) return fail(404, 'Chek topilmadi.')
       if (req.method === 'GET' && match[2] === 'rebuild-preview') return ok(this.preview(receipt))
+      if (req.method === 'GET' && match[2] === 'manual/photo') {
+        if (!receipt.manual_mark?.has_photo) return fail(404, 'Chek rasmi topilmadi.')
+        return { status: 200, body: null, raw: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1600"><rect width="900" height="1600" fill="#ddd"/></svg>', headers: { 'Content-Type': 'image/svg+xml' } }
+      }
       if (req.method === 'POST' && match[2] === 'manual') return this.markManual(receipt, req)
     }
     if ((match = /^\/v1\/owner\/fiscal\/receipts\/([\w-]+)(\/retry)?$/.exec(path))) {
@@ -227,9 +237,12 @@ export class FakeFiscal {
       if (req.method === 'GET' && !match[2]) return ok(receipt)
       if (req.method === 'POST' && match[2]) {
         if (receipt.status === 'issued') return fail(422, 'Chek allaqachon yuborilgan.', undefined, { reason: 'already_issued' })
+        const agreed = req.body !== null && !(req.body instanceof FormData) && req.body.accept_regime_change === true
         if (receipt.can_rebuild) {
           receipt.revisions = [...(receipt.revisions ?? []), { revision: receipt.revisions?.length ?? 0, lines: receipt.lines, vat_total: receipt.vat_total, tax_regime: receipt.tax_regime, driver: receipt.driver, failure_kind: receipt.failure_kind, error: receipt.error, attempts: receipt.attempts, replaced_by: { id: 1, name: 'Aziza' }, replaced_at: new Date().toISOString() }]
           receipt.lines = this.linesOfToday(receipt)
+          // The regime of the sale's day, unless the owner chose today's
+          if (agreed) receipt.tax_regime = this.taxRegime
           receipt.can_rebuild = false
           receipt.failure_kind = null
         }

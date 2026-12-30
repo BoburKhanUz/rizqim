@@ -214,6 +214,10 @@ test('a refused receipt made on another till is marked by hand with a photo, a r
   await expect(page.getByText("Chek qo'lda belgilandi. Rizqim uni boshqa yubormaydi.")).toBeVisible()
   await expect(page.getByText("Qo'lda belgilangan", { exact: true })).toBeVisible()
   expect(row).toMatchObject({ status: 'issued', provider: 'manual' })
+  const facts = page.getByRole('region', { name: 'Boshqa kassadagi chek' })
+  for (const text of ['EP000111', '4217', 'RIZQIM jamoasi', "Do'kon rasmini yubordi"]) await expect(facts).toContainText(text)
+  await expect(facts.getByRole('img', { name: 'Chek rasmi' })).toBeVisible()
+  await noHorizontalScroll(page)
 })
 
 test.describe('phone width', () => {

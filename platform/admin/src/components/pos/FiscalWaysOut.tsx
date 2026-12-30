@@ -1,17 +1,17 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Card, Field, fieldClass, Pill, Section } from '@rizqim/ui';
+import { BlobImage, Card, Field, fieldClass, InlineError, Pill, Section, Skeleton } from '@rizqim/ui';
 import { ApiError } from '@/lib/api/client';
 import { idempotencyKey } from '@/lib/api/orders';
-import { useMarkFiscal, type FiscalCard, type FiscalFailureKind, type FiscalMarkInput, type FiscalRevision, type FiscalRow } from '@/lib/api/pos';
+import { useFiscalPhoto, useMarkFiscal, type FiscalCard, type FiscalFailureKind, type FiscalManualMark, type FiscalMarkInput, type FiscalRevision, type FiscalRow } from '@/lib/api/pos';
 import { errorText, fieldError } from '@/lib/errors';
 import { when } from '@/lib/format';
 import { isMessageKey, type MessageKey, type Translate } from '@/i18n';
 import { useT } from '../I18nProvider';
 import { parseAmountInput } from '../orders/ordersModel';
 import { money } from './posModel';
-import { ReasonDialog } from './PosParts';
+import { Facts, ReasonDialog } from './PosParts';
 
 // The ways out of a refused fiscal receipt (config fiscal.refused_ways_out): how the last attempt ended, what was sent before, and
 // "Chek boshqa kassada chiqarilgan". A receipt of a server without them has no `failure_kind`, and nothing here is shown.
@@ -27,7 +27,10 @@ export const isFinal = (error: unknown): boolean => error instanceof ApiError &&
 // The answer never came (or the server broke in the middle of it): what was done is not known
 const isLost = (error: ApiError): boolean => error.unreachable || (error.status >= 500 && error.status !== 501);
 
-// Every refusal in one sentence; the two that name a line keep the server's own words beside ours
+// These name the line, the field or the receipt that is wrong
+const WITH_DETAIL = ['mxik_missing', 'invalid_document', 'original_receipt_invalid'];
+
+// Every refusal in one sentence; those with a detail keep the server's own words beside ours
 export function fiscalRefusal(error: unknown, t: Translate): string {
   if (!(error instanceof ApiError)) return errorText(error, t);
   if (isLost(error)) return t('pos_fis_lost');
@@ -35,7 +38,7 @@ export function fiscalRefusal(error: unknown, t: Translate): string {
   if (!isMessageKey(key)) return errorText(error, t);
   const { expected, receipt_uuid: receipt } = error.data;
   const text = t(key, { expected: typeof expected === 'string' ? money(expected) : '', receipt: typeof receipt === 'string' ? receipt.slice(0, 8).toUpperCase() : '—' });
-  return error.message && (error.code === 'mxik_missing' || error.code === 'invalid_document') ? `${text} ${error.message}` : text;
+  return error.message && WITH_DETAIL.includes(error.code) ? `${text} ${error.message}` : text;
 }
 
 const KIND: Record<FiscalFailureKind, MessageKey> = { refused: 'pos_fis_kind_refused', unanswered: 'pos_fis_kind_unanswered', internal: 'pos_fis_kind_internal' };
@@ -69,6 +72,50 @@ export function FiscalState({ receipt }: { receipt: FiscalCard }) {
         </p>
       )}
     </>
+  );
+}
+
+// The receipt of another till that was written down for this one: what the paper says, who wrote it, and its photo
+// (only who may mark a receipt may open it)
+export function ManualMark({ uuid, mark, canSeePhoto }: { uuid: string; mark: FiscalManualMark; canSeePhoto: boolean }) {
+  const t = useT();
+  const by = mark.by_rizqim ? t('pos_fis_markedByRizqim') : mark.marked_by?.name;
+  return (
+    <Section title={t('pos_fis_markedTitle')}>
+      <Card className="flex flex-col gap-3">
+        <Facts
+          rows={[
+            [t('pos_fis_terminal'), mark.terminal],
+            [t('pos_fis_number'), mark.number],
+            [t('pos_fis_markTime'), when(mark.issued_at)],
+            ...(mark.sign ? ([[t('pos_fis_sign'), mark.sign]] as const) : []),
+            [t('pos_fis_markedReason'), mark.reason],
+            ...(by ? ([[t('pos_fis_markedBy'), by]] as const) : []),
+            ...(mark.approved_by ? ([[t('pos_fis_markedApprovedBy'), mark.approved_by.name]] as const) : []),
+            [t('pos_fis_markedAt'), when(mark.created_at)],
+            ...(mark.has_photo && !canSeePhoto ? ([[t('pos_fis_markPhoto'), t('pos_fis_photoHidden')]] as const) : []),
+          ]}
+        />
+        {mark.may_be_registered && (
+          <p role="note" className="rounded-control bg-warning-soft px-3 py-2.5 text-footnote text-warning-soft-fg">
+            {t('pos_fis_markedMayBe')}
+          </p>
+        )}
+        {mark.has_photo && canSeePhoto && <MarkPhoto uuid={uuid} />}
+      </Card>
+    </Section>
+  );
+}
+
+function MarkPhoto({ uuid }: { uuid: string }) {
+  const t = useT();
+  const photo = useFiscalPhoto(uuid);
+  if (photo.data) return <BlobImage blob={photo.data.blob} alt={t('pos_fis_markPhoto')} openLabel={t('pos_fis_photoOpen')} failedText={t('pos_fis_photoFailed')} />;
+  if (photo.isError) return <InlineError title={t('pos_fis_photoFailed')} message={errorText(photo.error, t)} retryLabel={t('retry')} retrying={photo.isFetching} onRetry={() => void photo.refetch()} />;
+  return (
+    <div role="status" aria-busy="true" aria-label={t('pos_fis_photoLoading')}>
+      <Skeleton className="h-40 w-full" />
+    </div>
   );
 }
 

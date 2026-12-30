@@ -218,10 +218,14 @@ describe('the Z report', () => {
   });
 
   it('gives the sales and the refunds whose receipt is not made yet a line each, only when there are some', async () => {
-    const unreceipted = (sales: number, refunds: number) => report({ ...({ unreceipted: { sales: { count: sales, amount: '145000.00' }, refunds: { count: refunds, amount: '30000.00' } } } as object) });
+    const unreceipted = (sales: number, refunds: number, taken = '145000.00') => report({ unreceipted: { sales: { count: sales, amount: taken }, refunds: { count: refunds, amount: '30000.00' } } });
     const both = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary: unreceipted(2, 1) }) });
     expect(within(both.article).getByText('Cheki chiqmagan sotuvlar').closest('div')).toHaveTextContent("2 ta, 145 000 so'm");
     expect(within(both.article).getByText('Cheki chiqmagan qaytarishlar').closest('div')).toHaveTextContent("1 ta, 30 000 so'm");
+    cleanup();
+    // The money was taken by another shift: a sum of 0 would say that the sale was free
+    const elsewhere = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary: unreceipted(3, 0, '0.00') }) });
+    expect(within(elsewhere.article).getByText('Cheki chiqmagan sotuvlar').closest('div')).toHaveTextContent(/^Cheki chiqmagan sotuvlar3 ta$/);
     cleanup();
     const none = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary: unreceipted(0, 0) }) });
     expect(within(none.article).queryByText(/Cheki chiqmagan/)).not.toBeInTheDocument();

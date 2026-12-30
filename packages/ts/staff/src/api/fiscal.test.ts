@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockFetch, ok, testApi } from '../test/helpers';
 import { getApiFieldError } from './errors';
 import {
+  fetchFiscalManualPhoto,
   fetchFiscalReadiness,
   fetchFiscalReceipt,
   fetchFiscalReceipts,
@@ -91,7 +92,7 @@ describe('fiscal endpoints', () => {
     const { calls } = mockFetch({
       'GET /api/v1/owner/fiscal/receipts': () => ok({ data: [{ uuid: 'r1', status: 'failed' }], current_page: 1, last_page: 1, per_page: 25, total: 1, from: 1, to: 1 }),
       'GET /api/v1/owner/fiscal/receipts/r1': () => ok({ uuid: 'r1', status: 'failed', error: 'timeout' }),
-      'POST /api/v1/owner/fiscal/receipts/r1/retry': () => ok({ uuid: 'r1', status: 'pending' }),
+      'POST /api/v1/owner/fiscal/receipts/r1/retry': () => json({ success: true, message: "Chek hali ro'yxatdan o'tmadi: timeout", data: { uuid: 'r1', status: 'pending' } }),
     });
     const api = testApi();
     const page = await fetchFiscalReceipts(api, { status: 'failed', type: 'sale', branch_id: 2, from: '2026-10-01', to: '2026-10-22', page: 1 });
@@ -99,7 +100,7 @@ describe('fiscal endpoints', () => {
     const url = new URL(calls[0]!.url);
     expect(Object.fromEntries(url.searchParams)).toEqual({ status: 'failed', type: 'sale', branch_id: '2', from: '2026-10-01', to: '2026-10-22', page: '1' });
     expect((await fetchFiscalReceipt(api, 'r1')).error).toBe('timeout');
-    expect((await retryFiscalReceipt(api, 'r1')).status).toBe('pending');
+    expect(await retryFiscalReceipt(api, 'r1')).toMatchObject({ receipt: { status: 'pending' }, message: "Chek hali ro'yxatdan o'tmadi: timeout" });
   });
 
   it('says already issued when the retry is refused', async () => {
@@ -112,7 +113,7 @@ describe('fiscal endpoints', () => {
 describe('the ways out of a refused receipt', () => {
   it('knows by the receipt itself whether the server has them', () => {
     expect(readWaysOut({})).toBeNull();
-    expect(readWaysOut({ failure_kind: null })).toEqual({ failureKind: null, mayBeRegistered: false, canRebuild: false, revisions: [] });
+    expect(readWaysOut({ failure_kind: null })).toEqual({ failureKind: null, mayBeRegistered: false, canRebuild: false, revisions: [], manualMark: null });
     expect(readWaysOut({ failure_kind: 'refused', may_be_registered: true, can_rebuild: true, revisions: [] })).toMatchObject({ failureKind: 'refused', mayBeRegistered: true, canRebuild: true });
   });
 
@@ -140,5 +141,14 @@ describe('the ways out of a refused receipt', () => {
     expect(calls[1]!.headers.get('Content-Type')).toMatch(/^multipart\/form-data/);
     const sent = await calls[1]!.text();
     for (const name of ['terminal', 'number', 'issued_at', 'amount', 'sign', 'reason', 'confirm_may_be_registered', 'photo']) expect(sent).toContain(`name="${name}"`);
+  });
+
+  it('fetches the photo of a mark, and gives the server\'s word when there is none', async () => {
+    let there = true;
+    mockFetch({ 'GET /api/v1/owner/fiscal/receipts/r1/manual/photo': () => (there ? new Response('jpg', { status: 200, headers: { 'Content-Type': 'image/jpeg' } }) : json({ success: false, message: 'Chek rasmi topilmadi.', data: [] }, 404)) });
+    const photo = await fetchFiscalManualPhoto(testApi(), 'r1');
+    expect(photo.size).toBe(3);
+    there = false;
+    await expect(fetchFiscalManualPhoto(testApi(), 'r1')).rejects.toMatchObject({ message: 'Chek rasmi topilmadi.' });
   });
 });

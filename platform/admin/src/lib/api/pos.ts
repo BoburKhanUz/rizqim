@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { call } from './client';
+import { call, download } from './client';
 
 // POS va obunalar (P4-24, docs/API.md "POS va obunalar"): subscriptions, the tariff catalog and a store's subscription
 // (P4-21's /billing endpoints), invoices across stores, devices, shifts, fiscal receipts and offline sync errors
@@ -399,6 +399,21 @@ export interface FiscalRevision {
   replaced_at: string;
 }
 
+// The receipt of another till that was written down for this one
+export interface FiscalManualMark {
+  terminal: string;
+  number: string;
+  issued_at: string;
+  sign: string | null;
+  reason: string;
+  has_photo: boolean;
+  may_be_registered: boolean;
+  marked_by: { id: number; name: string } | null;
+  approved_by: { id: number; name: string } | null;
+  by_rizqim: boolean;
+  created_at: string;
+}
+
 export interface FiscalRow {
   uuid: string;
   type: string;
@@ -422,6 +437,7 @@ export interface FiscalRow {
   may_be_registered?: boolean;
   can_rebuild?: boolean;
   revisions?: FiscalRevision[];
+  manual_mark?: FiscalManualMark | null;
 }
 
 export interface FiscalCard extends FiscalRow {
@@ -587,8 +603,12 @@ export const getShift = (uuid: string, signal?: AbortSignal) => data<ShiftCard>(
 
 export const listFiscal = (filters: FiscalFilters, signal?: AbortSignal) => data<FiscalPage>(call('GET', '/pos/fiscal-receipts', { query: { ...compact(filters), per_page: 30 }, signal }));
 export const getFiscal = (uuid: string, signal?: AbortSignal) => data<FiscalCard>(call('GET', `/pos/fiscal-receipts/${encodeURIComponent(uuid)}`, { signal }));
-export const retryFiscal = (uuid: string, reason: string, acceptRegimeChange = false) =>
-  data<FiscalCard>(call('POST', `/pos/fiscal-receipts/${encodeURIComponent(uuid)}/retry`, { body: { reason, ...(acceptRegimeChange ? { accept_regime_change: true } : {}) } }));
+// `message`: the server's word on what came of it; with the ways out it also says why today's lines could not be taken
+export async function retryFiscal(uuid: string, reason: string, acceptRegimeChange = false): Promise<{ receipt: FiscalCard; message: string }> {
+  const answer = await call('POST', `/pos/fiscal-receipts/${encodeURIComponent(uuid)}/retry`, { body: { reason, ...(acceptRegimeChange ? { accept_regime_change: true } : {}) } });
+  return { receipt: answer.data as FiscalCard, message: answer.message };
+}
+export const getFiscalPhoto = (uuid: string) => download(`/pos/fiscal-receipts/${encodeURIComponent(uuid)}/manual/photo`, undefined, 'chek');
 
 // A receipt made on another device, written down by hand: what its paper says
 export interface FiscalMarkInput {
@@ -636,6 +656,7 @@ export const POS_KEYS = {
   shift: (uuid: string) => ['admin-pos', 'shift', uuid] as const,
   fiscal: (filters: FiscalFilters) => ['admin-pos', 'fiscal', filters] as const,
   fiscalCard: (uuid: string) => ['admin-pos', 'fiscal-card', uuid] as const,
+  fiscalPhoto: (uuid: string) => ['admin-pos', 'fiscal-photo', uuid] as const,
   sync: (filters: SyncFilters) => ['admin-pos', 'sync', filters] as const,
   syncCard: (opId: string) => ['admin-pos', 'sync-card', opId] as const,
 };
@@ -704,6 +725,8 @@ export const useMarkInvoicePaid = () => usePosWrite(({ uuid, reason }: { uuid: s
 export const useVoidInvoice = () => usePosWrite(({ uuid, reason }: { uuid: string; reason: string }) => voidInvoice(uuid, reason));
 export const useRevokeDevice = () => usePosWrite(({ uuid, reason, confirmPending }: { uuid: string; reason: string; confirmPending?: boolean }) => revokeDevice(uuid, reason, confirmPending));
 export const useImportSyncFile = () => usePosWrite(({ file, reason }: { file: File | Blob; reason: string }) => importSyncFile(file, reason));
+// The photo never changes, and is not kept once its receipt is closed
+export const useFiscalPhoto = (uuid: string) => useQuery({ queryKey: POS_KEYS.fiscalPhoto(uuid), queryFn: () => getFiscalPhoto(uuid), staleTime: Infinity, gcTime: 0 });
 export const useRetryFiscal = () => usePosWrite(({ uuid, reason, acceptRegimeChange }: { uuid: string; reason: string; acceptRegimeChange?: boolean }) => retryFiscal(uuid, reason, acceptRegimeChange));
 export const useMarkFiscal = () => usePosWrite(({ uuid, input, key }: { uuid: string; input: FiscalMarkInput; key: string }) => markFiscal(uuid, input, key));
 export const useResolveSync = () => usePosWrite(({ opId, resolution, reason }: { opId: string; resolution: 'resolved' | 'dismissed'; reason: string }) => resolveSyncError(opId, { resolution, reason }));

@@ -11,7 +11,7 @@ import { Pill } from '../reports/ui';
 
 const isOpen = (receipt: Pick<FiscalReceipt, 'status'>) => receipt.status === 'pending' || receipt.status === 'failed';
 
-function Box({ tone, role = 'note', children }: { tone: 'danger' | 'warning' | 'neutral'; role?: 'note' | 'alert'; children: ReactNode }) {
+export function Box({ tone, role = 'note', children }: { tone: 'danger' | 'warning' | 'neutral'; role?: 'note' | 'alert' | 'status'; children: ReactNode }) {
   const color = { danger: 'bg-danger-soft text-danger-soft-fg', warning: 'bg-warning-soft text-warning-soft-fg', neutral: 'bg-surface-2 text-fg' }[tone];
   return (
     <div role={role} className={`flex flex-col gap-1 break-words rounded-control px-3 py-2.5 text-footnote ${color}`}>
@@ -42,6 +42,17 @@ export function WhatHappened({ receipt, ways }: { receipt: FiscalReceipt; ways: 
         </Box>
       )}
       {ways.mayBeRegistered && <Box tone="warning">{t('fiscal_rc_mayBe')}</Box>}
+    </>
+  );
+}
+
+// A fact in a <dl>; one that is not known is left out
+export function Row({ label, value, mono }: { label: string; value: string | null | undefined; mono?: boolean }) {
+  if (value === null || value === undefined || value === '') return null;
+  return (
+    <>
+      <dt className="text-fg-muted">{label}</dt>
+      <dd className={mono ? 'break-all font-mono text-fg' : 'min-w-0 break-words text-fg'}>{value}</dd>
     </>
   );
 }

@@ -25,10 +25,11 @@ import { useBranchScope } from '../shell/BranchScope';
 import { labelFor } from '../reports/format';
 import { HistoryFilters, SelectFilter, usableDates, type DateFilter } from '../reports/HistoryFilters';
 import { DataTable, Pager, Pill, Td, Th, type Tone } from '../reports/ui';
+import { ManualMark } from './ManualMark';
 import { ManualMarkForm } from './ManualMarkForm';
 import { RebuildStep, type RegimeChange } from './RebuildStep';
-import { dataOf, isFinalRefusal, refusalText } from './receiptRefusal';
-import { RevisionHistory, WhatHappened } from './WhatHappened';
+import { dataOf, isFinalRefusal, refusalText, resendRefusalText } from './receiptRefusal';
+import { Box, RevisionHistory, Row, WhatHappened } from './WhatHappened';
 
 const PER_PAGE = 25;
 const STATUS_TONE: Record<string, Tone> = { pending: 'warning', issued: 'success', failed: 'danger', withdrawn: 'neutral' };
@@ -168,6 +169,8 @@ function ReceiptDialog({ uuid, canRetry, canMark = false, canEditMenu = false, o
   const retry = useRetryFiscalReceipt();
   const mark = useMarkFiscalReceiptManual(uuid);
   const [done, setDone] = useState<string | null>(null);
+  // Sent again and still not registered: the server's words say why, also why the new data could not be taken
+  const [still, setStill] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [chosen, setChosen] = useState<Step>('card');
   const [regimeAsked, setRegimeAsked] = useState<RegimeChange | null>(null);
@@ -175,6 +178,7 @@ function ReceiptDialog({ uuid, canRetry, canMark = false, canEditMenu = false, o
   const [doubt, setDoubt] = useState(false);
   const data = receipt.data;
   const ways = data ? readWaysOut(data) : null;
+  const manualMark = ways?.manualMark ?? null;
   const retryable = data !== undefined && isOpen(data);
   // Registered in the meantime (a lost answer, another person): there is nothing left to do in the other steps
   const step: Step = ways && retryable ? chosen : 'card';
@@ -183,21 +187,24 @@ function ReceiptDialog({ uuid, canRetry, canMark = false, canEditMenu = false, o
 
   const open = (next: Step) => {
     setDone(null);
+    setStill(null);
     setFailure(null);
     setChosen(next);
   };
 
   const send = (acceptRegimeChange = false) => {
     setDone(null);
+    setStill(null);
     setFailure(null);
     if (!ways) {
       retry.mutate(uuid, { onSuccess: () => setDone(t('fiscal_rc_retried')), onError: (error) => setFailure(errorText(error, t)) });
       return;
     }
     retry.mutate(acceptRegimeChange ? { uuid, acceptRegimeChange } : uuid, {
-      onSuccess: (sent) => {
+      onSuccess: ({ receipt: sent, message }) => {
         open('card');
-        setDone(t(sent.status === 'issued' ? 'fiscal_rc_issuedNow' : 'fiscal_rc_stillNot'));
+        if (sent.status === 'issued') setDone(t('fiscal_rc_issuedNow'));
+        else setStill(message ? t('fiscal_rc_stillNotWhy', { message }) : t('fiscal_rc_stillNot'));
       },
       onError: (error) => {
         const reason = reasonOf(error);
@@ -209,13 +216,14 @@ function ReceiptDialog({ uuid, canRetry, canMark = false, canEditMenu = false, o
           setChosen('rebuild');
         }
         if (isFinalRefusal(reason)) setChosen('card');
-        setFailure(isUnansweredDecision(error) ? t('fiscal_rc_lost') : refusalText(error, t, language));
+        setFailure(isUnansweredDecision(error) ? t('fiscal_rc_lost') : resendRefusalText(error, t, language));
       },
     });
   };
 
   const markManual = (input: ManualMarkInput) => {
     setDone(null);
+    setStill(null);
     setFailure(null);
     mark.mutate(input, {
       onSuccess: () => {
@@ -284,6 +292,11 @@ function ReceiptDialog({ uuid, canRetry, canMark = false, canEditMenu = false, o
       ) : (
         <div className="flex flex-col gap-4">
           <Notice message={done} />
+          {still && (
+            <Box tone="warning" role="status">
+              {still}
+            </Box>
+          )}
           {failure && (
             <p role="alert" className="rounded-control bg-danger-soft px-3 py-2.5 text-footnote font-bold text-danger-soft-fg">
               {failure}
@@ -294,6 +307,7 @@ function ReceiptDialog({ uuid, canRetry, canMark = false, canEditMenu = false, o
             <span className="text-headline font-extrabold text-fg">{formatMoney(data.total, language)}</span>
           </div>
           {ways && <WhatHappened receipt={data} ways={ways} />}
+          {manualMark && <ManualMark uuid={uuid} mark={manualMark} canSeePhoto={canMark} />}
           {!ways && data.error && (
             <p role="alert" className="rounded-control bg-danger-soft px-3 py-2.5 text-footnote text-danger-soft-fg">
               <span className="font-bold">{t('fiscal_rc_error')}: </span>
@@ -316,13 +330,17 @@ function ReceiptDialog({ uuid, canRetry, canMark = false, canEditMenu = false, o
             <Row label={t('fiscal_rc_driver')} value={data.driver} />
             <Row label={t('fiscal_rc_provider')} value={data.provider} />
             <Row label={t('fiscal_rc_regime')} value={data.tax_regime ? labelFor(t, 'fiscal_regime_', data.tax_regime) : null} />
-            <Row label={t('fiscal_rc_number')} value={data.receipt_number} mono />
-            <Row label={t('fiscal_rc_colSign')} value={data.fiscal_sign} mono />
-            <Row label={t('fiscal_rc_terminal')} value={data.terminal_id} mono />
+            {!manualMark && (
+              <>
+                <Row label={t('fiscal_rc_number')} value={data.receipt_number} mono />
+                <Row label={t('fiscal_rc_colSign')} value={data.fiscal_sign} mono />
+                <Row label={t('fiscal_rc_terminal')} value={data.terminal_id} mono />
+              </>
+            )}
             <Row label={t('fiscal_rc_vat')} value={formatMoney(data.vat_total, language)} />
             <Row label={t('fiscal_rc_colAttempts')} value={String(data.attempts)} />
             <Row label={t('fiscal_rc_createdAt')} value={formatDateTime(data.created_at, language)} />
-            <Row label={t('fiscal_rc_issuedAt')} value={data.issued_at ? formatDateTime(data.issued_at, language) : null} />
+            <Row label={t('fiscal_rc_issuedAt')} value={data.issued_at && !manualMark ? formatDateTime(data.issued_at, language) : null} />
             <Row label={t('fiscal_rc_nextAttempt')} value={data.next_attempt_at ? formatDateTime(data.next_attempt_at, language) : null} />
             <Row label={t('fiscal_rc_original')} value={data.original_receipt_uuid ? data.original_receipt_uuid.slice(0, 8).toUpperCase() : null} mono />
           </dl>
@@ -389,15 +407,5 @@ function ReceiptDialog({ uuid, canRetry, canMark = false, canEditMenu = false, o
         </div>
       )}
     </Dialog>
-  );
-}
-
-function Row({ label, value, mono }: { label: string; value: string | null | undefined; mono?: boolean }) {
-  if (value === null || value === undefined || value === '') return null;
-  return (
-    <>
-      <dt className="text-fg-muted">{label}</dt>
-      <dd className={mono ? 'break-all font-mono text-fg' : 'text-fg'}>{value}</dd>
-    </>
   );
 }

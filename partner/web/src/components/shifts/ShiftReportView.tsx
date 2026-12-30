@@ -64,7 +64,9 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
   const drawerLine = (key: DrawerLineKey, label: string, sign: '+' | '−') =>
     Number(cash[key] ?? 0) > 0 ? <Figure label={label} value={`${sign} ${money(cash[key] as string)}`} /> : null;
   const countLine = (line: { count: number; amount: string }) => `${money(line.amount)} (${line.count})`;
-  const unreceiptedLine = (line: { count: number; amount: string }) => t('shift_unreceiptedLine', { count: line.count, amount: money(line.amount) });
+  // A sale whose money another shift took is counted here without a sum
+  const unreceiptedLine = (line: { count: number; amount: string }) =>
+    Number(line.amount) === 0 ? t('shift_unreceiptedCount', { count: line.count }) : t('shift_unreceiptedLine', { count: line.count, amount: money(line.amount) });
   // A2: a bozorlik expense can be written into the stock from here
   const canReceive = useCan().can('stock.manage');
   const timezone = useAccess()?.timezone ?? DEFAULT_TIMEZONE;

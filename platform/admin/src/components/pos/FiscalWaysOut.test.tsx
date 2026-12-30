@@ -1,7 +1,7 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
-import type { FiscalCard } from '@/lib/api/pos';
+import { describe, expect, it, vi } from 'vitest';
+import type { FiscalCard, FiscalManualMark } from '@/lib/api/pos';
 import { json, meBody, mockFetch, ok, refusal, renderPage } from '@/test/helpers';
 import { fiscalCard, fiscalRow, page } from './fixtures';
 import { FiscalTab } from './FiscalTab';
@@ -16,6 +16,22 @@ const ME = (...permissions: string[]) => ({ 'GET /auth/me': () => json(meBody({ 
 
 const refused = (over: Partial<FiscalCard> = {}) => fiscalCard({ failure_kind: 'refused', may_be_registered: false, can_rebuild: true, revisions: [], ...over });
 const issued = (over: Partial<FiscalCard> = {}) => refused({ status: 'issued', error: null, full_error: null, failure_kind: null, can_rebuild: false, retryable: false, ...over });
+
+const mark = (over: Partial<FiscalManualMark> = {}): FiscalManualMark => ({
+  terminal: 'EP000222',
+  number: '4217',
+  issued_at: '2026-10-21T10:30:00+05:00',
+  sign: '998877',
+  reason: "Internet yo'q edi",
+  has_photo: false,
+  may_be_registered: false,
+  marked_by: { id: 3, name: 'Aziza' },
+  approved_by: null,
+  by_rizqim: false,
+  created_at: '2026-10-21T12:00:00+05:00',
+  ...over,
+});
+const marked = (over: Partial<FiscalManualMark> = {}) => issued({ driver: 'external', provider: 'manual', terminal_id: 'EP000222', receipt_number: '4217', manual_mark: mark(over) });
 
 async function openCard(state: { now: FiscalCard }, routes: Parameters<typeof mockFetch>[0] = {}, permissions = ['devices.view', 'stores.manage']) {
   const mocked = mockFetch({ ...ME(...permissions), [CARD]: () => ok(state.now), ...routes });
@@ -80,6 +96,56 @@ describe('what happened to the receipt', () => {
   });
 });
 
+describe('the receipt of the other till', () => {
+  const PHOTO = `GET /pos/fiscal-receipts/${UUID}/manual/photo`;
+  const picture = () => new Response(new Uint8Array([255, 216, 255]), { status: 200, headers: { 'Content-Type': 'image/jpeg' } });
+  const stubUrls = () => {
+    const revoked = vi.fn();
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:chek'), revokeObjectURL: revoked }));
+    return revoked;
+  };
+
+  it('says what the paper says, who wrote it and who agreed, each once', async () => {
+    await openCard({ now: marked({ approved_by: { id: 1, name: 'Bobur' }, may_be_registered: true }) });
+    const facts = screen.getByRole('region', { name: 'Boshqa kassadagi chek' });
+    for (const text of ['EP000222', '4217', '998877', "Internet yo'q edi", 'Aziza', 'Bobur']) expect(facts).toHaveTextContent(text);
+    expect(screen.getAllByText('EP000222')).toHaveLength(1);
+    expect(within(facts).getByRole('note')).toHaveTextContent('Unda summa ikki marta hisoblangan.');
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('names the RIZQIM team when it was marked here', async () => {
+    await openCard({ now: marked({ by_rizqim: true, marked_by: null }) });
+    expect(screen.getByRole('region', { name: 'Boshqa kassadagi chek' })).toHaveTextContent('RIZQIM jamoasi');
+  });
+
+  it('shows the photo, says when it cannot be drawn, and lets its URL go', async () => {
+    const revoked = stubUrls();
+    await openCard({ now: marked({ has_photo: true }) }, { [PHOTO]: picture });
+    const photo = await screen.findByRole('img', { name: 'Chek rasmi' });
+    expect(photo).toHaveAttribute('src', 'blob:chek');
+    fireEvent.error(photo);
+    expect(screen.getByRole('alert')).toHaveTextContent("Chek rasmini ko'rsatib bo'lmadi");
+    cleanup();
+    expect(revoked).toHaveBeenCalledWith('blob:chek');
+  });
+
+  it('says that the photo did not load, and tries again', async () => {
+    stubUrls();
+    let asked = 0;
+    const { user } = await openCard({ now: marked({ has_photo: true }) }, { [PHOTO]: () => (asked++ === 0 ? refusal(404, 'Chek rasmi topilmadi.', { reason: 'not_found' }) : picture()) });
+    expect(await screen.findByText("Chek rasmini ko'rsatib bo'lmadi")).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Qayta urinish' }));
+    expect(await screen.findByRole('img', { name: 'Chek rasmi' })).toBeInTheDocument();
+  });
+
+  it('does not ask for the photo without stores.manage, and says that there is one', async () => {
+    const { callsTo } = await openCard({ now: marked({ has_photo: true }) }, {}, ['devices.view']);
+    expect(screen.getByText("Qo'shilgan, uni ko'rishga ruxsatingiz yo'q")).toBeInTheDocument();
+    expect(callsTo('GET', `/pos/fiscal-receipts/${UUID}/manual/photo`)).toHaveLength(0);
+  });
+});
+
 describe('Qayta yuborish', () => {
   const resend = async (opened: Awaited<ReturnType<typeof openCard>>) => {
     await opened.user.click(screen.getByRole('button', { name: 'Qayta yuborish' }));
@@ -103,13 +169,21 @@ describe('Qayta yuborish', () => {
     expect(opened.callsTo('POST', RETRY).map((call) => call.body)).toEqual([{ reason: 'Kod tuzatildi' }, { reason: 'Kod tuzatildi', accept_regime_change: true }]);
   });
 
+  it('gives the server\'s words when the old lines went because the new ones could not be made', async () => {
+    const said = "Chek hali ro'yxatdan o'tmadi: Provayder rad etdi. \"Osh\" uchun MXIK kodi yo'q.";
+    const opened = await openCard({ now: refused() }, { [`POST ${RETRY}`]: () => ok(refused(), { message: said }) });
+    await resend(opened);
+    expect(await screen.findByText(said)).toBeInTheDocument();
+  });
+
   it.each([
     [409, 'receipt_busy', 'Chek hozir yuborilmoqda.'],
     [409, 'may_be_registered', 'Chek soliqqa tushgan-tushmagani aniq emas'],
     [422, 'already_issued', "Chek allaqachon ro'yxatdan o'tgan"],
     [422, 'receipt_withdrawn', 'uning cheki endi yuborilmaydi'],
     [409, 'platform_receipt', 'Bu platforma cheki'],
-    [409, 'sale_changed', 'summa, miqdor yoki narx boshqacha chiqdi'],
+    [409, 'sale_changed', 'Schyot summasi chekdagi summaga teng emas, shuning uchun chek yuborilmadi.'],
+    [422, 'original_receipt_invalid', "avval sotuvning o'z cheki ro'yxatdan o'tishi kerak. Server matni."],
     [422, 'mxik_missing', "MXIK kodi yo'q. Avval do'kon kodni kiritsin. Server matni."],
     [422, 'invalid_document', "yuborib bo'lmaydi. Server matni."],
     [422, 'idempotency_conflict', 'turi yoki summasi boshqa chek bor'],
@@ -207,6 +281,17 @@ describe('Chek boshqa kassada chiqarilgan', () => {
     [501, 'not_implemented', {}, 'Bu amal hali tayyor emas.'],
   ])('a refusal has its own sentence: %i %s', async (status, reason, data, text) => {
     const opened = await openCard({ now: refused() }, { [`POST ${MARK}`]: () => refusal(status, 'Server matni.', { reason, ...data }) });
+    const dialog = await fill(opened);
+    await opened.user.click(dialog.getByRole('button', { name: 'Belgilash' }));
+    await waitFor(() => expect(screen.getAllByRole('alert').some((said) => said.textContent?.includes(text))).toBe(true));
+  });
+
+  it.each([
+    [409, 'bill_not_covered', "Schyot hali to'liq to'lanmagan."],
+    [409, 'bill_void', 'Bu schyot bekor qilingan.'],
+    [422, 'original_receipt_invalid', "avval sotuvning o'z cheki ro'yxatdan o'tishi kerak. Server matni."],
+  ])('a refusal of the mark has its own sentence: %i %s', async (status, reason, text) => {
+    const opened = await openCard({ now: refused() }, { [`POST ${MARK}`]: () => refusal(status, 'Server matni.', { reason }) });
     const dialog = await fill(opened);
     await opened.user.click(dialog.getByRole('button', { name: 'Belgilash' }));
     await waitFor(() => expect(screen.getAllByRole('alert').some((said) => said.textContent?.includes(text))).toBe(true));

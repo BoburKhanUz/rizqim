@@ -12,7 +12,7 @@ const FINAL = ['already_issued', 'receipt_withdrawn', 'platform_receipt'];
 export const isFinalRefusal = (reason: string | null | undefined): boolean => FINAL.includes(reason ?? '');
 
 // These name the line or the field that is wrong, which only the server knows: its words stand beside ours
-const WITH_DETAIL = ['mxik_missing', 'invalid_document'];
+const WITH_DETAIL = ['mxik_missing', 'invalid_document', 'original_receipt_invalid'];
 
 export const dataOf = (error: unknown): Record<string, unknown> => {
   const body = isStaffApiError(error) ? (error.body as { data?: unknown } | null) : null;
@@ -32,6 +32,11 @@ export function reasonText(reason: string | null | undefined, message: string | 
     receipt: typeof data.receipt_uuid === 'string' ? data.receipt_uuid.slice(0, 8).toUpperCase() : '—',
   });
   return message && WITH_DETAIL.includes(reason ?? '') ? `${text} ${message}` : text;
+}
+
+// A sending that says `sale_changed` compared the sums of the bill and of the receipt; in a preview it is about the lines
+export function resendRefusalText(error: unknown, t: Translate, language: Language): string {
+  return reasonOf(error) === 'sale_changed' ? t('fiscal_rc_saleChangedNotSent') : refusalText(error, t, language);
 }
 
 export function refusalText(error: unknown, t: Translate, language: Language): string {

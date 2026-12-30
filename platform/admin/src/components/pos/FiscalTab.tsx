@@ -10,7 +10,7 @@ import { when } from '@/lib/format';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { FISCAL_LABEL, FISCAL_TONE, fiscalLabel, money } from './posModel';
-import { FiscalHistory, FiscalPills, fiscalRefusal, FiscalState, hasWaysOut, isFinal, isManual, isOpen, MarkDialog, RegimeQuestion, useMarkKeys } from './FiscalWaysOut';
+import { FiscalHistory, FiscalPills, fiscalRefusal, FiscalState, hasWaysOut, isFinal, isManual, isOpen, ManualMark, MarkDialog, RegimeQuestion, useMarkKeys } from './FiscalWaysOut';
 import { BackButton, Chip, ChipRow, Facts, ListState, Pager, ReasonDialog } from './PosParts';
 
 // Fiskal cheklar (P4-24): failed and pending receipts of every store with the provider's reason, the errors per provider and
@@ -200,14 +200,15 @@ function FiscalCardView({ uuid, onBack }: { uuid: string; onBack: () => void }) 
             [t('pos_fis_attemptsLabel'), String(receipt.attempts)],
             [t('pos_fis_nextAttempt'), when(receipt.next_attempt_at)],
             [t('pos_fis_createdAt'), when(receipt.created_at)],
-            [t('pos_fis_issuedAt'), when(receipt.issued_at)],
-            ...(receipt.fiscal_sign ? ([[t('pos_fis_sign'), receipt.fiscal_sign]] as const) : []),
-            ...(receipt.receipt_number ? ([[t('pos_fis_number'), receipt.receipt_number]] as const) : []),
-            ...(waysOut && receipt.terminal_id ? ([[t('pos_fis_terminal'), receipt.terminal_id]] as const) : []),
+            ...(receipt.manual_mark ? [] : ([[t('pos_fis_issuedAt'), when(receipt.issued_at)]] as const)),
+            ...(receipt.fiscal_sign && !receipt.manual_mark ? ([[t('pos_fis_sign'), receipt.fiscal_sign]] as const) : []),
+            ...(receipt.receipt_number && !receipt.manual_mark ? ([[t('pos_fis_number'), receipt.receipt_number]] as const) : []),
+            ...(waysOut && receipt.terminal_id && !receipt.manual_mark ? ([[t('pos_fis_terminal'), receipt.terminal_id]] as const) : []),
           ]}
         />
       </Card>
       <FiscalState receipt={receipt} />
+      {receipt.manual_mark && <ManualMark uuid={receipt.uuid} mark={receipt.manual_mark} canSeePhoto={can('stores.manage')} />}
       {(receipt.full_error || receipt.error) && (
         <Card>
           <h3 className="mb-1 text-body font-bold text-fg">{t('pos_fis_reason')}</h3>
@@ -271,9 +272,9 @@ function FiscalCardView({ uuid, onBack }: { uuid: string; onBack: () => void }) 
             retry.mutate(
               { uuid: receipt.uuid, reason, ...(regimeAgreed ? { acceptRegimeChange: true } : {}) },
               {
-                onSuccess: (result) => {
+                onSuccess: ({ receipt: result, message }) => {
                   setRetrying(false);
-                  setNotice(result.status === 'issued' ? t('pos_fis_retryIssued') : t('pos_fis_retryStill', { error: result.error ?? t('pos_fis_noAnswer') }));
+                  setNotice(result.status === 'issued' ? t('pos_fis_retryIssued') : waysOut && message ? message : t('pos_fis_retryStill', { error: result.error ?? t('pos_fis_noAnswer') }));
                 },
                 onError: refused,
               },

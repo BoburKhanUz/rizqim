@@ -50,9 +50,9 @@ describe('admin proxy: Marketing files', () => {
     expect(contentTypes).toHaveLength(4);
   });
 
-  it('passes the stored picture of a banner or a category on as an image, and no other answer on those paths', async () => {
+  it('passes the stored picture of a banner, a category or a receipt marked by hand on as an image, and no other answer on those paths', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(PNG, { status: 200, headers: { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=300' } })));
-    for (const path of ['v1/admin/marketing/promos/5/image', 'v1/admin/marketing/categories/12/image']) {
+    for (const path of ['v1/admin/marketing/promos/5/image', 'v1/admin/marketing/categories/12/image', 'v1/admin/pos/fiscal-receipts/5f0c2a10-0000-4000-8000-000000000001/manual/photo']) {
       const file = await forward(get(`${path}?v=3`), path.split('/'));
       expect(file.status, path).toBe(200);
       expect(file.headers.get('Content-Type')).toBe('image/png');

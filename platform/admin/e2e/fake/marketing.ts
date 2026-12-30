@@ -13,7 +13,7 @@ const iso = (daysFromNow = 0, hour = 9) => {
 }
 const money = (value: number) => value.toFixed(2)
 
-const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'))
+export const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'))
 
 const BANNER_STATUS: Record<string, string> = { live: "Ko'rinmoqda", scheduled: 'Rejalashtirilgan', ended: 'Tugagan', inactive: "O'chiq" }
 const CODE_STATUS: Record<string, string> = { active: 'Faol', inactive: "O'chirilgan", expired: 'Muddati tugagan', exhausted: 'Limit tugagan' }

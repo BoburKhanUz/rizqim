@@ -1,5 +1,5 @@
 import type { StaffApi } from './client';
-import { unwrap } from './errors';
+import { StaffApiError, unwrap } from './errors';
 import { IDEMPOTENCY_HEADER } from './idempotency';
 import type { Product } from '../types';
 import type { ProductFiscalInput } from './menu';
@@ -167,10 +167,16 @@ export async function fetchFiscalReceipt(api: StaffApi, uuid: string): Promise<F
 // POST /owner/fiscal/receipts/{uuid}/retry (settings.manage): a pending or failed receipt goes out again at once.
 // 422 `already_issued` for an issued one (or a Payme/Click receipt). With the ways out on, a refused receipt goes with the lines
 // today's menu gives; `acceptRegimeChange`: the person's yes after 409 `tax_regime_changed`.
-export async function retryFiscalReceipt(api: StaffApi, uuid: string, acceptRegimeChange = false): Promise<FiscalReceipt> {
-  // `accept_regime_change` is read here until the spec is regenerated with it
-  const body = acceptRegimeChange ? { body: { accept_regime_change: true } as never } : {};
-  return unwrap(await api.client.POST('/v1/owner/fiscal/receipts/{uuid}/retry', { params: { path: { uuid } }, ...body })).data;
+// `message` is the server's word on what came of it: with the ways out on it also says why today's lines could not be taken.
+export interface FiscalRetryAnswer {
+  receipt: FiscalReceipt;
+  message: string;
+}
+
+export async function retryFiscalReceipt(api: StaffApi, uuid: string, acceptRegimeChange = false): Promise<FiscalRetryAnswer> {
+  const body = acceptRegimeChange ? { body: { accept_regime_change: true } } : {};
+  const answer = unwrap(await api.client.POST('/v1/owner/fiscal/receipts/{uuid}/retry', { params: { path: { uuid } }, ...body }));
+  return { receipt: answer.data, message: answer.message };
 }
 
 // --- The ways out of a refused receipt -----------------------------------------------------------------------------------------
@@ -188,11 +194,14 @@ export interface FiscalWaysOut {
   canRebuild: boolean;
   // What it held before, the oldest first
   revisions: FiscalRevision[];
+  // The receipt of another till that was written down for this one
+  manualMark: FiscalManualMark | null;
 }
+export type FiscalManualMark = NonNullable<FiscalReceipt['manual_mark']>;
 
-export function readWaysOut(receipt: Pick<FiscalReceipt, 'failure_kind' | 'may_be_registered' | 'can_rebuild' | 'revisions'>): FiscalWaysOut | null {
+export function readWaysOut(receipt: Pick<FiscalReceipt, 'failure_kind' | 'may_be_registered' | 'can_rebuild' | 'revisions' | 'manual_mark'>): FiscalWaysOut | null {
   if (receipt.failure_kind === undefined) return null;
-  return { failureKind: receipt.failure_kind, mayBeRegistered: receipt.may_be_registered ?? false, canRebuild: receipt.can_rebuild ?? false, revisions: receipt.revisions ?? [] };
+  return { failureKind: receipt.failure_kind, mayBeRegistered: receipt.may_be_registered ?? false, canRebuild: receipt.can_rebuild ?? false, revisions: receipt.revisions ?? [], manualMark: receipt.manual_mark ?? null };
 }
 
 // `provider` of a receipt made on another device and written down by a person
@@ -200,7 +209,9 @@ export const MANUAL_FISCAL_PROVIDER = 'manual';
 
 // GET /owner/fiscal/receipts/{uuid}/rebuild-preview (settings.manage): the lines as stored and as today's menu gives them;
 // nothing is sent. `can_rebuild` false: `blocked_reason` says why.
-export type FiscalRebuildPreview = OkData<'fiscalRebuildPreview.show'>;
+// `new_lines` and `vat_total.new` are under the regime of the sale's day; `current_regime_vat_total` is there when today's is another
+// one (read here until the spec is regenerated with it)
+export type FiscalRebuildPreview = OkData<'fiscalRebuildPreview.show'> & { current_regime_vat_total?: string | null };
 
 export async function fetchFiscalRebuildPreview(api: StaffApi, uuid: string): Promise<FiscalRebuildPreview> {
   return unwrap(await api.client.GET('/v1/owner/fiscal/receipts/{uuid}/rebuild-preview', { params: { path: { uuid } } })).data;
@@ -242,4 +253,12 @@ export async function markFiscalReceiptManual(api: StaffApi, uuid: string, input
   if (input.confirmMayBeRegistered) form.append('confirm_may_be_registered', '1');
   form.append('photo', input.photo);
   return unwrap(await api.client.POST('/v1/owner/fiscal/receipts/{uuid}/manual', { params, body: form as never, bodySerializer: (value: unknown) => value as FormData })).data;
+}
+
+// GET /owner/fiscal/receipts/{uuid}/manual/photo (pos.refund): the photo given with the mark, with the session's token (an <img>
+// could not send it)
+export async function fetchFiscalManualPhoto(api: StaffApi, uuid: string): Promise<Blob> {
+  const result = await api.client.GET('/v1/owner/fiscal/receipts/{uuid}/manual/photo', { params: { path: { uuid } }, parseAs: 'blob' });
+  if (!result.response.ok) throw new StaffApiError(result.response.status, result.error);
+  return result.data as unknown as Blob;
 }

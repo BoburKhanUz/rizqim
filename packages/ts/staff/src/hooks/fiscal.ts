@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  fetchFiscalManualPhoto,
   fetchFiscalReadiness,
   fetchFiscalRebuildPreview,
   fetchFiscalReceipt,
@@ -13,6 +14,7 @@ import {
   type FiscalReadiness,
   type FiscalRebuildPreview,
   type FiscalReceipt,
+  type FiscalRetryAnswer,
   type FiscalReceiptsPage,
   type FiscalReceiptsQuery,
   type FiscalSettingsInput,
@@ -36,6 +38,7 @@ export const fiscalKeys = {
   receipts: (query: FiscalReceiptsQuery) => ['owner', 'fiscal', 'receipts', query] as const,
   allReceipts: ['owner', 'fiscal', 'receipts'] as const,
   receipt: (uuid: string) => ['owner', 'fiscal', 'receipt', uuid] as const,
+  manualPhoto: (uuid: string) => ['owner', 'fiscal', 'manual-photo', uuid] as const,
   rebuildPreview: (uuid: string) => ['owner', 'fiscal', 'rebuild-preview', uuid] as const,
 };
 
@@ -87,7 +90,7 @@ export function useFiscalReceipt(uuid: string | null, options: QueryExtras<Fisca
 }
 
 // "Qayta yuborish" of a pending or failed receipt: the lists and the receipt itself are read again
-export function useRetryFiscalReceipt(options: MutationExtras<FiscalReceipt, string | { uuid: string; acceptRegimeChange: boolean }> = {}) {
+export function useRetryFiscalReceipt(options: MutationExtras<FiscalRetryAnswer, string | { uuid: string; acceptRegimeChange: boolean }> = {}) {
   const api = useStaffApi();
   const queryClient = useQueryClient();
   return useMutation({
@@ -95,7 +98,7 @@ export function useRetryFiscalReceipt(options: MutationExtras<FiscalReceipt, str
     mutationFn: (input: string | { uuid: string; acceptRegimeChange: boolean }) => (typeof input === 'string' ? retryFiscalReceipt(api, input) : retryFiscalReceipt(api, input.uuid, input.acceptRegimeChange)),
     onSuccess: (...args) => {
       void queryClient.invalidateQueries({ queryKey: fiscalKeys.allReceipts });
-      queryClient.setQueryData(fiscalKeys.receipt(args[0].uuid), args[0]);
+      queryClient.setQueryData(fiscalKeys.receipt(args[0].receipt.uuid), args[0].receipt);
       return options.onSuccess?.(...args);
     },
   });
@@ -106,6 +109,12 @@ export function useRetryFiscalReceipt(options: MutationExtras<FiscalReceipt, str
 export function useFiscalRebuildPreview(uuid: string, options: QueryExtras<FiscalRebuildPreview> = {}) {
   const api = useStaffApi();
   return useQuery({ ...options, staleTime: 0, gcTime: 0, queryKey: fiscalKeys.rebuildPreview(uuid), queryFn: () => fetchFiscalRebuildPreview(api, uuid) });
+}
+
+// The photo of a receipt marked by hand; it never changes, and is not kept once its receipt is closed
+export function useFiscalManualPhoto(uuid: string, options: QueryExtras<Blob> = {}) {
+  const api = useStaffApi();
+  return useQuery({ ...options, staleTime: Infinity, gcTime: 0, queryKey: fiscalKeys.manualPhoto(uuid), queryFn: () => fetchFiscalManualPhoto(api, uuid) });
 }
 
 // "Chek boshqa kassada chiqarilgan". One Idempotency-Key per mark: pressing again after an answer that never came, also in a form

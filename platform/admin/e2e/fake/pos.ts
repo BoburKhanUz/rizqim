@@ -4,6 +4,7 @@
 // catalog are read with subscriptions.manage or finance.view, the till side (devices, shifts, fiscal, sync) with devices.view;
 // changing a plan needs system.manage, a store's subscription subscriptions.manage, an invoice finance.manage, a device /
 // receipt / sync error stores.manage; every change needs the step-up and a reason (3+ characters).
+import { PNG } from './marketing'
 import { fail, ok, validation, type FakeRequest, type Reply } from './types'
 
 const iso = (minutesAgo = 0) => new Date(Date.now() - minutesAgo * 60_000).toISOString()
@@ -131,6 +132,7 @@ export interface FakeFiscal {
   status: 'pending' | 'issued' | 'failed'
   // With config fiscal.refused_ways_out only
   failure_kind?: 'refused' | 'unanswered' | 'internal' | null
+  manual_mark?: Record<string, unknown> | null
   driver: string
   provider: string | null
   total: string
@@ -353,7 +355,7 @@ export class FakePos {
       uuid: receipt.uuid, type: 'sale', status: receipt.status, driver: receipt.driver, provider: receipt.provider, non_fiscal: false, total: receipt.total, error: receipt.error,
       attempts: receipt.attempts, next_attempt_at: receipt.status === 'pending' ? iso(-5) : null, created_at: iso(receipt.created_minutes_ago), issued_at: receipt.status === 'issued' ? iso(1) : null,
       store: this.named(receipt.store_id), branch: receipt.branch ? { id: 1, name: receipt.branch } : null, retryable: receipt.status !== 'issued' && receipt.driver !== 'external', subject_type: 'order', subject_id: 1,
-      ...(receipt.failure_kind === undefined ? {} : { failure_kind: receipt.failure_kind, may_be_registered: false, can_rebuild: receipt.failure_kind === 'refused', revisions: [] }),
+      ...(receipt.failure_kind === undefined ? {} : { failure_kind: receipt.failure_kind, may_be_registered: false, can_rebuild: receipt.failure_kind === 'refused', revisions: [], manual_mark: receipt.manual_mark ?? null }),
     }
   }
 
@@ -638,7 +640,7 @@ export class FakePos {
       rows.sort((a, b) => a.created_minutes_ago - b.created_minutes_ago)
       return ok({ ...this.page(rows.map((receipt) => this.fiscalRow(receipt)), req.query), summary: this.fiscalSummary() })
     }
-    const receipt = /^\/pos\/fiscal-receipts\/([0-9a-f-]{36})(\/retry|\/manual)?$/.exec(path)
+    const receipt = /^\/pos\/fiscal-receipts\/([0-9a-f-]{36})(\/retry|\/manual|\/manual\/photo)?$/.exec(path)
     if (receipt) {
       const row = this.fiscal.find((candidate) => candidate.uuid === receipt[1])
       const card = (value: FakeFiscal) => ({
@@ -647,6 +649,7 @@ export class FakePos {
       })
       if (req.method === 'GET') {
         if (!till_read) return forbidden
+        if (receipt[2] === '/manual/photo') return row?.manual_mark?.has_photo ? { status: 200, raw: PNG, headers: { 'Content-Type': 'image/png' } } : fail(404, 'Chek rasmi topilmadi.', { reason: 'not_found' })
         return row ? ok(card(row)) : notFound('Chek')
       }
       const refused = write('admin.stores.manage')
@@ -658,6 +661,8 @@ export class FakePos {
         if (!req.headers?.['idempotency-key']) return validation('idempotency_key', 'Idempotency-Key kerak.')
         if (Number(req.body?.amount) !== Number(row.total)) return fail(422, "Chek summasi to'g'ri emas.", { reason: 'amount_mismatch', expected: row.total })
         Object.assign(row, { status: 'issued', driver: 'external', provider: 'manual', error: null, failure_kind: null })
+        const { terminal, number, issued_at, sign, reason, photo } = req.body ?? {}
+        row.manual_mark = { terminal, number, issued_at, sign: sign ?? null, reason, has_photo: Boolean(photo), may_be_registered: false, marked_by: null, approved_by: null, by_rizqim: true, created_at: iso(0) }
         return ok(card(row))
       }
       row.attempts += 1
