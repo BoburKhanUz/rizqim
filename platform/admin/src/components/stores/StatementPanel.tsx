@@ -177,7 +177,7 @@ function StatementBlocks({ statement, statusLabel }: { statement: StoreStatement
           )}
           <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-footnote sm:grid-cols-[auto_1fr]">
             {head.map(([label, value]) => (
-              <div key={label} className="contents">
+              <div key={label} className="sm:contents">
                 <dt className="text-fg-muted">{label}</dt>
                 <dd className="break-words text-fg">{value}</dd>
               </div>
@@ -192,7 +192,7 @@ function StatementBlocks({ statement, statusLabel }: { statement: StoreStatement
       <Section title={t('stores_statement_summary')}>
         <Card padded={false}>
           <div className="overflow-x-auto">
-            <table aria-label={t('stores_statement_summary')} className="w-full min-w-[28rem] border-collapse text-left text-footnote">
+            <table aria-label={t('stores_statement_summary')} className="w-full border-collapse text-left text-footnote max-sm:[&_:is(td,th)]:px-2 sm:min-w-[28rem]">
               <thead>
                 <tr className="border-b border-line text-fg-muted">
                   <th scope="col" className="px-4 py-2 font-bold">{t('stores_statement_colLine')}</th>
@@ -204,8 +204,8 @@ function StatementBlocks({ statement, statusLabel }: { statement: StoreStatement
                 {summary.map((row) => (
                   <tr key={row.key} className="border-b border-line last:border-b-0">
                     <td className="px-4 py-2 text-fg">{row.label}</td>
-                    <td className="px-4 py-2 text-right text-fg" data-testid={`summary-${row.key}`}>{money(row.amount)}</td>
-                    <td className="px-4 py-2 text-right text-fg" data-testid={`summary-effect-${row.key}`}>{money(row.net_effect)}</td>
+                    <td className="px-4 py-2 text-right text-fg whitespace-nowrap" data-testid={`summary-${row.key}`}>{money(row.amount)}</td>
+                    <td className="px-4 py-2 text-right text-fg whitespace-nowrap" data-testid={`summary-effect-${row.key}`}>{money(row.net_effect)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -217,12 +217,18 @@ function StatementBlocks({ statement, statusLabel }: { statement: StoreStatement
       <Section title={t('stores_statement_net')}>
         <Card data-testid="statement-net">
           <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-footnote sm:grid-cols-[auto_1fr]">
-            <dt className="text-fg-muted">{t('stores_statement_opening')}</dt>
-            <dd className="text-fg">{money(net.opening)}</dd>
-            <dt className="text-fg-muted">{t('stores_statement_netChange')}</dt>
-            <dd className="text-fg">{money(net.change)}</dd>
-            <dt className="text-fg-muted">{t('stores_statement_closing')}</dt>
-            <dd className="font-bold text-fg">{money(net.closing)}</dd>
+            <div className="sm:contents">
+              <dt className="text-fg-muted">{t('stores_statement_opening')}</dt>
+              <dd className="text-fg">{money(net.opening)}</dd>
+            </div>
+            <div className="sm:contents">
+              <dt className="text-fg-muted">{t('stores_statement_netChange')}</dt>
+              <dd className="text-fg">{money(net.change)}</dd>
+            </div>
+            <div className="sm:contents">
+              <dt className="text-fg-muted">{t('stores_statement_closing')}</dt>
+              <dd className="font-bold text-fg">{money(net.closing)}</dd>
+            </div>
           </dl>
         </Card>
       </Section>
@@ -242,7 +248,7 @@ function StatementBlocks({ statement, statusLabel }: { statement: StoreStatement
                 [t('stores_statement_info_refunded'), money(info.partially_refunded)],
               ] as Array<[string, string]>
             ).map(([label, value]) => (
-              <div key={label} className="contents">
+              <div key={label} className="sm:contents">
                 <dt className="text-fg-muted">{label}</dt>
                 <dd className="text-fg">{value}</dd>
               </div>
@@ -266,8 +272,10 @@ function StatementBlocks({ statement, statusLabel }: { statement: StoreStatement
       <Section title={t('stores_statement_platform')}>
         <Card data-testid="statement-referral">
           <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-footnote sm:grid-cols-[auto_1fr]">
-            <dt className="text-fg-muted">{t('stores_statement_referralBonus')}</dt>
-            <dd className="font-bold text-fg">{money(platform.referral_bonus.amount)}</dd>
+            <div className="sm:contents">
+              <dt className="text-fg-muted">{t('stores_statement_referralBonus')}</dt>
+              <dd className="font-bold text-fg">{money(platform.referral_bonus.amount)}</dd>
+            </div>
           </dl>
           <p className="mt-2 text-caption text-fg-muted">{t('stores_statement_referralText', { count: platform.referral_bonus.count })}</p>
         </Card>
@@ -282,7 +290,7 @@ function AccountBlock({ title, testId, account }: { title: string; testId: strin
     <Section title={title}>
       <Card padded={false} data-testid={testId}>
         <div className="overflow-x-auto">
-          <table aria-label={title} className="w-full min-w-[28rem] border-collapse text-left text-footnote">
+          <table aria-label={title} className="w-full border-collapse text-left text-footnote max-sm:[&_:is(td,th)]:px-2 sm:min-w-[28rem]">
             <thead>
               <tr className="border-b border-line text-fg-muted">
                 <th scope="col" className="px-4 py-2 font-bold">{t('stores_statement_colLine')}</th>
@@ -294,24 +302,24 @@ function AccountBlock({ title, testId, account }: { title: string; testId: strin
               <tr className="border-b border-line bg-surface-muted">
                 <th scope="row" className="px-4 py-2 font-bold text-fg">{t('stores_statement_opening')}</th>
                 <td />
-                <td className="px-4 py-2 text-right font-bold text-fg" data-testid={`${testId}-opening`}>{money(account.opening)}</td>
+                <td className="px-4 py-2 text-right font-bold text-fg whitespace-nowrap" data-testid={`${testId}-opening`}>{money(account.opening)}</td>
               </tr>
               {account.lines.map((line) => (
                 <tr key={line.key} className="border-b border-line">
                   <td className="px-4 py-2 text-fg">{line.label}</td>
                   <td className="px-4 py-2 text-right text-fg-muted">{line.count}</td>
-                  <td className="px-4 py-2 text-right text-fg" data-testid={`${testId}-${line.key}`}>{money(line.amount)}</td>
+                  <td className="px-4 py-2 text-right text-fg whitespace-nowrap" data-testid={`${testId}-${line.key}`}>{money(line.amount)}</td>
                 </tr>
               ))}
               <tr className="border-b border-line">
                 <th scope="row" className="px-4 py-2 font-bold text-fg">{t('stores_statement_movement')}</th>
                 <td className="px-4 py-2 text-right text-fg-muted">{t('stores_statement_rows', { count: account.rows_count })}</td>
-                <td className="px-4 py-2 text-right text-fg" data-testid={`${testId}-movement`}>{money(account.movement)}</td>
+                <td className="px-4 py-2 text-right text-fg whitespace-nowrap" data-testid={`${testId}-movement`}>{money(account.movement)}</td>
               </tr>
               <tr className="bg-surface-muted">
                 <th scope="row" className="px-4 py-2 font-bold text-fg">{t('stores_statement_closing')}</th>
                 <td />
-                <td className="px-4 py-2 text-right font-bold text-fg" data-testid={`${testId}-closing`}>{money(account.closing)}</td>
+                <td className="px-4 py-2 text-right font-bold text-fg whitespace-nowrap" data-testid={`${testId}-closing`}>{money(account.closing)}</td>
               </tr>
             </tbody>
           </table>

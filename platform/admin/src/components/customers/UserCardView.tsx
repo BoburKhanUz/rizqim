@@ -224,7 +224,7 @@ function Rows({ rows }: { rows: Array<[string, ReactNode]> }) {
   return (
     <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-footnote sm:grid-cols-[auto_1fr]">
       {rows.map(([label, value]) => (
-        <div key={label} className="contents">
+        <div key={label} className="sm:contents">
           <dt className="text-fg-muted">{label}</dt>
           <dd className="break-words text-fg">{value}</dd>
         </div>

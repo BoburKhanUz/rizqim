@@ -185,7 +185,7 @@ function AlertCard({ alert, manage, focused, onAction }: { alert: AlertRow; mana
             {open && (
               <dl className="grid grid-cols-1 gap-x-4 gap-y-1 rounded-control bg-surface-2 p-3 text-footnote sm:grid-cols-[auto_1fr]">
                 {details.map(([name, value]) => (
-                  <div key={name} className="contents">
+                  <div key={name} className="sm:contents">
                     <dt className="font-bold text-fg-muted">{name}</dt>
                     <dd className="break-words text-fg">{value}</dd>
                   </div>
