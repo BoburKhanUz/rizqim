@@ -228,6 +228,8 @@ test('a store without a picture starts with its name, not with an empty band', a
 })
 
 test('the price of a dish and its button share a line', async ({ page, api }) => {
+  // Room for both in any font: where the letters are too wide for a row, the button wraps under the price on purpose
+  await page.setViewportSize({ width: 480, height: 844 })
   await page.goto(`/store/${api.store.uuid}`)
   const add = page.getByRole('button', { name: "Qo'shish: Lavash" })
   const row = page.getByRole('listitem').filter({ has: add })
