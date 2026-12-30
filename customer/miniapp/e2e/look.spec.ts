@@ -132,11 +132,13 @@ test('nothing of the page shows between the cart bar and the tabs', async ({ pag
     const context = canvas.getContext('2d')!
     context.drawImage(image, 0, 0)
     const { data: pixels } = context.getImageData(0, 0, image.width, image.height)
-    // Magenta has no green in it: the ground (and the bar's shadow on it) has as much green as the rest
+    // Magenta has less green than red and than blue. The ground and the bar's shadow have as much of each, and the edge
+    // of a letter (the consent line stands here) is short of one end of the spectrum, never of the middle
     let through = 0
-    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] - pixels[i + 1] > 24) through += 1
+    for (let i = 0; i < pixels.length; i += 4) if (Math.min(pixels[i], pixels[i + 2]) - pixels[i + 1] > 24) through += 1
     return through
   }, shot.toString('base64'))
+  if (colours > 0) await test.info().attach('the gap', { body: shot, contentType: 'image/png' })
   expect(colours).toBe(0)
 })
 

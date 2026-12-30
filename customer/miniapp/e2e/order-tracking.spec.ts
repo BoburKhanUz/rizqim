@@ -160,7 +160,7 @@ test('a 304 leaves the point and its age: after 120 s it hides itself', async ({
   // On a busy computer the answer with that age may come late, so the clock goes on until it has been counted
   await expect(async () => {
     await page.clock.runFor(10_000)
-    await expect(block.getByRole('status')).toHaveText("Kuryer bilan hozir aloqa yo'q", { timeout: 500 })
+    await expect(block.getByRole('status')).toHaveText("Kuryer bilan hozir aloqa yo'q", { timeout: 100 })
   }).toPass({ timeout: 20_000 })
   await expect(map).toHaveCount(0)
 })
