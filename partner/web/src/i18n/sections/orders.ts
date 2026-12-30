@@ -8,7 +8,7 @@ export const orders = defineSection({
 
     // Ustunlar
     board_col_new: 'Yangi',
-    board_col_preparing: 'Tayyorlanmoqda',
+    board_col_preparing: 'Oshxonada',
     board_col_ready: 'Tayyor',
     board_col_courier: "Yo'lda",
     board_col_doneToday: 'Bugun yakunlangan',
@@ -131,7 +131,7 @@ export const orders = defineSection({
     board_subtitle: 'В реальном времени: новые заказы появляются сами',
 
     board_col_new: 'Новые',
-    board_col_preparing: 'Готовятся',
+    board_col_preparing: 'На кухне',
     board_col_ready: 'Готовы',
     board_col_courier: 'В пути',
     board_col_doneToday: 'Завершены сегодня',
@@ -246,7 +246,7 @@ export const orders = defineSection({
     board_subtitle: 'Live: new orders appear by themselves',
 
     board_col_new: 'New',
-    board_col_preparing: 'Preparing',
+    board_col_preparing: 'In the kitchen',
     board_col_ready: 'Ready',
     board_col_courier: 'On the way',
     board_col_doneToday: 'Finished today',

@@ -133,8 +133,12 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
         {extra > 0 && <li className="text-fg-muted">{t('board_itemsMore', { n: extra })}</li>}
       </ul>
 
-      {inKitchen && order.items_total > 0 && (
-        <p className="text-caption font-medium text-fg-muted">{t('board_kitchenProgress', { ready: order.items_ready, total: order.items_total })}</p>
+      {inKitchen && (
+        // The column holds both the accepted and the started ones: the card says which this one is
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption font-medium text-fg-muted">
+          <StatusBadge status={order.status} label={statusLabel(language, order.status, order.type)} />
+          {order.items_total > 0 && <span>{t('board_kitchenProgress', { ready: order.items_ready, total: order.items_total })}</span>}
+        </p>
       )}
       {order.courier?.name && <p className="text-caption text-fg-muted">{t('board_courier', { name: order.courier.name })}</p>}
 

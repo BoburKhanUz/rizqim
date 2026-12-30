@@ -185,7 +185,7 @@ describe('the orders board', () => {
     await screen.findByText(`#${late.short_code}`);
     const codes = (name: string) => within(column(name)).queryAllByRole('article').map((card) => card.getAttribute('aria-label'));
     expect(codes('Yangi')).toEqual([`#${late.short_code}`, `#${fresh.short_code}`]);
-    expect(codes('Tayyorlanmoqda')).toEqual([`#${cooking.short_code}`]);
+    expect(codes('Oshxonada')).toEqual([`#${cooking.short_code}`]);
     expect(codes('Tayyor')).toEqual([`#${ready.short_code}`]);
     expect(codes("Yo'lda")).toEqual([`#${away.short_code}`]);
     expect(codes('Bugun yakunlangan')).toHaveLength(2);
@@ -193,7 +193,9 @@ describe('the orders board', () => {
     // Counts, waiting time, items with weights, kitchen progress, courier
     expect(within(column('Yangi')).getByLabelText('2 ta')).toHaveTextContent('2');
     expect(within(column('Yangi')).getByText('12 daq').closest('[data-tone]')).toHaveAttribute('data-tone', 'late');
-    expect(within(column('Tayyorlanmoqda')).getByText('Oshxona: 1/3')).toBeInTheDocument();
+    expect(within(column('Oshxonada')).getByText('Oshxona: 1/3')).toBeInTheDocument();
+    // The column holds accepted orders too: the card says its own state
+    expect(within(column('Oshxonada')).getByText('Tayyorlanmoqda')).toBeInTheDocument();
     expect(within(column('Yangi')).getAllByText('1.5 kg')).toHaveLength(2);
     expect(within(column("Yo'lda")).getByText('Kuryer: Bobur')).toBeInTheDocument();
 
@@ -219,7 +221,7 @@ describe('the orders board', () => {
     const post = calls.find((call) => call.method === 'POST' && call.url.endsWith('/status'))!;
     expect(await post.json()).toEqual({ status: 'accepted' });
     expect(await screen.findByText(`#${order.short_code}: Qabul qilindi`)).toBeInTheDocument();
-    await waitFor(() => expect(within(column('Tayyorlanmoqda')).getByRole('article', { name: `#${order.short_code}` })).toBeInTheDocument());
+    await waitFor(() => expect(within(column('Oshxonada')).getByRole('article', { name: `#${order.short_code}` })).toBeInTheDocument());
   });
 
   it('rejects with a reason, and shows the server refusal in words', async () => {
