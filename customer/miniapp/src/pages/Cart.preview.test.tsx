@@ -52,7 +52,7 @@ const flush = () => act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setTimeout(resolve, 0));
 });
-const orderButton = () => screen.getByRole('button', { name: /^(Buyurtma berish|Summani hisoblab bo'lmadi)/ }) as HTMLButtonElement;
+const orderButton = () => screen.getByRole('button', { name: /^(Buyurtma berish|Summani hisoblab bo'lmadi|Menyuni yuklab bo'lmadi|Buyurtma berilmaydi: sababi pastda)/ }) as HTMLButtonElement;
 const lastAlert = () => useDialogQueue.getState().queue.at(-1)?.message;
 const lastPreview = () => previewPost.mock.calls.at(-1)?.[1] as PreviewBody;
 let queryClient: QueryClient;
@@ -171,6 +171,7 @@ describe('Cart: the total is the server\'s (F1)', () => {
 
     expect(screen.getByTestId('checkout-preview-refused')).toHaveTextContent('Uzr, ushbu restoran hozir yopiq');
     expect(orderButton()).toBeDisabled();
+    expect(orderButton()).toHaveTextContent('Buyurtma berilmaydi: sababi pastda');
   });
 
   it('reads no total out of an answer that is not a preview', async () => {
@@ -272,6 +273,7 @@ describe('Cart: no order on prices that were not checked (F5)', () => {
 
     expect(screen.getByTestId('cart-menu-error')).toHaveTextContent("Menyuni yuklab bo'lmadi");
     expect(orderButton()).toBeDisabled();
+    expect(orderButton()).toHaveTextContent("Menyuni yuklab bo'lmadi");
     fireEvent.click(orderButton());
     expect(post).not.toHaveBeenCalled();
 

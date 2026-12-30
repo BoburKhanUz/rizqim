@@ -48,9 +48,11 @@ interface Situation {
   menuFails?: boolean;
   promoRefused?: boolean;
   payments?: object;
+  balance?: number;
 }
 
-async function show({ type = 'delivery', quote = 'ready', preview = 'ready', below = false, address = 'pin', storeMinimum, menuFails = false, promoRefused = false, payments }: Situation) {
+async function show({ type = 'delivery', quote = 'ready', preview = 'ready', below = false, address = 'pin', storeMinimum, menuFails = false, promoRefused = false, payments, balance = 0 }: Situation) {
+  useAuthStore.getState().setAuth('token', makeUser({ balance: `${balance}.00` }), makeStore(), false);
   const minimum = type === 'delivery' ? (below ? 30000 : 10000) : below ? 40000 : 0;
   // The store's own minimum is not the zone's: over the cart, whatever the zone says
   const store: StoreListItem = {
@@ -102,7 +104,6 @@ async function show({ type = 'delivery', quote = 'ready', preview = 'ready', bel
 beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  useAuthStore.getState().setAuth('token', makeUser({ balance: '0.00' }), makeStore(), false);
   useCartStore.setState({
     items: [{ id: '1-lavash', productId: 1, variantId: 'lavash', storeId: '1', name: 'Lavash (Standart)', price: 25000, quantity: 1 }],
     storeName: 'Evos', storeAddress: 'Asosiy filial', checkoutAttempt: null,
@@ -130,5 +131,20 @@ describe("the cart's button", () => {
     cleanup();
     expect((await show({ below: true })).text).toBe("Minimal buyurtma: 30 000 so'm");
     expect(screen.getByText(/kamida 30\s000\sso'm/)).toBeInTheDocument();
+  });
+
+  it.each<[string, Situation, string]>([
+    ['the menu did not load', { menuFails: true }, "Menyuni yuklab bo'lmadi"],
+    ['the server refuses the order', { preview: 'refused' }, 'Buyurtma berilmaydi: sababi pastda'],
+    ['only the delivery price is missing', { quote: 'error' }, 'Yetkazish narxi hisoblanmadi'],
+    ['the total is missing', { preview: 'error' }, "Summani hisoblab bo'lmadi"],
+    ['the store takes no payment', { payments: { cash: { enabled: false } } }, "To'lov qabul qilinmayapti"],
+    ['only cashback, and too little of it', { payments: { cash: { enabled: false } }, balance: 5000 }, 'Keshbek yetarli emas'],
+  ])('gives the reason: %s', async (_, situation, text) => {
+    expect(await show(situation)).toEqual({ text, colour: 'grey', enabled: false });
+  });
+
+  it('gives no reason for a promo code the server refused: the code goes, and the total is asked for again', async () => {
+    expect((await show({ preview: 'refused', promoRefused: true })).text).toBe('Buyurtma berish');
   });
 });

@@ -920,33 +920,35 @@ export default function Cart() {
     if (confirmed) clearCart();
   };
 
+  // Why the order cannot be placed, in the few words a button has; null when nothing is wrong or it is only a matter of
+  // waiting. In the order the customer can put things right
+  const blockedBy = (): string | null => {
+    if (!isOrderDisabled) return null;
+    if (isStoreLocked) return t('cartStoreLockedButton');
+    if (isNotAccepting) return tx('notAccepting');
+    if (lineProblems.length > 0) return t('cartRemoveSoldOutButton');
+    if (priceChanges.length > 0) return t('cartConfirmPricesButton');
+    if (isQuoteBlocking && quote.status === 'refused') return quote.storeClosed ? tx('notAccepting') : t('cartNoDeliveryButton');
+    if (deliveryMethod === null) return tx('notAccepting');
+    if (deliveryMethod === 'delivery' && !selectedAddress) return t('cartChooseAddressButton');
+    if (deliveryMethod === 'delivery' && !hasDeliveryLocation) return t('cartMarkAddressButton');
+    if (isQuoteBlocking && quote.status === 'error') return t('cartQuoteFailedButton');
+    if (isMinOrderNotMet && isMinOrderKnown && minOrderLimit > 0) return t('cartMinOrderButton', { amount: formatMoney(minOrderLimit) });
+    if (isMenuFailed) return t('cartMenuFailedButton');
+    if (preview.status === 'error') return t('cartTotalFailedButton');
+    // A promo code that was refused is dropped, and the total asked for again without it
+    if (previewRefusal && previewRefusal.promoMessage === null) return t('cartRefusedButton');
+    if (preview.status === 'loading' || isQuoteBlocking || !isMenuReady) return null;
+    if (effectivePaymentMethod === null) return t(availablePaymentMethods.length === 0 ? 'cartNoPaymentButton' : 'cartKeshbekShortButton');
+    return null;
+  };
+
   // The checkout action is Telegram's MainButton (or its stand-in in the bottom dock). The variant sheet takes it
   // over while it is open and gives it back when it closes (useMainButton keeps a stack); while an address is being
   // edited the form's own Save/Cancel are the actions, so it steps aside.
   useMainButton({
-    text: isStoreLocked
-      ? t('cartStoreLockedButton')
-      : isNotAccepting
-        ? tx('notAccepting')
-        : lineProblems.length > 0
-        ? t('cartRemoveSoldOutButton')
-        : priceChanges.length > 0
-          ? t('cartConfirmPricesButton')
-          : isQuoteBlocking && quote.status === 'refused'
-          ? quote.storeClosed ? tx('notAccepting') : t('cartNoDeliveryButton')
-          // What the customer has still to do, in the order it can be done: the minimum may be the address' own
-          : deliveryMethod === 'delivery' && !selectedAddress
-          ? t('cartChooseAddressButton')
-          : deliveryMethod === 'delivery' && !hasDeliveryLocation
-          ? t('cartMarkAddressButton')
-          : isQuoteBlocking && quote.status === 'error'
-          ? t('cartTotalFailedButton')
-          : isMinOrderNotMet && isMinOrderKnown && minOrderLimit > 0
-          ? t('cartMinOrderButton', { amount: formatMoney(minOrderLimit) })
-          : preview.status === 'error'
-          ? t('cartTotalFailedButton')
-          // The total is only ever the server's: without it the button names no sum (and cannot be pressed)
-          : total === null ? t('cartOrderButtonPlain') : t('cartOrderButton', { total: formatMoney(total) }),
+    // The total is only ever the server's: without it the button names no sum (and cannot be pressed)
+    text: blockedBy() ?? (total === null ? t('cartOrderButtonPlain') : t('cartOrderButton', { total: formatMoney(total) })),
     onClick: handlePlaceOrder,
     enabled: !isOrderDisabled,
     progress: isOrdering,

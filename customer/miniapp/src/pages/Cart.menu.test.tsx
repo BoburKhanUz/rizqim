@@ -100,7 +100,7 @@ async function renderCart(items: CartItem[]) {
   await flush();
 }
 
-const orderButton = () => screen.getByRole('button', { name: /^(Buyurtma berish|Tugaganlarni olib tashlang|Yangi narxlarni tasdiqlang|Bu manzilga yetkazib berilmaydi|Minimal buyurtma: |Summani hisoblab bo'lmadi)/ }) as HTMLButtonElement;
+const orderButton = () => screen.getByRole('button', { name: /^(Buyurtma berish|Tugaganlarni olib tashlang|Yangi narxlarni tasdiqlang|Bu manzilga yetkazib berilmaydi|Minimal buyurtma: |Yetkazish narxi hisoblanmadi)/ }) as HTMLButtonElement;
 const lastAlert = () => useDialogQueue.getState().queue.at(-1)?.message;
 // The list item of a dish by its exact name (the sold-out banner repeats the names inside longer sentences)
 const line = (name: RegExp) => screen.getByText(new RegExp(`^${name.source}$`)).closest('li') as HTMLElement;
@@ -307,7 +307,7 @@ describe('Cart: the delivery quote of the server', () => {
 
     expect(screen.getByRole('button', { name: 'Qayta urinish' })).toBeInTheDocument();
     expect(orderButton()).toBeDisabled();
-    expect(orderButton()).toHaveTextContent("Summani hisoblab bo'lmadi");
+    expect(orderButton()).toHaveTextContent('Yetkazish narxi hisoblanmadi');
   }, 10_000);
 
   it('shows the server\'s refusal of the order itself (below the minimum) in Uzbek', async () => {
