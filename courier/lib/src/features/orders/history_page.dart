@@ -141,6 +141,8 @@ class _HistoryPageState extends State<HistoryPage> {
                     tr.t('orders.code', <String, Object?>{'code': d.orderCode}),
                     style: RzType.headline,
                   ),
+                  if (d.storeName != null)
+                    Text(d.storeName!, style: RzType.body),
                   Text(stateText(tr, d), style: RzType.body),
                   if (at != null)
                     Text(
@@ -160,7 +162,9 @@ class _HistoryPageState extends State<HistoryPage> {
                           : tr.t('orders.money.paid'),
                       style: RzType.body,
                     ),
-                  if (delivered && store.cash != null && d.earning != null)
+                  // RIZQIM pays its courier for the way, also when nobody took the order
+                  if ((store.isFleet || (delivered && store.cash != null)) &&
+                      d.earning != null)
                     Text(
                       tr.t('orders.history.earned', <String, Object?>{
                         'sum': moneyText(tr, d.earning!),

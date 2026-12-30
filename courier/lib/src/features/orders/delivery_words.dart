@@ -109,13 +109,15 @@ String? lostChargeText(AppL10n tr, Delivery d) => switch (d.foodLostCharged) {
   null => null,
 };
 
-/// Why the server refused an action, and what to do about it. [due]: what is due at the till now, when that is known
+/// Why the server refused [action], and what to do about it. [due]: what is due at the till now, when that is known
 /// better than from the refusal.
-String refusalText(AppL10n tr, ActionOutcome outcome, {String? due}) {
+String refusalText(AppL10n tr, QueuedAction action, {String? due}) {
+  final ActionOutcome outcome = action.outcome!;
   final Map<String, Object?> data = outcome.data ?? const <String, Object?>{};
   final Object? wait = data['wait_s'];
   final Object? owed = due ?? data['due'];
   final Object? left = data['attempts_left'];
+  final Object? said = data['message'];
   return switch (outcome.reason) {
     SyncRejectReason.waitRequired when wait is num => tr.t(
       'orders.issue.waitLeft',
@@ -129,6 +131,17 @@ String refusalText(AppL10n tr, ActionOutcome outcome, {String? due}) {
       'orders.issue.codeLeft',
       <String, Object?>{'count': left.toInt()},
     ),
+    // RIZQIM's courier at the counter: the server's plain sentence says why, and that the food stays there. After a
+    // press without a connection the food is with them: the usual words
+    SyncRejectReason.notAssigned
+        when said is String && said.isNotEmpty && !action.offline =>
+      tr.language == AppLanguage.uz
+          ? said
+          : tr.t(
+              data['cause'] == 'payment_canceled'
+                  ? 'orders.issue.unpaid'
+                  : 'orders.issue.notYours',
+            ),
     _ => tr.reason(outcome.reasonCode, fallback: tr.t('orders.issue.unknown')),
   };
 }

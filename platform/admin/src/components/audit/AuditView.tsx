@@ -12,6 +12,7 @@ import { ExportButton } from '../ExportButton';
 import { FilterFold } from '../FilterFold';
 import { useT } from '../I18nProvider';
 import { AuditDetail } from './AuditDetail';
+import { actionWords } from './auditWords';
 
 const text = (name: keyof AuditFilters, value: string, set: (value: string) => void) => ({ name, value, onChange: (event: { target: { value: string } }) => set(event.target.value) });
 
@@ -28,6 +29,10 @@ export function AuditView() {
   const [unfolded, setUnfolded] = useState(false);
   const [open, setOpen] = useState<AuditEntry | null>(null);
   const log = useAuditLog(applied, allowed);
+  const words = (action: string) => {
+    const key = actionWords(action);
+    return key && t(key);
+  };
 
   if (ready && !allowed) {
     return (
@@ -106,7 +111,8 @@ export function AuditView() {
                     className="flex min-h-14 w-full items-center gap-3 rounded-card p-3 text-left hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                   >
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="break-all font-mono text-footnote font-bold text-fg">{entry.action}</span>
+                      {words(entry.action) && <span className="text-footnote font-bold text-fg">{words(entry.action)}</span>}
+                      <span className={cx('break-all font-mono text-footnote', words(entry.action) ? 'text-fg-muted' : 'font-bold text-fg')}>{entry.action}</span>
                       <span className="text-footnote text-fg-muted">
                         {entry.actor?.name ?? t('audit_system')} · {when(entry.created_at)}
                       </span>

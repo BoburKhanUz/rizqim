@@ -186,11 +186,20 @@ done
 failed=$(wc -l < "$retry" | tr -d ' ')
 
 # 3. Rights on what exists now, and on what the owner creates later (migrations, new monthly partitions)
-# The tenant role gets exactly the app's rights: a statement that works as the app works inside a tenant transaction
+# The tenant role gets the app's rights: a statement that works as the app works inside a tenant transaction. All but the
+# platform's tables below
 q -v owner="$OWNER" -v app="$APP" -v tenant="$TENANT" <<'SQL'
 SET client_min_messages = warning;
+BEGIN;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"app", :"tenant";
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"app", :"tenant";
+-- But for the platform's own tables (TenantRls::PLATFORM_ONLY: RIZQIM couriers): they say which other stores a courier works
+-- for, so a store's transaction has no right on them at all
+SELECT format('REVOKE ALL ON TABLE %I FROM %I', t, :'tenant') FROM unnest(ARRAY['fleet_couriers', 'fleet_shifts', 'fleet_assignments', 'fleet_ops', 'fleet_zones', 'fleet_tariffs', 'fleet_entries', 'fleet_payout_lists', 'fleet_payouts', 'fleet_payout_entries']) t
+ WHERE to_regclass('public.' || t) IS NOT NULL \gexec
+SELECT format('REVOKE ALL ON SEQUENCE %I FROM %I', t || '_id_seq', :'tenant') FROM unnest(ARRAY['fleet_couriers', 'fleet_shifts', 'fleet_assignments', 'fleet_ops', 'fleet_zones', 'fleet_tariffs', 'fleet_entries', 'fleet_payout_lists', 'fleet_payouts', 'fleet_payout_entries']) t
+ WHERE to_regclass('public.' || t || '_id_seq') IS NOT NULL \gexec
+COMMIT;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO :"app", :"tenant";
 ALTER DEFAULT PRIVILEGES FOR ROLE :"owner" IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"app", :"tenant";
 ALTER DEFAULT PRIVILEGES FOR ROLE :"owner" IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO :"app", :"tenant";

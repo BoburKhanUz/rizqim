@@ -7,15 +7,31 @@ part of 'items17.dart';
 // **************************************************************************
 
 Items17 _$Items17FromJson(Map<String, dynamic> json) => Items17(
-  number: json['number'] as String?,
-  saleDate: json['sale_date'] as String?,
+  uuid: json['uuid'] as String,
+  billUuid: json['bill_uuid'] as String,
+  orderUuid: json['order_uuid'] as String?,
+  branchId: (json['branch_id'] as num).toInt(),
+  provider: json['provider'] as String,
+  providerLabel: json['provider_label'] as String,
   amount: json['amount'] as String,
-  method: json['method'] as String,
+  transactionId: json['transaction_id'] as String?,
+  reason: json['reason'] as String?,
+  status: json['status'] as String,
+  createdAt: json['created_at'] as String?,
+  unmatchedAt: json['unmatched_at'] as String?,
 );
 
 Map<String, dynamic> _$Items17ToJson(Items17 instance) => <String, dynamic>{
-  'number': instance.number,
-  'sale_date': instance.saleDate,
+  'uuid': instance.uuid,
+  'bill_uuid': instance.billUuid,
+  'order_uuid': instance.orderUuid,
+  'branch_id': instance.branchId,
+  'provider': instance.provider,
+  'provider_label': instance.providerLabel,
   'amount': instance.amount,
-  'method': instance.method,
+  'transaction_id': instance.transactionId,
+  'reason': instance.reason,
+  'status': instance.status,
+  'created_at': instance.createdAt,
+  'unmatched_at': instance.unmatchedAt,
 };

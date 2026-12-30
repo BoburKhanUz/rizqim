@@ -67,10 +67,13 @@ export function ReportPanel({ enabled, canExport, onDone }: { enabled: boolean; 
               <span className="text-title font-bold text-fg" data-testid="report-total">
                 {uzs(data.totals.total)}
               </span>
-              {data.totals.referral_bonuses !== undefined && data.totals.referral_bonuses !== '0.00' && (
+              {(data.totals.delivery !== undefined || (data.totals.referral_bonuses !== undefined && data.totals.referral_bonuses !== '0.00')) && (
                 <span className="flex flex-col text-caption text-fg-muted" data-testid="report-referral">
-                  <span>{t('finance_reportReferral', { amount: uzs(data.totals.referral_bonuses), count: data.totals.referral_count ?? 0 })}</span>
-                  {data.totals.net !== undefined && <span className="font-bold text-fg">{t('finance_reportNet', { amount: uzs(data.totals.net) })}</span>}
+                  {data.totals.referral_bonuses !== undefined && data.totals.referral_bonuses !== '0.00' && (
+                    <span>{t('finance_reportReferral', { amount: uzs(data.totals.referral_bonuses), count: data.totals.referral_count ?? 0 })}</span>
+                  )}
+                  {data.totals.delivery !== undefined && <span>{t('finance_reportDeliveryNet', { amount: uzs(data.totals.delivery) })}</span>}
+                  {data.totals.net !== undefined && <span className="font-bold text-fg">{t(data.totals.delivery !== undefined ? 'finance_reportNetAll' : 'finance_reportNet', { amount: uzs(data.totals.net) })}</span>}
                 </span>
               )}
             </Card>
@@ -105,6 +108,23 @@ export function ReportPanel({ enabled, canExport, onDone }: { enabled: boolean; 
               </dl>
             </Card>
           </section>
+
+          {data.delivery && (
+            <section aria-label={t('finance_reportDelivery')}>
+              <h3 className="mb-2 px-1 text-footnote font-bold text-fg-muted">{t('finance_reportDelivery')}</h3>
+              <Card>
+                <dl className="divide-y divide-line">
+                  <Row label={t('finance_reportDeliveries')} value={t('finance_reportDeliveryCount', { count: data.delivery.deliveries, failed: data.delivery.failed_trips })} />
+                  <Row label={t('finance_reportDeliveryFees')} value={uzs(data.delivery.fees)} />
+                  <Row label={t('finance_reportCourierPay')} value={uzs(data.delivery.courier_pay)} />
+                  <Row label={t('finance_reportPlatformPart')} value={uzs(data.delivery.platform_part)} />
+                  <Row label={t('finance_reportDeliveryRefunded')} value={uzs(data.delivery.refunded)} />
+                  <Row label={t('finance_reportCommissionKept')} value={uzs(data.delivery.commission_kept)} />
+                  <Row label={t('finance_reportDeliveryTotal')} value={uzs(data.delivery.net)} strong />
+                </dl>
+              </Card>
+            </section>
+          )}
 
           <section aria-label={t('finance_reportInvoices')}>
             <h3 className="mb-2 px-1 text-footnote font-bold text-fg-muted">{t('finance_reportInvoices')}</h3>

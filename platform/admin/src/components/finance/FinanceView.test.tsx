@@ -167,6 +167,15 @@ describe('FinanceView', () => {
     await vi.waitFor(() => expect(callsTo('GET', '/finance/balances').at(-1)?.query.get('filter')).toBe('over_limit'));
   });
 
+  it("shows what RIZQIM's couriers brought and cost, in a month that had them", async () => {
+    const month = report();
+    setup({ 'GET /finance/reports/monthly': () => ok({ ...month, totals: { ...month.totals, delivery: '-1400.00', net: '171100.00' }, delivery: { deliveries: 2, failed_trips: 1, fees: '24000.00', courier_pay: '30600.00', platform_part: '-6600.00', refunded: '0.00', commission_kept: '5200.00', net: '-1400.00' } }) }, { initial: { ...START, tab: 'report' } });
+    const block = await screen.findByRole('region', { name: 'RIZQIM kuryerlari' });
+    expect(block).toHaveTextContent(/30 600.so'm/);
+    expect(block).toHaveTextContent(/[−-]6 600.so'm/);
+    expect(screen.getByTestId('report-referral')).toHaveTextContent(/[−-]1 400.so'm/);
+  });
+
   it('shows the month and offers the Excel file only with the export permission', async () => {
     setup({ 'GET /finance/reports/monthly': () => ok(report()) }, { initial: { ...START, tab: 'report' } });
     expect(await screen.findByTestId('report-total')).toHaveTextContent("177 500 so'm");

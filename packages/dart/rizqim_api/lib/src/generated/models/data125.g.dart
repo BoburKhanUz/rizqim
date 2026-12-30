@@ -7,23 +7,19 @@ part of 'data125.dart';
 // **************************************************************************
 
 Data125 _$Data125FromJson(Map<String, dynamic> json) => Data125(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  productId: (json['product_id'] as num).toInt(),
-  productName: json['product_name'] as String?,
-  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
-  isActive: json['is_active'] as bool,
-  slots: (json['slots'] as List<dynamic>)
-      .map((e) => Slots3.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  branchId: (json['branch_id'] as num).toInt(),
+  status: BranchStatus.fromJson(json['status'] as String),
+  isOpenNow: json['is_open_now'] as bool,
+  pause: json['pause'] == null
+      ? null
+      : Pause5.fromJson(json['pause'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
 );
 
 Map<String, dynamic> _$Data125ToJson(Data125 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'product_id': instance.productId,
-  'product_name': instance.productName,
-  'prices': instance.prices,
-  'is_active': instance.isActive,
-  'slots': instance.slots,
+  'branch_id': instance.branchId,
+  'status': instance.status,
+  'is_open_now': instance.isOpenNow,
+  'pause': instance.pause,
+  'server_time': instance.serverTime,
 };

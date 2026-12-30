@@ -3,6 +3,8 @@
 namespace App\Services\Order;
 
 use App\Domain\Delivery\SelfDelivery;
+use App\Domain\Fleet\FleetAssignments;
+use App\Domain\Fleet\FleetDelivery;
 use App\Enums\CancelReason;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
@@ -147,8 +149,12 @@ class OrderStatusService
                 throw OrderTransitionException::posOrder();
             }
 
+            // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: a RIZQIM courier leaves with an order that gets them in this very move
+            // (FleetAssignments::leaving): the policy knows an order's courier by the order, which does not name them yet. That they
+            // have accepted it is asked below (accepter())
+            $leaves = $actor !== null && $to === OrderStatus::ON_THE_WAY && $actor->is($options[FleetAssignments::COURIER] ?? null);
             // A release is no move of the state machine: its right was checked above
-            if ($actor && !$release && Gate::forUser($actor)->denies('changeStatus', [$order, $to, $this->requestedReason($options)])) {
+            if ($actor && !$release && !$leaves && Gate::forUser($actor)->denies('changeStatus', [$order, $to, $this->requestedReason($options)])) {
                 throw OrderTransitionException::forbidden();
             }
 
@@ -213,6 +219,8 @@ class OrderStatusService
             $self = !empty($options[SelfDelivery::OPTION]) && !$release && $actor !== null && $courierId === null && $order->courier_id === null && $to->isOnTheWay();
             $courier = match (true) {
                 $release => null,
+                // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: RIZQIM's courier who has accepted this very order. Never asked for by a request
+                isset($options[FleetAssignments::COURIER]) => FleetAssignments::accepter($order, $options[FleetAssignments::COURIER]) ?? throw OrderTransitionException::invalidCourier(),
                 $self => SelfDelivery::carrier($actor, (int) $order->store_id) ?? throw OrderTransitionException::forbidden(),
                 default => $this->resolveCourier($order, $to, $actor, $courierId),
             };
@@ -221,7 +229,7 @@ class OrderStatusService
             // else null). guard() may refuse before anything is written
             $deliveries = $this->deliveryTracker($order);
             $move = $deliveries !== null
-                ? new \App\Domain\Courier\Contracts\DeliveryMove($order, $from, $to, $actor, $previousCourierId, $courier, $release, $options, $courier !== null && $courierId === null && !$self)
+                ? new \App\Domain\Courier\Contracts\DeliveryMove($order, $from, $to, $actor, $previousCourierId, $courier, $release, $options, $courier !== null && $courierId === null && !$self && !isset($options[FleetAssignments::COURIER]))
                 : null;
             if ($move !== null) {
                 $deliveries->guard($move);
@@ -304,7 +312,7 @@ class OrderStatusService
 
             if ($to === OrderStatus::REFUNDED) {
                 // The food was delivered, so no stock comes back; the store's ledger first, then the customer's keshbek
-                if ($ledgerNote = $this->reverseDelivery($order, $actor)) {
+                if ($ledgerNote = $this->reverseDelivery($order, $actor, !empty($options['courier_fault']))) {
                     $notes[] = $ledgerNote;
                 }
                 $this->refundKeshbek($order);
@@ -346,6 +354,13 @@ class OrderStatusService
             // Phase 7 (K0): the delivery row and the courier's money follow the move, in its transaction
             if ($move !== null) {
                 $deliveries->record($move);
+            }
+            if ($to->isCancellation()) {
+                app(\App\Domain\Fleet\FleetEarnings::class)->canceled($order);
+            }
+            // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: an accepted order of a store that chose RIZQIM: a courier is looked for from here on
+            if ($to === OrderStatus::ACCEPTED) {
+                app(\App\Domain\Fleet\Chain\DeliveryChain::class)->begin($order);
             }
 
             if ($to === OrderStatus::DELIVERED) {
@@ -499,11 +514,13 @@ class OrderStatusService
     }
 
     /**
-     * The bound DeliveryTracker when the order's store has the `courier_app` flag, else null.
+     * The bound DeliveryTracker when the order's store has the `courier_app` flag or a RIZQIM courier has the order, else null.
      */
     protected function deliveryTracker(Order $order): ?\App\Domain\Courier\Contracts\DeliveryTracker
     {
-        return $this->courierAppOn($order) ? app(\App\Domain\Courier\Contracts\DeliveryTracker::class) : null;
+        // A store without the courier app may have its orders brought by RIZQIM: such an order's delivery follows it all the same,
+        // to its end, whatever is switched off meanwhile. Of any other order nothing is asked
+        return $this->courierAppOn($order) || FleetAssignments::tracks($order) ? app(\App\Domain\Courier\Contracts\DeliveryTracker::class) : null;
     }
 
     /**
@@ -593,6 +610,8 @@ class OrderStatusService
                 'refunded_by_provider' => $to === OrderStatus::REFUNDED ? !empty($options['refunded_by_provider']) : null,
                 // Owner decision 4: the two-person check a store-owned delivered order's refund went through
                 'two_person_check' => $to === OrderStatus::REFUNDED ? ($options['two_person_check'] ?? null) : null,
+                // RIZQIM bears this refund, not the store
+                'courier_fault' => $to === OrderStatus::REFUNDED && !empty($options['courier_fault']) ? true : null,
                 'total_price' => in_array($to, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED], true) ? $order->total_price : null,
                 'payment_method' => $order->payment_method,
             ], fn ($value) => $value !== null),
@@ -659,7 +678,7 @@ class OrderStatusService
      *
      * @throws OrderTransitionException
      */
-    public function refund(Order $order, ?User $actor, string $reason, bool $refundedByProvider = false, ?string $twoPersonCheck = null): OrderTransitionResult
+    public function refund(Order $order, ?User $actor, string $reason, bool $refundedByProvider = false, ?string $twoPersonCheck = null, bool $courierFault = false): OrderTransitionResult
     {
         if (trim($reason) === '') {
             throw new OrderTransitionException("Qaytarish sababini kiriting.", 422, 'reason');
@@ -670,6 +689,8 @@ class OrderStatusService
             'refunded_by_provider' => $refundedByProvider,
             // Owner decision 4: required for a delivered order paid into the store's own account (see transition)
             'two_person_check' => $twoPersonCheck,
+            // The RIZQIM courier who brought it is to blame: RIZQIM bears it, not the store
+            'courier_fault' => $courierFault ?: null,
         ], fn ($value) => $value !== null));
     }
 
@@ -798,9 +819,10 @@ class OrderStatusService
             throw OrderTransitionException::reasonNotAllowed();
         }
         // Phase 7 (K0): a delivery that failed at the door: a delivery order on its way (appliesTo), and only in a store
-        // with the courier app (with the flag off no reason, list or stock rule differs from before)
+        // with the courier app (with the flag off no reason, list or stock rule differs from before), or of an order RIZQIM brings
         if ($reason->isDeliveryFailure()
-            && (!$reason->appliesTo($order->order_type, $from) || !\App\Features\Features::enabledInRequest(\App\Features\Features::COURIER_APP, (int) $order->store_id))) {
+            && (!$reason->appliesTo($order->order_type, $from)
+                || (!\App\Features\Features::enabledInRequest(\App\Features\Features::COURIER_APP, (int) $order->store_id) && !FleetDelivery::isOf($order)))) {
             throw OrderTransitionException::reasonNotAllowed();
         }
         if (!$reason->appliesTo($order->order_type, $from)) {
@@ -837,7 +859,7 @@ class OrderStatusService
 
         // Phase 7 (K1-S2): in a store with the courier app the system gives an order only to somebody on shift who has
         // not declined it and has a hand free; with nobody, the staff choose
-        if ($this->deliveryTracker($order) !== null && app()->bound(\App\Domain\Courier\Contracts\DeliveryDispatcher::class)) {
+        if ($this->courierAppOn($order) && app()->bound(\App\Domain\Courier\Contracts\DeliveryDispatcher::class)) {
             return app(\App\Domain\Courier\Dispatch\OrderDispatcher::class)->choose($order)
                 ?? throw new OrderTransitionException("Smenada bo'sh kuryer topilmadi: avval kuryerni o'zingiz biriktiring.", 409, 'courier_unavailable');
         }
@@ -1096,9 +1118,9 @@ class OrderStatusService
     /**
      * Undoes what delivery booked to the store (LedgerService::reverseDeliveredOrder); returns the history note.
      */
-    protected function reverseDelivery(Order $order, ?User $actor): ?string
+    protected function reverseDelivery(Order $order, ?User $actor, bool $courierFault = false): ?string
     {
-        $reversed = $this->ledger->reverseDeliveredOrder($order, $actor?->id);
+        $reversed = $this->ledger->reverseDeliveredOrder($order, $actor?->id, $courierFault);
         $uzs = fn (Money $amount) => number_format($amount->toFloat(), 0, '.', ' ') . " so'm";
 
         $parts = array_filter([

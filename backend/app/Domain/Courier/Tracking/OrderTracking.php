@@ -3,6 +3,7 @@
 namespace App\Domain\Courier\Tracking;
 
 use App\Domain\Courier\Deliveries\DeliveryPresenter;
+use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Enums\DeliveryEventType;
 use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\TrackingState;
@@ -10,9 +11,13 @@ use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Models\DeliveryEvent;
 use App\Domain\Delivery\Geometry;
+use App\Domain\Fleet\FleetAssignments;
+use App\Domain\Fleet\FleetShifts;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Models\Order;
+use App\Support\Tenancy\TenantContext;
+use App\Support\Tenancy\TenantRls;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as Deliveries;
 use Illuminate\Support\Carbon;
@@ -63,16 +68,20 @@ class OrderTracking
             return $this->waiting($order);
         }
 
-        $shift = CourierShift::query()->where('courier_id', $delivery->courier_id)->where('store_id', $storeId)->open()->first(['id', 'courier_id', 'started_at']);
+        $fleet = $delivery->courier_kind === CourierKind::FLEET;
+        // A RIZQIM courier's shift is no store's
+        $shift = $fleet ? app(FleetShifts::class)->open($delivery->courier_id)
+            : CourierShift::query()->where('courier_id', $delivery->courier_id)->where('store_id', $storeId)->open()->first(['id', 'courier_id', 'started_at']);
         $state = $this->signals->read($storeId, $shift !== null ? [$delivery->courier_id] : []) ?? new GeoState();
         $record = $shift !== null ? $state->of($delivery->courier_id, (int) $shift->id) : null;
         // The pace the phone was told last, not the one asked for now: it hears of a change with its next batch
         $visible = Gps::visibleSeconds($record->pace ?? $state->uploadSeconds());
         $point = $this->shown($record, $delivery, $visible);
-        $trip = $this->trip($delivery, $shift);
+        $from = self::from($delivery, $shift?->started_at);
+        $trip = $this->trip($delivery, $storeId, $from);
         $others = $trip->filter(fn (Delivery $other) => $other->courier_id === $delivery->courier_id && !$other->handover_pending
             && in_array($other->state, [DeliveryState::PICKED_UP, DeliveryState::AT_CUSTOMER], true));
-        $hidden = $point !== null && $this->withheld($point, $order, $delivery, $trip);
+        $hidden = $point !== null && ($this->withheld($point, $order, $delivery, $trip) || ($fleet && $this->tellsOfAnotherStore($point, $order, $delivery, $from)));
 
         if ($delivery->state === DeliveryState::AT_CUSTOMER) {
             // At two doors at once: the courier is at the one they came to last
@@ -116,8 +125,15 @@ class OrderTracking
         return max($delivery->picked_up_at?->getTimestampMs() ?? 0, $delivery->assigned_at?->getTimestampMs() ?? 0);
     }
 
+    /** From when on what the courier did may still be told by where they are. */
+    private static function from(Delivery $delivery, ?Carbon $shiftStarted): Carbon
+    {
+        return collect([$delivery->picked_up_at, $delivery->assigned_at, $shiftStarted])->filter()->min()?->copy()
+            ->subSeconds((int) config('courier.gps.tracking.door_unknown_s')) ?? now();
+    }
+
     /**
-     * Every other order whose door the courier may be at, or have just left. "Picked up" is a tap and may come late, early or hours
+     * Every other order of the store $storeId whose door the courier may be at, or have just left. "Picked up" is a tap and may come late, early or hours
      * after the fact, so the taps do not say what is in the bag: whatever is the courier's and not over counts (an offer or an accepted order
      * too: its food may be out already), and so does what was theirs in this shift and is over, or somebody else's by now. The last
      * minutes before the shift count as well (`door_unknown_s`): a shift may end and start again on one doorstep.
@@ -127,16 +143,14 @@ class OrderTracking
      *
      * @return Deliveries<int, Delivery> `left_at`: when it went to somebody else, if it did
      */
-    private function trip(Delivery $delivery, ?CourierShift $shift): Deliveries
+    private function trip(Delivery $delivery, int $storeId, Carbon $from): Deliveries
     {
         $courierId = (int) $delivery->courier_id;
-        $from = collect([$delivery->picked_up_at, $delivery->assigned_at, $shift?->started_at])->filter()->min()?->copy()
-            ->subSeconds((int) config('courier.gps.tracking.door_unknown_s')) ?? now();
         $theirs = fn (Builder $query) => $query->where('courier_id', $courierId);
         $left = DeliveryEvent::query()->where('courier_id', $courierId)->whereIn('type', self::LEFT)->where('occurred_at', '>=', $from)
             ->orderBy('occurred_at')->toBase()->pluck('occurred_at', 'delivery_id');
 
-        return Delivery::query()->where('store_id', $delivery->store_id)->whereKeyNot($delivery->id)
+        return Delivery::query()->where('store_id', $storeId)->whereKeyNot($delivery->id)
             ->where(fn (Builder $query) => $query
                 ->where(fn (Builder $bag) => $bag->where('cash_held_by', $courierId)->where(fn (Builder $out) => $out->whereNull('returned_at')->orWhere('returned_at', '>=', $from)))
                 ->orWhere(fn (Builder $open) => $theirs($open)->whereIn('state', self::OPEN))
@@ -161,6 +175,19 @@ class OrderTracking
         }
 
         return $trip->loadMissing('order:id,user_id,shipping_address')->contains(fn (Delivery $other) => $other->order?->user_id !== $order->user_id && $this->tells($point, $other, $delivery));
+    }
+
+    /**
+     * The same question of the other stores a RIZQIM courier carries for (docs/PHASE8_COURIERS_PLAN.md, 5.4): their point must not
+     * tell this customer of a door of another store's order either. Only the yes or no leaves here: no order, address or name of
+     * another store. As the login role (whoever asks may be bound to this order's store), each store's rows read with it bound.
+     */
+    private function tellsOfAnotherStore(GeoPoint $point, Order $order, Delivery $delivery, Carbon $from): bool
+    {
+        $stores = app(FleetAssignments::class)->storesSince((int) $delivery->courier_id, $from);
+
+        return TenantRls::asApp(fn () => array_any(array_diff($stores, [(int) $delivery->store_id]), fn (int $storeId) => app(TenantContext::class)
+            ->runAs($storeId, fn () => $this->withheld($point, $order, $delivery, $this->trip($delivery, $storeId, $from)))));
     }
 
     private function tells(GeoPoint $point, Delivery $other, Delivery $delivery): bool

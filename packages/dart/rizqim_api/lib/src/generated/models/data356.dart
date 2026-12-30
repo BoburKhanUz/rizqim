@@ -4,30 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'sms_phones4.dart';
+import 'writeoff2.dart';
 
 part 'data356.g.dart';
 
 @JsonSerializable()
 class Data356 {
-  const Data356({
-    required this.branchId,
-    required this.smsEnabled,
-    required this.smsPhones,
-    required this.maxSmsPhones,
-  });
+  const Data356({required this.already, required this.writeoff});
 
   factory Data356.fromJson(Map<String, Object?> json) =>
       _$Data356FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'sms_enabled')
-  final bool smsEnabled;
-  @JsonKey(name: 'sms_phones')
-  final List<SmsPhones4> smsPhones;
-  @JsonKey(name: 'max_sms_phones')
-  final int maxSmsPhones;
+  final bool already;
+  final Writeoff2 writeoff;
 
   Map<String, Object?> toJson() => _$Data356ToJson(this);
 }

@@ -3,6 +3,7 @@
 namespace App\Services\Notifications;
 
 use App\Domain\Delivery\SelfDelivery;
+use App\Domain\Fleet\FleetLine;
 use App\Domain\Pos\Takeaway\ScheduledPickup;
 use App\Enums\CancelReason;
 use App\Services\Admin\Orders\OrderSla;
@@ -383,6 +384,11 @@ class TelegramNotificationService
             $this->sayNote($message, $order);
         }
 
+        $line = FleetLine::forStaff($order, true);
+        if ($line !== null) {
+            $message->say("\n🛵 {line}", ['line' => $line['state'] === FleetLine::SEARCHING ? FleetLine::CALLED_TEXT : $line['text']]);
+        }
+
         if ($actorName) {
             $message->say("\n\n👤 *Oxirgi amal:* {actor}", ['actor' => $actorName]);
         }
@@ -417,7 +423,7 @@ class TelegramNotificationService
                 ];
                 break;
             case 'preparing':
-                if (SelfDelivery::isForStaff($order)) {
+                if (FleetLine::isWithRizqim($order) || SelfDelivery::isForStaff($order)) {
                     // Delivery stage 1: no courier to give it to: ready first, then whoever carries it
                     $buttons[] = [
                         ['text' => '✅ Tayyor', 'callback_data' => $createToken('ready')]

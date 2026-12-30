@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Management;
 
+use App\Domain\Fleet\Fleet;
 use App\Enums\Permission;
 use App\Enums\PaymentStatus;
 use App\Enums\StoreTransactionType;
@@ -39,14 +40,15 @@ class FinanceHistoryController extends ManagementController
      * The store's debt balance movements (store_transactions): commission (debt up), top-up (debt down),
      * subscription invoices and their voids, refunds and adjustments. A positive `amount` raises the debt. A referral
      * bonus is the platform's own cost and never listed (owner decision 3); one charged to the store before that (a
-     * `commission` row with the note "Referral cashback reward cost ...") still is.
+     * `commission` row with the note "Referral cashback reward cost ...") still is. `rizqim_delivery` is there when RIZQIM's
+     * couriers are on or the store has a `delivery_service` row: only then is the type worth offering as a filter.
      */
     #[QueryParameter('type', description: 'commission | topup | refund | adjustment | subscription | settlement | payout.', type: 'string', required: false)]
     #[QueryParameter('from', description: 'YYYY-MM-DD (restoran vaqti).', type: 'string', required: false)]
     #[QueryParameter('to', description: 'YYYY-MM-DD (restoran vaqti).', type: 'string', required: false)]
     #[QueryParameter('per_page', description: '1–100, standart 25.', type: 'int', required: false)]
     #[QueryParameter('page', description: 'Sahifa raqami, 1 dan (Laravel sahifalari).', type: 'int', required: false)]
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{data: list<' . self::TRANSACTION . '>, ' . self::PAGE . '}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{data: list<' . self::TRANSACTION . '>, ' . self::PAGE . ', rizqim_delivery?: true}}')]
     public function ledger(Request $request): JsonResponse
     {
         return $this->transactions($request, 'store_transactions');
@@ -56,14 +58,14 @@ class FinanceHistoryController extends ManagementController
      * Wallet
      *
      * The store's wallet movements (store_wallet_transactions): customers' online payments settled to the store
-     * (wallet up) and payouts (wallet down).
+     * (wallet up) and payouts (wallet down). `rizqim_delivery` as in the ledger.
      */
     #[QueryParameter('type', description: 'settlement | payout | ...', type: 'string', required: false)]
     #[QueryParameter('from', description: 'YYYY-MM-DD (restoran vaqti).', type: 'string', required: false)]
     #[QueryParameter('to', description: 'YYYY-MM-DD (restoran vaqti).', type: 'string', required: false)]
     #[QueryParameter('per_page', description: '1–100, standart 25.', type: 'int', required: false)]
     #[QueryParameter('page', description: 'Sahifa raqami, 1 dan (Laravel sahifalari).', type: 'int', required: false)]
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{data: list<' . self::TRANSACTION . '>, ' . self::PAGE . '}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{data: list<' . self::TRANSACTION . '>, ' . self::PAGE . ', rizqim_delivery?: true}}')]
     public function wallet(Request $request): JsonResponse
     {
         return $this->transactions($request, 'store_wallet_transactions');
@@ -170,7 +172,9 @@ class FinanceHistoryController extends ManagementController
         $page = $query->orderByDesc("{$table}.id")->paginate($this->perPage($request));
         $page->getCollection()->transform(fn (object $row): array => $this->presentTransaction($row));
 
-        return $this->success($page);
+        $rizqim = Fleet::enabled() || DB::table($table)->where('store_id', $store->id)->where('type', StoreTransactionType::DELIVERY_SERVICE->value)->exists();
+
+        return $this->success($rizqim ? [...$page->toArray(), 'rizqim_delivery' => true] : $page);
     }
 
     /**

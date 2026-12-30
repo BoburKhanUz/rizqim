@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
@@ -5,6 +7,7 @@ import { vi } from 'vitest';
 import { AuthProvider } from '@/components/AuthProvider';
 import { I18nProvider } from '@/components/I18nProvider';
 import { StepUpProvider } from '@/components/StepUpProvider';
+import type { AdminMe } from '@/lib/api/types';
 
 export const ADMIN = '/api/backend/v1/admin';
 
@@ -14,20 +17,12 @@ export const ALL_PERMISSIONS = [
   'monitoring.view', 'support.view', 'users.view', 'marketing.view', 'marketing.manage', 'integrations.view', 'team.manage', 'audit.view',
 ].map((name) => `admin.${name}`);
 
-export function meBody(overrides: Record<string, unknown> = {}) {
-  return {
-    success: true,
-    message: '',
-    data: {
-      member: { id: 1, name: 'Aziza Karimova', email: 'aziza@rizqim.uz', platform_role: 'superadmin' },
-      platform_role: 'superadmin',
-      permissions: ALL_PERMISSIONS,
-      two_factor_enabled: true,
-      recovery_codes_left: 8,
-      last_login_at: '2026-10-26T08:30:00+05:00',
-      ...overrides,
-    },
-  };
+// The server's own answer to GET /auth/me: FleetAdminTest holds the fixture to it, key for key. Read, not imported: the Docker
+// image is built (and typechecked) without packages/api-spec
+export const ME_ANSWER: { success: true; message: string; data: AdminMe } = JSON.parse(readFileSync(join(process.cwd(), '../../packages/api-spec/fixtures/admin/admin.me.json'), 'utf8')).response;
+
+export function meBody({ member = {}, ...overrides }: Partial<Omit<AdminMe, 'member'>> & { member?: Partial<AdminMe['member']> } = {}) {
+  return { ...ME_ANSWER, data: { ...ME_ANSWER.data, member: { ...ME_ANSWER.data.member, ...member }, permissions: ALL_PERMISSIONS, delivery: undefined, ...overrides } };
 }
 
 type Handler = (request: Request) => Response | Promise<Response>;

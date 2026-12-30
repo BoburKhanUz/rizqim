@@ -7,33 +7,23 @@ part of 'data209.dart';
 // **************************************************************************
 
 Data209 _$Data209FromJson(Map<String, dynamic> json) => Data209(
-  id: (json['id'] as num).toInt(),
-  code: json['code'] as String,
-  name: json['name'] as String,
-  channel: json['channel'],
-  channelLabel: json['channel_label'] as String,
-  startsAt: json['starts_at'] as String?,
-  endsAt: json['ends_at'] as String?,
-  isActive: json['is_active'] as bool,
-  status: json['status'] as String,
-  statusLabel: json['status_label'] as String,
-  links: Links4.fromJson(json['links'] as Map<String, dynamic>),
-  counts: Counts2.fromJson(json['counts'] as Map<String, dynamic>),
-  createdAt: json['created_at'] as String?,
+  branchId: (json['branch_id'] as num).toInt(),
+  enabled: json['enabled'] as bool,
+  expoScope: json['expo_scope'] as String,
+  limits: Limits2.fromJson(json['limits'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations4.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products6.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data209ToJson(Data209 instance) => <String, dynamic>{
-  'id': instance.id,
-  'code': instance.code,
-  'name': instance.name,
-  'channel': instance.channel,
-  'channel_label': instance.channelLabel,
-  'starts_at': instance.startsAt,
-  'ends_at': instance.endsAt,
-  'is_active': instance.isActive,
-  'status': instance.status,
-  'status_label': instance.statusLabel,
-  'links': instance.links,
-  'counts': instance.counts,
-  'created_at': instance.createdAt,
+  'branch_id': instance.branchId,
+  'enabled': instance.enabled,
+  'expo_scope': instance.expoScope,
+  'limits': instance.limits,
+  'stations': instance.stations,
+  'products': instance.products,
 };

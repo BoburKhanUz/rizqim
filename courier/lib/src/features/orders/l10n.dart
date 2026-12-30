@@ -56,7 +56,7 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'Could not deliver',
   ),
   'orders.state.returned': L10nText(
-    uz: "Do'kon qarori kutilmoqda",
+    uz: "Restoran qarori kutilmoqda",
     ru: 'Ждём решения заведения',
     en: 'Waiting for the store',
   ),
@@ -127,7 +127,7 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'Not paid yet',
   ),
   'orders.money.unpaid.text': L10nText(
-    uz: "Naqd pul olmang. Topshirishdan oldin do'konga qo'ng'iroq qiling.",
+    uz: "Naqd pul olmang. Topshirishdan oldin restoranga qo'ng'iroq qiling.",
     ru: 'Наличные не берите. Перед вручением позвоните в заведение.',
     en: 'Take no cash. Call the store before you hand it over.',
   ),
@@ -176,7 +176,7 @@ const L10nTable ordersL10n = <String, L10nText>{
     ru: 'Еда возвращена',
     en: 'Food brought back',
   ),
-  'orders.action.unknown': L10nText(uz: 'Amal', ru: 'Действие', en: 'Action'),
+  'orders.action.unknown': L10nText(uz: 'Yozuv', ru: 'Действие', en: 'Action'),
   'orders.waiting': L10nText(
     uz: 'Bajarildi: {actions}. Telefonda saqlandi, hali yuborilmagan.',
     ru: 'Отмечено: {actions}. Сохранено в телефоне, ещё не отправлено.',
@@ -217,8 +217,18 @@ const L10nTable ordersL10n = <String, L10nText>{
     ru: 'Код клиента неверный. Осталось попыток: {count}.',
     en: 'The customer code is wrong. Tries left: {count}.',
   ),
+  'orders.issue.notYours': L10nText(
+    uz: 'Bu buyurtma endi sizda emas. Ovqatni olmang.',
+    ru: 'Этот заказ больше не ваш. Не забирайте еду.',
+    en: 'This order is not yours any more. Do not take the food.',
+  ),
+  'orders.issue.unpaid': L10nText(
+    uz: "Buyurtma to'lovi bekor bo'lgan. Olib ketmang.",
+    ru: 'Оплата заказа отменена. Не забирайте еду.',
+    en: 'The payment for the order was taken back. Do not take the food.',
+  ),
   'orders.issue.unknown': L10nText(
-    uz: "Server bu amalni qabul qilmadi. Do'konga qo'ng'iroq qilib, buyurtma holatini ayting.",
+    uz: "Sababi noma'lum. Restoranga qo'ng'iroq qilib, buyurtma holatini ayting.",
     ru: 'Сервер не принял это действие. Позвоните в заведение и скажите, что с заказом.',
     en: 'The server did not accept this. Call the store and tell them how the order stands.',
   ),
@@ -255,7 +265,7 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'Cash: {sum}',
   ),
   'reason.order_canceled': L10nText(
-    uz: "Buyurtma bekor qilingan. Ovqat qo'lingizda bo'lsa, do'konga qaytaring. Mijozga berib bo'lgan bo'lsangiz, do'konga qo'ng'iroq qiling.",
+    uz: "Buyurtma bekor qilingan. Ovqat qo'lingizda bo'lsa, restoranga qaytaring. Mijozga berib bo'lgan bo'lsangiz, restoranga qo'ng'iroq qiling.",
     ru: 'Заказ отменён. Если еда у вас, верните её в заведение. Если уже отдали клиенту, позвоните в заведение.',
     en: 'The order was cancelled. If you have the food, bring it back. If the customer already has it, call the store.',
   ),
@@ -265,12 +275,12 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'The food is not ready yet. Wait and press again.',
   ),
   'reason.invalid_state': L10nText(
-    uz: "Buyurtma holati o'zgargan, bu amal endi mos emas. Ekrandagi holatga qarang.",
+    uz: "Buyurtma holati o'zgargan, endi buni bosib bo'lmaydi. Ekrandagi holatga qarang.",
     ru: 'Состояние заказа изменилось, это действие уже не подходит. Смотрите, что на экране.',
     en: 'The order has changed and this no longer fits. Go by what the screen shows.',
   ),
   'reason.too_old': L10nText(
-    uz: "Amal juda kech yuborildi va hisobga olinmadi. Do'konga qo'ng'iroq qilib, buyurtma holatini ayting.",
+    uz: "Juda kech yuborildi va hisobga olinmadi. Restoranga qo'ng'iroq qilib, buyurtma holatini ayting.",
     ru: 'Действие отправлено слишком поздно и не засчитано. Позвоните в заведение и скажите, что с заказом.',
     en: 'This was sent too late and did not count. Call the store and tell them how the order stands.',
   ),
@@ -290,12 +300,12 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'Too early. Wait a little and press again.',
   ),
   'reason.validation': L10nText(
-    uz: "Server amalni o'qiy olmadi. Do'konga qo'ng'iroq qilib, buyurtma holatini ayting.",
+    uz: "Yozuv o'qilmadi. Restoranga qo'ng'iroq qilib, buyurtma holatini ayting.",
     ru: 'Сервер не смог прочитать действие. Позвоните в заведение и скажите, что с заказом.',
     en: 'The server could not read this. Call the store and tell them how the order stands.',
   ),
   'reason.unknown_status': L10nText(
-    uz: "Server javobi tushunarsiz. Do'konga qo'ng'iroq qiling va ilovani yangilang.",
+    uz: "Server javobi tushunarsiz. Restoranga qo'ng'iroq qiling va ilovani yangilang.",
     ru: 'Непонятный ответ сервера. Позвоните в заведение и обновите приложение.',
     en: 'The answer of the server was not understood. Call the store and update the app.',
   ),

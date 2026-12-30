@@ -5,8 +5,8 @@ import '../l10n/l10n.dart';
 import '../services.dart';
 import 'session_controller.dart';
 
-/// Signing out by hand, with its questions: refused while a delivery is in hand (the orders are named), asked once,
-/// and asked again when actions still wait for a connection.
+/// Signing out by hand, with its questions: refused while a delivery is in hand (the orders are named) and while a
+/// blocked courier's actions wait, asked once, and asked again when actions still wait for a connection.
 Future<void> signOutByHand(BuildContext context) async {
   final CourierServices services = CourierScope.of(context);
   final SessionController session = services.session;
@@ -16,7 +16,9 @@ Future<void> signOutByHand(BuildContext context) async {
     context,
     title: 'settings.signOut.ask',
     text: store.onShift && !store.shiftOnOtherDevice
-        ? 'settings.signOut.onShift'
+        ? (store.isFleet
+              ? 'settings.signOut.onShift.fleet'
+              : 'settings.signOut.onShift')
         : 'settings.signOut.text',
   );
   if (!sure || !context.mounted) return;
@@ -39,6 +41,7 @@ Future<void> signOutByHand(BuildContext context) async {
 
 Future<void> _refused(BuildContext context, CourierStore store) {
   final AppL10n tr = context.tr;
+  final SignOutCheck check = store.signOutCheck;
   return showDialog<void>(
     context: context,
     builder: (BuildContext context) => AlertDialog(
@@ -46,11 +49,15 @@ Future<void> _refused(BuildContext context, CourierStore store) {
       scrollable: true,
       title: Text(tr.t('settings.signOut.refused')),
       content: Text(
-        tr.t('settings.signOut.refused.text', <String, Object?>{
-          'orders': store.signOutCheck.onTheWay
-              .map((Delivery d) => d.orderCode)
-              .join(', '),
-        }),
+        check.onTheWay.isEmpty
+            ? tr.t('settings.signOut.refused.blocked', <String, Object?>{
+                'count': check.waitingActions,
+              })
+            : tr.t('settings.signOut.refused.text', <String, Object?>{
+                'orders': check.onTheWay
+                    .map((Delivery d) => d.orderCode)
+                    .join(', '),
+              }),
       ),
       actions: <Widget>[
         FilledButton(

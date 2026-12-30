@@ -62,6 +62,8 @@ class AccountErasureInventoryTest extends TestCase
         'staff_departures',
         // What was put right on a customer's receipt, and the receipt made for it on another device
         'fiscal_receipt_revisions', 'fiscal_manual_marks',
+        // RIZQIM's couriers (docs/PHASE8_COURIERS_PLAN.md, 9.3): nothing of a customer may ever be in them
+        'fleet_couriers', 'fleet_shifts', 'fleet_assignments', 'fleet_ops',
     ];
 
     private const FREE_TEXT_COLUMN = '(note|comment|reason|description|body|message|name|title|label|error|payload)';

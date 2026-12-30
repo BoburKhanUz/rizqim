@@ -27,7 +27,7 @@ use WeakMap;
  */
 final class QueuedJobsRunUnbound
 {
-    /** @var WeakMap<Job, array{0: int|null, 1: RevisionPostgresConnection|null}> the store bound when each running job started, and the connection whose tenant role it suspended */
+    /** @var WeakMap<Job, array{0: array{0: int|null, 1: bool}, 1: RevisionPostgresConnection|null}> what was bound (or closed) when each running job started, and the connection whose tenant role it suspended */
     private WeakMap $previous;
 
     public function __construct()
@@ -45,17 +45,15 @@ final class QueuedJobsRunUnbound
     {
         // The current instance each time (resolved per call, never kept: a test may rebind it)
         $tenant = app(TenantContext::class);
-        $storeId = $tenant->storeId();
         // M4 stage 3: a worker runs the job in its own session, as the login role. Inline, inside the dispatching
         // request's tenant transaction, the job gets the login role too for as long as it runs (TenantRls)
-        $connection = $storeId !== null ? DB::connection() : null;
+        $connection = $tenant->storeId() !== null || $tenant->isClosed() ? DB::connection() : null;
         if ($connection instanceof RevisionPostgresConnection) {
             $connection->suspendTenantRole();
         } else {
             $connection = null;
         }
-        $this->previous[$job] = [$storeId, $connection];
-        $tenant->forget();
+        $this->previous[$job] = [$tenant->suspend(), $connection];
     }
 
     public function finished(Job $job): void
@@ -63,13 +61,9 @@ final class QueuedJobsRunUnbound
         if (!$this->previous->offsetExists($job)) {
             return;
         }
-        [$storeId, $connection] = $this->previous[$job];
+        [$before, $connection] = $this->previous[$job];
         unset($this->previous[$job]);
         $connection?->resumeTenantRole();
-        if ($storeId !== null) {
-            app(TenantContext::class)->bind($storeId);
-        } else {
-            app(TenantContext::class)->forget();
-        }
+        app(TenantContext::class)->resume($before);
     }
 }

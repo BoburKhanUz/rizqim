@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data130.dart';
+import 'data139.dart';
 
 part 'delete_v1_owner_costing_ingredients_id_response.g.dart';
 
@@ -22,7 +22,7 @@ class DeleteV1OwnerCostingIngredientsIdResponse {
 
   final bool success;
   final String message;
-  final Data130 data;
+  final Data139 data;
 
   Map<String, Object?> toJson() =>
       _$DeleteV1OwnerCostingIngredientsIdResponseToJson(this);

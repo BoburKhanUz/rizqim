@@ -183,7 +183,7 @@ void main() {
     await c.flow.sendCode(_phone);
     await c.flow.verify('123456');
     expect(c.flow.step, PhoneSignInStep.account);
-    expect(c.flow.accounts.map((PhoneAccount a) => a.store.name), <String>[
+    expect(c.flow.accounts.map((PhoneAccount a) => a.store?.name), <String>[
       'Oqtepa Lavash',
       'Bellissimo',
     ]);

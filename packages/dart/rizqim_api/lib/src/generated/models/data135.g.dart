@@ -7,23 +7,25 @@ part of 'data135.dart';
 // **************************************************************************
 
 Data135 _$Data135FromJson(Map<String, dynamic> json) => Data135(
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows.fromJson(e as Map<String, dynamic>))
+  name: json['name'] as String,
+  quantity: (json['quantity'] as num).toInt(),
+  basePrice: json['base_price'] as String,
+  delta: json['delta'] as String,
+  price: json['price'] as String,
+  parts: (json['parts'] as List<dynamic>)
+      .map((e) => Parts.fromJson(e as Map<String, dynamic>))
       .toList(),
-  modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => Modifiers4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  summary: Summary2.fromJson(json['summary'] as Map<String, dynamic>),
-  missingIngredients: (json['missing_ingredients'] as List<dynamic>)
-      .map((e) => MissingIngredients.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  generatedAt: json['generated_at'] as String,
+  fiscalMode: ComboFiscalMode.fromJson(json['fiscal_mode'] as String),
+  fiscal: Fiscal.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data135ToJson(Data135 instance) => <String, dynamic>{
-  'rows': instance.rows,
-  'modifiers': instance.modifiers,
-  'summary': instance.summary,
-  'missing_ingredients': instance.missingIngredients,
-  'generated_at': instance.generatedAt,
+  'name': instance.name,
+  'quantity': instance.quantity,
+  'base_price': instance.basePrice,
+  'delta': instance.delta,
+  'price': instance.price,
+  'parts': instance.parts,
+  'fiscal_mode': instance.fiscalMode,
+  'fiscal': instance.fiscal,
 };

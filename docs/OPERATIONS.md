@@ -469,11 +469,11 @@ p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `b
 |---|---|---|---|
 | `critical` | `pos/*`, `staff/*` (buyurtmalar doskasi, oshxona chiptalari), `terminal*`, `devices/pair`, `devices/{uuid}/staff-session` (PIN), `auth/refresh`, `payments/click/webhook`, `payments/payme/webhook`, `health`; `/health`, `/up`; POS ilovasining (`X-Rizqim-App` + Sanctum token) aynan kassa shaklidagi so'rovlari: `catalog?channel=pos_hall` / `pos_takeaway` (+ `branch_id`, `store_id`) va `catalog/availability?store_id=...&branch_id=...` | `FPM_CRITICAL_CHILDREN` (4), `static`: doim tayyor | hech qanday nginx cheklovi yo'q |
 | `market` | Mini App mijoz ekranlarining **o'qish** (GET) so'rovlari: `stores` (ro'yxat), `stores/{id}/zones`, `catalog` (mijoz), `catalog/availability` (`branch_id` siz), `orders` (o'z buyurtmalari), `notifications`, `addresses`, `locations`, `geocode/*`, `complaints`; mijoz ilovasi: `app/config`, `checkout/attempts/{key}` | `FPM_MARKET_CHILDREN` (4), `ondemand`, `nice` 10 | ha (pastda) |
-| `default` | qolgan hammasi: `owner/*` (hamkor panel), `partner/*` (hamkor ilovasi, 8-bosqich), `admin/*`, `auth/*` (Mini App kirishi `auth/telegram` ham), `user`, `me/*`, `features`, `devices`, `couriers`, `reports/*`, `promo/validate`, `store-applications`, `telegram/webhook`, `/api/broadcasting/auth`, yuqoridagi mijoz yo'llarining **yozuvlari** (POST/PUT/DELETE: buyurtma berish `POST /orders`, bekor qilish, baho, manzil, shikoyat); buyurtma berish kutadigan o'qishlar: `delivery/quote`, `stores/{id}/branches/{id}/pickup-slots`, savatning do'koni `stores?for=checkout`; `pos_*` kanal yoki `branch_id` aytilgan, lekin kassa shaklida bo'lmagan `catalog*` so'rovlari | `FPM_DEFAULT_CHILDREN` (4), `ondemand`, `nice` 5 | yo'q |
+| `default` | qolgan hammasi: `owner/*` (hamkor panel), `partner/*` (hamkor ilovasi, 8-bosqich), `admin/*`, `auth/*` (Mini App kirishi `auth/telegram` ham), `user`, `me/*`, `features`, `devices`, `couriers`, `courier/*` va `fleet/*` (kuryer ilovasi), `reports/*`, `promo/validate`, `store-applications`, `telegram/webhook`, `/api/broadcasting/auth`, yuqoridagi mijoz yo'llarining **yozuvlari** (POST/PUT/DELETE: buyurtma berish `POST /orders`, bekor qilish, baho, manzil, shikoyat); buyurtma berish kutadigan o'qishlar: `delivery/quote`, `stores/{id}/branches/{id}/pickup-slots`, savatning do'koni `stores?for=checkout`; `pos_*` kanal yoki `branch_id` aytilgan, lekin kassa shaklida bo'lmagan `catalog*` so'rovlari | `FPM_DEFAULT_CHILDREN` (4), `ondemand`, `nice` 5 | yo'q |
 | `analytics` | Mini App statistikasi `POST analytics/events` (oxiridagi `/` bilan ham; P to'lqini, 2-qadam) va ilova xatolari `POST client-errors`, `POST pos/client-errors` (34-bo'lim; kassaniki ham shu yerda, `critical` da emas) va sayt ko'rishlari `POST landing/visits` (37-bo'lim): nginx'da har birining o'z `location`i | `FPM_ANALYTICS_CHILDREN` (2), `ondemand`, `nice` 15, navbat `FPM_ANALYTICS_BACKLOG` (8) | ha (pastda): tana ≤ 32 KB (statistika) / ≤ 128 KB (xatolar) / ≤ 2 KB (sayt ko'rishlari), umumiy limit zonalari, qisqa kutish |
 | `geo` | kuryerlar joylashuvi `POST courier/locations` (7-bosqich, K3; o'z `location`i). Joylashuv yoqilmaguncha so'rov kelmaydi va ishchi ochilmaydi | `FPM_GEO_CHILDREN` (2), `ondemand`, `nice` 10, navbat `FPM_GEO_BACKLOG` (16) | ha (pastda) |
 
-Kuryer ilovasining navbati (`POST courier/sync`) ham `default` pulida, lekin nginx'da o'z `location`i bor: tana 64 KB dan
+Kuryer ilovasining navbati (`POST courier/sync`, RIZQIM kuryeri uchun `POST fleet/courier/sync`) ham `default` pulida, lekin nginx'da o'z `location`i bor: tana 64 KB dan
 katta bo'lsa (`chunked` ham) nginx PHP'ga yetkazmasdan **413** `payload_too_large` qaytaradi; boshqa nginx cheklovi yo'q.
 
 Fiskal callback yo'q (cheklar tashqariga yuboriladi), shuning uchun alohida qator yo'q. Ro'yxatdagi hech bir yo'lga mos kelmagan
@@ -3209,6 +3209,13 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_16_120100_add_waiting_sale_index_to_pos_refunds` | qisman indeks `pos_refunds_waiting_sale_index` | **katta** | `CONCURRENTLY` | yo'q |
 | `2027_01_18_100200_add_delivery_pricing_columns` | `stores.delivery_pricing_mode`, `orders.delivery_fee_breakdown` (ikkalasi nullable, standart qiymatsiz) | **katta** (`orders`) | faqat metama'lumot: `ACCESS EXCLUSIVE` bir lahza, `locked()` (`stores` da `CHECK` bir necha yuz qatorni bir marta o'qiydi) | yo'q |
 | `2027_01_18_100210_create_branch_delivery_tariffs_table` | `branch_delivery_tariffs` (qator o'zgartirilmaydi, trigger), RLS ostida | yangi | tashqi kalitlar uchun `stores`, `branches`, `users` da bir lahzalik qulf | yo'q |
+| `2027_01_19_100200_add_fleet_money_columns` | `stores.delivery_by`, `orders.delivery_by`, `deliveries.courier_pay`, `platform_part`, `order_refund_requests.fault` (hammasi nullable, standart qiymatsiz) | **katta** (`orders`, `deliveries`) | faqat metama'lumot: `ACCESS EXCLUSIVE` bir lahza, `locked()` | yo'q |
+| `2027_01_19_100210_create_fleet_money_tables` | `fleet_zones`, `fleet_tariffs`, `fleet_entries` (oxirgi ikkisi faqat qo'shiladi, trigger); platforma jadvallari: `rizqim_tenant` ga huquq yo'q | yangi | tashqi kalitlar uchun `users`, `orders`, `deliveries` da bir lahzalik qulf | yo'q |
+| `2027_01_19_100220_add_delivery_service_unique_indexes` | qisman unikal indekslar `store_transactions_delivery_service_unique`, `store_wallet_transactions_delivery_service_unique` (`order_id`, faqat `delivery_service` yechimlari) | **katta**, indeksga hozircha hech narsa kirmaydi | `CONCURRENTLY`; jadvalni bir marta o'qiydi | yo'q |
+| `2027_01_19_100300_add_zone_to_fleet_couriers` | `fleet_couriers.zone_id` (kuryer ishlaydigan hudud), `fleet_shifts.missed_offers` | kichik | bir lahzalik `ACCESS EXCLUSIVE`, `locked()`; indeks `CONCURRENTLY` | yo'q |
+| `2027_01_19_100310_add_delivery_chain_columns` | `deliveries.current_provider`, `provider_reason`, `search_ends_at`, `pickup_due_at` (hammasi nullable, standart qiymatsiz) va ikkita qisman indeks | **katta** (`deliveries`), indekslarga hozircha hech narsa kirmaydi | ustunlar: faqat metama'lumot, `locked()`; `CHECK` `NOT VALID` + `VALIDATE`; indekslar `CONCURRENTLY` | yo'q |
+| `2027_01_19_100320_add_accepted_at_to_fleet_assignments` | `fleet_assignments.accepted_at` (nullable: kuryer qabul qilmagan taklifda bo'sh) | kichik | bir lahzalik `ACCESS EXCLUSIVE`, `locked()`; to'ldirish: qabul qilingan qatorlar, `created_at` dan | yo'q |
+| `2027_01_19_100400_create_fleet_payout_tables` | `fleet_payout_lists`, `fleet_payouts`, `fleet_payout_entries` (kuryerlarga haftalik to'lov); platforma jadvallari: `rizqim_tenant` da huquq yo'q | bo'sh jadvallar | yo'q | yo'q |
 | `2027_01_03_100300_add_shift_store_order_index_to_payments` | qisman indeks `payments_shift_store_order_index (store_id, order_id) WHERE shift_id IS NOT NULL AND status IN ('paid', 'refunded')` (foyda va kun hisoboti) | **katta** (`payments`, bo'linmagan) | `CONCURRENTLY`: kassaning `INSERT`/`UPDATE` ini to'xtatadigan qulf yo'q; jadvalni bir marta o'qiydi (million to'lovga ~1 s) va o'sha paytda ochiq tranzaksiyalar tugashini kutadi | yo'q. Narxi: har kassa to'loviga yana bitta indeks yozuvi (onlayn to'lovga yo'q) |
 | `2027_01_04_100100_add_branch_history_index_to_stock_movements` (V) | `stock_movements_branch_history_index (store_id, branch_id, id)`: «Harakatlar» sahifasi (filial bo'yicha, filtrsiz) va sahifani filialning eng yangi `id` si bilan chegaralash; dalil [scale/RESULTS_A.md](scale/RESULTS_A.md), 10-bo'lim | **katta** | `CONCURRENTLY`: `SHARE UPDATE EXCLUSIVE`, o'qish ham yozish ham to'xtamaydi; jadvalni bir marta o'qiydi (0,5 mln qator ~0,3 s; million qatorga ~0,6 s, taxmin) | yo'q. Narxi: har daftar qatoriga yana bitta indeks yozuvi (~40 bayt). Hech bir indeks o'chirilmaydi |
 
@@ -3779,8 +3786,8 @@ koordinata ham, token ham tushmaydi. Standart holatda **o'chiq**, hech kimdan jo
 
 **Kuryerdan xabar kelmay qolsa** (`courier:signals-sweep`, har daqiqa). Telefonga bir marta «joylashuv kelmayapti» pushi, uzoq cho'zilsa xodimga bir marta xabar boradi.
 30 daqiqa jim turgan va **birorta buyurtmasi yo'q** kuryerning smenasi o'zi yopiladi (sababi `stale`); buyurtma qabul qilgani yoki yo'lda ovqati bori hech qachon yopilmaydi
-(ovqat allaqachon unda, telefoni esa aloqasiz bo'lishi mumkin): do'kon xabar oladi va kerak bo'lsa buyurtmani o'zi boshqa kuryerga beradi. Yopilish pul
-hisobiga tegmaydi: kuryerda do'kon puli bo'lsa xabarda shu yoziladi. Yangi takliflar jim kuryerga eng oxirida boradi. `redis-geo` yoki `scheduler` to'xtab turgan
+(ovqat allaqachon unda, telefoni esa aloqasiz bo'lishi mumkin): restoran xabar oladi va kerak bo'lsa buyurtmani o'zi boshqa kuryerga beradi. Yopilish pul
+hisobiga tegmaydi: kuryerda restoran puli bo'lsa xabarda shu yoziladi. Yangi takliflar jim kuryerga eng oxirida boradi. `redis-geo` yoki `scheduler` to'xtab turgan
 vaqt hech kimga jimlik deb yozilmaydi: sanash qayta boshlanadi. Server tashqaridan yopilib qolsa ham (Caddy, nginx, tarmoq, uzoq deploy) shunday: 3 daqiqadan beri **hech bir**
 kuryer eshitilmasa va kamida uchtasi birga jim bo'lgan bo'lsa, bu bizning uzilish (6 soatgacha). Smenada bir-ikki kuryergina bo'lsa kassa, panel yoki mijoz sahifasi so'rov yubora olganiga
 qaraladi: olgan bo'lsa telefonning o'zi jim, olmagan bo'lsa ko'pi bilan 1 soat kutiladi. Sonlar: `config/courier.php`, `gps.outage`.
@@ -4248,3 +4255,45 @@ xodimdan o'zi qabul qiladi. Qoidasi: xodimning shu filialda bugun ochgan o'z sme
 yopilgan smenaga. Smena ochilishidan 3 kundan oldinroq yetkazilgan pul hisobotga kirmaydi.
 
 Joylashda qo'shimcha ish yo'q: migratsiyalar qisqa, eski kod bilan ham ishlaydi.
+
+## 56. RIZQIM kuryerlarini o'chirish (`FLEET_ENABLED`)
+
+O'chirsa bo'ladi, yo'lda buyurtma bo'lsa ham: ovqat restorandan chiqqan bo'lsa oxirigacha yetkaziladi.
+
+1. `backend/.env` da `FLEET_ENABLED=false`, keyin `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`
+   (hammasi: biri eski qiymatda qolsa taklif davom etadi).
+2. Bir daqiqada `fleet:tick` o'zi: taklif qilingan va qabul qilingan, lekin **olinmagan** buyurtmalarni restoranga qaytaradi (restoran xabar oladi va
+   o'zi yetkazadi), bo'sh kuryerlarning smenasini yopadi. Ilovasi ular uchun yopiladi.
+3. Ovqati **qo'lida** bo'lgan kuryer shu yetkazishni topshiradi yoki restoranga qaytaradi; yangi buyurtma ololmaydi. Tugagach uning ham smenasi yopiladi.
+4. Tekshirish (ikkalasi 0 bo'lsa tugagan, `fleet:tick` ham o'zi to'xtaydi):
+
+```sql
+SELECT count(*) FROM fleet_assignments WHERE state IN ('offered', 'accepted', 'carrying', 'returning');
+SELECT count(*) FROM fleet_shifts WHERE ended_at IS NULL;
+```
+
+`carrying` uzoq tursa (kuryer telefoni o'chgan, ilovadan chiqib ketgan: o'chiq paytda qayta kirib bo'lmaydi): restoran buyurtmani o'z sahifasida
+«Topshirildi» yoki «Bekor qilish» bilan tugatadi. Kod yoki migratsiyani orqaga qaytarishdan oldin ikkala son 0 bo'lsin.
+
+Bitta kuryerni bloklash ham shunday: olinmagan buyurtma darhol restoranga qaytadi, qo'lidagi ovqat oxirigacha boradi. Qabul qilgan
+buyurtmasi bo'lgan bo'lsa telefoni yana 60 daqiqa faqat internetsiz bosilgan "Oldim" ni yubora oladi (FLEET_API.md). Telefoni yo'qolgan yoki
+begona qo'lda bo'lsa bloklash yetmaydi: hamma seanslarini ham tugating, shunda mijoz manzili ham darhol yopiladi.
+
+Boshqaruv markazida: Yetkazish → Kuryerlar → kuryer → **Bloklash**. U hamma telefonlardan ham chiqaradi, lekin qo'lida ovqat bo'lsa, faqat
+topshirib yoki qaytarib bo'lgach. O'chiq paytda bo'limdan faqat **To'lovlar** qoladi: kuryerlarga qarz to'lanib bo'lguncha
+(BILLING.md, "Kuryerga to'lov"). Kod orqaga qaytarilsa ham `fleet_payout*` jadvallari o'chirilmasin: kimga nima to'langani shu yerda.
+
+### Qidiruv ishlayaptimi
+
+Muddatlar `backend/config/fleet.php` → `search` da (taklif 40 s, hammasi 180 s, yetib kelish 15 daqiqa, kechikish 5 daqiqa, "Tayyor" bosilmasa ko'pi bilan 60 daqiqa); ekranda sozlanmaydi, o'zgartirsa
+server va navbatlar qayta ishga tushiriladi. Aniq soniyada `queue` navbati qaraydi, u to'xtab qolsa `fleet:tick` har daqiqa tugatadi: buyurtma qolib
+ketmaydi, faqat bir daqiqagacha kech o'tadi. `fleet:tick` ko'rib chiqqan qidiruv va kechikkan kuryer sonini chiqaradi; doim noldan katta bo'lsa navbat ishlamayapti.
+
+```sql
+-- Hozir qidirilayotganlar (3 daqiqadan eskisi bo'lmasligi kerak)
+SELECT order_id, state, offers_count, search_ends_at FROM deliveries WHERE current_provider = 'rizqim' AND state IN ('released', 'offered');
+-- Oxirgi hafta nega restoranga o'tgan: nobody ko'p bo'lsa hududda kuryer kam
+SELECT provider_reason, count(*) FROM deliveries WHERE current_provider = 'store' AND created_at > now() - interval '7 days' GROUP BY 1;
+```
+
+Kuryer taklif olmasa: u tasdiqlangan, smenada va `fleet_couriers.zone_id` si restoran hududiga teng bo'lishi kerak (bo'sh hududga taklif bormaydi).

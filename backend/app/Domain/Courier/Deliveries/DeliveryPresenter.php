@@ -5,6 +5,7 @@ namespace App\Domain\Courier\Deliveries;
 use App\Domain\Courier\Cash\CashLines;
 use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Enums\ConfirmationMode;
+use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\HandoverRole;
 use App\Domain\Courier\Models\CourierSettings;
@@ -22,7 +23,7 @@ class DeliveryPresenter
     /** What a list eager loads */
     public const RELATIONS = ['order.items', 'order.user:id,name,phone', 'order.branch:id,name,address,phone,latitude,longitude', 'courier:id,name,phone'];
 
-    /** @var array<int, CourierSettings> */
+    /** @var array<string, CourierSettings> */
     private array $settings = [];
 
     /**
@@ -40,8 +41,12 @@ class DeliveryPresenter
         $theirs = $delivery->courier_id === (int) $viewer->id;
         $hours = (int) config('courier.privacy.customer_visible_hours');
         $left = !$history && $delivery->isLeftWith((int) $viewer->id);
-        $open = $theirs && !$left && (int) $delivery->order->courier_id === (int) $viewer->id && !$history && $delivery->state !== DeliveryState::CANCELED
-            && ($delivery->ended_at === null || $delivery->ended_at->copy()->addHours($hours)->isFuture());
+        // A RIZQIM courier's before the order is: it gets its courier with the acceptance, or once the kitchen has begun
+        $waits = $delivery->courier_kind === CourierKind::FLEET && $delivery->order->courier_id === null && $delivery->state->isBeforePickup();
+        // Back at the store it is over for a RIZQIM courier, however long the store takes to decide what becomes of the order
+        $over = $delivery->ended_at ?? ($delivery->courier_kind === CourierKind::FLEET && $delivery->state === DeliveryState::FAILED ? $delivery->returned_at : null);
+        $open = $theirs && !$left && ($waits || (int) $delivery->order->courier_id === (int) $viewer->id) && !$history && $delivery->state !== DeliveryState::CANCELED
+            && ($over === null || $over->copy()->addHours($hours)->isFuture());
 
         $shape = $this->shape($delivery, $open && $delivery->state !== DeliveryState::OFFERED, $open, $this->handover($delivery, $theirs));
         if ($shape['food_lost_at'] !== null) {
@@ -69,7 +74,7 @@ class DeliveryPresenter
     {
         $delivery->loadMissing(self::RELATIONS);
         $order = $delivery->order;
-        $settings = $this->settings[$delivery->store_id] ??= CourierSettings::forStore((int) $delivery->store_id);
+        $settings = $this->settings[$delivery->store_id . $delivery->courier_kind->value] ??= CourierSettings::forDelivery($delivery);
         $branch = $order->branch;
         $address = is_array($order->shipping_address) ? $order->shipping_address : [];
         $offered = $delivery->state === DeliveryState::OFFERED;

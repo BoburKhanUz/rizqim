@@ -12,6 +12,8 @@ use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Staff\StaffDeliveries;
+use App\Domain\Fleet\FleetAssignments;
+use App\Domain\Fleet\FleetCouriers;
 use App\Enums\BranchStatus;
 use App\Enums\DeviceType;
 use App\Enums\OrderStatus;
@@ -114,7 +116,7 @@ $commands = [
     // A store with a branch, a manager, one dish; the app on or off
     'store' => function (array $c) use ($staff) {
         $store = Store::forceCreate([
-            'name' => 'Server Check Burger', 'slug' => 'server-check-' . Str::lower(Str::random(8)), 'status' => 'active', 'is_open' => true,
+            'name' => $c['name'] ?? 'Server Check Burger', 'slug' => 'server-check-' . Str::lower(Str::random(8)), 'status' => 'active', 'is_open' => true,
             'open_time' => '00:00:00', 'close_time' => '00:00:00', 'commission_rate' => 10,
             'payment_settings' => ['cash' => ['enabled' => true], 'click' => ['enabled' => true], 'delivery_enabled' => true, 'pickup_enabled' => true, 'delivery_fee' => 0],
         ]);
@@ -145,6 +147,39 @@ $commands = [
         $courier->forceFill(['phone_verified_at' => now()])->save();
 
         return ['id' => $courier->id, 'phone' => $courier->phone, 'telegram_id' => (int) $courier->telegram_id];
+    },
+    // RIZQIM's own courier, who has no store; with the phone of a store's courier the same person has two accounts
+    'fleet_courier' => function (array $c) use ($phone) {
+        $courier = app(FleetCouriers::class)->register($c['name'], $c['phone'] ?? $phone(), '1');
+
+        return ['id' => $courier->id, 'phone' => $courier->phone];
+    },
+    'fleet_approve' => function (array $c) {
+        app(FleetCouriers::class)->approve(User::findOrFail($c['courier']), null);
+
+        return [];
+    },
+    // The control centre blocks them
+    'fleet_block' => function (array $c) {
+        // An accepted order falls to its store as one the search had begun with
+        DB::table('deliveries')->where('courier_id', $c['courier'])->where('state', 'accepted')->update(['current_provider' => 'rizqim']);
+        app(FleetCouriers::class)->block(User::findOrFail($c['courier']), null, 'Server check');
+
+        return [];
+    },
+    // They are late: the order falls to its store for good, as one the search had begun with
+    'fleet_drop' => function (array $c) {
+        $order = Order::where('uuid', $c['order'])->firstOrFail();
+        DB::table('deliveries')->where('order_id', $order->id)->update(['current_provider' => 'rizqim']);
+
+        return ['fell' => app(FleetAssignments::class)->drop($order, (int) $c['courier'])];
+    },
+    // The search has found this courier for an order paid online that RIZQIM brings
+    'fleet_offer' => function (array $c) {
+        $order = Order::where('uuid', $c['order'])->firstOrFail();
+        $order->forceFill(['delivery_by' => FleetAssignments::BY_RIZQIM])->save();
+
+        return ['said' => app(FleetAssignments::class)->offer($order->refresh(), User::findOrFail($c['courier']), (int) config('fleet.settings.offer_timeout_s'))->name];
     },
     // A cooked delivery order that nobody carries yet
     'order' => function (array $c) use ($phone) {

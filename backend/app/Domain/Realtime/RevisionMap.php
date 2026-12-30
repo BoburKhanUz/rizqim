@@ -245,6 +245,12 @@ final class RevisionMap
         'courier_cash_entries' => [[self::NONE, "the account's journal: every row is written with its account's balance, whose write moves the courier; the pages that list it read live"]],
         'courier_cash_handovers' => [[self::NONE, 'cash that changed hands: written with an entry and the account; the pages that list it read live']],
         'courier_earnings' => [[self::NONE, 'what a delivery earned: written with the delivery and the shift, which move the courier; GET /courier/earnings reads live']],
+        // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: RIZQIM's couriers. GET /fleet/courier/me and /deliveries (ConditionalGet `user`)
+        // change with their shift, their state and their deliveries (the row above)
+        'fleet_shifts' => [[self::USER, 'courier_id']],
+        'fleet_couriers' => [[self::USER, 'courier_id']],
+        'fleet_assignments' => [[self::NONE, "which store has a RIZQIM courier's delivery: written with the delivery, whose write moves the courier"]],
+        'fleet_ops' => [[self::NONE, 'op_id registry of POST /fleet/courier/sync: read by the sync handler only']],
         // Phase 8, wave H0 (the partner's mobile app): GET /staff/alerts is a conditional GET on the branch
         'order_alerts' => [[self::BRANCH]],
         'order_alert_deliveries' => [[self::NONE, 'the rings, reminders and SMS of an alert with their receipts: measuring only, no polled or live body holds them']],
@@ -297,6 +303,13 @@ final class RevisionMap
         'features' => [[self::FEATURE_SCOPE, 'scope']],
         'tariff_plans' => [[self::ALL_STORES]],
         'payment_providers' => [[self::ALL_STORES]],
+        // RIZQIM's couriers (config/fleet.php, off by default): the settings page offers them, the store cards say their price
+        'fleet_zones' => [[self::ALL_STORES]],
+        'fleet_tariffs' => [[self::ALL_STORES]],
+        'fleet_entries' => [[self::NONE, "what RIZQIM's couriers earned: read when a report opens"]],
+        'fleet_payout_lists' => [[self::NONE, "what RIZQIM's couriers are paid: the control centre's (admin screens are not revision-scoped)"]],
+        'fleet_payouts' => [[self::NONE, "what RIZQIM's couriers are paid: the control centre's"]],
+        'fleet_payout_entries' => [[self::NONE, "which earning is in which payout: the control centre's"]],
 
         // Not shown on any polled or live screen of a store, branch or customer
         'admin_login_challenges' => [[self::NONE, 'RIZQIM team sign-in challenges']],

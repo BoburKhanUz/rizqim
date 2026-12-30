@@ -4,50 +4,94 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'receipt.dart';
-import 'tax_regime.dart';
-import 'vat_total.dart';
-import 'old_lines.dart';
-import 'new_lines.dart';
+import 'source.dart';
+import 'shifts2.dart';
+import 'rizqim_breakdown.dart';
+import 'transactions.dart';
+import 'unmatched.dart';
+import 'history.dart';
+import 'entered_by.dart';
 
 part 'data183.g.dart';
 
 @JsonSerializable()
 class Data183 {
   const Data183({
-    required this.receipt,
-    required this.canRebuild,
-    required this.blockedReason,
-    required this.blockedMessage,
-    required this.taxRegime,
-    required this.total,
-    required this.vatTotal,
-    required this.currentRegimeVatTotal,
-    required this.oldLines,
-    required this.newLines,
+    required this.uuid,
+    required this.shiftUuid,
+    required this.zNumber,
+    required this.branchId,
+    required this.businessDate,
+    required this.source,
+    required this.terminalRef,
+    required this.shared,
+    required this.finalValue,
+    required this.shifts,
+    required this.bankTotal,
+    required this.bankCount,
+    required this.rizqimTotal,
+    required this.rizqimCount,
+    required this.rizqimBreakdown,
+    required this.difference,
+    required this.threshold,
+    required this.overThreshold,
+    required this.transactions,
+    required this.unmatched,
+    required this.history,
+    required this.note,
+    required this.enteredBy,
+    required this.alertedAt,
+    required this.createdAt,
+    required this.updatedAt,
   });
 
   factory Data183.fromJson(Map<String, Object?> json) =>
       _$Data183FromJson(json);
 
-  final Receipt receipt;
-  @JsonKey(name: 'can_rebuild')
-  final bool canRebuild;
-  @JsonKey(name: 'blocked_reason')
-  final String? blockedReason;
-  @JsonKey(name: 'blocked_message')
-  final String? blockedMessage;
-  @JsonKey(name: 'tax_regime')
-  final TaxRegime taxRegime;
-  final String total;
-  @JsonKey(name: 'vat_total')
-  final VatTotal vatTotal;
-  @JsonKey(name: 'current_regime_vat_total')
-  final String? currentRegimeVatTotal;
-  @JsonKey(name: 'old_lines')
-  final List<OldLines> oldLines;
-  @JsonKey(name: 'new_lines')
-  final List<NewLines>? newLines;
+  final String uuid;
+  @JsonKey(name: 'shift_uuid')
+  final String? shiftUuid;
+  @JsonKey(name: 'z_number')
+  final int? zNumber;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  final Source source;
+  @JsonKey(name: 'terminal_ref')
+  final String? terminalRef;
+  final bool shared;
+
+  /// The name has been replaced because it contains a keyword. Original name: `final`.
+  @JsonKey(name: 'final')
+  final bool finalValue;
+  final List<Shifts2> shifts;
+  @JsonKey(name: 'bank_total')
+  final String bankTotal;
+  @JsonKey(name: 'bank_count')
+  final int? bankCount;
+  @JsonKey(name: 'rizqim_total')
+  final String? rizqimTotal;
+  @JsonKey(name: 'rizqim_count')
+  final int? rizqimCount;
+  @JsonKey(name: 'rizqim_breakdown')
+  final RizqimBreakdown? rizqimBreakdown;
+  final String? difference;
+  final String? threshold;
+  @JsonKey(name: 'over_threshold')
+  final bool? overThreshold;
+  final List<Transactions>? transactions;
+  final Unmatched? unmatched;
+  final List<History> history;
+  final String? note;
+  @JsonKey(name: 'entered_by')
+  final EnteredBy? enteredBy;
+  @JsonKey(name: 'alerted_at')
+  final String? alertedAt;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data183ToJson(this);
 }

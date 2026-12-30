@@ -4,7 +4,10 @@ namespace App\Domain\Courier\Shifts;
 
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Notify\RevokedPhones;
+use App\Domain\Fleet\Fleet;
+use App\Domain\Fleet\FleetShifts;
 use App\Enums\DeviceType;
+use App\Enums\UserRole;
 use App\Features\Features;
 use App\Models\Device;
 use App\Models\User;
@@ -33,6 +36,12 @@ class CourierSignOut
     {
         $storeId ??= $user->store_id !== null ? (int) $user->store_id : null;
         $userId = (int) $user->id;
+        if ($user->role === UserRole::FLEET_COURIER) {
+            // Of no store: their shift and orders are FleetShifts'
+            DB::afterCommit(fn () => rescue(fn () => app(FleetShifts::class)->signOut($userId)));
+
+            return;
+        }
         if ($storeId === null || !CourierShift::query()->where('courier_id', $userId)->open()->exists()) {
             return;
         }
@@ -53,6 +62,7 @@ class CourierSignOut
         }
         $deviceId = (int) $device->id;
         DB::afterCommit(fn () => rescue(fn () => app(CourierShifts::class)->signOutDevice($deviceId, $ownDoing)));
+        $this->fleet($device);
     }
 
     /**
@@ -68,6 +78,7 @@ class CourierSignOut
         if ($device->type !== DeviceType::COURIER) {
             return;
         }
+        $this->fleet($device);
         DB::afterCommit(fn () => rescue(function () use ($device) {
             $deviceId = (int) $device->id;
             $shift = CourierShift::query()->where('device_id', $deviceId)->open()->signedOut()->first();
@@ -80,5 +91,15 @@ class CourierSignOut
             EndedSessionPush::clear($device);
             app(CourierShifts::class)->signOutDevice($deviceId, keepAccepted: true);
         }));
+    }
+
+    /** The phone may be a RIZQIM courier's: the shift that is open on it. While they are switched off, only of a phone that is no store's. */
+    private function fleet(Device $device): void
+    {
+        if ($device->user_id !== null && (Fleet::enabled() || ($device->store_id === null && $device->user?->role === UserRole::FLEET_COURIER))) {
+            $userId = (int) $device->user_id;
+            $deviceId = (int) $device->id;
+            DB::afterCommit(fn () => rescue(fn () => app(FleetShifts::class)->signOut($userId, $deviceId)));
+        }
     }
 }

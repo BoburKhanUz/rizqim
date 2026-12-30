@@ -145,7 +145,8 @@ export interface PaymentsQuery extends HistoryQuery {
   branch_id?: number;
 }
 
-// GET /owner/finance/ledger: the debt ledger. A positive amount raises the debt.
+// GET /owner/finance/ledger: the debt ledger. A positive amount raises the debt. `rizqim_delivery` (the wallet has it too) is sent
+// when RIZQIM's couriers are on or the store has a `delivery_service` row: the type is a filter only then
 export type LedgerPage = OkData<'financeHistory.ledger'>;
 export type LedgerEntry = LedgerPage['data'][number];
 // GET /owner/finance/wallet: the wallet (online payments settled to the store, payouts)

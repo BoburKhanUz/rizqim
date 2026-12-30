@@ -7,11 +7,13 @@ part of 'data66.dart';
 // **************************************************************************
 
 Data66 _$Data66FromJson(Map<String, dynamic> json) => Data66(
-  preferences: (json['preferences'] as List<dynamic>)
-      .map((e) => Preferences.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  shift: Shift7.fromJson(json['shift'] as Map<String, dynamic>),
+  ingest: json['ingest'],
+  gps: json['gps'],
 );
 
 Map<String, dynamic> _$Data66ToJson(Data66 instance) => <String, dynamic>{
-  'preferences': instance.preferences,
+  'shift': instance.shift,
+  'ingest': instance.ingest,
+  'gps': instance.gps,
 };

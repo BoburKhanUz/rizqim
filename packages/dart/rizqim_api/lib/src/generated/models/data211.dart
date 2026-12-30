@@ -4,51 +4,36 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'links6.dart';
-import 'counts4.dart';
-
 part 'data211.g.dart';
 
 @JsonSerializable()
 class Data211 {
   const Data211({
     required this.id,
-    required this.code,
-    required this.name,
-    required this.channel,
-    required this.channelLabel,
-    required this.startsAt,
-    required this.endsAt,
-    required this.isActive,
-    required this.status,
-    required this.statusLabel,
-    required this.links,
-    required this.counts,
-    required this.createdAt,
+    required this.branchId,
+    required this.stationId,
+    required this.categoryId,
+    required this.categoryName,
+    required this.productId,
+    required this.productName,
   });
 
   factory Data211.fromJson(Map<String, Object?> json) =>
       _$Data211FromJson(json);
 
   final int id;
-  final String code;
-  final String name;
-  final dynamic channel;
-  @JsonKey(name: 'channel_label')
-  final String channelLabel;
-  @JsonKey(name: 'starts_at')
-  final String? startsAt;
-  @JsonKey(name: 'ends_at')
-  final String? endsAt;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final Links6 links;
-  final Counts4 counts;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'station_id')
+  final int stationId;
+  @JsonKey(name: 'category_id')
+  final int? categoryId;
+  @JsonKey(name: 'category_name')
+  final String? categoryName;
+  @JsonKey(name: 'product_id')
+  final int? productId;
+  @JsonKey(name: 'product_name')
+  final String? productName;
 
   Map<String, Object?> toJson() => _$Data211ToJson(this);
 }

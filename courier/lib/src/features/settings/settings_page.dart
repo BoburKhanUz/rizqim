@@ -96,7 +96,7 @@ class SettingsPage extends StatelessWidget {
   Widget _permissions(BuildContext context, PermissionFlow flow) {
     final AppL10n tr = context.tr;
     final int missing = <PermissionKind>[
-      for (final PermissionKind kind in PermissionKind.values)
+      for (final PermissionKind kind in flow.kinds)
         if (flow.loaded && flow.phase(kind) != PermissionPhase.granted) kind,
     ].length;
     return ListTile(
@@ -183,10 +183,12 @@ class _Profile extends StatelessWidget {
             Text(courier.name, style: RzType.headline.copyWith(color: c.fg)),
             const SizedBox(height: 4),
             Text(
-              <String>[
-                courier.store.name,
-                ?courier.branch?.name,
-              ].where((String s) => s.isNotEmpty).join(' · '),
+              courier.isFleet
+                  ? context.tr.t('login.role.fleet_courier')
+                  : <String>[
+                      courier.store.name,
+                      ?courier.branch?.name,
+                    ].where((String s) => s.isNotEmpty).join(' · '),
               style: RzType.body.copyWith(color: c.fgMuted),
             ),
             if (phone != null)

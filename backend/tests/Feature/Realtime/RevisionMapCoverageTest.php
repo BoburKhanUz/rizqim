@@ -155,6 +155,8 @@ class RevisionMapCoverageTest extends TestCase
             'order_alert_deliveries',
             // H2: read when the settings screen opens (GET /partner/alert-settings: no ETag), and by the sweep before an SMS
             'partner_alert_settings',
+            // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: written with the `deliveries` row it follows; no store reads it
+            'fleet_assignments', 'fleet_ops',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

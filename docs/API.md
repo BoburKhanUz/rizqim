@@ -611,6 +611,10 @@ yo'q. Komissiya va hisob-kitobga tegmaydi: ular qaytarish tasdiqlanganda bir mar
 (`courier`) faqat `orders.manage` huquqi borlarga (standart: ega, menejer, kassir, ofitsiant). Oshpazga (`orders.view` +
 `kitchen.manage`) bu maydonlar `null`, izohdagi telefon raqami niqoblanadi (`+99890*****67`).
 
+**`fleet`** (`GET /staff/orders`, `/staff/orders/{uuid}`, `GET /pos/orders` dagi onlayn buyurtma): faqat "RIZQIM yetkazadi" ni tanlagan restoranning
+buyurtmasida: `{state: searching|found|yours, text, name, phone}`; boshqasida kalit yo'q. Mijozning o'z buyurtmasida `fleet: {state:
+searching|found|store, text}`. Ma'nosi va matnlari: [FLEET_API.md](FLEET_API.md), "Qidiruv".
+
 **`POST /staff/orders/{uuid}/status`** `{status, reason?, note?, expect_status?, refund?, paid_amount?}` — `status`:
 `accepted`, `preparing`, `ready`, `on_the_way` (P2-30), `delivered`, `canceled`, `rejected`. Phase 8 (ixtiyoriy, yo'q
 bo'lsa solishtirilmaydi): `expect_status` — odam ko'rgan holat; `refund` va `paid_amount` — bekor qilishda
@@ -1204,6 +1208,8 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   (`type=referral_bonus` — 422); `GET /owner/finance` ning `ledger_transactions` ida ham. Undan oldin ovqatxonadan olingan
   bonus (`commission`, izohi `Referral cashback reward cost …`) avvalgidek ko'rinadi.
 - `GET /owner/finance/wallet?type=` — hamyon (`store_wallet_transactions`).
+  Ikkalasida ham `rizqim_delivery: true` — RIZQIM kuryerlari yoqilgan yoki `delivery_service` yozuvi bor; bo'lmasa kalit yo'q (panel filtrda
+  "RIZQIM yetkazish xizmati" ni faqat shunda ko'rsatadi).
 - `GET /owner/payouts?status=pending|completed|rejected` — karta raqami niqoblangan (`8600 **** **** 9012`), izohlardagi
   karta raqamlari ham.
 - `GET /owner/payments?status=&provider=&branch_id=` — onlayn to'lovlar (provayder tranzaksiya raqami bilan, xom
@@ -3854,7 +3860,7 @@ tegishli bo'lmagan email bilan urinishlar jurnalga emas, ilova logiga (daqiqasig
 
 | Endpoint | Nima |
 |---|---|
-| `GET /admin/me` (yoki `GET /admin/auth/me`) | `{member, platform_roles, platform_role, permissions, two_factor_enabled, recovery_codes_left, last_login_at, session}`; `member` da ham `platform_roles`, `platform_role_labels` va asosiy rol `platform_role` / `platform_role_label`; `permissions` — barcha rollarning birlashmasi |
+| `GET /admin/me` (yoki `GET /admin/auth/me`) | `{member, platform_roles, platform_role, permissions, two_factor_enabled, recovery_codes_left, last_login_at, session}`; `member` da ham `platform_roles`, `platform_role_labels` va asosiy rol `platform_role` / `platform_role_label`; `permissions` — barcha rollarning birlashmasi. Yuqori darajadagi `delivery: "all"\|"payouts"` (`member` ichida emas) — Yetkazish bo'limi ochiq (`payouts`: RIZQIM kuryerlari o'chiq, faqat to'lovlar); yo'q bo'lsa bo'lim ko'rinmaydi |
 | `POST /admin/auth/logout` | joriy sessiyani yopadi |
 | `GET /admin/auth/sessions` | mening jonli sessiyalarim (`current` — shu sessiya) |
 | `DELETE /admin/auth/sessions/{id}` | sessiyani yopadi; boshqasini yopish uchun step-up kerak |
@@ -4414,6 +4420,7 @@ siz — buyurtmasi bor 50 ta ovqatxona, eng zaifi birinchi. 5 daqiqa keshlanadi.
 | `order_unaccepted` | qabul qilish chegarasidan o'tgan yangi buyurtma | `critical` |
 | `order_late` | tayyorlash yoki yetkazish kechikkan | `warning`, chegaradan yana bir chegara ko'p kechiksa `critical` |
 | `order_no_courier` | tayyor, kuryeri yo'q yetkazib berish buyurtmasi | `warning`, 10 daqiqadan keyin `critical` |
+| `fleet_blocked_food` | ovqat RIZQIM bloklagan kuryerning qo'lida, topshirilguncha yoki qaytarilguncha (`App\Domain\Fleet\BlockedCourierFoodSource`) | `critical` |
 
 Har qator `href: /orders/{uuid}`.
 
@@ -5263,9 +5270,26 @@ ta — sof son: to'liq qaytarishda qaytarib olingan bonus (−5 000 yozuv) shu o
 `unknown` — kanal yozilmagan eski buyurtmalar), `subscriptions {invoices, invoiced, paid, outstanding}`, `stores[]` (eng
 kattasi birinchi, `commission_by_channel`). Komissiya: shu oyda yetkazilgan (birinchi `delivered` yozuvi) va hali yetkazilgan
 holatdagi buyurtmalarning `commission_amount` i, **qisman qaytarishlar ayirilgan** (`order_ledger_reversals`); to'liq
-qaytarilgan buyurtma kirmaydi. Obuna: oyning bekor qilinmagan hisob-fakturalari. `.../export` — xuddi shu `.xlsx`
-("Umumiy", "Restoranlar"; summalar son, matnlar — ovqatxona nomi ham — doim matn katakchasi: `=` bilan boshlangan nom
+qaytarilgan buyurtma kirmaydi. Obuna: oyning bekor qilinmagan hisob-fakturalari. RIZQIM kuryerlari yoqilgan yoki
+yozuvi bor bo'lsa `delivery {deliveries, failed_trips, fees, courier_pay, platform_part, refunded, commission_kept, net}` va `totals.delivery` (BILLING.md). `.../export` — xuddi shu `.xlsx`
+("Umumiy", "Restoranlar"; summalar son, matnlar — restoran nomi ham — doim matn katakchasi: `=` bilan boshlangan nom
 formula bo'lib qolmaydi).
+
+### Yetkazish: RIZQIM kuryerlari (`/admin/delivery/*`)
+
+`FLEET_ENABLED` o'chiq bo'lsa 404; `payouts*` esa `fleet_entries` da yozuv bor ekan ochiq. Har yozish step-up so'raydi va jurnalga tushadi.
+Mijoz haqida hech narsa chiqmaydi. Telefonlar `pii.view` siz yashirin.
+
+| Endpoint | Ruxsat | Nima |
+|---|---|---|
+| `GET today` | `delivery.view` | `couriers[]` (smenadagilar, `state`), `deliveries[]` (yo'ldagilar), `counts {orders, courier, restaurant, searching}` (bugun), `reasons[]` (restoranga o'tganlar sababi) |
+| `GET couriers?q&state&cursor`, `GET couriers/{id}?from&to` | `delivery.view` | ro'yxat va `counts` (`q` kamida 2 belgi); karta: `earnings {from, to, total, paid, unpaid, deliveries}`, `unpaid` (hammasi). Summalar `finance.view` **yoki** `payouts.approve` siz `null`. `account_blocked`: Mijozlar bo'limida bloklangan (`state` ham `blocked` bo'ladi) |
+| `POST couriers {name, phone, zone_id?}`, `PUT couriers/{id} {name, phone?}`, `POST couriers/{id}/approve`, `POST couriers/{id}/block {reason}`, `PUT couriers/{id}/zone {zone_id}` | `couriers.manage` | javob — karta; 409 `courier_exists`. `PUT`: `phone` yuborilmasa o'zgarmaydi; yangi telefon hamma sessiyani tugatadi, eskisi bo'shaydi. Bloklangan, lekin qo'lida ovqat bor kuryer uni topshirguncha (yoki yana ruxsat berilguncha) chiqarilmaydi |
+| `GET zones` | `delivery.view` | `zones[]`, har birida `tariffs[]` (yangisi birinchi) |
+| `POST zones`, `PUT zones/{id}`, `PUT zones/{id}/open {is_open}`, `POST zones/{id}/tariff` | `couriers.manage` | javob — hamma hududlar; `POST zones` va `PUT zones/{id}` da `overlaps[]`: ustma-ust tushgan hududlar nomi (saqlash to'xtamaydi) |
+| `GET payouts`, `GET payouts/{id}` | `finance.view` **yoki** `payouts.approve` | `next` (o'tgan hafta: necha kuryer, qancha, `made`) va ro'yxatlar; bittasida `payouts[]`, `can_approve` |
+| `POST payouts`, `POST payouts/{id}/approve`, `/reject {reason}`, `/paid {courier_id, way: card\|bank, ref}` | `payouts.approve` | `Idempotency-Key`. 409 `list_exists`, `list_decided`, `not_approved`, `already_paid`; 422 `nothing_to_pay`; 403 `four_eyes` (tuzgan odam tasdiqlay olmaydi) |
+| `GET /admin/exports/delivery/payouts?list_id=` | `export` + ro'yxatni ko'rish | `.xlsx` |
 
 ### Keshbek hisoboti
 
@@ -7033,7 +7057,7 @@ discount` (yetkazish, xizmat, qadoq qatorlari bilan), `discounts = discount`, `r
 (`pos_refunds`) pul qaytarilgan smenaning biznes kunida: sotuv kunida qaytarilgani o'z buyurtmasi bilan, keyingi kundagisi o'sha kunda
 (`orders` va `gross` 0 bo'lgan qator), sotuv kuni o'zgarmaydi; qaytarishsiz `refunded` buyurtmada to'liq summa; `commission` — egasining kanal foizi × `total_price`, bo'lmasa
 buyurtmaning `commission_amount` (docs/BILLING.md); RIZQIM'ning o'z kanallarida (`telegram`, `mobile`) egasi foiz qo'ygan bo'lsa ham haqiqatda
-olingan `commission_amount`; foiz × (`total_price` − `delivery_price`) faqat snapshot'i yo'q buyurtmaga (`commission_rate` NULL va summa 0); `net = gross − discounts − refunds − commission`. Bir nechta brendli buyurtma
+olingan `commission_amount`; foiz × (`total_price` − `delivery_price`) faqat snapshot'i yo'q buyurtmaga (`commission_rate` NULL va summa 0); `net = gross − discounts − refunds − commission`. RIZQIM kuryeri yetkazgan buyurtmada yetkazish haqi `gross` ga, RIZQIM ko'targan qaytarish `refunds` ga kirmaydi (BILLING.md). Bir nechta brendli buyurtma
 brendlarning qator summasi ulushida bo'linadi (oxirgi brend yaxlitlash qoldig'ini oladi, brend qatorlari buyurtmaga aynan teng);
 `orders` buyurtmani har brendda bir marta, kanal va jami qatorlarida bir marta sanaydi.
 

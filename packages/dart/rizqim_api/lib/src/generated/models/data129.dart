@@ -8,13 +8,14 @@ part 'data129.g.dart';
 
 @JsonSerializable()
 class Data129 {
-  const Data129({required this.changed, required this.unchanged});
+  const Data129({required this.brands, required this.channelsAvailable});
 
   factory Data129.fromJson(Map<String, Object?> json) =>
       _$Data129FromJson(json);
 
-  final List<int> changed;
-  final List<int> unchanged;
+  final List<String> brands;
+  @JsonKey(name: 'channels_available')
+  final List<dynamic> channelsAvailable;
 
   Map<String, Object?> toJson() => _$Data129ToJson(this);
 }

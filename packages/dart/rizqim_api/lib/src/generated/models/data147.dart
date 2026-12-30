@@ -4,19 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'recipe.dart';
+import 'inherited.dart';
+import 'versions.dart';
+
 part 'data147.g.dart';
 
 @JsonSerializable()
 class Data147 {
-  const Data147({required this.branchId, required this.productIds});
+  const Data147({
+    required this.saved,
+    required this.target,
+    required this.targetId,
+    required this.name,
+    required this.yieldUnit,
+    required this.yieldInBatchUnits,
+    required this.recipe,
+    required this.inherited,
+    required this.versions,
+  });
 
   factory Data147.fromJson(Map<String, Object?> json) =>
       _$Data147FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'product_ids')
-  final List<dynamic> productIds;
+  final bool saved;
+  final String target;
+  @JsonKey(name: 'target_id')
+  final int targetId;
+  final String name;
+  @JsonKey(name: 'yield_unit')
+  final String yieldUnit;
+  @JsonKey(name: 'yield_in_batch_units')
+  final bool yieldInBatchUnits;
+  final Recipe? recipe;
+  final Inherited? inherited;
+  final List<Versions> versions;
 
   Map<String, Object?> toJson() => _$Data147ToJson(this);
 }

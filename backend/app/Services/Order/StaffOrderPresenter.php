@@ -3,6 +3,7 @@
 namespace App\Services\Order;
 
 use App\Domain\Delivery\SelfDelivery;
+use App\Domain\Fleet\FleetLine;
 use App\Domain\Partner\Orders\NextStatuses;
 use App\Domain\Pos\Billing\OnlineTillPayment;
 use App\Domain\Pos\Kitchen\KitchenAssembly;
@@ -113,6 +114,8 @@ class StaffOrderPresenter
             // No such key in a store without `self_delivery`
             ...(SelfDelivery::on((int) $order->store_id) ? ['can_send_out' => app(SelfDelivery::class)->offers($order, $viewer)] : []),
             'courier' => $contact && $order->courier ? ['id' => (int) $order->courier->id, 'name' => $order->courier->name, 'phone' => $order->courier->phone] : null,
+            // Stage 2: the line about RIZQIM's courier; no such key where there is none to say
+            ...(($fleet = FleetLine::forStaff($order, $contact)) !== null ? ['fleet' => $fleet] : []),
             // P3-12: a voided POS line is not counted; a served one is done
             'items_total' => $items->reject(fn (OrderItem $item) => $item->isVoid())->count(),
             'items_ready' => $this->doneCount($items),

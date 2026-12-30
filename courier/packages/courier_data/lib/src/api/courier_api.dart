@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:rizqim_api/rizqim_api.dart' show RizqimClient;
+import 'package:rizqim_api/rizqim_api.dart' show PhoneAccount, RizqimClient;
 
 import '../cash/cash_account.dart';
 import '../earnings/earnings.dart';
@@ -150,8 +150,9 @@ class Conditional<T> {
   final bool notModified;
 }
 
-/// `/api/v1/courier/*` over the app's [RizqimClient] (token, refresh on 401). The one place the routes, headers and
-/// envelopes are written; every failure leaves as [CourierApiException].
+/// `/api/v1/courier/*` (RIZQIM's own courier: `/api/v1/fleet/courier/*`, the same shapes) over the app's
+/// [RizqimClient] (token, refresh on 401). The one place the routes, headers and envelopes are written; every failure
+/// leaves as [CourierApiException].
 class CourierApi {
   CourierApi(this.client) {
     // One per Dio: a second CourierApi of the same client shares it
@@ -173,13 +174,19 @@ class CourierApi {
 
   static const String idempotencyHeader = 'Idempotency-Key';
 
+  /// The signed-in person is RIZQIM's own courier, who has no store (docs/FLEET_API.md): the server's word at the
+  /// sign-in (`user.role`), kept with the token.
+  bool get isFleet => client.auth.user?.role == PhoneAccount.fleetCourierRole;
+
+  String get _root => isFleet ? '/v1/fleet/courier' : '/v1/courier';
+
   Future<Conditional<CourierMe>> me({String? etag}) =>
-      _conditional('/v1/courier/me', etag: etag, parse: CourierMe.fromJson);
+      _conditional('$_root/me', etag: etag, parse: CourierMe.fromJson);
 
   /// `scope=active`: every delivery the courier still has something to do with.
   Future<Conditional<DeliveryPage>> activeDeliveries({String? etag}) =>
       _conditional(
-        '/v1/courier/deliveries',
+        '$_root/deliveries',
         query: const <String, Object?>{'scope': 'active'},
         etag: etag,
         parse: DeliveryPage.fromJson,
@@ -189,7 +196,7 @@ class CourierApi {
   Future<DeliveryPage> history({String? from, String? to, String? cursor}) =>
       _send(
         () => dio.get<Object?>(
-          '/v1/courier/deliveries',
+          '$_root/deliveries',
           queryParameters: <String, Object?>{
             'scope': 'history',
             'from': ?from,
@@ -202,14 +209,14 @@ class CourierApi {
       );
 
   Future<Delivery> delivery(String uuid) => _send(
-    () => dio.get<Object?>('/v1/courier/deliveries/$uuid', options: _options()),
+    () => dio.get<Object?>('$_root/deliveries/$uuid', options: _options()),
     Delivery.fromJson,
   );
 
   /// The courier's cash account; [cursor]: `next_cursor` of the page before.
   Future<CashAccountPage> cash({String? cursor}) => _send(
     () => dio.get<Object?>(
-      '/v1/courier/cash',
+      '$_root/cash',
       queryParameters: <String, Object?>{'cursor': ?cursor},
       options: _options(),
     ),
@@ -219,7 +226,7 @@ class CourierApi {
   /// Days in the store's zone (`YYYY-MM-DD`), both included; left out: the last 30.
   Future<Earnings> earnings({String? from, String? to}) => _send(
     () => dio.get<Object?>(
-      '/v1/courier/earnings',
+      '$_root/earnings',
       queryParameters: <String, Object?>{'from': ?from, 'to': ?to},
       options: _options(),
     ),
@@ -235,7 +242,7 @@ class CourierApi {
     CourierPoint? at,
   }) => _send(
     () => dio.post<Object?>(
-      '/v1/courier/shift/start',
+      '$_root/shift/start',
       data: <String, Object?>{
         'device_uuid': deviceUuid,
         'takeover': takeover,
@@ -252,7 +259,7 @@ class CourierApi {
 
   Future<Shift> endShift({required String idempotencyKey}) => _send(
     () => dio.post<Object?>(
-      '/v1/courier/shift/end',
+      '$_root/shift/end',
       data: const <String, Object?>{},
       options: _options(key: idempotencyKey),
     ),
@@ -262,7 +269,7 @@ class CourierApi {
   Future<AcceptResult> accept(String uuid, {required String idempotencyKey}) =>
       _send(
         () => dio.post<Object?>(
-          '/v1/courier/deliveries/$uuid/accept',
+          '$_root/deliveries/$uuid/accept',
           data: const <String, Object?>{},
           options: _options(key: idempotencyKey),
         ),
@@ -276,7 +283,7 @@ class CourierApi {
     String? note,
   }) => _send(
     () => dio.post<Object?>(
-      '/v1/courier/deliveries/$uuid/decline',
+      '$_root/deliveries/$uuid/decline',
       data: <String, Object?>{'reason': reason, 'note': note},
       options: _options(key: idempotencyKey),
     ),
@@ -300,7 +307,7 @@ class CourierApi {
     required List<SyncOpWire> ops,
   }) => _send(
     () => dio.post<Object?>(
-      '/v1/courier/sync',
+      '$_root/sync',
       data: syncBody(deviceUuid: deviceUuid, sentAt: sentAt, ops: ops),
       options: _options(),
     ),

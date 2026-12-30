@@ -44,6 +44,7 @@ class _LoginPageState extends State<LoginPage> {
     _flow = PhoneSignInFlow(
       remote: services.auth.remote,
       account: 'staff',
+      fleet: true,
       device: services.session.device.forSignIn,
       onSignedIn: (PhoneSignIn s) => services.session.signedIn(s.session),
       clock: services.clock,
@@ -277,11 +278,15 @@ class _LoginPageState extends State<LoginPage> {
 
   List<Widget> _accountStep(BuildContext context, PhoneSignInFlow flow) {
     final AppL10n tr = context.tr;
+    // With a RIZQIM courier among them it is not only a choice of a store
+    final String words = flow.accounts.any((PhoneAccount a) => a.store == null)
+        ? '.fleet'
+        : '';
     return <Widget>[
       ..._heading(
         context,
-        tr.t('login.account.title'),
-        tr.t('login.account.text'),
+        tr.t('login.account.title$words'),
+        tr.t('login.account.text$words'),
       ),
       ..._problem(context, flow),
       WaitBuilder(
@@ -307,13 +312,18 @@ class _LoginPageState extends State<LoginPage> {
                   key: Key('login-account-${account.userId}'),
                   minTileHeight: 72,
                   enabled: !flow.busy && left == null,
-                  title: Text(account.store.name, style: RzType.headline),
-                  subtitle: Text(
-                    <String>[
-                      _role(tr, account),
-                      ?account.branch?.name,
-                    ].where((String s) => s.isNotEmpty).join(' · '),
+                  title: Text(
+                    account.store?.name ?? _role(tr, account),
+                    style: RzType.headline,
                   ),
+                  subtitle: account.store == null
+                      ? null
+                      : Text(
+                          <String>[
+                            _role(tr, account),
+                            ?account.branch?.name,
+                          ].where((String s) => s.isNotEmpty).join(' · '),
+                        ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => flow.select(account),
                 ),

@@ -4,18 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'pickup16.dart';
-import 'customer6.dart';
-import 'delivery6.dart';
-import 'courier11.dart';
-import 'items47.dart';
+import 'pickup19.dart';
+import 'customer9.dart';
+import 'delivery7.dart';
+import 'courier12.dart';
+import 'fleet2.dart';
+import 'items50.dart';
 
 part 'online3.g.dart';
 
 @JsonSerializable()
 class Online3 {
   const Online3({
-    required this.discount,
+    required this.subtotal,
     required this.shortCode,
     required this.status,
     required this.statusLabel,
@@ -28,8 +29,8 @@ class Online3 {
     required this.paymentStatus,
     required this.awaitsPayment,
     required this.pickup,
-    required this.subtotal,
     required this.uuid,
+    required this.discount,
     required this.deliveryPrice,
     required this.serviceChargeAmount,
     required this.placeFeeAmount,
@@ -41,10 +42,11 @@ class Online3 {
     required this.tableRef,
     required this.cancelReason,
     required this.cancelNote,
+    required this.customer,
     required this.waitingSeconds,
-    required this.delivery,
     required this.closedAt,
     required this.courier,
+    required this.readyAt,
     required this.itemsTotal,
     required this.itemsReady,
     required this.items,
@@ -52,10 +54,10 @@ class Online3 {
     required this.updatedAt,
     required this.acceptedAt,
     required this.preparingAt,
-    required this.readyAt,
-    required this.customer,
-    this.tillUnpaid,
+    required this.delivery,
     this.canSendOut,
+    this.tillUnpaid,
+    this.fleet,
   });
 
   factory Online3.fromJson(Map<String, Object?> json) =>
@@ -81,7 +83,7 @@ class Online3 {
   final String paymentStatus;
   @JsonKey(name: 'awaits_payment')
   final bool awaitsPayment;
-  final Pickup16? pickup;
+  final Pickup19? pickup;
   final String subtotal;
   final String discount;
   @JsonKey(name: 'delivery_price')
@@ -105,16 +107,17 @@ class Online3 {
   final String? cancelReason;
   @JsonKey(name: 'cancel_note')
   final String? cancelNote;
-  final Customer6? customer;
-  final Delivery6? delivery;
+  final Customer9? customer;
+  final Delivery7? delivery;
   @JsonKey(name: 'can_send_out')
   final bool? canSendOut;
-  final Courier11? courier;
+  final Courier12? courier;
+  final Fleet2? fleet;
   @JsonKey(name: 'items_total')
   final int itemsTotal;
   @JsonKey(name: 'items_ready')
   final int itemsReady;
-  final List<Items47> items;
+  final List<Items50> items;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')

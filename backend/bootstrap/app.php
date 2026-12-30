@@ -67,6 +67,11 @@ return Application::configure(basePath: dirname(__DIR__))
             // Phase 7 (K0): `feature:courier_app` (403 courier_app_off) and a required Idempotency-Key (400)
             'feature' => \App\Http\Middleware\EnsureFeature::class,
             \App\Http\Middleware\RequireIdempotencyKey::ALIAS => \App\Http\Middleware\RequireIdempotencyKey::class,
+            // RIZQIM's own couriers (routes/api_fleet.php)
+            'fleet.enter' => \App\Domain\Fleet\Http\Middleware\EnterFleet::class,
+            'fleet.courier' => \App\Domain\Fleet\Http\Middleware\EnsureFleetCourier::class,
+            // Yetkazish of the control centre (routes/api_admin_delivery.php)
+            'fleet.admin' => \App\Domain\Fleet\Http\Middleware\EnterFleetAdmin::class,
         ]);
         // Always after authentication, wherever a group lists it: it reads the authenticated caller
         $middleware->appendToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\BindTenant::class);
@@ -78,6 +83,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToPriorityList(\Illuminate\Auth\Middleware\Authorize::class, \App\Http\Middleware\EnsureFeature::class);
         $middleware->appendToPriorityList(\App\Http\Middleware\EnsureFeature::class, \App\Http\Middleware\EnsureUserHasRole::class);
         $middleware->appendToPriorityList(\App\Http\Middleware\EnsureUserHasRole::class, \App\Http\Middleware\RequireIdempotencyKey::class);
+        // Every store is shut before anything of a RIZQIM courier's request is read, the sign-in included; no other route lists it
+        $middleware->prependToPriorityList(\Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests::class, \App\Domain\Fleet\Http\Middleware\EnterFleet::class);
         // Phase 7 (K1-S0), Phase 8 (H0-S0): the envelope of the courier routes and of the partner app's routes is outside
         // everything it answers for, the rate limit included (the list would else pull auth and throttle in front of it);
         // no other route lists them
@@ -197,7 +204,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Phase 7 (K1-S0): a path of the courier app that is no route's (an id that is no UUID, a number no bigint holds)
         // is a 404 in the API's envelope, as an unknown delivery is; every other path of the API answers as before
         $exceptions->render(function (NotFoundHttpException $e, Request $request) {
-            if (!$request->is('api/v1/courier/*', 'api/v1/dispatch/*')) {
+            if (!$request->is('api/v1/courier/*', 'api/v1/dispatch/*', 'api/v1/fleet/*')) {
                 return null;
             }
 

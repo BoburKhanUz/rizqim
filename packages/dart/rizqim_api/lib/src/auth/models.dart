@@ -202,6 +202,7 @@ class UserSession {
     required this.refreshToken,
     required this.refreshExpiresAt,
     required this.deviceUuid,
+    this.role,
   });
 
   /// Kirish yoki `POST /auth/refresh` javobining `data` qismidan (`token`, `token_expires_at`, `refresh_token`,
@@ -210,6 +211,7 @@ class UserSession {
     final Object? device = json['device'];
     final Object? uuid =
         json['device_uuid'] ?? (device is Map ? device['uuid'] : null);
+    final Object? ofDevice = device is Map ? device['user'] : null;
     return UserSession(
       accessToken: (json['token'] ?? json['access_token'])! as String,
       accessExpiresAt: DateTime.parse(
@@ -220,8 +222,14 @@ class UserSession {
         json['refresh_token_expires_at']! as String,
       ),
       deviceUuid: uuid! as String,
+      role: _roleOf(json) ?? _roleOf(json['user']) ?? _roleOf(ofDevice),
     );
   }
+
+  static String? _roleOf(Object? json) => switch (json) {
+    {'role': final String role} => role,
+    _ => null,
+  };
 
   final String accessToken;
   final DateTime accessExpiresAt;
@@ -229,11 +237,27 @@ class UserSession {
   final DateTime refreshExpiresAt;
   final String deviceUuid;
 
+  /// `user.role` of the person; `null`: a session kept by a build that did not write it down.
+  final String? role;
+
+  /// This pair with [role] where the server did not name it.
+  UserSession orRole(String? role) => this.role != null || role == null
+      ? this
+      : UserSession(
+          accessToken: accessToken,
+          accessExpiresAt: accessExpiresAt,
+          refreshToken: refreshToken,
+          refreshExpiresAt: refreshExpiresAt,
+          deviceUuid: deviceUuid,
+          role: role,
+        );
+
   Map<String, Object?> toJson() => <String, Object?>{
     'access_token': accessToken,
     'access_expires_at': accessExpiresAt.toUtc().toIso8601String(),
     'refresh_token': refreshToken,
     'refresh_token_expires_at': refreshExpiresAt.toUtc().toIso8601String(),
     'device_uuid': deviceUuid,
+    'role': ?role,
   };
 }

@@ -115,6 +115,13 @@ class AnalyticsErasureInventoryTest extends TestCase
         'courier_cash_entries' => "the journal of a courier's account (append-only money): the store's books with its staff",
         'courier_cash_handovers' => "cash a courier handed over or was paid back, and who took it: the store's books with its staff",
         'courier_earnings' => 'what a courier earned with a delivery: staff pay records (as staff_pay_statements)',
+        // Phase 8, stage 2: RIZQIM's own couriers, as the restaurants' couriers above
+        'fleet_couriers' => 'who is a RIZQIM courier, their zone and state: staff work records',
+        'fleet_shifts' => "a RIZQIM courier's work shifts: staff work records",
+        'fleet_assignments' => 'which RIZQIM courier was offered or carries a delivery: delivery operations',
+        'fleet_ops' => "the courier app's own action ids, kept so a repeated sync answers the same: idempotency",
+        'fleet_entries' => 'what a RIZQIM courier earned with a delivery: pay records (as courier_earnings)',
+        'fleet_payouts' => 'what a RIZQIM courier was paid for a week: pay records',
         // Phase 8, H0 (the partner's mobile app): staff members' phones, never a customer's
         'order_alert_deliveries' => 'which staff member was rung about an order and whether their phone showed it: operations, pruned after 30 days',
         'order_alert_subscriptions' => "a staff member's own alarm settings",

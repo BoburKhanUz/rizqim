@@ -22,6 +22,7 @@ Restoran xodimlari uchun oddiy tilda yozilgan qo'llanmalar (o'zbekcha, lotin). T
 | [toyxona.md](toyxona.md) | Ega, menejer, kassir | **To'yxona va banket**: zalni band qilish (taqvim, birlashtirilgan zallar), paket, qo'shimcha va zal ijarasi, to'lov shabloni va bekor qilish qoidalari, narxlarni muzlatish va shartnoma raqami, zaklad va oraliq to'lov kassada, bank o'tkazmasi panelda, eslatmalar, ishlab chiqarish varag'i, osh kalkulyatori, bozorlik ro'yxati, tadbir kuni, yakuniy hisob (bitta chek), bekor qilish va qaytarish, hisobot |
 | [dark-kitchen.md](dark-kitchen.md) | Ega, menejer, kassir, oshpaz | **Dark kitchen**: bir oshxonada bir nechta brend (qisqa kod va rang, savdo yo'li narxi va ko'rinishi), brend kassada, oshxona ekranida, stikerda va yorliqda; masalliq bo'yicha stop-list ("Tovuq tugadi"); **Qayerdan qancha tushum** hisoboti va komissiyalar |
 | [mini-app-xodim.md](mini-app-xodim.md) | Ega, menejer, kuryer | Telegram Mini App: buyurtmalar, stop-list va qozon, xodimlar va PIN, filial ish vaqti, kuryer qadamlari |
+| [kuryer.md](kuryer.md) | RIZQIM kuryeri | **Rizqim Kuryer ilovasi**: kirish, smena, taklifga 40 soniyada javob berish, qaysi restoranga borish, topshirish, mijoz topilmasa nima qilish, daromad, muammolar |
 | [kunlik-hisobot.md](kunlik-hisobot.md) | Ega (va buxgalter) | **Kunlik hisobot Telegramga**: yoqish va o'chirish, yuborish vaqti (23:30), qayerga boradi (egalar yoki restoran guruhi), sinov va qayta yuborish, raqamlarni o'qish (smenalar asosi, tuzatish xabari), buxgalter uchun Excel (varaqlar va cheklovlar) |
 | [tannarx.md](tannarx.md) | Ega (va ruxsat berilgan menejer) | **Tannarx kartasi**: masalliqlar va kundalik bozor narxlari, retsept (kg'li taom, qozon, yarim tayyor), nusxalash (o'xshash taomdan, osh me'yorlaridan), taomlar foydasi jadvali, "Nima bo'lsa", foyda hisoboti va qamrov ("retseptsiz"), tannarxni kim ko'radi |
 | [ombor.md](ombor.md) | Ega (va ruxsat berilgan xodim) | **Ombor daftari**: boshlang'ich qoldiq, bozorlikdan kirim (misol bilan), Qoldiq va Harakatlar, qoldiq nega minusga tushadi, qozon retsepti (porsiya bilan, misol), kim nimani ko'radi, kirimni bekor qilish, sanoq va farq hisoboti (misol bilan), hisobdan chiqarish, kam qoldi, retseptsiz taomlar |
@@ -53,7 +54,8 @@ Restoran xodimlari uchun oddiy tilda yozilgan qo'llanmalar (o'zbekcha, lotin). T
 - **Kunlik Telegram hisobotni sozlaydigan ega yoki Excel yuklaydigan buxgalter**: [kunlik-hisobot.md](kunlik-hisobot.md).
 - **Restoran yoki kafe egasi**: [restoran.md](restoran.md) (11-bo'lim), keyin choy puli va ish haqi — [choy-puli-va-ish-haqi.md](choy-puli-va-ish-haqi.md).
 - **Oshxona planshetini birinchi marta ulaydigan odam**: [oshxona-ekrani.md](oshxona-ekrani.md) (1-bo'lim) va [hamkor-panel.md](hamkor-panel.md) (8-bo'lim).
-- **Kuryer**: [mini-app-xodim.md](mini-app-xodim.md) (10-bo'lim).
+- **Restoran kuryeri**: [mini-app-xodim.md](mini-app-xodim.md) (10-bo'lim).
+- **RIZQIM kuryeri** (ko'p restorandan tashiydi): [kuryer.md](kuryer.md).
 - **RIZQIM jamoasi a'zosi** (operator, yordam, moliya, savdo, superadmin): [boshqaruv-markazi.md](boshqaruv-markazi.md).
 
 ## Qisqa lug'at

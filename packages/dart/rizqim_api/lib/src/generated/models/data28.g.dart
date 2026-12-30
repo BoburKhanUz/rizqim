@@ -20,6 +20,7 @@ Data28 _$Data28FromJson(Map<String, dynamic> json) => Data28(
       : Eta.fromJson(json['eta'] as Map<String, dynamic>),
   pricing: json['pricing'] as String?,
   distanceKm: json['distance_km'] as num?,
+  deliveryBy: json['delivery_by'] as String?,
 );
 
 Map<String, dynamic> _$Data28ToJson(Data28 instance) => <String, dynamic>{
@@ -32,4 +33,5 @@ Map<String, dynamic> _$Data28ToJson(Data28 instance) => <String, dynamic>{
   'eta': instance.eta,
   'pricing': instance.pricing,
   'distance_km': instance.distanceKm,
+  'delivery_by': instance.deliveryBy,
 };

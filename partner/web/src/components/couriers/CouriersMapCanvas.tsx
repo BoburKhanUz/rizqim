@@ -1,12 +1,12 @@
 'use client';
 
 import 'leaflet/dist/leaflet.css';
-import '../management/zoneMap.css';
+import '@rizqim/ui/map.css';
 import { CircleMarker, MapContainer, TileLayer, Tooltip, ZoomControl } from 'react-leaflet';
 import { dispatchText } from '@rizqim/staff';
 import { useMapConfig } from '@/lib/apiConfig';
 import { useI18n } from '../I18nProvider';
-import { FitView, KeepSized } from '../management/mapParts';
+import { FitView, KeepSized } from '@rizqim/ui/map';
 
 export interface CourierPlace {
   id: number;

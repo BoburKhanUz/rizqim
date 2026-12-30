@@ -15,6 +15,7 @@ namespace App\Services\Finance\Reports\Statement;
 enum StatementSummaryRow: string
 {
     case COLLECTED_BY_PLATFORM = 'collected_by_platform';
+    case DELIVERY_SERVICE = 'delivery_service';
     case COMMISSION = 'commission';
     case COMMISSION_RETURNED = 'commission_returned';
     case REFUND_CLAWBACK = 'refund_clawback';
@@ -36,6 +37,7 @@ enum StatementSummaryRow: string
     {
         return match ($this) {
             self::COLLECTED_BY_PLATFORM => [StatementLine::WALLET_COLLECTED, StatementLine::DEBT_COLLECTED_NETTING],
+            self::DELIVERY_SERVICE => [StatementLine::WALLET_DELIVERY_SERVICE, StatementLine::DEBT_DELIVERY_SERVICE, StatementLine::DEBT_DELIVERY_SERVICE_RETURNED],
             self::COMMISSION => [StatementLine::WALLET_COMMISSION, StatementLine::DEBT_COMMISSION],
             self::COMMISSION_RETURNED => [StatementLine::WALLET_COMMISSION_RETURNED, StatementLine::DEBT_COMMISSION_RETURNED],
             self::REFUND_CLAWBACK => [StatementLine::WALLET_REFUND_CLAWBACK, StatementLine::DEBT_REFUND_CLAWBACK],
@@ -59,6 +61,7 @@ enum StatementSummaryRow: string
     {
         return match ($this) {
             self::COLLECTED_BY_PLATFORM => 'RIZQIM orqali kelgan pul (Click, Payme, Paylov, keshbek)',
+            self::DELIVERY_SERVICE => 'RIZQIM yetkazish xizmati',
             self::COMMISSION => 'Komissiya',
             self::COMMISSION_RETURNED => 'Qaytarilgan komissiya',
             self::REFUND_CLAWBACK => 'Qaytarishda restorandan qaytarib olingan pul',

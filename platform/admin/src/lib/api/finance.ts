@@ -231,7 +231,9 @@ export interface MonthlyReport {
   timezone: string;
   // Owner decision 3: referral bonuses RIZQIM paid out of its own income in the month (its cost), and what is left after
   // them (`net` = total − referral_bonuses)
-  totals: { orders: number; gmv: string; commission: string; commission_refunded: string; subscription: string; total: string; referral_count?: number; referral_bonuses?: string; net?: string };
+  totals: { orders: number; gmv: string; commission: string; commission_refunded: string; subscription: string; total: string; referral_count?: number; referral_bonuses?: string; delivery?: string; net?: string };
+  // PHASE8: what RIZQIM's own couriers brought and cost in the month; only in a month that had any (docs/BILLING.md)
+  delivery?: { deliveries: number; failed_trips: number; fees: string; courier_pay: string; platform_part: string; refunded: string; commission_kept: string; net: string };
   channels: { channel: string; label: string; orders: number; gmv: string; commission: string; commission_refunded: string }[];
   subscriptions: { invoices: number; invoiced: string; paid: string; outstanding: string };
   stores: { store: Named; orders: number; gmv: string; commission: string; commission_by_channel: Record<string, string>; subscription: string; total: string }[];

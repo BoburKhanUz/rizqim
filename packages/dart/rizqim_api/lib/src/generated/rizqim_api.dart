@@ -20,6 +20,7 @@ import 'devices/devices_api.dart';
 import 'terminal/terminal_api.dart';
 import 'dispatch/dispatch_api.dart';
 import 'feature_flags/feature_flags_api.dart';
+import 'rizqim_courier/rizqim_courier_api.dart';
 import 'geocoding/geocoding_api.dart';
 import 'health/health_api.dart';
 import 'landing/landing_api.dart';
@@ -137,6 +138,7 @@ class RizqimApi {
   TerminalApi? _terminal;
   DispatchApi? _dispatch;
   FeatureFlagsApi? _featureFlags;
+  RizqimCourierApi? _rizqimCourier;
   GeocodingApi? _geocoding;
   HealthApi? _health;
   LandingApi? _landing;
@@ -263,6 +265,9 @@ class RizqimApi {
 
   FeatureFlagsApi get featureFlags =>
       _featureFlags ??= FeatureFlagsApi(_dio, baseUrl: _baseUrl);
+
+  RizqimCourierApi get rizqimCourier =>
+      _rizqimCourier ??= RizqimCourierApi(_dio, baseUrl: _baseUrl);
 
   GeocodingApi get geocoding =>
       _geocoding ??= GeocodingApi(_dio, baseUrl: _baseUrl);

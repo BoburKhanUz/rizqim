@@ -3,7 +3,8 @@ import 'dart:io';
 
 import '../models/json.dart';
 
-/// The contract fixtures (`packages/api-spec/fixtures/courier/*.json`), read from the repository: the only source of
+/// The contract fixtures (`packages/api-spec/fixtures/courier/*.json`, and `fleet.*` from the folder beside it: RIZQIM's
+/// own couriers), read from the repository: the only source of
 /// the shapes the fake server answers with.
 class CourierFixtures {
   CourierFixtures([String? directory]) : directory = directory ?? _find();
@@ -25,9 +26,15 @@ class CourierFixtures {
     );
   }
 
-  bool has(String name) => File('$directory/$name.json').existsSync();
+  File _file(String name) => File(
+    name.startsWith('fleet.')
+        ? '${Directory(directory).parent.path}/fleet/$name.json'
+        : '$directory/$name.json',
+  );
 
-  /// Every fixture name (without `.json`).
+  bool has(String name) => _file(name).existsSync();
+
+  /// Every name in [directory] (without `.json`).
   List<String> get names => <String>[
     for (final FileSystemEntity f in Directory(directory).listSync())
       if (f.path.endsWith('.json'))
@@ -37,8 +44,8 @@ class CourierFixtures {
   /// The whole fixture file (a fresh copy).
   Json fixture(String name) {
     final Json loaded = _cache[name] ??= () {
-      final File f = File('$directory/$name.json');
-      if (!f.existsSync()) throw StateError('no fixture $name in $directory');
+      final File f = _file(name);
+      if (!f.existsSync()) throw StateError('no fixture ${f.path}');
       return jsonOf(jsonDecode(f.readAsStringSync()))!;
     }();
     return jsonCopy(loaded)! as Json;

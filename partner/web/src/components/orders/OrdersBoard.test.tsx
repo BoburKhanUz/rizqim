@@ -444,6 +444,25 @@ describe('the orders board', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it("says whose turn it is to bring an order of a store that chose RIZQIM's couriers", async () => {
+    const fleet = (state: string, name: string | null = null, phone: string | null = null) => ({ state, text: '', name, phone });
+    const [searching, found, yours] = [
+      makeOrder({ status: 'accepted', fleet: fleet('searching') }),
+      makeOrder({ status: 'courier_assigned', courier: { id: 9, name: 'Jasur', phone: '+998935550011' }, fleet: fleet('found', 'Jasur', '+998935550011') }),
+      makeOrder({ status: 'ready', fleet: fleet('yours') }),
+    ];
+    mockFetch({ ...signIn(OWNER), 'GET /api/v1/staff/orders': serveOrders([searching, found, yours]), [`GET /api/v1/staff/orders/${yours.uuid}`]: () => ok({ ...yours, status_history: [] }) });
+    renderBoard();
+    const card = async (order: StaffOrder) => within(await screen.findByRole('article', { name: `#${order.short_code}` }));
+    expect((await card(searching)).getByText('RIZQIM kuryeri qidirilmoqda')).toBeInTheDocument();
+    expect((await card(found)).getByText('RIZQIM kuryeri: Jasur, +998935550011')).toBeInTheDocument();
+    expect((await card(found)).queryByText('Kuryer: Jasur')).not.toBeInTheDocument();
+    expect((await card(yours)).getByText("Kuryer topilmadi, o'zingiz yetkazing: Chilonzor 9, +998901234567")).toBeInTheDocument();
+
+    await userEvent.click((await card(yours)).getByRole('button', { name: new RegExp(`${yours.short_code}`) }));
+    expect(await within(await screen.findByRole('dialog')).findByText("Kuryer topilmadi, o'zingiz yetkazing")).toBeInTheDocument();
+  });
+
   it('says the distance beside the address of a delivery priced by the kilometre', async () => {
     const user = userEvent.setup();
     const order = makeOrder({ delivery: { address: 'Chilonzor 9', latitude: 41.3, longitude: 69.2, zone_name: null, distance_km: 4.6 } });

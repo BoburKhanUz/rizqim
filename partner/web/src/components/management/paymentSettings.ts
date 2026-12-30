@@ -1,4 +1,4 @@
-import { isStaffApiError, type OwnerPaymentSettings, type PaymentProviderSettings, type StoreSettings, type StoreSettingsInput } from '@rizqim/staff';
+import { isStaffApiError, type DeliveryBy, type OwnerPaymentSettings, type PaymentProviderSettings, type StoreSettings, type StoreSettingsInput } from '@rizqim/staff';
 
 // How the stored payment_settings are read back into a form, and written again. A provider is either a bare boolean (older data)
 // or an object; the API adds `available: false` to one the platform cannot process now (Uzum, Paynet not integrated yet; P4-32: a
@@ -90,9 +90,6 @@ function paylovInput(draft: PaylovDraft): Record<string, string | null> {
 export const PROVIDERS = ['cash', 'click', 'payme', 'paylov', 'uzum', 'paynet'] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
-// Delivery stage 1: who carries the orders. Only a store with `self_delivery` is sent it; elsewhere `delivery_enabled` alone says it
-export type DeliveryBy = 'store' | 'none';
-
 export interface SettingsDraft {
   name: string;
   timezone: string;
@@ -109,7 +106,7 @@ export interface SettingsDraft {
   minOrder: string;
   deliveryFee: string;
   deliveryEnabled: boolean;
-  // null: the server does not say it
+  // Delivery stage 1: who carries the orders. null: the server does not say it (a store without `self_delivery`), and `delivery_enabled` alone does
   deliveryBy: DeliveryBy | null;
   pickupEnabled: boolean;
   openTime: string;

@@ -373,7 +373,7 @@ Yandex Eats Andijonda 2024-yil yanvardan ishlaydi **[V]**, Noorda do'konlar uchu
 | RIZQIM | 11 800 | 11 800 | 10 000 | 10 000 |
 
 - `delivery_service` = mijoz to'lagan haq, buyurtma **topshirilganda** bir marta (yagona indeks). Kuryer topilmay do'kon yetkazsa yozilmaydi: haq o'z-o'zidan do'konda qoladi.
-- `courier_pay = haq × ulush`, tiyingacha yarim-yuqori; `platform_part = haq − courier_pay` (ayirma, ikkinchi marta yaxlitlanmaydi).
+- `courier_pay = haq × ulush`, tiyingacha yarim-yuqori; `platform_part = mijoz haqqa haqiqatda to'lagani, min(delivery_price, total_price), − courier_pay` (ayirma, ikkinchi marta yaxlitlanmaydi; chegirma haqni yesa manfiy: BILLING.md).
 - **Qisman qaytarish to'g'ri chiqadi.** Bugun u "qaytgan / to'langan" nisbatida **[T]** (`LedgerService::prorate`). `total − haq` yozilsa 50 000 so'mlik taom qaytganda do'kondan 44 642,86 olinib, 5 357,14 RIZQIM zarariga qolardi.
 - Do'kon pulni **o'z** Click/Payme hisobiga olsa (`Store::collectsOwnPayments` **[T]** `Store.php:319`): tushum yozilmaydi, `delivery_service` qarz bo'ladi. Qarz chegarasiga yetgan do'konda RIZQIM kuryeri qidirilmaydi, do'kon o'zi yetkazadi.
 - Tuzoq: netting tushgan pul bilan avval do'kon qarzini yopadi **[T]**. `delivery_service` summasi do'konniki emas: nettingga `total − delivery_service` beriladi. Hammasi bitta tranzaksiyada.
@@ -617,6 +617,9 @@ Qonun: O'RQ-792 ning yangi 23-moddasi https://lex.uz/ru/docs/6213428 , sharhi ht
 ---
 
 ## 15. Egasiga savollar
+
+**Egasi qarori (30.12.2026): 2-bosqich boshlanadi, tavsiyalar bo'yicha.** 1: avval RIZQIM kuryerlari, Noor va Yandex keyinroq (3-bosqich, joyi interfeysda qoldiriladi). 2: o'z kuryerdan 15%. 3: mijoz topilmasa kuryer haqini RIZQIM to'laydi.
+4: boshida faqat onlayn to'langan buyurtma, naqdini do'kon o'zi yetkazadi. 5 (hudud va odamlar) hali ochiq: kod unga bog'liq emas, hudud markazda chiziladi. Yurist va buxgalter javobigacha `FLEET_ENABLED` yoqilmaydi. 12-bo'limdagi "3–4 hafta o'lchash" yoqishga tegishli, qurishga emas.
 
 **1. RIZQIM kuryerlari oldinmi yoki Noor va Yandex oldinmi?**
 - a) **Ikkalasidan hozir yozma javob so'raymiz; biri rozi bo'lsa avval o'shani ulaymiz, bo'lmasa RIZQIM kuryerlaridan boshlaymiz** (tavsiya). Natija: arzonroq yo'l ochiq bo'lsa foydalanamiz, "yo'q" desa vaqt yo'qotmaymiz.

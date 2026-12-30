@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Button, Card, Field, Section, fieldClass, FormError, Notice, Pill } from '@rizqim/ui';
-import { getApiFieldError, useSaveStoreSettings, type StoreSettings } from '@rizqim/staff';
+import { getApiFieldError, localize, RIZQIM_DELIVERS, RIZQIM_DELIVERS_HINT, useSaveStoreSettings, type StoreSettings } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { errorText } from './errors';
 import { Check, Choice, NumberField, PhoneField, hasTiyin, parseDecimal, phoneToInput } from './fields';
@@ -43,7 +43,7 @@ function timezoneOptions(current: string): string[] {
 // hours) and which payment methods it offers. Logo and banner stay as stored (the Mini App uploads them). The server
 // judges every value: a refusal is shown under its field (the timezone, a payment method that cannot be enabled yet).
 export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [draft, setDraft] = useState<SettingsDraft>(() => draftFromSettings(settings));
   const [phone, setPhone] = useState(() => phoneToInput(settings.phone));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -195,6 +195,7 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
               legend={t('settings_deliveryBy')}
               options={[
                 { id: 'store', label: t('settings_deliveryBy_store'), text: t('settings_deliveryBy_storeHint') },
+                ...(settings.payment_settings?.delivery_by_options?.includes('rizqim') ? [{ id: 'rizqim' as const, label: localize(RIZQIM_DELIVERS, language), text: localize(RIZQIM_DELIVERS_HINT, language) }] : []),
                 { id: 'none', label: t('settings_deliveryBy_none'), text: t('settings_deliveryBy_noneHint') },
               ]}
               value={draft.deliveryBy}

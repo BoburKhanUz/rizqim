@@ -7,11 +7,13 @@ part of 'data235.dart';
 // **************************************************************************
 
 Data235 _$Data235FromJson(Map<String, dynamic> json) => Data235(
-  packages: (json['packages'] as List<dynamic>)
-      .map((e) => Packages.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  role: Role3.fromJson(json['role'] as String),
+  permission: json['permission'] as String,
+  allowed: json['allowed'] as bool,
 );
 
 Map<String, dynamic> _$Data235ToJson(Data235 instance) => <String, dynamic>{
-  'packages': instance.packages,
+  'role': instance.role,
+  'permission': instance.permission,
+  'allowed': instance.allowed,
 };

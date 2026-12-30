@@ -4,31 +4,36 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'campaign.dart';
-import 'period3.dart';
-import 'totals.dart';
-import 'series.dart';
-
 part 'data212.g.dart';
 
 @JsonSerializable()
 class Data212 {
   const Data212({
-    required this.campaign,
-    required this.period,
-    required this.collecting,
-    required this.totals,
-    required this.series,
+    required this.id,
+    required this.branchId,
+    required this.stationId,
+    required this.categoryId,
+    required this.categoryName,
+    required this.productId,
+    required this.productName,
   });
 
   factory Data212.fromJson(Map<String, Object?> json) =>
       _$Data212FromJson(json);
 
-  final Campaign campaign;
-  final Period3 period;
-  final bool collecting;
-  final Totals totals;
-  final List<Series> series;
+  final int id;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'station_id')
+  final int stationId;
+  @JsonKey(name: 'category_id')
+  final int? categoryId;
+  @JsonKey(name: 'category_name')
+  final String? categoryName;
+  @JsonKey(name: 'product_id')
+  final int? productId;
+  @JsonKey(name: 'product_name')
+  final String? productName;
 
   Map<String, Object?> toJson() => _$Data212ToJson(this);
 }

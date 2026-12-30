@@ -30,7 +30,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 #[Group('Admin')]
 class AdminFinanceReportController extends AdminController
 {
-    private const REPORT = 'array{period: string, timezone: string, totals: array{orders: int, gmv: string, commission: string, commission_refunded: string, subscription: string, total: string, referral_count: int, referral_bonuses: string, net: string}, channels: list<array{channel: string, label: string, orders: int, gmv: string, commission: string, commission_refunded: string}>, subscriptions: array{invoices: int, invoiced: string, paid: string, outstanding: string}, stores: list<array{store: array{id: int, name: string}, orders: int, gmv: string, commission: string, commission_by_channel: array<string, string>, subscription: string, total: string}>}';
+    private const REPORT = 'array{period: string, timezone: string, totals: array{orders: int, gmv: string, commission: string, commission_refunded: string, subscription: string, total: string, referral_count: int, referral_bonuses: string, delivery?: string, net: string}, channels: list<array{channel: string, label: string, orders: int, gmv: string, commission: string, commission_refunded: string}>, subscriptions: array{invoices: int, invoiced: string, paid: string, outstanding: string}, delivery?: array{deliveries: int, failed_trips: int, fees: string, courier_pay: string, platform_part: string, refunded: string, commission_kept: string, net: string}, stores: list<array{store: array{id: int, name: string}, orders: int, gmv: string, commission: string, commission_by_channel: array<string, string>, subscription: string, total: string}>}';
 
     private const KESHBEK = 'array{period: string, timezone: string, as_of: string, issued: array{count: int, amount: string}, clawed_back: array{count: int, amount: string}, legacy_store_paid: array{count: int, amount: string}, spent: array{count: int, amount: string}, returned: array{count: int, amount: string}, transferred: array{count: int, amount: string}, erased: array{count: int, amount: string}, outstanding: array{positive: string, negative: string, net: string, holders: int, debtors: int}, reconciliation: array{opening: string, movement: string, closing: string, after_period: string, expected_now: string, live: string, difference: string}, unrecorded: array{keshbek_orders_without_payment: int, invalid_payload_values: int}, paid_to_stores: array{count: int, amount: string}, reversed: array{count: int, amount: string}}';
 
@@ -49,6 +49,11 @@ class AdminFinanceReportController extends AdminController
      * before the channel was recorded). Subscriptions: the month's invoices that are not void. Stores — largest total
      * first. Owner decision 3: `referral_bonuses` — the referral bonuses RIZQIM paid out of its own income in the month
      * (`referral_count` of them), its cost; `net` = `total` − `referral_bonuses`. Amounts are decimal strings.
+     *
+     * `delivery`, once RIZQIM's couriers may carry or carried anything: by the day it was booked, the fees of the orders they
+     * brought, their pay (that of failed trips too), the rest (`platform_part`), what RIZQIM bore of refunds (`refunded`),
+     * the commission it keeps of an order refunded whole for its courier's fault (`commission_kept`: not in `totals.commission`,
+     * which counts no refunded order) and `net`, which is `totals.delivery` and part of `totals.net`.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::REPORT . '}')]
     public function monthly(Request $request): JsonResponse
@@ -311,6 +316,11 @@ class AdminFinanceReportController extends AdminController
                 'commission_refunded' => $money($row['commission_refunded']),
             ], $report['channels']),
             'subscriptions' => ['invoices' => $report['subscriptions']['invoices']] + array_map($money, array_diff_key($report['subscriptions'], ['invoices' => 0])),
+        ] + (isset($report['delivery']) ? [
+            // RIZQIM's couriers, once there are any
+            'delivery' => ['deliveries' => $report['delivery']['deliveries'], 'failed_trips' => $report['delivery']['failed_trips']]
+                + array_map($money, array_diff_key($report['delivery'], ['deliveries' => 0, 'failed_trips' => 0])),
+        ] : []) + [
             'stores' => array_map(fn (array $row) => [
                 'store' => ['id' => $row['store_id'], 'name' => $row['store_name']],
                 'orders' => $row['orders'],

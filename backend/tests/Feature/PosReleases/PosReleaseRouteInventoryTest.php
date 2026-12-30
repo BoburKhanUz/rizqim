@@ -63,6 +63,9 @@ class PosReleaseRouteInventoryTest extends TestCase
         // do not name the registry), so a delivery under way is always finished
         'GET api/v1/courier/me' => \App\Domain\Courier\Http\Controllers\CourierController::class . '@me',
         'POST api/v1/courier/shift/start' => \App\Domain\Courier\Http\Controllers\CourierController::class . '@shiftStart',
+        // PHASE8 stage 2: the same rule for RIZQIM's own courier
+        'GET api/v1/fleet/courier/me' => \App\Domain\Fleet\Http\Controllers\FleetCourierController::class . '@me',
+        'POST api/v1/fleet/courier/shift/start' => \App\Domain\Fleet\Http\Controllers\FleetCourierController::class . '@shiftStart',
     ];
 
     /**
@@ -169,6 +172,8 @@ class PosReleaseRouteInventoryTest extends TestCase
             'app/Domain/CustomerApp/Http/AppConfigController.php',       // Phase 9: the customer app's GET /app/config reads the header for `release.state` only
             'app/Domain/Courier/Http/CourierShapes.php',                 // Phase 7: the shape of `release` in GET /courier/me (AppReleaseState)
             'app/Domain/Courier/Http/Controllers/CourierController.php', // Phase 7: `release` and 426 of the courier's own app, on me and shift/start (no sale passes there)
+            'app/Domain/Courier/Http/OldApp.php',                        // the 426 of the courier's own app, one answer for both kinds of courier
+            'app/Domain/Fleet/Http/Controllers/FleetCourierController.php', // PHASE8 stage 2: the same two routes for RIZQIM's own courier
             'app/Domain/Partner/App/AppVersionPolicy.php',               // Phase 8: tells the partner app its builds in GET /staff/app/bootstrap; refuses nothing
         ];
         $root = base_path();

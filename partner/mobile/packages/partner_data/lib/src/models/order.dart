@@ -79,6 +79,36 @@ class OrderCourier {
   final String? phone;
 }
 
+/// Whose turn it is to bring the order, in a store that chose "RIZQIM yetkazadi" (docs/FLEET_API.md).
+class OrderFleet {
+  const OrderFleet({
+    required this.state,
+    this.text = '',
+    this.name,
+    this.phone,
+  });
+
+  static OrderFleet? tryParse(Object? v) {
+    final Json? j = jsonOf(v);
+    final String? state = stringOf(j?['state']);
+    if (j == null || state == null || state.isEmpty) return null;
+    return OrderFleet(
+      state: state,
+      text: stringOf(j['text']) ?? '',
+      name: stringOf(j['name']),
+      phone: stringOf(j['phone']),
+    );
+  }
+
+  /// `searching`, `found`, or `yours`: nobody was found, the store brings it itself.
+  final String state;
+
+  /// The same in Uzbek, for a state this build does not know.
+  final String text;
+  final String? name;
+  final String? phone;
+}
+
 class OrderModifier {
   const OrderModifier({
     required this.name,
@@ -209,6 +239,7 @@ class PartnerOrder {
     required this.customer,
     required this.delivery,
     required this.courier,
+    this.fleet,
     required this.itemsTotal,
     required this.itemsReady,
     required this.lines,
@@ -276,6 +307,7 @@ class PartnerOrder {
               name: stringOf(courier['name']) ?? '',
               phone: stringOf(courier['phone']),
             ),
+      fleet: OrderFleet.tryParse(j['fleet']),
       itemsTotal: intOf(j['items_total']) ?? 0,
       itemsReady: intOf(j['items_ready']) ?? 0,
       lines: List<OrderLine>.unmodifiable(<OrderLine>[
@@ -353,6 +385,9 @@ class PartnerOrder {
   final OrderCustomer? customer;
   final OrderDelivery? delivery;
   final OrderCourier? courier;
+
+  /// `null`: brought as ever, by the store or its couriers.
+  final OrderFleet? fleet;
   final int itemsTotal;
   final int itemsReady;
   final List<OrderLine> lines;

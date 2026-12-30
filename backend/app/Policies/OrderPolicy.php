@@ -29,6 +29,8 @@ class OrderPolicy
         // Boshqaruv markazi with their admin permissions: see with orders.view, move and cancel with orders.intervene,
         // refund with orders.refund_approve (App\Services\Admin\Orders). Nothing else
         if ($user->role === UserRole::PLATFORM) return $this->platformMemberMay($user, $ability, $arguments);
+        // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: RIZQIM's courier belongs to no store. The order that is with them, and nothing else
+        if ($user->role === UserRole::FLEET_COURIER) return $this->fleetCourierMay($user, $ability, $arguments);
         return null;
     }
 
@@ -46,6 +48,31 @@ class OrderPolicy
                 ? $admin->has($user, \App\Enums\AdminPermission::ORDERS_REFUND_APPROVE)
                 : $admin->has($user, \App\Enums\AdminPermission::ORDERS_INTERVENE),
             'assignCourier', 'releaseCourier' => $admin->has($user, \App\Enums\AdminPermission::ORDERS_INTERVENE),
+            default => false,
+        };
+    }
+
+    /**
+     * Only inside their own routes, which shut every store and open the one of a delivery that is theirs
+     * (TenantContext::closed(), FleetAssignments::storeOf): the food taken, on its way and handed over.
+     *
+     * @param  array<int, mixed>  $arguments
+     */
+    protected function fleetCourierMay(User $user, string $ability, array $arguments): bool
+    {
+        $order = $arguments[0] ?? null;
+        $tenant = app(\App\Support\Tenancy\TenantContext::class);
+        if (!$order instanceof Order || !$tenant->isClosed() || $tenant->storeId() !== (int) $order->store_id
+            || $order->courier_id === null || (int) $order->courier_id !== (int) $user->id
+            // Switched off: what they have in hand is still theirs to finish
+            || !(\App\Domain\Fleet\Fleet::enabled() || \App\Domain\Fleet\Fleet::finishing((int) $user->id))) {
+            return false;
+        }
+
+        return match ($ability) {
+            'view' => true,
+            'changeStatus' => in_array($order->status, OrderStatus::withCourier(), true)
+                && in_array($arguments[1] ?? null, [OrderStatus::ON_THE_WAY, OrderStatus::DELIVERY, OrderStatus::DELIVERED], true),
             default => false,
         };
     }

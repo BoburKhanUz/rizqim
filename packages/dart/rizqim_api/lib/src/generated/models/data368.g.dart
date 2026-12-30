@@ -7,23 +7,11 @@ part of 'data368.dart';
 // **************************************************************************
 
 Data368 _$Data368FromJson(Map<String, dynamic> json) => Data368(
-  event: Event.fromJson(json['event'] as Map<String, dynamic>),
-  summary: Summary11.fromJson(json['summary'] as Map<String, dynamic>),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows11.fromJson(e as Map<String, dynamic>))
+  events: (json['events'] as List<dynamic>)
+      .map((e) => Events2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries6.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  cancellation: json['cancellation'] == null
-      ? null
-      : Cancellation.fromJson(json['cancellation'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data368ToJson(Data368 instance) => <String, dynamic>{
-  'event': instance.event,
-  'summary': instance.summary,
-  'rows': instance.rows,
-  'entries': instance.entries,
-  'cancellation': instance.cancellation,
+  'events': instance.events,
 };

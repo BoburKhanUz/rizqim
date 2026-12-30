@@ -146,7 +146,33 @@ class OrderSections extends StatelessWidget {
                   tr.t('orderDetail.zone', <String, Object?>{'name': zone}),
                   style: muted,
                 ),
-              if (courier != null)
+              if (o.fleet case final OrderFleet fleet)
+                if (fleet.name case final String name)
+                  PhoneRow(
+                    callKey: const Key('detail-call-courier'),
+                    name: tr.t('orderDetail.fleet.named', <String, Object?>{
+                      'name': name,
+                    }),
+                    phone: fleet.phone,
+                    open: open,
+                  )
+                else
+                  Text(
+                    switch (fleet.state) {
+                      'searching' => tr.t('orderDetail.fleet.searching'),
+                      'found' => tr.t('orderDetail.fleet.found'),
+                      'yours' => tr.t('orderDetail.fleet.yours'),
+                      _ => fleet.text,
+                    },
+                    key: const Key('detail-fleet'),
+                    style: fleet.state == 'yours'
+                        ? RzType.body.copyWith(
+                            color: c.warningSoftFg,
+                            fontWeight: FontWeight.w700,
+                          )
+                        : plain,
+                  )
+              else if (courier != null)
                 PhoneRow(
                   callKey: const Key('detail-call-courier'),
                   name: tr.t('orderDetail.courier', <String, Object?>{

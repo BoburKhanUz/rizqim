@@ -2,6 +2,7 @@
 
 namespace App\Domain\Delivery;
 
+use App\Domain\Fleet\FleetDelivery;
 use App\Domain\Marketplace\BranchHours;
 use App\Domain\Marketplace\GeoGrid;
 use App\Domain\Marketplace\ListedBranches;
@@ -16,6 +17,9 @@ use Carbon\CarbonInterface;
  * Prices a delivery to a point from the store's zones (ZoneResolver) or, by the kilometre, from the tariff of the branch
  * that cooks (DistanceFee); which of them, DeliveryPricing says. GET /delivery/quote and checkout (CreateOrderAction,
  * P1-32) both go through it, so the quote and the order always agree.
+ *
+ * Where RIZQIM delivers (FleetDelivery) all of that still says which branch cooks, whether the point is served and the
+ * minimum order; only the price is RIZQIM's tariff, from that branch to the point, and never free.
  */
 class DeliveryQuoter
 {
@@ -23,6 +27,7 @@ class DeliveryQuoter
         private readonly ZoneResolver $zones,
         private readonly DeliveryPricing $pricing,
         private readonly DistanceTariffs $tariffs,
+        private readonly FleetDelivery $fleet,
     ) {}
 
     /**
@@ -45,7 +50,8 @@ class DeliveryQuoter
         }
 
         $mode ??= $this->pricing->modeOf($store);
-        if ($mode === DeliveryPricingMode::SINGLE) {
+        $fleet = $this->fleet->isOn($store);
+        if ($mode === DeliveryPricingMode::SINGLE && !$fleet) {
             // The store's one fee: the clients know it, and price by it on this answer
             throw DeliveryUnavailableException::noZones();
         }
@@ -53,8 +59,13 @@ class DeliveryQuoter
             // No point at all (requests are checked at the door): never the price of 0 km
             throw DeliveryUnavailableException::outsideZone();
         }
-        if ($mode === DeliveryPricingMode::DISTANCE) {
-            return $this->byDistance($store, $lat, $lng, $subtotal, $at ?? now());
+        $at ??= now();
+        if ($mode !== DeliveryPricingMode::ZONES) {
+            $nearest = $this->nearestInReach($store, $lat, $lng, $at);
+
+            return ($fleet ? $this->byFleet($store, $nearest->branch, $nearest->distanceKm, $at, $subtotal) : null)
+                // One fee, and a branch outside RIZQIM's zones: that fee
+                ?? ($mode === DeliveryPricingMode::SINGLE ? throw DeliveryUnavailableException::noZones() : $this->byDistance($store, $nearest, $subtotal));
         }
 
         $zone = $this->zones->resolve($store, $lat, $lng, $branch?->id);
@@ -65,7 +76,6 @@ class DeliveryQuoter
             throw DeliveryUnavailableException::outsideZone();
         }
 
-        $at ??= now();
         if ($branch !== null || $zone->branch_id !== null) {
             // The customer's branch, or the one the zone names: that one or nothing
             $branch ??= Branch::query()->where('store_id', $store->id)->find($zone->branch_id);
@@ -83,7 +93,8 @@ class DeliveryQuoter
             [$branch, $distance] = [$nearest->branch, $nearest->distanceKm];
         }
 
-        return $this->priced($zone, $branch, $distance, $subtotal);
+        return ($fleet ? $this->byFleet($store, $branch, $distance, $at, $subtotal, $zone) : null)
+            ?? $this->priced($zone, $branch, $distance, $subtotal);
     }
 
     /**
@@ -92,20 +103,64 @@ class DeliveryQuoter
      */
     public function reprice(DeliveryQuote $quote, Money|string|int|float|null $subtotal): DeliveryQuote
     {
+        if ($quote->isByFleet()) {
+            return self::withSubtotal($quote, $subtotal);
+        }
+
         return $quote->zone !== null
             ? $this->priced($quote->zone, $quote->branch, $quote->branchDistanceKm, $subtotal)
-            : $this->pricedByDistance($quote->tariff ?? throw new \LogicException('A delivery quote has a zone or a tariff.'), $quote->branch, $quote->branchDistanceKm, $quote->minOrderAmount, $subtotal);
+            : $this->pricedByDistance($quote->tariff instanceof BranchDeliveryTariff ? $quote->tariff : throw new \LogicException('A delivery quote has a zone or a tariff.'), $quote->branch, $quote->branchDistanceKm, $quote->minOrderAmount, $subtotal);
     }
 
     /**
-     * By the kilometre: the nearest open branch whose radius reaches the point, the lower id of two as near, priced by its
-     * tariff. Whether the radius reaches is asked with the store list's own distance (StoreDirectory::stores), so a store
-     * listed for an address is never "too far" for it at checkout, to the last bit of the edge. Nor when all in reach are
-     * closed now, by their hours or by hand (a pause).
+     * RIZQIM's price from this branch; null when it stands in no open zone. The busy hour is that of the quote.
+     */
+    private function byFleet(Store $store, Branch $branch, float $distance, CarbonInterface $at, Money|string|int|float|null $subtotal, ?DeliveryZone $zone = null): ?DeliveryQuote
+    {
+        $tariff = $this->fleet->tariffOf($branch);
+        if ($tariff === null) {
+            return null;
+        }
+        $fee = DistanceFee::between($tariff, $distance, $tariff->factorAt($at));
+
+        return self::withSubtotal(new DeliveryQuote(
+            zone: $zone,
+            branch: $branch,
+            branchDistanceKm: $distance,
+            deliveryPrice: $fee->fee,
+            minOrderAmount: $zone?->minOrderAmount() ?? Money::of($store->min_order_amount),
+            freeDeliveryApplies: false,
+            meetsMinOrder: null,
+            tariff: $tariff,
+            distanceFee: $fee,
+        ), $subtotal);
+    }
+
+    /** RIZQIM's price is the same for every cart: only the minimum order is asked of it. */
+    private static function withSubtotal(DeliveryQuote $quote, Money|string|int|float|null $subtotal): DeliveryQuote
+    {
+        return new DeliveryQuote(
+            zone: $quote->zone,
+            branch: $quote->branch,
+            branchDistanceKm: $quote->branchDistanceKm,
+            deliveryPrice: $quote->deliveryPrice,
+            minOrderAmount: $quote->minOrderAmount,
+            freeDeliveryApplies: false,
+            meetsMinOrder: $subtotal === null ? null : Money::of($subtotal)->isGreaterThanOrEqualTo($quote->minOrderAmount),
+            tariff: $quote->tariff,
+            distanceFee: $quote->distanceFee,
+        );
+    }
+
+    /**
+     * Without zones: the nearest open branch whose radius reaches the point, the lower id of two as near. Whether the
+     * radius reaches is asked with the store list's own distance (StoreDirectory::stores), so a store listed for an
+     * address is never "too far" for it at checkout, to the last bit of the edge. Nor when all in reach are closed now,
+     * by their hours or by hand (a pause).
      *
      * @throws DeliveryUnavailableException
      */
-    private function byDistance(Store $store, float $lat, float $lng, Money|string|int|float|null $subtotal, CarbonInterface $at): DeliveryQuote
+    private function nearestInReach(Store $store, float $lat, float $lng, CarbonInterface $at): NearestBranch
     {
         $open = $closed = null;
         $paused = false;
@@ -132,6 +187,16 @@ class DeliveryQuoter
                 : DeliveryUnavailableException::branchClosed($closed !== null ? BranchHours::whenClosed($closed->branch, $store, $at) : null);
         }
 
+        return $open;
+    }
+
+    /**
+     * By the kilometre: the branch that cooks, priced by its tariff.
+     *
+     * @throws DeliveryUnavailableException
+     */
+    private function byDistance(Store $store, NearestBranch $open, Money|string|int|float|null $subtotal): DeliveryQuote
+    {
         // None: the last tariff went (with its branch) since the mode was asked; the store is back at its one fee
         $tariff = DistanceTariffs::for((int) $open->branch->id, $this->tariffs->ofStore((int) $store->id))
             ?? throw DeliveryUnavailableException::noZones();

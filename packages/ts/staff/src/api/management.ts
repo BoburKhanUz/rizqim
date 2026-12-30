@@ -163,7 +163,7 @@ export async function fetchStoreSettings(api: StaffApi): Promise<StoreSettings |
 
 // 422: `errors.name`, `errors.timezone`, `errors.payment_settings` (a provider that cannot be enabled yet).
 export async function saveStoreSettings(api: StaffApi, input: StoreSettingsInput): Promise<void> {
-  unwrap(await api.client.POST('/v1/owner/settings', { body: input }));
+  unwrap(await api.client.POST('/v1/owner/settings', { body: input as JsonRequest<'ownerSettings.update'> }));
 }
 
 // --- Service charge and place fee (/owner/service-fees) --------------------------------------------------------------------

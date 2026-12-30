@@ -165,6 +165,14 @@ class User extends Authenticatable
                 $user->phone_verified_at = null;
             }
 
+            // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: a RIZQIM courier's account is theirs alone. No store's staff row becomes
+            // one and it becomes nothing else (the person has two accounts instead); it has no store, and no Telegram, by which
+            // the bot would find it among the couriers of a store
+            if (($user->role === \App\Enums\UserRole::FLEET_COURIER || ($user->exists && $user->getOriginal('role') === \App\Enums\UserRole::FLEET_COURIER))
+                && (($user->exists && $user->isDirty('role')) || array_filter(array_intersect_key($user->getAttributes(), array_flip(['store_id', 'branch_id', 'telegram_id', 'telegram_invite_token', 'pin_hash', 'staff_code']))) !== [])) {
+                throw new \LogicException('A RIZQIM courier account keeps its role and has no store, Telegram or PIN.');
+            }
+
             // P4-11: users.role super_admin and the platform role superadmin go together, whichever path sets one of
             // them (the seeder, user:assign-role, the old panel's user form, PlatformTeamService). Wave P: the set
             // (platform_roles) is what counts; a write of the legacy single platform_role replaces the set with it

@@ -7,25 +7,35 @@ part of 'items48.dart';
 // **************************************************************************
 
 Items48 _$Items48FromJson(Map<String, dynamic> json) => Items48(
-  orderItemId: (json['order_item_id'] as num).toInt(),
-  productName: json['product_name'] as String,
-  variantName: json['variant_name'] as String?,
-  unit: json['unit'] as String,
+  variantId: json['variant_id'] as String,
   quantity: json['quantity'] as num,
-  amount: json['amount'] as String,
-  discountAmount: json['discount_amount'] as String,
-  comboParts: (json['combo_parts'] as List<dynamic>?)
-      ?.map((e) => ComboParts8.fromJson(e as Map<String, dynamic>))
+  modifiers: (json['modifiers'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
+  note: json['note'] as String?,
+  seatNo: (json['seat_no'] as num?)?.toInt(),
+  fireMode: json['fire_mode'] == null
+      ? null
+      : FireMode.fromJson(json['fire_mode'] as String?),
+  dueAt: json['due_at'] == null
+      ? null
+      : DateTime.parse(json['due_at'] as String),
+  courseNo: (json['course_no'] as num?)?.toInt(),
+  awaitingWeight: json['awaiting_weight'] as bool?,
+  combo: (json['combo'] as List<dynamic>?)
+      ?.map((e) => Combo3.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Items48ToJson(Items48 instance) => <String, dynamic>{
-  'order_item_id': instance.orderItemId,
-  'product_name': instance.productName,
-  'variant_name': instance.variantName,
-  'unit': instance.unit,
+  'variant_id': instance.variantId,
   'quantity': instance.quantity,
-  'amount': instance.amount,
-  'discount_amount': instance.discountAmount,
-  'combo_parts': instance.comboParts,
+  'modifiers': instance.modifiers,
+  'note': instance.note,
+  'seat_no': instance.seatNo,
+  'fire_mode': instance.fireMode,
+  'due_at': instance.dueAt?.toIso8601String(),
+  'course_no': instance.courseNo,
+  'awaiting_weight': instance.awaitingWeight,
+  'combo': instance.combo,
 };

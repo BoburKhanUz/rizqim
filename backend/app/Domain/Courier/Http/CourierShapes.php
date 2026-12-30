@@ -56,7 +56,7 @@ final class CourierShapes
      * `pickup` and `dropoff` (an offer shows both). `food_lost_at`: the food was written off as lost (`times.returned_at` is there for a return and
      * for a loss). `food_lost_charged`: its sum, where it is on the reading courier's own cash account; null in the staff's answers.
      */
-    private const DELIVERY_FIELDS = 'uuid: string, order_uuid: string, order_code: string, state: ' . self::E . '\DeliveryState, version: int, sequence: int, '
+    public const DELIVERY_FIELDS = 'uuid: string, order_uuid: string, order_code: string, state: ' . self::E . '\DeliveryState, version: int, sequence: int, '
         . 'offer_expires_at: string|null, pickup: ' . self::PICKUP . ', dropoff: ' . self::DROPOFF . '|null, customer: ' . self::CUSTOMER . '|null, '
         . 'items: list<' . self::ITEM . '>, payment: ' . self::PAYMENT . ', confirmation: ' . self::E . '\ConfirmationMode, code_attempts_left: int|null, '
         . 'earning: string|null, flags: ' . self::FLAGS . ', fail: ' . self::FAIL . '|null, handover: ' . self::HANDOVER . '|null, times: ' . self::TIMES . ', food_lost_at: string|null, food_lost_charged: string|null';

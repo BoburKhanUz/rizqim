@@ -125,6 +125,17 @@ class OrderPushMessages
         return new PushContent('Tayyor buyurtma kutib qoldi', "#{$order->short_code}: {$minutes} daqiqadan beri hech kim olib ketmadi.", $this->data($order, 'courier_tasks'), $this->collapseKey($order));
     }
 
+    /** Stage 2: RIZQIM's courier was not found: the store brings the order itself. */
+    public function forBringItYourself(Order $order): PushContent
+    {
+        return new PushContent(\App\Domain\Fleet\FleetLine::YOURS_TEXT, "#{$order->short_code}: yetkazish puli sizga qoladi.", $this->data($order, 'courier_tasks'), $this->collapseKey($order));
+    }
+
+    public function forRizqimTookIt(Order $order): PushContent
+    {
+        return new PushContent('RIZQIM kuryeri ovqatni oldi', "#{$order->short_code}: o'zingiz yetkazmang.", $this->data($order, 'courier_tasks'), $this->collapseKey($order));
+    }
+
     /**
      * @return array<string, string>
      */

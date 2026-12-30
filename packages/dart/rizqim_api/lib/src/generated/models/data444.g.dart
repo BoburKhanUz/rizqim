@@ -7,13 +7,13 @@ part of 'data444.dart';
 // **************************************************************************
 
 Data444 _$Data444FromJson(Map<String, dynamic> json) => Data444(
-  silent: json['silent'] as bool,
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches9.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  channel: json['channel'] as String,
+  lastRemindedAt: json['last_reminded_at'] as String,
+  nextAllowedAt: json['next_allowed_at'] as String,
 );
 
 Map<String, dynamic> _$Data444ToJson(Data444 instance) => <String, dynamic>{
-  'silent': instance.silent,
-  'branches': instance.branches,
+  'channel': instance.channel,
+  'last_reminded_at': instance.lastRemindedAt,
+  'next_allowed_at': instance.nextAllowedAt,
 };

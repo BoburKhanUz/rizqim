@@ -6,6 +6,7 @@ use App\Domain\Delivery\DeliveryPricing;
 use App\Domain\Delivery\DeliveryPricingMode;
 use App\Domain\Delivery\DeliveryQuoter;
 use App\Domain\Delivery\DeliveryUnavailableException;
+use App\Domain\Fleet\FleetDelivery;
 use App\Enums\StoreStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
@@ -35,14 +36,15 @@ class DeliveryZoneController extends Controller
      * Empty for a store that does not price its deliveries by zones.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: list<array{id: int, name: string, polygon: array{type: string, coordinates: list<mixed>}, delivery_price: string, min_order_amount: string, free_delivery_from: string|null, eta_minutes: int|null, priority: int}>}')]
-    public function index(string $store, DeliveryPricing $pricing): JsonResponse
+    public function index(string $store, DeliveryPricing $pricing, FleetDelivery $fleet): JsonResponse
     {
         $found = $this->findStore($store);
         if ($found === null) {
             return $this->error("Restoran topilmadi.", [], 404);
         }
-        if ($pricing->modeOf($found) !== DeliveryPricingMode::ZONES) {
-            // Zones kept from before the store chose another way of pricing: no address is judged by them
+        if ($pricing->modeOf($found) !== DeliveryPricingMode::ZONES || $fleet->isOn($found)) {
+            // Zones kept from before the store chose another way of pricing: no address is judged by them. Or RIZQIM's
+            // prices, which are no zone's: an address is asked at the quote
             return $this->success([]);
         }
 
@@ -79,13 +81,16 @@ class DeliveryZoneController extends Controller
      * A store that prices by the kilometre answers `zone: null` and, besides, `pricing: "distance"` and `distance_km`: the
      * km the price was counted from (one decimal; `branch.distance_km` is the straight line). The nearest open branch whose
      * radius reaches the point serves it, whatever `branch` says; the minimum order is the store's own.
+     *
+     * A store whose orders RIZQIM's couriers deliver answers the same way, by RIZQIM's prices, with `delivery_by: "rizqim"`;
+     * `zone` is then filled where the store has zones. The price never depends on `subtotal`.
      */
     #[QueryParameter('store', description: "Restoran uuid yoki id.", type: 'string')]
     #[QueryParameter('lat', description: 'Latitude of the delivery point.', type: 'float')]
     #[QueryParameter('lng', description: 'Longitude of the delivery point.', type: 'float')]
     #[QueryParameter('subtotal', description: "Cart total before delivery; enables the free-delivery and minimum-order checks.", type: 'string', required: false)]
     #[QueryParameter('branch', description: "Filial id: the branch the customer chose at checkout (P1-32).", type: 'int', required: false)]
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{zone: array{id: int, name: string, delivery_price: string, min_order_amount: string, free_delivery_from: string|null, eta_minutes: int|null}|null, branch: array{id: int, name: string, distance_km: float}, delivery_price: string, min_order_amount: string, free_delivery_applies: bool, meets_min_order: bool|null, eta: array{minutes: int}|null, pricing?: \'distance\', distance_km?: float}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{zone: array{id: int, name: string, delivery_price: string, min_order_amount: string, free_delivery_from: string|null, eta_minutes: int|null}|null, branch: array{id: int, name: string, distance_km: float}, delivery_price: string, min_order_amount: string, free_delivery_applies: bool, meets_min_order: bool|null, eta: array{minutes: int}|null, pricing?: \'distance\', distance_km?: float, delivery_by?: \'rizqim\'}}')]
     #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string, hours?: string}}', description: "Manzilga yetkazib berib bo'lmaydi")]
     public function quote(Request $request, DeliveryQuoter $quoter): JsonResponse
     {

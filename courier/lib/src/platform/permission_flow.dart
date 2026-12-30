@@ -119,6 +119,16 @@ class PermissionFlow extends ChangeNotifier {
   /// False until the first [refresh] ended.
   bool loaded = false;
 
+  /// Whether this courier's location is of use to anybody: nobody follows a RIZQIM courier, so nothing is said of it.
+  /// The shell sets it with every courier who comes to work.
+  bool withLocation = true;
+
+  /// What this courier is asked for.
+  List<PermissionKind> get kinds => <PermissionKind>[
+    for (final PermissionKind kind in PermissionKind.values)
+      if (withLocation || kind != PermissionKind.location) kind,
+  ];
+
   PermissionPhase phase(PermissionKind kind) =>
       _phases[kind] ?? PermissionPhase.notAsked;
 
@@ -147,7 +157,7 @@ class PermissionFlow extends ChangeNotifier {
 
   /// Permissions that were granted once and are not any more (for location: also precise lowered to approximate).
   List<PermissionKind> get lost => <PermissionKind>[
-    for (final PermissionKind kind in PermissionKind.values)
+    for (final PermissionKind kind in kinds)
       if (phase(kind) == PermissionPhase.revoked ||
           (phase(kind) == PermissionPhase.approximate &&
               _marks.contains('granted.${kind.name}')))

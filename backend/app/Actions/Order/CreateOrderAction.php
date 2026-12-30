@@ -24,6 +24,7 @@ use App\Domain\Delivery\DeliveryQuote;
 use App\Domain\Delivery\DeliveryQuoter;
 use App\Domain\Delivery\DeliveryUnavailableException;
 use App\Domain\Delivery\ZoneResolver;
+use App\Domain\Fleet\FleetDelivery;
 use App\Domain\Marketplace\BranchHours;
 use App\Domain\Marketplace\ListedBranches;
 use App\Domain\Marketplace\StoreSchedule;
@@ -55,6 +56,7 @@ class CreateOrderAction
         protected DeliveryQuoter $deliveryQuoter,
         protected ZoneResolver $zones,
         protected DeliveryPricing $deliveryPricing,
+        protected FleetDelivery $fleet,
     ) {}
 
     /**
@@ -218,6 +220,10 @@ class CreateOrderAction
             $deliveryQuote = null;
             // (or by the kilometre): DeliveryPricing says which, the quoter does the rest
             $pricing = $payload['type'] === 'delivery' ? $this->deliveryPricing->modeOf($store) : null;
+            if ($pricing === DeliveryPricingMode::SINGLE && $this->fleet->isOn($store)) {
+                $deliveryQuote = $this->fleetQuote($store, $payload);
+                $branch = $deliveryQuote?->branch;
+            }
             
             if ($payload['type'] === 'pickup') {
                 $branch = \App\Models\Branch::where('id', $payload['branch_id'])
@@ -236,7 +242,7 @@ class CreateOrderAction
             } elseif ($pricing !== null && $pricing !== DeliveryPricingMode::SINGLE) {
                 $deliveryQuote = $this->deliveryQuote($store, $payload, $pricing);
                 $branch = $deliveryQuote->branch;
-            } elseif ($payload['type'] === 'delivery') {
+            } elseif ($payload['type'] === 'delivery' && $deliveryQuote === null) {
                 $lat = $payload['latitude'] ?? null;
                 $lng = $payload['longitude'] ?? null;
                 
@@ -539,7 +545,7 @@ class CreateOrderAction
             // (courier, own delivery, pickup; docs/BILLING.md "Komissiya"), snapshotted with the channel, so a later
             // rate change never reaches this order. Of the food, never of the delivery fee (CommissionPolicy::baseOf)
             $commissionPolicy = app(\App\Services\Finance\Billing\CommissionPolicy::class);
-            $commissionChannel = $commissionPolicy->channelFor($store, $channel, (string) $payload['type']);
+            $commissionChannel = $commissionPolicy->channelFor($store, $channel, (string) $payload['type'], $deliveryQuote?->isByFleet() === true);
             $commissionRate = $commissionPolicy->rateFor($store, $commissionChannel);
             $commissionAmount = $commissionPolicy::amountOf($totalPrice, $deliveryFee, $commissionRate);
 
@@ -599,6 +605,7 @@ class CreateOrderAction
                 'delivery_min_order_amount' => $deliveryQuote?->minOrderAmount->toString(),
                 // By the kilometre: the tariff and the distance, likewise
                 'delivery_fee_breakdown' => $deliveryQuote?->breakdown(),
+                'delivery_by' => $deliveryQuote?->isByFleet() === true ? FleetDelivery::RIZQIM : null,
                 // P6-34: packaging lines and the pickup time
                 'packaging_amount' => $packaging['amount']->toString(),
                 'packaging_lines' => $packaging['lines'] !== [] ? $packaging['lines'] : null,
@@ -760,6 +767,25 @@ class CreateOrderAction
         }
 
         return $this->deliveryQuoter->quote($store, (float) $lat, (float) $lng, null, null, $chosen, $mode);
+    }
+
+    /**
+     * A store with one fee that RIZQIM delivers for: RIZQIM's price. Null when the branch that cooks is outside RIZQIM's
+     * zones: the order is then priced by the one fee.
+     *
+     * @throws DeliveryUnavailableException
+     */
+    private function fleetQuote(\App\Models\Store $store, array $payload): ?DeliveryQuote
+    {
+        try {
+            return $this->deliveryQuote($store, ['branch_id' => null] + $payload, DeliveryPricingMode::SINGLE);
+        } catch (DeliveryUnavailableException $e) {
+            if ($e->reason === DeliveryUnavailableException::NO_ZONES) {
+                return null;
+            }
+
+            throw $e;
+        }
     }
 
     /** Phase 8 (H2-F): the branch does not take orders at this hour, and the hours it does. */

@@ -7,11 +7,11 @@ part of 'data405.dart';
 // **************************************************************************
 
 Data405 _$Data405FromJson(Map<String, dynamic> json) => Data405(
-  channel: Channel4.fromJson(json['channel'] as String),
-  queued: json['queued'] as bool,
+  bookings: (json['bookings'] as List<dynamic>)
+      .map((e) => Bookings.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data405ToJson(Data405 instance) => <String, dynamic>{
-  'channel': instance.channel,
-  'queued': instance.queued,
+  'bookings': instance.bookings,
 };

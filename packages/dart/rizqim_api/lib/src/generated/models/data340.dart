@@ -4,19 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'receipt2.dart';
+import 'count5.dart';
 
 part 'data340.g.dart';
 
 @JsonSerializable()
 class Data340 {
-  const Data340({required this.replayed, required this.receipt});
+  const Data340({required this.already, required this.count});
 
   factory Data340.fromJson(Map<String, Object?> json) =>
       _$Data340FromJson(json);
 
-  final bool replayed;
-  final Receipt2 receipt;
+  final bool already;
+  final Count5 count;
 
   Map<String, Object?> toJson() => _$Data340ToJson(this);
 }

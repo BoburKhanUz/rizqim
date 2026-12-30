@@ -56,7 +56,7 @@ export const KIND_LABEL: Record<AdjustmentKind, MessageKey> = {
   wallet_debit: 'finance_kind_wallet_debit',
 };
 
-const LEDGER_TYPES = ['commission', 'topup', 'settlement', 'payout', 'refund', 'adjustment', 'subscription'] as const;
+const LEDGER_TYPES = ['commission', 'topup', 'settlement', 'payout', 'refund', 'adjustment', 'subscription', 'delivery_service'] as const;
 export function ledgerTypeLabel(type: string): MessageKey | null {
   return (LEDGER_TYPES as readonly string[]).includes(type) ? (`finance_type_${type}` as MessageKey) : null;
 }

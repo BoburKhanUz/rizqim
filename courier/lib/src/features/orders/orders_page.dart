@@ -210,7 +210,19 @@ class DeliveryTile extends StatelessWidget {
                     tr.t('orders.code', <String, Object?>{'code': d.orderCode}),
                     style: RzType.body.copyWith(color: c.fgMuted),
                   ),
+                  // The next place on top: the store's name, or the way to the customer with the store under it
+                  if (d.storeName != null && toBranch)
+                    Text(d.storeName!, style: RzType.display),
                   if (place.isNotEmpty) Text(place, style: RzType.title),
+                  if (d.storeName != null && !toBranch)
+                    Text(d.storeName!, style: RzType.headline),
+                  if (store.isFleet && !d.state.isFinal && d.earning != null)
+                    Text(
+                      tr.t('alerts.offer.earning', <String, Object?>{
+                        'sum': moneyText(tr, d.earning!),
+                      }),
+                      style: RzType.headline,
+                    ),
                   if (showMoney)
                     Text(
                       d.payment.collectsCash

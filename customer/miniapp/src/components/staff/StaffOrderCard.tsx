@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { Bike, ChefHat, ChevronDown, Clock, MapPin, ShoppingBag, StickyNote, Store, Utensils, Wallet } from 'lucide-react';
 import {
   actionLabel,
+  fleetLine,
   getOrderActions,
   isTillUnpaid,
   lesserStep,
@@ -68,6 +69,8 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
   const distance = order.delivery?.distance_km;
   const code = formatOrderCode(order);
   const courierName = order.courier?.name || staffText('courierFallback', language);
+  // The address stands on the card, the phone does not
+  const fleet = fleetLine(order.fleet, language, [order.customer?.phone]);
   const preview = items.map((item) => `${item.product_name} ${lineQuantity(item, language)}`).join(', ');
   const progress = kitchenProgress(order);
   const minutes = waitingMinutes(order, now);
@@ -160,6 +163,13 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
         </p>
       )}
 
+      {fleet && (
+        <p className={cx('flex items-start gap-1.5 text-footnote', order.fleet?.state === 'yours' ? 'font-bold text-warning-soft-fg' : 'text-fg')}>
+          <Bike aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{fleet}</span>
+        </p>
+      )}
+
       {order.notes && (
         <p className="flex items-start gap-1.5 rounded-control bg-warning-soft px-2.5 py-1.5 text-footnote text-warning-soft-fg">
           <StickyNote aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
@@ -236,11 +246,13 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
 
       {order.status === 'courier_assigned' && (
         <div className="flex flex-col gap-2">
-          <p className="text-footnote text-fg-muted">
-            {staffText('assignedCourier', language)}: <span className="font-bold text-fg">{courierName}</span>
-            <br />
-            {staffText('waitingForPickup', language)}
-          </p>
+          {!fleet && (
+            <p className="text-footnote text-fg-muted">
+              {staffText('assignedCourier', language)}: <span className="font-bold text-fg">{courierName}</span>
+              <br />
+              {staffText('waitingForPickup', language)}
+            </p>
+          )}
           {cashMark}
           {actions.map((action) => actionButton(action, { fullWidth: true }))}
         </div>
@@ -248,9 +260,11 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
 
       {(order.status === 'on_the_way' || order.status === 'delivery') && (
         <div className="flex flex-col gap-2">
-          <p className="text-footnote text-fg-muted">
-            {staffText('responsibleCourier', language)}: <span className="font-bold text-fg">{courierName}</span>
-          </p>
+          {!fleet && (
+            <p className="text-footnote text-fg-muted">
+              {staffText('responsibleCourier', language)}: <span className="font-bold text-fg">{courierName}</span>
+            </p>
+          )}
           {actions.map((action) => actionButton(action, { fullWidth: true }))}
         </div>
       )}

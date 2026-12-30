@@ -4,56 +4,59 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period11.dart';
-import 'ratings.dart';
-import 'closed_minutes_by.dart';
+import 'last_run.dart';
 
 part 'data292.g.dart';
 
 @JsonSerializable()
 class Data292 {
   const Data292({
-    required this.period,
-    required this.branchId,
-    required this.channels,
-    required this.orders,
-    required this.accepted,
-    required this.acceptanceRate,
-    required this.canceled,
-    required this.cancelRate,
-    required this.avgAcceptSeconds,
-    required this.avgPrepSeconds,
-    required this.ratings,
-    required this.closedMinutes,
-    required this.closedMinutesFrom,
-    required this.closedMinutesBy,
+    required this.enabled,
+    required this.sendTime,
+    required this.recipients,
+    required this.branchIds,
+    required this.perBranch,
+    required this.includeProfit,
+    required this.includeLowStock,
+    required this.timezone,
+    required this.nextDueAt,
+    required this.sendTimes,
+    required this.storeChatLinked,
+    required this.ownersWithTelegram,
+    required this.paused,
+    required this.lastError,
+    required this.lastRun,
   });
 
   factory Data292.fromJson(Map<String, Object?> json) =>
       _$Data292FromJson(json);
 
-  final Period11 period;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final List<String> channels;
-  final int orders;
-  final int accepted;
-  @JsonKey(name: 'acceptance_rate')
-  final String? acceptanceRate;
-  final int canceled;
-  @JsonKey(name: 'cancel_rate')
-  final String? cancelRate;
-  @JsonKey(name: 'avg_accept_seconds')
-  final int? avgAcceptSeconds;
-  @JsonKey(name: 'avg_prep_seconds')
-  final int? avgPrepSeconds;
-  final Ratings ratings;
-  @JsonKey(name: 'closed_minutes')
-  final int? closedMinutes;
-  @JsonKey(name: 'closed_minutes_from')
-  final String? closedMinutesFrom;
-  @JsonKey(name: 'closed_minutes_by')
-  final ClosedMinutesBy? closedMinutesBy;
+  final bool enabled;
+  @JsonKey(name: 'send_time')
+  final String sendTime;
+  final String recipients;
+  @JsonKey(name: 'branch_ids')
+  final List<int>? branchIds;
+  @JsonKey(name: 'per_branch')
+  final bool perBranch;
+  @JsonKey(name: 'include_profit')
+  final bool includeProfit;
+  @JsonKey(name: 'include_low_stock')
+  final bool includeLowStock;
+  final String timezone;
+  @JsonKey(name: 'next_due_at')
+  final String? nextDueAt;
+  @JsonKey(name: 'send_times')
+  final List<String> sendTimes;
+  @JsonKey(name: 'store_chat_linked')
+  final bool storeChatLinked;
+  @JsonKey(name: 'owners_with_telegram')
+  final int ownersWithTelegram;
+  final String? paused;
+  @JsonKey(name: 'last_error')
+  final String? lastError;
+  @JsonKey(name: 'last_run')
+  final LastRun? lastRun;
 
   Map<String, Object?> toJson() => _$Data292ToJson(this);
 }

@@ -4,31 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'fiscal2.dart';
-import 'card_modes.dart';
-import 'checklist_items.dart';
-import 'branches6.dart';
+import 'products_missing_mxik.dart';
 
 part 'data187.g.dart';
 
 @JsonSerializable()
 class Data187 {
   const Data187({
-    required this.fiscal,
-    required this.cardModes,
-    required this.checklistItems,
-    required this.branches,
+    required this.enabled,
+    required this.tinSet,
+    required this.taxRegime,
+    required this.productsMissingMxik,
+    required this.chargesMissingMxik,
   });
 
   factory Data187.fromJson(Map<String, Object?> json) =>
       _$Data187FromJson(json);
 
-  final Fiscal2 fiscal;
-  @JsonKey(name: 'card_modes')
-  final List<CardModes> cardModes;
-  @JsonKey(name: 'checklist_items')
-  final List<ChecklistItems> checklistItems;
-  final List<Branches6> branches;
+  final bool enabled;
+  @JsonKey(name: 'tin_set')
+  final bool tinSet;
+  @JsonKey(name: 'tax_regime')
+  final String? taxRegime;
+  @JsonKey(name: 'products_missing_mxik')
+  final List<ProductsMissingMxik> productsMissingMxik;
+  @JsonKey(name: 'charges_missing_mxik')
+  final List<String> chargesMissingMxik;
 
   Map<String, Object?> toJson() => _$Data187ToJson(this);
 }

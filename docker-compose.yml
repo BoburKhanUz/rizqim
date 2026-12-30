@@ -46,6 +46,8 @@ x-backend-environment: &backend-environment
   # T5, "o'qishlar rejimi" (faqat TENANT_RLS=1 bilan): tranzaksiyadan tashqaridagi o'qishlar ham shu rol bilan. Sukut
   # bo'yicha o'chiq; yuk o'lchovidan o'tmaguncha yoqilmaydi (docs/OPERATIONS.md, 24-bo'lim)
   TENANT_RLS_READS: ${TENANT_RLS_READS:-0}
+  # RIZQIM kuryerlari (docs/PHASE8_COURIERS_PLAN.md, 2-bosqich). Bo'sh yoki 0 = o'chiq, hammasi avvalgidek; TENANT_RLS=1 bo'lmasa server boshlanmaydi
+  FLEET_ENABLED: ${FLEET_ENABLED:-0}
   DB_TENANT_ROLE: ${DB_TENANT_ROLE:-rizqim_tenant}
   REDIS_CLIENT: phpredis
   REDIS_HOST: redis
@@ -583,6 +585,9 @@ services:
       API_BASE_URL: http://backend/api
       # Sessiya cookie'si faqat HTTPS orqali (production). false faqat http:// orqali sinash uchun
       SESSION_COOKIE_SECURE: ${ADMIN_SESSION_COOKIE_SECURE:-true}
+      # Yetkazish hududlari xaritasi: plitkalar hamkor panelidagidek (faqat https://)
+      MAP_TILE_URL: ${PARTNER_MAP_TILE_URL:-}
+      MAP_ATTRIBUTION: ${PARTNER_MAP_ATTRIBUTION:-}
     depends_on:
       backend:
         condition: service_healthy

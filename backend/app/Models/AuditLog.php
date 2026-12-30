@@ -65,7 +65,7 @@ class AuditLog extends Model
      */
     protected function performInsert(Builder $query)
     {
-        if ($this->getAttribute('store_id') === null && app(TenantContext::class)->storeId() !== null) {
+        if ($this->getAttribute('store_id') === null && (app(TenantContext::class)->storeId() !== null || app(TenantContext::class)->isClosed())) {
             return TenantRls::asApp(fn () => parent::performInsert($query));
         }
 

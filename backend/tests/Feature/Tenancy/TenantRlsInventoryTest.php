@@ -68,6 +68,9 @@ class TenantRlsInventoryTest extends TestCase
         'dining_tables' => self::CONFIG,
         'finance_adjustments' => self::PLATFORM,
         'fiscal_receipt_keys' => self::REGISTRY,
+        // RIZQIM's couriers (TenantRls::PLATFORM_ONLY): the tenant role has no right on them at all
+        'fleet_assignments' => self::PLATFORM,
+        'fleet_ops' => self::PLATFORM,
         'halls' => self::CONFIG,
         // Wave A1: the price journal of the ingredients (so'm per unit, a setting the owner types; no money movement)
         'ingredients' => self::CONFIG,
@@ -233,6 +236,19 @@ class TenantRlsInventoryTest extends TestCase
                 'app/Domain/Account/Deletion/ErasedAccountMarkers.php' => 3, // the customer's no-show pickups and promo uses at every store; clear-marker reads the account's keshbek movements at every store
                 // Phase 7, K2: what is open between a former courier and every store, asked when their account is to be deleted
                 'app/Domain/Courier/Staff/OpenCash.php' => 1,
+                // Stage 2 of docs/PHASE8_COURIERS_PLAN.md (5.4): "is a RIZQIM courier near another store's customer": a yes or no
+                'app/Domain/Courier/Tracking/OrderTracking.php' => 1,
+                // The tables of the platform the tenant role has no right on (TenantRls::PLATFORM_ONLY). Each question names one
+                // courier, or one delivery; of a store only its id is among them
+                'app/Domain/Fleet/Fleet.php' => 2, // whether food is with a courier, or may be (yes or no): they finish it when all is switched off, or they were blocked
+                'app/Domain/Fleet/FleetAssignments.php' => 4, // whose delivery it is and of which store; what keeps the courier busy
+                'app/Domain/Fleet/FleetCouriers.php' => 4, // the courier's own row: signing up, state, may they work, approve and block
+                'app/Domain/Fleet/FleetDeliveries.php' => 2, // the courier's own list and history: which deliveries, of which stores
+                'app/Domain/Fleet/FleetEarnings.php' => 2, // what the courier earned: booked with the order's own ledger, and read back by them
+                'app/Domain/Fleet/FleetMirror.php' => 1, // the row of the delivery that is being saved
+                'app/Domain/Fleet/FleetShifts.php' => 10, // the courier's own shift; "is this person on shift at a store" (yes or no); who has waited longest in a zone
+                'app/Domain/Fleet/FleetZones.php' => 5, // the zones and prices, no store's data
+                'app/Domain/Fleet/Sync/FleetSync.php' => 1, // the courier's own ops
                 // Phase 8 (plan 5.3): whether a person's own other accounts hear their stores' alarm: on or off, nothing else
                 'app/Domain/Partner/Alerts/LinkedPhones.php' => 1,
                 // T3 Q5: a row of the availability journal, for the store whose own row was just saved; it must never

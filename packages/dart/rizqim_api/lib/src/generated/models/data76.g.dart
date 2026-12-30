@@ -7,15 +7,11 @@ part of 'data76.dart';
 // **************************************************************************
 
 Data76 _$Data76FromJson(Map<String, dynamic> json) => Data76(
-  items: (json['items'] as List<dynamic>)
-      .map((e) => Items5.fromJson(e as Map<String, dynamic>))
+  preferences: (json['preferences'] as List<dynamic>)
+      .map((e) => Preferences2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  unreadCount: (json['unread_count'] as num).toInt(),
-  pagination: Pagination.fromJson(json['pagination'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data76ToJson(Data76 instance) => <String, dynamic>{
-  'items': instance.items,
-  'unread_count': instance.unreadCount,
-  'pagination': instance.pagination,
+  'preferences': instance.preferences,
 };

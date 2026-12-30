@@ -120,6 +120,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
     await page.goto('/manager')
     const look = async (name: string) => {
+      // Colours are read once the screen has faded in
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => null))))
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${name} is wider than the screen`).toBe(true)
       expect(await unreadable(page), name).toEqual([])
       if (process.env.PARTNER_SHOTS) await page.screenshot({ path: `${process.env.PARTNER_SHOTS}/miniapp-${name}-${scheme}.png`, fullPage: true, animations: 'disabled' })

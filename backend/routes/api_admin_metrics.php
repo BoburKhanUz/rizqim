@@ -28,6 +28,7 @@ Route::prefix('exports')->name('exports.')->middleware(['admin.can:export', 'thr
     Route::get('/finance/payouts', [AdminExportController::class, 'payouts'])->middleware('admin.can:finance.view')->name('finance_payouts');
     Route::get('/finance/topups', [AdminExportController::class, 'topups'])->middleware('admin.can:finance.view')->name('finance_topups');
     Route::get('/finance/balances', [AdminExportController::class, 'balances'])->middleware('admin.can:finance.view')->name('finance_balances');
+    Route::get('/delivery/payouts', [AdminExportController::class, 'deliveryPayouts'])->middleware(['fleet.admin:payouts', 'admin.can:finance.view,payouts.approve'])->name('delivery_payouts');
     Route::get('/pos/invoices', [AdminExportController::class, 'invoices'])->middleware('admin.can:subscriptions.manage,finance.view')->name('pos_invoices');
     Route::get('/pos/devices', [AdminExportController::class, 'devices'])->middleware('admin.can:devices.view')->name('pos_devices');
     Route::get('/audit-logs', [AdminExportController::class, 'auditLogs'])->middleware('admin.can:audit.view')->name('audit_logs');

@@ -7,13 +7,33 @@ part of 'data300.dart';
 // **************************************************************************
 
 Data300 _$Data300FromJson(Map<String, dynamic> json) => Data300(
-  channels: json['channels'] as List<dynamic>,
-  settings: (json['settings'] as List<dynamic>)
-      .map((e) => Settings6.fromJson(e as Map<String, dynamic>))
+  period: Period10.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  groupBy: json['group_by'] as String,
+  basis: json['basis'] as String,
+  basisLabel: json['basis_label'] as String,
+  estimate: json['estimate'] as bool,
+  hasRecipes: json['has_recipes'] as bool,
+  totals: Totals7.fromJson(json['totals'] as Map<String, dynamic>),
+  refunds: Refunds3.fromJson(json['refunds'] as Map<String, dynamic>),
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows6.fromJson(e as Map<String, dynamic>))
       .toList(),
+  limits: (json['limits'] as List<dynamic>).map((e) => e as String).toList(),
+  generatedAt: json['generated_at'] as String,
 );
 
 Map<String, dynamic> _$Data300ToJson(Data300 instance) => <String, dynamic>{
-  'channels': instance.channels,
-  'settings': instance.settings,
+  'period': instance.period,
+  'branch_id': instance.branchId,
+  'group_by': instance.groupBy,
+  'basis': instance.basis,
+  'basis_label': instance.basisLabel,
+  'estimate': instance.estimate,
+  'has_recipes': instance.hasRecipes,
+  'totals': instance.totals,
+  'refunds': instance.refunds,
+  'rows': instance.rows,
+  'limits': instance.limits,
+  'generated_at': instance.generatedAt,
 };

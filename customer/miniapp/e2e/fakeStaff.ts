@@ -86,6 +86,8 @@ export interface OrderExtras {
   hallRef?: string
   tableRef?: string
   courier?: { id: number; name: string; phone: string | null }
+  // Delivery stage 2: whose turn it is to bring it, in a store that chose "RIZQIM yetkazadi"
+  fleet?: { state: 'searching' | 'found' | 'yours'; text: string; name: string | null; phone: string | null }
 }
 
 // What FakeStaff needs from the FakeApi it lives in
@@ -253,6 +255,7 @@ export class FakeStaff {
       delivery: order.address ? { address: order.address, latitude: shipping?.latitude ?? null, longitude: shipping?.longitude ?? null, zone_name: 'Markaz' } : null,
       ...(this.selfDelivery ? { can_send_out: this.mayCarry(order) } : {}),
       courier: extras.courier ?? null,
+      ...(extras.fleet ? { fleet: extras.fleet } : {}),
       items_total: items.length,
       items_ready: items.filter((item) => item.kitchen_status === 'ready').length,
       items,

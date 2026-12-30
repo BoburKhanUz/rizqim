@@ -7,23 +7,29 @@ part of 'data170.dart';
 // **************************************************************************
 
 Data170 _$Data170FromJson(Map<String, dynamic> json) => Data170(
-  store: Store3.fromJson(json['store'] as Map<String, dynamic>),
-  period: Period2.fromJson(json['period'] as Map<String, dynamic>),
-  accounts: Accounts.fromJson(json['accounts'] as Map<String, dynamic>),
-  summary: (json['summary'] as List<dynamic>)
-      .map((e) => Summary4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  net: Net.fromJson(json['net'] as Map<String, dynamic>),
-  info: Info.fromJson(json['info'] as Map<String, dynamic>),
-  checks: Checks2.fromJson(json['checks'] as Map<String, dynamic>),
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  hallId: (json['hall_id'] as num).toInt(),
+  name: json['name'] as String,
+  kind: json['kind'] as String,
+  seats: (json['seats'] as num?)?.toInt(),
+  layout: Layout4.fromJson(json['layout'] as Map<String, dynamic>),
+  sortOrder: (json['sort_order'] as num).toInt(),
+  isActive: json['is_active'] as bool,
+  minSpend: json['min_spend'] as String?,
+  minSpendMode: json['min_spend_mode'] as String,
 );
 
 Map<String, dynamic> _$Data170ToJson(Data170 instance) => <String, dynamic>{
-  'store': instance.store,
-  'period': instance.period,
-  'accounts': instance.accounts,
-  'summary': instance.summary,
-  'net': instance.net,
-  'info': instance.info,
-  'checks': instance.checks,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'hall_id': instance.hallId,
+  'name': instance.name,
+  'kind': instance.kind,
+  'seats': instance.seats,
+  'layout': instance.layout,
+  'sort_order': instance.sortOrder,
+  'is_active': instance.isActive,
+  'min_spend': instance.minSpend,
+  'min_spend_mode': instance.minSpendMode,
 };

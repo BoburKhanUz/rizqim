@@ -41,6 +41,9 @@ export default defineConfig({
     env: {
       API_BASE_URL: `${FAKE_URL}/api`,
       SESSION_COOKIE_SECURE: 'false',
+      // The zone map of Yetkazish: a tile that needs no network
+      MAP_TILE_URL: 'data:image/gif;base64,R0lGODlhAQABAIAAAOjr7wAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==',
+      MAP_ATTRIBUTION: 'e2e',
     },
   },
 })

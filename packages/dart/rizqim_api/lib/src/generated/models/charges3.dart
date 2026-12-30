@@ -11,7 +11,7 @@ import 'service_charge3.dart';
 import 'deposit3.dart';
 import 'booking_fee3.dart';
 import 'credit3.dart';
-import 'delivery4.dart';
+import 'delivery5.dart';
 
 part 'charges3.g.dart';
 
@@ -43,7 +43,7 @@ class Charges3 {
   @JsonKey(name: 'booking_fee')
   final BookingFee3? bookingFee;
   final Credit3? credit;
-  final Delivery4? delivery;
+  final Delivery5? delivery;
 
   Map<String, Object?> toJson() => _$Charges3ToJson(this);
 }

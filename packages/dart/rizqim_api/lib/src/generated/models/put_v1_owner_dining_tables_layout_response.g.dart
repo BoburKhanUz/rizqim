@@ -12,7 +12,7 @@ _$PutV1OwnerDiningTablesLayoutResponseFromJson(Map<String, dynamic> json) =>
       success: json['success'] as bool,
       message: json['message'] as String,
       data: (json['data'] as List<dynamic>)
-          .map((e) => Data161.fromJson(e as Map<String, dynamic>))
+          .map((e) => Data170.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
 

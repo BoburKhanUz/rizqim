@@ -23,6 +23,7 @@ use App\Traits\Auditable;
  * @property numeric-string $subscription_debt the part of debt_balance that is unpaid subscription invoices
  * @property array<string, mixed>|null $commission_overrides the store's own commission per App\Enums\CommissionChannel
  * @property \App\Enums\CourierType $delivery_courier who delivers its Mini App delivery orders
+ * @property string|null $delivery_by the owner's choice of RIZQIM ('rizqim', App\Domain\Fleet\FleetDelivery); null: not chosen
  *
  * P3-11: the store as a taxpayer (App\Domain\Fiscal)
  * @property string|null $tin STIR, 9 digits
@@ -67,6 +68,7 @@ class Store extends Model
         'fiscal_settings', // P3-11: shown through GET /owner/settings and /owner/fiscal/settings only
         'subscription_debt', 'commission_overrides', 'delivery_courier', // P4-21
         'delivery_pricing_mode', // the owner's choice; what is in force is DeliveryPricing::modeOf's answer
+        'delivery_by', // likewise: FleetDelivery::deliveryBy's answer, in GET /owner/settings only
         'marketplace_offline_minutes', // wave M2: the reachability rule's limit (App\Domain\Marketplace\StoreReachability)
         'pos_sync_enforce_signatures', // wave M5 S3: shown through GET /owner/pos/sync-signing only
         // Wave P (receipts): reach customers only inside `seller` (App\Domain\Receipts\SellerDetails), the owner

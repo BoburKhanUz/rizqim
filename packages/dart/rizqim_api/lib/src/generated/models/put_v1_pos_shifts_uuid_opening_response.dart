@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data504.dart';
+import 'data513.dart';
 
 part 'put_v1_pos_shifts_uuid_opening_response.g.dart';
 
@@ -22,7 +22,7 @@ class PutV1PosShiftsUuidOpeningResponse {
 
   final bool success;
   final String message;
-  final Data504 data;
+  final Data513 data;
 
   Map<String, Object?> toJson() =>
       _$PutV1PosShiftsUuidOpeningResponseToJson(this);

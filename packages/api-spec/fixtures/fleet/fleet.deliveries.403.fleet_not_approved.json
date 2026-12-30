@@ -1,0 +1,21 @@
+{
+  "name": "fleet.deliveries.403.fleet_not_approved",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/fleet/courier/deliveries",
+    "query": {
+      "scope": "active"
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 403,
+  "response": {
+    "success": false,
+    "message": "Arizangiz ko'rib chiqilmoqda. Tasdiqlangach xabar beramiz.",
+    "data": {
+      "reason": "fleet_not_approved"
+    }
+  },
+  "note": "Every route but GET me, until RIZQIM has approved the courier."
+}

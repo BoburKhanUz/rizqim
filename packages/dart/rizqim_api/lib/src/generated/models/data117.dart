@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch_status.dart';
-import 'pause6.dart';
+import 'card_mode.dart';
+import 'checklist.dart';
 
 part 'data117.g.dart';
 
@@ -13,10 +13,14 @@ part 'data117.g.dart';
 class Data117 {
   const Data117({
     required this.branchId,
-    required this.status,
-    required this.isOpenNow,
-    required this.pause,
-    required this.serverTime,
+    required this.cardMode,
+    required this.cardModeLabel,
+    required this.checklist,
+    required this.checklistComplete,
+    required this.differenceThreshold,
+    required this.askBankTotal,
+    required this.sharedTerminal,
+    required this.updatedAt,
   });
 
   factory Data117.fromJson(Map<String, Object?> json) =>
@@ -24,12 +28,21 @@ class Data117 {
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final BranchStatus status;
-  @JsonKey(name: 'is_open_now')
-  final bool isOpenNow;
-  final Pause6? pause;
-  @JsonKey(name: 'server_time')
-  final String serverTime;
+  @JsonKey(name: 'card_mode')
+  final CardMode? cardMode;
+  @JsonKey(name: 'card_mode_label')
+  final String? cardModeLabel;
+  final List<Checklist> checklist;
+  @JsonKey(name: 'checklist_complete')
+  final bool checklistComplete;
+  @JsonKey(name: 'difference_threshold')
+  final String differenceThreshold;
+  @JsonKey(name: 'ask_bank_total')
+  final bool askBankTotal;
+  @JsonKey(name: 'shared_terminal')
+  final bool sharedTerminal;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data117ToJson(this);
 }

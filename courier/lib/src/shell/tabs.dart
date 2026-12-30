@@ -2,6 +2,7 @@ import 'package:courier_data/courier_data.dart';
 import 'package:flutter/material.dart';
 
 import '../features/cash/routes.dart';
+import '../features/earnings/routes.dart';
 import '../features/orders/routes.dart';
 import '../features/shift/routes.dart';
 
@@ -38,10 +39,19 @@ const List<ShellTab> shellTabs = <ShellTab>[
     titleKey: 'cash.title',
     shown: keepsCash,
   ),
+  // Own couriers open it from the cash section
+  ShellTab(
+    route: earningsRoute,
+    icon: Icons.trending_up,
+    titleKey: 'earnings.title',
+    shown: _isFleet,
+  ),
 ];
 
 /// The server keeps the courier's cash (`me.cash`); while it does not, the app shows nothing of money kept.
 bool keepsCash(CourierStore? store) => store?.cash != null;
+
+bool _isFleet(CourierStore? store) => store?.isFleet ?? false;
 
 /// The sections that are there now.
 List<ShellTab> shownTabs(CourierStore? store) => <ShellTab>[

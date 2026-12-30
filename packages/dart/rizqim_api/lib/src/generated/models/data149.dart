@@ -4,29 +4,39 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'mode2.dart';
-import 'chosen.dart';
-import 'branches4.dart';
+import 'recipe2.dart';
+import 'inherited2.dart';
+import 'versions2.dart';
 
 part 'data149.g.dart';
 
 @JsonSerializable()
 class Data149 {
   const Data149({
-    required this.mode,
-    required this.chosen,
-    required this.minOrderAmount,
-    required this.branches,
+    required this.target,
+    required this.targetId,
+    required this.name,
+    required this.yieldUnit,
+    required this.yieldInBatchUnits,
+    required this.recipe,
+    required this.inherited,
+    required this.versions,
   });
 
   factory Data149.fromJson(Map<String, Object?> json) =>
       _$Data149FromJson(json);
 
-  final Mode2 mode;
-  final Chosen? chosen;
-  @JsonKey(name: 'min_order_amount')
-  final String minOrderAmount;
-  final List<Branches4> branches;
+  final String target;
+  @JsonKey(name: 'target_id')
+  final int targetId;
+  final String name;
+  @JsonKey(name: 'yield_unit')
+  final String yieldUnit;
+  @JsonKey(name: 'yield_in_batch_units')
+  final bool yieldInBatchUnits;
+  final Recipe2? recipe;
+  final Inherited2? inherited;
+  final List<Versions2> versions;
 
   Map<String, Object?> toJson() => _$Data149ToJson(this);
 }

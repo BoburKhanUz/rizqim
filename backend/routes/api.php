@@ -311,6 +311,9 @@ Route::prefix('v1')->group(function () {
     require __DIR__ . '/api_courier.php';
     require __DIR__ . '/api_dispatch.php';
 
+    // Stage 2 of the couriers' plan: RIZQIM's own couriers (/fleet/courier/*, docs/FLEET_API.md)
+    require __DIR__ . '/api_fleet.php';
+
     // Phase 8 (H0-S0): the partner's mobile app: the alarm of a new order (docs/PHASE8_PLAN.md 6.2)
     require __DIR__ . '/api_partner.php';
 

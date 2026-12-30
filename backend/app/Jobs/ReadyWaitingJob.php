@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Domain\Fleet\FleetLine;
 use App\Features\Features;
 use App\Models\Order;
 use App\Services\Admin\Orders\AdminOrderQuery;
@@ -33,7 +34,7 @@ class ReadyWaitingJob
             $since = Features::switchedAt(Features::SELF_DELIVERY, array_keys($stores));
             foreach ($page as $order) {
                 // What was ready before the store switched it on is not told: all of it would come at once
-                if (!isset($stores[(int) $order->store_id]) || !$this->isDue($order) || $this->readyAt($order)->lt($since[(int) $order->store_id] ?? $this->readyAt($order))) {
+                if (FleetLine::isWithRizqim($order) || !isset($stores[(int) $order->store_id]) || !$this->isDue($order) || $this->readyAt($order)->lt($since[(int) $order->store_id] ?? $this->readyAt($order))) {
                     continue;
                 }
                 // Marked under the order's lock first: whoever else runs, or whatever fails below, it is never told twice

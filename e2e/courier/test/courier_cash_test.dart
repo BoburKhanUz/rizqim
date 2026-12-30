@@ -508,7 +508,7 @@ void main() {
       '/v1/admin/system/feature-flags/courier_app/stores/${office.store}',
       body: const <String, Object?>{
         'active': false,
-        'reason': "Do'kon so'radi, kuryer yo'q",
+        'reason': "Restoran so'radi, kuryer yo'q",
       },
       token: operator['token']! as String,
     );

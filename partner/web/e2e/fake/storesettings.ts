@@ -70,6 +70,8 @@ export class FakeStoreSettings {
 
     // Delivery stage 1: known only to a store that has the key; of the two words the one that was changed counts
     if ('delivery_by' in this.payment && typeof input.delivery_by === 'string') {
+      const options = (this.payment.delivery_by_options as string[] | undefined) ?? ['store', 'none']
+      if (!options.includes(input.delivery_by)) return fail(422, 'Xato', { 'payment_settings.delivery_by': ["RIZQIM kuryerlari hali ishlamayapti: hozircha buni tanlab bo'lmaydi."] })
       const was = this.payment.delivery_by
       this.payment.delivery_by = input.delivery_by !== was ? input.delivery_by : input.delivery_enabled === false ? 'none' : 'store'
       input.delivery_enabled = this.payment.delivery_by !== 'none'

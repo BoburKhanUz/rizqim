@@ -11,7 +11,7 @@ PostV1TerminalSyncKeyResponse _$PostV1TerminalSyncKeyResponseFromJson(
 ) => PostV1TerminalSyncKeyResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data546.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data555.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1TerminalSyncKeyResponseToJson(

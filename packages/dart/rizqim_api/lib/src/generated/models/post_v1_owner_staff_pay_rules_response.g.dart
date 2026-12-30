@@ -11,7 +11,7 @@ PostV1OwnerStaffPayRulesResponse _$PostV1OwnerStaffPayRulesResponseFromJson(
 ) => PostV1OwnerStaffPayRulesResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data308.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data317.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerStaffPayRulesResponseToJson(

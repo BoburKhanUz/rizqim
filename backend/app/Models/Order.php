@@ -38,6 +38,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property numeric-string|null $delivery_zone_price
  * @property numeric-string|null $delivery_min_order_amount
  * @property array<string, mixed>|null $delivery_fee_breakdown what a fee by the kilometre was counted from (DeliveryQuote::breakdown)
+ * @property string|null $delivery_by `rizqim`: placed and priced as one RIZQIM delivers (App\Domain\Fleet\FleetDelivery)
  *
  * P3-12: POS hall orders (hall, table, waiter, terminal, optimistic lock, room fee and minimum spend lines)
  * @property int|null $hall_id
@@ -121,7 +122,7 @@ class Order extends Model
         'table_label', 'assembled_at', 'assembled_by', 'packaging_amount', 'packaging_lines', 'pickup_at',
         'kitchen_fire_at', 'kitchen_fired_at', 'promo_note', 'banquet_amount', 'banquet_lines', 'seller_snapshot',
         'fiscal_route', 'payment_due_at', 'store_decides_from', 'store_asked_at', 'ready_alert_at',
-        'delivery_fee_breakdown',
+        'delivery_fee_breakdown', 'delivery_by',
         'self_by', 'self_cash', 'self_cash_shift_id',
     ];
     
@@ -227,7 +228,7 @@ class Order extends Model
     // Wave P review: the platform's review of a store-initiated provider refund is internal (control centre only: the
     // admin order card reads it explicitly); never serialized into the customer's, the store's or the POS order JSON
     // fiscal_route (wave F): who issues the order's receipt, an internal decision (MarketplaceFiscalRoute)
-    protected $hidden = ['store_refund_review_at', 'seller_snapshot', 'fiscal_route', 'store_asked_at', 'delivery_fee_breakdown', 'ready_alert_at', 'self_by', 'self_cash', 'self_cash_shift_id'];
+    protected $hidden = ['store_refund_review_at', 'seller_snapshot', 'fiscal_route', 'store_asked_at', 'delivery_fee_breakdown', 'delivery_by', 'ready_alert_at', 'self_by', 'self_cash', 'self_cash_shift_id'];
 
     /** The column default, so an order just created reads its channel like one loaded back (P1-21). */
     protected $attributes = [

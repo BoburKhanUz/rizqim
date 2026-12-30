@@ -14,7 +14,7 @@ Items94 _$Items94FromJson(Map<String, dynamic> json) => Items94(
   unit: json['unit'] as String,
   quantityLabel: json['quantity_label'] as String,
   modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => Modifiers49.fromJson(e as Map<String, dynamic>))
+      .map((e) => Modifiers46.fromJson(e as Map<String, dynamic>))
       .toList(),
   kitchenStatus: json['kitchen_status'] as String,
   readyAt: json['ready_at'] as String?,

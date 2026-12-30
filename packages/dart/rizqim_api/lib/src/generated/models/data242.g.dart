@@ -7,31 +7,27 @@ part of 'data242.dart';
 // **************************************************************************
 
 Data242 _$Data242FromJson(Map<String, dynamic> json) => Data242(
-  slots: Slots4.fromJson(json['slots'] as Map<String, dynamic>),
-  holdHours: (json['hold_hours'] as num).toInt(),
-  guestWarningThresholds: (json['guest_warning_thresholds'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
+  reservePercent: json['reserve_percent'] as String,
+  osh: Osh.fromJson(json['osh'] as Map<String, dynamic>),
+  portionWeights: (json['portion_weights'] as List<dynamic>)
+      .map((e) => PortionWeights.fromJson(e as Map<String, dynamic>))
       .toList(),
-  windowStart: json['window_start'] as String,
-  windowEnd: json['window_end'] as String,
-  advanceMxik: json['advance_mxik'] as String?,
-  advancePackageCode: json['advance_package_code'] as String?,
-  cancellationMxik: json['cancellation_mxik'] as String?,
-  cancellationPackageCode: json['cancellation_package_code'] as String?,
-  quoteCurrency: json['quote_currency'] as String?,
+  mxik: Mxik2.fromJson(json['mxik'] as Map<String, dynamic>),
+  contractTemplate: json['contract_template'] as String,
+  contractTemplateIsDefault: json['contract_template_is_default'] as bool,
+  contractPlaceholders: (json['contract_placeholders'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
   version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data242ToJson(Data242 instance) => <String, dynamic>{
-  'slots': instance.slots,
-  'hold_hours': instance.holdHours,
-  'guest_warning_thresholds': instance.guestWarningThresholds,
-  'window_start': instance.windowStart,
-  'window_end': instance.windowEnd,
-  'advance_mxik': instance.advanceMxik,
-  'advance_package_code': instance.advancePackageCode,
-  'cancellation_mxik': instance.cancellationMxik,
-  'cancellation_package_code': instance.cancellationPackageCode,
-  'quote_currency': instance.quoteCurrency,
+  'reserve_percent': instance.reservePercent,
+  'osh': instance.osh,
+  'portion_weights': instance.portionWeights,
+  'mxik': instance.mxik,
+  'contract_template': instance.contractTemplate,
+  'contract_template_is_default': instance.contractTemplateIsDefault,
+  'contract_placeholders': instance.contractPlaceholders,
   'version': instance.version,
 };

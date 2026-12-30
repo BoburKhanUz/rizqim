@@ -10,6 +10,8 @@ import 'package:json_annotation/json_annotation.dart';
 enum StatementLine {
   @JsonValue('wallet_collected')
   walletCollected('wallet_collected'),
+  @JsonValue('wallet_delivery_service')
+  walletDeliveryService('wallet_delivery_service'),
   @JsonValue('wallet_commission')
   walletCommission('wallet_commission'),
   @JsonValue('wallet_commission_returned')
@@ -22,6 +24,10 @@ enum StatementLine {
   walletPayouts('wallet_payouts'),
   @JsonValue('wallet_adjustments')
   walletAdjustments('wallet_adjustments'),
+  @JsonValue('debt_delivery_service')
+  debtDeliveryService('debt_delivery_service'),
+  @JsonValue('debt_delivery_service_returned')
+  debtDeliveryServiceReturned('debt_delivery_service_returned'),
   @JsonValue('debt_commission')
   debtCommission('debt_commission'),
   @JsonValue('debt_referral_legacy')

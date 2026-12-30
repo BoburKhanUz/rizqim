@@ -16,6 +16,7 @@ class V1AuthPhoneVerifyRequestBody {
     required this.code,
     this.device,
     this.account,
+    this.fleet,
   });
 
   factory V1AuthPhoneVerifyRequestBody.fromJson(Map<String, Object?> json) =>
@@ -25,6 +26,7 @@ class V1AuthPhoneVerifyRequestBody {
   final String phone;
   final String code;
   final Account? account;
+  final bool? fleet;
 
   Map<String, Object?> toJson() => _$V1AuthPhoneVerifyRequestBodyToJson(this);
 }

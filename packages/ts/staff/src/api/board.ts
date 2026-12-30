@@ -1,4 +1,5 @@
 import type { operations } from '@rizqim/api-client';
+import type { OrderFleet } from '../orders/fleet';
 import type { PickupForLater } from '../orders/pickup';
 import { getOrderActions, type OrderAction, type OrderActionId } from '../orders/status';
 import type { OrderStatus, OrderType, StaffCancelReason } from '../types';
@@ -19,6 +20,8 @@ export interface StaffOrderExtras {
   pickup?: PickupForLater | null;
   // Bags and boxes, part of the total; an older server does not send it
   packaging_amount?: string;
+  // Whose turn it is to bring the order, in a store that chose "RIZQIM yetkazadi" (orders/fleet.ts); absent elsewhere
+  fleet?: OrderFleet;
 }
 
 // An order as GET /staff/orders lists it (customer, delivery and courier are null without orders.manage)

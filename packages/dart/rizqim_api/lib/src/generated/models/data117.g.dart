@@ -8,18 +8,28 @@ part of 'data117.dart';
 
 Data117 _$Data117FromJson(Map<String, dynamic> json) => Data117(
   branchId: (json['branch_id'] as num).toInt(),
-  status: BranchStatus.fromJson(json['status'] as String),
-  isOpenNow: json['is_open_now'] as bool,
-  pause: json['pause'] == null
+  cardMode: json['card_mode'] == null
       ? null
-      : Pause6.fromJson(json['pause'] as Map<String, dynamic>),
-  serverTime: json['server_time'] as String,
+      : CardMode.fromJson(json['card_mode'] as String?),
+  cardModeLabel: json['card_mode_label'] as String?,
+  checklist: (json['checklist'] as List<dynamic>)
+      .map((e) => Checklist.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  checklistComplete: json['checklist_complete'] as bool,
+  differenceThreshold: json['difference_threshold'] as String,
+  askBankTotal: json['ask_bank_total'] as bool,
+  sharedTerminal: json['shared_terminal'] as bool,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data117ToJson(Data117 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'status': instance.status,
-  'is_open_now': instance.isOpenNow,
-  'pause': instance.pause,
-  'server_time': instance.serverTime,
+  'card_mode': instance.cardMode,
+  'card_mode_label': instance.cardModeLabel,
+  'checklist': instance.checklist,
+  'checklist_complete': instance.checklistComplete,
+  'difference_threshold': instance.differenceThreshold,
+  'ask_bank_total': instance.askBankTotal,
+  'shared_terminal': instance.sharedTerminal,
+  'updated_at': instance.updatedAt,
 };

@@ -50,9 +50,14 @@ class CourierDeliveries
         return [
             'deliveries' => $page,
             'next_cursor' => $rows->count() > self::HISTORY_PAGE && $last !== null
-                ? rtrim(strtr(base64_encode((string) json_encode(['t' => (string) $last->getRawOriginal('ended_at'), 'i' => (int) $last->id])), '+/', '-_'), '=')
+                ? self::cursorOf((string) $last->getRawOriginal('ended_at'), (int) $last->id)
                 : null,
         ];
+    }
+
+    protected static function cursorOf(string $at, int $id): string
+    {
+        return rtrim(strtr(base64_encode((string) json_encode(['t' => $at, 'i' => $id])), '+/', '-_'), '=');
     }
 
     /**
@@ -97,7 +102,7 @@ class CourierDeliveries
     /**
      * @return Builder<Delivery>
      */
-    private function query(User $courier): Builder
+    protected function query(User $courier): Builder
     {
         return Delivery::query()->where('store_id', $courier->store_id);
     }

@@ -50,6 +50,8 @@ class SelfDeliveryConcurrencyTest extends TestCase
             $categoryId = $this->product->category_id;
             $this->courierApp(false);
             $this->selfDelivery(false);
+            // A flag turned off leaves its row, and a later test would take it for its own store's
+            DB::table('features')->where('scope', \Laravel\Pennant\Feature::serializeScope($this->store))->delete();
             $this->purgeStores([$this->store->id], $userIds);
             Category::whereKey($categoryId)->forceDelete();
         }

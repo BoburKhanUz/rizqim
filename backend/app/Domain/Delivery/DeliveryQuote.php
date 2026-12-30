@@ -2,6 +2,8 @@
 
 namespace App\Domain\Delivery;
 
+use App\Domain\Fleet\FleetDelivery;
+use App\Domain\Fleet\Models\FleetTariff;
 use App\Models\Branch;
 use App\Models\BranchDeliveryTariff;
 use App\Models\DeliveryZone;
@@ -14,7 +16,7 @@ use App\Support\Money;
 final class DeliveryQuote
 {
     public function __construct(
-        /** Null when the delivery is priced by the kilometre: then $tariff and $distanceFee are set */
+        /** Null when the store does not price by its zones: then $tariff and $distanceFee are set */
         public readonly ?DeliveryZone $zone,
         public readonly Branch $branch,
         public readonly float $branchDistanceKm,
@@ -24,9 +26,16 @@ final class DeliveryQuote
         public readonly bool $freeDeliveryApplies,
         /** Null when no subtotal was given */
         public readonly ?bool $meetsMinOrder,
-        public readonly ?BranchDeliveryTariff $tariff = null,
+        /** RIZQIM's: its couriers deliver what this branch sends out, and its tariff is the price whatever the zone says */
+        public readonly BranchDeliveryTariff|FleetTariff|null $tariff = null,
         public readonly ?DistanceFee $distanceFee = null,
     ) {}
+
+    /** Whether RIZQIM delivers it: `orders.delivery_by`. */
+    public function isByFleet(): bool
+    {
+        return $this->tariff instanceof FleetTariff;
+    }
 
     /**
      * The API shape (GET /delivery/quote). Money is a string with two decimals.
@@ -41,9 +50,9 @@ final class DeliveryQuote
             'zone' => $zone === null ? null : [
                 'id' => $zone->id,
                 'name' => $zone->name,
-                'delivery_price' => $zone->deliveryPrice()->toString(),
+                'delivery_price' => ($this->isByFleet() ? $this->deliveryPrice : $zone->deliveryPrice())->toString(),
                 'min_order_amount' => $zone->minOrderAmount()->toString(),
-                'free_delivery_from' => $zone->freeDeliveryFrom()?->toString(),
+                'free_delivery_from' => $this->isByFleet() ? null : $zone->freeDeliveryFrom()?->toString(),
                 'eta_minutes' => $zone->eta_minutes,
             ],
             'branch' => [
@@ -60,7 +69,7 @@ final class DeliveryQuote
             // By the kilometre: the km the price was counted from (branch.distance_km is the straight line)
             'pricing' => DeliveryPricingMode::DISTANCE->value,
             'distance_km' => (float) $this->distanceFee->km,
-        ]);
+        ] + ($this->isByFleet() ? ['delivery_by' => FleetDelivery::RIZQIM] : []));
     }
 
     /**
@@ -78,8 +87,15 @@ final class DeliveryQuote
         return [
             'pricing' => DeliveryPricingMode::DISTANCE->value,
             'tariff_id' => (int) $this->tariff->id,
+        ] + ($this->tariff instanceof FleetTariff ? [
+            'delivery_by' => FleetDelivery::RIZQIM,
+            'fleet_zone_id' => $this->tariff->zone_id,
+            // Of this fee: what the courier earns by it, whatever the share is by then (App\Domain\Fleet\FleetEarnings)
+            'courier_share' => $this->tariff->courier_share,
+        ] : [
             // Another branch's when the one that cooks has none of its own (DistanceTariffs)
             'tariff_branch_id' => (int) $this->tariff->branch_id,
+        ]) + [
             'tariff_version' => $this->tariff->version,
             'straight_km' => $this->distanceFee->straightKm,
             'detour_factor' => $this->distanceFee->detourFactor,
@@ -91,7 +107,7 @@ final class DeliveryQuote
             'busy_factor' => $this->distanceFee->busyFactor,
             'before_rounding' => $this->distanceFee->beforeRounding,
             'fee' => $this->distanceFee->fee->toString(),
-            'free_delivery_from' => $this->tariff->free_delivery_from,
+            'free_delivery_from' => $this->tariff instanceof FleetTariff ? null : $this->tariff->free_delivery_from,
             'free' => $this->freeDeliveryApplies,
         ];
     }

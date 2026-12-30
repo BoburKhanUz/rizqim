@@ -2,6 +2,7 @@ import { audit } from './audit';
 import { auth } from './auth';
 import { customers } from './customers';
 import type { SectionMessages } from './define';
+import { delivery } from './delivery';
 import { finance } from './finance';
 import { integrations } from './integrations';
 import { marketing } from './marketing';
@@ -18,7 +19,7 @@ import { team } from './team';
 import { today } from './today';
 
 // Every section of texts. A new area adds its file here (one import, one entry, one line in the type below).
-export const SECTIONS = { auth, team, roles, audit, sessions, today, monitoring, orders, stores, pos, finance, marketing, metrics, customers, system, integrations, ofd } as const;
+export const SECTIONS = { auth, team, roles, audit, sessions, today, monitoring, orders, stores, pos, finance, marketing, metrics, customers, system, integrations, ofd, delivery } as const;
 
 export type AllSectionMessages = SectionMessages<typeof auth> &
   SectionMessages<typeof team> &
@@ -36,4 +37,5 @@ export type AllSectionMessages = SectionMessages<typeof auth> &
   SectionMessages<typeof customers> &
   SectionMessages<typeof system> &
   SectionMessages<typeof integrations> &
-  SectionMessages<typeof ofd>;
+  SectionMessages<typeof ofd> &
+  SectionMessages<typeof delivery>;

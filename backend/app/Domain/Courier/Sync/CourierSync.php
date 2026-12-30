@@ -24,6 +24,7 @@ use App\Domain\Courier\Enums\FailReason;
 use App\Domain\Courier\Models\CourierOp;
 use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Models\SyncOp;
 use App\Domain\Pos\Sync\TransientDatabaseError;
 use App\Enums\OrderStatus;
 use App\Models\Device;
@@ -31,6 +32,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\OrderTransitionException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -139,7 +141,7 @@ class CourierSync
      * @param  array<string, mixed>  $op
      * @return array<string, mixed>|null
      */
-    private function giveUp(User $courier, Device $device, array $op, Carbon $at, Carbon $now): ?array
+    protected function giveUp(User $courier, Device $device, array $op, Carbon $at, Carbon $now): ?array
     {
         try {
             return DB::transaction(function () use ($courier, $device, $op, $at, $now) {
@@ -159,13 +161,13 @@ class CourierSync
                             return CourierSyncRejectReason::NOT_ASSIGNED;
                         }
                         if ($current->state !== DeliveryState::DELIVERED) {
-                            $this->issues->open($current, (int) $courier->id, CourierIssueReason::TOO_OLD, CourierOpType::from((string) $op['type']), strtolower((string) $op['op_id']));
+                            $this->issue($current, (int) $courier->id, CourierIssueReason::TOO_OLD, CourierOpType::from((string) $op['type']), strtolower((string) $op['op_id']));
                         }
 
                         return CourierSyncRejectReason::TOO_OLD;
                     },
                 );
-                $row->update(['status' => CourierSyncStatus::REJECTED, 'reason' => $reason, 'result_data' => null]);
+                $this->registry(fn () => $row->update(['status' => CourierSyncStatus::REJECTED, 'reason' => $reason, 'result_data' => null]));
 
                 return $this->answer($op, CourierSyncStatus::REJECTED, $reason, null, $this->readable($courier, $delivery, $reason));
             });
@@ -196,12 +198,37 @@ class CourierSync
         };
     }
 
+    /** The store of what the courier carries: their own (FleetSync: that of the delivery). */
+    protected function storeOf(User $courier): int
+    {
+        return (int) $courier->store_id;
+    }
+
+    /**
+     * What is asked of the registry of the ops, or written there.
+     *
+     * @template T
+     *
+     * @param  \Closure(Builder<covariant SyncOp>): T  $work
+     * @return T
+     */
+    protected function registry(\Closure $work): mixed
+    {
+        return $work(CourierOp::query());
+    }
+
+    /** Something the staff have to decide: a word that came after the order went another way. */
+    protected function issue(Delivery $delivery, int $courierId, CourierIssueReason $reason, CourierOpType $type, string $opId): void
+    {
+        $this->issues->open($delivery, $courierId, $reason, $type, $opId);
+    }
+
     /**
      * @param  array<string, mixed>  $op
      */
     private function find(User $courier, array $op): ?Delivery
     {
-        return Delivery::query()->where('store_id', $courier->store_id)->where('uuid', $op['delivery_uuid'])->first();
+        return Delivery::query()->where('store_id', $this->storeOf($courier))->where('uuid', $op['delivery_uuid'])->first();
     }
 
     /** A database error's text carries the row (the point, the courier's note): only its code is logged. */
@@ -216,7 +243,7 @@ class CourierSync
      * @param  array<string, mixed>  $op
      * @return array<string, mixed>
      */
-    private function one(User $courier, Device $device, array $op, Carbon $at, Carbon $now): array
+    protected function one(User $courier, Device $device, array $op, Carbon $at, Carbon $now): array
     {
         return DB::transaction(function () use ($courier, $device, $op, $at, $now) {
             $restore = $this->shortLockWait();
@@ -238,7 +265,7 @@ class CourierSync
                     },
                 );
             if ($again || $outcome->status !== CourierSyncStatus::APPLIED) {
-                $row->update(['status' => $outcome->status, 'reason' => $outcome->reason, 'result_data' => $outcome->data]);
+                $this->registry(fn () => $row->update(['status' => $outcome->status, 'reason' => $outcome->reason, 'result_data' => $outcome->data]));
             }
 
             return $this->answer($op, $outcome->status, $outcome->reason, $outcome->data, $this->readable($courier, $delivery, $outcome->reason));
@@ -251,15 +278,16 @@ class CourierSync
      *
      * @param  array<string, mixed>  $op
      */
-    private function claim(User $courier, Device $device, array $op, ?Delivery $delivery, Carbon $at, Carbon $now): CourierOp
+    private function claim(User $courier, Device $device, array $op, ?Delivery $delivery, Carbon $at, Carbon $now): SyncOp
     {
         $stored = $this->stored($courier, $op);
         if ($stored !== null) {
             return $stored;
         }
         try {
-            return DB::transaction(fn () => CourierOp::create([
-                'store_id' => $courier->store_id,
+            // The savepoint inside: a violation must leave the transaction usable
+            return $this->registry(fn (Builder $ops) => DB::transaction(fn () => $ops->create([
+                'store_id' => $this->storeOf($courier),
                 'op_id' => strtolower((string) $op['op_id']),
                 'courier_id' => $courier->id,
                 'device_id' => $device->id,
@@ -269,7 +297,7 @@ class CourierSync
                 'status' => CourierSyncStatus::APPLIED,
                 'occurred_at' => $at,
                 'received_at' => $now,
-            ]));
+            ])));
         } catch (UniqueConstraintViolationException $e) {
             return $this->stored($courier, $op) ?? throw $e;
         }
@@ -278,9 +306,9 @@ class CourierSync
     /**
      * @param  array<string, mixed>  $op
      */
-    private function stored(User $courier, array $op): ?CourierOp
+    protected function stored(User $courier, array $op): ?SyncOp
     {
-        return CourierOp::query()->where('store_id', $courier->store_id)->where('op_id', $op['op_id'])->first();
+        return $this->registry(fn (Builder $ops) => $ops->where('store_id', $this->storeOf($courier))->where('op_id', $op['op_id'])->first());
     }
 
     /**
@@ -290,12 +318,12 @@ class CourierSync
      *
      * @param  array<string, mixed>  $op
      */
-    private function decidesAgain(User $courier, array $op, CourierOp $row, ?Delivery $delivery): bool
+    private function decidesAgain(User $courier, array $op, SyncOp $row, ?Delivery $delivery): bool
     {
         if (!$op['offline'] || !in_array($row->reason, self::ONLINE_ONLY, true) || $row->courier_id !== (int) $courier->id || !$this->isSame($op, $row, $delivery)) {
             return false;
         }
-        $fresh = CourierOp::query()->whereKey($row->getKey())->lockForUpdate()->firstOrFail();
+        $fresh = $this->registry(fn (Builder $ops) => $ops->whereKey($row->getKey())->lockForUpdate()->firstOrFail());
         $row->setRawAttributes($fresh->getAttributes(), true);
 
         return in_array($row->reason, self::ONLINE_ONLY, true);
@@ -304,7 +332,7 @@ class CourierSync
     /**
      * @param  array<string, mixed>  $op
      */
-    private function isSame(array $op, CourierOp $row, ?Delivery $delivery): bool
+    private function isSame(array $op, SyncOp $row, ?Delivery $delivery): bool
     {
         return $row->type->value === $op['type'] && $row->delivery_id === $delivery?->id;
     }
@@ -313,7 +341,7 @@ class CourierSync
      * @param  array<string, mixed>  $op
      * @return array<string, mixed>
      */
-    private function repeated(User $courier, array $op, CourierOp $row, ?Delivery $delivery): array
+    private function repeated(User $courier, array $op, SyncOp $row, ?Delivery $delivery): array
     {
         if ($row->courier_id !== (int) $courier->id) {
             // Another courier's op: their stored answer is never shown
@@ -361,8 +389,11 @@ class CourierSync
                 CourierOpType::ARRIVED, CourierOpType::FAILED => !$this->foods->saidTheyTook($delivery, (int) $courier->id, $op->saidAt()),
                 CourierOpType::RETURNED => false,
             });
+            if ($type === CourierOpType::PICKED_UP && ($taken = $this->takenBefore($order, $delivery, $courier, $op)) !== null) {
+                return $taken;
+            }
             if ($open && DeliveryWriter::wasTheirs($delivery, $courier)) {
-                $this->issues->open($delivery, (int) $courier->id, $canceled ? CourierIssueReason::ORDER_CANCELED : CourierIssueReason::NOT_ASSIGNED, $type, $opId);
+                $this->issue($delivery, (int) $courier->id, $canceled ? CourierIssueReason::ORDER_CANCELED : CourierIssueReason::NOT_ASSIGNED, $type, $opId);
             }
 
             return SyncOutcome::rejected(CourierSyncRejectReason::NOT_ASSIGNED);
@@ -372,7 +403,7 @@ class CourierSync
             if ($type === CourierOpType::PICKED_UP) {
                 $this->moves->tookCancelledFood($order, $delivery, $courier, $op);
             }
-            $this->issues->open($delivery, (int) $courier->id, CourierIssueReason::ORDER_CANCELED, $type, $opId);
+            $this->issue($delivery, (int) $courier->id, CourierIssueReason::ORDER_CANCELED, $type, $opId);
 
             return SyncOutcome::rejected(CourierSyncRejectReason::ORDER_CANCELED);
         }
@@ -380,7 +411,7 @@ class CourierSync
         if ($this->isDone($type, $delivery)) {
             if ($type === CourierOpType::DELIVERED && $order->status === OrderStatus::REFUNDED) {
                 // Delivered by another client and refunded since: the courier may have the cash of an order nobody paid
-                $this->issues->open($delivery, (int) $courier->id, CourierIssueReason::ORDER_CANCELED, $type, $opId);
+                $this->issue($delivery, (int) $courier->id, CourierIssueReason::ORDER_CANCELED, $type, $opId);
             }
             if ($type === CourierOpType::ARRIVED && $delivery->state === DeliveryState::DELIVERED) {
                 $this->moves->arriveLate($delivery, $courier, $op);
@@ -393,7 +424,7 @@ class CourierSync
         }
 
         if ($at->lt($now->copy()->subHours((int) config('courier.sync.max_age_hours')))) {
-            $this->issues->open($delivery, (int) $courier->id, CourierIssueReason::TOO_OLD, $type, $opId);
+            $this->issue($delivery, (int) $courier->id, CourierIssueReason::TOO_OLD, $type, $opId);
 
             return SyncOutcome::rejected(CourierSyncRejectReason::TOO_OLD);
         }
@@ -420,7 +451,7 @@ class CourierSync
     }
 
     /** K2: a money action of the store holds the courier's account: nothing is decided, the phone sends the op again (`retry`). */
-    private function isBusy(Throwable $e): bool
+    protected function isBusy(Throwable $e): bool
     {
         return $e instanceof OrderTransitionException && $e->reason === CourierCashBook::BUSY;
     }
@@ -439,15 +470,31 @@ class CourierSync
         };
     }
 
-    private function pickedUp(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): SyncOutcome
+    protected function pickedUp(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): SyncOutcome
     {
         if ($delivery->handover_pending) {
             $this->moves->takeOver($order, $delivery, $courier, $op);
         } else {
-            $this->orders->transition($order, OrderStatus::ON_THE_WAY, $courier, [DeliveryOp::OPTION => $op]);
+            $this->orders->transition($order, OrderStatus::ON_THE_WAY, $courier, [DeliveryOp::OPTION => $op] + $this->leaving($order, $delivery, $courier));
         }
 
         return SyncOutcome::applied();
+    }
+
+    /** A pickup of an order that is not theirs any more, said before it was taken from them (FleetSync). Null: refused, as ever. */
+    protected function takenBefore(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): ?SyncOutcome
+    {
+        return null;
+    }
+
+    /**
+     * More options for the move the food leaves the store with (FleetSync).
+     *
+     * @return array<string, mixed>
+     */
+    protected function leaving(Order $order, Delivery $delivery, User $courier): array
+    {
+        return [];
     }
 
     private function arrived(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): SyncOutcome
@@ -480,7 +527,7 @@ class CourierSync
         $confirmed = $op->confirmed($check->ok() ? ConfirmResult::CODE_OK : ConfirmResult::CODE_MISMATCH);
 
         if ($delivery->state->isBeforePickup()) {
-            $order = $this->orders->transition($order, OrderStatus::ON_THE_WAY, $courier, [DeliveryOp::OPTION => $op->filled()])->order;
+            $order = $this->orders->transition($order, OrderStatus::ON_THE_WAY, $courier, [DeliveryOp::OPTION => $op->filled()] + $this->leaving($order, $delivery, $courier))->order;
         }
         $this->orders->transition($order, OrderStatus::DELIVERED, $courier, [DeliveryOp::OPTION => $confirmed]);
 
@@ -494,7 +541,7 @@ class CourierSync
             return SyncOutcome::rejected(CourierSyncRejectReason::INVALID_STATE);
         }
         if ($reason->needsWait()) {
-            $settings = CourierSettings::forStore((int) $delivery->store_id);
+            $settings = CourierSettings::forDelivery($delivery);
             if (($wait = $this->waitLeft($delivery, CourierOpType::ARRIVED, $delivery->arrived_at, $op, $at, $settings->fail_wait_s)) > 0) {
                 return SyncOutcome::rejected(CourierSyncRejectReason::WAIT_REQUIRED, ['wait_s' => $wait]);
             }
@@ -510,7 +557,7 @@ class CourierSync
         if ($delivery->state !== DeliveryState::FAILED) {
             return SyncOutcome::rejected(CourierSyncRejectReason::INVALID_STATE);
         }
-        $settings = CourierSettings::forStore((int) $delivery->store_id);
+        $settings = CourierSettings::forDelivery($delivery);
         if (($wait = $this->waitLeft($delivery, CourierOpType::FAILED, $delivery->failed_at, $op, $at, $settings->fail_return_after_s)) > 0) {
             return SyncOutcome::rejected(CourierSyncRejectReason::WAIT_REQUIRED, ['wait_s' => $wait]);
         }
@@ -529,7 +576,7 @@ class CourierSync
             return $delivery->returned_at !== null ? SyncOutcome::duplicate() : SyncOutcome::rejected(CourierSyncRejectReason::INVALID_STATE);
         }
         if ($at->lt($now->copy()->subHours((int) config('courier.sync.max_age_hours')))) {
-            $this->issues->open($delivery, (int) $courier->id, CourierIssueReason::TOO_OLD, CourierOpType::RETURNED, $op->opId);
+            $this->issue($delivery, (int) $courier->id, CourierIssueReason::TOO_OLD, CourierOpType::RETURNED, $op->opId);
 
             return SyncOutcome::rejected(CourierSyncRejectReason::TOO_OLD);
         }
@@ -557,8 +604,8 @@ class CourierSync
             return 0;
         }
         $waited = $since->diffInSeconds($op->occurredAt, false);
-        $pressed = CourierOp::query()->where('delivery_id', $delivery->id)->where('courier_id', $delivery->courier_id)
-            ->where('type', $type->value)->where('status', CourierSyncStatus::APPLIED->value)->orderByDesc('id')->first();
+        $pressed = $this->registry(fn (Builder $ops) => $ops->where('delivery_id', $delivery->id)->where('courier_id', $delivery->courier_id)
+            ->where('type', $type->value)->where('status', CourierSyncStatus::APPLIED->value)->orderByDesc('id')->first());
         if ($pressed !== null) {
             $waited = max($waited, $pressed->occurred_at->diffInSeconds($at, false));
         }
@@ -571,7 +618,7 @@ class CourierSync
      *
      * @return array<string, mixed>|null
      */
-    private function readable(User $courier, ?Delivery $delivery, ?CourierSyncRejectReason $reason): ?array
+    protected function readable(User $courier, ?Delivery $delivery, ?CourierSyncRejectReason $reason): ?array
     {
         if ($delivery === null || $reason === CourierSyncRejectReason::NOT_ASSIGNED) {
             return null;
@@ -588,7 +635,7 @@ class CourierSync
      * @param  array<string, mixed>|null  $delivery
      * @return array<string, mixed>
      */
-    private function answer(array $op, CourierSyncStatus $status, ?CourierSyncRejectReason $reason = null, ?array $data = null, ?array $delivery = null): array
+    protected function answer(array $op, CourierSyncStatus $status, ?CourierSyncRejectReason $reason = null, ?array $data = null, ?array $delivery = null): array
     {
         return ['op_id' => (string) $op['op_id'], 'status' => $status->value, 'reason' => $reason?->value, 'data' => $data, 'delivery' => $delivery];
     }

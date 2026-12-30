@@ -7,11 +7,21 @@ part of 'data451.dart';
 // **************************************************************************
 
 Data451 _$Data451FromJson(Map<String, dynamic> json) => Data451(
-  orderUuid: json['order_uuid'] as String,
-  amount: json['amount'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  generatedAt: json['generated_at'] as String,
+  overdueAfterHours: (json['overdue_after_hours'] as num).toInt(),
+  halls: (json['halls'] as List<dynamic>)
+      .map((e) => Halls12.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  untabledOrders: (json['untabled_orders'] as List<dynamic>)
+      .map((e) => UntabledOrders.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data451ToJson(Data451 instance) => <String, dynamic>{
-  'order_uuid': instance.orderUuid,
-  'amount': instance.amount,
+  'branch_id': instance.branchId,
+  'generated_at': instance.generatedAt,
+  'overdue_after_hours': instance.overdueAfterHours,
+  'halls': instance.halls,
+  'untabled_orders': instance.untabledOrders,
 };

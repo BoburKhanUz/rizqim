@@ -10,6 +10,7 @@ use App\Domain\Courier\Enums\FailReason;
 use App\Domain\Courier\Enums\OfferMode;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Http\CourierShapes;
+use App\Domain\Courier\Http\OldApp;
 use App\Domain\Courier\Http\Requests\CourierShiftStartRequest;
 use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\CourierShift;
@@ -21,7 +22,6 @@ use App\Domain\Pos\Releases\AppReleaseState;
 use App\Domain\Pos\Releases\AppVersion;
 use App\Domain\Pos\Releases\PosAppReleases;
 use App\Domain\Realtime\ChangeRevision;
-use App\Enums\DeviceApp;
 use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\ConditionalGet;
@@ -74,7 +74,7 @@ class CourierController extends Controller
         $user = $request->user();
         $deviceId = CourierDevice::idOf($user);
         $device = $deviceId !== null ? Device::query()->find($deviceId) : null;
-        if (($outdated = $this->outdated($request, $device)) !== null) {
+        if (($outdated = OldApp::refusal($request, $device, $user)) !== null) {
             return $outdated;
         }
 
@@ -152,7 +152,7 @@ class CourierController extends Controller
         /** @var User $user */
         $user = $request->user();
         $device = CourierDevice::of($user, (string) $request->input('device_uuid'));
-        if (($outdated = $this->outdated($request, $device)) !== null) {
+        if (($outdated = OldApp::refusal($request, $device, $user)) !== null) {
             return $outdated;
         }
         if ($request->has('notifications_enabled') && $request->input('notifications_enabled') !== null && !$request->boolean('notifications_enabled')
@@ -174,24 +174,6 @@ class CourierController extends Controller
             'ingest' => null,
             'gps' => $tracked ? Gps::rules(CourierSettings::forStore((int) $user->store_id)) : null,
         ], 'OK');
-    }
-
-    /**
-     * 426 of an app below the registry's minimum. The version the request carries wins over the stored one, which the
-     * guard refreshes at most once a minute.
-     */
-    private function outdated(Request $request, ?Device $device): ?JsonResponse
-    {
-        $refusal = app(PosAppReleases::class)->pairingRefusal(DeviceApp::COURIER->value, $device?->platform, $request->header(AppVersion::HEADER) ?? $device?->app_version);
-
-        if ($refusal === null) {
-            return null;
-        }
-        /** @var User $user */
-        $user = $request->user();
-
-        // Whose token it is: this app cannot read `me` any more, and sends the actions that wait in it only for their owner
-        return $this->error("Ilova eskirgan. Yangi versiyani o'rnating.", $refusal + ['courier' => ['id' => (int) $user->id, 'store_id' => (int) $user->store_id]], 426);
     }
 
     /**

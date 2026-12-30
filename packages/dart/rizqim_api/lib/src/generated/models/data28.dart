@@ -22,6 +22,7 @@ class Data28 {
     required this.eta,
     this.pricing,
     this.distanceKm,
+    this.deliveryBy,
   });
 
   factory Data28.fromJson(Map<String, Object?> json) => _$Data28FromJson(json);
@@ -40,6 +41,8 @@ class Data28 {
   final String? pricing;
   @JsonKey(name: 'distance_km')
   final num? distanceKm;
+  @JsonKey(name: 'delivery_by')
+  final String? deliveryBy;
 
   Map<String, Object?> toJson() => _$Data28ToJson(this);
 }

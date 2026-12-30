@@ -7,23 +7,23 @@ part of 'data225.dart';
 // **************************************************************************
 
 Data225 _$Data225FromJson(Map<String, dynamic> json) => Data225(
-  roles: (json['roles'] as List<dynamic>)
-      .map((e) => Roles.fromJson(e as String))
+  id: (json['id'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  productId: (json['product_id'] as num).toInt(),
+  productName: json['product_name'] as String,
+  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
+  isActive: json['is_active'] as bool,
+  parts: (json['parts'] as List<dynamic>)
+      .map((e) => Parts4.fromJson(e as Map<String, dynamic>))
       .toList(),
-  permissions: (json['permissions'] as List<dynamic>)
-      .map((e) => Permissions.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  matrix: (json['matrix'] as Map<String, dynamic>).map(
-    (k, e) => MapEntry(k, Map<String, bool>.from(e as Map)),
-  ),
-  defaults: (json['defaults'] as Map<String, dynamic>).map(
-    (k, e) => MapEntry(k, Map<String, bool>.from(e as Map)),
-  ),
 );
 
 Map<String, dynamic> _$Data225ToJson(Data225 instance) => <String, dynamic>{
-  'roles': instance.roles,
-  'permissions': instance.permissions,
-  'matrix': instance.matrix,
-  'defaults': instance.defaults,
+  'id': instance.id,
+  'uuid': instance.uuid,
+  'product_id': instance.productId,
+  'product_name': instance.productName,
+  'prices': instance.prices,
+  'is_active': instance.isActive,
+  'parts': instance.parts,
 };

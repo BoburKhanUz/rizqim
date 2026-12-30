@@ -37,15 +37,31 @@ enum CourierSession {
 
 /// Whether the courier may sign out by hand (docs/PHASE7_PLAN.md 4, "Chiqish").
 class SignOutCheck {
-  const SignOutCheck({required this.onTheWay, required this.waitingActions});
+  const SignOutCheck({
+    required this.onTheWay,
+    required this.waitingActions,
+    this.blocked = false,
+    this.switchedOff = false,
+  });
 
-  /// Deliveries with the food in the courier's hands: signing out is refused while there is one.
+  /// Deliveries with the food in the courier's hands: signing out is refused while there is one, and while [lost], unless
+  /// [switchedOff].
   final List<Delivery> onTheWay;
 
   /// Actions not yet sent: a second confirmation (they stay in the journal and go out at the next sign-in).
   final int waitingActions;
 
-  bool get refused => onTheWay.isNotEmpty;
+  /// RIZQIM has blocked the courier: there is no next sign-in.
+  final bool blocked;
+
+  /// RIZQIM's couriers are switched off (404 to everything): the server knows of no food with any of them, and takes
+  /// nothing that waits here. There is nothing to wait for.
+  final bool switchedOff;
+
+  /// Signing out would lose the waiting actions for good.
+  bool get lost => blocked && waitingActions > 0 && !switchedOff;
+
+  bool get refused => (onTheWay.isNotEmpty && !switchedOff) || lost;
   bool get needsConfirmation => !refused && waitingActions > 0;
 }
 
@@ -245,6 +261,7 @@ class CourierStore {
   CourierApiException? _refreshError;
   CourierApiException? _outdated;
   DateTime? _refreshedAt;
+  bool _listKnown = false;
 
   /// Counts requests as they leave and changes as they are taken: an answer to a request that left before a change
   /// knows nothing of it.
@@ -317,6 +334,14 @@ class CourierStore {
   /// and a missing [ingest] then means nothing.
   bool get trackingKnown => _trackingKnown;
   CourierSettings? get settings => _me?.settings;
+
+  /// RIZQIM's own courier: no store, no cash, no location (docs/FLEET_API.md).
+  bool get isFleet => _owner?.isFleet ?? false;
+
+  /// RIZQIM has not approved its courier yet: nothing can be done here until it has.
+  bool get awaitsApproval =>
+      _refreshError?.reason == RefusalReason.fleetNotApproved ||
+      (_me?.courier.awaitsApproval ?? false);
 
   /// The shift as last heard (from `me`, `shift/start`, `shift/end`).
   Shift? get shift => _shift;
@@ -420,6 +445,10 @@ class CourierStore {
   CourierApiException? get outdated => _outdated;
   DateTime? get refreshedAt => _refreshedAt;
 
+  /// Whether [deliveries] is what the server said in this session, now or before the app was started: `false` between
+  /// a sign-in and the first list, when an empty list says nothing.
+  bool get listKnown => _listKnown;
+
   /// The server's time as far as the phone knows (countdowns: offer expiry, `fail_wait_s`).
   DateTime now() => clock.now();
 
@@ -467,6 +496,8 @@ class CourierStore {
       final Delivery d = Delivery.fromJson(j);
       _server[d.uuid] = _Held(d, asked);
     }
+    // Written before the first list came: it knows of no delivery
+    _listKnown = snapshot != null && snapshot['list'] != false;
     _publish();
     refresher.start();
     return true;
@@ -478,6 +509,9 @@ class CourierStore {
         if (d.isOnTheWay || d.mustReturnFood) d,
     ],
     waitingActions: pendingActions.length,
+    blocked: _me?.courier.isBlocked ?? false,
+    // The list and the sync are shut together, and the list is asked again and again
+    switchedOff: isFleet && _refreshError?.reason == RefusalReason.notFound,
   );
 
   /// Ends the session on this phone: the customer data is deleted, the journal stays (the caller checks
@@ -497,7 +531,7 @@ class CourierStore {
     _session = CourierSession.active;
     sender.owner = owner;
     if (!confirmed) sender.awaitOwner();
-    if (_foreground) live.open(owner.courierId);
+    if (_foreground) _openLive(owner);
     _reportStale();
   }
 
@@ -515,6 +549,7 @@ class CourierStore {
     _meEtag = null;
     _listEtag = null;
     _listRev = null;
+    _listKnown = false;
     _meWanted = true;
     _refreshError = null;
     _server.clear();
@@ -537,6 +572,11 @@ class CourierStore {
     });
   }
 
+  /// RIZQIM's own courier has no channel (docs/FLEET_API.md): the list is asked for as while the channel is down.
+  void _openLive(CourierOwner owner) {
+    if (!owner.isFleet) live.open(owner.courierId);
+  }
+
   /// The app went to the background or came back (Flutter's lifecycle). In the background the live channel is closed
   /// and only a push reads; waiting actions are still sent.
   void setForeground(bool value) {
@@ -547,7 +587,7 @@ class CourierStore {
       if (!value) {
         unawaited(live.close());
       } else if (owner != null) {
-        live.open(owner.courierId);
+        _openLive(owner);
       }
     }
     if (value) sender.kick();
@@ -599,6 +639,7 @@ class CourierStore {
       if (!list.notModified) {
         final bool whole = _takeList(list.value!, asked);
         _listEtag = whole ? list.etag : null;
+        _listKnown = true;
       }
       if (unconditional ||
           _meWanted ||
@@ -667,7 +708,8 @@ class CourierStore {
         // The refusal may say whose token it is: enough for the actions that wait since before the start
         final Json? who = jsonOf(e.data['courier']);
         final int? courier = intOf(who?['id']);
-        final int? store = intOf(who?['store_id']);
+        final int? store =
+            intOf(who?['store_id']) ?? (owner.isFleet ? 0 : null);
         if (courier == null || store == null) return;
         if (courier != owner.courierId || store != owner.storeId) {
           await _end(CourierSession.expired);
@@ -784,10 +826,11 @@ class CourierStore {
     _listEtag = null;
   }
 
-  /// The store switched the app off, or the person is no courier any more.
+  /// The store switched the app off, the person is no courier any more, or RIZQIM has not approved them.
   static bool _isShutOut(CourierApiException? e) =>
       e?.reason == RefusalReason.courierAppOff ||
-      e?.reason == RefusalReason.notCourier;
+      e?.reason == RefusalReason.notCourier ||
+      e?.reason == RefusalReason.fleetNotApproved;
 
   /// The customers are not this courier's to see now. The session and the journal stay: it may be over in a minute.
   void _forgetCustomers() {
@@ -915,8 +958,12 @@ class CourierStore {
       );
       for (final Delivery d in p.deliveries) {
         if (d.times.endedAt?.isBefore(since) ?? true) continue;
-        if (d.state != DeliveryState.delivered) continue;
-        deliveries++;
+        if (d.state == DeliveryState.delivered) {
+          deliveries++;
+        } else if (!isFleet) {
+          // RIZQIM pays its courier for a trip that ended without a hand-over as well
+          continue;
+        }
         total += tiyinOf(d.earning);
       }
       cursor = p.nextCursor;
@@ -1360,6 +1407,7 @@ class CourierStore {
     if (_owner != owner) return;
     final String text = jsonEncode(<String, Object?>{
       'v': 1,
+      'list': _listKnown,
       // The location service's token is a secret and short-lived: `me` brings it anew
       'me': _me == null ? null : <String, Object?>{..._me!.raw, 'ingest': null},
       'deliveries': <Json>[

@@ -288,7 +288,7 @@ class Office {
     final ({int status, Json body}) r = await send(
       'PUT',
       '/v1/admin/system/feature-flags/$name/stores/$store',
-      body: <String, Object?>{'active': on, 'reason': "Do'kon so'radi"},
+      body: <String, Object?>{'active': on, 'reason': "Restoran so'radi"},
       token: operator['token']! as String,
     );
     expect(r.status, 200, reason: '${r.body}');

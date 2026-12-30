@@ -96,7 +96,7 @@ void main() {
     await tapKey(tester, 'login-send');
     await _type(tester, 'login-code', '123456');
     expect(find.textContaining('+998 90 111 22 33'), findsOneWidget);
-    expect(find.textContaining('владельца'), findsOneWidget);
+    expect(find.textContaining('кто принял вас на работу'), findsOneWidget);
     expect(find.byKey(const Key('login-phone')), findsOneWidget);
     await closeApp(tester, w);
   });
@@ -143,7 +143,7 @@ void main() {
     await _type(tester, 'login-phone', '901112233');
     await tapKey(tester, 'login-send');
     await _type(tester, 'login-code', '123456');
-    expect(find.text("Bu hisobda kuryer huquqi yo'q"), findsOneWidget);
+    expect(find.text("Bu hisob kuryer qilib qo'shilmagan"), findsOneWidget);
     await tapKey(tester, 'blocked-sign-out');
     expect(find.byKey(const Key('login-phone')), findsOneWidget);
     await closeApp(tester, w);

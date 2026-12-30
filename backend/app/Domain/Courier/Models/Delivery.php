@@ -10,6 +10,8 @@ use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\FailReason;
 use App\Domain\Courier\Enums\CourierPayMode;
 use App\Domain\Delivery\SelfDelivery;
+use App\Domain\Fleet\Chain\ChainReason;
+use App\Domain\Fleet\FleetCarriage;
 use App\Features\Features;
 use App\Models\Branch;
 use App\Models\Concerns\BelongsToStore;
@@ -80,6 +82,12 @@ use Illuminate\Support\Carbon;
  * @property FailReason|null $fail_reason
  * @property string|null $fail_note
  * @property string|null $earning_amount
+ * @property numeric-string|null $courier_pay what a RIZQIM courier earned by it; null: not theirs (App\Domain\Fleet\FleetEarnings)
+ * @property numeric-string|null $platform_part the rest of the fee, RIZQIM's; below zero when the trip was paid by RIZQIM
+ * @property string|null $current_provider who is to bring it, of an order RIZQIM was asked for: DeliveryProvider::RIZQIM, then STORE (App\Domain\Fleet\Chain\DeliveryChain); null: nobody was looked for
+ * @property ChainReason|null $provider_reason why it is the store's
+ * @property Carbon|null $search_ends_at until when a RIZQIM courier is looked for
+ * @property Carbon|null $pickup_due_at when the RIZQIM courier who has accepted is too late
  * @property int $version
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
@@ -89,13 +97,22 @@ class Delivery extends Model
     use BelongsToStore;
     use HasPublicUuid;
 
+    /** Not of the row: whoever saves it says that the food is in its courier's hands already, whatever became of the payment (FleetCarriage) */
+    public bool $foodIsOut = false;
+
+    protected static function booted(): void
+    {
+        // Who may carry it, whoever writes the row
+        static::saving(FleetCarriage::saving(...));
+    }
+
     protected $fillable = [
         'uuid', 'store_id', 'branch_id', 'order_id', 'courier_id', 'courier_kind', 'self', 'state', 'offer_expires_at', 'offers_count',
         'assigned_by', 'sequence', 'assigned_at', 'accepted_at', 'picked_up_at', 'arrived_at', 'failed_at', 'completed_at', 'returned_at', 'ended_at',
         'handover_pending', 'return_pending', 'cash_to_collect', 'cash_booked_at', 'cash_booking', 'cash_held_by', 'cash_held_amount', 'food_no', 'food_gone_at', 'pay_mode',
         'confirm_mode', 'confirm_result', 'code_attempts', 'disputed', 'unpaid_online', 'arrived_lat', 'arrived_lng', 'arrived_distance_m', 'arrived_far', 'done_lat',
-        'done_lng', 'done_accuracy_m', 'dropoff_distance_m', 'fail_reason', 'fail_note', 'earning_amount', 'version', 'created_at',
-        'updated_at',
+        'done_lng', 'done_accuracy_m', 'dropoff_distance_m', 'fail_reason', 'fail_note', 'earning_amount', 'courier_pay', 'platform_part', 'version', 'created_at',
+        'updated_at', 'current_provider', 'provider_reason', 'search_ends_at', 'pickup_due_at',
     ];
 
     protected function casts(): array
@@ -145,7 +162,12 @@ class Delivery extends Model
             'dropoff_distance_m' => 'integer',
             'fail_reason' => FailReason::class,
             'earning_amount' => 'decimal:2',
+            'courier_pay' => 'decimal:2',
+            'platform_part' => 'decimal:2',
             'version' => 'integer',
+            'provider_reason' => ChainReason::class,
+            'search_ends_at' => 'datetime',
+            'pickup_due_at' => 'datetime',
         ];
     }
 

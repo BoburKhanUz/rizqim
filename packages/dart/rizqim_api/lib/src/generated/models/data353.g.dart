@@ -8,16 +8,34 @@ part of 'data353.dart';
 
 Data353 _$Data353FromJson(Map<String, dynamic> json) => Data353(
   branchId: (json['branch_id'] as num).toInt(),
-  smsEnabled: json['sms_enabled'] as bool,
-  smsPhones: (json['sms_phones'] as List<dynamic>)
-      .map((e) => SmsPhones2.fromJson(e as Map<String, dynamic>))
+  seesMoney: json['sees_money'] as bool,
+  from: json['from'] as String,
+  to: json['to'] as String,
+  ingredients: (json['ingredients'] as List<dynamic>)
+      .map((e) => Ingredients6.fromJson(e as Map<String, dynamic>))
       .toList(),
-  maxSmsPhones: (json['max_sms_phones'] as num).toInt(),
+  dishes: (json['dishes'] as List<dynamic>)
+      .map((e) => Dishes5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  ingredientsAmount: json['ingredients_amount'] as String?,
+  ingredientsAmountPartial: json['ingredients_amount_partial'] as bool?,
+  dishesAmount: json['dishes_amount'] as String?,
+  dishesAmountPartial: json['dishes_amount_partial'] as bool?,
+  unsoldAmount: json['unsold_amount'] as String?,
+  unsoldAmountPartial: json['unsold_amount_partial'] as bool?,
 );
 
 Map<String, dynamic> _$Data353ToJson(Data353 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'sms_enabled': instance.smsEnabled,
-  'sms_phones': instance.smsPhones,
-  'max_sms_phones': instance.maxSmsPhones,
+  'sees_money': instance.seesMoney,
+  'from': instance.from,
+  'to': instance.to,
+  'ingredients': instance.ingredients,
+  'dishes': instance.dishes,
+  'ingredients_amount': instance.ingredientsAmount,
+  'ingredients_amount_partial': instance.ingredientsAmountPartial,
+  'dishes_amount': instance.dishesAmount,
+  'dishes_amount_partial': instance.dishesAmountPartial,
+  'unsold_amount': instance.unsoldAmount,
+  'unsold_amount_partial': instance.unsoldAmountPartial,
 };

@@ -690,7 +690,14 @@ trait TenancyWorld
             // Telegram message is unique by chat and message id, so each side gets its own
             'deliveries' => fn (array $w, string $p) => ['state' => 'accepted', 'cash_held_by' => null, 'cash_held_amount' => null],
             'delivery_events' => fn (array $w, string $p) => ['type' => 'offered'],
+            'fleet_zones' => fn (array $w, string $p) => ['geometry' => null, 'center_lat' => 41.3, 'center_lng' => 69.2, 'radius_m' => 1000],
+            'fleet_tariffs' => fn (array $w, string $p) => ['base_fee' => 13500, 'max_fee' => 31500, 'included_km' => 2, 'busy_factor' => 1, 'busy_hours' => null, 'courier_share' => 85],
+            // What a RIZQIM courier is paid: a list nobody has decided on, not paid yet; one a week, so each side has its own
+            'fleet_payout_lists' => fn (array $w, string $p) => ['period_from' => now()->subWeeks($p === 'A-' ? 1 : 2)->toDateString(), 'state' => 'pending', 'decided_by' => null, 'decided_at' => null, 'reject_reason' => null],
+            'fleet_payouts' => fn (array $w, string $p) => ['paid_at' => null, 'paid_by' => null, 'paid_way' => null, 'paid_ref' => null],
             'courier_sync_issues' => fn (array $w, string $p) => ['reason' => 'too_old'],
+            // RIZQIM's courier: an accepted delivery (one busy row per courier; an offer alone has its end)
+            'fleet_assignments' => fn (array $w, string $p) => ['courier_id' => $w['owner']->id, 'state' => 'accepted', 'expires_at' => null, 'ended_at' => null],
             'telegram_order_messages' => fn (array $w, string $p) => ['kind' => 'courier_card', 'chat_id' => (int) $w['owner']->id, 'message_id' => (int) $w['owner']->id],
             // Phase 7, K2 (the couriers' cash): a hand-over to the store's staff without a till, one line that adds up, an earning
             // (the CHECKs of 2027_01_12_100100)

@@ -22,6 +22,7 @@ final class PlatformRolePermissions
             PlatformRole::OPERATOR => [
                 P::TODAY_VIEW, P::ORDERS_VIEW, P::ORDERS_INTERVENE, P::ORDERS_REFUND_REQUEST, P::STORES_VIEW,
                 P::DEVICES_VIEW, P::MONITORING_VIEW, P::MONITORING_MANAGE, P::INTEGRATIONS_VIEW,
+                P::DELIVERY_VIEW,
             ],
             // Complaints, users, orders (read); asks for refunds, finance approves them
             PlatformRole::SUPPORT => [
@@ -31,7 +32,7 @@ final class PlatformRolePermissions
             // Finance, subscriptions and invoices, payout approval, manual corrections, reports
             PlatformRole::FINANCE => [
                 P::FINANCE_VIEW, P::FINANCE_MANAGE, P::PAYOUTS_APPROVE, P::SUBSCRIPTIONS_MANAGE, P::ORDERS_VIEW,
-                P::ORDERS_REFUND_APPROVE, P::STORES_VIEW, P::EXPORT,
+                P::ORDERS_REFUND_APPROVE, P::STORES_VIEW, P::EXPORT, P::DELIVERY_VIEW,
             ],
             // Applications, onboarding, the store card, tariff assignment
             PlatformRole::SALES => [

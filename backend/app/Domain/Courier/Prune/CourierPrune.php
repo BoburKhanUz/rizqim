@@ -7,6 +7,7 @@ use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Models\DeliveryDecline;
 use App\Domain\Courier\Models\DeliveryEvent;
 use App\Domain\Courier\Models\TelegramOrderMessage;
+use App\Domain\Fleet\Models\FleetOp;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -28,6 +29,7 @@ class CourierPrune
             // A decline said again is as old as its last time; the rows were written in the order of the first
             'delivery_declines' => $this->older(DeliveryDecline::class, 'declined_at', 'created_at', 'delivery_declines_days'),
             'courier_ops' => $this->older(CourierOp::class, 'received_at', 'received_at', 'courier_ops_days'),
+            'fleet_ops' => $this->older(FleetOp::class, 'received_at', 'received_at', 'courier_ops_days'),
             'telegram_order_messages' => $this->older(TelegramOrderMessage::class, 'created_at', 'created_at', 'telegram_order_messages_days'),
             'coordinates' => $this->coordinates(),
         ];

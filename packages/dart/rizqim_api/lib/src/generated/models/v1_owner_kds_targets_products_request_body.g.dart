@@ -10,7 +10,7 @@ V1OwnerKdsTargetsProductsRequestBody
 _$V1OwnerKdsTargetsProductsRequestBodyFromJson(Map<String, dynamic> json) =>
     V1OwnerKdsTargetsProductsRequestBody(
       items: (json['items'] as List<dynamic>)
-          .map((e) => Items8.fromJson(e as Map<String, dynamic>))
+          .map((e) => Items11.fromJson(e as Map<String, dynamic>))
           .toList(),
       branchId: (json['branch_id'] as num?)?.toInt(),
     );

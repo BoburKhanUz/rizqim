@@ -58,9 +58,11 @@ class CourierApp extends StatelessWidget {
           ),
           onGenerateRoute: (RouteSettings settings) {
             final CourierRoute? route = findRoute(settings.name, features);
-            // The shell's sections have no frame of their own: they are shown by `openTab`, not pushed
+            // The shell's sections have no frame of their own: they are shown by `openTab`, not pushed. The earnings are a
+            // section for a RIZQIM courier only
             if (route == null ||
-                shellTabs.any((ShellTab t) => t.route == route.name)) {
+                shownTabs(services.session.store)
+                    .any((ShellTab t) => t.route == route.name)) {
               return null;
             }
             return MaterialPageRoute<Object?>(

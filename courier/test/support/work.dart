@@ -24,15 +24,16 @@ PhoneWorld phone({bool shift = true, AppLanguage language = AppLanguage.uz}) {
   return w;
 }
 
-/// The app of [w] on the screen, signed in and read.
+/// The app of [w] on the screen, [courier] signed in and read.
 Future<void> work(
   WidgetTester tester,
   PhoneWorld w, {
+  int courier = sardor,
   Size size = const Size(412, 860),
   double textScale = 1,
   ThemeMode themeMode = ThemeMode.light,
 }) async {
-  await w.giveToken();
+  await w.giveToken(courier);
   await pumpApp(
     tester,
     w,

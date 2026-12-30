@@ -133,6 +133,8 @@ if [ "$E2E" = 1 ]; then
   export REDIS_GEO_HOST=127.0.0.1 REDIS_GEO_PORT="$GEO_PORT" REDIS_GEO_DB=0 REDIS_GEO_PASSWORD
   COURIER_INGEST_KEY="$(random_key)"
   REDIS_GEO_PASSWORD="$(random_key)"
+  # RIZQIM's own couriers beside the stores' (docs/FLEET_API.md)
+  export FLEET_ENABLED=true
   # The router runs before Laravel does (auto_prepend_file does not work with one)
   printf '<?php require "%s"; return require "%s";\n' "$COURIER/tool/fake_telegram.php" "$ROUTER" > "$RUN/router.php"
   ROUTER="$RUN/router.php"

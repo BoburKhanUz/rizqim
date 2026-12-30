@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  circleShape,
   boundsOf,
   countPoints,
   editorReducer,
@@ -11,7 +12,7 @@ import {
   type EditorState,
   type LatLng,
   type Shape,
-} from './polygon';
+} from '@rizqim/ui/polygon';
 
 const SQUARE: LatLng[] = [[41.3, 69.2], [41.3, 69.3], [41.4, 69.3], [41.4, 69.2]];
 const POLYGON = { type: 'Polygon', coordinates: [[[69.2, 41.3], [69.3, 41.3], [69.3, 41.4], [69.2, 41.4], [69.2, 41.3]]] };
@@ -147,5 +148,14 @@ describe('the editor', () => {
 
   it('loads shapes from outside (the GeoJSON box)', () => {
     expect(editorReducer(draw([41, 69]), { type: 'load', shapes: parseGeometry(POLYGON)! }).drawing).toBeNull();
+  });
+});
+
+describe('circleShape', () => {
+  it('stands around its centre at the radius, in every direction', () => {
+    const [[south, west], [north, east]] = boundsOf([circleShape([41.3, 69.24], 1000)])!;
+    expect((north - south) * 111_320).toBeCloseTo(2000, -1);
+    expect((east - west) * 111_320 * Math.cos((41.3 * Math.PI) / 180)).toBeCloseTo(2000, -1);
+    expect((north + south) / 2).toBeCloseTo(41.3, 5);
   });
 });

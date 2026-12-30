@@ -2,6 +2,7 @@
 
 namespace App\Services\Auth;
 
+use App\Domain\Fleet\FleetCouriers;
 use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -43,11 +44,22 @@ class StaffPhoneLoginService
     ) {}
 
     /**
-     * The staff accounts the verified phone signs in to, oldest first.
+     * The staff accounts the verified phone signs in to, oldest first; with $fleet (the courier app that knows of it) the
+     * person's RIZQIM courier account as well, the last of them.
      *
      * @return Collection<int, User>
      */
-    public function accountsFor(string $phone): Collection
+    public function accountsFor(string $phone, bool $fleet = false): Collection
+    {
+        $accounts = $this->storeAccounts($phone);
+
+        return $fleet && ($courier = app(FleetCouriers::class)->accountOf($phone)) !== null ? $accounts->push($courier) : $accounts;
+    }
+
+    /**
+     * @return Collection<int, User>
+     */
+    private function storeAccounts(string $phone): Collection
     {
         return User::query()
             ->where('phone', $phone)
@@ -70,14 +82,14 @@ class StaffPhoneLoginService
      *
      * @param  Collection<int, User>  $accounts
      */
-    public function issueTicket(string $phone, Collection $accounts): string
+    public function issueTicket(string $phone, Collection $accounts, bool $fleet = false): string
     {
         $ticket = 'sel_' . Str::random(48);
 
         StandIn::memory()->put($this->ticketKey($ticket), [
             'phone' => $phone,
             'user_ids' => $accounts->modelKeys(),
-        ], self::TICKET_TTL_SECONDS);
+        ] + ($fleet ? ['fleet' => true] : []), self::TICKET_TTL_SECONDS);
 
         return $ticket;
     }
@@ -97,14 +109,14 @@ class StaffPhoneLoginService
         }
 
         // Still a login phone of that account (the phone or the role may have changed meanwhile)
-        return $this->accountsFor((string) $entry['phone'])->firstWhere('id', $userId);
+        return $this->accountsFor((string) $entry['phone'], (bool) ($entry['fleet'] ?? false))->firstWhere('id', $userId);
     }
 
     /**
      * The accounts as the client lists them to choose from.
      *
      * @param  Collection<int, User>  $accounts
-     * @return list<array{user_id: int, name: string, role: string, role_label: string, store: array{id: int, name: string}, branch: array{id: int, name: string}|null}>
+     * @return list<array{user_id: int, name: string, role: string, role_label: string, store: array{id: int, name: string}|null, branch: array{id: int, name: string}|null}>
      */
     public function describe(Collection $accounts): array
     {
@@ -113,7 +125,8 @@ class StaffPhoneLoginService
             'name' => (string) $user->name,
             'role' => $user->role->value,
             'role_label' => $user->role->labelUz(),
-            'store' => ['id' => (int) $user->store_id, 'name' => (string) $user->store?->name],
+            // Null: a RIZQIM courier, of no store
+            'store' => $user->store_id !== null ? ['id' => (int) $user->store_id, 'name' => (string) $user->store?->name] : null,
             'branch' => $user->branch ? ['id' => (int) $user->branch->id, 'name' => (string) $user->branch->name] : null,
         ])->values()->all();
     }

@@ -1,0 +1,159 @@
+<?php
+
+namespace Tests\Feature\Fleet;
+
+use App\Domain\Courier\Models\DeliveryDecline;
+use App\Domain\Fleet\FleetAssignments;
+use App\Domain\Fleet\FleetCouriers;
+use App\Domain\Fleet\Models\FleetAssignment;
+use App\Enums\OrderStatus;
+use App\Models\Order;
+use App\Models\User;
+use App\Services\Auth\StaffPhoneLoginService;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+/**
+ * FleetAssignments under real concurrency (forked processes, each with its own connection, as CourierConcurrencyTest): one courier
+ * for an order, one order for a courier, an answer against the end of its offer, a block against a pickup, two shifts of one person.
+ */
+class FleetConcurrencyTest extends TestCase
+{
+    use FleetFixtures;
+    use FleetRaces;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpRaces(fn () => $this->setUpFleet());
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownRaces();
+        parent::tearDown();
+    }
+
+    public function test_two_couriers_and_one_order(): void
+    {
+        $second = $this->phone($this->fleetCourier());
+        $this->work()->assertOk();
+        $this->work($second)->assertOk();
+        $order = $this->rizqimOrder();
+        $results = $this->race(2, fn (int $i) => $this->offer($order, $i === 0 ? $this->rizqim : $second['user'])->name, fn () => $this->lock($order));
+        sort($results);
+        $this->assertSame(['OFFERED', 'ORDER_REFUSED'], $results);
+        $this->assertSame([1, ['offered']], [FleetAssignment::query()->count(), $this->events($this->deliveryOf($order))]);
+    }
+
+    /** Two searches of two stores find the same courier: fleet_assignments_courier_live_unique lets one through, whole. */
+    public function test_two_orders_of_two_stores_and_one_courier(): void
+    {
+        $this->work()->assertOk();
+        $orders = [$this->rizqimOrder(), $this->rizqimOrder(OrderStatus::PREPARING, true)];
+        $at = microtime(true) + 0.9;
+        $results = $this->race(2, function (int $i) use ($orders, $at) {
+            time_sleep_until(max($at, microtime(true) + 0.001));
+
+            return $this->offer($orders[$i])->name;
+        }, fn () => null);
+        $refused = array_search('COURIER_REFUSED', $results, true);
+        $this->assertIsInt($refused, json_encode($results) ?: '');
+        $this->assertSame('OFFERED', $results[1 - $refused]);
+        $this->assertSame([1, null], [FleetAssignment::query()->count(), $this->deliveryOf($orders[$refused])]);
+    }
+
+    /** The search gives up while the courier says yes: one of the two happened, whole. */
+    public function test_an_acceptance_and_the_end_of_its_offer(): void
+    {
+        $seen = [];
+        foreach (range(1, 4) as $round) {
+            $courier = $this->phone($this->fleetCourier());
+            $this->work($courier)->assertOk();
+            $order = $this->rizqimOrder(OrderStatus::READY);
+            $this->offer($order, $courier['user']);
+            $delivery = $this->deliveryOf($order);
+            $results = $this->race(2, function (int $i) use ($order, $delivery, $courier, $round) {
+                // Who comes first changes with the round
+                usleep($i === $round % 2 ? 150_000 : 0);
+
+                return $i === 0 ? (string) $this->fleet($courier, 'POST', "deliveries/{$delivery->uuid}/accept")->getStatusCode()
+                    : (app(FleetAssignments::class)->release($order) ? 'released' : 'late');
+            }, fn () => $this->lock($order));
+            $delivery->refresh();
+            $seen[] = $state = [$results[0], $results[1], $delivery->state->value, $order->refresh()->courier_id !== null, $this->mirrored($delivery)];
+            $this->assertContains($state, [
+                ['200', 'late', 'accepted', true, ['accepted']],
+                ['409', 'released', 'released', false, ['released']],
+            ], json_encode($results) ?: '');
+        }
+        $this->assertNotSame([], $seen);
+    }
+
+    /** Pressed in time, heard too late: the clock of the server decides, and the order goes on to the next. */
+    public function test_an_acceptance_that_waited_past_the_end(): void
+    {
+        $this->work()->assertOk();
+        $order = $this->rizqimOrder();
+        $this->offer($order, null, 1);
+        $delivery = $this->deliveryOf($order);
+        $results = $this->race(2, function (int $i) use ($delivery) {
+            if ($i === 0) {
+                return (string) $this->fleet($this->rizqimPhone, 'POST', "deliveries/{$delivery->uuid}/accept")->json('data.reason');
+            }
+            usleep(1_200_000);
+
+            return (string) app(FleetAssignments::class)->tick()['expired'];
+        }, fn () => $this->lock($order), 1_600_000);
+        $this->assertContains($results[0], ['offer_expired', 'not_assigned']);
+        $this->assertSame(['1', 'released', null, ['released'], 1], [$results[1], $delivery->refresh()->state->value, $order->refresh()->courier_id, $this->mirrored($delivery), DeliveryDecline::query()->count()]);
+    }
+
+    /** Blocked while they take the food: it left with them, or it did not and the order is the store's. */
+    public function test_a_block_and_a_pickup(): void
+    {
+        foreach (range(1, 4) as $round) {
+            $courier = $this->phone($this->fleetCourier());
+            $delivery = $this->taken(null, $courier);
+            $op = $this->op('picked_up', $delivery);
+            $results = $this->race(2, function (int $i) use ($courier, $op, $round) {
+                usleep($i === $round % 2 ? 150_000 : 0);
+                if ($i === 1) {
+                    app(FleetCouriers::class)->block($courier['user'], null, 'Shikoyat');
+
+                    return 'blocked';
+                }
+                $answer = $this->fleetSync($courier, [$op]);
+
+                return $answer->getStatusCode() === 200 ? $answer->json('data.results.0.status') : (string) $answer->getStatusCode();
+            }, fn () => $this->lock($delivery->order));
+            $delivery->refresh();
+            $order = $delivery->order->refresh();
+            $this->assertSame('blocked', $results[1]);
+            if ($results[0] === 'applied') {
+                $this->assertSame(['picked_up', (int) $courier['user']->id, 'on_the_way', ['carrying']], [$delivery->state->value, $delivery->courier_id, $order->status->value, $this->mirrored($delivery)]);
+            } else {
+                $this->assertContains($results[0], ['rejected', '401']);
+                $this->assertSame(['released', null, null, ['released']], [$delivery->state->value, $delivery->courier_id, $order->courier_id, $this->mirrored($delivery)]);
+            }
+            // With the food in hand the session lives until it is brought, and for an hour where it may be (FleetFinishingTest)
+            $this->assertSame(1, DB::table('personal_access_tokens')->where('tokenable_id', $courier['user']->id)->count());
+        }
+    }
+
+    public function test_two_shifts_of_one_person_at_once(): void
+    {
+        $phone = '+998931234567';
+        app(StaffPhoneLoginService::class)->vouch($this->courier, $phone);
+        $store = $this->phone($this->courier->refresh());
+        $fleet = $this->phone($this->fleetCourier(true, $phone));
+        $at = microtime(true) + 0.9;
+        $results = $this->race(2, function (int $i) use ($store, $fleet, $at) {
+            time_sleep_until(max($at, microtime(true) + 0.001));
+
+            return (string) ($i === 0 ? $this->startShift($store) : $this->work($fleet))->getStatusCode();
+        }, fn () => null);
+        sort($results);
+        $this->assertSame(['200', '409'], $results);
+    }
+}

@@ -27,6 +27,9 @@ abstract class DeliveryApi {
   /// km the price was counted from (one decimal; `branch.distance_km` is the straight line). The nearest open branch whose.
   /// radius reaches the point serves it, whatever `branch` says; the minimum order is the store's own.
   ///
+  /// A store whose orders RIZQIM's couriers deliver answers the same way, by RIZQIM's prices, with `delivery_by: "rizqim"`;.
+  /// `zone` is then filled where the store has zones. The price never depends on `subtotal`.
+  ///
   /// [store] - Restoran uuid yoki id.
   ///
   /// [lat] - Latitude of the delivery point.

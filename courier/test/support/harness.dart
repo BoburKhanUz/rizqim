@@ -61,6 +61,9 @@ class Harness {
 const int sardor = 41;
 const int botir = 42;
 
+/// RIZQIM's own courier, without a store ([PhoneWorld.addRizqim]).
+const int rizqim = 90;
+
 /// `/v1/auth/phone/*` as the backend answers it.
 class FakePhoneLogin {
   FakePhoneLogin(this.server);
@@ -124,17 +127,27 @@ class FakePhoneLogin {
             'selection_expires_in': 300,
             'accounts': <Object?>[
               for (final int id in accounts)
-                <String, Object?>{
-                  'user_id': id,
-                  'name': 'Sardor',
-                  'role': id == sardor ? 'courier' : 'cashier',
-                  'role_label': id == sardor ? 'Kuryer' : 'Kassir',
-                  'store': <String, Object?>{
-                    'id': id,
-                    'name': id == sardor ? 'Oqtepa Lavash' : 'Bellissimo',
+                if (server.couriers[id]!.fleet)
+                  <String, Object?>{
+                    'user_id': id,
+                    'name': 'Sardor',
+                    'role': 'fleet_courier',
+                    'role_label': 'RIZQIM kuryeri',
+                    'store': null,
+                    'branch': null,
+                  }
+                else
+                  <String, Object?>{
+                    'user_id': id,
+                    'name': 'Sardor',
+                    'role': id == sardor ? 'courier' : 'cashier',
+                    'role_label': id == sardor ? 'Kuryer' : 'Kassir',
+                    'store': <String, Object?>{
+                      'id': id,
+                      'name': id == sardor ? 'Oqtepa Lavash' : 'Bellissimo',
+                    },
+                    'branch': <String, Object?>{'id': 3, 'name': 'Chilonzor'},
                   },
-                  'branch': <String, Object?>{'id': 3, 'name': 'Chilonzor'},
-                },
             ],
           },
         );
@@ -156,6 +169,7 @@ class FakePhoneLogin {
         : '7b6d1f1e-52a4-4d0e-9f0b-${(++_devices).toString().padLeft(12, '0')}';
     known.add(uuid);
     final UserSession s = server.session(id, deviceUuid: uuid);
+    final bool fleet = server.couriers[id]!.fleet;
     return FakeResponse(200, <String, Object?>{
       'success': true,
       'message': 'OK',
@@ -168,10 +182,12 @@ class FakePhoneLogin {
         'user': <String, Object?>{
           'id': id,
           'name': 'Sardor',
-          'role': 'courier',
-          'branch_id': 3,
+          'role': server.couriers[id]!.role,
+          'branch_id': fleet ? null : 3,
         },
-        'store': <String, Object?>{'id': 7, 'name': 'Oqtepa Lavash'},
+        'store': fleet
+            ? null
+            : <String, Object?>{'id': 7, 'name': 'Oqtepa Lavash'},
       },
     });
   }
@@ -194,7 +210,11 @@ class PhoneKeys extends MemoryKeyValueStore {
 /// One phone with the whole app on it, the fake server behind it. What is on the phone ([disk], [secure]) outlives
 /// the app's process: [boot] starts a new one.
 class PhoneWorld {
-  PhoneWorld({this.language = AppLanguage.uz, bool onboarded = true}) {
+  PhoneWorld({
+    this.language = AppLanguage.uz,
+    bool onboarded = true,
+    this.timers = false,
+  }) {
     server
       ..addCourier()
       ..addCourier(id: botir)
@@ -204,6 +224,9 @@ class PhoneWorld {
   }
 
   final AppLanguage language;
+
+  /// The store asks by itself, as in the app; otherwise only when it is told to.
+  final bool timers;
   final FakeCourierServer server = FakeCourierServer();
   late final FakePhoneLogin login = FakePhoneLogin(server);
   final MemorySyncStorage disk = MemorySyncStorage();
@@ -256,7 +279,7 @@ class PhoneWorld {
           storage: disk,
           deviceUuid: deviceUuid,
           clock: () => server.now,
-          timers: false,
+          timers: timers,
           wait: (Duration _) async {},
         );
       },
@@ -287,6 +310,12 @@ class PhoneWorld {
   /// A kept token of [courier] with nothing read yet, as after a sign-in.
   Future<void> giveToken([int courier = sardor]) =>
       services.auth.signInUser(server.session(courier));
+
+  /// RIZQIM's own courier is one of the people the server knows.
+  void addRizqim({bool approved = true, bool shift = true}) {
+    server.addFleetCourier(id: rizqim, approved: approved);
+    if (shift) openShift(rizqim);
+  }
 
   /// Signs [courier] in the way the login screen ends.
   Future<void> signIn([int courier = sardor, String? deviceUuid]) async {

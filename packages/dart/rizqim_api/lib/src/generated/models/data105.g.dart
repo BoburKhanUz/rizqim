@@ -6,9 +6,12 @@ part of 'data105.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data105 _$Data105FromJson(Map<String, dynamic> json) =>
-    Data105(id: (json['id'] as num).toInt());
+Data105 _$Data105FromJson(Map<String, dynamic> json) => Data105(
+  writeOff: WriteOff.fromJson(json['write_off'] as Map<String, dynamic>),
+  batch: Batch.fromJson(json['batch'] as Map<String, dynamic>),
+);
 
 Map<String, dynamic> _$Data105ToJson(Data105 instance) => <String, dynamic>{
-  'id': instance.id,
+  'write_off': instance.writeOff,
+  'batch': instance.batch,
 };

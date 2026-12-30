@@ -21,7 +21,7 @@ V1PosDisplayCartRequestBody _$V1PosDisplayCartRequestBodyFromJson(
   queueNumber: (json['queue_number'] as num?)?.toInt(),
   payment: json['payment'] == null
       ? null
-      : Payment8.fromJson(json['payment'] as Map<String, dynamic>),
+      : Payment11.fromJson(json['payment'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$V1PosDisplayCartRequestBodyToJson(

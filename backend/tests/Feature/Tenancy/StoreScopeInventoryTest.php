@@ -20,6 +20,8 @@ class StoreScopeInventoryTest extends TestCase
 
     /** Models with a NOT NULL store_id that are not scoped, with the reason. */
     public const EXCEPTIONS = [
+        \App\Domain\Fleet\Models\FleetAssignment::class => 'which store has a RIZQIM courier\'s delivery: the question it answers is "which store"; no right for the tenant role',
+        \App\Domain\Fleet\Models\FleetOp::class => 'op_id is unique across stores (as pos_sync_operations): read by its courier\'s own sync alone; no right for the tenant role',
         \App\Models\StoreCrmProfile::class => 'RIZQIM CRM row about a store, read by the admin panel only and never shown to the store',
         \App\Models\StoreHealthScore::class => 'RIZQIM CRM row about a store, read by the admin panel only and never shown to the store',
     ];

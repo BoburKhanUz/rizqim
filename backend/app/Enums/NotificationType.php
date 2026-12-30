@@ -84,7 +84,7 @@ enum NotificationType: string
             self::ORDER_UPDATES => true,
             self::PROMOTIONS => $role === UserRole::CUSTOMER,
             self::STAFF_NEW_ORDER => in_array($role, [UserRole::OWNER, UserRole::MANAGER], true),
-            self::COURIER_TASKS => in_array($role, [UserRole::COURIER, UserRole::MANAGER, UserRole::OWNER], true),
+            self::COURIER_TASKS => in_array($role, [UserRole::COURIER, UserRole::MANAGER, UserRole::OWNER, UserRole::FLEET_COURIER], true),
             self::POS_ALERTS => $role === UserRole::OWNER,
             self::DEBT_REMINDERS => $role === UserRole::CUSTOMER,
             self::ORDER_ALERT => false,

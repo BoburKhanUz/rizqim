@@ -229,6 +229,12 @@ Buyurtma tafsilotida kuryer ismi ko'rinadi.
 - Kuryeringiz bo'lsa, **Kuryerni biriktirish** oldingidek ishlaydi.
 - Olingan naqd pul smenaning X va Z hisobotida alohida yoziladi: "Yetkazishdan naqd: Dilshod, 112 000 so'm". Bu pul kassa hisobiga
   kirmagan: uni xodimdan o'zingiz oling.
+- **RIZQIM yetkazadi** (hududingizda RIZQIM kuryerlari ishlayotgan bo'lsa **Kim yetkazadi** da chiqadi): oldindan to'langan buyurtmani qabul qilganingizda
+  RIZQIM kuryeri o'zi qidiriladi, siz hech narsa bosmaysiz. Kartochkada bir qator turadi: "RIZQIM kuryeri qidirilmoqda", topilsa "RIZQIM kuryeri: Jasur, +998…".
+  Ovqat pishgach odatdagidek **Tayyor** ni bosing. 3 daqiqada kuryer topilmasa yoki u kech qolsa "Kuryer topilmadi, o'zingiz yetkazing" deb chiqadi va
+  menejer bilan egaga xabar boradi: buyurtmani o'zingiz olib borasiz, yetkazish haqi sizda qoladi. Naqd buyurtmani doim o'zingiz yetkazasiz.
+  Ba'zan kuryer ovqatni olgan, lekin telefonida internet bo'lmagan bo'ladi: unda "RIZQIM kuryeri ovqatni oldi, o'zingiz yetkazmang" degan xabar keladi.
+  Kutgingiz kelmasa, buyurtma tayyor bo'lgach **Yo'lga chiqdi** ni bosib o'zingiz olib ketavering. Mijoz to'laydigan narx o'zgarmaydi.
 - Umuman yetkazmasangiz: **Sozlamalar → Restoran → Kim yetkazadi → Faqat olib ketish**. Mijoz o'zi olib ketadi yoki taksi yuboradi;
   taksi pulini RIZQIM hisoblamaydi.
 
@@ -497,7 +503,8 @@ To'liq tushuntirish va kassirning standart qoidalari — [Kassa sozlash qo'llanm
   **Restoran telefoni**, **Tavsif**, **Manzil**, **Xarita havolasi**.
 - **Buyurtma qabul qilish**: **Restoran ochiq** (o'chirilsa, buyurtma qabul qilinmaydi), **Yetkazib berish**, **Olib ketish**,
   **Yetkazish narxi**, **Eng kam buyurtma**, **Ochilish vaqti**, **Yopilish vaqti**.
-  Yangi imkoniyat yoqilgan restoranda **Yetkazib berish** o'rnida **Kim yetkazadi** turadi: **O'zim yetkazaman** yoki **Faqat olib ketish**.
+  Yangi imkoniyat yoqilgan restoranda **Yetkazib berish** o'rnida **Kim yetkazadi** turadi: **O'zim yetkazaman**, **Faqat olib ketish**,
+  RIZQIM kuryerlari ishlaydigan hududda **RIZQIM yetkazadi** ham.
   Yetkazish hududi chizilgan bo'lsa, narx va eng kam buyurtma hududdan olinadi; narx km bo'yicha bo'lsa, eng kam buyurtma shu yerdan olinadi.
 - **To'lov usullari**: **Naqd pul**, **Click**, **Payme**. **Tez orada** deb yozilganlari hali ulanmagan.
 

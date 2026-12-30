@@ -113,6 +113,9 @@ class PhoneLoginDevice {
 
 /// One of the staff accounts a phone holds (`accounts[]` of the 409 `account_selection_required`).
 class PhoneAccount {
+  /// `role` of RIZQIM's own courier.
+  static const String fleetCourierRole = 'fleet_courier';
+
   const PhoneAccount({
     required this.userId,
     required this.name,
@@ -126,17 +129,25 @@ class PhoneAccount {
     if (json is! Map) return null;
     final Object? id = json['user_id'];
     final Object? store = json['store'];
-    if (id is! num || store is! Map || store['id'] is! num) return null;
+    if (id is! num) return null;
+    // Without a store only RIZQIM's own courier (`store: null`)
+    if (store == null) {
+      if (json['role'] != fleetCourierRole) return null;
+    } else if (store is! Map || store['id'] is! num) {
+      return null;
+    }
     final Object? branch = json['branch'];
     return PhoneAccount(
       userId: id.toInt(),
       name: _text(json['name']),
       role: _text(json['role']),
       roleLabel: _text(json['role_label']),
-      store: NamedRef(
-        id: (store['id'] as num).toInt(),
-        name: _text(store['name']),
-      ),
+      store: store is Map
+          ? NamedRef(
+              id: (store['id'] as num).toInt(),
+              name: _text(store['name']),
+            )
+          : null,
       branch: branch is Map && branch['id'] is num
           ? NamedRef(
               id: (branch['id'] as num).toInt(),
@@ -152,7 +163,9 @@ class PhoneAccount {
 
   /// The role in Uzbek, as the server words it (`Kuryer`, `Menejer`).
   final String roleLabel;
-  final NamedRef store;
+
+  /// `null`: a RIZQIM courier, who belongs to no store (docs/FLEET_API.md).
+  final NamedRef? store;
   final NamedRef? branch;
 }
 
@@ -374,7 +387,8 @@ class AuthRemote {
 
   /// `POST /v1/auth/phone/verify`: checks the SMS [code] and signs in. With [account] `staff` (the default: the
   /// courier app, the partner's mobile app) the store staff account holding [phone] as its login phone signs in,
-  /// always bound to [device]; never a customer account and never a new one.
+  /// always bound to [device]; never a customer account and never a new one. [fleet] (the courier app only): the app
+  /// knows RIZQIM's own couriers too, accounts without a store; a server that does not know the word ignores it.
   ///
   /// Throws [AccountSelectionRequiredException] when the phone holds several staff accounts, [AppOutdatedException]
   /// on 426, and [ApiException] otherwise: 403 [PhoneLoginReason.staffAccountNotFound] or
@@ -384,10 +398,12 @@ class AuthRemote {
     required String code,
     required PhoneLoginDevice device,
     String account = 'staff',
+    bool fleet = false,
   }) => _phoneSignIn('/v1/auth/phone/verify', <String, Object?>{
     'phone': _phoneOrThrow(phone),
     'code': code,
     'account': account,
+    if (fleet) 'fleet': true,
     'device': device.toJson(),
   });
 

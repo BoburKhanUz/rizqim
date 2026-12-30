@@ -2,8 +2,11 @@
 // server's proxy talks to it, so the app's own route handler runs for real. Enough of the rules are here to drive the screens:
 // email + password, TOTP (any member's code is VALID_CODE), recovery codes, lockout, challenge expiry and reuse, step-up
 // (`admin.recent`), team, roles, audit log, search, sessions.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fail, ok, validation, type FakeRequest, type RecordedCall, type Reply } from './types'
 import { FakeCustomers } from './customers'
+import { FakeDelivery } from './delivery'
 import { FakeFinance } from './finance'
 import { FakeIntegrations } from './integrations'
 import { FakeMarketing } from './marketing'
@@ -14,6 +17,9 @@ import { FakePos } from './pos'
 import { FakeStores } from './stores'
 import { FakeSystem } from './system'
 import { FakeToday } from './today'
+
+// The server's own answer to GET /auth/me (FleetAdminTest holds it to the server, key for key)
+const ME = JSON.parse(readFileSync(join(__dirname, '../../../../packages/api-spec/fixtures/admin/admin.me.json'), 'utf8')).response.data as Record<string, unknown> & { member: Record<string, unknown> }
 
 export const VALID_CODE = '123456'
 /** The code of the next 30 s window: a good code too, so a test can "wait for the next one" */
@@ -49,6 +55,9 @@ export const PERMISSIONS: Array<{ key: string; label: string; group: string }> =
   { key: 'admin.devices.view', label: "Qurilmalarni ko'rish", group: 'POS va obunalar' },
   { key: 'admin.monitoring.view', label: "Monitoringni ko'rish", group: 'Tizim' },
   { key: 'admin.monitoring.manage', label: 'Monitoringni boshqarish', group: 'Tizim' },
+  // PHASE8 2D: shown only while RIZQIM's couriers are switched on (delivery.enabled)
+  { key: 'admin.delivery.view', label: "Yetkazishni ko'rish", group: 'Yetkazish' },
+  { key: 'admin.couriers.manage', label: 'Kuryerlar, hududlar va tariflarni boshqarish', group: 'Yetkazish' },
   { key: 'admin.users.view', label: "Foydalanuvchilarni ko'rish", group: 'Mijozlar' },
   { key: 'admin.support.view', label: "Shikoyatlarni ko'rish", group: 'Mijozlar' },
   { key: 'admin.support.manage', label: 'Shikoyatlarni hal qilish', group: 'Mijozlar' },
@@ -67,9 +76,9 @@ const ALL = PERMISSIONS.map((p) => p.key)
 const VIEWS = ALL.filter((key) => key.endsWith('.view'))
 const DEFAULT_GRANTS: Record<PlatformRole, string[]> = {
   superadmin: ALL,
-  operator: ['admin.today.view', 'admin.orders.view', 'admin.orders.intervene', 'admin.orders.refund_request', 'admin.stores.view', 'admin.monitoring.view', 'admin.monitoring.manage', 'admin.devices.view'],
+  operator: ['admin.today.view', 'admin.orders.view', 'admin.orders.intervene', 'admin.orders.refund_request', 'admin.stores.view', 'admin.monitoring.view', 'admin.monitoring.manage', 'admin.devices.view', 'admin.delivery.view'],
   support: ['admin.orders.view', 'admin.orders.refund_request', 'admin.users.view', 'admin.stores.view', 'admin.support.view', 'admin.support.manage'],
-  finance: ['admin.finance.view', 'admin.payouts.approve', 'admin.orders.view', 'admin.orders.refund_approve', 'admin.stores.view', 'admin.finance.manage', 'admin.subscriptions.manage', 'admin.export'],
+  finance: ['admin.finance.view', 'admin.payouts.approve', 'admin.delivery.view', 'admin.orders.view', 'admin.orders.refund_approve', 'admin.stores.view', 'admin.finance.manage', 'admin.subscriptions.manage', 'admin.export'],
   sales: ['admin.stores.view', 'admin.stores.manage', 'admin.subscriptions.manage', 'admin.devices.view'],
   viewer: VIEWS,
 }
@@ -160,6 +169,8 @@ export class FakeBackend {
   pos = new FakePos()
   /** Moliya (P4-23): e2e/fake/finance.ts */
   finance = new FakeFinance()
+  /** Yetkazish (PHASE8 2D): e2e/fake/delivery.ts */
+  delivery = new FakeDelivery()
   /** Marketing (P4-31): e2e/fake/marketing.ts */
   marketing = new FakeMarketing()
   /** Ko'rsatkichlar and the Excel exports (P4-31): e2e/fake/metrics.ts */
@@ -384,13 +395,16 @@ export class FakeBackend {
 
     if (req.method === 'GET' && path === '/auth/me') {
       return ok({
-        member: { id: member.id, name: member.name, email: member.email, platform_role: member.platform_role, platform_roles: member.platform_roles },
+        ...ME,
+        member: { ...ME.member, id: member.id, name: member.name, email: member.email, platform_role: member.platform_role, platform_roles: member.platform_roles, permissions: this.permissionsOf(member) },
         platform_role: member.platform_role,
         platform_roles: member.platform_roles,
         permissions: this.permissionsOf(member),
         two_factor_enabled: member.twoFactor,
         recovery_codes_left: member.recoveryCodes.length,
         last_login_at: member.lastLoginAt,
+        // Left out (JSON has no undefined) while there is nothing of it
+        delivery: this.delivery.access,
       })
     }
     if (req.method === 'POST' && path === '/auth/logout') {
@@ -451,6 +465,10 @@ export class FakeBackend {
     // --- POS va obunalar (billing/*, pos/*; every change needs the step-up and a reason)
     const pos = this.pos.route(req, path, body, can, needsRecent, { id: member.id, name: member.name })
     if (pos) return pos
+
+    // --- Yetkazish (delivery.view, couriers.manage, payouts.approve; every change needs the step-up)
+    const delivery = this.delivery.route(req, path, body, can, needsRecent, { id: member.id, name: member.name })
+    if (delivery) return delivery
 
     // --- Moliya (finance.*, payouts.approve, export; every action needs the step-up and a reason)
     const finance = this.finance.route(req, path, body, can, needsRecent, { id: member.id, name: member.name }, req.headers)

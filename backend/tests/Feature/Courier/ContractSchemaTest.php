@@ -67,7 +67,7 @@ class ContractSchemaTest extends TestCase
             'sequence', 'assigned_at', 'accepted_at', 'picked_up_at', 'arrived_at', 'failed_at', 'completed_at', 'returned_at', 'ended_at', 'handover_pending', 'return_pending',
             'cash_to_collect', 'cash_booking', 'cash_booked_at', 'cash_held_by', 'cash_held_amount', 'food_no', 'food_gone_at', 'pay_mode', 'confirm_mode', 'confirm_result', 'code_attempts',
             'disputed', 'unpaid_online', 'arrived_lat', 'arrived_lng', 'arrived_distance_m', 'arrived_far', 'done_lat', 'done_lng', 'done_accuracy_m', 'dropoff_distance_m', 'fail_reason',
-            'fail_note', 'earning_amount', 'version',
+            'fail_note', 'earning_amount', 'courier_pay', 'platform_part', 'current_provider', 'provider_reason', 'search_ends_at', 'pickup_due_at', 'version',
         ],
         'delivery_events' => ['store_id', 'delivery_id', 'courier_id', 'actor_id', 'type', 'source', 'occurred_at', 'received_at', 'op_id', 'food_no', 'payload'],
         'delivery_declines' => ['store_id', 'delivery_id', 'courier_id', 'reason', 'note', 'count', 'created_at', 'declined_at'],

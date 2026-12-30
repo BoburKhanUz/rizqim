@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $status pending | approved | rejected
  * @property string|null $kind goods | delivery_fee; null: a share of the whole order (requests made before the kind
  *                             existed, and those of an order that was not delivered)
+ * @property string|null $fault FAULT_COURIER, or null
  * @property array<string, mixed>|null $execution
  * @property \Illuminate\Support\Carbon|null $decided_at
  */
@@ -37,6 +38,9 @@ class OrderRefundRequest extends Model
 
     public const KINDS = [self::KIND_GOODS, self::KIND_DELIVERY_FEE];
 
+    /** A RIZQIM courier's fault: RIZQIM bears the whole of it, the store nothing (App\Domain\Fleet\FleetCarriage) */
+    public const FAULT_COURIER = 'courier';
+
     protected $guarded = ['id'];
 
     protected function casts(): array
@@ -46,6 +50,11 @@ class OrderRefundRequest extends Model
             'execution' => 'array',
             'decided_at' => 'datetime',
         ];
+    }
+
+    public function isCourierFault(): bool
+    {
+        return $this->fault === self::FAULT_COURIER;
     }
 
     public function isPending(): bool

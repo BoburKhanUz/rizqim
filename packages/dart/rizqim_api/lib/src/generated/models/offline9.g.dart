@@ -11,7 +11,7 @@ Offline9 _$Offline9FromJson(Map<String, dynamic> json) => Offline9(
   createdAt: json['created_at'] as String?,
   syncedAt: json['synced_at'] as String?,
   flags: (json['flags'] as List<dynamic>)
-      .map((e) => Flags11.fromJson(e as Map<String, dynamic>))
+      .map((e) => Flags14.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

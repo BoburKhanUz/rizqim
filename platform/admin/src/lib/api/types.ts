@@ -5,7 +5,7 @@ import type { components, operations } from '@rizqim/api-client';
 // loose (plain `string` for a status, a role) is compared with the literal values where it is used.
 
 type JsonBody<R> = R extends { content: { 'application/json': infer B } } ? B : never;
-type Data<K extends keyof operations, S extends number = 200> = operations[K] extends { responses: infer R }
+export type Data<K extends keyof operations, S extends number = 200> = operations[K] extends { responses: infer R }
   ? S extends keyof R
     ? JsonBody<R[S]> extends { data: infer D }
       ? D
@@ -25,7 +25,9 @@ export type TwoFactorSetup = Data<'admin.auth.2fa_setup'>;
 // 2fa/verify: the session; 2fa/confirm: the same and the recovery codes (shown once)
 export type SessionResult = Data<'admin.auth.2fa_confirm'>;
 export type AdminMember = SessionResult['member'];
+// `delivery`: what is open of Yetkazish, all or payouts (docs/API.md); absent while RIZQIM's couriers are switched off
 export type AdminMe = Data<'admin.auth.me'>;
+export type DeliveryAccess = NonNullable<AdminMe['delivery']>;
 export type AdminSessionRow = Data<'admin.auth.sessions'>[number];
 
 // --- Team --------------------------------------------------------------------------------------------------------------

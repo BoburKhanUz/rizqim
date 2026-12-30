@@ -2,6 +2,7 @@
 
 namespace App\Services\Finance\Billing;
 
+use App\Domain\Fleet\FleetDelivery;
 use App\Enums\CommissionChannel;
 use App\Enums\CourierType;
 use App\Enums\OrderChannel;
@@ -97,15 +98,16 @@ class CommissionPolicy
     /**
      * Which channel an order placed through CreateOrderAction pays: a POS order the store's till rate, an aggregator's
      * its rate, a pickup the pickup rate, a delivery the RIZQIM courier rate when the store's deliveries go to the
-     * RIZQIM fleet (stores.delivery_courier), else the own-delivery rate.
+     * RIZQIM fleet (stores.delivery_courier), else the own-delivery rate. $byRizqim: the order is placed as one RIZQIM
+     * delivers (orders.delivery_by), which keeps its channel when the store carries it in the end.
      */
-    public function channelFor(Store $store, OrderChannel $channel, string $orderType): CommissionChannel
+    public function channelFor(Store $store, OrderChannel $channel, string $orderType, bool $byRizqim = false): CommissionChannel
     {
         return match (true) {
             $channel->isPos() || $orderType === 'dine_in' => CommissionChannel::POS,
             $channel === OrderChannel::AGGREGATOR => CommissionChannel::AGGREGATOR,
             $orderType === 'pickup' => CommissionChannel::PICKUP,
-            $this->courierOf($store) === CourierType::FLEET => CommissionChannel::RIZQIM_COURIER,
+            $byRizqim || $this->courierOf($store) === CourierType::FLEET => CommissionChannel::RIZQIM_COURIER,
             default => CommissionChannel::OWN_DELIVERY,
         };
     }
@@ -126,7 +128,7 @@ class CommissionPolicy
         $orderChannel = $channel instanceof OrderChannel ? $channel : (is_string($channel) ? OrderChannel::tryFrom($channel) : null) ?? OrderChannel::TELEGRAM;
         $type = $type instanceof \BackedEnum ? (string) $type->value : (is_string($type) ? $type : 'delivery');
 
-        return $this->channelFor($store, $orderChannel, $type);
+        return $this->channelFor($store, $orderChannel, $type, FleetDelivery::isOf($order));
     }
 
     /**

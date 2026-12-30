@@ -4,44 +4,56 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'opening_hours.dart';
+import 'plan.dart';
+import 'current_period.dart';
+import 'devices.dart';
+import 'notice2.dart';
 
 part 'data106.g.dart';
 
 @JsonSerializable()
 class Data106 {
   const Data106({
-    required this.branchId,
-    required this.configured,
-    required this.pickupMinLeadMinutes,
-    required this.pickupSlotMinutes,
-    required this.pickupMaxDaysAhead,
-    required this.pickupPrepMinutes,
-    required this.roundTheClock,
-    required this.openingHours,
-    required this.updatedAt,
+    required this.plan,
+    required this.legacy,
+    required this.period,
+    required this.status,
+    required this.trialEndsAt,
+    required this.currentPeriod,
+    required this.termEndsAt,
+    required this.lockedSince,
+    required this.lockAt,
+    required this.settingsLocked,
+    required this.features,
+    required this.requiredPlans,
+    required this.devices,
+    required this.notice,
   });
 
   factory Data106.fromJson(Map<String, Object?> json) =>
       _$Data106FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final bool configured;
-  @JsonKey(name: 'pickup_min_lead_minutes')
-  final int pickupMinLeadMinutes;
-  @JsonKey(name: 'pickup_slot_minutes')
-  final int pickupSlotMinutes;
-  @JsonKey(name: 'pickup_max_days_ahead')
-  final int pickupMaxDaysAhead;
-  @JsonKey(name: 'pickup_prep_minutes')
-  final int pickupPrepMinutes;
-  @JsonKey(name: 'round_the_clock')
-  final bool roundTheClock;
-  @JsonKey(name: 'opening_hours')
-  final OpeningHours openingHours;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  final Plan? plan;
+  final bool legacy;
+  final String? period;
+  final String status;
+  @JsonKey(name: 'trial_ends_at')
+  final String? trialEndsAt;
+  @JsonKey(name: 'current_period')
+  final CurrentPeriod? currentPeriod;
+  @JsonKey(name: 'term_ends_at')
+  final String? termEndsAt;
+  @JsonKey(name: 'locked_since')
+  final String? lockedSince;
+  @JsonKey(name: 'lock_at')
+  final String? lockAt;
+  @JsonKey(name: 'settings_locked')
+  final bool settingsLocked;
+  final Map<String, bool> features;
+  @JsonKey(name: 'required_plans')
+  final Map<String, String?> requiredPlans;
+  final Devices devices;
+  final Notice2? notice;
 
   Map<String, Object?> toJson() => _$Data106ToJson(this);
 }

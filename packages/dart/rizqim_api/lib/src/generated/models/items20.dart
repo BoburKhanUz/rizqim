@@ -4,39 +4,25 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'combo_parts2.dart';
-
 part 'items20.g.dart';
 
 @JsonSerializable()
 class Items20 {
   const Items20({
-    required this.orderItemId,
-    required this.productName,
-    required this.variantName,
-    required this.unit,
-    required this.quantity,
+    required this.number,
+    required this.saleDate,
     required this.amount,
-    required this.discountAmount,
-    required this.comboParts,
+    required this.method,
   });
 
   factory Items20.fromJson(Map<String, Object?> json) =>
       _$Items20FromJson(json);
 
-  @JsonKey(name: 'order_item_id')
-  final int orderItemId;
-  @JsonKey(name: 'product_name')
-  final String productName;
-  @JsonKey(name: 'variant_name')
-  final String? variantName;
-  final String unit;
-  final num quantity;
+  final String? number;
+  @JsonKey(name: 'sale_date')
+  final String? saleDate;
   final String amount;
-  @JsonKey(name: 'discount_amount')
-  final String discountAmount;
-  @JsonKey(name: 'combo_parts')
-  final List<ComboParts2>? comboParts;
+  final String method;
 
   Map<String, Object?> toJson() => _$Items20ToJson(this);
 }

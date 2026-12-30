@@ -2,6 +2,7 @@
 
 namespace App\Services\Finance\Reports;
 
+use App\Domain\Fleet\FleetDelivery;
 use App\Enums\CommissionChannel;
 use App\Enums\OrderStatus;
 use App\Enums\SubscriptionInvoiceStatus;
@@ -22,7 +23,9 @@ use Illuminate\Support\Facades\DB;
  * - owner decision 3's addition: the referral bonuses RIZQIM paid out of its own income in the month
  *   (store_transactions of type referral_bonus, booked in the month: `referral_bonuses`, their count `referral_count`)
  *   are its cost: `net` = total − referral_bonuses. A legacy bonus charged to a store (a commission row with the
- *   referral note) was the store's cost and is not counted here.
+ *   referral note) was the store's cost and is not counted here;
+ * - `delivery`, where RIZQIM's couriers carried anything (or may): what is left to RIZQIM of the fees after the couriers'
+ *   pay, less what it bore of refunds, by the day each was booked. Part of `net`, never of the commission.
  *
  * Amounts are Money; the controller and the Excel export turn them into decimal strings / numbers.
  */
@@ -60,7 +63,7 @@ class MonthlyRevenueReport
     }
 
     /**
-     * @return array{period: string, timezone: string, totals: array{orders: int, gmv: Money, commission: Money, commission_refunded: Money, subscription: Money, total: Money, referral_count: int, referral_bonuses: Money, net: Money}, channels: list<array{channel: string, label: string, orders: int, gmv: Money, commission: Money, commission_refunded: Money}>, subscriptions: array{invoices: int, invoiced: Money, paid: Money, outstanding: Money}, stores: list<array{store_id: int, store_name: string, orders: int, gmv: Money, commission: Money, commission_by_channel: array<string, Money>, subscription: Money, total: Money}>}
+     * @return array{period: string, timezone: string, totals: array{orders: int, gmv: Money, commission: Money, commission_refunded: Money, subscription: Money, total: Money, referral_count: int, referral_bonuses: Money, delivery?: Money, net: Money}, channels: list<array{channel: string, label: string, orders: int, gmv: Money, commission: Money, commission_refunded: Money}>, subscriptions: array{invoices: int, invoiced: Money, paid: Money, outstanding: Money}, delivery?: array{deliveries: int, failed_trips: int, fees: Money, courier_pay: Money, platform_part: Money, refunded: Money, commission_kept: Money, net: Money}, stores: list<array{store_id: int, store_name: string, orders: int, gmv: Money, commission: Money, commission_by_channel: array<string, Money>, subscription: Money, total: Money}>}
      */
     public function build(string $period): array
     {
@@ -176,6 +179,7 @@ class MonthlyRevenueReport
             ->selectRaw('COALESCE(SUM(CASE WHEN amount > 0 THEN 1 WHEN amount < 0 THEN -1 ELSE 0 END), 0) AS rewards, COALESCE(SUM(amount), 0) AS paid')
             ->first();
         $referralPaid = Money::of((string) ($referral->paid ?? '0'));
+        $delivery = self::delivery($referralStart, $referralEnd);
 
         return [
             'period' => $period,
@@ -189,11 +193,48 @@ class MonthlyRevenueReport
                 'total' => $total,
                 'referral_count' => (int) ($referral->rewards ?? 0),
                 'referral_bonuses' => $referralPaid,
-                'net' => $total->minus($referralPaid),
+            ] + ($delivery !== null ? ['delivery' => $delivery['net']] : []) + [
+                'net' => $total->minus($referralPaid)->plus($delivery['net'] ?? '0'),
             ],
             'channels' => $channelRows,
             'subscriptions' => $subscriptions,
+        ] + ($delivery !== null ? ['delivery' => $delivery] : []) + [
             'stores' => $storeRows,
+        ];
+    }
+
+    /**
+     * RIZQIM's side of its couriers' deliveries booked in [$start, $end) (App\Domain\Fleet\FleetEarnings,
+     * LedgerService::reverseDelivery). `platform_part` is negative for a failed trip: the courier is paid, the customer paid
+     * nothing. `refunded`: what RIZQIM bore of refunds, as the ledger says it. `commission_kept`: the commission it keeps of an
+     * order refunded whole, its courier being at fault: the commission above does not count a refunded order. Null: RIZQIM's couriers are off and carried nothing.
+     *
+     * @return array{deliveries: int, failed_trips: int, fees: Money, courier_pay: Money, platform_part: Money, refunded: Money, commission_kept: Money, net: Money}|null
+     */
+    private static function delivery(string $start, string $end): ?array
+    {
+        $row = DB::query()->select(['e.deliveries', 'e.failed_trips', 'e.fees', 'e.pay', 'e.platform', 'r.refunded', 'r.kept'])
+            ->crossJoinSub(DB::table('order_ledger_reversals')->where('created_at', '>=', $start)->where('created_at', '<', $end)->whereNotNull('components->platform')
+                ->selectRaw("SUM((components->>'platform')::numeric) AS refunded, SUM((components->>'commission_kept')::numeric) AS kept"), 'r')
+            ->fromSub(DB::table('fleet_entries')->join('deliveries', 'deliveries.id', '=', 'fleet_entries.delivery_id')
+                ->where('fleet_entries.created_at', '>=', $start)->where('fleet_entries.created_at', '<', $end)
+                ->selectRaw("COUNT(*) FILTER (WHERE type = 'delivery') AS deliveries, COUNT(*) FILTER (WHERE type = 'failed_trip') AS failed_trips, "
+                    . "SUM(courier_pay + platform_part) AS fees, SUM(courier_pay) AS pay, SUM(platform_part) AS platform"), 'e')
+            ->first();
+        $money = fn (string $key) => Money::of((string) ($row->{$key} ?? '0'));
+        if (!FleetDelivery::enabled() && (int) ($row->deliveries ?? 0) + (int) ($row->failed_trips ?? 0) === 0 && $money('refunded')->isZero()) {
+            return null;
+        }
+
+        return [
+            'deliveries' => (int) ($row->deliveries ?? 0),
+            'failed_trips' => (int) ($row->failed_trips ?? 0),
+            'fees' => $money('fees'),
+            'courier_pay' => $money('pay'),
+            'platform_part' => $money('platform'),
+            'refunded' => $money('refunded'),
+            'commission_kept' => $money('kept'),
+            'net' => $money('platform')->minus($money('refunded'))->plus($money('kept')),
         ];
     }
 

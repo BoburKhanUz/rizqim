@@ -59,7 +59,7 @@ const L10nTable commonL10n = <String, L10nText>{
     en: 'No connection. What you see may be out of date.',
   ),
   'common.offline.waiting': L10nText(
-    uz: "Aloqa yo'q. {count} ta amal telefonda saqlangan, aloqa kelgach o'zi yuboriladi.",
+    uz: "Aloqa yo'q. {count} ta yozuv telefonda saqlangan, aloqa kelgach o'zi yuboriladi.",
     ru: 'Нет связи. Сохранено действий: {count}, они уйдут сами, когда связь появится.',
     en: 'No connection. {count} actions are saved and will be sent by themselves.',
   ),
@@ -69,7 +69,7 @@ const L10nTable commonL10n = <String, L10nText>{
     en: 'The server does not answer. What you see may be out of date.',
   ),
   'common.silent.waiting': L10nText(
-    uz: "Server javob bermayapti. {count} ta amal telefonda saqlangan, keyinroq o'zi yuboriladi.",
+    uz: "Server javob bermayapti. {count} ta yozuv telefonda saqlangan, keyinroq o'zi yuboriladi.",
     ru: 'Сервер не отвечает. Сохранено действий: {count}, они уйдут сами чуть позже.',
     en: 'The server does not answer. {count} actions are saved and will be sent by themselves later.',
   ),
@@ -105,12 +105,12 @@ const L10nTable commonL10n = <String, L10nText>{
     en: 'The app is out of date. Finish what you have, then update: this version cannot start a new shift.',
   ),
   'common.update.notOpened': L10nText(
-    uz: "Yuklab olish sahifasi ochilmadi. Do'kon egasidan yangi versiyani so'rang.",
+    uz: "Yuklab olish sahifasi ochilmadi. Restoran egasidan yangi versiyani so'rang.",
     ru: 'Страница загрузки не открылась. Попросите новую версию у владельца заведения.',
     en: 'The download page did not open. Ask the store owner for the new version.',
   ),
   'common.takeover.text': L10nText(
-    uz: 'Smenangiz boshqa telefonda ochiq. Bu telefondan amallar yuborilmaydi.',
+    uz: 'Smenangiz boshqa telefonda ochiq. Bu telefondan yozuvlar yuborilmaydi.',
     ru: 'Ваша смена открыта на другом телефоне. С этого действия не отправляются.',
     en: 'Your shift is open on another phone. Nothing is sent from this one.',
   ),
@@ -125,7 +125,7 @@ const L10nTable commonL10n = <String, L10nText>{
     en: 'Move the shift to this phone?',
   ),
   'common.takeover.askText': L10nText(
-    uz: "Boshqa telefonda ish to'xtaydi. U yerda yuborilmagan amal bo'lsa, avval o'sha telefonni internetga ulang.",
+    uz: "Boshqa telefonda ish to'xtaydi. U yerda yuborilmagan yozuv bo'lsa, avval o'sha telefonni internetga ulang.",
     ru: 'На другом телефоне работа остановится. Если там есть неотправленные действия, сначала подключите его к интернету.',
     en: 'Work on the other phone stops. If it has unsent actions, connect it to the internet first.',
   ),
@@ -135,7 +135,7 @@ const L10nTable commonL10n = <String, L10nText>{
     en: 'The phone storage could not be read',
   ),
   'common.storage.text': L10nText(
-    uz: "Amallaringiz saqlanmasdan qolmasligi uchun ilova to'xtadi. Telefonda bo'sh joy borligini tekshirib, qayta urining. Ilovani o'chirmang: yuborilmagan amallar yo'qoladi.",
+    uz: "Yozuvlaringiz yo'qolmasligi uchun ilova to'xtadi. Telefonda bo'sh joy borligini tekshirib, qayta urining. Ilovani o'chirmang: yuborilmagan yozuvlar yo'qoladi.",
     ru: 'Приложение остановилось, чтобы не потерять ваши действия. Проверьте свободное место и попробуйте снова. Не удаляйте приложение: неотправленные действия пропадут.',
     en: 'The app stopped so that none of your actions is lost. Check the free space and try again. Do not uninstall the app: unsent actions would be lost.',
   ),
@@ -145,12 +145,12 @@ const L10nTable commonL10n = <String, L10nText>{
     en: 'The app is open twice',
   ),
   'common.storage.inUse': L10nText(
-    uz: 'Rizqim Kuryer boshqa oynada ham ochiq. Uni yoping va qayta urining. Amallaringiz saqlangan.',
+    uz: 'Rizqim Kuryer boshqa oynada ham ochiq. Uni yoping va qayta urining. Yozuvlaringiz saqlangan.',
     ru: 'Rizqim Курьер открыт ещё в одном окне. Закройте его и попробуйте снова. Ваши действия сохранены.',
     en: 'Rizqim Courier is open in another window too. Close it and try again. Your actions are kept.',
   ),
   'common.storage.tokens': L10nText(
-    uz: "Kirish ma'lumotlari o'qilmadi. Qayta urining; bo'lmasa, SMS kod bilan qayta kiring. Yuborilmagan amallaringiz saqlangan.",
+    uz: "Kirish ma'lumotlari o'qilmadi. Qayta urining; bo'lmasa, SMS kod bilan qayta kiring. Yuborilmagan yozuvlaringiz saqlangan.",
     ru: 'Не удалось прочитать данные входа. Попробуйте снова или войдите с кодом из SMS. Неотправленные действия сохранены.',
     en: 'Your sign-in could not be read. Try again, or sign in with an SMS code. Your unsent actions are kept.',
   ),
@@ -160,7 +160,7 @@ const L10nTable commonL10n = <String, L10nText>{
 /// own message (AppL10n.reason). Waves K1-K3 add their codes to their own feature tables under `reason.*`.
 const L10nTable reasonL10n = <String, L10nText>{
   'reason.courier_app_off': L10nText(
-    uz: "Kuryer ilovasi bu do'kon uchun yoqilmagan.",
+    uz: "Kuryer ilovasi bu restoran uchun yoqilmagan.",
     ru: 'Приложение курьера не включено для этого заведения.',
     en: 'The courier app is not enabled for this store.',
   ),
@@ -170,7 +170,7 @@ const L10nTable reasonL10n = <String, L10nText>{
     en: 'The app is out of date. Please update it.',
   ),
   'reason.not_courier': L10nText(
-    uz: "Kuryer huquqingiz olib qo'yilgan. Do'kon egasi yoki menejeriga murojaat qiling.",
+    uz: "Siz endi kuryerlar ro'yxatida emassiz. Restoran egasi yoki menejeriga murojaat qiling.",
     ru: 'У вас больше нет прав курьера. Обратитесь к владельцу или менеджеру заведения.',
     en: 'You no longer have the courier right. Talk to the store owner or manager.',
   ),
@@ -185,7 +185,7 @@ const L10nTable reasonL10n = <String, L10nText>{
     en: 'Your shift is open on another phone.',
   ),
   'reason.device_invalid': L10nText(
-    uz: 'Amallar yuborilmayapti: server bu telefonni tanimayapti. Qayta kiring, amallar saqlanib qoladi.',
+    uz: 'Yozuvlar yuborilmayapti: server bu telefonni tanimayapti. Qayta kiring, yozuvlar saqlanib qoladi.',
     ru: 'Действия не отправляются: сервер не узнаёт этот телефон. Войдите снова, действия сохранятся.',
     en: 'Actions are not being sent: the server does not know this phone. Sign in again, your actions are kept.',
   ),
@@ -195,7 +195,7 @@ const L10nTable reasonL10n = <String, L10nText>{
     en: 'Notifications are off, so a new order would not be heard. Turn them on first.',
   ),
   'reason.tracking_required': L10nText(
-    uz: "Bu do'konda smena uchun joylashuvga ruxsat kerak.",
+    uz: "Bu restoranda smena uchun joylashuvga ruxsat kerak.",
     ru: 'В этом заведении для смены нужен доступ к местоположению.',
     en: 'This store needs location access for a shift.',
   ),

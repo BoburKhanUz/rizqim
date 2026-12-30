@@ -7,11 +7,21 @@ part of 'data196.dart';
 // **************************************************************************
 
 Data196 _$Data196FromJson(Map<String, dynamic> json) => Data196(
-  branchId: (json['branch_id'] as num).toInt(),
-  ingredientId: (json['ingredient_id'] as num).toInt(),
+  fiscal: Fiscal2.fromJson(json['fiscal'] as Map<String, dynamic>),
+  cardModes: (json['card_modes'] as List<dynamic>)
+      .map((e) => CardModes.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  checklistItems: (json['checklist_items'] as List<dynamic>)
+      .map((e) => ChecklistItems.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches6.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data196ToJson(Data196 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'ingredient_id': instance.ingredientId,
+  'fiscal': instance.fiscal,
+  'card_modes': instance.cardModes,
+  'checklist_items': instance.checklistItems,
+  'branches': instance.branches,
 };

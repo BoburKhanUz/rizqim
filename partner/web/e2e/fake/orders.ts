@@ -46,6 +46,8 @@ export interface FakeOrder {
   customer: { name: string; phone: string } | null
   delivery: { address: string; latitude: number | null; longitude: number | null; zone_name: string | null } | null
   courier: { id: number; name: string; phone: string | null } | null
+  // Delivery stage 2: whose turn it is to bring it, in a store that chose "RIZQIM yetkazadi"
+  fleet?: { state: 'searching' | 'found' | 'yours'; text: string; name: string | null; phone: string | null }
   items: FakeLine[]
   created_at: string
   accepted_at: string | null
@@ -162,6 +164,7 @@ export class FakeOrders {
       delivery: order.delivery,
       ...(this.selfDelivery ? { can_send_out: this.mayCarry(order) } : {}),
       courier: order.courier,
+      ...(order.fleet ? { fleet: order.fleet } : {}),
       items_total: order.items.length,
       items_ready: itemsReady,
       items: order.items.map((item) => ({

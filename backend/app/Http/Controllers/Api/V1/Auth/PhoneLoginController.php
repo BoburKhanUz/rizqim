@@ -11,10 +11,12 @@ use App\Domain\CustomerApp\Identity\DeviceInfo;
 use App\Domain\CustomerApp\Identity\IdentityRefusal;
 use App\Domain\CustomerApp\Identity\ReviewAccount;
 use App\Domain\CustomerApp\Identity\UnknownPhoneSms;
+use App\Domain\Fleet\FleetCouriers;
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use App\Models\Store;
+use App\Services\Auth\AccountBlockedException;
 use App\Services\Auth\AccountLinkingService;
 use App\Services\Auth\DeviceService;
 use App\Services\Auth\PhoneOtpService;
@@ -24,6 +26,7 @@ use App\Services\Auth\StaffPhoneLoginService;
 use App\Services\Auth\StaffReview;
 use App\Services\Audit\AuditLogger;
 use App\Enums\DeviceType;
+use App\Enums\UserRole;
 use App\Models\Device;
 use App\Models\User;
 use App\Traits\ApiResponse;
@@ -141,6 +144,7 @@ class PhoneLoginController extends Controller
      *
      * P4-25: a phone that only a superadmin / RIZQIM team account holds never signs in here, in either mode: 403
      * `platform_account` ("Boshqaruv markazidan kiring"). A customer or staff account with the same phone signs in as usual.
+     * A blocked account is told so after the right code only: 403 `account_blocked`.
      *
      * Phase 9 (C0-S1): a customer signs in by phone only from the customer app: a `device` of type `customer_mobile`
      * with its `uuid` (else 422 `device_required`), and only while the app is switched on (else 403
@@ -153,8 +157,8 @@ class PhoneLoginController extends Controller
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{token: string, user: User, store: Store|null, sms_verification_required: bool, is_new_user: bool, token_expires_at?: string, refresh_token?: string, refresh_token_expires_at?: string, device?: array{uuid: string, type: string, name: string, platform: string|null, app_version: string|null, store_id: int|null, branch_id: int|null, user: array{id: int, name: string, role: string}|null, has_push_token: bool, last_seen_at: string|null, revoked_at: string|null, created_at: string|null}, deletion?: array{state: string, execute_after?: string, held_reason?: string}|null}}')]
     #[ApiDocResponse(202, 'Customer app: the sign-in goes on (reason: approval_required with approval_token and match_code, or existing_account with claim_token and opened_month)', type: 'array{success: true, message: string, data: array{reason: string, approval_token?: string, match_code?: string, claim_token?: string, opened_month?: string, expires_in: int}}')]
-    #[ApiDocResponse(403, 'No store staff account holds this phone (account: staff), only a superadmin / platform account does (reason: platform_account), or the customer app is switched off (reason: customer_app_off)', type: 'array{success: false, message: string, data: array{reason: string}}')]
-    #[ApiDocResponse(409, 'Several accounts to pick from with POST /auth/phone/select-account: customer accounts (ref, opened_month) or, with account: staff, staff accounts', type: 'array{success: false, message: string, data: array{reason: string, selection_token?: string, selection_expires_in?: int, accounts?: list<array{ref?: string, opened_month?: string, user_id?: int, name?: string, role?: string, role_label?: string, store?: array{id: int, name: string}, branch?: array{id: int, name: string}|null}>}}')]
+    #[ApiDocResponse(403, 'No store staff account holds this phone (account: staff), only a superadmin / platform account does (reason: platform_account), the account is blocked (reason: account_blocked), or the customer app is switched off (reason: customer_app_off)', type: 'array{success: false, message: string, data: array{reason: string}}')]
+    #[ApiDocResponse(409, 'Several accounts to pick from with POST /auth/phone/select-account: customer accounts (ref, opened_month) or, with account: staff, staff accounts', type: 'array{success: false, message: string, data: array{reason: string, selection_token?: string, selection_expires_in?: int, accounts?: list<array{ref?: string, opened_month?: string, user_id?: int, name?: string, role?: string, role_label?: string, store?: array{id: int, name: string}|null, branch?: array{id: int, name: string}|null}>}}')]
     public function verify(Request $request): JsonResponse
     {
         $staff = $request->input('account') === 'staff';
@@ -164,6 +168,9 @@ class PhoneLoginController extends Controller
             // P1-36: which kind of account the code signs in to; staff sessions are always device-bound (refreshable,
             // listed and revocable under the store's devices)
             'account' => 'sometimes|string|in:customer,staff',
+            // The courier app that knows of RIZQIM's couriers: with `account: staff` such an account of the phone signs in too
+            // (docs/FLEET_API.md); `store` is then null
+            'fleet' => 'sometimes|boolean',
         ], $staff ? self::staffDeviceRules() : []));
 
         if (!$staff) {
@@ -269,7 +276,8 @@ class PhoneLoginController extends Controller
 
         $user = $this->staff->redeemTicket((string) $request->input('selection_token'), (int) $request->input('user_id'));
 
-        if (!$user) {
+        // A RIZQIM courier's session is one of the courier app
+        if (!$user || ($user->role === UserRole::FLEET_COURIER && $request->input('device.type') !== DeviceType::COURIER->value)) {
             return $this->error("Tanlov muddati tugagan yoki noto'g'ri. Iltimos, qaytadan kiring.", ['reason' => 'selection_invalid'], 422);
         }
 
@@ -295,12 +303,17 @@ class PhoneLoginController extends Controller
 
     protected function staffSignIn(Request $request): JsonResponse
     {
-        $accounts = $this->staff->accountsFor($request->phone);
+        $fleet = $request->boolean('fleet') && $request->input('device.type') === DeviceType::COURIER->value;
+        $accounts = $this->staff->accountsFor($request->phone, $fleet);
 
         if ($accounts->isEmpty()) {
             // P4-25: a superadmin / platform number is no staff account either; it signs in through the control center
             if ($this->linking->platformAccountHoldsPhone($request->phone)) {
                 return $this->error((new PlatformAccountSignInException())->getMessage(), ['reason' => PlatformAccountSignInException::REASON], 403);
+            }
+            // The code was right: a blocked RIZQIM courier hears why, not that nobody knows them
+            if ($fleet && app(FleetCouriers::class)->isBlockedOn($request->phone)) {
+                throw new AccountBlockedException();
             }
 
             return $this->error("Bu raqam hech qaysi restoran xodimiga biriktirilmagan. Restoran egasidan raqamingizni xodimlar ro'yxatiga kiritishni so'rang.", ['reason' => 'staff_account_not_found'], 403);
@@ -309,7 +322,7 @@ class PhoneLoginController extends Controller
         if ($accounts->count() > 1) {
             return $this->error("Bu raqam bir nechta hisobga biriktirilgan. Qaysi biriga kirishni tanlang.", [
                 'reason' => 'account_selection_required',
-                'selection_token' => $this->staff->issueTicket($request->phone, $accounts),
+                'selection_token' => $this->staff->issueTicket($request->phone, $accounts, $fleet),
                 'selection_expires_in' => 300,
                 'accounts' => $this->staff->describe($accounts),
             ], 409);

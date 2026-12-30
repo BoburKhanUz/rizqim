@@ -2,6 +2,7 @@
 
 namespace App\Listeners;
 
+use App\Domain\Fleet\Chain\DeliveryChain;
 use App\Events\PaymentPaid;
 use App\Models\Order;
 use App\Enums\OrderStatus;
@@ -56,6 +57,9 @@ class MarkOrderAsPaid
                 if ($order->status !== OrderStatus::NEW && !$event->replay && !in_array($order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED], true)) {
                     $paidLater = $order;
                 }
+                // A courier of RIZQIM is looked for once an order is both accepted and paid. On a repeat too: the first word of the payment
+                // may have been lost after its commit, and a search that has begun is not begun again
+                app(DeliveryChain::class)->begin($order);
 
                 // Paid only after delivery: delivery skipped the settlement, so credit the store now (idempotent), and it
                 // commits with the payment status before anything else is tried

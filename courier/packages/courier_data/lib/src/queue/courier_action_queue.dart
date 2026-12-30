@@ -24,8 +24,11 @@ class CourierOwner {
     return CourierOwner(storeId: store, courierId: courier);
   }
 
+  /// 0: RIZQIM's own courier, who has no store.
   final int storeId;
   final int courierId;
+
+  bool get isFleet => storeId == 0;
 
   String get key => '$storeId:$courierId';
 

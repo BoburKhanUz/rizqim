@@ -148,6 +148,7 @@ class FpmPoolRoutingTest extends TestCase
             'own account (cashback balance)' => ['GET', '/api/v1/user', '', '', $customer, 'fpm_default'],
             // Phase 7 (K1): the courier app and the staff's dispatch routes share the panel's pool, never a till's
             'courier app: sync' => ['POST', '/api/v1/courier/sync', '', '', $customer, 'fpm_default'],
+            'RIZQIM courier: sync' => ['POST', '/api/v1/fleet/courier/sync', '', '', $customer, 'fpm_default'],
             'courier app: polled list' => ['GET', '/api/v1/courier/deliveries', '', '', $customer, 'fpm_default'],
             // Phase 8 (H0): the alarm of a new order is with the staff board and the tills on purpose (PHASE8_PLAN.md
             // 6.2); a person's own settings are not
@@ -414,11 +415,11 @@ class FpmPoolRoutingTest extends TestCase
         $conf = $this->nginxConf();
         $this->assertSame(1, preg_match('/^    location ~ (\S*courier\S*) \{\n(.*?)^    \}/ms', $conf, $m), 'location ~ ... of the courier sync');
         [, $regex, $location] = $m;
-        foreach (['/api/v1/courier/sync', '/api/v1/courier/sync/'] as $uri) {
+        foreach (['/api/v1/courier/sync', '/api/v1/courier/sync/', '/api/v1/fleet/courier/sync'] as $uri) {
             $this->assertSame(1, preg_match('#'.$regex.'#', $uri), $uri);
             $this->assertSame('fpm_default', $this->pool('POST', $uri), $uri);
         }
-        foreach (['/api/v1/courier/syncx', '/api/v1/courier/me', '/api/v1/pos/sync', '/x/api/v1/courier/sync'] as $uri) {
+        foreach (['/api/v1/courier/syncx', '/api/v1/courier/me', '/api/v1/pos/sync', '/x/api/v1/courier/sync', '/api/v1/fleet/courier/me'] as $uri) {
             $this->assertSame(0, preg_match('#'.$regex.'#', $uri), $uri);
         }
         foreach ([

@@ -146,6 +146,8 @@ export interface Order {
   packaging_lines?: OrderPackagingLine[] | null;
   // Phase 7 (K1): the 4 digits the customer tells the courier; null unless the order is on its way and the store hands over by code
   delivery_code?: string | null;
+  // Delivery stage 2: a store that chose "RIZQIM yetkazadi", until the food leaves it (searching, found, store); absent elsewhere
+  fleet?: { state: string; text: string };
   created_at: string;
   updated_at: string;
   deleted_at: string | null;

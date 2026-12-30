@@ -89,6 +89,12 @@ class SessionController extends ChangeNotifier {
   DateTime? _retryAt;
   String? _endReason;
 
+  /// RIZQIM had blocked the courier when the server last said who they are.
+  bool _wasBlocked = false;
+
+  /// What the server refused of the present session's work, and of the one that has just ended.
+  List<QueuedAction> _refusals = const <QueuedAction>[];
+
   /// The 426 the store still holds after a sign-in that went well since (it forgets it only at its next read).
   CourierApiException? _answered;
   bool _tokensUnread = false;
@@ -112,6 +118,40 @@ class SessionController extends ChangeNotifier {
   /// Why the last session ended without the courier asking for it (`refresh_reused`, `expired`, ...); `null`
   /// after a sign-out by hand.
   String? get endReason => _endReason;
+
+  /// RIZQIM has blocked this courier and no food is left to bring: there is nothing more to do here, signed in still or
+  /// not any more. First of all they read [unreadRefusals].
+  bool get accountBlocked {
+    if (_phase == SessionPhase.signedOut) return _endReason == blockedReason;
+    return _blocked &&
+        _store!.listKnown &&
+        _store!.deliveries.isEmpty &&
+        _store!.pendingActions.isEmpty;
+  }
+
+  /// Blocked, and whether food is with them the server has not said yet (a sign-in whose first list is on its way).
+  bool get blockedUnsure => _blocked && !_store!.listKnown;
+
+  bool get _blocked =>
+      _phase == SessionPhase.active && (_store?.me?.courier.isBlocked ?? false);
+
+  /// Refusals the courier has not seen yet, also of a session that the server ended right after them.
+  List<QueuedAction> get unreadRefusals => <QueuedAction>[
+    for (final QueuedAction a in _refusals)
+      if (a.isIssue) a,
+  ];
+
+  static const String blockedReason = 'blocked';
+
+  /// From the page of [accountBlocked] to the sign-in screen.
+  Future<void> leaveBlocked() async {
+    if (_phase == SessionPhase.active) {
+      await signOut();
+    } else if (_phase == SessionPhase.signedOut) {
+      _endReason = null;
+      notifyListeners();
+    }
+  }
 
   /// [SessionPhase.storageFailed]: only the kept token is unreadable, so signing in anew is a way on.
   bool get canSignInAnew => _tokensUnread;
@@ -240,6 +280,7 @@ class SessionController extends ChangeNotifier {
     _working = true;
     try {
       _endReason = null;
+      _wasBlocked = false;
       // A mark that could not be deleted is about the session before this one
       await _guarded(() => _memory.delete(leavingKey));
       await device.keep(session.deviceUuid);
@@ -272,7 +313,8 @@ class SessionController extends ChangeNotifier {
     }
   }
 
-  /// Signing out by hand. Refused while a delivery is in hand, whatever [confirmed] says.
+  /// Signing out by hand. Refused while a delivery is in hand, and while actions wait of a courier who cannot sign in
+  /// again ([SignOutCheck.lost]), whatever [confirmed] says.
   Future<SignOutAnswer> signOut({bool confirmed = false}) async {
     if (_phase == SessionPhase.active) {
       final SignOutCheck check = _store!.signOutCheck;
@@ -300,6 +342,8 @@ class SessionController extends ChangeNotifier {
   }
 
   void _onStore() {
+    if (_store!.me case final CourierMe me) _wasBlocked = me.courier.isBlocked;
+    if (_store!.owner != null) _refusals = _store!.issues;
     if (_phase == SessionPhase.active &&
         _store!.session == CourierSession.expired) {
       unawaited(_end('expired'));
@@ -319,7 +363,7 @@ class SessionController extends ChangeNotifier {
     await _guarded(_store!.signOut);
     await _guarded(() => _auth.signOutUser(reason: reason ?? 'logout'));
     await _guarded(() => _memory.delete(leavingKey));
-    _endReason = reason;
+    _endReason = reason != null && _wasBlocked ? blockedReason : reason;
     _problem = null;
     _to(SessionPhase.signedOut);
   }

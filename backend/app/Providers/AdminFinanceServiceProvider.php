@@ -2,14 +2,15 @@
 
 namespace App\Providers;
 
+use App\Domain\Fleet\Payouts\FleetPayoutApprovalSource;
 use App\Services\Admin\Attention\AttentionSource;
 use App\Services\Finance\Adjustments\AdjustmentSecondApprovalSource;
 use App\Services\Finance\Payouts\PayoutSecondApprovalSource;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * P4-23: the Moliya section. Its "Diqqat talab qiladi" sources: payouts and manual adjustments waiting for a second
- * member's approval (the pending payouts, top-ups and settlement failures are Bugun's own sources).
+ * P4-23: the Moliya section. Its "Diqqat talab qiladi" sources: payouts, manual adjustments and the couriers'
+ * weekly list waiting for a second member's approval (the pending payouts, top-ups and settlement failures are Bugun's own sources).
  */
 class AdminFinanceServiceProvider extends ServiceProvider
 {
@@ -18,6 +19,7 @@ class AdminFinanceServiceProvider extends ServiceProvider
         $this->app->tag([
             PayoutSecondApprovalSource::class,
             AdjustmentSecondApprovalSource::class,
+            FleetPayoutApprovalSource::class,
         ], AttentionSource::TAG);
     }
 }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../features/login/login_page.dart';
 import '../features/onboarding/routes.dart';
+import '../features/orders/work_widgets.dart';
 import '../l10n/l10n.dart';
 import '../platform/courier_platform.dart';
 import '../platform/location_shift.dart';
@@ -36,6 +37,9 @@ class _ShellGateState extends State<ShellGate> {
       <StreamSubscription<TaskPush>>[];
   bool _atWork = false;
   bool _onboarding = false;
+
+  /// A RIZQIM courier who is not approved yet: nothing is explained or opened before that.
+  bool _awaits = false;
   Set<String> _known = <String>{};
 
   @override
@@ -86,19 +90,32 @@ class _ShellGateState extends State<ShellGate> {
     }
   }
 
+  /// Not approved yet, or blocked: one page and no work.
+  bool get _shut =>
+      _session!.store!.awaitsApproval ||
+      _session!.accountBlocked ||
+      _session!.blockedUnsure;
+
   void _changed() {
     final bool atWork = _session!.phase == SessionPhase.active;
     if (atWork != _atWork) {
       _atWork = atWork;
       atWork ? _begin() : _finish();
     }
-    if (_atWork) _forgetEnded();
+    if (!_atWork) return;
+    _forgetEnded();
+    final bool awaited = _awaits;
+    _awaits = _shut;
+    if (awaited && !_awaits) unawaited(_explainPermissions());
   }
 
   // --- a courier is at work ----------------------------------------------------------------------------------------
 
   void _begin() {
     _known = <String>{};
+    final CourierStore store = _session!.store!;
+    _awaits = _shut;
+    _platform.permissions.withLocation = !store.isFleet;
     _pushes
       ..add(_platform.push.events.listen(_tell))
       ..add(_platform.push.taps.listen(_open));
@@ -134,7 +151,7 @@ class _ShellGateState extends State<ShellGate> {
 
   void _open(TaskPush push) {
     _tell(push);
-    if (mounted && _atWork) openPush(context, push);
+    if (mounted && _atWork && !_awaits) openPush(context, push);
   }
 
   /// Notifications of deliveries the server no longer lists: what the push library showed while the app was closed.
@@ -163,6 +180,7 @@ class _ShellGateState extends State<ShellGate> {
   Future<void> _explainPermissions() async {
     if (!mounted ||
         !_atWork ||
+        _awaits ||
         _onboarding ||
         !_platform.permissions.loaded ||
         !_platform.permissions.shouldShow ||
@@ -185,6 +203,7 @@ class _ShellGateState extends State<ShellGate> {
         SessionPhase.starting => const _Busy(),
         SessionPhase.checking => const _Busy(textKey: 'login.checking'),
         SessionPhase.leaving => const _Busy(textKey: 'login.leaving'),
+        _ when session.accountBlocked => _accountBlocked(context, session),
         SessionPhase.signedOut => const LoginPage(),
         SessionPhase.storageFailed => _storageFailed(context, session),
         SessionPhase.blocked => _blocked(context, session),
@@ -195,10 +214,68 @@ class _ShellGateState extends State<ShellGate> {
                   onRecheck: () => session.store!.refresh(unconditional: true),
                   onSignOut: session.signOut,
                 )
+              : session.store!.awaitsApproval
+              ? _notApproved(context, session)
+              : session.blockedUnsure && session.store!.refreshError == null
+              ? const _Busy(textKey: 'login.checking')
               : const ShellPage(),
       };
     },
   );
+
+  Widget _accountBlocked(BuildContext context, SessionController session) {
+    final List<QueuedAction> unread = session.unreadRefusals;
+    // What became of their last work, before the page that ends it
+    if (unread.isNotEmpty) {
+      return Scaffold(
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(12),
+            children: <Widget>[
+              for (final QueuedAction a in unread)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: IssueNotice(a),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    return MessagePage(
+      icon: Icons.block,
+      title: context.tr.t('login.fleetBlocked.title'),
+      text: context.tr.t('login.fleetBlocked.text'),
+      primary: MessageAction(
+        key: const Key('account-blocked-leave'),
+        label: context.tr.t('login.otherNumber'),
+        onPressed: () => unawaited(session.leaveBlocked()),
+      ),
+    );
+  }
+
+  Widget _notApproved(BuildContext context, SessionController session) {
+    final AppL10n tr = context.tr;
+    final CourierStore store = session.store!;
+    final CourierApiException? said = store.refreshError;
+    return MessagePage(
+      icon: Icons.hourglass_top,
+      title: tr.t('login.role.fleet_courier'),
+      text: said != null && said.message.isNotEmpty
+          ? said.message
+          : tr.t('reason.fleet_not_approved'),
+      primary: MessageAction(
+        key: const Key('approval-retry'),
+        label: tr.t('common.recheck'),
+        onPressed: () => unawaited(store.refresh(unconditional: true)),
+      ),
+      secondary: MessageAction(
+        key: const Key('approval-sign-out'),
+        label: tr.t('login.otherNumber'),
+        onPressed: session.signOut,
+      ),
+    );
+  }
 
   Widget _storageFailed(BuildContext context, SessionController session) {
     final AppL10n tr = context.tr;

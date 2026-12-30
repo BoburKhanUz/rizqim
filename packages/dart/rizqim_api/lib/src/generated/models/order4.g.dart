@@ -46,7 +46,7 @@ Order4 _$Order4FromJson(Map<String, dynamic> json) => Order4(
   discountValue: json['discount_value'] as String?,
   discountReason: json['discount_reason'] as String?,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items21.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items24.fromJson(e as Map<String, dynamic>))
       .toList(),
   discountPromo: json['discount_promo'] as bool,
   promoNote: json['promo_note'] as String?,
@@ -57,7 +57,7 @@ Order4 _$Order4FromJson(Map<String, dynamic> json) => Order4(
   packagingAmount: json['packaging_amount'] as String,
   pickup: json['pickup'] == null
       ? null
-      : Pickup6.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup9.fromJson(json['pickup'] as Map<String, dynamic>),
   totalPrice: json['total_price'] as String,
   charges: Charges6.fromJson(json['charges'] as Map<String, dynamic>),
   offline: json['offline'] == null
