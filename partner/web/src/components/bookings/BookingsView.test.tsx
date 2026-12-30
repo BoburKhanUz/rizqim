@@ -227,9 +227,20 @@ describe('a booking', () => {
     expect(within(deposits).getAllByText("200 000 so'm")).toHaveLength(2); // the amount and what is left
     expect(within(deposits).getByText('Ushlab turilmoqda')).toBeInTheDocument();
     expect(within(deposits).getByText("qaytarildi: 50 000 so'm")).toBeInTheDocument();
-    expect(within(deposits).getByText('issued')).toBeInTheDocument();
+    expect(within(deposits).getByText('Chiqarildi')).toBeInTheDocument();
     expect(within(dialog).getByText(/Avans olish, qaytarish va ushlab qolish kassada bajariladi/)).toBeInTheDocument();
     expect(within(dialog).getByText('20 × Osh · 1 porsiya')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['withdrawn', 'Yuborilmaydi'],
+    ['brand_new', 'Holati aniqlanmagan'],
+  ])('says the fiscal status of a deposit in words, never its code: %s', async (status, word) => {
+    const booking = detail();
+    const { dialog } = await openBooking({ [`GET /api/v1/pos/bookings/${booking.uuid}`]: () => ok({ ...booking, payments: booking.payments.map((payment) => ({ ...payment, fiscal_status: status })) }) });
+    const deposits = within(dialog).getByRole('table', { name: 'Avanslar' });
+    expect(within(deposits).getByText(word)).toBeInTheDocument();
+    expect(within(deposits).queryByText(status)).not.toBeInTheDocument();
   });
 
   it('edits with the version it was read at, so another device\'s change is not overwritten', async () => {

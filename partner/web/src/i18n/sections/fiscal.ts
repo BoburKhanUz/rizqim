@@ -201,6 +201,9 @@ export const fiscal = defineSection({
     // Rad etilgan chekdan chiqish yo'llari
     fiscal_rc_st_withdrawn: 'Yuborilmaydi',
     fiscal_rc_st_waiting_sale: 'Sotuv chekini kutmoqda',
+    fiscal_rc_st_error: 'Xato',
+    fiscal_rc_st_not_required: 'Chek kerak emas',
+    fiscal_rc_statusUnknown: 'Holati aniqlanmagan',
     fiscal_rc_manual: "Qo'lda belgilangan",
     fiscal_rc_manualText: "Bu chek boshqa kassada chiqarilgan va qo'lda belgilangan. Rizqim uni soliqqa yubormaydi.",
     fiscal_rc_withdrawnText: "Sotuv puli to'liq qaytarilgan. Cheki chiqmagan edi, shuning uchun soliqqa hech narsa yuborilmaydi.",
@@ -499,6 +502,9 @@ export const fiscal = defineSection({
     // Выходы из отклонённого чека
     fiscal_rc_st_withdrawn: 'Не отправляется',
     fiscal_rc_st_waiting_sale: 'Ждёт чек продажи',
+    fiscal_rc_st_error: 'Ошибка',
+    fiscal_rc_st_not_required: 'Чек не нужен',
+    fiscal_rc_statusUnknown: 'Статус не определён',
     fiscal_rc_manual: 'Отмечен вручную',
     fiscal_rc_manualText: 'Этот чек выдан на другой кассе и отмечен вручную. Rizqim не отправляет его в налоговую.',
     fiscal_rc_withdrawnText: 'Деньги за продажу возвращены полностью. Чек не был выдан, поэтому в налоговую ничего не отправляется.',
@@ -796,6 +802,9 @@ export const fiscal = defineSection({
     // The ways out of a refused receipt
     fiscal_rc_st_withdrawn: 'Not sent',
     fiscal_rc_st_waiting_sale: 'Waiting for the sale receipt',
+    fiscal_rc_st_error: 'Failed',
+    fiscal_rc_st_not_required: 'No receipt needed',
+    fiscal_rc_statusUnknown: 'Status not known',
     fiscal_rc_manual: 'Marked by hand',
     fiscal_rc_manualText: 'This receipt was made on another till and marked by hand. Rizqim does not send it to the tax office.',
     fiscal_rc_withdrawnText: 'The sale was refunded in full. Its receipt never went out, so nothing is sent to the tax office.',

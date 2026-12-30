@@ -105,6 +105,19 @@ describe('Sertifikatlar', () => {
     expect(within(dialog).getByText(/Kassir/, { selector: 'dd' })).toBeInTheDocument();
   });
 
+  it.each([
+    ['issued', 'Chiqarildi'],
+    ['withdrawn', 'Yuborilmaydi'],
+    ['brand_new', 'Holati aniqlanmagan'],
+  ])('says the fiscal status in words, never its code: %s', async (status, word) => {
+    const sold = voucher({ fiscal: { receipt_uuid: 'r1', status } });
+    const { typing } = open({ 'GET /api/v1/owner/pos/vouchers': () => page([sold]), [`GET /api/v1/owner/pos/vouchers/${UUID}`]: () => ok({ voucher: sold, entries: [] }) });
+    await typing.click(await screen.findByRole('button', { name: 'K7QM-4XPA-9HTR tarixi' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(word, { selector: 'dd' })).toBeInTheDocument();
+    expect(within(dialog).queryByText(status)).not.toBeInTheDocument();
+  });
+
   it('blocks a certificate with a reason', async () => {
     const { calls, typing } = open({ [`POST /api/v1/owner/pos/vouchers/${UUID}/block`]: () => ok(voucher({ status: 'blocked', status_label: 'Bloklangan' })) });
     await typing.click(await screen.findByRole('button', { name: 'K7QM-4XPA-9HTR ni bloklash' }));

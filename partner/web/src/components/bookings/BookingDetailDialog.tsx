@@ -6,6 +6,7 @@ import { Button, Dialog, InlineError, Skeleton, formatDateTime, formatMoney, Pil
 import { useBooking, useCancelBooking, useConfirmBooking, useMarkBookingNoShow, type Booking, type BookingCalendar } from '@rizqim/staff';
 import { inZone } from '@/lib/storeTime';
 import { useI18n } from '../I18nProvider';
+import { fiscalStatusWord } from '../fiscal/statusWord';
 import { errorText } from '../management/errors';
 import { TextField } from '../pos/fields';
 import { labelFor } from '../reports/format';
@@ -152,7 +153,7 @@ export function BookingDetailDialog({
                         {Number(payment.refunded_amount) > 0 && <span className="block text-caption text-fg-muted">{t('book_depRefunded', { amount: formatMoney(payment.refunded_amount, language) })}</span>}
                         {Number(payment.retained_amount) > 0 && <span className="block text-caption text-fg-muted">{t('book_depRetained', { amount: formatMoney(payment.retained_amount, language) })}</span>}
                       </Td>
-                      <Td muted>{payment.fiscal_status ?? '—'}</Td>
+                      <Td muted>{fiscalStatusWord(t, payment.fiscal_status)}</Td>
                     </tr>
                   ))}
                 </tbody>

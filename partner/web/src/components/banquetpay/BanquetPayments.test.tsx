@@ -43,6 +43,16 @@ describe('Tadbir to\'lov jadvali', () => {
     expect(screen.getByRole('table', { name: 'Pul harakatlari' })).toHaveTextContent('Kassir');
   });
 
+  it('says the fiscal status of a row in words, never its code', async () => {
+    const schedule = scheduleFixture();
+    const codes = ['waiting_sale', 'brand_new'];
+    section({ [`GET ${base}/payments`]: () => ok({ ...schedule, rows: schedule.rows.map((row, index) => ({ ...row, fiscal: { ...row.fiscal, status: codes[index] ?? null } })) }) });
+    const table = await screen.findByRole('table', { name: "To'lov qatorlari" });
+    expect(table).toHaveTextContent('Sotuv chekini kutmoqda');
+    expect(table).toHaveTextContent('Holati aniqlanmagan');
+    for (const code of codes) expect(table).not.toHaveTextContent(code);
+  });
+
   it('records a bank transfer against an unpaid row with an Idempotency-Key', async () => {
     const { calls, typing } = section({ [`POST ${base}/payments/${INTERIM_UUID}/bank-transfer`]: () => ok({ schedule: scheduleFixture(), entry: {} }, 201) });
     await typing.click(await screen.findByRole('button', { name: "Oraliq to'lov uchun bank o'tkazmasini yozish" }));

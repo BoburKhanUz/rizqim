@@ -5,6 +5,7 @@ import { Ban, Download, Gift, LockOpen, ScrollText, Search } from 'lucide-react'
 import { Button, Card, Dialog, EmptyState, Field, InlineError, Notice, PageHeader, Skeleton, cx, fieldClass, formatDate, formatDateTime, formatMoney } from '@rizqim/ui';
 import { addDays, todayIn } from '@/lib/storeTime';
 import { useI18n } from '../I18nProvider';
+import { fiscalStatusWord } from '../fiscal/statusWord';
 import { useCan } from '../management/access';
 import { errorText } from '../management/errors';
 import { DateField } from '../pos/fields';
@@ -294,7 +295,7 @@ function HistoryDialog({ voucher, onClose }: { voucher: Voucher; onClose: () => 
           <dt className="text-fg-muted">{t('vch_buyer')}</dt>
           <dd>{[shown.buyer.name, shown.buyer.phone].filter(Boolean).join(', ') || '—'}</dd>
           <dt className="text-fg-muted">{t('vch_receipt')}</dt>
-          <dd>{shown.fiscal.status ?? '—'}</dd>
+          <dd>{fiscalStatusWord(t, shown.fiscal.status)}</dd>
         </dl>
         {shown.blocked?.reason && <p className="text-footnote font-bold text-danger-soft-fg">{t('vch_blockedReason', { reason: shown.blocked.reason })}</p>}
         {!detail.data ? (
