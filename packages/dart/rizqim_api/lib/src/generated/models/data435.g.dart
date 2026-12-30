@@ -7,17 +7,13 @@ part of 'data435.dart';
 // **************************************************************************
 
 Data435 _$Data435FromJson(Map<String, dynamic> json) => Data435(
-  businessDate: json['business_date'] as String,
-  preparing: (json['preparing'] as List<dynamic>)
-      .map((e) => Preparing.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  ready: (json['ready'] as List<dynamic>)
-      .map((e) => Ready.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  account: Account5.fromJson(json['account'] as Map<String, dynamic>),
+  entry: Entry4.fromJson(json['entry'] as Map<String, dynamic>),
+  fiscal: Fiscal35.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data435ToJson(Data435 instance) => <String, dynamic>{
-  'business_date': instance.businessDate,
-  'preparing': instance.preparing,
-  'ready': instance.ready,
+  'account': instance.account,
+  'entry': instance.entry,
+  'fiscal': instance.fiscal,
 };

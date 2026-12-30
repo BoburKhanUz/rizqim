@@ -12,7 +12,7 @@ _$PostV1PosKitchenTicketsRequestIdClaimResponseFromJson(
 ) => PostV1PosKitchenTicketsRequestIdClaimResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data441.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data444.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosKitchenTicketsRequestIdClaimResponseToJson(

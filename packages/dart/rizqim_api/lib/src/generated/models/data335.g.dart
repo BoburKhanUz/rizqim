@@ -9,8 +9,8 @@ part of 'data335.dart';
 Data335 _$Data335FromJson(Map<String, dynamic> json) => Data335(
   branchId: (json['branch_id'] as num).toInt(),
   seesMoney: json['sees_money'] as bool,
-  receipts: (json['receipts'] as List<dynamic>)
-      .map((e) => Receipts2.fromJson(e as Map<String, dynamic>))
+  movements: (json['movements'] as List<dynamic>)
+      .map((e) => Movements.fromJson(e as Map<String, dynamic>))
       .toList(),
   nextCursor: json['next_cursor'] as String?,
 );
@@ -18,6 +18,6 @@ Data335 _$Data335FromJson(Map<String, dynamic> json) => Data335(
 Map<String, dynamic> _$Data335ToJson(Data335 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
   'sees_money': instance.seesMoney,
-  'receipts': instance.receipts,
+  'movements': instance.movements,
   'next_cursor': instance.nextCursor,
 };

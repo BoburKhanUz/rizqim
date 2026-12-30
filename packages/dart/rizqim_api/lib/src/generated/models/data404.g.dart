@@ -7,13 +7,11 @@ part of 'data404.dart';
 // **************************************************************************
 
 Data404 _$Data404FromJson(Map<String, dynamic> json) => Data404(
-  booking: Booking4.fromJson(json['booking'] as Map<String, dynamic>),
-  payment: Payment7.fromJson(json['payment'] as Map<String, dynamic>),
-  fiscal: Fiscal34.fromJson(json['fiscal'] as Map<String, dynamic>),
+  channel: Channel4.fromJson(json['channel'] as String),
+  queued: json['queued'] as bool,
 );
 
 Map<String, dynamic> _$Data404ToJson(Data404 instance) => <String, dynamic>{
-  'booking': instance.booking,
-  'payment': instance.payment,
-  'fiscal': instance.fiscal,
+  'channel': instance.channel,
+  'queued': instance.queued,
 };

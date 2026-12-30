@@ -7,27 +7,11 @@ part of 'data164.dart';
 // **************************************************************************
 
 Data164 _$Data164FromJson(Map<String, dynamic> json) => Data164(
-  id: (json['id'] as num).toInt(),
-  type: json['type'] as String,
-  amount: json['amount'] as String,
-  balanceBefore: json['balance_before'] as String,
-  balanceAfter: json['balance_after'] as String,
-  order: json['order'] == null
-      ? null
-      : Order.fromJson(json['order'] as Map<String, dynamic>),
-  referenceId: json['reference_id'] as String?,
-  notes: json['notes'] as String?,
-  createdAt: json['created_at'] as String,
+  employee: User.fromJson(json['employee'] as Map<String, dynamic>),
+  inviteLink: json['invite_link'] as String,
 );
 
 Map<String, dynamic> _$Data164ToJson(Data164 instance) => <String, dynamic>{
-  'id': instance.id,
-  'type': instance.type,
-  'amount': instance.amount,
-  'balance_before': instance.balanceBefore,
-  'balance_after': instance.balanceAfter,
-  'order': instance.order,
-  'reference_id': instance.referenceId,
-  'notes': instance.notes,
-  'created_at': instance.createdAt,
+  'employee': instance.employee,
+  'invite_link': instance.inviteLink,
 };

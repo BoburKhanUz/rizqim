@@ -32,13 +32,13 @@ Data178 _$Data178FromJson(Map<String, dynamic> json) => Data178(
   subjectId: (json['subject_id'] as num?)?.toInt(),
   originalReceiptUuid: json['original_receipt_uuid'] as String?,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines11.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines9.fromJson(e as Map<String, dynamic>))
       .toList(),
   payments: (json['payments'] as List<dynamic>)
-      .map((e) => Payments4.fromJson(e as Map<String, dynamic>))
+      .map((e) => Payments2.fromJson(e as Map<String, dynamic>))
       .toList(),
   tenderMarks: (json['tender_marks'] as List<dynamic>)
-      .map((e) => TenderMarks3.fromJson(e as Map<String, dynamic>))
+      .map((e) => TenderMarks.fromJson(e as Map<String, dynamic>))
       .toList(),
   failureKind: json['failure_kind'] == null
       ? null
@@ -46,11 +46,11 @@ Data178 _$Data178FromJson(Map<String, dynamic> json) => Data178(
   mayBeRegistered: json['may_be_registered'] as bool?,
   canRebuild: json['can_rebuild'] as bool?,
   revisions: (json['revisions'] as List<dynamic>?)
-      ?.map((e) => Revisions3.fromJson(e as Map<String, dynamic>))
+      ?.map((e) => Revisions.fromJson(e as Map<String, dynamic>))
       .toList(),
   manualMark: json['manual_mark'] == null
       ? null
-      : ManualMark3.fromJson(json['manual_mark'] as Map<String, dynamic>),
+      : ManualMark.fromJson(json['manual_mark'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data178ToJson(Data178 instance) => <String, dynamic>{

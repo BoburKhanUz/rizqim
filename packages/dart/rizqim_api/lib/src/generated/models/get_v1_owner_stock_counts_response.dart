@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data322.dart';
+import 'data325.dart';
 import 'meta3.dart';
 
 part 'get_v1_owner_stock_counts_response.g.dart';
@@ -23,7 +23,7 @@ class GetV1OwnerStockCountsResponse {
 
   final bool success;
   final String message;
-  final Data322 data;
+  final Data325 data;
   final Meta3 meta;
 
   Map<String, Object?> toJson() => _$GetV1OwnerStockCountsResponseToJson(this);

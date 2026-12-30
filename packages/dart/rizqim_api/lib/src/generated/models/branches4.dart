@@ -4,48 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'delta.dart';
+import 'tariff2.dart';
+import 'table2.dart';
 
 part 'branches4.g.dart';
 
 @JsonSerializable()
 class Branches4 {
   const Branches4({
-    required this.branchId,
+    required this.id,
     required this.name,
-    required this.ordersCount,
-    required this.deliveredCount,
-    required this.canceledCount,
-    required this.cancelRate,
-    required this.revenue,
-    required this.averageCheck,
-    required this.averagePrepSeconds,
-    required this.averageDeliverySeconds,
-    required this.delta,
+    required this.works,
+    required this.hasPoint,
+    required this.radiusKm,
+    required this.tariff,
+    required this.table,
   });
 
   factory Branches4.fromJson(Map<String, Object?> json) =>
       _$Branches4FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final String? name;
-  @JsonKey(name: 'orders_count')
-  final int ordersCount;
-  @JsonKey(name: 'delivered_count')
-  final int deliveredCount;
-  @JsonKey(name: 'canceled_count')
-  final int canceledCount;
-  @JsonKey(name: 'cancel_rate')
-  final String? cancelRate;
-  final String revenue;
-  @JsonKey(name: 'average_check')
-  final String averageCheck;
-  @JsonKey(name: 'average_prep_seconds')
-  final int? averagePrepSeconds;
-  @JsonKey(name: 'average_delivery_seconds')
-  final int? averageDeliverySeconds;
-  final Delta? delta;
+  final int id;
+  final String name;
+  final bool works;
+  @JsonKey(name: 'has_point')
+  final bool hasPoint;
+  @JsonKey(name: 'radius_km')
+  final num radiusKm;
+  final Tariff2? tariff;
+  final List<Table2>? table;
 
   Map<String, Object?> toJson() => _$Branches4ToJson(this);
 }

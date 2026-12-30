@@ -4,19 +4,24 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settings6.dart';
-
 part 'data296.g.dart';
 
 @JsonSerializable()
 class Data296 {
-  const Data296({required this.channels, required this.settings});
+  const Data296({
+    required this.branchId,
+    required this.weekendDays,
+    required this.holidays,
+  });
 
   factory Data296.fromJson(Map<String, Object?> json) =>
       _$Data296FromJson(json);
 
-  final List<dynamic> channels;
-  final List<Settings6> settings;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'weekend_days')
+  final List<int> weekendDays;
+  final List<String> holidays;
 
   Map<String, Object?> toJson() => _$Data296ToJson(this);
 }

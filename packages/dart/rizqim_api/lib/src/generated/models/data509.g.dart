@@ -7,19 +7,13 @@ part of 'data509.dart';
 // **************************************************************************
 
 Data509 _$Data509FromJson(Map<String, dynamic> json) => Data509(
-  shiftUuid: json['shift_uuid'] as String?,
-  businessDate: json['business_date'] as String,
-  ownOnly: json['own_only'] as bool,
-  summary: Summary19.fromJson(json['summary'] as Map<String, dynamic>),
-  tips: (json['tips'] as List<dynamic>)
-      .map((e) => Tips18.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  payment: Payment11.fromJson(json['payment'] as Map<String, dynamic>),
+  refund: Refund.fromJson(json['refund'] as String?),
+  order: Order20.fromJson(json['order'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data509ToJson(Data509 instance) => <String, dynamic>{
-  'shift_uuid': instance.shiftUuid,
-  'business_date': instance.businessDate,
-  'own_only': instance.ownOnly,
-  'summary': instance.summary,
-  'tips': instance.tips,
+  'payment': instance.payment,
+  'refund': instance.refund,
+  'order': instance.order,
 };

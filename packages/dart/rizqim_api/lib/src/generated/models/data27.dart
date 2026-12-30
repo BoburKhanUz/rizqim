@@ -13,6 +13,7 @@ class Data27 {
     required this.name,
     required this.phone,
     required this.telegramUsername,
+    required this.role,
     required this.branchId,
     required this.courierType,
   });
@@ -24,6 +25,9 @@ class Data27 {
   final String? phone;
   @JsonKey(name: 'telegram_username')
   final String? telegramUsername;
+
+  /// Their role in this store: courier, manager or owner (the label in `name` is for reading)
+  final String role;
   @JsonKey(name: 'branch_id')
   final int? branchId;
 

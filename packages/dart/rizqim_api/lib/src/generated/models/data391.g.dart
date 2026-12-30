@@ -6,9 +6,14 @@ part of 'data391.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data391 _$Data391FromJson(Map<String, dynamic> json) =>
-    Data391(qr: Qr.fromJson(json['qr'] as Map<String, dynamic>));
+Data391 _$Data391FromJson(Map<String, dynamic> json) => Data391(
+  bill: Bill6.fromJson(json['bill'] as Map<String, dynamic>),
+  copy: json['copy'] as bool,
+  order: Order9.fromJson(json['order'] as Map<String, dynamic>),
+);
 
 Map<String, dynamic> _$Data391ToJson(Data391 instance) => <String, dynamic>{
-  'qr': instance.qr,
+  'bill': instance.bill,
+  'copy': instance.copy,
+  'order': instance.order,
 };

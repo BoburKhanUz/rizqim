@@ -4,56 +4,50 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period11.dart';
-import 'ratings.dart';
-import 'closed_minutes_by.dart';
+import 'summary7.dart';
+import 'orders.dart';
+import 'stations10.dart';
+import 'products8.dart';
+import 'hours2.dart';
+import 'expo.dart';
 
 part 'data288.g.dart';
 
 @JsonSerializable()
 class Data288 {
   const Data288({
-    required this.period,
     required this.branchId,
-    required this.channels,
+    required this.from,
+    required this.to,
+    required this.timezone,
+    required this.dayStartsAt,
+    required this.stationId,
+    required this.summary,
     required this.orders,
-    required this.accepted,
-    required this.acceptanceRate,
-    required this.canceled,
-    required this.cancelRate,
-    required this.avgAcceptSeconds,
-    required this.avgPrepSeconds,
-    required this.ratings,
-    required this.closedMinutes,
-    required this.closedMinutesFrom,
-    required this.closedMinutesBy,
+    required this.stations,
+    required this.products,
+    required this.hours,
+    required this.expo,
   });
 
   factory Data288.fromJson(Map<String, Object?> json) =>
       _$Data288FromJson(json);
 
-  final Period11 period;
   @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final List<String> channels;
-  final int orders;
-  final int accepted;
-  @JsonKey(name: 'acceptance_rate')
-  final String? acceptanceRate;
-  final int canceled;
-  @JsonKey(name: 'cancel_rate')
-  final String? cancelRate;
-  @JsonKey(name: 'avg_accept_seconds')
-  final int? avgAcceptSeconds;
-  @JsonKey(name: 'avg_prep_seconds')
-  final int? avgPrepSeconds;
-  final Ratings ratings;
-  @JsonKey(name: 'closed_minutes')
-  final int? closedMinutes;
-  @JsonKey(name: 'closed_minutes_from')
-  final String? closedMinutesFrom;
-  @JsonKey(name: 'closed_minutes_by')
-  final ClosedMinutesBy? closedMinutesBy;
+  final int branchId;
+  final String from;
+  final String to;
+  final String timezone;
+  @JsonKey(name: 'day_starts_at')
+  final String dayStartsAt;
+  @JsonKey(name: 'station_id')
+  final int? stationId;
+  final Summary7 summary;
+  final Orders orders;
+  final List<Stations10> stations;
+  final List<Products8> products;
+  final List<Hours2> hours;
+  final Expo? expo;
 
   Map<String, Object?> toJson() => _$Data288ToJson(this);
 }

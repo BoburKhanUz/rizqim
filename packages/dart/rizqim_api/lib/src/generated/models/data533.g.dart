@@ -21,7 +21,7 @@ Data533 _$Data533FromJson(Map<String, dynamic> json) => Data533(
   itemsTotal: (json['items_total'] as num).toInt(),
   itemsReady: (json['items_ready'] as num).toInt(),
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items94.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items92.fromJson(e as Map<String, dynamic>))
       .toList(),
   createdAt: json['created_at'] as String?,
   acceptedAt: json['accepted_at'] as String?,
@@ -35,10 +35,10 @@ Data533 _$Data533FromJson(Map<String, dynamic> json) => Data533(
       : PickupStatus.fromJson(json['pickup_status'] as String),
   assembly: json['assembly'] == null
       ? null
-      : Assembly3.fromJson(json['assembly'] as Map<String, dynamic>),
+      : Assembly2.fromJson(json['assembly'] as Map<String, dynamic>),
   pickup: json['pickup'] == null
       ? null
-      : Pickup48.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup46.fromJson(json['pickup'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data533ToJson(Data533 instance) => <String, dynamic>{

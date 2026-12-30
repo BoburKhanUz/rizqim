@@ -57,6 +57,9 @@ Summary18 _$Summary18FromJson(Map<String, dynamic> json) => Summary18(
   onlineOrders: json['online_orders'] == null
       ? null
       : OnlineOrders4.fromJson(json['online_orders'] as Map<String, dynamic>),
+  selfDeliveryCash: (json['self_delivery_cash'] as List<dynamic>?)
+      ?.map((e) => SelfDeliveryCash4.fromJson(e as Map<String, dynamic>))
+      .toList(),
   continued: json['continued'] == null
       ? null
       : Continued4.fromJson(json['continued'] as Map<String, dynamic>),
@@ -89,6 +92,7 @@ Map<String, dynamic> _$Summary18ToJson(Summary18 instance) => <String, dynamic>{
   'qr_providers': instance.qrProviders,
   'by_channel': instance.byChannel,
   'online_orders': instance.onlineOrders,
+  'self_delivery_cash': instance.selfDeliveryCash,
   'by_waiter': instance.byWaiter,
   'discounts': instance.discounts,
   'continued': instance.continued,

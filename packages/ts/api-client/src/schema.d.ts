@@ -2853,6 +2853,11 @@ export interface paths {
          * @description `amount` (so'm, up to 2 decimals; more than 0 and at most the card's `refunds.refundable`: paid − refunded) and
          *     `reason`. Only for a finished order (delivered, canceled, rejected, refunded: 422 `order_active` otherwise), one
          *     pending request per order (409 `refund_request_pending`). The request waits for another member's approval.
+         *
+         *     `kind`, of a delivered order: what the money is for. `goods` (also when not sent): the food; RIZQIM's commission
+         *     goes back by the food's share. At most `refunds.goods_refundable`, or exactly `refunds.refundable`: everything that
+         *     is left, the delivery fee with it. `delivery_fee`: the fee alone, at most `refunds.delivery_fee_refundable`; no
+         *     commission goes back. More: 422 `amount_exceeds_kind`. The answer's `kind` is null for an order not delivered.
          */
         post: operations["admin.orders.refund_requested"];
         delete?: never;
@@ -3831,7 +3836,7 @@ export interface paths {
          *     balance at once, exactly that amount (mode `balance` when all of it did), any other share is a manual refund
          *     (mode `manual`). `execution.manual_amount` is what the approver returns by hand in the provider's cabinet or in
          *     cash (no provider refund API is called). The amount is checked again against what is refundable now (a payment
-         *     the provider refunded since counts in full): 422 `amount_exceeds_refundable`. `reason` required.
+         *     the provider refunded since counts in full): 422 `amount_exceeds_refundable`, `amount_exceeds_kind`. `reason` required.
          *     Idempotent: a repeat (or the same Idempotency-Key) answers the same result; a request already decided otherwise
          *     is 409 `refund_request_decided`.
          */
@@ -6124,7 +6129,7 @@ export interface paths {
         };
         /**
          * Couriers an order can be assigned to (orders.assign_courier)
-         * @description The store's couriers (and staff who deliver), with a label for their role. P2-30: by the orders.assign_courier
+         * @description The store's couriers (and staff who deliver), with their `role` (courier, manager, owner) and a label for it. P2-30: by the orders.assign_courier
          *     permission (owner and manager by default), not the role; staff tied to a branch get their branch's couriers.
          */
         get: operations["order.couriers"];
@@ -6151,6 +6156,10 @@ export interface paths {
          *     (with `data.hours`, "09:00–18:00", when the branch is closed only at this hour).
          *     Money is a string with two decimals. Optional `branch`: price as checkout would with that `branch_id` (the best
          *     zone that branch serves); `branch_outside_zone` when it serves none covering the point.
+         *
+         *     A store that prices by the kilometre answers `zone: null` and, besides, `pricing: "distance"` and `distance_km`: the
+         *     km the price was counted from (one decimal; `branch.distance_km` is the straight line). The nearest open branch whose
+         *     radius reaches the point serves it, whatever `branch` says; the minimum order is the store's own.
          */
         get: operations["deliveryZone.quote"];
         put?: never;
@@ -7482,6 +7491,8 @@ export interface paths {
          * Change an order's status (owner, manager, courier)
          * @description Only the transitions the order's state machine allows; cancelling or rejecting needs a `reason`. Answers 200
          *     with the unchanged order when it is already in that status; 403/422 when the transition is not allowed.
+         *     Delivery stage 1, in a store with `self_delivery`: `on_the_way` without `courier_id` for a delivery order that has no
+         *     courier: whoever asks carries it; without the flag the server picks a courier.
          *     A courier's answer is the courier shape of GET /orders (wave X, X8). For staff `user` and `courier` are
          *     {id, name, phone} (round 2).
          */
@@ -8839,6 +8850,56 @@ export interface paths {
          *     menu.manage (any branch), or stoplist.manage for the manager of that branch only. Audited (`menu.daily_rotation_saved`).
          */
         put: operations["dailyMenu.rotation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/delivery-pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How deliveries are priced
+         * @description `mode`: what is in force; `chosen`: what the owner chose (null: nothing yet: zones when the store has an active one,
+         *     else the one fee). Each branch with its numbers (`own: false`: it has none and goes by those of `branch_id`) and what
+         *     1, 3, 5 and 10 km cost by them (`reachable: false`: beyond the branch's radius). Money is a string with two decimals.
+         */
+        get: operations["deliveryPricing.show"];
+        /**
+         * Save how deliveries are priced
+         * @description `mode`, `branches` or both, saved together. A branch's `base_fee` and `max_fee` are multiples of 500 so'm, `max_fee` is
+         *     not below `base_fee`; `included_km` has at most one decimal; `per_km_fee` is in whole so'm. Changed numbers become a
+         *     new version; orders already placed keep their price. How far a branch delivers is its `radius_km`. Zones are kept when
+         *     another way is chosen. 422 `tariff_required`: `distance` was chosen and no branch has numbers.
+         */
+        put: operations["deliveryPricing.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/delivery-pricing/table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Price table of typed numbers
+         * @description What 1, 3, 5 and 10 km would cost by the four numbers, before they are saved: nothing is written. With `branch_id`
+         *     each row says whether that branch's radius reaches it.
+         */
+        get: operations["deliveryPricing.table"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -12161,6 +12222,9 @@ export interface paths {
          *     merchant account, `paylov` takes merchant_id, consumer_key, consumer_secret, username, password, callback_login and
          *     callback_password (every one of them, or Paylov orders are paid to the platform); none of them is ever sent back
          *     (has_consumer_secret...).
+         *
+         *     Delivery stage 1, in a store with `self_delivery`: `payment_settings.delivery_by` (`store` | `none`), who carries the
+         *     orders: the same switch as `delivery_enabled`, which both answers keep. `rizqim` is a 422 for now.
          *
          *     Owner decision 1: an own-account credential equal to the platform's own one for that provider (Payme merchant_id /
          *     secret_key, Click service_id / merchant_id / secret_key, Paylov merchant_id / consumer_key / consumer_secret /
@@ -17794,6 +17858,10 @@ export interface paths {
          *     Marking an order ready marks all its lines ready in the kitchen. The same status again answers 200 unchanged.
          *     P2-30: `on_the_way` (the assigned courier picked the order up: courier_assigned → on_the_way) with
          *     orders.assign_courier; an order without an assigned courier is a 422 (assign one first).
+         *     Delivery stage 1, in a store with `self_delivery`: `on_the_way` of a `ready` delivery order without a courier with
+         *     orders.manage: whoever asks carries it (they become its `courier`) and marks it `delivered` too. Draw it by
+         *     `can_send_out` (no such key without the flag). Somebody else has taken it: the unchanged 200, whose message names
+         *     them; a courier was assigned meanwhile: 409 `stale`, whose message names the courier.
          *     A POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends
          *     at the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`
          *     are a 422 with `data.reason` `pos_order`.
@@ -17931,6 +17999,7 @@ export interface paths {
          * Delivery zones of a store
          * @description Active zones, highest priority first, without internal fields. `{store}` is the store's uuid (or numeric id).
          *     `polygon` is a GeoJSON Polygon / MultiPolygon geometry with [lng, lat] positions. Money is a string with two decimals.
+         *     Empty for a store that does not price its deliveries by zones.
          */
         get: operations["deliveryZone.index"];
         put?: never;
@@ -29581,6 +29650,8 @@ export interface operations {
                 "application/json": {
                     amount: number;
                     reason: string;
+                    /** @enum {string|null} */
+                    kind?: "goods" | "delivery_fee" | null;
                 };
             };
         };
@@ -29605,6 +29676,8 @@ export interface operations {
                             id: number;
                             uuid: string;
                             amount: string;
+                            kind: string | null;
+                            food_only: boolean;
                             status: string;
                             status_label: string;
                             reason: string;
@@ -29647,7 +29720,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Too much (amount_exceeds_refundable, data.refundable) or the order is still in progress (order_active) */
+            /** @description Too much (amount_exceeds_refundable, data.refundable), more than what is left of what it is for (amount_exceeds_kind) or the order is still in progress (order_active) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -32552,6 +32625,8 @@ export interface operations {
                             id: number;
                             uuid: string;
                             amount: string;
+                            kind: string | null;
+                            food_only: boolean;
                             status: string;
                             status_label: string;
                             reason: string;
@@ -32631,6 +32706,8 @@ export interface operations {
                             id: number;
                             uuid: string;
                             amount: string;
+                            kind: string | null;
+                            food_only: boolean;
                             status: string;
                             status_label: string;
                             reason: string;
@@ -39258,6 +39335,8 @@ export interface operations {
                             name: string;
                             phone: string | null;
                             telegram_username: string | null;
+                            /** @description Their role in this store: courier, manager or owner (the label in `name` is for reading) */
+                            role: string;
                             branch_id: number | null;
                             /** @description P1-24: the restaurant's own courier or the Rizqim fleet */
                             courier_type: string;
@@ -39312,7 +39391,7 @@ export interface operations {
                                 min_order_amount: string;
                                 free_delivery_from: string | null;
                                 eta_minutes: number | null;
-                            };
+                            } | null;
                             branch: {
                                 id: number;
                                 name: string;
@@ -39325,6 +39404,9 @@ export interface operations {
                             eta: {
                                 minutes: number;
                             } | null;
+                            /** @constant */
+                            pricing?: "distance";
+                            distance_km?: number;
                         };
                     };
                 };
@@ -42996,7 +43078,7 @@ export interface operations {
                 user_id?: number | null;
                 device_uuid?: string | null;
                 branch_id?: number | null;
-                subject_type?: "Order" | "User" | "Device" | "Product" | "ProductVariant" | "Store" | "Branch" | "DevicePairingCode" | "DeliveryZone" | null;
+                subject_type?: "Order" | "User" | "Device" | "Product" | "ProductVariant" | "Store" | "Branch" | "DevicePairingCode" | "DeliveryZone" | "BranchDeliveryTariff" | null;
                 subject_id?: number | null;
                 from?: string | null;
                 to?: string | null;
@@ -46957,6 +47039,181 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "deliveryPricing.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            /** @enum {string} */
+                            mode: "single" | "zones" | "distance";
+                            /** @enum {string|null} */
+                            chosen: "single" | "zones" | "distance" | null;
+                            min_order_amount: string;
+                            branches: {
+                                id: number;
+                                name: string;
+                                works: boolean;
+                                has_point: boolean;
+                                radius_km: number;
+                                tariff: {
+                                    base_fee: string;
+                                    included_km: string;
+                                    per_km_fee: string;
+                                    max_fee: string;
+                                    free_delivery_from: string | null;
+                                    version: number;
+                                    own: boolean;
+                                    branch_id: number;
+                                    saved_at: string;
+                                } | null;
+                                table: {
+                                    km: number;
+                                    fee: string;
+                                    reachable: boolean | null;
+                                }[] | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "deliveryPricing.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string|null} */
+                    mode?: "single" | "zones" | "distance" | null;
+                    branches?: {
+                        branch_id: number;
+                        base_fee: number;
+                        included_km: number;
+                        per_km_fee: number;
+                        max_fee: number;
+                        free_delivery_from?: number | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            /** @enum {string} */
+                            mode: "single" | "zones" | "distance";
+                            /** @enum {string|null} */
+                            chosen: "single" | "zones" | "distance" | null;
+                            min_order_amount: string;
+                            branches: {
+                                id: number;
+                                name: string;
+                                works: boolean;
+                                has_point: boolean;
+                                radius_km: number;
+                                tariff: {
+                                    base_fee: string;
+                                    included_km: string;
+                                    per_km_fee: string;
+                                    max_fee: string;
+                                    free_delivery_from: string | null;
+                                    version: number;
+                                    own: boolean;
+                                    branch_id: number;
+                                    saved_at: string;
+                                } | null;
+                                table: {
+                                    km: number;
+                                    fee: string;
+                                    reachable: boolean | null;
+                                }[] | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Filial topilmadi (yoki boshqa do'konniki) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "deliveryPricing.table": {
+        parameters: {
+            query: {
+                branch_id?: number | null;
+                base_fee: number;
+                included_km: number;
+                per_km_fee: number;
+                max_fee: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            km: number;
+                            fee: string;
+                            reachable: boolean | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Filial topilmadi (yoki boshqa do'konniki) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -57768,6 +58025,8 @@ export interface operations {
                                 };
                                 delivery_fee?: number | string;
                                 delivery_enabled?: boolean;
+                                /** @enum {string} */
+                                delivery_by?: "store" | "none";
                                 pickup_enabled?: boolean;
                                 working_hours?: {
                                     open?: string | null;
@@ -57895,6 +58154,8 @@ export interface operations {
                     payment_settings: {
                         delivery_fee?: number | null;
                         delivery_enabled?: boolean | null;
+                        /** @enum {string|null} */
+                        delivery_by?: "store" | "none" | null;
                         pickup_enabled?: boolean | null;
                         working_hours?: {
                             open?: string | null;
@@ -72396,7 +72657,9 @@ export interface operations {
                                     latitude: number | null;
                                     longitude: number | null;
                                     zone_name: string | null;
+                                    distance_km?: number;
                                 } | null;
+                                can_send_out?: boolean;
                                 courier: {
                                     id: number;
                                     name: string | null;
@@ -73073,7 +73336,9 @@ export interface operations {
                                     latitude: number | null;
                                     longitude: number | null;
                                     zone_name: string | null;
+                                    distance_km?: number;
                                 } | null;
+                                can_send_out?: boolean;
                                 courier: {
                                     id: number;
                                     name: string | null;
@@ -78626,7 +78891,9 @@ export interface operations {
                                     latitude: number | null;
                                     longitude: number | null;
                                     zone_name: string | null;
+                                    distance_km?: number;
                                 } | null;
+                                can_send_out?: boolean;
                                 courier: {
                                     id: number;
                                     name: string | null;
@@ -80801,6 +81068,12 @@ export interface operations {
                                     amount: string;
                                     cash: string;
                                 };
+                                self_delivery_cash?: {
+                                    user_id: number;
+                                    name: string | null;
+                                    count: number;
+                                    amount: string;
+                                }[];
                                 by_waiter: {
                                     waiter_id: number | null;
                                     name: string | null;
@@ -81096,6 +81369,12 @@ export interface operations {
                                         amount: string;
                                         cash: string;
                                     };
+                                    self_delivery_cash?: {
+                                        user_id: number;
+                                        name: string | null;
+                                        count: number;
+                                        amount: string;
+                                    }[];
                                     by_waiter: {
                                         waiter_id: number | null;
                                         name: string | null;
@@ -81443,6 +81722,12 @@ export interface operations {
                                     amount: string;
                                     cash: string;
                                 };
+                                self_delivery_cash?: {
+                                    user_id: number;
+                                    name: string | null;
+                                    count: number;
+                                    amount: string;
+                                }[];
                                 by_waiter: {
                                     waiter_id: number | null;
                                     name: string | null;
@@ -82072,6 +82357,12 @@ export interface operations {
                                     amount: string;
                                     cash: string;
                                 };
+                                self_delivery_cash?: {
+                                    user_id: number;
+                                    name: string | null;
+                                    count: number;
+                                    amount: string;
+                                }[];
                                 by_waiter: {
                                     waiter_id: number | null;
                                     name: string | null;
@@ -82593,6 +82884,12 @@ export interface operations {
                                     amount: string;
                                     cash: string;
                                 };
+                                self_delivery_cash?: {
+                                    user_id: number;
+                                    name: string | null;
+                                    count: number;
+                                    amount: string;
+                                }[];
                                 by_waiter: {
                                     waiter_id: number | null;
                                     name: string | null;
@@ -84973,7 +85270,9 @@ export interface operations {
                                 latitude: number | null;
                                 longitude: number | null;
                                 zone_name: string | null;
+                                distance_km?: number;
                             } | null;
+                            can_send_out?: boolean;
                             courier: {
                                 id: number;
                                 name: string | null;
@@ -85111,7 +85410,9 @@ export interface operations {
                                 latitude: number | null;
                                 longitude: number | null;
                                 zone_name: string | null;
+                                distance_km?: number;
                             } | null;
+                            can_send_out?: boolean;
                             courier: {
                                 id: number;
                                 name: string | null;
@@ -85437,7 +85738,9 @@ export interface operations {
                                 latitude: number | null;
                                 longitude: number | null;
                                 zone_name: string | null;
+                                distance_km?: number;
                             } | null;
+                            can_send_out?: boolean;
                             courier: {
                                 id: number;
                                 name: string | null;
@@ -85827,7 +86130,9 @@ export interface operations {
                                 latitude: number | null;
                                 longitude: number | null;
                                 zone_name: string | null;
+                                distance_km?: number;
                             } | null;
+                            can_send_out?: boolean;
                             courier: {
                                 id: number;
                                 name: string | null;

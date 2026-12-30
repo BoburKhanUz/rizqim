@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'mode2.dart';
+import 'mode4.dart';
 import 'bills4.dart';
 
 part 'v1_pos_orders_uuid_bills_request_body.g.dart';
@@ -23,7 +23,7 @@ class V1PosOrdersUuidBillsRequestBody {
       _$V1PosOrdersUuidBillsRequestBodyFromJson(json);
 
   final int version;
-  final Mode2 mode;
+  final Mode4 mode;
   final int? parts;
   final List<Bills4>? bills;
   @JsonKey(name: 'approval_token')

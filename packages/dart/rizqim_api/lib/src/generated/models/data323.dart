@@ -4,19 +4,27 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count.dart';
+import 'user_role.dart';
 
 part 'data323.g.dart';
 
 @JsonSerializable()
 class Data323 {
-  const Data323({required this.replayed, required this.count});
+  const Data323({
+    required this.id,
+    required this.name,
+    required this.role,
+    required this.branchId,
+  });
 
   factory Data323.fromJson(Map<String, Object?> json) =>
       _$Data323FromJson(json);
 
-  final bool replayed;
-  final Count count;
+  final int id;
+  final String name;
+  final UserRole role;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
 
   Map<String, Object?> toJson() => _$Data323ToJson(this);
 }

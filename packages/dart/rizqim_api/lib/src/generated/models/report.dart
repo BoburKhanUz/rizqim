@@ -14,6 +14,7 @@ import 'cards.dart';
 import 'qr_providers.dart';
 import 'by_channel3.dart';
 import 'online_orders.dart';
+import 'self_delivery_cash.dart';
 import 'by_waiter2.dart';
 import 'discounts2.dart';
 import 'continued.dart';
@@ -59,6 +60,7 @@ class Report {
     this.manualReceipts,
     this.refundedWithoutReceipt,
     this.onlineOrders,
+    this.selfDeliveryCash,
     this.continued,
     this.tenderChanges,
     this.latePayments,
@@ -86,6 +88,8 @@ class Report {
   final List<ByChannel3> byChannel;
   @JsonKey(name: 'online_orders')
   final OnlineOrders? onlineOrders;
+  @JsonKey(name: 'self_delivery_cash')
+  final List<SelfDeliveryCash>? selfDeliveryCash;
   @JsonKey(name: 'by_waiter')
   final List<ByWaiter2> byWaiter;
   final Discounts2 discounts;

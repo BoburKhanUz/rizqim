@@ -10,6 +10,9 @@ PaymentSettings2 _$PaymentSettings2FromJson(Map<String, dynamic> json) =>
     PaymentSettings2(
       deliveryFee: json['delivery_fee'] as num?,
       deliveryEnabled: json['delivery_enabled'] as bool?,
+      deliveryBy: json['delivery_by'] == null
+          ? null
+          : DeliveryBy2.fromJson(json['delivery_by'] as String?),
       pickupEnabled: json['pickup_enabled'] as bool?,
       workingHours: json['working_hours'] == null
           ? null
@@ -40,6 +43,7 @@ Map<String, dynamic> _$PaymentSettings2ToJson(PaymentSettings2 instance) =>
     <String, dynamic>{
       'delivery_fee': instance.deliveryFee,
       'delivery_enabled': instance.deliveryEnabled,
+      'delivery_by': instance.deliveryBy,
       'pickup_enabled': instance.pickupEnabled,
       'working_hours': instance.workingHours,
       'cash': instance.cash,

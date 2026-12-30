@@ -7,39 +7,19 @@ part of 'data147.dart';
 // **************************************************************************
 
 Data147 _$Data147FromJson(Map<String, dynamic> json) => Data147(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  branch: json['branch'] == null
+  mode: Mode2.fromJson(json['mode'] as String),
+  chosen: json['chosen'] == null
       ? null
-      : Branch4.fromJson(json['branch'] as Map<String, dynamic>),
-  polygon: Polygon.fromJson(json['polygon'] as Map<String, dynamic>),
-  bbox: Bbox.fromJson(json['bbox'] as Map<String, dynamic>),
-  areaKm2: json['area_km2'] as String,
-  deliveryPrice: json['delivery_price'] as String,
+      : Chosen.fromJson(json['chosen'] as String?),
   minOrderAmount: json['min_order_amount'] as String,
-  freeDeliveryFrom: json['free_delivery_from'] as String?,
-  etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
-  priority: (json['priority'] as num).toInt(),
-  active: json['active'] as bool,
-  createdAt: json['created_at'] as String?,
-  updatedAt: json['updated_at'] as String?,
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches3.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data147ToJson(Data147 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'branch_id': instance.branchId,
-  'branch': instance.branch,
-  'polygon': instance.polygon,
-  'bbox': instance.bbox,
-  'area_km2': instance.areaKm2,
-  'delivery_price': instance.deliveryPrice,
+  'mode': instance.mode,
+  'chosen': instance.chosen,
   'min_order_amount': instance.minOrderAmount,
-  'free_delivery_from': instance.freeDeliveryFrom,
-  'eta_minutes': instance.etaMinutes,
-  'priority': instance.priority,
-  'active': instance.active,
-  'created_at': instance.createdAt,
-  'updated_at': instance.updatedAt,
+  'branches': instance.branches,
 };

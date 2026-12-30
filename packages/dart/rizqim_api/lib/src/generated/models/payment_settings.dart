@@ -4,6 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'delivery_by.dart';
 import 'working_hours5.dart';
 
 part 'payment_settings.g.dart';
@@ -19,6 +20,7 @@ class PaymentSettings {
     this.paylov,
     this.deliveryFee,
     this.deliveryEnabled,
+    this.deliveryBy,
     this.pickupEnabled,
     this.workingHours,
     this.allowedMethods,
@@ -37,6 +39,8 @@ class PaymentSettings {
   final dynamic deliveryFee;
   @JsonKey(name: 'delivery_enabled')
   final bool? deliveryEnabled;
+  @JsonKey(name: 'delivery_by')
+  final DeliveryBy? deliveryBy;
   @JsonKey(name: 'pickup_enabled')
   final bool? pickupEnabled;
   @JsonKey(name: 'working_hours')

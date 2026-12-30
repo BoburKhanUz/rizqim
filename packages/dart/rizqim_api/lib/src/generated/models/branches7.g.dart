@@ -7,15 +7,31 @@ part of 'branches7.dart';
 // **************************************************************************
 
 Branches7 _$Branches7FromJson(Map<String, dynamic> json) => Branches7(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  status: BranchStatus.fromJson(json['status'] as String),
-  alertReady: json['alert_ready'] as bool,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  name: json['name'] as String?,
+  ordersCount: (json['orders_count'] as num).toInt(),
+  deliveredCount: (json['delivered_count'] as num).toInt(),
+  canceledCount: (json['canceled_count'] as num).toInt(),
+  cancelRate: json['cancel_rate'] as String?,
+  revenue: json['revenue'] as String,
+  averageCheck: json['average_check'] as String,
+  averagePrepSeconds: (json['average_prep_seconds'] as num?)?.toInt(),
+  averageDeliverySeconds: (json['average_delivery_seconds'] as num?)?.toInt(),
+  delta: json['delta'] == null
+      ? null
+      : Delta.fromJson(json['delta'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Branches7ToJson(Branches7 instance) => <String, dynamic>{
-  'id': instance.id,
+  'branch_id': instance.branchId,
   'name': instance.name,
-  'status': instance.status,
-  'alert_ready': instance.alertReady,
+  'orders_count': instance.ordersCount,
+  'delivered_count': instance.deliveredCount,
+  'canceled_count': instance.canceledCount,
+  'cancel_rate': instance.cancelRate,
+  'revenue': instance.revenue,
+  'average_check': instance.averageCheck,
+  'average_prep_seconds': instance.averagePrepSeconds,
+  'average_delivery_seconds': instance.averageDeliverySeconds,
+  'delta': instance.delta,
 };

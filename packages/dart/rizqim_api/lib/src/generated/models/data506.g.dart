@@ -7,13 +7,13 @@ part of 'data506.dart';
 // **************************************************************************
 
 Data506 _$Data506FromJson(Map<String, dynamic> json) => Data506(
-  payment: Payment11.fromJson(json['payment'] as Map<String, dynamic>),
-  refund: Refund.fromJson(json['refund'] as String?),
-  order: Order20.fromJson(json['order'] as Map<String, dynamic>),
+  errors: (json['errors'] as List<dynamic>)
+      .map((e) => Errors.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  meta: Meta8.fromJson(json['meta'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data506ToJson(Data506 instance) => <String, dynamic>{
-  'payment': instance.payment,
-  'refund': instance.refund,
-  'order': instance.order,
+  'errors': instance.errors,
+  'meta': instance.meta,
 };

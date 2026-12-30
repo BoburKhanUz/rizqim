@@ -4,12 +4,12 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'device21.dart';
-import 'opened_by7.dart';
-import 'closed_by11.dart';
-import 'opening_check11.dart';
-import 'summary18.dart';
-import 'bank_terminal2.dart';
+import 'device19.dart';
+import 'opened_by5.dart';
+import 'closed_by9.dart';
+import 'opening_check8.dart';
+import 'summary17.dart';
+import 'bank_terminal.dart';
 
 part 'data498.g.dart';
 
@@ -45,19 +45,19 @@ class Data498 {
   final String status;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final Device21? device;
+  final Device19? device;
   @JsonKey(name: 'business_date')
   final String businessDate;
   @JsonKey(name: 'opened_at')
   final String openedAt;
   @JsonKey(name: 'opened_by')
-  final OpenedBy7? openedBy;
+  final OpenedBy5? openedBy;
   @JsonKey(name: 'opening_cash')
   final String openingCash;
   @JsonKey(name: 'closed_at')
   final String? closedAt;
   @JsonKey(name: 'closed_by')
-  final ClosedBy11? closedBy;
+  final ClosedBy9? closedBy;
   @JsonKey(name: 'expected_cash')
   final String? expectedCash;
   @JsonKey(name: 'counted_cash')
@@ -72,10 +72,10 @@ class Data498 {
   @JsonKey(name: 'close_note')
   final String? closeNote;
   @JsonKey(name: 'opening_check')
-  final OpeningCheck11? openingCheck;
-  final Summary18? summary;
+  final OpeningCheck8? openingCheck;
+  final Summary17? summary;
   @JsonKey(name: 'bank_terminal')
-  final BankTerminal2? bankTerminal;
+  final BankTerminal? bankTerminal;
 
   Map<String, Object?> toJson() => _$Data498ToJson(this);
 }

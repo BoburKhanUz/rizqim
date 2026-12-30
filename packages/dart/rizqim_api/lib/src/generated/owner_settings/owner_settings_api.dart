@@ -36,6 +36,9 @@ abstract class OwnerSettingsApi {
   /// callback_password (every one of them, or Paylov orders are paid to the platform); none of them is ever sent back.
   /// (has_consumer_secret...).
   ///
+  /// Delivery stage 1, in a store with `self_delivery`: `payment_settings.delivery_by` (`store` | `none`), who carries the.
+  /// orders: the same switch as `delivery_enabled`, which both answers keep. `rizqim` is a 422 for now.
+  ///
   /// Owner decision 1: an own-account credential equal to the platform's own one for that provider (Payme merchant_id /.
   /// secret_key, Click service_id / merchant_id / secret_key, Paylov merchant_id / consumer_key / consumer_secret /.
   /// password / callback_password; never a login alone) is a 422 with `code` and `data.reason` `platform_credential`.

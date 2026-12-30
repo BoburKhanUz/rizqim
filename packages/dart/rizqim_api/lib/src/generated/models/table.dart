@@ -8,13 +8,13 @@ part 'table.g.dart';
 
 @JsonSerializable()
 class Table {
-  const Table({required this.id, required this.name, required this.kind});
+  const Table({required this.km, required this.fee, required this.reachable});
 
   factory Table.fromJson(Map<String, Object?> json) => _$TableFromJson(json);
 
-  final int id;
-  final String name;
-  final String kind;
+  final int km;
+  final String fee;
+  final bool? reachable;
 
   Map<String, Object?> toJson() => _$TableToJson(this);
 }

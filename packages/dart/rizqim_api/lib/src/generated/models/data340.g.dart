@@ -7,35 +7,33 @@ part of 'data340.dart';
 // **************************************************************************
 
 Data340 _$Data340FromJson(Map<String, dynamic> json) => Data340(
+  uuid: json['uuid'] as String,
   branchId: (json['branch_id'] as num).toInt(),
-  seesMoney: json['sees_money'] as bool,
-  from: json['from'] as String,
-  to: json['to'] as String,
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients6.fromJson(e as Map<String, dynamic>))
+  receivedAt: json['received_at'] as String,
+  note: json['note'] as String?,
+  createdByName: json['created_by_name'] as String?,
+  cashMovementUuid: json['cash_movement_uuid'] as String?,
+  cashMovementCategory: json['cash_movement_category'] as String?,
+  voidedAt: json['voided_at'] as String?,
+  voidedByName: json['voided_by_name'] as String?,
+  voidReason: json['void_reason'] as String?,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines34.fromJson(e as Map<String, dynamic>))
       .toList(),
-  dishes: (json['dishes'] as List<dynamic>)
-      .map((e) => Dishes5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  ingredientsAmount: json['ingredients_amount'] as String?,
-  ingredientsAmountPartial: json['ingredients_amount_partial'] as bool?,
-  dishesAmount: json['dishes_amount'] as String?,
-  dishesAmountPartial: json['dishes_amount_partial'] as bool?,
-  unsoldAmount: json['unsold_amount'] as String?,
-  unsoldAmountPartial: json['unsold_amount_partial'] as bool?,
+  totalAmount: json['total_amount'] as String?,
 );
 
 Map<String, dynamic> _$Data340ToJson(Data340 instance) => <String, dynamic>{
+  'uuid': instance.uuid,
   'branch_id': instance.branchId,
-  'sees_money': instance.seesMoney,
-  'from': instance.from,
-  'to': instance.to,
-  'ingredients': instance.ingredients,
-  'dishes': instance.dishes,
-  'ingredients_amount': instance.ingredientsAmount,
-  'ingredients_amount_partial': instance.ingredientsAmountPartial,
-  'dishes_amount': instance.dishesAmount,
-  'dishes_amount_partial': instance.dishesAmountPartial,
-  'unsold_amount': instance.unsoldAmount,
-  'unsold_amount_partial': instance.unsoldAmountPartial,
+  'received_at': instance.receivedAt,
+  'note': instance.note,
+  'created_by_name': instance.createdByName,
+  'cash_movement_uuid': instance.cashMovementUuid,
+  'cash_movement_category': instance.cashMovementCategory,
+  'voided_at': instance.voidedAt,
+  'voided_by_name': instance.voidedByName,
+  'void_reason': instance.voidReason,
+  'lines': instance.lines,
+  'total_amount': instance.totalAmount,
 };

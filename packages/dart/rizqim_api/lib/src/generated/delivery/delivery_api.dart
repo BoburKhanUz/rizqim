@@ -23,6 +23,10 @@ abstract class DeliveryApi {
   /// Money is a string with two decimals. Optional `branch`: price as checkout would with that `branch_id` (the best.
   /// zone that branch serves); `branch_outside_zone` when it serves none covering the point.
   ///
+  /// A store that prices by the kilometre answers `zone: null` and, besides, `pricing: "distance"` and `distance_km`: the.
+  /// km the price was counted from (one decimal; `branch.distance_km` is the straight line). The nearest open branch whose.
+  /// radius reaches the point serves it, whatever `branch` says; the minimum order is the store's own.
+  ///
   /// [store] - Do'kon uuid yoki id.
   ///
   /// [lat] - Latitude of the delivery point.
@@ -45,6 +49,7 @@ abstract class DeliveryApi {
   ///
   /// Active zones, highest priority first, without internal fields. `{store}` is the store's uuid (or numeric id).
   /// `polygon` is a GeoJSON Polygon / MultiPolygon geometry with [lng, lat] positions. Money is a string with two decimals.
+  /// Empty for a store that does not price its deliveries by zones.
   @GET('/v1/stores/{store}/zones')
   Future<GetV1StoresStoreZonesResponse> deliveryZoneIndex({
     @Path('store') required String store,

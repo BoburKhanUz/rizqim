@@ -11,7 +11,7 @@ _$GetV1PosBanquetsUuidSettlementResponseFromJson(Map<String, dynamic> json) =>
     GetV1PosBanquetsUuidSettlementResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data376.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data379.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1PosBanquetsUuidSettlementResponseToJson(

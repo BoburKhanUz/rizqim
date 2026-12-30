@@ -190,6 +190,10 @@
             "description": "Yetkazib berish hududlarini yaratish, tahrirlash va o'chirish (ega, zones.manage)."
         },
         {
+            "name": "Owner: delivery pricing",
+            "description": "Yetkazib berish narxi usuli va km bo'yicha narxlar (ega, zones.manage)."
+        },
+        {
             "name": "Owner: staff",
             "description": "Xodimlar ro'yxati, xodim qo'shish, ismi, filiali va kirish telefoni (P2-12)."
         },
@@ -548,13 +552,17 @@
                                         "type": [
                                             "number",
                                             "null"
-                                        ]
+                                        ],
+                                        "minimum": -90,
+                                        "maximum": 90
                                     },
                                     "longitude": {
                                         "type": [
                                             "number",
                                             "null"
-                                        ]
+                                        ],
+                                        "minimum": -180,
+                                        "maximum": 180
                                     },
                                     "apartment": {
                                         "type": [
@@ -680,13 +688,17 @@
                                         "type": [
                                             "number",
                                             "null"
-                                        ]
+                                        ],
+                                        "minimum": -90,
+                                        "maximum": 90
                                     },
                                     "longitude": {
                                         "type": [
                                             "number",
                                             "null"
-                                        ]
+                                        ],
+                                        "minimum": -180,
+                                        "maximum": 180
                                     },
                                     "apartment": {
                                         "type": [
@@ -26965,7 +26977,7 @@
         "/v1/admin/orders/{uuid}/refund-requests": {
             "post": {
                 "operationId": "admin.orders.refund_requested",
-                "description": "`amount` (so'm, up to 2 decimals; more than 0 and at most the card's `refunds.refundable`: paid − refunded) and\n`reason`. Only for a finished order (delivered, canceled, rejected, refunded: 422 `order_active` otherwise), one\npending request per order (409 `refund_request_pending`). The request waits for another member's approval.",
+                "description": "`amount` (so'm, up to 2 decimals; more than 0 and at most the card's `refunds.refundable`: paid − refunded) and\n`reason`. Only for a finished order (delivered, canceled, rejected, refunded: 422 `order_active` otherwise), one\npending request per order (409 `refund_request_pending`). The request waits for another member's approval.\n\n`kind`, of a delivered order: what the money is for. `goods` (also when not sent): the food; RIZQIM's commission\ngoes back by the food's share. At most `refunds.goods_refundable`, or exactly `refunds.refundable`: everything that\nis left, the delivery fee with it. `delivery_fee`: the fee alone, at most `refunds.delivery_fee_refundable`; no\ncommission goes back. More: 422 `amount_exceeds_kind`. The answer's `kind` is null for an order not delivered.",
                 "summary": "Ask for a refund",
                 "tags": [
                     "Admin"
@@ -27003,6 +27015,17 @@
                                         "type": "string",
                                         "minLength": 3,
                                         "maxLength": 500
+                                    },
+                                    "kind": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "goods",
+                                            "delivery_fee",
+                                            null
+                                        ]
                                     }
                                 },
                                 "required": [
@@ -27038,6 +27061,15 @@
                                                 },
                                                 "amount": {
                                                     "type": "string"
+                                                },
+                                                "kind": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "food_only": {
+                                                    "type": "boolean"
                                                 },
                                                 "status": {
                                                     "type": "string"
@@ -27126,6 +27158,8 @@
                                                 "id",
                                                 "uuid",
                                                 "amount",
+                                                "kind",
+                                                "food_only",
                                                 "status",
                                                 "status_label",
                                                 "reason",
@@ -27171,7 +27205,7 @@
                         }
                     },
                     "422": {
-                        "description": "Too much (amount_exceeds_refundable, data.refundable) or the order is still in progress (order_active)",
+                        "description": "Too much (amount_exceeds_refundable, data.refundable), more than what is left of what it is for (amount_exceeds_kind) or the order is still in progress (order_active)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -36702,7 +36736,7 @@
         "/v1/admin/refund-requests/{id}/approve": {
             "post": {
                 "operationId": "admin.refund_requests.approved",
-                "description": "By a member other than the one who asked (403 `four_eyes`). Runs the refund: a delivered order refunded in full\nwith nothing of it given back before becomes `refunded` (commission and settlement reversed, keshbek back to the\nbalance; mode `order_refunded`); otherwise (a part, the rest after a part, a cancelled order) the amount is\nspread over the payments still paid (`execution.allocations`): a keshbek share goes back to the customer's\nbalance at once, exactly that amount (mode `balance` when all of it did), any other share is a manual refund\n(mode `manual`). `execution.manual_amount` is what the approver returns by hand in the provider's cabinet or in\ncash (no provider refund API is called). The amount is checked again against what is refundable now (a payment\nthe provider refunded since counts in full): 422 `amount_exceeds_refundable`. `reason` required.\nIdempotent: a repeat (or the same Idempotency-Key) answers the same result; a request already decided otherwise\nis 409 `refund_request_decided`.",
+                "description": "By a member other than the one who asked (403 `four_eyes`). Runs the refund: a delivered order refunded in full\nwith nothing of it given back before becomes `refunded` (commission and settlement reversed, keshbek back to the\nbalance; mode `order_refunded`); otherwise (a part, the rest after a part, a cancelled order) the amount is\nspread over the payments still paid (`execution.allocations`): a keshbek share goes back to the customer's\nbalance at once, exactly that amount (mode `balance` when all of it did), any other share is a manual refund\n(mode `manual`). `execution.manual_amount` is what the approver returns by hand in the provider's cabinet or in\ncash (no provider refund API is called). The amount is checked again against what is refundable now (a payment\nthe provider refunded since counts in full): 422 `amount_exceeds_refundable`, `amount_exceeds_kind`. `reason` required.\nIdempotent: a repeat (or the same Idempotency-Key) answers the same result; a request already decided otherwise\nis 409 `refund_request_decided`.",
                 "summary": "Approve a refund request",
                 "tags": [
                     "Admin"
@@ -36750,6 +36784,15 @@
                                                 },
                                                 "amount": {
                                                     "type": "string"
+                                                },
+                                                "kind": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "food_only": {
+                                                    "type": "boolean"
                                                 },
                                                 "status": {
                                                     "type": "string"
@@ -36838,6 +36881,8 @@
                                                 "id",
                                                 "uuid",
                                                 "amount",
+                                                "kind",
+                                                "food_only",
                                                 "status",
                                                 "status_label",
                                                 "reason",
@@ -36955,6 +37000,15 @@
                                                 "amount": {
                                                     "type": "string"
                                                 },
+                                                "kind": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "food_only": {
+                                                    "type": "boolean"
+                                                },
                                                 "status": {
                                                     "type": "string"
                                                 },
@@ -37042,6 +37096,8 @@
                                                 "id",
                                                 "uuid",
                                                 "amount",
+                                                "kind",
+                                                "food_only",
                                                 "status",
                                                 "status_label",
                                                 "reason",
@@ -55265,7 +55321,7 @@
         "/v1/couriers": {
             "get": {
                 "operationId": "order.couriers",
-                "description": "The store's couriers (and staff who deliver), with a label for their role. P2-30: by the orders.assign_courier\npermission (owner and manager by default), not the role; staff tied to a branch get their branch's couriers.",
+                "description": "The store's couriers (and staff who deliver), with their `role` (courier, manager, owner) and a label for it. P2-30: by the orders.assign_courier\npermission (owner and manager by default), not the role; staff tied to a branch get their branch's couriers.",
                 "summary": "Couriers an order can be assigned to (orders.assign_courier)",
                 "tags": [
                     "Couriers"
@@ -55317,6 +55373,10 @@
                                                             "null"
                                                         ]
                                                     },
+                                                    "role": {
+                                                        "type": "string",
+                                                        "description": "Their role in this store: courier, manager or owner (the label in `name` is for reading)"
+                                                    },
                                                     "branch_id": {
                                                         "type": [
                                                             "integer",
@@ -55333,6 +55393,7 @@
                                                     "name",
                                                     "phone",
                                                     "telegram_username",
+                                                    "role",
                                                     "branch_id",
                                                     "courier_type"
                                                 ]
@@ -55367,7 +55428,7 @@
         "/v1/delivery/quote": {
             "get": {
                 "operationId": "deliveryZone.quote",
-                "description": "Which zone and branch would serve `lat`/`lng`, what delivery costs (the free-delivery rule applied when `subtotal`\nis given) and the minimum order. 422 with `data.reason` when the point cannot be served:\n`outside_zone` (hududdan tashqarida), `zones_not_configured` (the store has not drawn zones) or `branch_closed`\n(with `data.hours`, \"09:00–18:00\", when the branch is closed only at this hour).\nMoney is a string with two decimals. Optional `branch`: price as checkout would with that `branch_id` (the best\nzone that branch serves); `branch_outside_zone` when it serves none covering the point.",
+                "description": "Which zone and branch would serve `lat`/`lng`, what delivery costs (the free-delivery rule applied when `subtotal`\nis given) and the minimum order. 422 with `data.reason` when the point cannot be served:\n`outside_zone` (hududdan tashqarida), `zones_not_configured` (the store has not drawn zones) or `branch_closed`\n(with `data.hours`, \"09:00–18:00\", when the branch is closed only at this hour).\nMoney is a string with two decimals. Optional `branch`: price as checkout would with that `branch_id` (the best\nzone that branch serves); `branch_outside_zone` when it serves none covering the point.\n\nA store that prices by the kilometre answers `zone: null` and, besides, `pricing: \"distance\"` and `distance_km`: the\nkm the price was counted from (one decimal; `branch.distance_km` is the straight line). The nearest open branch whose\nradius reaches the point serves it, whatever `branch` says; the minimum order is the store's own.",
                 "summary": "Delivery quote for a point",
                 "tags": [
                     "Delivery"
@@ -55435,7 +55496,10 @@
                                             "type": "object",
                                             "properties": {
                                                 "zone": {
-                                                    "type": "object",
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
                                                     "properties": {
                                                         "id": {
                                                             "type": "integer"
@@ -55518,6 +55582,13 @@
                                                     "required": [
                                                         "minutes"
                                                     ]
+                                                },
+                                                "pricing": {
+                                                    "type": "string",
+                                                    "const": "distance"
+                                                },
+                                                "distance_km": {
+                                                    "type": "number"
                                                 }
                                             },
                                             "required": [
@@ -62665,13 +62736,17 @@
                                         "type": [
                                             "number",
                                             "null"
-                                        ]
+                                        ],
+                                        "minimum": -90,
+                                        "maximum": 90
                                     },
                                     "longitude": {
                                         "type": [
                                             "number",
                                             "null"
-                                        ]
+                                        ],
+                                        "minimum": -180,
+                                        "maximum": 180
                                     },
                                     "notes": {
                                         "type": [
@@ -62943,13 +63018,17 @@
                                         "type": [
                                             "number",
                                             "null"
-                                        ]
+                                        ],
+                                        "minimum": -90,
+                                        "maximum": 90
                                     },
                                     "longitude": {
                                         "type": [
                                             "number",
                                             "null"
-                                        ]
+                                        ],
+                                        "minimum": -180,
+                                        "maximum": 180
                                     },
                                     "promo_code": {
                                         "type": [
@@ -63520,7 +63599,7 @@
         "/v1/orders/{uuid}/status": {
             "post": {
                 "operationId": "order.updateStatus",
-                "description": "Only the transitions the order's state machine allows; cancelling or rejecting needs a `reason`. Answers 200\nwith the unchanged order when it is already in that status; 403/422 when the transition is not allowed.\nA courier's answer is the courier shape of GET /orders (wave X, X8). For staff `user` and `courier` are\n{id, name, phone} (round 2).",
+                "description": "Only the transitions the order's state machine allows; cancelling or rejecting needs a `reason`. Answers 200\nwith the unchanged order when it is already in that status; 403/422 when the transition is not allowed.\nDelivery stage 1, in a store with `self_delivery`: `on_the_way` without `courier_id` for a delivery order that has no\ncourier: whoever asks carries it; without the flag the server picks a courier.\nA courier's answer is the courier shape of GET /orders (wave X, X8). For staff `user` and `courier` are\n{id, name, phone} (round 2).",
                 "summary": "Change an order's status (owner, manager, courier)",
                 "tags": [
                     "Orders"
@@ -64231,6 +64310,7 @@
                                 "Branch",
                                 "DevicePairingCode",
                                 "DeliveryZone",
+                                "BranchDeliveryTariff",
                                 null
                             ]
                         }
@@ -76905,6 +76985,579 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/delivery-pricing": {
+            "get": {
+                "operationId": "deliveryPricing.show",
+                "description": "`mode`: what is in force; `chosen`: what the owner chose (null: nothing yet: zones when the store has an active one,\nelse the one fee). Each branch with its numbers (`own: false`: it has none and goes by those of `branch_id`) and what\n1, 3, 5 and 10 km cost by them (`reachable: false`: beyond the branch's radius). Money is a string with two decimals.",
+                "summary": "How deliveries are priced",
+                "tags": [
+                    "Owner: delivery pricing"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "mode": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "single",
+                                                        "zones",
+                                                        "distance"
+                                                    ]
+                                                },
+                                                "chosen": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "single",
+                                                        "zones",
+                                                        "distance",
+                                                        null
+                                                    ]
+                                                },
+                                                "min_order_amount": {
+                                                    "type": "string"
+                                                },
+                                                "branches": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "works": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "has_point": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "radius_km": {
+                                                                "type": "number"
+                                                            },
+                                                            "tariff": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "base_fee": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "included_km": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "per_km_fee": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "max_fee": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "free_delivery_from": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "version": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "own": {
+                                                                        "type": "boolean"
+                                                                    },
+                                                                    "branch_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "saved_at": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "base_fee",
+                                                                    "included_km",
+                                                                    "per_km_fee",
+                                                                    "max_fee",
+                                                                    "free_delivery_from",
+                                                                    "version",
+                                                                    "own",
+                                                                    "branch_id",
+                                                                    "saved_at"
+                                                                ]
+                                                            },
+                                                            "table": {
+                                                                "type": [
+                                                                    "array",
+                                                                    "null"
+                                                                ],
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "km": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "fee": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "reachable": {
+                                                                            "type": [
+                                                                                "boolean",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "km",
+                                                                        "fee",
+                                                                        "reachable"
+                                                                    ]
+                                                                }
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name",
+                                                            "works",
+                                                            "has_point",
+                                                            "radius_km",
+                                                            "tariff",
+                                                            "table"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "mode",
+                                                "chosen",
+                                                "min_order_amount",
+                                                "branches"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "deliveryPricing.update",
+                "description": "`mode`, `branches` or both, saved together. A branch's `base_fee` and `max_fee` are multiples of 500 so'm, `max_fee` is\nnot below `base_fee`; `included_km` has at most one decimal; `per_km_fee` is in whole so'm. Changed numbers become a\nnew version; orders already placed keep their price. How far a branch delivers is its `radius_km`. Zones are kept when\nanother way is chosen. 422 `tariff_required`: `distance` was chosen and no branch has numbers.",
+                "summary": "Save how deliveries are priced",
+                "tags": [
+                    "Owner: delivery pricing"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "mode": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "single",
+                                            "zones",
+                                            "distance",
+                                            null
+                                        ]
+                                    },
+                                    "branches": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "branch_id": {
+                                                    "type": "integer",
+                                                    "minimum": 1,
+                                                    "maximum": 1.0e+18
+                                                },
+                                                "base_fee": {
+                                                    "type": "number",
+                                                    "minimum": 0,
+                                                    "maximum": 99999999
+                                                },
+                                                "included_km": {
+                                                    "type": "number"
+                                                },
+                                                "per_km_fee": {
+                                                    "type": "number",
+                                                    "minimum": 0,
+                                                    "maximum": 99999999
+                                                },
+                                                "max_fee": {
+                                                    "type": "number",
+                                                    "minimum": 0,
+                                                    "maximum": 99999999
+                                                },
+                                                "free_delivery_from": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 0,
+                                                    "maximum": 99999999
+                                                }
+                                            },
+                                            "required": [
+                                                "branch_id",
+                                                "base_fee",
+                                                "included_km",
+                                                "per_km_fee",
+                                                "max_fee"
+                                            ]
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 500,
+                                        "uniqueItems": true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "mode": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "single",
+                                                        "zones",
+                                                        "distance"
+                                                    ]
+                                                },
+                                                "chosen": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "single",
+                                                        "zones",
+                                                        "distance",
+                                                        null
+                                                    ]
+                                                },
+                                                "min_order_amount": {
+                                                    "type": "string"
+                                                },
+                                                "branches": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "works": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "has_point": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "radius_km": {
+                                                                "type": "number"
+                                                            },
+                                                            "tariff": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "base_fee": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "included_km": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "per_km_fee": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "max_fee": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "free_delivery_from": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "version": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "own": {
+                                                                        "type": "boolean"
+                                                                    },
+                                                                    "branch_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "saved_at": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "base_fee",
+                                                                    "included_km",
+                                                                    "per_km_fee",
+                                                                    "max_fee",
+                                                                    "free_delivery_from",
+                                                                    "version",
+                                                                    "own",
+                                                                    "branch_id",
+                                                                    "saved_at"
+                                                                ]
+                                                            },
+                                                            "table": {
+                                                                "type": [
+                                                                    "array",
+                                                                    "null"
+                                                                ],
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "km": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "fee": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "reachable": {
+                                                                            "type": [
+                                                                                "boolean",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "km",
+                                                                        "fee",
+                                                                        "reachable"
+                                                                    ]
+                                                                }
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name",
+                                                            "works",
+                                                            "has_point",
+                                                            "radius_km",
+                                                            "tariff",
+                                                            "table"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "mode",
+                                                "chosen",
+                                                "min_order_amount",
+                                                "branches"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "description": "Filial topilmadi (yoki boshqa do'konniki)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/delivery-pricing/table": {
+            "get": {
+                "operationId": "deliveryPricing.table",
+                "description": "What 1, 3, 5 and 10 km would cost by the four numbers, before they are saved: nothing is written. With `branch_id`\neach row says whether that branch's radius reaches it.",
+                "summary": "Price table of typed numbers",
+                "tags": [
+                    "Owner: delivery pricing"
+                ],
+                "parameters": [
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 1.0e+18
+                        }
+                    },
+                    {
+                        "name": "base_fee",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 99999999
+                        }
+                    },
+                    {
+                        "name": "included_km",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "number"
+                        }
+                    },
+                    {
+                        "name": "per_km_fee",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 99999999
+                        }
+                    },
+                    {
+                        "name": "max_fee",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 99999999
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "km": {
+                                                        "type": "integer"
+                                                    },
+                                                    "fee": {
+                                                        "type": "string"
+                                                    },
+                                                    "reachable": {
+                                                        "type": [
+                                                            "boolean",
+                                                            "null"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "km",
+                                                    "fee",
+                                                    "reachable"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "description": "Filial topilmadi (yoki boshqa do'konniki)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -112347,6 +113000,13 @@
                                                         "delivery_enabled": {
                                                             "type": "boolean"
                                                         },
+                                                        "delivery_by": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "store",
+                                                                "none"
+                                                            ]
+                                                        },
                                                         "pickup_enabled": {
                                                             "type": "boolean"
                                                         },
@@ -112615,7 +113275,7 @@
             },
             "post": {
                 "operationId": "ownerSettings.update",
-                "description": "`payment_settings` is an object (not a list): the delivery fee and switches, working hours and one entry per\nprovider. A provider that cannot be enabled yet (uzum, paynet) is a 422 on `payment_settings`. Wave P: with an own\nmerchant account, `paylov` takes merchant_id, consumer_key, consumer_secret, username, password, callback_login and\ncallback_password (every one of them, or Paylov orders are paid to the platform); none of them is ever sent back\n(has_consumer_secret...).\n\nOwner decision 1: an own-account credential equal to the platform's own one for that provider (Payme merchant_id /\nsecret_key, Click service_id / merchant_id / secret_key, Paylov merchant_id / consumer_key / consumer_secret /\npassword / callback_password; never a login alone) is a 422 with `code` and `data.reason` `platform_credential`\nand `data.fields` (the refused field names, never a value); nothing is saved. Identifiers are compared without\nspaces or invisible characters, case-insensitively, a number without its leading zeros. Only a value sent now is\njudged: one already stored and not sent again never blocks a save (App\\Services\\Payment\\PlatformCredentialGuard,\nrun by the Store model on every write). After 5 such refusals in 24 hours a save that changes a credential is a\n429 `platform_credential_limited` (`data.retry_after` seconds) until the window passes; one that changes none is not\nlimited. A new merchant_id / service_id / consumer_key with whitespace, a control or invisible character or any of\n& ; = ? # / is a 422 on that field.\n\nP3-11: optional `tin` (9 digits), `tax_regime` (vat | vat_simplified | turnover) and `fiscal_settings`, as\nPUT /owner/fiscal/settings takes them; left out = kept.\n\nWave P (receipts): optional `legal_address` and `complaint_contact` (the seller's details customers see; left out =\nkept, empty = cleared); a change is written to the audit log (`store.seller_details_updated`). `legal_name` is\nnot taken here.\n\nWave Q1 (e-commerce law O'RQ-1173 art. 16): optional `return_policy`, the store's own return and refund conditions\n(up to 2000 characters; left out = kept, empty = cleared, and customers then see the platform's default text);\naudited with the other seller details (`store.seller_details_updated`).",
+                "description": "`payment_settings` is an object (not a list): the delivery fee and switches, working hours and one entry per\nprovider. A provider that cannot be enabled yet (uzum, paynet) is a 422 on `payment_settings`. Wave P: with an own\nmerchant account, `paylov` takes merchant_id, consumer_key, consumer_secret, username, password, callback_login and\ncallback_password (every one of them, or Paylov orders are paid to the platform); none of them is ever sent back\n(has_consumer_secret...).\n\nDelivery stage 1, in a store with `self_delivery`: `payment_settings.delivery_by` (`store` | `none`), who carries the\norders: the same switch as `delivery_enabled`, which both answers keep. `rizqim` is a 422 for now.\n\nOwner decision 1: an own-account credential equal to the platform's own one for that provider (Payme merchant_id /\nsecret_key, Click service_id / merchant_id / secret_key, Paylov merchant_id / consumer_key / consumer_secret /\npassword / callback_password; never a login alone) is a 422 with `code` and `data.reason` `platform_credential`\nand `data.fields` (the refused field names, never a value); nothing is saved. Identifiers are compared without\nspaces or invisible characters, case-insensitively, a number without its leading zeros. Only a value sent now is\njudged: one already stored and not sent again never blocks a save (App\\Services\\Payment\\PlatformCredentialGuard,\nrun by the Store model on every write). After 5 such refusals in 24 hours a save that changes a credential is a\n429 `platform_credential_limited` (`data.retry_after` seconds) until the window passes; one that changes none is not\nlimited. A new merchant_id / service_id / consumer_key with whitespace, a control or invisible character or any of\n& ; = ? # / is a 422 on that field.\n\nP3-11: optional `tin` (9 digits), `tax_regime` (vat | vat_simplified | turnover) and `fiscal_settings`, as\nPUT /owner/fiscal/settings takes them; left out = kept.\n\nWave P (receipts): optional `legal_address` and `complaint_contact` (the seller's details customers see; left out =\nkept, empty = cleared); a change is written to the audit log (`store.seller_details_updated`). `legal_name` is\nnot taken here.\n\nWave Q1 (e-commerce law O'RQ-1173 art. 16): optional `return_policy`, the store's own return and refund conditions\n(up to 2000 characters; left out = kept, empty = cleared, and customers then see the platform's default text);\naudited with the other seller details (`store.seller_details_updated`).",
                 "summary": "Update store settings",
                 "tags": [
                     "Owner: settings"
@@ -112818,6 +113478,17 @@
                                                 "type": [
                                                     "boolean",
                                                     "null"
+                                                ]
+                                            },
+                                            "delivery_by": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "enum": [
+                                                    "store",
+                                                    "none",
+                                                    null
                                                 ]
                                             },
                                             "pickup_enabled": {
@@ -169889,6 +170560,9 @@
                                                                             "string",
                                                                             "null"
                                                                         ]
+                                                                    },
+                                                                    "distance_km": {
+                                                                        "type": "number"
                                                                     }
                                                                 },
                                                                 "required": [
@@ -169897,6 +170571,9 @@
                                                                     "longitude",
                                                                     "zone_name"
                                                                 ]
+                                                            },
+                                                            "can_send_out": {
+                                                                "type": "boolean"
                                                             },
                                                             "courier": {
                                                                 "type": [
@@ -173061,6 +173738,9 @@
                                                                         "string",
                                                                         "null"
                                                                     ]
+                                                                },
+                                                                "distance_km": {
+                                                                    "type": "number"
                                                                 }
                                                             },
                                                             "required": [
@@ -173069,6 +173749,9 @@
                                                                 "longitude",
                                                                 "zone_name"
                                                             ]
+                                                        },
+                                                        "can_send_out": {
+                                                            "type": "boolean"
                                                         },
                                                         "courier": {
                                                             "type": [
@@ -199286,6 +199969,9 @@
                                                                         "string",
                                                                         "null"
                                                                     ]
+                                                                },
+                                                                "distance_km": {
+                                                                    "type": "number"
                                                                 }
                                                             },
                                                             "required": [
@@ -199294,6 +199980,9 @@
                                                                 "longitude",
                                                                 "zone_name"
                                                             ]
+                                                        },
+                                                        "can_send_out": {
+                                                            "type": "boolean"
                                                         },
                                                         "courier": {
                                                             "type": [
@@ -208751,6 +209440,35 @@
                                                                 "cash"
                                                             ]
                                                         },
+                                                        "self_delivery_cash": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "user_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "count": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "amount": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "user_id",
+                                                                    "name",
+                                                                    "count",
+                                                                    "amount"
+                                                                ]
+                                                            }
+                                                        },
                                                         "by_waiter": {
                                                             "type": "array",
                                                             "items": {
@@ -210041,6 +210759,35 @@
                                                                             "amount",
                                                                             "cash"
                                                                         ]
+                                                                    },
+                                                                    "self_delivery_cash": {
+                                                                        "type": "array",
+                                                                        "items": {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                                "user_id": {
+                                                                                    "type": "integer"
+                                                                                },
+                                                                                "name": {
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
+                                                                                },
+                                                                                "count": {
+                                                                                    "type": "integer"
+                                                                                },
+                                                                                "amount": {
+                                                                                    "type": "string"
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "user_id",
+                                                                                "name",
+                                                                                "count",
+                                                                                "amount"
+                                                                            ]
+                                                                        }
                                                                     },
                                                                     "by_waiter": {
                                                                         "type": "array",
@@ -211445,6 +212192,35 @@
                                                                 "amount",
                                                                 "cash"
                                                             ]
+                                                        },
+                                                        "self_delivery_cash": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "user_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "count": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "amount": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "user_id",
+                                                                    "name",
+                                                                    "count",
+                                                                    "amount"
+                                                                ]
+                                                            }
                                                         },
                                                         "by_waiter": {
                                                             "type": "array",
@@ -214163,6 +214939,35 @@
                                                                 "cash"
                                                             ]
                                                         },
+                                                        "self_delivery_cash": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "user_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "count": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "amount": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "user_id",
+                                                                    "name",
+                                                                    "count",
+                                                                    "amount"
+                                                                ]
+                                                            }
+                                                        },
                                                         "by_waiter": {
                                                             "type": "array",
                                                             "items": {
@@ -216306,6 +217111,35 @@
                                                                 "amount",
                                                                 "cash"
                                                             ]
+                                                        },
+                                                        "self_delivery_cash": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "user_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "count": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "amount": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "user_id",
+                                                                    "name",
+                                                                    "count",
+                                                                    "amount"
+                                                                ]
+                                                            }
                                                         },
                                                         "by_waiter": {
                                                             "type": "array",
@@ -224706,6 +225540,9 @@
                                                                     "string",
                                                                     "null"
                                                                 ]
+                                                            },
+                                                            "distance_km": {
+                                                                "type": "number"
                                                             }
                                                         },
                                                         "required": [
@@ -224714,6 +225551,9 @@
                                                             "longitude",
                                                             "zone_name"
                                                         ]
+                                                    },
+                                                    "can_send_out": {
+                                                        "type": "boolean"
                                                     },
                                                     "courier": {
                                                         "type": [
@@ -225302,6 +226142,9 @@
                                                                 "string",
                                                                 "null"
                                                             ]
+                                                        },
+                                                        "distance_km": {
+                                                            "type": "number"
                                                         }
                                                     },
                                                     "required": [
@@ -225310,6 +226153,9 @@
                                                         "longitude",
                                                         "zone_name"
                                                     ]
+                                                },
+                                                "can_send_out": {
+                                                    "type": "boolean"
                                                 },
                                                 "courier": {
                                                     "type": [
@@ -226601,6 +227447,9 @@
                                                                 "string",
                                                                 "null"
                                                             ]
+                                                        },
+                                                        "distance_km": {
+                                                            "type": "number"
                                                         }
                                                     },
                                                     "required": [
@@ -226609,6 +227458,9 @@
                                                         "longitude",
                                                         "zone_name"
                                                     ]
+                                                },
+                                                "can_send_out": {
+                                                    "type": "boolean"
                                                 },
                                                 "courier": {
                                                     "type": [
@@ -228019,7 +228871,7 @@
         "/v1/staff/orders/{uuid}/status": {
             "post": {
                 "operationId": "staffOrder.updateStatus",
-                "description": "By permission (docs/AUTH.md §6): orders.manage (owner, manager, cashier, waiter) accepts, starts, marks ready and\nhands over (pickup, hall: delivered); a cook (kitchen.manage) only starts cooking (accepted → preparing) and marks\nready (preparing → ready); cancelling or rejecting needs orders.cancel and a `reason`. The order's state machine\ndecides what can follow what (422 otherwise). Couriers are assigned with POST /orders/{uuid}/assign-courier.\nMarking an order ready marks all its lines ready in the kitchen. The same status again answers 200 unchanged.\nP2-30: `on_the_way` (the assigned courier picked the order up: courier_assigned → on_the_way) with\norders.assign_courier; an order without an assigned courier is a 422 (assign one first).\nA POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends\nat the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`\nare a 422 with `data.reason` `pos_order`.\nAn online order nobody has paid yet (`awaits_payment`) cannot be accepted: 422 with `data.reason` `awaiting_payment`.\nPhase 8: `expect_status` (optional): the status the person saw when they decided. The order has another one by\nnow: 409 with `data.reason` `stale` and the `status` it has, nothing changed. The status it already has asked for\nagain is still the unchanged 200. Left out: nothing is compared.\n`refund` and `paid_amount` (optional, only read when cancelling or rejecting): the two fields of the cancel preview\nthe person was shown. Other money by now (a payment landed): 409 `stale` with the new preview in `data.preview`,\nnothing changed: show it and let the person decide again. Left out: not compared.",
+                "description": "By permission (docs/AUTH.md §6): orders.manage (owner, manager, cashier, waiter) accepts, starts, marks ready and\nhands over (pickup, hall: delivered); a cook (kitchen.manage) only starts cooking (accepted → preparing) and marks\nready (preparing → ready); cancelling or rejecting needs orders.cancel and a `reason`. The order's state machine\ndecides what can follow what (422 otherwise). Couriers are assigned with POST /orders/{uuid}/assign-courier.\nMarking an order ready marks all its lines ready in the kitchen. The same status again answers 200 unchanged.\nP2-30: `on_the_way` (the assigned courier picked the order up: courier_assigned → on_the_way) with\norders.assign_courier; an order without an assigned courier is a 422 (assign one first).\nDelivery stage 1, in a store with `self_delivery`: `on_the_way` of a `ready` delivery order without a courier with\norders.manage: whoever asks carries it (they become its `courier`) and marks it `delivered` too. Draw it by\n`can_send_out` (no such key without the flag). Somebody else has taken it: the unchanged 200, whose message names\nthem; a courier was assigned meanwhile: 409 `stale`, whose message names the courier.\nA POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends\nat the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`\nare a 422 with `data.reason` `pos_order`.\nAn online order nobody has paid yet (`awaits_payment`) cannot be accepted: 422 with `data.reason` `awaiting_payment`.\nPhase 8: `expect_status` (optional): the status the person saw when they decided. The order has another one by\nnow: 409 with `data.reason` `stale` and the `status` it has, nothing changed. The status it already has asked for\nagain is still the unchanged 200. Left out: nothing is compared.\n`refund` and `paid_amount` (optional, only read when cancelling or rejecting): the two fields of the cancel preview\nthe person was shown. Other money by now (a payment landed): 409 `stale` with the new preview in `data.preview`,\nnothing changed: show it and let the person decide again. Left out: not compared.",
                 "summary": "Change an order's status (staff)",
                 "tags": [
                     "Staff orders"
@@ -228332,6 +229184,9 @@
                                                                 "string",
                                                                 "null"
                                                             ]
+                                                        },
+                                                        "distance_km": {
+                                                            "type": "number"
                                                         }
                                                     },
                                                     "required": [
@@ -228340,6 +229195,9 @@
                                                         "longitude",
                                                         "zone_name"
                                                     ]
+                                                },
+                                                "can_send_out": {
+                                                    "type": "boolean"
                                                 },
                                                 "courier": {
                                                     "type": [
@@ -229291,7 +230149,7 @@
         "/v1/stores/{store}/zones": {
             "get": {
                 "operationId": "deliveryZone.index",
-                "description": "Active zones, highest priority first, without internal fields. `{store}` is the store's uuid (or numeric id).\n`polygon` is a GeoJSON Polygon / MultiPolygon geometry with [lng, lat] positions. Money is a string with two decimals.",
+                "description": "Active zones, highest priority first, without internal fields. `{store}` is the store's uuid (or numeric id).\n`polygon` is a GeoJSON Polygon / MultiPolygon geometry with [lng, lat] positions. Money is a string with two decimals.\nEmpty for a store that does not price its deliveries by zones.",
                 "summary": "Delivery zones of a store",
                 "tags": [
                     "Delivery"

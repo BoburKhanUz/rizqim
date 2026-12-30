@@ -4,51 +4,51 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'ingredients6.dart';
-import 'dishes5.dart';
+import 'lines34.dart';
 
 part 'data340.g.dart';
 
 @JsonSerializable()
 class Data340 {
   const Data340({
+    required this.uuid,
     required this.branchId,
-    required this.seesMoney,
-    required this.from,
-    required this.to,
-    required this.ingredients,
-    required this.dishes,
-    this.ingredientsAmount,
-    this.ingredientsAmountPartial,
-    this.dishesAmount,
-    this.dishesAmountPartial,
-    this.unsoldAmount,
-    this.unsoldAmountPartial,
+    required this.receivedAt,
+    required this.note,
+    required this.createdByName,
+    required this.cashMovementUuid,
+    required this.cashMovementCategory,
+    required this.voidedAt,
+    required this.voidedByName,
+    required this.voidReason,
+    required this.lines,
+    this.totalAmount,
   });
 
   factory Data340.fromJson(Map<String, Object?> json) =>
       _$Data340FromJson(json);
 
+  final String uuid;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  @JsonKey(name: 'sees_money')
-  final bool seesMoney;
-  final String from;
-  final String to;
-  final List<Ingredients6> ingredients;
-  final List<Dishes5> dishes;
-  @JsonKey(name: 'ingredients_amount')
-  final String? ingredientsAmount;
-  @JsonKey(name: 'ingredients_amount_partial')
-  final bool? ingredientsAmountPartial;
-  @JsonKey(name: 'dishes_amount')
-  final String? dishesAmount;
-  @JsonKey(name: 'dishes_amount_partial')
-  final bool? dishesAmountPartial;
-  @JsonKey(name: 'unsold_amount')
-  final String? unsoldAmount;
-  @JsonKey(name: 'unsold_amount_partial')
-  final bool? unsoldAmountPartial;
+  @JsonKey(name: 'received_at')
+  final String receivedAt;
+  final String? note;
+  @JsonKey(name: 'created_by_name')
+  final String? createdByName;
+  @JsonKey(name: 'cash_movement_uuid')
+  final String? cashMovementUuid;
+  @JsonKey(name: 'cash_movement_category')
+  final String? cashMovementCategory;
+  @JsonKey(name: 'voided_at')
+  final String? voidedAt;
+  @JsonKey(name: 'voided_by_name')
+  final String? voidedByName;
+  @JsonKey(name: 'void_reason')
+  final String? voidReason;
+  final List<Lines34> lines;
+  @JsonKey(name: 'total_amount')
+  final String? totalAmount;
 
   Map<String, Object?> toJson() => _$Data340ToJson(this);
 }

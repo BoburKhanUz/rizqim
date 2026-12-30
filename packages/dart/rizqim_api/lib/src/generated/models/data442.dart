@@ -4,17 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'requests2.dart';
+import 'missed.dart';
+
 part 'data442.g.dart';
 
 @JsonSerializable()
 class Data442 {
-  const Data442({required this.requestId});
+  const Data442({required this.requests, required this.missed});
 
   factory Data442.fromJson(Map<String, Object?> json) =>
       _$Data442FromJson(json);
 
-  @JsonKey(name: 'request_id')
-  final String requestId;
+  final List<Requests2> requests;
+  final List<Missed> missed;
 
   Map<String, Object?> toJson() => _$Data442ToJson(this);
 }

@@ -7,15 +7,23 @@ part of 'data200.dart';
 // **************************************************************************
 
 Data200 _$Data200FromJson(Map<String, dynamic> json) => Data200(
-  kinds: (json['kinds'] as List<dynamic>)
-      .map((e) => Kinds.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  branchId: (json['branch_id'] as num).toInt(),
+  enabled: json['enabled'] as bool,
+  expoScope: json['expo_scope'] as String,
+  limits: Limits3.fromJson(json['limits'] as Map<String, dynamic>),
   stations: (json['stations'] as List<dynamic>)
-      .map((e) => Stations6.fromJson(e as Map<String, dynamic>))
+      .map((e) => Stations5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products7.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data200ToJson(Data200 instance) => <String, dynamic>{
-  'kinds': instance.kinds,
+  'branch_id': instance.branchId,
+  'enabled': instance.enabled,
+  'expo_scope': instance.expoScope,
+  'limits': instance.limits,
   'stations': instance.stations,
+  'products': instance.products,
 };

@@ -7,21 +7,33 @@ part of 'data290.dart';
 // **************************************************************************
 
 Data290 _$Data290FromJson(Map<String, dynamic> json) => Data290(
-  period: Period13.fromJson(json['period'] as Map<String, dynamic>),
+  period: Period10.fromJson(json['period'] as Map<String, dynamic>),
   branchId: (json['branch_id'] as num?)?.toInt(),
-  sort: json['sort'] as String,
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products10.fromJson(e as Map<String, dynamic>))
+  groupBy: json['group_by'] as String,
+  basis: json['basis'] as String,
+  basisLabel: json['basis_label'] as String,
+  estimate: json['estimate'] as bool,
+  hasRecipes: json['has_recipes'] as bool,
+  totals: Totals7.fromJson(json['totals'] as Map<String, dynamic>),
+  refunds: Refunds3.fromJson(json['refunds'] as Map<String, dynamic>),
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows6.fromJson(e as Map<String, dynamic>))
       .toList(),
-  comboParts: (json['combo_parts'] as List<dynamic>)
-      .map((e) => ComboParts.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  limits: (json['limits'] as List<dynamic>).map((e) => e as String).toList(),
+  generatedAt: json['generated_at'] as String,
 );
 
 Map<String, dynamic> _$Data290ToJson(Data290 instance) => <String, dynamic>{
   'period': instance.period,
   'branch_id': instance.branchId,
-  'sort': instance.sort,
-  'products': instance.products,
-  'combo_parts': instance.comboParts,
+  'group_by': instance.groupBy,
+  'basis': instance.basis,
+  'basis_label': instance.basisLabel,
+  'estimate': instance.estimate,
+  'has_recipes': instance.hasRecipes,
+  'totals': instance.totals,
+  'refunds': instance.refunds,
+  'rows': instance.rows,
+  'limits': instance.limits,
+  'generated_at': instance.generatedAt,
 };

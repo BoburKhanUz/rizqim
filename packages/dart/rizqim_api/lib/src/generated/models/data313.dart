@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'warnings8.dart';
-import 'lines23.dart';
-import 'open_shifts6.dart';
+import 'warnings5.dart';
+import 'lines20.dart';
+import 'open_shifts3.dart';
 
 part 'data313.g.dart';
 
@@ -58,7 +58,7 @@ class Data313 {
   final String paidTotal;
   @JsonKey(name: 'lines_count')
   final int linesCount;
-  final List<Warnings8> warnings;
+  final List<Warnings5> warnings;
   @JsonKey(name: 'computed_at')
   final String? computedAt;
   @JsonKey(name: 'closed_at')
@@ -66,9 +66,9 @@ class Data313 {
   final int version;
   @JsonKey(name: 'created_at')
   final String? createdAt;
-  final List<Lines23> lines;
+  final List<Lines20> lines;
   @JsonKey(name: 'open_shifts')
-  final List<OpenShifts6> openShifts;
+  final List<OpenShifts3> openShifts;
 
   Map<String, Object?> toJson() => _$Data313ToJson(this);
 }

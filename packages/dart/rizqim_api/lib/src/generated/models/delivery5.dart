@@ -13,6 +13,7 @@ class Delivery5 {
     required this.latitude,
     required this.longitude,
     required this.zoneName,
+    this.distanceKm,
   });
 
   factory Delivery5.fromJson(Map<String, Object?> json) =>
@@ -23,6 +24,8 @@ class Delivery5 {
   final num? longitude;
   @JsonKey(name: 'zone_name')
   final String? zoneName;
+  @JsonKey(name: 'distance_km')
+  final num? distanceKm;
 
   Map<String, Object?> toJson() => _$Delivery5ToJson(this);
 }

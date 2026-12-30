@@ -7,13 +7,29 @@ part of 'data162.dart';
 // **************************************************************************
 
 Data162 _$Data162FromJson(Map<String, dynamic> json) => Data162(
-  statements: json['statements'] as String,
-  notCountedFrom: json['not_counted_from'] as String?,
-  courierEarnings: json['courier_earnings'] as String,
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  hallId: (json['hall_id'] as num).toInt(),
+  name: json['name'] as String,
+  kind: json['kind'] as String,
+  seats: (json['seats'] as num?)?.toInt(),
+  layout: Layout6.fromJson(json['layout'] as Map<String, dynamic>),
+  sortOrder: (json['sort_order'] as num).toInt(),
+  isActive: json['is_active'] as bool,
+  minSpend: json['min_spend'] as String?,
+  minSpendMode: json['min_spend_mode'] as String,
 );
 
 Map<String, dynamic> _$Data162ToJson(Data162 instance) => <String, dynamic>{
-  'statements': instance.statements,
-  'not_counted_from': instance.notCountedFrom,
-  'courier_earnings': instance.courierEarnings,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'hall_id': instance.hallId,
+  'name': instance.name,
+  'kind': instance.kind,
+  'seats': instance.seats,
+  'layout': instance.layout,
+  'sort_order': instance.sortOrder,
+  'is_active': instance.isActive,
+  'min_spend': instance.minSpend,
+  'min_spend_mode': instance.minSpendMode,
 };

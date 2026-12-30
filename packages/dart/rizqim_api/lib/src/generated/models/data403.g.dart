@@ -7,13 +7,19 @@ part of 'data403.dart';
 // **************************************************************************
 
 Data403 _$Data403FromJson(Map<String, dynamic> json) => Data403(
-  booking: Booking3.fromJson(json['booking'] as Map<String, dynamic>),
-  payment: Payment6.fromJson(json['payment'] as Map<String, dynamic>),
-  fiscal: Fiscal33.fromJson(json['fiscal'] as Map<String, dynamic>),
+  text: json['text'] as String,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines58.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  roomFee: json['room_fee'] == null
+      ? null
+      : RoomFee4.fromJson(json['room_fee'] as Map<String, dynamic>),
+  channels: Channels4.fromJson(json['channels'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data403ToJson(Data403 instance) => <String, dynamic>{
-  'booking': instance.booking,
-  'payment': instance.payment,
-  'fiscal': instance.fiscal,
+  'text': instance.text,
+  'lines': instance.lines,
+  'room_fee': instance.roomFee,
+  'channels': instance.channels,
 };

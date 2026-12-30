@@ -15,7 +15,7 @@ part 'online3.g.dart';
 @JsonSerializable()
 class Online3 {
   const Online3({
-    required this.subtotal,
+    required this.discount,
     required this.shortCode,
     required this.status,
     required this.statusLabel,
@@ -28,8 +28,8 @@ class Online3 {
     required this.paymentStatus,
     required this.awaitsPayment,
     required this.pickup,
+    required this.subtotal,
     required this.uuid,
-    required this.discount,
     required this.deliveryPrice,
     required this.serviceChargeAmount,
     required this.placeFeeAmount,
@@ -40,9 +40,10 @@ class Online3 {
     required this.hallRef,
     required this.tableRef,
     required this.cancelReason,
+    required this.cancelNote,
     required this.waitingSeconds,
-    required this.customer,
     required this.delivery,
+    required this.closedAt,
     required this.courier,
     required this.itemsTotal,
     required this.itemsReady,
@@ -52,9 +53,9 @@ class Online3 {
     required this.acceptedAt,
     required this.preparingAt,
     required this.readyAt,
-    required this.closedAt,
-    required this.cancelNote,
+    required this.customer,
     this.tillUnpaid,
+    this.canSendOut,
   });
 
   factory Online3.fromJson(Map<String, Object?> json) =>
@@ -106,6 +107,8 @@ class Online3 {
   final String? cancelNote;
   final Customer6? customer;
   final Delivery6? delivery;
+  @JsonKey(name: 'can_send_out')
+  final bool? canSendOut;
   final Courier11? courier;
   @JsonKey(name: 'items_total')
   final int itemsTotal;

@@ -7,17 +7,21 @@ part of 'data293.dart';
 // **************************************************************************
 
 Data293 _$Data293FromJson(Map<String, dynamic> json) => Data293(
-  branchId: (json['branch_id'] as num).toInt(),
-  weekendDays: (json['weekend_days'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
+  period: Period13.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  sort: json['sort'] as String,
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products10.fromJson(e as Map<String, dynamic>))
       .toList(),
-  holidays: (json['holidays'] as List<dynamic>)
-      .map((e) => e as String)
+  comboParts: (json['combo_parts'] as List<dynamic>)
+      .map((e) => ComboParts.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data293ToJson(Data293 instance) => <String, dynamic>{
+  'period': instance.period,
   'branch_id': instance.branchId,
-  'weekend_days': instance.weekendDays,
-  'holidays': instance.holidays,
+  'sort': instance.sort,
+  'products': instance.products,
+  'combo_parts': instance.comboParts,
 };

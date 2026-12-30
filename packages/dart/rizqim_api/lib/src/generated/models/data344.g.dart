@@ -8,12 +8,16 @@ part of 'data344.dart';
 
 Data344 _$Data344FromJson(Map<String, dynamic> json) => Data344(
   branchId: (json['branch_id'] as num).toInt(),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries4.fromJson(e as Map<String, dynamic>))
+  seesMoney: json['sees_money'] as bool,
+  writeoffs: (json['writeoffs'] as List<dynamic>)
+      .map((e) => Writeoffs2.fromJson(e as Map<String, dynamic>))
       .toList(),
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data344ToJson(Data344 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'entries': instance.entries,
+  'sees_money': instance.seesMoney,
+  'writeoffs': instance.writeoffs,
+  'next_cursor': instance.nextCursor,
 };
