@@ -144,3 +144,23 @@ test('the small controls of the calendars and the brand list are 44 px', async (
   await page.goto('/brands')
   expect(await least(page.locator('main table label').first())).toBeGreaterThanOrEqual(44)
 })
+
+// A sum cut at the edge of a table or under its pinned buttons reads as another sum: "1 000 000" as "1 000". Every table either
+// fits or is drawn as cards.
+for (const language of ['uz', 'ru'] as const) {
+  test(`no table cuts a column on a desktop, ${language}`, async ({ page, context, signIn, reverb }) => {
+    void reverb
+    test.setTimeout(120_000)
+    await context.addCookies([{ name: 'rz_lang', value: language, domain: '127.0.0.1', path: '/' }])
+    await signIn()
+    for (const width of [768, 1024, 1360]) {
+      await page.setViewportSize({ width, height: 900 })
+      for (const path of ['/accounts', '/shifts', '/vouchers', '/banquets/report', '/reports/channels', '/marketing', '/audit', '/fiscal']) {
+        await page.goto(path)
+        await expect(page.locator('main tbody tr').first()).toBeVisible()
+        const hidden = await page.locator('.data-table').evaluateAll((frames) => frames.filter((frame) => frame.scrollWidth > frame.clientWidth + 1).map((frame) => frame.querySelector('caption')?.textContent))
+        expect.soft(hidden, `${path} at ${width}`).toEqual([])
+      }
+    }
+  })
+}
