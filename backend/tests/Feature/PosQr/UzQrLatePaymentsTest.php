@@ -106,6 +106,7 @@ class UzQrLatePaymentsTest extends TestCase
      */
     public function test_a_payment_after_a_cancel_the_operator_never_got_is_seen(): void
     {
+        $this->freezeSecond(); // the lifetime is counted to expires_at in whole seconds
         $this->owner('PUT', '/owner/pos/qr-payments', ['branch_id' => $this->branch->id, 'providers' => ['click', 'payme', 'uzqr'], 'expiry_minutes' => 30])->assertOk();
         $qr = $this->created();
         $this->assertSame(30 * 60, $this->sentTo(Api::PATH_CREATE)['lifetime']);

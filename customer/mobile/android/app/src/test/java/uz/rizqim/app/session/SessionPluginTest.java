@@ -185,7 +185,8 @@ public class SessionPluginTest {
         wire.hold = new CountDownLatch(1);
         Call out = new Call("signOut", map());
         plugin.signOut(out);
-        assertEquals("1", vault.read(Vault.SIGNING_OUT));
+        // By the caller itself; the mark may be gone again by now: the thread behind goes on and puts the token aside
+        assertSame(Thread.currentThread(), vault.askedToLeave);
         wire.hold.countDown();
         assertEquals("{\"told\":false}", out.answer.poll(10, TimeUnit.SECONDS));
     }
