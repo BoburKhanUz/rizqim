@@ -51,7 +51,7 @@ export function QuantityStepper({
       >
         <DecrementIcon aria-hidden="true" className="size-[18px]" />
       </button>
-      <span aria-live="polite" className={cx('text-center text-body font-bold text-brand-soft-fg', valueLabel ? 'min-w-14 whitespace-nowrap' : 'min-w-6')}>
+      <span aria-live="polite" className={cx('text-center text-body font-bold text-brand-soft-fg', valueLabel ? 'min-w-14 whitespace-nowrap' : 'min-w-6 max-[379px]:min-w-5')}>
         {valueLabel ?? quantity}
       </span>
       <button
