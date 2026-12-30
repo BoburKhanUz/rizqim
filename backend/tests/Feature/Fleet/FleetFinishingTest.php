@@ -228,6 +228,53 @@ class FleetFinishingTest extends TestCase
         $this->renew($phone)->assertStatus(401);
     }
 
+    /** Blocked with an order they had accepted: the phone may have an "Oldim" that has not reached us. It is heard for an hour, and nothing else is. */
+    public function test_a_blocked_courier_is_heard_for_an_hour_of_what_they_had_accepted(): void
+    {
+        $phone = $this->signedIn();
+        $before = $this->carried($this->taken(null, $phone), 'delivered', $phone);
+        $delivery = $this->taken(null, $phone);
+        app(FleetCouriers::class)->block($this->rizqim, null, 'Shikoyat');
+        // The store has it at once
+        $this->assertSame([null, 'released', ['released']], [$delivery->order->refresh()->courier_id, $delivery->refresh()->state->value, $this->mirrored($delivery)]);
+
+        $this->travel(58)->minutes();
+        $this->artisan('fleet:tick')->assertSuccessful();
+        $phone = $this->renewed($phone);
+        $this->fleet($phone, 'GET', 'me')->assertOk()->assertJsonPath('data.courier.state', 'blocked');
+        $this->fleet($phone, 'GET', 'deliveries')->assertOk()->assertJsonPath('data.deliveries', []);
+        $this->assertSame([], array_intersect([$before->uuid], array_column($this->fleet($phone, 'GET', 'deliveries?scope=history')->assertOk()->json('data.deliveries'), 'uuid')));
+        $this->fleet($phone, 'GET', "deliveries/{$before->uuid}")->assertNotFound();
+        $this->assertStringNotContainsString((string) $this->customer->phone, (string) $this->fleet($phone, 'GET', "deliveries/{$delivery->uuid}")->getContent());
+        $this->fleet($phone, 'POST', "deliveries/{$delivery->uuid}/accept")->assertNotFound();
+        $this->fleet($phone, 'POST', "deliveries/{$delivery->uuid}/decline", ['reason' => 'busy'])->assertNotFound();
+        $this->fleet($phone, 'POST', 'shift/start', ['device_uuid' => $phone['device']->uuid])->assertNotFound();
+        $this->assertSame(\App\Domain\Fleet\Enums\FleetOffer::COURIER_REFUSED, $this->offer($delivery->order->refresh()));
+        // Pressed after the block, or with a connection: nothing comes of it
+        foreach ([true, false] as $offline) {
+            $this->assertSame(['rejected', 'not_assigned'], array_values(array_intersect_key($this->did($phone, 'picked_up', $delivery, [], $offline), ['status' => 1, 'reason' => 1])));
+        }
+        $this->assertSame([0, 'released'], [Fleet::finishing() ? 1 : 0, $delivery->refresh()->state->value]);
+
+        $this->travel(2)->minutes();
+        $this->fleet($phone, 'GET', 'me')->assertStatus(401);
+        $this->artisan('fleet:tick')->assertSuccessful();
+        $this->assertSame(['signed_out', 0], [$this->fleetShift()->end_reason?->value, DB::table('personal_access_tokens')->where('tokenable_id', $this->rizqim->id)->count()]);
+        $this->renew($phone)->assertStatus(401);
+    }
+
+    /** With nothing accepted there is nothing to hear: out at once, an offer that was on the screen included. */
+    public function test_a_blocked_courier_who_had_accepted_nothing_is_out_at_once(): void
+    {
+        $phone = $this->signedIn();
+        $this->work($phone)->assertOk();
+        $this->offer($this->rizqimOrder(), null, 3600);
+        app(FleetCouriers::class)->block($this->rizqim, null, 'Shikoyat');
+        $this->fleet($phone, 'GET', 'me')->assertStatus(401);
+        $this->renew($phone)->assertStatus(401);
+        $this->assertSame('signed_out', $this->fleetShift()->end_reason?->value);
+    }
+
     /** Everything of the session can still be ended at once: a phone in somebody else's hands. */
     public function test_a_blocked_courier_with_food_can_be_signed_out(): void
     {
@@ -276,7 +323,7 @@ class FleetFinishingTest extends TestCase
 
         $op = $this->op('picked_up', $delivery);
         $answer = $this->fleetSync($this->rizqimPhone, [$op])->assertOk()->json('data.results.0');
-        $this->assertSame(['rejected', 'not_assigned', ['message' => "Buyurtma to'lovi bekor bo'lgan. Olib ketmang."], null], [$answer['status'], $answer['reason'], $answer['data'], $answer['delivery']]);
+        $this->assertSame(['rejected', 'not_assigned', ['cause' => 'payment_canceled', 'message' => "Buyurtma to'lovi bekor bo'lgan. Olib ketmang."], null], [$answer['status'], $answer['reason'], $answer['data'], $answer['delivery']]);
         $this->assertSame([null, 'preparing', 'released', ['released']], [$order->refresh()->courier_id, $order->status->value, $delivery->refresh()->state->value, $this->mirrored($delivery)]);
         // The answer was lost: the same one
         $this->assertSame($answer, $this->fleetSync($this->rizqimPhone, [$op])->assertOk()->json('data.results.0'));

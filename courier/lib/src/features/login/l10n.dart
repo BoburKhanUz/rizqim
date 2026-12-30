@@ -9,9 +9,9 @@ const L10nTable loginL10n = <String, L10nText>{
     en: 'Your phone number',
   ),
   'login.phone.text': L10nText(
-    uz: "Restoran yoki RIZQIM sizni ro'yxatga qo'shgan raqamni yozing. Raqam ro'yxatda bo'lsa, SMS kod keladi.",
-    ru: 'Введите номер, с которым заведение или RIZQIM добавили вас в список. Если номер в списке, придёт код по SMS.',
-    en: 'Enter the number the store or RIZQIM has put on its list for you. If it is on the list, a code comes by SMS.',
+    uz: "Kuryerlar ro'yxatiga qo'shilgan raqamingizni yozing. Raqam ro'yxatda bo'lsa, SMS kod keladi.",
+    ru: 'Введите номер, с которым вас добавили в список курьеров. Если номер в списке, придёт код по SMS.',
+    en: 'Enter the number you were added to the list of couriers with. If it is on the list, a code comes by SMS.',
   ),
   'login.phone.label': L10nText(
     uz: 'Telefon raqami',
@@ -61,14 +61,14 @@ const L10nTable loginL10n = <String, L10nText>{
     en: 'The code is wrong or too old. Type it again or get a new one.',
   ),
   'login.notStaff': L10nText(
-    uz: "{phone} raqami ro'yxatda yo'q. Restoran kuryeri bo'lsangiz, restoran egasidan, RIZQIM kuryeri bo'lsangiz, RIZQIM yordamidan shu raqamni qo'shishni so'rang, keyin qayta kiring.",
-    ru: 'Номера {phone} нет в списке. Попросите добавить его: курьер заведения — владельца заведения, курьер RIZQIM — поддержку RIZQIM, затем войдите снова.',
-    en: "The number {phone} is on no list. Ask for it to be added: a store's courier asks the store's owner, a RIZQIM courier asks RIZQIM support. Then sign in again.",
+    uz: "{phone} raqami kuryerlar ro'yxatida yo'q. Sizni ishga olgan odamdan shu raqamni qo'shishni so'rang, keyin qayta kiring.",
+    ru: 'Номера {phone} нет в списке курьеров. Попросите того, кто принял вас на работу, добавить его, затем войдите снова.',
+    en: 'The number {phone} is not on the list of couriers. Ask the person who hired you to add it, then sign in again.',
   ),
   'login.platformAccount': L10nText(
     uz: 'Bu raqam RIZQIM xodimlarining hisobiga tegishli. Kuryer ilovasiga kuryer raqami bilan kiriladi.',
-    ru: 'Этот номер принадлежит учётной записи платформы Rizqim. В приложение курьера входят с номером сотрудника заведения.',
-    en: 'This number belongs to a Rizqim platform account. The courier app is for the number of a store employee.',
+    ru: 'Этот номер принадлежит учётной записи сотрудника RIZQIM. В приложение курьера входят с номером курьера.',
+    en: 'This number belongs to the account of a RIZQIM employee. The courier app is for the number of a courier.',
   ),
   'login.accountBlocked': L10nText(
     uz: 'Hisobingiz bloklangan. RIZQIM yordamiga murojaat qiling.',

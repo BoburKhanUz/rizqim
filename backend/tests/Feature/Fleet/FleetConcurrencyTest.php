@@ -136,8 +136,8 @@ class FleetConcurrencyTest extends TestCase
                 $this->assertContains($results[0], ['rejected', '401']);
                 $this->assertSame(['released', null, null, ['released']], [$delivery->state->value, $delivery->courier_id, $order->courier_id, $this->mirrored($delivery)]);
             }
-            // With the food in hand the session lives until it is brought (FleetFinishingTest)
-            $this->assertSame($results[0] === 'applied' ? 1 : 0, DB::table('personal_access_tokens')->where('tokenable_id', $courier['user']->id)->count());
+            // With the food in hand the session lives until it is brought, and for an hour where it may be (FleetFinishingTest)
+            $this->assertSame(1, DB::table('personal_access_tokens')->where('tokenable_id', $courier['user']->id)->count());
         }
     }
 

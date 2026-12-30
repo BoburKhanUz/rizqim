@@ -5271,7 +5271,7 @@ kattasi birinchi, `commission_by_channel`). Komissiya: shu oyda yetkazilgan (bir
 holatdagi buyurtmalarning `commission_amount` i, **qisman qaytarishlar ayirilgan** (`order_ledger_reversals`); to'liq
 qaytarilgan buyurtma kirmaydi. Obuna: oyning bekor qilinmagan hisob-fakturalari. RIZQIM kuryerlari yoqilgan yoki
 yozuvi bor bo'lsa `delivery {deliveries, failed_trips, fees, courier_pay, platform_part, refunded, commission_kept, net}` va `totals.delivery` (BILLING.md). `.../export` — xuddi shu `.xlsx`
-("Umumiy", "Restoranlar"; summalar son, matnlar — ovqatxona nomi ham — doim matn katakchasi: `=` bilan boshlangan nom
+("Umumiy", "Restoranlar"; summalar son, matnlar — restoran nomi ham — doim matn katakchasi: `=` bilan boshlangan nom
 formula bo'lib qolmaydi).
 
 ### Yetkazish: RIZQIM kuryerlari (`/admin/delivery/*`)

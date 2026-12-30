@@ -30,6 +30,17 @@ final class Fleet
             ->when($courierId !== null, fn ($rows) => $rows->where('courier_id', $courierId))->exists());
     }
 
+    /**
+     * Whether the session of a courier who may not work any more goes on, for the few routes of FleetWall::finishes(): with food
+     * (finishing()), and for a while after an order they had accepted went back to its store, for the phone may have taken the food
+     * without a connection and not have said so yet. Whether it changes anything is decided as ever (FleetAssignments::acceptedBefore).
+     */
+    public static function mayFinish(int $courierId): bool
+    {
+        return self::finishing($courierId) || (self::enabled() && TenantRls::asApp(fn () => FleetShift::query()->where('courier_id', $courierId)->open()->exists()
+            && FleetAssignment::query()->where('courier_id', $courierId)->mayBeOut()->exists()));
+    }
+
     /** Whether the clock (`fleet:tick`) has anything to do: while switched off, until the last order and shift are over. */
     public static function hasWork(): bool
     {

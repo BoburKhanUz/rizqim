@@ -119,7 +119,7 @@ class FleetSync extends CourierSync
     protected function pickedUp(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): SyncOutcome
     {
         if (!$op->offline && $this->assignments->freeUnpaid($order)) {
-            return SyncOutcome::rejected(CourierSyncRejectReason::NOT_ASSIGNED, ['message' => FleetAssignments::UNPAID]);
+            return SyncOutcome::rejected(CourierSyncRejectReason::NOT_ASSIGNED, ['cause' => 'payment_canceled', 'message' => FleetAssignments::UNPAID]);
         }
 
         return parent::pickedUp($order, $delivery, $courier, $op);
@@ -158,11 +158,11 @@ class FleetSync extends CourierSync
         return FleetAssignments::leaving($order, $delivery, $courier);
     }
 
-    /** "Oldim" of an order that went back to its store meanwhile: a plain sentence, for the food is in front of them. */
+    /** "Oldim" of an order that went back to its store meanwhile: a plain sentence, for the food is in front of them, or with them. */
     protected function answer(array $op, CourierSyncStatus $status, ?CourierSyncRejectReason $reason = null, ?array $data = null, ?array $delivery = null): array
     {
         if ($data === null && $reason === CourierSyncRejectReason::NOT_ASSIGNED && $op['type'] === CourierOpType::PICKED_UP->value) {
-            $data = ['message' => FleetAssignments::NOT_YOURS];
+            $data = ['message' => $op['offline'] ? FleetAssignments::NOT_YOURS_TAKEN : FleetAssignments::NOT_YOURS];
         }
 
         return parent::answer($op, $status, $reason, $data, $delivery);

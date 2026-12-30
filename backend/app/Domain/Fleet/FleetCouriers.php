@@ -129,7 +129,7 @@ class FleetCouriers
         if ($moved instanceof User) {
             return ['courier' => $moved, 'saved' => false];
         }
-        if ($moved && !($this->state((int) $courier->id) === FleetCourierState::BLOCKED && Fleet::finishing((int) $courier->id))) {
+        if ($moved && !($this->state((int) $courier->id) === FleetCourierState::BLOCKED && Fleet::mayFinish((int) $courier->id))) {
             $this->tokens->revokeAllForUser($courier);
         }
 
@@ -225,13 +225,16 @@ class FleetCouriers
     /**
      * At once: they take nothing more after the first commit (mayWork()), every token dies, and what they have not picked up goes back
      * to its store. Whoever has food with them keeps the session until it is handed over or back at the store, for that delivery
-     * alone (EnsureFleetCourier, FleetAssignment::scopeReachable); then the tokens die (FleetShifts::sweep). A phone that is not in
-     * their hands any more is no case for a block alone: TokenService::revokeAllForUser ends that session too.
+     * alone (EnsureFleetCourier, FleetAssignment::scopeReachable); then the tokens die (FleetShifts::sweep). So does, for an hour,
+     * whoever had accepted an order until a moment ago: their "Oldim" may not have reached us (Fleet::mayFinish). A phone that is not
+     * in their hands any more is no case for a block alone: TokenService::revokeAllForUser ends that session too.
      */
     public function block(User $courier, ?User $by, string $reason): void
     {
         $this->move($courier, FleetCourierState::BLOCKED, $by, ['blocked_at' => now(), 'blocked_by' => $by?->id], ['reason' => mb_substr(trim($reason), 0, 500)]);
-        if (Fleet::finishing((int) $courier->id)) {
+        $courierId = (int) $courier->id;
+        rescue(fn () => app(FleetAssignments::class)->letGo($courierId));
+        if (Fleet::mayFinish($courierId)) {
             return;
         }
         // Ends the shift and lets go of the orders as well (CourierSignOut::account)

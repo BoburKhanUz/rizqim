@@ -353,8 +353,9 @@ class CourierDeliveryTracker implements DeliveryTracker
         $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, $this->source($move), $move->actor?->id, $op);
         event(new DeliveryUpdated($delivery));
         if ($delivery->courier_kind === CourierKind::FLEET) {
-            // Meets a block on the courier's own row: it sees the pickup, or the pickup comes after it and is refused
-            if ($courierId === (int) $move->actor?->id && !app(FleetCouriers::class)->mayWork($courierId)) {
+            // Meets a block on the courier's own row: it sees the pickup, or the pickup comes after it and is refused. Not one that
+            // happened without a connection: the food has left, whoever was blocked since (Fleet::mayFinish)
+            if ($op?->offline !== true && $courierId === (int) $move->actor?->id && !app(FleetCouriers::class)->mayWork($courierId)) {
                 throw new OrderTransitionException('Bu buyurtma endi sizga biriktirilmagan.', 409, 'not_assigned');
             }
 

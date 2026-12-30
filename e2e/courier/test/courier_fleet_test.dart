@@ -247,7 +247,7 @@ void main() {
     );
     expect(
       late.outcome!.data!['message'],
-      'Bu buyurtma endi sizda emas. Ovqatni olmang.',
+      "Bu buyurtma endi sizda emas. Ovqat qo'lingizda bo'lsa, restoranga qo'ng'iroq qiling.",
     );
     expect(app.delivery(a.uuid), isNull);
     await app.acknowledgeIssue(late.opId);
@@ -265,12 +265,23 @@ void main() {
     expect(app.deliveries.single.uuid, b.uuid);
     expect(app.deliveries.single.state, DeliveryState.pickedUp);
 
-    // Blocked on the way: this one is brought, then the session is over
-    await server.staff('fleet_block', <String, Object?>{'courier': jasur.id});
-    await phone.refresh();
-    expect(app.me!.courier.isBlocked, isTrue);
     await run.applied(phone, app.arrived(b.uuid));
     await run.applied(phone, app.delivered(b.uuid, cashCollected: false));
+
+    // Blocked while the phone is out of reach with the food: heard all the same, this one is brought, then the session is over
+    final Delivery c = (await accepted()).$2;
+    phone.line.cut = true;
+    final QueuedAction out = await app.pickedUp(c.uuid);
+    await Future<void>.delayed(const Duration(seconds: 1));
+    await server.staff('fleet_block', <String, Object?>{'courier': jasur.id});
+    phone.line.cut = false;
+    await app.syncNow();
+    await run.applied(phone, Future<QueuedAction>.value(out));
+    await phone.refresh();
+    expect(app.me!.courier.isBlocked, isTrue);
+    expect(app.deliveries.single.uuid, c.uuid);
+    await run.applied(phone, app.arrived(c.uuid));
+    await run.applied(phone, app.delivered(c.uuid, cashCollected: false));
     await until('the session is over', () {
       app.refresh().ignore();
       return app.session == CourierSession.expired;

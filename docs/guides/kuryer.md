@@ -20,7 +20,7 @@ Restoranning o'z kuryeri uchun: [mini-app-xodim.md](mini-app-xodim.md) (10-bo'li
 **Smena** bo'limida **Smenani boshlash** ni bosing. Shundan keyin buyurtma kela boshlaydi. Ish tugagach **Smenani tugatish** ni bosing.
 
 - Ovqat qo'lingizda bo'lsa, smena tugamaydi: avval topshiring yoki restoranga qaytaring.
-- Qabul qilgan, lekin hali olmagan buyurtmangiz bo'lsa, u boshqa kuryerga beriladi.
+- Qabul qilgan, lekin hali olmagan buyurtmangiz bo'lsa, u restoranga qaytadi.
 - "Restorandagi smenangiz ochiq" deb chiqsa, avval restoran hisobidagi smenani tugating. Ikki smena birga ochilmaydi.
 
 ## 3. Yangi buyurtma
@@ -72,7 +72,8 @@ buyurtmasi yo'q kun ham bo'lishi mumkin.
 | "Ovqat hali tayyor emas" | Kuting va **Ovqatni oldim** ni qayta bosing |
 | "Bekor qilindi! Mijozga bermang" | Ovqatni restoranga qaytaring |
 | "Bu buyurtma endi sizda emas. Ovqatni olmang." | Kech qoldingiz yoki buyurtma sizdan olingan. Ovqatni restoranda qoldiring |
-| "Hisobingiz bloklangan" | RIZQIM yordamiga murojaat qiling. Bloklanganingizda ovqat qo'lingizda bo'lsa, avval uni yetkazasiz, bu sahifa keyin chiqadi |
+| "Bu buyurtma endi sizda emas. Ovqat qo'lingizda bo'lsa, restoranga qo'ng'iroq qiling." | Internetsiz **Ovqatni oldim** ni bosgansiz, buyurtma esa sizdan olingan. Restoranga qo'ng'iroq qilib, ovqatni nima qilishni so'rang |
+| "Hisobingiz bloklangan" | RIZQIM yordamiga murojaat qiling. Bloklanganingizda ovqat qo'lingizda bo'lsa, avval uni yetkazasiz, bu sahifa keyin chiqadi. Internetsiz bosgan yozuvlaringiz bo'lsa, bir soat ichida internetga ulaning: ular yuborilguncha ilovadan chiqib bo'lmaydi |
 | "Kirish vaqti tugadi" | Telefon raqamingiz va SMS kod bilan qayta kiring. Hisobingiz bloklangan bo'lsa, shunda aytiladi |
 | Smena o'zi yopilib qolgan | Telefon uzoq vaqt aloqasiz qolgan yoki smena juda uzoq davom etgan. Qayta boshlang |
 | Yangi telefon oldingiz | Eski telefonda **Sozlamalar** dan chiqing, yangisida SMS kod bilan kiring |

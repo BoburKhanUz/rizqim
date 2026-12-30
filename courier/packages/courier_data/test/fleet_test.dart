@@ -396,7 +396,10 @@ void main() {
       await w.store.syncNow();
       await w.idle();
       expect(w.store.delivery(d.uuid), isNull);
-      expect(w.store.issues.single.outcome!.data!['message'], said);
+      expect(
+        w.store.issues.single.outcome!.data!['message'],
+        "Bu buyurtma endi sizda emas. Ovqat qo'lingizda bo'lsa, restoranga qo'ng'iroq qiling.",
+      );
       await w.store.refresh();
       expect(w.store.deliveries, isEmpty);
       await w.close();
@@ -444,7 +447,7 @@ void main() {
       final World w = phone();
       await w.start(rizqim);
       final FakeDelivery a = offer(w, state: 'picked_up');
-      offer(w, store: 'Somsa uyi', state: 'accepted');
+      offer(w, store: 'Somsa uyi');
       await w.store.refresh();
       expect(w.store.me!.courier.isBlocked, isFalse);
       w.server.block(rizqim);
@@ -462,10 +465,90 @@ void main() {
       await w.close();
     });
 
-    test('without food: signed out at once', () async {
+    test('"Oldim" pressed without a connection before the block: heard for an '
+        'hour, and the food is brought', () async {
+      final World w = phone();
+      await w.start(rizqim);
+      final FakeDelivery d = offer(w, state: 'accepted');
+      await w.store.refresh();
+      // One that fell a moment before, and is over
+      final FakeDelivery before = offer(w, state: 'accepted');
+      w.server.release(before.uuid);
+      w.pass(const Duration(minutes: 1));
+      d.times['accepted_at'] = isoUtc(w.server.now);
+      w.server.offline = true;
+      await w.store.pickedUp(d.uuid);
+      w.pass(const Duration(minutes: 3));
+      w.server.block(rizqim);
+      expect(d.state, 'released');
+      w.pass(const Duration(minutes: 50));
+      w.server
+        ..offline = false
+        ..lockDelivery(d.uuid);
+      await w.store.refresh();
+      await w.idle();
+      expect(w.store.me!.courier.isBlocked, isTrue);
+      expect(w.store.signOutCheck.lost, isTrue);
+      expect(w.store.signOutCheck.refused, isTrue);
+      w.pass(const Duration(minutes: 1));
+      await w.store.syncNow();
+      await w.idle();
+      expect(d.state, 'picked_up');
+      expect(w.store.deliveries.single.uuid, d.uuid);
+      await w.store.delivered(d.uuid, cashCollected: false);
+      await w.idle();
+      expect(d.state, 'delivered');
+      await w.store.refresh();
+      expect(w.store.session, CourierSession.expired);
+      await w.close();
+    });
+
+    test('an accepted order and no word of the food: the session ends when the '
+        'hour is over', () async {
       final World w = phone();
       await w.start(rizqim);
       offer(w, state: 'accepted');
+      await w.store.refresh();
+      w.server.block(rizqim);
+      w.pass(const Duration(minutes: 59));
+      await w.store.refresh();
+      expect(w.store.session, CourierSession.active);
+      expect(w.store.deliveries, isEmpty);
+      w.pass(const Duration(minutes: 2));
+      await w.store.refresh();
+      expect(w.store.session, CourierSession.expired);
+      await w.close();
+    });
+
+    test('a token without a session on the phone: what is in hand is not known '
+        'before the list is read', () async {
+      final World w = phone();
+      offer(w, state: 'picked_up');
+      await w.boot();
+      await w.client.auth.signInUser(
+        w.server.session(rizqim, deviceUuid: w.device),
+      );
+      w.server.block(rizqim);
+      final List<bool> known = <bool>[];
+      w.store.addListener(() {
+        if (w.store.me != null && w.store.deliveries.isEmpty) {
+          known.add(w.store.listKnown);
+        }
+      });
+      expect(w.store.listKnown, isFalse);
+      await w.store.signIn();
+      await w.idle();
+      expect(known, isNotEmpty);
+      expect(known, everyElement(isFalse));
+      expect(w.store.listKnown, isTrue);
+      expect(w.store.deliveries, hasLength(1));
+      await w.close();
+    });
+
+    test('without food: signed out at once', () async {
+      final World w = phone();
+      await w.start(rizqim);
+      offer(w);
       w.server.block(rizqim);
       await w.store.refresh();
       expect(w.store.session, CourierSession.expired);

@@ -3786,8 +3786,8 @@ koordinata ham, token ham tushmaydi. Standart holatda **o'chiq**, hech kimdan jo
 
 **Kuryerdan xabar kelmay qolsa** (`courier:signals-sweep`, har daqiqa). Telefonga bir marta «joylashuv kelmayapti» pushi, uzoq cho'zilsa xodimga bir marta xabar boradi.
 30 daqiqa jim turgan va **birorta buyurtmasi yo'q** kuryerning smenasi o'zi yopiladi (sababi `stale`); buyurtma qabul qilgani yoki yo'lda ovqati bori hech qachon yopilmaydi
-(ovqat allaqachon unda, telefoni esa aloqasiz bo'lishi mumkin): do'kon xabar oladi va kerak bo'lsa buyurtmani o'zi boshqa kuryerga beradi. Yopilish pul
-hisobiga tegmaydi: kuryerda do'kon puli bo'lsa xabarda shu yoziladi. Yangi takliflar jim kuryerga eng oxirida boradi. `redis-geo` yoki `scheduler` to'xtab turgan
+(ovqat allaqachon unda, telefoni esa aloqasiz bo'lishi mumkin): restoran xabar oladi va kerak bo'lsa buyurtmani o'zi boshqa kuryerga beradi. Yopilish pul
+hisobiga tegmaydi: kuryerda restoran puli bo'lsa xabarda shu yoziladi. Yangi takliflar jim kuryerga eng oxirida boradi. `redis-geo` yoki `scheduler` to'xtab turgan
 vaqt hech kimga jimlik deb yozilmaydi: sanash qayta boshlanadi. Server tashqaridan yopilib qolsa ham (Caddy, nginx, tarmoq, uzoq deploy) shunday: 3 daqiqadan beri **hech bir**
 kuryer eshitilmasa va kamida uchtasi birga jim bo'lgan bo'lsa, bu bizning uzilish (6 soatgacha). Smenada bir-ikki kuryergina bo'lsa kassa, panel yoki mijoz sahifasi so'rov yubora olganiga
 qaraladi: olgan bo'lsa telefonning o'zi jim, olmagan bo'lsa ko'pi bilan 1 soat kutiladi. Sonlar: `config/courier.php`, `gps.outage`.
@@ -4275,7 +4275,8 @@ SELECT count(*) FROM fleet_shifts WHERE ended_at IS NULL;
 `carrying` uzoq tursa (kuryer telefoni o'chgan, ilovadan chiqib ketgan: o'chiq paytda qayta kirib bo'lmaydi): restoran buyurtmani o'z sahifasida
 «Topshirildi» yoki «Bekor qilish» bilan tugatadi. Kod yoki migratsiyani orqaga qaytarishdan oldin ikkala son 0 bo'lsin.
 
-Bitta kuryerni bloklash ham shunday: olinmagan buyurtma darhol restoranga qaytadi, qo'lidagi ovqat oxirigacha boradi. Telefoni yo'qolgan yoki
+Bitta kuryerni bloklash ham shunday: olinmagan buyurtma darhol restoranga qaytadi, qo'lidagi ovqat oxirigacha boradi. Qabul qilgan
+buyurtmasi bo'lgan bo'lsa telefoni yana 60 daqiqa faqat internetsiz bosilgan "Oldim" ni yubora oladi (FLEET_API.md). Telefoni yo'qolgan yoki
 begona qo'lda bo'lsa bloklash yetmaydi: hamma seanslarini ham tugating, shunda mijoz manzili ham darhol yopiladi.
 
 Boshqaruv markazida: Yetkazish → Kuryerlar → kuryer → **Bloklash**. U hamma telefonlardan ham chiqaradi, lekin qo'lida ovqat bo'lsa, faqat

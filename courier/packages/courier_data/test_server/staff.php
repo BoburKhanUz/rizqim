@@ -161,6 +161,8 @@ $commands = [
     },
     // The control centre blocks them
     'fleet_block' => function (array $c) {
+        // An accepted order falls to its store as one the search had begun with
+        DB::table('deliveries')->where('courier_id', $c['courier'])->where('state', 'accepted')->update(['current_provider' => 'rizqim']);
         app(FleetCouriers::class)->block(User::findOrFail($c['courier']), null, 'Server check');
 
         return [];

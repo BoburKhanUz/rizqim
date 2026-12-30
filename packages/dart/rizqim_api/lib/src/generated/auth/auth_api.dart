@@ -68,6 +68,7 @@ abstract class AuthApi {
   ///
   /// P4-25: a phone that only a superadmin / RIZQIM team account holds never signs in here, in either mode: 403.
   /// `platform_account` ("Boshqaruv markazidan kiring"). A customer or staff account with the same phone signs in as usual.
+  /// A blocked account is told so after the right code only: 403 `account_blocked`.
   ///
   /// Phase 9 (C0-S1): a customer signs in by phone only from the customer app: a `device` of type `customer_mobile`.
   /// with its `uuid` (else 422 `device_required`), and only while the app is switched on (else 403.

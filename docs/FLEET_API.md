@@ -22,12 +22,15 @@ Bugungi yo'l: `POST /auth/phone/send-code`, keyin `POST /auth/phone/verify`. Yan
 
 - `fleet: true` faqat `device.type: courier` bilan ishlaydi. Yubormagan (eski) ilova RIZQIM hisobini ko'rmaydi: 403 `staff_account_not_found`.
 - Javobda `user.role: "fleet_courier"`, `store: null`, `device.store_id: null`. Ilova yo'lni shunga qarab tanlaydi: `/courier/*` yoki `/fleet/courier/*`.
-- Do'konda ham ishlasa: 409 `account_selection_required`. Ro'yxatda RIZQIM hisobi `role: "fleet_courier"`, `role_label: "RIZQIM kuryeri"`,
+- Restoranda ham ishlasa: 409 `account_selection_required`. Ro'yxatda RIZQIM hisobi `role: "fleet_courier"`, `role_label: "RIZQIM kuryeri"`,
   **`store: null`** (bugungi ilova `store` ni majburiy deb o'qiydi). Tanlash `POST /auth/phone/select-account`, yana `device.type: courier`.
 - Yangilash (`/auth/refresh`), chiqish (`/auth/logout`, `/logout-all`) va push (`PUT`, `DELETE /devices/{uuid}/push-token`) bugungidek.
   Boshqa har qanday yo'l bu tokenga 401 beradi, jonli kanallar ham.
 - Bloklangan kuryer: hamma tokeni o'chadi (401), qayta kirolmaydi: to'g'ri koddan keyin 403 `account_blocked` (kod noto'g'ri bo'lsa odatdagi 422, eski ilovaga `staff_account_not_found`). Ovqati qo'lida bo'lsa tokeni u topshirilguncha
   yoki qaytarilguncha yashaydi (yuqorida); `GET me` da `courier.state: "blocked"`. Chiqib ketsa qayta kirolmaydi.
+- **Bloklanguncha yuborilmagan "Oldim".** Bloklanganda qabul qilgan buyurtmasi bo'lsa u darhol restoranga o'tadi, sessiya esa (oxirgi qabul qilgani sal oldin o'tgan bo'lsa ham) restoranga
+  o'tganidan keyin yana 60 daqiqa (`fleet.shift.blocked_word_min`) o'sha bir necha yo'l bilan ochiq turadi: telefon internetsiz bosilgan "Oldim" ni yubora oladi
+  (hal qilish qoidasi pastda, "Buyurtma restoranga o'tgan"). Vaqt o'tsa va ovqat qo'lida bo'lmasa `fleet:tick` chiqaradi. Ma'lum chegara: telefon bundan uzoq aloqasiz qolsa, "Oldim" yetib kelmaydi.
 
 ## Yo'llar
 
@@ -37,12 +40,12 @@ Hammasi `/v1/fleet/courier/` ostida. So'rov, javob, `ETag`/304 va `Idempotency-K
 |---|---|
 | `GET me` | `courier.store`, `courier.branch`, `ingest`, `gps`, `cash` = `null`; `courier.kind: "fleet"`, `courier.state: "new"\|"approved"`; `settings.confirmation: "none"` (kodni har yetkazishning o'z `confirmation` i aytadi) |
 | `POST shift/start` | `ingest`, `gps` = `null`; joylashuv so'ralmaydi |
-| `POST shift/end` | naqd yo'q: `cash_in_hand` chiqmaydi. Qabul qilingan, olinmagan buyurtma do'konga qaytadi |
-| `GET deliveries` (`scope`, `from`, `to`, `cursor`) | har yetkazishda `store: {"name": "…"}`. Hamma do'konniki bitta ro'yxatda; tarix kunlari Toshkent vaqtida |
+| `POST shift/end` | naqd yo'q: `cash_in_hand` chiqmaydi. Qabul qilingan, olinmagan buyurtma restoranga qaytadi |
+| `GET deliveries` (`scope`, `from`, `to`, `cursor`) | har yetkazishda `store: {"name": "…"}`. Hamma restoranniki bitta ro'yxatda; tarix kunlari Toshkent vaqtida |
 | `GET deliveries/{uuid}` | `store`. O'ziniki bo'lmagani 404 `not_found` |
 | `POST deliveries/{uuid}/accept`, `/decline` | bir xil. Rad etilgan yoki javobsiz qolgan buyurtma shu kuryerga qayta taklif qilinmaydi |
-| `GET earnings` (`from`, `to`) | hamma do'konniki birga, kunlar Toshkent vaqtida; pastda |
-| `POST sync` | bitta to'plamda bir necha do'kon bo'lishi mumkin; `results[].delivery.store` |
+| `GET earnings` (`from`, `to`) | hamma restoranniki birga, kunlar Toshkent vaqtida; pastda |
+| `POST sync` | bitta to'plamda bir necha restoran bo'lishi mumkin; `results[].delivery.store` |
 
 **`earning`** (ro'yxat, bitta yetkazish, `sync` javobi): `"10200.00"`, so'm, satr. Taklifdayoq bor: yo'l keltiradigan haq; topshirilgach yoki
 olib ketilgandan keyin bekor bo'lsa yozilgan haq (o'sha summa). `null`: olib ketilmasdan bekor qilingan yoki kuryerniki bo'lmay qolgan.
@@ -69,22 +72,23 @@ ro'yxatni `ETag` bilan 15 soniyada bir so'raydi. Joylashuv yo'q ekan, mijoz kart
 | `data.reason` | HTTP | Matn |
 |---|---|---|
 | `fleet_not_approved` | 403 | Arizangiz ko'rib chiqilmoqda. Tasdiqlangach xabar beramiz. (faqat `GET me` ochiq) |
-| `return_not_confirmed` | 409 | Avval ovqat qaytganini tasdiqlang. (kuryer ovqatni qaytardi, do'kon tasdiqlamay turib o'z kuryeriga bersa) |
-| `payment_canceled` | 409 | Buyurtma to'lovi bekor bo'lgan. Olib ketmang. (do'kon kuryer nomidan "Oldi" ni bossa) |
+| `return_not_confirmed` | 409 | Avval ovqat qaytganini tasdiqlang. (kuryer ovqatni qaytardi, restoran tasdiqlamay turib o'z kuryeriga bersa) |
+| `payment_canceled` | 409 | Buyurtma to'lovi bekor bo'lgan. Olib ketmang. (restoran kuryer nomidan "Oldi" ni bossa) |
 | `store_shift_open` | 409 | Restorandagi smenangiz ochiq. Avval uni tugating. |
 | `fleet_shift_open` | 409 | RIZQIM kuryeri smenangiz ochiq. Avval uni tugating. (`POST /courier/shift/start` da) |
-| `fleet_courier` | 409 | Buyurtmani RIZQIM kuryeri olib ketadi. (do'kon qabul qilingan yoki olib ketilgan buyurtmani boshqaga bersa yoki olib qo'ysa; ovqat do'konga qaytgach mumkin) |
+| `fleet_courier` | 409 | Buyurtmani RIZQIM kuryeri olib ketadi. (restoran qabul qilingan yoki olib ketilgan buyurtmani boshqaga bersa yoki olib qo'ysa; ovqat restoranga qaytgach mumkin) |
 
 Qolgani `/courier/*` niki: `not_courier`, `not_found`, `not_assigned`, `offer_expired`, `already_picked_up`, `active_deliveries`,
 `shift_on_other_device`, `device_mismatch`, `device_invalid`, `notifications_required`, `app_outdated`. `sync` da begona yoki yo'q `uuid`:
 `rejected`, `not_assigned`, `delivery: null`.
 
 **To'lov qaytgan** (qabul bilan olish orasida Payme yoki Paylov to'lovni bekor qildi): `picked_up` ga `rejected`, `not_assigned`, `delivery: null` va
-`data.message: "Buyurtma to'lovi bekor bo'lgan. Olib ketmang."`: ilova shu gapni ko'rsatadi. Buyurtma do'konga qaytadi, kuryer bo'sh. Bosmasa ham
+`data: {cause: "payment_canceled", message: "Buyurtma to'lovi bekor bo'lgan. Olib ketmang."}`: ilova shu gapni ko'rsatadi (boshqa tilda `cause` bo'yicha). Buyurtma restoranga qaytadi, kuryer bo'sh. Bosmasa ham
 bir daqiqada `fleet:tick` oladi (push `released`). Oflayn bosilgan `picked_up` o'tadi: ovqat ketib bo'lgan.
 
 **Buyurtma restoranga o'tgan** (kuryer kech qoldi yoki buyurtma olib qo'yildi): `picked_up` ga `rejected`, `not_assigned`, `delivery: null` va
-`data.message: "Bu buyurtma endi sizda emas. Ovqatni olmang."`.
+`data.message: "Bu buyurtma endi sizda emas. Ovqatni olmang."`. Internetsiz bosilgan bo'lsa ovqat allaqachon unda:
+`"Bu buyurtma endi sizda emas. Ovqat qo'lingizda bo'lsa, restoranga qo'ng'iroq qiling."`.
 Bitta istisno: "Oldim" **internetsiz**, buyurtma restoranga o'tishidan **oldin** bosilgan bo'lsa ovqat kuryerda, op `applied`: buyurtma yana uniki, haq ham.
 Shart: restoran uni hali o'zi olib chiqmagan (`on_the_way` emas), bekor qilinmagan; kuryer uni rad etmagan va bu orada boshqa buyurtmani qabul qilmagan.
 To'lovi qaytarilgan buyurtma ham shunday: ovqat kuryerda, op `applied` (yopilgan yoki bekor qilingan buyurtmada emas).
@@ -122,13 +126,13 @@ Botning buyurtma kartasi yuborilgach o'zi yangilanmaydi: unda qidiruv paytida "R
 `yours` bo'lganda menejer va egaga bitta xabar (Telegram, push) boradi: manzil va telefon bilan. **Mijoz ko'radi** (o'z buyurtmasida, ovqat chiqquncha):
 `fleet: {state, text}`: `searching` "Kuryer qidirilmoqda", `found` "Kuryer kelmoqda", `store` "Buyurtmani restoran o'zi yetkazadi". Narx o'zgarmaydi.
 
-**Mijoz ma'lumoti** topshirilgandan 2 soat keyin yopiladi; `failed` da ovqat qaytarilgan vaqtdan (`times.returned_at`), do'kon hal qilmagan bo'lsa ham.
+**Mijoz ma'lumoti** topshirilgandan 2 soat keyin yopiladi; `failed` da ovqat qaytarilgan vaqtdan (`times.returned_at`), restoran hal qilmagan bo'lsa ham.
 
 ## Server ichida (2B2, 2D uchun)
 
 `App\Domain\Fleet\FleetAssignments`; hammasi buyurtma qulfi ostida (tartib: buyurtma, yetkazish, `fleet_assignments`, smena, kuryer):
 
-- `offer(Order, User, int $seconds): FleetOffer`: `OFFERED`, `ORDER_REFUSED` (buyurtma bunga yaramaydi: naqd, to'lanmagan, do'kon o'zi
+- `offer(Order, User, int $seconds): FleetOffer`: `OFFERED`, `ORDER_REFUSED` (buyurtma bunga yaramaydi: naqd, to'lanmagan, restoran o'zi
   olib boradi, band) yoki `COURIER_REFUSED` (boshqasini so'rang: smenada emas, band, bloklangan, rad etgan). Buyurtmada
   `orders.delivery_by = 'rizqim'` bo'lishi shart.
 - `release(Order, …, ?int $courierId): bool`: hali qabul qilinmagan taklifni oladi. `drop(Order, ?int $courierId): bool`: qabul qilinganini ham,
@@ -137,6 +141,6 @@ Botning buyurtma kartasi yuborilgach o'zi yangilanmaydi: unda qidiruv paytida "R
 - `Chain\DeliveryChain`: kim yetkazishi, navbat bilan (`RizqimCouriers`, `StoreItself`). Noor yoki Yandex `Chain\DeliveryProvider` ni bajaradigan yangi
   klass va `PROVIDERS` dagi bitta qator bo'ladi. Haqiqat `deliveries` qatorida; aniq vaqtda `LookAtDeliveryChain` ishi qaraydi, u yo'qolsa `fleet:tick`.
 - `fleet:tick` (har daqiqa; kalit o'chiq bo'lsa oxirgi buyurtma va smena tugaguncha): muddati o'tgan takliflar, to'lovi qaytgan buyurtmalar va
-  yopilmagan smenalar. Kalit o'chiq bo'lsa olinmaganini do'konga qaytaradi, smenalarni yopadi. Aniq soniyada qaytarish kerak bo'lsa qidiruv o'zi `release` qiladi.
+  yopilmagan smenalar. Kalit o'chiq bo'lsa olinmaganini restoranga qaytaradi, smenalarni yopadi. Aniq soniyada qaytarish kerak bo'lsa qidiruv o'zi `release` qiladi.
 - `FleetCouriers::register(name, phone, consentVersion)` (telefonni SMS bilan tekshirish chaqiruvchining ishi), `approve`, `block`. `block` ovqati qo'lida
-  bo'lganni o'sha zahoti chiqarmaydi; telefon begona qo'lda bo'lsa ustiga `TokenService::revokeAllForUser`.
+  bo'lganni o'sha zahoti chiqarmaydi, qabul qilgan buyurtmasi bo'lganni bir soatdan keyin chiqaradi; telefon begona qo'lda bo'lsa ustiga `TokenService::revokeAllForUser`.

@@ -240,7 +240,7 @@ class TenantRlsInventoryTest extends TestCase
                 'app/Domain/Courier/Tracking/OrderTracking.php' => 1,
                 // The tables of the platform the tenant role has no right on (TenantRls::PLATFORM_ONLY). Each question names one
                 // courier, or one delivery; of a store only its id is among them
-                'app/Domain/Fleet/Fleet.php' => 1, // whether food is with a courier (yes or no): they finish it when all is switched off
+                'app/Domain/Fleet/Fleet.php' => 2, // whether food is with a courier, or may be (yes or no): they finish it when all is switched off, or they were blocked
                 'app/Domain/Fleet/FleetAssignments.php' => 4, // whose delivery it is and of which store; what keeps the courier busy
                 'app/Domain/Fleet/FleetCouriers.php' => 4, // the courier's own row: signing up, state, may they work, approve and block
                 'app/Domain/Fleet/FleetDeliveries.php' => 2, // the courier's own list and history: which deliveries, of which stores

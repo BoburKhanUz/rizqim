@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../features/login/login_page.dart';
 import '../features/onboarding/routes.dart';
+import '../features/orders/work_widgets.dart';
 import '../l10n/l10n.dart';
 import '../platform/courier_platform.dart';
 import '../platform/location_shift.dart';
@@ -90,7 +91,10 @@ class _ShellGateState extends State<ShellGate> {
   }
 
   /// Not approved yet, or blocked: one page and no work.
-  bool get _shut => _session!.store!.awaitsApproval || _session!.accountBlocked;
+  bool get _shut =>
+      _session!.store!.awaitsApproval ||
+      _session!.accountBlocked ||
+      _session!.blockedUnsure;
 
   void _changed() {
     final bool atWork = _session!.phase == SessionPhase.active;
@@ -212,22 +216,43 @@ class _ShellGateState extends State<ShellGate> {
                 )
               : session.store!.awaitsApproval
               ? _notApproved(context, session)
+              : session.blockedUnsure && session.store!.refreshError == null
+              ? const _Busy(textKey: 'login.checking')
               : const ShellPage(),
       };
     },
   );
 
-  Widget _accountBlocked(BuildContext context, SessionController session) =>
-      MessagePage(
-        icon: Icons.block,
-        title: context.tr.t('login.fleetBlocked.title'),
-        text: context.tr.t('login.fleetBlocked.text'),
-        primary: MessageAction(
-          key: const Key('account-blocked-leave'),
-          label: context.tr.t('login.otherNumber'),
-          onPressed: () => unawaited(session.leaveBlocked()),
+  Widget _accountBlocked(BuildContext context, SessionController session) {
+    final List<QueuedAction> unread = session.unreadRefusals;
+    // What became of their last work, before the page that ends it
+    if (unread.isNotEmpty) {
+      return Scaffold(
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(12),
+            children: <Widget>[
+              for (final QueuedAction a in unread)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: IssueNotice(a),
+                ),
+            ],
+          ),
         ),
       );
+    }
+    return MessagePage(
+      icon: Icons.block,
+      title: context.tr.t('login.fleetBlocked.title'),
+      text: context.tr.t('login.fleetBlocked.text'),
+      primary: MessageAction(
+        key: const Key('account-blocked-leave'),
+        label: context.tr.t('login.otherNumber'),
+        onPressed: () => unawaited(session.leaveBlocked()),
+      ),
+    );
+  }
 
   Widget _notApproved(BuildContext context, SessionController session) {
     final AppL10n tr = context.tr;

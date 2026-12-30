@@ -122,6 +122,35 @@ void main() {
     expect(w.count('/auth/logout'), 0);
   });
 
+  test('blocked by RIZQIM, with actions that wait: no sign-out, for there is '
+      'no way back in to send them', () async {
+    final PhoneWorld w = await _started();
+    w.addRizqim();
+    final FakeDelivery d = w.server.addDelivery(
+      courierId: rizqim,
+      state: 'at_customer',
+      storeName: 'Rizqim Burger',
+      confirmation: 'none',
+    );
+    await w.signIn(rizqim);
+    w.server.offline = true;
+    await w.store.delivered(d.uuid, cashCollected: false);
+    await w.idle();
+    w.server.block(rizqim);
+    // The block is heard, the action is not taken yet
+    w.server
+      ..offline = false
+      ..lockDelivery(d.uuid, times: 9);
+    await w.store.refresh();
+    expect(w.store.me!.courier.isBlocked, isTrue);
+    expect(w.store.pendingActions, hasLength(1));
+
+    expect(await w.session.signOut(), SignOutAnswer.refused);
+    expect(await w.session.signOut(confirmed: true), SignOutAnswer.refused);
+    expect(w.session.phase, SessionPhase.active);
+    expect(w.session.accountBlocked, isFalse);
+  });
+
   test(
     'signing out with waiting actions needs a second word, and keeps them',
     () async {

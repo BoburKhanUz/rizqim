@@ -46,5 +46,8 @@ return [
     'shift' => [
         // A shift older than this gets no new offer and ends once nothing is on the way
         'max_hours' => 16,
+        // A blocked courier's phone may still have an "Oldim" it pressed without a connection: for so long after an accepted order
+        // went back to its store the session stays open to hear it, and for nothing else (Fleet::mayFinish)
+        'blocked_word_min' => 60,
     ],
 ];
