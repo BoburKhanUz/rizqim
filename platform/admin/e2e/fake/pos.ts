@@ -607,7 +607,7 @@ export class FakePos {
       if (refused) return refused
       if (!row) return notFound('Qurilma')
       row.revoked = true
-      return ok(this.deviceJson(row), { message: "Qurilma o'chirildi. Undagi hamma xodim hisobidan chiqarildi." })
+      return ok(this.deviceJson(row), { message: "Qurilma o'chirildi. Undagi xodimlar endi bu qurilmada ishlay olmaydi." })
     }
 
     // --- Shifts

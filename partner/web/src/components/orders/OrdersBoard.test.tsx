@@ -260,7 +260,7 @@ describe('the orders board', () => {
     expect(within(dialog).getByText('Sababni tanlang.')).toBeInTheDocument();
     // Only the reasons the API takes for a new delivery order (no "no_show")
     expect(within(dialog).queryByLabelText(/kelmadi/i)).not.toBeInTheDocument();
-    await user.click(within(dialog).getByLabelText('Mahsulot qolmagan'));
+    await user.click(within(dialog).getByLabelText('Taom qolmagan'));
     await user.type(within(dialog).getByLabelText('Izoh (ixtiyoriy)'), 'Osh tugadi');
     await user.click(within(dialog).getByRole('button', { name: 'Rad etish' }));
 

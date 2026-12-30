@@ -198,7 +198,7 @@ describe('the Z report', () => {
     const { article } = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary }) });
     const row = (label: string | RegExp) => within(article).getByText(label).closest('div') as HTMLElement;
 
-    expect(row('shundan mehmon hisobidan (100% chegirma)')).toHaveTextContent("45 000 so'm (1)");
+    expect(row('shundan restoran hisobidan (100% chegirma)')).toHaveTextContent("45 000 so'm (1)");
     expect(row('shundan oldingi sotuvlar uchun')).toHaveTextContent("33 000 so'm (2)");
     // Review L (LH 4): which bill, and the day it was sold
     expect(row(/^#POSAB12CD-1 \(19-okt( 2026)?\)/)).toHaveTextContent("30 000 so'm");
@@ -254,7 +254,7 @@ describe('the Z report', () => {
 
   it('leaves those lines out of a report without the keys', async () => {
     const old = await openZ();
-    for (const label of ['Cheki chiqmagan sotuvlar', 'Cheki chiqmagan qaytarishlar', "Qo'lda belgilangan", 'Chek chiqmasdan qaytarilgan', 'shundan onlayn buyurtma puli', 'shundan mehmon hisobidan (100% chegirma)', "shundan oldingi sotuvlar uchun", 'QR qaytarish javobi kutilmoqda']) {
+    for (const label of ['Cheki chiqmagan sotuvlar', 'Cheki chiqmagan qaytarishlar', "Qo'lda belgilangan", 'Chek chiqmasdan qaytarilgan', 'shundan onlayn buyurtma puli', 'shundan restoran hisobidan (100% chegirma)', "shundan oldingi sotuvlar uchun", 'QR qaytarish javobi kutilmoqda']) {
       expect(within(old.article).queryByText(label)).not.toBeInTheDocument();
     }
     expect(within(old.article).queryByRole('group', { name: "Kechikib kelgan to'lovlar" })).not.toBeInTheDocument();

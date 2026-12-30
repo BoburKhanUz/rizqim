@@ -160,7 +160,7 @@ test.describe('a rejection', () => {
     await expect(dialog.getByText('Sababni tanlang.')).toBeVisible()
     expect(statusRequests(api, order.uuid)).toHaveLength(0)
 
-    await dialog.getByRole('radio', { name: 'Mahsulot qolmagan' }).check()
+    await dialog.getByRole('radio', { name: 'Taom qolmagan' }).check()
     await dialog.getByLabel('Izoh (ixtiyoriy)').fill('Lavash tugadi')
     await dialog.getByRole('button', { name: 'Rad etish' }).click()
 

@@ -85,7 +85,7 @@ export function paymentMethodLabel(method: string | null | undefined, language: 
 export const CANCEL_REASON_LABELS: Record<CancelReason, Required<Localized>> = {
   customer_request: { uz: "Mijoz so'rovi", ru: 'По просьбе клиента', en: 'Customer request' },
   no_show: { uz: 'Mijoz kelmadi', ru: 'Клиент не пришёл', en: 'Customer did not show up' },
-  out_of_stock: { uz: 'Mahsulot qolmagan', ru: 'Нет в наличии', en: 'Out of stock' },
+  out_of_stock: { uz: 'Taom qolmagan', ru: 'Нет в наличии', en: 'Out of stock' },
   store_closed: { uz: "Restoran yopiq", ru: 'Ресторан закрыт', en: 'Store closed' },
   courier_unavailable: { uz: "Kuryer yo'q", ru: 'Нет курьера', en: 'No courier available' },
   payment_timeout: { uz: "To'lov muddati o'tdi", ru: 'Время оплаты истекло', en: 'Payment timed out' },

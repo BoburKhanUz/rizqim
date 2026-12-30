@@ -115,7 +115,7 @@ export const shifts = defineSection({
     shift_voids: "O'chirilgan taomlar",
     shift_refundsCount: 'Qaytarishlar',
     shift_continued: "PIN'siz davom etilgan",
-    shift_complimentary: 'shundan mehmon hisobidan (100% chegirma)',
+    shift_complimentary: 'shundan restoran hisobidan (100% chegirma)',
     shift_refundsLate: 'shundan oldingi sotuvlar uchun',
     shift_refundsPendingQr: 'QR qaytarish javobi kutilmoqda',
     shift_unreceiptedSales: 'Cheki chiqmagan sotuvlar',

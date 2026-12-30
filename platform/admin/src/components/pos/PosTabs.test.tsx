@@ -157,7 +157,7 @@ describe('DevicesTab', () => {
     await user.click(await screen.findByRole('button', { name: "Qurilmani o'chirish" }));
     await reasonDialog(user, "Qurilmani o'chirish", "Kassa o'g'irlangan", "Ha, o'chirish");
     await waitFor(() => expect(callsTo('POST', `/pos/devices/${DEVICE}/revoke`)[0]?.body).toEqual({ reason: "Kassa o'g'irlangan" }));
-    expect(await screen.findByText("Qurilma o'chirildi. Undagi hamma xodim hisobidan chiqarildi.")).toBeInTheDocument();
+    expect(await screen.findByText("Qurilma o'chirildi. Undagi xodimlar endi bu qurilmada ishlay olmaydi.")).toBeInTheDocument();
   });
 
   it('asks a second time before revoking a till with unsent operations, then resends with confirm_pending', async () => {
@@ -182,7 +182,7 @@ describe('DevicesTab', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Baribir uzish' }));
     await waitFor(() => expect(callsTo('POST', `/pos/devices/${DEVICE}/revoke`)[1]?.body).toEqual({ reason: 'Kassa almashtirildi', confirm_pending: true }));
-    expect(await screen.findByText("Qurilma o'chirildi. Undagi hamma xodim hisobidan chiqarildi.")).toBeInTheDocument();
+    expect(await screen.findByText("Qurilma o'chirildi. Undagi xodimlar endi bu qurilmada ishlay olmaydi.")).toBeInTheDocument();
   });
 
   it('does not offer to revoke to a member who only reads', async () => {

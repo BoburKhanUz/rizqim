@@ -166,7 +166,7 @@ test('a device is revoked with a reason and an offline sync error is resolved', 
   const dialog = page.getByRole('dialog', { name: "Qurilmani o'chirish" })
   await dialog.getByLabel('Sabab', { exact: true }).fill("Kassa o'g'irlangan")
   await dialog.getByRole('button', { name: "Ha, o'chirish" }).click()
-  await expect(page.getByText("Qurilma o'chirildi. Undagi hamma xodim hisobidan chiqarildi.")).toBeVisible()
+  await expect(page.getByText("Qurilma o'chirildi. Undagi xodimlar endi bu qurilmada ishlay olmaydi.")).toBeVisible()
   expect(api.pos.devices.find((device) => device.uuid === '7a1b0000-0000-4000-8000-000000000001')?.revoked).toBe(true)
 
   await page.goto('/pos?sync=0b5f0000-0000-4000-8000-000000000001')

@@ -288,7 +288,7 @@ export const pos = defineSection({
     pos_dev_revokeConfirm: "Ha, o'chirish",
     pos_dev_revokePendingText: "Qurilmada yuborilmagan yozuvlar bor: {{count}} ta. Baribir o'chirsangiz, ular kassada qoladi va serverga o'zi yetib bormaydi.",
     pos_dev_revokeAnyway: 'Baribir uzish',
-    pos_dev_revokeDone: "Qurilma o'chirildi. Undagi hamma xodim hisobidan chiqarildi.",
+    pos_dev_revokeDone: "Qurilma o'chirildi. Undagi xodimlar endi bu qurilmada ishlay olmaydi.",
 
     // Kassa navbat faylini import qilish (M5 S4)
     pos_import_open: 'Kassadagi yozuvlar faylini yuklash',

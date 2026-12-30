@@ -67,7 +67,7 @@ describe('OrderCardView', () => {
   });
 
   it('cancels with a store-side reason and shows the refreshed card', async () => {
-    const active = card({ status: 'preparing', status_label: 'Tayyorlanmoqda', actions: { ...card().actions, can_cancel: true, cancel_reasons: [{ value: 'out_of_stock', label: 'Mahsulot qolmagan' }, { value: 'other', label: 'Boshqa sabab' }], transitions: [{ status: 'ready', label: 'Tayyor' }] } });
+    const active = card({ status: 'preparing', status_label: 'Tayyorlanmoqda', actions: { ...card().actions, can_cancel: true, cancel_reasons: [{ value: 'out_of_stock', label: 'Taom qolmagan' }, { value: 'other', label: 'Boshqa sabab' }], transitions: [{ status: 'ready', label: 'Tayyor' }] } });
     const { user, callsTo } = setup({
       [`GET /orders/${UUID}`]: () => ok(active),
       [`POST /orders/${UUID}/cancel`]: () => ok(card({ status: 'canceled', status_label: 'Bekor qilindi', cancel: { reason: 'other', reason_label: 'Boshqa sabab', note: null } })),
