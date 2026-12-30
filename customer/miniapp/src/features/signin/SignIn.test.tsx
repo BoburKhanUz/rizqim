@@ -87,10 +87,11 @@ describe('phone and code', () => {
   });
 
   it('fills the code the platform read from the SMS', async () => {
-    let hand: (code: string) => void = () => {};
-    const port = fakePort({ listenForCode: (onCode) => ((hand = onCode), () => {}) });
+    const listenForCode = vi.fn<(onCode: (code: string) => void) => () => void>(() => () => {});
+    const port = fakePort({ listenForCode });
     await toCode(port);
-    act(() => hand('654321'));
+    await waitFor(() => expect(listenForCode).toHaveBeenCalled()); // the field is drawn a moment before the listening begins
+    act(() => listenForCode.mock.calls[0]![0]('654321'));
     await waitFor(() => expect(port.verify).toHaveBeenCalledWith({ phone: '+998901234567', code: '654321' }));
   });
 
