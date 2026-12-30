@@ -110,7 +110,7 @@ trait PosBanquetOpsFixtures
     {
         $branch ??= $this->branch;
         // "Now" is a Tashkent instant (P6-53's fixtures): Carbon reads the stored times in that zone, so they are written in it
-        $starts = Carbon::parse("{$date} 18:00", 'Asia/Tashkent');
+        $starts = Carbon::parse("{$date} 18:00", 'Asia/Tashkent')->utc();
         $event = BanquetEvent::create($attributes + [
             'store_id' => $branch->store_id,
             'branch_id' => $branch->id,

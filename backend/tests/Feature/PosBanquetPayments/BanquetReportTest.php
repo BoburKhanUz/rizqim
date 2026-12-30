@@ -45,7 +45,7 @@ class BanquetReportTest extends TestCase
         $other = $this->makeStore('Boshqa');
         $this->event('7000000', '2026-12-15', ['store_id' => $other->id], $this->makeBranch($other, 'B'));
 
-        $this->travelTo(Carbon::parse('2026-11-15 10:00:00', 'Asia/Tashkent'));
+        $this->travelTo(Carbon::parse('2026-11-15 10:00:00', 'Asia/Tashkent')->utc());
         $report = $this->panel($this->owner, 'GET', '/owner/pos/banquets/report?from=2026-11-01&to=2026-12-31')->assertOk()->json('data');
 
         $this->assertSame(2, $report['events']);
