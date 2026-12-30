@@ -295,10 +295,7 @@ export default function Cart() {
   // The menu of the cart's store; null until it has loaded (nothing is judged against a menu that is not there)
   const loadedProducts = catalog && catalog.storeId === cartStoreId ? catalog.products : null;
   const storeProducts = loadedProducts ?? NO_PRODUCTS;
-  const titles = useMemo(() => {
-    const sizes = new Map(storeProducts.map((product) => [product.id, product.variants?.length]));
-    return cartLineTitles(items, (item) => sizes.get(item.productId));
-  }, [items, storeProducts]);
+  const titles = cartLineTitles(items, (item) => storeProducts.find((product) => product.id === item.productId)?.variants?.length);
   const titleOf = (item: CartItem) => titles.get(item.id) ?? item.name;
   // Audit au4 F5: the saved prices of the cart are only a guess until the menu has loaded, so no order before it has
   const isMenuReady = loadedProducts !== null;
