@@ -6186,7 +6186,7 @@
         "/v1/admin/delivery/couriers/{id}/block": {
             "post": {
                 "operationId": "admin.delivery.couriers.blocked",
-                "description": "`reason` required. They are signed out of every phone at once and what they had not picked up goes back to its restaurant. Whoever\nhas food with them brings it first (`finishing`), and is signed out then.",
+                "description": "`reason` required. They are signed out of every phone at once and what they had not picked up goes back to its restaurant. Whoever\nhas food with them brings it first (`finishing`), and is signed out then; whoever had accepted an order is signed out an hour\nlater, and can do nothing meanwhile but say that the food had already left with them.",
                 "summary": "Block a courier",
                 "tags": [
                     "Admin"
@@ -54810,7 +54810,7 @@
         "/v1/auth/phone/verify": {
             "post": {
                 "operationId": "phoneLogin.verify",
-                "description": "Without `account` (or with `account: customer`) the customer holding the phone signs in (created when there is\nnone). With `account: staff` the store staff account holding it as its login phone does, and a `device` of type\n`web`, `partner_mobile` or `courier` is required: 403 `staff_account_not_found` when there is none; 409\n`account_selection_required` with `selection_token` and `accounts` when the phone holds several (the same person\nin two stores), and the client then calls POST /auth/phone/select-account.\n\nP4-25: a phone that only a superadmin / RIZQIM team account holds never signs in here, in either mode: 403\n`platform_account` (\"Boshqaruv markazidan kiring\"). A customer or staff account with the same phone signs in as usual.\n\nPhase 9 (C0-S1): a customer signs in by phone only from the customer app: a `device` of type `customer_mobile`\nwith its `uuid` (else 422 `device_required`), and only while the app is switched on (else 403\n`customer_app_off`; the code is not spent by either). The answer is the session (200), or 202\n`approval_required` / `existing_account` when an account already holds the phone and this install is new to it\n(the app goes on with POST /auth/phone/approval or /auth/phone/claim), or 409 `account_selection_required`\nwith `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`). A refused code is 422\nwith `reason`: `code_invalid`, or `code_expired` when it can fit no more (ask for a new one); the message is the\nsame. With `account: staff` that 422 carries no reason.",
+                "description": "Without `account` (or with `account: customer`) the customer holding the phone signs in (created when there is\nnone). With `account: staff` the store staff account holding it as its login phone does, and a `device` of type\n`web`, `partner_mobile` or `courier` is required: 403 `staff_account_not_found` when there is none; 409\n`account_selection_required` with `selection_token` and `accounts` when the phone holds several (the same person\nin two stores), and the client then calls POST /auth/phone/select-account.\n\nP4-25: a phone that only a superadmin / RIZQIM team account holds never signs in here, in either mode: 403\n`platform_account` (\"Boshqaruv markazidan kiring\"). A customer or staff account with the same phone signs in as usual.\nA blocked account is told so after the right code only: 403 `account_blocked`.\n\nPhase 9 (C0-S1): a customer signs in by phone only from the customer app: a `device` of type `customer_mobile`\nwith its `uuid` (else 422 `device_required`), and only while the app is switched on (else 403\n`customer_app_off`; the code is not spent by either). The answer is the session (200), or 202\n`approval_required` / `existing_account` when an account already holds the phone and this install is new to it\n(the app goes on with POST /auth/phone/approval or /auth/phone/claim), or 409 `account_selection_required`\nwith `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`). A refused code is 422\nwith `reason`: `code_invalid`, or `code_expired` when it can fit no more (ask for a new one); the message is the\nsame. With `account: staff` that 422 carries no reason.",
                 "summary": "Check the SMS code and sign in",
                 "tags": [
                     "Auth"
@@ -55092,7 +55092,7 @@
                         }
                     },
                     "403": {
-                        "description": "No store staff account holds this phone (account: staff), only a superadmin / platform account does (reason: platform_account), or the customer app is switched off (reason: customer_app_off)",
+                        "description": "No store staff account holds this phone (account: staff), only a superadmin / platform account does (reason: platform_account), the account is blocked (reason: account_blocked), or the customer app is switched off (reason: customer_app_off)",
                         "content": {
                             "application/json": {
                                 "schema": {

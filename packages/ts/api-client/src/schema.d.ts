@@ -706,7 +706,8 @@ export interface paths {
         /**
          * Block a courier
          * @description `reason` required. They are signed out of every phone at once and what they had not picked up goes back to its restaurant. Whoever
-         *     has food with them brings it first (`finishing`), and is signed out then.
+         *     has food with them brings it first (`finishing`), and is signed out then; whoever had accepted an order is signed out an hour
+         *     later, and can do nothing meanwhile but say that the food had already left with them.
          */
         post: operations["admin.delivery.couriers.blocked"];
         delete?: never;
@@ -5920,6 +5921,7 @@ export interface paths {
          *
          *     P4-25: a phone that only a superadmin / RIZQIM team account holds never signs in here, in either mode: 403
          *     `platform_account` ("Boshqaruv markazidan kiring"). A customer or staff account with the same phone signs in as usual.
+         *     A blocked account is told so after the right code only: 403 `account_blocked`.
          *
          *     Phase 9 (C0-S1): a customer signs in by phone only from the customer app: a `device` of type `customer_mobile`
          *     with its `uuid` (else 422 `device_required`), and only while the app is switched on (else 403
@@ -39682,7 +39684,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description No store staff account holds this phone (account: staff), only a superadmin / platform account does (reason: platform_account), or the customer app is switched off (reason: customer_app_off) */
+            /** @description No store staff account holds this phone (account: staff), only a superadmin / platform account does (reason: platform_account), the account is blocked (reason: account_blocked), or the customer app is switched off (reason: customer_app_off) */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -41,7 +41,7 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
 1. **Yo'q maydon yo'q**: bo'lmasligi mumkin bo'lgan maydon doim bor va `null` (`ingest`, `gps`, `cash`, `fail`,
    `earning`, `customer`, `dropoff`, `handover`, `offer_expires_at`, ...). Kalit to'plami o'zgarmaydi.
 2. **Pul** o'nlik satr: `"85000.00"`. **Vaqt** ISO 8601, UTC, mikrosoniya bilan: `"2027-01-15T09:00:00.000000Z"`.
-   Kunlar (`from`, `to`) do'kon vaqt mintaqasida `YYYY-MM-DD`.
+   Kunlar (`from`, `to`) restoran vaqt mintaqasida `YYYY-MM-DD`.
 3. Odam id'si butun son; yetkazish, buyurtma, smena, muammo UUID. `order_code` buyurtmaning qisqa kodi.
 4. Tasdiqlash kodi hech bir javobda, hodisada, pushda yo'q.
 5. `Delivery` hamma joyda bir xil shakl (`courier.delivery`). Xodim javoblarida unga `courier {id, name} | null` va
@@ -56,9 +56,9 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
    `op_id` saqlangan natijani `data` si bilan qaytaradi (`courier.sync.result.repeated`). `me.server_time` 304 da kelmaydi:
    ilova oxirgisini saqlaydi, farqni doim `sync` javobidan oladi. Boshqa kuryer ishlatgan `op_id`: `not_assigned`, uning
    natijasi hech qachon qaytmaydi.
-9. `shift/start`: `notifications_enabled` ixtiyoriy; `notifications_required` faqat u aniq `false` va do'kon `offer`
+9. `shift/start`: `notifications_enabled` ixtiyoriy; `notifications_required` faqat u aniq `false` va restoran `offer`
    rejimida bo'lganda. `tracking_required` faqat `location_enabled` aniq `false`
-   bo'lsa, do'kon kuryerlarini kuzatsa va joylashuv majburiy bo'lsa.
+   bo'lsa, restoran kuryerlarini kuzatsa va joylashuv majburiy bo'lsa.
 
 10. **Faol ro'yxat**: yakunlanmagan va bo'shatilmagan yetkazishlar, bekor qilingan-u ovqati qaytmagani
     (`return_pending`) va tasdiqlanmagan topshirishdagi eski kuryerniki. Tarix `times.ended_at` kunlari bo'yicha.
@@ -77,7 +77,7 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
 
 ### Naqd pul (K2)
 
-15. **Balans ishorasi**: musbat = kuryer do'konga qarz, manfiy = do'kon kuryerga qarz (oldindan to'lagan yoki haqi). `held` =
+15. **Balans ishorasi**: musbat = kuryer restoranga qarz, manfiy = restoran kuryerga qarz (oldindan to'lagan yoki haqi). `held` =
     qo'lidagi, puli hali yozilmagan mahsulot. `limit` = hozir amal qiladigan limit, `limit_own: true` = kuryerning o'ziniki.
 16. **`entries[].amount` ishorali**, `balance_after = oldingi balance_after + amount`. Yozuv o'chmaydi va o'zgarmaydi. `type` ro'yxati
     o'sishi mumkin: ilova noma'lum turni yiqilmay ko'rsatadi (summa va vaqt bilan); muammo `reason` va `decision` ham shunday.
@@ -136,4 +136,4 @@ K2: `/courier/cash`, `/courier/earnings`, `/dispatch/cash/*`, `/dispatch/earning
 `result: lost` qiymati 422 `decision_not_allowed`, `override_limit` e'tiborga olinmaydi, `cash_limit` va `cash_in_hand` qaytmaydi.
 
 K3 (S0, shakl muzlatilgan): `/courier/locations`, `/orders/{uuid}/tracking`, `push.location_lost`, `mock_location`, `shift/start` da `location_enabled`. Ikkala
-yo'l K3-S5 da qurildi. Kuzatuv o'chiq (server yoki do'kon) bo'lsa `ingest` va `gps` `null`, joylashuv 401 `ingest_invalid`, mijozga `unavailable`.
+yo'l K3-S5 da qurildi. Kuzatuv o'chiq (server yoki restoran) bo'lsa `ingest` va `gps` `null`, joylashuv 401 `ingest_invalid`, mijozga `unavailable`.
