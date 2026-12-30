@@ -365,3 +365,29 @@ class StatTile extends StatelessWidget {
     );
   }
 }
+
+/// [StatTile]s side by side in equal columns, as many as fit (one under another on a phone).
+class StatRow extends StatelessWidget {
+  const StatRow({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (BuildContext context, BoxConstraints box) {
+      const double gap = 12;
+      final int n = ((box.maxWidth + gap) ~/ (220 + gap)).clamp(
+        1,
+        children.length,
+      );
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: <Widget>[
+          for (final Widget w in children)
+            SizedBox(width: (box.maxWidth - gap * (n - 1)) / n, child: w),
+        ],
+      );
+    },
+  );
+}

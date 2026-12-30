@@ -657,9 +657,7 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
           const SizedBox(height: 16),
         ],
         if (v != null)
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
+          StatRow(
             children: <Widget>[
               StatTile(label: 'Sof tushum', value: v.net.format()),
               StatTile(label: 'Cheklar', value: '${v.bills}'),
