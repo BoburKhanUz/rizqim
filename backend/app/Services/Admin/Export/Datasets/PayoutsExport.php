@@ -33,7 +33,7 @@ final class PayoutsExport extends ExportDataset
 
     public function label(): string
     {
-        return "Moliya: payout so'rovlari";
+        return "Moliya: pul yechish so'rovlari";
     }
 
     public function rules(): array
