@@ -71,7 +71,7 @@ String refundEffect(
         "ikki marta oladi.",
   'card' =>
     "Bank terminalida «Qaytarish» amalini o'sha karta bilan bajaring: kassadan naqd chiqmaydi. "
-        "${earlierSale ? "Oldingi kungi to'lovni terminal «Bekor qilish» bilan qaytarmaydi. " : ''}"
+        "${earlierSale ? "Oldingi kungi to'lovni bank terminali «Bekor qilish» bilan qaytarmaydi. " : ''}"
         "${cashOffered ? "Karta yonida bo'lmasa — naqd qaytaring." : ''}",
   'qr' when inCash =>
     "Pulni kassadan naqd bering. To'lov tizimi kabinetida bu to'lovni qaytarmang: aks holda mijoz pulni ikki marta "

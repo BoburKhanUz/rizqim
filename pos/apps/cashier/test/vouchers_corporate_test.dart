@@ -170,10 +170,7 @@ void main() {
       expect(p.backend.voucherSales.single['tender'], 'cash');
       final List<String> printed = p.receipts;
       expect(printed[printed.length - 2], contains("BO'NAK CHEKI"));
-      expect(
-        printed[printed.length - 2],
-        contains("Sovg'a sertifikati (avans)"),
-      );
+      expect(printed[printed.length - 2], contains("Sovg'a sertifikati"));
       expect(printed.last, contains("SOVG'A SERTIFIKATI"));
       expect(printed.last, contains('${sold['code']}'));
       expect(printed.last, contains('Kimga: Dilnoza'));

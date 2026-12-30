@@ -397,7 +397,7 @@ abstract final class PosReasons {
         "Kartaning oxirgi 4 raqamini kiriting (yoki bo'sh qoldiring).",
     'bank_total_required': 'Bank terminalining kunlik jami summasini kiriting.',
     'provider_report_unavailable':
-        "Bank karta hisobotini bermadi: bank terminali jamini qo'lda kiriting.",
+        "Karta hisoboti kelmadi: bank terminali jamini qo'lda kiriting.",
     'advance_insufficient': "Zaklad qoldig'i yetmaydi.",
     'shift_not_open': 'Kassada ochiq smena yo\'q. Avval smenani oching.',
     'shift_already_open': 'Bu kassada smena allaqachon ochiq.',

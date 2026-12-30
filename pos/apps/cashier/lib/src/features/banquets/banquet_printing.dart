@@ -20,10 +20,12 @@ String _nameOf(PosBanquetPaymentEntry entry, PosBanquetPaymentKind kind) =>
     switch (entry.type) {
       'refund' => 'Tadbir zakladi qaytarildi',
       'retain' => 'Bekor qilish haqi',
-      _ =>
-        kind == PosBanquetPaymentKind.deposit
-            ? 'Tadbir zakladi (avans)'
-            : "Tadbir to'lovi (avans)",
+      // As the server names the line of the receipt (BanquetFiscalLines)
+      _ => switch (kind) {
+        PosBanquetPaymentKind.deposit => 'Tadbir zakladi',
+        PosBanquetPaymentKind.interim => "Tadbir uchun oraliq to'lov",
+        _ => "Tadbir uchun to'lov",
+      },
     };
 
 /// Tadbirning pul yozuvi chekini chop etadi ([detail] — serverdagi chek; bo'lmasa o'qiladi). [openDrawer] — naqd.

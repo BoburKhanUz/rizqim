@@ -1351,7 +1351,7 @@ class FakeCashierBackend {
             return _fail(
               422,
               'transaction_id_required',
-              'Terminal tranzaksiya raqamini kiriting.',
+              'Bank terminali chekidagi tranzaksiya raqamini kiriting.',
             );
           }
           // P6-16: the last four digits are optional, but not four digits is refused
@@ -4205,7 +4205,7 @@ class FakeCashierBackend {
       b['min_spend'] ?? (rooms.isEmpty ? null : rooms.first['min_spend']),
     );
     if (minSpend > 0) {
-      lines.add(('min_spend', 'Eng kam buyurtma', _som(minSpend), '💵'));
+      lines.add(('min_spend', 'Minimal summa', _som(minSpend), '💵'));
     }
     if (rooms.isNotEmpty) {
       lines.add(('service_charge', 'Xizmat haqi', '10%', '💵'));
@@ -4318,7 +4318,10 @@ class FakeCashierBackend {
     }
     final String wanted = '${r.data['channel'] ?? 'auto'}';
     if (!const <String>['auto', 'telegram', 'sms'].contains(wanted)) {
-      return _validation('channel', "Kanal noto'g'ri.");
+      return _validation(
+        'channel',
+        "Buyurtma turi noto'g'ri (zal yoki olib ketish).",
+      );
     }
     final String? channel = _channelFor(b, wanted);
     if (channel == null) {
@@ -4760,7 +4763,7 @@ class FakeCashierBackend {
       receipt,
       'advance',
       amount,
-      'Avans (bron)',
+      'Zaklad (bron)',
       tender,
       prepayment: false,
     );
@@ -5985,7 +5988,7 @@ class FakeCashierBackend {
       return _refusal(
         422,
         'transaction_id_required',
-        'Terminal tranzaksiya raqamini kiriting.',
+        'Bank terminali chekidagi tranzaksiya raqamini kiriting.',
       );
     }
     final FakeResponse? res = next?.call(r);
@@ -5997,7 +6000,7 @@ class FakeCashierBackend {
       receipt,
       'advance',
       value,
-      "Sovg'a sertifikati (avans)",
+      "Sovg'a sertifikati",
       tender,
       prepayment: false,
     );

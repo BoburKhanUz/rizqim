@@ -619,7 +619,7 @@ class FakeSyncBackend {
         return FakeResponse(409, <String, Object?>{
           'success': false,
           'message':
-              "Navbat raqami (${op['seq']}) boshqa amalga berilgan: kassa navbati buzilgan, administratorga ayting.",
+              "Kassadagi yozuvlar tartibi buzilgan (${op['seq']}): RIZQIM yordamiga ayting.",
           'data': <String, Object?>{'reason': 'seq_reused', 'seq': op['seq']},
         });
       }

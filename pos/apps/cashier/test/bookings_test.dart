@@ -123,7 +123,7 @@ void main() {
     expect(p.backend.bookings[uuid]!['deposit_available'], '200000.00');
     final String receipt = p.receipts.single;
     expect(receipt, contains("BO'NAK CHEKI"));
-    expect(receipt, contains('Avans (bron)'));
+    expect(receipt, contains('Zaklad (bron)'));
     expect(receipt, contains('Mijoz: Jamshid aka'));
     expect(receipt, isNot(contains('Fiskal belgi')));
     // P3-26: avans javobidagi chek — server raqami va kassa (fiskal modul)

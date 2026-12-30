@@ -513,7 +513,7 @@ ishlab turgan kassaning faylini ham yuklab ko'rish mumkin — takroriy yozuvlar 
 - [ ] Reyestrga sinov versiyasi qo'shiladi (RIZQIM xodimi, [OPERATIONS.md](OPERATIONS.md) 26-bo'lim; sinov do'konida). Kassada ilova ochilganda yoki ~6 soatda:
   **"Yangi versiya mavjud"**, "X versiyasi chiqdi", tugmalar **Yangilash** va **Keyinroq**; Sozlamalarda tinch qator.
 - [ ] Ochiq buyurtma yoki to'lov paytida xabar **chiqmaydi** (buyurtma ustidan yopmaydi). Savdo xabarga qaramay davom etadi.
-- [ ] Navbatda amal bor yoki to'lov ochiq bo'lsa **Yangilash** o'chiq va tagida: **"Avval navbat serverga yetsin: internet qaytgach kuting."** /
+- [ ] Navbatda amal bor yoki to'lov ochiq bo'lsa **Yangilash** o'chiq va tagida: **"Avval yuborilmagan yozuvlar serverga yetsin: internet qaytishini kuting."** /
   **"Avval joriy to'lovni yakunlang."**
 - [ ] Navbat bo'sh: **Yangilash** havolani ochdi, `.apk` yuklandi va **eski ilova ustidan** o'rnatildi (ulanish, PIN, navbat va zaxira joyida; qayta ulash so'ralmadi).
   Android'da yagona imzo kaliti (debug emas) bilan o'rnatilgan bo'lishi shart: debug fayl yangilanmaydi. **[HQ]**
