@@ -63,6 +63,7 @@ class FleetMoneyConcurrencyTest extends TestCase
             DB::table('personal_access_tokens')->whereIn('tokenable_id', [...$people, ...$staff])->delete();
             $this->purgeAsOwner('ALTER TABLE fleet_entries DISABLE TRIGGER USER');
             DB::table('fleet_entries')->whereIn('courier_id', $people)->delete();
+            DB::table('fleet_assignments')->whereIn('courier_id', $people)->delete();
             $this->purgeAsOwner('ALTER TABLE fleet_entries ENABLE TRIGGER USER');
             $category = $this->product->category_id;
             $this->purgeStores([$this->store->id], $people);

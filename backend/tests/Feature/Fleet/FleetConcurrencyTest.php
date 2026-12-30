@@ -49,9 +49,12 @@ class FleetConcurrencyTest extends TestCase
             $stores = array_filter([$this->store->id, $this->other->id ?? null]);
             $fleet = User::query()->where('role', 'fleet_courier')->pluck('id')->all();
             $userIds = [...User::query()->whereIn('store_id', $stores)->pluck('id')->all(), $this->customer->id, ...$fleet];
-            foreach (array_reverse(TenantRls::PLATFORM_ONLY) as $table) {
+            $this->purgeAsOwner('ALTER TABLE fleet_entries DISABLE TRIGGER USER');
+            // Those of a courier; the zones and their prices are not written here
+            foreach (array_diff(array_reverse(TenantRls::PLATFORM_ONLY), ['fleet_zones', 'fleet_tariffs']) as $table) {
                 DB::table($table)->whereIn('courier_id', $fleet)->delete();
             }
+            $this->purgeAsOwner('ALTER TABLE fleet_entries ENABLE TRIGGER USER');
             IdempotencyKey::query()->where('actor_type', 'user')->whereIn('actor_id', $userIds)->delete();
             DB::table('personal_access_tokens')->whereIn('tokenable_id', $userIds)->delete();
             DB::table('features')->whereIn('scope', [Feature::serializeScope($this->store), Feature::serializeScope($this->other)])->delete();
