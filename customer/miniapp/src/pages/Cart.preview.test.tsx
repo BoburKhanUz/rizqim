@@ -52,7 +52,7 @@ const flush = () => act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setTimeout(resolve, 0));
 });
-const orderButton = () => screen.getByRole('button', { name: /^Buyurtma berish/ }) as HTMLButtonElement;
+const orderButton = () => screen.getByRole('button', { name: /^(Buyurtma berish|Summani hisoblab bo'lmadi)/ }) as HTMLButtonElement;
 const lastAlert = () => useDialogQueue.getState().queue.at(-1)?.message;
 const lastPreview = () => previewPost.mock.calls.at(-1)?.[1] as PreviewBody;
 let queryClient: QueryClient;
@@ -154,6 +154,7 @@ describe('Cart: the total is the server\'s (F1)', () => {
     await waitFor(() => expect(screen.getByTestId('checkout-preview-error')).toBeInTheDocument(), { timeout: 4000 });
 
     expect(orderButton()).toBeDisabled();
+    expect(orderButton()).toHaveTextContent("Summani hisoblab bo'lmadi");
     expect(screen.getByTestId('checkout-total')).toHaveTextContent('—');
     expect(screen.getByTestId('checkout-preview-error')).toHaveTextContent("Jami summani hisoblab bo'lmadi");
 
@@ -178,6 +179,7 @@ describe('Cart: the total is the server\'s (F1)', () => {
     await waitFor(() => expect(screen.getByTestId('checkout-preview-error')).toBeInTheDocument(), { timeout: 4000 });
 
     expect(orderButton()).toBeDisabled();
+    expect(orderButton()).toHaveTextContent("Summani hisoblab bo'lmadi");
   });
 
   it('asks the total again and places nothing when the server says the total changed', async () => {

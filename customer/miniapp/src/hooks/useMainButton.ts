@@ -57,13 +57,15 @@ function render(): void {
     } else {
       // One handler for the button's whole life: it always presses whoever is on top at that moment
       if (!nativeOff) nativeOff = native.onClick(() => activeOwner()?.press());
+      const off = !active.enabled && !active.progress;
       native.update({
         text: active.text,
         enabled: active.enabled,
         progress: active.progress,
         visible: true,
-        color: resolveCssColor('var(--rz-brand)'),
-        textColor: resolveCssColor('var(--rz-on-brand)'),
+        // Telegram draws a button that cannot be pressed like any other: it looks off only in other colours
+        color: resolveCssColor(off ? 'var(--rz-surface)' : 'var(--rz-brand)'),
+        textColor: resolveCssColor(off ? 'var(--rz-fg-muted)' : 'var(--rz-on-brand)'),
       });
     }
     if (useMainButtonFallback.getState().owner !== null) useMainButtonFallback.setState(NO_FALLBACK);

@@ -929,6 +929,15 @@ export default function Cart() {
           ? t('cartConfirmPricesButton')
           : isQuoteBlocking && quote.status === 'refused'
           ? quote.storeClosed ? tx('notAccepting') : t('cartNoDeliveryButton')
+          // What the customer has still to do, in the order it can be done: the minimum may be the address' own
+          : deliveryMethod === 'delivery' && !selectedAddress
+          ? t('cartChooseAddressButton')
+          : deliveryMethod === 'delivery' && !hasDeliveryLocation
+          ? t('cartMarkAddressButton')
+          : isMinOrderNotMet && minOrderLimit > 0
+          ? t('cartMinOrderButton', { amount: formatMoney(minOrderLimit) })
+          : quote.status === 'error' || preview.status === 'error'
+          ? t('cartTotalFailedButton')
           // The total is only ever the server's: without it the button names no sum (and cannot be pressed)
           : total === null ? t('cartOrderButtonPlain') : t('cartOrderButton', { total: formatMoney(total) }),
     onClick: handlePlaceOrder,
