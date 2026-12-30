@@ -89,7 +89,7 @@ describe('a pause on the branch page', () => {
     const ask = await openDialog();
     expect(names(ask)).toEqual(['15 daqiqa', '30 daqiqa', '1 soat', '2 soat', 'Filial yopilguncha (22:00)']);
     // As in the other dialogs: named, focused inside, closed by Escape, and the focus goes back
-    expect(screen.getByRole('dialog', { name: 'Markaz: pauza (band)' })).toContainElement(document.activeElement as HTMLElement);
+    expect(screen.getByRole('dialog', { name: 'Markaz: pauza' })).toContainElement(document.activeElement as HTMLElement);
     expect(ask.getByRole('group', { name: 'Qancha vaqtga' })).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

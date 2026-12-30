@@ -15,7 +15,7 @@ export const PAUSE_TEXTS = {
   changeOf: { uz: "{{name}}: vaqtni o'zgartirish", ru: '{{name}}: изменить время', en: '{{name}}: change the time' },
   endOf: { uz: '{{name}}: hozir ochish', ru: '{{name}}: открыть сейчас', en: '{{name}}: open now' },
 
-  title: { uz: '{{name}}: pauza (band)', ru: '{{name}}: пауза', en: '{{name}}: pause' },
+  title: { uz: '{{name}}: pauza', ru: '{{name}}: пауза', en: '{{name}}: pause' },
   about: {
     uz: "Mijozlar bu filialga yangi onlayn buyurtma bera olmaydi. Zal, kassa va qabul qilingan buyurtmalar davom etadi. Vaqti tugaganda filial o'zi ochiladi.",
     ru: 'Клиенты не смогут сделать новый онлайн-заказ в этот филиал. Зал, касса и уже принятые заказы продолжают работать. Когда время выйдет, филиал откроется сам.',
