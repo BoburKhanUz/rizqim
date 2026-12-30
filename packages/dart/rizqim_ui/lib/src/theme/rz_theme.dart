@@ -162,6 +162,11 @@ abstract final class RzTheme {
         fillColor: surface2,
         hintStyle: RzType.body.copyWith(color: c.fgSubtle),
         labelStyle: RzType.footnote.copyWith(color: c.fgMuted),
+        // The raised label is drawn at 75 %: 16 px gives 12
+        floatingLabelStyle: RzType.body.copyWith(
+          fontSize: 16,
+          color: c.fgMuted,
+        ),
         errorStyle: RzType.caption.copyWith(color: c.dangerSoftFg),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,

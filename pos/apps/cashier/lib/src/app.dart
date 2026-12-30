@@ -93,10 +93,6 @@ ThemeData cashierTheme(ThemeData base) {
         minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 48)),
       ),
     ),
-    // The raised label is drawn at 75 %: 16 px gives 12
-    inputDecorationTheme: base.inputDecorationTheme.copyWith(
-      floatingLabelStyle: RzType.body.copyWith(fontSize: 16, color: c.fgMuted),
-    ),
   );
 }
 

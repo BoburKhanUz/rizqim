@@ -252,6 +252,48 @@ void main() {
         },
       );
 
+      testWidgets('$name: a raised field label is at least 12 px', (
+        WidgetTester tester,
+      ) async {
+        Future<Size> field(InputDecoration decoration) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: Scaffold(
+                body: Center(
+                  child: TextFormField(
+                    initialValue: '100',
+                    decoration: decoration,
+                  ),
+                ),
+              ),
+            ),
+          );
+          return tester.getSize(find.byType(TextFormField));
+        }
+
+        final Size labelled = await field(
+          const InputDecoration(labelText: 'Summa'),
+        );
+        final RenderBox label = tester.renderObject(find.text('Summa'));
+        final double scale =
+            (label.localToGlobal(const Offset(100, 0)) -
+                    label.localToGlobal(Offset.zero))
+                .dx /
+            100;
+        final TextStyle style = DefaultTextStyle.of(
+          tester.element(find.text('Summa')),
+        ).style;
+        expect(scale, 0.75);
+        expect(style.fontSize! * scale, greaterThanOrEqualTo(12));
+        expect(style.color, theme.extension<RzColors>()!.fgMuted);
+        expect(
+          labelled,
+          await field(const InputDecoration(hintText: 'Summa')),
+          reason: 'the label sits on the edge: the field keeps its size',
+        );
+      });
+
       test('$name: controls are at least 44px', () {
         expect(
           theme.filledButtonTheme.style!.minimumSize!
