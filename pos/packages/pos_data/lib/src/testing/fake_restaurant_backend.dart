@@ -110,7 +110,7 @@ class FakeRestaurantBackend {
     403,
     <String, Object?>{
       'success': false,
-      'message': "Bu modul filialda o'chirilgan.",
+      'message': "Bu imkoniyat filialda o'chirilgan.",
       'code': 'module_disabled',
       'data': <String, Object?>{'reason': 'module_disabled', 'module': module},
     },

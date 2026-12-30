@@ -253,7 +253,7 @@ abstract final class PosReasons {
   /// P3-35 qaytarish: nasiya to'lovining hisobi topilmadi (409).
   static const String accountUnknown = 'account_unknown';
 
-  /// P3-38: bron tasdig'ini yuboradigan kanal yo'q (422): mehmon telefoni do'kon Telegram botiga ulanmagan, SMS
+  /// P3-38: bron tasdig'ini yuboradigan kanal yo'q (422): mehmon telefoni restoran Telegram botiga ulanmagan, SMS
   /// filialda o'chirilgan.
   static const String noChannel = 'no_channel';
 
@@ -338,9 +338,9 @@ abstract final class PosReasons {
 
   static const Map<String, String> _messages = <String, String>{
     // R1: a receipt made on another device (`fiscal-manual`)
-    'owner_only': "Chekni qo'lda faqat do'kon egasi belgilay oladi.",
+    'owner_only': "Chekni qo'lda faqat restoran egasi belgilay oladi.",
     'already_issued': "Chek allaqachon ro'yxatdan o'tgan.",
-    'may_be_registered': "Bu chek soliqqa allaqachon ketgan bo'lishi mumkin: provayder javob bermagan.",
+    'may_be_registered': "Bu chek soliqqa allaqachon ketgan bo'lishi mumkin: soliq tizimi javob bermagan.",
     'receipt_already_used':
         'Bu kassa va raqamdagi chek boshqa sotuvga yozilgan.',
     'receipt_withdrawn':
@@ -362,10 +362,10 @@ abstract final class PosReasons {
         "Tasdiq muddati o'tdi (60 soniya). Menejer PIN'ini qayta tering.",
     approvalUsed:
         'Bu tasdiq allaqachon ishlatilgan. Menejer PIN\'ini qayta tering.',
-    approvalWrongDevice: 'Tasdiq boshqa terminal uchun berilgan.',
+    approvalWrongDevice: 'Tasdiq boshqa kassa uchun berilgan.',
     approvalWrongPermission: 'Tasdiq boshqa amal uchun berilgan.',
     approverNotAllowed: 'Bu xodim bu amalni tasdiqlay olmaydi.',
-    terminalRequired: "Tasdiq faqat ulangan terminalda olinadi.",
+    terminalRequired: "Tasdiq faqat ulangan kassada olinadi.",
     idempotencyKeyRequired: "So'rov kalitsiz yuborildi. Ilovani yangilang.",
     'pin_invalid': "PIN noto'g'ri. Qayta urinib ko'ring.",
     'pin_locked':
@@ -396,10 +396,11 @@ abstract final class PosReasons {
     'card_last4_invalid':
         "Kartaning oxirgi 4 raqamini kiriting (yoki bo'sh qoldiring).",
     'bank_total_required': 'Bank terminalining kunlik jami summasini kiriting.',
-    'provider_report_unavailable': "Provayder karta hisobotini bermadi: bank terminali jamini qo'lda kiriting.",
-    'advance_insufficient': "Avans qoldig'i yetmaydi.",
+    'provider_report_unavailable':
+        "Bank karta hisobotini bermadi: bank terminali jamini qo'lda kiriting.",
+    'advance_insufficient': "Zaklad qoldig'i yetmaydi.",
     'shift_not_open': 'Kassada ochiq smena yo\'q. Avval smenani oching.',
-    'shift_already_open': 'Bu terminalda smena allaqachon ochiq.',
+    'shift_already_open': 'Bu kassada smena allaqachon ochiq.',
     'shift_has_open_orders': 'Smenada ochiq buyurtmalar bor.',
     'shift_has_pending_receipts': 'Cheki kutilayotgan to\'lovlar bor.',
     'not_enough_cash': 'Kassada naqd pul yetmaydi.',
@@ -422,7 +423,7 @@ abstract final class PosReasons {
     mergeBookingsConflict: "Ikkala buyurtma ham boshqa-boshqa bronga tegishli: ularni birlashtirib bo'lmaydi.",
     shiftClosed: "Smena shu orada yopildi: pul olinmadi va qaytarilmadi. Yangi smena oching va amalni qayta bajaring.",
     reverseExceedsApplied:
-        "Bu schyotga avansdan shuncha ayirilmagan: kamroq summani qaytaring.",
+        "Bu schyotga zakladdan shuncha ayirilmagan: kamroq summani qaytaring.",
     reverseExceedsCharge:
         "Bu schyot nasiyaga shuncha yozilmagan: kamroq summani qaytaring.",
     moreThanDebt:
@@ -431,7 +432,7 @@ abstract final class PosReasons {
     accountUnknown:
         "Nasiya to'lovining hisobi topilmadi: qarzni menejer qo'lda tuzatsin.",
     planFeatureMissing: "Bu imkoniyat hozirgi tarifingizda yo'q.",
-    moduleDisabled: "Bu modul filialda o'chirilgan. Uni hamkor panelidagi \"Format\" sahifasida yoqish mumkin.",
+    moduleDisabled: "Bu imkoniyat filialda o'chirilgan. Uni hamkor panelidagi \"Filial turi\" sahifasida yoqish mumkin.",
     subscriptionLocked: "To'lanmagan hisob-faktura sababli yangi sozlamalar yopilgan. To'lov qilinishi bilan darhol ochiladi. Kassa to'lov qabul qilishda davom etadi.",
     deviceLimit: "To'lanmagan hisob-faktura sababli tarifdagidan ortiq qurilma ulab bo'lmaydi. Eskisini o'chirib, o'rniga yangisini ulashingiz mumkin.",
     banquetSettleFirst:
@@ -440,15 +441,15 @@ abstract final class PosReasons {
     eventBilled: "Tadbirning yakuniy schyoti tuzilgan: to'lov jadvali yopiq. Qoldiq yakuniy hisobda to'lanadi.",
     transferDuplicate:
         "Bu raqamli bank o'tkazmasi shu tadbirda allaqachon yozilgan.",
-    panelOnly: "Bank o'tkazmasi faqat boshqaruv panelida yoziladi: kassada naqd, karta yoki QR bilan oling.",
+    panelOnly: "Bank o'tkazmasi faqat hamkor panelida yoziladi: kassada naqd, karta yoki QR bilan oling.",
     busy: "Kuryer hisobi band: birozdan keyin qayta urinib ko'ring.",
     exceedsDue: "Bu kuryer topshirishi kerak bo'lgan puldan ko'p.",
     exceedsCredit: "Bu kuryerga qaytarish mumkin bo'lgan puldan ko'p.",
     nothingToHandOver: "Kuryerda topshiradigan pul yo'q.",
     selfReceive: "O'z pulingizni o'zingiz qabul qila olmaysiz.",
-    courierAppOff: "Kuryerlar bo'limi do'konda o'chirilgan.",
+    courierAppOff: "Kuryerlar bo'limi restoranda o'chirilgan.",
     noChannel:
-        "Yuborib bo'lmadi: mehmon telefoni do'kon Telegram botiga ulanmagan, SMS esa filial sozlamasida o'chirilgan. "
+        "Yuborib bo'lmadi: mehmon telefoni restoran Telegram botiga ulanmagan, SMS esa filial sozlamasida o'chirilgan. "
         "Matnni nusxa olib o'zingiz yuboring yoki chop etib bering.",
   };
 

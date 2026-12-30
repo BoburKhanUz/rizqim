@@ -120,7 +120,7 @@ void main() {
           final PosOrphanQueue orphan = h.offline.orphans.single;
           expect(orphan.operations.map((SyncOperation o) => o.opId), ids);
 
-          // The till is paired again (a new key); "Navbatni faylga saqlash": the set-aside queue goes into a file sealed with the till's key
+          // The till is paired again (a new key); "Yozuvlarni faylga saqlash": the set-aside queue goes into a file sealed with the till's key
           await h.client.auth.pairTerminal('ABCD-EFGH');
           await h.client.auth.signInStaff(userId: 3, pin: h.state.pins[3]!);
           await h.pos.session.loadBootstrap();

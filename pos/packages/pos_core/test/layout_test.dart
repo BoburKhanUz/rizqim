@@ -198,7 +198,7 @@ void main() {
         );
         golden('x_report', x);
         golden('z_report', z);
-        expect(texts(x), contains('Fiskal kutmoqda:'));
+        expect(texts(x), contains('Fiskal chek kutilmoqda:'));
         expect(texts(z), contains('Kamomad:'));
         expect(texts(z), contains('-5 000'));
       });

@@ -223,7 +223,7 @@ ShiftReport shiftReport(ShiftReportKind kind) {
       ReportAmount('Naqd', PosMoney.som(12650000), count: 21),
       ReportAmount('Karta', PosMoney.som(7300000), count: 12),
       ReportAmount('QR orqali', PosMoney.som(1200000), count: 3),
-      ReportAmount('Avans hisobidan', PosMoney.som(2500000), count: 3),
+      ReportAmount('Zaklad hisobidan', PosMoney.som(2500000), count: 3),
       ReportAmount('Nasiyaga', PosMoney.som(500000), count: 1),
     ],
     advancesReceived: const PosMoney.som(3000000),

@@ -70,7 +70,7 @@ class PosNextBatch {
   final String? label;
 
   /// Tugma ostidagi yozuv: "Keyingi partiya 12:30".
-  String get text => 'Keyingi partiya $time';
+  String get text => 'Yangisi $time da chiqadi';
 }
 
 /// Bootstrap'dagi `next_batches[]` elementi: filialning hali boshlanmagan rejalashtirilgan partiyasi.

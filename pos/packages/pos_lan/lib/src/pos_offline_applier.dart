@@ -97,7 +97,7 @@ class PosOfflineLanApplier implements LanOpApplier {
       return LanOpResult.refused(
         id,
         'module_disabled',
-        "Filialda '${needed.label}' moduli yoqilmagan.",
+        "Filialda '${needed.label}' yoqilmagan.",
       );
     }
     final String? ref = op.order;
@@ -105,7 +105,7 @@ class PosOfflineLanApplier implements LanOpApplier {
       return LanOpResult.refused(
         id,
         'invalid_payload',
-        "Amalda buyurtma ko'rsatilmagan.",
+        "Yozuvda buyurtma ko'rsatilmagan.",
       );
     }
     // The waiter rule (WaiterAccess): a waiter changes only their own order or one without a waiter; offline nobody
@@ -144,19 +144,19 @@ class PosOfflineLanApplier implements LanOpApplier {
       return LanOpResult.refused(
         id,
         'invalid_payload',
-        "Amal ma'lumotlari noto'g'ri.",
+        "Yozuv ma'lumotlari noto'g'ri.",
       );
     } on TypeError {
       return LanOpResult.refused(
         id,
         'invalid_payload',
-        "Amal ma'lumotlari noto'g'ri.",
+        "Yozuv ma'lumotlari noto'g'ri.",
       );
     } on ArgumentError {
       return LanOpResult.refused(
         id,
         'invalid_payload',
-        "Amal ma'lumotlari noto'g'ri.",
+        "Yozuv ma'lumotlari noto'g'ri.",
       );
     }
     unawaited(kitchenTickets?.applied(op, taken: prints));

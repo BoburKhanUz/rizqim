@@ -54,7 +54,7 @@ B    |Xizmat haqi 10%                                 |
 B1x2 |JAMI:                                  4 480 000|
      |Shu jumladan QQS 12%:                    480 000|
      |------------------------------------------------|
-     |Avans hisobidan:                       1 000 000|
+     |Zaklad hisobidan:                      1 000 000|
      |Naqd:                                  2 000 000|
      |Karta (Uzcard):                        1 480 000|
      |  Tranzaksiya: 612345678901                     |
