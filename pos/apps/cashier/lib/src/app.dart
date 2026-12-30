@@ -62,12 +62,55 @@ class _CashierAppState extends State<CashierApp> {
   }
 }
 
-/// Rizqim mavzusi kassa uchun: ikonka tugmalari kamida 48px (barmoq bilan bosiladi).
-ThemeData cashierTheme(ThemeData base) => base.copyWith(
-  iconButtonTheme: IconButtonThemeData(
-    style: IconButton.styleFrom(minimumSize: const Size.square(48)),
-  ),
-);
+/// Rizqim mavzusi kassa uchun: ikonka tugmalari kamida 48px (barmoq bilan bosiladi), tanlangan variant (to'lov turi,
+/// zal, sabab ...) rangi va chegarasi bilan ajralib turadi.
+ThemeData cashierTheme(ThemeData base) {
+  final RzColors c = base.extension<RzColors>()!;
+  final Color chosen = Color.alphaBlend(c.brandSoft, c.surface);
+  final Color plain = Color.alphaBlend(c.surface2, c.surface);
+  // Dark theme's `line` is faint on its own fill: a button's edge needs a little more in both themes
+  final Color edge = c.fg.withValues(alpha: 0.12);
+  return base.copyWith(
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(minimumSize: const Size.square(48)),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      color: WidgetStateProperty.resolveWith(
+        (Set<WidgetState> s) =>
+            s.contains(WidgetState.selected) ? chosen : plain,
+      ),
+      checkmarkColor: c.brandSoftFg,
+      labelStyle: RzType.body.copyWith(
+        color: WidgetStateColor.resolveWith(
+          (Set<WidgetState> s) => s.contains(WidgetState.disabled)
+              ? c.fgSubtle
+              : s.contains(WidgetState.selected)
+              ? c.brandSoftFg
+              : c.fg,
+        ),
+      ),
+      // 48 px high with one line of text
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
+      side: WidgetStateBorderSide.resolveWith(
+        (Set<WidgetState> s) => s.contains(WidgetState.selected)
+            ? BorderSide(color: c.brand, width: 1.5)
+            : BorderSide(color: edge, width: 1.5),
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        foregroundColor: c.fg,
+        selectedBackgroundColor: chosen,
+        selectedForegroundColor: c.brandSoftFg,
+      ),
+    ),
+    // The raised label is drawn at 75 %: 16 px gives 12
+    inputDecorationTheme: base.inputDecorationTheme.copyWith(
+      floatingLabelStyle: RzType.body.copyWith(fontSize: 16, color: c.fgMuted),
+    ),
+  );
+}
 
 /// [AuthSession] holatiga qarab ekranni almashtiradi (ulandi, server terminalni o'chirdi, "uzish" bosildi).
 class AuthGate extends StatefulWidget {
