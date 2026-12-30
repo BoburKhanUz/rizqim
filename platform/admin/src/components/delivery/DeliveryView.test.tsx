@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ZoneMapProps } from '@rizqim/ui/map';
 import type { CourierCard, DeliveryToday, FleetZone, PayoutListCard } from '@/lib/api/delivery';
 import { DEFAULT_MAP_CONFIG } from '@/lib/map';
@@ -15,6 +15,13 @@ vi.mock('./ZoneMap', () => ({
     </button>
   ),
 }));
+
+// The address by Next's router: ahead of window.location while a click on a <Link> renders the next page
+let clicked: string | null = null;
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(clicked ?? window.location.search) }));
+afterEach(() => {
+  clicked = null;
+});
 
 const ALL = ['delivery.view', 'finance.view', 'couriers.manage', 'payouts.approve', 'export'].map((name) => `admin.${name}`);
 
@@ -259,6 +266,13 @@ describe('DeliveryView: payouts', () => {
     expect(await screen.findByRole('button', { name: "Ro'yxat tuzish" })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(window.location.search).toBe('?tab=payouts');
+  });
+
+  it('opens it on a click on the row of Bugun, when the page renders before the address changes', async () => {
+    window.history.replaceState(null, '', '/today');
+    clicked = '?tab=payouts&list=7';
+    setup({}, LINKED);
+    expect(await screen.findByRole('dialog', { name: /19-okt.*25-okt/ })).toBeInTheDocument();
   });
 
   it('marks a courier as paid once: a repeated press has the same key, other words another', async () => {

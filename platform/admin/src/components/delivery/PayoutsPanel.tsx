@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { ChevronRight, HandCoins, ListPlus } from 'lucide-react';
 import { Button, Card, Dialog, EmptyState, Field, fieldClass, FormError, Pill, Section } from '@rizqim/ui';
 import { useChangePayouts, usePayoutList, usePayoutLists, type CourierPayout, type PayoutListCard, type PayWay } from '@/lib/api/delivery';
@@ -20,8 +21,10 @@ export function PayoutsPanel({ canPay, initialList, onDone }: { canPay: boolean;
   const t = useT();
   const lists = usePayoutLists();
   const change = useChangePayouts();
-  // The list a link names opens once: closing it takes it out of the address, which is asked again on every return
-  const [open, setOpen] = useState<number | null>(() => (new URLSearchParams(window.location.search).has('list') ? initialList : null));
+  // The list a link names opens once: closing it takes it out of the address, which is asked again on every return. The router's address:
+  // on a click on a <Link> window.location is still the page before while this one renders
+  const address = useSearchParams();
+  const [open, setOpen] = useState<number | null>(() => (address.has('list') ? initialList : null));
   const close = () => {
     setOpen(null);
     window.history.replaceState(null, '', '/delivery?tab=payouts');

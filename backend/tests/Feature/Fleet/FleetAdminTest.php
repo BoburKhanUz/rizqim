@@ -122,6 +122,27 @@ class FleetAdminTest extends TestCase
         $this->fleet($this->rizqimPhone, 'GET', 'me')->assertStatus(401);
     }
 
+    /** Let in again: whoever still has the phone from before does not come along, whose session the block had left for the food. */
+    public function test_letting_in_again_ends_the_session_of_the_phone_before(): void
+    {
+        $this->carried($this->taken(), 'picked_up');
+        $url = "/delivery/couriers/{$this->rizqim->id}";
+        $block = fn () => $this->adminJson('POST', "{$url}/block", $this->root, ['reason' => 'Shikoyat'])->assertOk()->assertJsonPath('data.finishing', true);
+        // The same phone: they go on as they were
+        $block();
+        $this->adminJson('POST', "{$url}/approve", $this->root)->assertOk();
+        $this->fleet($this->rizqimPhone, 'GET', 'me')->assertOk();
+
+        $this->travel(5)->seconds();
+        $block();
+        $this->travel(5)->seconds();
+        $this->adminJson('PUT', $url, $this->root, ['name' => 'Sardor Aliyev', 'phone' => '90 700 11 22'])->assertOk();
+        $this->fleet($this->rizqimPhone, 'GET', 'me')->assertOk();
+        $this->adminJson('POST', "{$url}/approve", $this->root)->assertOk()->assertJsonPath('data.state', 'approved');
+        $this->fleet($this->rizqimPhone, 'GET', 'me')->assertStatus(401);
+        $this->assertSame($this->rizqim->id, app(FleetCouriers::class)->accountOf('+998907001122')?->id);
+    }
+
     /** What others are paid is for who sees the finances. */
     public function test_the_sums_are_for_who_sees_the_finances(): void
     {

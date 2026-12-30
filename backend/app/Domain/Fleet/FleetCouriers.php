@@ -11,6 +11,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Auth\StaffPhoneLoginService;
 use App\Services\Auth\TokenService;
 use App\Support\Tenancy\TenantRls;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -196,10 +197,17 @@ class FleetCouriers
         return $approved && User::query()->whereKey($courierId)->where('role', UserRole::FLEET_COURIER->value)->whereNull('blocked_at')->whereNull('erased_at')->exists();
     }
 
-    /** New or blocked: from now on they may work (a blocked one signs in again). */
+    /**
+     * New or blocked: from now on they may work (a blocked one signs in again). A session that a block left for the food (block()) goes
+     * on, unless the phone was changed meanwhile (correct()): it is of the phone before.
+     */
     public function approve(User $courier, ?User $by): void
     {
-        $this->move($courier, FleetCourierState::APPROVED, $by, ['approved_at' => now(), 'approved_by' => $by?->id, 'blocked_at' => null, 'blocked_by' => null]);
+        $blockedAt = $this->move($courier, FleetCourierState::APPROVED, $by, ['approved_at' => now(), 'approved_by' => $by?->id, 'blocked_at' => null, 'blocked_by' => null]);
+        // Nobody blocked signs in: a phone verified since then is one that correct() wrote
+        if ($blockedAt !== null && User::query()->whereKey($courier->id)->where('phone_verified_at', '>=', $blockedAt)->exists()) {
+            $this->tokens->revokeAllForUser($courier);
+        }
     }
 
     /**
@@ -221,17 +229,21 @@ class FleetCouriers
     /**
      * @param  array<string, mixed>  $with
      * @param  array<string, mixed>  $meta
+     * @return CarbonInterface|null since when they had been blocked
      */
-    private function move(User $courier, FleetCourierState $to, ?User $by, array $with, array $meta = []): void
+    private function move(User $courier, FleetCourierState $to, ?User $by, array $with, array $meta = []): ?CarbonInterface
     {
-        TenantRls::asApp(fn () => DB::transaction(function () use ($courier, $to, $by, $with, $meta) {
+        return TenantRls::asApp(fn () => DB::transaction(function () use ($courier, $to, $by, $with, $meta) {
             $row = FleetCourier::query()->where('courier_id', $courier->id)->lockForUpdate()->firstOrFail();
             $from = $row->state;
             if ($from === $to) {
-                return;
+                return null;
             }
+            $blockedAt = $row->blocked_at;
             $row->update(['state' => $to] + $with);
             $this->audit->record('fleet.courier_' . $to->value, $courier, ['state' => $from->value], ['state' => $to->value], $meta, $by !== null ? ['actor' => $by] : []);
+
+            return $blockedAt;
         }));
     }
 

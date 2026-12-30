@@ -124,3 +124,26 @@ test('switched off: no section, but what is owed can still be paid', async ({ pa
   await expect(page.getByRole('tab')).toHaveText(["To'lovlar"])
   await expect(page.getByRole('button', { name: "Ro'yxat tuzish" })).toBeVisible()
 })
+
+test('the row of Bugun opens the list that waits for approval, once', async ({ page, api, signIn }) => {
+  api.delivery.enabled = true
+  const courier = api.delivery.addCourier({ name: 'Bekzod Aliyev', phone: '+998901234567', state: 'approved' })
+  api.delivery.lists.push({ id: 7, state: 'pending', by: { id: 99, name: 'Nodira Moliya' }, decided: null, payouts: [{ id: 8, courierId: courier.id, tiyin: 1_445_000, deliveries: 1, paid: null }], createdAt: new Date().toISOString() })
+  api.today.groups = [
+    {
+      kind: 'fleet_payout_approval', label: "Kuryerlarga to'lov", severity: 'warning', permission: 'admin.payouts.approve', count: 1,
+      items: [{ kind: 'fleet_payout_approval', severity: 'warning', title: "Kuryerlarga to'lov", subtitle: "14 450 so'm", href: '/delivery?tab=payouts&list=7', since: new Date().toISOString(), store_id: null }],
+    },
+  ]
+  await openSignedIn(page, signIn, '/today')
+  await page.getByRole('link', { name: /Kuryerlarga to'lov/ }).click()
+  const list = page.getByRole('dialog', { name: /uchun ro'yxat/ })
+  await expect(list.getByRole('button', { name: 'Tasdiqlash' })).toBeVisible()
+  await list.getByRole('button', { name: 'Yopish' }).click()
+  await expect(list).toHaveCount(0)
+  await page.getByRole('link', { name: 'Moliya' }).click()
+  await expect(page.getByRole('heading', { name: 'Moliya', level: 1 })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByText("0 / 1 kuryerga to'landi")).toBeVisible()
+  await expect(list).toHaveCount(0)
+})
