@@ -53,6 +53,19 @@ describe('useDeliveryQuote', () => {
     expect(result.current).toMatchObject({ status: 'ready', quote: { delivery_price: '12000.00', meets_min_order: true } });
   });
 
+  it('asks again for another address, and does not show the price of the old one meanwhile', async () => {
+    const { result, rerender } = render();
+    await advance(0);
+    const other = { lat: 41.31, lng: 69.28 };
+    get.mockResolvedValue({ data: { success: true, data: { ...QUOTE, zone: null, eta: null, pricing: 'distance', distance_km: 4.6, delivery_price: '15000.00' } } });
+    rerender({ storeId: '1', point: other, subtotal: 50000, enabled: true });
+    expect(result.current.status).toBe('loading');
+    await advance(0);
+
+    expect(get).toHaveBeenLastCalledWith('/delivery/quote', { params: { store: '1', ...other, subtotal: 50000 } });
+    expect(result.current).toMatchObject({ status: 'ready', quote: { delivery_price: '15000.00', distance_km: 4.6 } });
+  });
+
   it('does not ask for pickup, without a pin or for an empty cart', async () => {
     for (const props of [{ enabled: false }, { point: null }, { subtotal: 0 }]) {
       const { result } = render(props);

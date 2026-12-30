@@ -31,6 +31,7 @@ import { FakeTerminal } from './terminal'
 import { FakeTips } from './tips'
 import { FakeVouchers } from './vouchers'
 import { FakeWaiter } from './waiter'
+import { FakeDeliveryPricing } from './deliveryPricing'
 import { FakeZones } from './zones'
 import { fail, ok, unauthenticated, type FakeRequest, type RecordedCall, type Reply } from './types'
 
@@ -119,6 +120,8 @@ export class FakeBackend {
   menu: FakeMenu
   team: FakeTeam
   zones: FakeZones
+  // One price, zones or by the kilometre: off as in every store until a test switches it on
+  deliveryPricing: FakeDeliveryPricing
   reports: FakeReports
   // T4: customers, cohorts, funnel, menu conversion and the campaign report
   customerStats: FakeCustomerStats
@@ -166,6 +169,7 @@ export class FakeBackend {
     this.menu = new FakeMenu(this)
     this.team = new FakeTeam(this)
     this.zones = new FakeZones(this)
+    this.deliveryPricing = new FakeDeliveryPricing(this)
     this.reports = new FakeReports(this)
     this.customerStats = new FakeCustomerStats(this)
     this.fiscal = new FakeFiscal(this)
@@ -404,7 +408,7 @@ export class FakeBackend {
     if (dispatched) return dispatched
     const alerted = this.partner.handleRequest(req)
     if (alerted) return alerted
-    for (const area of [this.combos, this.billing, this.orders, this.menu, this.team, this.zones, this.customerStats, this.reports, this.fiscal, this.floor, this.shifts, this.bookings, this.permissions, this.format, this.hostess, this.terminal, this.staffPay, this.tips, this.kds, this.takeaway, this.lan, this.vouchers, this.corporate, this.banquetPay, this.banquetOps, this.banquets, this.darkKitchen, this.storeSettings, this.waiter]) {
+    for (const area of [this.combos, this.billing, this.orders, this.menu, this.team, this.zones, this.deliveryPricing, this.customerStats, this.reports, this.fiscal, this.floor, this.shifts, this.bookings, this.permissions, this.format, this.hostess, this.terminal, this.staffPay, this.tips, this.kds, this.takeaway, this.lan, this.vouchers, this.corporate, this.banquetPay, this.banquetOps, this.banquets, this.darkKitchen, this.storeSettings, this.waiter]) {
       const reply = area.handle(req, json)
       if (reply) return reply
     }

@@ -96,6 +96,21 @@ describe('DeliveryQuoteNote in ru and en', () => {
     expect(screen.getByRole('button', { name: 'Choose pickup' })).toBeInTheDocument();
   });
 
+  it('priced by the kilometre', () => {
+    const byKm = { ...(quote as object), zone: null, eta: null, pricing: 'distance', distance_km: 4.6 };
+    for (const [language, paid, free] of [
+      ['ru', /^Доставка 12\s000\sсум · примерно 4,6\sкм$/, /^Доставка бесплатно · примерно 4,6\sкм$/],
+      ['en', /^Delivery 12,000\sUZS · about 4\.6\skm$/, /^Free delivery · about 4\.6\skm$/],
+    ] as const) {
+      speak(language);
+      for (const [price, words] of [['12000.00', paid], ['0.00', free]] as const) {
+        const shown = show({ status: 'ready', quote: { ...byKm, delivery_price: price } as never });
+        expect(screen.getByText(words)).toBeInTheDocument();
+        shown.unmount();
+      }
+    }
+  });
+
   it('a store that is closed as a whole blames no address and offers no pickup', () => {
     for (const [language, words] of [['uz', /Restoran hozir yopiq/], ['ru', /Ресторан сейчас закрыт/], ['en', /The restaurant is closed now/]] as const) {
       speak(language);

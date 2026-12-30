@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createBranch,
   createDeliveryZone,
@@ -6,6 +6,8 @@ import {
   createPairingCode,
   deleteBranch,
   deleteDeliveryZone,
+  fetchDeliveryPriceTable,
+  fetchDeliveryPricing,
   fetchDeliveryZones,
   fetchManagedStaff,
   fetchRegionsAndDistricts,
@@ -15,6 +17,7 @@ import {
   importSyncFile,
   renameStoreDevice,
   revokeStoreDevice,
+  saveDeliveryPricing,
   saveServiceFee,
   saveStoreSettings,
   updateBranch,
@@ -23,7 +26,11 @@ import {
   type BranchCreateInput,
   type BranchPatchInput,
   type CreatedStaff,
+  type DeliveryPriceRow,
+  type DeliveryPricing,
+  type DeliveryPricingInput,
   type DeliveryZone,
+  type DistanceNumbers,
   type LocationsList,
   type ManagedBranch,
   type PairingCode,
@@ -55,6 +62,7 @@ import { branchesHavePauses, putChangedBranch, rereadBranchLists } from './pause
 export const managementKeys = {
   staff: ['owner', 'staff'] as const,
   zones: ['owner', 'delivery-zones'] as const,
+  pricing: ['owner', 'delivery-pricing'] as const,
   regions: ['locations'] as const,
   serviceFees: ['owner', 'service-fees'] as const,
   devices: (includeRevoked = false) => ['owner', 'devices', includeRevoked] as const,
@@ -126,6 +134,8 @@ function useBranchMutation<TData, TVariables>(mutationFn: (variables: TVariables
     onSuccess: (...args) => {
       void queryClient.invalidateQueries({ queryKey: menuAdminKeys.branches });
       void queryClient.invalidateQueries({ queryKey: managementKeys.zones });
+      // The point and the radius of the branch say what is delivered from it
+      void queryClient.invalidateQueries({ queryKey: managementKeys.pricing });
       void queryClient.invalidateQueries({ queryKey: managementKeys.staff });
       return options.onSuccess?.(...args);
     },
@@ -178,6 +188,8 @@ function useZoneMutation<TData, TVariables>(mutationFn: (variables: TVariables) 
     mutationFn,
     onSuccess: (...args) => {
       void queryClient.invalidateQueries({ queryKey: managementKeys.zones });
+      // The first zone, or the last one gone, changes which way of pricing is in force
+      void queryClient.invalidateQueries({ queryKey: managementKeys.pricing });
       return options.onSuccess?.(...args);
     },
   });
@@ -196,6 +208,38 @@ export function useUpdateDeliveryZone(options: MutationExtras<DeliveryZone, { id
 export function useDeleteDeliveryZone(options: MutationExtras<void, number> = {}) {
   const api = useStaffApi();
   return useZoneMutation((id: number) => deleteDeliveryZone(api, id), options);
+}
+
+// --- How deliveries are priced -------------------------------------------------------------------------------------------
+
+export function useDeliveryPricing(options: QueryExtras<DeliveryPricing> = {}) {
+  const api = useStaffApi();
+  return useQuery({ ...options, queryKey: managementKeys.pricing, queryFn: () => fetchDeliveryPricing(api) });
+}
+
+export function useSaveDeliveryPricing(options: MutationExtras<DeliveryPricing, DeliveryPricingInput> = {}) {
+  const api = useStaffApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...options,
+    mutationFn: (input: DeliveryPricingInput) => saveDeliveryPricing(api, input),
+    onSuccess: (...args) => {
+      // The answer is the whole page as it is now
+      queryClient.setQueryData(managementKeys.pricing, args[0]);
+      return options.onSuccess?.(...args);
+    },
+  });
+}
+
+// The price table of numbers being typed (null: there is nothing to count yet)
+export function useDeliveryPriceTable(branchId: number, numbers: DistanceNumbers | null) {
+  const api = useStaffApi();
+  return useQuery<DeliveryPriceRow[]>({
+    queryKey: [...managementKeys.pricing, 'table', branchId, numbers],
+    queryFn: () => fetchDeliveryPriceTable(api, branchId, numbers as DistanceNumbers),
+    enabled: numbers !== null,
+    placeholderData: keepPreviousData,
+  });
 }
 
 // --- Store settings and fees -------------------------------------------------------------------------------------------

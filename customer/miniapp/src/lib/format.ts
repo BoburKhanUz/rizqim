@@ -3,6 +3,7 @@ import type { Amount } from '../types';
 import {
   formatDate as formatDateIn,
   formatDateTime as formatDateTimeIn,
+  formatKm as formatKmIn,
   formatMoney as formatMoneyIn,
   formatNumber as formatNumberIn,
 } from '@rizqim/ui';
@@ -30,6 +31,9 @@ export const formatNumber = (value: Amount | null | undefined, language: Languag
 
 // An amount of so'm: "25 000 so'm" / "25 000 сум" / "25,000 UZS". A missing or non-numeric value is shown as 0.
 export const formatMoney = (value: Amount | null | undefined, language: Language = currentLanguage()): string => formatMoneyIn(value, language);
+
+// A distance: "4,6 km" / "4,6 км" / "4.6 km".
+export const formatKm = (km: number, language: Language = currentLanguage()): string => formatKmIn(km, language);
 
 // "19-okt" / "19 окт." / "Oct 19"; a date of another year also shows the year ("19-okt 2025").
 export const formatDate = (value: DateInput, language: Language = currentLanguage(), now: Date = new Date()): string => formatDateIn(value, language, now);

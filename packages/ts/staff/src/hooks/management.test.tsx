@@ -13,7 +13,9 @@ import {
   useCreatePairingCode,
   useDeleteBranch,
   useDeleteDeliveryZone,
+  useDeliveryPricing,
   useDeliveryZones,
+  useSaveDeliveryPricing,
   useManagedStaff,
   useRemoveManagedStaff,
   useRevokeStoreDevice,
@@ -80,12 +82,12 @@ describe('branch hooks', () => {
     await act(async () => {
       await create.result.current.mutateAsync({ name: 'Yunusobod', address: 'x', region_id: 1, district_id: 1, latitude: 41, longitude: 69 });
     });
-    for (const key of [menuAdminKeys.branches, managementKeys.zones, managementKeys.staff]) expect(invalidate).toHaveBeenCalledWith({ queryKey: key });
+    for (const key of [menuAdminKeys.branches, managementKeys.zones, managementKeys.pricing, managementKeys.staff]) expect(invalidate).toHaveBeenCalledWith({ queryKey: key });
     const remove = renderHook(() => useDeleteBranch(), { wrapper: wrapperFor(queryClient) });
     await act(async () => {
       await remove.result.current.mutateAsync(2);
     });
-    expect(invalidate).toHaveBeenCalledTimes(6);
+    expect(invalidate).toHaveBeenCalledTimes(8);
   });
 
   it('keeps the refusal reason of a branch in use', async () => {
@@ -116,7 +118,25 @@ describe('zone hooks', () => {
       await remove.result.current.mutateAsync(3);
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: managementKeys.zones });
-    expect(invalidate).toHaveBeenCalledTimes(2);
+    // Which way of pricing is in force depends on the zones
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: managementKeys.pricing });
+    expect(invalidate).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('delivery pricing hooks', () => {
+  it('shows what a save answered without asking again', async () => {
+    const answer = (mode: string) => ({ mode, chosen: mode, min_order_amount: '0.00', branches: [] });
+    const { calls } = mockFetch({ 'GET /api/v1/owner/delivery-pricing': () => ok(answer('zones')), 'PUT /api/v1/owner/delivery-pricing': () => ok(answer('single')) });
+    const queryClient = makeQueryClient();
+    const pricing = renderHook(() => useDeliveryPricing(), { wrapper: wrapperFor(queryClient) });
+    await waitFor(() => expect(pricing.result.current.data?.mode).toBe('zones'));
+    const save = renderHook(() => useSaveDeliveryPricing(), { wrapper: wrapperFor(queryClient) });
+    await act(async () => {
+      await save.result.current.mutateAsync({ mode: 'single' });
+    });
+    await waitFor(() => expect(pricing.result.current.data?.mode).toBe('single'));
+    expect(calls.map((call) => call.method)).toEqual(['GET', 'PUT']);
   });
 });
 

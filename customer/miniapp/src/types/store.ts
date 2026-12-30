@@ -114,6 +114,7 @@ export interface StoreBase {
   min_order_amount: Decimal;
   min_order: number; // min_order_amount as a float (an accessor, so a JSON number)
   delivery_fee: number; // payment_settings.delivery_fee as a float (an accessor)
+  delivery_fee_from?: Decimal; // only of a store that prices by the kilometre: the least a delivery costs
   is_premium: boolean;
   is_featured: boolean;
   is_order_locked: boolean;
@@ -155,6 +156,7 @@ export interface StoreListItem {
   min_order_amount: Decimal;
   min_order: number;
   delivery_fee: number;
+  delivery_fee_from?: Decimal; // only of a store that prices by the kilometre: the least a delivery costs
   is_order_locked: boolean;
   branches: BranchSummary[];
   min_distance?: number; // km to the nearest branch, only when the request carried coordinates

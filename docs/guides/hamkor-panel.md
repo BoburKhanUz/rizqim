@@ -469,7 +469,7 @@ To'liq tushuntirish va kassirning standart qoidalari — [Kassa sozlash qo'llanm
   **Do'kon telefoni**, **Tavsif**, **Manzil**, **Xarita havolasi**.
 - **Buyurtma qabul qilish**: **Do'kon ochiq** (o'chirilsa, buyurtma qabul qilinmaydi), **Yetkazib berish**, **Olib ketish**,
   **Yetkazish narxi**, **Eng kam buyurtma**, **Ochilish vaqti**, **Yopilish vaqti**.
-  Yetkazish zonasi chizilgan bo'lsa, narx va eng kam buyurtma zonadan olinadi.
+  Yetkazish zonasi chizilgan bo'lsa, narx va eng kam buyurtma zonadan olinadi; narx km bo'yicha bo'lsa, eng kam buyurtma shu yerdan olinadi.
 - **To'lov usullari**: **Naqd pul**, **Click**, **Payme**. **Tez orada** deb yozilganlari hali ulanmagan.
 
 O'zgartirgach **Saqlash** ni bosing.
@@ -600,6 +600,24 @@ Menejer faqat o'z filialining ma'lumotlarini va ish vaqtini o'zgartiradi.
 
 Faqat ega uchun. Zona — xaritada chizilgan hudud, uning o'z yetkazish narxi va shartlari bor.
 Zona chizilmaguncha yetkazish filial radiusi va do'kon narxi bilan ishlaydi. Birinchi zona chizilgan zahoti zonalar rejimiga o'tadi.
+
+### Yetkazish narxi usuli
+
+Sahifaning boshida **Yetkazish narxi qanday hisoblansin?** degan tanlov bor (ko'rinmasa, do'koningizda hali yoqilmagan —
+RIZQIM bilan bog'laning):
+
+- **Bitta narx** — hamma manzilga bir xil narx, u **Sozlamalar** dan olinadi.
+- **Zonalar** — har bir hududning o'z narxi (pastda "Zona chizish").
+- **Km bo'yicha** — manzil uzoqroq bo'lsa, narx ko'proq; tizim o'zi hisoblaydi.
+
+**Km bo'yicha** uchun to'rtta raqam yoziladi. Masalan: **Boshlang'ich narx** 8 000 so'm, **Shu narxga kiradigan masofa** 2 km,
+**Keyingi har 1 km narxi** 1 500 so'm, **Eng ko'p narx** 30 000 so'm. Yonidagi jadvalda mijoz 1, 3, 5 va 10 km uchun
+qancha to'lashi darrov ko'rinadi. **Shu summadan yetkazish bepul** ixtiyoriy: bo'sh qoldirsangiz, hech qachon bepul emas.
+Narx 500 so'mgacha yaxlitlanadi. **Saqlash** ni bosmaguningizcha hech narsa o'zgarmaydi.
+
+Bir nechta filial bo'lsa, birinchi marta yozilgan narx hammasiga yetadi; boshqasiga boshqa narx kerak bo'lsa, **Alohida narx qo'yish**
+ni bosing. Keyin bitta filial narxini o'zgartirsangiz, qolganlari avvalgi narxida qoladi: ularni alohida o'zgartirasiz. Jadvalda **Yetkazilmaydi** deb chiqsa, masofa filialning yetkazish radiusidan uzoq (**Filiallar** da o'zgartiriladi).
+Filial xaritada belgilanmagan bo'lsa, undan yetkazilmaydi. Usulni almashtirsangiz, chizilgan zonalar o'chib ketmaydi.
 
 ### Zona chizish
 

@@ -151,6 +151,9 @@ const uz = {
   quoteError: "Yetkazib berish narxini hisoblab bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.",
   quoteRetry: 'Qayta urinish',
   quoteFee: 'Yetkazib berish: {{fee}}',
+  // Priced by the kilometre
+  quoteFeeKm: 'Yetkazish {{fee}} · taxminan {{km}}',
+  quoteFreeKm: 'Yetkazish bepul · taxminan {{km}}',
   quoteEta: '~{{n}} daqiqa',
   quoteMinOrder: 'Minimal buyurtma: {{amount}}',
   // The pickup time picker (components/catalog/PickupTimePicker.tsx)
@@ -303,6 +306,8 @@ const ru: typeof uz = {
   quoteError: 'Не удалось рассчитать стоимость доставки. Проверьте интернет и попробуйте ещё раз.',
   quoteRetry: 'Повторить',
   quoteFee: 'Доставка: {{fee}}',
+  quoteFeeKm: 'Доставка {{fee}} · примерно {{km}}',
+  quoteFreeKm: 'Доставка бесплатно · примерно {{km}}',
   quoteEta: '~{{n}} мин',
   quoteMinOrder: 'Минимальный заказ: {{amount}}',
   pickupTimeLabel: 'Время самовывоза',
@@ -454,6 +459,8 @@ const en: typeof uz = {
   quoteError: 'The delivery fee could not be calculated. Check the internet connection and try again.',
   quoteRetry: 'Try again',
   quoteFee: 'Delivery: {{fee}}',
+  quoteFeeKm: 'Delivery {{fee}} · about {{km}}',
+  quoteFreeKm: 'Free delivery · about {{km}}',
   quoteEta: '~{{n}} min',
   quoteMinOrder: 'Minimum order: {{amount}}',
   pickupTimeLabel: 'Pickup time',

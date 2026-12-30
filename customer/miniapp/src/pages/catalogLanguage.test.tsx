@@ -146,6 +146,8 @@ const SCREENS: Record<string, { path: string; data?: Data; then?: () => Promise<
   store: { path: '/store/store' },
   'a closed store': { path: '/store/store', data: { store: { is_open: false } } },
   'a store that takes no orders': { path: '/store/store', data: { store: { accepting_orders: false } } },
+  'stores priced by the kilometre': { path: '/stores', data: { stores: [listed({ delivery_fee_from: '8000.00' })] } },
+  'a store priced by the kilometre': { path: '/store/store', data: { store: { delivery_fee_from: '8000.00' } } },
   reviews: { path: '/store/store', then: () => void fireEvent.click(screen.getAllByRole('tab')[1]) },
   'no reviews': { path: '/store/store', data: { store: { ratings: [] } }, then: () => void fireEvent.click(screen.getAllByRole('tab')[1]) },
   'the sheet: options and choices': { path: '/store/store?product_id=2', then: () => void fireEvent.click(screen.getByRole('checkbox', { name: /§M50/ })) },
@@ -206,5 +208,27 @@ describe('the sources of the catalogue', () => {
     expect(source).not.toMatch(/language\s*[!=]==?\s*'/);
     expect(source).not.toMatch(/\p{Script=Cyrillic}/u);
     expect([...source.matchAll(/\b(?:aria-label|title|placeholder|label|text)="([^"{]+)"/g)].map((match) => match[1])).toEqual([]);
+  });
+});
+
+describe('what a delivery costs, before the address is known', () => {
+  it.each([['/stores', 'Yetkazish: 8 000 so\'mdan'], ['/store/store', 'Kuryer xizmati8 000 so\'mdan']])('%s: from the least price, where the store counts by the kilometre', async (path, words) => {
+    useLanguageStore.setState({ language: 'uz' });
+    serve({ stores: [listed({ delivery_fee_from: '8000.00' })], store: { delivery_fee_from: '8000.00' } });
+    await open(path);
+    expect(document.body.textContent?.replace(/\s/g, ' ')).toContain(words);
+    // Nobody pays the store's flat fee there
+    expect(document.body.textContent).not.toMatch(/7\s000/);
+  });
+
+  it('and as before anywhere else', async () => {
+    useLanguageStore.setState({ language: 'uz' });
+    serve();
+    await open('/stores');
+    expect(screen.queryByText(/Yetkazish/)).not.toBeInTheDocument();
+    cleanup();
+    await open('/store/store');
+    expect(document.body.textContent?.replace(/\s/g, ' ')).toContain("Kuryer xizmati7 000 so'm");
+    expect(document.body.textContent).not.toContain("so'mdan");
   });
 });

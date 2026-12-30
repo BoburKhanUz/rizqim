@@ -6,7 +6,7 @@ import { dispatchErrorText, getApiErrorStatus, useDispatchSettings, useSaveDispa
 import type { MessageKey } from '@/i18n';
 import { useI18n } from '../I18nProvider';
 import { firstFieldError } from '../management/errors';
-import { Check, NumberField, hasTiyin } from '../management/fields';
+import { Check, Choice, NumberField, hasTiyin } from '../management/fields';
 import { moneyToType, signOf, typedMoney } from './cash/money';
 import { Part } from './parts';
 
@@ -242,23 +242,5 @@ function SettingsForm({ saved, manageCash, onDone }: { saved: DispatchSettings; 
         )}
       </div>
     </form>
-  );
-}
-
-// One of a few, each with a line about what it means
-function Choice<Id extends string>({ name, legend, options, value, onChange }: { name: string; legend: string; options: ReadonlyArray<{ id: Id; label: string; text: string }>; value: string; onChange: (id: Id) => void }) {
-  return (
-    <fieldset className="flex flex-col gap-1">
-      <legend className="mb-1 text-footnote font-bold text-fg-muted">{legend}</legend>
-      {options.map((option) => (
-        <label key={option.id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control py-2">
-          <input type="radio" name={name} checked={value === option.id} onChange={() => onChange(option.id)} className="mt-0.5 size-5 shrink-0 accent-[var(--rz-brand)]" />
-          <span className="flex min-w-0 flex-col">
-            <span className="text-body text-fg">{option.label}</span>
-            <span className="text-footnote text-fg-muted">{option.text}</span>
-          </span>
-        </label>
-      ))}
-    </fieldset>
   );
 }

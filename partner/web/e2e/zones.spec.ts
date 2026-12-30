@@ -54,6 +54,51 @@ test('a delivery zone is drawn on the map and saved', async ({ page, api, signIn
   await expect(page.getByRole('button', { name: 'Markaz hududini ochish' })).toContainText('12')
 })
 
+test('without prices by the kilometre the page is the zones alone', async ({ page, signIn, reverb }) => {
+  void reverb
+  await openSignedIn(page, signIn, '/zones')
+  await expect(page.getByText("Hudud yo'q")).toBeVisible()
+  await expect(page.getByRole('radio')).toHaveCount(0)
+})
+
+test('prices by the kilometre: four numbers, their prices as one types, and a save that stays', async ({ page, api, signIn, reverb }) => {
+  void reverb
+  api.deliveryPricing.on = true
+  api.team.branches[0]!.radius_km = 5
+  await openSignedIn(page, signIn, '/zones')
+  await expect(page.getByRole('radio', { name: /^Bitta narx/ })).toBeChecked()
+  await page.getByRole('radio', { name: /^Km bo'yicha/ }).check()
+
+  const card = page.getByRole('group', { name: 'Chilonzor' })
+  await card.getByLabel("Boshlang'ich narx").fill('8 000')
+  await card.getByLabel('Shu narxga kiradigan masofa').fill('2')
+  await card.getByLabel('Keyingi har 1 km narxi').fill('1 500')
+  await card.getByLabel("Eng ko'p narx").fill('30 000')
+  const table = card.getByRole('region', { name: "Mijoz to'laydigan narx" })
+  await expect(table).toContainText(/3\skm yo'l9\s500\sso'm/)
+  await expect(table).toContainText(/10\skm yo'lYetkazilmaydi/)
+  await expect(page.getByRole('group', { name: 'Yunusobod' })).toContainText('«Chilonzor» filiali narxida ishlaydi.')
+
+  await page.getByRole('button', { name: 'Saqlash' }).click()
+  await expect(page.getByText('Saqlandi. Yangi buyurtmalar shu narxda hisoblanadi.')).toBeVisible()
+  expect(api.callsTo('PUT', '/v1/owner/delivery-pricing').map((call) => call.body)).toEqual([
+    { mode: 'distance', branches: [{ branch_id: 1, base_fee: 8000, included_km: 2, per_km_fee: 1500, max_fee: 30000, free_delivery_from: null }] },
+  ])
+
+  await page.reload()
+  await expect(page.getByRole('radio', { name: /^Km bo'yicha/ })).toBeChecked()
+  await expect(card.getByLabel("Boshlang'ich narx")).toHaveValue('8 000')
+  await expect(page.getByRole('button', { name: 'Saqlash' })).toHaveCount(0)
+
+  // Another price for this branch leaves the other one at the price it had, now as its own
+  await card.getByLabel("Boshlang'ich narx").fill('9 000')
+  const other = page.getByRole('group', { name: 'Yunusobod' })
+  await expect(other).toContainText('Bu filial avvalgi narxida qoladi.')
+  await page.getByRole('button', { name: 'Saqlash' }).click()
+  await expect(other.getByLabel("Boshlang'ich narx")).toHaveValue('8 000')
+  await expect(card.getByLabel("Boshlang'ich narx")).toHaveValue('9 000')
+})
+
 test('a ready shape can be pasted as GeoJSON, and a broken one is refused', async ({ page, api, signIn, reverb }) => {
   void reverb
   await openSignedIn(page, signIn, '/zones')

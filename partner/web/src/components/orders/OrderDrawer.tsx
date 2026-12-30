@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Phone, X } from 'lucide-react';
-import { Button, cx, FOCUSABLE, formatDateTime, formatMoney, formatOrderCode, formatTime, IconButton, InlineError, keepTabInside, parseAmount, Skeleton, StatusBadge } from '@rizqim/ui';
+import { Button, cx, FOCUSABLE, formatDateTime, formatKm, formatMoney, formatOrderCode, formatTime, IconButton, InlineError, keepTabInside, parseAmount, Skeleton, StatusBadge } from '@rizqim/ui';
 import { actionLabel, cancelReasonLabel, isTillUnpaid, paymentMethodLabel, pickupForLaterWords, type OrderAction, type StaffOrder, type StaffOrderDetail } from '@rizqim/staff';
 import type { MessageKey } from '@/i18n';
 import { orderTypeLabel, statusLabel } from '@/lib/labels';
@@ -180,7 +180,11 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
 
           {shown.delivery && shown.delivery.address && (
             <DrawerSection title={t('board_delivery')}>
-              <p className="text-body text-fg">{shown.delivery.address}</p>
+              <p className="text-body text-fg">
+                {shown.delivery.address}
+                {/* By the kilometre: the fee was counted from the pin, which may stand nearer than the address says */}
+                {shown.delivery.distance_km !== undefined && <span className="whitespace-nowrap text-fg-muted"> · {formatKm(shown.delivery.distance_km, language)}</span>}
+              </p>
               {shown.delivery.zone_name && <p className="text-footnote text-fg-muted">{t('board_zone', { name: shown.delivery.zone_name })}</p>}
               {shown.courier?.name && (
                 <p className="text-footnote text-fg">

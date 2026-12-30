@@ -222,7 +222,10 @@ export default function StoreDetail() {
   const rating = Number(store.rating);
   const hasRating = rating > 0 && store.review_count > 0;
   const minOrder = store.min_order > 0 ? store.min_order : null;
-  const deliveryFee = store.delivery_fee > 0 ? store.delivery_fee : null;
+  // Priced by the kilometre the store's flat fee is not what anybody pays: the least a delivery costs stands for it
+  const feeFrom = store.delivery_fee_from;
+  const fee = feeFrom === undefined ? store.delivery_fee : Number(feeFrom);
+  const deliveryFee = fee > 0 ? fee : null;
   const reviewCount = store.ratings?.length ?? 0;
 
   return (
@@ -284,7 +287,7 @@ export default function StoreDetail() {
               {deliveryFee !== null && (
                 <div>
                   <dt className="text-caption text-fg-muted">{text('courierFee')}</dt>
-                  <dd className="text-body font-bold text-fg">{formatMoney(deliveryFee)}</dd>
+                  <dd className="text-body font-bold text-fg">{feeFrom === undefined ? formatMoney(deliveryFee) : text('priceFrom', { amount: formatMoney(deliveryFee) })}</dd>
                 </div>
               )}
             </dl>

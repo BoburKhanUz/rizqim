@@ -345,6 +345,7 @@ describe('the orders board', () => {
     expect(within(drawer).getByText("Eshik oldida qo'ng'iroq qiling")).toBeInTheDocument();
     expect(within(drawer).getByRole('link', { name: "Qo'ng'iroq qilish: +998901234567" })).toHaveAttribute('href', 'tel:+998901234567');
     expect(within(drawer).getByText('Zona: Markaz')).toBeInTheDocument();
+    expect(within(drawer).getByText('Chilonzor 9')).toHaveTextContent(/^Chilonzor 9$/);
     expect(within(drawer).getByText("−5 000 so'm")).toBeInTheDocument();
     expect(within(drawer).getByText('Qadoq').parentElement).toHaveTextContent("3 000 so'm");
     // The status timeline comes with the detail
@@ -362,6 +363,16 @@ describe('the orders board', () => {
 
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('says the distance beside the address of a delivery priced by the kilometre', async () => {
+    const user = userEvent.setup();
+    const order = makeOrder({ delivery: { address: 'Chilonzor 9', latitude: 41.3, longitude: 69.2, zone_name: null, distance_km: 4.6 } });
+    mockFetch({ ...signIn(OWNER), 'GET /api/v1/staff/orders': serveOrders([order]), [`GET /api/v1/staff/orders/${order.uuid}`]: () => ok({ ...detailOf(order), status_history: [] }) });
+    renderBoard();
+    await user.click(await screen.findByRole('button', { name: `#${order.short_code} buyurtmani ochish` }));
+    const drawer = await screen.findByRole('dialog', { name: `Buyurtma #${order.short_code}` });
+    expect(within(drawer).getByText('Chilonzor 9')).toHaveTextContent(/^Chilonzor 9 · 4,6\skm$/);
   });
 
   // Review L, finding 2: said on the card and in the detail, the hand-over stays offered

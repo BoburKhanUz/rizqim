@@ -287,6 +287,10 @@ Misol: 8 000, 2 km, 1 500, 3,5 km to'g'ri chiziq → 4,6 km → 11 900 → **12 
 beradi; `branch.distance_km` — to'g'ri chiziq. Do'kon kartasi va sahifasida `delivery_fee_from` ("8000.00": yetkaza oladigan
 filiallarning eng kichik boshlang'ich narxi), `delivery_fee` ham shu qiymat; boshqa do'konlarda `delivery_fee_from` yo'q.
 
+Panel (`/zones`): bayroq yoqilgan do'konda sahifa boshida usul tanlovi, km bo'yicha usulda har filialning to'rt raqami va
+serverning narx jadvali turadi; bayroq o'chiq bo'lsa (403) sahifa faqat hududlardan iborat. Mini App manzil ostida
+"Yetkazish 12 000 so'm · taxminan 4,6 km", do'kon kartasida "8 000 so'mdan" deydi; xodim buyurtmada km ni manzil yonida ko'radi.
+
 ### API (ega): `/api/v1/owner/delivery-pricing`
 
 `zones.manage`, terminal PIN sessiyasidan emas; bayroq o'chiq bo'lsa 403 `delivery_by_distance_off`.
@@ -328,7 +332,7 @@ qayerda do'kon ulash kerakligini shu ro'yxat aytadi. API: `docs/API.md`, "Yetkaz
 | Buyurtmaga ulash (P1-32) | `App\Actions\Order\CreateOrderAction::deliveryQuote()`, rad etish `DeliveryUnavailableException` |
 | Model | `App\Models\DeliveryZone` (saqlashda chegara va maydon hisoblanadi) |
 | Tekshiruv qoidasi | `App\Rules\ValidGeoJsonPolygon` |
-| Panel | hamkor paneli `partner/web`, `/zones` (xarita muharriri) |
+| Panel | hamkor paneli `partner/web`, `/zones` (xarita muharriri `ZonesView`, narx usuli `DeliveryPricingForm`) |
 | API | `App\Http\Controllers\Api\V1\Delivery\DeliveryZoneController` (ochiq), `App\Http\Controllers\Api\V1\Management\DeliveryZoneManageController` (ega, P2-12) |
 | Migratsiyalar | `2026_10_22_400000_create_delivery_zones_table`, `2026_10_22_400100_add_courier_type_to_users_table`, `2026_10_23_100000_add_delivery_zone_snapshot_to_orders_table` |
 | Testlar | `DeliveryZoneResolverTest`, `DeliveryQuoteApiTest`, `DeliveryZoneCheckoutTest` (P1-32), `ManagementZonesApiTest`, `ManagementBranchesApiTest` (P2-12) |

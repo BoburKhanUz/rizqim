@@ -2,6 +2,7 @@ import type { Decimal } from './api';
 
 // GET /delivery/quote (App\Domain\Delivery\DeliveryQuote::toArray, docs/ZONES.md). Money is a two-decimal string.
 export interface DeliveryQuote {
+  // null when the store prices by the kilometre: there is no zone, and no time either
   zone: {
     id: number;
     name: string;
@@ -9,7 +10,10 @@ export interface DeliveryQuote {
     min_order_amount: Decimal;
     free_delivery_from: Decimal | null;
     eta_minutes: number | null;
-  };
+  } | null;
+  // Only of a price by the kilometre (docs/ZONES.md "Km bo'yicha narx"): the road it was counted for, about
+  pricing?: 'distance';
+  distance_km?: number;
   branch: { id: number; name: string; distance_km: number };
   delivery_price: Decimal; // "0.00" when the free-delivery rule applies
   min_order_amount: Decimal;

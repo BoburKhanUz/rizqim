@@ -1,5 +1,5 @@
 import { AlertTriangle, Bike, Clock } from 'lucide-react';
-import { formatMoney } from '../../lib/format';
+import { formatKm, formatMoney } from '../../lib/format';
 import { toAmount } from '../../lib/money';
 import { refusalMessage } from '../../lib/orderErrors';
 import { useLanguageStore } from '../../store/languageStore';
@@ -63,12 +63,13 @@ export function DeliveryQuoteNote({ quote, onChoosePickup }: DeliveryQuoteNotePr
       const { quote: data } = quote;
       const fee = toAmount(data.delivery_price);
       const minOrder = toAmount(data.min_order_amount);
+      const km = data.pricing === 'distance' && data.distance_km !== undefined ? formatKm(data.distance_km) : null;
       return (
         <div role="status" className="flex flex-col gap-1.5 rounded-card bg-surface-2 p-3 text-footnote text-fg-muted">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg">
             <span className="flex items-center gap-2 font-bold">
               <Bike aria-hidden="true" className="size-4 shrink-0 text-brand" />
-              {t('quoteFee', { fee: fee > 0 ? formatMoney(fee) : t('cartFree') })}
+              {km === null ? t('quoteFee', { fee: fee > 0 ? formatMoney(fee) : t('cartFree') }) : fee > 0 ? t('quoteFeeKm', { fee: formatMoney(fee), km }) : t('quoteFreeKm', { km })}
             </span>
             {data.eta && (
               <span className="flex items-center gap-1 whitespace-nowrap font-normal text-fg-muted">

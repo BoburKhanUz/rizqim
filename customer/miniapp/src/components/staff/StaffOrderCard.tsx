@@ -17,7 +17,7 @@ import { useLanguageStore } from '../../store/languageStore';
 import { hapticFeedback } from '../../lib/telegram';
 import { selectionChanged } from '../../lib/twa';
 import { toAmount } from '../../lib/money';
-import { formatMoney, formatOrderCode, formatTime } from '../../lib/format';
+import { formatKm, formatMoney, formatOrderCode, formatTime } from '../../lib/format';
 import { cleanAddress } from '../../lib/openMap';
 import { formatWaiting, KITCHEN_STATUSES, kitchenProgress, lineQuantity, toOrderRef, waitingMinutes, waitingTone } from '../../lib/staffOrders';
 import { useStaffText } from '../../hooks/useStaffText';
@@ -62,6 +62,7 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
   const isDelivery = order.type === 'delivery';
   const TypeIcon = order.type === 'dine_in' ? Utensils : isDelivery ? Bike : ShoppingBag;
   const address = cleanAddress(order.delivery?.address, staffText('gpsLocation', language));
+  const distance = order.delivery?.distance_km;
   const code = formatOrderCode(order);
   const courierName = order.courier?.name || staffText('courierFallback', language);
   const preview = items.map((item) => `${item.product_name} ${lineQuantity(item, language)}`).join(', ');
@@ -150,6 +151,7 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
         <p className="flex items-start gap-1.5 text-footnote text-fg">
           <MapPin aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-brand" />
           <span className="line-clamp-2">{address}</span>
+          {distance !== undefined && <span className="shrink-0 whitespace-nowrap text-fg-muted">{formatKm(distance)}</span>}
         </p>
       )}
 

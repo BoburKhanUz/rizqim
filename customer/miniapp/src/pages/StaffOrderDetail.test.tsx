@@ -112,6 +112,13 @@ describe('StaffOrderDetail', () => {
     expect(screen.getByText('Oshxona: 1/2 tayyor')).toBeInTheDocument();
   });
 
+  it('says the distance beside the address of a delivery priced by the kilometre', async () => {
+    order = detail({ delivery: { address: 'Chilonzor 9, 14-uy', latitude: 41.27, longitude: 69.2, zone_name: null, distance_km: 4.6 } });
+    renderDetail();
+    await settle();
+    expect(screen.getByText('Chilonzor 9, 14-uy')).toHaveTextContent(/^Chilonzor 9, 14-uy · 4,6\skm$/);
+  });
+
   it('shows the customer, the address, the courier, the notes and the sums the API sent', async () => {
     renderDetail();
     await settle();
@@ -119,6 +126,7 @@ describe('StaffOrderDetail', () => {
     expect(screen.getByText('Mijoz Test')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Qo'ng'iroq qilish: Mijoz Test/ })).toHaveAttribute('href', 'tel:+998909998877');
     expect(screen.getByText('Chilonzor 9, 14-uy')).toBeInTheDocument();
+    expect(screen.queryByText(/\skm$/)).not.toBeInTheDocument();
     expect(screen.getByText('Hudud: Markaz')).toBeInTheDocument();
     expect(screen.getByText('Jasur')).toBeInTheDocument();
     expect(screen.getByText('Qo‘ng‘iroq qilmang')).toBeInTheDocument();

@@ -23,7 +23,7 @@ export { fieldClass } from './components/fieldStyles';
 export { CardSkeletons, Skeleton } from './components/Skeleton';
 export { FOCUSABLE, keepTabInside } from './lib/focus';
 
-export { formatDate, formatDateTime, formatMoney, formatNumber, formatOrderCode, formatTime, NBSP } from './lib/format';
+export { formatDate, formatDateTime, formatKm, formatMoney, formatNumber, formatOrderCode, formatTime, NBSP } from './lib/format';
 export { parseAmount, sumAmounts, toAmount } from './lib/money';
 export { getOrderStatusLook, isOrderStatus, TONE_BADGE, type OrderStatusStyle, type StatusTone } from './lib/orderStatus';
 export type { Amount, Language, OrderStatus } from './lib/types';

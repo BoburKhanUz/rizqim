@@ -100,6 +100,16 @@ describe('ManagerDashboard: an order card', () => {
     expect(within(card).getAllByText('Tayyor')).toHaveLength(1); // only the finished line carries the mark (the status badge is "Tayyorlanmoqda")
   });
 
+  it('says the distance beside the address where the delivery is priced by the kilometre, and nowhere else', async () => {
+    const at = { address: 'Chilonzor 9, 14-uy', latitude: 41.27, longitude: 69.2, zone_name: null };
+    orders = [makeStaffOrder({ uuid: 'd1', short_code: 'D1', delivery: { ...at, distance_km: 4.6 } }), makeStaffOrder({ uuid: 'd2', short_code: 'D2', delivery: at })];
+    renderManager();
+    await settle();
+
+    expect(within(screen.getByRole('article', { name: 'Buyurtma #D1' })).getByText(/^4,6\skm$/)).toBeInTheDocument();
+    expect(within(screen.getByRole('article', { name: 'Buyurtma #D2' })).queryByText(/\skm$/)).not.toBeInTheDocument();
+  });
+
   it('greys an online order nobody has paid yet: no wait, no "Qabul qilish"', async () => {
     orders = [makeStaffOrder({ uuid: 'p1', short_code: 'P1', status: 'new', payment_method: 'click', payment_status: 'pending', awaits_payment: true, created_at: minutesAgo(12), accepted_at: null })];
     renderManager();
