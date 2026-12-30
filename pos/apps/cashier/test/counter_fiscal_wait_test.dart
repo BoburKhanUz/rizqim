@@ -118,6 +118,11 @@ void main() {
         find.textContaining('Fiskal chek hali tayyor emas'),
         findsOneWidget,
       );
+      // It is not printed by itself: a copy is, from the closed orders
+      expect(
+        find.textContaining('nusxasi «Bugun yopilgan»dan chop etiladi'),
+        findsOneWidget,
+      );
       await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();
       p.backend.issuePending();
@@ -158,6 +163,20 @@ void main() {
       await tester.pump(const Duration(seconds: 20));
       await tester.pumpAndSettle();
       expect(waits, findsOneWidget);
+      // Not "it is awaited": nothing comes until somebody asks again
+      Finder said(String text) =>
+          find.descendant(of: waits, matching: find.textContaining(text));
+      expect(said('kutilmoqda'), findsNothing);
+      expect(said('Fiskal chek chiqmadi'), findsOneWidget);
+      expect(said('qayta olmang'), findsOneWidget);
+      expect(said('«Qayta urinish»'), findsOneWidget);
+      await tapKey(tester, 'counter-receipt');
+      expect(
+        find.textContaining('Fiskal chek chiqmadi: «Navbat»da «Qayta urinish»'),
+        findsOneWidget,
+      );
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
       expect(key('counter-cancel'), findsNothing);
       await tapKey(tester, 'counter-next');
       expect(find.text("Savat bo'sh"), findsOneWidget);
@@ -524,6 +543,22 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'the shift does not close over a waiting receipt: the way leads to «Navbat», where it is',
+    (WidgetTester tester) async {
+      await paid(tester);
+      await esc(tester);
+      await tapKey(tester, 'counter-next');
+      await section(tester, 'Smena');
+      await tapKey(tester, 'z-open');
+      await tapKey(tester, 'z-close');
+      expect(find.text('Fiskal kutayotgan cheklar: 1 ta'), findsOneWidget);
+      expect(find.text('Zalga qaytish'), findsNothing);
+      await tapText(tester, "Navbatda ko'rish");
+      expect(find.text('Fiskal kutmoqda (1)'), findsOneWidget);
+    },
+  );
 
   testWidgets('phone: the same, with the next guest one tap away', (
     WidgetTester tester,

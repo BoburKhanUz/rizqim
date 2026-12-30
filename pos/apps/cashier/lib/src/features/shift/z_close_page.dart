@@ -9,6 +9,7 @@ import '../../menu_day/write_off_dialog.dart';
 import '../../shell/approval_dialog.dart';
 import '../../shell/destinations.dart';
 import '../../shell/pos_scope.dart';
+import '../../counter/counter_format.dart';
 import '../../terminal/bank_total_section.dart';
 import '../billing/cashier_ui.dart';
 import '../billing/receipts.dart';
@@ -258,6 +259,8 @@ class _ZClosePageState extends State<ZClosePage> {
     final int openOrders = (data['open_orders'] as List<Object?>?)?.length ?? 0;
     final int pending = (data['pending_bills'] as List<Object?>?)?.length ?? 0;
     final PosSession session = PosScope.of(context).session;
+    // A paid order that waits for its receipt is open too: it is in "Navbat", and so are the others
+    final bool toFloor = openOrders > 0 && pending == 0 && session.showsFloor;
     final PosTerminalFlow? bankFlow = bankTotalFlowOf(context);
     final bool canForce =
         session.can(PosPermissions.ordersCancel) ||
@@ -366,16 +369,14 @@ class _ZClosePageState extends State<ZClosePage> {
                   runSpacing: 12,
                   children: <Widget>[
                     RzButton(
-                      label: openOrders > 0
-                          ? 'Zalga qaytish'
-                          : "Navbatda ko'rish",
+                      label: toFloor ? 'Zalga qaytish' : "Navbatda ko'rish",
                       variant: RzButtonVariant.secondary,
                       onPressed: () {
                         final PosScope scope = PosScope.of(context);
                         Navigator.of(context)
                             .popUntil((Route<Object?> r) => r.isFirst);
                         scope.go(
-                          openOrders > 0
+                          toFloor
                               ? CashierDestination.floor
                               : CashierDestination.queue,
                         );

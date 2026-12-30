@@ -68,6 +68,10 @@ class CounterReceipt {
   bool get fiscalPending =>
       _all.any((PosBill b) => b.awaitingReceipt && b.fiscal.isPending);
 
+  /// The provider refused it: it does not come by itself, "Qayta urinish" in "Navbat" asks again.
+  bool get fiscalFailed =>
+      _all.any((PosBill b) => b.awaitingReceipt && b.fiscal.status == 'failed');
+
   CounterReceipt withBills(PosBill next, List<PosBill> all) => CounterReceipt(
     order: order,
     bill: next,

@@ -1382,10 +1382,14 @@ class _CounterPageState extends State<CounterPage> with RefreshingState {
           ),
         const SizedBox(height: 12),
         if (r.fiscalPending) ...<Widget>[
-          const NoticeBanner(
-            key: ValueKey<String>('counter-fiscal-wait'),
-            message: "Fiskal chek kutilmoqda. Pul olingan, qayta olmang. Sotuv «Navbat»da turadi.",
-            icon: Icons.hourglass_top_rounded,
+          NoticeBanner(
+            key: const ValueKey<String>('counter-fiscal-wait'),
+            message: r.fiscalFailed
+                ? "Fiskal chek chiqmadi. Pul olingan, qayta olmang. «Navbat»da «Qayta urinish»ni bosing."
+                : "Fiskal chek kutilmoqda. Pul olingan, qayta olmang. Sotuv «Navbat»da turadi.",
+            icon: r.fiscalFailed
+                ? Icons.warning_amber_rounded
+                : Icons.hourglass_top_rounded,
           ),
           const SizedBox(height: 12),
         ],
