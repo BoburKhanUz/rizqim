@@ -47,6 +47,7 @@ class PhoneSignInFlow extends ChangeNotifier {
     required this.account,
     required this._device,
     required this._onSignedIn,
+    this.fleet = false,
     this._clock = DateTime.now,
   });
 
@@ -54,6 +55,9 @@ class PhoneSignInFlow extends ChangeNotifier {
 
   /// `account` of the request (`staff`).
   final String account;
+
+  /// The app knows RIZQIM's own courier, an account without a store ([PhoneAccount.store] is null).
+  final bool fleet;
   final Future<PhoneLoginDevice> Function() _device;
 
   /// The server let the person in: the session is the app's to keep. A failure of this is not a [SignInProblem].
@@ -152,6 +156,7 @@ class PhoneSignInFlow extends ChangeNotifier {
           code: code,
           device: await _device(),
           account: account,
+          fleet: fleet,
         ),
       ),
       (ApiException e) {

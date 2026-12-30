@@ -288,7 +288,9 @@ class _ShiftPageState extends State<ShiftPage> {
     final (Color back, Color front) = waits
         ? (c.warning, c.onWarning)
         : (on ? (c.success, c.onSuccess) : (c.surface, c.fg));
-    final String? ended = on ? null : _endedText(tr, shift?.endReason);
+    final String? ended = on
+        ? null
+        : _endedText(tr, shift?.endReason, fleet: store.isFleet);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -407,9 +409,15 @@ class _ShiftPageState extends State<ShiftPage> {
   }
 
   /// Why the shift is over, when it was not the courier who ended it.
-  String? _endedText(AppL10n tr, ShiftEndReason? reason) => switch (reason) {
+  String? _endedText(
+    AppL10n tr,
+    ShiftEndReason? reason, {
+    required bool fleet,
+  }) => switch (reason) {
     null || ShiftEndReason.manual || ShiftEndReason.unknown => null,
-    ShiftEndReason.forced => tr.t('shift.ended.forced'),
+    ShiftEndReason.forced => tr.t(
+      fleet ? 'shift.ended.forced.fleet' : 'shift.ended.forced',
+    ),
     ShiftEndReason.stale => tr.t('shift.ended.stale'),
     ShiftEndReason.max => tr.t('shift.ended.max'),
     ShiftEndReason.signedOut => tr.t('shift.ended.signedOut'),

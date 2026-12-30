@@ -155,13 +155,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
             context.tr.t('onboarding.intro'),
             style: RzType.body.copyWith(color: context.rz.fgMuted),
           ),
-          for (final PermissionKind kind in PermissionKind.values) ...<Widget>[
+          for (final PermissionKind kind in flow.kinds) ...<Widget>[
             const SizedBox(height: 12),
             _PermissionCard(
               kind: kind,
               phase: flow.phase(kind),
               action: flow.action(kind),
               onAct: _busy == null ? () => _act(kind) : null,
+              fleet: !flow.withLocation,
             ),
             // while notifications are off, their own card says so
             if (kind == PermissionKind.notifications &&
@@ -201,12 +202,16 @@ class _PermissionCard extends StatelessWidget {
     required this.phase,
     required this.action,
     required this.onAct,
+    this.fleet = false,
   });
 
   final PermissionKind kind;
   final PermissionPhase phase;
   final PermissionAction action;
   final VoidCallback? onAct;
+
+  /// For RIZQIM's own courier, who is always offered orders first.
+  final bool fleet;
 
   @override
   Widget build(BuildContext context) {
@@ -249,7 +254,11 @@ class _PermissionCard extends StatelessWidget {
               Text(tr.t('$text.why'), key: Key('$id-why'), style: RzType.body),
               const SizedBox(height: 8),
               Text(
-                tr.t('$text.without'),
+                tr.t(
+                  fleet && kind == PermissionKind.notifications
+                      ? '$text.without.fleet'
+                      : '$text.without',
+                ),
                 key: Key('$id-without'),
                 style: RzType.body.copyWith(color: c.fgMuted),
               ),

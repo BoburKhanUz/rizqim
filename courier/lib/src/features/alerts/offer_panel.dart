@@ -141,7 +141,21 @@ class _OfferPanelState extends State<OfferPanel> {
                     tone: NoticeTone.danger,
                     text: _error!,
                   ),
-                MoneyBlock.of(d),
+                // A RIZQIM courier's order is always paid: what matters is what the way brings
+                if (!store.isFleet)
+                  MoneyBlock.of(d)
+                else if (d.earning != null)
+                  WorkCard(
+                    children: <Widget>[
+                      Text(
+                        tr.t('alerts.offer.earning', <String, Object?>{
+                          'sum': moneyText(tr, d.earning!),
+                        }),
+                        key: const Key('offer-earning'),
+                        style: RzType.display,
+                      ),
+                    ],
+                  ),
                 WorkCard(
                   children: <Widget>[
                     _place(
@@ -152,6 +166,7 @@ class _OfferPanelState extends State<OfferPanel> {
                         d.pickup.branchName,
                         ?d.pickup.address,
                       ].where((String s) => s.isNotEmpty).join('\n'),
+                      name: d.storeName,
                     ),
                     if (d.dropoff != null) ...<Widget>[
                       const SizedBox(height: 14),
@@ -183,7 +198,7 @@ class _OfferPanelState extends State<OfferPanel> {
                       }),
                       style: RzType.headline,
                     ),
-                    if (d.earning != null)
+                    if (d.earning != null && !store.isFleet)
                       Text(
                         tr.t('alerts.offer.earning', <String, Object?>{
                           'sum': moneyText(tr, d.earning!),
@@ -273,7 +288,14 @@ class _OfferPanelState extends State<OfferPanel> {
     );
   }
 
-  Widget _place(RzColors c, IconData icon, String label, String text) => Row(
+  /// [name]: the store's, where the courier works for many.
+  Widget _place(
+    RzColors c,
+    IconData icon,
+    String label,
+    String text, {
+    String? name,
+  }) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: <Widget>[
       Icon(icon, color: c.fgMuted),
@@ -283,6 +305,8 @@ class _OfferPanelState extends State<OfferPanel> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(label, style: RzType.body.copyWith(color: c.fgMuted)),
+            if (name != null)
+              Text(name, key: const Key('offer-store'), style: RzType.display),
             Text(text, style: RzType.title),
           ],
         ),

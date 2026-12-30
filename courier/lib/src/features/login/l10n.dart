@@ -90,6 +90,16 @@ const L10nTable loginL10n = <String, L10nText>{
     ru: 'Ваш номер есть в списках нескольких заведений.',
     en: 'Your number is on the lists of several stores.',
   ),
+  'login.account.title.fleet': L10nText(
+    uz: 'Qaysi hisob bilan kirasiz?',
+    ru: 'С какой учётной записью войти?',
+    en: 'Which account do you want to use?',
+  ),
+  'login.account.text.fleet': L10nText(
+    uz: 'Raqamingizda bir nechta hisob bor.',
+    ru: 'На вашем номере несколько учётных записей.',
+    en: 'Your number has several accounts.',
+  ),
   'login.role.owner': L10nText(uz: 'Ega', ru: 'Владелец', en: 'Owner'),
   'login.role.manager': L10nText(uz: 'Menejer', ru: 'Менеджер', en: 'Manager'),
   'login.role.cashier': L10nText(uz: 'Kassir', ru: 'Кассир', en: 'Cashier'),
@@ -97,6 +107,16 @@ const L10nTable loginL10n = <String, L10nText>{
   'login.role.cook': L10nText(uz: 'Oshpaz', ru: 'Повар', en: 'Cook'),
   'login.role.hostess': L10nText(uz: 'Hostes', ru: 'Хостес', en: 'Hostess'),
   'login.role.courier': L10nText(uz: 'Kuryer', ru: 'Курьер', en: 'Courier'),
+  'login.role.fleet_courier': L10nText(
+    uz: 'RIZQIM kuryeri',
+    ru: 'Курьер RIZQIM',
+    en: 'RIZQIM courier',
+  ),
+  'reason.fleet_not_approved': L10nText(
+    uz: "Arizangiz ko'rib chiqilmoqda. Tasdiqlangach xabar beramiz.",
+    ru: 'Ваша заявка рассматривается. Мы сообщим, когда её одобрят.',
+    en: 'Your application is being reviewed. We will tell you when it is approved.',
+  ),
   'login.ended': L10nText(
     uz: 'Sessiya tugadi, qayta kiring. Yuborilmagan amallaringiz telefonda saqlangan.',
     ru: 'Сеанс завершён, войдите снова. Неотправленные действия сохранены на телефоне.',

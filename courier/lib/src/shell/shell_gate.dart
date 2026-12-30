@@ -36,6 +36,9 @@ class _ShellGateState extends State<ShellGate> {
       <StreamSubscription<TaskPush>>[];
   bool _atWork = false;
   bool _onboarding = false;
+
+  /// A RIZQIM courier who is not approved yet: nothing is explained or opened before that.
+  bool _awaits = false;
   Set<String> _known = <String>{};
 
   @override
@@ -92,13 +95,20 @@ class _ShellGateState extends State<ShellGate> {
       _atWork = atWork;
       atWork ? _begin() : _finish();
     }
-    if (_atWork) _forgetEnded();
+    if (!_atWork) return;
+    _forgetEnded();
+    final bool awaited = _awaits;
+    _awaits = _session!.store!.awaitsApproval;
+    if (awaited && !_awaits) unawaited(_explainPermissions());
   }
 
   // --- a courier is at work ----------------------------------------------------------------------------------------
 
   void _begin() {
     _known = <String>{};
+    final CourierStore store = _session!.store!;
+    _awaits = store.awaitsApproval;
+    _platform.permissions.withLocation = !store.isFleet;
     _pushes
       ..add(_platform.push.events.listen(_tell))
       ..add(_platform.push.taps.listen(_open));
@@ -134,7 +144,7 @@ class _ShellGateState extends State<ShellGate> {
 
   void _open(TaskPush push) {
     _tell(push);
-    if (mounted && _atWork) openPush(context, push);
+    if (mounted && _atWork && !_awaits) openPush(context, push);
   }
 
   /// Notifications of deliveries the server no longer lists: what the push library showed while the app was closed.
@@ -163,6 +173,7 @@ class _ShellGateState extends State<ShellGate> {
   Future<void> _explainPermissions() async {
     if (!mounted ||
         !_atWork ||
+        _awaits ||
         _onboarding ||
         !_platform.permissions.loaded ||
         !_platform.permissions.shouldShow ||
@@ -195,10 +206,35 @@ class _ShellGateState extends State<ShellGate> {
                   onRecheck: () => session.store!.refresh(unconditional: true),
                   onSignOut: session.signOut,
                 )
+              : session.store!.awaitsApproval
+              ? _notApproved(context, session)
               : const ShellPage(),
       };
     },
   );
+
+  Widget _notApproved(BuildContext context, SessionController session) {
+    final AppL10n tr = context.tr;
+    final CourierStore store = session.store!;
+    final CourierApiException? said = store.refreshError;
+    return MessagePage(
+      icon: Icons.hourglass_top,
+      title: tr.t('login.role.fleet_courier'),
+      text: said != null && said.message.isNotEmpty
+          ? said.message
+          : tr.t('reason.fleet_not_approved'),
+      primary: MessageAction(
+        key: const Key('approval-retry'),
+        label: tr.t('common.recheck'),
+        onPressed: () => unawaited(store.refresh(unconditional: true)),
+      ),
+      secondary: MessageAction(
+        key: const Key('approval-sign-out'),
+        label: tr.t('login.otherNumber'),
+        onPressed: session.signOut,
+      ),
+    );
+  }
 
   Widget _storageFailed(BuildContext context, SessionController session) {
     final AppL10n tr = context.tr;

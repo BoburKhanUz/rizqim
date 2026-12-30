@@ -4,7 +4,8 @@ import '../../feature.dart';
 import '../../services.dart';
 import 'earnings_page.dart';
 
-/// What the courier earned. Opened from the money page; has its own `Scaffold`.
+/// What the courier earned. Opened from the money page, with its own `Scaffold`; for a RIZQIM courier, who has no money
+/// page, a section of the shell.
 const String earningsRoute = '/earnings';
 
 /// Routes of the `earnings` feature (wave K2-A5). Names start with `/earnings`. Money: every one is
@@ -17,4 +18,4 @@ Widget _earnings(
   BuildContext context,
   CourierServices services,
   Object? arguments,
-) => const EarningsPage();
+) => EarningsPage(section: services.session.store?.isFleet ?? false);

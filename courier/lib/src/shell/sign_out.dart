@@ -16,7 +16,9 @@ Future<void> signOutByHand(BuildContext context) async {
     context,
     title: 'settings.signOut.ask',
     text: store.onShift && !store.shiftOnOtherDevice
-        ? 'settings.signOut.onShift'
+        ? (store.isFleet
+              ? 'settings.signOut.onShift.fleet'
+              : 'settings.signOut.onShift')
         : 'settings.signOut.text',
   );
   if (!sure || !context.mounted) return;

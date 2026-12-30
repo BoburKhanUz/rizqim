@@ -517,7 +517,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         delivered || (d.times.returnedAt != null && d.foodLostAt == null);
     final String? charged = lostChargeText(tr, d);
     // Known once the server has taken the delivery
-    final String? earned = delivered && store.cash != null
+    final String? earned = store.isFleet || (delivered && store.cash != null)
         ? store.earnedWith(d.uuid) ?? d.earning
         : null;
     return _page(
@@ -642,6 +642,12 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     return WorkCard(
       title: tr.t('orderDetail.branch'),
       children: <Widget>[
+        if (d.storeName != null)
+          Text(
+            d.storeName!,
+            key: const Key('detail-store'),
+            style: big ? RzType.display : RzType.title,
+          ),
         Text(p.branchName, style: big ? RzType.title : RzType.headline),
         if (p.address != null)
           Text(p.address!, style: big ? RzType.headline : RzType.body),

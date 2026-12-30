@@ -201,6 +201,21 @@ const L10nTable shiftL10n = <String, L10nText>{
     ru: 'Вашу смену закончило заведение.',
     en: 'The store ended your shift.',
   ),
+  'shift.ended.forced.fleet': L10nText(
+    uz: 'Smenangizni RIZQIM tugatdi.',
+    ru: 'Вашу смену закончил RIZQIM.',
+    en: 'RIZQIM ended your shift.',
+  ),
+  'reason.store_shift_open': L10nText(
+    uz: "Do'kondagi smenangiz ochiq. Avval uni tugating.",
+    ru: 'У вас открыта смена в заведении. Сначала закончите её.',
+    en: 'Your shift at the store is open. End it first.',
+  ),
+  'reason.fleet_shift_open': L10nText(
+    uz: 'RIZQIM kuryeri smenangiz ochiq. Avval uni tugating.',
+    ru: 'У вас открыта смена курьера RIZQIM. Сначала закончите её.',
+    en: 'Your RIZQIM courier shift is open. End it first.',
+  ),
   'shift.ended.stale': L10nText(
     uz: "Telefon bilan aloqa uzoq bo'lmagani uchun smena yopildi.",
     ru: 'Смена закрыта: с телефоном долго не было связи.',

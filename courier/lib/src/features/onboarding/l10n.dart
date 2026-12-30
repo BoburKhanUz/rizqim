@@ -88,6 +88,11 @@ const L10nTable onboardingL10n = <String, L10nText>{
     ru: 'Без разрешения: новый заказ виден только при открытом приложении. Если заведение сначала предлагает заказ, смена не начнётся.',
     en: 'Without it: you see a new order only while the app is open. If the store offers orders first, the shift does not start.',
   ),
+  'onboarding.notifications.without.fleet': L10nText(
+    uz: "Ruxsatsiz: yangi buyurtma eshitilmaydi, shuning uchun smena boshlanmaydi.",
+    ru: 'Без разрешения: нового заказа не будет слышно, поэтому смена не начнётся.',
+    en: 'Without it: a new order would not be heard, so the shift does not start.',
+  ),
   'onboarding.notifications.how': L10nText(
     uz: 'Ochilgan sahifada bildirishnomalarni yoqing va ilovaga qayting.',
     ru: 'На открывшейся странице включите уведомления и вернитесь в приложение.',

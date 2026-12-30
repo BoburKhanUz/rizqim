@@ -9,10 +9,15 @@ import '../../shell/error_text.dart';
 import '../../shell/notice.dart';
 import '../orders/delivery_words.dart';
 import '../orders/work_widgets.dart';
+import 'routes.dart';
 
 /// "Daromad": what the shift has brought so far, and the chosen days one by one. From the server only.
 class EarningsPage extends StatefulWidget {
-  const EarningsPage({super.key});
+  const EarningsPage({super.key, this.section = false});
+
+  /// In the shell's frame (no `Scaffold`): read whenever the section is opened. Only a RIZQIM courier has it, whose pay
+  /// is RIZQIM's and who takes no cash.
+  final bool section;
 
   @override
   State<EarningsPage> createState() => _EarningsPageState();
@@ -24,6 +29,7 @@ class _EarningsPageState extends State<EarningsPage> {
 
   int _days = 7;
   bool _started = false;
+  ValueNotifier<String>? _tab;
   bool _loading = false;
 
   /// Counts the requests: the answer for a period that is not chosen any more is dropped.
@@ -40,7 +46,22 @@ class _EarningsPageState extends State<EarningsPage> {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    _load();
+    if (!widget.section) {
+      _load();
+      return;
+    }
+    _tab = CourierScope.of(context).tab..addListener(_opened);
+    _opened();
+  }
+
+  @override
+  void dispose() {
+    _tab?.removeListener(_opened);
+    super.dispose();
+  }
+
+  void _opened() {
+    if (_tab!.value == earningsRoute) _load();
   }
 
   static String _day(DateTime t) {
@@ -95,27 +116,27 @@ class _EarningsPageState extends State<EarningsPage> {
   @override
   Widget build(BuildContext context) {
     final AppL10n tr = context.tr;
+    final Widget page = RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        key: const Key('earnings-list'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(12),
+        children: _notYet
+            ? <Widget>[
+                EmptyState(
+                  key: const Key('earnings-not-yet'),
+                  icon: Icons.trending_up,
+                  title: tr.t('earnings.notYet'),
+                ),
+              ]
+            : _content(context, tr),
+      ),
+    );
+    if (widget.section) return page;
     return Scaffold(
       appBar: AppBar(title: Text(tr.t('earnings.title'))),
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _load,
-          child: ListView(
-            key: const Key('earnings-list'),
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(12),
-            children: _notYet
-                ? <Widget>[
-                    EmptyState(
-                      key: const Key('earnings-not-yet'),
-                      icon: Icons.trending_up,
-                      title: tr.t('earnings.notYet'),
-                    ),
-                  ]
-                : _content(context, tr),
-          ),
-        ),
-      ),
+      body: SafeArea(child: page),
     );
   }
 
@@ -124,6 +145,7 @@ class _EarningsPageState extends State<EarningsPage> {
     final Earnings? e = _earnings;
     final ShiftEarnings? shift = _shift;
     final bool noPay =
+        !widget.section &&
         CourierScope.of(context).session.store?.settings?.payMode ==
             PayMode.none &&
         e != null &&
@@ -213,12 +235,13 @@ class _EarningsPageState extends State<EarningsPage> {
               tr.t('earnings.count', <String, Object?>{'count': e.deliveries}),
               style: RzType.body,
             ),
-            Text(
-              tr.t('earnings.cash', <String, Object?>{
-                'sum': moneyText(tr, e.cashCollected),
-              }),
-              style: RzType.body,
-            ),
+            if (!widget.section)
+              Text(
+                tr.t('earnings.cash', <String, Object?>{
+                  'sum': moneyText(tr, e.cashCollected),
+                }),
+                style: RzType.body,
+              ),
           ],
         ),
         const SizedBox(height: 16),

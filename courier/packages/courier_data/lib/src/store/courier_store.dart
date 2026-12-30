@@ -318,6 +318,9 @@ class CourierStore {
   bool get trackingKnown => _trackingKnown;
   CourierSettings? get settings => _me?.settings;
 
+  /// RIZQIM's own courier: no store, no cash, no location (docs/FLEET_API.md).
+  bool get isFleet => _owner?.isFleet ?? false;
+
   /// RIZQIM has not approved its courier yet: nothing can be done here until it has.
   bool get awaitsApproval =>
       _refreshError?.reason == RefusalReason.fleetNotApproved ||
@@ -929,7 +932,7 @@ class CourierStore {
         if (d.times.endedAt?.isBefore(since) ?? true) continue;
         if (d.state == DeliveryState.delivered) {
           deliveries++;
-        } else if (!(_owner?.isFleet ?? false)) {
+        } else if (!isFleet) {
           // RIZQIM pays its courier for a trip that ended without a hand-over as well
           continue;
         }
