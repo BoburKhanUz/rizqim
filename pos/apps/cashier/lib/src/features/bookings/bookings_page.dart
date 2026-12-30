@@ -151,60 +151,85 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
     final DateTime today = _scope.services.now().toStoreDay();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      child: Column(
         children: <Widget>[
-          IconButton(
-            tooltip: 'Oldingi kun',
-            icon: const Icon(Icons.chevron_left_rounded),
-            onPressed: () => _setDay(_day.subtract(const Duration(days: 1))),
-          ),
-          for (var i = 0; i < 7; i++)
-            Builder(
-              builder: (BuildContext context) {
-                final DateTime d = today.add(Duration(days: i));
-                return ChoiceChip(
-                  label: Text(
-                    i == 0
-                        ? 'Bugun'
-                        : (i == 1 ? 'Ertaga' : '${_weekday(d)} ${dayDm(d)}'),
-                  ),
-                  selected: d == _day,
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                  onSelected: (_) => _setDay(d),
-                );
-              },
-            ),
-          IconButton(
-            tooltip: 'Keyingi kun',
-            icon: const Icon(Icons.chevron_right_rounded),
-            onPressed: () => _setDay(_day.add(const Duration(days: 1))),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 220,
-            child: TextField(
-              key: const ValueKey<String>('booking-phone-search'),
-              controller: _phone,
-              keyboardType: TextInputType.phone,
-              textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
-                labelText: 'Telefon bo\'yicha',
-                prefixIcon: Icon(Icons.search_rounded),
-                isDense: true,
+          // The days in one row that scrolls, an arrow at each end: wrapped, the arrows fall among the days
+          Row(
+            children: <Widget>[
+              IconButton(
+                tooltip: 'Oldingi kun',
+                icon: const Icon(Icons.chevron_left_rounded),
+                onPressed: () =>
+                    _setDay(_day.subtract(const Duration(days: 1))),
               ),
-              onSubmitted: (_) => unawaited(_search()),
-            ),
+              Flexible(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: <Widget>[
+                      for (var i = 0; i < 7; i++)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Builder(
+                            builder: (BuildContext context) {
+                              final DateTime d = today.add(Duration(days: i));
+                              return ChoiceChip(
+                                label: Text(
+                                  i == 0
+                                      ? 'Bugun'
+                                      : (i == 1
+                                            ? 'Ertaga'
+                                            : '${_weekday(d)} ${dayDm(d)}'),
+                                ),
+                                selected: d == _day,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.padded,
+                                onSelected: (_) => _setDay(d),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Keyingi kun',
+                icon: const Icon(Icons.chevron_right_rounded),
+                onPressed: () => _setDay(_day.add(const Duration(days: 1))),
+              ),
+            ],
           ),
-          // P4-21: a new booking is the plan's bookings; the calendar and the bookings that exist stay open
-          PlanButton(
-            key: const ValueKey<String>('booking-new'),
-            feature: PosFeature.bookings,
-            label: 'Yangi bron',
-            icon: Icons.add_rounded,
-            onPressed: _calendar == null ? null : () => _create(),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: TextField(
+                    key: const ValueKey<String>('booking-phone-search'),
+                    controller: _phone,
+                    keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.search,
+                    decoration: const InputDecoration(
+                      labelText: 'Telefon bo\'yicha',
+                      prefixIcon: Icon(Icons.search_rounded),
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => unawaited(_search()),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              // P4-21: a new booking is the plan's bookings; the calendar and the bookings that exist stay open
+              PlanButton(
+                key: const ValueKey<String>('booking-new'),
+                feature: PosFeature.bookings,
+                label: 'Yangi bron',
+                icon: Icons.add_rounded,
+                onPressed: _calendar == null ? null : () => _create(),
+              ),
+            ],
           ),
         ],
       ),
@@ -291,65 +316,81 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
         .fromStoreTime();
     final DateTime now = _scope.services.now();
     final double nowX = now.difference(origin).inMinutes / 60 * _hourWidth;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SizedBox(
-        width: _labelWidth + _hours * _hourWidth,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            // Soatlar
-            Row(
-              children: <Widget>[
-                const SizedBox(width: _labelWidth),
-                for (var h = 0; h < _hours; h++)
-                  SizedBox(
-                    width: _hourWidth,
-                    child: Text(
-                      '${((_firstHour + h) % 24).toString().padLeft(2, '0')}:00',
-                      style: RzType.footnote.copyWith(color: c.fgMuted),
+    final TextStyle hourStyle = RzType.footnote.copyWith(color: c.fgMuted);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        // The rooms' names stay while the hours scroll
+        SizedBox(
+          width: _labelWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text('', style: hourStyle),
+              const SizedBox(height: 4),
+              for (final PosCalendarRoom room in cal.rooms)
+                SizedBox(
+                  height: _rowHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          room.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: RzType.body.copyWith(
+                            color: c.fg,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          <String>[
+                            ?room.hallName,
+                            if (room.seats != null) '${room.seats} o\'rin',
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: RzType.caption.copyWith(color: c.fgMuted),
+                        ),
+                      ],
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            for (final PosCalendarRoom room in cal.rooms)
-              SizedBox(
-                height: _rowHeight,
-                child: Row(
-                  children: <Widget>[
-                    SizedBox(
-                      width: _labelWidth,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              room.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: RzType.body.copyWith(
-                                color: c.fg,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              <String>[
-                                ?room.hallName,
-                                if (room.seats != null) '${room.seats} o\'rin',
-                              ].join(' · '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: RzType.caption.copyWith(color: c.fgMuted),
-                            ),
-                          ],
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _HourScroll(
+            key: ValueKey<DateTime>(_day),
+            // Today opens at the last full hour, not at the morning that is over
+            start: nowX > 0 && nowX < _hours * _hourWidth
+                ? (now.difference(origin).inHours - 1).clamp(0, _hours) *
+                      _hourWidth
+                : 0,
+            child: SizedBox(
+              width: _hours * _hourWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      for (var h = 0; h < _hours; h++)
+                        SizedBox(
+                          width: _hourWidth,
+                          child: Text(
+                            '${((_firstHour + h) % 24).toString().padLeft(2, '0')}:00',
+                            style: hourStyle,
+                          ),
                         ),
-                      ),
-                    ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  for (final PosCalendarRoom room in cal.rooms)
                     SizedBox(
-                      width: _hours * _hourWidth,
+                      height: _rowHeight,
                       child: Stack(
                         children: <Widget>[
                           Row(
@@ -381,12 +422,12 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
                         ],
                       ),
                     ),
-                  ],
-                ),
+                ],
               ),
-          ],
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -569,4 +610,34 @@ class _EmptySlot extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The hours of the calendar, scrolled to [start] when a day opens; a refresh keeps the place.
+class _HourScroll extends StatefulWidget {
+  const _HourScroll({super.key, required this.start, required this.child});
+
+  final double start;
+  final Widget child;
+
+  @override
+  State<_HourScroll> createState() => _HourScrollState();
+}
+
+class _HourScrollState extends State<_HourScroll> {
+  late final ScrollController _hours = ScrollController(
+    initialScrollOffset: widget.start,
+  );
+
+  @override
+  void dispose() {
+    _hours.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    controller: _hours,
+    scrollDirection: Axis.horizontal,
+    child: widget.child,
+  );
 }
