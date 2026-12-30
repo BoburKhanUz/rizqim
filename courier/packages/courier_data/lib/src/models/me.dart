@@ -231,6 +231,8 @@ class CourierProfile {
     required this.store,
     required this.branch,
     required this.permissions,
+    this.isFleet = false,
+    this.awaitsApproval = false,
   });
 
   factory CourierProfile.fromJson(Json j) => CourierProfile(
@@ -243,14 +245,24 @@ class CourierProfile {
       null => null,
     },
     permissions: stringsOf(j['permissions']),
+    isFleet: j['kind'] == 'fleet',
+    awaitsApproval: j['state'] == 'new',
   );
 
   final int id;
   final String name;
   final String? phone;
+
+  /// Without a store ([isFleet]): id 0, no name.
   final NamedRef store;
   final NamedRef? branch;
   final List<String> permissions;
+
+  /// RIZQIM's own courier: carries the orders of any store, only those paid online (docs/FLEET_API.md).
+  final bool isFleet;
+
+  /// RIZQIM has not approved them yet: nothing but `me` answers.
+  final bool awaitsApproval;
 
   /// May decide a failed delivery (`resolve-failure: cancel`) from the phone.
   bool get canCancelOrders => permissions.contains('orders.cancel');

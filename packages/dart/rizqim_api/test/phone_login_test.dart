@@ -194,7 +194,7 @@ void main() {
       expect(choice.expiresIn, const Duration(seconds: 300));
       expect(choice.accounts.map((PhoneAccount a) => a.userId), <int>[41, 58]);
       expect(choice.accounts.first.roleLabel, 'Kuryer');
-      expect(choice.accounts.first.store.name, 'Osh markazi');
+      expect(choice.accounts.first.store?.name, 'Osh markazi');
       expect(choice.accounts.first.branch?.name, 'Chilonzor');
       expect(choice.accounts.last.branch, isNull);
       // an old handler still catches it
@@ -221,6 +221,95 @@ void main() {
       expect(result.userId, 41);
     },
   );
+
+  // Stage 2 of docs/PHASE8_COURIERS_PLAN.md (docs/FLEET_API.md): RIZQIM's own couriers have no store
+  test(
+    'fleet: the sign-in says so, and an account without a store is offered',
+    () async {
+      final ({RizqimClient client, FakeAdapter adapter}) t = make(
+        (RequestOptions o) => json(409, <String, Object?>{
+          'success': false,
+          'message': 'Tanlang.',
+          'data': <String, Object?>{
+            'reason': 'account_selection_required',
+            'selection_token': 'ticket-1',
+            'accounts': <Object?>[
+              <String, Object?>{
+                'user_id': 90,
+                'name': 'Sardor',
+                'role': 'fleet_courier',
+                'role_label': 'RIZQIM kuryeri',
+                'store': null,
+                'branch': null,
+              },
+            ],
+          },
+        }),
+      );
+      AccountSelectionRequiredException? choice;
+      try {
+        await t.client.auth.remote.verifyPhoneCode(
+          phone: '+998901234567',
+          code: '123456',
+          device: device,
+          fleet: true,
+        );
+      } on AccountSelectionRequiredException catch (e) {
+        choice = e;
+      }
+      expect(bodyOf(t.adapter.requests.single)['fleet'], isTrue);
+      expect(choice!.accounts.single.userId, 90);
+      expect(choice.accounts.single.store, isNull);
+      expect(choice.accounts.single.roleLabel, 'RIZQIM kuryeri');
+    },
+  );
+
+  test('the session keeps the role over a restart and a refresh', () async {
+    final MemoryKeyValueStore secure = MemoryKeyValueStore();
+    RizqimClient open() {
+      final RizqimClient client = RizqimClient(
+        baseUrl: 'https://api.test/api',
+        store: secure,
+        dio: Dio()
+          ..httpClientAdapter = FakeAdapter((RequestOptions o) {
+            final Map<String, Object?> data = signedIn();
+            if (o.uri.path.endsWith('/refresh')) {
+              // A server that does not name the person again
+              return ok(data..remove('user'));
+            }
+            return ok(
+              data
+                ..['store'] = null
+                ..['user'] = <String, Object?>{
+                  'id': 90,
+                  'name': 'Sardor',
+                  'role': 'fleet_courier',
+                  'store_id': null,
+                },
+            );
+          }),
+      );
+      addTearDown(client.auth.dispose);
+      return client;
+    }
+
+    final RizqimClient first = open();
+    final PhoneSignIn signIn = await first.auth.remote.verifyPhoneCode(
+      phone: '+998901234567',
+      code: '123456',
+      device: device,
+      fleet: true,
+    );
+    expect(signIn.store, isNull);
+    expect(signIn.session.role, 'fleet_courier');
+    await first.auth.signInUser(signIn.session);
+    await first.auth.refresh();
+    expect(first.auth.user!.role, 'fleet_courier');
+
+    final RizqimClient second = open();
+    await second.auth.restore();
+    expect(second.auth.user!.role, 'fleet_courier');
+  });
 
   test('a 409 without a usable choice stays a plain ApiException', () async {
     final ({RizqimClient client, FakeAdapter adapter}) t = make(

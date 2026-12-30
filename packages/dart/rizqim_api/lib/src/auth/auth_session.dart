@@ -681,10 +681,10 @@ class AuthSession {
     refreshCalls++;
     final UserSession next;
     try {
-      next = await remote.refresh(
+      next = (await remote.refresh(
         refreshToken: current.refreshToken,
         deviceUuid: current.deviceUuid,
-      );
+      )).orRole(current.role);
     } on ApiException catch (e) {
       if (_userSessionId != session) throw changed;
       if (e.isRefreshDead) {

@@ -303,7 +303,10 @@ class _LoginPageState extends State<LoginPage> {
                   key: Key('login-account-${account.userId}'),
                   minTileHeight: 72,
                   enabled: !flow.busy && left == null,
-                  title: Text(account.store.name, style: RzType.headline),
+                  title: Text(
+                    account.store?.name ?? account.roleLabel,
+                    style: RzType.headline,
+                  ),
                   subtitle: Text(
                     <String>[
                       _role(tr, account),

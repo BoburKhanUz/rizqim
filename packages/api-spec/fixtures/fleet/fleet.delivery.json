@@ -1,0 +1,88 @@
+{
+  "name": "fleet.delivery",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/fleet/courier/deliveries/0198c0de-1111-7000-8000-000000000001",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "uuid": "0198c0de-1111-7000-8000-000000000001",
+      "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001",
+      "order_code": "K7M2QX",
+      "state": "offered",
+      "version": 1,
+      "sequence": 0,
+      "offer_expires_at": "2027-01-15T09:00:45.000000Z",
+      "pickup": {
+        "branch_name": "Chilonzor filiali",
+        "address": "Chilonzor 9-kvartal, 12-uy",
+        "phone": "+998712000001",
+        "lat": 41.2756,
+        "lng": 69.2034
+      },
+      "dropoff": {
+        "address": "Bunyodkor ko'chasi, 42-uy",
+        "entrance": "2",
+        "floor": "4",
+        "apartment": "37",
+        "note": "Domofon ishlamaydi, qo'ng'iroq qiling",
+        "lat": 41.2861,
+        "lng": 69.2112
+      },
+      "customer": null,
+      "items": [
+        {
+          "name": "Cheeseburger (Regular)",
+          "quantity": 2,
+          "note": null
+        },
+        {
+          "name": "Kartoshka fri",
+          "quantity": 1,
+          "note": null
+        }
+      ],
+      "payment": {
+        "method": "click",
+        "paid": true,
+        "cash_to_collect": "0.00",
+        "total": "85000.00",
+        "delivery_fee": "10000.00",
+        "due_at_pickup": "0.00"
+      },
+      "confirmation": "code",
+      "code_attempts_left": 5,
+      "earning": "12800.00",
+      "flags": {
+        "disputed": false,
+        "far_from_dropoff": false,
+        "handover_pending": false,
+        "return_pending": false,
+        "unpaid_online": false
+      },
+      "fail": null,
+      "handover": null,
+      "times": {
+        "assigned_at": "2027-01-15T09:00:00.000000Z",
+        "accepted_at": null,
+        "picked_up_at": null,
+        "arrived_at": null,
+        "completed_at": null,
+        "returned_at": null,
+        "ended_at": null
+      },
+      "food_lost_at": null,
+      "food_lost_charged": null,
+      "store": {
+        "name": "Rizqim Burger"
+      }
+    }
+  },
+  "note": "A delivery as every courier reads it, and whose food it is (store.name). earning: what the way brings; once it ended, what it brought (null of an order cancelled before the pickup). Never cash."
+}

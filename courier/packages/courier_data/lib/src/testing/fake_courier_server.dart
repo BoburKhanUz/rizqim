@@ -76,10 +76,23 @@ class FakeFault {
 
 /// One courier of the fake.
 class FakeCourierAccount {
-  FakeCourierAccount(this.id, this.storeId);
+  FakeCourierAccount(this.id, this.storeId, {this.fleet = false});
 
   final int id;
+
+  /// 0: RIZQIM's own courier ([fleet]).
   final int storeId;
+
+  /// RIZQIM's own courier, without a store: `/fleet/courier/*` in place of `/courier/*`.
+  final bool fleet;
+
+  /// RIZQIM has approved them ([fleet]).
+  bool approved = true;
+
+  /// The same person's other account: never two shifts at once.
+  int? otherAccount;
+
+  String get role => fleet ? 'fleet_courier' : 'courier';
   Json? shift;
   String? shiftDevice;
 
@@ -249,6 +262,8 @@ class FakeAppliedOp {
 ///
 /// Cash is kept for a courier once [keepCash] was called (K2); the till's side of it: [receiveCash], [payOutCash],
 /// [setCashLimit], [bookCash], [foodBack].
+///
+/// RIZQIM's own courier ([addFleetCourier]) is answered on `/fleet/courier/*`, in the shapes of `fixtures/fleet`.
 class FakeCourierServer {
   FakeCourierServer({DateTime? now, CourierFixtures? fixtures})
     : fixtures = fixtures ?? CourierFixtures(),
@@ -293,6 +308,9 @@ class FakeCourierServer {
   bool offline = false;
   final List<FakeFault> faults = <FakeFault>[];
 
+  /// The server's switch of RIZQIM's own couriers (`FLEET_ENABLED`): off, their routes do not exist.
+  bool fleetOn = true;
+
   /// `refresh_reused`, `refresh_invalid`, ...: what `POST /auth/refresh` answers (401) from now on.
   String? refreshDeath;
 
@@ -322,6 +340,11 @@ class FakeCourierServer {
 
   FakeCourierAccount addCourier({int id = 41, int storeId = 7}) =>
       couriers[id] = FakeCourierAccount(id, storeId);
+
+  /// RIZQIM's own courier (docs/FLEET_API.md).
+  FakeCourierAccount addFleetCourier({int id = 90, bool approved = true}) =>
+      couriers[id] = FakeCourierAccount(id, 0, fleet: true)
+        ..approved = approved;
 
   /// On shift and reachable: new orders are offered. Not a shift that waits for its orders (`needs_reassign`).
   bool isOnShift(int courierId) {
@@ -434,6 +457,7 @@ class FakeCourierServer {
       refreshToken: refresh,
       refreshExpiresAt: _now.add(refreshTtl),
       deviceUuid: deviceUuid,
+      role: couriers[courierId]?.role,
     );
   }
 
@@ -561,7 +585,8 @@ class FakeCourierServer {
   // --- the store's side (staff, customers, the system) ---------------------------------------------------------
 
   /// A new delivery for [courierId] in [state] (`offered`, `accepted`, `picked_up`, `at_customer`). [paid]: a cash
-  /// order that was paid at the store already (any other is).
+  /// order that was paid at the store already (any other is). A RIZQIM courier's is always paid online; [storeName]:
+  /// whose food it is, [branch]: where it is taken, [earning]: what the way brings.
   FakeDelivery addDelivery({
     int courierId = 41,
     String state = 'accepted',
@@ -573,8 +598,13 @@ class FakeCourierServer {
     String? uuid,
     String? cashToCollect,
     String? deliveryFee,
+    String storeName = 'Rizqim Burger',
+    Json? branch,
+    String? earning,
   }) {
     final int n = ++_serial;
+    final bool fleet = couriers[courierId]?.fleet ?? false;
+    if (fleet) cash = false;
     final Json j = jsonCopy(_acceptedTemplate)! as Json;
     j['uuid'] =
         uuid ?? '0198c0de-1111-7000-8000-${n.toString().padLeft(12, '0')}';
@@ -588,8 +618,13 @@ class FakeCourierServer {
     j['code_attempts_left'] = confirmation == 'code' ? 5 : null;
     j['fail'] = null;
     j['offer_expires_at'] = state == 'offered'
-        ? isoUtc(_now.add(const Duration(seconds: 180)))
+        ? isoUtc(_now.add(Duration(seconds: fleet ? 45 : 180)))
         : null;
+    if (branch != null) (j['pickup']! as Json).addAll(branch);
+    if (fleet) {
+      j['store'] = <String, Object?>{'name': storeName};
+      j['earning'] = earning;
+    }
     final Json payment = j['payment']! as Json;
     payment['cash_to_collect'] = cashToCollect ?? payment['cash_to_collect'];
     payment['delivery_fee'] = deliveryFee ?? payment['delivery_fee'];
@@ -734,6 +769,8 @@ class FakeCourierServer {
     d.flags['return_pending'] = withCourier;
     d.json['customer'] = null;
     d.json['dropoff'] = null;
+    // Before the pickup there was no way to pay a RIZQIM courier for
+    if (d.times['picked_up_at'] == null) d.json['earning'] = null;
     _end(d);
     _changed(d);
     _settle(d.courierId);
@@ -995,18 +1032,21 @@ class FakeCourierServer {
   }
 
   FakeResponse _earningsPage(RequestOptions o, FakeCourierAccount me) {
-    if (me.cash == null) return _fixture('error.501.not_implemented');
+    if (me.cash == null && !me.fleet) {
+      return _fixture('error.501.not_implemented');
+    }
     final ({String from, String to, FakeResponse? refused}) days = _days(o);
     if (days.refused != null) return days.refused!;
     final Map<String, ({int count, int sum})> byDay =
         <String, ({int count, int sum})>{};
     var cash = 0;
     for (final FakeDelivery d in _ended(me, days.from, days.to).reversed) {
-      if (d.state != 'delivered') continue;
+      final bool delivered = d.state == 'delivered';
+      if (!delivered && !(me.fleet && d.json['earning'] != null)) continue;
       final String day = _day(timeOf(d.times['ended_at'])!);
       final ({int count, int sum}) was = byDay[day] ?? (count: 0, sum: 0);
       byDay[day] = (
-        count: was.count + 1,
+        count: was.count + (delivered ? 1 : 0),
         sum: was.sum + tiyinOf(stringOf(d.json['earning'])),
       );
       cash += tiyinOf(
@@ -1204,19 +1244,29 @@ class FakeCourierServer {
     final Json body = jsonOf(o.data) ?? <String, Object?>{};
     if (path == '/v1/auth/refresh') return _refresh(body);
     if (path == '/v1/auth/logout') return _logout(o);
-    if (!path.startsWith('/v1/courier/')) {
+    final bool fleet = path.startsWith(_fleetRoot);
+    if (!fleet && !path.startsWith('/v1/courier/')) {
       return onUnhandled?.call(o) ?? _notFound;
     }
+    if (fleet && !fleetOn) return _notFound;
     final _Token? token = _tokens[_bearer(o)];
     final FakeCourierAccount? me = couriers[token?.courierId];
     if (token == null || me == null || !token.expiresAt.isAfter(_now)) {
       return _fixture('error.401.unauthenticated');
     }
     token.issuedWith.accessUsed = true;
+    // The token of a RIZQIM courier opens their own routes and no other
+    if (me.fleet && !fleet) return _fixture('error.401.unauthenticated');
+    if (fleet && !me.fleet) return _fixture('error.403.not_courier');
     if (!me.appOn) return _fixture('error.403.courier_app_off');
     if (!me.isCourier) return _fixture('error.403.not_courier');
 
-    final String rest = path.substring('/v1/courier/'.length);
+    final String rest = path.substring(
+      (fleet ? _fleetRoot : '/v1/courier/').length,
+    );
+    if (!me.approved && rest != 'me') {
+      return _fixture('fleet.deliveries.403.fleet_not_approved');
+    }
     final bool write = o.method == 'POST' && rest != 'sync';
     final String? key = o.headers['Idempotency-Key'] as String?;
     if (write) {
@@ -1248,6 +1298,8 @@ class FakeCourierServer {
     }
     return response;
   }
+
+  static const String _fleetRoot = '/v1/fleet/courier/';
 
   static String? _bearer(RequestOptions o) =>
       (o.headers['Authorization'] as String?)?.replaceFirst('Bearer ', '');
@@ -1324,8 +1376,10 @@ class FakeCourierServer {
         'name': 'Phone',
         'platform': 'android',
         'app_version': '1.0.0+1',
-        'store_id': couriers[t.courierId]?.storeId,
-        'branch_id': 12,
+        'store_id': couriers[t.courierId]!.fleet
+            ? null
+            : couriers[t.courierId]!.storeId,
+        'branch_id': couriers[t.courierId]!.fleet ? null : 12,
         'has_push_token': false,
         'last_seen_at': seconds(_now),
         'revoked_at': null,
@@ -1333,7 +1387,7 @@ class FakeCourierServer {
         'user': <String, Object?>{
           'id': t.courierId,
           'name': 'Sardor Aliyev',
-          'role': 'courier',
+          'role': couriers[t.courierId]!.role,
         },
       },
     });
@@ -1355,7 +1409,7 @@ class FakeCourierServer {
         () => _me(me, token),
       );
     }
-    if (get && rest == 'cash') return _cashPage(o, me);
+    if (get && rest == 'cash' && !me.fleet) return _cashPage(o, me);
     if (get && rest == 'earnings') return _earningsPage(o, me);
     if (!get && rest == 'shift/start') return _shiftStart(me, token, body);
     if (!get && rest == 'shift/end') return _shiftEnd(me, token);
@@ -1478,7 +1532,10 @@ class FakeCourierServer {
   Object? _setting(FakeCourierAccount me, String key) =>
       me.settings.containsKey(key)
       ? me.settings[key]
-      : (fixtures.data('courier.me')['settings']! as Json)[key];
+      : (_meOf(me)['settings']! as Json)[key];
+
+  Json _meOf(FakeCourierAccount me) =>
+      fixtures.data(me.fleet ? 'fleet.me' : 'courier.me');
 
   bool _active(FakeDelivery d) =>
       !const <String>{'delivered', 'released', 'canceled'}.contains(d.state) ||
@@ -1498,10 +1555,14 @@ class FakeCourierServer {
   }
 
   Json _me(FakeCourierAccount me, _Token token) {
-    final Json data = fixtures.data('courier.me');
+    final Json data = _meOf(me);
     final Json courier = data['courier']! as Json;
     courier['id'] = me.id;
-    (courier['store']! as Json)['id'] = me.storeId;
+    if (me.fleet) {
+      courier['state'] = me.approved ? 'approved' : 'new';
+    } else {
+      (courier['store']! as Json)['id'] = me.storeId;
+    }
     final Json? shift = _shiftView(me, token);
     data['shift'] = shift != null && shift['state'] == 'open' ? shift : null;
     (data['settings']! as Json).addAll(me.settings);
@@ -1541,7 +1602,10 @@ class FakeCourierServer {
     final FakeResponse r = _fixture(fixture);
     final Json data = (r.body! as Json)['data']! as Json..remove('courier');
     if (outdatedNamesCourier) {
-      data['courier'] = <String, Object?>{'id': me.id, 'store_id': me.storeId};
+      data['courier'] = <String, Object?>{
+        'id': me.id,
+        'store_id': me.fleet ? null : me.storeId,
+      };
     }
     return r;
   }
@@ -1564,6 +1628,13 @@ class FakeCourierServer {
         me.shiftDevice != token.deviceUuid &&
         body['takeover'] != true) {
       return _fixture('courier.shift_start.409.shift_on_other_device');
+    }
+    if (!open && _openShift(me.otherAccount ?? -1) != null) {
+      return _fixture(
+        me.fleet
+            ? 'fleet.shift_start.409.store_shift_open'
+            : 'fleet.courier_shift_start.409.fleet_shift_open',
+      );
     }
     if (!open) {
       me.shift = newShift();

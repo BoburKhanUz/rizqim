@@ -30,6 +30,7 @@ class Delivery {
     required this.times,
     required this.foodLostAt,
     required this.foodLostCharged,
+    required this.storeName,
   });
 
   factory Delivery.fromJson(Json j) => Delivery._(
@@ -78,6 +79,7 @@ class Delivery {
     ),
     foodLostAt: timeOf(j['food_lost_at']),
     foodLostCharged: moneyOf(j['food_lost_charged']),
+    storeName: stringOf(jsonOf(j['store'])?['name']),
   );
 
   /// The server's object (what [toJson] gives back).
@@ -120,6 +122,9 @@ class Delivery {
 
   /// The sum of that food where it is on this courier's own account; `null` where nothing was charged to them.
   final String? foodLostCharged;
+
+  /// Whose food it is: only a RIZQIM courier's deliveries say it (`store.name`), they are of many stores.
+  final String? storeName;
 
   Json toJson() => raw;
 

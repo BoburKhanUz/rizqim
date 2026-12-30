@@ -167,6 +167,10 @@ enum RefusalReason implements Coded {
   notificationsRequired('notifications_required'),
   trackingRequired('tracking_required'),
   appOutdated('app_outdated'),
+
+  /// The same person's shift under their other account is open: a RIZQIM courier's at a store, or the other way round.
+  storeShiftOpen('store_shift_open'),
+  fleetShiftOpen('fleet_shift_open'),
   // shift/end
   activeDeliveries('active_deliveries'),
   cashInHand('cash_in_hand'),
@@ -185,6 +189,9 @@ enum RefusalReason implements Coded {
   // every route
   courierAppOff('courier_app_off'),
   notCourier('not_courier'),
+
+  /// RIZQIM has not approved its courier yet.
+  fleetNotApproved('fleet_not_approved'),
   idempotencyKeyRequired('idempotency_key_required'),
   validation('validation'),
   notImplemented('not_implemented'),

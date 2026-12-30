@@ -318,6 +318,11 @@ class CourierStore {
   bool get trackingKnown => _trackingKnown;
   CourierSettings? get settings => _me?.settings;
 
+  /// RIZQIM has not approved its courier yet: nothing can be done here until it has.
+  bool get awaitsApproval =>
+      _refreshError?.reason == RefusalReason.fleetNotApproved ||
+      (_me?.courier.awaitsApproval ?? false);
+
   /// The shift as last heard (from `me`, `shift/start`, `shift/end`).
   Shift? get shift => _shift;
   bool get onShift => _shift?.isOpen ?? false;
@@ -497,7 +502,7 @@ class CourierStore {
     _session = CourierSession.active;
     sender.owner = owner;
     if (!confirmed) sender.awaitOwner();
-    if (_foreground) live.open(owner.courierId);
+    if (_foreground) _openLive(owner);
     _reportStale();
   }
 
@@ -537,6 +542,11 @@ class CourierStore {
     });
   }
 
+  /// RIZQIM's own courier has no channel (docs/FLEET_API.md): the list is asked for as while the channel is down.
+  void _openLive(CourierOwner owner) {
+    if (!owner.isFleet) live.open(owner.courierId);
+  }
+
   /// The app went to the background or came back (Flutter's lifecycle). In the background the live channel is closed
   /// and only a push reads; waiting actions are still sent.
   void setForeground(bool value) {
@@ -547,7 +557,7 @@ class CourierStore {
       if (!value) {
         unawaited(live.close());
       } else if (owner != null) {
-        live.open(owner.courierId);
+        _openLive(owner);
       }
     }
     if (value) sender.kick();
@@ -667,7 +677,8 @@ class CourierStore {
         // The refusal may say whose token it is: enough for the actions that wait since before the start
         final Json? who = jsonOf(e.data['courier']);
         final int? courier = intOf(who?['id']);
-        final int? store = intOf(who?['store_id']);
+        final int? store =
+            intOf(who?['store_id']) ?? (owner.isFleet ? 0 : null);
         if (courier == null || store == null) return;
         if (courier != owner.courierId || store != owner.storeId) {
           await _end(CourierSession.expired);
@@ -784,10 +795,11 @@ class CourierStore {
     _listEtag = null;
   }
 
-  /// The store switched the app off, or the person is no courier any more.
+  /// The store switched the app off, the person is no courier any more, or RIZQIM has not approved them.
   static bool _isShutOut(CourierApiException? e) =>
       e?.reason == RefusalReason.courierAppOff ||
-      e?.reason == RefusalReason.notCourier;
+      e?.reason == RefusalReason.notCourier ||
+      e?.reason == RefusalReason.fleetNotApproved;
 
   /// The customers are not this courier's to see now. The session and the journal stay: it may be over in a minute.
   void _forgetCustomers() {
@@ -915,8 +927,12 @@ class CourierStore {
       );
       for (final Delivery d in p.deliveries) {
         if (d.times.endedAt?.isBefore(since) ?? true) continue;
-        if (d.state != DeliveryState.delivered) continue;
-        deliveries++;
+        if (d.state == DeliveryState.delivered) {
+          deliveries++;
+        } else if (!(_owner?.isFleet ?? false)) {
+          // RIZQIM pays its courier for a trip that ended without a hand-over as well
+          continue;
+        }
         total += tiyinOf(d.earning);
       }
       cursor = p.nextCursor;
