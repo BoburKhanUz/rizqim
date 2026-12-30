@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\Shifts;
 
 use App\Domain\Fiscal\FiscalIssuer;
+use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\RefusedWaysOut;
 use App\Domain\Pos\Billing\ApprovalAction;
 use App\Domain\Pos\Billing\BillFiscalizer;
@@ -714,14 +715,19 @@ final class ShiftService
         // receipt; rows written before that was recorded are settled here, never held against the Z
         PosRefund::where('shift_id', $shift->id)->whereNull('bill_id')->whereNull('fiscal_status')
             ->update(['fiscal_status' => \App\Domain\Pos\Billing\RefundService::NO_RECEIPT]);
-        // Audit au3 M1: a payment reversed on an unpaid bill is due no receipt
-        $refunds = PosRefund::where('shift_id', $shift->id)->where(fn ($query) => $query->whereNull('fiscal_status')->orWhereNotIn('fiscal_status', ['issued', \App\Domain\Pos\Billing\RefundService::NO_RECEIPT]))->get();
+        // Audit au3 M1: a payment reversed on an unpaid bill is due no receipt. Nor is one whose sale was withdrawn; one that
+        // waits for its sale's receipt, or is marked by hand as its sale was, has nothing to be asked again: the report
+        // lists it (`unreceipted`), and no shift is held for it
+        $refunds = PosRefund::where('shift_id', $shift->id)->where(fn ($query) => $query->whereNull('fiscal_status')->orWhereNotIn('fiscal_status', ['issued', \App\Domain\Pos\Billing\RefundService::NO_RECEIPT, FiscalReceiptStatus::WITHDRAWN->value]))->get();
         $refundsPending = [];
         foreach ($refunds as $refund) {
+            if ($this->fiscalizer->waitsForHand($refund)) {
+                continue;
+            }
             if ($refund->getAttribute('fiscal_status') !== 'pending' || !$this->fiscal->hasPending(PosRefund::FISCAL_SUBJECT, (int) $refund->id)) {
                 $refund = $this->fiscalizer->issueRefund($refund);
             }
-            if ($refund->getAttribute('fiscal_status') !== 'issued') {
+            if (!in_array($refund->getAttribute('fiscal_status'), ['issued', FiscalReceiptStatus::WAITING_SALE, FiscalReceiptStatus::WITHDRAWN->value], true) && !$this->fiscalizer->waitsForHand($refund)) {
                 $refundsPending[] = $refund->uuid;
             }
         }

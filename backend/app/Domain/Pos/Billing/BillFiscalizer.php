@@ -8,10 +8,13 @@ use App\Domain\Fiscal\FiscalIssuer;
 use App\Domain\Fiscal\FiscalLine;
 use App\Domain\Fiscal\FiscalPayment;
 use App\Domain\Fiscal\FiscalPaymentForm;
+use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalReceiptType;
+use App\Domain\Fiscal\FiscalService;
 use App\Domain\Fiscal\RefusedWaysOut;
 use App\Domain\Fiscal\TaxRegime;
 use App\Domain\Pos\Contracts\PosTender;
+use App\Enums\PaymentStatus;
 use App\Events\Broadcast\BillChangedBroadcast;
 use App\Models\FiscalReceipt;
 use App\Models\Order;
@@ -49,6 +52,7 @@ use Throwable;
  * With config('fiscal.refused_ways_out') on, a receipt that is written but not registered is asked for again through
  * ReceiptRebuild: with its fiscal data of today, its total and payments as they were written at the sale (whatever was
  * paid or given back on the bill since); and a refund says the lines of the REGISTERED sale receipt, not of the menu.
+ * Money given back before the sale was registered waits for it, or neither is sent (settleGivenBack).
  */
 final class BillFiscalizer
 {
@@ -94,7 +98,9 @@ final class BillFiscalizer
             }
         }
 
-        $payments = Payment::where('bill_id', $bill->id)->where('status', 'paid')->orderBy('id')->get();
+        $payments = CoveredOrders::isWaiting($bill)
+            ? collect(CoveredOrders::payments($bill))
+            : Payment::where('bill_id', $bill->id)->where('status', 'paid')->orderBy('id')->get();
         if (Money::sum(...$payments->pluck('amount')->all())->isLessThan($bill->total)) {
             return $bill;
         }
@@ -224,7 +230,7 @@ final class BillFiscalizer
             $bill->save();
 
             if ($settled) {
-                $this->closer->closeIfSettled($order, $actor);
+                $this->paidBack($order, $bill, $this->closer->closeIfSettled($order, $actor));
             }
 
             return true;
@@ -236,8 +242,126 @@ final class BillFiscalizer
                 event(new BillChangedBroadcast($order, $bill, 'fiscal'));
             }
         }
+        // What the refunds given before the sale's receipt waited for
+        $this->settleGivenBack($bill);
 
         return $bill;
+    }
+
+    /**
+     * The receipt came for a sale whose money is all back already (a full refund that is receipted like any other,
+     * RefusedWaysOut::fullRefundWithoutReceipts): the order is not `paid` but `refunded`, and an online pickup still to be
+     * handed over is to be paid again. Inside apply()'s transaction.
+     */
+    private function paidBack(Order $order, OrderBill $bill, bool $closed): void
+    {
+        $last = PosRefund::where('bill_id', $bill->id)->where('fiscal_status', FiscalReceiptStatus::WAITING_SALE)->orderByDesc('id')->first();
+        if ($last === null || Payment::where('bill_id', $bill->id)->where('status', PaymentStatus::PAID->value)->exists()) {
+            return;
+        }
+        if ($closed && !Payment::where('order_id', $order->id)->whereNotNull('bill_id')->where('status', PaymentStatus::PAID->value)->exists()) {
+            Order::whereKey($order->id)->update(['payment_status' => PaymentStatus::REFUNDED->value]);
+        }
+        if (!in_array($order->status, OnlineTillPayment::CLOSED, true)) {
+            OnlineTillPayment::givenBack($order, $bill, $last);
+        }
+    }
+
+    /**
+     * The receipts of a bill whose money, all of it or a part, was given back before its sale was registered
+     * (RefundService; the refunds are `waiting_sale`). Safe to call at any time, also twice at once:
+     *
+     * - the sale is registered (found now, sent since, marked by hand): each refund gets its own receipt;
+     * - all of the money is back and the provider certainly does not hold the sale: the sale is withdrawn, neither it nor
+     *   the refunds are ever sent (RefusedWaysOut::fullRefundWithoutReceipts), all of them say `withdrawn`;
+     * - anything else (a part was given back; the answer to the sale was lost; it is being sent right now): they wait.
+     *
+     * `withdrawn` is not trusted for ever: a request that was already asking for the sale's receipt when the money went
+     * back may write it a moment later, and then it is one of the three above again. Asks the provider: never inside a
+     * transaction, and never undoes the refund.
+     */
+    public function settleGivenBack(OrderBill $bill): void
+    {
+        try {
+            $refunds = fn () => PosRefund::where('bill_id', $bill->id)->whereIn('fiscal_status', [FiscalReceiptStatus::WAITING_SALE, FiscalReceiptStatus::WITHDRAWN->value]);
+            if (!$refunds()->exists()) {
+                return;
+            }
+            $bill = $bill->fresh() ?? $bill;
+            $sale = $this->saleReceipt($bill);
+            if (CoveredOrders::givenBackWhole($bill)) {
+                $sale = $sale !== null ? $this->withdraw($sale) : null;
+                if ($sale === null || $sale->status === FiscalReceiptStatus::WITHDRAWN) {
+                    $word = ['fiscal_status' => FiscalReceiptStatus::WITHDRAWN->value, 'fiscal_error' => null];
+                    OrderBill::whereKey($bill->id)->update($word + ($sale !== null ? ['fiscal_receipt_uuid' => $sale->uuid] : []));
+                    $refunds()->update($word);
+                }
+            }
+            if ($sale?->status === FiscalReceiptStatus::ISSUED) {
+                // Void or paid since: apply() writes nothing on it any more
+                OrderBill::whereKey($bill->id)->whereIn('status', [BillStatus::PAID->value, BillStatus::VOID->value])
+                    ->update(['fiscal_receipt_uuid' => $sale->uuid, 'fiscal_status' => $sale->status->value, 'fiscal_error' => null]);
+                $refunds()->orderBy('id')->get()->each(fn (PosRefund $refund) => $this->issueRefund($refund));
+            }
+        } catch (Throwable $e) {
+            // The money is back whatever happens here; MissingReceipts comes to it again
+            report($e);
+        }
+    }
+
+    /**
+     * Withdraws the sale's receipt unless the provider holds it or may; the receipt as it is then.
+     */
+    private function withdraw(FiscalReceipt $sale): FiscalReceipt
+    {
+        if (!in_array($sale->status, [FiscalReceiptStatus::PENDING, FiscalReceiptStatus::FAILED], true)) {
+            return $sale;
+        }
+        $fiscal = app(FiscalService::class);
+        try {
+            return $fiscal->withdraw($sale, $fiscal->askProvider($sale));
+        } catch (FiscalException) {
+            // Held, perhaps held, or being sent at this moment
+            return $sale->fresh() ?? $sale;
+        }
+    }
+
+    private function saleReceipt(OrderBill $bill): ?FiscalReceipt
+    {
+        return FiscalReceipt::forSubject(OrderBill::FISCAL_SUBJECT, (int) $bill->id)->where('idempotency_key', self::saleKey($bill))->first();
+    }
+
+    /**
+     * What a refund without a receipt of its own waits for or does without (`waiting_sale`, `withdrawn`); null: its bill's
+     * sale receipt is there to be named, or was in a month archived since.
+     */
+    private function heldBySale(PosRefund $refund): ?string
+    {
+        $status = $refund->getAttribute('fiscal_status');
+        $held = in_array($status, [FiscalReceiptStatus::WAITING_SALE, FiscalReceiptStatus::WITHDRAWN->value], true);
+        $bill = $held || RefusedWaysOut::on() ? OrderBill::find($refund->bill_id) : null;
+        if ($bill === null) {
+            return null;
+        }
+
+        return match ($this->saleReceipt($bill)?->status) {
+            FiscalReceiptStatus::ISSUED => null,
+            FiscalReceiptStatus::WITHDRAWN => FiscalReceiptStatus::WITHDRAWN->value,
+            FiscalReceiptStatus::PENDING, FiscalReceiptStatus::FAILED => FiscalReceiptStatus::WAITING_SALE,
+            null => $held && $bill->getAttribute('fiscal_status') !== FiscalReceiptStatus::ISSUED->value ? $status : null,
+        };
+    }
+
+    /**
+     * Whether the refund's receipt is made and marked by hand: the sale's was (ManualFiscalMark), so our provider does not
+     * know the sale and registers no refund of it (FiscalService::attempt). Nothing is sent again by itself.
+     */
+    public function waitsForHand(PosRefund $refund): bool
+    {
+        $receipt = $refund->getAttribute('fiscal_status') === FiscalReceiptStatus::ISSUED->value ? null
+            : FiscalReceipt::forSubject(PosRefund::FISCAL_SUBJECT, (int) $refund->id)->where('idempotency_key', self::refundKey($refund))->first();
+
+        return $receipt !== null && $receipt->status === FiscalReceiptStatus::FAILED && $receipt->originalReceipt?->markedByHand() === true;
     }
 
     /**
@@ -248,6 +372,12 @@ final class BillFiscalizer
         $refund = $refund->fresh() ?? $refund;
         // Audit au3 M1: a payment reversed on an unpaid bill has no sale receipt: no REFUND receipt is ever asked for
         if (in_array($refund->getAttribute('fiscal_status'), ['issued', self::NO_RECEIPT], true)) {
+            return $refund;
+        }
+        if (($held = $this->heldBySale($refund)) !== null) {
+            return $refund->getAttribute('fiscal_status') === $held ? $refund : $this->applyRefund($refund, null, $held);
+        }
+        if ($this->waitsForHand($refund)) {
             return $refund;
         }
 

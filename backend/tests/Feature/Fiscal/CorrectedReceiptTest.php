@@ -181,6 +181,21 @@ class CorrectedReceiptTest extends TestCase
         $this->assertSame([0, 1], $whole->revisions->pluck('revision')->all());
     }
 
+    /** A gift of no sum right after the combo is a line of its own, on whichever side it was; nothing need follow it. */
+    public function test_a_combo_before_a_line_of_no_sum_may_be_written_as_its_parts_and_back(): void
+    {
+        $gift = fn () => $this->line('0', self::CHOY_MXIK, name: 'Sovg\'a');
+        $combo = [$this->line('100000', name: 'Kombo'), $gift()];
+        $parts = [$this->line('70000', name: 'Osh'), $this->line('30000', self::CHOY_MXIK, name: 'Choy'), $gift()];
+        $receipt = $this->refusedSale(document: $this->document(lines: $combo, key: 'sale-1'));
+        $this->gateway->answers[] = ScriptedGateway::refuse();
+
+        $split = $this->service()->resend($receipt, $parts);
+        $this->assertSame(['Osh', 'Choy', 'Sovg\'a'], array_column($split->lines, 'name'));
+        $whole = $this->service()->resend($split, $combo);
+        $this->assertSame([FiscalReceiptStatus::ISSUED, 2, ['Kombo', 'Sovg\'a']], [$whole->status, $whole->revision, array_column($whole->lines, 'name')]);
+    }
+
     public function test_another_tax_regime_is_taken_only_with_a_yes(): void
     {
         $receipt = $this->refusedSale();

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Orders;
 
+use App\Domain\Fiscal\RefusedWaysOut;
 use App\Domain\Pos\Contracts\KitchenStationResolver;
 use App\Domain\Pos\Contracts\ManagerApprovals;
 use App\Domain\Pos\Billing\BillStatus;
@@ -1421,6 +1422,10 @@ class PosOrderService implements PosOrderOpener
             if ((int) $locked->version !== $version) {
                 throw PosOrderException::versionConflict((int) $locked->version);
             }
+            // Sold, and only its receipt is awaited: the closed shift counted it, as a paid one (the money may go back)
+            if (CoveredOrders::covers($locked) && self::soldInClosedShift($locked)) {
+                throw self::saleShiftClosed();
+            }
 
             $approvedBy = $this->authorizeOrApprove($actor, $locked, Permission::ORDERS_CANCEL, $approvalToken);
             $approvedBy = $this->waiters->guard($locked, $actor, $approvedBy === null ? $approvalToken : null, $approvedBy) ?? $approvedBy;
@@ -1522,6 +1527,15 @@ class PosOrderService implements PosOrderOpener
         return $cancelled;
     }
 
+    private static function saleShiftClosed(): PosOrderException
+    {
+        return new PosOrderException(
+            "Bu buyurtma yopilgan smenada sotilgan: u o'sha kunning sotuvi bo'lib qoladi va bekor qilinmaydi. Pulni qaytarish mumkin.",
+            409,
+            'sale_shift_closed',
+        );
+    }
+
     /**
      * P3-37: a closed (paid) POS order whose payments were all refunded in full: payment_status `refunded`, a refunded
      * payment and none still paid.
@@ -1538,7 +1552,8 @@ class PosOrderService implements PosOrderOpener
     /**
      * L review F2: whether the order was paid in a shift that is closed since. A closed shift and its day do not change:
      * the sale stays theirs, the refund is the later day's, and the order is not cancelled any more. A part payment
-     * reversed on the open bill (RefundService::NO_RECEIPT) is no part of the sale: the shift that took it sold nothing.
+     * reversed on the open bill (RefundService::NO_RECEIPT) is no part of the sale: the shift that took it sold nothing. Nor
+     * did it when all the money went back before the receipt came, while that shift was open (RefundService::endSale: void).
      */
     public static function soldInClosedShift(Order $order): bool
     {
@@ -1546,6 +1561,7 @@ class PosOrderService implements PosOrderOpener
             ->whereIn('status', [PaymentStatus::PAID->value, PaymentStatus::REFUNDED->value])
             ->whereIn('shift_id', \App\Models\PosShift::where('store_id', $order->store_id)->where('status', '!=', \App\Domain\Pos\Shifts\ShiftStatus::OPEN->value)->select('id'))
             ->whereNotIn('id', \App\Models\PosRefund::where('order_id', $order->id)->whereNotNull('bill_id')->whereNotNull('payment_id')->where('fiscal_status', \App\Domain\Pos\Billing\RefundService::NO_RECEIPT)->select('payment_id'))
+            ->when(RefusedWaysOut::on(), fn ($query) => $query->whereNotExists(fn ($bills) => $bills->selectRaw('1')->from('order_bills')->whereColumn('order_bills.id', 'payments.bill_id')->where('order_bills.status', BillStatus::VOID->value)))
             ->exists();
     }
 

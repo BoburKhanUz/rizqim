@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Billing;
 
+use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\RefusedWaysOut;
 use App\Domain\Pos\Shifts\OrderStamp;
 use App\Enums\OrderStatus;
@@ -10,6 +11,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Support\Money;
 use App\Models\OrderBill;
+use App\Models\PosRefund;
 use Illuminate\Contracts\Database\Query\Builder as AnyBuilder;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -19,7 +21,8 @@ use Illuminate\Database\Eloquent\Builder;
  * as if the receipt had come (RefusedWaysOut; off: nothing is covered and every answer is what it was).
  *
  * Covered is what OrderCloser closes, with a bill that waits only for its receipt counted as paid: every live bill is
- * paid or waiting, at least one is waiting, and nothing of the order is left unbilled. One unpaid part of a split bill,
+ * paid or waiting, at least one is waiting, and nothing of the order is left unbilled. Money given back since from a
+ * waiting bill leaves it waiting: its sale receipt still goes, for the full sum. One unpaid part of a split bill,
  * or a dish added since, holds the order as before. Its status does not change: the kitchen, the queue and the lists go
  * on with it, and it closes by itself when the receipt comes.
  */
@@ -62,6 +65,12 @@ final class CoveredOrders
             ->get());
     }
 
+    /** Whether this very order is covered. */
+    public static function covers(Order $order): bool
+    {
+        return RefusedWaysOut::on() && self::among(Order::whereKey($order->id)) !== [];
+    }
+
     /**
      * The end of a refusal over an order that the floor map no longer shows: which covered one of these it is.
      *
@@ -100,7 +109,58 @@ final class CoveredOrders
      */
     public static function takenBy(int $shiftId, array $billIds): Money
     {
-        return Money::of((string) Payment::whereIn('bill_id', $billIds)->where('shift_id', $shiftId)->where('status', PaymentStatus::PAID->value)->sum('amount'));
+        return Money::of((string) Payment::whereIn('bill_id', $billIds)->where('shift_id', $shiftId)->tap(self::standing(...))->sum('amount'));
+    }
+
+    /**
+     * Whether the bill waits only for its receipt. Its money given back is then a refund of a sale (RefundService), whole
+     * or in part, and it takes no more money.
+     */
+    public static function isWaiting(OrderBill $bill): bool
+    {
+        return RefusedWaysOut::on() && $bill->status->isPayable() && OrderBill::whereKey($bill->id)->tap(self::waiting(...))->exists();
+    }
+
+    /**
+     * Whether all the money of a sale without a registered receipt is back, so that no receipt of it is to be sent at all
+     * (RefusedWaysOut::fullRefundWithoutReceipts). Only the refunds given before the receipt came say so: they wait for it
+     * (`waiting_sale`), or do without (`withdrawn`).
+     */
+    public static function givenBackWhole(OrderBill $bill): bool
+    {
+        return RefusedWaysOut::on() && RefusedWaysOut::fullRefundWithoutReceipts()
+            && PosRefund::where('bill_id', $bill->id)->whereIn('fiscal_status', [FiscalReceiptStatus::WAITING_SALE, FiscalReceiptStatus::WITHDRAWN->value])->exists()
+            && !Payment::where('bill_id', $bill->id)->where('status', PaymentStatus::PAID->value)->exists();
+    }
+
+    /**
+     * The payments the bill was sold for, oldest first: also one given back since. Not one reversed while the bill was
+     * still being paid: that money was never the sale's.
+     *
+     * @return list<Payment>
+     */
+    public static function payments(OrderBill $bill): array
+    {
+        return array_values(Payment::where('bill_id', $bill->id)->tap(self::standing(...))->orderBy('id')->get()->all());
+    }
+
+    /**
+     * Narrows a query on `payments` to those: payments().
+     *
+     * @param  literal-string  $as
+     */
+    private static function standing(AnyBuilder $payments, string $as = 'payments'): void
+    {
+        $payments->whereRaw(self::standingSql($as), [PaymentStatus::PAID->value, PaymentStatus::REFUNDED->value, BillFiscalizer::NO_RECEIPT]);
+    }
+
+    /**
+     * @param  literal-string  $as
+     * @return literal-string
+     */
+    private static function standingSql(string $as): string
+    {
+        return "({$as}.status = ? or ({$as}.status = ? and not exists (select 1 from pos_refunds as reversal where reversal.payment_id = {$as}.id and reversal.fiscal_status = ?)))";
     }
 
     /**
@@ -114,6 +174,6 @@ final class CoveredOrders
         $bills->whereIn("{$as}.status", [BillStatus::OPEN->value, BillStatus::PRINTED->value])
             ->whereRaw("coalesce({$as}.fiscal_status, '') in ('pending', 'failed')")
             ->where("{$as}.total", '>', 0)
-            ->whereRaw("(select coalesce(sum(covering.amount), 0) from payments as covering where covering.bill_id = {$as}.id and covering.status = ?) >= {$as}.total", [PaymentStatus::PAID->value]);
+            ->whereRaw("(select coalesce(sum(covering.amount), 0) from payments as covering where covering.bill_id = {$as}.id and " . self::standingSql('covering') . ") >= {$as}.total", [PaymentStatus::PAID->value, PaymentStatus::REFUNDED->value, BillFiscalizer::NO_RECEIPT]);
     }
 }

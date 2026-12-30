@@ -6,6 +6,7 @@ use App\Domain\Fiscal\Gateways\FiscalGatewayException;
 use App\Domain\Fiscal\Gateways\FiscalGatewayManager;
 use App\Domain\Fiscal\Gateways\FiscalProviderResponse;
 use App\Domain\Fiscal\Gateways\FiscalStatusQuery;
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Events\Broadcast\FiscalReceiptUpdatedBroadcast;
 use App\Models\FiscalManualMark;
 use App\Models\FiscalReceipt;
@@ -288,6 +289,12 @@ class FiscalService implements FiscalIssuer
 
             return $receipt->fresh();
         }
+        // Our provider does not know a sale made on another device: it is not even asked for the refund of it
+        if ($receipt->type === FiscalReceiptType::REFUND && $receipt->originalReceipt?->markedByHand() === true) {
+            $this->markFailed($receipt, "Sotuv cheki boshqa kassada chiqarilgan: qaytarish chekini ham o'sha kassada chiqaring va shu yerda qo'lda belgilang.", $token, FiscalFailureKind::INTERNAL, $doubt);
+
+            return $receipt->fresh();
+        }
 
         $sent = false;
         try {
@@ -298,6 +305,13 @@ class FiscalService implements FiscalIssuer
                 // It holds the receipt: should the write below fail, that stays known
                 $doubt = true;
                 $this->markIssued($receipt, $known, (int) $receipt->sent_revision);
+            } elseif ($this->isGivenBack($receipt) && (!$doubt || $gateway instanceof FiscalStatusQuery)) {
+                // Not there, by its word or because no send was left without an answer; and its money is all back
+                $this->settle($receipt, fn (FiscalReceipt $row) => $this->mayAnswer($row, $token) ? [
+                    'status' => FiscalReceiptStatus::WITHDRAWN,
+                    'next_attempt_at' => null,
+                    'may_be_registered' => false,
+                ] : null);
             } elseif ($this->sends($receipt, $token)) {
                 $sent = true;
                 $this->markIssued($receipt, $gateway->register($receipt, $receipt->toDocument(), $store), (int) $receipt->revision);
@@ -315,6 +329,20 @@ class FiscalService implements FiscalIssuer
         }
 
         return $receipt->fresh();
+    }
+
+    /**
+     * A sale whose money went back whole while its answer was awaited (CoveredOrders::givenBackWhole): its refund could not
+     * withdraw it then, and it must not be registered now if it was not before.
+     */
+    private function isGivenBack(FiscalReceipt $receipt): bool
+    {
+        if ($receipt->type !== FiscalReceiptType::SALE || $receipt->subject_type !== OrderBill::FISCAL_SUBJECT || $receipt->subject_id === null) {
+            return false;
+        }
+        $bill = OrderBill::find($receipt->subject_id);
+
+        return $bill !== null && CoveredOrders::givenBackWhole($bill);
     }
 
     /**

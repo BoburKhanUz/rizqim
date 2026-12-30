@@ -14,6 +14,7 @@ use App\Enums\Permission;
 use App\Events\Broadcast\BillChangedBroadcast;
 use App\Models\CashMovement;
 use App\Models\Device;
+use App\Models\FiscalReceipt;
 use App\Models\Order;
 use App\Models\OrderBill;
 use App\Models\Payment;
@@ -41,7 +42,8 @@ use Illuminate\Support\Facades\DB;
  * The sale receipt: a paid bill's receipt is already registered, and the fiscal layer has no correction of a registered
  * receipt (FiscalIssuer: a sale, an advance, a credit, a refund). So it stays as it is: `payload.fiscal_tender` keeps the
  * type it was registered with, a later REFUND receipt goes in that same form (BillFiscalizer::refundPayment), and the
- * receipt is marked for the accountant (ReceiptTenderMarks).
+ * receipt is marked for the accountant (ReceiptTenderMarks). The same for a bill that waits only for its receipt
+ * (CoveredOrders): once written, the receipt keeps the payments of the sale; one never written yet takes the new type.
  */
 final class PaymentTenderService
 {
@@ -109,7 +111,7 @@ final class PaymentTenderService
             if (UnallocatedPayments::isLate($payment)) {
                 throw self::shiftClosed();
             }
-            if ($bill->status !== BillStatus::PAID) {
+            if ($bill->status !== BillStatus::PAID && !CoveredOrders::isWaiting($bill)) {
                 throw PosActionException::conflict('bill_not_fiscalized', "Schyotning sotuv cheki hali chiqmagan. Chek chiqqach o'zgartiring; to'liq to'lanmagan schyotda esa to'lovni qaytaring va qayta oling.");
             }
             if ($payment->status !== PaymentStatus::PAID) {
@@ -134,7 +136,8 @@ final class PaymentTenderService
                 'approved_by' => $approvedBy,
                 'reason' => $reason,
             ]];
-            if ($bill->getAttribute('fiscal_receipt_uuid') !== null) {
+            // Written, though perhaps not registered yet: it goes with the payments it was written with (ReceiptRebuild)
+            if ($bill->getAttribute('fiscal_receipt_uuid') !== null || FiscalReceipt::forSubject(OrderBill::FISCAL_SUBJECT, (int) $bill->id)->exists()) {
                 $payload[self::FISCAL] ??= [
                     'tender' => $source,
                     'card_type' => $payment->getAttribute('card_type'),

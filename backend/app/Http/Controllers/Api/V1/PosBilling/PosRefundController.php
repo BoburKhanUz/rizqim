@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\PosBilling;
 
+use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Pos\Billing\BillPresenter;
 use App\Domain\Pos\Billing\RefundService;
 use App\Enums\Permission;
@@ -43,8 +44,12 @@ class PosRefundController extends PosBillingController
      * A payment on a bill that is NOT paid yet (a part payment) is reversed by the same request: `amount` must be the
      * whole payment (422 `reversal_must_be_full`, `left`), the money goes back by its tender, no REFUND receipt is asked
      * for (`fiscal.status` = `not_required`: there is no sale receipt), the bill left without a payment becomes `void`
-     * and the order may be billed again, changed or cancelled. A covered bill waiting for its receipt stays 409
-     * `bill_not_fiscalized`.
+     * and the order may be billed again, changed or cancelled.
+     *
+     * A bill all paid whose sale receipt never came (`fiscal.refused_ways_out` on; else 409 `bill_not_fiscalized`): the
+     * money goes back at once. `fiscal.status` = `waiting_sale`: the REFUND receipt follows the sale's by itself. `withdrawn`:
+     * all of the money is back and the sale was never registered, so neither receipt is sent; the bill is `void` and the
+     * order may be billed again or cancelled, or, when the shift that sold it is closed, the order is closed as refunded.
      */
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: ' . BillPresenter::REFUND . '}')]
     public function store(Request $request, RefundService $refunds, BillPresenter $presenter): JsonResponse
@@ -81,6 +86,10 @@ class PosRefundController extends PosBillingController
             cashShortOk: (bool) ($data['cash_short_ok'] ?? false),
         );
 
-        return $this->success($presenter->refund($refund), 'Pul qaytarildi.', 201);
+        return $this->success($presenter->refund($refund), match ($refund->getAttribute('fiscal_status')) {
+            FiscalReceiptStatus::WITHDRAWN->value => "Pul qaytarildi. Sotuv cheki chiqmagan edi, soliqqa hech narsa yuborilmaydi.",
+            FiscalReceiptStatus::WAITING_SALE => "Pul qaytarildi. Qaytarish cheki sotuv chekidan keyin o'zi yuboriladi.",
+            default => 'Pul qaytarildi.',
+        }, 201);
     }
 }

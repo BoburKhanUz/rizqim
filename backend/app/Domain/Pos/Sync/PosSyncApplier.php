@@ -8,6 +8,7 @@ use App\Domain\Pos\Billing\BillableOrder;
 use App\Domain\Pos\Billing\BillFiscalizer;
 use App\Domain\Pos\Billing\BillService;
 use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Billing\OrderCloser;
 use App\Domain\Pos\Billing\PaymentService;
 use App\Domain\Pos\Billing\PosActionException;
@@ -532,7 +533,7 @@ final class PosSyncApplier
         $bills = OrderBill::where('order_id', $order->id)->where('status', '!=', BillStatus::VOID->value)->get();
         foreach ($bills as $bill) {
             $paid = Money::sum(...Payment::where('bill_id', $bill->id)->where('status', 'paid')->pluck('amount')->all());
-            if ($bill->status !== BillStatus::PAID && $paid->isLessThan($bill->total)) {
+            if ($bill->status !== BillStatus::PAID && $paid->isLessThan($bill->total) && !CoveredOrders::isWaiting($bill)) {
                 return false;
             }
         }
@@ -1302,7 +1303,7 @@ final class PosSyncApplier
         $paid = Money::sum(...Payment::where('bill_id', $bill->id)->where('status', 'paid')->pluck('amount')->all());
         $due = Money::of($bill->total)->minus($paid);
         $taken = Money::sum(...array_map(fn (array $tender) => Money::of($tender['amount']), $tenders));
-        if (!$due->isPositive()) {
+        if (!$due->isPositive() || CoveredOrders::isWaiting($bill)) {
             throw new PosSyncException('bill_paid', "Schyot shu orada to'langan.");
         }
 

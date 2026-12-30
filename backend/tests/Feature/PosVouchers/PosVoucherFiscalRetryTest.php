@@ -7,7 +7,9 @@ use App\Domain\Fiscal\FiscalIssuer;
 use App\Domain\Fiscal\FiscalIssueResult;
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Models\FiscalReceipt;
+use App\Models\Payment;
 use App\Models\Voucher;
+use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
 use Tests\TestCase;
@@ -71,5 +73,24 @@ class PosVoucherFiscalRetryTest extends TestCase
         $this->assertSame(1, FiscalReceipt::count());
         $this->assertSame(FiscalReceiptStatus::ISSUED, $receipt->fresh()->status);
         $this->assertSame('issued', Voucher::where('uuid', $sold['uuid'])->value('fiscal_status'));
+    }
+
+    /** config('fiscal.refused_ways_out'): the sale the certificate paid for never got its receipt, and the guest gives it back. */
+    public function test_a_sale_without_a_receipt_goes_back_onto_the_certificate(): void
+    {
+        config(['fiscal.refused_ways_out' => true]);
+        $sold = $this->sell('50000')->assertCreated()->json('data');
+        $bill = $this->billOf($this->menuOrder('30000'));
+        $refusing = new \Tests\Feature\PosBilling\FakeFiscalIssuer();
+        $refusing->mode = 'throw';
+        $this->app->instance(FiscalIssuer::class, $refusing);
+        $this->pay($bill, [['tender' => 'voucher', 'amount' => '30000', 'voucher_code' => $sold['code']]])->assertOk()->assertJsonPath('data.bill.status', 'open');
+        $this->assertSame('20000.00', Money::of(Voucher::where('uuid', $sold['uuid'])->sole()->balance)->toString());
+
+        $this->pos('POST', '/refunds', ['payment_uuid' => Payment::where('provider', 'voucher')->sole()->uuid, 'amount' => '30000', 'reason' => 'Mijoz qaytardi', 'approval_token' => $this->approval('pos.refund')])
+            ->assertCreated()->assertJsonPath('data.method', 'voucher')->assertJsonPath('data.fiscal.status', 'withdrawn');
+
+        $this->assertSame('50000.00', Money::of(Voucher::where('uuid', $sold['uuid'])->sole()->balance)->toString());
+        $this->assertSame(1, FiscalReceipt::count(), "the certificate's own");
     }
 }

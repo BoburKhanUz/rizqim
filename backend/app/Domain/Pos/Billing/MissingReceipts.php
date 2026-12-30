@@ -18,6 +18,10 @@ use Throwable;
  * (ShiftService::close, `accept_unreceipted`). So they are asked for here (`pos:ask-missing-receipts`), through the same
  * road as the till's own retry, and RIZQIM is told of one that stays so for a day (FiscalFailuresCheck).
  *
+ * A bill whose refund waits for the sale's receipt (`waiting_sale`) is looked at again too: the answer may have come, or
+ * the provider can now say that it does not hold the sale (BillFiscalizer::settleGivenBack). What needs no receipt any
+ * more (`withdrawn`), and a refund of a sale marked by hand, are never asked for.
+ *
  * One that has a receipt, whatever its state, is not this class's: the fiscal sweep and the ways out of a refusal are.
  * With the ways out off nothing is asked and nothing is told.
  */
@@ -63,6 +67,12 @@ final class MissingReceipts
                     return $asked;
                 }
                 $asked += $this->ask('refund', (int) $refund->id, (int) $refund->store_id, fn () => $this->fiscalizer->issueRefund($refund));
+            }
+            foreach (self::givenBack()->where('order_bills.updated_at', '<=', $before)->lazyById(200, 'order_bills.id', 'id') as $bill) {
+                if ($asked >= $limit) {
+                    return $asked;
+                }
+                $asked += $this->ask('given-back', (int) $bill->id, (int) $bill->store_id, fn () => $this->fiscalizer->settleGivenBack($bill));
             }
 
             return $asked;
@@ -119,6 +129,16 @@ final class MissingReceipts
     {
         return PosRefund::query()
             ->whereRaw("pos_refunds.fiscal_receipt_uuid is null and pos_refunds.bill_id is not null and coalesce(pos_refunds.fiscal_status, 'pending') in ('pending', 'failed')");
+    }
+
+    /**
+     * Bills with a refund that waits for the sale's receipt (pos_refunds_waiting_sale_index).
+     *
+     * @return Builder<OrderBill>
+     */
+    private static function givenBack(): Builder
+    {
+        return OrderBill::query()->whereIn('order_bills.id', PosRefund::query()->whereRaw("pos_refunds.fiscal_status = 'waiting_sale'")->select('bill_id'));
     }
 
     /**

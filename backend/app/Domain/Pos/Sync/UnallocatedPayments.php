@@ -6,6 +6,7 @@ use App\Domain\Pos\Billing\BillableOrder;
 use App\Domain\Pos\Billing\BillFiscalizer;
 use App\Domain\Pos\Billing\BillService;
 use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Billing\OrderCloser;
 use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Pos\Contracts\PosTender;
@@ -158,7 +159,7 @@ final class UnallocatedPayments
             $total = Money::of($bill->total);
             $paid = Money::sum(...Payment::where('bill_id', $bill->id)->where('status', 'paid')->pluck('amount')->all());
             $due = $total->minus($paid);
-            if (!$due->isPositive()) {
+            if (!$due->isPositive() || CoveredOrders::isWaiting($bill)) {
                 throw PosActionException::conflict('bill_awaiting_fiscal', "Schyot to'liq to'langan, fiskal chek kutilmoqda: bu pulni mijozga qaytaring.");
             }
 
@@ -506,7 +507,9 @@ final class UnallocatedPayments
     public static function presentBill(OrderBill $bill): array
     {
         $total = Money::of($bill->total);
-        $paid = Money::sum(...Payment::where('bill_id', $bill->id)->where('status', 'paid')->pluck('amount')->all());
+        $paid = Money::sum(...(CoveredOrders::isWaiting($bill)
+            ? array_map(fn (Payment $payment) => $payment->amount, CoveredOrders::payments($bill))
+            : Payment::where('bill_id', $bill->id)->where('status', 'paid')->pluck('amount')->all()));
 
         return [
             'uuid' => (string) $bill->uuid,

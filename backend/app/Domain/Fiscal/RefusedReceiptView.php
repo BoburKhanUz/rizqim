@@ -27,7 +27,7 @@ final class RefusedReceiptView
     public const CARD = 'failure_kind?: ' . FiscalFailureKind::class . '|null, may_be_registered?: bool, can_rebuild?: bool, revisions?: list<' . self::REVISION . '>, manual_mark?: ' . self::MARK . '|null';
 
     /** The keys of till() for a documented array shape */
-    public const TILL = 'failure_kind?: ' . FiscalFailureKind::class . '|null, may_be_registered?: bool';
+    public const TILL = 'failure_kind?: ' . FiscalFailureKind::class . '|null, may_be_registered?: bool, provider?: string|null';
 
     public const RELATIONS = ['revisions.replacedBy:id,name,role,platform_role,platform_roles', 'manualMark.markedBy:id,name', 'manualMark.approvedBy:id,name'];
 
@@ -89,14 +89,15 @@ final class RefusedReceiptView
     }
 
     /**
-     * The till's: what to tell the cashier (refused, or no answer), and whether a mark by hand needs a second yes.
+     * The till's: what to tell the cashier (refused, or no answer), whether a mark by hand needs a second yes, and who
+     * registered it (`manual`: marked by hand).
      *
      * @return array<string, mixed>
      */
     public static function till(FiscalReceipt $receipt): array
     {
         return RefusedWaysOut::on()
-            ? ['failure_kind' => $receipt->failure_kind?->value, 'may_be_registered' => $receipt->mayBeRegistered()]
+            ? ['failure_kind' => $receipt->failure_kind?->value, 'may_be_registered' => $receipt->mayBeRegistered(), 'provider' => $receipt->provider]
             : [];
     }
 }

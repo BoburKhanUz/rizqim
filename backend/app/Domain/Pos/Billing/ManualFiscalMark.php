@@ -67,17 +67,18 @@ final class ManualFiscalMark
             throw PosActionException::conflict('bill_void', "Bu schyot bekor qilingan: buyurtmaning joriy schyotini oling.");
         }
         if ($receipt === null && $bill->status === BillStatus::PAID) {
-            throw FiscalException::alreadyIssued();
+            throw $bill->getAttribute('fiscal_status') === FiscalReceiptStatus::WITHDRAWN->value ? FiscalException::withdrawn() : FiscalException::alreadyIssued();
         }
         $payments = Payment::where('bill_id', $bill->id)->whereIn('status', [PaymentStatus::PAID->value, PaymentStatus::REFUNDED->value])->orderBy('id')->get();
-        $taken = $payments->where('status', PaymentStatus::PAID);
-        // A stored receipt was asked for when the payments covered the bill; without one they must cover it now
-        if ($receipt === null && Money::sum(...$taken->pluck('amount')->all())->isLessThan($bill->total)) {
+        // A stored receipt was asked for when the payments covered the bill; without one they must cover it now (also those
+        // given back since)
+        $taken = CoveredOrders::payments($bill);
+        if ($receipt === null && Money::sum(...array_map(fn (Payment $payment) => $payment->amount, $taken))->isLessThan($bill->total)) {
             throw PosActionException::conflict('bill_not_covered', "Schyot hali to'liq to'lanmagan: avval to'lovni oling.");
         }
 
         return $this->record(
-            $receipt?->toDocument() ?? $this->unreceipted->document($bill, array_values($taken->all())),
+            $receipt?->toDocument() ?? $this->unreceipted->document($bill, $taken),
             $payments->map(fn (Payment $payment) => $payment->offline_paid_at ?? $payment->paid_at)->filter()->min(),
             $data,
             $by,

@@ -12,38 +12,42 @@ use App\Support\Money;
 final class ReceiptContent
 {
     /**
-     * Do $new say the same sale as $old: line by line, or one line against the run of lines that make up its sum.
+     * Do $new say the same sale as $old: line by line, or one line against the run of lines that make up its sum. A line
+     * with no sum of its own may belong to the run before it or stand by itself, so every way to read them is tried.
      *
      * @param  list<FiscalLine>  $old
      * @param  list<FiscalLine>  $new
      */
     public static function sameSale(array $old, array $new): bool
     {
-        $i = $j = 0;
-        while ($i < count($old) && $j < count($new)) {
-            if (self::sameLine($old[$i], $new[$j])) {
-                $i++;
-                $j++;
-
+        // The pairs of places the lists were read up to together, each looked at once
+        $seen = [];
+        $open = [[0, 0]];
+        while (($at = array_pop($open)) !== null) {
+            [$i, $j] = $at;
+            if (isset($seen["{$i}:{$j}"])) {
+                continue;
+            }
+            $seen["{$i}:{$j}"] = true;
+            if ($i === count($old) && $j === count($new)) {
+                return true;
+            }
+            if ($i === count($old) || $j === count($new)) {
                 continue;
             }
             // A combo: one line on one side, its parts (two or more) on the other
-            $parts = self::partsOf($old[$i], $new, $j);
-            if ($parts > 0) {
-                $i++;
-                $j += $parts;
-
-                continue;
+            foreach (self::partsOf($old[$i], $new, $j) as $parts) {
+                $open[] = [$i + 1, $j + $parts];
             }
-            $parts = self::partsOf($new[$j], $old, $i);
-            if ($parts === 0) {
-                return false;
+            foreach (self::partsOf($new[$j], $old, $i) as $parts) {
+                $open[] = [$i + $parts, $j + 1];
             }
-            $i += $parts;
-            $j++;
+            if (self::sameLine($old[$i], $new[$j])) {
+                $open[] = [$i + 1, $j + 1];
+            }
         }
 
-        return $i === count($old) && $j === count($new);
+        return false;
     }
 
     private static function sameLine(FiscalLine $a, FiscalLine $b): bool
@@ -52,24 +56,26 @@ final class ReceiptContent
     }
 
     /**
-     * How many of $lines from $from on make up exactly the sum of $whole (a part without a sum of its own goes with
-     * them); 0 when they do not, or one line alone does (that is a line whose quantity or price was changed).
+     * How many of $lines from $from on may make up exactly the sum of $whole: two or more (one line alone is a line whose
+     * quantity or price was changed), with or without the lines of no sum after them.
      *
      * @param  list<FiscalLine>  $lines
+     * @return list<int>
      */
-    private static function partsOf(FiscalLine $whole, array $lines, int $from): int
+    private static function partsOf(FiscalLine $whole, array $lines, int $from): array
     {
+        $counts = [];
         $sum = Money::zero();
         for ($at = $from; $at < count($lines); $at++) {
             $sum = $sum->plus($lines[$at]->amount);
             if ($sum->isGreaterThan($whole->amount)) {
-                return 0;
+                break;
             }
-            if ($sum->equals($whole->amount) && !(isset($lines[$at + 1]) && $lines[$at + 1]->amount->isZero())) {
-                return $at > $from ? $at - $from + 1 : 0;
+            if ($at > $from && $sum->equals($whole->amount)) {
+                $counts[] = $at - $from + 1;
             }
         }
 
-        return 0;
+        return $counts;
     }
 }

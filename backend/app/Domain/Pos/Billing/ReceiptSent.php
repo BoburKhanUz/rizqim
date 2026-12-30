@@ -22,12 +22,12 @@ final readonly class ReceiptSent
     ) {}
 
     /**
-     * Why it is not registered, with what must be put right first when the new lines could not be made; null: it is, or
+     * Why it is not registered, with what must be put right first when the new lines could not be made; null: it is, it never will be, or
      * nothing is known.
      */
     public function error(): ?string
     {
-        if ($this->receipt->status === FiscalReceiptStatus::ISSUED) {
+        if (in_array($this->receipt->status, [FiscalReceiptStatus::ISSUED, FiscalReceiptStatus::WITHDRAWN], true)) {
             return null;
         }
 
@@ -41,6 +41,7 @@ final readonly class ReceiptSent
     {
         return match (true) {
             $this->receipt->status === FiscalReceiptStatus::ISSUED => "Chek ro'yxatdan o'tdi.",
+            $this->receipt->status === FiscalReceiptStatus::WITHDRAWN => FiscalException::withdrawn()->getMessage(),
             $this->busy => FiscalException::busy()->getMessage(),
             default => "Chek hali ro'yxatdan o'tmadi: " . ($this->error() ?? 'provayder javob bermadi.'),
         };

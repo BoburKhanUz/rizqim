@@ -9,6 +9,7 @@ use App\Domain\Fiscal\FiscalIssueResult;
 use App\Domain\Fiscal\FiscalPaymentForm;
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalReceiptType;
+use App\Domain\Fiscal\FiscalService;
 use App\Domain\Fiscal\FiscalSnapshot;
 use App\Domain\Fiscal\TaxRegime;
 use App\Support\Money;
@@ -206,6 +207,12 @@ class FiscalReceipt extends Model
     public function mayBeRegistered(): bool
     {
         return $this->may_be_registered || ((int) $this->attempts > 0 && $this->failure_kind === null && $this->status !== FiscalReceiptStatus::ISSUED);
+    }
+
+    /** Made on another device and written down by a person (FiscalService::recordManual): our provider does not know it */
+    public function markedByHand(): bool
+    {
+        return $this->driver === 'external' && $this->provider === FiscalService::MANUAL_PROVIDER;
     }
 
     /** An attempt is at the provider with it right now */
