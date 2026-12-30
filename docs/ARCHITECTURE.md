@@ -387,7 +387,7 @@ Redis navbati, uchta nom:
 
 | Qachon | Ish |
 |---|---|
-| har daqiqa | to'lanmagan onlayn buyurtmalarni bekor qilish (`CancelUnpaidOnlineOrdersJob`), yopilgandan keyin to'langanini do'kon ochilganda eslatish (`AskStoreAtOpeningJob`), tayyor bo'lib 5 daqiqa olib ketilmagan yetkazish buyurtmasini menejer va egaga bir marta aytish (`ReadyWaitingJob`, `self_delivery` yoqiq do'konda), kuryer kechikishini tekshirish (`CheckUnacceptedAssignmentsJob`), muddati o'tgan stop-list yozuvlari (`menu:expire-stop-list`), scheduler yurak urishi (`/health` uchun) |
+| har daqiqa | to'lanmagan onlayn buyurtmalarni bekor qilish (`CancelUnpaidOnlineOrdersJob`), yopilgandan keyin to'langanini do'kon ochilganda eslatish (`AskStoreAtOpeningJob`), tayyor bo'lib 5 daqiqa olib ketilmagan yetkazish buyurtmasini menejer va egaga bir marta aytish (`ReadyWaitingJob`, `self_delivery` yoqiq do'konda; flag yoqilguncha tayyor bo'lgani va bir soatdan eskisi aytilmaydi), kuryer kechikishini tekshirish (`CheckUnacceptedAssignmentsJob`), muddati o'tgan stop-list yozuvlari (`menu:expire-stop-list`), scheduler yurak urishi (`/health` uchun) |
 | har 10 daqiqa | hisob-kitobi yiqilgan yetkazilgan buyurtmalarni qayta yozish (`RetryFailedSettlementsJob`) |
 | har kuni 00:15 (Toshkent) | oylik hisob-fakturalar (`BillSubscriptionsJob`, idempotent) |
 | har kuni | eskirgan tokenlar (`auth:prune-tokens`, terminal tokenlariga tegmaydi), eski idempotency kalitlari |

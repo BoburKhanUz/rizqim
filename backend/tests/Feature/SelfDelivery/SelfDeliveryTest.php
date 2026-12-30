@@ -308,4 +308,75 @@ class SelfDeliveryTest extends TestCase
         $this->assertFalse(Features::enabledFor(Features::SELF_DELIVERY, $this->store));
         $this->assertArrayNotHasKey('self_delivery', $this->actingAs($this->owner, 'sanctum')->getJson('/api/v1/features')->json('data') ?? []);
     }
+
+    public function test_sent_off_without_the_app_and_the_flag_gone_it_owes_nothing(): void
+    {
+        $this->courierApp(false);
+        $order = $this->ready();
+        $this->press($order, $this->waiter)->assertOk();
+        $this->selfDelivery(false);
+        $this->courierApp(true);
+        $this->press($order, $this->waiter, 'delivered')->assertOk();
+        $this->assertTrue($this->deliveryOf($order)->self);
+        $this->assertSame(0, CourierCashAccount::query()->where('store_id', $this->store->id)->where('balance', '!=', 0)->count());
+    }
+
+    #[DataProvider('modules')]
+    public function test_nobody_with_food_out_is_taken_off_the_staff(bool $app): void
+    {
+        $this->courierApp($app);
+        $order = $this->ready();
+        $this->press($order, $this->waiter)->assertOk();
+        $remove = fn () => $this->actingAs($this->owner->fresh(), 'sanctum')->deleteJson("/api/v1/owner/employees/{$this->waiter->id}");
+        $this->app['auth']->forgetGuards();
+        $remove()->assertStatus(409);
+        $this->selfDelivery(false);
+        $remove()->assertStatus(409);
+        $this->press($order, $this->waiter, 'delivered')->assertOk();
+        $this->app['auth']->forgetGuards();
+        $remove()->assertOk();
+    }
+
+    public function test_given_to_a_courier_and_cancelled_before_they_took_it_nobody_brings_anything_back(): void
+    {
+        $order = $this->ready();
+        $this->press($order, $this->waiter)->assertOk();
+        app(OrderStatusService::class)->transition($order->refresh(), OrderStatus::ON_THE_WAY, $this->manager, ['courier_id' => $this->courier->id, 'reassign_on_the_way' => true]);
+        $this->assertSame([$this->waiter->id, true], [$this->deliveryOf($order)->cash_held_by, $this->deliveryOf($order)->handover_pending]);
+        app(OrderStatusService::class)->transition($order->refresh(), OrderStatus::CANCELED, $this->manager, ['cancel_reason' => 'customer_request']);
+        $delivery = $this->deliveryOf($order);
+        $this->assertSame([DeliveryState::CANCELED, false, null], [$delivery->state, $delivery->return_pending, $delivery->cash_held_by]);
+        $this->assertFalse(Delivery::unfinishedWith($this->waiter->fresh()));
+    }
+
+    public function test_given_back_to_the_manager_who_had_sent_it_off_it_is_theirs_again(): void
+    {
+        $order = $this->ready();
+        $this->press($order, $this->manager)->assertOk();
+        foreach ([$this->courier, $this->manager] as $to) {
+            app(OrderStatusService::class)->transition($order->refresh(), OrderStatus::ON_THE_WAY, $this->owner, ['courier_id' => $to->id, 'reassign_on_the_way' => true]);
+        }
+        $this->assertSame([true, 'none'], [$this->deliveryOf($order)->self, $this->deliveryOf($order)->confirm_mode->value]);
+        $this->press($order, $this->manager, 'delivered')->assertOk();
+        $this->assertSame(0, CourierCashAccount::query()->where('store_id', $this->store->id)->where('balance', '!=', 0)->count());
+    }
+
+    #[DataProvider('modules')]
+    public function test_who_carried_it_themself_is_in_no_figure_of_the_couriers(bool $app): void
+    {
+        $this->courierApp($app);
+        $order = $this->ready();
+        $this->press($order, $this->waiter)->assertOk();
+        $this->press($order, $this->waiter, 'delivered')->assertOk();
+        $byCourier = $this->ready();
+        app(OrderStatusService::class)->transition($byCourier, OrderStatus::ON_THE_WAY, $this->manager, ['courier_id' => $this->courier->id]);
+        app(OrderStatusService::class)->transition($byCourier->refresh(), OrderStatus::DELIVERED, $this->manager);
+
+        $couriers = $this->actingAs($this->owner, 'sanctum')->getJson('/api/v1/owner/analytics')->assertOk()->json('data.couriers');
+        $this->assertSame([$this->courier->id], array_column($couriers, 'id'));
+        $day = now('Asia/Tashkent')->toDateString();
+        $pay = app(\App\Domain\Courier\Earnings\StoreEarnings::class)->between((int) $this->store->id, \Illuminate\Support\Carbon::parse($day), \Illuminate\Support\Carbon::parse($day));
+        $this->assertNotContains($this->waiter->id, array_map(fn (array $row) => $row['courier']['id'], $pay));
+        $this->assertContains($this->courier->id, array_map(fn (array $row) => $row['courier']['id'], $pay));
+    }
 }

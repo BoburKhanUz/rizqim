@@ -3,10 +3,15 @@
 namespace Tests\Feature\SelfDelivery;
 
 use App\Domain\Pos\Shifts\ShiftOwnerSummary;
+use App\Domain\Pos\Shifts\ShiftReport;
+use App\Enums\PaymentStatus;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\PosShift;
 use App\Models\User;
+use App\Services\Payment\StoreOwnRefund;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Feature\Courier\Till\TillFixtures;
 use Tests\TestCase;
 
@@ -65,23 +70,15 @@ class SelfDeliveryShiftReportTest extends TestCase
         $this->assertSame(0, $this->movements());
     }
 
-    public function test_only_what_was_given_in_cash_to_those_who_carry_and_is_not_given_back(): void
+    public function test_only_what_was_given_in_cash_to_those_who_carry(): void
     {
         $this->assertSame([], $this->report()['self_delivery_cash']);
-        // Paid online; with keshbek; another branch's; a courier's own; refunded since
+        // Paid online; with keshbek; another branch's; a courier's own
         $this->carry($this->waiter, ['payment_method' => 'click', 'payment_status' => 'paid']);
         $this->carry($this->waiter, ['payment_method' => 'keshbek', 'payment_status' => 'paid']);
         $this->carry($this->owner, ['branch_id' => $this->otherBranch->id]);
         $this->flushHeaders();
         $this->delivered();
-        $refunded = $this->carry($this->waiter);
-        $refunded->refresh()->forceFill(['status' => 'refunded'])->save();
-        $this->assertSame([], $this->report()['self_delivery_cash']);
-
-        // Before the shift
-        $this->travel(-2)->hours();
-        $this->carry($this->waiter);
-        $this->travelBack();
         $this->assertSame([], $this->report()['self_delivery_cash']);
     }
 
@@ -100,5 +97,86 @@ class SelfDeliveryShiftReportTest extends TestCase
     {
         $this->selfDelivery(false);
         $this->assertArrayNotHasKey('self_delivery_cash', $this->report());
+    }
+
+    private function shiftOf(User $person, ?int $branchId = null): PosShift
+    {
+        return PosShift::create(['store_id' => $this->store->id, 'branch_id' => $branchId ?? $this->branch->id, 'business_date' => today(), 'status' => 'open',
+            'opened_by' => $person->id, 'opened_at' => now(), 'opening_cash' => '0']);
+    }
+
+    /** @return array<int, string> user => amount */
+    private function told(PosShift $shift): array
+    {
+        return array_column(app(ShiftReport::class)->build($shift->refresh())['self_delivery_cash'] ?? [], 'amount', 'user_id');
+    }
+
+    private function close(PosShift $shift): void
+    {
+        $this->pos('POST', "/shifts/{$shift->uuid}/close", ['counted_cash' => '100000', 'counted_breakdown' => ['100000' => 1]])->assertOk();
+    }
+
+    public function test_a_refund_later_takes_nothing_from_what_was_brought(): void
+    {
+        $order = $this->carry($this->waiter, ['total_price' => 112000]);
+        Payment::create(['order_id' => $order->id, 'store_id' => $order->store_id, 'provider' => 'cash', 'amount' => '112000', 'status' => PaymentStatus::PENDING, 'currency' => 'UZS']);
+        // RIZQIM approves a refund of 10 000
+        DB::transaction(fn () => StoreOwnRefund::recordCash($order->refresh(), $order->payments()->get()));
+        $this->assertSame(PaymentStatus::PAID, $order->refresh()->payment_status);
+        $this->assertSame([$this->waiter->id => '112000.00'], $this->told($this->shift));
+        $order->forceFill(['status' => 'refunded'])->save();
+        $this->assertSame([$this->waiter->id => '112000.00'], $this->told($this->shift));
+        $this->close($this->shift);
+        $this->assertSame([$this->waiter->id => '112000.00'], $this->told($this->shift));
+    }
+
+    public function test_every_such_cash_stands_in_one_z(): void
+    {
+        $this->carry($this->waiter, ['total_price' => 10000]);
+        $this->close($this->shift);
+        // Ten minutes after the Z, and the next shift hours later
+        $this->travel(10)->minutes();
+        $this->carry($this->waiter, ['total_price' => 20000]);
+        $this->travel(8)->hours();
+        $next = $this->shiftOf($this->owner);
+        $this->assertSame([$this->waiter->id => '20000.00'], $this->told($next));
+        $this->assertSame([$this->waiter->id => '10000.00'], $this->told($this->shift));
+
+        // Two open at once: the carrier's own, for the others the one opened first
+        $this->travel(1)->minutes();
+        $own = $this->shiftOf($this->manager);
+        $this->carry($this->manager, ['total_price' => 30000]);
+        $this->assertSame([[$this->waiter->id => '20000.00'], [$this->manager->id => '30000.00']], [$this->told($next), $this->told($own)]);
+        // Whoever closes takes only their own; what comes after goes to the other
+        $this->close($own);
+        $this->carry($this->manager, ['total_price' => 40000]);
+        $this->assertSame([[$this->waiter->id => '20000.00', $this->manager->id => '40000.00'], [$this->manager->id => '30000.00']],
+            [array_replace([$this->waiter->id => null], $this->told($next)), $this->told($own)]);
+        $this->close($next);
+        $this->assertSame([], $this->told($this->shiftOf($this->owner)));
+        $this->assertSame([$this->waiter->id => '20000.00', $this->manager->id => '40000.00'], array_replace([$this->waiter->id => null], $this->told($next)));
+    }
+
+    public function test_a_branch_that_never_opened_a_till_keeps_nothing_for_the_first_one(): void
+    {
+        $this->carry($this->owner, ['branch_id' => $this->otherBranch->id]);
+        $first = $this->shiftOf($this->manager, (int) $this->otherBranch->id);
+        $this->assertSame([], $this->told($first));
+        $this->carry($this->owner, ['branch_id' => $this->otherBranch->id]);
+        $this->assertSame([$this->owner->id => '50000.00'], $this->told($first));
+        $this->assertSame([], $this->told($this->shift));
+    }
+
+    public function test_the_flag_off_on_the_way_or_after_does_not_lose_it(): void
+    {
+        $order = $this->ready();
+        $token = $this->cashierToken;
+        $this->flushHeaders();
+        $this->press($order, $this->waiter)->assertOk();
+        $this->selfDelivery(false);
+        $this->press($order, $this->waiter, 'delivered')->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->withBearer($token);
+        $this->assertSame([$this->waiter->id => '50000.00'], $this->told($this->shift));
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Features;
 
 use App\Models\Store;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -213,6 +214,26 @@ final class Features
         }
 
         return array_values(array_filter($storeIds, fn (int $id) => $read["{$flag}:{$id}"] === true));
+    }
+
+    /**
+     * When each of these stores had its own value of the flag written last; a store that follows the default is not in it.
+     *
+     * @param  list<int>  $storeIds
+     * @return array<int, Carbon>
+     */
+    public static function switchedAt(string $flag, array $storeIds): array
+    {
+        if ($storeIds === []) {
+            return [];
+        }
+        $scopes = [];
+        foreach ($storeIds as $id) {
+            $scopes[Feature::serializeScope((new Store)->forceFill(['id' => $id]))] = $id;
+        }
+
+        return DB::table('features')->where('name', $flag)->whereIn('scope', array_keys($scopes))->whereNotNull('updated_at')->pluck('updated_at', 'scope')
+            ->mapWithKeys(fn ($at, $scope) => [$scopes[$scope] => Carbon::parse($at)])->all();
     }
 
     /**

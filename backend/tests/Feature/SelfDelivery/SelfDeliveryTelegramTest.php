@@ -3,6 +3,8 @@
 namespace Tests\Feature\SelfDelivery;
 
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Models\TelegramOrderMessage;
+use App\Domain\Courier\Notify\CustomerCourier;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Features\Features;
@@ -11,8 +13,10 @@ use App\Models\Order;
 use App\Services\Notifications\OrderAlertService;
 use App\Services\Notifications\TelegramNotificationService;
 use App\Services\Order\OrderStatusService;
+use App\Services\Order\OrderTransitionException;
 use App\Services\Push\OrderPushMessages;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Pennant\Feature;
 use Tests\Feature\OrderChatFixtures;
 use Tests\TestCase;
@@ -224,7 +228,7 @@ class SelfDeliveryTelegramTest extends TestCase
         dispatch_sync(new ReadyWaitingJob);
         $this->assertCount(0, $this->chat(self::OWNER_CHAT));
 
-        // Nor in a store without the flag; switched on, the ones that wait now
+        // Nor in a store without the flag; switched on, not the ones that waited before it
         $this->selfDelivery(false);
         $order = $ready();
         dispatch_sync(new ReadyWaitingJob);
@@ -232,7 +236,7 @@ class SelfDeliveryTelegramTest extends TestCase
         $this->assertNull($order->refresh()->ready_alert_at);
         $this->selfDelivery();
         dispatch_sync(new ReadyWaitingJob);
-        $this->assertCount(1, $this->chat(self::OWNER_CHAT));
+        $this->assertCount(0, $this->chat(self::OWNER_CHAT));
     }
 
     public function test_a_store_that_delivers_nothing_says_how_the_food_gets_home(): void
@@ -275,5 +279,130 @@ class SelfDeliveryTelegramTest extends TestCase
     {
         return \Illuminate\Support\Facades\Http::recorded(fn ($request) => str_ends_with($request->url(), '/answerCallbackQuery'))
             ->map(fn (array $pair) => (string) ($pair[0]['text'] ?? ''))->values()->all();
+    }
+
+    public function test_an_old_button_makes_the_owner_nobodys_courier(): void
+    {
+        $this->noCouriers();
+        foreach ([[OrderStatus::PREPARING, '✅ Tayyor'], [OrderStatus::READY, self::GO]] as [$status, $button]) {
+            $order = $this->makeOrder($status);
+            $this->assertSame('invalid_transition', $this->pressToken($this->token($order, 'deliver'))['status']);
+            $this->assertSame([$status, null], [$order->refresh()->status, $order->courier_id]);
+            $this->assertSame($button, $this->lastIn(self::MANAGER_CHAT, 'editMessageText')['buttons'][0]);
+            // Nor by any other way that names nobody
+            try {
+                app(OrderStatusService::class)->transition($order, OrderStatus::COURIER_ASSIGNED, $this->manager);
+                $this->fail('the owner was picked');
+            } catch (OrderTransitionException $e) {
+                $this->assertSame(422, $e->status);
+            }
+        }
+        // Without the flag the owner stands in as before
+        $this->selfDelivery(false);
+        $order = $this->ready();
+        $this->assertSame('success', $this->pressToken($this->token($order, 'deliver'))['status']);
+        $this->assertSame($this->owner->id, (int) $order->refresh()->courier_id);
+    }
+
+    public function test_the_flag_off_on_the_way_the_customer_still_reads_the_stores_number(): void
+    {
+        $order = $this->ready();
+        $this->press($order, $this->waiter)->assertOk();
+        $this->selfDelivery(false);
+        $text = fn () => \Closure::bind(fn () => (string) $this->customerText($order->fresh(), 'on_the_way'), app(TelegramNotificationService::class), TelegramNotificationService::class)();
+        $this->assertStringContainsString('998712000001', $text());
+        $this->assertStringNotContainsString($this->waiter->phone, $text());
+        $this->courierApp(true);
+        \Closure::bind(fn () => $this->tell((int) $order->id, (int) $order->fresh()->courier_id, true, true), app(CustomerCourier::class), CustomerCourier::class)();
+        $this->assertStringContainsString('998712000001', $this->lastIn(self::CUSTOMER_CHAT)['text']);
+
+        // An owner the older way chose is a courier like any other, whose number was always shown
+        $this->courierApp(false);
+        $this->noCouriers();
+        $this->owner->update(['phone' => '+998901112233']);
+        $order = $this->ready();
+        app(OrderStatusService::class)->transition($order, OrderStatus::ON_THE_WAY, $this->owner);
+        $this->assertStringContainsString("Kuryer: {$this->owner->name} (+998901112233)", $this->lastIn(self::CUSTOMER_CHAT)['text']);
+    }
+
+    public function test_the_customer_does_not_stay_in_the_carriers_chat(): void
+    {
+        $this->customer->update(['name' => 'Malika Mijozova', 'phone' => '+998907654321']);
+        foreach ([[$this->waiter, self::WAITER_CHAT], [$this->cashier, self::CASHIER_CHAT]] as [$person, $chat]) {
+            foreach ([false, true] as $app) {
+                foreach (['bot', 'panel', 'flag off'] as $way) {
+                    $this->courierApp($app);
+                    $this->selfDelivery();
+                    $order = $this->ready();
+                    $this->press($order, $person)->assertOk();
+                    $card = $this->lastIn($chat);
+                    $this->assertStringContainsString('Malika Mijozova', $card['text']);
+                    $this->selfDelivery($way !== 'flag off');
+                    if ($way === 'bot') {
+                        $this->assertSame('success', $this->pressToken(last($card['actions']), $chat)['status']);
+                    } else {
+                        $this->press($order, $person, 'delivered')->assertOk();
+                    }
+                    $left = $this->lastIn($chat, 'editMessageText');
+                    $this->assertStringContainsString("Yetkazildi #{$order->short_code}", $left['text'], "{$way}, app " . (int) $app);
+                    foreach (['Malika', '907654321'] as $detail) {
+                        $this->assertStringNotContainsString($detail, $left['text']);
+                    }
+                }
+            }
+        }
+        // The store's group keeps the staff's card
+        $this->selfDelivery();
+        $order = $this->ready();
+        $this->press($order, $this->waiter)->assertOk();
+        $this->pressToken(last($this->lastIn(self::WAITER_CHAT)['actions']), self::WAITER_CHAT, '-100777');
+        $this->assertStringContainsString('Malika', $this->lastIn('-100777', 'editMessageText')['text']);
+        $this->assertSame(0, TelegramOrderMessage::query()->where('order_id', $order->id)->count());
+    }
+
+    public function test_the_flag_off_on_the_way_the_carrier_finishes_in_the_bot(): void
+    {
+        $order = $this->ready();
+        $this->press($order, $this->waiter)->assertOk();
+        $done = last($this->lastIn(self::WAITER_CHAT)['actions']);
+        $this->selfDelivery(false);
+        // Theirs alone: to a cashier who does not carry it the button says no, as before
+        $this->assertSame('forbidden', $this->pressToken($done, self::CASHIER_CHAT)['status']);
+        $this->assertSame('success', $this->pressToken($done, self::WAITER_CHAT)['status']);
+        $this->assertSame(OrderStatus::DELIVERED, $order->refresh()->status);
+    }
+
+    public function test_ready_again_after_a_recall_is_told_once(): void
+    {
+        $this->noCouriers();
+        $order = $this->makeOrder(OrderStatus::PREPARING);
+        $this->pressToken($this->token($order, 'ready'));
+        app(OrderStatusService::class)->transition($order->refresh(), OrderStatus::PREPARING, $this->manager, ['kitchen_recall' => true]);
+        $this->assertSame('success', $this->pressToken($this->token($order, 'ready'))['status']);
+        $this->assertSame(OrderStatus::READY, $order->refresh()->status);
+        $this->assertCount(1, $this->chat(self::OWNER_CHAT));
+    }
+
+    public function test_the_reminder_leaves_the_old_ones_alone_and_says_how_long(): void
+    {
+        $ready = function (int $minutes): Order {
+            $order = $this->ready();
+            Order::withoutTimestamps(fn () => $order->forceFill(['updated_at' => now()->subMinutes($minutes)])->save());
+
+            return $order;
+        };
+        // Switched on a while ago: seven minutes are told as seven, three hours not at all
+        DB::table('features')->where('name', Features::SELF_DELIVERY)->update(['updated_at' => now()->subDay()]);
+        $ready(180);
+        $order = $ready(7);
+        dispatch_sync(new ReadyWaitingJob);
+        $this->assertCount(1, $this->chat(self::OWNER_CHAT));
+        $this->assertStringContainsString($order->short_code, $this->lastIn(self::OWNER_CHAT)['text']);
+        $this->assertStringContainsString('7 daqiqadan beri', $this->lastIn(self::OWNER_CHAT)['text']);
+        // Switched on now: what waited before it is nobody's news
+        $ready(20);
+        DB::table('features')->where('name', Features::SELF_DELIVERY)->update(['updated_at' => now()->subMinutes(10)]);
+        dispatch_sync(new ReadyWaitingJob);
+        $this->assertCount(1, $this->chat(self::OWNER_CHAT));
     }
 }

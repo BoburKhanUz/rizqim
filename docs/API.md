@@ -81,7 +81,7 @@ Ikki qatlam:
 1. **Rol** (`users.role`): `super_admin`, `owner`, `manager`, `cashier`, `waiter`, `cook`, `courier`, `customer`.
    Ba'zi marshrutlar hali rolni tekshiradi (`role:owner`, `role:owner,manager`): pul yechish va to'ldirish, sozlamalar,
    `/owner/employees`, filial variantlari. P2-30 dan menyu (`/owner/products*`, `GET /owner/categories`: `menu.view` —
-   o'qish, `menu.manage` — o'zgartirish), kuryerlar (`GET /couriers`, `POST /orders/{uuid}/assign-courier`:
+   o'qish, `menu.manage` — o'zgartirish), kuryerlar (`GET /couriers` — har qatorda `role`: `courier`, `manager`, `owner`; `POST /orders/{uuid}/assign-courier`:
    `orders.assign_courier`) va `GET /owner/finance` (`finance.view`) rol emas, ruxsat bo'yicha.
 2. **Ruxsat** (`App\Enums\Permission`, masalan `orders.cancel`, `menu.manage`, `pos.take_payment`): har bir rolning
    standart to'plami bor, ega uni do'kon bo'yicha o'zgartira oladi (`PUT /owner/permissions`). Ba'zi ruxsatlarni
@@ -628,7 +628,7 @@ Kim nima qila oladi:
 | `kitchen.manage` (oshpaz; ega va menejerda ham bor) | faqat `accepted → preparing` va `preparing → ready` |
 | `orders.cancel` (ega, menejer) | bekor qilish va rad etish (`reason` majburiy, `POST /orders/{uuid}/status` dagidek) |
 | `orders.assign_courier` (ega, menejer) | P2-30: biriktirilgan kuryer buyurtmani olib ketdi — `courier_assigned → on_the_way`. Kuryer biriktirilmagan buyurtma — 422 `courier_required` (avval `POST /orders/{uuid}/assign-courier`) |
-| `orders.manage`, do'konda `self_delivery` yoqiq | Yetkazish 1A: `ready` va kuryersiz buyurtma → `on_the_way`: so'ragan odamning o'zi yetkazadi (`courier` u bo'ladi), `delivered` ni ham u bosadi. Tugma `can_send_out` bo'yicha chiziladi (flag o'chiq do'konda bu kalit yo'q). Boshqasi olib ketgan bo'lsa o'zgarmagan 200, `message` da ismi; shu orada kuryer biriktirilgan bo'lsa 409 `stale`. `GET /owner/settings` da `payment_settings.delivery_by` (`store`\|`none`) — `delivery_enabled` ning o'zi, POST ikkalasini ham tushunadi (`rizqim` hozircha 422). X/Z hisobotda `self_delivery_cash` (o'qish uchun, hech bir jamiga kirmaydi) |
+| `orders.manage`, do'konda `self_delivery` yoqiq | Yetkazish 1A: `ready` va kuryersiz buyurtma → `on_the_way`: so'ragan odamning o'zi yetkazadi (`courier` u bo'ladi), `delivered` ni ham u bosadi. Tugma `can_send_out` bo'yicha chiziladi (flag o'chiq do'konda bu kalit yo'q). Boshqasi olib ketgan bo'lsa o'zgarmagan 200, `message` da ismi; shu orada kuryer biriktirilgan bo'lsa 409 `stale`. `GET /owner/settings` da `payment_settings.delivery_by` (`store`\|`none`) — `delivery_enabled` ning o'zi, POST ikkalasini ham tushunadi (`rizqim` hozircha 422). X/Z hisobotda `self_delivery_cash` (o'qish uchun, hech bir jamiga kirmaydi): eshikda olingan to'liq naqd, keyin pul qaytarilsa ham o'zgarmaydi. Har bir yetkazish roppa-rosa bitta Z da turadi: olib borgan odamning shu filialdagi o'z ochiq smenasi, bo'lmasa filialning birinchi ochilgan ochiq smenasi, ochig'i bo'lmasa keyingi ochilgani (hali smena ochmagan filialda yozilmaydi); X shu smena Z siga nima tushishini ko'rsatadi. Flag yo'lda o'chirilsa ham bu buyurtma o'zi yetkazilgan bo'lib qoladi (qator, do'kon raqami, qarz yo'q). Kuryersiz `ready`/`preparing` buyurtmani kuryer nomlamasdan biriktirish endi egani tanlamaydi: 422 (kuryer topilmadi) |
 
 Ruxsat yo'q — 403, holat mashinasi ruxsat bermasa — 422, xuddi shu holat — 200 (o'zgarishsiz). P2-33: buyurtma
 oshxonadan chiqsa (`on_the_way`, `delivery`, `delivered`) uning hali `pending` qatorlari ham `ready` bo'ladi (taom

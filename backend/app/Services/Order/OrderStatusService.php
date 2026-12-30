@@ -230,7 +230,8 @@ class OrderStatusService
             $order->update(array_filter([
                 'status' => $to->value,
                 'courier_id' => $courier?->id,
-            ]) + $cancellation + ($release ? ['courier_id' => null] : []));
+            ]) + $cancellation + ($release ? ['courier_id' => null] : []) + ($self ? ['self_by' => $courier->id] : [])
+                + ($to === OrderStatus::DELIVERED ? app(\App\Domain\Pos\Shifts\SelfDeliveryCash::class)->brought($order) : []));
 
             if ($courier) {
                 $this->recordAssignment($order, $courier, $actor);
@@ -841,7 +842,13 @@ class OrderStatusService
                 ?? throw new OrderTransitionException("Smenada bo'sh kuryer topilmadi: avval kuryerni o'zingiz biriktiring.", 409, 'courier_unavailable');
         }
 
-        return $this->leastLoadedCourier($order) ?? throw OrderTransitionException::noCourier();
+        $picked = $this->leastLoadedCourier($order) ?? throw OrderTransitionException::noCourier();
+        // Delivery stage 1: where whoever sends the order off carries it, the owner is nobody's stand-in
+        if ($picked->role !== UserRole::COURIER && SelfDelivery::isStaffs($order)) {
+            throw OrderTransitionException::noCourier();
+        }
+
+        return $picked;
     }
 
     protected function recordAssignment(Order $order, User $courier, ?User $actor): void

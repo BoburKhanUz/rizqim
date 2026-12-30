@@ -10,7 +10,6 @@ use App\Enums\Permission;
 use App\Enums\UserRole;
 use App\Features\Features;
 use App\Models\Order;
-use App\Models\OrderStatusHistory;
 use App\Models\Store;
 use App\Models\TelegramAction;
 use App\Models\User;
@@ -26,8 +25,8 @@ use Illuminate\Support\Str;
  * theirs, and they press "delivered" too. OrderStatusService makes the move (option `self_delivery`); with the flag off
  * nothing here says yes and everything stays as it was.
  *
- * Who sent it is read from the order's history (sentBy), which every store writes; `deliveries.self`, of a store with the
- * courier app, says the same to the couriers' cash and pay.
+ * Who sent it off is kept on the order (`self_by`): nothing about an order on its way asks the flag again. `deliveries.self`,
+ * of a store with the courier app, says the same to the couriers' cash and pay.
  */
 final class SelfDelivery
 {
@@ -94,26 +93,32 @@ final class SelfDelivery
             && $user->role->isStoreStaff() && $user->role !== UserRole::COURIER;
     }
 
-    /** Whether the order left the store with the very person who sent it, no courier having been named before. */
-    public static function sentBy(Order $order, ?int $courierId): bool
+    /**
+     * Whether the person the order is with sent it off themself (`orders.self_by`, written with that move). What was sent off
+     * so stays so when the store's flag is switched off on the way; given to somebody else it is that person's as any order.
+     */
+    public static function isCarried(Order $order): bool
     {
-        return $courierId !== null && OrderStatusHistory::query()->where('order_id', $order->id)->where('user_id', $courierId)
-            ->whereIn('from_status', self::BEFORE)->whereIn('status', self::AWAY)->exists();
+        return $order->self_by !== null && $order->courier_id !== null && (int) $order->self_by === (int) $order->courier_id;
     }
 
-    /** sentBy() of the order's courier, in a statement on `orders`. */
-    public static function whereSentByCourier(Builder $orders): Builder
-    {
-        return $orders->whereExists(fn (Builder $sent) => $sent->selectRaw('1')->from('order_status_histories as sent')
-            ->whereColumn('sent.order_id', 'orders.id')->whereColumn('sent.user_id', 'orders.courier_id')
-            ->whereIn('sent.from_status', self::BEFORE)->whereIn('sent.status', self::AWAY));
-    }
-
-    /** Whether the person the order is with is no courier but the member of the staff who took it (for what the customer reads). */
+    /** isCarried() by this person. */
     public static function carries(Order $order, ?User $person): bool
     {
-        return $person !== null && $person->role !== UserRole::COURIER && (int) $order->courier_id === (int) $person->id
-            && self::on((int) $order->store_id) && self::sentBy($order, (int) $person->id);
+        return $person !== null && self::isCarried($order) && (int) $order->courier_id === (int) $person->id;
+    }
+
+    /** Orders a courier had, in a statement on `orders`: what staff carried themselves is in no figure of the couriers. */
+    public static function whereByCourier(Builder $orders): Builder
+    {
+        return $orders->where(fn (Builder $by) => $by->whereNull('orders.self_by')->orWhereColumn('orders.self_by', '!=', 'orders.courier_id'));
+    }
+
+    /** Whether $staff is out with an order they sent off themself (Delivery::unfinishedWith). */
+    public static function isOutWith(User $staff): bool
+    {
+        return Order::query()->where('store_id', $staff->store_id)->where('courier_id', $staff->id)->whereIn('status', self::AWAY)
+            ->whereColumn('self_by', 'courier_id')->exists();
     }
 
     /** The number the customer calls about it: the branch's, else the store's, never a person's own. */
@@ -132,12 +137,18 @@ final class SelfDelivery
     public static function takenText(Order $order, User $viewer): ?string
     {
         if ($order->order_type !== OrderType::DELIVERY || !$order->status->isOnTheWay() || $order->courier_id === null
-            || (int) $order->courier_id === (int) $viewer->id || !self::on((int) $order->store_id)) {
+            || (int) $order->courier_id === (int) $viewer->id || (!self::isCarried($order) && !self::on((int) $order->store_id))) {
             return null;
         }
         $name = User::query()->whereKey($order->courier_id)->value('name');
 
         return $name !== null ? "Buyurtmani {$name} olib ketdi." : null;
+    }
+
+    /** Whether the staff carry such an order where no courier can: the owner is then not picked for it (OrderStatusService). */
+    public static function isStaffs(Order $order): bool
+    {
+        return $order->order_type === OrderType::DELIVERY && self::isOurs($order) && self::on((int) $order->store_id);
     }
 
     /**
@@ -146,8 +157,7 @@ final class SelfDelivery
      */
     public static function isForStaff(Order $order): bool
     {
-        if (!in_array($order->status->value, self::BEFORE, true) || $order->order_type !== OrderType::DELIVERY || $order->courier_id !== null
-            || !self::isOurs($order) || !self::on((int) $order->store_id)) {
+        if (!in_array($order->status->value, self::BEFORE, true) || $order->courier_id !== null || !self::isStaffs($order)) {
             return false;
         }
         $free = Features::enabledInRequest(Features::COURIER_APP, (int) $order->store_id)

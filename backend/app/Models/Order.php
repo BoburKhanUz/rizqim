@@ -67,6 +67,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon|null $store_decides_from paid while the store was closed: it answers from then on (PaymentWindow)
  * @property \Illuminate\Support\Carbon|null $store_asked_at when it was asked to (AskStoreAtOpeningJob)
  * @property \Illuminate\Support\Carbon|null $ready_alert_at when the managers and the owner were told that nobody carries it (ReadyWaitingJob)
+ * @property int|null $self_by who of the staff sent it off and carries it themself (App\Domain\Delivery\SelfDelivery)
+ * @property numeric-string|null $self_cash the cash they were given for it (App\Domain\Pos\Shifts\SelfDeliveryCash)
+ * @property int|null $self_cash_shift_id the shift whose Z that cash stands in; null: in none yet
  * @property \Illuminate\Support\Carbon|null $kitchen_fire_at
  * @property \Illuminate\Support\Carbon|null $kitchen_fired_at
  *
@@ -119,6 +122,7 @@ class Order extends Model
         'kitchen_fire_at', 'kitchen_fired_at', 'promo_note', 'banquet_amount', 'banquet_lines', 'seller_snapshot',
         'fiscal_route', 'payment_due_at', 'store_decides_from', 'store_asked_at', 'ready_alert_at',
         'delivery_fee_breakdown',
+        'self_by', 'self_cash', 'self_cash_shift_id',
     ];
     
     protected static function boot()
@@ -223,7 +227,7 @@ class Order extends Model
     // Wave P review: the platform's review of a store-initiated provider refund is internal (control centre only: the
     // admin order card reads it explicitly); never serialized into the customer's, the store's or the POS order JSON
     // fiscal_route (wave F): who issues the order's receipt, an internal decision (MarketplaceFiscalRoute)
-    protected $hidden = ['store_refund_review_at', 'seller_snapshot', 'fiscal_route', 'store_asked_at', 'delivery_fee_breakdown', 'ready_alert_at'];
+    protected $hidden = ['store_refund_review_at', 'seller_snapshot', 'fiscal_route', 'store_asked_at', 'delivery_fee_breakdown', 'ready_alert_at', 'self_by', 'self_cash', 'self_cash_shift_id'];
 
     /** The column default, so an order just created reads its channel like one loaded back (P1-21). */
     protected $attributes = [
@@ -303,6 +307,9 @@ class Order extends Model
             'store_decides_from' => 'datetime',
             'store_asked_at' => 'datetime',
             'ready_alert_at' => 'datetime',
+            'self_by' => 'integer',
+            'self_cash' => 'decimal:2',
+            'self_cash_shift_id' => 'integer',
             'kitchen_fire_at' => 'datetime',
             'kitchen_fired_at' => 'datetime',
         ];

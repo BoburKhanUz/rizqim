@@ -417,15 +417,16 @@ class CourierDeliveryTracker implements DeliveryTracker
         if ($delivery === null || $delivery->state->isFinal()) {
             return;
         }
+        $staffs = $this->adoption->isWithSender($move->order, $delivery);
         $this->writer->save($delivery, [
             'state' => DeliveryState::CANCELED,
             // Whoever holds it: a courier who never took over what another one lost has nothing to bring. Nor has the store's
-            // own staff who carried it themself: nobody would ask them, and nothing is on their account
-            'return_pending' => !$delivery->self && $delivery->isOnTheWay() && $delivery->cash_held_by !== null,
+            // own staff who carried it themself, the courier it was given to not having confirmed yet
+            'return_pending' => !$staffs && $delivery->isOnTheWay() && $delivery->cash_held_by !== null,
             'handover_pending' => false,
             'offer_expires_at' => null,
             'ended_at' => now(),
-        ] + ($delivery->self ? ['cash_held_by' => null, 'cash_held_amount' => null] : []));
+        ] + ($staffs ? ['cash_held_by' => null, 'cash_held_amount' => null] : []));
         $this->writer->journal($delivery, DeliveryEventType::CANCELED, $this->source($move), $move->actor?->id);
         event(new DeliveryUpdated($delivery));
         $holder = $delivery->cash_held_by;
@@ -457,10 +458,17 @@ class CourierDeliveryTracker implements DeliveryTracker
         $decided = FoodWord::in($move->options);
         $back = $decided !== null || $delivery->handoverFromId() === (int) $courier->id;
 
+        // Back with whoever had sent it off themself: theirs as before. With the food gone to a courier meanwhile it is an
+        // assignment like any other
+        $self = $back && (int) $order->self_by === (int) $courier->id;
+        if (!$self && (int) $order->self_by === (int) $courier->id) {
+            $order->update(['self_by' => null]);
+        }
+
         $this->writer->save($delivery, [
             // Given back to the one who still holds the food, or who has handed it over already: nothing is left to hand over
             'handover_pending' => !$back,
-        ] + ($delivery->self ? ['confirm_mode' => $this->adoption->confirmation($order)] : []) + $this->writer->given((int) $courier->id, $move->actor?->id));
+        ] + ($self ? ['self' => true, 'confirm_mode' => ConfirmationMode::NONE] : []) + ($delivery->self ? ['confirm_mode' => $this->adoption->confirmation($order)] : []) + $this->writer->given((int) $courier->id, $move->actor?->id));
         app(CustomerCourier::class)->certain($delivery);
         $this->writer->journal($delivery, DeliveryEventType::REASSIGNED, $this->source($move), $move->actor?->id, null, ['from' => $former, 'to' => (int) $courier->id, 'on_the_way' => true], $former);
         $this->writer->journal($delivery, DeliveryEventType::ASSIGNED, $this->source($move), $move->actor?->id);

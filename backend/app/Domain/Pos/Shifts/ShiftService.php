@@ -592,6 +592,7 @@ final class ShiftService
             }
             $zNumber = (int) PosShift::where('branch_id', $shift->branch_id)->max('z_number') + 1;
 
+            app(SelfDeliveryCash::class)->claim($shift);
             $closedAt = now();
             $shift->forceFill(['closed_at' => $closedAt]);
             $report = $this->report->build($shift);

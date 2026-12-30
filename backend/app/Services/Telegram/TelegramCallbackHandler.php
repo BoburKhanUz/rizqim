@@ -146,6 +146,12 @@ class TelegramCallbackHandler
             $this->telegram->answerCallbackQuery($callbackQuery['id'], 'Karta yangilandi. Qaytadan bosing.', true);
             return ['status' => 'invalid_transition'];
         }
+        // "Yetkazishga berish" from before nobody was left to give it to: the system would pick nobody
+        if ($telegramAction->action === 'deliver' && SelfDelivery::isForStaff($order)) {
+            $this->refreshCard($telegramAction, $fromUser['id'] ?? null, $chatId, $messageId);
+            $this->telegram->answerCallbackQuery($callbackQuery['id'], 'Karta yangilandi. Qaytadan bosing.', true);
+            return ['status' => 'invalid_transition'];
+        }
         if ($telegramAction->action === 'take') {
             $self = app(SelfDelivery::class)->asks($order, $actor, OrderStatus::ON_THE_WAY);
             // A courier's pick-up is not a cashier's or a waiter's to mark, as in the panel (orders.assign_courier)
@@ -215,8 +221,9 @@ class TelegramCallbackHandler
             return ['status' => 'no_change'];
         }
 
-        // Delivery stage 1: ready from the bot: the couriers on shift hear of it, or the others who may carry it
-        if ($newStatus === OrderStatus::READY && $result->order->type === 'delivery' && SelfDelivery::on((int) $result->order->store_id)) {
+        // Delivery stage 1: ready from the bot: the couriers on shift hear of it, or the others who may carry it; once, not
+        // again after a recall
+        if ($newStatus === OrderStatus::READY && !$result->quiet && $result->order->type === 'delivery' && SelfDelivery::on((int) $result->order->store_id)) {
             app(OrderAlertService::class)->statusChanged($result->order, OrderStatus::READY->value, except: (int) $actor->id);
         }
 
@@ -224,7 +231,7 @@ class TelegramCallbackHandler
         // Wave X round 2 (R4): in a courier's own chat a finished delivery keeps no customer details
         // Round 2 review: only there. A courier who is also in the store's staff group may press the button under
         // the group's card: that message is the staff's and keeps the staff card (a private chat's id is the user's)
-        $this->telegramService->updateOrderTelegramMessage($result->order, $actorName, $messageId, $chatId, $this->inOwnCourierChat($actor, $fromUser['id'] ?? null, $chatId));
+        $this->telegramService->updateOrderTelegramMessage($result->order, $actorName, $messageId, $chatId, $this->inOwnCourierChat($result->order, $actor, $fromUser['id'] ?? null, $chatId));
 
         // Answer callback query with success banner
         $statusLabel = $newStatus === OrderStatus::DELIVERED && $result->order->type !== 'delivery' ? 'Mijozga topshirildi' : $newStatus->label();
@@ -252,7 +259,7 @@ class TelegramCallbackHandler
             return false;
         }
 
-        $this->telegramService->updateOrderTelegramMessage($order, null, (string) $messageId, (string) $chatId, $this->inOwnCourierChat($actor, $telegramUserId, $chatId));
+        $this->telegramService->updateOrderTelegramMessage($order, null, (string) $messageId, (string) $chatId, $this->inOwnCourierChat($order, $actor, $telegramUserId, $chatId));
 
         return true;
     }
@@ -272,10 +279,13 @@ class TelegramCallbackHandler
         return in_array($actor->role, [UserRole::CASHIER, UserRole::WAITER], true);
     }
 
-    /** A courier's private chat with the bot (its id is the user's), never the store's group they may also be in. */
-    private function inOwnCourierChat(User $actor, mixed $telegramUserId, mixed $chatId): bool
+    /**
+     * A courier's private chat with the bot (its id is the user's), never the store's group they may also be in. Whoever
+     * carried the order themself (SelfDelivery) is its courier.
+     */
+    private function inOwnCourierChat(Order $order, User $actor, mixed $telegramUserId, mixed $chatId): bool
     {
-        return $actor->role === UserRole::COURIER && is_scalar($chatId) && is_scalar($telegramUserId) && (string) $chatId === (string) $telegramUserId;
+        return ($actor->role === UserRole::COURIER || SelfDelivery::carries($order, $actor)) && is_scalar($chatId) && is_scalar($telegramUserId) && (string) $chatId === (string) $telegramUserId;
     }
 
     /**
@@ -376,12 +386,14 @@ class TelegramCallbackHandler
     /**
      * The staff account behind a Telegram user for this order: their account in the order's store, else a super admin.
      * Whether it may make the change is decided by OrderPolicy inside OrderStatusService. Delivery stage 1: a cashier or a
-     * waiter may carry a delivery order themself (SelfDelivery): their buttons, and no others.
+     * waiter may carry a delivery order themself (SelfDelivery): their buttons, and no others; the one who is out with it
+     * finishes it when the store's flag is off by now too.
      */
     protected function staffActor(mixed $telegramUserId, Order $order, string $action): ?User
     {
         $hands = in_array($action, [SelfDelivery::BUTTON, 'take', 'complete'], true) && $order->type === 'delivery' && SelfDelivery::on((int) $order->store_id)
             ? [UserRole::CASHIER->value, UserRole::WAITER->value] : [];
+        $carrier = $action === 'complete' && SelfDelivery::isCarried($order) ? (int) $order->courier_id : null;
 
         if (!is_scalar($telegramUserId) || (string) $telegramUserId === '') {
             return null;
@@ -390,7 +402,9 @@ class TelegramCallbackHandler
         return User::where('telegram_id', (string) $telegramUserId)
             // P4-31: a blocked staff account no longer moves orders from the Telegram cards
             ->whereNull('blocked_at')
-            ->whereIn('role', [UserRole::OWNER->value, UserRole::MANAGER->value, UserRole::COURIER->value, UserRole::SUPER_ADMIN->value, ...$hands])
+            ->where(fn ($query) => $query
+                ->whereIn('role', [UserRole::OWNER->value, UserRole::MANAGER->value, UserRole::COURIER->value, UserRole::SUPER_ADMIN->value, ...$hands])
+                ->when($carrier !== null, fn ($query) => $query->orWhere('id', $carrier)))
             ->where(function ($query) use ($order) {
                 $query->where('store_id', $order->store_id)
                     ->orWhere('role', UserRole::SUPER_ADMIN->value);

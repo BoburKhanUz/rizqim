@@ -8,6 +8,7 @@ use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\CourierEarning;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Delivery\SelfDelivery;
 use App\Domain\Staff\FormerStaff;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
@@ -63,7 +64,8 @@ class StoreEarnings
         $midnight = fn (string $day) => Carbon::parse($day, CourierEarnings::TIMEZONE)->startOfDay();
         [$start, $end] = [$midnight($from)->utc(), $midnight($to)->addDay()->utc()];
         $delivered = Delivery::query()->toBase()->where('store_id', $storeId)->whereNotNull('courier_id')->where('state', DeliveryState::DELIVERED->value)
-            ->where('ended_at', '>=', $start)->where('ended_at', '<', $end)
+            // What staff carried themselves is unpaid by the rule, not by mistake
+            ->where('self', false)->where('ended_at', '>=', $start)->where('ended_at', '<', $end)
             ->selectRaw('courier_id, COUNT(*) AS deliveries, COUNT(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM courier_earnings e WHERE e.delivery_id = deliveries.id)) AS without_pay')
             ->groupBy('courier_id')->get()->keyBy('courier_id');
         $appOff = $this->withoutTheApp($storeId, $start, $end);
@@ -115,6 +117,7 @@ class StoreEarnings
             ->where('orders.created_at', '>=', $start->copy()->subDays(31))->where('orders.created_at', '<', $end)
             ->whereExists(fn (Builder $said) => $said->selectRaw('1')->from('order_status_histories as h')->whereColumn('h.order_id', 'orders.id')
                 ->where('h.status', OrderStatus::DELIVERED->value)->where('h.created_at', '>=', $start)->where('h.created_at', '<', $end))
+            ->tap(SelfDelivery::whereByCourier(...))
             ->whereNotExists(fn (Builder $by) => $by->selectRaw('1')->from('deliveries as d')->whereColumn('d.order_id', 'orders.id')->where('d.state', DeliveryState::DELIVERED->value))
             ->selectRaw('orders.courier_id, COUNT(*) AS deliveries')->groupBy('orders.courier_id')->pluck('deliveries', 'courier_id');
     }

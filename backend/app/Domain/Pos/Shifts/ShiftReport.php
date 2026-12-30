@@ -88,7 +88,8 @@ final class ShiftReport
 
     /**
      * Delivery stage 1, "Yetkazishdan naqd": cash the customers gave to staff who carried the orders themselves
-     * (SelfDeliveryCash). To read only: in no other sum of the report. Only in a store with `self_delivery`.
+     * (SelfDeliveryCash): each in one Z, whatever is refunded later. To read only: in no other sum of the report. Only in a
+     * store with `self_delivery`, or with such cash left from when it had it.
      */
     public const SELF_DELIVERY_CASH = 'list<array{user_id: int, name: string|null, count: int, amount: string}>';
 
@@ -290,7 +291,7 @@ final class ShiftReport
                 'amount' => $this->sum($online->pluck('amount')),
                 'cash' => $this->sum($online->where('provider', PosTender::CASH->value)->pluck('amount')),
             ],
-        ] + (SelfDelivery::on((int) $shift->store_id) ? ['self_delivery_cash' => app(SelfDeliveryCash::class)->forShift($shift, $from, $to)] : []) + [
+        ] + (($carried = app(SelfDeliveryCash::class)->forShift($shift)) !== [] || SelfDelivery::on((int) $shift->store_id) ? ['self_delivery_cash' => $carried] : []) + [
             'by_waiter' => $byWaiter,
             'discounts' => [
                 'count' => $bills->filter(fn ($bill) => Money::of($bill->discount)->isPositive())->count(),

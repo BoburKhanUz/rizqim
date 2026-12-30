@@ -9,6 +9,7 @@ use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\FailReason;
 use App\Domain\Courier\Enums\CourierPayMode;
+use App\Domain\Delivery\SelfDelivery;
 use App\Features\Features;
 use App\Models\Branch;
 use App\Models\Concerns\BelongsToStore;
@@ -201,18 +202,22 @@ class Delivery extends Model
     }
 
     /**
-     * Whether $staff cannot be taken off their store's staff yet: a store with the courier app, and a delivery in their name
-     * is not over, or food waits with them for its next courier. One rule for the owner's delete (OwnerEmployeeController)
-     * and an invite that would release the seat (InviteSeats).
+     * Whether $staff cannot be taken off their store's staff yet: in a store with the courier app a delivery in their name
+     * is not over, or food waits with them for its next courier; in any store they are out with an order they sent off themself.
+     * One rule for the owner's delete (OwnerEmployeeController) and an invite that would release the seat (InviteSeats).
      */
     public static function unfinishedWith(User $staff): bool
     {
-        return $staff->store_id !== null && Features::enabledInRequest(Features::COURIER_APP, (int) $staff->store_id)
+        if ($staff->store_id === null) {
+            return false;
+        }
+
+        return (Features::enabledInRequest(Features::COURIER_APP, (int) $staff->store_id)
             && self::query()->where('store_id', $staff->store_id)
                 ->where(fn (Builder $query) => $query
                     ->where(fn (Builder $own) => $own->where('courier_id', $staff->id)->whereIn('state', array_map(fn (DeliveryState $state) => $state->value, DeliveryState::active())))
                     ->orWhere(fn (Builder $held) => $held->where('cash_held_by', $staff->id)->whereIn('state', array_map(fn (DeliveryState $state) => $state->value, DeliveryState::active()))))
-                ->exists();
+                ->exists()) || SelfDelivery::isOutWith($staff);
     }
 
     /**
