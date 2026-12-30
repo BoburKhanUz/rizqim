@@ -1685,6 +1685,7 @@ class FakePartnerServer {
                     'manager' => 'Menejer',
                     _ => 'Ega / Owner',
                   }})',
+              'role': s.role,
               'phone': s.phone,
               'telegram_username': null,
               'branch_id': s.branchId,
