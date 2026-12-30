@@ -66,7 +66,7 @@ export function BarChart({
       {headerExtra}
 
       {view === 'table' ? (
-        <DataTable caption={title}>
+        <DataTable compact={tableHeaders.length === 2} caption={title}>
           <thead>
             <tr>
               {tableHeaders.map((header, index) => (

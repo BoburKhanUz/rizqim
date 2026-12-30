@@ -2,10 +2,11 @@ import type { ReactNode } from 'react';
 import { cx } from '@rizqim/ui';
 
 // A plain table for the numbers behind a chart: scrolls sideways on a phone instead of breaking the page
-export function DataTable({ caption, children }: { caption: string; children: ReactNode }) {
+// `compact`: two short columns that fit a phone, so the number is never off the screen and a long name wraps.
+export function DataTable({ caption, compact = false, children }: { caption: string; compact?: boolean; children: ReactNode }) {
   return (
     <div className="-mx-1 overflow-x-auto px-1">
-      <table className="w-full min-w-[28rem] border-collapse text-footnote">
+      <table className={cx('w-full border-collapse text-footnote', compact ? '[&_th]:whitespace-normal [&_th[scope=row]]:[overflow-wrap:anywhere]' : 'min-w-[28rem]')}>
         <caption className="sr-only">{caption}</caption>
         {children}
       </table>
