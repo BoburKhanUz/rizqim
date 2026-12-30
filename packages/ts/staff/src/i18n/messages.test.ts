@@ -104,7 +104,7 @@ describe('order types and payment methods', () => {
 describe('cancel reasons and buttons', () => {
   it('names every cancel reason in each language', () => {
     expect(cancelReasonLabel('out_of_stock', 'uz')).toBe('Mahsulot qolmagan');
-    expect(cancelReasonLabel('store_closed', 'ru')).toBe('Магазин закрыт');
+    expect(cancelReasonLabel('store_closed', 'ru')).toBe('Ресторан закрыт');
     expect(cancelReasonLabel('no_show', 'en')).toBe('Customer did not show up');
     expect(cancelReasonLabel('delivery_failed_absent', 'uz')).toBe("Yetkazib bo'lmadi: mijoz topilmadi");
     expect(cancelReasonLabel('delivery_failed_refused', 'ru')).toBe('Не доставлено: клиент не принял заказ');

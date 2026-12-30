@@ -41,10 +41,10 @@ describe('the dispatch texts', () => {
   it('name the way the money was paid, and never promise a refund that does not come', () => {
     const cash = { ...failed, payment: { ...failed.payment, paid: true } };
     const keshbek = { ...paid, payment: { ...paid.payment, method: 'keshbek' } };
-    expect(words('cancel', cash).money).toBe("Mijoz 85000 so'm naqd pulni do'konda to'lagan: bu pulni unga o'zingiz qaytarib berasiz.");
+    expect(words('cancel', cash).money).toBe("Mijoz 85000 so'm naqd pulni restoranda to'lagan: bu pulni unga o'zingiz qaytarib berasiz.");
     expect(words('cancel', keshbek).money).toBe("Mijoz 85000 so'm keshbek bilan to'lagan: u o'zi mijozning keshbek hisobiga qaytadi.");
     for (const kind of ['retry', 'confirm'] as const) {
-      expect(words(kind, cash).money, kind).toBe("Mijoz 85000 so'm naqd pulni do'konda to'lab bo'lgan: kuryer pul olmaydi.");
+      expect(words(kind, cash).money, kind).toBe("Mijoz 85000 so'm naqd pulni restoranda to'lab bo'lgan: kuryer pul olmaydi.");
       expect(words(kind, keshbek).money, kind).toBe("Mijoz 85000 so'm keshbek bilan to'lagan: kuryer pul olmaydi.");
     }
   });
@@ -57,8 +57,8 @@ describe('the dispatch texts', () => {
   });
 
   it('ask for the food only while a courier has it', () => {
-    expect(words('cancel', failed).text.join(' ')).toContain("do'konga qaytarishi kerak");
-    expect(words('cancel', failed, false).text.join(' ')).not.toContain("do'konga qaytarishi kerak");
+    expect(words('cancel', failed).text.join(' ')).toContain("restoranga qaytarishi kerak");
+    expect(words('cancel', failed, false).text.join(' ')).not.toContain("restoranga qaytarishi kerak");
   });
 
   // The model (docs/PHASE7_K2_PLAN.md, the last section): food that came back goes out again itself; stock does not change by itself
@@ -69,12 +69,12 @@ describe('the dispatch texts', () => {
     const again = words('reassign', back);
     expect(again.label).toBe("Yana jo'natish");
     expect(again.text).toEqual([
-      "Ovqat do'konga qaytgan, o'shaning o'zi yana jo'natiladi. O'rniga yangisi pishirilgan bo'lsa, eskisini ombor sahifasida qo'lda hisobdan chiqaring.",
+      "Ovqat restoranga qaytgan, o'shaning o'zi yana jo'natiladi. O'rniga yangisi pishirilgan bo'lsa, eskisini ombor sahifasida qo'lda hisobdan chiqaring.",
       "Kuryerni tanlang, avvalgisi ham bo'ladi.",
     ]);
     const lost = words('reassign', { ...back, food_lost_at: '2027-01-15T10:00:00Z' });
     expect(lost.label).toBe("Yana jo'natish");
-    expect(lost.text).toEqual(["Ovqat yo'qolgan, u qayta tayyorlanadi: kuryer yangi ovqatni do'kondan oladi.", "Kuryerni tanlang, avvalgisi ham bo'ladi."]);
+    expect(lost.text).toEqual(["Ovqat yo'qolgan, u qayta tayyorlanadi: kuryer yangi ovqatni restorandan oladi.", "Kuryerni tanlang, avvalgisi ham bo'ladi."]);
     for (const language of ['uz', 'ru', 'en'] as const) expect(deliveryDecisionLabel('reassign', back, language)).not.toMatch(/boshqa|другую|another/i);
   });
 
@@ -136,9 +136,9 @@ describe('the dispatch texts', () => {
 
   it('speak to the courier as to the one who pays', () => {
     const limit = { due: '85000.00', deliveryUuid: null, courierId: 41 };
-    expect(cashLimitText({ ...limit, assignFirst: false }, 'uz', true).replace(/\u00a0/g, ' ')).toBe("Avval do'konga 85 000 so'm to'lang, keyin buyurtmani olib ketasiz.");
+    expect(cashLimitText({ ...limit, assignFirst: false }, 'uz', true).replace(/\u00a0/g, ' ')).toBe("Avval restoranga 85 000 so'm to'lang, keyin buyurtmani olib ketasiz.");
     expect(cashLimitText({ ...limit, assignFirst: true }, 'uz', true)).toContain('hali sizga biriktirilmagan');
-    expect(cashStandingText({ kind: 'owed', amount: '15000.00' }, 'uz', 'own').replace(/\u00a0/g, ' ')).toBe("Do'kon sizga 15 000 so'm berishi kerak");
+    expect(cashStandingText({ kind: 'owed', amount: '15000.00' }, 'uz', 'own').replace(/\u00a0/g, ' ')).toBe("Restoran sizga 15 000 so'm berishi kerak");
     expect(cashMoveWords('receive', 'uz').ask('85000.00', 'Sardor Aliyev').replace(/\u00a0/g, ' ')).toBe("Sardor Aliyevdan 85 000 so'm oldingizmi?");
   });
 

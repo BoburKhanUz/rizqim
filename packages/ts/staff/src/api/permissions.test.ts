@@ -49,10 +49,10 @@ describe('role permissions', () => {
   });
 
   it('carries the 422 of a permission only the owner holds, in the server words', async () => {
-    mockFetch({ 'PUT /api/v1/owner/permissions': () => json({ success: false, message: "Bu ruxsatni faqat do'kon egasi bajaradi." }, 422) });
+    mockFetch({ 'PUT /api/v1/owner/permissions': () => json({ success: false, message: "Bu ruxsatni faqat restoran egasi bajaradi." }, 422) });
     const error = await saveRolePermission(testApi(), { role: 'manager', permission: 'finance.manage', allowed: true }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(StaffApiError);
-    expect(getApiErrorMessage(error)).toBe("Bu ruxsatni faqat do'kon egasi bajaradi.");
+    expect(getApiErrorMessage(error)).toBe("Bu ruxsatni faqat restoran egasi bajaradi.");
   });
 });
 
