@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines27.dart';
+import 'lines29.dart';
 
 part 'receipts.g.dart';
 
@@ -22,7 +22,7 @@ class Receipts {
   final String uuid;
   @JsonKey(name: 'occurred_at')
   final String occurredAt;
-  final List<Lines27> lines;
+  final List<Lines29> lines;
 
   Map<String, Object?> toJson() => _$ReceiptsToJson(this);
 }

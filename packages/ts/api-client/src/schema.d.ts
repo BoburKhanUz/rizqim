@@ -3044,7 +3044,7 @@ export interface paths {
         /**
          * Fiscal receipts (all stores)
          * @description Newest first, pages (`page`, `per_page` 1-100, default 30). Filters: `status` (open: failed or pending, the
-         *     default; failed; pending; issued; all), `driver` (the fiscal provider asked: sandbox, null, ..., external — a
+         *     default; failed; pending; issued; withdrawn, with fiscal.refused_ways_out; all), `driver` (the fiscal provider asked: sandbox, null, ..., external — a
          *     receipt Payme/Click registered), `store_id`, `from` / `to` (dates in Asia/Tashkent), `q` (uuid start or receipt
          *     number). `summary`: open failed and pending receipts in all and per provider (`by_driver`, with the latest error).
          *     `error` is the provider's reason, cut to 300 characters.
@@ -3079,6 +3079,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/pos/fiscal-receipts/{uuid}/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a receipt as made on another device
+         * @description As the store's own POST /owner/fiscal/receipts/{uuid}/manual, with the same fields and refusals (`code` beside
+         *     `data.reason`). The answer is the receipt's card.
+         */
+        post: operations["admin.pos.fiscal_receipt_marked"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/fiscal-receipts/{uuid}/manual/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The photo of a receipt made on another device
+         * @description As it was uploaded with the mark (private storage); admin.stores.manage, as the mark itself. 404 when the receipt
+         *     has none (`manual_mark.has_photo` on its card).
+         */
+        get: operations["admin.pos.fiscal_receipt_photo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/pos/fiscal-receipts/{uuid}/retry": {
         parameters: {
             query?: never;
@@ -3092,7 +3134,9 @@ export interface paths {
          * Retry a receipt now
          * @description `reason`. A pending or failed receipt is sent to the provider at once (a failed one becomes pending first). The
          *     answer is the receipt afterwards; it stays failed or pending when the provider still refuses (the message says
-         *     why). An issued receipt, or one recorded from Payme/Click: 422 `already_issued`.
+         *     why). An issued receipt, or one recorded from Payme/Click: 422 `already_issued`. With fiscal.refused_ways_out on:
+         *     the same rebuild as the owner's retry, in the tax regime of the day of the sale (today's with
+         *     `accept_regime_change: true`); 409, nothing sent: `sale_changed`.
          */
         post: operations["admin.pos.fiscal_receipt_retried"];
         delete?: never;
@@ -9426,6 +9470,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/owner/fiscal/receipts/{uuid}/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a receipt as made on another device
+         * @description pos.refund: the owner, and a manager for their own branch (while the owner lets managers: else 403 `owner_only`);
+         *     never from a terminal PIN session. The provider is asked first. The receipt becomes issued (driver `external`,
+         *     provider `manual`) and is never sent; its bill is paid and the order closes. With `photo`: multipart. 409
+         *     `already_issued` (the provider holds ours: it is recorded), `may_be_registered` (send again with
+         *     `confirm_may_be_registered`), `receipt_already_used` (this terminal and number are another sale's),
+         *     `receipt_withdrawn`, `receipt_busy`, `bill_void`; 422 `amount_mismatch`, `issued_at_invalid`,
+         *     `original_receipt_invalid` (a refund's receipt before its sale's).
+         */
+        post: operations["fiscalManualMark.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/fiscal/receipts/{uuid}/manual/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The photo of a receipt made on another device
+         * @description As it was uploaded with the mark (private storage), for who may mark: pos.refund, a manager for their own branch.
+         *     404 when the receipt has none (`manual_mark.has_photo` on its card).
+         */
+        get: operations["fiscalManualMark.photo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/fiscal/receipts/{uuid}/rebuild-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A refused receipt with its fiscal data put right (preview)
+         * @description settings.manage. The receipt's lines as stored and as a retry would send them today: a bill's from the menu, a
+         *     refund's from the registered sale receipt (`product_id` null). Nothing is sent or changed, and the provider is not
+         *     asked: when it turns out to hold the receipt after all, the retry records that one, with its old lines.
+         *     `can_rebuild` false (`new_lines` null): `blocked_reason` says why (`already_issued`, `receipt_withdrawn`,
+         *     `platform_receipt`, `receipt_busy`, `may_be_registered`, `sale_changed`, `mxik_missing`, `invalid_document`,
+         *     `original_receipt_invalid`; `not_rebuildable`: not the receipt of a bill or a refund; `only_unanswered`: the
+         *     provider did not refuse it, only did not answer), and a retry sends the same lines (`sale_changed` with another
+         *     total: it answers 409).
+         *
+         *     `new_lines` and `vat_total.new` keep the tax regime of the day of the sale (`tax_regime.stored`; a refund: its
+         *     sale's), and the retry sends them so without asking. `current_regime_vat_total`: the VAT with
+         *     `accept_regime_change: true`, in the store's regime of today (`tax_regime.current`); null: there is nothing to
+         *     choose (a refund, or lines that cannot be made). Another store's receipt: 404.
+         */
+        get: operations["fiscalRebuildPreview.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/owner/fiscal/receipts/{uuid}/retry": {
         parameters: {
             query?: never;
@@ -9438,7 +9561,13 @@ export interface paths {
         /**
          * Retry a receipt now
          * @description settings.manage. A pending or failed receipt is sent to the provider at once (a failed one becomes pending
-         *     first); the answer is the receipt afterwards. An issued receipt, or one recorded from Payme/Click: 422.
+         *     first); the answer is the receipt afterwards. An issued receipt, or one recorded from Payme/Click: 422; one whose
+         *     sale was given back whole: 422 `receipt_withdrawn`.
+         *
+         *     With fiscal.refused_ways_out on the refused receipt of a bill or a refund goes with its fiscal data of today (the
+         *     rebuild-preview shows them) unless the provider may hold the first one; the message says why when they could not be
+         *     taken. The tax regime stays that of the day of the sale; `accept_regime_change: true` sends a sale in the store's
+         *     regime of today (ignored for a refund). 409, nothing sent: `sale_changed`: the bill's total is not the receipt's.
          */
         post: operations["fiscalReceipt.retry"];
         delete?: never;
@@ -13397,7 +13526,9 @@ export interface paths {
          *     `approver_not_allowed`. Only from a staff PIN session on a terminal (422 `terminal_required` otherwise). Both
          *     people are in the audit log (`pos.approval_granted`, and `pos.approval_used` when the action consumes it).
          *     Wave L: `action` names what the manager is asked for when the permission's name would mislead (now
-         *     `pos.shift_opening_corrected`); it only goes to the audit log, one not known here is left out.
+         *     `pos.shift_opening_corrected`); it only goes to the audit log, one not known here is left out. `pos.fiscal_manual_mark`
+         *     (fiscal.refused_ways_out; with permission pos.refund) also needs `bill_uuid`: the token is then good for marking
+         *     that bill's receipt and for nothing else (422 without the bill, 404 for one that is not of this branch).
          */
         post: operations["posApproval.store"];
         delete?: never;
@@ -14048,6 +14179,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pos/bills/{uuid}/fiscal-manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a bill's receipt as made on another device
+         * @description For a bill whose money is taken and whose receipt is not issued (also one our own check refused, that has no
+         *     receipt yet). pos.refund, or a manager's `approval_token` (403 `approval_required`): POST /pos/approvals with
+         *     `permission` pos.refund, `action` `pos.fiscal_manual_mark` and this bill's `bill_uuid`; the token is good for this
+         *     bill's mark alone (any other: 403 `approval_invalid`) and stays unused when the mark is refused. While only the
+         *     owner may mark: 403 `owner_only`. The provider is asked first. The receipt becomes issued, the bill paid, the order
+         *     closes. With `photo`: multipart. 409 `already_issued` (the provider holds ours: it is recorded and the bill paid),
+         *     `may_be_registered` (send again with `confirm_may_be_registered` and a new key), `receipt_already_used`,
+         *     `receipt_withdrawn`, `receipt_busy`, `bill_not_covered`, `bill_void`; 422 `amount_mismatch`, `issued_at_invalid`.
+         */
+        post: operations["posBillFiscalManual.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/pos/bills/{uuid}/fiscal-retry": {
         parameters: {
             query?: never;
@@ -14062,6 +14220,10 @@ export interface paths {
          * @description For a bill whose payments cover it but whose sale receipt is not issued ("fiskal kutmoqda": pending or failed):
          *     asks the fiscal provider again (same receipt, never a second one; P3-35: a receipt the provider refused is sent
          *     again too); issued: the bill is paid and the order closed when every bill is. Needs pos.take_payment.
+         *
+         *     With fiscal.refused_ways_out on a refused receipt goes with today's fiscal data of the menu (MXIK, package code,
+         *     unit, a product's VAT rate); its total, payments, time and tax regime are those of the sale. 409, nothing sent:
+         *     `sale_changed` (the bill's total is not the receipt's).
          */
         post: operations["posBill.fiscalRetry"];
         delete?: never;
@@ -16456,8 +16618,12 @@ export interface paths {
          *     A payment on a bill that is NOT paid yet (a part payment) is reversed by the same request: `amount` must be the
          *     whole payment (422 `reversal_must_be_full`, `left`), the money goes back by its tender, no REFUND receipt is asked
          *     for (`fiscal.status` = `not_required`: there is no sale receipt), the bill left without a payment becomes `void`
-         *     and the order may be billed again, changed or cancelled. A covered bill waiting for its receipt stays 409
-         *     `bill_not_fiscalized`.
+         *     and the order may be billed again, changed or cancelled.
+         *
+         *     A bill all paid whose sale receipt never came (`fiscal.refused_ways_out` on; else 409 `bill_not_fiscalized`): the
+         *     money goes back at once. `fiscal.status` = `waiting_sale`: the REFUND receipt follows the sale's by itself. `withdrawn`:
+         *     all of the money is back and the sale was never registered, so neither receipt is sent; the bill is `void` and the
+         *     order may be billed again or cancelled, or, when the shift that sold it is closed, the order is closed as refunded.
          */
         post: operations["posRefund.store"];
         delete?: never;
@@ -16644,7 +16810,11 @@ export interface paths {
          *     500, 200, 100); the difference to the expected cash is kept. Refused while POS orders are open (409
          *     `shift_has_open_orders`: the ones opened in this shift, or any of the branch when it is the last open shift) or
          *     a sale's receipt is pending (409 `shift_has_pending_receipts`), unless `force: true` with a `reason` by someone
-         *     with orders.cancel (or a manager's `approval_token` for it): open orders then wait for the next shift. The Z
+         *     with orders.cancel (or a manager's `approval_token` for it): open orders then wait for the next shift. With
+         *     `can_accept: true` in the 409 `shift_has_pending_receipts` the money is all in and only receipts are missing
+         *     (`unreceipted`: {sales, refunds}, each {count, amount}): whoever closes may send the same request with
+         *     `accept_unreceipted: true`, without a reason or a manager; the receipts are made later. `accepted_count` (the
+         *     counts shown, sales and refunds together): when more are missing by now, the 409 comes again with the new numbers. The Z
          *     report is kept in `summary`, numbered per branch (`z_number`) and sent to the owner in Telegram. P6-16: an
          *     optional `bank_terminal` {`total` — the bank terminal's day total from its settlement slip, `count`,
          *     `terminal_ref`, `note`} is compared with the shift's card money after the Z is written (`bank_terminal` of the
@@ -19425,6 +19595,12 @@ export interface components {
          */
         FireMode: "now" | "hold";
         /**
+         * FiscalFailureKind
+         * @description fiscal_receipts.failure_kind: how the last attempt to register a receipt ended. The provider answered "no" (`refused`); no answer came, so the provider may hold it (`unanswered`); or it was never sent, for a reason of our own (`internal`: the original receipt is archived, the store is gone, it grew too old before its first send). null: nothing failed, or a receipt of before the column.
+         * @enum {string}
+         */
+        FiscalFailureKind: "refused" | "unanswered" | "internal";
+        /**
          * FunnelStep
          * @description T4 step 16 (docs/ANALYTICS_PLAN.md 4.1): the steps of the Mini App funnel, in order. A session "did" a step when it has at least one event of it; the last three are read from the order the session's `order_placed` event names.
          * @enum {string}
@@ -20621,6 +20797,16 @@ export interface components {
          * @enum {string}
          */
         ReturnResult: "received" | "lost";
+        /**
+         * SandboxLostAnswer
+         * @description fiscal_settings.sandbox.lose_answer: how the sandbox provider loses an answer. Our side sees the same silence; only its status() tells the two apart.
+         *     | |
+         *     |---|
+         *     | `registered` <br/> It took the receipt, and the answer never came back |
+         *     | `not_registered` <br/> The receipt never reached it |
+         * @enum {string}
+         */
+        SandboxLostAnswer: "registered" | "not_registered";
         /**
          * ShiftStatus
          * @enum {string}
@@ -29944,7 +30130,7 @@ export interface operations {
     "admin.pos.fiscal_receipts": {
         parameters: {
             query?: {
-                status?: "open" | "failed" | "pending" | "issued" | "all" | null;
+                status?: "open" | "pending" | "issued" | "failed" | "all" | null;
                 driver?: string | null;
                 store_id?: number | null;
                 from?: string | null;
@@ -29992,6 +30178,46 @@ export interface operations {
                                 retryable: boolean;
                                 subject_type: string | null;
                                 subject_id: number | null;
+                                failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                may_be_registered?: boolean;
+                                can_rebuild?: boolean;
+                                revisions?: {
+                                    revision: number;
+                                    lines: {
+                                        [key: string]: unknown;
+                                    }[];
+                                    vat_total: string;
+                                    tax_regime: string | null;
+                                    driver: string;
+                                    failure_kind: components["schemas"]["FiscalFailureKind"] | null;
+                                    error: string | null;
+                                    attempts: number;
+                                    replaced_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    by_rizqim: boolean;
+                                    replaced_at: string;
+                                }[];
+                                manual_mark?: {
+                                    terminal: string;
+                                    number: string;
+                                    issued_at: string;
+                                    sign: string | null;
+                                    reason: string;
+                                    has_photo: boolean;
+                                    may_be_registered: boolean;
+                                    marked_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    approved_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    by_rizqim: boolean;
+                                    created_at: string;
+                                } | null;
                             }[];
                             current_page: number;
                             last_page: number;
@@ -30052,6 +30278,98 @@ export interface operations {
             };
         };
     };
+    "admin.pos.fiscal_receipt_marked": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    reason: string;
+                    terminal: string;
+                    number: string;
+                    /** Format: date-time */
+                    issued_at: string;
+                    amount: string;
+                    sign?: string | null;
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 10240 kilobytes.
+                     */
+                    photo?: string | null;
+                    confirm_may_be_registered?: boolean | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such receipt (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.pos.fiscal_receipt_photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image (JPEG, PNG or WEBP) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                    "image/*": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such receipt, or it has no photo (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "admin.pos.fiscal_receipt_retried": {
         parameters: {
             query?: never;
@@ -30065,6 +30383,8 @@ export interface operations {
             content: {
                 "application/json": {
                     reason: string;
+                    /** @description Send a sale in the store's tax regime of today, not in that of its own day; ignored for a refund (fiscal.refused_ways_out). */
+                    accept_regime_change?: boolean | null;
                 };
             };
         };
@@ -30092,7 +30412,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Issued already (already_issued) */
+            /** @description sale_changed (fiscal.refused_ways_out) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Issued already (already_issued), or its sale was given back whole (receipt_withdrawn) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -48443,8 +48772,8 @@ export interface operations {
     "fiscalReceipt.index": {
         parameters: {
             query?: {
-                /** @description pending | issued | failed. */
-                status?: "pending" | "issued" | "failed";
+                /** @description pending | issued | failed | withdrawn (fiscal.refused_ways_out). */
+                status?: "pending" | "issued" | "failed" | "withdrawn";
                 /** @description sale | refund | advance | credit. */
                 type?: "sale" | "refund" | "advance" | "credit";
                 /** @description cash | card | qr | mixed. */
@@ -48486,7 +48815,7 @@ export interface operations {
                                 /** @enum {string} */
                                 type: "sale" | "refund" | "advance" | "credit";
                                 /** @enum {string} */
-                                status: "pending" | "issued" | "failed";
+                                status: "pending" | "issued" | "failed" | "withdrawn";
                                 /** @enum {string} */
                                 payment_form: "cash" | "card" | "qr" | "mixed";
                                 driver: string;
@@ -48539,6 +48868,46 @@ export interface operations {
                                     paid: string;
                                     amount: string;
                                 }[];
+                                failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                may_be_registered?: boolean;
+                                can_rebuild?: boolean;
+                                revisions?: {
+                                    revision: number;
+                                    lines: {
+                                        [key: string]: unknown;
+                                    }[];
+                                    vat_total: string;
+                                    tax_regime: string | null;
+                                    driver: string;
+                                    failure_kind: components["schemas"]["FiscalFailureKind"] | null;
+                                    error: string | null;
+                                    attempts: number;
+                                    replaced_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    by_rizqim: boolean;
+                                    replaced_at: string;
+                                }[];
+                                manual_mark?: {
+                                    terminal: string;
+                                    number: string;
+                                    issued_at: string;
+                                    sign: string | null;
+                                    reason: string;
+                                    has_photo: boolean;
+                                    may_be_registered: boolean;
+                                    marked_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    approved_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    by_rizqim: boolean;
+                                    created_at: string;
+                                } | null;
                             }[];
                             current_page: number;
                             last_page: number;
@@ -48578,7 +48947,7 @@ export interface operations {
                             /** @enum {string} */
                             type: "sale" | "refund" | "advance" | "credit";
                             /** @enum {string} */
-                            status: "pending" | "issued" | "failed";
+                            status: "pending" | "issued" | "failed" | "withdrawn";
                             /** @enum {string} */
                             payment_form: "cash" | "card" | "qr" | "mixed";
                             driver: string;
@@ -48631,6 +49000,46 @@ export interface operations {
                                 paid: string;
                                 amount: string;
                             }[];
+                            failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                            may_be_registered?: boolean;
+                            can_rebuild?: boolean;
+                            revisions?: {
+                                revision: number;
+                                lines: {
+                                    [key: string]: unknown;
+                                }[];
+                                vat_total: string;
+                                tax_regime: string | null;
+                                driver: string;
+                                failure_kind: components["schemas"]["FiscalFailureKind"] | null;
+                                error: string | null;
+                                attempts: number;
+                                replaced_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                by_rizqim: boolean;
+                                replaced_at: string;
+                            }[];
+                            manual_mark?: {
+                                terminal: string;
+                                number: string;
+                                issued_at: string;
+                                sign: string | null;
+                                reason: string;
+                                has_photo: boolean;
+                                may_be_registered: boolean;
+                                marked_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                approved_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                by_rizqim: boolean;
+                                created_at: string;
+                            } | null;
                         };
                     };
                 };
@@ -48638,7 +49047,197 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
         };
     };
-    "fiscalReceipt.retry": {
+    "fiscalManualMark.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @description The other device: its terminal (fiscal module) number and the receipt's number on it */
+                    terminal: string;
+                    number: string;
+                    /** Format: date-time */
+                    issued_at: string;
+                    amount: string;
+                    /** @description The fiscal sign, when the paper shows one */
+                    sign?: string | null;
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 10240 kilobytes.
+                     */
+                    photo?: string | null;
+                    reason: string;
+                    /** @description The second yes after 409 `may_be_registered`: our own receipt may be registered too */
+                    confirm_may_be_registered?: boolean | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            /** @enum {string} */
+                            type: "sale" | "refund" | "advance" | "credit";
+                            /** @enum {string} */
+                            status: "pending" | "issued" | "failed" | "withdrawn";
+                            /** @enum {string} */
+                            payment_form: "cash" | "card" | "qr" | "mixed";
+                            driver: string;
+                            provider: string | null;
+                            non_fiscal: boolean;
+                            tax_regime: string | null;
+                            total: string;
+                            vat_total: string;
+                            fiscal_sign: string | null;
+                            receipt_number: string | null;
+                            qr_url: string | null;
+                            terminal_id: string | null;
+                            error: string | null;
+                            attempts: number;
+                            next_attempt_at: string | null;
+                            issued_at: string | null;
+                            created_at: string;
+                            branch_id: number | null;
+                            device_id: number | null;
+                            subject_type: string | null;
+                            subject_id: number | null;
+                            original_receipt_uuid: string | null;
+                            lines: {
+                                name: string;
+                                mxik_code: string;
+                                package_code: string | null;
+                                unit: string;
+                                quantity: string;
+                                unit_price: string;
+                                amount: string;
+                                vat_rate: string;
+                                vat_amount: string;
+                                no_vat: boolean;
+                                commissioner_tin: string | null;
+                                marking_code: string | null;
+                            }[];
+                            payments: {
+                                /** @enum {string} */
+                                form: "cash" | "card" | "qr";
+                                amount: string;
+                                prepayment: boolean;
+                                credit: boolean;
+                                card_type: string | null;
+                                transaction_id: string | null;
+                                card_last4: string | null;
+                            }[];
+                            tender_marks: {
+                                payment_uuid: string;
+                                registered: string;
+                                paid: string;
+                                amount: string;
+                            }[];
+                            failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                            may_be_registered?: boolean;
+                            can_rebuild?: boolean;
+                            revisions?: {
+                                revision: number;
+                                lines: {
+                                    [key: string]: unknown;
+                                }[];
+                                vat_total: string;
+                                tax_regime: string | null;
+                                driver: string;
+                                failure_kind: components["schemas"]["FiscalFailureKind"] | null;
+                                error: string | null;
+                                attempts: number;
+                                replaced_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                by_rizqim: boolean;
+                                replaced_at: string;
+                            }[];
+                            manual_mark?: {
+                                terminal: string;
+                                number: string;
+                                issued_at: string;
+                                sign: string | null;
+                                reason: string;
+                                has_photo: boolean;
+                                may_be_registered: boolean;
+                                marked_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                approved_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                by_rizqim: boolean;
+                                created_at: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "fiscalManualMark.photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image (JPEG, PNG or WEBP) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                    "image/*": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such receipt, or it has no photo */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "fiscalRebuildPreview.show": {
         parameters: {
             query?: never;
             header?: never;
@@ -48658,11 +49257,185 @@ export interface operations {
                         success: boolean;
                         message: string;
                         data: {
+                            receipt: {
+                                uuid: string;
+                                /** @enum {string} */
+                                type: "sale" | "refund" | "advance" | "credit";
+                                /** @enum {string} */
+                                status: "pending" | "issued" | "failed" | "withdrawn";
+                                /** @enum {string} */
+                                payment_form: "cash" | "card" | "qr" | "mixed";
+                                driver: string;
+                                provider: string | null;
+                                non_fiscal: boolean;
+                                tax_regime: string | null;
+                                total: string;
+                                vat_total: string;
+                                fiscal_sign: string | null;
+                                receipt_number: string | null;
+                                qr_url: string | null;
+                                terminal_id: string | null;
+                                error: string | null;
+                                attempts: number;
+                                next_attempt_at: string | null;
+                                issued_at: string | null;
+                                created_at: string;
+                                branch_id: number | null;
+                                device_id: number | null;
+                                subject_type: string | null;
+                                subject_id: number | null;
+                                original_receipt_uuid: string | null;
+                                lines: {
+                                    name: string;
+                                    mxik_code: string;
+                                    package_code: string | null;
+                                    unit: string;
+                                    quantity: string;
+                                    unit_price: string;
+                                    amount: string;
+                                    vat_rate: string;
+                                    vat_amount: string;
+                                    no_vat: boolean;
+                                    commissioner_tin: string | null;
+                                    marking_code: string | null;
+                                }[];
+                                payments: {
+                                    /** @enum {string} */
+                                    form: "cash" | "card" | "qr";
+                                    amount: string;
+                                    prepayment: boolean;
+                                    credit: boolean;
+                                    card_type: string | null;
+                                    transaction_id: string | null;
+                                    card_last4: string | null;
+                                }[];
+                                tender_marks: {
+                                    payment_uuid: string;
+                                    registered: string;
+                                    paid: string;
+                                    amount: string;
+                                }[];
+                                failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                may_be_registered?: boolean;
+                                can_rebuild?: boolean;
+                                revisions?: {
+                                    revision: number;
+                                    lines: {
+                                        [key: string]: unknown;
+                                    }[];
+                                    vat_total: string;
+                                    tax_regime: string | null;
+                                    driver: string;
+                                    failure_kind: components["schemas"]["FiscalFailureKind"] | null;
+                                    error: string | null;
+                                    attempts: number;
+                                    replaced_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    by_rizqim: boolean;
+                                    replaced_at: string;
+                                }[];
+                                manual_mark?: {
+                                    terminal: string;
+                                    number: string;
+                                    issued_at: string;
+                                    sign: string | null;
+                                    reason: string;
+                                    has_photo: boolean;
+                                    may_be_registered: boolean;
+                                    marked_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    approved_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    by_rizqim: boolean;
+                                    created_at: string;
+                                } | null;
+                            };
+                            can_rebuild: boolean;
+                            blocked_reason: string | null;
+                            blocked_message: string | null;
+                            tax_regime: {
+                                stored: string | null;
+                                current: string | null;
+                            };
+                            total: string;
+                            vat_total: {
+                                old: string;
+                                new: string | null;
+                            };
+                            current_regime_vat_total: string | null;
+                            old_lines: {
+                                name: string;
+                                mxik_code: string;
+                                package_code: string | null;
+                                unit: string;
+                                quantity: string;
+                                unit_price: string;
+                                amount: string;
+                                vat_rate: string;
+                                vat_amount: string;
+                                no_vat: boolean;
+                                commissioner_tin: string | null;
+                                marking_code: string | null;
+                            }[];
+                            new_lines: {
+                                product_id: number | null;
+                                name: string;
+                                mxik_code: string;
+                                package_code: string | null;
+                                unit: string;
+                                quantity: string;
+                                unit_price: string;
+                                amount: string;
+                                vat_rate: string;
+                                vat_amount: string;
+                                no_vat: boolean;
+                                commissioner_tin: string | null;
+                                marking_code: string | null;
+                            }[] | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "fiscalReceipt.retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    accept_regime_change?: boolean | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
                             uuid: string;
                             /** @enum {string} */
                             type: "sale" | "refund" | "advance" | "credit";
                             /** @enum {string} */
-                            status: "pending" | "issued" | "failed";
+                            status: "pending" | "issued" | "failed" | "withdrawn";
                             /** @enum {string} */
                             payment_form: "cash" | "card" | "qr" | "mixed";
                             driver: string;
@@ -48715,12 +49488,53 @@ export interface operations {
                                 paid: string;
                                 amount: string;
                             }[];
+                            failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                            may_be_registered?: boolean;
+                            can_rebuild?: boolean;
+                            revisions?: {
+                                revision: number;
+                                lines: {
+                                    [key: string]: unknown;
+                                }[];
+                                vat_total: string;
+                                tax_regime: string | null;
+                                driver: string;
+                                failure_kind: components["schemas"]["FiscalFailureKind"] | null;
+                                error: string | null;
+                                attempts: number;
+                                replaced_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                by_rizqim: boolean;
+                                replaced_at: string;
+                            }[];
+                            manual_mark?: {
+                                terminal: string;
+                                number: string;
+                                issued_at: string;
+                                sign: string | null;
+                                reason: string;
+                                has_photo: boolean;
+                                may_be_registered: boolean;
+                                marked_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                approved_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                by_rizqim: boolean;
+                                created_at: string;
+                            } | null;
                         };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: {
+            /** @description sale_changed (fiscal.refused_ways_out) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -48728,6 +49542,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            422: components["responses"]["ValidationException"];
         };
     };
     "fiscalSettings.show": {
@@ -48811,6 +49626,10 @@ export interface operations {
                                     fail_attempts: number;
                                     failure_rate: number;
                                     reject: boolean;
+                                    reject_mxik?: string[];
+                                    lose_answer?: components["schemas"]["SandboxLostAnswer"] | null;
+                                    lose_answer_attempts?: number;
+                                    status_down?: boolean;
                                 };
                                 deposit_refund_receipt: boolean | null;
                                 retained_deposit_receipt: boolean | null;
@@ -48906,6 +49725,10 @@ export interface operations {
                             fail_attempts?: number;
                             failure_rate?: number;
                             reject?: boolean;
+                            reject_mxik?: string[];
+                            lose_answer?: components["schemas"]["SandboxLostAnswer"] | null;
+                            lose_answer_attempts?: number;
+                            status_down?: boolean;
                         };
                         deposit_refund_receipt?: boolean | null;
                         retained_deposit_receipt?: boolean | null;
@@ -48987,6 +49810,10 @@ export interface operations {
                                     fail_attempts: number;
                                     failure_rate: number;
                                     reject: boolean;
+                                    reject_mxik?: string[];
+                                    lose_answer?: components["schemas"]["SandboxLostAnswer"] | null;
+                                    lose_answer_attempts?: number;
+                                    status_down?: boolean;
                                 };
                                 deposit_refund_receipt: boolean | null;
                                 retained_deposit_receipt: boolean | null;
@@ -61280,6 +62107,8 @@ export interface operations {
                     staff_code?: string | null;
                     pin: string;
                     action?: string | null;
+                    /** Format: uuid */
+                    bill_uuid?: string | null;
                 };
             };
         };
@@ -63359,7 +64188,7 @@ export interface operations {
                                     /** @enum {string} */
                                     type: "sale" | "refund" | "advance" | "credit";
                                     /** @enum {string} */
-                                    status: "pending" | "issued" | "failed";
+                                    status: "pending" | "issued" | "failed" | "withdrawn";
                                     /** @enum {string} */
                                     payment_form: "cash" | "card" | "qr" | "mixed";
                                     non_fiscal: boolean;
@@ -63398,6 +64227,9 @@ export interface operations {
                                         transaction_id: string | null;
                                         card_last4: string | null;
                                     }[];
+                                    failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                    may_be_registered?: boolean;
+                                    provider?: string | null;
                                 } | null;
                             };
                         };
@@ -63643,6 +64475,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -63658,7 +64494,7 @@ export interface operations {
                                         /** @enum {string} */
                                         type: "sale" | "refund" | "advance" | "credit";
                                         /** @enum {string} */
-                                        status: "pending" | "issued" | "failed";
+                                        status: "pending" | "issued" | "failed" | "withdrawn";
                                         /** @enum {string} */
                                         payment_form: "cash" | "card" | "qr" | "mixed";
                                         non_fiscal: boolean;
@@ -63697,6 +64533,9 @@ export interface operations {
                                             transaction_id: string | null;
                                             card_last4: string | null;
                                         }[];
+                                        failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                        may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -64579,6 +65418,10 @@ export interface operations {
                                         total: string;
                                         paid_amount: string;
                                         due_amount: string;
+                                        ways_out?: {
+                                            mark: boolean;
+                                            refund: boolean;
+                                        };
                                         guests_share: number | null;
                                         seat_no: number | null;
                                         per_guest_amount: string | null;
@@ -64594,7 +65437,7 @@ export interface operations {
                                                 /** @enum {string} */
                                                 type: "sale" | "refund" | "advance" | "credit";
                                                 /** @enum {string} */
-                                                status: "pending" | "issued" | "failed";
+                                                status: "pending" | "issued" | "failed" | "withdrawn";
                                                 /** @enum {string} */
                                                 payment_form: "cash" | "card" | "qr" | "mixed";
                                                 non_fiscal: boolean;
@@ -64633,6 +65476,9 @@ export interface operations {
                                                     transaction_id: string | null;
                                                     card_last4: string | null;
                                                 }[];
+                                                failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                                may_be_registered?: boolean;
+                                                provider?: string | null;
                                             } | null;
                                         };
                                         items: {
@@ -64737,7 +65583,7 @@ export interface operations {
                                                 /** @enum {string} */
                                                 type: "sale" | "refund" | "advance" | "credit";
                                                 /** @enum {string} */
-                                                status: "pending" | "issued" | "failed";
+                                                status: "pending" | "issued" | "failed" | "withdrawn";
                                                 /** @enum {string} */
                                                 payment_form: "cash" | "card" | "qr" | "mixed";
                                                 non_fiscal: boolean;
@@ -64776,6 +65622,9 @@ export interface operations {
                                                     transaction_id: string | null;
                                                     card_last4: string | null;
                                                 }[];
+                                                failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                                may_be_registered?: boolean;
+                                                provider?: string | null;
                                             } | null;
                                         };
                                         created_at: string | null;
@@ -64829,19 +65678,38 @@ export interface operations {
             };
         };
     };
-    "posBill.fiscalRetry": {
+    "posBillFiscalManual.store": {
         parameters: {
             query?: never;
-            header?: {
-                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
-                "Idempotency-Key"?: string;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
             };
             path: {
                 uuid: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    terminal: string;
+                    number: string;
+                    /** Format: date-time */
+                    issued_at: string;
+                    amount: string;
+                    sign?: string | null;
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 10240 kilobytes.
+                     */
+                    photo?: string | null;
+                    reason: string;
+                    confirm_may_be_registered?: boolean | null;
+                    approval_token?: string | null;
+                };
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -64883,6 +65751,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -64898,7 +65770,7 @@ export interface operations {
                                         /** @enum {string} */
                                         type: "sale" | "refund" | "advance" | "credit";
                                         /** @enum {string} */
-                                        status: "pending" | "issued" | "failed";
+                                        status: "pending" | "issued" | "failed" | "withdrawn";
                                         /** @enum {string} */
                                         payment_form: "cash" | "card" | "qr" | "mixed";
                                         non_fiscal: boolean;
@@ -64937,6 +65809,9 @@ export interface operations {
                                             transaction_id: string | null;
                                             card_last4: string | null;
                                         }[];
+                                        failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                        may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -65053,6 +65928,249 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "posBill.fiscalRetry": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            bill: {
+                                uuid: string;
+                                order_uuid: string;
+                                number: number;
+                                status: string;
+                                split_mode: string;
+                                subtotal: string;
+                                discount: string;
+                                room_fee_amount: string;
+                                min_spend_topup_amount: string;
+                                service_charge_amount: string;
+                                place_fee_amount: string;
+                                packaging_amount: string;
+                                packaging_lines: {
+                                    rule_id: number;
+                                    name: string;
+                                    quantity: number;
+                                    unit: string;
+                                    amount: string;
+                                }[];
+                                banquet_amount: string;
+                                banquet_lines: {
+                                    kind: string;
+                                    name: string;
+                                    quantity: string;
+                                    unit: string;
+                                    amount: string;
+                                }[];
+                                total: string;
+                                paid_amount: string;
+                                due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
+                                guests_share: number | null;
+                                seat_no: number | null;
+                                per_guest_amount: string | null;
+                                printed_count: number;
+                                printed_at: string | null;
+                                paid_at: string | null;
+                                fiscal: {
+                                    status: string | null;
+                                    receipt_uuid: string | null;
+                                    error: string | null;
+                                    receipt: {
+                                        uuid: string;
+                                        /** @enum {string} */
+                                        type: "sale" | "refund" | "advance" | "credit";
+                                        /** @enum {string} */
+                                        status: "pending" | "issued" | "failed" | "withdrawn";
+                                        /** @enum {string} */
+                                        payment_form: "cash" | "card" | "qr" | "mixed";
+                                        non_fiscal: boolean;
+                                        total: string;
+                                        vat_total: string;
+                                        fiscal_sign: string | null;
+                                        receipt_number: string | null;
+                                        qr_url: string | null;
+                                        terminal_id: string | null;
+                                        error: string | null;
+                                        issued_at: string | null;
+                                        created_at: string | null;
+                                        branch_id: number | null;
+                                        original_receipt_uuid: string | null;
+                                        lines: {
+                                            name: string;
+                                            mxik_code: string;
+                                            package_code: string | null;
+                                            unit: string;
+                                            quantity: string;
+                                            unit_price: string;
+                                            amount: string;
+                                            vat_rate: string;
+                                            vat_amount: string;
+                                            no_vat: boolean;
+                                            commissioner_tin: string | null;
+                                            marking_code: string | null;
+                                        }[];
+                                        payments: {
+                                            /** @enum {string} */
+                                            form: "cash" | "card" | "qr";
+                                            amount: string;
+                                            prepayment: boolean;
+                                            credit: boolean;
+                                            card_type: string | null;
+                                            transaction_id: string | null;
+                                            card_last4: string | null;
+                                        }[];
+                                        failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                        may_be_registered?: boolean;
+                                        provider?: string | null;
+                                    } | null;
+                                };
+                                items: {
+                                    order_item_id: number;
+                                    product_name: string;
+                                    variant_name: string | null;
+                                    unit: string;
+                                    quantity: number;
+                                    amount: string;
+                                    discount_amount: string;
+                                    combo_parts: {
+                                        slot_name: string;
+                                        name: string;
+                                        variant_name: string | null;
+                                        quantity: number;
+                                        label: string;
+                                    }[] | null;
+                                }[];
+                                payments: {
+                                    uuid: string;
+                                    tender: string;
+                                    amount: string;
+                                    tendered_amount: string | null;
+                                    change_amount: string | null;
+                                    card_type: string | null;
+                                    transaction_id: string | null;
+                                    card_last4: string | null;
+                                    reference: string | null;
+                                    status: string;
+                                    paid_at: string | null;
+                                    tip_amount: string;
+                                    registered_tender: string | null;
+                                }[];
+                                tips_amount: string;
+                                tips: {
+                                    uuid: string;
+                                    method: string;
+                                    source: string | null;
+                                    amount: string;
+                                    original_amount: string;
+                                    mode: string;
+                                    staff: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    holders: {
+                                        mode: string;
+                                        staff: {
+                                            id: number;
+                                            name: string | null;
+                                        } | null;
+                                        amount: string;
+                                    }[];
+                                    business_date: string;
+                                    order_uuid: string | null;
+                                    bill_uuid: string | null;
+                                    payment_uuid: string | null;
+                                    shift_uuid: string | null;
+                                    recorded_by: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    closed: boolean;
+                                    corrections: {
+                                        amount: string;
+                                        mode: string;
+                                        staff_id: number | null;
+                                        reason: string | null;
+                                        by: {
+                                            id: number;
+                                            name: string | null;
+                                        } | null;
+                                        approved_by: number | null;
+                                        created_at: string | null;
+                                    }[];
+                                    created_at: string | null;
+                                }[];
+                                service_charge_notice: string | null;
+                                ticket: {
+                                    number: number;
+                                    business_date: string | null;
+                                    order_label: string;
+                                    message: string;
+                                } | null;
+                                created_at: string | null;
+                            };
+                            order: {
+                                uuid: string;
+                                status: string;
+                                payment_status: string;
+                                version: number;
+                                queue_number: number | null;
+                                ticket: {
+                                    number: number;
+                                    business_date: string | null;
+                                    order_label: string;
+                                    message: string;
+                                } | null;
+                                business_date: string | null;
+                                bill_locked_at: string | null;
+                                closed_at: string | null;
+                                total_price: string;
+                                billed_amount: string;
+                                paid_amount: string;
+                                unbilled_amount: string | null;
+                                fiscal_pending: boolean;
+                                bills_out_of_date: boolean;
+                                booking_uuid: string | null;
+                                deposit_available: string;
+                                cancel_after_refund: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description sale_changed (fiscal.refused_ways_out) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "posBill.pay": {
@@ -65141,6 +66259,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -65156,7 +66278,7 @@ export interface operations {
                                         /** @enum {string} */
                                         type: "sale" | "refund" | "advance" | "credit";
                                         /** @enum {string} */
-                                        status: "pending" | "issued" | "failed";
+                                        status: "pending" | "issued" | "failed" | "withdrawn";
                                         /** @enum {string} */
                                         payment_form: "cash" | "card" | "qr" | "mixed";
                                         non_fiscal: boolean;
@@ -65195,6 +66317,9 @@ export interface operations {
                                             transaction_id: string | null;
                                             card_last4: string | null;
                                         }[];
+                                        failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                        may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -65375,6 +66500,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -65390,7 +66519,7 @@ export interface operations {
                                         /** @enum {string} */
                                         type: "sale" | "refund" | "advance" | "credit";
                                         /** @enum {string} */
-                                        status: "pending" | "issued" | "failed";
+                                        status: "pending" | "issued" | "failed" | "withdrawn";
                                         /** @enum {string} */
                                         payment_form: "cash" | "card" | "qr" | "mixed";
                                         non_fiscal: boolean;
@@ -65429,6 +66558,9 @@ export interface operations {
                                             transaction_id: string | null;
                                             card_last4: string | null;
                                         }[];
+                                        failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                        may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -66823,7 +67955,7 @@ export interface operations {
                                     /** @enum {string} */
                                     type: "sale" | "refund" | "advance" | "credit";
                                     /** @enum {string} */
-                                    status: "pending" | "issued" | "failed";
+                                    status: "pending" | "issued" | "failed" | "withdrawn";
                                     /** @enum {string} */
                                     payment_form: "cash" | "card" | "qr" | "mixed";
                                     non_fiscal: boolean;
@@ -66862,6 +67994,9 @@ export interface operations {
                                         transaction_id: string | null;
                                         card_last4: string | null;
                                     }[];
+                                    failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                    may_be_registered?: boolean;
+                                    provider?: string | null;
                                 } | null;
                             };
                         };
@@ -67009,7 +68144,7 @@ export interface operations {
                                     /** @enum {string} */
                                     type: "sale" | "refund" | "advance" | "credit";
                                     /** @enum {string} */
-                                    status: "pending" | "issued" | "failed";
+                                    status: "pending" | "issued" | "failed" | "withdrawn";
                                     /** @enum {string} */
                                     payment_form: "cash" | "card" | "qr" | "mixed";
                                     non_fiscal: boolean;
@@ -67048,6 +68183,9 @@ export interface operations {
                                         transaction_id: string | null;
                                         card_last4: string | null;
                                     }[];
+                                    failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                    may_be_registered?: boolean;
+                                    provider?: string | null;
                                 } | null;
                             };
                         };
@@ -67194,7 +68332,7 @@ export interface operations {
                                     /** @enum {string} */
                                     type: "sale" | "refund" | "advance" | "credit";
                                     /** @enum {string} */
-                                    status: "pending" | "issued" | "failed";
+                                    status: "pending" | "issued" | "failed" | "withdrawn";
                                     /** @enum {string} */
                                     payment_form: "cash" | "card" | "qr" | "mixed";
                                     non_fiscal: boolean;
@@ -67233,6 +68371,9 @@ export interface operations {
                                         transaction_id: string | null;
                                         card_last4: string | null;
                                     }[];
+                                    failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                    may_be_registered?: boolean;
+                                    provider?: string | null;
                                 } | null;
                             };
                         };
@@ -69582,7 +70723,7 @@ export interface operations {
                                     /** @enum {string} */
                                     type: "sale" | "refund" | "advance" | "credit";
                                     /** @enum {string} */
-                                    status: "pending" | "issued" | "failed";
+                                    status: "pending" | "issued" | "failed" | "withdrawn";
                                     /** @enum {string} */
                                     payment_form: "cash" | "card" | "qr" | "mixed";
                                     non_fiscal: boolean;
@@ -69621,6 +70762,9 @@ export interface operations {
                                         transaction_id: string | null;
                                         card_last4: string | null;
                                     }[];
+                                    failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                    may_be_registered?: boolean;
+                                    provider?: string | null;
                                 } | null;
                             };
                         };
@@ -69983,7 +71127,7 @@ export interface operations {
                             /** @enum {string} */
                             type: "sale" | "refund" | "advance" | "credit";
                             /** @enum {string} */
-                            status: "pending" | "issued" | "failed";
+                            status: "pending" | "issued" | "failed" | "withdrawn";
                             /** @enum {string} */
                             payment_form: "cash" | "card" | "qr" | "mixed";
                             non_fiscal: boolean;
@@ -70022,6 +71166,9 @@ export interface operations {
                                 transaction_id: string | null;
                                 card_last4: string | null;
                             }[];
+                            failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                            may_be_registered?: boolean;
+                            provider?: string | null;
                         };
                     };
                 };
@@ -72082,6 +73229,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -72097,7 +73248,7 @@ export interface operations {
                                         /** @enum {string} */
                                         type: "sale" | "refund" | "advance" | "credit";
                                         /** @enum {string} */
-                                        status: "pending" | "issued" | "failed";
+                                        status: "pending" | "issued" | "failed" | "withdrawn";
                                         /** @enum {string} */
                                         payment_form: "cash" | "card" | "qr" | "mixed";
                                         non_fiscal: boolean;
@@ -72136,6 +73287,9 @@ export interface operations {
                                             transaction_id: string | null;
                                             card_last4: string | null;
                                         }[];
+                                        failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                        may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -72240,7 +73394,7 @@ export interface operations {
                                         /** @enum {string} */
                                         type: "sale" | "refund" | "advance" | "credit";
                                         /** @enum {string} */
-                                        status: "pending" | "issued" | "failed";
+                                        status: "pending" | "issued" | "failed" | "withdrawn";
                                         /** @enum {string} */
                                         payment_form: "cash" | "card" | "qr" | "mixed";
                                         non_fiscal: boolean;
@@ -72279,6 +73433,9 @@ export interface operations {
                                             transaction_id: string | null;
                                             card_last4: string | null;
                                         }[];
+                                        failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                        may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 created_at: string | null;
@@ -72395,6 +73552,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -72410,7 +73571,7 @@ export interface operations {
                                         /** @enum {string} */
                                         type: "sale" | "refund" | "advance" | "credit";
                                         /** @enum {string} */
-                                        status: "pending" | "issued" | "failed";
+                                        status: "pending" | "issued" | "failed" | "withdrawn";
                                         /** @enum {string} */
                                         payment_form: "cash" | "card" | "qr" | "mixed";
                                         non_fiscal: boolean;
@@ -72449,6 +73610,9 @@ export interface operations {
                                             transaction_id: string | null;
                                             card_last4: string | null;
                                         }[];
+                                        failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                        may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -72553,7 +73717,7 @@ export interface operations {
                                         /** @enum {string} */
                                         type: "sale" | "refund" | "advance" | "credit";
                                         /** @enum {string} */
-                                        status: "pending" | "issued" | "failed";
+                                        status: "pending" | "issued" | "failed" | "withdrawn";
                                         /** @enum {string} */
                                         payment_form: "cash" | "card" | "qr" | "mixed";
                                         non_fiscal: boolean;
@@ -72592,6 +73756,9 @@ export interface operations {
                                             transaction_id: string | null;
                                             card_last4: string | null;
                                         }[];
+                                        failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                        may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 created_at: string | null;
@@ -73400,6 +74567,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -73415,7 +74586,7 @@ export interface operations {
                                         /** @enum {string} */
                                         type: "sale" | "refund" | "advance" | "credit";
                                         /** @enum {string} */
-                                        status: "pending" | "issued" | "failed";
+                                        status: "pending" | "issued" | "failed" | "withdrawn";
                                         /** @enum {string} */
                                         payment_form: "cash" | "card" | "qr" | "mixed";
                                         non_fiscal: boolean;
@@ -73454,6 +74625,9 @@ export interface operations {
                                             transaction_id: string | null;
                                             card_last4: string | null;
                                         }[];
+                                        failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                        may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -73558,7 +74732,7 @@ export interface operations {
                                         /** @enum {string} */
                                         type: "sale" | "refund" | "advance" | "credit";
                                         /** @enum {string} */
-                                        status: "pending" | "issued" | "failed";
+                                        status: "pending" | "issued" | "failed" | "withdrawn";
                                         /** @enum {string} */
                                         payment_form: "cash" | "card" | "qr" | "mixed";
                                         non_fiscal: boolean;
@@ -73597,6 +74771,9 @@ export interface operations {
                                             transaction_id: string | null;
                                             card_last4: string | null;
                                         }[];
+                                        failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                        may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 created_at: string | null;
@@ -78730,6 +79907,10 @@ export interface operations {
                                 total: string;
                                 paid_amount: string;
                                 due_amount: string;
+                                ways_out?: {
+                                    mark: boolean;
+                                    refund: boolean;
+                                };
                                 guests_share: number | null;
                                 seat_no: number | null;
                                 per_guest_amount: string | null;
@@ -78745,7 +79926,7 @@ export interface operations {
                                         /** @enum {string} */
                                         type: "sale" | "refund" | "advance" | "credit";
                                         /** @enum {string} */
-                                        status: "pending" | "issued" | "failed";
+                                        status: "pending" | "issued" | "failed" | "withdrawn";
                                         /** @enum {string} */
                                         payment_form: "cash" | "card" | "qr" | "mixed";
                                         non_fiscal: boolean;
@@ -78784,6 +79965,9 @@ export interface operations {
                                             transaction_id: string | null;
                                             card_last4: string | null;
                                         }[];
+                                        failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                        may_be_registered?: boolean;
+                                        provider?: string | null;
                                     } | null;
                                 };
                                 items: {
@@ -79255,7 +80439,7 @@ export interface operations {
                                     /** @enum {string} */
                                     type: "sale" | "refund" | "advance" | "credit";
                                     /** @enum {string} */
-                                    status: "pending" | "issued" | "failed";
+                                    status: "pending" | "issued" | "failed" | "withdrawn";
                                     /** @enum {string} */
                                     payment_form: "cash" | "card" | "qr" | "mixed";
                                     non_fiscal: boolean;
@@ -79294,6 +80478,9 @@ export interface operations {
                                         transaction_id: string | null;
                                         card_last4: string | null;
                                     }[];
+                                    failure_kind?: components["schemas"]["FiscalFailureKind"] | null;
+                                    may_be_registered?: boolean;
+                                    provider?: string | null;
                                 } | null;
                             };
                             created_at: string | null;
@@ -79552,6 +80739,24 @@ export interface operations {
                             report: {
                                 shift_uuid: string;
                                 generated_at: string;
+                                unreceipted?: {
+                                    sales: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                    refunds: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                };
+                                manual_receipts?: {
+                                    count: number;
+                                    amount: string;
+                                };
+                                refunded_without_receipt?: {
+                                    count: number;
+                                    amount: string;
+                                };
                                 period: {
                                     from: string;
                                     to: string | null;
@@ -79829,6 +81034,24 @@ export interface operations {
                                 report: {
                                     shift_uuid: string;
                                     generated_at: string;
+                                    unreceipted?: {
+                                        sales: {
+                                            count: number;
+                                            amount: string;
+                                        };
+                                        refunds: {
+                                            count: number;
+                                            amount: string;
+                                        };
+                                    };
+                                    manual_receipts?: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                    refunded_without_receipt?: {
+                                        count: number;
+                                        amount: string;
+                                    };
                                     period: {
                                         from: string;
                                         to: string | null;
@@ -80158,6 +81381,24 @@ export interface operations {
                             summary: {
                                 shift_uuid: string;
                                 generated_at: string;
+                                unreceipted?: {
+                                    sales: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                    refunds: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                };
+                                manual_receipts?: {
+                                    count: number;
+                                    amount: string;
+                                };
+                                refunded_without_receipt?: {
+                                    count: number;
+                                    amount: string;
+                                };
                                 period: {
                                     from: string;
                                     to: string | null;
@@ -80706,6 +81947,10 @@ export interface operations {
                 "application/json": {
                     counted_breakdown: number[];
                     force?: boolean | null;
+                    /** @description The till showed how many receipts are missing and for how much, and the cashier closes all the same */
+                    accept_unreceipted?: boolean | null;
+                    /** @description How many of them the till showed (sales and refunds together) */
+                    accepted_count?: number | null;
                     reason?: string | null;
                     approval_token?: string | null;
                     /** @description P6-16: the bank terminal's day total from its settlement slip (optional; compared with the shift's card money) */
@@ -80765,6 +82010,24 @@ export interface operations {
                             summary: {
                                 shift_uuid: string;
                                 generated_at: string;
+                                unreceipted?: {
+                                    sales: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                    refunds: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                };
+                                manual_receipts?: {
+                                    count: number;
+                                    amount: string;
+                                };
+                                refunded_without_receipt?: {
+                                    count: number;
+                                    amount: string;
+                                };
                                 period: {
                                     from: string;
                                     to: string | null;
@@ -81268,6 +82531,24 @@ export interface operations {
                             report: {
                                 shift_uuid: string;
                                 generated_at: string;
+                                unreceipted?: {
+                                    sales: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                    refunds: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                };
+                                manual_receipts?: {
+                                    count: number;
+                                    amount: string;
+                                };
+                                refunded_without_receipt?: {
+                                    count: number;
+                                    amount: string;
+                                };
                                 period: {
                                     from: string;
                                     to: string | null;

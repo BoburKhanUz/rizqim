@@ -4,6 +4,7 @@ namespace App\Services\Admin\Monitoring\Checks;
 
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalService;
+use App\Domain\Pos\Billing\MissingReceipts;
 use App\Models\AlertRule;
 use App\Models\FiscalReceipt;
 use App\Models\Store;
@@ -18,11 +19,15 @@ use App\Services\Admin\Monitoring\AlertFinding;
  * sale that never reached the tax office and is no longer retried by itself). A receipt still
  * `pending` beyond the window (subject `pending_expired`) should not exist at all: the sweep is not running.
  * "Outlived the window" is decided by the receipt's age, not by its error text.
+ *
+ * Paid bills and refunds that have no receipt at all for a day (MissingReceipts; subject `never_asked`, from one,
+ * standing): the provider was never asked, our own check refuses them (usually a dish without MXIK).
  */
 class FiscalFailuresCheck implements AlertCheck
 {
     public function __construct(
         private readonly FiscalService $fiscal,
+        private readonly MissingReceipts $missing,
     ) {}
 
     public function findings(AlertRule $rule): ?array
@@ -67,7 +72,29 @@ class FiscalFailuresCheck implements AlertCheck
             ], null, 'critical');
         }
 
-        return array_merge($findings, $this->pendingBeyondRetry($since, $days));
+        return array_merge($findings, $this->pendingBeyondRetry($since, $days), $this->neverAsked());
+    }
+
+    /**
+     * @return list<AlertFinding>
+     */
+    private function neverAsked(): array
+    {
+        $stores = $this->missing->since(now()->subDay());
+        if ($stores === []) {
+            return [];
+        }
+        $bills = array_sum(array_column($stores, 'bills'));
+        $refunds = array_sum(array_column($stores, 'refunds'));
+        $worst = array_slice($stores, 0, 5);
+        $names = Store::query()->whereIn('id', array_column($worst, 'store_id'))->pluck('name', 'id');
+        $what = implode(' va ', array_filter([$bills > 0 ? "{$bills} ta to'langan schyot" : null, $refunds > 0 ? "{$refunds} ta qaytarish" : null]));
+
+        return [new AlertFinding('never_asked', "{$what} bir kundan beri cheksiz: chek provayderga umuman yuborilmagan (ko'pincha taomning MXIK kodi yo'q). Do'kon kodlarni to'ldirsa, chek o'zi chiqadi", [
+            'bills' => $bills,
+            'refunds' => $refunds,
+            'stores' => array_map(fn (array $row) => ['store_id' => $row['store_id'], 'name' => $names[$row['store_id']] ?? null, 'count' => $row['bills'] + $row['refunds']], $worst),
+        ], null, 'critical')];
     }
 
     /**

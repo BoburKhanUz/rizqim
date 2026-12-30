@@ -20,7 +20,7 @@ Data308 _$Data308FromJson(Map<String, dynamic> json) => Data308(
   paidTotal: json['paid_total'] as String,
   linesCount: (json['lines_count'] as num).toInt(),
   warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings5.fromJson(e as Map<String, dynamic>))
+      .map((e) => Warnings3.fromJson(e as Map<String, dynamic>))
       .toList(),
   computedAt: json['computed_at'] as String?,
   closedAt: json['closed_at'] as String?,
@@ -30,7 +30,7 @@ Data308 _$Data308FromJson(Map<String, dynamic> json) => Data308(
       .map((e) => Lines18.fromJson(e as Map<String, dynamic>))
       .toList(),
   openShifts: (json['open_shifts'] as List<dynamic>)
-      .map((e) => OpenShifts3.fromJson(e as Map<String, dynamic>))
+      .map((e) => OpenShifts.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

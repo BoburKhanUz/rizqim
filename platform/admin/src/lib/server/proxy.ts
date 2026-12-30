@@ -18,7 +18,7 @@ const BACKEND_TIMEOUT_MS = 20_000;
 const DOWNLOAD_TIMEOUT_MS = 300_000;
 const MAX_BODY_BYTES = 256 * 1024;
 // P4-23: the only calls that send a file (multipart/form-data, raw bytes passed on) and how big it may be
-const UPLOAD_PATHS = /^v1\/admin\/(?:finance\/adjustments|pos\/sync-import|marketing\/(?:promos|categories)(?:\/\d{1,18})?)$/;
+const UPLOAD_PATHS = /^v1\/admin\/(?:finance\/adjustments|pos\/sync-import|pos\/fiscal-receipts\/[A-Za-z0-9-]{1,64}\/manual|marketing\/(?:promos|categories)(?:\/\d{1,18})?)$/;
 const MAX_UPLOAD_BYTES = 11 * 1024 * 1024;
 // M5 S4: importing a till's queue file applies up to 10 000 operations in one request (the server stops after about 20 seconds)
 const IMPORT_PATH = 'v1/admin/pos/sync-import';
@@ -28,8 +28,9 @@ const IMPORT_TIMEOUT_MS = 60_000;
 const SMS_TEST_PATH = 'v1/admin/system/settings/sms-test';
 const SMS_TEST_TIMEOUT_MS = 60_000;
 // P4-23: the only answers passed on as a file (the monthly report's Excel, an adjustment's document), and their types
+// The photo of a fiscal receipt marked by hand
 // P4-31: the Excel exports of the lists (/exports/<list>); their X-Export-Rows / X-Export-Truncated headers are passed on too
-const DOWNLOAD_PATHS = /^v1\/admin\/(?:finance\/(?:reports\/(?:monthly|keshbek)\/export|stores\/\d{1,18}\/statement\/export|adjustments\/\d{1,18}\/document)|exports\/[a-z-]{1,30}(?:\/[a-z-]{1,30})?|marketing\/(?:promos|categories)\/\d{1,18}\/image|marketing\/campaigns\/\d{1,18}\/qr)$/;
+const DOWNLOAD_PATHS = /^v1\/admin\/(?:finance\/(?:reports\/(?:monthly|keshbek)\/export|stores\/\d{1,18}\/statement\/export|adjustments\/\d{1,18}\/document)|exports\/[a-z-]{1,30}(?:\/[a-z-]{1,30})?|marketing\/(?:promos|categories)\/\d{1,18}\/image|pos\/fiscal-receipts\/[A-Za-z0-9-]{1,64}\/manual\/photo|marketing\/campaigns\/\d{1,18}\/qr)$/;
 const DOWNLOAD_TYPES = /^(?:text\/csv|application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|application\/pdf|image\/(?:jpeg|png|webp))(?:;|$)/i;
 // T3: a campaign's QR code may also be an SVG, on that one path only (an SVG is active content: it is always saved as a file,
 // never shown inline, and carries a CSP that forbids everything)

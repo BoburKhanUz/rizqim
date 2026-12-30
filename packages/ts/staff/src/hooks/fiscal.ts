@@ -1,24 +1,31 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  fetchFiscalManualPhoto,
   fetchFiscalReadiness,
+  fetchFiscalRebuildPreview,
   fetchFiscalReceipt,
   fetchFiscalReceipts,
   fetchFiscalSettings,
   fetchOfdMarketplaceCard,
+  markFiscalReceiptManual,
   retryFiscalReceipt,
   saveFiscalSettings,
   saveProductFiscal,
   type FiscalReadiness,
+  type FiscalRebuildPreview,
   type FiscalReceipt,
+  type FiscalRetryAnswer,
   type FiscalReceiptsPage,
   type FiscalReceiptsQuery,
   type FiscalSettingsInput,
   type FiscalSettingsView,
+  type ManualMarkInput,
   type OfdMarketplaceCardAnswer,
 } from '../api/fiscal';
 import type { ProductFiscalInput } from '../api/menu';
 import type { Product } from '../types';
 import { useStaffApi } from './context';
+import { AT_ONCE, withActionKey } from './dispatch';
 import { staffKeys } from './keys';
 import type { MutationExtras, QueryExtras } from './orders';
 
@@ -31,6 +38,8 @@ export const fiscalKeys = {
   receipts: (query: FiscalReceiptsQuery) => ['owner', 'fiscal', 'receipts', query] as const,
   allReceipts: ['owner', 'fiscal', 'receipts'] as const,
   receipt: (uuid: string) => ['owner', 'fiscal', 'receipt', uuid] as const,
+  manualPhoto: (uuid: string) => ['owner', 'fiscal', 'manual-photo', uuid] as const,
+  rebuildPreview: (uuid: string) => ['owner', 'fiscal', 'rebuild-preview', uuid] as const,
 };
 
 export function useFiscalReadiness(options: QueryExtras<FiscalReadiness> = {}) {
@@ -81,16 +90,55 @@ export function useFiscalReceipt(uuid: string | null, options: QueryExtras<Fisca
 }
 
 // "Qayta yuborish" of a pending or failed receipt: the lists and the receipt itself are read again
-export function useRetryFiscalReceipt(options: MutationExtras<FiscalReceipt, string> = {}) {
+export function useRetryFiscalReceipt(options: MutationExtras<FiscalRetryAnswer, string | { uuid: string; acceptRegimeChange: boolean }> = {}) {
   const api = useStaffApi();
   const queryClient = useQueryClient();
   return useMutation({
     ...options,
-    mutationFn: (uuid: string) => retryFiscalReceipt(api, uuid),
+    mutationFn: (input: string | { uuid: string; acceptRegimeChange: boolean }) => (typeof input === 'string' ? retryFiscalReceipt(api, input) : retryFiscalReceipt(api, input.uuid, input.acceptRegimeChange)),
     onSuccess: (...args) => {
       void queryClient.invalidateQueries({ queryKey: fiscalKeys.allReceipts });
-      queryClient.setQueryData(fiscalKeys.receipt(args[0].uuid), args[0]);
+      queryClient.setQueryData(fiscalKeys.receipt(args[0].receipt.uuid), args[0].receipt);
       return options.onSuccess?.(...args);
+    },
+  });
+}
+
+// "Eski / Yangi" before a refused receipt goes again. Never an old copy: the person comes back to it from the product they have
+// just put right.
+export function useFiscalRebuildPreview(uuid: string, options: QueryExtras<FiscalRebuildPreview> = {}) {
+  const api = useStaffApi();
+  return useQuery({ ...options, staleTime: 0, gcTime: 0, queryKey: fiscalKeys.rebuildPreview(uuid), queryFn: () => fetchFiscalRebuildPreview(api, uuid) });
+}
+
+// The photo of a receipt marked by hand; it never changes, and is not kept once its receipt is closed
+export function useFiscalManualPhoto(uuid: string, options: QueryExtras<Blob> = {}) {
+  const api = useStaffApi();
+  return useQuery({ ...options, staleTime: Infinity, gcTime: 0, queryKey: fiscalKeys.manualPhoto(uuid), queryFn: () => fetchFiscalManualPhoto(api, uuid) });
+}
+
+// "Chek boshqa kassada chiqarilgan". One Idempotency-Key per mark: pressing again after an answer that never came, also in a form
+// opened anew, repeats the same request. Whatever the answer, the receipt is read again: a refusal may mean that it is registered.
+export function useMarkFiscalReceiptManual(uuid: string, options: MutationExtras<FiscalReceipt, ManualMarkInput> = {}) {
+  const api = useStaffApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...options,
+    ...AT_ONCE,
+    mutationFn: (input: ManualMarkInput) => {
+      const { photo, ...fields } = input;
+      // A File has no words of its own in JSON
+      const intent = ['fiscal-manual', uuid, fields, photo ? [photo.name, photo.size, photo.lastModified] : null];
+      return withActionKey(queryClient, intent, (key) => markFiscalReceiptManual(api, uuid, input, key));
+    },
+    onSuccess: (...args) => {
+      queryClient.setQueryData(fiscalKeys.receipt(uuid), args[0]);
+      return options.onSuccess?.(...args);
+    },
+    onSettled: (...args) => {
+      void queryClient.invalidateQueries({ queryKey: fiscalKeys.allReceipts });
+      if (args[1]) void queryClient.invalidateQueries({ queryKey: fiscalKeys.receipt(uuid) });
+      return options.onSettled?.(...args);
     },
   });
 }

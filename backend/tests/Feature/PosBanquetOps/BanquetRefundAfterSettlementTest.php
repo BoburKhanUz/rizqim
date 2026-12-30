@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\BanquetEvent;
 use App\Models\BanquetPaymentEntry;
 use App\Models\BanquetSettlement;
+use App\Models\FiscalReceipt;
 use App\Models\Payment;
 use App\Models\PosShift;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -146,5 +147,20 @@ class BanquetRefundAfterSettlementTest extends TestCase
         $log = AuditLog::where('action', 'banquet.excess_refunded')->sole();
         $this->assertTrue($log->payload_json['cash_short'] ?? null);
         $this->assertSame('1000000.00', $log->payload_json['expected_cash'] ?? null);
+    }
+
+    /** The regime changed after the settlement: the advance given back is in the regime it was registered in. */
+    #[TestWith([true, 'vat', '214285.71'])]
+    #[TestWith([false, 'turnover', '0.00'])]
+    public function test_the_advance_given_back_keeps_its_own_regime(bool $on, string $regime, string $vat): void
+    {
+        config(['fiscal.refused_ways_out' => $on]);
+        $event = $this->settledYesterday();
+        $this->store->forceFill(['tax_regime' => 'turnover'])->save();
+        $this->refund('2000000');
+        $this->pos('POST', "/banquets/{$event->uuid}/settlement/refund-excess", ['approval_token' => $this->approval('pos.refund')])->assertOk();
+
+        $receipt = FiscalReceipt::where('type', 'refund')->where('subject_type', 'banquet_payment_entry')->sole();
+        $this->assertSame([$regime, $vat, 'issued', 'advance'], [$receipt->tax_regime, $receipt->vat_total, $receipt->status->value, $receipt->originalReceipt->type->value]);
     }
 }

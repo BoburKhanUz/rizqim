@@ -4,6 +4,8 @@ namespace App\Services\Admin\Pos;
 
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalSnapshot;
+use App\Domain\Fiscal\RefusedReceiptView;
+use App\Domain\Fiscal\RefusedWaysOut;
 use App\Models\FiscalReceipt;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,10 +18,10 @@ use Illuminate\Support\Carbon;
  */
 class PosFiscal
 {
-    public const ROW = 'array{uuid: string, type: string, status: string, driver: string, provider: string|null, non_fiscal: bool, total: string, error: string|null, attempts: int, next_attempt_at: string|null, created_at: string, issued_at: string|null, store: array{id: int, name: string}|null, branch: array{id: int, name: string}|null, retryable: bool, subject_type: string|null, subject_id: int|null}';
+    public const ROW = 'array{uuid: string, type: string, status: string, driver: string, provider: string|null, non_fiscal: bool, total: string, error: string|null, attempts: int, next_attempt_at: string|null, created_at: string, issued_at: string|null, store: array{id: int, name: string}|null, branch: array{id: int, name: string}|null, retryable: bool, subject_type: string|null, subject_id: int|null, ' . RefusedReceiptView::CARD . '}';
 
     /**
-     * @param  array<string, mixed>  $filters  status (open = failed or pending, the default; failed; pending; issued; all), driver, store_id, from / to (dates, Asia/Tashkent), q (uuid start, receipt number)
+     * @param  array<string, mixed>  $filters  status (open = failed or pending, the default; failed; pending; issued; withdrawn; all), driver, store_id, from / to (dates, Asia/Tashkent), q (uuid start, receipt number)
      * @return Builder<FiscalReceipt>
      */
     public function query(array $filters): Builder
@@ -85,7 +87,7 @@ class PosFiscal
      */
     public function withRelations(Builder $query): Builder
     {
-        return $query->with(['store' => fn ($store) => $store->withTrashed()->select(['id', 'name']), 'branch:id,name']);
+        return $query->with(['store' => fn ($store) => $store->withTrashed()->select(['id', 'name']), 'branch:id,name', ...(RefusedWaysOut::on() ? RefusedReceiptView::RELATIONS : [])]);
     }
 
     /**
@@ -111,7 +113,7 @@ class PosFiscal
             'retryable' => $this->retryable($receipt),
             'subject_type' => $receipt->subject_type,
             'subject_id' => $receipt->subject_id !== null ? (int) $receipt->subject_id : null,
-        ];
+        ] + RefusedReceiptView::card($receipt);
     }
 
     /**
@@ -142,6 +144,6 @@ class PosFiscal
 
     public function retryable(FiscalReceipt $receipt): bool
     {
-        return $receipt->status !== FiscalReceiptStatus::ISSUED && $receipt->driver !== 'external';
+        return !in_array($receipt->status, [FiscalReceiptStatus::ISSUED, FiscalReceiptStatus::WITHDRAWN], true) && $receipt->driver !== 'external';
     }
 }

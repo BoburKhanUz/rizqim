@@ -163,7 +163,8 @@ final class PaymentService
             $existing = Payment::where('bill_id', $bill->id)->where('status', 'paid')->get();
             $paid = Money::sum(...$existing->pluck('amount')->all());
             $total = Money::of($bill->total);
-            if ($paid->isGreaterThanOrEqualTo($total)) {
+            // Waiting, also when a part was given back since: that part is a refund, not a debt
+            if ($paid->isGreaterThanOrEqualTo($total) || CoveredOrders::isWaiting($bill)) {
                 throw PosActionException::conflict('bill_awaiting_fiscal', "Schyot to'liq to'langan, fiskal chek kutilmoqda. Chekni qayta yuboring.");
             }
             if ($existing->isEmpty() && $bill->basis !== BillableOrder::fingerprint($order)) {

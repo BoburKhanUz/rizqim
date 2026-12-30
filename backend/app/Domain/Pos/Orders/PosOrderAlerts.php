@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\Orders;
 
 use App\Domain\Pos\Accounts\PosOwnerAlerts;
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Setup\PosSettings;
 use App\Enums\OrderChannel;
 use App\Models\Branch;
@@ -152,7 +153,7 @@ class PosOrderAlerts
 
     /**
      * The owner hears once about each open hall order (at a table, room or tapchan) older than its branch's
-     * `open_room_hours`. Returns how many were reported.
+     * `open_room_hours` (one that waits only for its receipt is not open: CoveredOrders). Returns how many were reported.
      */
     public function checkLongOpen(?Carbon $now = null): int
     {
@@ -168,6 +169,7 @@ class PosOrderAlerts
             ->whereNull('long_open_alerted_at')
             // The smallest threshold is one hour: younger orders are never due
             ->where('created_at', '<=', $now->copy()->subHour())
+            ->tap(CoveredOrders::without(...))
             ->orderBy('id')
             ->limit(self::LONG_OPEN_BATCH)
             ->get();

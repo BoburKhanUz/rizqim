@@ -7,8 +7,9 @@ import 'package:json_annotation/json_annotation.dart';
 import 'type6.dart';
 import 'status6.dart';
 import 'payment_form.dart';
-import 'lines58.dart';
+import 'lines59.dart';
 import 'payments33.dart';
+import 'fiscal_failure_kind.dart';
 
 part 'receipt12.g.dart';
 
@@ -33,6 +34,9 @@ class Receipt12 {
     required this.originalReceiptUuid,
     required this.lines,
     required this.payments,
+    this.failureKind,
+    this.mayBeRegistered,
+    this.provider,
   });
 
   factory Receipt12.fromJson(Map<String, Object?> json) =>
@@ -65,8 +69,13 @@ class Receipt12 {
   final int? branchId;
   @JsonKey(name: 'original_receipt_uuid')
   final String? originalReceiptUuid;
-  final List<Lines58> lines;
+  final List<Lines59> lines;
   final List<Payments33> payments;
+  @JsonKey(name: 'failure_kind')
+  final FiscalFailureKind? failureKind;
+  @JsonKey(name: 'may_be_registered')
+  final bool? mayBeRegistered;
+  final String? provider;
 
   Map<String, Object?> toJson() => _$Receipt12ToJson(this);
 }

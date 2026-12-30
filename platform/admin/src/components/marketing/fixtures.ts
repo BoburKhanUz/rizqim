@@ -149,7 +149,7 @@ export function mockMarketingFetch(routes: Record<string, Handler>) {
         body = text ? JSON.parse(text) : null;
       }
     }
-    calls.push({ method, path: url.pathname.replace(ADMIN, ''), query: url.searchParams, body });
+    calls.push({ method, path: url.pathname.replace(ADMIN, ''), query: url.searchParams, body, headers: request.headers });
     const key = `${method} ${url.pathname.replace(ADMIN, '')}`;
     const handler = routes[key];
     if (!handler) throw new Error(`Unexpected request: ${key}`);

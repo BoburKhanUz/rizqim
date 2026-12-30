@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Banquet\Ops;
 
+use App\Domain\Fiscal\AdvanceRefundLine;
 use App\Domain\Fiscal\FiscalDocument;
 use App\Domain\Fiscal\FiscalPayment;
 use App\Domain\Fiscal\FiscalReceiptType;
@@ -643,7 +644,7 @@ final class BanquetSettlementService
         $row = BanquetPayment::find($entry->banquet_payment_id);
         $amount = Money::of($entry->amount);
         try {
-            $line = app(BanquetFiscalLines::class)->advance($store, $amount, $row !== null ? $row->kind : BanquetPaymentKind::INTERIM);
+            $advance = AdvanceRefundLine::of($store, $entry->original_receipt_uuid, $amount, fn () => app(BanquetFiscalLines::class)->advance($store, $amount, $row !== null ? $row->kind : BanquetPaymentKind::INTERIM));
         } catch (Throwable $e) {
             report($e);
             $entry->forceFill(['fiscal_status' => 'error'])->save();
@@ -655,13 +656,14 @@ final class BanquetSettlementService
             (int) $entry->store_id,
             (int) $entry->branch_id,
             $entry->device_id !== null ? (int) $entry->device_id : null,
-            [$line],
+            [$advance->line],
             [new FiscalPayment(BookingDepositService::formOf((string) $entry->tender), $amount, cardType: $entry->card_type, transactionId: $entry->transaction_id)],
             $amount,
             "banquet_payment:{$entry->uuid}:refund",
             $entry->original_receipt_uuid,
             BanquetPaymentService::FISCAL_SUBJECT,
             (int) $entry->id,
+            taxRegime: $advance->regime,
         ));
         if ($row !== null && $entry->fiscal_receipt_uuid !== null) {
             $row->forceFill(['settle_receipt_uuid' => $entry->fiscal_receipt_uuid, 'settle_fiscal_status' => $entry->fiscal_status])->save();

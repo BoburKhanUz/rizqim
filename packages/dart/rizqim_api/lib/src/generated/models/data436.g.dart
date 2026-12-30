@@ -7,15 +7,25 @@ part of 'data436.dart';
 // **************************************************************************
 
 Data436 _$Data436FromJson(Map<String, dynamic> json) => Data436(
-  requests: (json['requests'] as List<dynamic>)
-      .map((e) => Requests2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  missed: (json['missed'] as List<dynamic>)
-      .map((e) => Missed.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  branch: Branch20.fromJson(json['branch'] as Map<String, dynamic>),
+  store: json['store'] == null
+      ? null
+      : Store6.fromJson(json['store'] as Map<String, dynamic>),
+  device: Device14.fromJson(json['device'] as Map<String, dynamic>),
+  tillUuid: json['till_uuid'] as String?,
+  modules: Modules2.fromJson(json['modules'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
+  cart: json['cart'] == null
+      ? null
+      : Cart.fromJson(json['cart'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data436ToJson(Data436 instance) => <String, dynamic>{
-  'requests': instance.requests,
-  'missed': instance.missed,
+  'branch': instance.branch,
+  'store': instance.store,
+  'device': instance.device,
+  'till_uuid': instance.tillUuid,
+  'modules': instance.modules,
+  'server_time': instance.serverTime,
+  'cart': instance.cart,
 };

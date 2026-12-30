@@ -29,7 +29,7 @@ class PosVoucherRulesTest extends TestCase
 
     private function at(string $local): void
     {
-        $this->travelTo(Carbon::parse($local, 'Asia/Tashkent'));
+        $this->travelTo(Carbon::parse($local, 'Asia/Tashkent')->utc());
         // A PIN session lives for hours, not days
         $this->cashierToken = $this->pinSession($this->till, $this->cashier);
     }

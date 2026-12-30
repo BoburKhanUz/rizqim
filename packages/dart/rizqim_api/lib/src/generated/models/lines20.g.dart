@@ -12,9 +12,9 @@ Lines20 _$Lines20FromJson(Map<String, dynamic> json) => Lines20(
   userName: json['user_name'] as String?,
   role: json['role'] as String?,
   roleLabel: json['role_label'] as String?,
-  metrics: Metrics5.fromJson(json['metrics'] as Map<String, dynamic>),
+  metrics: Metrics3.fromJson(json['metrics'] as Map<String, dynamic>),
   components: (json['components'] as List<dynamic>)
-      .map((e) => Components8.fromJson(e as Map<String, dynamic>))
+      .map((e) => Components6.fromJson(e as Map<String, dynamic>))
       .toList(),
   gross: json['gross'] as String,
   advances: json['advances'] as String,

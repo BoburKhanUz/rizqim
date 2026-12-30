@@ -4,13 +4,14 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'packaging_lines40.dart';
-import 'banquet_lines9.dart';
-import 'fiscal41.dart';
-import 'items77.dart';
-import 'payments50.dart';
-import 'tips11.dart';
-import 'ticket17.dart';
+import 'packaging_lines8.dart';
+import 'banquet_lines6.dart';
+import 'ways_out6.dart';
+import 'fiscal31.dart';
+import 'items26.dart';
+import 'payments25.dart';
+import 'tips7.dart';
+import 'ticket10.dart';
 
 part 'bill6.g.dart';
 
@@ -49,6 +50,7 @@ class Bill6 {
     required this.serviceChargeNotice,
     required this.ticket,
     required this.createdAt,
+    this.waysOut,
   });
 
   factory Bill6.fromJson(Map<String, Object?> json) => _$Bill6FromJson(json);
@@ -73,16 +75,18 @@ class Bill6 {
   @JsonKey(name: 'packaging_amount')
   final String packagingAmount;
   @JsonKey(name: 'packaging_lines')
-  final List<PackagingLines40> packagingLines;
+  final List<PackagingLines8> packagingLines;
   @JsonKey(name: 'banquet_amount')
   final String banquetAmount;
   @JsonKey(name: 'banquet_lines')
-  final List<BanquetLines9> banquetLines;
+  final List<BanquetLines6> banquetLines;
   final String total;
   @JsonKey(name: 'paid_amount')
   final String paidAmount;
   @JsonKey(name: 'due_amount')
   final String dueAmount;
+  @JsonKey(name: 'ways_out')
+  final WaysOut6? waysOut;
   @JsonKey(name: 'guests_share')
   final int? guestsShare;
   @JsonKey(name: 'seat_no')
@@ -95,15 +99,15 @@ class Bill6 {
   final String? printedAt;
   @JsonKey(name: 'paid_at')
   final String? paidAt;
-  final Fiscal41 fiscal;
-  final List<Items77> items;
-  final List<Payments50> payments;
+  final Fiscal31 fiscal;
+  final List<Items26> items;
+  final List<Payments25> payments;
   @JsonKey(name: 'tips_amount')
   final String tipsAmount;
-  final List<Tips11> tips;
+  final List<Tips7> tips;
   @JsonKey(name: 'service_charge_notice')
   final String? serviceChargeNotice;
-  final Ticket17? ticket;
+  final Ticket10? ticket;
   @JsonKey(name: 'created_at')
   final String? createdAt;
 

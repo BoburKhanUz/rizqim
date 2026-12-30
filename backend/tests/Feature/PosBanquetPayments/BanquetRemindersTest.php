@@ -27,7 +27,7 @@ class BanquetRemindersTest extends TestCase
 
     private function on(string $date): int
     {
-        $this->travelTo(Carbon::parse("{$date} 09:05:00", 'Asia/Tashkent'));
+        $this->travelTo(Carbon::parse("{$date} 09:05:00", 'Asia/Tashkent')->utc());
         $before = count($this->alerts->sent);
         $this->artisan('pos:banquet-payment-reminders')->assertSuccessful();
 

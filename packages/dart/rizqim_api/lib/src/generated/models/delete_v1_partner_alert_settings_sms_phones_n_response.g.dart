@@ -12,7 +12,7 @@ _$DeleteV1PartnerAlertSettingsSmsPhonesNResponseFromJson(
 ) => DeleteV1PartnerAlertSettingsSmsPhonesNResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data350.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data352.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$DeleteV1PartnerAlertSettingsSmsPhonesNResponseToJson(

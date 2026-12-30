@@ -351,6 +351,8 @@ final class RevisionMap
         'fiscal_receipt_keys' => [[self::NONE, 'fiscal receipt key and uuid registry (written by a trigger)']],
         // Wave F (App\Domain\Fiscal\Ofd): RIZQIM's marketplace receipts sent straight to the OFD
         'ofd_terminals' => [[self::NONE, 'RIZQIM team: the platform\'s VFM certificates and receipt counters (no store data)']],
+        'fiscal_receipt_revisions' => [[self::NONE, 'the content a receipt had before: written in the transaction that changes the fiscal_receipts row, which moves the branch token itself']],
+        'fiscal_manual_marks' => [[self::NONE, 'a receipt made on another device: written in the transaction that changes (or creates) the fiscal_receipts row, which moves the branch token itself']],
         'ofd_marketplace_receipts' => [[self::NONE, 'send journal of an OFD marketplace receipt; no screen shows it, and the fiscal_receipts row it belongs to moves the branch token itself']],
         'ofd_daily_reports' => [[self::NONE, 'RIZQIM team: daily OFD reports of a VFM (platform totals)']],
         'password_reset_tokens' => [[self::NONE, 'auth']],

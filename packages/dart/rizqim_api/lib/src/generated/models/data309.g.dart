@@ -20,7 +20,7 @@ Data309 _$Data309FromJson(Map<String, dynamic> json) => Data309(
   paidTotal: json['paid_total'] as String,
   linesCount: (json['lines_count'] as num).toInt(),
   warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings6.fromJson(e as Map<String, dynamic>))
+      .map((e) => Warnings4.fromJson(e as Map<String, dynamic>))
       .toList(),
   computedAt: json['computed_at'] as String?,
   closedAt: json['closed_at'] as String?,
@@ -30,7 +30,7 @@ Data309 _$Data309FromJson(Map<String, dynamic> json) => Data309(
       .map((e) => Lines19.fromJson(e as Map<String, dynamic>))
       .toList(),
   openShifts: (json['open_shifts'] as List<dynamic>)
-      .map((e) => OpenShifts4.fromJson(e as Map<String, dynamic>))
+      .map((e) => OpenShifts2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

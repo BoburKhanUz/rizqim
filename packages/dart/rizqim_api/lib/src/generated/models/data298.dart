@@ -8,13 +8,13 @@ part 'data298.g.dart';
 
 @JsonSerializable()
 class Data298 {
-  const Data298({required this.path, required this.url});
+  const Data298({required this.hallId});
 
   factory Data298.fromJson(Map<String, Object?> json) =>
       _$Data298FromJson(json);
 
-  final String path;
-  final String url;
+  @JsonKey(name: 'hall_id')
+  final int hallId;
 
   Map<String, Object?> toJson() => _$Data298ToJson(this);
 }

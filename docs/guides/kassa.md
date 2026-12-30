@@ -651,10 +651,31 @@ Ba'zan pul olingan, lekin chek hali chiqmagan bo'ladi (fiskal xizmat javob berma
 - **Navbat** bo'limida **Fiskal kutmoqda (N)** ro'yxati bor: har bir buyurtma yonida **Qayta urinish**.
 - Zal xaritasi va ochiq buyurtmalar ro'yxatida bunday buyurtma **Fiskal kutmoqda** belgisi bilan turadi.
 
-**Chek kutilayotgan bo'lsa, smena yopilmaydi** ([18-bo'lim](#18-kirim-chiqim-x-va-z-hisobot)). Kun oxirigacha chek chiqmasa, menejerga ayting.
+**Chek kutilayotgan bo'lsa, smena yopilmaydi** ([18-bo'lim](#18-kirim-chiqim-x-va-z-hisobot); yangi imkoniyat yoqilgan bo'lsa, ogohlantirib yopiladi). Kun oxirigacha chek chiqmasa, menejerga ayting.
 
 Chek nusxasi: to'langan schyotda **Chek nusxasi** tugmasi, yoki **Navbat** → **Bugun yopilgan** → buyurtmani
 [raqami bilan toping](#bugun-yopilgan-buyurtmani-topish) va bosing.
+
+### Chek rad etilsa yoki chiqmasa
+
+*(Bu imkoniyatlar yoqilgan bo'lsa ko'rinadi.)*
+
+**«Chek rad etildi: … Pul olingan, mijozdan qayta so'ramang. Menejerga ayting.»**
+
+1. Mijozdan pulni qayta olmang.
+2. Menejerga ayting. Odatda taomning MXIK kodi xato: u menyuda tuzatiladi.
+3. Keyin **Navbat** → **Fiskal kutmoqda** → **Qayta urinish**.
+
+**Chek boshqa kassa apparatida chiqarilgan bo'lsa:**
+
+1. **Navbat** → **Fiskal kutmoqda** → **Chek boshqa kassada chiqarilgan**.
+2. O'sha qog'ozdan **Kassa (terminal) raqami**, **Chek raqami**, sana va vaqtini yozing. Summa o'zi turadi; qog'ozdagi
+   summa boshqa bo'lsa, belgilamang.
+3. **Sabab**ni tanlang yoki yozing → **Tasdiqlash**. Ruxsatingiz bo'lmasa, menejer PIN kiritadi.
+4. «Bu chek soliqqa allaqachon ketgan bo'lishi mumkin» chiqsa, menejer bilan tekshiring. Ishonchingiz komil bo'lsagina
+   **Baribir belgilash**.
+
+Belgilangan chek Rizqim'dan boshqa yuborilmaydi.
 
 ## 14. Pulni qaytarish
 
@@ -734,7 +755,8 @@ Qoidalar:
 
 - Naqd, karta, QR, bron avansi va nasiya to'lovi qaytariladi, smenasi yopilgan bo'lsa ham.
 - To'lovni **boshqa kassa** olgan va uning smenasi hali ochiq bo'lsa, pulni o'sha kassada qaytaring.
-- Chek chiqmagan ("Fiskal kutmoqda") schyotni qaytarib bo'lmaydi: avval chek chiqishini kuting.
+- Chek chiqmagan ("Fiskal kutmoqda") schyotni qaytarib bo'lmaydi: avval chek chiqishini kuting. Yangi imkoniyat
+  yoqilgan bo'lsa, qaytarish mumkin (pastda).
 - Hisob bo'yicha kassada pul yetmasa, ilova ogohlantiradi. Pul haqiqatan bo'lsa, **Baribir qaytarish** ni bosing: farq Z da
   ko'rinadi, jurnalga hisob bo'yicha qancha naqd bo'lishi kerakligi yoziladi. Bo'lmasa, avval **Kirim** qiling.
 - Avansdan schyotga ayirilganidan, nasiyadan schyotga yozilganidan ko'p qaytarib bo'lmaydi.
@@ -742,6 +764,21 @@ Qoidalar:
   **mijoz foydasiga** turadi ("Ortiqcha to'lov") va keyingi nasiyasida ishlatiladi. Kassadan naqd berilmaydi.
 - Smena shu orada yopilgan bo'lsa ("Smena shu orada yopildi: pul olinmadi va qaytarilmadi"), hech narsa yozilmaydi. Yangi
   smenani oching va qaytaring.
+
+### Cheki chiqmagan sotuvning pulini qaytarish
+
+*(Yangi imkoniyat yoqilgan va kassa ilovasida shu schyotda **Pulni qaytarish** tugmasi ko'rinsa.)*
+
+1. Schyotni oching → **Pulni qaytarish** → to'lov, summa va sababni yozing (menejer tasdig'i bilan).
+2. Pulni mijozga bering. Keyin chiqadigan yozuvga qarang:
+   - **«Sotuv cheki chiqmagan edi, soliqqa hech narsa yuborilmaydi»** — boshqa hech narsa qilmang. Buyurtma ochiq qolgan
+     bo'lsa, qayta schyot chiqaring yoki bekor qiling.
+   - **Qaytarish cheki sotuv chekidan keyin o'zi yuboriladi** (bir qismi qaytgan yoki javob kelmagan) — kutish kifoya.
+3. Sotuv cheki boshqa kassada chiqarilgan bo'lsa, qaytarish chekini ham **o'sha kassada** chiqaring va menejerga ayting:
+   u panelda qo'lda belgilaydi.
+
+Sotuv smenasi yopilgan bo'lsa, pulni qaytarish mumkin, lekin buyurtma bekor qilinmaydi.
+
 
 ## 15. Bron, avans va "Keldi"
 
@@ -1075,6 +1112,10 @@ Z hisobotda yopish raqami (`Z-12`), smenadagi **Chegirmalar** summasi, kutilgan 
 
 - **Ochiq buyurtmalar: N ta** — ularni to'lang yoki bekor qiling. Ular **Zalga qaytish** orqali ko'rinadi.
 - **Fiskal kutayotgan cheklar: N ta** — chek chiqishini kuting yoki **Qayta urinish**.
+
+**«Cheki chiqmagan sotuvlar bor»** *(yangi imkoniyat yoqilgan bo'lsa)*: pul olingan, faqat chek yo'q. Sonini va summasini
+o'qing, keyin **Smenani yopish** (menejer kerak emas) yoki **Navbatga o'tish** (avval qayta urinib ko'rish). Chek keyin
+chiqadi; Z'da «Cheki chiqmagan sotuvlar» qatori turadi.
 
 Ochiq buyurtma ertaga ham qolishi kerak bo'lsa (masalan, xona ertaga yopiladi), menejer **Majburan yopish** ni bosadi: sabab
 ("Xona ertaga yopiladi", "Chek keyin chiqadi", "Kassir almashdi") va menejer tasdig'i bilan. Ochiq buyurtmalar keyingi smenaga o'tadi.

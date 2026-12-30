@@ -229,4 +229,18 @@ class BanquetCancellationTest extends TestCase
         $this->payRow($near, $this->rows($near)->first())->assertCreated();
         $this->cancel($near, ['cash_short_ok' => false])->assertOk()->assertJsonPath('data.cancellation.refund', '0.00');
     }
+
+    /** The store changed its regime after the advances: each refund gives back the VAT its advance was registered with. */
+    #[TestWith([true, 'vat', ['321428.57', '107142.86']])]
+    #[TestWith([false, 'turnover', ['0.00', '0.00']])]
+    public function test_the_refunds_are_in_the_regime_of_their_advances(bool $on, string $regime, array $vat): void
+    {
+        config(['fiscal.refused_ways_out' => $on]);
+        $event = $this->paidEvent('2027-01-20');
+        $this->store->forceFill(['tax_regime' => 'turnover'])->save();
+        $this->cancel($event)->assertOk();
+
+        $refunds = FiscalReceipt::where('type', FiscalReceiptType::REFUND->value)->orderBy('id')->get();
+        $this->assertSame([[$regime, $regime], $vat, ['issued', 'issued']], [$refunds->pluck('tax_regime')->all(), $refunds->pluck('vat_total')->all(), $refunds->map(fn ($r) => $r->status->value)->all()]);
+    }
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { call } from './client';
+import { call, download } from './client';
 
 // POS va obunalar (P4-24, docs/API.md "POS va obunalar"): subscriptions, the tariff catalog and a store's subscription
 // (P4-21's /billing endpoints), invoices across stores, devices, shifts, fiscal receipts and offline sync errors
@@ -380,12 +380,46 @@ export interface ShiftFilters {
 export const DEFAULT_SHIFT_FILTERS: ShiftFilters = { kind: '', store_id: '', from: '', to: '', page: 1 };
 
 export const FISCAL_STATUSES = ['open', 'failed', 'pending', 'issued', 'all'] as const;
-export type FiscalStatus = (typeof FISCAL_STATUSES)[number];
+// `withdrawn` (the sale was given back whole, its receipt is never sent) is a filter only for a server with the ways out of a
+// refused receipt, whose receipts carry `failure_kind`; with them off it answers 422
+export type FiscalStatus = (typeof FISCAL_STATUSES)[number] | 'withdrawn';
+
+// How the last attempt ended: refused with a reason, no answer (the provider may hold the receipt), never left our server
+export type FiscalFailureKind = 'refused' | 'unanswered' | 'internal';
+
+// What a receipt held before it was put right, the oldest first
+export interface FiscalRevision {
+  revision: number;
+  lines: { name?: string; mxik_code?: string; amount?: string }[];
+  vat_total: string;
+  failure_kind: FiscalFailureKind | null;
+  error: string | null;
+  attempts: number;
+  replaced_by: { id: number; name: string } | null;
+  // Someone of RIZQIM did it: `replaced_by` is null then, the audit log says who
+  by_rizqim: boolean;
+  replaced_at: string;
+}
+
+// The receipt of another till that was written down for this one
+export interface FiscalManualMark {
+  terminal: string;
+  number: string;
+  issued_at: string;
+  sign: string | null;
+  reason: string;
+  has_photo: boolean;
+  may_be_registered: boolean;
+  marked_by: { id: number; name: string } | null;
+  approved_by: { id: number; name: string } | null;
+  by_rizqim: boolean;
+  created_at: string;
+}
 
 export interface FiscalRow {
   uuid: string;
   type: string;
-  status: 'pending' | 'issued' | 'failed';
+  status: 'pending' | 'issued' | 'failed' | 'withdrawn';
   driver: string;
   provider: string | null;
   non_fiscal: boolean;
@@ -400,6 +434,12 @@ export interface FiscalRow {
   retryable: boolean;
   subject_type: string | null;
   subject_id: number | null;
+  // With fiscal.refused_ways_out only
+  failure_kind?: FiscalFailureKind | null;
+  may_be_registered?: boolean;
+  can_rebuild?: boolean;
+  revisions?: FiscalRevision[];
+  manual_mark?: FiscalManualMark | null;
 }
 
 export interface FiscalCard extends FiscalRow {
@@ -565,7 +605,37 @@ export const getShift = (uuid: string, signal?: AbortSignal) => data<ShiftCard>(
 
 export const listFiscal = (filters: FiscalFilters, signal?: AbortSignal) => data<FiscalPage>(call('GET', '/pos/fiscal-receipts', { query: { ...compact(filters), per_page: 30 }, signal }));
 export const getFiscal = (uuid: string, signal?: AbortSignal) => data<FiscalCard>(call('GET', `/pos/fiscal-receipts/${encodeURIComponent(uuid)}`, { signal }));
-export const retryFiscal = (uuid: string, reason: string) => data<FiscalCard>(call('POST', `/pos/fiscal-receipts/${encodeURIComponent(uuid)}/retry`, { body: { reason } }));
+// `message`: the server's word on what came of it; with the ways out it also says why today's lines could not be taken
+export async function retryFiscal(uuid: string, reason: string): Promise<{ receipt: FiscalCard; message: string }> {
+  const answer = await call('POST', `/pos/fiscal-receipts/${encodeURIComponent(uuid)}/retry`, { body: { reason } });
+  return { receipt: answer.data as FiscalCard, message: answer.message };
+}
+export const getFiscalPhoto = (uuid: string) => download(`/pos/fiscal-receipts/${encodeURIComponent(uuid)}/manual/photo`, undefined, 'chek');
+
+// A receipt made on another device, written down by hand: what its paper says
+export interface FiscalMarkInput {
+  terminal: string;
+  number: string;
+  issuedAt: string;
+  amount: string;
+  sign: string;
+  reason: string;
+  photo: File | null;
+  confirmMayBeRegistered: boolean;
+}
+
+export function markFiscal(uuid: string, input: FiscalMarkInput, key: string) {
+  const fields: Record<string, string> = { terminal: input.terminal, number: input.number, issued_at: input.issuedAt, amount: input.amount, ...(input.sign ? { sign: input.sign } : {}), reason: input.reason };
+  let body: FormData | Record<string, unknown> = { ...fields, ...(input.confirmMayBeRegistered ? { confirm_may_be_registered: true } : {}) };
+  if (input.photo) {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(fields)) form.append(name, value);
+    if (input.confirmMayBeRegistered) form.append('confirm_may_be_registered', '1');
+    form.append('photo', input.photo);
+    body = form;
+  }
+  return data<FiscalCard>(call('POST', `/pos/fiscal-receipts/${encodeURIComponent(uuid)}/manual`, { body, headers: { 'Idempotency-Key': key } }));
+}
 
 export const listSyncErrors = (filters: SyncFilters, signal?: AbortSignal) => data<SyncPage>(call('GET', '/pos/sync-errors', { query: { ...compact(filters), per_page: 30 }, signal }));
 export const getSyncError = (opId: string, signal?: AbortSignal) => data<SyncCard>(call('GET', `/pos/sync-errors/${encodeURIComponent(opId)}`, { signal }));
@@ -588,6 +658,7 @@ export const POS_KEYS = {
   shift: (uuid: string) => ['admin-pos', 'shift', uuid] as const,
   fiscal: (filters: FiscalFilters) => ['admin-pos', 'fiscal', filters] as const,
   fiscalCard: (uuid: string) => ['admin-pos', 'fiscal-card', uuid] as const,
+  fiscalPhoto: (uuid: string) => ['admin-pos', 'fiscal-photo', uuid] as const,
   sync: (filters: SyncFilters) => ['admin-pos', 'sync', filters] as const,
   syncCard: (opId: string) => ['admin-pos', 'sync-card', opId] as const,
 };
@@ -656,5 +727,8 @@ export const useMarkInvoicePaid = () => usePosWrite(({ uuid, reason }: { uuid: s
 export const useVoidInvoice = () => usePosWrite(({ uuid, reason }: { uuid: string; reason: string }) => voidInvoice(uuid, reason));
 export const useRevokeDevice = () => usePosWrite(({ uuid, reason, confirmPending }: { uuid: string; reason: string; confirmPending?: boolean }) => revokeDevice(uuid, reason, confirmPending));
 export const useImportSyncFile = () => usePosWrite(({ file, reason }: { file: File | Blob; reason: string }) => importSyncFile(file, reason));
+// The photo never changes, and is not kept once its receipt is closed
+export const useFiscalPhoto = (uuid: string) => useQuery({ queryKey: POS_KEYS.fiscalPhoto(uuid), queryFn: () => getFiscalPhoto(uuid), staleTime: Infinity, gcTime: 0 });
 export const useRetryFiscal = () => usePosWrite(({ uuid, reason }: { uuid: string; reason: string }) => retryFiscal(uuid, reason));
+export const useMarkFiscal = () => usePosWrite(({ uuid, input, key }: { uuid: string; input: FiscalMarkInput; key: string }) => markFiscal(uuid, input, key));
 export const useResolveSync = () => usePosWrite(({ opId, resolution, reason }: { opId: string; resolution: 'resolved' | 'dismissed'; reason: string }) => resolveSyncError(opId, { resolution, reason }));

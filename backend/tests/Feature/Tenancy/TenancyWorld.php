@@ -86,6 +86,10 @@ trait TenancyWorld
         $district = (int) DB::table('districts')->insertGetId(['region_id' => $region, 'name_uz' => 'Chilonzor', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
         $this->world['A'] += ['region' => $region, 'district' => $district];
         $this->world['B'] += ['region' => $region, 'district' => $district];
+        // The routes of the ways out of a refused receipt exist only with it on
+        config(['fiscal.refused_ways_out' => true]);
+        // The private disk holds the photo of a receipt made on another device
+        \Illuminate\Support\Facades\Storage::fake('local');
         config(['services.telegram.bot_token' => 'tenancy-test-bot', 'services.telegram.bot_username' => 'tenancy_test_bot']);
         foreach (['A' => 'A-', 'B' => self::MARK] as $side => $prefix) {
             $this->buildSide($side, $prefix);
@@ -517,7 +521,21 @@ trait TenancyWorld
         $w['blocked_voucher'] = Voucher::where('uuid', $blocked['voucher']['uuid'] ?? $blocked['uuid'])->firstOrFail();
         $this->own($o, 'POST', "/owner/pos/vouchers/{$w['blocked_voucher']->uuid}/block", ['reason' => $p . 'Yo\'qoldi']);
         $w['failed_receipt'] = FiscalReceipt::where('store_id', $w['store']->id)->where('type', 'advance')->orderBy('id')->firstOrFail();
-        $w['failed_receipt']->forceFill(['status' => 'failed', 'error' => 'tenancy: provider down'])->save();
+        $w['failed_receipt']->forceFill(['status' => 'failed', 'failure_kind' => 'refused', 'error' => 'tenancy: provider down'])->save();
+        // ... and the provider does not hold it
+        \Illuminate\Support\Facades\Cache::forget('fiscal:sandbox:' . $w['failed_receipt']->uuid);
+        // The ways out of a refused receipt: a content that was put right, and a receipt made on another device
+        \App\Models\FiscalReceiptRevision::create([
+            'store_id' => $w['store']->id, 'receipt_uuid' => $w['failed_receipt']->uuid, 'revision' => 0, 'lines' => [['name' => $p . 'Osh']],
+            'vat_total' => 0, 'tax_regime' => 'vat', 'driver' => 'sandbox', 'failure_kind' => 'refused', 'error' => $p . 'MXIK', 'attempts' => 1,
+            'replaced_by_user' => $w['owner']->id, 'replaced_at' => now(),
+        ]);
+        $photo = "fiscal/manual-marks/{$w['store']->id}.png";
+        \Illuminate\Support\Facades\Storage::disk('local')->put($photo, $p . 'PHOTO');
+        $w['manual_mark'] = \App\Models\FiscalManualMark::create([
+            'store_id' => $w['store']->id, 'receipt_uuid' => $w['fiscal_receipt']->uuid, 'terminal' => $p . 'KASSA', 'number' => $p . '17', 'issued_at' => now(),
+            'reason' => $p . 'boshqa kassa', 'marked_by' => $w['owner']->id, 'photo_path' => $photo,
+        ]);
 
         // Banquets: one confirmed (its deposit paid), one under way today, one frozen
         $event = fn (string $date) => BanquetEvent::where('uuid', $this->own($o, 'POST', '/pos/banquets', [

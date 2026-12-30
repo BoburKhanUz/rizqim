@@ -40,7 +40,7 @@ Bill5 _$Bill5FromJson(Map<String, dynamic> json) => Bill5(
       .map((e) => Items25.fromJson(e as Map<String, dynamic>))
       .toList(),
   payments: (json['payments'] as List<dynamic>)
-      .map((e) => Payments21.fromJson(e as Map<String, dynamic>))
+      .map((e) => Payments23.fromJson(e as Map<String, dynamic>))
       .toList(),
   tipsAmount: json['tips_amount'] as String,
   tips: (json['tips'] as List<dynamic>)
@@ -51,6 +51,9 @@ Bill5 _$Bill5FromJson(Map<String, dynamic> json) => Bill5(
       ? null
       : Ticket8.fromJson(json['ticket'] as Map<String, dynamic>),
   createdAt: json['created_at'] as String?,
+  waysOut: json['ways_out'] == null
+      ? null
+      : WaysOut5.fromJson(json['ways_out'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Bill5ToJson(Bill5 instance) => <String, dynamic>{
@@ -72,6 +75,7 @@ Map<String, dynamic> _$Bill5ToJson(Bill5 instance) => <String, dynamic>{
   'total': instance.total,
   'paid_amount': instance.paidAmount,
   'due_amount': instance.dueAmount,
+  'ways_out': instance.waysOut,
   'guests_share': instance.guestsShare,
   'seat_no': instance.seatNo,
   'per_guest_amount': instance.perGuestAmount,

@@ -10,6 +10,13 @@ use App\Models\Store;
  * A fiscal provider driver (virtual kassa / OFD API). FiscalService is its only caller: it writes the receipt row
  * first, then asks the driver, and retries while the driver throws a retryable FiscalGatewayException. The receipt's
  * uuid is the provider-side id of the document, so registering the same receipt twice must not create two.
+ *
+ * Time: one attempt asks status() and then register() while it holds a lease of config('fiscal.retry.lease_seconds',
+ * 120). A driver sets a connect AND a total timeout on every request, and all the requests of one attempt, its own
+ * repeats included, must end within HALF of the lease: after it another attempt starts, and the two of them ask the
+ * provider about one receipt. (The answer of an attempt that is late all the same is still recorded:
+ * FiscalService::markIssued.)
+ *
  * Drivers are listed in config('fiscal.drivers'); a store picks one in stores.fiscal_settings.driver.
  */
 interface FiscalGateway

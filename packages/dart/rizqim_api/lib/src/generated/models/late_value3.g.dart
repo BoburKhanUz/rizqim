@@ -10,7 +10,7 @@ LateValue3 _$LateValue3FromJson(Map<String, dynamic> json) => LateValue3(
   count: (json['count'] as num).toInt(),
   amount: json['amount'] as String,
   items: (json['items'] as List<dynamic>?)
-      ?.map((e) => Items81.fromJson(e as Map<String, dynamic>))
+      ?.map((e) => Items82.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

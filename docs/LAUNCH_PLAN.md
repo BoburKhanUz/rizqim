@@ -153,6 +153,7 @@ ikkinchi yil oxirida taxminan 1 TB ga yetadi, shuning uchun eski buyurtmalarni a
 | Mayda ma'lum kamchiliklar | Bajarildi (PR #99, 12.2026): "Topshirildi" so'zi, summa butun so'mda, to'y va bron pulini qaytarishda ogohlantirish va javobi kelmagan so'rovni eslab qolish, boshqa stolga o'tgan taom oflaynda, server soati, QR va to'lov qulflari tartibi, 16 soatdan oshgan kuryer smenasi |
 | Internetsiz o'chirishda ajratilgan taom | Bajarildi (PR #100, 30.12.2026): boshqa stolga ajratilgan bo'lak endi o'chirilgan taom bilan birga ketmaydi; yangi yilda yiqiladigan ikki sinov tuzatildi |
 | D: dizayn silliqlandi (Mini App, panel, admin, kassa, ofitsiant, oshxona, mijoz ekrani) | Bajarildi (PR #101, 30.12.2026): ranglar, logotip va jarayonlar o'sha; telefonda sig'maydigan jadvallar, kesilgan summalar va sababi yozilmagan tugmalar tuzatildi. "Tez kassa"da pul olingach fiskal chek kechiksa ham keyingi mijoz kutmaydi, bo'lingan hisob va qaytim to'g'ri aytiladi; ochiq hisobda qaytarilgan to'lov yana qarz bo'ladi |
+| Bo'lib to'lash, qaytim va chekdagi kam uchraydigan beshta xato | Bajarildi (PR #102, 30.12.2026): javobi yo'qolgan to'lov va ikki kassa bo'lib olgan hisobda qaytim to'g'ri aytiladi; ochiq hisobda qaytarilgan qism chekda chiqmaydi va buyurtmani bekor qilishga xalaqit bermaydi; kassa o'zi qulflansa ham talon chiqadi |
 | L | Navbatda |
 
 ## P rejasi (egasi bilan kelishildi, 21.11.2026)

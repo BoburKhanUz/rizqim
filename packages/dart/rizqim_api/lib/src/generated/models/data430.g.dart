@@ -7,27 +7,27 @@ part of 'data430.dart';
 // **************************************************************************
 
 Data430 _$Data430FromJson(Map<String, dynamic> json) => Data430(
-  account: Account6.fromJson(json['account'] as Map<String, dynamic>),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  openingBalance: json['opening_balance'] as String,
-  closingBalance: json['closing_balance'] as String,
-  chargesTotal: json['charges_total'] as String,
-  repaymentsTotal: json['repayments_total'] as String,
-  adjustmentsTotal: json['adjustments_total'] as String,
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries13.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  text: json['text'] as String?,
+  channels: Channels5.fromJson(json['channels'] as Map<String, dynamic>),
+  enabled: json['enabled'] as bool,
+  cooldownDays: (json['cooldown_days'] as num).toInt(),
+  canSend: json['can_send'] as bool,
+  reason: json['reason'] == null
+      ? null
+      : DebtReminderRefusal.fromJson(json['reason'] as String),
+  reasonText: json['reason_text'] as String?,
+  lastRemindedAt: json['last_reminded_at'] as String?,
+  nextAllowedAt: json['next_allowed_at'] as String?,
 );
 
 Map<String, dynamic> _$Data430ToJson(Data430 instance) => <String, dynamic>{
-  'account': instance.account,
-  'from': instance.from,
-  'to': instance.to,
-  'opening_balance': instance.openingBalance,
-  'closing_balance': instance.closingBalance,
-  'charges_total': instance.chargesTotal,
-  'repayments_total': instance.repaymentsTotal,
-  'adjustments_total': instance.adjustmentsTotal,
-  'entries': instance.entries,
+  'text': instance.text,
+  'channels': instance.channels,
+  'enabled': instance.enabled,
+  'cooldown_days': instance.cooldownDays,
+  'can_send': instance.canSend,
+  'reason': instance.reason,
+  'reason_text': instance.reasonText,
+  'last_reminded_at': instance.lastRemindedAt,
+  'next_allowed_at': instance.nextAllowedAt,
 };

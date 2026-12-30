@@ -145,6 +145,8 @@ class RevisionMapCoverageTest extends TestCase
             // L review B: who left or changed role, and when. Read when a staff pay statement or the tip pool is counted; the
             // `users` row it is written with is tracked itself
             'staff_departures',
+            // The ways out of a refused receipt: always written with their fiscal_receipts row, which is BRANCH-tracked
+            'fiscal_receipt_revisions', 'fiscal_manual_marks',
             // Phase 7, K2: always written with `courier_cash_accounts` (USER) or with the delivery and the shift; the pages
             // that list them (/courier/cash, /courier/earnings, /dispatch/cash, /pos/courier-cash) read live
             'courier_cash_entries', 'courier_cash_handovers', 'courier_earnings',

@@ -4,27 +4,62 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'staff20.dart';
+import 'holders8.dart';
+import 'recorded_by8.dart';
+import 'corrections9.dart';
+
 part 'tips7.g.dart';
 
 @JsonSerializable()
 class Tips7 {
   const Tips7({
-    required this.enabled,
+    required this.uuid,
+    required this.method,
+    required this.source,
+    required this.amount,
+    required this.originalAmount,
     required this.mode,
-    required this.poolRule,
-    required this.poolPeriod,
-    required this.roles,
+    required this.staff,
+    required this.holders,
+    required this.businessDate,
+    required this.orderUuid,
+    required this.billUuid,
+    required this.paymentUuid,
+    required this.shiftUuid,
+    required this.recordedBy,
+    required this.closed,
+    required this.corrections,
+    required this.createdAt,
   });
 
   factory Tips7.fromJson(Map<String, Object?> json) => _$Tips7FromJson(json);
 
-  final bool enabled;
+  final String uuid;
+  final String method;
+  final String? source;
+  final String amount;
+  @JsonKey(name: 'original_amount')
+  final String originalAmount;
   final String mode;
-  @JsonKey(name: 'pool_rule')
-  final String poolRule;
-  @JsonKey(name: 'pool_period')
-  final String poolPeriod;
-  final List<String> roles;
+  final Staff20? staff;
+  final List<Holders8> holders;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
+  @JsonKey(name: 'bill_uuid')
+  final String? billUuid;
+  @JsonKey(name: 'payment_uuid')
+  final String? paymentUuid;
+  @JsonKey(name: 'shift_uuid')
+  final String? shiftUuid;
+  @JsonKey(name: 'recorded_by')
+  final RecordedBy8? recordedBy;
+  final bool closed;
+  final List<Corrections9> corrections;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Tips7ToJson(this);
 }

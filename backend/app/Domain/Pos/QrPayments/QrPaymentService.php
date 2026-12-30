@@ -6,6 +6,7 @@ use App\Domain\Pos\Billing\BillableOrder;
 use App\Domain\Pos\Billing\BillFiscalizer;
 use App\Domain\Pos\Billing\BillService;
 use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Billing\PaymentService;
 use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Pos\Contracts\PosTender;
@@ -532,7 +533,7 @@ final class QrPaymentService
         }
         $paid = Payment::where('bill_id', $bill->id)->where('status', PaymentStatus::PAID->value)->get();
         $due = Money::of($bill->total)->minus(Money::sum(...$paid->pluck('amount')->all()));
-        if (!$due->isPositive()) {
+        if (!$due->isPositive() || CoveredOrders::isWaiting($bill)) {
             throw PosActionException::conflict('bill_awaiting_fiscal', "Schyot to'liq to'langan, fiskal chek kutilmoqda. Chekni qayta yuboring.");
         }
         if ($paid->isEmpty() && $bill->basis !== BillableOrder::fingerprint($order)) {

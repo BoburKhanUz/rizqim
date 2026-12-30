@@ -6,18 +6,9 @@ part of 'data485.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data485 _$Data485FromJson(Map<String, dynamic> json) => Data485(
-  businessDate: json['business_date'] as String,
-  preparing: (json['preparing'] as List<dynamic>)
-      .map((e) => Preparing2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  ready: (json['ready'] as List<dynamic>)
-      .map((e) => Ready2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data485 _$Data485FromJson(Map<String, dynamic> json) =>
+    Data485(qr: Qr4.fromJson(json['qr'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data485ToJson(Data485 instance) => <String, dynamic>{
-  'business_date': instance.businessDate,
-  'preparing': instance.preparing,
-  'ready': instance.ready,
+  'qr': instance.qr,
 };

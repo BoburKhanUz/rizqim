@@ -10,6 +10,9 @@ import 'payment_form.dart';
 import 'lines9.dart';
 import 'payments2.dart';
 import 'tender_marks.dart';
+import 'fiscal_failure_kind.dart';
+import 'revisions.dart';
+import 'manual_mark.dart';
 
 part 'data175.g.dart';
 
@@ -43,6 +46,11 @@ class Data175 {
     required this.lines,
     required this.payments,
     required this.tenderMarks,
+    this.failureKind,
+    this.mayBeRegistered,
+    this.canRebuild,
+    this.revisions,
+    this.manualMark,
   });
 
   factory Data175.fromJson(Map<String, Object?> json) =>
@@ -92,6 +100,15 @@ class Data175 {
   final List<Payments2> payments;
   @JsonKey(name: 'tender_marks')
   final List<TenderMarks> tenderMarks;
+  @JsonKey(name: 'failure_kind')
+  final FiscalFailureKind? failureKind;
+  @JsonKey(name: 'may_be_registered')
+  final bool? mayBeRegistered;
+  @JsonKey(name: 'can_rebuild')
+  final bool? canRebuild;
+  final List<Revisions>? revisions;
+  @JsonKey(name: 'manual_mark')
+  final ManualMark? manualMark;
 
   Map<String, Object?> toJson() => _$Data175ToJson(this);
 }

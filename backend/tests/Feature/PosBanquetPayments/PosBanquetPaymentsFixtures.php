@@ -37,7 +37,7 @@ trait PosBanquetPaymentsFixtures
 
     protected function setUpBanquetPayments(): void
     {
-        $this->travelTo(Carbon::parse('2026-11-14 10:00:00', 'Asia/Tashkent'));
+        $this->travelTo(Carbon::parse('2026-11-14 10:00:00', 'Asia/Tashkent')->utc());
         $this->setUpPosBilling();
         $this->app->forgetInstance(FiscalIssuer::class);
         $this->app->forgetInstance(FiscalLineBuilder::class);

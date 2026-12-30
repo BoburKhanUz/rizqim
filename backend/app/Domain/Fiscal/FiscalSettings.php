@@ -2,6 +2,7 @@
 
 namespace App\Domain\Fiscal;
 
+use App\Domain\Fiscal\Gateways\SandboxLostAnswer;
 use App\Domain\Fiscal\Gateways\SmartKassaRouting;
 use App\Models\Device;
 use App\Models\Store;
@@ -23,6 +24,7 @@ use Illuminate\Validation\ValidationException;
  *       },                                // credit, delivery, packaging (P6-34: the default code of the packaging
  *                                         // lines whose rule has none)
  *       "sandbox": {"latency_ms": 0, "fail_attempts": 0, "failure_rate": 0, "reject": false},
+ *                                         // and sandboxTroubles()
  *       "deposit_refund_receipt": null,   // P3-17 booking deposits (FLAGS); null: their default
  *       "retained_deposit_receipt": null,
  *       "combo_fiscal_mode": "single",    // P6-31 (ComboFiscalMode): a combo as one line, or split by its parts
@@ -157,9 +159,29 @@ final class FiscalSettings
     }
 
     /**
+     * How the sandbox provider refuses and loses receipts (config('fiscal.refused_ways_out'): set, shown and documented
+     * with it only). `reject_mxik`: a receipt with a line of one of these codes is refused, the line named;
+     * `lose_answer`: the first `lose_answer_attempts` sends of a receipt get no answer; `status_down`: "do you have this
+     * receipt" gets none either.
+     *
+     * @return array{reject_mxik: list<string>, lose_answer: SandboxLostAnswer|null, lose_answer_attempts: int, status_down: bool}
+     */
+    public function sandboxTroubles(): array
+    {
+        $own = is_array($this->raw['sandbox'] ?? null) ? $this->raw['sandbox'] : [];
+
+        return [
+            'reject_mxik' => array_values(array_filter((array) ($own['reject_mxik'] ?? []), 'is_string')),
+            'lose_answer' => SandboxLostAnswer::tryFrom((string) ($own['lose_answer'] ?? '')),
+            'lose_answer_attempts' => max(1, (int) ($own['lose_answer_attempts'] ?? 1)),
+            'status_down' => (bool) ($own['status_down'] ?? false),
+        ];
+    }
+
+    /**
      * Everything with its defaults, as the settings endpoints return it.
      *
-     * @return array{enabled: bool, driver: string, active_driver: string, smart_kassa_driver: string, charges: array<string, array{name: string, mxik: string|null, package_code: string|null, unit: string}>, sandbox: array{latency_ms: int, fail_attempts: int, failure_rate: int, reject: bool}, deposit_refund_receipt: bool|null, retained_deposit_receipt: bool|null, combo_fiscal_mode: ComboFiscalMode, uzqr: array{driver: string|null}}
+     * @return array{enabled: bool, driver: string, active_driver: string, smart_kassa_driver: string, charges: array<string, array{name: string, mxik: string|null, package_code: string|null, unit: string}>, sandbox: array{latency_ms: int, fail_attempts: int, failure_rate: int, reject: bool, reject_mxik?: list<string>, lose_answer?: SandboxLostAnswer|null, lose_answer_attempts?: int, status_down?: bool}, deposit_refund_receipt: bool|null, retained_deposit_receipt: bool|null, combo_fiscal_mode: ComboFiscalMode, uzqr: array{driver: string|null}}
      */
     public function toArray(): array
     {
@@ -174,7 +196,7 @@ final class FiscalSettings
             'active_driver' => $this->driver(),
             'smart_kassa_driver' => $this->smartKassaDriver(),
             'charges' => $charges,
-            'sandbox' => $this->sandbox(),
+            'sandbox' => $this->sandbox() + (RefusedWaysOut::on() ? $this->sandboxTroubles() : []),
             'deposit_refund_receipt' => $this->flag('deposit_refund_receipt'),
             'retained_deposit_receipt' => $this->flag('retained_deposit_receipt'),
             'combo_fiscal_mode' => $this->comboFiscalMode(),
@@ -236,6 +258,13 @@ final class FiscalSettings
             'fiscal_settings.sandbox.fail_attempts' => ['sometimes', 'integer', 'between:0,50'],
             'fiscal_settings.sandbox.failure_rate' => ['sometimes', 'integer', 'between:0,100'],
             'fiscal_settings.sandbox.reject' => ['sometimes', 'boolean'],
+            ...(RefusedWaysOut::on() ? [
+                'fiscal_settings.sandbox.reject_mxik' => ['sometimes', 'array', 'max:50'],
+                'fiscal_settings.sandbox.reject_mxik.*' => ['string', 'regex:' . self::MXIK_PATTERN],
+                'fiscal_settings.sandbox.lose_answer' => ['sometimes', 'nullable', 'string', Rule::enum(SandboxLostAnswer::class)],
+                'fiscal_settings.sandbox.lose_answer_attempts' => ['sometimes', 'integer', 'between:1,50'],
+                'fiscal_settings.sandbox.status_down' => ['sometimes', 'boolean'],
+            ] : []),
             'fiscal_settings.deposit_refund_receipt' => ['sometimes', 'nullable', 'boolean'],
             'fiscal_settings.retained_deposit_receipt' => ['sometimes', 'nullable', 'boolean'],
             // P6-31: a combo as one fiscal line (single) or by its parts (split)
@@ -396,6 +425,17 @@ final class FiscalSettings
         foreach (['latency_ms', 'fail_attempts', 'failure_rate', 'reject'] as $field) {
             if (array_key_exists($field, $sandbox)) {
                 $stored['sandbox'][$field] = $field === 'reject' ? (bool) $sandbox[$field] : (int) $sandbox[$field];
+            }
+        }
+        // Only validated input comes here, so these are there with the flag on only
+        foreach (['reject_mxik', 'lose_answer', 'lose_answer_attempts', 'status_down'] as $field) {
+            if (array_key_exists($field, $sandbox)) {
+                $stored['sandbox'][$field] = match ($field) {
+                    'reject_mxik' => array_values((array) $sandbox[$field]),
+                    'lose_answer' => $sandbox[$field] !== null ? (string) $sandbox[$field] : null,
+                    'lose_answer_attempts' => (int) $sandbox[$field],
+                    default => (bool) $sandbox[$field],
+                };
             }
         }
 

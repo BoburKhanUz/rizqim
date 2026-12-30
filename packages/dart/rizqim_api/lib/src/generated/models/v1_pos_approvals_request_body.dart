@@ -16,6 +16,7 @@ class V1PosApprovalsRequestBody {
     this.userId,
     this.staffCode,
     this.action,
+    this.billUuid,
   });
 
   factory V1PosApprovalsRequestBody.fromJson(Map<String, Object?> json) =>
@@ -28,6 +29,8 @@ class V1PosApprovalsRequestBody {
   final String? staffCode;
   final String pin;
   final String? action;
+  @JsonKey(name: 'bill_uuid')
+  final String? billUuid;
 
   Map<String, Object?> toJson() => _$V1PosApprovalsRequestBodyToJson(this);
 }

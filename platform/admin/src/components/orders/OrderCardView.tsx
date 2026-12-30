@@ -40,7 +40,7 @@ const PAYMENT_STATUS: Record<string, MessageKey | undefined> = {
 
 // FiscalReceiptType and FiscalReceiptStatus of the backend
 const RECEIPT_TYPE: Record<string, MessageKey | undefined> = { sale: 'orders_fiscalSale', refund: 'orders_fiscalRefund', advance: 'orders_fiscalAdvance', credit: 'orders_fiscalCredit' };
-const RECEIPT_STATUS: Record<string, MessageKey | undefined> = { pending: 'pos_fis_pending', issued: 'pos_fis_issued', failed: 'pos_fis_failed' };
+const RECEIPT_STATUS: Record<string, MessageKey | undefined> = { pending: 'pos_fis_pending', issued: 'pos_fis_issued', failed: 'pos_fis_failed', withdrawn: 'pos_fis_withdrawn', waiting_sale: 'pos_fis_waitingSale' };
 
 type Dialog =
   | { kind: 'cancel' }
@@ -472,7 +472,7 @@ function FiscalSection({ order }: { order: OrderCard }) {
               <li key={receipt.uuid} className="flex flex-col gap-0.5">
                 <span className="text-fg">{t('orders_fiscalReceipt', { type: words(t, RECEIPT_TYPE, receipt.type), status: words(t, RECEIPT_STATUS, receipt.status), number: receipt.receipt_number ? ` · №${receipt.receipt_number}` : '' })}</span>
                 <span className="text-caption text-fg-muted">
-                  {[receipt.provider && providerName(receipt.provider), money(receipt.total), when(receipt.issued_at)].filter(Boolean).join(' · ')}
+                  {[receipt.provider && (receipt.provider === 'manual' ? t('pos_fis_manual') : providerName(receipt.provider)), money(receipt.total), when(receipt.issued_at)].filter(Boolean).join(' · ')}
                 </span>
                 {receipt.error && <span className="break-words text-caption text-danger-soft-fg">{receipt.error}</span>}
                 {receipt.qr_url && (

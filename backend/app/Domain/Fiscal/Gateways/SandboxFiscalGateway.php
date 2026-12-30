@@ -27,12 +27,17 @@ use Illuminate\Support\Facades\Cache;
  * "unreachable" (retried); `failure_rate` P fails P% of attempts the same way (decided by uuid and attempt number,
  * so it is repeatable); `reject` refuses every receipt (not retried: the receipt becomes `failed`).
  *
+ * For the ways out of a refused receipt (FiscalSettings::sandboxTroubles): `reject_mxik` refuses a receipt with a line of
+ * one of those codes and names the line; `lose_answer` leaves the first `lose_answer_attempts` sends of a receipt without
+ * an answer, the receipt taken (`registered`: status() finds it) or not (`not_registered`: it does not); `status_down`
+ * leaves status() without one. A receipt it holds is held for two days, by its uuid: null is its word that it has none.
+ *
  * P6-16 (D5 b): it also plays a provider's smart kassas (SmartKassaGateway): a receipt from a POS terminal flagged
  * `smart_kassa` is answered with that kassa's id (`devices.fiscal_kassa_id`) as its terminal; a kassa is "registered"
  * once it has an id that is the store's (kassaBelongsTo: the id starts with the store's STIR, or the platform's
  * config('fiscal.sandbox.kassas') lists it under that STIR); its card totals are the card parts of its issued sale receipts less its refund receipts.
  */
-class SandboxFiscalGateway implements SmartKassaGateway
+class SandboxFiscalGateway implements SmartKassaGateway, FiscalStatusQuery
 {
     private const CACHE_PREFIX = 'fiscal:sandbox:';
 
@@ -54,14 +59,31 @@ class SandboxFiscalGateway implements SmartKassaGateway
             throw FiscalGatewayException::unavailable("Sinov provayderi javob bermadi ({$attempt}-urinish).");
         }
 
+        $troubles = FiscalSettings::of($store)->sandboxTroubles();
+        foreach ($document->lines as $index => $line) {
+            if (in_array($line->mxikCode, $troubles['reject_mxik'], true)) {
+                throw FiscalGatewayException::rejected('Sinov provayderi chekni rad etdi: ' . ($index + 1) . "-qator \"{$line->name}\", MXIK {$line->mxikCode} noto'g'ri (sandbox: reject_mxik).");
+            }
+        }
+        $lost = $attempt <= $troubles['lose_answer_attempts'] ? $troubles['lose_answer'] : null;
+        if ($lost === SandboxLostAnswer::NOT_REGISTERED) {
+            throw FiscalGatewayException::unavailable("Sinov provayderi javob bermadi ({$attempt}-urinish, sandbox: lose_answer).");
+        }
+
         $answer = $this->answer($receipt, $document, $store);
         Cache::put(self::CACHE_PREFIX . $receipt->uuid, $answer, now()->addDays(2));
+        if ($lost === SandboxLostAnswer::REGISTERED) {
+            throw FiscalGatewayException::unavailable("Sinov provayderi javob bermadi ({$attempt}-urinish, sandbox: lose_answer).");
+        }
 
         return $this->response($answer);
     }
 
     public function status(FiscalReceipt $receipt, Store $store): ?FiscalProviderResponse
     {
+        if (FiscalSettings::of($store)->sandboxTroubles()['status_down']) {
+            throw FiscalGatewayException::unavailable('Sinov provayderi chek holatini aytmadi (sandbox: status_down).');
+        }
         $answer = Cache::get(self::CACHE_PREFIX . $receipt->uuid);
 
         return is_array($answer) ? $this->response($answer) : null;

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\Admin\AdminPosDeviceController;
 use App\Http\Controllers\Api\V1\Admin\AdminPosFiscalController;
+use App\Http\Controllers\Api\V1\Admin\AdminPosFiscalManualController;
 use App\Http\Controllers\Api\V1\Admin\AdminPosInvoiceController;
 use App\Http\Controllers\Api\V1\Admin\AdminPosOfdController;
 use App\Http\Controllers\Api\V1\Admin\AdminPosOverviewController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminPosReleaseController;
 use App\Http\Controllers\Api\V1\Admin\AdminPosShiftController;
 use App\Http\Controllers\Api\V1\Admin\AdminPosSyncErrorController;
 use App\Http\Controllers\Api\V1\Admin\AdminPosSyncImportController;
+use App\Http\Middleware\EnsureRefusedWaysOut;
 use App\Support\RowId;
 use Illuminate\Support\Facades\Route;
 
@@ -55,9 +57,15 @@ Route::prefix('pos')->name('pos.')->group(function () {
         Route::get('/ofd/daily-reports', [AdminPosOfdController::class, 'dailyReports'])->name('ofd_daily_reports');
     });
 
+    // The photo of a receipt made on another device: for who may mark one (a read: no step-up). 404 with the flag off
+    Route::get('/fiscal-receipts/{uuid}/manual/photo', [AdminPosFiscalManualController::class, 'photo'])->whereUuid('uuid')
+        ->middleware(['admin.can:stores.manage', EnsureRefusedWaysOut::class])->name('fiscal_receipt_photo');
+
     Route::middleware(['admin.can:stores.manage', 'admin.recent'])->group(function () {
         Route::post('/devices/{uuid}/revoke', [AdminPosDeviceController::class, 'revoke'])->whereUuid('uuid')->name('device_revoked');
         Route::post('/fiscal-receipts/{uuid}/retry', [AdminPosFiscalController::class, 'retry'])->whereUuid('uuid')->name('fiscal_receipt_retried');
+        // 404 while config('fiscal.refused_ways_out') is off
+        Route::post('/fiscal-receipts/{uuid}/manual', [AdminPosFiscalManualController::class, 'store'])->whereUuid('uuid')->middleware([EnsureRefusedWaysOut::class, 'idempotency.required:admin.pos.fiscal_manual'])->name('fiscal_receipt_marked');
         Route::post('/sync-errors/{opId}/resolve', [AdminPosSyncErrorController::class, 'resolve'])->whereUuid('opId')->name('sync_error_resolved');
         // Wave M5 S4-b: a till's rescue file imported for any store (docs/OPERATIONS.md, the rescue runbook)
         Route::post('/sync-import', [AdminPosSyncImportController::class, 'store'])->name('sync_imported');

@@ -4,13 +4,14 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'packaging_lines18.dart';
-import 'banquet_lines8.dart';
-import 'fiscal39.dart';
-import 'items53.dart';
-import 'payments47.dart';
-import 'tips10.dart';
-import 'ticket16.dart';
+import 'packaging_lines19.dart';
+import 'banquet_lines9.dart';
+import 'ways_out9.dart';
+import 'fiscal40.dart';
+import 'items54.dart';
+import 'payments51.dart';
+import 'tips11.dart';
+import 'ticket18.dart';
 
 part 'bills5.g.dart';
 
@@ -49,6 +50,7 @@ class Bills5 {
     required this.serviceChargeNotice,
     required this.ticket,
     required this.createdAt,
+    this.waysOut,
   });
 
   factory Bills5.fromJson(Map<String, Object?> json) => _$Bills5FromJson(json);
@@ -73,16 +75,18 @@ class Bills5 {
   @JsonKey(name: 'packaging_amount')
   final String packagingAmount;
   @JsonKey(name: 'packaging_lines')
-  final List<PackagingLines18> packagingLines;
+  final List<PackagingLines19> packagingLines;
   @JsonKey(name: 'banquet_amount')
   final String banquetAmount;
   @JsonKey(name: 'banquet_lines')
-  final List<BanquetLines8> banquetLines;
+  final List<BanquetLines9> banquetLines;
   final String total;
   @JsonKey(name: 'paid_amount')
   final String paidAmount;
   @JsonKey(name: 'due_amount')
   final String dueAmount;
+  @JsonKey(name: 'ways_out')
+  final WaysOut9? waysOut;
   @JsonKey(name: 'guests_share')
   final int? guestsShare;
   @JsonKey(name: 'seat_no')
@@ -95,15 +99,15 @@ class Bills5 {
   final String? printedAt;
   @JsonKey(name: 'paid_at')
   final String? paidAt;
-  final Fiscal39 fiscal;
-  final List<Items53> items;
-  final List<Payments47> payments;
+  final Fiscal40 fiscal;
+  final List<Items54> items;
+  final List<Payments51> payments;
   @JsonKey(name: 'tips_amount')
   final String tipsAmount;
-  final List<Tips10> tips;
+  final List<Tips11> tips;
   @JsonKey(name: 'service_charge_notice')
   final String? serviceChargeNotice;
-  final Ticket16? ticket;
+  final Ticket18? ticket;
   @JsonKey(name: 'created_at')
   final String? createdAt;
 

@@ -11,7 +11,7 @@ _$GetV1OwnerReportsKitchenTimesResponseFromJson(Map<String, dynamic> json) =>
     GetV1OwnerReportsKitchenTimesResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data283.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data285.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1OwnerReportsKitchenTimesResponseToJson(

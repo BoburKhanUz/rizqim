@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data239.dart';
+import 'data241.dart';
 
 part 'put_v1_owner_pos_format_response.g.dart';
 
@@ -21,7 +21,7 @@ class PutV1OwnerPosFormatResponse {
 
   final bool success;
   final String message;
-  final Data239 data;
+  final Data241 data;
 
   Map<String, Object?> toJson() => _$PutV1OwnerPosFormatResponseToJson(this);
 }

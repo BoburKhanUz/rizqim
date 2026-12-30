@@ -95,6 +95,7 @@ class PosBill {
     this.total = PosMoney.zero,
     this.paidAmount = PosMoney.zero,
     this.dueAmount = PosMoney.zero,
+    this.waysOut,
     this.guestsShare,
     this.seatNo,
     this.perGuestAmount,
@@ -123,6 +124,13 @@ class PosBill {
     total: j.money('total'),
     paidAmount: j.money('paid_amount'),
     dueAmount: j.money('due_amount'),
+    waysOut: switch (j.objOrNull('ways_out')) {
+      final PosJson w => PosWaysOut(
+        mark: w.boolean('mark'),
+        refund: w.boolean('refund'),
+      ),
+      null => null,
+    },
     guestsShare: j.intOrNull('guests_share'),
     seatNo: j.intOrNull('seat_no'),
     perGuestAmount: j.moneyOrNull('per_guest_amount'),
@@ -156,6 +164,9 @@ class PosBill {
   final PosMoney total;
   final PosMoney paidAmount;
   final PosMoney dueAmount;
+
+  /// Only on a bill that waits for its receipt, from a server with `fiscal.refused_ways_out`; `null`: not told.
+  final PosWaysOut? waysOut;
   final int? guestsShare;
 
   /// P6-24: `by_guest` schyoti shu mehmonniki (qatorlardagi `seat_no`); boshqa schyotlarda `null`.
@@ -186,6 +197,15 @@ class PosBill {
 
   /// To'liq to'langan, sotuv cheki hali chiqmagan ("Fiskal kutmoqda").
   bool get awaitingReceipt => !isPaid && isTaken && !dueAmount.isPositive;
+}
+
+/// What can be done now about a covered bill whose receipt never came (`ways_out`, R5): [mark] it as made on another
+/// device, [refund] what is left of its money.
+class PosWaysOut {
+  const PosWaysOut({this.mark = false, this.refund = false});
+
+  final bool mark;
+  final bool refund;
 }
 
 /// Schyot, qaytarish, avans yoki qarz to'lovining fiskal cheki holati: `pending`, `issued`, `failed` (`null` —
@@ -219,6 +239,25 @@ class PosFiscalState {
   final PosFiscalReceiptDetail? receipt;
 
   bool get isPending => status == 'pending' || status == 'failed';
+
+  /// The provider said no (R1): it does not come by itself, the owner's side has to put something right. An older server
+  /// does not tell a refusal from a missing answer: `false`, today's words. `pending` after a refusal: it is being sent
+  /// again.
+  bool get isRefused => status == 'failed' && receipt?.failureKind == 'refused';
+
+  /// Why, as the provider (or the server) put it.
+  String? get reasonText {
+    for (final String? t in <String?>[error, receipt?.error]) {
+      if (t != null && t.trim().isNotEmpty) return t.trim();
+    }
+    return null;
+  }
+
+  /// The sale was given back whole and its receipt is never sent (R1).
+  bool get isWithdrawn => status == 'withdrawn';
+
+  /// A refund's receipt that goes by itself after the sale's one (R1).
+  bool get waitsForSale => status == 'waiting_sale';
 }
 
 class PosBillItem {
@@ -373,6 +412,18 @@ class PosBilling {
   final PosBillingOrder order;
   final List<PosBill> bills;
   final List<PosRefund> refunds;
+
+  /// Every payment of the order went back. After a sale whose receipt never came (R5) the server leaves an open order
+  /// unpaid, as if never sold (`pending`): its refunds tell it, also when the lost sale was found registered after all
+  /// and the refund has a receipt of its own. Not a payment reversed on an unpaid bill (`not_required`).
+  bool get givenBackInFull =>
+      order.paymentStatus == 'refunded' ||
+      (!order.isClosed &&
+          !bills.any((PosBill b) => b.isTaken) &&
+          refunds.any(
+            (PosRefund r) =>
+                r.fiscal.status != null && r.fiscal.status != 'not_required',
+          ));
 }
 
 /// Bitta schyot ustidagi amal natijasi (chiqarish, to'lov, fiskal qayta urinish).

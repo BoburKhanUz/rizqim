@@ -43,7 +43,9 @@ export interface Call {
   method: string;
   path: string;
   query: URLSearchParams;
+  // The parsed JSON; a multipart body (a file with its fields) as its raw text
   body: unknown;
+  headers: Headers;
 }
 
 // Replaces fetch with a router: "METHOD /path" (the path below /api/backend/v1/admin) → handler. An unlisted call fails the test loudly.
@@ -54,7 +56,7 @@ export function mockFetch(routes: Record<string, Handler>) {
     const url = new URL(request.url);
     const method = request.method;
     const text = method === 'GET' ? '' : await request.clone().text();
-    calls.push({ method, path: url.pathname.replace(ADMIN, ''), query: url.searchParams, body: text ? JSON.parse(text) : null });
+    calls.push({ method, path: url.pathname.replace(ADMIN, ''), query: url.searchParams, body: !text ? null : /^multipart\//.test(request.headers.get('content-type') ?? '') ? text : JSON.parse(text), headers: request.headers });
     const key = `${method} ${url.pathname.replace(ADMIN, '')}`;
     const handler = routes[key];
     if (!handler) throw new Error(`Unexpected request: ${key}`);

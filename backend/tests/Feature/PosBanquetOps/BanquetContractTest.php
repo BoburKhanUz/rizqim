@@ -79,7 +79,7 @@ class BanquetContractTest extends TestCase
         $this->assertGreaterThan($first->version, $first->refresh()->version);
 
         // A new year starts again at 1; a number typed by hand is skipped
-        $this->travelTo(Carbon::parse('2027-01-02 10:00:00', 'Asia/Tashkent'));
+        $this->travelTo(Carbon::parse('2027-01-02 10:00:00', 'Asia/Tashkent')->utc());
         $third = $this->pricedEvent(100, 100, '2027-03-01');
         $fourth = $this->pricedEvent(100, 100, '2027-03-02', ['contract_no' => '2027-0001']);
         $this->posAs($this->manager, 'POST', "/banquets/{$third->uuid}/contract/number")->assertOk()->assertJsonPath('data.contract_no', '2027-0002');
@@ -110,7 +110,7 @@ class BanquetContractTest extends TestCase
 
         // The store's own thresholds and window; an early osh at 05:00 warns
         BanquetSetting::create(['store_id' => $this->store->id, 'guest_warning_thresholds' => [500], 'window_start' => '05:30', 'window_end' => '23:30']);
-        $morning = $this->pricedEvent(400, 100, '2027-01-21', ['starts_at' => Carbon::parse('2027-01-21 05:00', 'Asia/Tashkent'), 'ends_at' => Carbon::parse('2027-01-21 09:00', 'Asia/Tashkent'), 'slot' => 'morning', 'event_type' => 'osh']);
+        $morning = $this->pricedEvent(400, 100, '2027-01-21', ['starts_at' => Carbon::parse('2027-01-21 05:00', 'Asia/Tashkent')->utc(), 'ends_at' => Carbon::parse('2027-01-21 09:00', 'Asia/Tashkent')->utc(), 'slot' => 'morning', 'event_type' => 'osh']);
         $this->assertSame(['outside_time_window'], array_column($this->pos('GET', "/banquets/{$morning->uuid}/warnings")->json('data.warnings'), 'code'));
         // On the production sheet, the contract and the settlement too
         $this->assertSame(['outside_time_window'], array_column($this->pos('GET', "/banquets/{$morning->uuid}/production-sheet")->json('data.warnings'), 'code'));

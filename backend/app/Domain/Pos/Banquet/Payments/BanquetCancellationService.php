@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Banquet\Payments;
 
+use App\Domain\Fiscal\AdvanceRefundLine;
 use App\Domain\Fiscal\FiscalDocument;
 use App\Domain\Fiscal\FiscalPayment;
 use App\Domain\Fiscal\FiscalReceiptType;
@@ -332,7 +333,8 @@ class BanquetCancellationService
             $entry->forceFill(['original_receipt_uuid' => $row->fiscal_receipt_uuid])->save();
         }
         try {
-            $line = $refund ? $this->lines->advance($store, $amount, $row->kind ?? BanquetPaymentKind::INTERIM) : $this->lines->cancellation($store, $amount);
+            $advance = $refund ? AdvanceRefundLine::of($store, $entry->original_receipt_uuid, $amount, fn () => $this->lines->advance($store, $amount, $row->kind ?? BanquetPaymentKind::INTERIM)) : null;
+            $line = $advance !== null ? $advance->line : $this->lines->cancellation($store, $amount);
         } catch (\Throwable $e) {
             // The money decision is recorded: a fiscal setup problem stays visible on the entry
             report($e);
@@ -352,6 +354,7 @@ class BanquetCancellationService
             $refund ? $entry->original_receipt_uuid : null,
             BanquetPaymentService::FISCAL_SUBJECT,
             (int) $entry->id,
+            taxRegime: $advance?->regime,
         );
         BanquetPaymentService::issue($entry, $document, $again);
         if ($row !== null && $entry->fiscal_receipt_uuid !== null && ($refund || $row->settle_receipt_uuid === null)) {

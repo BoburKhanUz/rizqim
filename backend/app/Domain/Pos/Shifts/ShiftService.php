@@ -3,9 +3,12 @@
 namespace App\Domain\Pos\Shifts;
 
 use App\Domain\Fiscal\FiscalIssuer;
+use App\Domain\Fiscal\FiscalReceiptStatus;
+use App\Domain\Fiscal\RefusedWaysOut;
 use App\Domain\Pos\Billing\ApprovalAction;
 use App\Domain\Pos\Billing\BillFiscalizer;
 use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Billing\ManagerApprovalService;
 use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Staff\FormerStaff;
@@ -488,6 +491,11 @@ final class ShiftService
     /**
      * Closes the shift (Z).
      *
+     * With the ways out of a refused receipt on (RefusedWaysOut), money that waits only for its receipt holds nobody: the
+     * one who closes sees how many receipts are missing and for how much (409 `shift_has_pending_receipts`, `can_accept`)
+     * and closes with $acceptUnreceipted, alone and without a reason; with $acceptedCount only over that many (sales and
+     * refunds), so that one gone missing since is shown first. Everything else that holds a Z holds it as before.
+     *
      * @param  array<string|int, int>  $breakdown  banknote => count
      * @param  array{total: string, count?: int|null, terminal_ref?: string|null, note?: string|null}|null  $bankTerminal  P6-16: the bank terminal's day total
      *
@@ -503,6 +511,8 @@ final class ShiftService
         ?Device $device,
         ?Closure $applied = null,
         ?array $bankTerminal = null,
+        bool $acceptUnreceipted = false,
+        ?int $acceptedCount = null,
     ): PosShift {
         $counted = Money::zero();
         $normalized = [];
@@ -533,30 +543,38 @@ final class ShiftService
         $pending = $this->pendingReceipts($shift);
         $openOrders = $this->openOrders($shift)->pluck('uuid')->all();
         $syncErrors = $this->syncErrors->blockingShift($shift);
+        // Money that is all in and waits only for its receipt, when nothing else waits: the cashier may leave it so
+        $unreceipted = $this->unreceipted($shift, $pending);
+        $accepted = $unreceipted !== null && $acceptUnreceipted && !$force
+            && ($acceptedCount === null || $unreceipted['sales']['count'] + $unreceipted['refunds']['count'] <= $acceptedCount);
+        $receiptsHold = ($pending['bills'] !== [] || $pending['refunds'] !== []) && !$accepted;
 
-        if ($syncErrors !== [] && $openOrders === [] && $pending['bills'] === [] && $pending['refunds'] === [] && !$force) {
+        if ($syncErrors !== [] && $openOrders === [] && !$receiptsHold && !$force) {
             throw PosActionException::conflict('shift_has_sync_errors', "Sinxronlash xatolari bor (" . count($syncErrors) . " ta): menejer ularni ko'rib chiqsin yoki smenani majburan yopsin.", [
                 'sync_errors' => $syncErrors,
             ]);
         }
 
-        if (($pending['bills'] !== [] || $pending['refunds'] !== [] || $openOrders !== []) && !$force) {
-            throw $openOrders !== []
-                ? PosActionException::conflict('shift_has_open_orders', "Ochiq buyurtmalar bor: avval ularni yoping yoki menejer smenani majburan yopsin.", [
-                    'open_orders' => $openOrders,
+        if ($openOrders !== [] && !$force) {
+            throw PosActionException::conflict('shift_has_open_orders', "Ochiq buyurtmalar bor: avval ularni yoping yoki menejer smenani majburan yopsin.", [
+                'open_orders' => $openOrders,
+                'pending_bills' => $pending['bills'],
+                'pending_refunds' => $pending['refunds'],
+            ]);
+        }
+        if ($receiptsHold && !$force) {
+            throw PosActionException::conflict('shift_has_pending_receipts', $unreceipted !== null
+                ? self::unreceiptedText($unreceipted)
+                : "Fiskal cheki chiqmagan to'lovlar bor (fiskal kutmoqda). Chekni qayta yuboring yoki menejer smenani majburan yopsin.", [
                     'pending_bills' => $pending['bills'],
                     'pending_refunds' => $pending['refunds'],
-                ])
-                : PosActionException::conflict('shift_has_pending_receipts', "Fiskal cheki chiqmagan to'lovlar bor (fiskal kutmoqda). Chekni qayta yuboring yoki menejer smenani majburan yopsin.", [
-                    'pending_bills' => $pending['bills'],
-                    'pending_refunds' => $pending['refunds'],
-                ]);
+                ] + ($unreceipted !== null ? ['can_accept' => true, 'unreceipted' => $unreceipted] : []));
         }
         if ($force && blank($reason)) {
             throw PosActionException::invalid('force_reason_required', 'Majburan yopish sababini yozing.');
         }
 
-        $shift = DB::transaction(function () use ($user, $shift, $normalized, $counted, $force, $reason, $approvalToken, $device, $openOrders, $pending, $applied) {
+        $shift = DB::transaction(function () use ($user, $shift, $normalized, $counted, $force, $reason, $approvalToken, $device, $openOrders, $pending, $applied, $accepted) {
             $shift = PosShift::lockForMoney((int) $shift->id);
             if (!$shift->isOpen()) {
                 throw PosActionException::conflict('shift_closed', 'Smena allaqachon yopilgan.');
@@ -604,6 +622,8 @@ final class ShiftService
                 'reason' => $force ? $reason : null,
                 'forced_by' => $forcedBy,
                 'open_orders' => $openOrders ?: null,
+                // Who closed knew of the missing receipts and let them wait
+                'accepted_unreceipted' => $accepted ? $report['unreceipted'] : null,
             ], fn ($value) => $value !== null), ['actor' => $user, 'device' => $device]);
 
             if ($applied) {
@@ -653,7 +673,8 @@ final class ShiftService
 
     /**
      * POS orders still open that keep this shift from closing: the ones opened in it, and, when it is the branch's
-     * last open shift, every open POS order of the branch (nobody would be left to close them).
+     * last open shift, every open POS order of the branch (nobody would be left to close them). Not those that wait only
+     * for their receipt (CoveredOrders): they close by themselves when it comes, and keep their shift.
      *
      * @return Builder<Order>
      */
@@ -661,12 +682,12 @@ final class ShiftService
     {
         $lastOpen = !PosShift::where('branch_id', $shift->branch_id)->where('status', ShiftStatus::OPEN->value)->whereKeyNot($shift->id)->exists();
 
-        return Order::query()
+        return CoveredOrders::without(Order::query()
             ->where('branch_id', $shift->branch_id)
             ->whereIn('channel', array_map(fn ($channel) => $channel->value, OrderStamp::CHANNELS))
             ->whereIn('status', [OrderStatus::NEW->value, OrderStatus::ACCEPTED->value, OrderStatus::PREPARING->value, OrderStatus::READY->value])
             ->when(!$lastOpen, fn (Builder $query) => $query->where('shift_id', $shift->id))
-            ->orderBy('id');
+            ->orderBy('id'));
     }
 
     /**
@@ -694,19 +715,64 @@ final class ShiftService
         // receipt; rows written before that was recorded are settled here, never held against the Z
         PosRefund::where('shift_id', $shift->id)->whereNull('bill_id')->whereNull('fiscal_status')
             ->update(['fiscal_status' => \App\Domain\Pos\Billing\RefundService::NO_RECEIPT]);
-        // Audit au3 M1: a payment reversed on an unpaid bill is due no receipt
-        $refunds = PosRefund::where('shift_id', $shift->id)->where(fn ($query) => $query->whereNull('fiscal_status')->orWhereNotIn('fiscal_status', ['issued', \App\Domain\Pos\Billing\RefundService::NO_RECEIPT]))->get();
+        // Audit au3 M1: a payment reversed on an unpaid bill is due no receipt. Nor is one whose sale was withdrawn; one that
+        // waits for its sale's receipt, or is marked by hand as its sale was, has nothing to be asked again: the report
+        // lists it (`unreceipted`), and no shift is held for it
+        $refunds = PosRefund::where('shift_id', $shift->id)->where(fn ($query) => $query->whereNull('fiscal_status')->orWhereNotIn('fiscal_status', ['issued', \App\Domain\Pos\Billing\RefundService::NO_RECEIPT, FiscalReceiptStatus::WITHDRAWN->value]))->get();
         $refundsPending = [];
         foreach ($refunds as $refund) {
+            if ($this->fiscalizer->waitsForHand($refund)) {
+                continue;
+            }
             if ($refund->getAttribute('fiscal_status') !== 'pending' || !$this->fiscal->hasPending(PosRefund::FISCAL_SUBJECT, (int) $refund->id)) {
                 $refund = $this->fiscalizer->issueRefund($refund);
             }
-            if ($refund->getAttribute('fiscal_status') !== 'issued') {
+            if (!in_array($refund->getAttribute('fiscal_status'), ['issued', FiscalReceiptStatus::WAITING_SALE, FiscalReceiptStatus::WITHDRAWN->value], true) && !$this->fiscalizer->waitsForHand($refund)) {
                 $refundsPending[] = $refund->uuid;
             }
         }
 
         return ['bills' => $stillPending, 'refunds' => $refundsPending];
+    }
+
+    /**
+     * How many sales and refunds wait only for their receipt, and for how much (of the sales: what this shift took), when that is all that waits; null when
+     * nothing waits, when a bill's money is not all in, or with the ways out off: then only a manager closes over it.
+     *
+     * @param  array{bills: list<string>, refunds: list<string>}  $pending
+     * @return array{sales: array{count: int, amount: string}, refunds: array{count: int, amount: string}}|null
+     */
+    private function unreceipted(PosShift $shift, array $pending): ?array
+    {
+        if (!RefusedWaysOut::on() || ($pending['bills'] === [] && $pending['refunds'] === [])) {
+            return null;
+        }
+        $sales = OrderBill::whereIn('uuid', $pending['bills'])->tap(CoveredOrders::waiting(...))->pluck('id');
+        if ($sales->count() !== count($pending['bills'])) {
+            return null;
+        }
+        $refunds = PosRefund::whereIn('uuid', $pending['refunds'])->pluck('amount');
+
+        return [
+            'sales' => ['count' => $sales->count(), 'amount' => CoveredOrders::takenBy((int) $shift->id, $sales->all())->toString()],
+            'refunds' => ['count' => $refunds->count(), 'amount' => Money::sum(...$refunds->all())->toString()],
+        ];
+    }
+
+    /**
+     * @param  array{sales: array{count: int, amount: string}, refunds: array{count: int, amount: string}}  $unreceipted
+     */
+    private static function unreceiptedText(array $unreceipted): string
+    {
+        $sum = fn (string $amount) => number_format(Money::of($amount)->toFloat(), 0, '.', ' ') . " so'm";
+        ['sales' => $sales, 'refunds' => $refunds] = $unreceipted;
+
+        return implode(' ', array_filter([
+            // No sum: the money of all of them was taken on an earlier shift
+            $sales['count'] > 0 ? "{$sales['count']} ta sotuvning cheki chiqmagan" . (Money::of($sales['amount'])->isPositive() ? ", jami {$sum($sales['amount'])}. Pul smenaga kirgan." : '.') : null,
+            $refunds['count'] > 0 ? "{$refunds['count']} ta qaytarishning cheki chiqmagan, jami {$sum($refunds['amount'])}." : null,
+            'Chek keyin chiqariladi.',
+        ]));
     }
 
     /**

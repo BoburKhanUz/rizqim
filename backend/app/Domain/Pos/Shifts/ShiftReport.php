@@ -2,10 +2,15 @@
 
 namespace App\Domain\Pos\Shifts;
 
+use App\Domain\Fiscal\FiscalReceiptStatus;
+use App\Domain\Fiscal\RefusedWaysOut;
 use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Billing\CoveredOrders;
+use App\Domain\Pos\Billing\RefundService;
 use App\Domain\Pos\Contracts\PosTender;
 use App\Enums\OrderChannel;
 use App\Models\CashMovement;
+use App\Models\FiscalManualMark;
 use App\Models\OrderBill;
 use App\Models\Payment;
 use App\Models\PosRefund;
@@ -13,6 +18,7 @@ use App\Models\PosShift;
 use App\Models\User;
 use App\Support\Money;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -60,6 +66,11 @@ use Illuminate\Support\Facades\DB;
  * P6-53: banquet schedule payments are their own section (`banquets`, App\Domain\Pos\Banquet\Payments\ShiftBanquets):
  * advances (never in `sales`; cash.banquets toward the expected cash) and refunds of cancelled events (cash
  * .banquet_refunds off it), read from banquet_payment_entries.
+ *
+ * `unreceipted` (RefusedWaysOut; no such key with it off or in an older Z): sales whose money this shift took and whose
+ * receipt is missing, and refunds given on it without theirs. The sales are bills of this shift like the paid ones (in
+ * `sales.bills`, `discounts`, `by_waiter`): a receipt that comes later leaves them there and adds nothing to another shift.
+ * `manual_receipts` and `refunded_without_receipt` (the same flag): withoutOurReceipt().
  */
 final class ShiftReport
 {
@@ -77,11 +88,17 @@ final class ShiftReport
     /** Refunds of earlier, closed shifts' payments given on this one; `items` (review L, LH 4): the bills they belong to (no such key in an older Z). */
     public const LATE_REFUNDS = 'array{count: int, amount: string, items?: list<' . \App\Domain\Pos\Billing\LateRefundLines::LINE . '>}';
 
+    /**
+     * "Cheki chiqmagan sotuvlar": sales and refunds of the shift whose receipt is missing. The amount of the sales is what
+     * this shift took for them (less than their total when a part was paid on an earlier one).
+     */
+    public const UNRECEIPTED = 'array{sales: ' . self::COUNT_AMOUNT . ', refunds: ' . self::COUNT_AMOUNT . '}';
+
     /** One drawer movement, as the X/Z report and POST /pos/shifts/{uuid}/cash-movements show it. */
     public const MOVEMENT = 'array{uuid: string, type: string, category: string|null, amount: string, note: string|null, employee: array{id: int, name: string|null}|null, user: array{id: int, name: string|null}|null, approved_by: int|null, approver?: array{id: int, name: string|null}|null, created_at: string|null}';
 
     /** The fields of the X report (ShiftPresenter::SUMMARY adds the Z report's own). */
-    public const REPORT_FIELDS = 'shift_uuid: string, generated_at: string, period: array{from: string, to: string|null}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, cards: list<array{card_type: string, count: int, amount: string}>, qr_providers: ' . \App\Domain\Pos\QrPayments\ShiftQrPayments::SHAPE . ', by_channel: list<array{channel: string, orders: int, amount: string}>, online_orders?: ' . self::ONLINE_ORDERS . ', by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline?: ' . self::COUNT_AMOUNT . ', complimentary?: ' . self::COUNT_AMOUNT . '}, continued?: ' . self::COUNT_AMOUNT . ', tender_changes?: ' . self::COUNT_AMOUNT . ', late_payments?: ' . self::LATE_PAYMENTS . ', voids: ' . self::COUNT_AMOUNT . ', batch_writeoffs: ' . \App\Domain\Pos\Menu\ShiftWriteOffs::SHAPE . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>, late?: ' . self::LATE_REFUNDS . ', pending_qr?: ' . self::COUNT_AMOUNT . '}, deposits: array{taken: array{count: int, amount: string, cash: string}, applied: ' . self::COUNT_AMOUNT . ', refunded: array{count: int, amount: string, cash: string}}, credit: array{sales: ' . self::COUNT_AMOUNT . ', repayments: array{count: int, amount: string, cash: string}}, tips: ' . \App\Domain\Pos\Tips\ShiftTips::SHAPE . ', vouchers: ' . \App\Domain\Pos\Vouchers\ShiftVouchers::SHAPE . ', banquets: ' . \App\Domain\Pos\Banquet\Payments\ShiftBanquets::SHAPE . ', cash: array{opening: string, sales: string, refunds: string, cash_in: string, cash_out: string, wages: string, purchases: string, deposits: string, deposit_refunds: string, repayments: string, tips: string, tip_payouts: string, vouchers: string, banquets: string, banquet_refunds: string, expected: string, opening_check?: ' . OpeningCheck::SHAPE . '}, movements: list<' . self::MOVEMENT . '>';
+    public const REPORT_FIELDS = 'shift_uuid: string, generated_at: string, unreceipted?: ' . self::UNRECEIPTED . ', manual_receipts?: ' . self::COUNT_AMOUNT . ', refunded_without_receipt?: ' . self::COUNT_AMOUNT . ', period: array{from: string, to: string|null}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, cards: list<array{card_type: string, count: int, amount: string}>, qr_providers: ' . \App\Domain\Pos\QrPayments\ShiftQrPayments::SHAPE . ', by_channel: list<array{channel: string, orders: int, amount: string}>, online_orders?: ' . self::ONLINE_ORDERS . ', by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline?: ' . self::COUNT_AMOUNT . ', complimentary?: ' . self::COUNT_AMOUNT . '}, continued?: ' . self::COUNT_AMOUNT . ', tender_changes?: ' . self::COUNT_AMOUNT . ', late_payments?: ' . self::LATE_PAYMENTS . ', voids: ' . self::COUNT_AMOUNT . ', batch_writeoffs: ' . \App\Domain\Pos\Menu\ShiftWriteOffs::SHAPE . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>, late?: ' . self::LATE_REFUNDS . ', pending_qr?: ' . self::COUNT_AMOUNT . '}, deposits: array{taken: array{count: int, amount: string, cash: string}, applied: ' . self::COUNT_AMOUNT . ', refunded: array{count: int, amount: string, cash: string}}, credit: array{sales: ' . self::COUNT_AMOUNT . ', repayments: array{count: int, amount: string, cash: string}}, tips: ' . \App\Domain\Pos\Tips\ShiftTips::SHAPE . ', vouchers: ' . \App\Domain\Pos\Vouchers\ShiftVouchers::SHAPE . ', banquets: ' . \App\Domain\Pos\Banquet\Payments\ShiftBanquets::SHAPE . ', cash: array{opening: string, sales: string, refunds: string, cash_in: string, cash_out: string, wages: string, purchases: string, deposits: string, deposit_refunds: string, repayments: string, tips: string, tip_payouts: string, vouchers: string, banquets: string, banquet_refunds: string, expected: string, opening_check?: ' . OpeningCheck::SHAPE . '}, movements: list<' . self::MOVEMENT . '>';
 
     /** The X report (and, as kept at closing, the Z report's body: ShiftPresenter::SUMMARY). */
     public const REPORT = 'array{' . self::REPORT_FIELDS . '}';
@@ -117,7 +134,7 @@ final class ShiftReport
 
         $bills = OrderBill::query()
             ->where('order_bills.shift_id', $shift->id)
-            ->where('order_bills.status', BillStatus::PAID->value)
+            ->tap(CoveredOrders::sold(...))
             ->join('orders', 'orders.id', '=', 'order_bills.order_id')
             ->get(['order_bills.*', 'order_bills.waiter_id as bill_waiter_id', 'orders.waiter_id as order_waiter_id', 'orders.channel as order_channel']);
         // Audit au3 M2: bills the discount took whole (settled with no payment row and no receipt). Round 2: their
@@ -180,7 +197,7 @@ final class ShiftReport
             ->selectRaw('count(*) as count, coalesce(sum(order_items.total_price), 0) as amount')
             ->first();
 
-        $refunds = PosRefund::where('shift_id', $shift->id)->get(['id', 'store_id', 'method', 'amount', 'origin_shift_id', 'created_at']);
+        $refunds = PosRefund::where('shift_id', $shift->id)->get(['id', 'store_id', 'method', 'amount', 'origin_shift_id', 'created_at', 'bill_id', 'fiscal_status']);
         // Audit au1 F3: of them, refunds of an earlier shift's payments recorded after its Z (a QR refund the provider
         // answered late; round 2: unallocated card money given back while no shift was open — recorded before this
         // shift opened and adopted by it); and QR refunds asked on this shift that still have no answer (a warning)
@@ -227,6 +244,16 @@ final class ShiftReport
             'shift_uuid' => $shift->uuid,
             'generated_at' => now()->toIso8601String(),
             'period' => ['from' => $from->toIso8601String(), 'to' => $shift->closed_at?->toIso8601String()],
+        ] + (RefusedWaysOut::on() ? ['unreceipted' => [
+            'sales' => [
+                'count' => ($waiting = $bills->where('status', '!=', BillStatus::PAID))->count(),
+                'amount' => CoveredOrders::takenBy((int) $shift->id, $waiting->pluck('id')->all())->toString(),
+            ],
+            'refunds' => $this->countAmount($refunds
+                // No bill and nothing recorded: money given back that is due no receipt (ShiftService::pendingReceipts)
+                ->reject(fn (PosRefund $refund) => in_array($refund->fiscal_status, ['issued', RefundService::NO_RECEIPT, FiscalReceiptStatus::WITHDRAWN->value], true) || ($refund->fiscal_status === null && $refund->bill_id === null))
+                ->pluck('amount')),
+        ]] + $this->withoutOurReceipt($shift, $bills, $refunds) : []) + [
             'sales' => [
                 'bills' => $bills->count(),
                 'received' => $received,
@@ -418,6 +445,15 @@ final class ShiftReport
     }
 
     /**
+     * @param  \Illuminate\Support\Collection<int, mixed>  $amounts
+     * @return array{count: int, amount: string}
+     */
+    private function countAmount(\Illuminate\Support\Collection $amounts): array
+    {
+        return ['count' => $amounts->count(), 'amount' => $this->sum($amounts)];
+    }
+
+    /**
      * @param  iterable<mixed>  $amounts
      */
     private function sum(iterable $amounts): string
@@ -428,5 +464,26 @@ final class ShiftReport
         }
 
         return $sum->toString();
+    }
+
+    /**
+     * What is settled without a receipt of ours: sales whose receipt was made on another device and marked by hand (what
+     * this shift took for them), and sales given back whole before any receipt of theirs was registered, for which none
+     * is sent (how many, and the money given back on this shift).
+     *
+     * @param  Collection<int, OrderBill>  $bills  sold on the shift
+     * @param  Collection<int, PosRefund>  $refunds  given on it
+     * @return array{manual_receipts: array{count: int, amount: string}, refunded_without_receipt: array{count: int, amount: string}}
+     */
+    private function withoutOurReceipt(PosShift $shift, Collection $bills, Collection $refunds): array
+    {
+        $marks = FiscalManualMark::where('store_id', $shift->store_id)->whereIn('receipt_uuid', $bills->pluck('fiscal_receipt_uuid')->filter())->pluck('receipt_uuid');
+        $marked = $bills->whereIn('fiscal_receipt_uuid', $marks);
+        $withdrawn = $refunds->where('fiscal_status', FiscalReceiptStatus::WITHDRAWN->value);
+
+        return [
+            'manual_receipts' => ['count' => $marked->count(), 'amount' => CoveredOrders::takenBy((int) $shift->id, $marked->pluck('id')->all())->toString()],
+            'refunded_without_receipt' => ['count' => $withdrawn->unique('bill_id')->count(), 'amount' => $this->sum($withdrawn->pluck('amount'))],
+        ];
     }
 }

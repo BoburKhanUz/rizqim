@@ -8,12 +8,20 @@ part 'data431.g.dart';
 
 @JsonSerializable()
 class Data431 {
-  const Data431({required this.stored});
+  const Data431({
+    required this.channel,
+    required this.lastRemindedAt,
+    required this.nextAllowedAt,
+  });
 
   factory Data431.fromJson(Map<String, Object?> json) =>
       _$Data431FromJson(json);
 
-  final bool stored;
+  final String channel;
+  @JsonKey(name: 'last_reminded_at')
+  final String lastRemindedAt;
+  @JsonKey(name: 'next_allowed_at')
+  final String nextAllowedAt;
 
   Map<String, Object?> toJson() => _$Data431ToJson(this);
 }

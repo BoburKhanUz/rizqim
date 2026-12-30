@@ -1,6 +1,7 @@
 // @rizqim/ui: the Rizqim design system shared by the Mini App and the partner web (docs/DESIGN.md).
 // Styles: import '@rizqim/ui/styles.css' after Tailwind (see README.md). Nothing here knows about Telegram, a router or
 // a language store: texts and the language come in as props.
+export { BlobImage } from './components/BlobImage';
 export { Button, type ButtonProps } from './components/Button';
 export { buttonClasses, type ButtonSize, type ButtonVariant } from './components/buttonStyles';
 export { IconButton, type IconButtonProps } from './components/IconButton';

@@ -371,7 +371,7 @@ class BanquetSettlementIntegrityTest extends TestCase
         $this->assertSame(['36800000.00', '25760000.00', '11040000.00'], [$report()['received'], $report()['paid'], $report()['refunded']]);
 
         // Two days after the event the final bill is still unpaid: overdue
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-01-22 10:00', 'Asia/Tashkent'));
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-01-22 10:00', 'Asia/Tashkent')->utc());
         $after = $report();
         $row = collect($after['rows'])->firstWhere('uuid', $billed->uuid);
         $this->assertSame('11040000.00', $row['overdue']);

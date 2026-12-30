@@ -88,7 +88,10 @@ enum PosApprovalAction {
   openingCorrection(
     'pos.shift_opening_corrected',
     "Boshlang'ich naqdni tuzatish",
-  );
+  ),
+
+  /// R1: the server asks `pos.refund` for it, whose own name would say money goes back.
+  fiscalManualMark('pos.fiscal_manual_mark', "Chekni qo'lda belgilash");
 
   const PosApprovalAction(this.wire, this.label);
 
@@ -162,12 +165,15 @@ class ApprovalService {
 
   /// `POST /pos/approvals {permission, user_id | staff_code, pin, action?}` ([action] faqat jurnal uchun; eski server
   /// uni e'tiborsiz qoldiradi).
+  /// [billUuid]: the one bill the approval is for ([PosApprovalAction.fiscalManualMark] asks for it; the token is then
+  /// good for nothing else).
   Future<ApprovalToken> request({
     required String permission,
     int? userId,
     String? staffCode,
     required String pin,
     PosApprovalAction? action,
+    String? billUuid,
   }) {
     assert(
       userId != null || staffCode != null,
@@ -183,6 +189,7 @@ class ApprovalService {
         'staff_code': ?staffCode,
         'pin': pin,
         'action': ?action?.wire,
+        'bill_uuid': ?billUuid,
       },
     );
   }

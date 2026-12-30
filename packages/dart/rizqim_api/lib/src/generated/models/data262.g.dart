@@ -7,13 +7,13 @@ part of 'data262.dart';
 // **************************************************************************
 
 Data262 _$Data262FromJson(Map<String, dynamic> json) => Data262(
-  voucher: Voucher.fromJson(json['voucher'] as Map<String, dynamic>),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries3.fromJson(e as Map<String, dynamic>))
+  vouchers: (json['vouchers'] as List<dynamic>)
+      .map((e) => Vouchers.fromJson(e as Map<String, dynamic>))
       .toList(),
+  meta: Meta.fromJson(json['meta'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data262ToJson(Data262 instance) => <String, dynamic>{
-  'voucher': instance.voucher,
-  'entries': instance.entries,
+  'vouchers': instance.vouchers,
+  'meta': instance.meta,
 };

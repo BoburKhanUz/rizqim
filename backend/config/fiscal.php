@@ -27,12 +27,31 @@ return [
     // The regime a store that has not chosen one is treated as (stores.tax_regime null): the standard 12% VAT
     'default_tax_regime' => 'vat',
 
+    // The ways out of a sale whose receipt was refused or never answered (App\Domain\Fiscal\RefusedWaysOut): its content
+    // put right and sent again, a receipt made on another device marked by hand, a refund before the receipt, a shift
+    // that closes over it. Off: every answer is what it was before them. It must be on before the first real provider is.
+    // Turn it on only after the deploy that brought it has finished, the queue workers restarted: a worker still running
+    // the code of before does not write how an attempt ended, and a receipt refused before and unanswered now would look
+    // like one the provider does not hold
+    'refused_ways_out' => filter_var(env('FISCAL_REFUSED_WAYS_OUT', false), FILTER_VALIDATE_BOOLEAN),
+
+    // The owner's answers for them. Read by App\Domain\Fiscal\RefusedWaysOut only
+    'manual_mark' => [
+        // A photo of the paper receipt: required or optional
+        'photo_required' => false,
+        // The store's manager may mark, or the owner only
+        'manager_may_mark' => true,
+    ],
+    // A sale the provider never held, given back whole: neither a sale nor a refund receipt is sent
+    'full_refund_without_receipts' => true,
+
     'retry' => [
         // Attempts per receipt (the first one included) before it is marked `failed`; a manual retry adds one more
         'max_attempts' => (int) env('FISCAL_RETRY_MAX_ATTEMPTS', 12),
         // Wait after the n-th failed attempt (the last value repeats): 30 s, 1, 2, 5, 10, 30 min, then hourly
         'backoff_seconds' => [30, 60, 120, 300, 600, 1800, 3600],
-        // How long an attempt holds a receipt: a worker that died mid-call is picked up again after this
+        // How long an attempt holds a receipt: a worker that died mid-call is picked up again after this. At least twice
+        // what all the requests of one attempt may take together (Gateways\FiscalGateway; the OFD: 2 × its `timeout`)
         'lease_seconds' => (int) env('FISCAL_RETRY_LEASE_SECONDS', 120),
         'queue' => env('FISCAL_QUEUE', 'default'),
         // Wave M3: the sweep looks this many days back (partition pruning); a receipt still pending after that is

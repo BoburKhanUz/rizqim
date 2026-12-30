@@ -192,6 +192,34 @@ test('shifts: a cash difference and a forced close are shown with their reasons'
   await expect(page.getByRole('list', { name: 'Sanalgan pullar' })).toContainText('× 5')
 })
 
+test('a refused receipt made on another till is marked by hand with a photo, a reason and the step-up (360 px)', async ({ page, api, signIn }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  const row = api.pos.fiscal.find((receipt) => receipt.uuid === '5f0c2a10-0000-4000-8000-000000000002')!
+  row.failure_kind = 'refused'
+  await openSignedIn(page, signIn, `/pos?fiscal=${row.uuid}`)
+  await expect(page.getByText('Provayder chekni rad etdi.')).toBeVisible()
+  await noHorizontalScroll(page)
+  await page.getByRole('button', { name: 'Chek boshqa kassada chiqarilgan' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Chek boshqa kassada chiqarilgan' })
+  await dialog.getByLabel('Kassa (terminal) raqami').fill('EP000111')
+  await dialog.getByLabel('Chek raqami').fill('4217')
+  await dialog.getByLabel('Chek vaqti').fill('2026-12-01T10:30')
+  await dialog.getByLabel('Chek summasi').fill('120 000')
+  await dialog.getByLabel('Chek rasmi').setInputFiles({ name: 'chek.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpg') })
+  await dialog.getByLabel('Sabab', { exact: true }).fill("Do'kon rasmini yubordi")
+  await dialog.getByRole('checkbox').check()
+  await noHorizontalScroll(page)
+  await dialog.getByRole('button', { name: 'Belgilash' }).click()
+  await confirmStepUp(page)
+  await expect(page.getByText("Chek qo'lda belgilandi. Rizqim uni boshqa yubormaydi.")).toBeVisible()
+  await expect(page.getByText("Qo'lda belgilangan", { exact: true })).toBeVisible()
+  expect(row).toMatchObject({ status: 'issued', provider: 'manual' })
+  const facts = page.getByRole('region', { name: 'Boshqa kassadagi chek' })
+  for (const text of ['EP000111', '4217', 'RIZQIM jamoasi', "Do'kon rasmini yubordi"]) await expect(facts).toContainText(text)
+  await expect(facts.getByRole('img', { name: 'Chek rasmi' })).toBeVisible()
+  await noHorizontalScroll(page)
+})
+
 test.describe('phone width', () => {
   test.use({ viewport: { width: 375, height: 800 } })
 

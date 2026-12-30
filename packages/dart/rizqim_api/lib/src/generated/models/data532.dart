@@ -4,13 +4,13 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'pickup50.dart';
-import 'customer11.dart';
-import 'delivery11.dart';
-import 'courier17.dart';
-import 'items95.dart';
-import 'status_history3.dart';
-import 'accepted_by3.dart';
+import 'pickup47.dart';
+import 'customer10.dart';
+import 'delivery10.dart';
+import 'courier16.dart';
+import 'items93.dart';
+import 'status_history2.dart';
+import 'accepted_by2.dart';
 
 part 'data532.g.dart';
 
@@ -90,7 +90,7 @@ class Data532 {
   final String paymentStatus;
   @JsonKey(name: 'awaits_payment')
   final bool awaitsPayment;
-  final Pickup50? pickup;
+  final Pickup47? pickup;
   final String subtotal;
   final String discount;
   @JsonKey(name: 'delivery_price')
@@ -114,14 +114,14 @@ class Data532 {
   final String? cancelReason;
   @JsonKey(name: 'cancel_note')
   final String? cancelNote;
-  final Customer11? customer;
-  final Delivery11? delivery;
-  final Courier17? courier;
+  final Customer10? customer;
+  final Delivery10? delivery;
+  final Courier16? courier;
   @JsonKey(name: 'items_total')
   final int itemsTotal;
   @JsonKey(name: 'items_ready')
   final int itemsReady;
-  final List<Items95> items;
+  final List<Items93> items;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')
@@ -139,7 +139,7 @@ class Data532 {
   @JsonKey(name: 'till_unpaid')
   final bool? tillUnpaid;
   @JsonKey(name: 'status_history')
-  final List<StatusHistory3> statusHistory;
+  final List<StatusHistory2> statusHistory;
   @JsonKey(name: 'refund_by')
   final String? refundBy;
   @JsonKey(name: 'refund_returned')
@@ -151,7 +151,7 @@ class Data532 {
   @JsonKey(name: 'till_refund_due')
   final String? tillRefundDue;
   @JsonKey(name: 'accepted_by')
-  final AcceptedBy3? acceptedBy;
+  final AcceptedBy2? acceptedBy;
   @JsonKey(name: 'next_statuses')
   final List<String>? nextStatuses;
 

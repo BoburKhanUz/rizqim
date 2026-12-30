@@ -56,6 +56,14 @@ export interface ShiftExtras {
   latePayments: ShiftLatePayments | null;
   // Review L: money of online cash pickups taken at this till; it IS part of `sales`, `by_tender` and `cash`
   onlineOrders: ShiftLatePayments | null;
+  // Sales whose money this shift took and whose fiscal receipt is not registered yet, and refunds given the same way (the
+  // server's ways out of a refused receipt). A sale's amount is what this shift took of it: "0.00" when another one did
+  unreceiptedSales: ShiftCountAmount | null;
+  unreceiptedRefunds: ShiftCountAmount | null;
+  // Settled without a receipt of ours: made on another till and marked by hand (the amount as above), or given back whole before
+  // any receipt was registered
+  manualReceipts: ShiftCountAmount | null;
+  refundedWithoutReceipt: ShiftCountAmount | null;
 }
 
 // A {count, amount} line with something in it; null for a missing, empty or malformed one
@@ -98,6 +106,10 @@ export function readShiftExtras(report: ShiftReport): ShiftExtras {
     pendingQrRefunds: countAmount(loose.refunds?.pending_qr),
     latePayments: late ? { ...late, cash: typeof cash === 'string' ? cash : '0.00', ...(typeof tips === 'string' && Number(tips) > 0 ? { tips } : {}) } : null,
     onlineOrders: online ? { ...online, cash: typeof onlineCash === 'string' ? onlineCash : '0.00' } : null,
+    unreceiptedSales: countAmount(report.unreceipted?.sales),
+    unreceiptedRefunds: countAmount(report.unreceipted?.refunds),
+    manualReceipts: countAmount(report.manual_receipts),
+    refundedWithoutReceipt: countAmount(report.refunded_without_receipt),
   };
 }
 

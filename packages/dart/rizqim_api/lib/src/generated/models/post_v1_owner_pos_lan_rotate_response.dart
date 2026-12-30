@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data243.dart';
+import 'data245.dart';
 
 part 'post_v1_owner_pos_lan_rotate_response.g.dart';
 
@@ -21,7 +21,7 @@ class PostV1OwnerPosLanRotateResponse {
 
   final bool success;
   final String message;
-  final Data243 data;
+  final Data245 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1OwnerPosLanRotateResponseToJson(this);

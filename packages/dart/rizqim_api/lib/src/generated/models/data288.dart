@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period13.dart';
-import 'products10.dart';
-import 'combo_parts.dart';
+import 'period11.dart';
+import 'ratings.dart';
+import 'closed_minutes_by.dart';
 
 part 'data288.g.dart';
 
@@ -15,21 +15,45 @@ class Data288 {
   const Data288({
     required this.period,
     required this.branchId,
-    required this.sort,
-    required this.products,
-    required this.comboParts,
+    required this.channels,
+    required this.orders,
+    required this.accepted,
+    required this.acceptanceRate,
+    required this.canceled,
+    required this.cancelRate,
+    required this.avgAcceptSeconds,
+    required this.avgPrepSeconds,
+    required this.ratings,
+    required this.closedMinutes,
+    required this.closedMinutesFrom,
+    required this.closedMinutesBy,
   });
 
   factory Data288.fromJson(Map<String, Object?> json) =>
       _$Data288FromJson(json);
 
-  final Period13 period;
+  final Period11 period;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final String sort;
-  final List<Products10> products;
-  @JsonKey(name: 'combo_parts')
-  final List<ComboParts> comboParts;
+  final List<String> channels;
+  final int orders;
+  final int accepted;
+  @JsonKey(name: 'acceptance_rate')
+  final String? acceptanceRate;
+  final int canceled;
+  @JsonKey(name: 'cancel_rate')
+  final String? cancelRate;
+  @JsonKey(name: 'avg_accept_seconds')
+  final int? avgAcceptSeconds;
+  @JsonKey(name: 'avg_prep_seconds')
+  final int? avgPrepSeconds;
+  final Ratings ratings;
+  @JsonKey(name: 'closed_minutes')
+  final int? closedMinutes;
+  @JsonKey(name: 'closed_minutes_from')
+  final String? closedMinutesFrom;
+  @JsonKey(name: 'closed_minutes_by')
+  final ClosedMinutesBy? closedMinutesBy;
 
   Map<String, Object?> toJson() => _$Data288ToJson(this);
 }

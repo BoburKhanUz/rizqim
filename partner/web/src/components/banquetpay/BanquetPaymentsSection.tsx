@@ -5,6 +5,7 @@ import { Ban, CalendarClock, Landmark, Pencil, Plus, Trash2, Undo2 } from 'lucid
 import { Button, Card, Dialog, Field, InlineError, Notice, Skeleton, fieldClass, formatDate, formatDateTime, formatMoney } from '@rizqim/ui';
 import type { Translate } from '@/i18n';
 import { useI18n } from '../I18nProvider';
+import { fiscalStatusWord } from '../fiscal/statusWord';
 import { useCan } from '../management/access';
 import { errorText, reasonOf } from '../management/errors';
 import { DateField, SelectField, TextField } from '../pos/fields';
@@ -158,7 +159,7 @@ export function BanquetPaymentsSection({ eventUuid }: { eventUuid: string }) {
                   {row.tender ? t(`bqp_tender_${row.tender}`) : '—'}
                   {row.reference ? ` · ${row.reference}` : ''}
                 </Td>
-                <Td muted>{row.fiscal.status ?? '—'}</Td>
+                <Td muted>{fiscalStatusWord(t, row.fiscal.status)}</Td>
                 {editable && (
                   <Td>
                     {row.status === 'due' && (

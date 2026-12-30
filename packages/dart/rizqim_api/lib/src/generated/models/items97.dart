@@ -4,46 +4,50 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'menu_unit.dart';
-import 'modifiers52.dart';
-import 'combo_parts11.dart';
+import 'order_alert_clock.dart';
+import 'order_alert_priority.dart';
 
 part 'items97.g.dart';
 
 @JsonSerializable()
 class Items97 {
   const Items97({
-    required this.id,
-    required this.productName,
-    required this.variantName,
-    required this.quantity,
-    required this.unit,
-    required this.unitPrice,
-    required this.modifiers,
-    required this.modifiersTotal,
-    required this.totalPrice,
-    required this.comboParts,
+    required this.alertId,
+    required this.seq,
+    required this.receivedAt,
+    required this.clock,
+    required this.shown,
+    required this.priority,
+    required this.dnd,
   });
 
   factory Items97.fromJson(Map<String, Object?> json) =>
       _$Items97FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'product_name')
-  final String productName;
-  @JsonKey(name: 'variant_name')
-  final String? variantName;
-  final num quantity;
-  final MenuUnit unit;
-  @JsonKey(name: 'unit_price')
-  final String unitPrice;
-  final List<Modifiers52> modifiers;
-  @JsonKey(name: 'modifiers_total')
-  final String modifiersTotal;
-  @JsonKey(name: 'total_price')
-  final String totalPrice;
-  @JsonKey(name: 'combo_parts')
-  final List<ComboParts11>? comboParts;
+  @JsonKey(name: 'alert_id')
+  final int alertId;
+  final int seq;
+
+  /// ISO 8601 with a zone.
+  @JsonKey(name: 'received_at')
+  final DateTime receivedAt;
+
+  /// corrected: the server's time, worked out by the phone; phone: its own wall clock, never used for a delay.
+  ///
+  /// | |.
+  /// |---|.
+  /// | `corrected` <br/> The server's time, worked out by the phone from an answer's `server_time`: good for the delay of a ring |.
+  /// | `phone` <br/> The phone's own wall clock: kept, never used for a delay |.
+  final OrderAlertClock clock;
+
+  /// The notification was posted.
+  final bool shown;
+
+  /// The priority the push had when it arrived.
+  final OrderAlertPriority priority;
+
+  /// "Do not disturb" was on: shown without a sound.
+  final bool dnd;
 
   Map<String, Object?> toJson() => _$Items97ToJson(this);
 }

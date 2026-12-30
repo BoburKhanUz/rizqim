@@ -17,10 +17,13 @@ use Illuminate\Support\Facades\DB;
  * that was held before, and the rest of it repeats a sale of an earlier bill. So two halves given back and paid again as
  * one bill are no sale, and a whole bill after one half was sold is the sale of the other half. It looks back only: what a
  * closed day sold never changes by what happens to the order later.
+ *
+ * "Paid" is sold (CoveredOrders::sold): with the ways out of a refused receipt on also a bill that waits only for its
+ * receipt, from the moment it was made.
  */
 final class SoldOnce
 {
-    /** The moment a paid bill `b` counts from. */
+    /** The moment a sold bill `b` counts from (one that waits for its receipt has no paid_at). */
     private const AT = 'coalesce(b.paid_at, b.created_at)';
 
     /** SQL for a row of `order_bill_items as bi` with lines() left-joined as `again`: the line's part this bill sold. */
@@ -34,7 +37,7 @@ final class SoldOnce
     public const SOLD = '(again.bill_item_id is null or ' . self::QUANTITY . ' <> 0 or ' . self::AMOUNT . ' <> 0 or ' . self::DISCOUNT . ' <> 0)';
 
     /**
-     * What the store's paid bills only repeat of their lines: bill_item_id, bill_id, quantity, amount, discount. No row for
+     * What the store's sold bills only repeat of their lines: bill_item_id, bill_id, quantity, amount, discount. No row for
      * a line that repeats nothing, so almost always empty (order_bills_reopened_index).
      */
     public static function lines(int $storeId): Builder
@@ -44,7 +47,7 @@ final class SoldOnce
             ->joinLateral(DB::table('order_bills as e')
                 ->join('order_bill_items as ei', 'ei.bill_id', '=', 'e.id')
                 ->whereColumn('ei.order_item_id', 'bi.order_item_id')
-                ->whereRaw(self::heldAt())
+                ->tap(self::heldAt(...))
                 ->selectRaw('sum(ei.quantity) as quantity, sum(ei.amount) as amount, sum(coalesce(ei.discount_amount, 0)) as discount'), 'held');
         $columns = ['quantity' => 'bi.quantity', 'amount' => 'bi.amount', 'discount' => 'coalesce(bi.discount_amount, 0)'];
 
@@ -52,7 +55,7 @@ final class SoldOnce
     }
 
     /**
-     * The money of the paid bills of these orders that only repeats a sale (lines less their discounts, and the charges), by
+     * The money of the sold bills of these orders that only repeats a sale (lines less their discounts, and the charges), by
      * bill in the order they were paid.
      *
      * @param  list<int>  $orderIds
@@ -65,7 +68,7 @@ final class SoldOnce
         }
         $charges = '(b.total - b.subtotal + b.discount)';
         $held = DB::table('order_bills as b')
-            ->joinLateral(DB::table('order_bills as e')->whereRaw(self::heldAt())->selectRaw('sum(e.total - e.subtotal + e.discount) as charges'), 'held');
+            ->joinLateral(DB::table('order_bills as e')->tap(self::heldAt(...))->selectRaw('sum(e.total - e.subtotal + e.discount) as charges'), 'held');
         $chargesAgain = self::repeated(self::reopened($held, $storeId), ['charges' => $charges], 'b.order_id', 'b.id as bill_id');
         $linesAgain = DB::query()->fromSub(self::lines($storeId), 'l')->groupBy('l.bill_id')->selectRaw('l.bill_id, sum(l.amount - l.discount) as amount');
 
@@ -87,20 +90,21 @@ final class SoldOnce
             ])->all());
     }
 
-    /** The paid bills `b` of the store's orders that had a bill reopened: only those can repeat a sale. */
+    /** The sold bills `b` of the store's orders that had a bill reopened: only those can repeat a sale. */
     private static function reopened(Builder $query, int $storeId): Builder
     {
-        return $query->where('b.store_id', $storeId)->where('b.status', BillStatus::PAID->value)
+        return $query->where('b.store_id', $storeId)->tap(fn (Builder $bills) => CoveredOrders::sold($bills, 'b'))
             ->whereIn('b.order_id', fn (Builder $orders) => $orders->select('order_id')->from('order_bills')->where('store_id', $storeId)->whereNotNull('reopened_at'));
     }
 
-    /** SQL: the paid bill `e` of the order was held the moment the bill `b` was paid, `b` itself included. */
-    private static function heldAt(): string
+    /** The sold bills `e` of the order that were held the moment the bill `b` was paid, `b` itself included. */
+    private static function heldAt(Builder $bills): void
     {
         $at = str_replace('b.', 'e.', self::AT);
 
-        return "e.order_id = b.order_id and e.status = '" . BillStatus::PAID->value . "' and (" . $at . ', e.id) <= (' . self::AT . ', b.id)'
-            . ' and (e.id = b.id or e.reopened_at is null or e.reopened_at > ' . self::AT . ')';
+        $bills->tap(fn (Builder $bills) => CoveredOrders::sold($bills, 'e'))
+            ->whereRaw('e.order_id = b.order_id and (' . $at . ', e.id) <= (' . self::AT . ', b.id)'
+                . ' and (e.id = b.id or e.reopened_at is null or e.reopened_at > ' . self::AT . ')');
     }
 
     /**

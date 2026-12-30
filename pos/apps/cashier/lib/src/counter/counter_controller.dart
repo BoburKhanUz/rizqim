@@ -73,6 +73,12 @@ class CounterReceipt {
   bool get fiscalFailed =>
       _all.any((PosBill b) => b.awaitingReceipt && b.fiscal.status == 'failed');
 
+  /// The first of the sale's receipts the provider said no to (a server that tells it).
+  PosFiscalState? get refused => _all
+      .where((PosBill b) => b.awaitingReceipt && b.fiscal.isRefused)
+      .firstOrNull
+      ?.fiscal;
+
   CounterReceipt withBills(PosBill next, List<PosBill> all) => CounterReceipt(
     order: order,
     bill: next,

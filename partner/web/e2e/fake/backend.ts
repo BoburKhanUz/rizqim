@@ -47,7 +47,7 @@ export const OWNER_PERMISSIONS = [
   // P4-32: the store's audit log
   'audit.view',
   // P3-23: the POS sections (halls and tables, bookings, nasiya, shifts)
-  'tables.manage', 'bookings.manage', 'customer_accounts.manage', 'pos.close_shift',
+  'tables.manage', 'bookings.manage', 'customer_accounts.manage', 'pos.close_shift', 'pos.refund',
   // P6-23: staff pay ("Ish haqi")
   'staff_pay.view', 'staff_pay.manage',
   // P6-22: tips (choy puli): corrections and the pool split

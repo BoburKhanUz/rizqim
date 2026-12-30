@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setSession } from '@/lib/session/client';
@@ -217,9 +217,34 @@ describe('the Z report', () => {
     expect(within(article).getByText('shundan onlayn buyurtma puli').closest('div')).toHaveTextContent("96 000 so'm (2) · naqd 40 000 so'm");
   });
 
+  it('gives the sales and the refunds whose receipt is not made yet a line each, only when there are some', async () => {
+    const unreceipted = (sales: number, refunds: number, taken = '145000.00') => report({ unreceipted: { sales: { count: sales, amount: taken }, refunds: { count: refunds, amount: '30000.00' } } });
+    const both = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary: unreceipted(2, 1) }) });
+    expect(within(both.article).getByText('Cheki chiqmagan sotuvlar').closest('div')).toHaveTextContent("2 ta, 145 000 so'm");
+    expect(within(both.article).getByText('Cheki chiqmagan qaytarishlar').closest('div')).toHaveTextContent("1 ta, 30 000 so'm");
+    cleanup();
+    // The money was taken by another shift: a sum of 0 would say that the sale was free
+    const elsewhere = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary: unreceipted(3, 0, '0.00') }) });
+    expect(within(elsewhere.article).getByText('Cheki chiqmagan sotuvlar').closest('div')).toHaveTextContent(/^Cheki chiqmagan sotuvlar3 ta$/);
+    cleanup();
+    const none = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary: unreceipted(0, 0) }) });
+    expect(within(none.article).queryByText(/Cheki chiqmagan/)).not.toBeInTheDocument();
+  });
+
+  it('says what was settled without a receipt of ours, as the till does', async () => {
+    const summary = (manual: number, amount: string, back: number) => report({ manual_receipts: { count: manual, amount }, refunded_without_receipt: { count: back, amount: '5000.00' } });
+    const both = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary: summary(2, '90000.00', 1) }) });
+    expect(within(both.article).getByText("Qo'lda belgilangan").closest('div')).toHaveTextContent("2 ta, 90 000 so'm");
+    expect(within(both.article).getByText('Chek chiqmasdan qaytarilgan').closest('div')).toHaveTextContent("1 ta, 5 000 so'm");
+    cleanup();
+    const elsewhere = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary: summary(1, '0.00', 0) }) });
+    expect(within(elsewhere.article).getByText("Qo'lda belgilangan").closest('div')).toHaveTextContent(/^Qo'lda belgilangan1 ta$/);
+    expect(within(elsewhere.article).queryByText('Chek chiqmasdan qaytarilgan')).not.toBeInTheDocument();
+  });
+
   it('leaves those lines out of a report without the keys', async () => {
     const old = await openZ();
-    for (const label of ['shundan onlayn buyurtma puli', 'shundan mehmon hisobidan (100% chegirma)', "shundan oldingi sotuvlar uchun", 'QR qaytarish javobi kutilmoqda']) {
+    for (const label of ['Cheki chiqmagan sotuvlar', 'Cheki chiqmagan qaytarishlar', "Qo'lda belgilangan", 'Chek chiqmasdan qaytarilgan', 'shundan onlayn buyurtma puli', 'shundan mehmon hisobidan (100% chegirma)', "shundan oldingi sotuvlar uchun", 'QR qaytarish javobi kutilmoqda']) {
       expect(within(old.article).queryByText(label)).not.toBeInTheDocument();
     }
     expect(within(old.article).queryByRole('group', { name: "Kechikib kelgan to'lovlar" })).not.toBeInTheDocument();

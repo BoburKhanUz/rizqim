@@ -7,13 +7,11 @@ part of 'data342.dart';
 // **************************************************************************
 
 Data342 _$Data342FromJson(Map<String, dynamic> json) => Data342(
-  branchId: (json['branch_id'] as num).toInt(),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries4.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  replayed: json['replayed'] as bool,
+  writeoff: Writeoff.fromJson(json['writeoff'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data342ToJson(Data342 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'entries': instance.entries,
+  'replayed': instance.replayed,
+  'writeoff': instance.writeoff,
 };

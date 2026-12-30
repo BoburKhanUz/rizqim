@@ -11,7 +11,7 @@ PostV1PosOrdersResponse _$PostV1PosOrdersResponseFromJson(
 ) => PostV1PosOrdersResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data446.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data449.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosOrdersResponseToJson(

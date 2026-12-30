@@ -6,10 +6,24 @@ part of 'data539.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data539 _$Data539FromJson(Map<String, dynamic> json) =>
-    Data539(key: json['key'] as String, kid: (json['kid'] as num).toInt());
+Data539 _$Data539FromJson(Map<String, dynamic> json) => Data539(
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  polygon: Polygon5.fromJson(json['polygon'] as Map<String, dynamic>),
+  deliveryPrice: json['delivery_price'] as String,
+  minOrderAmount: json['min_order_amount'] as String,
+  freeDeliveryFrom: json['free_delivery_from'] as String?,
+  etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
+  priority: (json['priority'] as num).toInt(),
+);
 
 Map<String, dynamic> _$Data539ToJson(Data539 instance) => <String, dynamic>{
-  'key': instance.key,
-  'kid': instance.kid,
+  'id': instance.id,
+  'name': instance.name,
+  'polygon': instance.polygon,
+  'delivery_price': instance.deliveryPrice,
+  'min_order_amount': instance.minOrderAmount,
+  'free_delivery_from': instance.freeDeliveryFrom,
+  'eta_minutes': instance.etaMinutes,
+  'priority': instance.priority,
 };

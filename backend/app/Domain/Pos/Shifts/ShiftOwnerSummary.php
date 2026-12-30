@@ -144,7 +144,20 @@ final class ShiftOwnerSummary
         if ((int) ($report['tender_changes']['count'] ?? 0) > 0) {
             $lines[] = "To'lov turi o'zgartirilgan: " . (int) $report['tender_changes']['count'] . ' ta, ' . $uzs($report['tender_changes']['amount'] ?? 0) . ' (cheklarni hisobchi ko\'rsin)';
         }
+        // Money taken (it is in the takings above) whose receipt is missing; it comes later and changes nothing here
+        if ((int) ($report['unreceipted']['sales']['count'] ?? 0) > 0) {
+            $lines[] = 'Cheki chiqmagan sotuvlar: ' . (int) $report['unreceipted']['sales']['count'] . ' ta, ' . $uzs($report['unreceipted']['sales']['amount'] ?? 0);
+        }
+        if ((int) ($report['manual_receipts']['count'] ?? 0) > 0) {
+            $lines[] = "Cheki boshqa kassada chiqarilgan (qo'lda belgilangan): " . (int) $report['manual_receipts']['count'] . ' ta, ' . $uzs($report['manual_receipts']['amount'] ?? 0);
+        }
         $lines[] = 'Qaytarish: ' . $uzs($report['refunds']['amount'] ?? 0);
+        if ((int) ($report['unreceipted']['refunds']['count'] ?? 0) > 0) {
+            $lines[] = '  Cheki chiqmagan qaytarishlar: ' . (int) $report['unreceipted']['refunds']['count'] . ' ta, ' . $uzs($report['unreceipted']['refunds']['amount'] ?? 0);
+        }
+        if ((int) ($report['refunded_without_receipt']['count'] ?? 0) > 0) {
+            $lines[] = '  Chek chiqmasdan qaytarilgan: ' . (int) $report['refunded_without_receipt']['count'] . ' ta, ' . $uzs($report['refunded_without_receipt']['amount'] ?? 0);
+        }
         // Wave X (audit au1 F3): refunds of an earlier shift's payments recorded on this one, and QR refunds the
         // provider has not answered yet (a warning: the Z is never held up for them)
         if ((int) ($report['refunds']['late']['count'] ?? 0) > 0) {

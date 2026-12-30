@@ -4,15 +4,15 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'hall5.dart';
-import 'table3.dart';
-import 'waiter6.dart';
+import 'hall4.dart';
+import 'table2.dart';
+import 'waiter5.dart';
 import 'discount_kind.dart';
-import 'pickup9.dart';
-import 'charges8.dart';
-import 'offline5.dart';
-import 'queue4.dart';
-import 'courses3.dart';
+import 'pickup8.dart';
+import 'charges7.dart';
+import 'offline4.dart';
+import 'queue3.dart';
+import 'courses2.dart';
 import 'items40.dart';
 
 part 'order11.g.dart';
@@ -83,8 +83,8 @@ class Order11 {
   @JsonKey(name: 'branch_id')
   final int? branchId;
   final int version;
-  final Hall5? hall;
-  final Table3? table;
+  final Hall4? hall;
+  final Table2? table;
   @JsonKey(name: 'hall_ref')
   final String? hallRef;
   @JsonKey(name: 'table_ref')
@@ -93,7 +93,7 @@ class Order11 {
   final String? tableLabel;
   @JsonKey(name: 'guests_count')
   final int? guestsCount;
-  final Waiter6? waiter;
+  final Waiter5? waiter;
   @JsonKey(name: 'opened_by')
   final int openedBy;
   @JsonKey(name: 'device_id')
@@ -137,14 +137,14 @@ class Order11 {
   final String minSpendTopupAmount;
   @JsonKey(name: 'packaging_amount')
   final String packagingAmount;
-  final Pickup9? pickup;
+  final Pickup8? pickup;
   @JsonKey(name: 'total_price')
   final String totalPrice;
-  final Charges8 charges;
-  final Offline5? offline;
-  final Queue4? queue;
+  final Charges7 charges;
+  final Offline4? offline;
+  final Queue3? queue;
   final int rounds;
-  final List<Courses3> courses;
+  final List<Courses2> courses;
   @JsonKey(name: 'weight_pending')
   final int weightPending;
   final List<Items40> items;

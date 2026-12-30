@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1\Fiscal;
 
+use App\Domain\Fiscal\FiscalException;
 use App\Domain\Fiscal\FiscalPaymentForm;
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalReceiptType;
 use App\Domain\Fiscal\FiscalService;
+use App\Domain\Fiscal\RefusedReceiptView;
+use App\Domain\Fiscal\RefusedWaysOut;
+use App\Domain\Pos\Billing\ReceiptRebuild;
 use App\Domain\Pos\Billing\ReceiptTenderMarks;
 use App\Enums\Permission;
 use App\Http\Controllers\Api\V1\Management\ManagementController;
@@ -19,7 +23,6 @@ use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -32,13 +35,15 @@ use Illuminate\Validation\Rule;
 #[Group('Owner: fiscal', "Fiskal sozlamalar (STIR, soliq rejimi, drayver, xizmatlar MXIK kodlari), fiskal cheklar ro'yxati va qayta yuborish (P3-11).")]
 class FiscalReceiptController extends ManagementController
 {
+    use FindsFiscalReceipt;
+
     private const PAGE = 'current_page: int, last_page: int, per_page: int, total: int, from: int|null, to: int|null';
 
     public const LINE = 'array{name: string, mxik_code: string, package_code: string|null, unit: string, quantity: string, unit_price: string, amount: string, vat_rate: string, vat_amount: string, no_vat: bool, commissioner_tin: string|null, marking_code: string|null}';
 
     public const PAYMENT = 'array{form: \'cash\'|\'card\'|\'qr\', amount: string, prepayment: bool, credit: bool, card_type: string|null, transaction_id: string|null, card_last4: string|null}';
 
-    public const RECEIPT = 'array{uuid: string, type: \'sale\'|\'refund\'|\'advance\'|\'credit\', status: \'pending\'|\'issued\'|\'failed\', payment_form: \'cash\'|\'card\'|\'qr\'|\'mixed\', driver: string, provider: string|null, non_fiscal: bool, tax_regime: string|null, total: string, vat_total: string, fiscal_sign: string|null, receipt_number: string|null, qr_url: string|null, terminal_id: string|null, error: string|null, attempts: int, next_attempt_at: string|null, issued_at: string|null, created_at: string, branch_id: int|null, device_id: int|null, subject_type: string|null, subject_id: int|null, original_receipt_uuid: string|null, lines: list<' . self::LINE . '>, payments: list<' . self::PAYMENT . '>, tender_marks: list<' . ReceiptTenderMarks::MARK . '>}';
+    public const RECEIPT = 'array{uuid: string, type: \'sale\'|\'refund\'|\'advance\'|\'credit\', status: \'pending\'|\'issued\'|\'failed\'|\'withdrawn\', payment_form: \'cash\'|\'card\'|\'qr\'|\'mixed\', driver: string, provider: string|null, non_fiscal: bool, tax_regime: string|null, total: string, vat_total: string, fiscal_sign: string|null, receipt_number: string|null, qr_url: string|null, terminal_id: string|null, error: string|null, attempts: int, next_attempt_at: string|null, issued_at: string|null, created_at: string, branch_id: int|null, device_id: int|null, subject_type: string|null, subject_id: int|null, original_receipt_uuid: string|null, lines: list<' . self::LINE . '>, payments: list<' . self::PAYMENT . '>, tender_marks: list<' . ReceiptTenderMarks::MARK . '>, ' . RefusedReceiptView::CARD . '}';
 
     /**
      * Fiscal receipts
@@ -48,7 +53,7 @@ class FiscalReceiptController extends ManagementController
      * the sale receipts whose payment type was put right at the till after they were registered (`tender_marks`: what the
      * receipt says and what was paid; a registered receipt cannot be corrected here: the accountant decides).
      */
-    #[QueryParameter('status', description: 'pending | issued | failed.', type: "'pending'|'issued'|'failed'", required: false)]
+    #[QueryParameter('status', description: 'pending | issued | failed | withdrawn (fiscal.refused_ways_out).', type: "'pending'|'issued'|'failed'|'withdrawn'", required: false)]
     #[QueryParameter('type', description: 'sale | refund | advance | credit.', type: "'sale'|'refund'|'advance'|'credit'", required: false)]
     #[QueryParameter('payment_form', description: 'cash | card | qr | mixed.', type: "'cash'|'card'|'qr'|'mixed'", required: false)]
     #[QueryParameter('branch_id', description: 'Filial.', type: 'int', required: false)]
@@ -63,7 +68,7 @@ class FiscalReceiptController extends ManagementController
     public function index(Request $request): JsonResponse
     {
         $request->validate([
-            'status' => ['nullable', 'string', Rule::in(FiscalReceiptStatus::values())],
+            'status' => ['nullable', 'string', Rule::in(RefusedWaysOut::receiptStatuses())],
             'type' => ['nullable', 'string', Rule::in(array_map(fn (FiscalReceiptType $type) => $type->value, FiscalReceiptType::cases()))],
             'payment_form' => ['nullable', 'string', Rule::in(array_map(fn (FiscalPaymentForm $form) => $form->value, FiscalPaymentForm::cases()))],
             'branch_id' => UzValidation::rowId(),
@@ -85,7 +90,7 @@ class FiscalReceiptController extends ManagementController
         $timezone = app(SalesReportService::class)->timezone($store);
 
         $query = FiscalReceipt::query()
-            ->with('originalReceipt:id,uuid')
+            ->with(['originalReceipt:id,uuid', ...(RefusedWaysOut::on() ? RefusedReceiptView::RELATIONS : [])])
             ->where('store_id', $store->id)
             ->when($branch !== null, fn (Builder $query) => $query->where('branch_id', $branch?->id))
             ->when($request->filled('status'), fn (Builder $query) => $query->where('status', $request->input('status')))
@@ -121,24 +126,45 @@ class FiscalReceiptController extends ManagementController
      * Retry a receipt now
      *
      * settings.manage. A pending or failed receipt is sent to the provider at once (a failed one becomes pending
-     * first); the answer is the receipt afterwards. An issued receipt, or one recorded from Payme/Click: 422.
+     * first); the answer is the receipt afterwards. An issued receipt, or one recorded from Payme/Click: 422; one whose
+     * sale was given back whole: 422 `receipt_withdrawn`.
+     *
+     * With fiscal.refused_ways_out on the refused receipt of a bill or a refund goes with its fiscal data of today (the
+     * rebuild-preview shows them) unless the provider may hold the first one; the message says why when they could not be
+     * taken. The tax regime stays that of the day of the sale; `accept_regime_change: true` sends a sale in the store's
+     * regime of today (ignored for a refund). 409, nothing sent: `sale_changed`: the bill's total is not the receipt's.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::RECEIPT . '}')]
+    #[ApiDocResponse(409, 'sale_changed (fiscal.refused_ways_out)', type: 'array{success: false, message: string, data: array{reason: string}}')]
     public function retry(Request $request, string $uuid, FiscalService $fiscal, AuditLogger $audit): JsonResponse
     {
         $receipt = $this->receipt($request, $uuid, Permission::SETTINGS_MANAGE);
+        // Known to the flag only: off, it is ignored as any unknown field
+        $data = RefusedWaysOut::on() ? $request->validate(['accept_regime_change' => 'nullable|boolean'], UzValidation::messages()) : [];
 
         if ($receipt->status === FiscalReceiptStatus::ISSUED || $receipt->driver === 'external') {
             return $this->error("Chek allaqachon ro'yxatdan o'tgan.", ['reason' => 'already_issued'], 422);
         }
+        if ($receipt->status === FiscalReceiptStatus::WITHDRAWN) {
+            $withdrawn = FiscalException::withdrawn();
+
+            return $this->error($withdrawn->getMessage(), $withdrawn->data(), 422);
+        }
 
         $before = ['status' => $receipt->status->value, 'attempts' => $receipt->attempts];
-        $receipt = $fiscal->retryNow($receipt);
+        $sent = null;
+        if (RefusedWaysOut::on()) {
+            $user = $request->user();
+            $sent = app(ReceiptRebuild::class)->send($receipt, $user instanceof User ? $user : null, (bool) ($data['accept_regime_change'] ?? false));
+            $receipt = $sent->receipt;
+        } else {
+            $receipt = $fiscal->retryNow($receipt);
+        }
         $audit->record('fiscal.receipt_retried', $receipt, $before, ['status' => $receipt->status->value, 'attempts' => $receipt->attempts], [], ['store_id' => $receipt->store_id, 'branch_id' => $receipt->branch_id]);
 
-        return $this->success(self::present($receipt->load('originalReceipt:id,uuid')), $receipt->status === FiscalReceiptStatus::ISSUED
+        return $this->success(self::present($receipt->load('originalReceipt:id,uuid')), $sent?->message() ?? ($receipt->status === FiscalReceiptStatus::ISSUED
             ? "Chek ro'yxatdan o'tdi."
-            : "Chek hali ro'yxatdan o'tmadi: " . ($receipt->error ?? "provayder javob bermadi."));
+            : "Chek hali ro'yxatdan o'tmadi: " . ($receipt->error ?? "provayder javob bermadi.")));
     }
 
     /**
@@ -176,7 +202,7 @@ class FiscalReceiptController extends ManagementController
             // Through the snapshot, so a receipt stored before a flag existed answers in today's shape (credit: false)
             'payments' => \App\Domain\Fiscal\FiscalSnapshot::paymentsView($receipt->payments),
             'tender_marks' => $marks ?? (ReceiptTenderMarks::of([$receipt])[(int) $receipt->id] ?? []),
-        ];
+        ] + RefusedReceiptView::card($receipt);
     }
 
     /**
@@ -188,19 +214,5 @@ class FiscalReceiptController extends ManagementController
         $user = $request->user();
 
         return $user instanceof User && $this->permissions->has($user, Permission::FINANCE_VIEW) ? Permission::FINANCE_VIEW : Permission::REPORTS_VIEW;
-    }
-
-    private function receipt(Request $request, string $uuid, Permission $permission): FiscalReceipt
-    {
-        $receipt = preg_match('/^[0-9a-f-]{36}$/i', $uuid)
-            ? FiscalReceipt::with('originalReceipt:id,uuid')->where('store_id', $this->storeId($request))->where('uuid', $uuid)->first()
-            : null;
-        if (!$receipt instanceof FiscalReceipt) {
-            throw new HttpResponseException($this->error('Chek topilmadi.', [], 404));
-        }
-
-        $this->authorizeFor($request, $permission, $receipt);
-
-        return $receipt;
     }
 }

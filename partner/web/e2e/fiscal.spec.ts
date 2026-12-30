@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, openSignedIn, test } from './fixtures'
 
 // Fiskal tayyorlik: the products without an MXIK are filled in the table and saved in one go. The fake backend refuses a code
@@ -90,4 +91,111 @@ test('a failed receipt is opened and sent again', async ({ page, api, signIn, re
   await dialog.getByRole('button', { name: 'Qayta yuborish' }).click()
   await expect(dialog.getByText('Chek qayta yuborildi.')).toBeVisible()
   expect(receipt.status).toBe('issued')
+})
+
+// The ways out of a refused receipt, on the owner's phone (360 px wide) and on a desktop
+const overflow = (page: Page) =>
+  page.evaluate(() => {
+    const dialog = document.querySelector('[role=dialog]')!
+    const edge = Math.min(dialog.getBoundingClientRect().right, window.innerWidth)
+    // On a desktop the table of lines scrolls inside its own box; on a phone its rows are cards and its head is hidden
+    const cut = [...dialog.querySelectorAll('*')].filter((el) => !el.closest('thead') && (window.innerWidth < 640 || !el.closest('table')) && el.getBoundingClientRect().right > edge + 1)
+    return [...(document.documentElement.scrollWidth > window.innerWidth ? ['the page'] : []), ...cut.map((el) => el.outerHTML.slice(0, 120))]
+  })
+const REFUSED = {
+  status: 'failed',
+  non_fiscal: false,
+  error: `Sinov provayderi chekni rad etdi: 1-qator "Osh", MXIK ${MXIK_OSH} noto'g'ri (sandbox: reject_mxik).`,
+  failure_kind: 'refused',
+  may_be_registered: false,
+  can_rebuild: true,
+  revisions: [],
+} as const
+
+for (const [name, viewport] of [['phone', { width: 360, height: 800 }], ['desktop', { width: 1360, height: 900 }]] as const) {
+  test(`a refused receipt is put right and sent again (${name})`, async ({ page, api, signIn, reverb, context }) => {
+    void reverb
+    await page.setViewportSize(viewport)
+    const osh = api.menu.products.find((product) => product.name === 'Osh')!
+    osh.mxik_code = MXIK_OSH
+    const receipt = api.fiscal.addReceipt({ ...REFUSED, revisions: [] })
+    await openSignedIn(page, signIn, '/fiscal')
+    await page.getByRole('tab', { name: 'Fiskal cheklar' }).click()
+    await expect(page.getByText('Rad etilgan')).toBeVisible()
+    await page.getByRole('button', { name: /Chekni ochish/ }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('alert')).toContainText('Chek rad etildi: Sinov provayderi')
+    expect(await overflow(page)).toEqual([])
+
+    await dialog.getByRole('button', { name: 'Qayta yuborish' }).click()
+    await expect(dialog.getByText("Chek ma'lumoti o'zgarmagan.", { exact: false })).toBeVisible()
+    await expect(dialog.getByText('Xato shu qatorda')).toBeVisible()
+    // The dish opens in a window of its own; the code is put right there
+    const [dish] = await Promise.all([context.waitForEvent('page'), dialog.getByRole('link', { name: /MXIKni tuzatish/ }).click()])
+    expect(new URL(dish.url()).pathname).toBe(`/menu/${osh.id}`)
+    await dish.close()
+    osh.mxik_code = MXIK_LAGMON
+    await dialog.getByRole('button', { name: "Ma'lumotni yangilash" }).click()
+    await expect(dialog.getByText(MXIK_LAGMON)).toBeVisible()
+    await expect(dialog.getByText(MXIK_OSH)).toBeVisible()
+    expect(await overflow(page)).toEqual([])
+
+    await dialog.getByRole('button', { name: 'Tuzatib qayta yuborish' }).click()
+    await expect(dialog.getByText("Chek ro'yxatdan o'tdi.")).toBeVisible()
+    await expect(dialog.getByRole('region', { name: 'Avvalgi yuborishlar' })).toContainText('Aziza')
+    expect(await overflow(page)).toEqual([])
+    expect(receipt.status).toBe('issued')
+  })
+}
+
+test('a receipt made on another till is marked by hand, with a second yes when ours may be registered (phone)', async ({ page, api, signIn, reverb }) => {
+  void reverb
+  await page.setViewportSize({ width: 360, height: 800 })
+  const receipt = api.fiscal.addReceipt({ ...REFUSED, status: 'pending', failure_kind: 'unanswered', may_be_registered: true, can_rebuild: false, error: 'timeout', revisions: [] })
+  await openSignedIn(page, signIn, '/fiscal')
+  await page.getByRole('tab', { name: 'Fiskal cheklar' }).click()
+  await page.getByRole('button', { name: /Chekni ochish/ }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText("Fiskal xizmatdan hali javob yo'q.")).toBeVisible()
+  await dialog.getByRole('button', { name: 'Chek boshqa kassada chiqarilgan' }).click()
+  await dialog.getByLabel('Kassa (terminal) raqami').fill('EP000111')
+  await dialog.getByLabel('Chek raqami').fill('4217')
+  await dialog.getByLabel('Chek vaqti').fill('2026-12-01T10:30')
+  await dialog.getByLabel('Chek summasi').fill('70 000')
+  await dialog.getByLabel('Chek rasmi').setInputFiles({ name: 'chek.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpg') })
+  await dialog.getByLabel('Sabab').fill("Internet yo'q edi")
+  await dialog.getByRole('checkbox').check()
+  expect(await overflow(page)).toEqual([])
+  await dialog.getByRole('button', { name: 'Belgilash' }).click()
+  await dialog.getByRole('checkbox', { name: 'Tushundim, baribir belgilansin' }).check()
+  expect(await overflow(page)).toEqual([])
+  await dialog.getByRole('button', { name: 'Baribir belgilash' }).click()
+  await expect(dialog.getByText("Chek qo'lda belgilandi. Rizqim uni boshqa yubormaydi.")).toBeVisible()
+  await expect(dialog.getByText("Qo'lda belgilangan", { exact: true })).toBeVisible()
+  expect(receipt).toMatchObject({ status: 'issued', provider: 'manual', receipt_number: '4217' })
+  const facts = dialog.getByRole('region', { name: 'Boshqa kassadagi chek' })
+  await expect(facts).toContainText('EP000111')
+  await expect(facts).toContainText('Unda summa ikki marta hisoblangan.')
+  await expect(facts.getByRole('img', { name: 'Chek rasmi' })).toBeVisible()
+  expect(await facts.getByRole('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(900)
+  expect(await overflow(page)).toEqual([])
+})
+
+test("a receipt goes under the regime of the sale's day unless the owner chooses today's (phone)", async ({ page, api, signIn, reverb }) => {
+  void reverb
+  await page.setViewportSize({ width: 360, height: 800 })
+  api.fiscal.taxRegime = 'turnover'
+  const receipt = api.fiscal.addReceipt({ ...REFUSED, tax_regime: 'vat', revisions: [] })
+  await openSignedIn(page, signIn, '/fiscal')
+  await page.getByRole('tab', { name: 'Fiskal cheklar' }).click()
+  await page.getByRole('button', { name: /Chekni ochish/ }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Qayta yuborish' }).click()
+  await expect(dialog.getByText("Soliq rejimi sotuvdan keyin o'zgargan.")).toBeVisible()
+  await expect(dialog.getByRole('radio', { name: /^Sotuv kunidagi rejim bilan/ })).toBeChecked()
+  await dialog.getByRole('radio', { name: /^Bugungi rejim bilan/ }).check()
+  expect(await overflow(page)).toEqual([])
+  await dialog.getByRole('button', { name: /qayta yuborish/i }).click()
+  await expect(dialog.getByText("Chek ro'yxatdan o'tdi.")).toBeVisible()
+  expect(receipt).toMatchObject({ status: 'issued', tax_regime: 'turnover' })
 })

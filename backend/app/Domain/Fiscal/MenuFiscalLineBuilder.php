@@ -42,7 +42,7 @@ class MenuFiscalLineBuilder implements FiscalLineBuilder
         }
 
         $regime = TaxRegime::ofStore($store?->tax_regime);
-        $rate = $this->rateFor($regime, $product?->vat_rate);
+        $rate = $regime->vatRateOf($product?->vat_rate);
 
         $unit = $variant !== null && filled($variant->unit_label) ? (string) $variant->unit_label : ($item->unit ?? MenuUnit::PIECE)->label();
 
@@ -56,6 +56,7 @@ class MenuFiscalLineBuilder implements FiscalLineBuilder
             amount: $amount,
             vatRate: $rate,
             vatAmount: FiscalVat::included($amount, $rate),
+            productId: $product?->id,
         );
     }
 
@@ -90,18 +91,6 @@ class MenuFiscalLineBuilder implements FiscalLineBuilder
         if ($amount->isNegative()) {
             throw FiscalException::invalid("\"{$name}\": summa manfiy bo'lishi mumkin emas.");
         }
-    }
-
-    /**
-     * `vat`: the product's own rate when it has one, else 12; the other regimes ignore product rates.
-     */
-    private function rateFor(TaxRegime $regime, mixed $productRate): string
-    {
-        if ($regime === TaxRegime::VAT && $productRate !== null && $productRate !== '') {
-            return FiscalVat::normalizeRate((string) $productRate);
-        }
-
-        return $regime->defaultVatRate();
     }
 
     /**

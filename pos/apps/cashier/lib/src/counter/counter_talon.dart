@@ -8,6 +8,7 @@ import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../features/billing/cashier_ui.dart';
+import '../features/billing/fiscal_words.dart';
 import '../features/billing/receipts.dart';
 import '../features/order/order_format.dart' show comboPartLines;
 import '../features/order/takeaway_widgets.dart' show pickupLocalTime;
@@ -200,6 +201,11 @@ class CounterReceiptView extends StatelessWidget {
                 'Fiskal belgi: ${fiscal!.fiscalSign}',
                 style: RzType.footnote.copyWith(color: c.fgMuted),
               ),
+            if (fiscal != null && madeElsewhere(fiscal))
+              Text(
+                'Fiskal chek boshqa kassada chiqarilgan: kassa ${fiscal.terminalId ?? '—'}, chek ${fiscal.receiptNumber ?? '—'}.',
+                style: RzType.footnote.copyWith(color: c.fgMuted),
+              ),
             if (fiscal?.nonFiscal ?? false)
               Text(
                 'Bu fiskal chek emas (o\'quv rejimi).',
@@ -227,6 +233,11 @@ class CounterReceiptView extends StatelessWidget {
               Text(
                 // "Qayta urinish" prints the receipt it gets; one that comes by itself is not printed
                 switch (bill.fiscal.status) {
+                  _ when bill.fiscal.isRefused => refusedReceiptText(
+                    bill.fiscal,
+                  ),
+                  'withdrawn' =>
+                    "Sotuv puli to'liq qaytarilgan: fiskal chek yuborilmaydi.",
                   'failed' => "Fiskal chek chiqmadi: «Navbat»da «Qayta urinish»ni bosing, chek chiqsa chop etiladi.",
                   'offline' =>
                     'Fiskal chek internet tiklangach chiqadi va chop etiladi.',

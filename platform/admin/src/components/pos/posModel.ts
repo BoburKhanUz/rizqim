@@ -58,8 +58,8 @@ export const DUNNING_LABEL: Record<'reminder_1' | 'reminder_3' | 'reminder_7' | 
 export const DEVICE_TONE: Record<DeviceState, PillTone> = { online: 'success', offline: 'danger', never: 'neutral', revoked: 'neutral' };
 export const DEVICE_LABEL: Record<DeviceState, MessageKey> = { online: 'pos_dev_online', offline: 'pos_dev_offline', never: 'pos_dev_never', revoked: 'pos_dev_revoked' };
 
-export const FISCAL_TONE: Record<string, PillTone> = { failed: 'danger', pending: 'warning', issued: 'success' };
-export const FISCAL_LABEL: Record<'failed' | 'pending' | 'issued' | 'open' | 'all', MessageKey> = { failed: 'pos_fis_failed', pending: 'pos_fis_pending', issued: 'pos_fis_issued', open: 'pos_fis_open', all: 'pos_fis_all' };
+export const FISCAL_TONE: Record<string, PillTone> = { failed: 'danger', pending: 'warning', issued: 'success', withdrawn: 'neutral', waiting_sale: 'warning' };
+export const FISCAL_LABEL: Record<'failed' | 'pending' | 'issued' | 'withdrawn' | 'waiting_sale' | 'open' | 'all', MessageKey> = { withdrawn: 'pos_fis_withdrawn', waiting_sale: 'pos_fis_waitingSale', failed: 'pos_fis_failed', pending: 'pos_fis_pending', issued: 'pos_fis_issued', open: 'pos_fis_open', all: 'pos_fis_all' };
 
 export const CHANNEL_LABEL: Record<string, MessageKey> = {
   rizqim_courier: 'pos_channel_rizqim_courier',

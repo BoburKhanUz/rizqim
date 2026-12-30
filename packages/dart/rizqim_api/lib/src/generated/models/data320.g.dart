@@ -7,15 +7,15 @@ part of 'data320.dart';
 // **************************************************************************
 
 Data320 _$Data320FromJson(Map<String, dynamic> json) => Data320(
-  branchId: (json['branch_id'] as num).toInt(),
-  counts: (json['counts'] as List<dynamic>)
-      .map((e) => Counts6.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  nextCursor: json['next_cursor'] as String?,
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  role: UserRole.fromJson(json['role'] as String),
+  branchId: (json['branch_id'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data320ToJson(Data320 instance) => <String, dynamic>{
+  'id': instance.id,
+  'name': instance.name,
+  'role': instance.role,
   'branch_id': instance.branchId,
-  'counts': instance.counts,
-  'next_cursor': instance.nextCursor,
 };

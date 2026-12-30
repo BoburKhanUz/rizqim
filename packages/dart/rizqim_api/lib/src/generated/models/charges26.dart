@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'packaging_lines30.dart';
+import 'packaging_lines31.dart';
 import 'waivers21.dart';
 
 part 'charges26.g.dart';
@@ -68,7 +68,7 @@ class Charges26 {
   @JsonKey(name: 'packaging_amount')
   final String packagingAmount;
   @JsonKey(name: 'packaging_lines')
-  final List<PackagingLines30> packagingLines;
+  final List<PackagingLines31> packagingLines;
   final List<Waivers21> waivers;
 
   Map<String, Object?> toJson() => _$Charges26ToJson(this);

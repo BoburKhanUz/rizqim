@@ -174,7 +174,7 @@ class BanquetScheduleTest extends TestCase
     public function test_overdue_rows_show_on_the_event_card(): void
     {
         $event = $this->event('1000000');
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-16 10:00:00', 'Asia/Tashkent'));
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-16 10:00:00', 'Asia/Tashkent')->utc());
 
         $this->panel($this->manager, 'GET', "/pos/banquets/{$event->uuid}/payments")->assertOk()
             ->assertJsonPath('data.summary.overdue', true)

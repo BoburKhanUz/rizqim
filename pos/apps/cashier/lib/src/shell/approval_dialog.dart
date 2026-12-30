@@ -20,6 +20,7 @@ Future<ApprovalToken?> showManagerApproval(
   required String permission,
   PosApprovalAction? asked,
   String? reason,
+  String? billUuid,
   ApprovalService? approvals,
   DateTime Function()? clock,
 }) {
@@ -33,6 +34,7 @@ Future<ApprovalToken?> showManagerApproval(
       permission: permission,
       asked: asked,
       reason: reason,
+      billUuid: billUuid,
       clock: clock,
     ),
   );
@@ -40,7 +42,8 @@ Future<ApprovalToken?> showManagerApproval(
 
 /// Amalni bajaradi; server menejer tasdig'ini talab qilsa ([PosApprovalRequired]) oynani ochadi va amalni token bilan
 /// qayta yuboradi ([runWithApproval]: yangi `Idempotency-Key`, token eskirsa yana so'raydi). Oyna yopilsa —
-/// [PosApprovalCancelled]. [asked] — oynada (va jurnalda) ruxsat nomi o'rniga amalning o'z nomi.
+/// [PosApprovalCancelled]. [asked] — oynada (va jurnalda) ruxsat nomi o'rniga amalning o'z nomi. [billUuid]: the one bill
+/// the approval is for ([ApprovalService.request]).
 ///
 /// ```dart
 /// final order = await withApproval(context, (token) =>
@@ -50,6 +53,7 @@ Future<T> withApproval<T>(
   BuildContext context,
   Future<T> Function(String? approvalToken) action, {
   PosApprovalAction? asked,
+  String? billUuid,
   ApprovalService? approvals,
 }) {
   final ApprovalService service =
@@ -62,6 +66,7 @@ Future<T> withApproval<T>(
         context,
         permission: permission,
         asked: asked,
+        billUuid: billUuid,
         approvals: service,
         reason: cause is PosApprovalRejected ? cause.message : null,
       );
@@ -105,6 +110,9 @@ class LostRequest {
   /// Oxirgi urinish javobsiz qolgan (qayta yuborish xavfsiz).
   bool get pending => _key != null;
 
+  /// What the unanswered request was; `null`: there is none.
+  String? get signature => pending ? _signature : null;
+
   /// The unanswered request is this one: [run] with it sends it again as it was.
   bool pendingFor(String signature) => pending && _signature == signature;
 
@@ -133,6 +141,7 @@ class LostRequest {
     Future<T> Function(String? approvalToken, String? idempotencyKey) action, {
     String? approvalToken,
     PosApprovalAction? asked,
+    String? billUuid,
   }) async {
     if (_signature != signature) clear();
     _signature = signature;
@@ -143,11 +152,16 @@ class LostRequest {
     try {
       final T result = lostKey != null && lostToken != null
           ? await action(lostToken, lostKey)
-          : await withApproval<T>(context, (String? token) {
-              sentToken = token ?? granted;
-              granted = null;
-              return action(sentToken, lostKey);
-            }, asked: asked);
+          : await withApproval<T>(
+              context,
+              (String? token) {
+                sentToken = token ?? granted;
+                granted = null;
+                return action(sentToken, lostKey);
+              },
+              asked: asked,
+              billUuid: billUuid,
+            );
       clear();
       return result;
     } on PosNetworkException catch (e) {
@@ -169,6 +183,7 @@ class ManagerApprovalDialog extends StatefulWidget {
     required this.permission,
     this.asked,
     this.reason,
+    this.billUuid,
     this.clock,
   });
 
@@ -180,6 +195,9 @@ class ManagerApprovalDialog extends StatefulWidget {
 
   /// Qo'shimcha izoh (masalan, oldingi tasdiq muddati o'tgani).
   final String? reason;
+
+  /// The one bill it is for.
+  final String? billUuid;
   final DateTime Function()? clock;
 
   @override
@@ -242,6 +260,7 @@ class _ManagerApprovalDialogState extends State<ManagerApprovalDialog> {
         userId: member.id,
         pin: pin,
         action: widget.asked,
+        billUuid: widget.billUuid,
       );
       // Pop only while this dialog is on top: a payment result may already have closed it.
       if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {

@@ -19,6 +19,7 @@ import '../accounts/account_form.dart';
 import 'billing_page.dart';
 import 'cashier_ui.dart';
 import 'corporate_tender.dart';
+import 'fiscal_words.dart';
 import 'payment_activity.dart';
 import 'payment_messages.dart';
 import 'qr_payment_panel.dart';
@@ -1007,7 +1008,7 @@ class _PaymentPageState extends State<PaymentPage> {
         setState(() => _pending = r);
         showPosMessage(
           context,
-          "Chek hali kutilmoqda. Birozdan keyin qayta urinib ko'ring yoki Navbat bo'limidan kuzating.",
+          r.bill.fiscal.isRefused ? refusedReceiptText(r.bill.fiscal) : "Chek hali kutilmoqda. Birozdan keyin qayta urinib ko'ring yoki Navbat bo'limidan kuzating.",
         );
       }
     });
@@ -1179,17 +1180,28 @@ class _PaymentPageState extends State<PaymentPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Icon(Icons.hourglass_top_rounded, size: 56, color: c.warning),
+            Icon(
+              _bill.fiscal.isRefused
+                  ? Icons.receipt_long_outlined
+                  : Icons.hourglass_top_rounded,
+              size: 56,
+              color: c.warning,
+            ),
             const SizedBox(height: 12),
             Text(
-              'Fiskal kutmoqda',
+              _bill.fiscal.isRefused
+                  ? 'Pul olindi: ${_bill.paidAmount.format()}'
+                  : 'Fiskal kutmoqda',
               textAlign: TextAlign.center,
               style: RzType.title.copyWith(color: c.fg),
             ),
             const SizedBox(height: 8),
             Text(
-              "Pul olindi (${_bill.paidAmount.format()}), lekin sotuv cheki hali chiqmadi: provayder javob bermadi. "
-              "Chek chiqmaguncha buyurtma yopilmaydi. Server chekni o'zi qayta so'raydi.",
+              _bill.fiscal.isRefused
+                  ? refusedReceiptText(_bill.fiscal)
+                  : "Pul olindi (${_bill.paidAmount.format()}), lekin sotuv cheki hali chiqmadi: provayder javob bermadi. "
+                        "Chek chiqmaguncha buyurtma yopilmaydi. Server chekni o'zi qayta so'raydi.",
+              key: const ValueKey<String>('fiscal-waiting-text'),
               textAlign: TextAlign.center,
               style: RzType.body.copyWith(color: c.fgMuted),
             ),
@@ -1203,7 +1215,8 @@ class _PaymentPageState extends State<PaymentPage> {
                 tone: StatusTone.success,
               ),
             ],
-            if (_bill.fiscal.error != null) ...<Widget>[
+            if (_bill.fiscal.error != null &&
+                !_bill.fiscal.isRefused) ...<Widget>[
               const SizedBox(height: 8),
               Text(
                 _bill.fiscal.error!,

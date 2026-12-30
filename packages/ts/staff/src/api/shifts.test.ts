@@ -96,7 +96,7 @@ describe('readShiftExtras', () => {
   const base = { discounts: { count: 2, amount: '50000.00' }, refunds: { count: 1, amount: '20000.00', by_method: [] } } as unknown as ShiftReport;
 
   it('reads nothing from an older report without the optional keys', () => {
-    expect(readShiftExtras(base)).toEqual({ complimentary: null, lateRefunds: null, pendingQrRefunds: null, latePayments: null, onlineOrders: null });
+    expect(readShiftExtras(base)).toEqual({ complimentary: null, lateRefunds: null, pendingQrRefunds: null, latePayments: null, onlineOrders: null, unreceiptedSales: null, unreceiptedRefunds: null, manualReceipts: null, refundedWithoutReceipt: null });
   });
 
   it('reads the lines that have something in them, and leaves the empty ones out', () => {
@@ -105,6 +105,9 @@ describe('readShiftExtras', () => {
       refunds: { count: 1, amount: '20000.00', by_method: [], late: { count: 1, amount: '20000.00' }, pending_qr: { count: 0, amount: '0.00' } },
       late_payments: { count: 2, amount: '90000.00', cash: '40000.00', tips: '4000.00' },
       online_orders: { count: 1, amount: '48000.00', cash: '20000.00' },
+      unreceipted: { sales: { count: 2, amount: '145000.00' }, refunds: { count: 0, amount: '0.00' } },
+      manual_receipts: { count: 1, amount: '0.00' },
+      refunded_without_receipt: { count: 2, amount: '5000.00' },
     } as unknown as ShiftReport;
     expect(readShiftExtras(report)).toEqual({
       complimentary: { count: 1, amount: '30000.00' },
@@ -112,12 +115,16 @@ describe('readShiftExtras', () => {
       pendingQrRefunds: null,
       latePayments: { count: 2, amount: '90000.00', cash: '40000.00', tips: '4000.00' },
       onlineOrders: { count: 1, amount: '48000.00', cash: '20000.00' },
+      unreceiptedSales: { count: 2, amount: '145000.00' },
+      unreceiptedRefunds: null,
+      manualReceipts: { count: 1, amount: '0.00' },
+      refundedWithoutReceipt: { count: 2, amount: '5000.00' },
     });
   });
 
   it('drops a malformed line instead of showing a broken figure', () => {
     const report = { discounts: { count: 0, amount: '0.00', complimentary: 'x' }, refunds: { count: 0, amount: '0.00', by_method: [], late: { count: '3' } }, late_payments: { count: 1, amount: '5000.00' } } as unknown as ShiftReport;
-    expect(readShiftExtras(report)).toEqual({ complimentary: null, lateRefunds: null, pendingQrRefunds: null, latePayments: { count: 1, amount: '5000.00', cash: '0.00' }, onlineOrders: null });
+    expect(readShiftExtras(report)).toEqual({ complimentary: null, lateRefunds: null, pendingQrRefunds: null, latePayments: { count: 1, amount: '5000.00', cash: '0.00' }, onlineOrders: null, unreceiptedSales: null, unreceiptedRefunds: null, manualReceipts: null, refundedWithoutReceipt: null });
   });
 });
 

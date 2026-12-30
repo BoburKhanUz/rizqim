@@ -13,9 +13,13 @@ import '../../shell/routes.dart';
 import '../billing/billing_page.dart';
 import '../../printing/label_printing.dart';
 import '../billing/cashier_ui.dart';
+import '../billing/fiscal_words.dart';
+import '../billing/receipts.dart' show madeElsewhere;
+import '../billing/refund_dialog.dart';
 import '../order/takeaway_widgets.dart' show pickupTimeLabel;
 import '../settings/cashier_prefs.dart';
 import 'closed_orders.dart';
+import 'fiscal_manual_dialog.dart';
 import 'kitchen_output_texts.dart';
 import 'unseen_paid_orders.dart';
 
@@ -59,6 +63,11 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
   _Filter _filter = _Filter.all;
   Timer? _ticker;
 
+  /// The bills of the orders in "Fiskal kutmoqda": the list of open orders does not say whether the receipt was refused.
+  /// Read again when the order or a receipt changes, and once a minute.
+  final Map<String, ({int version, DateTime at, PosBilling billing})>
+  _fiscalRead = <String, ({int version, DateTime at, PosBilling billing})>{};
+
   PosScope get _scope => PosScope.of(context);
 
   OnlineOrderRepository get _online => OnlineOrderRepository(_scope.data.http);
@@ -78,12 +87,14 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
       unawaited(CashierPrefs.instance.load());
       startRefreshing(
         _scope.realtime,
-        filter: (PosEvent e) =>
-            e is PosOrderEvent ||
-            e is PosOrderBillChanged ||
-            e is PosOrderBillRequested ||
-            e is PosFiscalReceiptUpdated ||
-            e is PosOrderItemsChanged,
+        filter: (PosEvent e) {
+          if (e is PosFiscalReceiptUpdated) _fiscalRead.clear();
+          return e is PosOrderEvent ||
+              e is PosOrderBillChanged ||
+              e is PosOrderBillRequested ||
+              e is PosFiscalReceiptUpdated ||
+              e is PosOrderItemsChanged;
+        },
       );
       // Kutish vaqti va ogohlantirish yangilanib turadi
       _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -151,9 +162,103 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
         _finished = finished;
         _error = null;
       });
+      await _readFiscal(open);
     } on PosException catch (e) {
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  /// Why the receipts did not come out ([_fiscalRead]). Never an error on the screen: the row then says what it said
+  /// before.
+  Future<void> _readFiscal(List<PosOpenOrder> open) async {
+    final List<PosOpenOrder> waiting = <PosOpenOrder>[
+      for (final PosOpenOrder o in open)
+        if (o.fiscalPending) o,
+    ];
+    _fiscalRead.removeWhere(
+      (String uuid, _) => !waiting.any((PosOpenOrder o) => o.uuid == uuid),
+    );
+    if (_scope.data.offline?.active ?? false) return;
+    final DateTime now = _scope.services.now();
+    for (final PosOpenOrder o in waiting.take(20)) {
+      final ({int version, DateTime at, PosBilling billing})? read =
+          _fiscalRead[o.uuid];
+      if (read != null &&
+          read.version == o.version &&
+          now.difference(read.at).inSeconds < 60) {
+        continue;
+      }
+      try {
+        final PosBilling billing = await _scope.data.billing.bills(o.uuid);
+        if (!mounted) return;
+        setState(
+          () => _fiscalRead[o.uuid] = (
+            version: o.version,
+            at: now,
+            billing: billing,
+          ),
+        );
+        // A server that does not tell a refusal: the others are not asked for either
+        if (!_scope.data.billing.fiscalWaysOut &&
+            billing.bills.any((PosBill b) => b.fiscal.receipt != null)) {
+          return;
+        }
+      } on PosException {
+        return;
+      }
+    }
+  }
+
+  List<PosBill> _waitingBills(PosOpenOrder o) => <PosBill>[
+    for (final PosBill b
+        in _fiscalRead[o.uuid]?.billing.bills ?? const <PosBill>[])
+      if (b.awaitingReceipt && (b.fiscal.isPending || b.waysOut != null)) b,
+  ];
+
+  /// "Chek boshqa kassada chiqarilgan". The sale is finished by it; the paper the guest has is the other device's, so
+  /// nothing is printed (a copy is under "Bugun yopilgan"). One the provider turned out to hold is printed as a late one.
+  Future<void> _markByHand(PosOpenOrder o, PosBill bill) async {
+    if (_scope.data.offline?.active ?? false) {
+      showPosMessage(
+        context,
+        "Chekni qo'lda belgilash uchun internet kerak. Aloqa tiklangach bosing.",
+      );
+      return;
+    }
+    final FiscalManualOutcome? done = await showFiscalManualDialog(
+      context,
+      bill: bill,
+      orderCode: o.shortCode,
+    );
+    if (!mounted) return;
+    _fiscalRead.remove(o.uuid);
+    if (done == FiscalManualOutcome.marked) {
+      showPosMessage(
+        context,
+        "Chek qo'lda belgilandi. Rizqim bu chekni boshqa yubormaydi.",
+      );
+    } else if (done == FiscalManualOutcome.alreadyIssued) {
+      await runGuarded(context, () async {
+        final PosBill? now = (await _scope.data.billing.bills(o.uuid)).bills
+            .where((PosBill b) => b.uuid == bill.uuid)
+            .firstOrNull;
+        if (!mounted) return;
+        final PosFiscalReceiptDetail? receipt = now?.fiscal.receipt;
+        if (now != null &&
+            now.isPaid &&
+            !(receipt != null && madeElsewhere(receipt))) {
+          await printSale(context, now, null);
+          if (!mounted) return;
+          showPosMessage(
+            context,
+            "Chek allaqachon ro'yxatdan o'tgan ekan: chop etildi.",
+          );
+        } else {
+          showPosMessage(context, "Chek allaqachon ro'yxatdan o'tgan.");
+        }
+      });
+    }
+    if (mounted) await refresh();
   }
 
   /// Paid online: the payment itself accepts such an order, so it is never in "new" and nobody has looked at it yet. A
@@ -288,12 +393,56 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
     },
   );
 
+  /// "Pulni qaytarish" of a sale whose receipt never came: the ordinary refund, over the bill as it is now. Given back
+  /// whole, the order's page opens: it is cancelled there, as after any refund.
+  Future<void> _giveBack(PosOpenOrder o, PosBill bill) async {
+    if (_scope.data.offline?.active ?? false) {
+      showPosMessage(
+        context,
+        "Pulni qaytarish uchun internet kerak. Aloqa tiklangach bosing.",
+      );
+      return;
+    }
+    setState(() => _busy.add(o.uuid));
+    PosRefund? done;
+    await runGuarded(context, () async {
+      final PosOrder order = await _scope.data.orders.get(o.uuid);
+      if (!mounted) return;
+      final PosBilling billing = await _scope.data.billing.bills(o.uuid);
+      if (!mounted) return;
+      final PosBill? now = billing.bills
+          .where((PosBill b) => b.uuid == bill.uuid)
+          .firstOrNull;
+      if (now == null || !canRefundBill(now, billing.refunds)) {
+        showPosMessage(context, "Bu sotuvning puli allaqachon qaytarilgan.");
+        return;
+      }
+      // (the dialog has its own waiting)
+      setState(() => _busy.remove(o.uuid));
+      done = await showRefundDialog(
+        context,
+        bill: now,
+        order: order,
+        refunds: billing.refunds,
+      );
+      if (!mounted || done == null) return;
+      final PosBilling after = await _scope.data.billing.bills(o.uuid);
+      if (!mounted || !after.givenBackInFull) return;
+      await CashierRoutes.openBilling<void>(context, orderUuid: o.uuid);
+    });
+    if (!mounted) return;
+    _fiscalRead.remove(o.uuid);
+    setState(() => _busy.remove(o.uuid));
+    await refresh();
+  }
+
   /// Kutilayotgan sotuv cheklarini qayta so'raydi; chiqqanini chop etadi.
   Future<void> _retryFiscal(PosOpenOrder o) async {
     setState(() => _busy.add(o.uuid));
     await runGuarded(context, () async {
       final PosBilling billing = await _scope.data.billing.bills(o.uuid);
       var issued = 0;
+      PosFiscalState? refused;
       for (final PosBill b in billing.bills) {
         if (!b.awaitingReceipt || !b.fiscal.isPending) {
           continue;
@@ -302,6 +451,8 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
         if (r.bill.fiscal.status == 'issued') {
           issued++;
           if (mounted) await printSale(context, r.bill, null);
+        } else if (r.bill.fiscal.isRefused) {
+          refused ??= r.bill.fiscal;
         }
       }
       if (!mounted) return;
@@ -309,10 +460,13 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
         context,
         issued > 0
             ? 'Chek chiqdi va chop etildi.'
+            : refused != null
+            ? refusedReceiptText(refused)
             : "Chek hali kutilmoqda: provayder javob bermadi.",
       );
     });
     if (!mounted) return;
+    _fiscalRead.remove(o.uuid);
     setState(() => _busy.remove(o.uuid));
     await refresh();
   }
@@ -585,6 +739,61 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
     );
   }
 
+  /// Under a row of "Fiskal kutmoqda": why the receipt was refused, the mark by hand and the money given back. Nothing
+  /// while the server tells none of it.
+  List<Widget> _waysOut(RzColors c, PosOpenOrder o) {
+    final List<PosBill> bills = _waitingBills(o);
+    return <Widget>[
+      for (final PosBill b in bills) ...<Widget>[
+        if (b.fiscal.isRefused)
+          Padding(
+            key: ValueKey<String>('fiscal-refused-${b.uuid}'),
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              refusedReceiptText(b.fiscal),
+              style: RzType.body.copyWith(color: c.warningSoftFg),
+            ),
+          ),
+        if (_waysOutButtons(o, b, many: bills.length > 1)
+            case final List<Widget> buttons when buttons.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Wrap(spacing: 8, runSpacing: 8, children: buttons),
+          ),
+      ],
+    ];
+  }
+
+  List<Widget> _waysOutButtons(
+    PosOpenOrder o,
+    PosBill b, {
+    required bool many,
+  }) {
+    final String which = many ? ' (${b.number}-schyot)' : '';
+    final bool busy = _busy.contains(o.uuid);
+    return <Widget>[
+      if (canMarkByHand(b, waysOut: _scope.data.billing.fiscalWaysOut))
+        RzButton(
+          key: ValueKey<String>('fiscal-manual-${b.uuid}'),
+          label: 'Chek boshqa kassada chiqarilgan$which',
+          icon: Icons.edit_note_rounded,
+          variant: RzButtonVariant.secondary,
+          onPressed: busy ? null : () => _markByHand(o, b),
+        ),
+      if (canRefundBill(
+        b,
+        _fiscalRead[o.uuid]?.billing.refunds ?? const <PosRefund>[],
+      ))
+        RzButton(
+          key: ValueKey<String>('fiscal-refund-${b.uuid}'),
+          label: 'Pulni qaytarish$which',
+          icon: Icons.undo_rounded,
+          variant: RzButtonVariant.secondary,
+          onPressed: busy ? null : () => _giveBack(o, b),
+        ),
+    ];
+  }
+
   Widget _openColumn(RzColors c, List<PosOpenOrder> open) {
     final List<PosOpenOrder> fiscal = open
         .where((PosOpenOrder o) => o.fiscalPending)
@@ -665,11 +874,13 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Text(
-                  "Pul olingan, sotuv cheki chiqmagan: chek chiqmaguncha buyurtma yopilmaydi va smena yopilmaydi.",
+                  _scope.data.billing.fiscalWaysOut
+                      ? 'Pul olingan, sotuv cheki chiqmagan: chek chiqmaguncha buyurtma yopilmaydi.'
+                      : "Pul olingan, sotuv cheki chiqmagan: chek chiqmaguncha buyurtma yopilmaydi va smena yopilmaydi.",
                   style: RzType.footnote.copyWith(color: c.warningSoftFg),
                 ),
                 const SizedBox(height: 8),
-                for (final PosOpenOrder o in fiscal)
+                for (final PosOpenOrder o in fiscal) ...<Widget>[
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(
@@ -693,6 +904,8 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
                       onPressed: () => _retryFiscal(o),
                     ),
                   ),
+                  ..._waysOut(c, o),
+                ],
               ],
             ),
           ),
@@ -753,8 +966,65 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
     }
   }
 
+  /// What stands out of an open order; `null`: nothing.
+  Widget? _orderPill(PosOpenOrder o) {
+    if (_pickupOf(o.raw) case final PosPickupTime p when p.waiting) {
+      return TonePill(
+        label: pickupTimeLabel(p) ?? 'Vaqtga',
+        tone: StatusTone.info,
+        icon: Icons.schedule_rounded,
+      );
+    }
+    if (o.fiscalPending) {
+      return const TonePill(label: 'Fiskal kutmoqda', tone: StatusTone.warning);
+    }
+    if (o.billRequested && !o.billLocked) {
+      return const TonePill(
+        label: "Schyot so'raldi",
+        tone: StatusTone.warning,
+        icon: Icons.receipt_long_outlined,
+      );
+    }
+    if (o.billLocked) {
+      return const TonePill(
+        label: 'Schyot chiqdi',
+        tone: StatusTone.info,
+        icon: Icons.print_outlined,
+      );
+    }
+    if (o.paidAtTill) {
+      return const TonePill(
+        label: 'Puli olingan',
+        tone: StatusTone.success,
+        icon: Icons.check_circle_outline_rounded,
+      );
+    }
+    return null;
+  }
+
   Widget _orderRow(RzColors c, PosOpenOrder o) {
     final int age = _ageMinutes(o.openedAt);
+    final Widget? pill = _orderPill(o);
+    final Widget? takeMoney = o.tillPayable
+        ? RzButton(
+            key: ValueKey<String>('take-money-${o.uuid}'),
+            label: 'Pulni olish',
+            icon: Icons.payments_rounded,
+            onPressed: () => unawaited(_takeMoney(o)),
+          )
+        : null;
+    // On a phone the pill and the button stand under the text: beside the sum they leave no room for it
+    final bool narrow = MediaQuery.sizeOf(context).width < 480;
+    final Widget facts = Text(
+      <String>[
+        if (o.shortCode != null) '#${o.shortCode}',
+        if ((o.guestsCount ?? 0) > 0) '${o.guestsCount} mehmon',
+        if (o.waiter?.name != null) o.waiter!.name!,
+        '${o.itemsCount} taom',
+        formatOpenDuration(Duration(minutes: age)),
+      ].join(' · '),
+      style: RzType.footnote.copyWith(color: c.fgMuted),
+    );
     return ListTile(
       key: ValueKey<String>('open-${o.uuid}'),
       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
@@ -762,55 +1032,32 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
       onTap: () => _openOrder(o),
       leading: Icon(channelIcon(o.channel), color: c.fgMuted),
       title: Text(closedPlace(o), style: RzType.headline.copyWith(color: c.fg)),
-      subtitle: Text(
-        <String>[
-          if (o.shortCode != null) '#${o.shortCode}',
-          if ((o.guestsCount ?? 0) > 0) '${o.guestsCount} mehmon',
-          if (o.waiter?.name != null) o.waiter!.name!,
-          '${o.itemsCount} taom',
-          formatOpenDuration(Duration(minutes: age)),
-        ].join(' · '),
-        style: RzType.footnote.copyWith(color: c.fgMuted),
-      ),
+      subtitle: narrow && (pill != null || takeMoney != null)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                facts,
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[?pill, ?takeMoney],
+                ),
+              ],
+            )
+          : facts,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          if (_pickupOf(o.raw) case final PosPickupTime p when p.waiting)
-            TonePill(
-              label: pickupTimeLabel(p) ?? 'Vaqtga',
-              tone: StatusTone.info,
-              icon: Icons.schedule_rounded,
-            )
-          else if (o.fiscalPending)
-            const TonePill(label: 'Fiskal kutmoqda', tone: StatusTone.warning)
-          else if (o.billRequested && !o.billLocked)
-            const TonePill(
-              label: "Schyot so'raldi",
-              tone: StatusTone.warning,
-              icon: Icons.receipt_long_outlined,
-            )
-          else if (o.billLocked)
-            const TonePill(
-              label: 'Schyot chiqdi',
-              tone: StatusTone.info,
-              icon: Icons.print_outlined,
-            )
-          else if (o.paidAtTill)
-            const TonePill(
-              label: 'Puli olingan',
-              tone: StatusTone.success,
-              icon: Icons.check_circle_outline_rounded,
-            ),
-          if (o.tillPayable) ...<Widget>[
+          if (!narrow) ...<Widget>[
+            ?pill,
+            if (takeMoney != null) ...<Widget>[
+              const SizedBox(width: 8),
+              takeMoney,
+            ],
             const SizedBox(width: 8),
-            RzButton(
-              key: ValueKey<String>('take-money-${o.uuid}'),
-              label: 'Pulni olish',
-              icon: Icons.payments_rounded,
-              onPressed: () => unawaited(_takeMoney(o)),
-            ),
           ],
-          const SizedBox(width: 8),
           Text(
             o.totalPrice.format(),
             style: RzType.headline.copyWith(color: c.fg),

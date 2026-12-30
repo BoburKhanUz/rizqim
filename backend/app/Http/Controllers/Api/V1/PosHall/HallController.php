@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Api\V1\PosHall;
 
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Hall\HallLayout;
 use App\Enums\Permission;
 use App\Http\Controllers\Api\V1\Management\ManagementController;
 use App\Models\DiningTable;
 use App\Models\Hall;
+use App\Models\Order;
 use App\Models\ServiceFeeSetting;
 use App\Services\Audit\AuditLogger;
 use App\Support\RowId;
@@ -115,7 +117,7 @@ class HallController extends ManagementController
         $hall = $this->hall($request, $id);
 
         if (DiningTable::where('hall_id', $hall->id)->whereHas('openOrders')->exists()) {
-            return $this->error("Zaldagi stolda ochiq buyurtma bor: avval uni yoping yoki ko'chiring.", ['reason' => 'hall_in_use'], 422);
+            return $this->error("Zaldagi stolda ochiq buyurtma bor: avval uni yoping yoki ko'chiring." . CoveredOrders::named(Order::whereIn('table_id', DiningTable::where('hall_id', $hall->id)->select('id'))), ['reason' => 'hall_in_use'], 422);
         }
 
         DB::transaction(function () use ($hall, $audit) {

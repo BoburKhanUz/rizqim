@@ -8,9 +8,24 @@ part of 'corrections13.dart';
 
 Corrections13 _$Corrections13FromJson(Map<String, dynamic> json) =>
     Corrections13(
-      count: (json['count'] as num).toInt(),
       amount: json['amount'] as String,
+      mode: json['mode'] as String,
+      staffId: (json['staff_id'] as num?)?.toInt(),
+      reason: json['reason'] as String?,
+      by: json['by'] == null
+          ? null
+          : By12.fromJson(json['by'] as Map<String, dynamic>),
+      approvedBy: (json['approved_by'] as num?)?.toInt(),
+      createdAt: json['created_at'] as String?,
     );
 
 Map<String, dynamic> _$Corrections13ToJson(Corrections13 instance) =>
-    <String, dynamic>{'count': instance.count, 'amount': instance.amount};
+    <String, dynamic>{
+      'amount': instance.amount,
+      'mode': instance.mode,
+      'staff_id': instance.staffId,
+      'reason': instance.reason,
+      'by': instance.by,
+      'approved_by': instance.approvedBy,
+      'created_at': instance.createdAt,
+    };

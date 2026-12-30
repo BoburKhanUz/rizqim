@@ -2,11 +2,14 @@
 
 namespace App\Domain\Pos\Billing;
 
+use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Pos\Menu\Combos;
 use App\Domain\Pos\Contracts\AdvanceLedger;
 use App\Domain\Pos\Orders\PickupQueue;
 use App\Domain\Pos\Tips\TipPresenter;
+use App\Enums\PaymentStatus;
 use App\Models\Booking;
+use App\Models\FiscalReceipt;
 use App\Models\Order;
 use App\Models\OrderBill;
 use App\Models\OrderBillItem;
@@ -23,7 +26,7 @@ use Illuminate\Support\Collection;
  */
 final class BillPresenter
 {
-    public const BILL = 'array{uuid: string, order_uuid: string, number: int, status: string, split_mode: string, subtotal: string, discount: string, room_fee_amount: string, min_spend_topup_amount: string, service_charge_amount: string, place_fee_amount: string, packaging_amount: string, packaging_lines: list<array{rule_id: int, name: string, quantity: int, unit: string, amount: string}>, banquet_amount: string, banquet_lines: list<array{kind: string, name: string, quantity: string, unit: string, amount: string}>, total: string, paid_amount: string, due_amount: string, guests_share: int|null, seat_no: int|null, per_guest_amount: string|null, printed_count: int, printed_at: string|null, paid_at: string|null, fiscal: ' . PosFiscalReceipt::FISCAL . ', items: list<array{order_item_id: int, product_name: string, variant_name: string|null, unit: string, quantity: int|float, amount: string, discount_amount: string, combo_parts: list<array{slot_name: string, name: string, variant_name: string|null, quantity: int, label: string}>|null}>, payments: list<' . self::PAYMENT . '>, tips_amount: string, tips: list<' . TipPresenter::TIP . '>, service_charge_notice: string|null, ticket: ' . PickupQueue::TICKET . '|null, created_at: string|null}';
+    public const BILL = 'array{uuid: string, order_uuid: string, number: int, status: string, split_mode: string, subtotal: string, discount: string, room_fee_amount: string, min_spend_topup_amount: string, service_charge_amount: string, place_fee_amount: string, packaging_amount: string, packaging_lines: list<array{rule_id: int, name: string, quantity: int, unit: string, amount: string}>, banquet_amount: string, banquet_lines: list<array{kind: string, name: string, quantity: string, unit: string, amount: string}>, total: string, paid_amount: string, due_amount: string, ways_out?: array{mark: bool, refund: bool}, guests_share: int|null, seat_no: int|null, per_guest_amount: string|null, printed_count: int, printed_at: string|null, paid_at: string|null, fiscal: ' . PosFiscalReceipt::FISCAL . ', items: list<array{order_item_id: int, product_name: string, variant_name: string|null, unit: string, quantity: int|float, amount: string, discount_amount: string, combo_parts: list<array{slot_name: string, name: string, variant_name: string|null, quantity: int, label: string}>|null}>, payments: list<' . self::PAYMENT . '>, tips_amount: string, tips: list<' . TipPresenter::TIP . '>, service_charge_notice: string|null, ticket: ' . PickupQueue::TICKET . '|null, created_at: string|null}';
 
     public const PAYMENT = 'array{uuid: string, tender: string, amount: string, tendered_amount: string|null, change_amount: string|null, card_type: string|null, transaction_id: string|null, card_last4: string|null, reference: string|null, status: string, paid_at: string|null, tip_amount: string, registered_tender: string|null}';
 
@@ -77,6 +80,7 @@ final class BillPresenter
             'total' => $total->toString(),
             'paid_amount' => $paid->toString(),
             'due_amount' => Money::max(Money::zero(), $total->minus($paid))->toString(),
+        ] + self::waysOut($bill, $payments) + [
             'guests_share' => $guests !== null ? (int) $guests : null,
             // P6-24: the guest a by_guest bill is for (order_items.seat_no); null on every other bill
             'seat_no' => $bill->getAttribute('seat_no') !== null ? (int) $bill->getAttribute('seat_no') : null,
@@ -117,22 +121,47 @@ final class BillPresenter
     }
 
     /**
+     * What can be done now about a bill that waits only for its receipt (CoveredOrders), also when it has none at all, and
+     * about one given back whole whose receipt nobody can answer for (CoveredOrders::waitsForWord: only the mark); no key
+     * for any other bill or with the ways out off. `mark`: the receipt was made on another device and may be marked so
+     * (POST /pos/bills/{uuid}/fiscal-manual). `refund`: its money, or what is left of it, can be given back though the
+     * receipt never came. Who may, and with whose PIN, is asked when it is done.
+     *
+     * @param  Collection<int, Payment>  $payments  the bill's
+     * @return array{}|array{ways_out: array{mark: bool, refund: bool}}
+     */
+    private static function waysOut(OrderBill $bill, Collection $payments): array
+    {
+        if (!CoveredOrders::isWaiting($bill)) {
+            return $payments->contains('status', PaymentStatus::REFUNDED->value) && CoveredOrders::waitsForWord($bill) ? ['ways_out' => ['mark' => true, 'refund' => false]] : [];
+        }
+        $receipt = FiscalReceipt::forSubject(OrderBill::FISCAL_SUBJECT, (int) $bill->id)->orderByDesc('id')->first();
+
+        return ['ways_out' => [
+            'mark' => $receipt === null || in_array($receipt->status, [FiscalReceiptStatus::PENDING, FiscalReceiptStatus::FAILED], true),
+            'refund' => $payments->contains(fn (Payment $payment) => TillMoney::left($payment)->isPositive()),
+        ]];
+    }
+
+    /**
      * What the bill's payments hold. A bill still to be paid counts what PaymentService counts: a payment given back on
-     * it (RefundService, a reversal) is owed again, and `due_amount` is what the till collects. A paid bill stays paid
-     * whatever is refunded from it since (the refunds tell that), at its total: money reversed before it was paid and
-     * taken again is not counted twice.
+     * it (RefundService, a reversal) is owed again, and `due_amount` is what the till collects. A paid bill, and one that
+     * waits only for its receipt (CoveredOrders), stays paid whatever is refunded from it since (the refunds tell that),
+     * at its total: money reversed before it was paid and taken again is not counted twice.
      *
      * @param  Collection<int, Payment>  $payments  the bill's
      */
     private static function paidOf(OrderBill $bill, Collection $payments): Money
     {
         $paid = Money::sum(...$payments->where('status', 'paid')->pluck('amount')->all());
-        if ($bill->status->isPayable()) {
+        $back = $payments->where('status', 'refunded');
+        $sold = $bill->status === BillStatus::PAID || ($back->isNotEmpty() && CoveredOrders::isWaiting($bill));
+        if ($bill->status->isPayable() && !$sold) {
             return $paid;
         }
-        $taken = $paid->plus(Money::sum(...$payments->where('status', 'refunded')->pluck('amount')->all()));
+        $taken = $paid->plus(Money::sum(...$back->pluck('amount')->all()));
 
-        return $bill->status === BillStatus::PAID ? Money::min($taken, Money::of($bill->total)) : $taken;
+        return $sold ? Money::min($taken, Money::of($bill->total)) : $taken;
     }
 
     /**
@@ -221,7 +250,7 @@ final class BillPresenter
             'booking_uuid' => self::bookingUuid($order),
             'deposit_available' => self::depositAvailable($order)->toString(),
             // L review F2: false when the money went back after the sale's shift was closed (the sale stays that day's)
-            'cancel_after_refund' => $order->closed_at === null || !\App\Domain\Pos\Orders\PosOrderService::soldInClosedShift($order),
+            'cancel_after_refund' => ($order->closed_at === null && !CoveredOrders::covers($order)) || !\App\Domain\Pos\Orders\PosOrderService::soldInClosedShift($order),
         ];
     }
 

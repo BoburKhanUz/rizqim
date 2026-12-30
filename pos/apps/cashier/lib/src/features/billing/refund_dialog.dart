@@ -6,8 +6,8 @@ import 'package:pos_data/pos_data.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
-import '../../shell/approval_dialog.dart';
 import '../../shell/pos_scope.dart';
+import '../banquets/cash_payout.dart';
 import 'cashier_ui.dart';
 import 'payment_messages.dart';
 import 'receipts.dart';
@@ -40,6 +40,18 @@ PosMoney refundLeft(PosPayment p, List<PosRefund> refunds) {
 bool hasRefundable(PosBill bill, List<PosRefund> refunds) => bill.payments.any(
   (PosPayment p) =>
       refundableTenders.contains(p.tender) && refundLeft(p, refunds).isPositive,
+);
+
+/// "Pulni qaytarish" for this bill: it is paid, or only its receipt never came and the server gives the money of such a
+/// sale back too ([PosBill.waysOut]).
+bool canRefundBill(PosBill bill, List<PosRefund> refunds) =>
+    (bill.isPaid ||
+        (bill.awaitingReceipt && (bill.waysOut?.refund ?? false))) &&
+    hasRefundable(bill, refunds);
+
+/// The till does not know what became of a refund of this bill: its answer never came.
+bool refundUnanswered(PosScope scope, PosBill bill) => bill.payments.any(
+  (PosPayment p) => CashPayout(scope, p.uuid).unanswered != null,
 );
 
 /// Qaytarilganda pul qayerga boradi (dialogdagi izoh): naqd kassadan chiqadi, karta va QR o'z yo'li bilan, avans
@@ -142,8 +154,10 @@ class _RefundDialogState extends State<_RefundDialog> {
   String? _error;
   bool _busy = false;
 
-  /// Javobsiz qolgan qaytarish: aynan o'zi (kalit, tasdiq) qayta yuboriladi, ikki marta qaytarilmaydi.
-  final LostRequest _lost = LostRequest();
+  /// The dialog was opened again and shows a refund whose answer never came ([CashPayout], kept while the till runs, by
+  /// payment): the very same one goes again, the money is not given twice.
+  bool _restored = false;
+  bool _started = false;
 
   /// Review P6 wave 4 (C2): the provider did not answer (409 `qr_refund_unknown`): "Holatni tekshirish" sends the same
   /// refund again — the server asks the provider's status first ("already reversed" is recorded as the refund).
@@ -178,11 +192,39 @@ class _RefundDialogState extends State<_RefundDialog> {
   PosMoney _left(PosPayment p) => refundLeft(p, widget.refunds);
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final PosScope scope = PosScope.of(context);
+    for (final PosPayment p in _payments) {
+      final PayoutBody? kept = CashPayout(scope, p.uuid).unanswered;
+      if (kept == null) continue;
+      _payment = p;
+      _amount.text = moneyText(PosMoney.tryParse(kept['amount']));
+      _reason.text = '${kept['reason']}';
+      _inCash = kept['in_cash'] == true;
+      _restored = true;
+      return;
+    }
+  }
+
+  @override
   void dispose() {
     _amount.dispose();
     _reason.dispose();
     super.dispose();
   }
+
+  /// The refunds of [ask]'s payment with its sum and reason, by the server's list.
+  static int _same(PayoutBody ask, List<PosRefund> refunds) => refunds
+      .where(
+        (PosRefund r) =>
+            r.paymentUuid == ask['payment'] &&
+            r.amount.toApiString() == ask['amount'] &&
+            r.reason == ask['reason'],
+      )
+      .length;
 
   Future<void> _submit() async {
     final PosPayment? p = _payment;
@@ -191,12 +233,24 @@ class _RefundDialogState extends State<_RefundDialog> {
         ? _left(p)
         : parseMoney(_amount.text);
     final String reason = _reason.text.trim();
+    final PosScope scope = PosScope.of(context);
+    final bool inCash = p != null && _inCash && canRefundInCash(p.tender);
+    final PayoutBody ask = <String, Object?>{
+      'payment': p?.uuid,
+      'amount': amount?.toApiString(),
+      'reason': reason,
+      'in_cash': inCash,
+      'shift_uuid': scope.session.shift?.uuid,
+      'words': '${amount?.format()} qaytarish ($reason)',
+    };
+    ask['before'] = _same(ask, widget.refunds);
+    final CashPayout payout = CashPayout(scope, p?.uuid ?? '');
     setState(() {
       _error = p == null
           ? "To'lovni tanlang."
           : (amount == null || !amount.isPositive)
           ? 'Summani kiriting.'
-          : amount > _left(p)
+          : amount > _left(p) && !payout.isKept(ask)
           ? "Qaytarish to'lovdan qolganidan (${_left(p).format()}) ko'p bo'lmaydi."
           : reason.isEmpty
           ? 'Sababini yozing.'
@@ -207,54 +261,89 @@ class _RefundDialogState extends State<_RefundDialog> {
       _busy = true;
       _unknown = false;
     });
-    final PosScope scope = PosScope.of(context);
-    final bool inCash = _inCash && canRefundInCash(p!.tender);
     final bool shortOk = _short != null;
     String? used;
+    PayoutBody sent = ask;
     try {
-      final PosRefund refund = await _lost.run<PosRefund>(
+      final bool go = await payout.clear(
         context,
-        '${p!.uuid}|${amount!.toApiString()}|$reason|$inCash|$shortOk',
-        (String? token, String? key) {
+        ask,
+        notDone: (PayoutBody kept) async {
+          final List<PosRefund> now = (await scope.data.billing.bills(
+            widget.bill.orderUuid,
+          )).refunds;
+          return _same(kept, now) > (kept['before'] as int? ?? 0)
+              ? null
+              : '${kept['words']}';
+        },
+      );
+      if (!mounted) return;
+      if (!go) {
+        setState(() => _busy = false);
+        return;
+      }
+      final PosRefund? refund = await payout.send<PosRefund>(
+        context,
+        body: () => ask,
+        shortOk: shortOk,
+        approvalToken: _shortToken,
+        request: (PayoutBody body, String? token, String key) {
           used = token;
+          sent = body;
           return scope.data.billing.refund(
-            paymentUuid: p.uuid,
-            amount: amount,
-            reason: reason,
-            shiftUuid: scope.session.shift?.uuid,
-            inCash: inCash,
-            cashShortOk: shortOk,
+            paymentUuid: '${body['payment']}',
+            amount: PosMoney.parse('${body['amount']}'),
+            reason: '${body['reason']}',
+            shiftUuid: body['shift_uuid'] as String?,
+            inCash: body['in_cash'] == true,
+            cashShortOk: body['cash_short_ok'] == true,
             approvalToken: token,
             idempotencyKey: key,
           );
         },
-        approvalToken: _shortToken,
       );
-      if (!mounted) return;
-      if (inCash && refund.method != 'cash') {
+      if (!mounted || refund == null) return;
+      if (sent['in_cash'] == true && refund.method != 'cash') {
         // A server of before knows no cash refund of a card payment: it wrote a card refund, so cash must stay
         await _notInCash(refund);
         if (!mounted) return;
       }
+      // What was pressed now is another one: the cashier gives what the first says
+      final String first = CashPayout.sameChoice(sent, ask)
+          ? ''
+          : "Avvalgi so'rov bajarilgan ekan: ${sent['words']}. ";
+      // The whole sale went back before its receipt was registered: no receipt of either will be sent
+      final bool neverReceipted =
+          refund.fiscal.isWithdrawn ||
+          (refund.fiscal.status == 'not_required' &&
+              !widget.reversal &&
+              widget.bill.awaitingReceipt);
+      if (neverReceipted) {
+        if ((refund.method ?? p!.tender) == 'cash') {
+          ReceiptPrinter(scope).openDrawer();
+        }
+        showPosMessage(
+          context,
+          "$first${_elsewhere(refund, p!) ?? 'Pul qaytarildi.'} Sotuv cheki chiqmagan edi, soliqqa hech narsa yuborilmaydi.",
+        );
+        Navigator.pop(context, refund);
+        return;
+      }
       if (refund.fiscal.status == 'not_required') {
         // Wave X: a payment reversed on an unpaid bill: no refund receipt exists or will come. Cash leaves the
         // drawer all the same
-        if ((refund.method ?? p.tender) == 'cash') {
+        if ((refund.method ?? p!.tender) == 'cash') {
           ReceiptPrinter(scope).openDrawer();
         }
-        showPosMessage(context, switch (refund.method ?? p.tender) {
-          'prepayment' =>
-            '${refund.amount.format()} bron avansiga qaytdi: kassadan pul chiqmadi.',
-          'account' =>
-            'Mijoz qarzi ${refund.amount.format()} ga kamaydi: kassadan pul chiqmadi.',
-          'voucher' =>
-            '${refund.amount.format()} sertifikatga qaytdi: kassadan pul chiqmadi.',
+        final String said = switch (refund.method ?? p!.tender) {
+          _ when _elsewhere(refund, p!) != null => _elsewhere(refund, p)!,
           'cash' =>
             "${refund.amount.format()} mijozga qaytarildi (kassadan). Qaytarish cheki chiqmaydi: schyot "
                 "to'lanmagan edi.",
           _ =>
             "${refund.amount.format()} qaytarildi. Qaytarish cheki chiqmaydi: schyot to'lanmagan edi.",
-        });
+        };
+        showPosMessage(context, '$first$said');
         Navigator.pop(context, refund);
         return;
       }
@@ -278,29 +367,27 @@ class _RefundDialogState extends State<_RefundDialog> {
         openDrawer: refund.method == 'cash',
       );
       if (!mounted) return;
-      showPosMessage(context, switch (refund.method ?? p.tender) {
-        'prepayment' when widget.bill.isBanquet =>
-          '${refund.amount.format()} tadbir zakladiga qaytdi. Mijozga «Tadbirlar» → tadbir → «Yakuniy hisob» sahifasida bering.',
-        'prepayment' =>
-          '${refund.amount.format()} bron avansiga qaytdi: kassadan pul chiqmadi.',
-        'account' =>
-          'Mijoz qarzi ${refund.amount.format()} ga kamaydi: kassadan pul chiqmadi.',
-        // P6-43: back to the certificate, never cash
-        'voucher' =>
-          '${refund.amount.format()} sertifikatga qaytdi: kassadan pul chiqmadi.',
-        _ => '${refund.amount.format()} qaytarildi.',
-      });
+      final String? elsewhere = _elsewhere(refund, p!);
+      showPosMessage(
+        context,
+        refund.fiscal.waitsForSale
+            ? "$first${elsewhere ?? 'Pul qaytarildi.'} Qaytarish cheki sotuv chekidan keyin o'zi yuboriladi."
+            : '$first${elsewhere ?? '${refund.amount.format()} qaytarildi.'}',
+      );
       Navigator.pop(context, refund);
-    } on PosNetworkException {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = "Aloqa yo'q: qaytarish holati noma'lum. Qayta yuborish xavfsiz — ikki marta qaytarilmaydi.";
-        });
-      }
     } on PosApprovalCancelled {
       if (mounted) setState(() => _busy = false);
     } on Object catch (e) {
+      if (e is PosNetworkException ||
+          (e is PosException && payout.unanswered != null)) {
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            _error = "Aloqa yo'q: qaytarish holati noma'lum. Qayta yuborish xavfsiz — ikki marta qaytarilmaydi.";
+          });
+        }
+        return;
+      }
       // P3-35: the shift closed meanwhile (nothing refunded): the top bar shows the shift as it is now
       if (e is PosConflict && e.reason == PosReasons.shiftClosed) {
         unawaited(reloadShift(scope));
@@ -336,6 +423,20 @@ class _RefundDialogState extends State<_RefundDialog> {
     }
   }
 
+  /// A payment that was no money at the till goes back to where it came from; `null`: cash, a card or a QR.
+  String? _elsewhere(PosRefund refund, PosPayment p) {
+    final String sum = refund.amount.format();
+    return switch (refund.method ?? p.tender) {
+      'prepayment' when widget.bill.isBanquet && !widget.reversal =>
+        '$sum tadbir zakladiga qaytdi. Mijozga «Tadbirlar» → tadbir → «Yakuniy hisob» sahifasida bering.',
+      'prepayment' => '$sum bron avansiga qaytdi: kassadan pul chiqmadi.',
+      'account' => 'Mijoz qarzi $sum ga kamaydi: kassadan pul chiqmadi.',
+      // P6-43: back to the certificate, never cash
+      'voucher' => '$sum sertifikatga qaytdi: kassadan pul chiqmadi.',
+      _ => null,
+    };
+  }
+
   Future<void> _notInCash(PosRefund refund) => showDialog<void>(
     context: context,
     builder: (BuildContext context) => AlertDialog(
@@ -369,6 +470,9 @@ class _RefundDialogState extends State<_RefundDialog> {
                     ? "Schyot hali to'liq to'lanmagan: undagi to'lov faqat to'liq qaytariladi. Qaytarish cheki "
                           "chiqmaydi (sotuv cheki hali yo'q). To'lovsiz qolgan schyot bekor bo'ladi va buyurtmani "
                           "qayta hisoblash, o'zgartirish yoki bekor qilish mumkin."
+                    : widget.bill.awaitingReceipt
+                    ? "Sotuv cheki hali chiqmagan, pulni shunday ham qaytarsa bo'ladi. Qaytarish cheki kerak bo'lsa, u "
+                          "sotuv chekidan keyin o'zi yuboriladi."
                     : _earlierSale
                     ? "Bu schyot oldingi smenada to'langan. Pul bugungi ochiq smenadan qaytariladi; yopilgan smena va "
                           "uning Z hisoboti o'zgarmaydi. Qaytarish cheki asl sotuv chekiga bog'lanadi."
@@ -378,6 +482,16 @@ class _RefundDialogState extends State<_RefundDialog> {
                 style: RzType.body.copyWith(color: c.fgMuted),
               ),
               const SizedBox(height: 12),
+              if (_restored) ...<Widget>[
+                const NoticeBanner(
+                  key: ValueKey<String>('refund-unanswered'),
+                  icon: Icons.sync_problem_rounded,
+                  message:
+                      "Oxirgi qaytarishning javobi kelmagan, u shu yerda turibdi. «Qaytarish»ni bosing: javobi "
+                      "so'raladi, pul ikki marta qaytarilmaydi.",
+                ),
+                const SizedBox(height: 12),
+              ],
               if (_payments.isEmpty)
                 Text(
                   "Qaytariladigan to'lov yo'q.",

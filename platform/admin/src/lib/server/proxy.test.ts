@@ -286,6 +286,27 @@ describe('admin proxy', () => {
       expect(calls).toHaveLength(1);
     });
 
+    it('passes the photo of a receipt marked by hand on to its path, and to no other path of the receipt', async () => {
+      const calls: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string | URL, init: RequestInit) => {
+          calls.push(`${new Headers(init.headers).get('Content-Type')?.split(';')[0]} ${new Headers(init.headers).get('Idempotency-Key')} ${String(input)}`);
+          return reply({ success: true, data: {} }, 200);
+        }),
+      );
+      const form = new FormData();
+      form.set('photo', new Blob(['x'], { type: 'image/jpeg' }), 'chek.jpg');
+      const upload = (path: string) =>
+        new NextRequest(`http://localhost:3100/api/backend/${path}`, { method: 'POST', headers: { Host: 'localhost:3100', Origin: 'http://localhost:3100', Cookie: `${SESSION_COOKIE}=tok`, 'Idempotency-Key': 'k-1' }, body: form });
+      const receipt = 'v1/admin/pos/fiscal-receipts/5f0c2a10-0000-4000-8000-000000000001';
+      expect((await forward(upload(`${receipt}/manual`), `${receipt}/manual`.split('/'))).status).toBe(200);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toMatch(/^multipart\/form-data k-1 .*\/manual$/);
+      expect((await forward(upload(`${receipt}/retry`), `${receipt}/retry`.split('/'))).status).toBe(415);
+      expect(calls).toHaveLength(1);
+    });
+
     it('passes the till queue file (M5 S4) on to the import path only, with room for a slow import', async () => {
       const calls: string[] = [];
       vi.stubGlobal(

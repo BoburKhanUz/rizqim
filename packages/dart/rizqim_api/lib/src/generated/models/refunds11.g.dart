@@ -10,14 +10,14 @@ Refunds11 _$Refunds11FromJson(Map<String, dynamic> json) => Refunds11(
   count: (json['count'] as num).toInt(),
   amount: json['amount'] as String,
   byMethod: (json['by_method'] as List<dynamic>)
-      .map((e) => ByMethod10.fromJson(e as Map<String, dynamic>))
+      .map((e) => ByMethod6.fromJson(e as Map<String, dynamic>))
       .toList(),
   lateValue: json['late'] == null
       ? null
-      : LateValue5.fromJson(json['late'] as Map<String, dynamic>),
+      : LateValue3.fromJson(json['late'] as Map<String, dynamic>),
   pendingQr: json['pending_qr'] == null
       ? null
-      : PendingQr4.fromJson(json['pending_qr'] as Map<String, dynamic>),
+      : PendingQr2.fromJson(json['pending_qr'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Refunds11ToJson(Refunds11 instance) => <String, dynamic>{

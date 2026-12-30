@@ -18,7 +18,7 @@ Receipts2 _$Receipts2FromJson(Map<String, dynamic> json) => Receipts2(
   voidedByName: json['voided_by_name'] as String?,
   voidReason: json['void_reason'] as String?,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines29.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines31.fromJson(e as Map<String, dynamic>))
       .toList(),
   totalAmount: json['total_amount'] as String?,
 );

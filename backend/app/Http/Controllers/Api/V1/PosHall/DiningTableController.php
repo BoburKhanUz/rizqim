@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\PosHall;
 
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Hall\HallLayout;
 use App\Domain\Pos\Setup\PosModule;
 use App\Domain\Pos\Setup\PosModules;
@@ -125,7 +126,7 @@ class DiningTableController extends ManagementController
     {
         $table = $this->table($request, $id);
         if ($table->openOrders()->exists()) {
-            return $this->error("Stolda ochiq buyurtma bor: avval uni yoping yoki ko'chiring.", ['reason' => 'table_in_use'], 422);
+            return $this->error("Stolda ochiq buyurtma bor: avval uni yoping yoki ko'chiring." . CoveredOrders::named($table->openOrders()->getQuery()), ['reason' => 'table_in_use'], 422);
         }
 
         $table->delete();

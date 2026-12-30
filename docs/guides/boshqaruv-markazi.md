@@ -503,6 +503,9 @@ ruxsati bilan (Savdo, Superadmin), hammasi sabab va kod so'raydi.
 - **Fiskal cheklar.** Soliq xizmatiga yuborilmagan ("Yiqilgan", "Kutilmoqda") cheklar va provayderlar bo'yicha xatolar soni. Chek kartasida
   sabab ("MXIK topilmadi", "STIR noto'g'ri"). Sababni (ko'pincha ovqatxonaning soliq sozlamalari) tuzatgach **Qayta yuborish**. Payme/Click
   o'zi ro'yxatdan o'tkazadigan cheklarni bu yerdan qayta yuborib bo'lmaydi.
+  Chekdan chiqish yo'llari yoqilgan bo'lsa: kartada rad etilgan / javob kelmagani va avvalgi yuborishlar ko'rinadi; **Qayta
+  yuborish** bugungi menyudagi ma'lumot bilan ketadi. Chek boshqa kassada chiqqan bo'lsa — do'kon tasdig'i bilan **Chek
+  boshqa kassada chiqarilgan** → kassa va chek raqami, vaqt, summa, sabab → **Belgilash**.
 - **Sinxron xatolari.** Internetsiz ishlagan kassa serverga yuborgan, lekin qabul qilinmagan amallar. Ochsangiz kassa yuborgan ma'lumot ko'rinadi
   (telefon, karta, PIN `***` bilan almashtirilgan). Kerakli ishni qo'lda bajargach **Hal qilindi** deb belgilang (qabul qilinmagan amal hal
   qilinsa, kassa smenasi yopilishi mumkin bo'ladi); hech narsa kerak bo'lmasa **Yopish**.

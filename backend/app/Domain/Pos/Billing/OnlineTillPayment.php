@@ -44,7 +44,8 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class OnlineTillPayment
 {
-    private const ACTIVE = [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY];
+    /** Still to be handed over. */
+    public const ACTIVE = [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY];
 
     /** Money of such an order goes back to the customer. */
     public const CLOSED = [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED];
@@ -233,7 +234,7 @@ final class OnlineTillPayment
     }
 
     /** Whether a shift that is closed counted the bill, or money of it: its reports are finished. */
-    private static function onClosedShift(OrderBill $bill): bool
+    public static function onClosedShift(OrderBill $bill): bool
     {
         return PosShift::where('status', '!=', ShiftStatus::OPEN->value)
             ->where(fn ($query) => $query->whereKey($bill->getAttribute('shift_id'))->orWhereIn('id', Payment::where('bill_id', $bill->id)->whereNotNull('shift_id')->select('shift_id')))

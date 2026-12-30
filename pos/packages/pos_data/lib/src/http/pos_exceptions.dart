@@ -315,6 +315,9 @@ abstract final class PosReasons {
   /// Bu sabablarda ilovaning o'z matni server matnidan ustun (kassada nima qilishni aniq aytadi). Summa aytadigan
   /// sabablarda (`reverse_exceeds_*`, `more_than_debt`) server matni qoladi.
   static const Set<String> clientWorded = <String>{
+    // The server's words are for the panel, where they can be acted on
+    'tax_regime_changed',
+    'sale_changed',
     paidBillAffected,
     mergeBookingsConflict,
     shiftClosed,
@@ -334,6 +337,24 @@ abstract final class PosReasons {
   };
 
   static const Map<String, String> _messages = <String, String>{
+    // R1: a receipt made on another device (`fiscal-manual`)
+    'owner_only': "Chekni qo'lda faqat do'kon egasi belgilay oladi.",
+    'already_issued': "Chek allaqachon ro'yxatdan o'tgan.",
+    'may_be_registered': "Bu chek soliqqa allaqachon ketgan bo'lishi mumkin: provayder javob bermagan.",
+    'receipt_already_used':
+        'Bu kassa va raqamdagi chek boshqa sotuvga yozilgan.',
+    'receipt_withdrawn':
+        "Sotuv puli to'liq qaytarilgan: uning cheki endi yuborilmaydi.",
+    'receipt_busy':
+        "Chek hozir yuborilmoqda. Bir daqiqadan so'ng natijasini ko'ring.",
+    // R3: "Qayta urinish" of a receipt whose sale or tax regime is not what it was
+    'tax_regime_changed':
+        "Soliq rejimi o'zgargan. Egasi panelda tasdiqlashi kerak.",
+    'sale_changed': "Schyot summasi chekdagidan boshqa: chek yuborilmadi. Menejerga ayting.",
+    'platform_receipt':
+        "Bu chekni RIZQIM chiqaradi: uni bu yerda o'zgartirib bo'lmaydi.",
+    'amount_mismatch': "Chek summasi sotuv summasiga teng bo'lishi kerak.",
+    'issued_at_invalid': "Chek vaqti noto'g'ri: u to'lovdan oldin yoki kelajakda bo'lishi mumkin emas.",
     versionConflict: "Buyurtma boshqa qurilmada o'zgartirildi. Uni qayta yuklang va amalni takrorlang.",
     approvalRequired: "Bu amal uchun menejer tasdig'i kerak.",
     approvalInvalid: "Tasdiq yaroqsiz. Menejer PIN'ini qayta tering.",

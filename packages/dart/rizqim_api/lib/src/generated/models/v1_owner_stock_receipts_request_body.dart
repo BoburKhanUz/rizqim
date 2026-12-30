@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines31.dart';
+import 'lines33.dart';
 
 part 'v1_owner_stock_receipts_request_body.g.dart';
 
@@ -30,7 +30,7 @@ class V1OwnerStockReceiptsRequestBody {
   @JsonKey(name: 'cash_movement_uuid')
   final String? cashMovementUuid;
   final bool? confirm;
-  final List<Lines31> lines;
+  final List<Lines33> lines;
 
   Map<String, Object?> toJson() =>
       _$V1OwnerStockReceiptsRequestBodyToJson(this);

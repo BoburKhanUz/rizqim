@@ -19,6 +19,7 @@ import '../order/discount_dialog.dart';
 import '../order/kitchen_tickets.dart';
 import '../order/order_format.dart' show comboPartLines;
 import 'cashier_ui.dart';
+import 'fiscal_words.dart';
 import 'payment_page.dart';
 import 'receipts.dart';
 import 'refund_dialog.dart';
@@ -319,7 +320,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
       } else {
         showPosMessage(
           context,
-          "Chek hali kutilmoqda: provayder javob bermadi. Birozdan keyin qayta urinib ko'ring.",
+          r.bill.fiscal.isRefused ? refusedReceiptText(r.bill.fiscal) : "Chek hali kutilmoqda: provayder javob bermadi. Birozdan keyin qayta urinib ko'ring.",
         );
       }
     });
@@ -381,7 +382,9 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
       refunds: _billing?.refunds ?? const <PosRefund>[],
       reversal: reversal,
     );
-    if (refund != null && mounted) await refresh();
+    if (!mounted) return;
+    // (also when nobody knows what became of it: the server's list tells)
+    if (refund != null || refundUnanswered(_scope, bill)) await refresh();
   }
 
   /// Review L (LH 3): the payments of [bill] whose type may be put right on this till's open shift.
@@ -560,7 +563,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     final PosBillingOrder? state = _billing?.order;
     return state != null &&
         !_online &&
-        state.paymentStatus == 'refunded' &&
+        _billing!.givenBackInFull &&
         state.status != 'canceled' &&
         _order != null &&
         _order!.status != 'canceled';
@@ -641,7 +644,9 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     final PosBilling? billing = _billing;
     if (billing == null || _order == null) return null;
     final PosBill? bill = billing.order.isClosed
-        ? billing.bills.where((PosBill b) => b.isPaid).lastOrNull
+        ? billing.bills
+              .where((PosBill b) => b.isPaid && !b.fiscal.isWithdrawn)
+              .lastOrNull
         : _shownBill;
     if (bill == null) return null;
     if (bill.isPaid) {
@@ -758,7 +763,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     final PosBill? selected = _selectedBill;
     // P3-31: offline one bill only (splitting needs the server)
     final bool limited = limitedMode(context);
-    final Widget left = building && _online
+    final Widget first = building && _online
         ? _onlineBill(c, limited: limited)
         : building && limited
         ? _offlineSingleBill(c)
@@ -783,6 +788,14 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
                 : null,
           )
         : _billList(c, billing);
+    // A sale given back whole before its receipt came has no bill left: the way out stands over the new bill's form
+    final Widget? after = building ? _afterRefund : null;
+    final Widget left = after == null
+        ? first
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[after, const SizedBox(height: 16), first],
+          );
     final Widget right = building
         ? _orderSummary(c)
         : (selected == null
@@ -946,13 +959,19 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
                         '${b.number}-schyot · ${b.total.format()}',
                         style: RzType.body.copyWith(color: c.fg),
                       ),
+                      if (_markedByHand(b)) ...<Widget>[
+                        const SizedBox(height: 4),
+                        _byHandPill(b),
+                      ],
                       Wrap(
                         spacing: 8,
                         children: <Widget>[
-                          TextButton(
-                            onPressed: () => unawaited(_printCopy(b)),
-                            child: const Text('Chek nusxasi'),
-                          ),
+                          // (given back before it had a receipt: there is nothing to copy)
+                          if (!b.fiscal.isWithdrawn)
+                            TextButton(
+                              onPressed: () => unawaited(_printCopy(b)),
+                              child: const Text('Chek nusxasi'),
+                            ),
                           if (!limitedMode(context) &&
                               hasRefundable(b, billing.refunds))
                             TextButton(
@@ -1125,6 +1144,29 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     }
   }
 
+  /// Every payment of an open order went back: what is left to do with it; `null`: not so.
+  Widget? get _afterRefund {
+    if (_saleStays) return _saleStaysNotice;
+    if (!_cancellableAfterRefund || limitedMode(context)) return null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const NoticeBanner(
+          message: "Buyurtmaning hamma to'lovi qaytarildi: endi uni bekor qilish mumkin.",
+          tone: StatusTone.info,
+        ),
+        const SizedBox(height: 8),
+        RzButton(
+          key: const ValueKey<String>('cancel-after-refund'),
+          label: 'Buyurtmani bekor qilish',
+          icon: Icons.cancel_outlined,
+          variant: RzButtonVariant.danger,
+          onPressed: _busy ? null : () => unawaited(_cancelOrder()),
+        ),
+      ],
+    );
+  }
+
   Widget _billList(RzColors c, PosBilling billing) {
     final bool canResplit =
         !_online && !billing.bills.any(_settled) && !limitedMode(context);
@@ -1152,32 +1194,8 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
                 tone: StatusTone.info,
               ),
             ),
-          if (_saleStays)
-            const Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: _saleStaysNotice,
-            ),
-          if (_cancellableAfterRefund && !limitedMode(context))
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  const NoticeBanner(
-                    message: "Buyurtmaning hamma to'lovi qaytarildi: endi uni bekor qilish mumkin.",
-                    tone: StatusTone.info,
-                  ),
-                  const SizedBox(height: 8),
-                  RzButton(
-                    key: const ValueKey<String>('cancel-after-refund'),
-                    label: 'Buyurtmani bekor qilish',
-                    icon: Icons.cancel_outlined,
-                    variant: RzButtonVariant.danger,
-                    onPressed: _busy ? null : () => unawaited(_cancelOrder()),
-                  ),
-                ],
-              ),
-            ),
+          if (_afterRefund case final Widget w)
+            Padding(padding: const EdgeInsets.only(top: 12), child: w),
           if (billing.bills.isNotEmpty &&
               billing.bills.every((PosBill b) => b.isPaid) &&
               !billing.order.isClosed &&
@@ -1250,23 +1268,41 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     );
   }
 
+  /// The receipt of this paid bill was made on another device ([madeElsewhere]).
+  bool _markedByHand(PosBill bill) {
+    final PosFiscalReceiptDetail? r = bill.fiscal.receipt;
+    return bill.isPaid && r != null && madeElsewhere(r);
+  }
+
+  Widget _byHandPill(PosBill bill) => TonePill(
+    key: ValueKey<String>('bill-manual-${bill.uuid}'),
+    label: "Qo'lda belgilangan",
+    tone: StatusTone.info,
+    icon: Icons.edit_note_rounded,
+  );
+
   Widget _billPanel(RzColors c, PosBill bill) {
     final PosSession session = _scope.session;
     final bool fiscalWaiting = bill.awaitingReceipt && bill.fiscal.isPending;
-    final bool refundable = hasRefundable(bill, _billing!.refunds);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (fiscalWaiting) ...<Widget>[
           NoticeBanner(
-            message: "Fiskal kutmoqda: pul olindi, sotuv cheki hali chiqmadi. Chek chiqmaguncha buyurtma yopilmaydi.",
-            icon: Icons.hourglass_top_rounded,
+            message: bill.fiscal.isRefused ? refusedReceiptText(bill.fiscal) : "Fiskal kutmoqda: pul olindi, sotuv cheki hali chiqmadi. Chek chiqmaguncha buyurtma yopilmaydi.",
+            icon: bill.fiscal.isRefused
+                ? Icons.warning_amber_rounded
+                : Icons.hourglass_top_rounded,
             action: RzButton(
               label: 'Qayta urinish',
               variant: RzButtonVariant.secondary,
               onPressed: _busy ? null : () => _retryFiscal(bill),
             ),
           ),
+          const SizedBox(height: 12),
+        ],
+        if (_markedByHand(bill)) ...<Widget>[
+          Align(alignment: Alignment.centerLeft, child: _byHandPill(bill)),
           const SizedBox(height: 12),
         ],
         BillPreview(
@@ -1348,8 +1384,9 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
                 variant: RzButtonVariant.ghost,
                 onPressed: _busy ? null : () => _refund(bill, reversal: true),
               ),
-            if (refundable && bill.isPaid && !limitedMode(context))
+            if (canRefundBill(bill, _billing!.refunds) && !limitedMode(context))
               RzButton(
+                key: ValueKey<String>('bill-refund-${bill.uuid}'),
                 label: 'Pulni qaytarish',
                 icon: Icons.undo_rounded,
                 size: RzButtonSize.lg,
@@ -1407,6 +1444,11 @@ PosMoney depositShare(List<PosBill> bills, PosBill bill, PosMoney deposit) {
     "To'langan",
     StatusTone.success,
     Icons.check_circle_outline_rounded,
+  ),
+  _ when b.awaitingReceipt && b.fiscal.isRefused => (
+    'Chek rad etildi',
+    StatusTone.warning,
+    Icons.warning_amber_rounded,
   ),
   _ when b.awaitingReceipt => (
     'Fiskal kutmoqda',

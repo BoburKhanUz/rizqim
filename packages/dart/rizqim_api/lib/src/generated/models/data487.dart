@@ -4,43 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'fiscal42.dart';
+import 'qr6.dart';
 
 part 'data487.g.dart';
 
 @JsonSerializable()
 class Data487 {
-  const Data487({
-    required this.uuid,
-    required this.orderUuid,
-    required this.billUuid,
-    required this.paymentUuid,
-    required this.amount,
-    required this.method,
-    required this.reason,
-    required this.approvedBy,
-    required this.fiscal,
-    required this.createdAt,
-  });
+  const Data487({required this.qr});
 
   factory Data487.fromJson(Map<String, Object?> json) =>
       _$Data487FromJson(json);
 
-  final String uuid;
-  @JsonKey(name: 'order_uuid')
-  final String? orderUuid;
-  @JsonKey(name: 'bill_uuid')
-  final String? billUuid;
-  @JsonKey(name: 'payment_uuid')
-  final String? paymentUuid;
-  final String amount;
-  final String method;
-  final String reason;
-  @JsonKey(name: 'approved_by')
-  final int? approvedBy;
-  final Fiscal42 fiscal;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final Qr6 qr;
 
   Map<String, Object?> toJson() => _$Data487ToJson(this);
 }

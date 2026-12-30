@@ -2,7 +2,9 @@
 
 namespace App\Domain\Pos\Costing\Sweep;
 
+use App\Domain\Fiscal\RefusedWaysOut;
 use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Costing\CostBooks;
 use App\Domain\Pos\Costing\CostCalculator;
 use App\Domain\Pos\Costing\CostResult;
@@ -40,7 +42,11 @@ use Illuminate\Support\Facades\Log;
  * - the lines on a PAID bill of the store's recent shifts: pos_shifts (branch_id, business_date) / (branch_id,
  *   status) -> order_bills (shift_id, status) -> order_bill_items (bill_id, order_item_id) -> order_items (id).
  *   Recent = a business day within the lookback, or a shift that is still open (a long banquet tab is found by the
- *   shift it was PAID in, not by when it was opened). The same line set as the accountant's workbook;
+ *   shift it was PAID in, not by when it was opened). The same line set as the accountant's workbook.
+ *   A bill that waits only for its receipt (CoveredOrders::sold) is taken once its shift is closed. In the open shift its
+ *   money given back whole still undoes the sale: the bill is void, its lines are changed, moved or voided like any unpaid
+ *   ones, and what was deducted for them would have to be put back. Until then the reports show it as revenue with its
+ *   cost pending: no profit of it is counted, false or true;
  * - the lines of a delivered online order, refunded since or not, whose money is in no shift (the profit report's own online
  *   part, DayReport::onlineScopes, and the refunded ones it leaves out: a non-POS channel, no payment on a shift): orders (store_id, status, created_at) -> order_items
  *   (order_id).
@@ -280,7 +286,10 @@ final class CostSweeper
                 ->join('order_items as oi', 'oi.id', '=', 'bi.order_item_id')
                 ->where('b.store_id', $storeId)
                 ->whereIn('b.shift_id', $shiftIds)
-                ->where('b.status', BillStatus::PAID->value), 'bi.order_item_id')
+                ->where(fn (Builder $sold) => $sold->where('b.status', BillStatus::PAID->value)
+                    ->when(RefusedWaysOut::on(), fn (Builder $sold) => $sold->orWhere(fn (Builder $waiting) => $waiting
+                        ->tap(fn (Builder $bills) => CoveredOrders::waiting($bills, 'b'))
+                        ->whereNotIn('b.shift_id', fn (Builder $open) => $open->select('id')->from('pos_shifts')->where('store_id', $storeId)->where('status', ShiftStatus::OPEN->value))))), 'bi.order_item_id')
                 ->distinct()->limit(self::BATCH)->pluck('oi.id')->map(fn ($id) => (int) $id)->all();
         }
         if (count($ids) >= self::BATCH) {

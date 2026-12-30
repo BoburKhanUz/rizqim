@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../http/pos_exceptions.dart' show PosReasons;
 import 'courier_fixtures.dart';
 import 'fake_banquet_backend.dart';
 import 'fake_pos_state.dart';
@@ -32,6 +33,44 @@ class FakeCashierBackend {
 
   /// `fiscal-retry` necha marta yana "kutilmoqda" qoldiradi.
   int retryFailures = 0;
+
+  /// R1: `fiscal.refused_ways_out`. Off (as a server of before): no `failure_kind`, no `fiscal-manual`, a close with
+  /// missing receipts only by force.
+  bool get refusedWaysOut => state.bindsMarkApprovals;
+  set refusedWaysOut(bool on) => state.bindsMarkApprovals = on;
+
+  /// [FakeFiscalMode.refused] and [FakeFiscalMode.unanswered]: the reason written on the receipt.
+  String refusalReason = "MXIK kodi noto'g'ri";
+
+  /// `fiscal-retry` refuses with this `data.reason` (`tax_regime_changed`, `sale_changed`, `receipt_busy`).
+  String? retryRefusal;
+
+  /// The money of the sales with no receipt was taken on an earlier shift: `unreceipted.sales.amount` is 0.
+  bool unreceiptedTakenEarlier = false;
+
+  /// The provider holds ours: `fiscal-manual` answers `already_issued` and the bill is paid.
+  bool providerHoldsReceipt = false;
+
+  /// `fiscal-manual` refuses with this `data.reason` (`receipt_busy`, `receipt_withdrawn`, …).
+  String? manualRefusal;
+
+  /// R4: `manual_receipts` and `refunded_without_receipt` of the X/Z; null: the server does not send them.
+  Map<String, Object?>? manualReceipts;
+  Map<String, Object?>? refundedWithoutReceipt;
+
+  /// The `fiscal.status` of the next refunds' answers (`withdrawn`, `waiting_sale`); null: `issued`, with its receipt.
+  String? refundFiscalStatus;
+
+  /// R5: a covered bill says what can be done about it (`ways_out`), and its money can be given back. Off: a server of
+  /// before R5, though with [refusedWaysOut].
+  bool tellsWaysOut = true;
+
+  /// `ways_out.mark` and `ways_out.refund` as this server answers them.
+  bool offersMark = true;
+  bool offersRefund = true;
+
+  /// Terminal + number of the marks → the bill.
+  final Map<String, String> manualMarks = <String, String>{};
 
   /// Cheklar `non_fiscal` (sandbox drayver).
   bool nonFiscal = true;
@@ -135,7 +174,7 @@ class FakeCashierBackend {
     }
     if (m == 'POST' &&
         (x = _match(
-              r'^/v1/pos/bills/([^/]+)/(print|print-request|payments|fiscal-retry)$',
+              r'^/v1/pos/bills/([^/]+)/(print|print-request|payments|fiscal-retry|fiscal-manual)$',
               p,
             )) !=
             null) {
@@ -147,6 +186,7 @@ class FakeCashierBackend {
         'print' => _print(found.$1, found.$2, r),
         'print-request' => _printRequest(found.$1, found.$2, r),
         'payments' => _pay(found.$1, found.$2, r),
+        'fiscal-manual' => _fiscalManual(found.$1, found.$2, r),
         _ => _fiscalRetry(found.$1, found.$2),
       };
     }
@@ -559,6 +599,23 @@ class FakeCashierBackend {
       _live(order)
           .fold(0, (int s, Map<String, Object?> b) => s + _t(b['paid_amount']));
 
+  /// BillPresenter::waysOut: the key is only on a covered bill, and while the ways out are on.
+  void _tellWaysOut(Map<String, Object?> b) {
+    if (!refusedWaysOut || !tellsWaysOut || !_awaitingReceipt(b)) {
+      b.remove('ways_out');
+      return;
+    }
+    b['ways_out'] = <String, Object?>{
+      'mark': offersMark,
+      'refund':
+          offersRefund &&
+          _paymentsOf(b).any(
+            (Map<String, Object?> p) =>
+                _t(p['amount']) > _t(p['refunded_amount']),
+          ),
+    };
+  }
+
   bool _fiscalPending(Map<String, Object?> order) =>
       _live(order).any(_awaitingReceipt);
 
@@ -567,6 +624,8 @@ class FakeCashierBackend {
           .fold(0, (int s, Map<String, Object?> b) => s + _t(b['total']));
 
   Map<String, Object?> _orderState(Map<String, Object?> order) {
+    // Every answer with a bill has its order too
+    _billsOf(order).forEach(_tellWaysOut);
     final int total = _t(order['total_price']);
     final int billed = _billedOf(order);
     final int paid = _paidOf(order);
@@ -1415,12 +1474,40 @@ class FakeCashierBackend {
   void _issueSale(Map<String, Object?> bill, Map<String, Object?> order) {
     final String uuid = _uuid('r');
     final bool issued = fiscalMode == FakeFiscalMode.issued;
+    // R1: a refusal is final until something is put right; out of attempts with no answer is `failed` too
+    final bool failed =
+        fiscalMode == FakeFiscalMode.refused ||
+        fiscalMode == FakeFiscalMode.unanswered;
+    final String? error = issued
+        ? null
+        : fiscalMode == FakeFiscalMode.refused
+        ? refusalReason
+        : "Provayder javob bermadi.";
     bill['fiscal'] = <String, Object?>{
-      'status': issued ? 'issued' : 'pending',
+      'status': issued
+          ? 'issued'
+          : failed
+          ? 'failed'
+          : 'pending',
       'receipt_uuid': uuid,
-      'error': issued ? null : "Provayder javob bermadi.",
+      'error': error,
     };
     receipts[uuid] = _receipt(uuid, 'sale', bill, issued);
+    if (failed) {
+      receipts[uuid]!
+        ..['status'] = 'failed'
+        ..['error'] = error;
+    }
+    if (refusedWaysOut) {
+      receipts[uuid]!
+        ..['failure_kind'] = issued
+            ? null
+            : fiscalMode == FakeFiscalMode.refused
+            ? 'refused'
+            : 'unanswered'
+        ..['may_be_registered'] =
+            !issued && fiscalMode != FakeFiscalMode.refused;
+    }
     // P3-26: the bill's `fiscal.receipt` is the receipt itself (updated when it is issued)
     (bill['fiscal']! as Map<String, Object?>)['receipt'] = receipts[uuid];
     if (issued) _finishBill(bill, order);
@@ -1437,6 +1524,11 @@ class FakeCashierBackend {
           'fiscal_sign': '${100000000 + _seq * 7919}',
           'qr_url': 'https://ofd.soliq.uz/check?t=RZ$_seq&r=${bill['number']}',
           'issued_at': _iso(state.now()),
+          'error': null,
+          if (refusedWaysOut) ...<String, Object?>{
+            'failure_kind': null,
+            'may_be_registered': false,
+          },
         });
     final bool all =
         _live(order).every((Map<String, Object?> b) => b['status'] == 'paid') &&
@@ -1645,6 +1737,15 @@ class FakeCashierBackend {
     Map<String, Object?> bill,
     Map<String, Object?> order,
   ) {
+    if (retryRefusal case final String reason) {
+      return _fail(
+        409,
+        reason,
+        reason == 'receipt_busy'
+            ? PosReasons.describe(reason)!
+            : "Chekni yuborib bo'lmadi ($reason).",
+      );
+    }
     final Map<String, Object?> fiscal = bill['fiscal']! as Map<String, Object?>;
     if (fiscal['status'] == 'issued') {
       return _ok(<String, Object?>{
@@ -1662,7 +1763,8 @@ class FakeCashierBackend {
     }
     if (retryFailures > 0) {
       retryFailures--;
-      fiscal['status'] = 'pending';
+      // A refused one is refused again: nothing was put right
+      if (fiscalMode != FakeFiscalMode.refused) fiscal['status'] = 'pending';
     } else {
       fiscal
         ..['status'] = 'issued'
@@ -1680,6 +1782,136 @@ class FakeCashierBackend {
           ? 'Chek chiqdi.'
           : "Chek hali kutilmoqda.",
     );
+  }
+
+  /// `POST /pos/bills/{uuid}/fiscal-manual` (PosBillFiscalManualController, FiscalService::recordManual).
+  FakeResponse _fiscalManual(
+    Map<String, Object?> bill,
+    Map<String, Object?> order,
+    FakeRequest r,
+  ) {
+    if (!refusedWaysOut) return _fail(404, null, 'Topilmadi.');
+    if (r.idempotencyKey == null) {
+      return _fail(
+        422,
+        'idempotency_key_required',
+        'Idempotency-Key sarlavhasi majburiy.',
+      );
+    }
+    for (final (String key, int min) in <(String, int)>[
+      ('terminal', 1),
+      ('number', 1),
+      ('reason', 3),
+    ]) {
+      if ('${r.data[key] ?? ''}'.trim().length < min) {
+        return _validation(key, "$key maydoni to'ldirilishi shart.");
+      }
+    }
+    final String at = '${r.data['issued_at']}';
+    if (!RegExp(
+      r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$',
+    ).hasMatch(at)) {
+      return _validation(
+        'issued_at',
+        'Chek vaqti vaqt mintaqasi bilan yozilishi kerak.',
+      );
+    }
+    final FakeResponse? needs = state.authorize(
+      r.member,
+      'pos.refund',
+      r.data['approval_token'],
+      markOfBill: '${bill['uuid']}',
+    );
+    if (needs != null) return needs;
+    FakeResponse refuse(int status, String reason, String message) {
+      // As the refund: the approval is rolled back with the refused request
+      state.releaseApproval(r.data['approval_token']);
+      return _fail(status, reason, message);
+    }
+
+    final Map<String, Object?> fiscal = bill['fiscal']! as Map<String, Object?>;
+    if (manualRefusal case final String reason) {
+      return refuse(409, reason, 'Chekni belgilab bo\'lmadi ($reason).');
+    }
+    if (bill['status'] == 'paid') {
+      return refuse(
+        409,
+        'already_issued',
+        "Chek allaqachon ro'yxatdan o'tgan.",
+      );
+    }
+    if (!_awaitingReceipt(bill)) {
+      return refuse(
+        422,
+        'nothing_to_retry',
+        "Bu schyotda kutilayotgan chek yo'q.",
+      );
+    }
+    if ('${r.data['amount']}' != '${bill['total']}') {
+      return refuse(
+        422,
+        'amount_mismatch',
+        "Chek summasi sotuv summasiga (${bill['total']}) teng bo'lishi kerak.",
+      );
+    }
+    final DateTime time = DateTime.parse(at);
+    if (time.isAfter(state.now())) {
+      return refuse(
+        422,
+        'issued_at_invalid',
+        "Chek vaqti kelajakda bo'lishi mumkin emas.",
+      );
+    }
+    if (providerHoldsReceipt) {
+      fiscal
+        ..['status'] = 'issued'
+        ..['error'] = null;
+      _finishBill(bill, order);
+      _billEvent(order, bill, 'fiscal');
+      return refuse(
+        409,
+        'already_issued',
+        "Chek allaqachon ro'yxatdan o'tgan.",
+      );
+    }
+    final Map<String, Object?>? receipt = receipts['${fiscal['receipt_uuid']}'];
+    if (receipt?['may_be_registered'] == true &&
+        r.data['confirm_may_be_registered'] != true) {
+      return refuse(
+        409,
+        'may_be_registered',
+        "Bu chek soliqqa allaqachon ketgan bo'lishi mumkin: provayder javob bermagan.",
+      );
+    }
+    final String paper = '${r.data['terminal']}|${r.data['number']}';
+    if (manualMarks.containsKey(paper)) {
+      return refuse(
+        409,
+        'receipt_already_used',
+        'Bu kassa va raqamdagi chek boshqa sotuvga yozilgan.',
+      );
+    }
+    manualMarks[paper] = '${bill['uuid']}';
+    fiscal
+      ..['status'] = 'issued'
+      ..['error'] = null;
+    _finishBill(bill, order);
+    receipt?.addAll(<String, Object?>{
+      'driver': 'external',
+      'provider': 'manual',
+      'non_fiscal': false,
+      'terminal_id': r.data['terminal'],
+      'receipt_number': r.data['number'],
+      'fiscal_sign': r.data['sign'],
+      'qr_url': null,
+      'issued_at': at,
+    });
+    _billEvent(order, bill, 'fiscal');
+    return _ok(<String, Object?>{
+      'bill': bill,
+      'order': _orderState(order),
+      'copy': false,
+    }, message: "Chek qo'lda belgilandi.");
   }
 
   /// Kutilayotgan hamma cheklarni chiqaradi (provayder javob berdi: `fiscal.receipt_updated`).
@@ -1801,11 +2033,15 @@ class FakeCashierBackend {
           final int amount = _t(r.data['amount']);
           final int left = _t(p['amount']) - _t(p['refunded_amount']);
           // RefundService::unpaid (audit au3 M1): a payment on a bill that is still being paid (open or printed,
-          // not covered) is REVERSED: whole, no fiscal refund. A covered bill waiting for its receipt is not
+          // not covered) is REVERSED: whole, no fiscal refund. A covered bill waiting for its receipt is not: with the
+          // ways out it is refunded as a paid one (R5)
+          final bool covered =
+              refusedWaysOut && tellsWaysOut && _awaitingReceipt(b);
           final bool reversal =
               (b['status'] == 'open' || b['status'] == 'printed') &&
               _t(b['paid_amount']) < _t(b['total']);
           if (!reversal &&
+              !covered &&
               (b['status'] != 'paid' ||
                   (b['fiscal'] as Map?)?['receipt_uuid'] == null)) {
             return _fail(
@@ -1956,6 +2192,35 @@ class FakeCashierBackend {
             refunds.add(reversed);
             return _ok(reversed, status: 201, message: 'Pul qaytarildi.');
           }
+          // R5 (RefundService::endSale, BillFiscalizer::settleGivenBack): a part leaves the bill waiting; all of it back
+          // ends the sale. On an open shift it never was: the bill is void and the order unpaid again; a closed shift
+          // has counted it: the bill is paid and the order closed as refunded. Its receipt is withdrawn unless the
+          // provider may hold it
+          final Map<String, Object?> fiscal =
+              b['fiscal']! as Map<String, Object?>;
+          final Map<String, Object?>? sale =
+              receipts['${fiscal['receipt_uuid']}'];
+          final bool whole =
+              covered &&
+              _paymentsOf(b)
+                  .every((Map<String, Object?> x) => x['status'] == 'refunded');
+          final bool withdrawn = whole && sale?['may_be_registered'] != true;
+          if (whole) {
+            b['status'] = late ? 'paid' : 'void';
+            if (withdrawn) {
+              fiscal['status'] = 'withdrawn';
+              sale?['status'] = 'withdrawn';
+            }
+            order['version'] = (order['version']! as int) + 1;
+            if (late) _close(order);
+          }
+          final String? special =
+              refundFiscalStatus ??
+              (withdrawn
+                  ? 'withdrawn'
+                  : covered
+                  ? 'waiting_sale'
+                  : null);
           final String receipt = _uuid('r');
           receipts[receipt] = <String, Object?>{
             ..._receipt(receipt, 'refund', b, true),
@@ -1985,10 +2250,10 @@ class FakeCashierBackend {
             'reason': reason,
             'approved_by': null,
             'fiscal': <String, Object?>{
-              'status': 'issued',
-              'receipt_uuid': receipt,
+              'status': special ?? 'issued',
+              'receipt_uuid': special == null ? receipt : null,
               'error': null,
-              'receipt': receipts[receipt],
+              'receipt': special == null ? receipts[receipt] : null,
             },
             'created_at': _iso(state.now()),
             'shift_uuid': state.shift?['uuid'],
@@ -2549,6 +2814,9 @@ class FakeCashierBackend {
     return <String, Object?>{
       'shift_uuid': id,
       'generated_at': _iso(state.now()),
+      if (refusedWaysOut) 'unreceipted': _unreceipted(),
+      'manual_receipts': ?manualReceipts,
+      'refunded_without_receipt': ?refundedWithoutReceipt,
       'period': <String, Object?>{
         'from': shift['opened_at'],
         'to': shift['closed_at'],
@@ -3303,6 +3571,29 @@ class FakeCashierBackend {
     return _ok(shift, message: "Boshlang'ich naqd tuzatildi.");
   }
 
+  /// ShiftReport `unreceipted`: the covered bills whose receipt is missing.
+  Map<String, Object?> _unreceipted() {
+    final List<Map<String, Object?>> sales = <Map<String, Object?>>[
+      for (final List<Map<String, Object?>> list in bills.values)
+        for (final Map<String, Object?> b in list)
+          if (_awaitingReceipt(b)) b,
+    ];
+    return <String, Object?>{
+      'sales': <String, Object?>{
+        'count': sales.length,
+        'amount': _m(
+          unreceiptedTakenEarlier
+              ? 0
+              : sales.fold(
+                  0,
+                  (int s, Map<String, Object?> b) => s + _t(b['total']),
+                ),
+        ),
+      },
+      'refunds': <String, Object?>{'count': 0, 'amount': '0.00'},
+    };
+  }
+
   FakeResponse _closeShift(Map<String, Object?> shift, FakeRequest r) {
     final FakeResponse? denied = state.authorize(
       r.member,
@@ -3321,7 +3612,42 @@ class FakeCashierBackend {
         for (final Map<String, Object?> b in list)
           if (_awaitingReceipt(b)) '${b['uuid']}',
     ];
-    if (!force && (openOrders.isNotEmpty || pending.isNotEmpty)) {
+    final Map<String, Object?> missing = _unreceipted();
+    // R2: a covered order is not an open one: only its receipt is missing, and whoever closes may accept that
+    final bool canAccept =
+        refusedWaysOut &&
+        pending.isNotEmpty &&
+        openOrders.every(
+          (String uuid) =>
+              _live(state.orders[uuid]!).isNotEmpty &&
+              _live(state.orders[uuid]!).every(
+                (Map<String, Object?> b) =>
+                    b['status'] == 'paid' || _awaitingReceipt(b),
+              ),
+        );
+    final int missingCount =
+        (missing['sales']! as Map<String, Object?>)['count']! as int;
+    if (canAccept &&
+        !force &&
+        (r.data['accept_unreceipted'] != true ||
+            missingCount >
+                (r.data['accepted_count'] as int? ?? missingCount))) {
+      final Map<String, Object?> sales =
+          missing['sales']! as Map<String, Object?>;
+      return FakeResponse(409, <String, Object?>{
+        'success': false,
+        'message':
+            "${sales['count']} ta sotuvning cheki chiqmagan, jami ${sales['amount']} so'm. Pul smenaga kirgan. Chek keyin chiqariladi.",
+        'data': <String, Object?>{
+          'reason': 'shift_has_pending_receipts',
+          'pending_bills': pending,
+          'pending_refunds': <Object?>[],
+          'can_accept': true,
+          'unreceipted': missing,
+        },
+      });
+    }
+    if (!canAccept && !force && (openOrders.isNotEmpty || pending.isNotEmpty)) {
       return FakeResponse(409, <String, Object?>{
         'success': false,
         'message': openOrders.isNotEmpty
@@ -6133,6 +6459,12 @@ enum FakeFiscalMode {
 
   /// Chek kutilmoqda ("fiskal kutmoqda"): `fiscal-retry` yoki [FakeCashierBackend.issuePending] chiqaradi.
   pending,
+
+  /// R1: the provider said no ([FakeCashierBackend.refusalReason]): `failed`, `failure_kind: refused`.
+  refused,
+
+  /// R1: no answer and no attempts left: `failed`, `failure_kind: unanswered`.
+  unanswered,
 }
 
 /// K2-P: a courier's account in the fake ([FakeCashierBackend.couriers]); money in tiyin. The figures are the server's

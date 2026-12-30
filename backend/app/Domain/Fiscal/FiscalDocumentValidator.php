@@ -64,7 +64,7 @@ class FiscalDocumentValidator
             throw FiscalException::invalid('Chekda ko\'pi bilan ' . self::MAX_LINES . ' ta qator bo\'lishi mumkin.');
         }
 
-        $regime = TaxRegime::ofStore($store->tax_regime);
+        $regime = $document->taxRegime ?? TaxRegime::ofStore($store->tax_regime);
         $fiscal = FiscalSettings::of($store)->enabled();
         $sum = Money::zero();
 

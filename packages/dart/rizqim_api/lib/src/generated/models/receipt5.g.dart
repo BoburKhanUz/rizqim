@@ -24,11 +24,16 @@ Receipt5 _$Receipt5FromJson(Map<String, dynamic> json) => Receipt5(
   branchId: (json['branch_id'] as num?)?.toInt(),
   originalReceiptUuid: json['original_receipt_uuid'] as String?,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines50.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines48.fromJson(e as Map<String, dynamic>))
       .toList(),
   payments: (json['payments'] as List<dynamic>)
-      .map((e) => Payments13.fromJson(e as Map<String, dynamic>))
+      .map((e) => Payments12.fromJson(e as Map<String, dynamic>))
       .toList(),
+  failureKind: json['failure_kind'] == null
+      ? null
+      : FiscalFailureKind.fromJson(json['failure_kind'] as String),
+  mayBeRegistered: json['may_be_registered'] as bool?,
+  provider: json['provider'] as String?,
 );
 
 Map<String, dynamic> _$Receipt5ToJson(Receipt5 instance) => <String, dynamic>{
@@ -50,4 +55,7 @@ Map<String, dynamic> _$Receipt5ToJson(Receipt5 instance) => <String, dynamic>{
   'original_receipt_uuid': instance.originalReceiptUuid,
   'lines': instance.lines,
   'payments': instance.payments,
+  'failure_kind': instance.failureKind,
+  'may_be_registered': instance.mayBeRegistered,
+  'provider': instance.provider,
 };

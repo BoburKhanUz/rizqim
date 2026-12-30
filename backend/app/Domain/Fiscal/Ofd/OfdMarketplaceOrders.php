@@ -251,7 +251,8 @@ class OfdMarketplaceOrders
         $status = match ($receipt->status) {
             FiscalReceiptStatus::ISSUED => OnlineFiscalRecorder::STATUS_RECORDED,
             FiscalReceiptStatus::PENDING => OnlineFiscalRecorder::STATUS_PENDING,
-            FiscalReceiptStatus::FAILED => OnlineFiscalRecorder::STATUS_FAILED,
+            // A receipt of the platform's own driver is never withdrawn (FiscalService::withdraw)
+            FiscalReceiptStatus::FAILED, FiscalReceiptStatus::WITHDRAWN => OnlineFiscalRecorder::STATUS_FAILED,
         };
 
         $this->recorder->mark($payment, $refund

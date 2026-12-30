@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Reports;
 
+use App\Domain\Pos\Billing\CoveredOrders;
 use App\Domain\Pos\Billing\SoldOnce;
 use App\Domain\Pos\Costing\Reports\ProfitReport;
 use App\Domain\Pos\Menu\BatchYieldReport;
@@ -284,7 +285,7 @@ final class AccountingExport
     }
 
     /**
-     * What was sold: the paid bills' lines by branch, dish, variant and MXIK (as sold: SOLD_MXIK), and the totals block
+     * What was sold: the paid bills' (and those that wait only for their receipt: CoveredOrders::sold) lines by branch, dish, variant and MXIK (as sold: SOLD_MXIK), and the totals block
      * that ends in the bills' total.
      *
      * With $withCosts each row also has `cost`, `profit` and `food_cost_percent` (strings; null when none of the
@@ -307,7 +308,7 @@ final class AccountingExport
                 ->leftJoin('product_variants as pv', 'pv.id', '=', 'oi.product_variant_id')
                 ->leftJoin('products as p', 'p.id', '=', 'pv.product_id')
                 ->where('b.store_id', $store->id)
-                ->where('b.status', 'paid')
+                ->tap(fn ($query) => CoveredOrders::sold($query, 'b'))
                 ->whereIn('b.shift_id', $shiftIds)
                 // The parts of a combo are zero-priced kitchen lines: the combo line carries the money
                 ->whereNull('oi.combo_parent_id')
@@ -353,7 +354,7 @@ final class AccountingExport
             }
 
             $bills = DB::table('order_bills')
-                ->where('store_id', $store->id)->where('status', 'paid')->whereIn('shift_id', $shiftIds)
+                ->where('store_id', $store->id)->tap(CoveredOrders::sold(...))->whereIn('shift_id', $shiftIds)
                 ->selectRaw('count(*) as bills, coalesce(sum(subtotal), 0) as subtotal, coalesce(sum(discount), 0) as discount, coalesce(sum(service_charge_amount), 0) as service_charge, coalesce(sum(room_fee_amount + min_spend_topup_amount), 0) as room, coalesce(sum(place_fee_amount), 0) as place_fee, coalesce(sum(packaging_amount), 0) as packaging, coalesce(sum(banquet_amount), 0) as banquet, coalesce(sum(total), 0) as total')
                 ->first();
         }

@@ -23,5 +23,16 @@ final readonly class FiscalLine
         public Money $vatAmount,
         public ?string $commissionerTin = null,
         public ?string $markingCode = null,
+        // The menu product the codes come from (where to put a wrong one right); never sent, never stored
+        public ?int $productId = null,
     ) {}
+
+    /**
+     * The same line at another VAT rate.
+     */
+    public function atRate(string $rate): self
+    {
+        return new self($this->name, $this->mxikCode, $this->packageCode, $this->unit, $this->quantity, $this->unitPrice, $this->amount,
+            $rate, FiscalVat::included($this->amount, $rate), $this->commissionerTin, $this->markingCode, $this->productId);
+    }
 }

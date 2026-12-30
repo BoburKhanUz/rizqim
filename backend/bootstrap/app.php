@@ -103,7 +103,8 @@ return Application::configure(basePath: dirname(__DIR__))
             $e instanceof \App\Domain\Pos\Orders\PosOrderException,
             $e instanceof \App\Domain\Pos\Booking\BookingException,
             $e instanceof \App\Domain\Pos\Accounts\CustomerAccountException => $e->status < 500,
-            // Always 422: a document that cannot be made (no MXIK, does not add up, a wrong original receipt)
+            // 422: a document that cannot be made (no MXIK, does not add up, a wrong original receipt); 409: a receipt
+            // whose state does not allow what was asked
             $e instanceof \App\Domain\Fiscal\FiscalException,
             // An offline batch the till must fix or resend (409 sync_in_progress, op_id_conflict, seq_reused)
             $e instanceof \App\Domain\Pos\Sync\PosSyncException => true,

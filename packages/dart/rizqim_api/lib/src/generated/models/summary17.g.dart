@@ -10,7 +10,7 @@ Summary17 _$Summary17FromJson(Map<String, dynamic> json) => Summary17(
   shiftUuid: json['shift_uuid'] as String,
   generatedAt: json['generated_at'] as String,
   period: Period16.fromJson(json['period'] as Map<String, dynamic>),
-  sales: Sales6.fromJson(json['sales'] as Map<String, dynamic>),
+  sales: Sales9.fromJson(json['sales'] as Map<String, dynamic>),
   byTender: (json['by_tender'] as List<dynamic>)
       .map((e) => ByTender5.fromJson(e as Map<String, dynamic>))
       .toList(),
@@ -31,16 +31,29 @@ Summary17 _$Summary17FromJson(Map<String, dynamic> json) => Summary17(
   batchWriteoffs: BatchWriteoffs4.fromJson(
     json['batch_writeoffs'] as Map<String, dynamic>,
   ),
-  refunds: Refunds10.fromJson(json['refunds'] as Map<String, dynamic>),
+  refunds: Refunds13.fromJson(json['refunds'] as Map<String, dynamic>),
   deposits: Deposits4.fromJson(json['deposits'] as Map<String, dynamic>),
   credit: Credit6.fromJson(json['credit'] as Map<String, dynamic>),
-  tips: Tips14.fromJson(json['tips'] as Map<String, dynamic>),
+  tips: Tips15.fromJson(json['tips'] as Map<String, dynamic>),
   vouchers: Vouchers4.fromJson(json['vouchers'] as Map<String, dynamic>),
   banquets: Banquets3.fromJson(json['banquets'] as Map<String, dynamic>),
   cash: Cash6.fromJson(json['cash'] as Map<String, dynamic>),
   movements: (json['movements'] as List<dynamic>)
       .map((e) => Movements4.fromJson(e as Map<String, dynamic>))
       .toList(),
+  unreceipted: json['unreceipted'] == null
+      ? null
+      : Unreceipted3.fromJson(json['unreceipted'] as Map<String, dynamic>),
+  manualReceipts: json['manual_receipts'] == null
+      ? null
+      : ManualReceipts3.fromJson(
+          json['manual_receipts'] as Map<String, dynamic>,
+        ),
+  refundedWithoutReceipt: json['refunded_without_receipt'] == null
+      ? null
+      : RefundedWithoutReceipt3.fromJson(
+          json['refunded_without_receipt'] as Map<String, dynamic>,
+        ),
   onlineOrders: json['online_orders'] == null
       ? null
       : OnlineOrders3.fromJson(json['online_orders'] as Map<String, dynamic>),
@@ -66,6 +79,9 @@ Summary17 _$Summary17FromJson(Map<String, dynamic> json) => Summary17(
 Map<String, dynamic> _$Summary17ToJson(Summary17 instance) => <String, dynamic>{
   'shift_uuid': instance.shiftUuid,
   'generated_at': instance.generatedAt,
+  'unreceipted': instance.unreceipted,
+  'manual_receipts': instance.manualReceipts,
+  'refunded_without_receipt': instance.refundedWithoutReceipt,
   'period': instance.period,
   'sales': instance.sales,
   'by_tender': instance.byTender,

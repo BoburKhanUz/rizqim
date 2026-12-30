@@ -4,16 +4,20 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToStore;
 use App\Domain\Fiscal\FiscalDocument;
+use App\Domain\Fiscal\FiscalFailureKind;
 use App\Domain\Fiscal\FiscalIssueResult;
 use App\Domain\Fiscal\FiscalPaymentForm;
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalReceiptType;
+use App\Domain\Fiscal\FiscalService;
 use App\Domain\Fiscal\FiscalSnapshot;
+use App\Domain\Fiscal\TaxRegime;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A receipt the store issued (P3-11, App\Domain\Fiscal\FiscalService): the lines and payments as sent, the provider's
@@ -52,10 +56,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $lease_token Review P3-35: the attempt registering it now
  * @property \Illuminate\Support\Carbon|null $leased_until
  * @property \Illuminate\Support\Carbon|null $customer_notified_at Wave P: the customer was sent the link
+ * @property FiscalFailureKind|null $failure_kind how the last attempt ended; null: nothing failed, or not known
+ * @property bool $may_be_registered a send was left without an answer: the provider may hold the receipt
+ * @property int $revision how many times the content was put right (FiscalReceiptRevision)
+ * @property int $sent_revision the revision of the content that was sent last
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property-read FiscalReceipt|null $originalReceipt
  * @property-read Store|null $store
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, FiscalReceiptRevision> $revisions
  */
 class FiscalReceipt extends Model
 {
@@ -70,15 +79,23 @@ class FiscalReceipt extends Model
         'original_receipt_id', 'non_fiscal', 'fiscal_sign', 'receipt_number', 'qr_url', 'terminal_id',
         'provider_payload', 'error', 'attempts', 'next_attempt_at', 'issued_at', 'created_at', 'updated_at',
         'sold_at', 'lease_token', 'leased_until', 'customer_notified_at',
+        'failure_kind', 'may_be_registered', 'revision', 'sent_revision',
     ];
 
-    protected $hidden = ['provider_payload', 'lease_token', 'customer_notified_at'];
+    protected $hidden = [
+        'provider_payload', 'lease_token', 'customer_notified_at',
+        // Shown by the receipt cards that name them (config('fiscal.refused_ways_out')), never by a bare toArray()
+        'failure_kind', 'may_be_registered', 'revision', 'sent_revision',
+    ];
 
     protected $attributes = [
         'status' => 'pending',
         'attempts' => 0,
         'non_fiscal' => false,
         'vat_total' => '0.00',
+        'may_be_registered' => false,
+        'revision' => 0,
+        'sent_revision' => 0,
     ];
 
     /**
@@ -112,6 +129,10 @@ class FiscalReceipt extends Model
             'leased_until' => 'datetime',
             // Wave P (receipts): when the order's customer was sent its link (SendCustomerReceiptNotice)
             'customer_notified_at' => 'datetime',
+            'failure_kind' => FiscalFailureKind::class,
+            'may_be_registered' => 'boolean',
+            'revision' => 'integer',
+            'sent_revision' => 'integer',
         ];
     }
 
@@ -160,6 +181,47 @@ class FiscalReceipt extends Model
     }
 
     /**
+     * The contents this receipt had before they were put right, oldest first.
+     *
+     * @return HasMany<FiscalReceiptRevision, $this>
+     */
+    public function revisions(): HasMany
+    {
+        return $this->hasMany(FiscalReceiptRevision::class, 'receipt_uuid', 'uuid')->orderBy('revision');
+    }
+
+    /**
+     * The receipt made on another device that was written down for this one.
+     *
+     * @return HasOne<FiscalManualMark, $this>
+     */
+    public function manualMark(): HasOne
+    {
+        return $this->hasOne(FiscalManualMark::class, 'receipt_uuid', 'uuid');
+    }
+
+    /**
+     * May the provider hold this receipt although it is not `issued`: a send left without an answer. An attempt that
+     * nothing says how it ended (made by the code of before the column) counts as one.
+     */
+    public function mayBeRegistered(): bool
+    {
+        return $this->may_be_registered || ((int) $this->attempts > 0 && $this->failure_kind === null && $this->status !== FiscalReceiptStatus::ISSUED);
+    }
+
+    /** Made on another device and written down by a person (FiscalService::recordManual): our provider does not know it */
+    public function markedByHand(): bool
+    {
+        return $this->driver === 'external' && $this->provider === FiscalService::MANUAL_PROVIDER;
+    }
+
+    /** An attempt is at the provider with it right now */
+    public function isLeased(): bool
+    {
+        return $this->leased_until !== null && $this->leased_until->isFuture();
+    }
+
+    /**
      * @param  Builder<FiscalReceipt>  $query
      * @return Builder<FiscalReceipt>
      */
@@ -197,7 +259,21 @@ class FiscalReceipt extends Model
             subjectType: $this->subject_type,
             subjectId: $this->subject_id,
             soldAt: $this->sold_at,
+            taxRegime: TaxRegime::ofStore($this->tax_regime),
         );
+    }
+
+    /**
+     * The tax regime this receipt goes in when it is sent again: its own, that of the day of the sale, and for a refund
+     * that of the sale it gives back. The store's of today ($current) only where a person asked for it, never for a refund.
+     */
+    public function regimeToSend(TaxRegime $current, bool $today = false): TaxRegime
+    {
+        if ($this->type === FiscalReceiptType::REFUND && $this->originalReceipt !== null) {
+            return TaxRegime::ofStore($this->originalReceipt->tax_regime);
+        }
+
+        return $today && $this->type !== FiscalReceiptType::REFUND ? $current : TaxRegime::ofStore($this->tax_regime);
     }
 
     public function toResult(): FiscalIssueResult

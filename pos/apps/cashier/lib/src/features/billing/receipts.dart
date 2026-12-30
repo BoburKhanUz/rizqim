@@ -244,7 +244,21 @@ FiscalInfo? _fiscalOf(PosFiscalReceiptDetail? d) =>
         fiscalNumber: d.receiptNumber,
         qrUrl: d.qrUrl,
         terminalId: d.terminalId,
+        madeElsewhere: madeElsewhere(d),
       );
+
+/// The receipt was made on another device and marked by hand. The till's answer does not always name the provider: a real
+/// one, issued, with no sign and no link, is only ever such a mark (its fiscal sign is optional).
+bool madeElsewhere(PosFiscalReceiptDetail d) =>
+    d.isManual ||
+    (d.knowsWaysOut &&
+        d.isIssued &&
+        d.type == 'sale' &&
+        !d.nonFiscal &&
+        d.fiscalSign == null &&
+        d.qrUrl == null &&
+        d.terminalId != null &&
+        d.receiptNumber != null);
 
 /// Chek qatorlari serverdagi chekdan (bo'sh bo'lsa `null`).
 List<ReceiptLine>? _linesOf(PosFiscalReceiptDetail? d) =>

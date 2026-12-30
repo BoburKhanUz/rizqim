@@ -22,6 +22,9 @@ class PosFiscalReceiptDetail {
     this.issuedAt,
     this.createdAt,
     this.originalReceiptUuid,
+    this.provider,
+    this.failureKind,
+    this.mayBeRegistered = false,
     this.lines = const <PosFiscalLine>[],
     this.payments = const <PosFiscalPaymentPart>[],
     this.raw = const <String, Object?>{},
@@ -43,6 +46,9 @@ class PosFiscalReceiptDetail {
     issuedAt: j.dateOrNull('issued_at'),
     createdAt: j.dateOrNull('created_at'),
     originalReceiptUuid: j.strOrNull('original_receipt_uuid'),
+    provider: j.strOrNull('provider'),
+    failureKind: j.strOrNull('failure_kind'),
+    mayBeRegistered: j.boolean('may_be_registered'),
     lines: j.objects('lines', PosFiscalLine.fromJson),
     payments: j.objects('payments', PosFiscalPaymentPart.fromJson),
     raw: j.map,
@@ -53,7 +59,8 @@ class PosFiscalReceiptDetail {
   /// `sale`, `refund`, `advance`, `credit`.
   final String type;
 
-  /// `pending`, `issued`, `failed`.
+  /// `pending`, `issued`, `failed`, `withdrawn` (R1: the sale was given back whole before the provider held it: it is
+  /// never sent again). A newer server may say another word: it is kept as it came and only `issued` means issued.
   final String status;
 
   /// `cash`, `card`, `qr`, `mixed`.
@@ -73,11 +80,28 @@ class PosFiscalReceiptDetail {
 
   /// Qaytarish chekining sotuv cheki.
   final String? originalReceiptUuid;
+
+  /// Who registered it; `manual`: made on another device and written down by hand ([isManual]). The till's own answers
+  /// do not carry it on every server.
+  final String? provider;
+
+  /// How the last attempt ended (R1): `refused` (the provider said no), `unanswered`, `internal`; `null`: nothing
+  /// failed, or a server that does not say.
+  final String? failureKind;
+
+  /// The provider may hold it, though it gave no word: a mark by hand needs a second yes.
+  final bool mayBeRegistered;
   final List<PosFiscalLine> lines;
   final List<PosFiscalPaymentPart> payments;
   final Map<String, Object?> raw;
 
   bool get isIssued => status == 'issued';
+
+  bool get isManual => provider == 'manual';
+
+  /// The server knows the ways out of a missing receipt (`fiscal.refused_ways_out`): only then the key is there, on
+  /// every receipt, an issued one too.
+  bool get knowsWaysOut => raw.containsKey('failure_kind');
 
   FiscalReceiptType? get receiptType => FiscalReceiptType.fromWire(type);
 }

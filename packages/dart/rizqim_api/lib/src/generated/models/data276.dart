@@ -4,12 +4,12 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period6.dart';
-import 'summary6.dart';
-import 'anonymous.dart';
-import 'months.dart';
-import 'histogram.dart';
-import 'top.dart';
+import 'period5.dart';
+import 'summary5.dart';
+import 'by_reason.dart';
+import 'by_actor.dart';
+import 'unpaid_expired.dart';
+import 'refunds.dart';
 
 part 'data276.g.dart';
 
@@ -18,29 +18,27 @@ class Data276 {
   const Data276({
     required this.period,
     required this.branchId,
-    required this.collecting,
-    required this.computedAt,
     required this.summary,
-    required this.anonymous,
-    required this.months,
-    required this.histogram,
-    required this.top,
+    required this.byReason,
+    required this.byActor,
+    required this.unpaidExpired,
+    required this.refunds,
   });
 
   factory Data276.fromJson(Map<String, Object?> json) =>
       _$Data276FromJson(json);
 
-  final Period6 period;
+  final Period5 period;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final bool collecting;
-  @JsonKey(name: 'computed_at')
-  final String? computedAt;
-  final Summary6 summary;
-  final Anonymous anonymous;
-  final List<Months> months;
-  final List<Histogram> histogram;
-  final List<Top>? top;
+  final Summary5 summary;
+  @JsonKey(name: 'by_reason')
+  final List<ByReason> byReason;
+  @JsonKey(name: 'by_actor')
+  final List<ByActor> byActor;
+  @JsonKey(name: 'unpaid_expired')
+  final UnpaidExpired unpaidExpired;
+  final Refunds refunds;
 
   Map<String, Object?> toJson() => _$Data276ToJson(this);
 }

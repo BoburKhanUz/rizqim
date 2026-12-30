@@ -4,41 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'osh.dart';
-import 'portion_weights.dart';
-import 'mxik2.dart';
+import 'halls.dart';
 
 part 'data227.g.dart';
 
 @JsonSerializable()
 class Data227 {
-  const Data227({
-    required this.reservePercent,
-    required this.osh,
-    required this.portionWeights,
-    required this.mxik,
-    required this.contractTemplate,
-    required this.contractTemplateIsDefault,
-    required this.contractPlaceholders,
-    required this.version,
-  });
+  const Data227({required this.halls});
 
   factory Data227.fromJson(Map<String, Object?> json) =>
       _$Data227FromJson(json);
 
-  @JsonKey(name: 'reserve_percent')
-  final String reservePercent;
-  final Osh osh;
-  @JsonKey(name: 'portion_weights')
-  final List<PortionWeights> portionWeights;
-  final Mxik2 mxik;
-  @JsonKey(name: 'contract_template')
-  final String contractTemplate;
-  @JsonKey(name: 'contract_template_is_default')
-  final bool contractTemplateIsDefault;
-  @JsonKey(name: 'contract_placeholders')
-  final List<String> contractPlaceholders;
-  final int version;
+  final List<Halls> halls;
 
   Map<String, Object?> toJson() => _$Data227ToJson(this);
 }

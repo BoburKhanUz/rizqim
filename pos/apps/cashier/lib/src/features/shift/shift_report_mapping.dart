@@ -204,6 +204,22 @@ class ShiftReportView {
     ];
   }
 
+  /// The sales of the shift by their receipts: missing, marked by hand, given back before one was made. A key the server
+  /// does not send, or one with nothing in it: no line.
+  List<String> get receiptLines => _receiptLines((PosMoney m) => m.format());
+
+  List<String> _receiptLines(String Function(PosMoney m) money) => <String>[
+    for (final (String label, PosReportTotal t) in <(String, PosReportTotal)>[
+      ('Cheki chiqmagan sotuvlar', report.unreceipted.sales),
+      ('Cheki chiqmagan qaytarishlar', report.unreceipted.refunds),
+      ("Qo'lda belgilangan", report.manualReceipts),
+      ('Chek chiqmasdan qaytarilgan', report.refundedWithoutReceipt),
+    ])
+      if (t.count > 0)
+        // No sum: an earlier shift took the money
+        '$label: ${t.count} ta${t.amount.isPositive ? ', ${money(t.amount)}' : ''}',
+  ];
+
   /// Wave X: what the cashier should know about [auditLines] (never a refusal: the Z closes all the same).
   List<String> get auditNotes {
     final PosReportTotal pendingQr = report.pendingQrRefunds;
@@ -358,7 +374,7 @@ class ShiftReportView {
       ],
       onlineOrders: onlineOrderLines,
       extras: <ReportAmount>[...auditLines, ...courierLines],
-      warnings: auditNotes,
+      warnings: <String>[..._receiptLines(paperMoney), ...auditNotes],
       voidedItems: voidsCount,
       voidedAmount: voidsAmount,
       fiscalPending: fiscalPending,

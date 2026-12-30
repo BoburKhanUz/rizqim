@@ -2,18 +2,21 @@
 
 namespace App\Domain\Pos\Billing;
 
+use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Pos\Contracts\AdvanceLedger;
 use App\Domain\Pos\Contracts\CustomerAccountLedger;
 use App\Domain\Pos\Contracts\PosTender;
 use App\Domain\Pos\QrPayments\QrRefundResult;
 use App\Domain\Pos\QrPayments\QrRefunds;
 use App\Domain\Pos\QrPayments\QrRefundStatus;
+use App\Domain\Pos\Shifts\OrderStamp;
 use App\Domain\Pos\Shifts\ShiftOwnerSummary;
 use App\Domain\Pos\Shifts\ShiftReport;
 use App\Domain\Pos\Shifts\ShiftService;
 use App\Enums\Permission;
 use App\Enums\PaymentStatus;
 use App\Models\Device;
+use App\Models\FiscalReceipt;
 use App\Models\Order;
 use App\Models\OrderBill;
 use App\Models\Payment;
@@ -54,6 +57,11 @@ use Illuminate\Support\Str;
  * drawer, card / QR through the provider, deposit / nasiya / certificate back where they came from), audited as
  * `pos.payment_reversed`, and NO fiscal refund (the bill has no sale receipt; `fiscal_status` = `not_required`).
  * The bill left without a payment is voided, the open order is unpaid again: bill, change or cancel it as usual.
+ *
+ * With config('fiscal.refused_ways_out') on, a bill all paid whose sale receipt was refused or never answered
+ * (CoveredOrders::isWaiting) is a sale like any other here: any part of its money goes back at once, whatever the provider
+ * says. The refund is `waiting_sale` in the same transaction; what becomes of the receipts is settled after it
+ * (BillFiscalizer::settleGivenBack), and never undoes it. Once all of the money is back the sale is over (endSale).
  */
 final class RefundService
 {
@@ -88,6 +96,7 @@ final class RefundService
             throw PosActionException::invalid('amount_invalid', "Summa musbat bo'lishi kerak.");
         }
 
+        $this->catchUp($payment);
         $shift = $this->shifts->forAction($user, $shiftUuid, (int) $order->branch_id);
         // Review L (LH 4), before it the money review's reversal of an attached payment: a payment of a closed shift is
         // refunded in this open one — the cash leaves today's drawer — and keeps its own shift as the origin
@@ -136,16 +145,38 @@ final class RefundService
      */
     private function finish(PosRefund $refund): PosRefund
     {
-        if ($refund->getAttribute('fiscal_status') !== self::NO_RECEIPT) {
+        $status = $refund->getAttribute('fiscal_status');
+        if (!in_array($status, [self::NO_RECEIPT, FiscalReceiptStatus::WAITING_SALE], true)) {
             return $this->fiscalizer->issueRefund($refund);
         }
         $order = Order::find($refund->order_id);
         $bill = OrderBill::find($refund->bill_id);
+        if ($status === FiscalReceiptStatus::WAITING_SALE && $bill !== null) {
+            $this->fiscalizer->settleGivenBack($bill);
+            $refund = $refund->fresh() ?? $refund;
+            $bill = $bill->fresh() ?? $bill;
+        }
         if ($order !== null && $bill !== null) {
             event(new \App\Events\Broadcast\BillChangedBroadcast($order, $bill, 'payment'));
         }
 
         return $refund;
+    }
+
+    /**
+     * The sale's receipt is registered and the bill does not say so yet (what was to write it failed): the bill is paid
+     * first, so that this is the refund of a registered sale.
+     */
+    private function catchUp(Payment $payment): void
+    {
+        $bill = OrderBill::find($payment->bill_id);
+        if ($bill === null || !CoveredOrders::isWaiting($bill)) {
+            return;
+        }
+        $receipt = FiscalReceipt::forSubject(OrderBill::FISCAL_SUBJECT, (int) $bill->id)->where('status', FiscalReceiptStatus::ISSUED->value)->first();
+        if ($receipt !== null) {
+            $this->fiscalizer->apply($bill, $receipt->uuid, FiscalReceiptStatus::ISSUED->value);
+        }
     }
 
     /**
@@ -288,7 +319,7 @@ final class RefundService
         // Audit au3 M1: a payment on a bill that is not paid yet is reversed, not refunded (unpaid())
         $reversal = $this->unpaid($bill);
         $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
-        if (!$reversal && ($bill->status !== BillStatus::PAID || $bill->getAttribute('fiscal_receipt_uuid') === null)) {
+        if (!$reversal && ($bill->status !== BillStatus::PAID || $bill->getAttribute('fiscal_receipt_uuid') === null) && !CoveredOrders::isWaiting($bill)) {
             throw PosActionException::conflict('bill_not_fiscalized', "Schyotning sotuv cheki hali chiqmagan: qaytarishni keyinroq qiling.");
         }
 
@@ -306,7 +337,8 @@ final class RefundService
     /**
      * Audit au3 M1: whether the bill is still being paid — open or printed, its payments not covering it — so no sale
      * receipt exists or was asked for: a payment on it is REVERSED (the money back by its tender, no fiscal refund).
-     * A covered bill waiting for its receipt ("fiskal kutmoqda") is not: its receipt may already be at the provider.
+     * A covered bill waiting for its receipt ("fiskal kutmoqda") is not: its receipt may already be at the provider, and it
+     * stays a sale when a part of its money is back already.
      * Decided under the order's row lock (after the shift's, as a payment takes them), so a payment covering the
      * bill at the same moment is either seen or waits.
      */
@@ -319,7 +351,7 @@ final class RefundService
         $bill = OrderBill::whereKey($bill->id)->lockForUpdate()->firstOrFail();
         $paid = Money::sum(...Payment::where('bill_id', $bill->id)->where('status', PaymentStatus::PAID->value)->pluck('amount')->all());
 
-        return $bill->status->isPayable() && $paid->isLessThan($bill->total);
+        return $bill->status->isPayable() && $paid->isLessThan($bill->total) && !CoveredOrders::isWaiting($bill);
     }
 
     /**
@@ -338,6 +370,7 @@ final class RefundService
             throw PosActionException::conflict('shift_closed', 'Smena yopilgan.');
         }
         $method ??= $tender;
+        $waiting = !$reversal && CoveredOrders::isWaiting($bill->refresh());
         $refund = PosRefund::create(array_filter([
             'uuid' => $uuid,
             'store_id' => $order->store_id,
@@ -353,8 +386,8 @@ final class RefundService
             'user_id' => $user->id,
             'approved_by' => $approvedBy,
             'device_id' => $device?->id,
-            // Audit au3 M1: a reversal on an unpaid bill has no sale receipt to refund
-            'fiscal_status' => $reversal ? self::NO_RECEIPT : null,
+            // Audit au3 M1: a reversal on an unpaid bill has no sale receipt to refund; a sale's that is awaited comes first
+            'fiscal_status' => $reversal ? self::NO_RECEIPT : ($waiting ? FiscalReceiptStatus::WAITING_SALE : null),
         ], fn ($value) => $value !== null));
         if ($method === PosTender::CASH) {
             $this->shifts->recordRefund($shift, $refund, $user, $device, $approvedBy);
@@ -400,6 +433,9 @@ final class RefundService
             }
             Order::whereKey($order->id)->increment('version');
         }
+        if ($waiting) {
+            $this->endSale((int) $order->id, $bill, $user);
+        }
         OnlineTillPayment::givenBack($order, $bill, $refund);
 
         $this->audit->record($reversal ? 'pos.payment_reversed' : 'pos.refund', $order, [], [], array_filter([
@@ -426,5 +462,42 @@ final class RefundService
         }
 
         return $refund;
+    }
+
+    /**
+     * Money went back from a bill that waits only for its receipt, in that transaction, the order locked. Some of it is
+     * still there: the bill waits on, its receipt goes for the full sum and the refund's after it. None is:
+     *
+     * - no shift that took it is closed and the order is not over: the sale never was. The bill is void, the order unpaid
+     *   again, to be billed anew or cancelled with a reason;
+     * - otherwise the sale stays where it was counted, as after the refund of any paid bill: the bill is paid, the order
+     *   closed as refunded (an online pickup still to be handed over is paid again, OnlineTillPayment::givenBack).
+     *
+     * With RefusedWaysOut::fullRefundWithoutReceipts() off both receipts are still to come, so the bill waits for its own.
+     */
+    private function endSale(int $orderId, OrderBill $bill, User $user): void
+    {
+        if (Payment::where('bill_id', $bill->id)->where('status', PaymentStatus::PAID->value)->exists()) {
+            return;
+        }
+        $order = Order::whereKey($orderId)->lockForUpdate()->firstOrFail();
+        if (CoveredOrders::givenBackWhole($bill)) {
+            $pos = in_array($order->channel, OrderStamp::CHANNELS, true);
+            $open = $order->closed_at === null && in_array($order->status, OnlineTillPayment::ACTIVE, true);
+            if ($open && !OnlineTillPayment::onClosedShift($bill)) {
+                $bill->forceFill(['status' => BillStatus::VOID->value, 'voided_at' => now()])->save();
+            } else {
+                $bill->forceFill(['status' => BillStatus::PAID->value, 'paid_at' => now()])->save();
+                if ($pos || !$open) {
+                    app(OrderCloser::class)->closeIfSettled($order, $user);
+                }
+            }
+        }
+        $order = Order::whereKey($orderId)->firstOrFail();
+        if (!Payment::where('order_id', $orderId)->whereNotNull('bill_id')->where('status', PaymentStatus::PAID->value)->exists()) {
+            $order->forceFill(['payment_status' => $order->closed_at === null ? PaymentStatus::PENDING->value : PaymentStatus::REFUNDED->value]);
+        }
+        OrderCloser::bumpVersion($order);
+        $order->save();
     }
 }

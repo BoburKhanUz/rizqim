@@ -52,6 +52,15 @@ final class FiscalReceiptLock
         self::lock("fiscal-refunds:{$originalReceiptId}");
     }
 
+    /**
+     * A terminal's receipt number (both as ManualReceiptMark::normalise gives them): a registration under it and a
+     * hand-made mark with it, one at a time.
+     */
+    public static function acquireNumber(int $storeId, string $terminal, string $number): void
+    {
+        self::lock("fiscal-number:{$storeId}:{$terminal}:{$number}");
+    }
+
     private static function lock(string $name): void
     {
         if (DB::transactionLevel() === 0) {

@@ -410,4 +410,47 @@ void main() {
     await openOrder(tester, p.state.orders.keys.first);
     await shot();
   });
+
+  scene('22-refused-receipt', (WidgetTester tester, Size size, shot) async {
+    final P22 p = await till();
+    p.backend
+      ..refusedWaysOut = true
+      ..fiscalMode = FakeFiscalMode.refused;
+    await pumpHome(tester, p.h, size: size);
+    final String uuid = p.state.seedOrder(tableId: 2, guests: 4, lines: big);
+    final PosOrder order = await settle(tester, p.h.data.orders.get(uuid));
+    final PosBill bill = (await settle(
+      tester,
+      p.h.data.billing.createBills(uuid, version: order.version),
+    )).bills.single;
+    await settle(
+      tester,
+      p.h.data.billing.pay(
+        bill.uuid,
+        tenders: <PosTenderInput>[PosTenderInput.cash(bill.total)],
+      ),
+    );
+    await section(tester, 'Navbat');
+    await shot('-queue');
+    await tapKey(tester, 'fiscal-manual-${bill.uuid}');
+    await enter(tester, 'fiscal-manual-terminal', 'EP000000000777');
+    await enter(tester, 'fiscal-manual-number', '118');
+    await enter(tester, 'fiscal-manual-time', '12:35');
+    await tapText(tester, "Internet yo'q edi");
+    await shot('-mark');
+    await tapButton(tester, 'Bekor qilish');
+    await tapKey(tester, 'fiscal-refund-${bill.uuid}');
+    await shot('-refund');
+    await tapButton(tester, 'Bekor qilish');
+    await section(tester, 'Smena');
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey<String>('z-open')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tapKey(tester, 'z-open');
+    await enter(tester, 'denom-50000', '2');
+    await tapKey(tester, 'z-close');
+    await shot('-shift');
+  });
 }

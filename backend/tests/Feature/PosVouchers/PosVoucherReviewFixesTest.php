@@ -29,7 +29,7 @@ class PosVoucherReviewFixesTest extends TestCase
 
     private function at(string $local): void
     {
-        $this->travelTo(Carbon::parse($local, 'Asia/Tashkent'));
+        $this->travelTo(Carbon::parse($local, 'Asia/Tashkent')->utc());
         $this->cashierToken = $this->pinSession($this->till, $this->cashier);
     }
 

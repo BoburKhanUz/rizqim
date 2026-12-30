@@ -6,6 +6,7 @@ import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../menu_day/write_off_dialog.dart';
+import '../../services.dart';
 import '../../shell/approval_dialog.dart';
 import '../../shell/destinations.dart';
 import '../../shell/pos_scope.dart';
@@ -15,10 +16,14 @@ import '../billing/cashier_ui.dart';
 import '../billing/receipts.dart';
 import '../courier_cash/courier_shift_block.dart';
 import 'shift_report_mapping.dart';
+import 'z_count_draft.dart';
 
 /// Smenani yopish (Z, POS_SPEC 2.3): naqd kupyura bo'yicha sanaladi, kutilgan summa bilan solishtiriladi va farq
 /// ko'rsatiladi. Ochiq buyurtmalar yoki fiskal kutayotgan cheklar bo'lsa server rad etadi — sabab ko'rsatiladi,
 /// menejer majburan yopishi mumkin (sabab bilan). Yopilgach Z-hisobot chop etiladi.
+///
+/// Only receipts are missing and the server offers it ([PosUnreceipted.offered]): a warning with the number and the sum,
+/// and the cashier closes the shift, without a reason or a manager.
 class ZClosePage extends StatefulWidget {
   const ZClosePage({super.key, required this.shift, required this.report});
 
@@ -36,6 +41,14 @@ class _ZClosePageState extends State<ZClosePage> {
   bool _busy = false;
   PosConflict? _refusal;
 
+  /// [_refusal] is only about receipts that are missing.
+  PosUnreceipted? _missing;
+
+  CashierServices? _services;
+
+  /// The count of before "Navbat" stands in the fields.
+  bool _restored = false;
+
   /// P6-16: bank terminalining kunlik jami (ixtiyoriy; smena yopilishiga hech qachon to'sqinlik qilmaydi).
   final BankTotalController _bank = BankTotalController();
 
@@ -43,7 +56,43 @@ class _ZClosePageState extends State<ZClosePage> {
   final CourierShiftBlockController _couriers = CourierShiftBlockController();
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_services != null) return;
+    final ZCountDraft kept = (_services = PosScope.of(context).services).zCount;
+    final Map<int, String>? counts = kept.countsOf(widget.shift.uuid);
+    if (counts == null) return;
+    _restored = true;
+    counts.forEach((int d, String text) => _counts[d]?.text = text);
+    if (kept.bankOf(widget.shift.uuid) case final ZBankDraft b) {
+      _bank
+        ..setTotal(b.total)
+        ..setCount(b.count)
+        ..setNote(b.note);
+    }
+  }
+
+  /// Left with the warning on the screen or a restored count, not closed: what was counted is not counted again.
+  void _keepCount() {
+    if (_missing == null && !_restored) return;
+    final PosBankTerminalInput? bank = _bank.input;
+    _services?.zCount.keep(
+      widget.shift.uuid,
+      <int, String>{
+        for (final MapEntry<int, TextEditingController> e in _counts.entries)
+          if (e.value.text.isNotEmpty) e.key: e.value.text,
+      },
+      bank == null
+          ? null
+          : (total: _bank.total, count: _bank.count, note: _bank.note),
+    );
+  }
+
+  bool _closed = false;
+
+  @override
   void dispose() {
+    if (!_closed) _keepCount();
     _bank.dispose();
     _couriers.dispose();
     for (final TextEditingController t in _counts.values) {
@@ -72,7 +121,7 @@ class _ZClosePageState extends State<ZClosePage> {
     setState(() => t.text = next == 0 ? '' : '$next');
   }
 
-  Future<void> _close({bool force = false}) async {
+  Future<void> _close({bool force = false, PosUnreceipted? accepted}) async {
     String? reason;
     if (force) {
       reason = await askReason(
@@ -101,11 +150,14 @@ class _ZClosePageState extends State<ZClosePage> {
           widget.shift.uuid,
           countedBreakdown: breakdown,
           force: force,
+          accepted: accepted,
           reason: reason,
           approvalToken: token,
           bankTerminal: _bank.input,
         ),
       );
+      _closed = true;
+      scope.services.zCount.clear();
       scope.session.updateShift(null);
       if (!mounted) return;
       final PosShiftReport report = closed.summary ?? widget.report;
@@ -128,7 +180,10 @@ class _ZClosePageState extends State<ZClosePage> {
       if (!mounted) return;
       if (e.reason == 'shift_has_open_orders' ||
           e.reason == 'shift_has_pending_receipts') {
-        setState(() => _refusal = e);
+        setState(() {
+          _refusal = e;
+          _missing = PosUnreceipted.offered(e);
+        });
       } else {
         showPosError(context, e);
       }
@@ -316,6 +371,14 @@ class _ZClosePageState extends State<ZClosePage> {
                   tone: StatusTone.warning,
                 ),
               ],
+              if (_restored) ...<Widget>[
+                const SizedBox(height: 16),
+                const NoticeBanner(
+                  key: ValueKey<String>('z-restored'),
+                  message: "Avval sanalgan naqd saqlangan. Shu orada kassaga pul kirgan yoki chiqqan bo'lsa, qayta sanang.",
+                  tone: StatusTone.info,
+                ),
+              ],
               const SizedBox(height: 16),
               RzButton(
                 key: const ValueKey<String>('z-close'),
@@ -344,7 +407,10 @@ class _ZClosePageState extends State<ZClosePage> {
             controller: _bank,
           ),
         ],
-        if (refusal != null) ...<Widget>[
+        if (refusal != null && _missing != null) ...<Widget>[
+          const SizedBox(height: 16),
+          _unreceiptedCard(refusal, _missing!),
+        ] else if (refusal != null) ...<Widget>[
           const SizedBox(height: 16),
           PosCard(
             title: 'Smena yopilmadi',
@@ -397,6 +463,66 @@ class _ZClosePageState extends State<ZClosePage> {
           ),
         ],
       ],
+    );
+  }
+
+  /// The money is all in, only receipts are missing: the shift closes when the cashier says so.
+  Widget _unreceiptedCard(PosConflict refusal, PosUnreceipted missing) {
+    final PosReportTotal sales = missing.sales;
+    final PosReportTotal refunds = missing.refunds;
+    final String text = sales.count == 0 && refunds.count == 0
+        ? refusal.message
+        : <String>[
+            // No sum: an earlier shift took the money of all of them
+            if (sales.count > 0)
+              sales.amount.isPositive
+                  ? '${sales.count} ta sotuvning cheki chiqmagan, jami ${sales.amount.format()}. Pul smenaga kirgan.'
+                  : '${sales.count} ta sotuvning cheki chiqmagan.',
+            if (refunds.count > 0)
+              '${refunds.count} ta qaytarishning cheki chiqmagan, jami ${refunds.amount.format()}.',
+            'Chek keyin chiqariladi.',
+          ].join(' ');
+    return PosCard(
+      key: const ValueKey<String>('z-unreceipted'),
+      title: 'Cheki chiqmagan sotuvlar bor',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          NoticeBanner(
+            message: text,
+            tone: StatusTone.warning,
+            icon: Icons.receipt_long_outlined,
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: <Widget>[
+              RzButton(
+                key: const ValueKey<String>('z-accept'),
+                label: 'Smenani yopish',
+                icon: Icons.lock_clock_outlined,
+                size: RzButtonSize.lg,
+                onPressed: _busy ? null : () => _close(accepted: missing),
+              ),
+              RzButton(
+                key: const ValueKey<String>('z-to-queue'),
+                label: "Navbatga o'tish",
+                variant: RzButtonVariant.secondary,
+                size: RzButtonSize.lg,
+                onPressed: _busy
+                    ? null
+                    : () {
+                        final PosScope scope = PosScope.of(context);
+                        Navigator.of(context)
+                            .popUntil((Route<Object?> r) => r.isFirst);
+                        scope.go(CashierDestination.queue);
+                      },
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

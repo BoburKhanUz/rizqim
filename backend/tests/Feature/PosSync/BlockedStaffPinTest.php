@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\PosSync;
 
+use App\Domain\Pos\Billing\ApprovalAction;
 use App\Domain\Pos\Billing\ManagerApprovalService;
 use App\Domain\Pos\Billing\PosActionException;
+use App\Enums\Permission;
 use App\Enums\PlatformRole;
 use App\Models\PosApproval;
 use App\Services\Admin\Customers\UserBlocking;
@@ -72,6 +74,36 @@ class BlockedStaffPinTest extends TestCase
             $this->fail('An approval of a blocked manager was used');
         } catch (PosActionException $e) {
             $this->assertSame('approval_expired', $e->reason);
+        }
+    }
+
+    public function test_an_approval_of_a_manager_who_may_approve_nothing_any_more_is_refused(): void
+    {
+        $device = $this->till['device'];
+        $service = app(ManagerApprovalService::class);
+        $asked = now()->subSecond();
+        $changes = [
+            'blocked' => [['blocked_at' => now()], ['blocked_at' => null]],
+            'without a PIN' => [['pin_hash' => null], ['pin_hash' => $this->manager->pin_hash]],
+            'not a manager' => [['role' => 'cashier'], ['role' => $this->manager->role->value]],
+            'of another store' => [['store_id' => null], ['store_id' => $this->manager->store_id]],
+        ];
+        foreach ($changes as $case => [$change, $back]) {
+            foreach ([[null, null], [ApprovalAction::FISCAL_MANUAL_MARK, 'a5a5a5a5-0000-4000-8000-000000000001']] as [$action, $subject]) {
+                $token = $service->grant($this->cashier, $device, Permission::POS_REFUND, (int) $this->manager->id, null, self::MANAGER_PIN, $action, $subject)['token'];
+                $this->manager->forceFill($change)->save();
+                foreach (['approver' => fn () => $service->approver($token, 'pos.refund', $device->id, $action, $subject), 'consume' => fn () => $service->consume($token, 'pos.refund', $device->id, $action, $subject, $asked)] as $step => $use) {
+                    try {
+                        $use();
+                        $this->fail("{$step}: the approval of a manager who is {$case} was used");
+                    } catch (PosActionException $e) {
+                        $this->assertSame(['approver_not_allowed', 403], [$e->reason, $e->status], "{$step}, {$case}");
+                    }
+                }
+                $this->assertNull(PosApproval::latest('id')->first()->used_at);
+                $this->manager->forceFill($back)->save();
+                $this->assertSame((int) $this->manager->id, $service->consume($token, 'pos.refund', $device->id, $action, $subject));
+            }
         }
     }
 }

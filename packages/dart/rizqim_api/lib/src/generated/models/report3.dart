@@ -4,8 +4,11 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'unreceipted5.dart';
+import 'manual_receipts5.dart';
+import 'refunded_without_receipt5.dart';
 import 'period18.dart';
-import 'sales10.dart';
+import 'sales15.dart';
 import 'by_tender7.dart';
 import 'cards5.dart';
 import 'qr_providers5.dart';
@@ -18,10 +21,10 @@ import 'tender_changes5.dart';
 import 'late_payments6.dart';
 import 'voids6.dart';
 import 'batch_writeoffs6.dart';
-import 'refunds12.dart';
+import 'refunds17.dart';
 import 'deposits6.dart';
 import 'credit8.dart';
-import 'tips16.dart';
+import 'tips17.dart';
 import 'vouchers6.dart';
 import 'banquets5.dart';
 import 'cash8.dart';
@@ -52,6 +55,9 @@ class Report3 {
     required this.banquets,
     required this.cash,
     required this.movements,
+    this.unreceipted,
+    this.manualReceipts,
+    this.refundedWithoutReceipt,
     this.onlineOrders,
     this.continued,
     this.tenderChanges,
@@ -65,8 +71,13 @@ class Report3 {
   final String shiftUuid;
   @JsonKey(name: 'generated_at')
   final String generatedAt;
+  final Unreceipted5? unreceipted;
+  @JsonKey(name: 'manual_receipts')
+  final ManualReceipts5? manualReceipts;
+  @JsonKey(name: 'refunded_without_receipt')
+  final RefundedWithoutReceipt5? refundedWithoutReceipt;
   final Period18 period;
-  final Sales10 sales;
+  final Sales15 sales;
   @JsonKey(name: 'by_tender')
   final List<ByTender7> byTender;
   final List<Cards5> cards;
@@ -87,10 +98,10 @@ class Report3 {
   final Voids6 voids;
   @JsonKey(name: 'batch_writeoffs')
   final BatchWriteoffs6 batchWriteoffs;
-  final Refunds12 refunds;
+  final Refunds17 refunds;
   final Deposits6 deposits;
   final Credit8 credit;
-  final Tips16 tips;
+  final Tips17 tips;
   final Vouchers6 vouchers;
   final Banquets5 banquets;
   final Cash8 cash;

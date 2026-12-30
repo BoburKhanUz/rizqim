@@ -93,6 +93,9 @@ class _BankTotalSectionState extends State<BankTotalSection> {
   @override
   void initState() {
     super.initState();
+    if (_ctl.total != null) _total.text = moneyText(_ctl.total);
+    if (_ctl.count != null) _count.text = '${_ctl.count}';
+    _note.text = _ctl.note;
     _ctl.addListener(_sync);
   }
 
