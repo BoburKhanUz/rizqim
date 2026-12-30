@@ -117,7 +117,7 @@ void main() {
     expect(a.pickup.phone, '+998712000001');
     expect(
       a.offerExpiresAt!.difference(app.now()),
-      lessThanOrEqualTo(const Duration(seconds: 45)),
+      lessThanOrEqualTo(const Duration(seconds: 40)),
     );
     expect(a.customer, isNull);
     expect(a.earning, '13600.00');
@@ -189,11 +189,91 @@ void main() {
       (day.total, day.deliveries, day.cashCollected),
       ('27200.00', 1, '0.00'),
     );
+    expect((day.paid, day.unpaid), ('0.00', '27200.00'));
+    like(await read(phone, 'earnings'), 'fleet.earnings');
     final ShiftEarnings shift = (await app.loadShiftEarnings())!;
     expect((shift.total, shift.deliveries), ('27200.00', 1));
 
     expect((await app.endShift()).isOpen, isFalse);
     await other.store.startShift(notificationsEnabled: true);
     expect(other.store.onShift, isTrue);
+  });
+
+  test('"Oldim" of orders that fell to their stores, and a block with food in '
+      'hand', () async {
+    final int burger = await store('Rizqim Burger');
+    final Json made = await server.staff('fleet_courier', <String, Object?>{
+      'name': 'Jasur',
+    });
+    final CheckCourier jasur = CheckCourier(
+      made['id']! as int,
+      0,
+      phone: '${made['phone']}',
+    );
+    await server.staff('fleet_approve', <String, Object?>{'courier': jasur.id});
+    final CheckPhone phone = await run.phone(plan: polling);
+    await phone.signIn(jasur);
+    final CourierStore app = phone.store;
+    await app.startShift(notificationsEnabled: true);
+
+    Future<(String, Delivery)> accepted() async {
+      final String order = await offer(burger, jasur);
+      await until('the offer is read', () => app.offers.isNotEmpty);
+      final Delivery d = app.offers.single;
+      await app.accept(d.uuid);
+      return (order, d);
+    }
+
+    Future<void> falls(String order) async => expect(
+      (await server.staff('fleet_drop', <String, Object?>{
+        'order': order,
+        'courier': jasur.id,
+      }))['fell'],
+      isTrue,
+    );
+
+    // It fell first: refused in the server's own words, which the app shows
+    final (String gone, Delivery a) = await accepted();
+    phone.line.cut = true;
+    await falls(gone);
+    await Future<void>.delayed(const Duration(seconds: 1));
+    final QueuedAction late = await app.pickedUp(a.uuid);
+    phone.line.cut = false;
+    await app.syncNow();
+    await run.rejected(
+      phone,
+      Future<QueuedAction>.value(late),
+      SyncRejectReason.notAssigned,
+    );
+    expect(
+      late.outcome!.data!['message'],
+      'Bu buyurtma endi sizda emas. Ovqatni olmang.',
+    );
+    expect(app.delivery(a.uuid), isNull);
+    await app.acknowledgeIssue(late.opId);
+
+    // The food was with them before it fell: the order is theirs again
+    final (String kept, Delivery b) = await accepted();
+    phone.line.cut = true;
+    final QueuedAction taken = await app.pickedUp(b.uuid);
+    await Future<void>.delayed(const Duration(seconds: 1));
+    await falls(kept);
+    phone.line.cut = false;
+    await app.syncNow();
+    await run.applied(phone, Future<QueuedAction>.value(taken));
+    await phone.refresh();
+    expect(app.deliveries.single.uuid, b.uuid);
+    expect(app.deliveries.single.state, DeliveryState.pickedUp);
+
+    // Blocked on the way: this one is brought, then the session is over
+    await server.staff('fleet_block', <String, Object?>{'courier': jasur.id});
+    await phone.refresh();
+    expect(app.me!.courier.isBlocked, isTrue);
+    await run.applied(phone, app.arrived(b.uuid));
+    await run.applied(phone, app.delivered(b.uuid, cashCollected: false));
+    await until('the session is over', () {
+      app.refresh().ignore();
+      return app.session == CourierSession.expired;
+    });
   });
 }

@@ -235,6 +235,22 @@ class _EarningsPageState extends State<EarningsPage> {
               tr.t('earnings.count', <String, Object?>{'count': e.deliveries}),
               style: RzType.body,
             ),
+            if (e.paid case final String sum)
+              Text(
+                tr.t('earnings.paid', <String, Object?>{
+                  'sum': moneyText(tr, sum),
+                }),
+                key: const Key('earnings-paid'),
+                style: RzType.body,
+              ),
+            if (e.unpaid case final String sum)
+              Text(
+                tr.t('earnings.unpaid', <String, Object?>{
+                  'sum': moneyText(tr, sum),
+                }),
+                key: const Key('earnings-unpaid'),
+                style: RzType.body,
+              ),
             if (!widget.section)
               Text(
                 tr.t('earnings.cash', <String, Object?>{

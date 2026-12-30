@@ -210,9 +210,112 @@ void main() {
       tester.widget<Text>(byKey('earnings-total')).data,
       contains('12\u00a0800'),
     );
+    expect(find.textContaining("To'langan: 0"), findsOneWidget);
+    expect(find.textContaining("To'lanmagan: 12\u00a0800"), findsOneWidget);
+    // A server that does not say: no lines
+    w.server.couriers[rizqim]!.paid = null;
+    await tapKey(tester, 'nav-/orders');
+    await tapKey(tester, 'nav-/earnings');
+    expect(byKey('earnings-total'), findsOneWidget);
+    expect(byKey('earnings-paid'), findsNothing);
+    expect(byKey('earnings-unpaid'), findsNothing);
     expect(find.textContaining('naqd'), findsNothing);
     expect(byKey('earnings-no-pay'), findsNothing);
     expect(find.byType(AppBar), findsOneWidget);
+    await closeApp(tester, w);
+  });
+
+  for (final (AppLanguage language, String words) in <(AppLanguage, String)>[
+    (AppLanguage.uz, 'Bu buyurtma endi sizda emas. Ovqatni olmang.'),
+    (AppLanguage.ru, 'Этот заказ больше не ваш. Не забирайте еду.'),
+  ]) {
+    testWidgets('"Oldim" of an order that fell to its store: do not take the '
+        'food (${language.code})', (WidgetTester tester) async {
+      final PhoneWorld w = _phone(language: language);
+      final FakeDelivery d = _order(w, state: 'accepted');
+      await work(tester, w, courier: rizqim);
+      await tapKey(tester, 'orders-tile-${d.uuid}');
+      w.server.release(d.uuid);
+      await tapKey(tester, 'detail-main');
+      expect(find.text(words), findsOneWidget);
+      expect(byKey('detail-gone'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(byKey('orders-tile-${d.uuid}'), findsNothing);
+      expect(find.text(words), findsOneWidget);
+      await tapKey(tester, 'issue-ok-${w.store.issues.single.opId}');
+      expect(find.text(words), findsNothing);
+      await closeApp(tester, w);
+    });
+  }
+
+  testWidgets('"Oldim" pressed without a connection before the order fell: it '
+      'is on the list again', (WidgetTester tester) async {
+    final PhoneWorld w = _phone();
+    final FakeDelivery d = _order(w, state: 'accepted');
+    await work(tester, w, courier: rizqim);
+    w.server.offline = true;
+    await tapKey(tester, 'orders-tile-${d.uuid}');
+    await tapKey(tester, 'detail-main');
+    await later(tester, w, const Duration(minutes: 3));
+    w.server.release(d.uuid);
+    await later(tester, w, const Duration(minutes: 3));
+    await reconnect(tester, w);
+    w.store.syncNow().ignore();
+    await settle(tester);
+    expect(d.state, 'picked_up');
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(byKey('orders-tile-${d.uuid}'), findsOneWidget);
+    expect(w.store.issues, isEmpty);
+    await closeApp(tester, w);
+  });
+
+  testWidgets('blocked with food in hand: it is brought first, then one page '
+      'says so', (WidgetTester tester) async {
+    final PhoneWorld w = _phone();
+    final FakeDelivery d = _order(w, state: 'at_customer');
+    await work(tester, w, courier: rizqim);
+    w.server.block(rizqim);
+    await reread(tester, w);
+    expect(find.text('Hisobingiz bloklangan'), findsNothing);
+    await tapKey(tester, 'orders-tile-${d.uuid}');
+    await tapKey(tester, 'detail-main');
+    await tapKey(tester, 'confirm-yes');
+    expect(d.state, 'delivered');
+    await reread(tester, w);
+    expect(find.text('Hisobingiz bloklangan'), findsOneWidget);
+    expect(find.text('RIZQIM yordamiga murojaat qiling.'), findsOneWidget);
+    expect(byKey('login-phone'), findsNothing);
+    expect(byKey('nav-/orders'), findsNothing);
+    await tapKey(tester, 'account-blocked-leave');
+    expect(byKey('login-phone'), findsOneWidget);
+    expect(byKey('login-ended'), findsNothing);
+    await closeApp(tester, w);
+  });
+
+  testWidgets('blocked, nothing in hand and the session still open: the same '
+      'page', (WidgetTester tester) async {
+    final PhoneWorld w = _phone(shift: false, onboarded: false);
+    w.server.override = (o) {
+      if (!o.uri.path.endsWith('/me')) return null;
+      final Json data = w.server.fixtures.data('fleet.me');
+      (data['courier']! as Json)
+        ..['id'] = rizqim
+        ..['state'] = 'blocked';
+      data['shift'] = null;
+      return FakeResponse(200, <String, Object?>{
+        'success': true,
+        'message': 'OK',
+        'data': data,
+      });
+    };
+    await work(tester, w, courier: rizqim);
+    expect(find.text('Hisobingiz bloklangan'), findsOneWidget);
+    expect(byKey('nav-/orders'), findsNothing);
+    expect(byKey('onboarding-done'), findsNothing);
+    await tapKey(tester, 'account-blocked-leave');
+    expect(byKey('login-phone'), findsOneWidget);
     await closeApp(tester, w);
   });
 

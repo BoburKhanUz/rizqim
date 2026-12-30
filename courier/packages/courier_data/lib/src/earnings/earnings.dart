@@ -27,6 +27,8 @@ class Earnings {
     required this.deliveries,
     required this.cashCollected,
     required this.days,
+    this.paid,
+    this.unpaid,
   });
 
   factory Earnings.fromJson(Json j) => Earnings(
@@ -36,6 +38,8 @@ class Earnings {
     days: <EarningsDay>[
       for (final Json d in jsonListOf(j['days'])) EarningsDay.fromJson(d),
     ],
+    paid: moneyOf(j['paid']),
+    unpaid: moneyOf(j['unpaid']),
   );
 
   final String total;
@@ -44,6 +48,11 @@ class Earnings {
 
   /// Oldest first.
   final List<EarningsDay> days;
+
+  /// What RIZQIM has transferred to its courier for these days, and what it has not yet (fixture `fleet.earnings`).
+  /// `null`: a store's own courier, or a server that does not say.
+  final String? paid;
+  final String? unpaid;
 }
 
 /// What the open shift has brought so far, added up from the history.

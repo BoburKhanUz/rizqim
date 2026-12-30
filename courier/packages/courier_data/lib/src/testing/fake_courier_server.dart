@@ -114,8 +114,11 @@ class FakeCourierAccount {
   /// Raise it and the next answers carry another ingest token (the real server makes a new one every time).
   int ingestSerial = 1;
 
-  /// No sign-in ([FakeCourierServer.block]); the tokens of before are dead.
+  /// No sign-in ([FakeCourierServer.block]); the tokens of before are dead, or end with the food in hand ([fleet]).
   bool blocked = false;
+
+  /// What RIZQIM has transferred to them already ([fleet]); `null`: a server that does not say.
+  String? paid = '0.00';
 
   /// 426 on `me` and `shift/start`.
   bool outdated = false;
@@ -176,6 +179,9 @@ class FakeDelivery {
   /// Everybody it was given to: another courier's delivery reads as 404, one that was theirs as `not_assigned`.
   final Set<int> had = <int>{};
   final Set<int> declinedBy = <int>{};
+
+  /// RIZQIM's courier whose accepted order went back to its store: since when it was theirs, and when it fell.
+  ({int courierId, String acceptedAt, DateTime at})? fell;
 
   /// The next this many sync batches answer `retry` for this delivery (a lock wait).
   int retries = 0;
@@ -492,11 +498,25 @@ class FakeCourierServer {
   void revokeDevice(int courierId, String deviceUuid) =>
       _revoke(courierId, deviceUuid);
 
-  /// The courier's account is blocked: [revoke], and no sign-in until [unblock].
+  /// The courier's account is blocked: [revoke], and no sign-in until [unblock]. RIZQIM's courier with food in hand
+  /// keeps the session until it is handed over or back (`FleetCouriers::block`), for that delivery alone.
   void block(int courierId) {
-    couriers[courierId]!.blocked = true;
-    revoke(courierId);
+    final FakeCourierAccount me = couriers[courierId]!..blocked = true;
+    if (!me.fleet || !_finishing(courierId)) return revoke(courierId);
+    for (final FakeDelivery d in deliveries.values.toList()) {
+      if (d.courierId == courierId &&
+          (d.state == 'offered' || d.state == 'accepted')) {
+        release(d.uuid);
+      }
+    }
+    _rev++;
   }
+
+  bool _finishing(int courierId) => deliveries.values.any(
+    (FakeDelivery d) =>
+        d.courierId == courierId &&
+        (_onTheWay(d) || d.flags['return_pending'] == true),
+  );
 
   void unblock(int courierId) => couriers[courierId]!.blocked = false;
 
@@ -747,6 +767,13 @@ class FakeCourierServer {
   void release(String uuid) {
     final FakeDelivery d = deliveries[uuid]!;
     final int? from = d.courierId;
+    if (from != null && d.state == 'accepted' && couriers[from]!.fleet) {
+      d.fell = (
+        courierId: from,
+        acceptedAt: stringOf(d.times['accepted_at']) ?? isoUtc(_now),
+        at: _now,
+      );
+    }
     d
       ..courierId = null
       ..json['state'] = 'released'
@@ -1053,13 +1080,17 @@ class FakeCourierServer {
         stringOf((d.json['payment']! as Json)['cash_to_collect']),
       );
     }
+    final int total = byDay.values.fold<int>(
+      0,
+      (int n, ({int count, int sum}) d) => n + d.sum,
+    );
+    final int? paid = me.fleet && me.paid != null ? tiyinOf(me.paid) : null;
     return _ok(<String, Object?>{
-      'total': amountOf(
-        byDay.values.fold<int>(
-          0,
-          (int n, ({int count, int sum}) d) => n + d.sum,
-        ),
-      ),
+      'total': amountOf(total),
+      if (paid != null) ...<String, Object?>{
+        'paid': amountOf(paid),
+        'unpaid': amountOf(total - paid),
+      },
       'deliveries': byDay.values.fold<int>(
         0,
         (int n, ({int count, int sum}) d) => n + d.count,
@@ -1264,6 +1295,18 @@ class FakeCourierServer {
     final String rest = path.substring(
       (fleet ? _fleetRoot : '/v1/courier/').length,
     );
+    if (me.fleet && me.blocked) {
+      if (!_finishing(me.id)) {
+        revoke(me.id);
+        return _fixture('error.401.unauthenticated');
+      }
+      if (rest != 'me' &&
+          rest != 'sync' &&
+          rest != 'shift/end' &&
+          !rest.startsWith('deliveries')) {
+        return _notFound;
+      }
+    }
     if (!me.approved && rest != 'me') {
       return _fixture('fleet.deliveries.403.fleet_not_approved');
     }
@@ -1559,7 +1602,11 @@ class FakeCourierServer {
     final Json courier = data['courier']! as Json;
     courier['id'] = me.id;
     if (me.fleet) {
-      courier['state'] = me.approved ? 'approved' : 'new';
+      courier['state'] = me.blocked
+          ? 'blocked'
+          : me.approved
+          ? 'approved'
+          : 'new';
     } else {
       (courier['store']! as Json)['id'] = me.storeId;
     }
@@ -1921,6 +1968,21 @@ class FakeCourierServer {
     final String type = op['type']! as String;
     final Json payload = jsonOf(op['payload']) ?? <String, Object?>{};
     final bool offline = op['offline'] == true;
+    final ({int courierId, String acceptedAt, DateTime at})? fell = d?.fell;
+    if (type == 'picked_up' &&
+        offline &&
+        d?.state == 'released' &&
+        fell?.courierId == me.id &&
+        pressed.isBefore(fell!.at)) {
+      // `FleetSync::takenBefore`: the food was with them before the order fell, and the store has not sent it out
+      d!
+        ..courierId = me.id
+        ..fell = null
+        ..json['state'] = 'accepted'
+        ..json['sequence'] = _nextSequence(me.id)
+        ..times['assigned_at'] = fell.acceptedAt
+        ..times['accepted_at'] = fell.acceptedAt;
+    }
     if (d == null || d.courierId != me.id) {
       return result(
         'rejected',

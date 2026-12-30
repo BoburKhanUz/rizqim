@@ -116,6 +116,7 @@ String refusalText(AppL10n tr, ActionOutcome outcome, {String? due}) {
   final Object? wait = data['wait_s'];
   final Object? owed = due ?? data['due'];
   final Object? left = data['attempts_left'];
+  final Object? said = data['message'];
   return switch (outcome.reason) {
     SyncRejectReason.waitRequired when wait is num => tr.t(
       'orders.issue.waitLeft',
@@ -129,6 +130,9 @@ String refusalText(AppL10n tr, ActionOutcome outcome, {String? due}) {
       'orders.issue.codeLeft',
       <String, Object?>{'count': left.toInt()},
     ),
+    // RIZQIM's courier at the counter: the server's plain sentence says why, and that the food stays there
+    SyncRejectReason.notAssigned when said is String && said.isNotEmpty =>
+      tr.language == AppLanguage.uz ? said : tr.t('orders.issue.notYours'),
     _ => tr.reason(outcome.reasonCode, fallback: tr.t('orders.issue.unknown')),
   };
 }
