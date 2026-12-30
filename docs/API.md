@@ -4861,6 +4861,8 @@ Do'konning istalgan xodimi (ega, menejer, kassir, ofitsiant, oshpaz) va terminal
 - `status`: `none` (obuna yo'q), `trialing`, `active`, `past_due` (muddati o'tgan hisob-faktura), `locked` (muddatdan 7
   kundan ko'p o'tgan). `legacy: true` — do'kon hali v2 tarifda emas (yoki eski P1-23 tarifda): hamma funksiya ochiq,
   `devices.*.included` `null`.
+- `devices.pos.active` — kassalar: ofitsiant ilovasi (`app = waiter`) terminali kirmaydi, toki unda kassa ishi (smena,
+  to'lov, qaytarish, kassa kirim-chiqimi) qilinmaguncha ([BILLING.md](BILLING.md), "Ofitsiant telefoni").
 - `required_plans` — har bir yopiq funksiya qaysi eng arzon tarifda bor: ekranda "Asosiy tarifda bor" deb ko'rsatish uchun.
 - `notice` — muddati o'tgan hisob-faktura bo'lsa banner uchun: `{level: reminder|locked, message, days_overdue, lock_at,
   invoice: {uuid, number, amount, outstanding, due_date} | null}`. `invoice` (raqam va summalar) faqat o'z kirishidagi

@@ -9,6 +9,7 @@ use App\Enums\StoreFormat;
 use App\Enums\StoreStatus;
 use App\Enums\UserRole;
 use App\Models\Branch;
+use App\Models\Device;
 use App\Models\Store;
 use App\Models\StoreApplication;
 use App\Models\User;
@@ -400,9 +401,8 @@ class ApplicationPipeline
             return [];
         }
 
-        $terminals = DB::table('devices')->where('store_id', $store->id)->whereNull('revoked_at')
-            ->whereIn('type', [DeviceType::POS->value, DeviceType::KDS->value])
-            ->pluck('type')->all();
+        $terminals = Device::query()->billable()->where('store_id', $store->id)->whereNull('revoked_at')
+            ->toBase()->pluck('type')->all();
         $staff = User::query()->where('store_id', $store->id)->whereIn('role', [UserRole::OWNER->value, UserRole::MANAGER->value]);
 
         return [

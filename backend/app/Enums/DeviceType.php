@@ -29,7 +29,8 @@ enum DeviceType: string
     }
 
     /**
-     * The terminals a plan counts and bills (P6-14: a customer display is free, like a waiter's phone).
+     * The terminal types a plan counts and bills (P6-14: a customer display is free). Not enough alone: a waiter's phone
+     * is a `pos` terminal and free, so devices are counted through Device::scopeBillable.
      *
      * @return list<self>
      */

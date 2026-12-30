@@ -17,8 +17,8 @@ Bu bo'lim amaldagi qoidalar. Quyidagi 1–8-bo'limlar eski (P1-23) tariflar uchu
 | `asosiy` | 249 000 | 2 490 000 | 1 | 1 | bron, bo'nak, nasiya, KDS, xizmat haqi |
 | `pro` | 449 000 | 4 490 000 | 2 | 1 | + filiallar hisoboti, Yandex/Uzum buyurtmalari, banket |
 
-- Qo'shimcha kassa 59 000, qo'shimcha oshxona ekrani (KDS) 29 000 so'm/oy; ofitsiant telefonlari (shaxsiy ilovalar)
-  cheklanmagan va bepul. Sinov 14 kun (faqat do'konning birinchi obunasi).
+- Qo'shimcha kassa 59 000, qo'shimcha oshxona ekrani (KDS) 29 000 so'm/oy; ofitsiant telefonlari
+  cheklanmagan va bepul (4-bo'lim, "Ofitsiant telefoni"). Sinov 14 kun (faqat do'konning birinchi obunasi).
 - "2 terminal" Asosiyda 1 kassa + 1 KDS, "3 terminal" Pro'da 2 kassa + 1 KDS deb olindi (egasi boshqacha desa, admin
   katalogda `included_pos` / `included_kds` ni o'zgartiradi).
 - Katalog boshlang'ich qiymatlari `config/billing.php` (`catalog`) da; migratsiya `2026_11_04_100100` ularni `tariff_plans`
@@ -430,6 +430,21 @@ Barcha hisob `App\Support\Money` bilan, tiyingacha aniq (float ishlatilmaydi).
 
 `devices` jadvalidagi do'konga ulangan `pos` (kassa) va `kds` (oshxona ekrani) turidagi qurilmalar. Xodimlarning
 shaxsiy ilovalari (kuryer, hamkor, mijoz ilovasi, brauzer) hisoblanmaydi.
+
+**Ofitsiant telefoni** ham "Kassa (POS)" kodi bilan ulanadi (`type = pos`, `app = waiter`), lekin kassa hisoblanmaydi va
+bepul: hisob-faktura, "tarifdan ortiq" soni, MRR, paneldagi va boshqaruv markazidagi kassalar soni, cheklangan do'kondagi
+qurilma chegarasi, do'kon salomatligi va oflayn ogohlantirish — hammasi bitta qoida bilan (`Device::scopeBillable`).
+
+- Ilova turini terminalning o'zi aytadi, shuning uchun u yolg'iz yetarli emas. Terminalda birinchi marta **kassa ishi**
+  qilinsa — smena ochilsa, to'lov yoki qaytarish olinsa, kassaga pul kirsa yoki chiqsa — server vaqtini `devices.till_since`
+  ga yozadi (`App\Services\Finance\TillWork`) va terminal **shu paytdan** kassa hisoblanadi (o'chirilguncha). Ish hech qachon
+  rad etilmaydi. Haqiqiy ofitsiant ilovasida bu ishlar yo'q.
+- Ilovasi yozilmagan eski terminal (`app = null`) kassa hisoblanadi, toki `GET /pos/bootstrap` da ofitsiant ilovasi ekanini
+  aytguncha (smena ochilgani aytsa ham kassa bo'lib qoladi).
+- Ilova almashsa, qurilma qayta ulanadi: yangi ulanish yangi ilova bo'yicha hisoblanadi. Eski **kassa** ulanishi o'chirilguncha
+  hisoblanadi — uni panelda o'chiring.
+- Cheklangan (`locked`) do'konda kassalar soni to'lgan bo'lsa, POS kodi berilmaydi: kod kassa uchunmi yoki ofitsiant
+  uchunmi, server hali bilmaydi. Shuning uchun bunday do'kon to'lagunicha yangi ofitsiant telefonini ham ulay olmaydi.
 
 Terminal ulangan paytdan (`created_at`) o'chirilgan paytgacha (`revoked_at`) faol. Hisobga **davr ichida bir vaqtning
 o'zida faol bo'lgan terminallarning eng ko'p soni** olinadi (`App\Services\Finance\TerminalCounter`):
