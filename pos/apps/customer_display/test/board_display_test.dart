@@ -256,4 +256,36 @@ void main() {
       expect(find.text('Tayyorlanmoqda'), findsOneWidget);
     },
   );
+
+  testWidgets('an upright tablet: the panel title stays on one line', (
+    WidgetTester tester,
+  ) async {
+    await board().pump(tester, size: const Size(800, 1280));
+    final Rect title = tester.getRect(find.text('Tayyorlanmoqda'));
+    final Rect panel = tester.getRect(
+      find.byKey(const ValueKey<String>('panel-preparing')),
+    );
+    // 36 px text on one line, two would be twice as high
+    expect(title.height, lessThan(60));
+    expect(title.right, lessThan(panel.right));
+  });
+
+  testWidgets('a called number does not run into the next one', (
+    WidgetTester tester,
+  ) async {
+    final DisplayHarness h = board();
+    await h.pump(tester);
+    h.backend.markReady(18);
+    await h.advance(tester, const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 400));
+    final Rect hot = tester.getRect(chip(18));
+    final Rect other = tester.getRect(chip(15));
+    final Rect panel = tester.getRect(
+      find.byKey(const ValueKey<String>('panel-ready')),
+    );
+    expect(hot.width, greaterThan(other.width), reason: 'it is enlarged');
+    expect(hot.overlaps(other), isFalse);
+    expect(hot.left - panel.left, greaterThan(14));
+    expect((other.left - hot.right).abs(), greaterThan(8));
+  });
 }

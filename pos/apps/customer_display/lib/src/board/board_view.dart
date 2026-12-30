@@ -228,14 +228,21 @@ class _Panel extends StatelessWidget {
                 Icon(icon, color: accent, size: 40),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    title,
-                    style: DisplayType.heading.copyWith(
-                      fontSize: 36,
-                      color: foreground,
+                  // One word: an upright tablet makes it smaller, not broken in two
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      style: DisplayType.heading.copyWith(
+                        fontSize: 36,
+                        color: foreground,
+                      ),
                     ),
                   ),
                 ),
+                const SizedBox(width: 12),
                 Text(
                   '$count',
                   style: DisplayType.heading.copyWith(
@@ -320,7 +327,8 @@ class _NumberChip extends StatelessWidget {
     return Semantics(
       label: 'Raqam $number',
       child: AnimatedScale(
-        scale: hot ? 1.12 : 1,
+        // The gap to the next number and the frame stays
+        scale: hot ? 1.05 : 1,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOutBack,
         child: AnimatedContainer(
