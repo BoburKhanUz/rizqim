@@ -92,12 +92,12 @@ const L10nTable todayL10n = <String, L10nText>{
     en: 'After the first order the figures of the day appear here.',
   ),
   'today.noRight': L10nText(
-    uz: "Hisobotlarni ko'rish huquqingiz yo'q",
+    uz: "Hisobotlarni ko'rish ruxsatingiz yo'q",
     ru: 'У вас нет права смотреть отчёты',
     en: 'You have no right to see the reports',
   ),
   'today.noRight.text': L10nText(
-    uz: "Huquqni do'kon egasi beradi.",
+    uz: "Ruxsatni restoran egasi beradi.",
     ru: 'Право даёт владелец заведения.',
     en: 'The store owner can give it.',
   ),

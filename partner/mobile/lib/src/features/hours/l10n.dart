@@ -1,11 +1,11 @@
 import '../../l10n/l10n.dart';
 
-/// Texts of the `hours` feature: the pause ("Band") and the working hours. Keys start with `hours.`; a refusal code of
+/// Texts of the `hours` feature: the pause ("Pauza") and the working hours. Keys start with `hours.`; a refusal code of
 /// the server goes under `reason.<code>`. Every text is written in the three languages (test/l10n_test.dart checks it).
 const L10nTable hoursL10n = <String, L10nText>{
-  'hours.pause': L10nText(uz: 'Band', ru: 'Пауза', en: 'Busy'),
+  'hours.pause': L10nText(uz: 'Pauza', ru: 'Пауза', en: 'Pause'),
   'hours.pause.title': L10nText(
-    uz: 'Band qilish',
+    uz: 'Pauza qo\'yish',
     ru: 'Поставить на паузу',
     en: 'Pause new orders',
   ),
@@ -15,19 +15,19 @@ const L10nTable hoursL10n = <String, L10nText>{
     en: 'No new orders come. Orders already received go on. The branch opens by itself when the time is up.',
   ),
   'hours.pause.which': L10nText(
-    uz: 'Qaysi filial band?',
+    uz: "Qaysi filialga pauza qo'yasiz?",
     ru: 'Какой филиал поставить на паузу?',
-    en: 'Which branch is busy?',
+    en: 'Which branch do you want to pause?',
   ),
   'hours.pause.closed': L10nText(
-    uz: "Filial sozlamalarda yopib qo'yilgan. Uni bu yerdan ochib bo'lmaydi: kabinetda, filial sozlamasida oching.",
+    uz: "Filial sozlamalarda yopib qo'yilgan. Uni bu yerdan ochib bo'lmaydi: hamkor panelida, filial sozlamasida oching.",
     ru: 'Филиал закрыт в настройках. Отсюда его не открыть: откройте в кабинете, в настройках филиала.',
     en: 'The branch is closed in its settings. It cannot be opened here: open it in the web panel, in the branch settings.',
   ),
   'hours.pause.left': L10nText(
-    uz: 'Band: {time} qoldi',
+    uz: 'Pauza: {time} qoldi',
     ru: 'Пауза: ещё {time}',
-    en: 'Busy: {time} left',
+    en: 'Paused: {time} left',
   ),
   'hours.pause.until': L10nText(
     uz: "{time} da o'zi ochiladi",
@@ -40,7 +40,7 @@ const L10nTable hoursL10n = <String, L10nText>{
     en: 'Opening now…',
   ),
   'hours.pause.unsure': L10nText(
-    uz: "Aloqa uzildi: filial band yoki ochiqligi noma'lum. Tekshirilmoqda…",
+    uz: "Aloqa uzildi: filial pauzada yoki ochiqligi noma'lum. Tekshirilmoqda…",
     ru: 'Связь прервалась: на паузе филиал или открыт, неизвестно. Проверяем…',
     en: 'The connection broke: it is not known whether the branch is paused or open. Checking…',
   ),
@@ -67,7 +67,7 @@ const L10nTable hoursL10n = <String, L10nText>{
     en: 'Until closing ({time})',
   ),
   'hours.pause.notDone': L10nText(
-    uz: "Tekshirildi: Band qo'yilmadi. Kerak bo'lsa, qayta bosing.",
+    uz: "Tekshirildi: pauza qo'yilmadi. Kerak bo'lsa, qayta bosing.",
     ru: 'Проверили: пауза не поставлена. Если нужно, нажмите ещё раз.',
     en: 'Checked: the pause was not set. Press again if you need it.',
   ),
@@ -82,7 +82,7 @@ const L10nTable hoursL10n = <String, L10nText>{
     en: 'The pause is over, but the branch is outside its working hours now.',
   ),
   'hours.pause.notOpened': L10nText(
-    uz: "Tekshirildi: filial hali ham band. Kerak bo'lsa, qayta bosing.",
+    uz: "Tekshirildi: filial hali ham pauzada. Kerak bo'lsa, qayta bosing.",
     ru: 'Проверили: филиал всё ещё на паузе. Если нужно, нажмите ещё раз.',
     en: 'Checked: the branch is still paused. Press again if you need it.',
   ),
@@ -123,7 +123,7 @@ const L10nTable hoursL10n = <String, L10nText>{
     ru: 'Сейчас нерабочее время',
     en: 'Outside its working hours',
   ),
-  'hours.state.paused': L10nText(uz: 'Band', ru: 'На паузе', en: 'Busy'),
+  'hours.state.paused': L10nText(uz: 'Pauza', ru: 'На паузе', en: 'Paused'),
   'hours.state.closedByHand': L10nText(
     uz: "Sozlamalarda yopib qo'yilgan",
     ru: 'Закрыт в настройках',
@@ -146,7 +146,7 @@ const L10nTable hoursL10n = <String, L10nText>{
     en: 'The same every day. Customers cannot order outside these hours.',
   ),
   'hours.allDay': L10nText(
-    uz: 'Kecha-yu kunduz',
+    uz: 'Kechayu kunduz',
     ru: 'Круглосуточно',
     en: 'Round the clock',
   ),
@@ -168,7 +168,7 @@ const L10nTable hoursL10n = <String, L10nText>{
     en: 'Past midnight: closes the next day at {time}.',
   ),
   'hours.equal': L10nText(
-    uz: "Ikki vaqt bir xil: filial kecha-yu kunduz ochiq bo'ladi.",
+    uz: "Ikki vaqt bir xil: filial kechayu kunduz ochiq bo'ladi.",
     ru: 'Время одинаковое: филиал будет открыт круглосуточно.',
     en: 'Both times are the same: the branch will be open round the clock.',
   ),
@@ -206,7 +206,7 @@ const L10nTable hoursL10n = <String, L10nText>{
     en: 'The branch is closed already, it cannot be paused.',
   ),
   'reason.no_closing_time': L10nText(
-    uz: "Filial kecha-yu kunduz ishlaydi, yopilish vaqti yo'q. Daqiqani tanlang.",
+    uz: "Filial kechayu kunduz ishlaydi, yopilish vaqti yo'q. Daqiqani tanlang.",
     ru: 'Филиал работает круглосуточно, времени закрытия нет. Выберите минуты.',
     en: 'The branch is open round the clock, it has no closing time. Choose the minutes.',
   ),

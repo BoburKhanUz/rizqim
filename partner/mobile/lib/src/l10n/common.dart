@@ -42,7 +42,7 @@ const L10nTable commonL10n = <String, L10nText>{
     en: 'Loading…',
   ),
   'common.starting': L10nText(
-    uz: "Do'kon ma'lumoti olinmoqda…",
+    uz: "Restoran ma'lumoti olinmoqda…",
     ru: 'Загружаем данные заведения…',
     en: 'Loading your store…',
   ),
@@ -240,7 +240,7 @@ const L10nTable commonL10n = <String, L10nText>{
 /// own message (AppL10n.reason). Waves H1-H2 add their codes to their own feature tables under `reason.*`.
 const L10nTable reasonL10n = <String, L10nText>{
   'reason.partner_app_off': L10nText(
-    uz: "Hamkor ilovasi bu do'kon uchun yoqilmagan.",
+    uz: "Hamkor ilovasi bu restoran uchun yoqilmagan.",
     ru: 'Приложение партнёра не включено для этого заведения.',
     en: 'The partner app is not enabled for this store.',
   ),

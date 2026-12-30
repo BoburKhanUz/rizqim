@@ -193,7 +193,7 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     en: 'Packaging',
   ),
   'orderDetail.placeFee': L10nText(
-    uz: 'Joy haqi',
+    uz: 'Joy puli',
     ru: 'Плата за место',
     en: 'Place fee',
   ),
@@ -204,7 +204,7 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     en: 'Not paid at the till yet. The order can still be handed over.',
   ),
   'orderDetail.refund.byStore': L10nText(
-    uz: "Pul do'kon hisobiga tushgan: uni mijozga do'koningiz o'zi qaytaradi.",
+    uz: "Pul restoran hisobiga tushgan: uni mijozga restoraningiz o'zi qaytaradi.",
     ru: 'Деньги поступили на счёт заведения: вернуть их клиенту должно само заведение.',
     en: 'The money went to the store’s own account: your store has to give it back to the customer.',
   ),
@@ -215,7 +215,7 @@ const L10nTable orderDetailL10n = <String, L10nText>{
   ),
   // Review LR, E1: the server's own sentence, the same in the panels
   'orderDetail.refund.till': L10nText(
-    uz: 'Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi. Summa: {sum}.',
+    uz: 'Bu buyurtmaning puli kassada olingan: uni restoran kassadan qaytaradi. Summa: {sum}.',
     ru: 'Деньги за этот заказ приняты на кассе: ресторан возвращает их из кассы. Сумма: {sum}.',
     en: 'The money for this order was taken at the till: the restaurant gives it back from the till. Amount: {sum}.',
   ),

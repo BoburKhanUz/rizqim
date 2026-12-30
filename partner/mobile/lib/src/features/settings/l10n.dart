@@ -26,7 +26,7 @@ const L10nTable settingsL10n = <String, L10nText>{
     en: 'You turned the alarm off for every branch: this phone will not ring',
   ),
   'settings.alarm.noRight': L10nText(
-    uz: "Buyurtmalarni boshqarish huquqi yo'q, signal kelmaydi",
+    uz: "Buyurtmalarni boshqarish ruxsati yo'q, signal kelmaydi",
     ru: 'Нет права управлять заказами, сигнал не придёт',
     en: 'No right to handle orders, no alarm will come',
   ),

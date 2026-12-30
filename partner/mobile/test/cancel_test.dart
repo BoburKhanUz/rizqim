@@ -156,7 +156,7 @@ void main() {
         expect(money, contains('ваше заведение'));
         expect(
           textIn(tester, 'cancel-server-text'),
-          contains("ovqatxona o'z hisobidan"),
+          contains("restoran o'z hisobidan"),
         );
       },
     );

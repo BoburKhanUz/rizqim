@@ -89,7 +89,7 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'You have no access to orders',
   ),
   'orders.noRights.text': L10nText(
-    uz: "Ruxsatni do'kon egasi beradi.",
+    uz: "Ruxsatni restoran egasi beradi.",
     ru: 'Доступ даёт владелец заведения.',
     en: 'The store owner can give you access.',
   ),
@@ -290,7 +290,7 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'Out of stock',
   ),
   'orders.reason.store_closed': L10nText(
-    uz: "Do'kon yopiq",
+    uz: "Restoran yopiq",
     ru: 'Заведение закрыто',
     en: 'The store is closed',
   ),

@@ -50,7 +50,7 @@ bool _mayPause(SessionRepository session) =>
     session.can(PartnerPermission.branchesManage) &&
     session.update != UpdateNeed.required;
 
-/// "Band" in the title bar, beside every section: one press from the orders. Not there for who may not, and in a store
+/// "Pauza" in the title bar, beside every section: one press from the orders. Not there for who may not, and in a store
 /// whose server knows no pauses.
 class PauseAction extends StatelessWidget {
   const PauseAction({super.key});
@@ -141,7 +141,7 @@ class PauseStrip extends StatelessWidget {
   );
 }
 
-/// "Band: Chilonzor (13:24), Yunusobod (15:00)" and the way to choose one of them.
+/// "Pauza: Chilonzor (13:24), Yunusobod (15:00)" and the way to choose one of them.
 class _ManyPaused extends StatelessWidget {
   const _ManyPaused({super.key, required this.branches, required this.mayOpen});
 
@@ -317,7 +317,7 @@ class _PausedLineState extends State<_PausedLine> {
   }
 }
 
-/// "Band: 24:10 qoldi" and until when, counted by the server's clock. At zero it opens within a minute: "opens now".
+/// "Pauza: 24:10 qoldi" and until when, counted by the server's clock. At zero it opens within a minute: "opens now".
 class PauseLeft extends StatelessWidget {
   const PauseLeft({
     super.key,
