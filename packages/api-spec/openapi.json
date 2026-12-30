@@ -106164,7 +106164,7 @@
         "/v1/owner/reports/accounting-export": {
             "get": {
                 "operationId": "report.accountingExport",
-                "description": "One .xlsx for the period (`from`, `to`: business days, at most 93): \"Kunlar\" (the day report per branch and\nday), \"Sotuv\" (dishes with MXIK, with the totals block that ends in the bills' total), \"Chiqimlar\" (cash taken\nout of the drawers), \"Qozon hosili\" and \"Hisobdan chiqarish\" (branches with batches) and \"Ma'lumot\" (store,\nperiod, limits). Recorded in the audit log. Rate limited (`report-csv`). The owner, and a manager with\n`costs.view` (or `costs.manage`), also gets \"Tannarx\", \"Foyda\" and \"Food cost %\" on \"Sotuv\" (the recorded cost of the sold\nlines, see GET /owner/reports/profit); for everyone else the workbook has no cost figure.",
+                "description": "One .xlsx for the period (`from`, `to`: business days, at most 93): \"Kunlar\" (the day report per branch and\nday), \"Sotuv\" (dishes with MXIK, with the totals block that ends in the bills' total), \"Chiqimlar\" (cash taken\nout of the drawers), \"Qozondan qancha chiqdi\" and \"Hisobdan chiqarish\" (branches with batches) and \"Ma'lumot\" (store,\nperiod, limits). Recorded in the audit log. Rate limited (`report-csv`). The owner, and a manager with\n`costs.view` (or `costs.manage`), also gets \"Tannarx\", \"Foyda\" and \"Food cost %\" on \"Sotuv\" (the recorded cost of the sold\nlines, see GET /owner/reports/profit); for everyone else the workbook has no cost figure.",
                 "summary": "Accountant's workbook (Excel)",
                 "tags": [
                     "Owner: reports"
