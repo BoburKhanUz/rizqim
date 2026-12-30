@@ -361,6 +361,10 @@ for (const width of [390, 1440]) {
   const page = await ctx.newPage();
   await page.goto(base + '/#s-board');
   assert.match(await page.locator('.plans').innerText(), /149\s000/, 'prices are in the HTML itself');
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.locator('#menuBtn').isVisible(), false, 'no dead menu button without JS');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(base + '/#s-board');
   assert.match(await page.locator('#t-board').textContent(), /Mijoz raqamini/);
   await page.locator('#t-board').waitFor({ state: 'visible' });
   let box; // the row scrolls smoothly: give it a moment
