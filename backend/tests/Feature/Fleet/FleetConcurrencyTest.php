@@ -7,16 +7,10 @@ use App\Domain\Fleet\FleetAssignments;
 use App\Domain\Fleet\FleetCouriers;
 use App\Domain\Fleet\Models\FleetAssignment;
 use App\Enums\OrderStatus;
-use App\Models\Category;
-use App\Models\IdempotencyKey;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Auth\StaffPhoneLoginService;
-use App\Support\Tenancy\TenantRls;
 use Illuminate\Support\Facades\DB;
-use Laravel\Pennant\Feature;
-use Tests\Feature\AuditLogCleanup;
-use Tests\Support\PurgesStores;
 use Tests\TestCase;
 
 /**
@@ -25,49 +19,18 @@ use Tests\TestCase;
  */
 class FleetConcurrencyTest extends TestCase
 {
-    use AuditLogCleanup;
     use FleetFixtures;
-    use PurgesStores;
-
-    private string $dir;
+    use FleetRaces;
 
     protected function setUp(): void
     {
         parent::setUp();
-        if (!function_exists('pcntl_fork') || DB::getDriverName() !== 'pgsql') {
-            $this->markTestSkipped('Needs pcntl and PostgreSQL.');
-        }
-        $this->artisan('migrate', ['--force' => true]);
-        $this->setUpFleet();
-        $this->dir = sys_get_temp_dir() . '/rizqim-fleet-' . uniqid();
-        mkdir($this->dir);
+        $this->setUpRaces(fn () => $this->setUpFleet());
     }
 
     protected function tearDown(): void
     {
-        if (isset($this->store)) {
-            $stores = array_filter([$this->store->id, $this->other->id ?? null]);
-            $fleet = User::query()->where('role', 'fleet_courier')->pluck('id')->all();
-            $userIds = [...User::query()->whereIn('store_id', $stores)->pluck('id')->all(), $this->customer->id, ...$fleet];
-            $this->purgeAsOwner('ALTER TABLE fleet_entries DISABLE TRIGGER USER');
-            // Those of a courier; the zones and their prices are not written here
-            foreach (array_diff(array_reverse(TenantRls::PLATFORM_ONLY), ['fleet_zones', 'fleet_tariffs']) as $table) {
-                DB::table($table)->whereIn('courier_id', $fleet)->delete();
-            }
-            $this->purgeAsOwner('ALTER TABLE fleet_entries ENABLE TRIGGER USER');
-            // Of no store: purgeStores() does not find them
-            $this->withoutAuditLogGuard(fn () => DB::table('audit_logs')->where('action', 'like', 'fleet.courier%')->delete());
-            IdempotencyKey::query()->where('actor_type', 'user')->whereIn('actor_id', $userIds)->delete();
-            DB::table('personal_access_tokens')->whereIn('tokenable_id', $userIds)->delete();
-            DB::table('features')->whereIn('scope', [Feature::serializeScope($this->store), Feature::serializeScope($this->other)])->delete();
-            $categoryId = $this->product->category_id;
-            $this->purgeStores($stores, $userIds);
-            Category::query()->whereKey($categoryId)->forceDelete();
-        }
-        if (isset($this->dir) && is_dir($this->dir)) {
-            array_map('unlink', glob($this->dir . '/*') ?: []);
-            rmdir($this->dir);
-        }
+        $this->tearDownRaces();
         parent::tearDown();
     }
 
@@ -107,7 +70,7 @@ class FleetConcurrencyTest extends TestCase
         foreach (range(1, 4) as $round) {
             $courier = $this->phone($this->fleetCourier());
             $this->work($courier)->assertOk();
-            $order = $this->rizqimOrder();
+            $order = $this->rizqimOrder(OrderStatus::READY);
             $this->offer($order, $courier['user']);
             $delivery = $this->deliveryOf($order);
             $results = $this->race(2, function (int $i) use ($order, $delivery, $courier, $round) {
@@ -192,52 +155,5 @@ class FleetConcurrencyTest extends TestCase
         }, fn () => null);
         sort($results);
         $this->assertSame(['200', '409'], $results);
-    }
-
-    private function lock(Order $order): void
-    {
-        Order::query()->whereKey($order->id)->lockForUpdate()->first();
-    }
-
-    /**
-     * CourierConcurrencyTest::race(): $count children, each on a connection of its own, while the parent holds what $hold locks.
-     *
-     * @param  callable(int): string  $work
-     * @param  callable(): mixed  $hold
-     * @return list<string>
-     */
-    private function race(int $count, callable $work, callable $hold, int $holdUs = 700_000): array
-    {
-        array_map('unlink', glob($this->dir . '/*') ?: []);
-        $pids = [];
-        DB::beginTransaction();
-        $hold();
-        for ($i = 0; $i < $count; $i++) {
-            $pid = pcntl_fork();
-            $this->assertNotSame(-1, $pid, 'fork failed');
-            if ($pid === 0) {
-                static $inherited = [];
-                try {
-                    $inherited[] = DB::connection()->getPdo();
-                    DB::purge();
-                    $this->app['auth']->forgetGuards();
-                    $result = $work($i);
-                } catch (\Throwable $e) {
-                    $result = 'error: ' . $e->getMessage();
-                }
-                file_put_contents("{$this->dir}/result-{$i}", $result);
-                DB::disconnect();
-                posix_kill(getmypid(), SIGKILL);
-                exit(0);
-            }
-            $pids[] = $pid;
-        }
-        usleep($holdUs);
-        DB::commit();
-        foreach ($pids as $pid) {
-            pcntl_waitpid($pid, $status);
-        }
-
-        return array_map(fn (int $i) => (string) @file_get_contents("{$this->dir}/result-{$i}"), range(0, $count - 1));
     }
 }

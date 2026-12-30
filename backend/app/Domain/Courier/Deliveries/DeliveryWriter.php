@@ -12,6 +12,8 @@ use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Models\DeliveryEvent;
 use App\Domain\Delivery\Geometry;
+use App\Domain\Fleet\Chain\DeliveryChain;
+use App\Domain\Fleet\FleetLine;
 use App\Domain\Fleet\FleetMirror;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
@@ -62,6 +64,10 @@ class DeliveryWriter
         $fleet = $delivery->exists && $delivery->getOriginal('courier_kind') === CourierKind::FLEET;
         $delivery->fill($attributes);
         $delivery->version = $delivery->exists ? $delivery->version + 1 : 1;
+        // RIZQIM was asked to bring it: whose turn it is moves with the delivery
+        if ($delivery->current_provider !== null) {
+            DeliveryChain::follow($delivery);
+        }
         $delivery->save();
         if ($from !== $delivery->cash_held_by || $held !== $delivery->cash_held_amount) {
             app(CourierCashBook::class)->moved($delivery, $from, $delivery->cash_held_by);
@@ -69,6 +75,9 @@ class DeliveryWriter
         // RIZQIM's courier has it, or had: the platform's own record of it follows, in the same transaction
         if ($fleet || $delivery->courier_kind === CourierKind::FLEET) {
             app(FleetMirror::class)->follow($delivery);
+        }
+        if ($delivery->current_provider !== null) {
+            FleetLine::moved($delivery);
         }
         // Another food of the order is out. The order has one end, which is its last food's; this says of the one before it that it was
         // cooked for nothing, and the stock sweep needs no more (WastedDeliveries)

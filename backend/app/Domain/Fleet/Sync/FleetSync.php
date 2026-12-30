@@ -106,6 +106,22 @@ class FleetSync extends CourierSync
         return parent::pickedUp($order, $delivery, $courier, $op);
     }
 
+    /** The food is not ready by the store's word yet and leaves all the same: the order gets its courier in that very move. */
+    protected function leaving(Order $order, Delivery $delivery, User $courier): array
+    {
+        return FleetAssignments::leaving($order, $delivery, $courier);
+    }
+
+    /** "Oldim" of an order that went back to its store meanwhile: a plain sentence, for the food is in front of them. */
+    protected function answer(array $op, CourierSyncStatus $status, ?CourierSyncRejectReason $reason = null, ?array $data = null, ?array $delivery = null): array
+    {
+        if ($data === null && $reason === CourierSyncRejectReason::NOT_ASSIGNED && $op['type'] === CourierOpType::PICKED_UP->value) {
+            $data = ['message' => FleetAssignments::NOT_YOURS];
+        }
+
+        return parent::answer($op, $status, $reason, $data, $delivery);
+    }
+
     /**
      * @param  array<string, mixed>  $op
      * @param  \Closure(): (array<string, mixed>|null)  $work

@@ -259,7 +259,7 @@ class FleetWallTest extends TestCase
     /** What the policy lets them do with an order: with the one that is theirs, inside their own routes. */
     public function test_the_policy_knows_them_by_the_order_that_is_theirs(): void
     {
-        $delivery = $this->taken();
+        $delivery = $this->taken($this->rizqimOrder(OrderStatus::READY));
         $order = $delivery->order->refresh();
         $may = fn (string $ability, mixed ...$with) => Gate::forUser($this->rizqim)->allows($ability, [$order, ...$with]);
         $this->assertFalse($may('view'));

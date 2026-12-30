@@ -82,7 +82,7 @@ class FleetChainTest extends TestCase
     #[DataProvider('stores')]
     public function test_from_the_offer_to_the_money(bool $elsewhere): void
     {
-        $order = $this->priced($elsewhere);
+        $order = $this->priced($elsewhere, OrderStatus::READY);
         $delivery = $this->taken($order);
         $this->assertSame(['courier_assigned', 'accepted'], [$order->refresh()->status->value, $delivery->state->value]);
         $this->assertSame('10200.00', $this->fleet($this->rizqimPhone, 'GET', "deliveries/{$delivery->uuid}")->assertOk()->json('data.earning'), 'what the way will bring');
@@ -135,7 +135,7 @@ class FleetChainTest extends TestCase
         if (!$elsewhere) {
             $this->startShift($this->phone($own))->assertOk();
         }
-        $order = $this->priced($elsewhere);
+        $order = $this->priced($elsewhere, OrderStatus::READY);
         $delivery = $this->taken($order);
         foreach ([null, 'picked_up', 'arrived', 'failed'] as $op) {
             if ($op !== null) {

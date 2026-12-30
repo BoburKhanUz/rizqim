@@ -46,7 +46,7 @@ class FleetDeliveriesTest extends TestCase
     public function test_from_the_offer_to_the_door(bool $elsewhere): void
     {
         $this->work()->assertOk()->assertJsonPath('data.shift.state', 'open')->assertJsonPath('data.shift.this_device', true)->assertJsonPath('data.ingest', null);
-        $order = $this->rizqimOrder(OrderStatus::PREPARING, $elsewhere);
+        $order = $this->rizqimOrder(OrderStatus::READY, $elsewhere);
         $store = $elsewhere ? $this->other : $this->store;
         $this->offer($order);
         $delivery = $this->deliveryOf($order);
@@ -281,15 +281,17 @@ class FleetDeliveriesTest extends TestCase
         $this->fleet($this->rizqimPhone, 'GET', "deliveries/{$delivery->uuid}")->assertOk()->assertJsonPath('data.customer', null)->assertJsonPath('data.dropoff', null);
     }
 
-    /** Accepted before the kitchen began: the order gets its courier when it begins, with the app of the store or without. */
+    /** Accepted before the food is ready: the order gets its courier when it is, with the app of the store or without. */
     #[DataProvider('stores')]
-    public function test_accepted_before_the_kitchen_the_courier_comes_with_it(bool $elsewhere): void
+    public function test_accepted_before_the_food_is_ready_the_courier_comes_with_it(bool $elsewhere): void
     {
         $delivery = $this->taken($this->rizqimOrder(OrderStatus::ACCEPTED, $elsewhere));
         $order = $delivery->order->refresh();
         $this->assertSame([null, 'accepted', 'accepted'], [$order->courier_id, $order->status->value, $delivery->state->value]);
         $this->assertSame($this->customer->phone, $this->fleet($this->rizqimPhone, 'GET', "deliveries/{$delivery->uuid}")->json('data.customer.phone'));
         $this->setStatus($order, $elsewhere ? $this->otherOwner : $this->owner, 'preparing')->assertOk();
+        $this->assertSame([null, 'preparing'], [$order->refresh()->courier_id, $order->status->value], 'the kitchen still has to say that it is ready');
+        $this->setStatus($order, $elsewhere ? $this->otherOwner : $this->owner, 'ready')->assertOk();
         if ($order->refresh()->courier_id === null) {
             app(FleetAssignments::class)->tick();
         }

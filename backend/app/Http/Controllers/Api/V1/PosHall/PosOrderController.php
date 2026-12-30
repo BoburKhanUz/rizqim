@@ -686,6 +686,7 @@ class PosOrderController extends PosHallController
         $online = $orders->reject(fn (Order $order) => $order->channel->isPos());
         if ($online->isNotEmpty()) {
             (new \Illuminate\Database\Eloquent\Collection($online->all()))->load(app(StaffOrderPresenter::class)->relationsFor($user));
+            \App\Domain\Fleet\FleetLine::prepare($online);
         }
 
         return $this->success($orders->map(fn (Order $order) => $this->listItem($order, $user))->values()->all());

@@ -472,10 +472,20 @@ class CourierSync
         if ($delivery->handover_pending) {
             $this->moves->takeOver($order, $delivery, $courier, $op);
         } else {
-            $this->orders->transition($order, OrderStatus::ON_THE_WAY, $courier, [DeliveryOp::OPTION => $op]);
+            $this->orders->transition($order, OrderStatus::ON_THE_WAY, $courier, [DeliveryOp::OPTION => $op] + $this->leaving($order, $delivery, $courier));
         }
 
         return SyncOutcome::applied();
+    }
+
+    /**
+     * More options for the move the food leaves the store with (FleetSync).
+     *
+     * @return array<string, mixed>
+     */
+    protected function leaving(Order $order, Delivery $delivery, User $courier): array
+    {
+        return [];
     }
 
     private function arrived(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): SyncOutcome
@@ -508,7 +518,7 @@ class CourierSync
         $confirmed = $op->confirmed($check->ok() ? ConfirmResult::CODE_OK : ConfirmResult::CODE_MISMATCH);
 
         if ($delivery->state->isBeforePickup()) {
-            $order = $this->orders->transition($order, OrderStatus::ON_THE_WAY, $courier, [DeliveryOp::OPTION => $op->filled()])->order;
+            $order = $this->orders->transition($order, OrderStatus::ON_THE_WAY, $courier, [DeliveryOp::OPTION => $op->filled()] + $this->leaving($order, $delivery, $courier))->order;
         }
         $this->orders->transition($order, OrderStatus::DELIVERED, $courier, [DeliveryOp::OPTION => $confirmed]);
 

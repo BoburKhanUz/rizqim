@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Domain\Courier\Contracts\DeliveryConfirmation;
 use App\Domain\Courier\Enums\ConfirmationMode;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Fleet\FleetLine;
 use App\Domain\Pos\Menu\Combos;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
@@ -53,6 +54,7 @@ class CustomerOrderResource extends JsonResource
         $orders = Collection::make($orders);
         // Which stores have the courier app: one read for the list, none when no order in it may have a code
         Features::enabledAmong(Features::COURIER_APP, $orders->filter(fn (Order $order): bool => self::mayHaveCode($order))->map(fn (Order $order): int => (int) $order->store_id)->all());
+        FleetLine::prepare($orders);
         /** @var Collection<int, array<string, mixed>> $list */
         $list = $orders->map(fn (Order $order): array => (new self($order))->toArray(null))->values();
 
@@ -101,6 +103,7 @@ class CustomerOrderResource extends JsonResource
      *     refund_due: string|null,
      *     refund_returned: string|null,
      *     delivery_code: string|null,
+     *     fleet?: array{state: string, text: string},
      * }
      */
     public function toArray(?Request $request): array
@@ -203,6 +206,9 @@ class CustomerOrderResource extends JsonResource
              * @var string|null
              */
             'delivery_code' => self::deliveryCode($order),
+            // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: until the food leaves the store, who is to bring an order of RIZQIM's couriers:
+            // `searching`, `found` or `store`. No such key in any other order
+            ...(($fleet = FleetLine::forCustomer($order)) !== null ? ['fleet' => $fleet] : []),
         ];
     }
 

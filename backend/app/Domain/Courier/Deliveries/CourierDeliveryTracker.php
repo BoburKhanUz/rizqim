@@ -140,8 +140,8 @@ class CourierDeliveryTracker implements DeliveryTracker
                 $this->deliver($move);
             }
         }
-        if ($move->to === OrderStatus::PREPARING && $move->order->courier_id === null && Fleet::enabled()) {
-            // A RIZQIM courier who accepted before the kitchen began: the order gets them now. A move of its own, after this one
+        if ($move->to === OrderStatus::READY && !$move->release && $move->order->courier_id === null && Fleet::enabled()) {
+            // A RIZQIM courier who accepted before the food was ready: the order gets them now. A move of its own, after this one
             $order = $move->order;
             DB::afterCommit(fn () => rescue(fn () => app(FleetAssignments::class)->attach($order)));
         }
@@ -347,7 +347,7 @@ class CourierDeliveryTracker implements DeliveryTracker
             'state' => DeliveryState::PICKED_UP,
             'offer_expires_at' => null,
             // Taken with the food in the same move, or never accepted: the pickup is the accept
-            'accepted_at' => $offered || $move->courier !== null ? $at : $delivery->accepted_at,
+            'accepted_at' => $offered || ($move->courier !== null && $delivery->courier_kind !== CourierKind::FLEET) ? $at : $delivery->accepted_at,
             'picked_up_at' => $at,
         ] + ($offered ? ['sequence' => $this->writer->nextSequence($courierId)] : []) + $this->writer->goodsWith($move->order, $delivery, $courierId));
         $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, $this->source($move), $move->actor?->id, $op);

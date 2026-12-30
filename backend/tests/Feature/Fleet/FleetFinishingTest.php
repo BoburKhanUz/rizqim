@@ -142,8 +142,8 @@ class FleetFinishingTest extends TestCase
     public function test_switched_off_what_was_not_picked_up_goes_back_to_the_store(bool $elsewhere): void
     {
         $phone = $this->signedIn();
-        $accepted = $this->taken($this->rizqimOrder(OrderStatus::PREPARING, $elsewhere), $phone);
-        $this->assertSame((int) $this->rizqim->id, (int) $accepted->order->courier_id);
+        $accepted = $this->taken($this->rizqimOrder(OrderStatus::READY, $elsewhere), $phone);
+        $this->assertSame((int) $this->rizqim->id, (int) $accepted->order->refresh()->courier_id);
         // Accepted before the kitchen began, and an offer that has time left
         $second = $this->signedIn($this->fleetCourier());
         $early = $this->taken($this->rizqimOrder(OrderStatus::ACCEPTED, $elsewhere), $second);
@@ -157,13 +157,13 @@ class FleetFinishingTest extends TestCase
         $this->off();
         $this->assertTrue(Fleet::hasWork());
         $this->fleet($phone, 'GET', 'me')->assertNotFound();
-        // Its kitchen begins before the clock runs: nobody is given to it
+        // The kitchen goes on before the clock runs: nobody is given to it
         $early->order->refresh();
         $this->setStatus($early->order, $elsewhere ? $this->otherOwner : $this->owner, 'preparing')->assertOk();
         $this->artisan('fleet:tick')->assertSuccessful();
 
-        foreach ([$accepted, $early, $this->deliveryOf($offered)] as $delivery) {
-            $this->assertSame([null, 'released', null, ['released'], 'preparing'],
+        foreach ([[$accepted, 'ready'], [$early, 'preparing'], [$this->deliveryOf($offered), 'preparing']] as [$delivery, $status]) {
+            $this->assertSame([null, 'released', null, ['released'], $status],
                 [$delivery->order->refresh()->courier_id, $delivery->refresh()->state->value, $delivery->courier_id, $this->mirrored($delivery), $delivery->order->status->value]);
         }
         foreach ([$phone, $second, $third, $idle] as $who) {
@@ -297,12 +297,12 @@ class FleetFinishingTest extends TestCase
 
     public function test_a_payment_taken_back_and_the_kitchen_or_the_clock(): void
     {
-        // Accepted before the kitchen began: when it does, nobody is given to the order
+        // Accepted before the food is ready: when it is, nobody is given to the order
         $order = $this->paidWithPayme(OrderStatus::ACCEPTED);
         $delivery = $this->taken($order);
         $this->takeMoneyBack($order);
-        $this->assertFalse(app(FleetAssignments::class)->attach($order->forceFill(['status' => OrderStatus::PREPARING])->refresh()));
-        $order->forceFill(['status' => OrderStatus::PREPARING])->save();
+        $this->assertFalse(app(FleetAssignments::class)->attach($order->forceFill(['status' => OrderStatus::READY])->refresh()));
+        $order->forceFill(['status' => OrderStatus::READY])->save();
         $this->assertFalse(app(FleetAssignments::class)->attach($order));
         $this->assertSame([null, ['released']], [$order->refresh()->courier_id, $this->mirrored($delivery)]);
 

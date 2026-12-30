@@ -16,6 +16,7 @@ use App\Domain\Courier\Events\DeliveryUpdated;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Models\DeliveryDecline;
+use App\Domain\Fleet\Chain\DeliveryChain;
 use App\Domain\Fleet\Enums\FleetAssignmentState;
 use App\Domain\Fleet\Enums\FleetOffer;
 use App\Domain\Fleet\Events\FleetCourierGone;
@@ -38,7 +39,8 @@ use Illuminate\Support\Carbon;
  * store before the pickup. From the pickup on the delivery goes the way of every delivery (CourierDeliveryTracker, FleetSync).
  *
  * The order stays as it is while it is only offered: the kitchen works, and the store may take it itself at any moment. It gets its
- * courier with the acceptance or, accepted before the kitchen began, when that begins (attach()).
+ * courier with the acceptance or, accepted before the food is ready, when it is (attach()): until then the kitchen and the staff
+ * go on as with any order, "Tayyor" included.
  *
  * Every move here: the store of the order bound (runAs), then the order's row, the delivery's, `fleet_assignments` (FleetMirror),
  * the shift, the courier's own row. Whoever locks the order first wins: an acceptance and the end of its offer, two couriers.
@@ -131,7 +133,7 @@ class FleetAssignments
     }
 
     /**
-     * What the clock does, every minute (`fleet:tick`): the offers that ran out, the orders whose kitchen began meanwhile, and
+     * What the clock does, every minute (`fleet:tick`): the offers that ran out, the orders that became ready meanwhile, and
      * the deliveries whose order ended without them (the store's app was off). An order whose payment was taken back goes back to its
      * store, and so does, once RIZQIM's couriers are switched off, everything that nobody has picked up.
      *
@@ -175,17 +177,25 @@ class FleetAssignments
         return $this->tenant->runAs($row->store_id, function () use ($row) {
             $order = $this->orderOf($row);
 
-            return $order !== null && $this->orders->locked($order, function (Order $locked) use ($row) {
-                $delivery = $this->adoption->adopt($locked);
-                // Accepted, declined or offered to somebody else since it was read
-                if ($delivery === null || $delivery->courier_kind !== CourierKind::FLEET || $delivery->courier_id !== $row->courier_id
-                    || $delivery->state !== DeliveryState::OFFERED || $delivery->offer_expires_at === null || $delivery->offer_expires_at->isFuture()) {
-                    return false;
-                }
-                DeliveryDecline::record($delivery, $row->courier_id, DeclineReason::NO_ANSWER);
+            return $order !== null && $this->expireOffer($order);
+        });
+    }
 
-                return $this->takeBack($locked, [DeliveryState::OFFERED], DeliveryEventType::OFFER_EXPIRED, $row->courier_id);
-            });
+    /** The order's offer, if its time is up. False: accepted, declined or offered to somebody else meanwhile, or not yet. */
+    public function expireOffer(Order $order): bool
+    {
+        return $this->locked($order, function (Order $locked) {
+            $delivery = $this->adoption->adopt($locked);
+            if ($delivery === null || $delivery->courier_kind !== CourierKind::FLEET || $delivery->courier_id === null
+                || $delivery->state !== DeliveryState::OFFERED || $delivery->offer_expires_at === null || $delivery->offer_expires_at->isFuture()) {
+                return false;
+            }
+            $courierId = $delivery->courier_id;
+            DeliveryDecline::record($delivery, $courierId, DeclineReason::NO_ANSWER);
+            $expired = $this->takeBack($locked, [DeliveryState::OFFERED], DeliveryEventType::OFFER_EXPIRED, $courierId);
+            $this->shifts->missed($courierId);
+
+            return $expired;
         });
     }
 
@@ -223,7 +233,9 @@ class FleetAssignments
             ]);
             $this->writer->journal($delivery, DeliveryEventType::ACCEPTED, DeliveryEventSource::APP, $courierId);
             event(new DeliveryUpdated($delivery));
-            $this->attachLocked($order);
+            if (!$this->attachLocked($order)) {
+                app(DeliveryChain::class)->tellScreens($order);
+            }
 
             return $delivery->refresh();
         });
@@ -286,8 +298,8 @@ class FleetAssignments
     // --- the order
 
     /**
-     * The order gets the courier who has accepted it: at once, or when its kitchen begins (`courier_assigned` comes after
-     * `preparing`, OrderStatus::allowedTransitions).
+     * The order gets the courier who has accepted it: at once, or when the food is ready (from `courier_assigned` nobody can say
+     * "ready" any more). From here on they may be late.
      */
     public function attach(Order $order): bool
     {
@@ -307,8 +319,23 @@ class FleetAssignments
         // The system's move: a courier has no right to assign, themself included
         $this->orders->transition($order, OrderStatus::COURIER_ASSIGNED, null, [self::COURIER => User::query()->findOrFail($delivery->courier_id)]);
         $order->refresh();
+        $delivery->refresh();
+        $due = DeliveryChain::dueAt($delivery->accepted_at);
+        $this->writer->save($delivery, ['pickup_due_at' => $due]);
+        app(DeliveryChain::class)->lookAgain($order, (int) ceil(now()->diffInSeconds($due)));
 
         return true;
+    }
+
+    /**
+     * The option that gives $order its courier in the very move they leave with it, where the food is not ready by the store's word:
+     * nobody has pressed "Tayyor", or some store never does. Nothing where the order has a courier.
+     *
+     * @return array<string, User>
+     */
+    public static function leaving(Order $order, Delivery $delivery, User $courier): array
+    {
+        return $order->courier_id === null && $delivery->courier_kind === CourierKind::FLEET && $delivery->state === DeliveryState::ACCEPTED ? [self::COURIER => $courier] : [];
     }
 
     /** The User of the COURIER option, once the order's own delivery says that they have accepted it. Under the order's lock. */
@@ -346,6 +373,12 @@ class FleetAssignments
         return $order->payment_method !== 'cash' && $order->payment_status === PaymentStatus::PAID;
     }
 
+    /** Paid online once, and the money is gone again: nobody is asked to bring it. */
+    public static function isUnpaid(Order $order): bool
+    {
+        return !self::isPaid($order);
+    }
+
     /**
      * Whoever takes the food for a RIZQIM courier now: not when its payment was taken back.
      *
@@ -363,6 +396,9 @@ class FleetAssignments
     {
         return new OrderTransitionException("Avval ovqat qaytganini tasdiqlang.", 409, 'return_not_confirmed');
     }
+
+    /** What the courier hears whose "Oldim" comes after the order went back (late, or taken from them) */
+    public const NOT_YOURS = "Bu buyurtma endi sizda emas. Ovqatni olmang.";
 
     /** The refusal of a store that would give the order to somebody else (CourierDeliveryTracker). */
     public static function isRizqims(): OrderTransitionException
@@ -466,7 +502,7 @@ class FleetAssignments
 
     private static function attaches(Order $order): bool
     {
-        return in_array($order->status, [OrderStatus::PREPARING, OrderStatus::READY], true);
+        return $order->status === OrderStatus::READY;
     }
 
     /**

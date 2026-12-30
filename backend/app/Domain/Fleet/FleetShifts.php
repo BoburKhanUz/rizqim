@@ -13,6 +13,7 @@ use App\Services\Auth\StaffPhoneLoginService;
 use App\Services\Auth\TokenService;
 use App\Support\Tenancy\TenantRls;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -158,7 +159,38 @@ class FleetShifts
     /** The phone was heard from: a minute exact, so that a list asked every few seconds writes nothing. */
     public function heard(int $courierId): void
     {
-        TenantRls::asApp(fn () => FleetShift::query()->where('courier_id', $courierId)->open()->where('seen_at', '<', now()->subMinute())->update(['seen_at' => now()]));
+        TenantRls::asApp(fn () => FleetShift::query()->where('courier_id', $courierId)->open()
+            ->where(fn (Builder $news) => $news->where('seen_at', '<', now()->subMinute())->orWhere('missed_offers', '>', 0))->update(['seen_at' => now(), 'missed_offers' => 0]));
+    }
+
+    /** An offer ran out unanswered: after `missed_max` in a row they are asked nothing until their app is heard from. */
+    public function missed(int $courierId): void
+    {
+        TenantRls::asApp(fn () => FleetShift::query()->where('courier_id', $courierId)->open()->increment('missed_offers'));
+    }
+
+    /**
+     * The courier of the zone to be asked first: approved, on shift and within its hours, with no order in hand, the one who has
+     * waited longest (since the shift began, or since the last order they had accepted was over). A question, not a promise: offer()
+     * asks again under its locks.
+     *
+     * @param  list<int>  $except
+     */
+    public function longestWaiting(int $zoneId, array $except): ?int
+    {
+        $over = Models\FleetAssignment::query()->selectRaw('max(ended_at)')->whereColumn('fleet_assignments.courier_id', 'fleet_shifts.courier_id')
+            ->where('state', '!=', Enums\FleetAssignmentState::RELEASED->value);
+
+        $courierId = TenantRls::asApp(fn () => FleetShift::query()->open()->select('fleet_shifts.courier_id')
+            ->where('started_at', '>', now()->subHours((int) config('fleet.shift.max_hours')))
+            ->where('missed_offers', '<', (int) config('fleet.search.missed_max'))
+            ->whereIn('fleet_shifts.courier_id', Models\FleetCourier::query()->select('courier_id')->where('zone_id', $zoneId)->where('state', FleetCourierState::APPROVED->value))
+            ->whereNotIn('fleet_shifts.courier_id', $except)
+            ->whereNotExists(Models\FleetAssignment::query()->selectRaw('1')->whereColumn('fleet_assignments.courier_id', 'fleet_shifts.courier_id')->live()->toBase())
+            ->orderByRaw("greatest(started_at, coalesce(({$over->toRawSql()}), started_at))")->orderBy('fleet_shifts.id')
+            ->value('courier_id'));
+
+        return $courierId !== null ? (int) $courierId : null;
     }
 
     /**

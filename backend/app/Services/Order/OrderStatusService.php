@@ -149,8 +149,12 @@ class OrderStatusService
                 throw OrderTransitionException::posOrder();
             }
 
+            // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: a RIZQIM courier leaves with an order that gets them in this very move
+            // (FleetAssignments::leaving): the policy knows an order's courier by the order, which does not name them yet. That they
+            // have accepted it is asked below (accepter())
+            $leaves = $actor !== null && $to === OrderStatus::ON_THE_WAY && $actor->is($options[FleetAssignments::COURIER] ?? null);
             // A release is no move of the state machine: its right was checked above
-            if ($actor && !$release && Gate::forUser($actor)->denies('changeStatus', [$order, $to, $this->requestedReason($options)])) {
+            if ($actor && !$release && !$leaves && Gate::forUser($actor)->denies('changeStatus', [$order, $to, $this->requestedReason($options)])) {
                 throw OrderTransitionException::forbidden();
             }
 
@@ -353,6 +357,10 @@ class OrderStatusService
             }
             if ($to->isCancellation()) {
                 app(\App\Domain\Fleet\FleetEarnings::class)->canceled($order);
+            }
+            // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: an accepted order of a store that chose RIZQIM: a courier is looked for from here on
+            if ($to === OrderStatus::ACCEPTED) {
+                app(\App\Domain\Fleet\Chain\DeliveryChain::class)->begin($order);
             }
 
             if ($to === OrderStatus::DELIVERED) {

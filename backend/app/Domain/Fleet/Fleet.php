@@ -33,6 +33,7 @@ final class Fleet
     /** Whether the clock (`fleet:tick`) has anything to do: while switched off, until the last order and shift are over. */
     public static function hasWork(): bool
     {
-        return self::enabled() || FleetAssignment::query()->live()->exists() || FleetShift::query()->open()->exists();
+        return self::enabled() || FleetAssignment::query()->live()->exists() || FleetShift::query()->open()->exists()
+            || Chain\DeliveryChain::searching()->exists();
     }
 }

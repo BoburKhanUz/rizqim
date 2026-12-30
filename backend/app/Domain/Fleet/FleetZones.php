@@ -170,6 +170,11 @@ final class FleetZones
         });
     }
 
+    public function isOpen(?int $zoneId): bool
+    {
+        return $zoneId !== null && TenantRls::asApp(fn () => FleetZone::query()->whereKey($zoneId)->where('is_open', true)->exists());
+    }
+
     /** The tariff in force at a point (a branch's): null outside every open zone. */
     public function tariffAt(float $lat, float $lng): ?FleetTariff
     {

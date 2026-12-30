@@ -78,8 +78,8 @@ final class FleetCarriage
         $refusal = $delivery->courier_pay !== null ? self::NOT_BY_RIZQIM : self::refusal(Order::query()->findOrFail($delivery->order_id));
         if ($refusal !== null) {
             throw new OrderTransitionException($refusal === self::PREPAID_ONLY
-                ? "RIZQIM kuryeri faqat onlayn to'langan buyurtmani oladi. Buni do'kon o'zi yetkazadi."
-                : "Bu buyurtmani do'kon o'zi yetkazadi.", 409, $refusal);
+                ? "RIZQIM kuryeri faqat onlayn to'langan buyurtmani oladi. Buni restoran o'zi yetkazadi."
+                : "Bu buyurtmani restoran o'zi yetkazadi.", 409, $refusal);
         }
     }
 

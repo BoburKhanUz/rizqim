@@ -8,7 +8,9 @@ use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Notify\CourierCards;
 use App\Domain\Delivery\Geometry;
 use App\Domain\Delivery\SelfDelivery;
+use App\Domain\Fleet\FleetLine;
 use App\Enums\NotificationType;
+use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\UserRole;
 use App\Features\Features;
@@ -80,6 +82,9 @@ class OrderAlertService
     public function statusChanged(Order $order, string $status, ?int $except = null): void
     {
         try {
+            if ($status === 'ready' && FleetLine::isWithRizqim($order)) {
+                return; // RIZQIM brings it: should nobody come, bringItYourself()
+            }
             // READY -> notify branch manager OR courier. P2-33: only a delivery order needs a courier (a pickup or hall
             // order is handed over at the counter: the customer hears from SendCustomerStatusAlert)
             if ($status === 'ready' && $order->order_type === OrderType::DELIVERY) {
@@ -159,8 +164,22 @@ class OrderAlertService
         $this->toWhoMayCarry($order, $text, $this->pushMessages->forReadyWaiting($order, $minutes));
     }
 
+    /** Stage 2: RIZQIM has nobody for the order, or whoever had accepted it did not come (App\Domain\Fleet\Chain\StoreItself). Once. */
+    public function bringItYourself(Order $order): void
+    {
+        [$displayAddress] = $this->addressAndKeyboard($order);
+        $text = TelegramText::markdown("🚚 *" . FleetLine::YOURS_TEXT . "!*\n\n"
+            . "🔢 *Buyurtma ID:* #{code}\n"
+            . "📍 *Manzil:* {address}\n", ['code' => $order->short_code, 'address' => $displayAddress]);
+        if (filled($order->user?->phone)) {
+            $text->say("📞 *Telefon:* {phone}\n", ['phone' => (string) $order->user->phone]);
+        }
+        $text->say("Yetkazish puli sizga qoladi.");
+        $this->toWhoMayCarry($order, $text, $this->pushMessages->forBringItYourself($order), withButton: $order->status === OrderStatus::READY);
+    }
+
     /** The managers who may act on the order and the owners, each with "Yo'lga chiqdi" under the message. */
-    private function toWhoMayCarry(Order $order, TelegramText $text, PushContent $push, ?int $except = null): void
+    private function toWhoMayCarry(Order $order, TelegramText $text, PushContent $push, ?int $except = null, bool $withButton = true): void
     {
         /** @var Collection<int, User> $staff */
         $staff = $this->router->onlyReachable(User::query()->where('store_id', $order->store_id)
@@ -173,7 +192,7 @@ class OrderAlertService
             return;
         }
         [, $keyboard] = $this->addressAndKeyboard($order);
-        $keyboard = ['inline_keyboard' => [[SelfDelivery::button($order)], ...($keyboard['inline_keyboard'] ?? [])]];
+        $keyboard = ['inline_keyboard' => [...($withButton ? [[SelfDelivery::button($order)]] : []), ...($keyboard['inline_keyboard'] ?? [])]];
         foreach ($staff as $person) {
             // One who cannot be told does not keep it from the next
             rescue(fn () => $this->send($person, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_courier_ready', $keyboard, $push));

@@ -27,6 +27,20 @@ return [
     // The text of the consent (oferta) a courier accepted: fleet_couriers.consent_version
     'consent_version' => env('FLEET_CONSENT_VERSION', '1'),
 
+    // Who brings an order of a store that chose RIZQIM (App\Domain\Fleet\Chain\DeliveryChain). For the whole server: no screen
+    // shows these
+    'search' => [
+        // One courier is asked at a time, for so long
+        'offer_s' => 40,
+        // From the acceptance of the order to the store being told to bring it itself
+        'total_s' => 180,
+        // So many offers in a row that nobody answered: that courier is asked again once their app is heard from
+        'missed_max' => 2,
+        // A courier who has accepted is late `late_min` after the food is ready, or after the `arrive_min` they have to come in
+        'arrive_min' => 15,
+        'late_min' => 5,
+    ],
+
     'shift' => [
         // A shift older than this gets no new offer and ends once nothing is on the way
         'max_hours' => 16,

@@ -321,11 +321,11 @@ Artisan::command('courier:offers-expire', function () {
     return 0;
 })->purpose('Pass on the delivery offers nobody answered (every minute)');
 Schedule::command('courier:offers-expire')->everyMinute()->withoutOverlapping(5);
-// RIZQIM's own couriers (docs/PHASE8_COURIERS_PLAN.md, stage 2): offers that ran out, orders whose kitchen began, shifts nobody
-// ended. With FLEET_ENABLED off, until the last order and shift are over (docs/OPERATIONS.md)
+// RIZQIM's own couriers (docs/PHASE8_COURIERS_PLAN.md, stage 2): offers that ran out, orders that are ready, searches and late couriers
+// whose job was lost, shifts nobody ended. With FLEET_ENABLED off, until the last order and shift are over (docs/OPERATIONS.md)
 Artisan::command('fleet:tick', function () {
-    $done = app(\App\Domain\Fleet\FleetAssignments::class)->tick() + ['shifts' => app(\App\Domain\Fleet\FleetShifts::class)->sweep()];
-    $this->info("{$done['expired']} offer(s) ran out, {$done['attached']} order(s) got their courier, {$done['closed']} closed, {$done['dropped']} back at the store, {$done['shifts']} shift(s) ended");
+    $done = app(\App\Domain\Fleet\FleetAssignments::class)->tick() + app(\App\Domain\Fleet\Chain\DeliveryChain::class)->tick() + ['shifts' => app(\App\Domain\Fleet\FleetShifts::class)->sweep()];
+    $this->info("{$done['expired']} offer(s) ran out, {$done['attached']} order(s) got their courier, {$done['closed']} closed, {$done['dropped']} back at the store, {$done['searched']} looked for, {$done['late']} late, {$done['shifts']} shift(s) ended");
 
     return 0;
 })->purpose('The clock of the RIZQIM couriers (every minute)');
