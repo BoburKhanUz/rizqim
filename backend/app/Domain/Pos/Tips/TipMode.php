@@ -15,7 +15,7 @@ enum TipMode: string
     {
         return match ($this) {
             self::PERSONAL => 'Shaxsiy (ofitsiantga)',
-            self::POOL => 'Umumiy qozon',
+            self::POOL => 'Umumiy choy puli',
         };
     }
 

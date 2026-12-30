@@ -124,7 +124,7 @@ enum Permission: string
             self::HOSTESS_MANAGE => "Hostes: stol broni, stol holati va kutish ro'yxati", // P6-24/P6-26
             self::STAFF_PAY_VIEW => "Ish haqi hisob-kitobini ko'rish", // P6-23
             self::STAFF_PAY_MANAGE => "Ish haqi qoidalari va hisob-kitob", // P6-23
-            self::TIPS_MANAGE => "Choy pulini tuzatish va umumiy qozonni bo'lish", // P6-22
+            self::TIPS_MANAGE => "Choy pulini tuzatish va umumiy choy pulini bo'lish", // P6-22
             self::VOUCHERS_MANAGE => "Sovg'a sertifikatlari va vaucherlar", // P6-43
             self::BANQUETS_MANAGE => "Tadbirlar, banket paketlari va to'lov jadvali", // P6-51
             self::COSTS_VIEW => "Tannarx va foydani ko'rish", // A1

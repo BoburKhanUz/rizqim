@@ -72,7 +72,7 @@ export const waiter = defineSection({
     waiter_serviceCharge: 'Xizmat haqi',
     waiter_placeFee: 'Joy puli',
     waiter_roomFee: 'Xona puli',
-    waiter_minSpendTopup: "Minimal summagacha qo'shimcha",
+    waiter_minSpendTopup: "Minimal summaga qo'shimcha",
     waiter_packaging: 'Qadoq',
     waiter_total: 'Jami',
     waiter_viewBill: "Schyotni ko'rish",

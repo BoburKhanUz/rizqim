@@ -80,7 +80,7 @@ class PosTipCorrectionsTest extends TestCase
         $this->openShift();
         $tip = $this->tipped('9000');
 
-        $this->owner('POST', "/owner/pos/tips/{$tip->uuid}/corrections", ['mode' => 'pool', 'reason' => "Umumiy qozonga"])
+        $this->owner('POST', "/owner/pos/tips/{$tip->uuid}/corrections", ['mode' => 'pool', 'reason' => "Umumiy choy puliga"])
             ->assertOk()->assertJsonPath('data.mode', 'pool')->assertJsonPath('data.staff', null);
         $this->assertSame('9000.00', PosTip::where('mode', TipMode::POOL->value)->sum('amount') . '');
 

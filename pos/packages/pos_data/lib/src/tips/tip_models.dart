@@ -7,7 +7,7 @@ import '../orders/order_models.dart';
 import '../shift/shift_models.dart';
 
 /// P6-22: choy puli kimga boradi (`tips.mode`): buyurtma ofitsiantiga (yoki kassir to'lovda tanlagan xodimga) yoki
-/// umumiy qozonga.
+/// umumiy choy puliga.
 enum PosTipMode {
   personal('personal'),
   pool('pool');

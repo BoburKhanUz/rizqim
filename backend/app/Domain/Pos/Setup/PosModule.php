@@ -138,7 +138,7 @@ enum PosModule: string
             self::SERVICE_CHARGE => 'Zal yoki xona bo\'yicha xizmat haqi foizi, chekda alohida qator.',
             self::KDS => 'Oshxona va sexlarda buyurtmalarni ekranda ko\'rsatish (printer o\'rniga yoki u bilan).',
             self::COURSES => "Taomlar kurs bo'yicha: keyingi kurs oshxonaga \"N-kursni yuborish\" bilan chiqadi, kurs tayyor bo'lsa ofitsiantga xabar.",
-            self::TIPS => "Choy puli to'lovda alohida olinadi: tushum emas, fiskal chekka kirmaydi, ofitsiantga yoki umumiy qozonga.",
+            self::TIPS => "Choy puli to'lovda alohida olinadi: tushum emas, fiskal chekka kirmaydi, ofitsiantga yoki umumiy choy puliga.",
             self::STAFF_PAY => "Ofitsiant va xodimlar ish haqi qoidalari: smena, soat, sotuvdan %, garant + %, davr hisobi.",
             self::GUEST_SPLIT => "Schyotni mehmon (o'rin) raqami bo'yicha bo'lish.",
             self::WAITER_TRANSFER => "Ochiq stolni boshqa ofitsiantga o'tkazish (menejer), eski ofitsiantga xabar.",

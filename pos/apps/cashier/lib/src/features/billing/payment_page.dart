@@ -1576,7 +1576,7 @@ class _PaymentPageState extends State<PaymentPage> {
           ),
         if (tip.isPositive && settings.mode == PosTipMode.pool)
           Text(
-            "Umumiy qozonga: kun (smena) oxirida qoidaga ko'ra bo'linadi.",
+            "Umumiy choy puliga: kun (smena) oxirida qoidaga ko'ra bo'linadi.",
             style: RzType.footnote.copyWith(color: c.fgMuted),
           ),
         if (tip.isPositive && settings.picksStaff) ...<Widget>[

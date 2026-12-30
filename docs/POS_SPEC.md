@@ -2156,7 +2156,7 @@ soliq, ijtimoiy to'lov yo'q) — faqat ofitsiant va xodim pul hisobi. Modul `sta
    - `guarantee` — garant: har smena yoki butun davr uchun, foiz bilan "max(garant, %)" yoki "garant + %"; foiz sotuvdan yoki
      xizmat haqidan;
    - `event_rate` — xodim xizmat qilgan har tadbir (yopilgan bron, tanlangan turlar; tanlanmasa "Boshqa"dan tashqari hammasi);
-   - `tips` — xodimning davrdagi choy puli (P6-22: shaxsiy choy puli va umumiy qozondan ulushi). Choy puli standart bo'yicha
+   - `tips` — xodimning davrdagi choy puli (P6-22: shaxsiy choy puli va umumiy choy pulidan ulushi). Choy puli standart bo'yicha
      ish haqiga kirmaydi: faqat ega shu qismni qo'shsa.
 2. **Davr.** Filial sozlamasi: kun, hafta (dushanba–yakshanba), yarim oy (1–15, 16–oxiri), oy — biznes kunlari, do'konning vaqt
    mintaqasida (Asia/Tashkent). Hisob-kitob davr bo'yicha tuziladi; filialning davrlari ustma-ust tushmaydi.

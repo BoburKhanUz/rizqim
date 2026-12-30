@@ -1090,7 +1090,7 @@ turlari, **Chegirmalar**, **Pul emas (bugun kassaga tushmagan)** — zakladdan a
 to'lov turlarining va kassadagi naqdning **ichida**: ustiga qo'shmang. Bunday pul bo'lmasa, qator chiqmaydi.
 
 Choy puli yoqilgan filialda X va Z da **Choy puli (tushum emas)** alohida bo'lim bor, **Ofitsiantlar** dan keyin: **Jami (N)**, to'lov usullari,
-**Shaxsiy**, **Umumiy qozon**, **Biriktirilmagan**, xodimlar, **Tuzatishlar**, **Xodimlarga berildi**. U savdo jamiga **kirmaydi**.
+**Shaxsiy**, **Umumiy choy puli**, **Biriktirilmagan**, xodimlar, **Tuzatishlar**, **Xodimlarga berildi**. U savdo jamiga **kirmaydi**.
 Naqd choy puli esa **Kassa (naqd)** bo'limida **Choy puli (naqd)** qatori bilan kassadagi kutilgan naqdga **qo'shiladi**, xodimga berilgani
 **Choy puli berildi** qatorida (minus) ayriladi. Chop etilgan X va Z da ham shu qatorlar bor. Tuzatish kutilgan naqdga tegmaydi.
 

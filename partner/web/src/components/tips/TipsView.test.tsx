@@ -69,7 +69,7 @@ const settings = {
   options: {
     modes: [
       { key: 'personal', label: 'Shaxsiy (ofitsiantga)' },
-      { key: 'pool', label: 'Umumiy qozon' },
+      { key: 'pool', label: 'Umumiy choy puli' },
     ],
     pool_rules: [
       { key: 'equal', label: 'Teng' },

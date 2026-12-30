@@ -188,7 +188,7 @@ hisobotiga qo'shilmaydi, qaytarishga ham tegmaydi. Choy pulini kassir to'lov pay
    (standart — ofitsiantlar) bor. Buyurtmaning ofitsiantidan **boshqa** xodimga yozish uchun **To'lash** bosilganda **menejer PIN'i**
    so'raladi (tagida "Buyurtma ofitsiantidan boshqa xodimga — menejer tasdig'i bilan." yozuvi turadi). Ruxsatsiz yoki noto'g'ri xodim
    bo'lsa, server to'lovni **olishdan oldin** aniq xabar bilan to'xtatadi: pul olinmaydi. Xodim tanlanmasa, choy puli
-   hech kimga biriktirilmaydi (menejer keyin beradi). **Umumiy qozon** rejimida choy puli umumiy qozonga tushadi va kun yoki smena
+   hech kimga biriktirilmaydi (menejer keyin beradi). **Umumiy choy puli** rejimida choy puli umumiy choy puliga tushadi va kun yoki smena
    oxirida eganing qoidasi bo'yicha bo'linadi.
 5. Pastda ikki alohida jami ko'rinadi: **Chek: …, choy puli: …**. Mehmon bergan jami = chek jami + choy puli.
 6. **To'lash**.
@@ -225,12 +225,12 @@ hisobga olinadi ([tez-kassa.md](tez-kassa.md#12-z-va-bank-terminalining-kunlik-j
 - Choy pulini noto'g'ri yozgan bo'lsangiz (boshqa xodimga, boshqa summa) — menejer sabab bilan **tuzatadi**; asl yozuv qoladi. Tuzatilgan
   jami 0 dan asl summagacha bo'ladi va kassadagi naqdga tegmaydi.
 - Qaytarish (pulni qaytarish) choy pulini **hech qachon** o'zgartirmaydi. Choy pulini qaytarish kerak bo'lsa, menejer tuzatadi.
-- Umumiy qozon bo'lingach, qozon ulushi ish haqida faqat qozon **yopilganda** hisobga kiradi.
+- Umumiy choy puli bo'lingach, qozon ulushi ish haqida faqat qozon **yopilganda** hisobga kiradi.
 
 ### Ofitsiant: "Mening choy pulim"
 
 Ofitsiant ilovasida tepadagi menyu (⋮) → **Mening choy pulim**: bugungi (kassa smenasi bo'lsa — shu smenaning) choy pullaringiz,
-tepada jami summa va "N ta to'lovdan". Faqat o'zingiznikini ko'rasiz: boshqa xodimning nomi, summasi va tuzatishlari ko'rinmaydi. Filialda choy puli umumiy qozonga tushsa, sizning ulushingiz kun oxirida menejer qozonni bo'lgandan
+tepada jami summa va "N ta to'lovdan". Faqat o'zingiznikini ko'rasiz: boshqa xodimning nomi, summasi va tuzatishlari ko'rinmaydi. Filialda choy puli umumiy choy puliga tushsa, sizning ulushingiz kun oxirida menejer qozonni bo'lgandan
 keyin chiqadi. Choy pulini kassir to'lovda yozadi: bu sahifa faqat ko'rsatadi.
 
 ## 6. Schyotdagi xizmat haqi e'loni

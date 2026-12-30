@@ -152,7 +152,7 @@ export class FakeTips {
       return ok({
         settings: { branch_id: 1, enabled: true, ...this.settings },
         options: {
-          modes: [option('personal', 'Shaxsiy (ofitsiantga)'), option('pool', 'Umumiy qozon')],
+          modes: [option('personal', 'Shaxsiy (ofitsiantga)'), option('pool', 'Umumiy choy puli')],
           pool_rules: [option('equal', 'Teng'), option('hours', 'Ishlagan soatiga qarab'), option('sales', 'Savdosiga qarab'), option('role_weights', 'Lavozim ulushiga qarab')],
           pool_periods: [option('day', 'Savdo kuni'), option('shift', 'Smena')],
           roles: [option('manager', 'Menejer'), option('cashier', 'Kassir'), option('waiter', 'Ofitsiant'), option('cook', 'Oshpaz'), option('hostess', 'Hostes')],

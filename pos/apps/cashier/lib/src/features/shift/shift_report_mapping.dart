@@ -305,7 +305,7 @@ class ShiftReportView {
       for (final MapEntry<String, PosMoney> m in t.byMethod.entries)
         if (m.value.isPositive) ReportAmount(tenderLabel(m.key), m.value),
       if (t.personal.isPositive) ReportAmount('Shaxsiy', t.personal),
-      if (t.pool.isPositive) ReportAmount('Umumiy qozon', t.pool),
+      if (t.pool.isPositive) ReportAmount('Umumiy choy puli', t.pool),
       if (t.unassigned.isPositive)
         ReportAmount('Biriktirilmagan', t.unassigned),
       for (final PosTipStaffTotal s in t.byStaff)

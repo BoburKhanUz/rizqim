@@ -29,7 +29,7 @@ Kassirning choy pulini qanday olishi — [restoran.md](restoran.md#5-choy-puli-k
 | **Choy puli** | Mehmon o'z xohishi bilan beradigan pul. **Tushum emas**: fiskal chekka kirmaydi, savdo hisobotiga qo'shilmaydi. X va Z da alohida bo'lim |
 | **Xizmat haqi** | Schyotga kiritilgan foiz (yoki joy puli). Bu tushum: chekda chiqadi. Choy pulidan farqli |
 | **Shaxsiy** choy puli | Buyurtmaning ofitsiantiga yoki kassir tanlagan xodimga |
-| **Umumiy qozon** | Hamma choy puli bir qozonga tushadi va kun yoki smena oxirida qoida bo'yicha bo'linadi |
+| **Umumiy choy puli** | Hamma choy puli bir qozonga tushadi va kun yoki smena oxirida qoida bo'yicha bo'linadi |
 | **Ish haqi qoidasi** | Xodim yoki lavozim uchun bir yoki bir nechta **qism**dan iborat formula; qismlar qo'shiladi |
 | **Hisob-kitob** | Davr (kun, hafta, yarim oy, oy) uchun hamma xodimning qancha olishi hisoblangan hujjat |
 
@@ -57,8 +57,8 @@ Panelda chap menyuda **Choy puli**. Sahifaning to'rt bo'limi bor: **Hisobot**, *
 
 1. **Choy puli kimga** ni tanlang:
    - **Shaxsiy (ofitsiantga)** — buyurtmaning ofitsiantiga yoki kassir to'lovda tanlagan xodimga.
-   - **Umumiy qozon** — hamma choy puli bir qozonga. Qoida bo'yicha bo'linadi (pastda).
-2. **Umumiy qozon** da yana:
+   - **Umumiy choy puli** — hamma choy puli bir qozonga. Qoida bo'yicha bo'linadi (pastda).
+2. **Umumiy choy puli** da yana:
    - **Bo'lish qoidasi**: **Teng**, **Ishlagan soatiga qarab**, **Savdosiga qarab**, **Lavozim ulushiga qarab**.
    - **Davr**: **Savdo kuni** (har kun alohida qozon) yoki **Smena** (har kassa smenasi alohida).
    - **Qatnashadigan lavozimlar**: qaysi lavozimlar qozondan ulush oladi (ofitsiant, oshpaz, kassir, hostes ...). Standart — faqat ofitsiantlar.
@@ -76,12 +76,12 @@ emas: har ofitsiantning choy puli **Hisobot** da o'z qatorida. Xodim tanlanmasa,
 (**Hech kimga berilmagan** deb ko'rinadi): menejer **Tuzatish** bilan xodimga beradi.
 
 **Kimga yozish mumkin.** Faqat filialning choy puli lavozimlaridagi xodimga (**Qatnashadigan lavozimlar**, standart — ofitsiantlar). Choy pulini
-buyurtmaning ofitsiantidan **boshqa** xodimga yozish uchun menejer PIN'i (yoki **Choy pulini tuzatish va umumiy qozonni bo'lish**
+buyurtmaning ofitsiantidan **boshqa** xodimga yozish uchun menejer PIN'i (yoki **Choy pulini tuzatish va umumiy choy pulini bo'lish**
 ruxsati) kerak: kassa PIN so'raydi. Ruxsatsiz yoki noto'g'ri xodim bo'lsa, to'lov **olinishidan oldin** aniq xabar bilan rad etiladi
 (pul olinmaydi, choy puli ham yozilmaydi). Internetsiz olingan to'lov esa hech qachon rad etilmaydi: ruxsatsiz yoki noto'g'ri xodim
 tanlangan bo'lsa, choy puli buyurtmaning ofitsiantiga yoziladi.
 
-### 2.3. Umumiy qozon: bo'lish qoidalari
+### 2.3. Umumiy choy puli: bo'lish qoidalari
 
 Qozonda **kimlar** ulush oladi: tanlangan lavozimlardan davrda **ishlaganlar**. Ishlaganni shunday aniqlaydi:
 
@@ -167,7 +167,7 @@ Eslab qoling:
 
 ### 2.5. Hisobot va tuzatish
 
-**Hisobot** bo'limida kunlar bo'yicha: jami, usul bo'yicha (**Naqd**, **Karta**, **QR**), **Shaxsiy** va **Umumiy qozon**, hech
+**Hisobot** bo'limida kunlar bo'yicha: jami, usul bo'yicha (**Naqd**, **Karta**, **QR**), **Shaxsiy** va **Umumiy choy puli**, hech
 kimga berilmaganlari, xodimlar bo'yicha (qozondan ulush: yopilgan summa alohida), va har choy puli (vaqti, usuli, kimga, "qaytimdan"
 belgisi). Choy puli tushum emasligini sahifaning o'zi eslatadi.
 
@@ -335,7 +335,7 @@ Yopilgan hisob-kitobni, hech bir qatori to'lanmagan bo'lsa, **Qayta ochish** mum
 ### Ishdan ketgan xodim
 
 Davrda ishlagan odam siz uni o'chirganingizdan keyin ham hisob-kitobda qoladi: ishlagan kunlari o'sha paytdagi lavozimi bo'yicha
-hisoblanadi, ismi ham o'sha paytdagidek turadi. Qatorini odatdagidek **To'lash** bilan yopasiz, kassadan ham. Umumiy qozon ham shunday:
+hisoblanadi, ismi ham o'sha paytdagidek turadi. Qatorini odatdagidek **To'lash** bilan yopasiz, kassadan ham. Umumiy choy puli ham shunday:
 o'sha kuni ishlagan bo'lsa, ulushi bor. Shaxsiy naqd choy pulini ham kassadan berish mumkin.
 
 Ketgan odam qaytib kelsa, hamma kunlari bitta qatorda turadi: ketishidan oldingi kunlar oldingi lavozimi bo'yicha, keyingilari
@@ -373,7 +373,7 @@ Yana:
 - **Shaxsiy qoidasi** bor xodimga lavozim o'zgarishi ta'sir qilmaydi: hamma kunlari shaxsiy qoida bo'yicha.
 - Yangi lavozimning qoidasi bo'lmasa, o'sha kunlar hisoblanmaydi va "qoidasi yo'q" ogohlantirishi chiqadi.
 - Keyin qaytarilgan schyot uni **sotgan paytdagi** lavozimning foizidan ayriladi.
-- Umumiy qozonda u kuni bitta ulushi bor: qatnashadigan lavozimlardagi soati bo'yicha.
+- Umumiy choy pulida u kuni bitta ulushi bor: qatnashadigan lavozimlardagi soati bo'yicha.
 - Bu yangilanishdan **oldin** almashtirilgan lavozim yozib qo'yilmagan: butun davr hozirgi lavozim bo'yicha hisoblanadi, farqini **Tuzatish**
   bilan qo'shing. Yopilgan va to'langan hisob-kitoblar o'zgarmaydi.
 
@@ -400,12 +400,12 @@ Buni **faqat panelda** qilasiz (ega yoki **Ish haqi qoidalari va hisob-kitob** r
 Naqd choy puli **kassada turadi** (kutilgan naqdga qo'shiladi). Uni ofitsiantga:
 
 - **shaxsiy** rejimda — smena oxirida, har ofitsiantning **Hisobot** dagi o'z summasi bo'yicha;
-- **umumiy qozon** rejimida — qozon bo'lingach, har xodimning ulushi bo'yicha.
+- **umumiy choy puli** rejimida — qozon bo'lingach, har xodimning ulushi bo'yicha.
 
 Kassir buni kassa ilovasida **Smena** ekranidagi **Choy pulini berish** tugmasi bilan qiladi (tugma **Choy puli** imkoniyati yoqilgan va
 kassada naqd choy puli bor bo'lsa ko'rinadi, berilmagan qoldiq bo'lmasa o'chiq turadi; internetsiz rejimda ishlamaydi, kirim-chiqim kabi):
 
-1. Tugmani bosing. **Choy pulini boshqarish** ruxsati (**Choy pulini tuzatish va umumiy qozonni bo'lish**, menejer standart) bo'lmasa,
+1. Tugmani bosing. **Choy pulini boshqarish** ruxsati (**Choy pulini tuzatish va umumiy choy pulini bo'lish**, menejer standart) bo'lmasa,
    ilova **menejer PIN'ini** so'raydi: menejer ismini tanlab o'z PIN'ini teradi. Tasdiq bir marta ishlaydi.
 2. Oynada tepada: **Kassadagi naqd choy puli**, **Oldin berilgan** va **Berilmagan** (hali berilmagan qoldiq).
 3. **Kimga** — xodimni tanlang (ro'yxatda choy puli bo'lganlar summasi bilan birinchi turadi). **Summa** o'zi to'ldiriladi, **Izoh** ixtiyoriy.
@@ -422,7 +422,7 @@ Qoidalar (Rizqim o'zi tekshiradi):
 
 Bu chiqim yozuvda **Ish haqi** turi, kategoriya **Choy puli**. X va Z da u **Ish haqi** qatoriga **kirmaydi**: **Kassa (naqd)** bo'limida alohida
 **Choy puli berildi** qatorida (minus bilan) turadi, **Choy puli (naqd)** qatori esa kirim tomonida. Tepada alohida **Choy puli (tushum
-emas)** bo'limi: **Jami**, to'lov usullari, **Shaxsiy**, **Umumiy qozon**, xodimlar, **Tuzatishlar** va **Xodimlarga berildi**. Karta va QR
+emas)** bo'limi: **Jami**, to'lov usullari, **Shaxsiy**, **Umumiy choy puli**, xodimlar, **Tuzatishlar** va **Xodimlarga berildi**. Karta va QR
 choy puli kassaga naqd tushmaydi: uni siz ofitsiantga boshqa yo'l bilan (o'tkazma) berasiz.
 
 **Ish haqiga ta'siri.** Kassadan berilgan choy puli, qoidada **Choy pulini qo'shish** qismi bo'lsa, hisob-kitobda xodimning
@@ -475,7 +475,7 @@ Imkoniyat o'chirilsa, qoidalar qo'llanmaydi (qatorning o'z foizi ishlaydi), saql
 |---|---|
 | Choy puli hisoboti | **Hisobotlar** ruxsati (ega, menejer) |
 | Choy puli sozlamasi, xizmat haqi qoidalari | **Restoran sozlamalari** ruxsati (ega) |
-| Choy pulini tuzatish, qozonni bo'lish va yopish | **Choy pulini tuzatish va umumiy qozonni bo'lish** ruxsati (menejer standart, ega); kassada menejer PIN'i bilan |
+| Choy pulini tuzatish, qozonni bo'lish va yopish | **Choy pulini tuzatish va umumiy choy pulini bo'lish** ruxsati (menejer standart, ega); kassada menejer PIN'i bilan |
 | Kassadan choy pulini berish; choy pulini buyurtma ofitsiantidan boshqa xodimga yozish | Xuddi shu ruxsat, yoki kassada **menejer PIN'i** (bir martalik tasdiq) |
 | Ish haqi qoidalari, ish vaqti va hisob-kitobni **ko'rish** | **Ish haqi hisob-kitobini ko'rish** (ega, menejer) |
 | Qoidalar, davr, ish vaqtini tuzatish, hisob-kitob va to'lash | **Ish haqi qoidalari va hisob-kitob** (ega; boshqa lavozimga berish mumkin) |
