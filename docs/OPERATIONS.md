@@ -4278,7 +4278,7 @@ begona qo'lda bo'lsa bloklash yetmaydi: hamma seanslarini ham tugating, shunda m
 
 ### Qidiruv ishlayaptimi
 
-Muddatlar `backend/config/fleet.php` → `search` da (taklif 40 s, hammasi 180 s, yetib kelish 15 daqiqa, kechikish 5 daqiqa); ekranda sozlanmaydi, o'zgartirsa
+Muddatlar `backend/config/fleet.php` → `search` da (taklif 40 s, hammasi 180 s, yetib kelish 15 daqiqa, kechikish 5 daqiqa, "Tayyor" bosilmasa ko'pi bilan 60 daqiqa); ekranda sozlanmaydi, o'zgartirsa
 server va navbatlar qayta ishga tushiriladi. Aniq soniyada `queue` navbati qaraydi, u to'xtab qolsa `fleet:tick` har daqiqa tugatadi: buyurtma qolib
 ketmaydi, faqat bir daqiqagacha kech o'tadi. `fleet:tick` ko'rib chiqqan qidiruv va kechikkan kuryer sonini chiqaradi; doim noldan katta bo'lsa navbat ishlamayapti.
 

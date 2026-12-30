@@ -24,7 +24,8 @@ use Illuminate\Support\Facades\DB;
  *
  * One order, one search. It begins with the acceptance of a paid order, or with the payment of an accepted one, in that very
  * transaction, and only ever moves on: what has passed to the store never comes back (`deliveries.current_provider`, under the
- * order's lock). The row is the truth; a delayed job looks at it at the right second (LookAtDeliveryChain), and `fleet:tick`
+ * order's lock), but for food that a courier had taken before it did, and could not say so (FleetAssignments::takeAgain). The row is the
+ * truth; a delayed job looks at it at the right second (LookAtDeliveryChain), and `fleet:tick`
  * every minute, should a job be lost.
  */
 class DeliveryChain
@@ -153,6 +154,12 @@ class DeliveryChain
         return now()->max(($acceptedAt ?? now())->copy()->addMinutes((int) config('fleet.search.arrive_min')))->addMinutes((int) config('fleet.search.late_min'));
     }
 
+    /** When a courier who accepted at $acceptedAt is late whatever the kitchen says: some stores never say "Tayyor". */
+    public static function lastCall(Carbon $acceptedAt): Carbon
+    {
+        return $acceptedAt->copy()->addMinutes((int) config('fleet.search.last_min'));
+    }
+
     /**
      * Before any write of a delivery the chain has begun with (DeliveryWriter::save), so that the turn moves with it, in its
      * transaction: the store has given the order to somebody of its own, or a courier who had accepted has fallen out.
@@ -210,7 +217,7 @@ class DeliveryChain
     private function late(Order $order): void
     {
         $delivery = Delivery::query()->where('order_id', $order->id)->firstOrFail();
-        if ($this->orders->kitchenStillWorks($order)) {
+        if ($delivery->accepted_at !== null && self::lastCall($delivery->accepted_at)->isFuture() && $this->orders->kitchenStillWorks($order)) {
             // Called back to the kitchen since: there is nothing to come for yet
             $this->orders->locked($order, function (Order $locked) {
                 $delivery = $this->adoption->adopt($locked);

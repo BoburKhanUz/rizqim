@@ -43,6 +43,12 @@ final class DeliveryOp
         return new self($this->opId, $this->occurredAt, $this->receivedAt, $this->offline, $this->payload, $result, $this->filled, $this->pressedAt);
     }
 
+    /** The same op of a delivery that was theirs since $assignedAt: it happened no earlier (DeliveryWriter::clamp). */
+    public function since(Carbon $assignedAt): self
+    {
+        return new self($this->opId, DeliveryWriter::clamp($this->saidAt(), $assignedAt, $this->receivedAt), $this->receivedAt, $this->offline, $this->payload, $this->confirmResult, $this->filled, $this->pressedAt);
+    }
+
     /** A step nobody told us of, in a move that has no op of its own: it happened, and is never refused. */
     public static function unseen(): self
     {

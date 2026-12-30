@@ -233,6 +233,7 @@ Buyurtma tafsilotida kuryer ismi ko'rinadi.
   RIZQIM kuryeri o'zi qidiriladi, siz hech narsa bosmaysiz. Kartochkada bir qator turadi: "RIZQIM kuryeri qidirilmoqda", topilsa "RIZQIM kuryeri: Jasur, +998…".
   Ovqat pishgach odatdagidek **Tayyor** ni bosing. 3 daqiqada kuryer topilmasa yoki u kech qolsa "Kuryer topilmadi, o'zingiz yetkazing" deb chiqadi va
   menejer bilan egaga xabar boradi: buyurtmani o'zingiz olib borasiz, yetkazish haqi sizda qoladi. Naqd buyurtmani doim o'zingiz yetkazasiz.
+  Ba'zan kuryer ovqatni olgan, lekin telefonida internet bo'lmagan bo'ladi: unda "RIZQIM kuryeri ovqatni oldi, o'zingiz yetkazmang" degan xabar keladi.
   Kutgingiz kelmasa, buyurtma tayyor bo'lgach **Yo'lga chiqdi** ni bosib o'zingiz olib ketavering. Mijoz to'laydigan narx o'zgarmaydi.
 - Umuman yetkazmasangiz: **Sozlamalar → Do'kon → Kim yetkazadi → Faqat olib ketish**. Mijoz o'zi olib ketadi yoki taksi yuboradi;
   taksi pulini RIZQIM hisoblamaydi.

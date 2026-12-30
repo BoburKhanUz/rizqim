@@ -3,6 +3,7 @@
 namespace Tests\Feature\Fleet;
 
 use App\Domain\Fleet\Chain\DeliveryChain;
+use App\Domain\Fleet\FleetAssignments;
 use App\Domain\Fleet\Models\FleetAssignment;
 use App\Enums\BranchStatus;
 use App\Enums\OrderStatus;
@@ -116,6 +117,43 @@ class FleetSearchConcurrencyTest extends TestCase
                 ? [['rizqim', null, 'picked_up'], 'on_the_way', $courier['user']->id, ['carrying']]
                 : [['store', 'late', 'released'], 'ready', null, ['released']],
                 [$this->turn($order), $order->status->value, $order->courier_id, $this->mirrored($delivery)], json_encode($results) ?: '');
+            if ($results[0] === 'applied') {
+                $this->assertSame('applied', $this->did($courier, 'arrived', $delivery)['status']);
+                $this->assertSame('applied', $this->did($courier, 'delivered', $delivery)['status']);
+            }
+            $this->fleet($courier, 'POST', 'shift/end')->assertOk();
+        }
+        $this->assertEqualsCanonicalizing(['applied', 'rejected'], array_values(array_unique($seen)), 'both came first at least once');
+    }
+
+    /** The order has fallen to the restaurant: its "Yo'lga chiqdi" and the courier's "Oldim" of before the fall, at one moment. */
+    public function test_the_restaurant_goes_while_an_offline_pickup_comes(): void
+    {
+        $seen = [];
+        foreach (range(1, 4) as $round) {
+            $courier = $this->onShift();
+            $order = $this->accepted();
+            $delivery = $this->yes($courier, $order);
+            $this->moved($order, OrderStatus::PREPARING, OrderStatus::READY);
+            $op = $this->op('picked_up', $delivery, [], null, true);
+            sleep(1);
+            app(FleetAssignments::class)->drop($order);
+            $this->assertSame(['store', 'gone', 'released'], $this->turn($order));
+            $results = $this->race(2, function (int $i) use ($courier, $op, $order, $round) {
+                usleep($i === $round % 2 ? 150_000 : 0);
+                if ($i === 0) {
+                    return (string) $this->fleetSync($courier, [$op])->json('data.results.0.status');
+                }
+
+                // Gone with somebody else already: 200, and nothing is moved
+                return app(OrderStatusService::class)->transition($order, OrderStatus::ON_THE_WAY, $this->owner, ['self_delivery' => true])->changed ? 'gone' : 'unchanged';
+            }, fn () => $this->lock($order));
+            $order->refresh();
+            $seen[] = $results[0];
+            $this->assertSame($results[0] === 'applied'
+                ? [['applied', 'unchanged'], ['rizqim', null, 'picked_up'], $courier['user']->id, null, ['released', 'carrying']]
+                : [['rejected', 'gone'], ['store', 'gone', 'picked_up'], $this->owner->id, $this->owner->id, ['released']],
+                [$results, $this->turn($order), $order->courier_id, $order->self_by, $this->mirrored($delivery)], json_encode($results) ?: '');
             if ($results[0] === 'applied') {
                 $this->assertSame('applied', $this->did($courier, 'arrived', $delivery)['status']);
                 $this->assertSame('applied', $this->did($courier, 'delivered', $delivery)['status']);

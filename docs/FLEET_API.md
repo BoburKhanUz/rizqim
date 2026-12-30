@@ -83,7 +83,11 @@ Qolgani `/courier/*` niki: `not_courier`, `not_found`, `not_assigned`, `offer_ex
 bir daqiqada `fleet:tick` oladi (push `released`). Oflayn bosilgan `picked_up` o'tadi: ovqat ketib bo'lgan.
 
 **Buyurtma restoranga o'tgan** (kuryer kech qoldi yoki buyurtma olib qo'yildi): `picked_up` ga `rejected`, `not_assigned`, `delivery: null` va
-`data.message: "Bu buyurtma endi sizda emas. Ovqatni olmang."`. Oflayn bosilgani ham shunday: buyurtma boshqaniki bo'lgan.
+`data.message: "Bu buyurtma endi sizda emas. Ovqatni olmang."`.
+Bitta istisno: "Oldim" **oflayn**, buyurtma restoranga o'tishidan **oldin** bosilgan bo'lsa ovqat kuryerda, op `applied`: buyurtma yana uniki, haq ham.
+Shart: restoran uni hali o'zi olib chiqmagan (`on_the_way` emas), bekor qilinmagan; kuryer uni rad etmagan va bu orada boshqa buyurtmani qabul qilmagan.
+Vaqtga boshqa oflayn oplarga qancha ishonilsa shuncha ishoniladi (`sent_at` farqi, qabuldan oldin va kelajakda bo'lmaydi, 72 soatlik chegara). Boshqa
+buyurtma faqat taklif qilingan bo'lsa u keyingi kuryerga o'tadi. Menejer va egaga bitta xabar: "RIZQIM kuryeri ovqatni oldi, o'zingiz yetkazmang."
 
 **"Tayyor" dan oldin.** Kuryer qabul qilgan, lekin ovqat tayyor deyilmagan bo'lsa buyurtma holati o'zgarmaydi (`preparing`, `courier_id` yo'q):
 oshxona "Tayyor" ni bosa oladi. Kuryer buyurtmaga "Tayyor" bilan yoziladi (`courier_assigned`). "Oldim" undan oldin ham o'tadi.
@@ -97,7 +101,7 @@ to'lansa to'langan zahoti. Naqd buyurtmani boshidan restoran yetkazadi.
   Bittasi so'raladi, 40 s; hammasi 180 s. Nomzod yo'q: kutilmaydi, darhol restoranga. Qidiruv ketayotganda smenaga chiqqan yoki bo'shagan ham hisobda.
 - Ketma-ket 2 taklifga javob bermagan kuryerga taklif bormaydi, ilovasi serverga murojaat qilguncha.
 - Restoranga **bir marta va butunlay** o'tadi (`deliveries.current_provider: store`, `provider_reason`): `nobody` (topilmadi), `gone` (kuryer olishdan
-  oldin tushib qoldi), `late` ("Tayyor" va "qabul + 15 daqiqa" ning keyingisidan 5 daqiqa o'tdi), `debt` (o'z hisobiga pul oladigan restoran qarz
+  oldin tushib qoldi), `late` ("Tayyor" va "qabul + 15 daqiqa" ning keyingisidan 5 daqiqa o'tdi; restoran "Tayyor" ni umuman bosmasa qabuldan 60 daqiqa keyin), `debt` (o'z hisobiga pul oladigan restoran qarz
   chegarasida: qidiruv boshlanmaydi), `own` ("Kim yetkazadi" o'zgartirildi:
   xabar yo'q); restoranning o'zi olgan bo'lsa bo'sh.
 - Restoran xodimi qidiruv paytida "Yo'lga chiqdi" ni bossa buyurtma uniki, taklif qaytarib olinadi.

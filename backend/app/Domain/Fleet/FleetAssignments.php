@@ -5,6 +5,7 @@ namespace App\Domain\Fleet;
 use App\Domain\Courier\Contracts\CourierNotifier;
 use App\Domain\Courier\Deliveries\DeliveryAdoption;
 use App\Domain\Courier\Deliveries\DeliveryHandBack;
+use App\Domain\Courier\Deliveries\DeliveryOp;
 use App\Domain\Courier\Deliveries\DeliveryWriter;
 use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Enums\DeclineReason;
@@ -16,7 +17,9 @@ use App\Domain\Courier\Events\DeliveryUpdated;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Models\DeliveryDecline;
+use App\Domain\Courier\Models\DeliveryEvent;
 use App\Domain\Fleet\Chain\DeliveryChain;
+use App\Domain\Fleet\Chain\DeliveryProvider;
 use App\Domain\Fleet\Enums\FleetAssignmentState;
 use App\Domain\Fleet\Enums\FleetOffer;
 use App\Domain\Fleet\Events\FleetCourierGone;
@@ -229,11 +232,14 @@ class FleetAssignments
                 'state' => DeliveryState::ACCEPTED,
                 'offer_expires_at' => null,
                 'accepted_at' => now(),
+                // Until the store says "Tayyor", which it may never do
+                'pickup_due_at' => DeliveryChain::lastCall(now()),
                 'sequence' => $this->writer->nextSequence($courierId),
             ]);
             $this->writer->journal($delivery, DeliveryEventType::ACCEPTED, DeliveryEventSource::APP, $courierId);
             event(new DeliveryUpdated($delivery));
             if (!$this->attachLocked($order)) {
+                app(DeliveryChain::class)->lookAgain($order, (int) ceil(now()->diffInSeconds(DeliveryChain::lastCall(now()))));
                 app(DeliveryChain::class)->tellScreens($order);
             }
 
@@ -293,6 +299,87 @@ class FleetAssignments
     public function freeUnpaid(Order $order): bool
     {
         return !self::isPaid($order) && $this->takeBack($order, [DeliveryState::OFFERED, DeliveryState::ACCEPTED], DeliveryEventType::RELEASED, null);
+    }
+
+    /**
+     * When the courier had accepted an order that has fallen to its store since, if $op says that they took the food before the fall and
+     * the store has not sent it out. Null: it does not, or the food may not be theirs.
+     *
+     * An op's time is believed as that of any offline op (DeliveryWriter::clamp, `courier.sync.max_age_hours`): a press "before the
+     * acceptance" is one at the acceptance, one "in the future" is of now, which is after the fall. Under the order's lock, in its store.
+     *
+     * @throws FleetCourierBusy they are asked for another order: passOnOffer(), and once more
+     */
+    public function acceptedBefore(Order $order, Delivery $delivery, int $courierId, DeliveryOp $op): ?Carbon
+    {
+        $said = $op->saidAt();
+        if (!$op->offline || $said->lt($op->receivedAt->copy()->subHours((int) config('courier.sync.max_age_hours')))
+            || $delivery->current_provider !== DeliveryProvider::STORE || !($delivery->state === DeliveryState::RELEASED || $delivery->state->isBeforePickup())
+            || $order->self_by !== null || !in_array($order->status, [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY, OrderStatus::COURIER_ASSIGNED], true)) {
+            return null;
+        }
+        $last = fn (DeliveryEventType ...$types) => DeliveryEvent::query()->where('delivery_id', $delivery->id)->where('courier_id', $courierId)->whereIn('type', $types)->orderByDesc('id')->first();
+        $accepted = $last(DeliveryEventType::ACCEPTED);
+        // One who declined has said that they do not have it
+        $fell = $last(DeliveryEventType::RELEASED, DeliveryEventType::DECLINED);
+        if ($accepted === null || $fell === null || $fell->id < $accepted->id || $fell->type !== DeliveryEventType::RELEASED || !$said->lt($fell->received_at)) {
+            return null;
+        }
+        $other = $this->live($courierId);
+        if ($other?->state === FleetAssignmentState::OFFERED) {
+            throw new FleetCourierBusy();
+        }
+
+        return $other === null ? $accepted->occurred_at : null;
+    }
+
+    /**
+     * The order is the courier's again, accepted when it was (acceptedBefore()), for the pickup that follows in this transaction. A courier
+     * of the store's own who has not left with it is let go.
+     */
+    public function takeAgain(Order $order, int $courierId, Carbon $acceptedAt): Delivery
+    {
+        $delivery = $this->writer->of($order) ?? throw new \LogicException('An order that fell to its store has a delivery.');
+        if ($order->courier_id !== null) {
+            app(DeliveryHandBack::class)->release($delivery, DeliveryEventType::RELEASED, null, DeliveryEventSource::SYSTEM);
+            $order->refresh();
+            $delivery->refresh();
+        }
+        $this->writer->save($delivery, [
+            'courier_id' => $courierId,
+            'courier_kind' => CourierKind::FLEET,
+            'self' => false,
+            'confirm_mode' => $this->adoption->confirmation($order),
+            'state' => DeliveryState::ACCEPTED,
+            'current_provider' => DeliveryProvider::RIZQIM,
+            'provider_reason' => null,
+            'assigned_by' => null,
+            'assigned_at' => $acceptedAt,
+            'accepted_at' => $acceptedAt,
+            'sequence' => $this->writer->nextSequence($courierId),
+        ]);
+
+        return $delivery;
+    }
+
+    /** They cannot carry the order they are being asked for: it goes on, as if they had said so. */
+    public function passOnOffer(User $courier): void
+    {
+        $row = $this->live((int) $courier->id);
+        if ($row?->state !== FleetAssignmentState::OFFERED) {
+            return;
+        }
+        $this->tenant->runAs($row->store_id, function () use ($row, $courier) {
+            $order = $this->orderOf($row);
+            if ($order !== null) {
+                $this->locked($order, function (Order $locked) use ($courier) {
+                    $delivery = $this->adoption->adopt($locked);
+                    if ($delivery !== null && $this->takeBack($locked, [DeliveryState::OFFERED], DeliveryEventType::DECLINED, (int) $courier->id)) {
+                        DeliveryDecline::record($delivery, (int) $courier->id, DeclineReason::TOO_MANY_ORDERS);
+                    }
+                });
+            }
+        });
     }
 
     // --- the order

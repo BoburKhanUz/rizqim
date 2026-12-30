@@ -178,6 +178,16 @@ class OrderAlertService
         $this->toWhoMayCarry($order, $text, $this->pushMessages->forBringItYourself($order), withButton: $order->status === OrderStatus::READY);
     }
 
+    /** They were told to bring it themselves, and a RIZQIM courier had taken the food before that (FleetAssignments::takeAgain). Once. */
+    public function rizqimTookIt(Order $order): void
+    {
+        $courier = User::query()->find($order->courier_id);
+        $text = TelegramText::markdown("🛵 *RIZQIM kuryeri ovqatni oldi, o'zingiz yetkazmang.*\n\n"
+            . "🔢 *Buyurtma ID:* #{code}\n"
+            . "👤 *Kuryer:* {courier}", ['code' => $order->short_code, 'courier' => implode(', ', array_filter([$courier?->name, $courier?->phone]))]);
+        $this->toWhoMayCarry($order, $text, $this->pushMessages->forRizqimTookIt($order), withButton: false);
+    }
+
     /** The managers who may act on the order and the owners, each with "Yo'lga chiqdi" under the message. */
     private function toWhoMayCarry(Order $order, TelegramText $text, PushContent $push, ?int $except = null, bool $withButton = true): void
     {

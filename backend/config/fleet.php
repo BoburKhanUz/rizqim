@@ -39,6 +39,8 @@ return [
         // A courier who has accepted is late `late_min` after the food is ready, or after the `arrive_min` they have to come in
         'arrive_min' => 15,
         'late_min' => 5,
+        // And so long after they accepted, whether or not the store has said that the food is ready
+        'last_min' => 60,
     ],
 
     'shift' => [

@@ -389,6 +389,9 @@ class CourierSync
                 CourierOpType::ARRIVED, CourierOpType::FAILED => !$this->foods->saidTheyTook($delivery, (int) $courier->id, $op->saidAt()),
                 CourierOpType::RETURNED => false,
             });
+            if ($type === CourierOpType::PICKED_UP && ($taken = $this->takenBefore($order, $delivery, $courier, $op)) !== null) {
+                return $taken;
+            }
             if ($open && DeliveryWriter::wasTheirs($delivery, $courier)) {
                 $this->issue($delivery, (int) $courier->id, $canceled ? CourierIssueReason::ORDER_CANCELED : CourierIssueReason::NOT_ASSIGNED, $type, $opId);
             }
@@ -448,7 +451,7 @@ class CourierSync
     }
 
     /** K2: a money action of the store holds the courier's account: nothing is decided, the phone sends the op again (`retry`). */
-    private function isBusy(Throwable $e): bool
+    protected function isBusy(Throwable $e): bool
     {
         return $e instanceof OrderTransitionException && $e->reason === CourierCashBook::BUSY;
     }
@@ -476,6 +479,12 @@ class CourierSync
         }
 
         return SyncOutcome::applied();
+    }
+
+    /** A pickup of an order that is not theirs any more, said before it was taken from them (FleetSync). Null: refused, as ever. */
+    protected function takenBefore(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): ?SyncOutcome
+    {
+        return null;
     }
 
     /**

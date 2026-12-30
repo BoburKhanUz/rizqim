@@ -19,16 +19,20 @@ use App\Domain\Courier\Models\SyncOp;
 use App\Domain\Courier\Sync\CourierSync;
 use App\Domain\Courier\Sync\SyncOutcome;
 use App\Domain\Fleet\FleetAssignments;
+use App\Domain\Fleet\FleetCourierBusy;
 use App\Domain\Fleet\FleetDeliveries;
 use App\Domain\Fleet\Models\FleetOp;
 use App\Models\Device;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Notifications\OrderAlertService;
 use App\Services\Order\OrderStatusService;
+use App\Services\Order\OrderTransitionException;
 use App\Support\Tenancy\TenantContext;
 use App\Support\Tenancy\TenantRls;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * POST /fleet/courier/sync: what CourierSync does, by a courier whose deliveries are of many stores. Each op runs in the store
@@ -58,8 +62,23 @@ class FleetSync extends CourierSync
     protected function one(User $courier, Device $device, array $op, Carbon $at, Carbon $now): array
     {
         // The store first: a transaction keeps the store it was opened with
-        return $this->inStoreOf($courier, $op, fn () => parent::one($courier, $device, $op, $at, $now))
+        $one = fn () => $this->inStoreOf($courier, $op, fn () => parent::one($courier, $device, $op, $at, $now))
             ?? $this->answer($op, CourierSyncStatus::REJECTED, CourierSyncRejectReason::NOT_ASSIGNED);
+        try {
+            return $one();
+        } catch (FleetCourierBusy) {
+            // Food of theirs is in their hands (takenBefore()) while they are asked for another order, of any store: that one goes on.
+            // Here, with no lock held: two orders are never locked at once
+            $this->assignments->passOnOffer($courier);
+
+            return $one();
+        }
+    }
+
+    /** Asked for one more order at this very moment: the phone sends the op again. */
+    protected function isBusy(\Throwable $e): bool
+    {
+        return $e instanceof FleetCourierBusy || parent::isBusy($e);
     }
 
     protected function giveUp(User $courier, Device $device, array $op, Carbon $at, Carbon $now): ?array
@@ -104,6 +123,33 @@ class FleetSync extends CourierSync
         }
 
         return parent::pickedUp($order, $delivery, $courier, $op);
+    }
+
+    /**
+     * "Oldim" pressed without a connection before the order fell to its store, and heard after: the food is with them, whatever was
+     * decided since. The order is theirs again and leaves in the same move, or nothing is written and the refusal stays.
+     */
+    protected function takenBefore(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): ?SyncOutcome
+    {
+        $accepted = $this->assignments->acceptedBefore($order, $delivery, (int) $courier->id, $op);
+        if ($accepted === null) {
+            return null;
+        }
+        try {
+            return DB::transaction(function () use ($order, $courier, $op, $accepted) {
+                $delivery = $this->assignments->takeAgain($order, (int) $courier->id, $accepted);
+                $taken = $this->pickedUp($order, $delivery, $courier, $op->since($accepted));
+                DB::afterCommit(fn () => rescue(fn () => app(OrderAlertService::class)->rizqimTookIt($order->fresh() ?? $order)));
+
+                return $taken;
+            });
+        } catch (OrderTransitionException $e) {
+            if ($this->isBusy($e)) {
+                throw $e;
+            }
+
+            return null;
+        }
     }
 
     /** The food is not ready by the store's word yet and leaves all the same: the order gets its courier in that very move. */
