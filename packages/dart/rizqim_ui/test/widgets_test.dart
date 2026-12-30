@@ -83,6 +83,56 @@ void main() {
       expect(taps, 1);
     });
 
+    testWidgets('secondary has a 1 px `line` edge; its size is as without it', (
+      WidgetTester tester,
+    ) async {
+      for (final (ThemeData theme, RzColors c) in <(ThemeData, RzColors)>[
+        (RzTheme.light(), RzColors.light),
+        (RzTheme.dark(), RzColors.dark),
+      ]) {
+        Future<(BorderSide, Size)> look(
+          RzButtonVariant variant, {
+          bool enabled = true,
+        }) async {
+          await tester.pumpWidget(
+            host(
+              RzButton(
+                label: 'Kirim',
+                variant: variant,
+                onPressed: enabled ? () {} : null,
+              ),
+              theme: theme,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final Finder material = find.descendant(
+            of: find.byType(RzButton),
+            matching: find.byType(Material),
+          );
+          final ShapeBorder? shape = tester.widget<Material>(material).shape;
+          return (
+            (shape! as OutlinedBorder).side,
+            tester.getSize(find.byType(RzButton)),
+          );
+        }
+
+        final (BorderSide edge, Size size) = await look(
+          RzButtonVariant.secondary,
+        );
+        expect(edge, BorderSide(color: c.line));
+        final (BorderSide none, Size plain) = await look(
+          RzButtonVariant.primary,
+        );
+        expect(none, BorderSide.none);
+        expect(size, plain);
+        final (BorderSide disabled, _) = await look(
+          RzButtonVariant.secondary,
+          enabled: false,
+        );
+        expect(disabled, BorderSide.none);
+      }
+    });
+
     testWidgets('fullWidth fills the row and a long label does not overflow', (
       WidgetTester tester,
     ) async {

@@ -65,7 +65,8 @@ class RzButton extends StatelessWidget {
       RzButtonVariant.secondary => (
         Color.alphaBlend(c.surface2, c.surface),
         c.fg,
-        null,
+        // The fill is nearly the page's colour: the edge makes it a button
+        BorderSide(color: c.line),
       ),
       RzButtonVariant.ghost => (Colors.transparent, c.brandSoftFg, null),
       RzButtonVariant.danger => (c.danger, c.onDanger, null),
@@ -104,7 +105,8 @@ class RzButton extends StatelessWidget {
       ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(RzRadius.card),
-        side: side ?? BorderSide.none,
+        // A disabled button is a darker grey: no edge needed
+        side: (onPressed != null || loading ? side : null) ?? BorderSide.none,
       ),
       textStyle: size == RzButtonSize.lg ? RzType.headline : RzType.body,
       tapTargetSize: MaterialTapTargetSize.padded,
