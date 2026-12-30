@@ -83,7 +83,7 @@ class InviteNeverUnlinksTest extends TestCase
         $invite = $this->invite($this->invitingStore, 'emp_attack');
 
         $refused = $this->miniAppLogin(777001, 'invite_emp_attack')->assertStatus(409)->assertJsonPath('data.reason', 'invite_account_in_another_store');
-        $this->assertStringContainsString("boshqa do'kon", (string) $refused->json('message'));
+        $this->assertStringContainsString("boshqa restoran", (string) $refused->json('message'));
 
         $this->assertSame('777001', $owner->fresh()->telegram_id, 'the owner account lost its Telegram link');
         $this->assertSame('emp_attack', $invite->fresh()->telegram_invite_token, 'the invite stays for the person it was meant for');
@@ -173,7 +173,7 @@ class InviteNeverUnlinksTest extends TestCase
 
         $this->assertSame('777040', $owner->fresh()->telegram_id);
         $this->assertSame('emp_bot1', $invite->fresh()->telegram_invite_token);
-        Http::assertSent(fn ($request) => str_contains((string) ($request['text'] ?? ''), "boshqa do'kon"));
+        Http::assertSent(fn ($request) => str_contains((string) ($request['text'] ?? ''), "boshqa restoran"));
     }
 
     public function test_the_bot_binds_the_sender_of_start_and_only_in_a_private_chat(): void

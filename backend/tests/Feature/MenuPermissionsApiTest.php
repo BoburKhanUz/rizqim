@@ -184,7 +184,7 @@ class MenuPermissionsApiTest extends TestCase
         $response = $this->as($this->owner, 'POST', '/api/v1/owner/products', ['variants' => 'x'])->assertUnprocessable();
         $this->assertSame('Nomi majburiy.', $response->json('errors.name.0'));
         $this->assertSame('Kategoriya majburiy.', $response->json('errors.category_id.0'));
-        $this->assertSame("Variantlar to'g'ri JSON matn bo'lishi kerak.", $response->json('errors.variants.0'));
+        $this->assertSame("Taom turlari to'g'ri JSON matn bo'lishi kerak.", $response->json('errors.variants.0'));
         $this->assertSame('Nomi majburiy. (va yana 2 ta xato)', $response->json('message'));
 
         $this->as($this->owner, 'POST', '/api/v1/owner/products', $this->productForm(['category_id' => 999999]))
