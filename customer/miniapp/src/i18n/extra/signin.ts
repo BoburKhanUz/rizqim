@@ -74,7 +74,7 @@ export const signinTexts = defineTexts({
     helpSms: "SMS bir necha daqiqa kechikishi mumkin. Telefon signalini va to'silgan SMS'larni tekshiring.",
     helpLimit: "Ko'p marta kod so'ragan bo'lsangiz, bir soatdan keyin urinib ko'ring.",
     helpApproval: "Botdan xabar kelmasa, Telegram'da shu raqam bilan kirganingizni tekshiring.",
-    helpAccount: "Eski hisobingizga kira olmasangiz, yordam xizmatiga yozing. Hisob o'chib ketmaydi.",
+    helpAccount: "Eski hisobingizga kira olmasangiz, RIZQIM yordamiga yozing. Hisob o'chib ketmaydi.",
     helpWrite: 'Yordam xizmatiga yozish',
 
     // Refusals
@@ -91,8 +91,8 @@ export const signinTexts = defineTexts({
     errorApprovalExpired: "Telegram'da tasdiqlash vaqti tugadi. Qaytadan kod oling.",
     errorClaimExpired: 'Javob berish vaqti tugadi. Qaytadan kod oling.',
     errorSelectionInvalid: 'Hisob tanlash vaqti tugadi. Qaytadan kod oling.',
-    errorNewAccountLimitDays: "Bu raqamda yaqinda yangi hisob ochilgan. Yana bittasini {{count}} kundan keyin ochish mumkin. Hozir eski hisobingizga kiring yoki yordam xizmatiga yozing.",
-    errorNewAccountLimit: 'Bu raqamda yaqinda yangi hisob ochilgan. Hozir eski hisobingizga kiring yoki yordam xizmatiga yozing.',
+    errorNewAccountLimitDays: "Bu raqamda yaqinda yangi hisob ochilgan. Yana bittasini {{count}} kundan keyin ochish mumkin. Hozir eski hisobingizga kiring yoki RIZQIM yordamiga yozing.",
+    errorNewAccountLimit: 'Bu raqamda yaqinda yangi hisob ochilgan. Hozir eski hisobingizga kiring yoki RIZQIM yordamiga yozing.',
     errorDeviceRequired: "Ilova telefoningizni aniqlay olmadi. Ilovani yopib qayta oching va yana urinib ko'ring.",
     errorReviewAccount: "Bu sinov hisobi, unda bu amal ishlamaydi. O'z raqamingiz bilan kiring.",
     errorPhoneElsewhere: 'Bu raqam boshqa hisobga ulangan. Yordam xizmatiga yozing.',
@@ -108,7 +108,7 @@ export const signinTexts = defineTexts({
     closedPlatformTitle: 'Bu raqam xizmat hisobiniki',
     closedPlatformText: 'Bunday hisob bilan mijoz ilovasiga kirilmaydi. Shaxsiy raqamingiz bilan kiring.',
     closedBlockedTitle: 'Hisob vaqtincha yopilgan',
-    closedBlockedText: 'Sababini bilish va hisobni ochish uchun yordam xizmatiga yozing.',
+    closedBlockedText: 'Sababini bilish va hisobni ochish uchun RIZQIM yordamiga yozing.',
     otherNumber: 'Boshqa raqam bilan kirish',
 
     // Why the sign-in is shown again
@@ -156,7 +156,7 @@ export const signinTexts = defineTexts({
     proofOfferTitle: 'Raqamingizni tasdiqlang',
     proofOfferText: "{{phone}} hali ham sizniki ekanini SMS kod bilan tasdiqlang. Shunda hisobingiz boshqa birovga o'tib qolmaydi.",
     proofForcedText: "{{phone}} oxirgi marta olti oydan ko'proq oldin tasdiqlangan. Davom etish uchun SMS kod oling.",
-    proofLostNumber: "Raqam endi sizniki bo'lmasa, yordam xizmatiga yozing.",
+    proofLostNumber: "Raqam endi sizniki bo'lmasa, RIZQIM yordamiga yozing.",
     proofDone: 'Raqam tasdiqlandi.',
   },
   ru: {

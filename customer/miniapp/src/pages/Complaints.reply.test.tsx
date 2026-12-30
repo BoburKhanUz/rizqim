@@ -53,7 +53,7 @@ async function renderScreen() {
 }
 
 const notOpen = (status: string) =>
-  failedRequest(409, { success: false, message: "Bu shikoyat RIZQIM yordam xizmatiga yuborilgan yoki yopilgan: javobni endi o'zgartirib bo'lmaydi.", data: { reason: 'complaint_not_open', status } }, '/complaints/7/reply');
+  failedRequest(409, { success: false, message: "Bu shikoyat RIZQIM yordamiga yuborilgan yoki yopilgan: javobni endi o'zgartirib bo'lmaydi.", data: { reason: 'complaint_not_open', status } }, '/complaints/7/reply');
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
