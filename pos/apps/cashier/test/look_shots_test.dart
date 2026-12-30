@@ -15,7 +15,8 @@ import 'support/p22.dart';
 import 'support/wave4.dart' show pickTender;
 
 /// Pictures of the main till screens with a real-looking menu, long names and large sums, in the real Roboto font.
-/// Only with `LOOK_SHOTS=<folder>`; `LOOK_SIZES=t,s,p` picks the sizes (1280×800, 1024×600, 390×844):
+/// Only with `LOOK_SHOTS=<folder>`; `LOOK_SIZES=t,s,p` picks the sizes (1280×800, 1024×600, 390×844), `LOOK_DARK=1` the dark
+/// theme:
 ///   LOOK_SHOTS=/tmp/look flutter test --update-goldens test/look_shots_test.dart
 void main() {
   final String? out = Platform.environment['LOOK_SHOTS'];
@@ -81,6 +82,13 @@ void main() {
         FlutterError.onError = (FlutterErrorDetails d) {
           if (!d.toString().contains('overflowed')) report?.call(d);
         };
+        if (Platform.environment['LOOK_DARK'] != null) {
+          tester.platformDispatcher.platformBrightnessTestValue =
+              Brightness.dark;
+          addTearDown(
+            tester.platformDispatcher.clearPlatformBrightnessTestValue,
+          );
+        }
         try {
           await body(
             tester,
