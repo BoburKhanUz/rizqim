@@ -191,6 +191,92 @@ void main() {
       },
     );
 
+    group('the money of a covered sale goes back', () {
+      Future<PosRefund> refund(PosBill bill, PosMoney amount) async =>
+          h.pos.billing.refund(
+            paymentUuid: bill.payments.single.uuid,
+            amount: amount,
+            reason: 'Mijoz voz kechdi',
+            approvalToken: (await h.pos.approvals.request(
+              permission: 'pos.refund',
+              userId: 2,
+              pin: '5926',
+            )).token,
+          );
+
+      test('whole: neither receipt goes, the order may be cancelled', () async {
+        final PosBill bill = await covered();
+        expect(bill.waysOut!.mark, isTrue);
+        expect(bill.waysOut!.refund, isTrue);
+        final PosRefund r = await refund(bill, bill.total);
+        expect(r.fiscal.isWithdrawn, isTrue);
+        final PosBilling after = await h.pos.billing.bills(bill.orderUuid);
+        expect(after.bills, isEmpty);
+        expect(after.order.paymentStatus, 'pending');
+        expect(after.givenBackInFull, isTrue);
+        expect(after.order.cancelAfterRefund, isTrue);
+        expect(after.order.fiscalPending, isFalse);
+      });
+
+      test(
+        'a part, or whole with no answer known: the receipt goes after',
+        () async {
+          final PosBill bill = await covered();
+          final PosRefund r = await refund(bill, const PosMoney.som(1000));
+          expect(r.fiscal.waitsForSale, isTrue);
+          final PosBilling after = await h.pos.billing.bills(bill.orderUuid);
+          expect(after.givenBackInFull, isFalse);
+          final PosBill now = after.bills.single;
+          expect(now.awaitingReceipt, isTrue);
+          expect(now.waysOut!.refund, isTrue);
+
+          backend.fiscalMode = FakeFiscalMode.unanswered;
+          final PosBill lost = await covered();
+          expect((await refund(lost, lost.total)).fiscal.waitsForSale, isTrue);
+          expect(
+            (await h.pos.billing.bills(lost.orderUuid)).givenBackInFull,
+            isTrue,
+          );
+        },
+      );
+
+      test('not told by a server of before, nor for a paid bill', () async {
+        backend.tellsWaysOut = false;
+        final PosBill bill = await covered();
+        expect(bill.waysOut, isNull);
+        expect(h.pos.billing.fiscalWaysOut, isTrue);
+        await expectLater(
+          refund(bill, bill.total),
+          refused('bill_not_fiscalized'),
+        );
+        backend
+          ..tellsWaysOut = true
+          ..fiscalMode = FakeFiscalMode.issued;
+        expect((await covered()).waysOut, isNull);
+      });
+
+      test('a bill with no receipt at all tells the ways out too', () {
+        final PosBill bill = PosBill.fromJson(
+          const PosJson(<String, Object?>{
+            'uuid': 'b',
+            'status': 'printed',
+            'total': '5000.00',
+            'paid_amount': '5000.00',
+            'due_amount': '0.00',
+            'ways_out': <String, Object?>{'mark': true, 'refund': false},
+            'fiscal': <String, Object?>{
+              'status': 'failed',
+              'receipt_uuid': null,
+              'error': 'MXIK kodi yo\'q',
+              'receipt': null,
+            },
+          }),
+        );
+        expect(bill.waysOut!.mark, isTrue);
+        expect(bill.waysOut!.refund, isFalse);
+      });
+    });
+
     test(
       'a shift closes with receipts missing once the cashier accepts it',
       () async {

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:pos_data/testing.dart';
 import 'package:rizqim_cashier/src/features/billing/billing_page.dart';
@@ -35,7 +36,12 @@ void main() {
   }
 
   /// A hall sale whose money is in and whose receipt did not come out.
-  Future<PosBill> covered(WidgetTester tester, P22 p, {int table = 2}) async {
+  Future<PosBill> covered(
+    WidgetTester tester,
+    P22 p, {
+    int table = 2,
+    bool card = false,
+  }) async {
     final String uuid = p.state.seedOrder(tableId: table, guests: 2);
     final PosOrder order = await settle(tester, p.h.data.orders.get(uuid));
     final PosBill bill = (await settle(
@@ -46,7 +52,15 @@ void main() {
       tester,
       p.h.data.billing.pay(
         bill.uuid,
-        tenders: <PosTenderInput>[PosTenderInput.cash(bill.total)],
+        tenders: <PosTenderInput>[
+          card
+              ? PosTenderInput.card(
+                  bill.total,
+                  cardType: 'uzcard',
+                  transactionId: '778',
+                )
+              : PosTenderInput.cash(bill.total),
+        ],
       ),
     )).bill;
   }
@@ -403,7 +417,7 @@ void main() {
       },
     );
 
-    testWidgets('without internet the button says that it needs it', (
+    testWidgets('without internet both buttons say that they need it', (
       WidgetTester tester,
     ) async {
       final P22 p = await look.till();
@@ -420,6 +434,12 @@ void main() {
       await tester.pumpAndSettle();
       await tapKey(tester, 'fiscal-manual-${bill.uuid}');
       expect(find.textContaining('internet kerak'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      await tapKey(tester, 'fiscal-refund-${bill.uuid}');
+      expect(
+        find.textContaining('Pulni qaytarish uchun internet kerak'),
+        findsOneWidget,
+      );
       expect(find.byType(AlertDialog), findsNothing);
 
       // Back online: no probe is left running
@@ -646,34 +666,336 @@ void main() {
     },
   );
 
-  group('a refund', () {
-    for (final (String status, String said) in <(String, String)>[
-      (
-        'withdrawn',
-        'Pul qaytarildi. Sotuv cheki chiqmagan edi, soliqqa hech narsa yuborilmaydi.',
-      ),
-      (
-        'waiting_sale',
-        "Pul qaytarildi. Qaytarish cheki sotuv chekidan keyin o'zi yuboriladi.",
-      ),
-    ]) {
-      testWidgets(status, (WidgetTester tester) async {
-        final P22 p = till(mode: FakeFiscalMode.issued);
-        p.backend.refundFiscalStatus = status;
-        await pumpHome(tester, p.h, name: 'Malika Rahimova');
+  group('the money goes back though the receipt never came', () {
+    const String none =
+        'Pul qaytarildi. Sotuv cheki chiqmagan edi, soliqqa hech narsa yuborilmaydi.';
+    const String later =
+        "Pul qaytarildi. Qaytarish cheki sotuv chekidan keyin o'zi yuboriladi.";
+    int slips(P22 p) =>
+        p.receipts.where((String r) => r.contains('QAYTARISH CHEKI')).length;
+
+    /// Fills the dialog, presses, and gives the manager's PIN if [pin].
+    Future<void> giveBack(
+      WidgetTester tester, {
+      String? amount,
+      String reason = "Xato to'lov",
+      bool pin = true,
+    }) async {
+      if (amount != null) {
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Qaytariladigan summa'),
+          amount,
+        );
+      }
+      await tapText(tester, reason);
+      await tapButton(tester, 'Qaytarish');
+      if (pin) {
+        expect(find.text("Menejer tasdig'i"), findsOneWidget);
+        await typePin(tester, '5926');
+        await tester.pumpAndSettle();
+      } else {
+        expect(find.text("Menejer tasdig'i"), findsNothing);
+      }
+    }
+
+    /// The first refund reaches the server, its answer is lost ([status]: a gateway answers instead).
+    void loseRefund(P22 p, {int? status}) {
+      var lose = true;
+      p.h.adapter.respond = (RequestOptions o) {
+        if (!lose || !o.uri.path.endsWith('/refunds')) return null;
+        final FakeResponse r = p.state.handle(
+          o.method,
+          o.uri.path,
+          o.uri.queryParameters,
+          o.data,
+          (o.headers['Authorization'] as String?)?.replaceFirst('Bearer ', ''),
+          idempotencyKey: o.headers['Idempotency-Key'] as String?,
+        );
+        // Asked for a manager's PIN first
+        if (r.status >= 300) return r;
+        lose = false;
+        if (status != null) {
+          return FakeResponse(status, const <String, Object?>{});
+        }
+        throw DioException.connectionError(requestOptions: o, reason: 'lost');
+      };
+    }
+
+    testWidgets('queue: whole, cash; then the order is cancelled', (
+      WidgetTester tester,
+    ) async {
+      final P22 p = till();
+      await pumpHome(tester, p.h);
+      final PosBill bill = await covered(tester, p);
+      final int kicks = p.drawerKicks;
+      await openSection(tester, 'Navbat');
+      await tapKey(tester, 'fiscal-refund-${bill.uuid}');
+      expect(find.widgetWithText(AlertDialog, 'Pulni qaytarish'), findsOne);
+      expect(
+        tester.widget<Text>(key('refund-intro')).data,
+        contains('Sotuv cheki hali chiqmagan'),
+      );
+      await giveBack(tester);
+      expect(p.backend.refunds.single['amount'], bill.total.toApiString());
+      expect(find.text(none), findsOneWidget);
+      expect(p.drawerKicks, kicks + 1);
+      expect(slips(p), 0);
+
+      // The bill's page opens by itself: the order is cancelled there as after any whole refund
+      expect(find.byType(BillingPage), findsOneWidget);
+      expect(find.textContaining("hamma to'lovi qaytarildi"), findsOneWidget);
+      await tapKey(tester, 'cancel-after-refund');
+      await tapText(tester, 'Mehmonlar ketdi');
+      await tester.tap(buttonLabeled('Buyurtmani bekor qilish').last);
+      await tester.pumpAndSettle();
+      if (find.text("Menejer tasdig'i").evaluate().isNotEmpty) {
+        await typePin(tester, '5926');
+        await tester.pumpAndSettle();
+      }
+      expect(p.state.orders[bill.orderUuid]!['status'], 'canceled');
+      await openSection(tester, 'Navbat');
+      expect(find.textContaining('Fiskal kutmoqda ('), findsNothing);
+    });
+
+    testWidgets('the shift that sold it is closed: the sale stays in it', (
+      WidgetTester tester,
+    ) async {
+      final P22 p = till();
+      await pumpHome(tester, p.h, name: 'Malika Rahimova');
+      final PosBill bill = await covered(tester, p);
+      p.backend.closedShifts['${p.state.shift!['uuid']}'] = p.state.shift!
+        ..['status'] = 'closed';
+      p.state.openShift();
+      p.state.shift!['uuid'] = '44444444-4444-4444-8444-444444444444';
+      await openSection(tester, 'Navbat');
+      await tapKey(tester, 'fiscal-refund-${bill.uuid}');
+      await giveBack(tester, pin: false);
+      if (key('refund-short').evaluate().isNotEmpty) {
+        await tapButton(tester, 'Baribir qaytarish');
+      }
+      expect(find.text(none), findsOneWidget);
+      expect(find.text('Buyurtma yopildi'), findsOneWidget);
+      expect(key('sale-stays'), findsOneWidget);
+      expect(key('cancel-after-refund'), findsNothing);
+      expect(find.text('Chek nusxasi'), findsNothing);
+    });
+
+    testWidgets(
+      'the bill page: a part, its slip is printed and the bill waits on',
+      (WidgetTester tester) async {
+        final P22 p = till();
+        await pumpHome(tester, p.h);
         final PosBill bill = await covered(tester, p);
         await openBilling(tester, bill.orderUuid);
-        await tapText(tester, 'Pulni qaytarish', contains: true);
-        await tapText(tester, "Xato to'lov");
-        await tester.tap(buttonLabeled('Qaytarish').last);
-        await tester.pumpAndSettle();
-        expect(find.text(said), findsOneWidget);
+        await tapKey(tester, 'bill-refund-${bill.uuid}');
+        await giveBack(tester, amount: '5000');
+        expect(find.text(later), findsOneWidget);
+        expect(slips(p), 1);
+        expect(find.text(refusedText), findsOneWidget);
+        expect(key('bill-refund-${bill.uuid}'), findsOneWidget);
+        expect(key('cancel-after-refund'), findsNothing);
+        await tapKey(tester, 'bill-refund-${bill.uuid}');
         expect(
-          p.receipts.where((String r) => r.contains('QAYTARISH CHEKI')),
-          hasLength(status == 'withdrawn' ? 0 : 1),
+          tester
+              .widget<TextField>(
+                find.widgetWithText(TextField, 'Qaytariladigan summa'),
+              )
+              .controller!
+              .text
+              .replaceAll(RegExp(r'\D'), ''),
+          '${(bill.total - const PosMoney.som(5000)).tiyin ~/ 100}',
         );
+      },
+    );
+
+    for (final (String name, bool told, bool offered) in <(String, bool, bool)>[
+      ('a server of before', false, true),
+      ('ways_out.refund is false', true, false),
+    ]) {
+      testWidgets('$name: no such button', (WidgetTester tester) async {
+        final P22 p = till();
+        p.backend
+          ..tellsWaysOut = told
+          ..offersRefund = offered;
+        await pumpHome(tester, p.h);
+        final PosBill bill = await covered(tester, p);
+        await openSection(tester, 'Navbat');
+        expect(key('fiscal-manual-${bill.uuid}'), findsOneWidget);
+        expect(find.text('Pulni qaytarish'), findsNothing);
+        await openBilling(tester, bill.orderUuid);
+        expect(find.text('Pulni qaytarish'), findsNothing);
       });
     }
+
+    testWidgets('a card: back to the card or in cash, as today', (
+      WidgetTester tester,
+    ) async {
+      final P22 p = till();
+      await pumpHome(tester, p.h, name: 'Malika Rahimova');
+      final PosBill bill = await covered(tester, p, card: true);
+      final int kicks = p.drawerKicks;
+      await openSection(tester, 'Navbat');
+      await tapKey(tester, 'fiscal-refund-${bill.uuid}');
+      await giveBack(tester, amount: '5000', pin: false);
+      expect(p.backend.refunds.single['method'], 'card');
+      expect(p.drawerKicks, kicks);
+      expect(find.byType(QueuePage), findsOneWidget);
+      await tapKey(tester, 'fiscal-refund-${bill.uuid}');
+      await tapText(tester, 'Naqd qaytarish');
+      await giveBack(tester, amount: '3000', pin: false);
+      if (key('refund-short').evaluate().isNotEmpty) {
+        await tapButton(tester, 'Baribir qaytarish');
+      }
+      expect(p.backend.refunds.last['method'], 'cash');
+      expect(p.drawerKicks, kicks + 1);
+    });
+
+    for (final int? status in <int?>[null, 504]) {
+      testWidgets(
+        'the answer is lost (${status ?? 'no connection'}), the dialog closed and opened again: given once',
+        (WidgetTester tester) async {
+          final P22 p = till();
+          await pumpHome(tester, p.h);
+          final PosBill bill = await covered(tester, p);
+          loseRefund(p, status: status);
+          await openSection(tester, 'Navbat');
+          await tapKey(tester, 'fiscal-refund-${bill.uuid}');
+          await giveBack(tester, amount: '5000');
+          expect(p.backend.refunds, hasLength(1));
+          expect(
+            find.textContaining("Aloqa yo'q: qaytarish holati"),
+            findsOneWidget,
+          );
+          await tapButton(tester, 'Bekor qilish');
+
+          await tapKey(tester, 'fiscal-refund-${bill.uuid}');
+          expect(key('refund-unanswered'), findsOneWidget);
+          await tapButton(tester, 'Qaytarish');
+          expect(find.text("Menejer tasdig'i"), findsNothing);
+          expect(p.backend.refunds, hasLength(1));
+          expect(p.state.replayed, 1);
+          expect(find.text(later), findsOneWidget);
+          expect(slips(p), 1);
+          expect(p.h.services.lostRequests.length, 0);
+        },
+      );
+    }
+
+    testWidgets(
+      'the answer is lost and something else is typed: the first is found done, nothing more goes',
+      (WidgetTester tester) async {
+        final P22 p = till();
+        await pumpHome(tester, p.h);
+        final PosBill bill = await covered(tester, p);
+        loseRefund(p);
+        await openBilling(tester, bill.orderUuid);
+        await tapKey(tester, 'bill-refund-${bill.uuid}');
+        await giveBack(tester, amount: '5000');
+        await giveBack(tester, reason: 'Mijoz voz kechdi', pin: false);
+        expect(p.backend.refunds, hasLength(1));
+        expect(p.state.replayed, 1);
+        expect(
+          find.text(
+            "Avvalgi so'rov bajarilgan ekan: ${uzs(5000)} qaytarish (Xato to'lov). $later",
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'it never reached the server and is not wanted: dropped, the new one goes',
+      (WidgetTester tester) async {
+        final P22 p = till();
+        await pumpHome(tester, p.h);
+        final PosBill bill = await covered(tester, p);
+        await openBilling(tester, bill.orderUuid);
+        await tapKey(tester, 'bill-refund-${bill.uuid}');
+        var lose = true;
+        p.h.adapter.respond = (RequestOptions o) {
+          if (!lose || !o.uri.path.endsWith('/refunds')) return null;
+          lose = false;
+          throw DioException.connectionError(requestOptions: o, reason: 'x');
+        };
+        await giveBack(tester, amount: '50000', pin: false);
+        expect(p.backend.refunds, isEmpty);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Qaytariladigan summa'),
+          '5000',
+        );
+        await tapButton(tester, 'Qaytarish');
+        expect(key('payout-not-done'), findsOneWidget);
+        await tapButton(tester, 'Kerak emas');
+        await typePin(tester, '5926');
+        await tester.pumpAndSettle();
+        expect(p.backend.refunds.single['amount'], '5000.00');
+      },
+    );
+
+    testWidgets('on a 360 px phone both ways out fit', (
+      WidgetTester tester,
+    ) async {
+      final P22 p = till();
+      await pumpHome(tester, p.h, name: 'Malika Rahimova', size: phone);
+      final PosBill bill = await covered(tester, p);
+      await section(tester, 'Navbat');
+      for (final String k in <String>['manual', 'refund']) {
+        await tester.ensureVisible(key('fiscal-$k-${bill.uuid}'));
+        expect(
+          tester.getSize(key('fiscal-$k-${bill.uuid}')).height,
+          greaterThanOrEqualTo(44),
+        );
+      }
+      await tapKey(tester, 'fiscal-refund-${bill.uuid}');
+      expect(tester.takeException(), isNull);
+      await giveBack(tester, pin: false);
+      expect(find.text(none), findsOneWidget);
+      expect(key('cancel-after-refund'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('the mark follows ways_out.mark, whatever the receipt says', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = till();
+    p.backend.offersMark = false;
+    await pumpHome(tester, p.h);
+    final PosBill bill = await covered(tester, p);
+    await openSection(tester, 'Navbat');
+    expect(find.text(refusedText), findsOneWidget);
+    expect(key('fiscal-manual-${bill.uuid}'), findsNothing);
+    expect(key('fiscal-refund-${bill.uuid}'), findsOneWidget);
+
+    // No receipt was ever written and nothing says why: only `ways_out` tells
+    p.backend
+      ..offersMark = true
+      ..fiscalMode = FakeFiscalMode.pending;
+    final PosBill bare = await covered(tester, p, table: 3);
+    (p.backend.bills[bare.orderUuid]!.single['fiscal']! as Map<String, Object?>)
+      ..['receipt_uuid'] = null
+      ..['receipt'] = null;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await pumpHome(tester, p.h);
+    await openSection(tester, 'Navbat');
+    expect(key('fiscal-manual-${bare.uuid}'), findsOneWidget);
+  });
+
+  testWidgets('a mark with its fiscal sign says so too', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = till();
+    await pumpHome(tester, p.h);
+    final PosBill bill = await covered(tester, p);
+    await openSection(tester, 'Navbat');
+    await tapKey(tester, 'fiscal-manual-${bill.uuid}');
+    await fill(tester);
+    await enter(tester, 'fiscal-manual-sign', '123456789012');
+    await submit(tester);
+    expect(p.backend.receipts.values.single['fiscal_sign'], '123456789012');
+    await openBilling(tester, bill.orderUuid);
+    expect(key('bill-manual-${bill.uuid}'), findsOneWidget);
   });
 
   testWidgets(

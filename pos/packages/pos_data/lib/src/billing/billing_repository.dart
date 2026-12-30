@@ -54,13 +54,17 @@ class BillingRepository {
 
   /// This server has the ways out of a missing receipt (`fiscal.refused_ways_out`), as seen on a receipt it answered with
   /// ([PosFiscalReceiptDetail.knowsWaysOut]): a bill whose receipt was never written (our own check refused it) carries
-  /// none to tell by. `false` until one is seen: nothing new is offered.
+  /// none to tell by (but a newer server's `ways_out`). `false` until one is seen: nothing new is offered.
   bool get fiscalWaysOut => _waysOut;
 
   void _notice(Iterable<PosBill> bills) {
     for (final PosBill b in bills) {
       final PosFiscalReceiptDetail? r = b.fiscal.receipt;
-      if (r != null) _waysOut = r.knowsWaysOut;
+      if (b.waysOut != null) {
+        _waysOut = true;
+      } else if (r != null) {
+        _waysOut = r.knowsWaysOut;
+      }
     }
   }
 

@@ -61,6 +61,14 @@ class FakeCashierBackend {
   /// The `fiscal.status` of the next refunds' answers (`withdrawn`, `waiting_sale`); null: `issued`, with its receipt.
   String? refundFiscalStatus;
 
+  /// R5: a covered bill says what can be done about it (`ways_out`), and its money can be given back. Off: a server of
+  /// before R5, though with [refusedWaysOut].
+  bool tellsWaysOut = true;
+
+  /// `ways_out.mark` and `ways_out.refund` as this server answers them.
+  bool offersMark = true;
+  bool offersRefund = true;
+
   /// Terminal + number of the marks → the bill.
   final Map<String, String> manualMarks = <String, String>{};
 
@@ -591,6 +599,23 @@ class FakeCashierBackend {
       _live(order)
           .fold(0, (int s, Map<String, Object?> b) => s + _t(b['paid_amount']));
 
+  /// BillPresenter::waysOut: the key is only on a covered bill, and while the ways out are on.
+  void _tellWaysOut(Map<String, Object?> b) {
+    if (!refusedWaysOut || !tellsWaysOut || !_awaitingReceipt(b)) {
+      b.remove('ways_out');
+      return;
+    }
+    b['ways_out'] = <String, Object?>{
+      'mark': offersMark,
+      'refund':
+          offersRefund &&
+          _paymentsOf(b).any(
+            (Map<String, Object?> p) =>
+                _t(p['amount']) > _t(p['refunded_amount']),
+          ),
+    };
+  }
+
   bool _fiscalPending(Map<String, Object?> order) =>
       _live(order).any(_awaitingReceipt);
 
@@ -599,6 +624,8 @@ class FakeCashierBackend {
           .fold(0, (int s, Map<String, Object?> b) => s + _t(b['total']));
 
   Map<String, Object?> _orderState(Map<String, Object?> order) {
+    // Every answer with a bill has its order too
+    _billsOf(order).forEach(_tellWaysOut);
     final int total = _t(order['total_price']);
     final int billed = _billedOf(order);
     final int paid = _paidOf(order);
@@ -2006,11 +2033,15 @@ class FakeCashierBackend {
           final int amount = _t(r.data['amount']);
           final int left = _t(p['amount']) - _t(p['refunded_amount']);
           // RefundService::unpaid (audit au3 M1): a payment on a bill that is still being paid (open or printed,
-          // not covered) is REVERSED: whole, no fiscal refund. A covered bill waiting for its receipt is not
+          // not covered) is REVERSED: whole, no fiscal refund. A covered bill waiting for its receipt is not: with the
+          // ways out it is refunded as a paid one (R5)
+          final bool covered =
+              refusedWaysOut && tellsWaysOut && _awaitingReceipt(b);
           final bool reversal =
               (b['status'] == 'open' || b['status'] == 'printed') &&
               _t(b['paid_amount']) < _t(b['total']);
           if (!reversal &&
+              !covered &&
               (b['status'] != 'paid' ||
                   (b['fiscal'] as Map?)?['receipt_uuid'] == null)) {
             return _fail(
@@ -2161,7 +2192,35 @@ class FakeCashierBackend {
             refunds.add(reversed);
             return _ok(reversed, status: 201, message: 'Pul qaytarildi.');
           }
-          final String? special = refundFiscalStatus;
+          // R5 (RefundService::endSale, BillFiscalizer::settleGivenBack): a part leaves the bill waiting; all of it back
+          // ends the sale. On an open shift it never was: the bill is void and the order unpaid again; a closed shift
+          // has counted it: the bill is paid and the order closed as refunded. Its receipt is withdrawn unless the
+          // provider may hold it
+          final Map<String, Object?> fiscal =
+              b['fiscal']! as Map<String, Object?>;
+          final Map<String, Object?>? sale =
+              receipts['${fiscal['receipt_uuid']}'];
+          final bool whole =
+              covered &&
+              _paymentsOf(b)
+                  .every((Map<String, Object?> x) => x['status'] == 'refunded');
+          final bool withdrawn = whole && sale?['may_be_registered'] != true;
+          if (whole) {
+            b['status'] = late ? 'paid' : 'void';
+            if (withdrawn) {
+              fiscal['status'] = 'withdrawn';
+              sale?['status'] = 'withdrawn';
+            }
+            order['version'] = (order['version']! as int) + 1;
+            if (late) _close(order);
+          }
+          final String? special =
+              refundFiscalStatus ??
+              (withdrawn
+                  ? 'withdrawn'
+                  : covered
+                  ? 'waiting_sale'
+                  : null);
           final String receipt = _uuid('r');
           receipts[receipt] = <String, Object?>{
             ..._receipt(receipt, 'refund', b, true),

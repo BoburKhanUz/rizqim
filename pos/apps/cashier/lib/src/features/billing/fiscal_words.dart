@@ -11,11 +11,13 @@ String refusedReceiptText(PosFiscalState fiscal) {
       "Pul olingan, mijozdan qayta so'ramang. Menejerga ayting.";
 }
 
-/// The mark by hand is offered for this bill: its money is in, its receipt failed or went unanswered, and the server
-/// knows such a mark ([BillingRepository.fiscalWaysOut]; it is a newer server's only).
+/// The mark by hand is offered for this bill: its money is in and the server says so ([PosBill.waysOut]). One that does
+/// not tell: the receipt failed or went unanswered, and the server knows such a mark
+/// ([BillingRepository.fiscalWaysOut]; it is a newer server's only).
 bool canMarkByHand(PosBill bill, {required bool waysOut}) =>
-    waysOut &&
     bill.awaitingReceipt &&
-    bill.fiscal.isPending &&
-    (bill.fiscal.status == 'failed' ||
-        bill.fiscal.receipt?.failureKind != null);
+    (bill.waysOut?.mark ??
+        (waysOut &&
+            bill.fiscal.isPending &&
+            (bill.fiscal.status == 'failed' ||
+                bill.fiscal.receipt?.failureKind != null)));

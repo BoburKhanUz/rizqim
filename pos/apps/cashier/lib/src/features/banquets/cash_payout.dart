@@ -17,7 +17,7 @@ import '../billing/payment_messages.dart';
 typedef PayoutBody = Map<String, Object?>;
 
 /// The money that leaves the drawer for one banquet or booking ([uuid]): advances given back, a cancellation's refund,
-/// a deposit. While its answer has not come (no connection, a gateway's 502/503/504, 409 "still running", the page
+/// a deposit; and what is given back of one payment of a bill ([uuid] is the payment's). While its answer has not come (no connection, a gateway's 502/503/504, 409 "still running", the page
 /// closed before it) nobody knows whether the money was written, so the request stays with its key, body and approval in
 /// the app's [LostRequestMemory], as an unanswered payment does. It comes before any other payout, but it may never have
 /// reached the server: [clear] finds out first, so that it is not carried out in place of what was pressed. The server
@@ -38,11 +38,16 @@ class CashPayout {
 
   /// [body] is the [unanswered] request itself: the same action, sum, reason and payment.
   bool isKept(PayoutBody body) {
+    final PayoutBody? kept = unanswered;
+    return kept != null && sameChoice(kept, body);
+  }
+
+  /// The cashier chose the same in both.
+  static bool sameChoice(PayoutBody a, PayoutBody b) {
     PayoutBody chosen(PayoutBody b) =>
         <String, Object?>{...b}
           ..removeWhere((String k, _) => _notChosen.contains(k));
-    final PayoutBody? kept = unanswered;
-    return kept != null && mapEquals(chosen(kept), chosen(body));
+    return mapEquals(chosen(a), chosen(b));
   }
 
   /// What the till adds by itself, not the cashier's choice.
@@ -98,17 +103,21 @@ class CashPayout {
   /// question, once (as at a refund), never a block: told `not_enough_cash` (nothing is written) and answered
   /// [confirmLabel], it goes again with `cash_short_ok`, and the manager's approval still stands. [held]: the server has
   /// told already (the settlement), so it asks at once. `null`: the cashier chose not to go on, nothing is written.
+  /// Without [confirmLabel] the caller asks by itself: `not_enough_cash` is thrown to it, and it sends again with
+  /// [shortOk] and the approval ([approvalToken]) that still stands.
   Future<T?> send<T extends Object>(
     BuildContext context, {
     required FutureOr<PayoutBody> Function() body,
-    required String confirmLabel,
+    String? confirmLabel,
     required Future<T> Function(PayoutBody body, String? token, String key)
     request,
     PosMoney? held,
+    bool shortOk = false,
+    String? approvalToken,
   }) async {
     final LostRequestEntry? kept = _memory.entry(_slot);
     final PayoutBody? asked = unanswered;
-    String? token = kept?.token;
+    String? token = kept == null ? approvalToken : kept.token;
 
     Future<T?> go(bool shortOk) async {
       final PayoutBody full = <String, Object?>{
@@ -139,6 +148,7 @@ class CashPayout {
     }
 
     if (asked?['cash_short_ok'] == true) return go(true);
+    if (confirmLabel == null) return go(asked == null && shortOk);
     PosMoney? told = asked == null ? held : null;
     if (told == null) {
       try {

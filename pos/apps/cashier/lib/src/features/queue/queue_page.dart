@@ -15,6 +15,7 @@ import '../../printing/label_printing.dart';
 import '../billing/cashier_ui.dart';
 import '../billing/fiscal_words.dart';
 import '../billing/receipts.dart' show madeElsewhere;
+import '../billing/refund_dialog.dart';
 import '../order/takeaway_widgets.dart' show pickupTimeLabel;
 import '../settings/cashier_prefs.dart';
 import 'closed_orders.dart';
@@ -211,7 +212,7 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
   List<PosBill> _waitingBills(PosOpenOrder o) => <PosBill>[
     for (final PosBill b
         in _fiscalRead[o.uuid]?.billing.bills ?? const <PosBill>[])
-      if (b.awaitingReceipt && b.fiscal.isPending) b,
+      if (b.awaitingReceipt && (b.fiscal.isPending || b.waysOut != null)) b,
   ];
 
   /// "Chek boshqa kassada chiqarilgan". The sale is finished by it; the paper the guest has is the other device's, so
@@ -391,6 +392,49 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
       );
     },
   );
+
+  /// "Pulni qaytarish" of a sale whose receipt never came: the ordinary refund, over the bill as it is now. Given back
+  /// whole, the order's page opens: it is cancelled there, as after any refund.
+  Future<void> _giveBack(PosOpenOrder o, PosBill bill) async {
+    if (_scope.data.offline?.active ?? false) {
+      showPosMessage(
+        context,
+        "Pulni qaytarish uchun internet kerak. Aloqa tiklangach bosing.",
+      );
+      return;
+    }
+    setState(() => _busy.add(o.uuid));
+    PosRefund? done;
+    await runGuarded(context, () async {
+      final PosOrder order = await _scope.data.orders.get(o.uuid);
+      if (!mounted) return;
+      final PosBilling billing = await _scope.data.billing.bills(o.uuid);
+      if (!mounted) return;
+      final PosBill? now = billing.bills
+          .where((PosBill b) => b.uuid == bill.uuid)
+          .firstOrNull;
+      if (now == null || !canRefundBill(now, billing.refunds)) {
+        showPosMessage(context, "Bu sotuvning puli allaqachon qaytarilgan.");
+        return;
+      }
+      // (the dialog has its own waiting)
+      setState(() => _busy.remove(o.uuid));
+      done = await showRefundDialog(
+        context,
+        bill: now,
+        order: order,
+        refunds: billing.refunds,
+      );
+      if (!mounted || done == null) return;
+      final PosBilling after = await _scope.data.billing.bills(o.uuid);
+      if (!mounted || !after.givenBackInFull) return;
+      await CashierRoutes.openBilling<void>(context, orderUuid: o.uuid);
+    });
+    if (!mounted) return;
+    _fiscalRead.remove(o.uuid);
+    setState(() => _busy.remove(o.uuid));
+    await refresh();
+  }
 
   /// Kutilayotgan sotuv cheklarini qayta so'raydi; chiqqanini chop etadi.
   Future<void> _retryFiscal(PosOpenOrder o) async {
@@ -695,8 +739,8 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
     );
   }
 
-  /// Under a row of "Fiskal kutmoqda": why the receipt was refused and the mark by hand. Nothing while the server tells
-  /// neither.
+  /// Under a row of "Fiskal kutmoqda": why the receipt was refused, the mark by hand and the money given back. Nothing
+  /// while the server tells none of it.
   List<Widget> _waysOut(RzColors c, PosOpenOrder o) {
     final List<PosBill> bills = _waitingBills(o);
     return <Widget>[
@@ -710,25 +754,43 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
               style: RzType.body.copyWith(color: c.warningSoftFg),
             ),
           ),
-        if (canMarkByHand(b, waysOut: _scope.data.billing.fiscalWaysOut))
+        if (_waysOutButtons(o, b, many: bills.length > 1)
+            case final List<Widget> buttons when buttons.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: RzButton(
-                key: ValueKey<String>('fiscal-manual-${b.uuid}'),
-                label: bills.length > 1
-                    ? 'Chek boshqa kassada chiqarilgan (${b.number}-schyot)'
-                    : 'Chek boshqa kassada chiqarilgan',
-                icon: Icons.edit_note_rounded,
-                variant: RzButtonVariant.secondary,
-                onPressed: _busy.contains(o.uuid)
-                    ? null
-                    : () => _markByHand(o, b),
-              ),
-            ),
+            child: Wrap(spacing: 8, runSpacing: 8, children: buttons),
           ),
       ],
+    ];
+  }
+
+  List<Widget> _waysOutButtons(
+    PosOpenOrder o,
+    PosBill b, {
+    required bool many,
+  }) {
+    final String which = many ? ' (${b.number}-schyot)' : '';
+    final bool busy = _busy.contains(o.uuid);
+    return <Widget>[
+      if (canMarkByHand(b, waysOut: _scope.data.billing.fiscalWaysOut))
+        RzButton(
+          key: ValueKey<String>('fiscal-manual-${b.uuid}'),
+          label: 'Chek boshqa kassada chiqarilgan$which',
+          icon: Icons.edit_note_rounded,
+          variant: RzButtonVariant.secondary,
+          onPressed: busy ? null : () => _markByHand(o, b),
+        ),
+      if (canRefundBill(
+        b,
+        _fiscalRead[o.uuid]?.billing.refunds ?? const <PosRefund>[],
+      ))
+        RzButton(
+          key: ValueKey<String>('fiscal-refund-${b.uuid}'),
+          label: 'Pulni qaytarish$which',
+          icon: Icons.undo_rounded,
+          variant: RzButtonVariant.secondary,
+          onPressed: busy ? null : () => _giveBack(o, b),
+        ),
     ];
   }
 
