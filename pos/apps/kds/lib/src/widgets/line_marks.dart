@@ -66,7 +66,7 @@ class RoundTag extends StatelessWidget {
         borderRadius: BorderRadius.circular(RzRadius.control),
       ),
       child: Text(
-        '$round-bosqich',
+        '$round-yuborish',
         style: RzType.footnote.copyWith(color: fg, fontWeight: FontWeight.w700),
       ),
     );

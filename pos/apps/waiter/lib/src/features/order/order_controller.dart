@@ -241,8 +241,8 @@ class OrderController extends ChangeNotifier {
         idempotencyKey: key,
       ),
       success: mode == PosFireMode.now
-          ? 'Bosqich oshxonaga yuborildi.'
-          : 'Bosqich saqlandi (ushlab turilgan).',
+          ? 'Taomlar oshxonaga yuborildi.'
+          : 'Taomlar saqlandi, oshxonaga hali yuborilmagan.',
     );
   }
 

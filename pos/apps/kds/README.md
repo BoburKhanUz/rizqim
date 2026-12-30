@@ -15,7 +15,7 @@ Windows kompyuter (monitor yoki televizor) uchun; Linux'da ham ishlaydi (sinov u
 3. Terminal tokeni qurilmaning maxfiy omborida saqlanadi (Android Keystore, Windows Credential Locker, Linux libsecret):
    ilova qayta ishga tushganda qayta ulash shart emas. Panelda terminal o'chirilsa, ilova o'zi ulash ekraniga qaytadi.
 
-**Terminalni uzish** faqat menejer yoki ega (`devices.manage`) uchun va faqat PIN bilan kirgandan keyin: PIN ekranida
+**Ekranni uzish** faqat menejer yoki ega (`devices.manage`) uchun va faqat PIN bilan kirgandan keyin: PIN ekranida
 sozlamalar ham, uzish ham yo'q (PIN'siz kishi planshetni uza olmasin, ovoz yoki avtomatik chiqishni o'chira olmasin).
 Ikki yo'l bor, ikkalasi ham oldingi oshpazsiz ishlaydi:
 

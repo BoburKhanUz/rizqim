@@ -363,7 +363,7 @@ class _TerminalHomeState extends State<TerminalHome> {
         _notice = switch (e.reason) {
           'idle' => "Ekranga uzoq tegilmagani uchun chiqildi. Davom etish uchun PIN tering.",
           'expired' ||
-          'unauthorized' => 'Sessiya tugadi. PIN bilan qayta kiring.',
+          'unauthorized' => 'Kirish vaqti tugadi. PIN bilan qayta kiring.',
           _ => null,
         };
       default:
@@ -394,7 +394,7 @@ class _TerminalHomeState extends State<TerminalHome> {
     )..start();
     // P4-21: the plan notice (an unpaid invoice, KDS not in the plan); the board never stops for it
     _s.plan.start();
-    // P6-55: the "Ingredient tugadi" quick stop, only for a cook with the stop-list permission (the module is checked
+    // P6-55: the "Masalliq tugadi" quick stop, only for a cook with the stop-list permission (the module is checked
     // by the server: a 403 keeps the button hidden)
     _ingredients?.dispose();
     _ingredients = staff.can('stoplist.manage')

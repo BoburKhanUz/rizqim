@@ -189,7 +189,7 @@ void main() {
   });
 
   testWidgets(
-    'the badge says "Lokal tarmoq" through the hub and nothing online',
+    'the badge says "Ichki Wi-Fi" through the hub and nothing online',
     (WidgetTester tester) async {
       final KdsLan lan = await tester.runAsync(() async {
         final KdsLan l = kdsLan();
@@ -202,14 +202,14 @@ void main() {
           home: Scaffold(body: KdsLanBadge(lan: lan)),
         ),
       );
-      expect(find.text('Lokal tarmoq'), findsNothing);
+      expect(find.text('Ichki Wi-Fi'), findsNothing);
       expect(find.text("Internet yo'q"), findsNothing);
       await tester.runAsync(() async {
         lan.link.reportCloud(false);
         await until(() => lan.viaHub);
       });
       await tester.pump();
-      expect(find.text('Lokal tarmoq'), findsOneWidget);
+      expect(find.text('Ichki Wi-Fi'), findsOneWidget);
       await tester.runAsync(() async {
         await hub.stop();
         await until(() => lan.mode == LanMode.alone);

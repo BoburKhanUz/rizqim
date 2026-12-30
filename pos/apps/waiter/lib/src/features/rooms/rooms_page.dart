@@ -167,7 +167,7 @@ class _RoomsPageState extends State<RoomsPage> {
                 RoomsFilter.all => const EmptyState(
                   icon: Icons.meeting_room_outlined,
                   title: "Xona va stollar yo'q",
-                  message: "Ularni boshqaruv panelida qo'shing.",
+                  message: "Ularni hamkor panelida qo'shing.",
                 ),
               },
             ),

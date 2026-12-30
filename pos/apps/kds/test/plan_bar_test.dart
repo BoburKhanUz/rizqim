@@ -50,7 +50,7 @@ void main() {
       final KdsPlan start = KdsPlan.fromJson(plan(kds: false));
       expect(start.kdsIncluded, isFalse);
       expect(start.kdsPlanName, 'Asosiy');
-      expect(start.kdsLockLabel, 'Oshxona ekrani (KDS) Asosiy tarifda bor');
+      expect(start.kdsLockLabel, 'Oshxona ekrani Asosiy tarifda bor');
       expect(start.notice, isNull);
       expect(KdsPlan.fromJson(plan()).kdsIncluded, isTrue);
       // A legacy store has everything whatever the list says
@@ -144,10 +144,7 @@ void main() {
         h.state.entitlements = plan(kds: false);
         h.state.addOrder();
         await pumpBoard(tester, h);
-        expect(
-          find.text('Oshxona ekrani (KDS) Asosiy tarifda bor'),
-          findsOneWidget,
-        );
+        expect(find.text('Oshxona ekrani Asosiy tarifda bor'), findsOneWidget);
         expect(
           find.textContaining('Ekran ishlashda davom etadi'),
           findsOneWidget,
@@ -189,8 +186,7 @@ void main() {
         h.backend.respond = (RequestOptions o) =>
             const FakeResponse(403, <String, Object?>{
               'success': false,
-              'message':
-                  'Bu imkoniyat (Oshxona ekrani (KDS)) Asosiy tarifida bor.',
+              'message': 'Bu imkoniyat (Oshxona ekrani) Asosiy tarifida bor.',
               'code': 'plan_feature_missing',
               'data': <String, Object?>{
                 'reason': 'plan_feature_missing',
@@ -205,7 +201,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           find.textContaining(
-            'KDS) hozirgi tarifda yo\'q: u Asosiy tarifda bor',
+            'Oshxona ekrani hozirgi tarifda yo\'q: u Asosiy tarifda bor',
           ),
           findsOneWidget,
         );
@@ -215,7 +211,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text('Terminalni ulash'), findsOneWidget);
+        expect(find.text('Ekranni ulash'), findsOneWidget);
       },
     );
 

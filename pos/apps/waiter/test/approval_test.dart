@@ -94,7 +94,7 @@ void main() {
         .toList();
     expect(keys.first, isNot(keys.last));
     expect(find.text('Taom qidirish'), findsNothing);
-    expect(find.text('2-bosqich'), findsOneWidget);
+    expect(find.text('2-yuborish'), findsOneWidget);
     // tasdiq faqat shu amal uchun: keyingisi yana so'raydi
     await tester.tap(find.text('4 mehmon'));
     await tester.pumpAndSettle();
@@ -157,7 +157,7 @@ void main() {
     await tester.pumpAndSettle();
     await addChoyAndSend(tester);
     expect(find.byType(ManagerApprovalDialog), findsNothing);
-    expect(find.text('2-bosqich'), findsOneWidget);
+    expect(find.text('2-yuborish'), findsOneWidget);
     expect(h.adapter.to('POST', '/v1/pos/approvals'), isEmpty);
   });
 

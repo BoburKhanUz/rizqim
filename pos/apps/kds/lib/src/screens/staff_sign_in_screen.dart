@@ -12,7 +12,7 @@ import '../widgets/connection_status.dart';
 /// Terminal ulangan, lekin hech kim kirmagan: xodim ismini tanlaydi va PIN teradi (`GET /terminal/staff`,
 /// `POST /devices/{uuid}/staff-session`). Terminalning o'zi ulangan qoladi; real-time ham ishlaydi.
 ///
-/// Bu ekranda sozlamalar va "Terminalni uzish" yo'q (PIN'siz kishi ovozni, avtomatik chiqishni o'chira yoki planshetni
+/// Bu ekranda sozlamalar va "Ekranni uzish" yo'q (PIN'siz kishi ovozni, avtomatik chiqishni o'chira yoki planshetni
 /// uza olmasin): ular PIN bilan kirilgan doskada, uzish — faqat menejer/ega (`devices.manage`).
 class StaffSignInScreen extends StatefulWidget {
   const StaffSignInScreen({
@@ -171,7 +171,7 @@ class _StaffSignInScreenState extends State<StaffSignInScreen> {
             realtime: widget.realtime,
             compact: MediaQuery.sizeOf(context).width < 600,
           ),
-          // Sozlamalar va "Terminalni uzish" bu yerda yo'q: PIN'siz hech kim ekranni o'zgartira olmasin. Ular PIN bilan
+          // Sozlamalar va "Ekranni uzish" bu yerda yo'q: PIN'siz hech kim ekranni o'zgartira olmasin. Ular PIN bilan
           // kirilgan doskada; uzish faqat `devices.manage` bilan (menejer o'z PIN'i bilan kiradi yoki panelda o'chiradi)
           const SizedBox(width: 16),
         ],
@@ -184,7 +184,7 @@ class _StaffSignInScreenState extends State<StaffSignInScreen> {
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: InlineError(
-                message: "Terminal tokeni qurilmada saqlanmadi. Ilova qayta ishga tushirilsa, qayta ulash kerak bo'ladi.",
+                message: "Ulanish bu qurilmada saqlanmadi: ilova yopilib ochilsa, uni yangi kod bilan qayta ulaysiz.",
               ),
             ),
           if (widget.waitingTickets != null)
@@ -234,7 +234,7 @@ class _StaffSignInScreenState extends State<StaffSignInScreen> {
       return EmptyState(
         icon: Icons.person_off_outlined,
         title: "PIN o'rnatilgan xodim yo'q",
-        message: "Boshqaruv panelida Xodimlar bo'limidan oshpazga PIN o'rnating, so'ng ro'yxatni yangilang.",
+        message: "Hamkor panelida Xodimlar bo'limidan oshpazga PIN o'rnating, so'ng ro'yxatni yangilang.",
         actionLabel: 'Yangilash',
         onAction: () => unawaited(_load()),
       );

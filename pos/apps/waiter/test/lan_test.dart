@@ -204,7 +204,7 @@ void main() {
         final WaiterHarness h = WaiterHarness();
         final String uuid = seedWaiterOrder(h, tableId: 1, sent: false);
         await pumpHome(tester, h);
-        expect(find.textContaining('Lokal tarmoq'), findsNothing);
+        expect(find.textContaining('Ichki Wi-Fi'), findsNothing);
 
         // The internet goes; the branch's hub answers (a stand-in that serves the fake backend as the waiter)
         final _StandInHub route = _StandInHub(h.state, staffId: 4);
@@ -215,7 +215,7 @@ void main() {
           ..setLan(true);
         await tester.pumpAndSettle();
         expect(find.byType(RzOfflineBanner), findsOneWidget);
-        expect(find.textContaining('Lokal tarmoq'), findsWidgets);
+        expect(find.textContaining('Ichki Wi-Fi'), findsWidgets);
         final ConnectionIndicator badge = tester.widget(
           find.byType(ConnectionIndicator),
         );
@@ -264,7 +264,7 @@ void main() {
         ),
       );
       expect(find.textContaining('Internet bor'), findsOneWidget);
-      expect(find.textContaining('lokal tarmoq sozlanmagan'), findsOneWidget);
+      expect(find.textContaining('ichki Wi-Fi sozlanmagan'), findsOneWidget);
       expect(await lan.setManual('::: nonsense'), isNotNull);
       expect(await lan.setManual('192.168.1.20'), isNull);
       expect(link.manualEndpoint, const LanEndpoint('192.168.1.20', 18480));

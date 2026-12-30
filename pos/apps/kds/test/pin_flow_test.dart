@@ -171,7 +171,7 @@ void main() {
         find.textContaining('uzoq tegilmagani uchun chiqildi'),
         findsOneWidget,
       );
-      expect(find.text('Terminalni ulash'), findsNothing);
+      expect(find.text('Ekranni ulash'), findsNothing);
       expect(h.client.auth.isPaired, isTrue);
       expect(h.client.auth.staff, isNull);
       expect(h.backend.to('DELETE', '/staff-session'), hasLength(1));
@@ -233,7 +233,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
     expect(
-      find.text('Sessiya tugadi. PIN bilan qayta kiring.'),
+      find.text('Kirish vaqti tugadi. PIN bilan qayta kiring.'),
       findsOneWidget,
     );
   });
@@ -289,7 +289,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Kim ishlaydi?'), findsOneWidget);
       expect(
-        find.text('Sessiya tugadi. PIN bilan qayta kiring.'),
+        find.text('Kirish vaqti tugadi. PIN bilan qayta kiring.'),
         findsOneWidget,
       );
       expect(h.client.auth.isPaired, isTrue);

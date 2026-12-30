@@ -205,8 +205,8 @@ void main() {
         expect(find.text('2 six'), findsOneWidget);
         expect(find.text('3 six'), findsOneWidget);
         expect(find.text("Qo'y shashlik"), findsNWidgets(3));
-        expect(find.text('1-bosqich'), findsWidgets);
-        expect(find.text('2-bosqich'), findsWidgets);
+        expect(find.text('1-yuborish'), findsWidgets);
+        expect(find.text('2-yuborish'), findsWidgets);
         expect(find.text('Jami: 13 six'), findsOneWidget);
         expect(find.text('achchiq'), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -386,7 +386,7 @@ void main() {
         final DateTime base = h.now;
         expect(
           find.text(
-            'Doskada: ${storeHm(base.add(const Duration(minutes: 30)))}',
+            'Ekranga chiqadi: ${storeHm(base.add(const Duration(minutes: 30)))}',
           ),
           findsOneWidget,
         );
@@ -853,10 +853,10 @@ void main() {
         ]);
         await event(tester);
         expect(h.sound.plays, 1);
-        // the ticket header and the "2-bosqich" heading, not the first round
+        // the ticket header and the "2-yuborish" heading, not the first round
         expect(find.text(NewBadge.label), findsNWidgets(2));
         final Finder round2 = find.ancestor(
-          of: find.text('2-bosqich'),
+          of: find.text('2-yuborish'),
           matching: find.byType(Row),
         );
         expect(
