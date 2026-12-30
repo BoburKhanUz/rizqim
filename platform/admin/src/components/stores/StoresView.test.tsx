@@ -54,6 +54,8 @@ describe('StoresView', () => {
     await vi.waitFor(() => expect(callsTo('GET', '/stores').at(-1)?.query.get('region_id')).toBe('2'));
     await user.selectOptions(screen.getByLabelText('Qarz'), 'over_limit');
     await vi.waitFor(() => expect(callsTo('GET', '/stores').at(-1)?.query.get('debt')).toBe('over_limit'));
+    // The phone's button over the folded filters counts the ones that are on
+    expect(screen.getByRole('button', { name: 'Filtrlar (2)' })).toHaveAttribute('aria-expanded', 'false');
     await user.type(screen.getByLabelText('Qidirish'), 'osh');
     await vi.waitFor(() => expect(callsTo('GET', '/stores').at(-1)?.query.get('q')).toBe('osh'));
   });

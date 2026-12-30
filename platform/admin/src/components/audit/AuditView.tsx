@@ -2,13 +2,14 @@
 
 import { useState, type FormEvent } from 'react';
 import { ChevronRight, History, ShieldAlert } from 'lucide-react';
-import { Button, Card, CardSkeletons, EmptyState, Field, fieldClass, InlineError, PageHeader } from '@rizqim/ui';
+import { Button, Card, CardSkeletons, cx, EmptyState, Field, fieldClass, InlineError, PageHeader } from '@rizqim/ui';
 import { useAuditLog } from '@/lib/api/hooks';
 import { EMPTY_AUDIT_FILTERS, type AuditEntry, type AuditFilters } from '@/lib/api/types';
 import { errorText } from '@/lib/errors';
 import { when } from '@/lib/format';
 import { useCan } from '../AuthProvider';
 import { ExportButton } from '../ExportButton';
+import { FilterFold } from '../FilterFold';
 import { useT } from '../I18nProvider';
 import { AuditDetail } from './AuditDetail';
 
@@ -23,6 +24,8 @@ export function AuditView() {
   const [draft, setDraft] = useState<AuditFilters>(EMPTY_AUDIT_FILTERS);
   const [applied, setApplied] = useState<AuditFilters>(EMPTY_AUDIT_FILTERS);
   const [more, setMore] = useState(false);
+  // A phone: the filters under the search, folded
+  const [unfolded, setUnfolded] = useState(false);
   const [open, setOpen] = useState<AuditEntry | null>(null);
   const log = useAuditLog(applied, allowed);
 
@@ -45,6 +48,7 @@ export function AuditView() {
     setApplied(EMPTY_AUDIT_FILTERS);
   };
 
+  const folded = Object.entries(applied).filter(([name, value]) => name !== 'q' && value !== '').length;
   const entries = log.data?.pages.flatMap((page) => page.data) ?? [];
   return (
     <>
@@ -52,14 +56,16 @@ export function AuditView() {
       <form onSubmit={apply} aria-label={t('audit_filters')} className="mb-4 flex max-w-5xl flex-col gap-3 rounded-card border border-line bg-surface p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label={t('audit_q')}>{(control) => <input {...control} {...text('q', draft.q, set('q'))} type="search" placeholder={t('audit_qPlaceholder')} className={fieldClass} />}</Field>
-          <Field label={t('audit_action')} hint={t('audit_actionHint')}>
-            {(control) => <input {...control} {...text('action', draft.action, set('action'))} type="text" placeholder={t('audit_actionPlaceholder')} autoCapitalize="none" className={fieldClass} />}
-          </Field>
-          <Field label={t('audit_from')}>{(control) => <input {...control} {...text('from', draft.from, set('from'))} type="date" className={fieldClass} />}</Field>
-          <Field label={t('audit_to')}>{(control) => <input {...control} {...text('to', draft.to, set('to'))} type="date" className={fieldClass} />}</Field>
+          <FilterFold open={unfolded} onToggle={() => setUnfolded((value) => !value)} active={folded}>
+            <Field label={t('audit_action')} hint={t('audit_actionHint')}>
+              {(control) => <input {...control} {...text('action', draft.action, set('action'))} type="text" placeholder={t('audit_actionPlaceholder')} autoCapitalize="none" className={fieldClass} />}
+            </Field>
+            <Field label={t('audit_from')}>{(control) => <input {...control} {...text('from', draft.from, set('from'))} type="date" className={fieldClass} />}</Field>
+            <Field label={t('audit_to')}>{(control) => <input {...control} {...text('to', draft.to, set('to'))} type="date" className={fieldClass} />}</Field>
+          </FilterFold>
         </div>
         {more && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={cx(!unfolded && 'max-sm:hidden', 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4')}>
             <Field label={t('audit_actor')}>{(control) => <input {...control} {...text('actor_id', draft.actor_id, set('actor_id'))} type="text" inputMode="numeric" className={fieldClass} />}</Field>
             <Field label={t('audit_store')}>{(control) => <input {...control} {...text('store_id', draft.store_id, set('store_id'))} type="text" inputMode="numeric" className={fieldClass} />}</Field>
             <Field label={t('audit_subjectType')}>
@@ -73,7 +79,7 @@ export function AuditView() {
           <Button variant="secondary" onClick={clear}>
             {t('audit_clear')}
           </Button>
-          <Button variant="ghost" aria-expanded={more} onClick={() => setMore((value) => !value)}>
+          <Button variant="ghost" className={cx(!unfolded && 'max-sm:hidden')} aria-expanded={more} onClick={() => setMore((value) => !value)}>
             {more ? t('audit_less') : t('audit_more')}
           </Button>
         </div>

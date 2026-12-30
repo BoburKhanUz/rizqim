@@ -9,6 +9,7 @@ import { errorText } from '@/lib/errors';
 import { CHIP, chipTone } from '../chip';
 import { useCan } from '../AuthProvider';
 import { ExportButton } from '../ExportButton';
+import { FilterFold } from '../FilterFold';
 import { useT } from '../I18nProvider';
 import { RegionSelect } from './StorePicker';
 import { StoresNav } from './StoresNav';
@@ -23,6 +24,7 @@ export function StoresView() {
   const allowed = ready && can('stores.view');
   const [filters, setFilters] = useState<StoreFilters>(DEFAULT_STORE_FILTERS);
   const [search, setSearch] = useState('');
+  const [more, setMore] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setFilters((previous) => (previous.q === search ? previous : { ...previous, q: search, page: 1 })), 300);
@@ -43,6 +45,7 @@ export function StoresView() {
   const set = <K extends keyof StoreFilters>(name: K, value: StoreFilters[K]) => setFilters((previous) => ({ ...previous, [name]: value, page: name === 'page' ? (value as number) : 1 }));
   const page = stores.data;
   const counts = page?.health_counts;
+  const folded = [filters.status, filters.region_id, filters.debt, filters.plan, filters.sort !== DEFAULT_STORE_FILTERS.sort].filter(Boolean).length;
 
   return (
     <>
@@ -80,53 +83,55 @@ export function StoresView() {
               </div>
             )}
           </Field>
-          <Field label={t('stores_status')}>
-            {(control) => (
-              <select {...control} className={fieldClass} value={filters.status} onChange={(event) => set('status', event.target.value)}>
-                <option value="">{t('stores_anyStatus')}</option>
-                {Object.entries(page?.statuses ?? {}).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <RegionSelect value={filters.region_id} onChange={(value) => set('region_id', value)} label={t('stores_region')} />
-          <Field label={t('stores_debt')}>
-            {(control) => (
-              <select {...control} className={fieldClass} value={filters.debt} onChange={(event) => set('debt', event.target.value as StoreFilters['debt'])}>
-                <option value="">{t('stores_anyDebt')}</option>
-                <option value="has_debt">{t('stores_hasDebt')}</option>
-                <option value="over_limit">{t('stores_overLimit')}</option>
-              </select>
-            )}
-          </Field>
-          <Field label={t('stores_plan')}>
-            {(control) => (
-              <select {...control} className={fieldClass} value={filters.plan} onChange={(event) => set('plan', event.target.value)}>
-                <option value="">{t('stores_planAny')}</option>
-                <option value="none">{t('stores_planNone')}</option>
-                {Array.from(new Map((page?.data ?? []).filter((row) => row.plan).map((row) => [row.plan!.code, row.plan!.name])).entries()).map(([code, name]) => (
-                  <option key={code} value={code}>
-                    {name}
-                  </option>
-                ))}
-                {filters.plan && filters.plan !== 'none' && !(page?.data ?? []).some((row) => row.plan?.code === filters.plan) && <option value={filters.plan}>{filters.plan}</option>}
-              </select>
-            )}
-          </Field>
-          <Field label={t('stores_sort')}>
-            {(control) => (
-              <select {...control} className={fieldClass} value={filters.sort} onChange={(event) => set('sort', event.target.value as StoreFilters['sort'])}>
-                {(['newest', 'name', 'debt', 'health'] as const).map((sort) => (
-                  <option key={sort} value={sort}>
-                    {t(`stores_sort_${sort}`)}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+          <FilterFold open={more} onToggle={() => setMore((value) => !value)} active={folded}>
+            <Field label={t('stores_status')}>
+              {(control) => (
+                <select {...control} className={fieldClass} value={filters.status} onChange={(event) => set('status', event.target.value)}>
+                  <option value="">{t('stores_anyStatus')}</option>
+                  {Object.entries(page?.statuses ?? {}).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <RegionSelect value={filters.region_id} onChange={(value) => set('region_id', value)} label={t('stores_region')} />
+            <Field label={t('stores_debt')}>
+              {(control) => (
+                <select {...control} className={fieldClass} value={filters.debt} onChange={(event) => set('debt', event.target.value as StoreFilters['debt'])}>
+                  <option value="">{t('stores_anyDebt')}</option>
+                  <option value="has_debt">{t('stores_hasDebt')}</option>
+                  <option value="over_limit">{t('stores_overLimit')}</option>
+                </select>
+              )}
+            </Field>
+            <Field label={t('stores_plan')}>
+              {(control) => (
+                <select {...control} className={fieldClass} value={filters.plan} onChange={(event) => set('plan', event.target.value)}>
+                  <option value="">{t('stores_planAny')}</option>
+                  <option value="none">{t('stores_planNone')}</option>
+                  {Array.from(new Map((page?.data ?? []).filter((row) => row.plan).map((row) => [row.plan!.code, row.plan!.name])).entries()).map(([code, name]) => (
+                    <option key={code} value={code}>
+                      {name}
+                    </option>
+                  ))}
+                  {filters.plan && filters.plan !== 'none' && !(page?.data ?? []).some((row) => row.plan?.code === filters.plan) && <option value={filters.plan}>{filters.plan}</option>}
+                </select>
+              )}
+            </Field>
+            <Field label={t('stores_sort')}>
+              {(control) => (
+                <select {...control} className={fieldClass} value={filters.sort} onChange={(event) => set('sort', event.target.value as StoreFilters['sort'])}>
+                  {(['newest', 'name', 'debt', 'health'] as const).map((sort) => (
+                    <option key={sort} value={sort}>
+                      {t(`stores_sort_${sort}`)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          </FilterFold>
         </div>
         <div className="flex flex-wrap items-start gap-3">
           <Button

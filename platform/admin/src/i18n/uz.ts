@@ -33,6 +33,8 @@ export const uz = {
   cancel: 'Bekor qilish',
   keepAsIs: "Yo'q, qolsin",
   save: 'Saqlash',
+  filters: 'Filtrlar',
+  filtersOn: 'Filtrlar ({{count}})',
   continue: 'Davom etish',
   copy: 'Nusxa olish',
   copied: 'Nusxa olindi',
