@@ -4,59 +4,27 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'working_hours4.dart';
-import 'pause4.dart';
+import 'business_day.dart';
+import 'days4.dart';
 
 part 'data110.g.dart';
 
 @JsonSerializable()
 class Data110 {
   const Data110({
-    required this.id,
-    required this.name,
-    required this.phone,
-    required this.address,
-    required this.regionId,
-    required this.districtId,
-    required this.latitude,
-    required this.longitude,
-    required this.radiusKm,
-    required this.status,
-    required this.isActive,
-    required this.workingHours,
-    required this.isOpenNow,
-    required this.createdAt,
-    required this.updatedAt,
-    this.pause,
+    required this.branchId,
+    required this.businessDay,
+    required this.days,
   });
 
   factory Data110.fromJson(Map<String, Object?> json) =>
       _$Data110FromJson(json);
 
-  final int id;
-  final String name;
-  final String? phone;
-  final String? address;
-  @JsonKey(name: 'region_id')
-  final int? regionId;
-  @JsonKey(name: 'district_id')
-  final int? districtId;
-  final num? latitude;
-  final num? longitude;
-  @JsonKey(name: 'radius_km')
-  final num radiusKm;
-  final String status;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'working_hours')
-  final WorkingHours4 workingHours;
-  @JsonKey(name: 'is_open_now')
-  final bool isOpenNow;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
-  final Pause4? pause;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'business_day')
+  final BusinessDay businessDay;
+  final List<Days4> days;
 
   Map<String, Object?> toJson() => _$Data110ToJson(this);
 }

@@ -7,8 +7,8 @@ part of 'data447.dart';
 // **************************************************************************
 
 Data447 _$Data447FromJson(Map<String, dynamic> json) =>
-    Data447(requestId: json['request_id'] as String);
+    Data447(stored: json['stored'] as bool);
 
 Map<String, dynamic> _$Data447ToJson(Data447 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
+  'stored': instance.stored,
 };

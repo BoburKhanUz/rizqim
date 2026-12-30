@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data523.dart';
+import 'data532.dart';
 
 part 'post_v1_promo_validate_response.g.dart';
 
@@ -21,7 +21,7 @@ class PostV1PromoValidateResponse {
 
   final bool success;
   final String message;
-  final Data523 data;
+  final Data532 data;
 
   Map<String, Object?> toJson() => _$PostV1PromoValidateResponseToJson(this);
 }

@@ -7,21 +7,21 @@ part of 'data187.dart';
 // **************************************************************************
 
 Data187 _$Data187FromJson(Map<String, dynamic> json) => Data187(
-  fiscal: Fiscal2.fromJson(json['fiscal'] as Map<String, dynamic>),
-  cardModes: (json['card_modes'] as List<dynamic>)
-      .map((e) => CardModes.fromJson(e as Map<String, dynamic>))
+  enabled: json['enabled'] as bool,
+  tinSet: json['tin_set'] as bool,
+  taxRegime: json['tax_regime'] as String?,
+  productsMissingMxik: (json['products_missing_mxik'] as List<dynamic>)
+      .map((e) => ProductsMissingMxik.fromJson(e as Map<String, dynamic>))
       .toList(),
-  checklistItems: (json['checklist_items'] as List<dynamic>)
-      .map((e) => ChecklistItems.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches6.fromJson(e as Map<String, dynamic>))
+  chargesMissingMxik: (json['charges_missing_mxik'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
 );
 
 Map<String, dynamic> _$Data187ToJson(Data187 instance) => <String, dynamic>{
-  'fiscal': instance.fiscal,
-  'card_modes': instance.cardModes,
-  'checklist_items': instance.checklistItems,
-  'branches': instance.branches,
+  'enabled': instance.enabled,
+  'tin_set': instance.tinSet,
+  'tax_regime': instance.taxRegime,
+  'products_missing_mxik': instance.productsMissingMxik,
+  'charges_missing_mxik': instance.chargesMissingMxik,
 };

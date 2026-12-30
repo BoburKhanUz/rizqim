@@ -7,11 +7,23 @@ part of 'data372.dart';
 // **************************************************************************
 
 Data372 _$Data372FromJson(Map<String, dynamic> json) => Data372(
-  event: Event2.fromJson(json['event'] as Map<String, dynamic>),
-  settlement: Settlement2.fromJson(json['settlement'] as Map<String, dynamic>),
+  persons: (json['persons'] as num).toInt(),
+  personsPerKg: json['persons_per_kg'] as String,
+  oshKg: json['osh_kg'] as String,
+  ingredients: (json['ingredients'] as List<dynamic>)
+      .map((e) => Ingredients7.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  kazans: (json['kazans'] as List<dynamic>)
+      .map((e) => Kazans.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  kazanCapacityKg: json['kazan_capacity_kg'] as String,
 );
 
 Map<String, dynamic> _$Data372ToJson(Data372 instance) => <String, dynamic>{
-  'event': instance.event,
-  'settlement': instance.settlement,
+  'persons': instance.persons,
+  'persons_per_kg': instance.personsPerKg,
+  'osh_kg': instance.oshKg,
+  'ingredients': instance.ingredients,
+  'kazans': instance.kazans,
+  'kazan_capacity_kg': instance.kazanCapacityKg,
 };

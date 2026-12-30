@@ -7,21 +7,19 @@ part of 'data98.dart';
 // **************************************************************************
 
 Data98 _$Data98FromJson(Map<String, dynamic> json) => Data98(
-  productId: (json['product_id'] as num).toInt(),
-  name: json['name'] as String,
-  description: json['description'] as String?,
-  imageUrl: json['image_url'] as String?,
-  batchTracked: json['batch_tracked'] as bool,
-  variants: (json['variants'] as List<dynamic>)
-      .map((e) => Variants.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  reasons: json['reasons'] as List<dynamic>,
+  writeOffs: (json['write_offs'] as List<dynamic>)
+      .map((e) => WriteOffs.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data98ToJson(Data98 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'name': instance.name,
-  'description': instance.description,
-  'image_url': instance.imageUrl,
-  'batch_tracked': instance.batchTracked,
-  'variants': instance.variants,
+  'branch_id': instance.branchId,
+  'from': instance.from,
+  'to': instance.to,
+  'reasons': instance.reasons,
+  'write_offs': instance.writeOffs,
 };

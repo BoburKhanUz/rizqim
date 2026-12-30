@@ -7,31 +7,73 @@ part of 'data183.dart';
 // **************************************************************************
 
 Data183 _$Data183FromJson(Map<String, dynamic> json) => Data183(
-  receipt: Receipt.fromJson(json['receipt'] as Map<String, dynamic>),
-  canRebuild: json['can_rebuild'] as bool,
-  blockedReason: json['blocked_reason'] as String?,
-  blockedMessage: json['blocked_message'] as String?,
-  taxRegime: TaxRegime.fromJson(json['tax_regime'] as String?),
-  total: json['total'] as String,
-  vatTotal: VatTotal.fromJson(json['vat_total'] as Map<String, dynamic>),
-  currentRegimeVatTotal: json['current_regime_vat_total'] as String?,
-  oldLines: (json['old_lines'] as List<dynamic>)
-      .map((e) => OldLines.fromJson(e as Map<String, dynamic>))
+  uuid: json['uuid'] as String,
+  shiftUuid: json['shift_uuid'] as String?,
+  zNumber: (json['z_number'] as num?)?.toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  businessDate: json['business_date'] as String,
+  source: Source.fromJson(json['source'] as String),
+  terminalRef: json['terminal_ref'] as String?,
+  shared: json['shared'] as bool,
+  finalValue: json['final'] as bool,
+  shifts: (json['shifts'] as List<dynamic>)
+      .map((e) => Shifts2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  newLines: (json['new_lines'] as List<dynamic>?)
-      ?.map((e) => NewLines.fromJson(e as Map<String, dynamic>))
+  bankTotal: json['bank_total'] as String,
+  bankCount: (json['bank_count'] as num?)?.toInt(),
+  rizqimTotal: json['rizqim_total'] as String?,
+  rizqimCount: (json['rizqim_count'] as num?)?.toInt(),
+  rizqimBreakdown: json['rizqim_breakdown'] == null
+      ? null
+      : RizqimBreakdown.fromJson(
+          json['rizqim_breakdown'] as Map<String, dynamic>,
+        ),
+  difference: json['difference'] as String?,
+  threshold: json['threshold'] as String?,
+  overThreshold: json['over_threshold'] as bool?,
+  transactions: (json['transactions'] as List<dynamic>?)
+      ?.map((e) => Transactions.fromJson(e as Map<String, dynamic>))
       .toList(),
+  unmatched: json['unmatched'] == null
+      ? null
+      : Unmatched.fromJson(json['unmatched'] as Map<String, dynamic>),
+  history: (json['history'] as List<dynamic>)
+      .map((e) => History.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  note: json['note'] as String?,
+  enteredBy: json['entered_by'] == null
+      ? null
+      : EnteredBy.fromJson(json['entered_by'] as Map<String, dynamic>),
+  alertedAt: json['alerted_at'] as String?,
+  createdAt: json['created_at'] as String?,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data183ToJson(Data183 instance) => <String, dynamic>{
-  'receipt': instance.receipt,
-  'can_rebuild': instance.canRebuild,
-  'blocked_reason': instance.blockedReason,
-  'blocked_message': instance.blockedMessage,
-  'tax_regime': instance.taxRegime,
-  'total': instance.total,
-  'vat_total': instance.vatTotal,
-  'current_regime_vat_total': instance.currentRegimeVatTotal,
-  'old_lines': instance.oldLines,
-  'new_lines': instance.newLines,
+  'uuid': instance.uuid,
+  'shift_uuid': instance.shiftUuid,
+  'z_number': instance.zNumber,
+  'branch_id': instance.branchId,
+  'business_date': instance.businessDate,
+  'source': instance.source,
+  'terminal_ref': instance.terminalRef,
+  'shared': instance.shared,
+  'final': instance.finalValue,
+  'shifts': instance.shifts,
+  'bank_total': instance.bankTotal,
+  'bank_count': instance.bankCount,
+  'rizqim_total': instance.rizqimTotal,
+  'rizqim_count': instance.rizqimCount,
+  'rizqim_breakdown': instance.rizqimBreakdown,
+  'difference': instance.difference,
+  'threshold': instance.threshold,
+  'over_threshold': instance.overThreshold,
+  'transactions': instance.transactions,
+  'unmatched': instance.unmatched,
+  'history': instance.history,
+  'note': instance.note,
+  'entered_by': instance.enteredBy,
+  'alerted_at': instance.alertedAt,
+  'created_at': instance.createdAt,
+  'updated_at': instance.updatedAt,
 };

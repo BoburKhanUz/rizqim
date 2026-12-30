@@ -4,43 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period6.dart';
-import 'summary6.dart';
-import 'anonymous.dart';
-import 'months.dart';
-import 'histogram.dart';
-import 'top.dart';
-
 part 'data282.g.dart';
 
 @JsonSerializable()
 class Data282 {
   const Data282({
-    required this.period,
+    required this.id,
     required this.branchId,
-    required this.collecting,
-    required this.computedAt,
-    required this.summary,
-    required this.anonymous,
-    required this.months,
-    required this.histogram,
-    required this.top,
+    required this.name,
+    required this.purpose,
+    required this.connection,
+    required this.address,
+    required this.port,
+    required this.paperWidth,
+    required this.stationId,
+    required this.deviceId,
+    required this.isActive,
+    required this.encoding,
+    required this.printAsImage,
   });
 
   factory Data282.fromJson(Map<String, Object?> json) =>
       _$Data282FromJson(json);
 
-  final Period6 period;
+  final int id;
   @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final bool collecting;
-  @JsonKey(name: 'computed_at')
-  final String? computedAt;
-  final Summary6 summary;
-  final Anonymous anonymous;
-  final List<Months> months;
-  final List<Histogram> histogram;
-  final List<Top>? top;
+  final int branchId;
+  final String name;
+  final String purpose;
+  final String connection;
+  final String? address;
+  final int? port;
+  @JsonKey(name: 'paper_width')
+  final int paperWidth;
+  @JsonKey(name: 'station_id')
+  final int? stationId;
+  @JsonKey(name: 'device_id')
+  final String? deviceId;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final String? encoding;
+  @JsonKey(name: 'print_as_image')
+  final bool printAsImage;
 
   Map<String, Object?> toJson() => _$Data282ToJson(this);
 }

@@ -18,7 +18,7 @@ Data109 _$Data109FromJson(Map<String, dynamic> json) => Data109(
   radiusKm: json['radius_km'] as num,
   status: json['status'] as String,
   isActive: json['is_active'] as bool,
-  workingHours: WorkingHours3.fromJson(
+  workingHours: WorkingHours2.fromJson(
     json['working_hours'] as Map<String, dynamic>,
   ),
   isOpenNow: json['is_open_now'] as bool,
@@ -26,7 +26,7 @@ Data109 _$Data109FromJson(Map<String, dynamic> json) => Data109(
   updatedAt: json['updated_at'] as String?,
   pause: json['pause'] == null
       ? null
-      : Pause3.fromJson(json['pause'] as Map<String, dynamic>),
+      : Pause2.fromJson(json['pause'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data109ToJson(Data109 instance) => <String, dynamic>{

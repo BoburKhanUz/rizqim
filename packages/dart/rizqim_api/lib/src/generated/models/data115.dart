@@ -4,6 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'opening_hours.dart';
+
 part 'data115.g.dart';
 
 @JsonSerializable()
@@ -11,15 +13,12 @@ class Data115 {
   const Data115({
     required this.branchId,
     required this.configured,
-    required this.size,
-    required this.sizeLabel,
-    required this.widthMm,
-    required this.heightMm,
-    required this.scope,
-    required this.scopeLabel,
-    required this.categoryIds,
-    required this.perUnit,
-    required this.bagLabel,
+    required this.pickupMinLeadMinutes,
+    required this.pickupSlotMinutes,
+    required this.pickupMaxDaysAhead,
+    required this.pickupPrepMinutes,
+    required this.roundTheClock,
+    required this.openingHours,
     required this.updatedAt,
   });
 
@@ -29,22 +28,18 @@ class Data115 {
   @JsonKey(name: 'branch_id')
   final int branchId;
   final bool configured;
-  final String size;
-  @JsonKey(name: 'size_label')
-  final String sizeLabel;
-  @JsonKey(name: 'width_mm')
-  final int widthMm;
-  @JsonKey(name: 'height_mm')
-  final int heightMm;
-  final String scope;
-  @JsonKey(name: 'scope_label')
-  final String scopeLabel;
-  @JsonKey(name: 'category_ids')
-  final List<int> categoryIds;
-  @JsonKey(name: 'per_unit')
-  final bool perUnit;
-  @JsonKey(name: 'bag_label')
-  final bool bagLabel;
+  @JsonKey(name: 'pickup_min_lead_minutes')
+  final int pickupMinLeadMinutes;
+  @JsonKey(name: 'pickup_slot_minutes')
+  final int pickupSlotMinutes;
+  @JsonKey(name: 'pickup_max_days_ahead')
+  final int pickupMaxDaysAhead;
+  @JsonKey(name: 'pickup_prep_minutes')
+  final int pickupPrepMinutes;
+  @JsonKey(name: 'round_the_clock')
+  final bool roundTheClock;
+  @JsonKey(name: 'opening_hours')
+  final OpeningHours openingHours;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
 

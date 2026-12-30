@@ -4,34 +4,64 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'poll_seconds.dart';
-import 'reverb.dart';
+import 'branch21.dart';
+import 'sale5.dart';
+import 'buyer5.dart';
+import 'fiscal44.dart';
+import 'blocked6.dart';
+import 'print5.dart';
 
 part 'data524.g.dart';
 
 @JsonSerializable()
 class Data524 {
   const Data524({
+    required this.uuid,
+    required this.code,
+    required this.kind,
+    required this.faceValue,
+    required this.balance,
+    required this.currency,
+    required this.validFrom,
+    required this.validUntil,
     required this.status,
-    required this.live,
-    required this.heartbeatSeconds,
-    required this.silenceSeconds,
-    required this.pollSeconds,
-    required this.reverb,
+    required this.statusLabel,
+    required this.branch,
+    required this.sale,
+    required this.buyer,
+    required this.note,
+    required this.fiscal,
+    required this.blocked,
+    required this.print,
+    required this.createdAt,
   });
 
   factory Data524.fromJson(Map<String, Object?> json) =>
       _$Data524FromJson(json);
 
+  final String uuid;
+  final String code;
+  final String kind;
+  @JsonKey(name: 'face_value')
+  final String faceValue;
+  final String balance;
+  final String currency;
+  @JsonKey(name: 'valid_from')
+  final String validFrom;
+  @JsonKey(name: 'valid_until')
+  final String? validUntil;
   final String status;
-  final bool live;
-  @JsonKey(name: 'heartbeat_seconds')
-  final int heartbeatSeconds;
-  @JsonKey(name: 'silence_seconds')
-  final int silenceSeconds;
-  @JsonKey(name: 'poll_seconds')
-  final PollSeconds pollSeconds;
-  final Reverb? reverb;
+  @JsonKey(name: 'status_label')
+  final String statusLabel;
+  final Branch21? branch;
+  final Sale5 sale;
+  final Buyer5 buyer;
+  final String? note;
+  final Fiscal44 fiscal;
+  final Blocked6? blocked;
+  final Print5? print;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data524ToJson(this);
 }

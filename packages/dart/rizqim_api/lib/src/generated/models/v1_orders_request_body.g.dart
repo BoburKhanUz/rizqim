@@ -10,7 +10,7 @@ V1OrdersRequestBody _$V1OrdersRequestBodyFromJson(Map<String, dynamic> json) =>
     V1OrdersRequestBody(
       storeId: (json['store_id'] as num).toInt(),
       items: (json['items'] as List<dynamic>)
-          .map((e) => Items6.fromJson(e as Map<String, dynamic>))
+          .map((e) => Items9.fromJson(e as Map<String, dynamic>))
           .toList(),
       type: Type4.fromJson(json['type'] as String),
       paymentMethod: PaymentMethod.fromJson(json['payment_method'] as String),

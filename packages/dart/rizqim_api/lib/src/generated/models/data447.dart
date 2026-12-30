@@ -8,13 +8,12 @@ part 'data447.g.dart';
 
 @JsonSerializable()
 class Data447 {
-  const Data447({required this.requestId});
+  const Data447({required this.stored});
 
   factory Data447.fromJson(Map<String, Object?> json) =>
       _$Data447FromJson(json);
 
-  @JsonKey(name: 'request_id')
-  final String requestId;
+  final bool stored;
 
   Map<String, Object?> toJson() => _$Data447ToJson(this);
 }

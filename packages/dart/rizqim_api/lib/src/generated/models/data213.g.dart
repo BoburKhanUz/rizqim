@@ -7,15 +7,15 @@ part of 'data213.dart';
 // **************************************************************************
 
 Data213 _$Data213FromJson(Map<String, dynamic> json) => Data213(
-  links: Links7.fromJson(json['links'] as Map<String, dynamic>),
-  counts: Counts5.fromJson(json['counts'] as Map<String, dynamic>),
-  totals: Totals2.fromJson(json['totals'] as Map<String, dynamic>),
-  collecting: json['collecting'] as bool,
+  kinds: (json['kinds'] as List<dynamic>)
+      .map((e) => Kinds.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations6.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data213ToJson(Data213 instance) => <String, dynamic>{
-  'links': instance.links,
-  'counts': instance.counts,
-  'totals': instance.totals,
-  'collecting': instance.collecting,
+  'kinds': instance.kinds,
+  'stations': instance.stations,
 };

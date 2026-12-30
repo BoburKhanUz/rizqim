@@ -4,51 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'pickup_status.dart';
+import 'order_alert_state.dart';
+import 'acked_by.dart';
+import 'order_alert_ack_via.dart';
+import 'order_alert_ack_reason.dart';
 
 part 'data458.g.dart';
 
 @JsonSerializable()
 class Data458 {
   const Data458({
+    required this.id,
     required this.orderUuid,
-    required this.number,
-    required this.businessDate,
-    required this.status,
-    required this.channel,
-    required this.orderStatus,
-    required this.readyAt,
-    required this.calledAt,
-    required this.callCount,
-    required this.handedAt,
-    required this.openedAt,
-    this.tillUnpaid,
+    required this.state,
+    required this.ackedAt,
+    required this.ackedBy,
+    required this.ackVia,
+    required this.ackReason,
+    required this.version,
   });
 
   factory Data458.fromJson(Map<String, Object?> json) =>
       _$Data458FromJson(json);
 
+  final int id;
   @JsonKey(name: 'order_uuid')
   final String orderUuid;
-  final int number;
-  @JsonKey(name: 'business_date')
-  final String? businessDate;
-  final PickupStatus? status;
-  final String channel;
-  @JsonKey(name: 'order_status')
-  final String orderStatus;
-  @JsonKey(name: 'ready_at')
-  final String? readyAt;
-  @JsonKey(name: 'called_at')
-  final String? calledAt;
-  @JsonKey(name: 'call_count')
-  final int callCount;
-  @JsonKey(name: 'handed_at')
-  final String? handedAt;
-  @JsonKey(name: 'opened_at')
-  final String? openedAt;
-  @JsonKey(name: 'till_unpaid')
-  final bool? tillUnpaid;
+  final OrderAlertState state;
+  @JsonKey(name: 'acked_at')
+  final String? ackedAt;
+  @JsonKey(name: 'acked_by')
+  final AckedBy? ackedBy;
+  @JsonKey(name: 'ack_via')
+  final OrderAlertAckVia? ackVia;
+  @JsonKey(name: 'ack_reason')
+  final OrderAlertAckReason? ackReason;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data458ToJson(this);
 }

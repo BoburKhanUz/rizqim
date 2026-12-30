@@ -4,19 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'regions.dart';
-import 'districts.dart';
+import 'delivery_state.dart';
 
 part 'data62.g.dart';
 
 @JsonSerializable()
 class Data62 {
-  const Data62({required this.regions, required this.districts});
+  const Data62({required this.state, required this.version});
 
   factory Data62.fromJson(Map<String, Object?> json) => _$Data62FromJson(json);
 
-  final List<Regions> regions;
-  final List<Districts> districts;
+  final DeliveryState state;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data62ToJson(this);
 }

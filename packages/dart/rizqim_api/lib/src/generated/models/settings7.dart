@@ -4,49 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'slots8.dart';
+import 'service_charge_rules.dart';
 
 part 'settings7.g.dart';
 
 @JsonSerializable()
 class Settings7 {
   const Settings7({
-    required this.slots,
-    required this.holdHours,
-    required this.guestWarningThresholds,
-    required this.windowStart,
-    required this.windowEnd,
-    required this.advanceMxik,
-    required this.advancePackageCode,
-    required this.cancellationMxik,
-    required this.cancellationPackageCode,
-    required this.quoteCurrency,
-    required this.version,
+    required this.branchId,
+    required this.hallId,
+    required this.serviceChargePercent,
+    required this.serviceChargeChannels,
+    required this.placeFeeAmount,
+    required this.placeFeeMode,
+    required this.placeFeeChannels,
+    required this.serviceChargeRules,
+    required this.serviceChargeNotice,
   });
 
   factory Settings7.fromJson(Map<String, Object?> json) =>
       _$Settings7FromJson(json);
 
-  final Slots8 slots;
-  @JsonKey(name: 'hold_hours')
-  final int holdHours;
-  @JsonKey(name: 'guest_warning_thresholds')
-  final List<int> guestWarningThresholds;
-  @JsonKey(name: 'window_start')
-  final String windowStart;
-  @JsonKey(name: 'window_end')
-  final String windowEnd;
-  @JsonKey(name: 'advance_mxik')
-  final String? advanceMxik;
-  @JsonKey(name: 'advance_package_code')
-  final String? advancePackageCode;
-  @JsonKey(name: 'cancellation_mxik')
-  final String? cancellationMxik;
-  @JsonKey(name: 'cancellation_package_code')
-  final String? cancellationPackageCode;
-  @JsonKey(name: 'quote_currency')
-  final String? quoteCurrency;
-  final int version;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+
+  /// P3-12: a hall's own row (null: the branch's or the store's)
+  @JsonKey(name: 'hall_id')
+  final int? hallId;
+  @JsonKey(name: 'service_charge_percent')
+  final String serviceChargePercent;
+  @JsonKey(name: 'service_charge_channels')
+  final List<String>? serviceChargeChannels;
+  @JsonKey(name: 'place_fee_amount')
+  final String placeFeeAmount;
+  @JsonKey(name: 'place_fee_mode')
+  final String placeFeeMode;
+  @JsonKey(name: 'place_fee_channels')
+  final List<String>? placeFeeChannels;
+
+  /// P6-22: the row's service charge variants and notice (PUT /owner/pos/service-charge-rules)
+  @JsonKey(name: 'service_charge_rules')
+  final ServiceChargeRules serviceChargeRules;
+  @JsonKey(name: 'service_charge_notice')
+  final String? serviceChargeNotice;
 
   Map<String, Object?> toJson() => _$Settings7ToJson(this);
 }

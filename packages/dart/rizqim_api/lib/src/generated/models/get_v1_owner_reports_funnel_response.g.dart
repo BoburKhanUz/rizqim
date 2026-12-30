@@ -11,7 +11,7 @@ GetV1OwnerReportsFunnelResponse _$GetV1OwnerReportsFunnelResponseFromJson(
 ) => GetV1OwnerReportsFunnelResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data287.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data296.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerReportsFunnelResponseToJson(

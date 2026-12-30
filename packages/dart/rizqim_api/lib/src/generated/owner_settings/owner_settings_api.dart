@@ -37,7 +37,8 @@ abstract class OwnerSettingsApi {
   /// (has_consumer_secret...).
   ///
   /// Delivery stage 1, in a store with `self_delivery`: `payment_settings.delivery_by` (`store` | `none`), who carries the.
-  /// orders: the same switch as `delivery_enabled`, which both answers keep. `rizqim` is a 422 for now.
+  /// orders: the same switch as `delivery_enabled`, which both answers keep. `rizqim` (RIZQIM's.
+  /// couriers, at RIZQIM's prices) only where `delivery_by_options` offers it; a 422 elsewhere.
   ///
   /// Owner decision 1: an own-account credential equal to the platform's own one for that provider (Payme merchant_id /.
   /// secret_key, Click service_id / merchant_id / secret_key, Paylov merchant_id / consumer_key / consumer_secret /.

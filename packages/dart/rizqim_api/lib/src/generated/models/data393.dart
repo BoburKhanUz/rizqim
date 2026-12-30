@@ -4,25 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'event13.dart';
+
 part 'data393.g.dart';
 
 @JsonSerializable()
 class Data393 {
-  const Data393({
-    required this.requestId,
-    required this.printerId,
-    required this.targetDevice,
-  });
+  const Data393({required this.event});
 
   factory Data393.fromJson(Map<String, Object?> json) =>
       _$Data393FromJson(json);
 
-  @JsonKey(name: 'request_id')
-  final String requestId;
-  @JsonKey(name: 'printer_id')
-  final int? printerId;
-  @JsonKey(name: 'target_device')
-  final String? targetDevice;
+  final Event13 event;
 
   Map<String, Object?> toJson() => _$Data393ToJson(this);
 }

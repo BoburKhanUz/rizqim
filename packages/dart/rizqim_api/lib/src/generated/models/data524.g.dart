@@ -7,23 +7,49 @@ part of 'data524.dart';
 // **************************************************************************
 
 Data524 _$Data524FromJson(Map<String, dynamic> json) => Data524(
+  uuid: json['uuid'] as String,
+  code: json['code'] as String,
+  kind: json['kind'] as String,
+  faceValue: json['face_value'] as String,
+  balance: json['balance'] as String,
+  currency: json['currency'] as String,
+  validFrom: json['valid_from'] as String,
+  validUntil: json['valid_until'] as String?,
   status: json['status'] as String,
-  live: json['live'] as bool,
-  heartbeatSeconds: (json['heartbeat_seconds'] as num).toInt(),
-  silenceSeconds: (json['silence_seconds'] as num).toInt(),
-  pollSeconds: PollSeconds.fromJson(
-    json['poll_seconds'] as Map<String, dynamic>,
-  ),
-  reverb: json['reverb'] == null
+  statusLabel: json['status_label'] as String,
+  branch: json['branch'] == null
       ? null
-      : Reverb.fromJson(json['reverb'] as Map<String, dynamic>),
+      : Branch21.fromJson(json['branch'] as Map<String, dynamic>),
+  sale: Sale5.fromJson(json['sale'] as Map<String, dynamic>),
+  buyer: Buyer5.fromJson(json['buyer'] as Map<String, dynamic>),
+  note: json['note'] as String?,
+  fiscal: Fiscal44.fromJson(json['fiscal'] as Map<String, dynamic>),
+  blocked: json['blocked'] == null
+      ? null
+      : Blocked6.fromJson(json['blocked'] as Map<String, dynamic>),
+  print: json['print'] == null
+      ? null
+      : Print5.fromJson(json['print'] as Map<String, dynamic>),
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data524ToJson(Data524 instance) => <String, dynamic>{
+  'uuid': instance.uuid,
+  'code': instance.code,
+  'kind': instance.kind,
+  'face_value': instance.faceValue,
+  'balance': instance.balance,
+  'currency': instance.currency,
+  'valid_from': instance.validFrom,
+  'valid_until': instance.validUntil,
   'status': instance.status,
-  'live': instance.live,
-  'heartbeat_seconds': instance.heartbeatSeconds,
-  'silence_seconds': instance.silenceSeconds,
-  'poll_seconds': instance.pollSeconds,
-  'reverb': instance.reverb,
+  'status_label': instance.statusLabel,
+  'branch': instance.branch,
+  'sale': instance.sale,
+  'buyer': instance.buyer,
+  'note': instance.note,
+  'fiscal': instance.fiscal,
+  'blocked': instance.blocked,
+  'print': instance.print,
+  'created_at': instance.createdAt,
 };

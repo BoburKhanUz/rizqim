@@ -10,6 +10,8 @@ import 'package:json_annotation/json_annotation.dart';
 enum StatementSummaryRow {
   @JsonValue('collected_by_platform')
   collectedByPlatform('collected_by_platform'),
+  @JsonValue('delivery_service')
+  deliveryService('delivery_service'),
   @JsonValue('commission')
   commission('commission'),
   @JsonValue('commission_returned')

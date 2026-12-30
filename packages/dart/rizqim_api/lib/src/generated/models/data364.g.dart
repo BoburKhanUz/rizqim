@@ -8,22 +8,16 @@ part of 'data364.dart';
 
 Data364 _$Data364FromJson(Map<String, dynamic> json) => Data364(
   branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  events: (json['events'] as List<dynamic>)
-      .map((e) => Events4.fromJson(e as Map<String, dynamic>))
+  smsEnabled: json['sms_enabled'] as bool,
+  smsPhones: (json['sms_phones'] as List<dynamic>)
+      .map((e) => SmsPhones3.fromJson(e as Map<String, dynamic>))
       .toList(),
-  dishes: (json['dishes'] as List<dynamic>)
-      .map((e) => Dishes6.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  osh: Osh4.fromJson(json['osh'] as Map<String, dynamic>),
+  maxSmsPhones: (json['max_sms_phones'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data364ToJson(Data364 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'events': instance.events,
-  'dishes': instance.dishes,
-  'osh': instance.osh,
+  'sms_enabled': instance.smsEnabled,
+  'sms_phones': instance.smsPhones,
+  'max_sms_phones': instance.maxSmsPhones,
 };

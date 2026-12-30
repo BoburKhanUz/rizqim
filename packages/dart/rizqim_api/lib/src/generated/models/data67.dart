@@ -4,17 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'preferences2.dart';
-
 part 'data67.g.dart';
 
 @JsonSerializable()
 class Data67 {
-  const Data67({required this.preferences});
+  const Data67({this.attemptsLeft, this.waitS, this.message});
 
   factory Data67.fromJson(Map<String, Object?> json) => _$Data67FromJson(json);
 
-  final List<Preferences2> preferences;
+  @JsonKey(name: 'attempts_left')
+  final int? attemptsLeft;
+  @JsonKey(name: 'wait_s')
+  final int? waitS;
+  final String? message;
 
   Map<String, Object?> toJson() => _$Data67ToJson(this);
 }

@@ -4,31 +4,31 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'unit2.dart';
+
 part 'items16.g.dart';
 
 @JsonSerializable()
 class Items16 {
   const Items16({
-    required this.productId,
-    required this.productName,
-    required this.unit,
-    required this.reason,
-    required this.reasonLabel,
-    required this.quantity,
+    required this.quantityPerPerson,
+    this.productId,
+    this.productVariantId,
+    this.name,
+    this.unit,
   });
 
   factory Items16.fromJson(Map<String, Object?> json) =>
       _$Items16FromJson(json);
 
   @JsonKey(name: 'product_id')
-  final int productId;
-  @JsonKey(name: 'product_name')
-  final String? productName;
-  final String unit;
-  final String reason;
-  @JsonKey(name: 'reason_label')
-  final String reasonLabel;
-  final num quantity;
+  final int? productId;
+  @JsonKey(name: 'product_variant_id')
+  final int? productVariantId;
+  final String? name;
+  @JsonKey(name: 'quantity_per_person')
+  final num quantityPerPerson;
+  final Unit2? unit;
 
   Map<String, Object?> toJson() => _$Items16ToJson(this);
 }

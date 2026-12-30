@@ -4,12 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch12.dart';
-import 'sale3.dart';
-import 'buyer3.dart';
-import 'fiscal6.dart';
-import 'blocked4.dart';
-import 'print3.dart';
+import 'closed_by2.dart';
+import 'lines16.dart';
 
 part 'data269.g.dart';
 
@@ -17,51 +13,52 @@ part 'data269.g.dart';
 class Data269 {
   const Data269({
     required this.uuid,
-    required this.code,
-    required this.kind,
-    required this.faceValue,
-    required this.balance,
-    required this.currency,
-    required this.validFrom,
-    required this.validUntil,
+    required this.branchId,
+    required this.businessDate,
+    required this.shiftUuid,
+    required this.rule,
+    required this.roles,
+    required this.roleWeights,
+    required this.poolAmount,
+    required this.tipsCount,
+    required this.distributed,
     required this.status,
-    required this.statusLabel,
-    required this.branch,
-    required this.sale,
-    required this.buyer,
-    required this.note,
-    required this.fiscal,
-    required this.blocked,
-    required this.print,
-    required this.createdAt,
+    required this.computedAt,
+    required this.closedAt,
+    required this.closedBy,
+    required this.manualParticipants,
+    required this.lines,
   });
 
   factory Data269.fromJson(Map<String, Object?> json) =>
       _$Data269FromJson(json);
 
   final String uuid;
-  final String code;
-  final String kind;
-  @JsonKey(name: 'face_value')
-  final String faceValue;
-  final String balance;
-  final String currency;
-  @JsonKey(name: 'valid_from')
-  final String validFrom;
-  @JsonKey(name: 'valid_until')
-  final String? validUntil;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  @JsonKey(name: 'shift_uuid')
+  final String? shiftUuid;
+  final String rule;
+  final List<String> roles;
+  @JsonKey(name: 'role_weights')
+  final Map<String, String> roleWeights;
+  @JsonKey(name: 'pool_amount')
+  final String poolAmount;
+  @JsonKey(name: 'tips_count')
+  final int tipsCount;
+  final String distributed;
   final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final Branch12? branch;
-  final Sale3 sale;
-  final Buyer3 buyer;
-  final String? note;
-  final Fiscal6 fiscal;
-  final Blocked4? blocked;
-  final Print3? print;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  @JsonKey(name: 'computed_at')
+  final String? computedAt;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
+  @JsonKey(name: 'closed_by')
+  final ClosedBy2? closedBy;
+  @JsonKey(name: 'manual_participants')
+  final bool manualParticipants;
+  final List<Lines16> lines;
 
   Map<String, Object?> toJson() => _$Data269ToJson(this);
 }

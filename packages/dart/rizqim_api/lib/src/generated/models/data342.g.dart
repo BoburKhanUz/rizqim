@@ -7,11 +7,15 @@ part of 'data342.dart';
 // **************************************************************************
 
 Data342 _$Data342FromJson(Map<String, dynamic> json) => Data342(
-  already: json['already'] as bool,
-  receipt: Receipt3.fromJson(json['receipt'] as Map<String, dynamic>),
+  count: Count7.fromJson(json['count'] as Map<String, dynamic>),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines28.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  afterCount: AfterCount.fromJson(json['after_count'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data342ToJson(Data342 instance) => <String, dynamic>{
-  'already': instance.already,
-  'receipt': instance.receipt,
+  'count': instance.count,
+  'lines': instance.lines,
+  'after_count': instance.afterCount,
 };

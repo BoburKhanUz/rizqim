@@ -11,7 +11,7 @@ _$GetV1OwnerPosServiceChargeRulesResponseFromJson(Map<String, dynamic> json) =>
     GetV1OwnerPosServiceChargeRulesResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data253.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data262.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1OwnerPosServiceChargeRulesResponseToJson(

@@ -4,43 +4,44 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'packaging_lines.dart';
+
 part 'data87.g.dart';
 
 @JsonSerializable()
 class Data87 {
   const Data87({
-    required this.id,
+    required this.subtotal,
+    required this.discount,
+    required this.deliveryPrice,
+    required this.packagingAmount,
+    required this.packagingLines,
+    required this.total,
     required this.branchId,
-    required this.hallId,
-    required this.productVariantId,
-    required this.productName,
-    required this.variantName,
-    required this.unit,
-    required this.quantityPerGuest,
-    required this.isActive,
-    required this.sortOrder,
+    required this.minOrderAmount,
+    required this.meetsMinOrder,
+    this.keshbekHeldUntil,
   });
 
   factory Data87.fromJson(Map<String, Object?> json) => _$Data87FromJson(json);
 
-  final int id;
+  final String subtotal;
+  final String discount;
+  @JsonKey(name: 'delivery_price')
+  final String deliveryPrice;
+  @JsonKey(name: 'packaging_amount')
+  final String packagingAmount;
+  @JsonKey(name: 'packaging_lines')
+  final List<PackagingLines> packagingLines;
+  final String total;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  @JsonKey(name: 'hall_id')
-  final int? hallId;
-  @JsonKey(name: 'product_variant_id')
-  final int productVariantId;
-  @JsonKey(name: 'product_name')
-  final String? productName;
-  @JsonKey(name: 'variant_name')
-  final String? variantName;
-  final String? unit;
-  @JsonKey(name: 'quantity_per_guest')
-  final num quantityPerGuest;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
+  @JsonKey(name: 'min_order_amount')
+  final String minOrderAmount;
+  @JsonKey(name: 'meets_min_order')
+  final bool meetsMinOrder;
+  @JsonKey(name: 'keshbek_held_until')
+  final String? keshbekHeldUntil;
 
   Map<String, Object?> toJson() => _$Data87ToJson(this);
 }

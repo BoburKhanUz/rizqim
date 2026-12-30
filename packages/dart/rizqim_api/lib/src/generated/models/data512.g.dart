@@ -7,15 +7,17 @@ part of 'data512.dart';
 // **************************************************************************
 
 Data512 _$Data512FromJson(Map<String, dynamic> json) => Data512(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  serviceState: json['service_state'] as String?,
-  serviceStateAt: json['service_state_at'] as String?,
+  received: json['received'] as String,
+  paidOut: json['paid_out'] as String,
+  prepaidUndelivered: json['prepaid_undelivered'] as String,
+  outstanding: (json['outstanding'] as List<dynamic>)
+      .map((e) => Outstanding2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data512ToJson(Data512 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'service_state': instance.serviceState,
-  'service_state_at': instance.serviceStateAt,
+  'received': instance.received,
+  'paid_out': instance.paidOut,
+  'prepaid_undelivered': instance.prepaidUndelivered,
+  'outstanding': instance.outstanding,
 };

@@ -7,15 +7,29 @@ part of 'data255.dart';
 // **************************************************************************
 
 Data255 _$Data255FromJson(Map<String, dynamic> json) => Data255(
-  enforce: json['enforce'] as bool,
-  signingTills: (json['signing_tills'] as num).toInt(),
-  unsignedTills: (json['unsigned_tills'] as List<dynamic>)
-      .map((e) => UnsignedTills.fromJson(e as Map<String, dynamic>))
+  stationsCreated: (json['stations_created'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
+  stationsSkipped: (json['stations_skipped'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  categoriesCreated: (json['categories_created'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  dishesCreated: (json['dishes_created'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  dishesSkipped: (json['dishes_skipped'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  format: Format.fromJson(json['format'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data255ToJson(Data255 instance) => <String, dynamic>{
-  'enforce': instance.enforce,
-  'signing_tills': instance.signingTills,
-  'unsigned_tills': instance.unsignedTills,
+  'stations_created': instance.stationsCreated,
+  'stations_skipped': instance.stationsSkipped,
+  'categories_created': instance.categoriesCreated,
+  'dishes_created': instance.dishesCreated,
+  'dishes_skipped': instance.dishesSkipped,
+  'format': instance.format,
 };

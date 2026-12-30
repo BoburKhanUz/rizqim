@@ -7,19 +7,23 @@ part of 'data198.dart';
 // **************************************************************************
 
 Data198 _$Data198FromJson(Map<String, dynamic> json) => Data198(
-  currentPage: (json['current_page'] as num).toInt(),
-  data: (json['data'] as List<dynamic>)
-      .map((e) => Data197.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  perPage: (json['per_page'] as num).toInt(),
-  total: (json['total'] as num).toInt(),
-  lastPage: (json['last_page'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  name: json['name'] as String?,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  hasApiKey: json['has_api_key'] as bool,
+  apiKeyLast4: json['api_key_last4'] as String?,
+  apiKeySetAt: json['api_key_set_at'] as String?,
+  ready: json['ready'] as bool,
+  message: json['message'] as String?,
 );
 
 Map<String, dynamic> _$Data198ToJson(Data198 instance) => <String, dynamic>{
-  'current_page': instance.currentPage,
-  'data': instance.data,
-  'per_page': instance.perPage,
-  'total': instance.total,
-  'last_page': instance.lastPage,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'branch_id': instance.branchId,
+  'has_api_key': instance.hasApiKey,
+  'api_key_last4': instance.apiKeyLast4,
+  'api_key_set_at': instance.apiKeySetAt,
+  'ready': instance.ready,
+  'message': instance.message,
 };

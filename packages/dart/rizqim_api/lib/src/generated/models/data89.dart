@@ -4,29 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'write_offs.dart';
+import 'tracking_state.dart';
+import 'courier9.dart';
+import 'position2.dart';
+import 'pickup8.dart';
 
 part 'data89.g.dart';
 
 @JsonSerializable()
 class Data89 {
   const Data89({
-    required this.branchId,
-    required this.from,
-    required this.to,
-    required this.reasons,
-    required this.writeOffs,
+    required this.state,
+    required this.courier,
+    required this.position,
+    required this.pickup,
+    required this.etaMinutes,
+    required this.nextPollS,
   });
 
   factory Data89.fromJson(Map<String, Object?> json) => _$Data89FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String from;
-  final String to;
-  final List<dynamic> reasons;
-  @JsonKey(name: 'write_offs')
-  final List<WriteOffs> writeOffs;
+  final TrackingState state;
+  final Courier9? courier;
+  final Position2? position;
+  final Pickup8? pickup;
+  @JsonKey(name: 'eta_minutes')
+  final int? etaMinutes;
+  @JsonKey(name: 'next_poll_s')
+  final int nextPollS;
 
   Map<String, Object?> toJson() => _$Data89ToJson(this);
 }

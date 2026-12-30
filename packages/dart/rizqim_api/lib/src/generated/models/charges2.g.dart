@@ -18,7 +18,7 @@ Charges2 _$Charges2FromJson(Map<String, dynamic> json) => Charges2(
   deposit: Deposit2.fromJson(json['deposit'] as Map<String, dynamic>),
   bookingFee: BookingFee2.fromJson(json['booking_fee'] as Map<String, dynamic>),
   credit: Credit2.fromJson(json['credit'] as Map<String, dynamic>),
-  delivery: Delivery3.fromJson(json['delivery'] as Map<String, dynamic>),
+  delivery: Delivery4.fromJson(json['delivery'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Charges2ToJson(Charges2 instance) => <String, dynamic>{

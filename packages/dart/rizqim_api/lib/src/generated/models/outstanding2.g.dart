@@ -7,7 +7,7 @@ part of 'outstanding2.dart';
 // **************************************************************************
 
 Outstanding2 _$Outstanding2FromJson(Map<String, dynamic> json) => Outstanding2(
-  courier: Courier13.fromJson(json['courier'] as Map<String, dynamic>),
+  courier: Courier14.fromJson(json['courier'] as Map<String, dynamic>),
   balance: json['balance'] as String,
 );
 

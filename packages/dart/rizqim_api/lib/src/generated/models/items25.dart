@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'combo_parts6.dart';
+import 'combo_parts3.dart';
 
 part 'items25.g.dart';
 
@@ -36,7 +36,7 @@ class Items25 {
   @JsonKey(name: 'discount_amount')
   final String discountAmount;
   @JsonKey(name: 'combo_parts')
-  final List<ComboParts6>? comboParts;
+  final List<ComboParts3>? comboParts;
 
   Map<String, Object?> toJson() => _$Items25ToJson(this);
 }

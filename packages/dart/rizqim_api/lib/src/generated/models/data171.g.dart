@@ -6,12 +6,9 @@ part of 'data171.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data171 _$Data171FromJson(Map<String, dynamic> json) => Data171(
-  topupUuid: json['topup_uuid'] as String,
-  paymentUrl: json['payment_url'] as String,
-);
+Data171 _$Data171FromJson(Map<String, dynamic> json) =>
+    Data171(id: (json['id'] as num).toInt());
 
 Map<String, dynamic> _$Data171ToJson(Data171 instance) => <String, dynamic>{
-  'topup_uuid': instance.topupUuid,
-  'payment_url': instance.paymentUrl,
+  'id': instance.id,
 };

@@ -7,13 +7,13 @@ part of 'data435.dart';
 // **************************************************************************
 
 Data435 _$Data435FromJson(Map<String, dynamic> json) => Data435(
-  channel: json['channel'] as String,
-  lastRemindedAt: json['last_reminded_at'] as String,
-  nextAllowedAt: json['next_allowed_at'] as String,
+  account: Account2.fromJson(json['account'] as Map<String, dynamic>),
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries12.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data435ToJson(Data435 instance) => <String, dynamic>{
-  'channel': instance.channel,
-  'last_reminded_at': instance.lastRemindedAt,
-  'next_allowed_at': instance.nextAllowedAt,
+  'account': instance.account,
+  'entries': instance.entries,
 };

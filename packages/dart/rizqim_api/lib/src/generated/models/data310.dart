@@ -4,27 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'service_charge_rules2.dart';
+
 part 'data310.g.dart';
 
 @JsonSerializable()
 class Data310 {
   const Data310({
-    required this.period,
-    required this.periodLabel,
-    required this.salesAttribution,
-    required this.salesAttributionLabel,
+    required this.branchId,
+    required this.hallId,
+    required this.serviceChargePercent,
+    required this.serviceChargeChannels,
+    required this.placeFeeAmount,
+    required this.placeFeeMode,
+    required this.placeFeeChannels,
+    required this.serviceChargeRules,
+    required this.serviceChargeNotice,
   });
 
   factory Data310.fromJson(Map<String, Object?> json) =>
       _$Data310FromJson(json);
 
-  final String period;
-  @JsonKey(name: 'period_label')
-  final String periodLabel;
-  @JsonKey(name: 'sales_attribution')
-  final String salesAttribution;
-  @JsonKey(name: 'sales_attribution_label')
-  final String salesAttributionLabel;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+
+  /// P3-12: a hall's own row (null: the branch's or the store's)
+  @JsonKey(name: 'hall_id')
+  final int? hallId;
+  @JsonKey(name: 'service_charge_percent')
+  final String serviceChargePercent;
+  @JsonKey(name: 'service_charge_channels')
+  final List<String>? serviceChargeChannels;
+  @JsonKey(name: 'place_fee_amount')
+  final String placeFeeAmount;
+  @JsonKey(name: 'place_fee_mode')
+  final String placeFeeMode;
+  @JsonKey(name: 'place_fee_channels')
+  final List<String>? placeFeeChannels;
+
+  /// P6-22: the row's service charge variants and notice (PUT /owner/pos/service-charge-rules)
+  @JsonKey(name: 'service_charge_rules')
+  final ServiceChargeRules2 serviceChargeRules;
+  @JsonKey(name: 'service_charge_notice')
+  final String? serviceChargeNotice;
 
   Map<String, Object?> toJson() => _$Data310ToJson(this);
 }

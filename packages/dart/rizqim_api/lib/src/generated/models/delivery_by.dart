@@ -8,6 +8,8 @@ import 'package:json_annotation/json_annotation.dart';
 enum DeliveryBy {
   @JsonValue('store')
   store('store'),
+  @JsonValue('rizqim')
+  rizqim('rizqim'),
   @JsonValue('none')
   none('none'),
 

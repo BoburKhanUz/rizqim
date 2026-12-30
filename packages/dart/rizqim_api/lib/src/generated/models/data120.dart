@@ -8,14 +8,21 @@ part 'data120.g.dart';
 
 @JsonSerializable()
 class Data120 {
-  const Data120({required this.brands, required this.channelsAvailable});
+  const Data120({
+    required this.staff,
+    required this.devices,
+    required this.zones,
+    required this.openOrders,
+  });
 
   factory Data120.fromJson(Map<String, Object?> json) =>
       _$Data120FromJson(json);
 
-  final List<String> brands;
-  @JsonKey(name: 'channels_available')
-  final List<dynamic> channelsAvailable;
+  final int staff;
+  final int devices;
+  final int zones;
+  @JsonKey(name: 'open_orders')
+  final int openOrders;
 
   Map<String, Object?> toJson() => _$Data120ToJson(this);
 }

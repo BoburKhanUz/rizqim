@@ -4,36 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'data188.dart';
+
 part 'data189.g.dart';
 
 @JsonSerializable()
 class Data189 {
   const Data189({
-    required this.uuid,
-    required this.name,
-    required this.branchId,
-    required this.hasApiKey,
-    required this.apiKeyLast4,
-    required this.apiKeySetAt,
-    required this.ready,
-    required this.message,
+    required this.data,
+    required this.currentPage,
+    required this.lastPage,
+    required this.perPage,
+    required this.total,
+    required this.from,
+    required this.to,
   });
 
   factory Data189.fromJson(Map<String, Object?> json) =>
       _$Data189FromJson(json);
 
-  final String uuid;
-  final String? name;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'has_api_key')
-  final bool hasApiKey;
-  @JsonKey(name: 'api_key_last4')
-  final String? apiKeyLast4;
-  @JsonKey(name: 'api_key_set_at')
-  final String? apiKeySetAt;
-  final bool ready;
-  final String? message;
+  final List<Data188> data;
+  @JsonKey(name: 'current_page')
+  final int currentPage;
+  @JsonKey(name: 'last_page')
+  final int lastPage;
+  @JsonKey(name: 'per_page')
+  final int perPage;
+  final int total;
+  final int? from;
+  final int? to;
 
   Map<String, Object?> toJson() => _$Data189ToJson(this);
 }

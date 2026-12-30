@@ -21,6 +21,7 @@ class PaymentSettings {
     this.deliveryFee,
     this.deliveryEnabled,
     this.deliveryBy,
+    this.deliveryByOptions,
     this.pickupEnabled,
     this.workingHours,
     this.allowedMethods,
@@ -41,6 +42,8 @@ class PaymentSettings {
   final bool? deliveryEnabled;
   @JsonKey(name: 'delivery_by')
   final DeliveryBy? deliveryBy;
+  @JsonKey(name: 'delivery_by_options')
+  final List<String>? deliveryByOptions;
   @JsonKey(name: 'pickup_enabled')
   final bool? pickupEnabled;
   @JsonKey(name: 'working_hours')

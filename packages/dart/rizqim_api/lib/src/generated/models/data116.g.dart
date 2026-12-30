@@ -8,18 +8,26 @@ part of 'data116.dart';
 
 Data116 _$Data116FromJson(Map<String, dynamic> json) => Data116(
   branchId: (json['branch_id'] as num).toInt(),
-  status: BranchStatus.fromJson(json['status'] as String),
-  isOpenNow: json['is_open_now'] as bool,
-  pause: json['pause'] == null
-      ? null
-      : Pause5.fromJson(json['pause'] as Map<String, dynamic>),
-  serverTime: json['server_time'] as String,
+  configured: json['configured'] as bool,
+  pickupMinLeadMinutes: (json['pickup_min_lead_minutes'] as num).toInt(),
+  pickupSlotMinutes: (json['pickup_slot_minutes'] as num).toInt(),
+  pickupMaxDaysAhead: (json['pickup_max_days_ahead'] as num).toInt(),
+  pickupPrepMinutes: (json['pickup_prep_minutes'] as num).toInt(),
+  roundTheClock: json['round_the_clock'] as bool,
+  openingHours: OpeningHours2.fromJson(
+    json['opening_hours'] as Map<String, dynamic>,
+  ),
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data116ToJson(Data116 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'status': instance.status,
-  'is_open_now': instance.isOpenNow,
-  'pause': instance.pause,
-  'server_time': instance.serverTime,
+  'configured': instance.configured,
+  'pickup_min_lead_minutes': instance.pickupMinLeadMinutes,
+  'pickup_slot_minutes': instance.pickupSlotMinutes,
+  'pickup_max_days_ahead': instance.pickupMaxDaysAhead,
+  'pickup_prep_minutes': instance.pickupPrepMinutes,
+  'round_the_clock': instance.roundTheClock,
+  'opening_hours': instance.openingHours,
+  'updated_at': instance.updatedAt,
 };

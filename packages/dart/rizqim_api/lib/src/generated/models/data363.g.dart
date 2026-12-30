@@ -7,23 +7,13 @@ part of 'data363.dart';
 // **************************************************************************
 
 Data363 _$Data363FromJson(Map<String, dynamic> json) => Data363(
-  persons: (json['persons'] as num).toInt(),
-  personsPerKg: json['persons_per_kg'] as String,
-  oshKg: json['osh_kg'] as String,
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients7.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  kazans: (json['kazans'] as List<dynamic>)
-      .map((e) => Kazans.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  kazanCapacityKg: json['kazan_capacity_kg'] as String,
+  phone: json['phone'] as String,
+  expiresIn: (json['expires_in'] as num).toInt(),
+  resendIn: (json['resend_in'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data363ToJson(Data363 instance) => <String, dynamic>{
-  'persons': instance.persons,
-  'persons_per_kg': instance.personsPerKg,
-  'osh_kg': instance.oshKg,
-  'ingredients': instance.ingredients,
-  'kazans': instance.kazans,
-  'kazan_capacity_kg': instance.kazanCapacityKg,
+  'phone': instance.phone,
+  'expires_in': instance.expiresIn,
+  'resend_in': instance.resendIn,
 };

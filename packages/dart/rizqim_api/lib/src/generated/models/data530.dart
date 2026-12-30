@@ -4,44 +4,74 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user37.dart';
-import 'store7.dart';
-import 'branches10.dart';
-import 'linked_stores.dart';
-import 'features.dart';
-import 'alert.dart';
-import 'app.dart';
-
 part 'data530.g.dart';
 
 @JsonSerializable()
 class Data530 {
   const Data530({
-    required this.user,
-    required this.store,
-    required this.branches,
-    required this.linkedStores,
-    required this.permissions,
-    required this.features,
-    required this.alert,
-    required this.app,
-    required this.serverTime,
+    required this.uuid,
+    required this.branchId,
+    required this.businessDate,
+    required this.guestName,
+    required this.guestPhone,
+    required this.guestPhoneMasked,
+    required this.partySize,
+    required this.quotedWaitMinutes,
+    required this.note,
+    required this.status,
+    required this.statusLabel,
+    required this.position,
+    required this.waitedMinutes,
+    required this.diningTableId,
+    required this.tableName,
+    required this.orderUuid,
+    required this.notifiedAt,
+    required this.seatedAt,
+    required this.closedAt,
+    required this.version,
+    required this.createdAt,
   });
 
   factory Data530.fromJson(Map<String, Object?> json) =>
       _$Data530FromJson(json);
 
-  final User37 user;
-  final Store7 store;
-  final List<Branches10> branches;
-  @JsonKey(name: 'linked_stores')
-  final List<LinkedStores> linkedStores;
-  final List<String> permissions;
-  final Features features;
-  final Alert alert;
-  final App app;
-  @JsonKey(name: 'server_time')
-  final String serverTime;
+  final String uuid;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  @JsonKey(name: 'guest_name')
+  final String guestName;
+  @JsonKey(name: 'guest_phone')
+  final String? guestPhone;
+  @JsonKey(name: 'guest_phone_masked')
+  final String? guestPhoneMasked;
+  @JsonKey(name: 'party_size')
+  final int partySize;
+  @JsonKey(name: 'quoted_wait_minutes')
+  final int? quotedWaitMinutes;
+  final String? note;
+  final String status;
+  @JsonKey(name: 'status_label')
+  final String statusLabel;
+  final int? position;
+  @JsonKey(name: 'waited_minutes')
+  final int waitedMinutes;
+  @JsonKey(name: 'dining_table_id')
+  final int? diningTableId;
+  @JsonKey(name: 'table_name')
+  final String? tableName;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
+  @JsonKey(name: 'notified_at')
+  final String? notifiedAt;
+  @JsonKey(name: 'seated_at')
+  final String? seatedAt;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
+  final int version;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data530ToJson(this);
 }

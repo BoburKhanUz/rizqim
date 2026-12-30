@@ -4,59 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'last_run.dart';
-
 part 'data283.g.dart';
 
 @JsonSerializable()
 class Data283 {
-  const Data283({
-    required this.enabled,
-    required this.sendTime,
-    required this.recipients,
-    required this.branchIds,
-    required this.perBranch,
-    required this.includeProfit,
-    required this.includeLowStock,
-    required this.timezone,
-    required this.nextDueAt,
-    required this.sendTimes,
-    required this.storeChatLinked,
-    required this.ownersWithTelegram,
-    required this.paused,
-    required this.lastError,
-    required this.lastRun,
-  });
+  const Data283({required this.changed, required this.brandId});
 
   factory Data283.fromJson(Map<String, Object?> json) =>
       _$Data283FromJson(json);
 
-  final bool enabled;
-  @JsonKey(name: 'send_time')
-  final String sendTime;
-  final String recipients;
-  @JsonKey(name: 'branch_ids')
-  final List<int>? branchIds;
-  @JsonKey(name: 'per_branch')
-  final bool perBranch;
-  @JsonKey(name: 'include_profit')
-  final bool includeProfit;
-  @JsonKey(name: 'include_low_stock')
-  final bool includeLowStock;
-  final String timezone;
-  @JsonKey(name: 'next_due_at')
-  final String? nextDueAt;
-  @JsonKey(name: 'send_times')
-  final List<String> sendTimes;
-  @JsonKey(name: 'store_chat_linked')
-  final bool storeChatLinked;
-  @JsonKey(name: 'owners_with_telegram')
-  final int ownersWithTelegram;
-  final String? paused;
-  @JsonKey(name: 'last_error')
-  final String? lastError;
-  @JsonKey(name: 'last_run')
-  final LastRun? lastRun;
+  final String changed;
+  @JsonKey(name: 'brand_id')
+  final int? brandId;
 
   Map<String, Object?> toJson() => _$Data283ToJson(this);
 }

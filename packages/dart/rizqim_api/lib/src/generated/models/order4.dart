@@ -8,12 +8,12 @@ import 'hall3.dart';
 import 'table3.dart';
 import 'waiter2.dart';
 import 'discount_kind.dart';
-import 'pickup6.dart';
+import 'pickup9.dart';
 import 'charges6.dart';
 import 'offline2.dart';
 import 'queue.dart';
 import 'courses.dart';
-import 'items21.dart';
+import 'items24.dart';
 
 part 'order4.g.dart';
 
@@ -136,7 +136,7 @@ class Order4 {
   final String minSpendTopupAmount;
   @JsonKey(name: 'packaging_amount')
   final String packagingAmount;
-  final Pickup6? pickup;
+  final Pickup9? pickup;
   @JsonKey(name: 'total_price')
   final String totalPrice;
   final Charges6 charges;
@@ -146,7 +146,7 @@ class Order4 {
   final List<Courses> courses;
   @JsonKey(name: 'weight_pending')
   final int weightPending;
-  final List<Items21> items;
+  final List<Items24> items;
 
   Map<String, Object?> toJson() => _$Order4ToJson(this);
 }

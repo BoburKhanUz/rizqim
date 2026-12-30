@@ -9,7 +9,7 @@ part of 'customer_order_resource.dart';
 CustomerOrderResource _$CustomerOrderResourceFromJson(
   Map<String, dynamic> json,
 ) => CustomerOrderResource(
-  currency: json['currency'] as String,
+  subtotal: json['subtotal'] as String,
   uuid: json['uuid'] as String,
   shortCode: json['short_code'] as String?,
   storeId: (json['store_id'] as num).toInt(),
@@ -22,8 +22,8 @@ CustomerOrderResource _$CustomerOrderResourceFromJson(
   paymentMethod: json['payment_method'] as String,
   orderType: OrderType.fromJson(json['order_type'] as String),
   type: json['type'] as String,
+  currency: json['currency'] as String,
   id: (json['id'] as num).toInt(),
-  subtotal: json['subtotal'] as String,
   discount: json['discount'] as String,
   deliveryPrice: json['delivery_price'] as String,
   packagingAmount: json['packaging_amount'] as String,
@@ -42,15 +42,15 @@ CustomerOrderResource _$CustomerOrderResourceFromJson(
       : ShippingAddress.fromJson(
           json['shipping_address'] as Map<String, dynamic>,
         ),
+  queueNumber: (json['queue_number'] as num?)?.toInt(),
   deliveryCode: json['delivery_code'] as String?,
-  pickupStatus: json['pickup_status'] as String?,
   pickupAt: json['pickup_at'] as String?,
   paymentExpiresAt: json['payment_expires_at'] as String?,
   canCancel: json['can_cancel'] as bool,
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items98.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items101.fromJson(e as Map<String, dynamic>))
       .toList(),
   seller: json['seller'] == null
       ? null
@@ -64,7 +64,10 @@ CustomerOrderResource _$CustomerOrderResourceFromJson(
   refundAmount: json['refund_amount'] as String?,
   refundDue: json['refund_due'] as String?,
   refundReturned: json['refund_returned'] as String?,
-  queueNumber: (json['queue_number'] as num?)?.toInt(),
+  pickupStatus: json['pickup_status'] as String?,
+  fleet: json['fleet'] == null
+      ? null
+      : Fleet8.fromJson(json['fleet'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$CustomerOrderResourceToJson(
@@ -110,4 +113,5 @@ Map<String, dynamic> _$CustomerOrderResourceToJson(
   'refund_due': instance.refundDue,
   'refund_returned': instance.refundReturned,
   'delivery_code': instance.deliveryCode,
+  'fleet': instance.fleet,
 };

@@ -7,25 +7,21 @@ part of 'data145.dart';
 // **************************************************************************
 
 Data145 _$Data145FromJson(Map<String, dynamic> json) => Data145(
-  branchId: (json['branch_id'] as num).toInt(),
-  date: json['date'] as String?,
-  businessDate: json['business_date'] as String,
-  enforced: json['enforced'] as bool,
-  setValue: json['set'] as bool,
-  productIds: Map<String, int>.from(json['product_ids'] as Map),
-  previousDate: json['previous_date'] as String?,
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products2.fromJson(e as Map<String, dynamic>))
+  prices: (json['prices'] as List<dynamic>)
+      .map((e) => Prices3.fromJson(e as Map<String, dynamic>))
       .toList(),
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  modifiers: (json['modifiers'] as List<dynamic>)
+      .map((e) => Modifiers5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  summary: Summary3.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data145ToJson(Data145 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'date': instance.date,
-  'business_date': instance.businessDate,
-  'enforced': instance.enforced,
-  'set': instance.setValue,
-  'product_ids': instance.productIds,
-  'previous_date': instance.previousDate,
-  'products': instance.products,
+  'prices': instance.prices,
+  'rows': instance.rows,
+  'modifiers': instance.modifiers,
+  'summary': instance.summary,
 };

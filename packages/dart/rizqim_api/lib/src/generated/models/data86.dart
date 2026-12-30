@@ -8,11 +8,27 @@ part 'data86.g.dart';
 
 @JsonSerializable()
 class Data86 {
-  const Data86({required this.id});
+  const Data86({
+    required this.orderUuid,
+    required this.orderNumber,
+    required this.status,
+    required this.paymentUrl,
+    required this.paymentExpiresAt,
+  });
 
   factory Data86.fromJson(Map<String, Object?> json) => _$Data86FromJson(json);
 
-  final int id;
+  @JsonKey(name: 'order_uuid')
+  final String orderUuid;
+  @JsonKey(name: 'order_number')
+  final String? orderNumber;
+  final String status;
+  @JsonKey(name: 'payment_url')
+  final String? paymentUrl;
+
+  /// Audit au4 F2: until when an online order waits for its payment (ISO 8601; null otherwise)
+  @JsonKey(name: 'payment_expires_at')
+  final String? paymentExpiresAt;
 
   Map<String, Object?> toJson() => _$Data86ToJson(this);
 }

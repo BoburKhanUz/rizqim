@@ -8,24 +8,16 @@ part 'delivery5.g.dart';
 
 @JsonSerializable()
 class Delivery5 {
-  const Delivery5({
-    required this.address,
-    required this.latitude,
-    required this.longitude,
-    required this.zoneName,
-    this.distanceKm,
-  });
+  const Delivery5({this.name, this.mxik, this.packageCode, this.unit});
 
   factory Delivery5.fromJson(Map<String, Object?> json) =>
       _$Delivery5FromJson(json);
 
-  final String? address;
-  final num? latitude;
-  final num? longitude;
-  @JsonKey(name: 'zone_name')
-  final String? zoneName;
-  @JsonKey(name: 'distance_km')
-  final num? distanceKm;
+  final String? name;
+  final String? mxik;
+  @JsonKey(name: 'package_code')
+  final String? packageCode;
+  final String? unit;
 
   Map<String, Object?> toJson() => _$Delivery5ToJson(this);
 }

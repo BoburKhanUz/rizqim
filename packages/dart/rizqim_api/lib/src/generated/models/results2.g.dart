@@ -8,30 +8,22 @@ part of 'results2.dart';
 
 Results2 _$Results2FromJson(Map<String, dynamic> json) => Results2(
   opId: json['op_id'] as String,
-  seq: (json['seq'] as num).toInt(),
-  type: json['type'] as String,
-  status: json['status'] as String,
-  reason: json['reason'] as String?,
-  message: json['message'] as String?,
-  duplicate: json['duplicate'] as bool,
-  sigStatus: json['sig_status'] as String?,
-  refs: json['refs'] as Map<String, dynamic>,
-  line: (json['line'] as num).toInt(),
-  device: json['device'] as String,
-  renumberedFrom: (json['renumbered_from'] as num?)?.toInt(),
+  status: CourierSyncStatus.fromJson(json['status'] as String),
+  reason: json['reason'] == null
+      ? null
+      : CourierSyncRejectReason.fromJson(json['reason'] as String),
+  data: json['data'] == null
+      ? null
+      : Data67.fromJson(json['data'] as Map<String, dynamic>),
+  delivery: json['delivery'] == null
+      ? null
+      : Delivery2.fromJson(json['delivery'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Results2ToJson(Results2 instance) => <String, dynamic>{
   'op_id': instance.opId,
-  'seq': instance.seq,
-  'type': instance.type,
   'status': instance.status,
   'reason': instance.reason,
-  'message': instance.message,
-  'duplicate': instance.duplicate,
-  'sig_status': instance.sigStatus,
-  'refs': instance.refs,
-  'line': instance.line,
-  'device': instance.device,
-  'renumbered_from': instance.renumberedFrom,
+  'data': instance.data,
+  'delivery': instance.delivery,
 };

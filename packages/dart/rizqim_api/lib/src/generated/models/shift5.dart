@@ -4,34 +4,37 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'courier_shift_state.dart';
+import 'courier_shift_end_reason.dart';
+
 part 'shift5.g.dart';
 
 @JsonSerializable()
 class Shift5 {
   const Shift5({
     required this.uuid,
-    required this.status,
-    required this.businessDate,
-    required this.openedAt,
-    required this.openedBy,
-    required this.openingCash,
-    required this.deviceId,
+    required this.state,
+    required this.startedAt,
+    required this.endedAt,
+    required this.endReason,
+    required this.needsReassign,
+    required this.thisDevice,
   });
 
   factory Shift5.fromJson(Map<String, Object?> json) => _$Shift5FromJson(json);
 
   final String uuid;
-  final String status;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  @JsonKey(name: 'opened_at')
-  final String openedAt;
-  @JsonKey(name: 'opened_by')
-  final int? openedBy;
-  @JsonKey(name: 'opening_cash')
-  final String openingCash;
-  @JsonKey(name: 'device_id')
-  final String deviceId;
+  final CourierShiftState state;
+  @JsonKey(name: 'started_at')
+  final String startedAt;
+  @JsonKey(name: 'ended_at')
+  final String? endedAt;
+  @JsonKey(name: 'end_reason')
+  final CourierShiftEndReason? endReason;
+  @JsonKey(name: 'needs_reassign')
+  final bool needsReassign;
+  @JsonKey(name: 'this_device')
+  final bool thisDevice;
 
   Map<String, Object?> toJson() => _$Shift5ToJson(this);
 }

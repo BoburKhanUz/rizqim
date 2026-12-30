@@ -8,26 +8,13 @@ part 'pickup8.g.dart';
 
 @JsonSerializable()
 class Pickup8 {
-  const Pickup8({
-    required this.pickupAt,
-    required this.kitchenFireAt,
-    required this.kitchenFiredAt,
-    required this.waiting,
-    required this.localTime,
-  });
+  const Pickup8({required this.lat, required this.lng});
 
   factory Pickup8.fromJson(Map<String, Object?> json) =>
       _$Pickup8FromJson(json);
 
-  @JsonKey(name: 'pickup_at')
-  final String pickupAt;
-  @JsonKey(name: 'kitchen_fire_at')
-  final String? kitchenFireAt;
-  @JsonKey(name: 'kitchen_fired_at')
-  final String? kitchenFiredAt;
-  final bool waiting;
-  @JsonKey(name: 'local_time')
-  final String localTime;
+  final num lat;
+  final num lng;
 
   Map<String, Object?> toJson() => _$Pickup8ToJson(this);
 }

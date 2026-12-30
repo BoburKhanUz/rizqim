@@ -26,6 +26,8 @@ enum UserRole {
   hostess('hostess'),
   @JsonValue('platform')
   platform('platform'),
+  @JsonValue('fleet_courier')
+  fleetCourier('fleet_courier'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

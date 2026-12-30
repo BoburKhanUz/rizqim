@@ -7,10 +7,10 @@ part of 'delivery4.dart';
 // **************************************************************************
 
 Delivery4 _$Delivery4FromJson(Map<String, dynamic> json) => Delivery4(
-  name: json['name'] as String?,
+  name: json['name'] as String,
   mxik: json['mxik'] as String?,
   packageCode: json['package_code'] as String?,
-  unit: json['unit'] as String?,
+  unit: json['unit'] as String,
 );
 
 Map<String, dynamic> _$Delivery4ToJson(Delivery4 instance) => <String, dynamic>{
