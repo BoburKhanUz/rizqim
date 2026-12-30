@@ -63,12 +63,9 @@ class _CashierAppState extends State<CashierApp> {
   }
 }
 
-/// Rizqim mavzusi kassa uchun: ikonka tugmalari kamida 48px (barmoq bilan bosiladi), tanlangan variant (to'lov turi,
-/// zal, sabab ...) rangi va chegarasi bilan ajralib turadi.
+/// Rizqim mavzusi kassa uchun: ikonka tugmalari, chip va segmentlar kamida 48px (barmoq bilan bosiladi).
 ThemeData cashierTheme(ThemeData base) {
   final RzColors c = base.extension<RzColors>()!;
-  final Color chosen = Color.alphaBlend(c.brandSoft, c.surface);
-  final Color plain = Color.alphaBlend(c.surface2, c.surface);
   // Dark theme's `line` is faint on its own fill: a button's edge needs a little more in both themes
   final Color edge = c.fg.withValues(alpha: 0.12);
   return base.copyWith(
@@ -76,25 +73,12 @@ ThemeData cashierTheme(ThemeData base) {
       style: IconButton.styleFrom(minimumSize: const Size.square(48)),
     ),
     chipTheme: base.chipTheme.copyWith(
-      color: WidgetStateProperty.resolveWith(
-        (Set<WidgetState> s) =>
-            s.contains(WidgetState.selected) ? chosen : plain,
-      ),
-      checkmarkColor: c.brandSoftFg,
-      labelStyle: RzType.body.copyWith(
-        color: WidgetStateColor.resolveWith(
-          (Set<WidgetState> s) => s.contains(WidgetState.disabled)
-              ? c.fgSubtle
-              : s.contains(WidgetState.selected)
-              ? c.brandSoftFg
-              : c.fg,
-        ),
-      ),
+      labelStyle: RzType.body.copyWith(color: base.chipTheme.labelStyle?.color),
       // 48 px high with one line of text
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
       side: WidgetStateBorderSide.resolveWith(
         (Set<WidgetState> s) => s.contains(WidgetState.selected)
-            ? BorderSide(color: c.brand, width: 1.5)
+            ? WidgetStateProperty.resolveAs(base.chipTheme.side, s)
             : BorderSide(color: edge, width: 1.5),
       ),
     ),
@@ -105,11 +89,8 @@ ThemeData cashierTheme(ThemeData base) {
       ),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
-      style: SegmentedButton.styleFrom(
-        minimumSize: const Size(0, 48),
-        foregroundColor: c.fg,
-        selectedBackgroundColor: chosen,
-        selectedForegroundColor: c.brandSoftFg,
+      style: base.segmentedButtonTheme.style?.copyWith(
+        minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 48)),
       ),
     ),
     // The raised label is drawn at 75 %: 16 px gives 12

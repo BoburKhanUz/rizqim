@@ -128,9 +128,13 @@ void main() {
     WidgetTester tester,
   ) async {
     for (final ThemeData base in <ThemeData>[RzTheme.light(), RzTheme.dark()]) {
-      final ChipThemeData chip = waiterTheme(base).chipTheme;
-      expect(chip.selectedColor, isNotNull);
-      expect(chip.selectedColor, isNot(chip.backgroundColor));
+      final WidgetStateProperty<Color?> fill = waiterTheme(base)
+          .chipTheme
+          .color!;
+      expect(
+        fill.resolve(<WidgetState>{WidgetState.selected}),
+        isNot(fill.resolve(<WidgetState>{})),
+      );
     }
   });
 

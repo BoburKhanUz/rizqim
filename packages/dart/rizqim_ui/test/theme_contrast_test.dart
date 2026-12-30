@@ -193,6 +193,65 @@ void main() {
         },
       );
 
+      testWidgets(
+        '$name: the chosen chip and segment are in the brand colour',
+        (WidgetTester tester) async {
+          final RzColors c = theme.extension<RzColors>()!;
+          final Color chosen = Color.alphaBlend(c.brandSoft, c.surface);
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: Scaffold(
+                body: Column(
+                  children: <Widget>[
+                    for (final bool on in <bool>[true, false])
+                      ChoiceChip(
+                        label: Text('chip $on'),
+                        selected: on,
+                        onSelected: (_) {},
+                      ),
+                    SegmentedButton<bool>(
+                      segments: <ButtonSegment<bool>>[
+                        for (final bool on in <bool>[true, false])
+                          ButtonSegment<bool>(
+                            value: on,
+                            label: Text('part $on'),
+                          ),
+                      ],
+                      selected: const <bool>{true},
+                      onSelectionChanged: (_) {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          Color? text(String t) =>
+              DefaultTextStyle.of(tester.element(find.text(t))).style.color;
+          Material box(String t) => tester.widget<Material>(
+            find
+                .ancestor(of: find.text(t), matching: find.byType(Material))
+                .first,
+          );
+          for (final String part in <String>['chip', 'part']) {
+            expect(text('$part true'), c.brandSoftFg, reason: part);
+            expect(text('$part false'), c.fg, reason: part);
+          }
+          expect(
+            contrastRatio(c.brandSoftFg, chosen),
+            greaterThanOrEqualTo(4.5),
+          );
+          expect(box('part true').color, chosen);
+          BorderSide edge(String t) => (box(t).shape! as OutlinedBorder).side;
+          expect(edge('chip true'), BorderSide(color: c.brand, width: 1.5));
+          expect(edge('chip false'), BorderSide.none);
+          final WidgetStateProperty<Color?> fill = theme.chipTheme.color!;
+          expect(fill.resolve(<WidgetState>{WidgetState.selected}), chosen);
+          expect(fill.resolve(<WidgetState>{}), isNot(chosen));
+        },
+      );
+
       test('$name: controls are at least 44px', () {
         expect(
           theme.filledButtonTheme.style!.minimumSize!
