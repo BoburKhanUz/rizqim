@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
@@ -8,6 +10,21 @@ import 'package:test/test.dart';
 import 'support/harness.dart';
 
 void main() {
+  test('a lost connection says in its text what broke (logs and failed tests; the user sees only the message)', () {
+    final PosException e = PosHttp.mapError(
+      DioException(
+        requestOptions: RequestOptions(path: '/pos/orders'),
+        type: DioExceptionType.connectionError,
+        error: const SocketException('Connection reset by peer'),
+      ),
+    );
+    expect(
+      e.toString(),
+      allOf(contains('connectionError'), contains('Connection reset by peer')),
+    );
+    expect(e.message, isNot(contains('reset')));
+  });
+
   late Harness h;
 
   setUp(() async {

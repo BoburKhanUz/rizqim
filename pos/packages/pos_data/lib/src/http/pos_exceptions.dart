@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 
 /// POS endpointlari rad etgan amal: [ApiException] ning o'zi (UI'dagi `on ApiException` ushlaydi), lekin turi bo'yicha
@@ -215,6 +216,13 @@ class PosNetworkException extends PosException {
 
   @override
   bool get isNetworkError => true;
+
+  /// Jurnal va testlar uchun: ulanishni nima uzgani (turi va tizim xatosi). Foydalanuvchi faqat [message] ni ko'radi.
+  @override
+  String toString() => switch (cause) {
+    final DioException e => '${super.toString()} (${e.type.name}: ${e.error})',
+    _ => super.toString(),
+  };
 }
 
 /// `data.reason` kodlari va ularning o'zbekcha matni (server matni bo'lmaganda yoki inglizcha bo'lganda).
