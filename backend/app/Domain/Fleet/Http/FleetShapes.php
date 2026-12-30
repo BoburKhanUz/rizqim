@@ -18,6 +18,9 @@ final class FleetShapes
 
     public const DELIVERIES = 'array{deliveries: list<' . self::DELIVERY . '>, rev: string|null, next_cursor: string|null}';
 
+    /** As CourierShapes::EARNINGS, and of `total` what RIZQIM has paid out (a transfer to the card) and what it has not. */
+    public const EARNINGS = 'array{total: string, paid: string, unpaid: string, deliveries: int, cash_collected: string, days: list<array{date: string, deliveries: int, amount: string}>}';
+
     private const SYNC_RESULT = 'array{op_id: string, status: \App\Domain\Courier\Enums\CourierSyncStatus, reason: \App\Domain\Courier\Enums\CourierSyncRejectReason|null, '
         . 'data: array{attempts_left?: int, wait_s?: int, message?: string}|null, delivery: ' . self::DELIVERY . '|null}';
 

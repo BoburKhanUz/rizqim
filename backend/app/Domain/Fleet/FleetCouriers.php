@@ -5,6 +5,7 @@ namespace App\Domain\Fleet;
 use App\Domain\Fleet\Enums\FleetCourierState;
 use App\Domain\Fleet\Models\FleetCourier;
 use App\Enums\UserRole;
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Auth\StaffPhoneLoginService;
@@ -56,6 +57,57 @@ class FleetCouriers
 
             return $courier;
         }));
+    }
+
+    /**
+     * Added by RIZQIM's team, who took the contract on paper and vouch for the phone; not approved yet. A phone that has a courier
+     * already answers that one, untouched (`added` false).
+     *
+     * @return array{courier: User, added: bool}
+     */
+    public function add(string $name, string $phone, ?int $zoneId, User $by): array
+    {
+        if (preg_match(StaffPhoneLoginService::PHONE_PATTERN, $phone) !== 1) {
+            throw new \InvalidArgumentException('A login phone is +998 and nine digits.');
+        }
+
+        return DB::transaction(function () use ($name, $phone, $zoneId, $by) {
+            self::lockPhone($phone);
+            $known = User::query()->where('phone', $phone)->where('role', UserRole::FLEET_COURIER->value)->orderBy('id')->first();
+            if ($known !== null) {
+                return ['courier' => $known, 'added' => false];
+            }
+            $courier = new User();
+            $courier->forceFill(['name' => trim($name), 'role' => UserRole::FLEET_COURIER, 'phone' => $phone])->save();
+            // As in register(): after the first save
+            $courier->forceFill(['phone_verified_at' => now(), 'phone_verified_via' => User::PHONE_VIA_VOUCHED])->save();
+            FleetCourier::query()->create(['courier_id' => $courier->id, 'state' => FleetCourierState::NEW, 'zone_id' => $zoneId]);
+            $this->audit->record('fleet.courier_registered', $courier, [], ['state' => FleetCourierState::NEW->value, 'zone_id' => $zoneId], ['by' => 'admin'], ['actor' => $by]);
+
+            return ['courier' => $courier, 'added' => true];
+        });
+    }
+
+    /** Where they work from now on; null: nowhere, and nothing is offered to them. What they carry already they bring. */
+    public function setZone(User $courier, ?int $zoneId, User $by): void
+    {
+        DB::transaction(function () use ($courier, $zoneId, $by) {
+            $row = FleetCourier::query()->where('courier_id', $courier->id)->lockForUpdate()->firstOrFail();
+            if ($row->zone_id === $zoneId) {
+                return;
+            }
+            $from = $row->zone_id;
+            $row->update(['zone_id' => $zoneId]);
+            $this->audit->record('fleet.courier_zone', $courier, ['zone_id' => $from], ['zone_id' => $zoneId], [], ['actor' => $by]);
+        });
+    }
+
+    /** What was written when they were blocked last. */
+    public function blockReason(int $courierId): ?string
+    {
+        $reason = AuditLog::query()->where('action', 'fleet.courier_blocked')->where('model_type', (new User())->getMorphClass())->where('model_id', $courierId)->latest('id')->first()?->payload_json['reason'] ?? null;
+
+        return is_string($reason) ? $reason : null;
     }
 
     public function state(int $courierId): ?FleetCourierState

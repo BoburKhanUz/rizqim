@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Domain\Fleet\Fleet;
+use App\Domain\Fleet\Payouts\FleetPayouts;
 use App\Enums\AdminPermission;
 use App\Enums\PlatformRole;
 use App\Http\Controllers\Controller;
@@ -44,9 +46,11 @@ abstract class AdminController extends Controller
     }
 
     /**
-     * The signed-in member as the admin app needs them (GET /admin/me, the session answers).
+     * The signed-in member as the admin app needs them (GET /admin/me, the session answers). `delivery`: which of Yetkazish there
+     * is (RIZQIM's own couriers): `all`, or `payouts` while they are switched off and were paid or are owed something; left out
+     * when there is nothing of it.
      *
-     * @return array{id: int, name: string, email: string|null, platform_roles: list<string>, platform_role_labels: list<string>, platform_role: string|null, platform_role_label: string|null, permissions: list<string>, two_factor_enabled: bool, recovery_codes_left: int, last_login_at: string|null}
+     * @return array{id: int, name: string, email: string|null, platform_roles: list<string>, platform_role_labels: list<string>, platform_role: string|null, platform_role_label: string|null, permissions: list<string>, two_factor_enabled: bool, recovery_codes_left: int, last_login_at: string|null, delivery?: 'all'|'payouts'}
      */
     protected function memberPayload(User $user): array
     {
@@ -63,6 +67,6 @@ abstract class AdminController extends Controller
             'two_factor_enabled' => $user->hasTwoFactorEnabled(),
             'recovery_codes_left' => app(TwoFactorService::class)->recoveryCodesLeft($user),
             'last_login_at' => $user->platform_last_login_at?->toIso8601String(),
-        ];
+        ] + (FleetPayouts::reachable() ? ['delivery' => Fleet::enabled() ? 'all' : 'payouts'] : []);
     }
 }

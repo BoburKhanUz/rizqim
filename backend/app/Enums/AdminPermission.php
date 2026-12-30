@@ -30,6 +30,10 @@ enum AdminPermission: string
     case MONITORING_VIEW = 'admin.monitoring.view';
     // Retry or delete failed jobs, acknowledge and resolve alerts, alert rules
     case MONITORING_MANAGE = 'admin.monitoring.manage';
+    // RIZQIM's own couriers (Yetkazish): who is on shift, the couriers, zones and tariffs
+    case DELIVERY_VIEW = 'admin.delivery.view';
+    // Add, approve and block a courier; zones and their prices
+    case COURIERS_MANAGE = 'admin.couriers.manage';
     case SUPPORT_VIEW = 'admin.support.view';
     case SUPPORT_MANAGE = 'admin.support.manage';
     case USERS_VIEW = 'admin.users.view';
@@ -64,6 +68,8 @@ enum AdminPermission: string
             self::DEVICES_VIEW => "Qurilmalarni ko'rish",
             self::MONITORING_VIEW => "Monitoringni ko'rish",
             self::MONITORING_MANAGE => 'Monitoring: fon vazifalari va ogohlantirishlar',
+            self::DELIVERY_VIEW => "Yetkazishni ko'rish",
+            self::COURIERS_MANAGE => 'Kuryerlar, hududlar va tariflarni boshqarish',
             self::SUPPORT_VIEW => "Murojaatlarni ko'rish",
             self::SUPPORT_MANAGE => 'Murojaatlarni hal qilish',
             self::USERS_VIEW => "Foydalanuvchilarni ko'rish",
@@ -90,6 +96,7 @@ enum AdminPermission: string
             self::STORES_VIEW, self::STORES_MANAGE, self::STORES_IMPERSONATE, self::REVIEWS_MODERATE => 'Ovqatxonalar',
             self::SUBSCRIPTIONS_MANAGE, self::DEVICES_VIEW => 'POS va obunalar',
             self::FINANCE_VIEW, self::FINANCE_MANAGE, self::PAYOUTS_APPROVE => 'Moliya',
+            self::DELIVERY_VIEW, self::COURIERS_MANAGE => 'Yetkazish',
             self::SUPPORT_VIEW, self::SUPPORT_MANAGE, self::USERS_VIEW => 'Mijozlar va yordam',
             self::MARKETING_VIEW, self::MARKETING_MANAGE => 'Marketing',
             self::MONITORING_VIEW, self::MONITORING_MANAGE => 'Monitoring',

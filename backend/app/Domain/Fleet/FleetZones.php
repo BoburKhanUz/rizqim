@@ -170,6 +170,19 @@ final class FleetZones
         });
     }
 
+    /**
+     * Every zone with every version of its prices, the newest first: the control centre's.
+     *
+     * @return list<array{zone: FleetZone, tariffs: list<FleetTariff>}>
+     */
+    public function all(): array
+    {
+        $tariffs = FleetTariff::query()->orderByDesc('version')->get()->groupBy('zone_id');
+
+        return array_values(FleetZone::query()->orderBy('id')->get()
+            ->map(fn (FleetZone $zone) => ['zone' => $zone, 'tariffs' => array_values($tariffs->get($zone->id)?->all() ?? [])])->all());
+    }
+
     /** The tariff in force at a point (a branch's): null outside every open zone. */
     public function tariffAt(float $lat, float $lng): ?FleetTariff
     {

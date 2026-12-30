@@ -7,6 +7,7 @@ use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Fleet\Models\FleetEntry;
 use App\Domain\Fleet\Models\FleetTariff;
+use App\Domain\Fleet\Payouts\FleetPayouts;
 use App\Models\Order;
 use App\Services\Finance\Billing\CommissionPolicy;
 use App\Support\Money;
@@ -67,9 +68,10 @@ final class FleetEarnings
     }
 
     /**
-     * GET /fleet/courier/earnings: the courier's rows of the Tashkent days $first..$last, both included.
+     * GET /fleet/courier/earnings: the courier's rows of the Tashkent days $first..$last, both included. `paid`: what of `total`
+     * RIZQIM has transferred (FleetPayouts), `unpaid`: the rest.
      *
-     * @return array{total: string, deliveries: int, cash_collected: string, days: list<array{date: string, deliveries: int, amount: string}>}
+     * @return array{total: string, paid: string, unpaid: string, deliveries: int, cash_collected: string, days: list<array{date: string, deliveries: int, amount: string}>}
      */
     public function between(int $courierId, Carbon $first, Carbon $last): array
     {
@@ -79,10 +81,16 @@ final class FleetEarnings
             ->where('created_at', '>=', $midnight($first->toDateString()))->where('created_at', '<', $midnight($last->copy()->addDay()->toDateString()))
             ->selectRaw("((created_at AT TIME ZONE 'UTC') AT TIME ZONE ?)::date AS day, SUM(amount) AS amount", [CourierEarnings::TIMEZONE])
             ->selectRaw('COUNT(*) FILTER (WHERE type = ?) AS deliveries', [FleetEntry::DELIVERY])
+            ->selectRaw('COALESCE(SUM(amount) FILTER (WHERE ' . FleetPayouts::PAID . '), 0) AS paid')
             ->groupByRaw('1')->orderByRaw('1')->get());
 
+        $total = Money::sum(...$days->pluck('amount'));
+        $paid = Money::sum(...$days->pluck('paid'));
+
         return [
-            'total' => Money::sum(...$days->pluck('amount'))->toString(),
+            'total' => $total->toString(),
+            'paid' => $paid->toString(),
+            'unpaid' => $total->minus($paid)->toString(),
             'deliveries' => (int) $days->sum('deliveries'),
             'cash_collected' => Money::zero()->toString(),
             'days' => $days->map(fn ($day) => ['date' => (string) $day->day, 'deliveries' => (int) $day->deliveries, 'amount' => Money::of((string) $day->amount)->toString()])->values()->all(),

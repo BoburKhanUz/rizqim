@@ -307,6 +307,9 @@ final class RevisionMap
         'fleet_zones' => [[self::ALL_STORES]],
         'fleet_tariffs' => [[self::ALL_STORES]],
         'fleet_entries' => [[self::NONE, "what RIZQIM's couriers earned: read when a report opens"]],
+        'fleet_payout_lists' => [[self::NONE, "what RIZQIM's couriers are paid: the control centre's (admin screens are not revision-scoped)"]],
+        'fleet_payouts' => [[self::NONE, "what RIZQIM's couriers are paid: the control centre's"]],
+        'fleet_payout_entries' => [[self::NONE, "which earning is in which payout: the control centre's"]],
 
         // Not shown on any polled or live screen of a store, branch or customer
         'admin_login_challenges' => [[self::NONE, 'RIZQIM team sign-in challenges']],
