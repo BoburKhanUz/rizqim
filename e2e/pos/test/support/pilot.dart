@@ -140,13 +140,18 @@ class PilotDay {
   PilotDay._(this.config, this.seed, this.owner);
 
   /// The seed's store [section]; the owner chooses [profile] for the branch over the owner API (with [modules]
-  /// switched over the profile), as on the first day of a pilot.
+  /// switched over the profile), as on the first day of a pilot. [apiUrl]: another server of the same stack (one the
+  /// test started itself with `BackendServer`), for everybody of the day.
   static Future<PilotDay> start(
     String section, {
     required String profile,
     Map<String, bool> modules = const <String, bool>{},
+    String? apiUrl,
   }) async {
-    final StackConfig stack = StackConfig.fromEnvironment();
+    final StackConfig main = StackConfig.fromEnvironment();
+    final StackConfig stack = apiUrl == null
+        ? main
+        : main.through(apiUrl: apiUrl, reverbUrl: main.reverbUrl);
     final Seed seed = stack.seed.section(section);
     final PilotDay day = PilotDay._(
       stack.withSeed(seed),

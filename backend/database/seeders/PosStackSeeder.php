@@ -134,6 +134,9 @@ use RuntimeException;
  * Phase 8, H2: one more of these, `pauza` ("Rizqim Pauza"), whose branch is paused from the partner app while its till
  * sells (e2e/pos/test/branch_pause_test.dart).
  *
+ * And `cheksiz` ("Rizqim Cheksiz"), whose fiscal provider refuses receipts or does not answer
+ * (e2e/pos/test/refused_receipt_test.dart, which runs its own server with FISCAL_REFUSED_WAYS_OUT on).
+ *
  * Test-only: it refuses to run in any environment but local, testing and e2e, so it can never put known PINs and
  * tokens into a staging or production database. Everything the test needs (ids, PINs, the terminals as
  * `POST /devices/pair` answers them, the customer's and the owner's tokens) is written as JSON to E2E_POS_SEED_FILE (default
@@ -463,6 +466,26 @@ class PosStackSeeder extends Seeder
             ],
             'tables' => 0,
             'devices' => ['till' => ['pos', 'Kassa'], 'kds' => ['kds', 'Oshxona ekrani']],
+            'service' => null,
+        ],
+        'cheksiz' => [
+            'name' => 'Rizqim Cheksiz', 'slug' => 'rizqim-cheksiz', 'tin' => '301234584', 'branch' => 'Cheksiz filiali', 'phones' => 200,
+            'staff' => [
+                'owner' => ['owner', 'Zafar Cheksizov', null],
+                'manager' => ['manager', 'Umida Menejer', '2738'],
+                'cashier' => ['cashier', 'Gavhar Kassir', '3849'],
+                'cashier2' => ['cashier', 'Anvar Kassir', '4951'],
+            ],
+            'stations' => ['hot' => ['Oshxona', 'kitchen', false]],
+            'categories' => ['Taomlar' => 'hot'],
+            'menu' => [
+                'Osh' => ['Taomlar', 'Porsiya', '40000'],
+                'Somsa' => ['Taomlar', 'Dona', '10000'],
+                'Manti' => ['Taomlar', 'Porsiya', '30000'],
+                'Chuchvara' => ['Taomlar', 'Porsiya', '25000'],
+            ],
+            'tables' => 2,
+            'devices' => ['till' => ['pos', 'Kassa']],
             'service' => null,
         ],
     ];
