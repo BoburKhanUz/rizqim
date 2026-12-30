@@ -36,7 +36,11 @@ class CounterReceipt {
     required this.paidAt,
     this.number,
     this.ticket,
+    this.change = PosMoney.zero,
   });
+
+  /// The change to hand over: on the screen until the next customer.
+  final PosMoney change;
 
   final PosOrder order;
   final PosBill bill;
@@ -743,7 +747,11 @@ class CounterController extends ChangeNotifier {
   }
 
   /// To'lov sahifasi qaytdi: schyot to'landimi. To'langan bo'lsa sotuv yakunlanadi ([receipt]).
-  void paymentFinished(PosBill? paid, {required bool orderClosed}) {
+  void paymentFinished(
+    PosBill? paid, {
+    required bool orderClosed,
+    PosMoney change = PosMoney.zero,
+  }) {
     final PosOrder? o = _order;
     if (o == null) return;
     if (paid != null) _bill = paid;
@@ -763,6 +771,7 @@ class CounterController extends ChangeNotifier {
       paidAt: now(),
       number: data.session.queueNumbers ? (ticket?.number ?? number) : null,
       ticket: ticket,
+      change: change,
     );
     _notify();
   }

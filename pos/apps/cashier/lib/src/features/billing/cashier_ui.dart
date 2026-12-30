@@ -392,6 +392,41 @@ void showPosMessage(BuildContext context, String text) =>
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
 
+/// A message after a payment: the change to hand over in big figures (the payment page with it is closed by then) and
+/// [text] under it. It stays 10 s and can be closed; with no change it is a plain message.
+void showChangeMessage(BuildContext context, PosMoney change, String text) {
+  if (!change.isPositive) {
+    showPosMessage(context, text);
+    return;
+  }
+  ScaffoldMessenger.maybeOf(context)
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 10),
+        showCloseIcon: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'Qaytim: ${change.format()}',
+                key: const ValueKey<String>('paid-change'),
+                style: RzType.display.copyWith(
+                  color: context.rz.surface,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            Text(text),
+          ],
+        ),
+      ),
+    );
+}
+
 /// Sabab so'rash (bekor qilish, qaytarish, majburan yopish). Tez tugmalar + matn; bo'sh bo'lmasa qaytadi.
 Future<String?> askReason(
   BuildContext context, {

@@ -28,9 +28,16 @@ import 'voucher_tender.dart';
 
 /// To'lov natijasi ([PaymentPage] dan qaytadi).
 class PaymentOutcome {
-  const PaymentOutcome({required this.bill, required this.orderClosed});
+  const PaymentOutcome({
+    required this.bill,
+    required this.orderClosed,
+    this.change = PosMoney.zero,
+  });
 
   final PosBill bill;
+
+  /// The change of what was paid on this page, as the server counted it: shown once more after the page closes.
+  final PosMoney change;
   final bool orderClosed;
 }
 
@@ -61,6 +68,9 @@ class PaymentPage extends StatefulWidget {
     this.billsCount = 1,
   });
 
+  static const String paidOffline =
+      "To'lov olindi (internetsiz). Fiskal chek internet tiklangach chiqadi va chop etiladi.";
+
   final PosBill bill;
   final PosOrder? order;
 
@@ -77,6 +87,16 @@ class PaymentPage extends StatefulWidget {
 
 class _PaymentPageState extends State<PaymentPage> {
   late PosBill _bill = widget.bill;
+
+  /// Payments whose change is not this page's news: made before it, or a part whose change was already said.
+  late final Set<String> _told = <String>{
+    for (final PosPayment p in widget.bill.payments) p.uuid,
+  };
+
+  PosMoney _changeOf(PosBill bill) => PosMoney.sum(<PosMoney>[
+    for (final PosPayment p in bill.payments)
+      if (!_told.contains(p.uuid)) p.changeAmount ?? PosMoney.zero,
+  ]);
   final List<_Part> _parts = <_Part>[];
   PosTender _tab = PosTender.cash;
   late TenderDraft _draft = TenderDraft(amount: _remaining);
@@ -831,6 +851,12 @@ class _PaymentPageState extends State<PaymentPage> {
     navigator.pop(outcome);
   }
 
+  PaymentOutcome _outcome(PosBillResult r) => PaymentOutcome(
+    bill: r.bill,
+    orderClosed: r.order.isClosed,
+    change: _changeOf(r.bill),
+  );
+
   Future<void> _afterPayment(
     PosBillResult r, {
     required bool openDrawer,
@@ -843,7 +869,7 @@ class _PaymentPageState extends State<PaymentPage> {
       setState(() => _finished = true);
       await printSale(context, r.bill, widget.order, openDrawer: openDrawer);
       if (!mounted) return;
-      _close(PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed));
+      _close(_outcome(r));
       return;
     }
     if (r.bill.fiscal.status == 'not_required') {
@@ -852,18 +878,15 @@ class _PaymentPageState extends State<PaymentPage> {
       setState(() => _finished = true);
       await printSale(context, r.bill, widget.order);
       if (!mounted) return;
-      _close(PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed));
+      _close(_outcome(r));
       return;
     }
     if (r.bill.fiscal.status == 'offline') {
       _finished = true;
       // P3-31: the money is taken offline; the sale receipt is registered and printed once the till is back online
       if (openDrawer) printer.openDrawer();
-      showPosMessage(
-        context,
-        "To'lov olindi (internetsiz). Fiskal chek internet tiklangach chiqadi va chop etiladi.",
-      );
-      _close(PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed));
+      showPosMessage(context, PaymentPage.paidOffline);
+      _close(_outcome(r));
       return;
     }
     if (r.bill.dueAmount.isPositive) {
@@ -873,10 +896,14 @@ class _PaymentPageState extends State<PaymentPage> {
         _draft = TenderDraft(amount: _remaining);
         _tab = PosTender.cash;
       });
-      showPosMessage(
+      showChangeMessage(
         context,
+        _changeOf(r.bill),
         "Qisman to'landi. Qoldi: ${r.bill.dueAmount.format()}",
       );
+      _told.addAll(<String>[
+        for (final PosPayment p in r.bill.payments) p.uuid,
+      ]);
       return;
     }
     // Pul olindi, chek kutilmoqda
@@ -894,7 +921,7 @@ class _PaymentPageState extends State<PaymentPage> {
       if (r.bill.fiscal.status == 'issued') {
         await printSale(context, r.bill, widget.order);
         if (!mounted) return;
-        _close(PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed));
+        _close(_outcome(r));
       } else {
         setState(() => _pending = r);
         showPosMessage(
@@ -1043,6 +1070,16 @@ class _PaymentPageState extends State<PaymentPage> {
               textAlign: TextAlign.center,
               style: RzType.body.copyWith(color: c.fgMuted),
             ),
+            if (_changeOf(_bill).isPositive) ...<Widget>[
+              const SizedBox(height: 12),
+              AmountRow(
+                label: 'Qaytim',
+                amount: _changeOf(_bill),
+                bold: true,
+                large: true,
+                tone: StatusTone.success,
+              ),
+            ],
             if (_bill.fiscal.error != null) ...<Widget>[
               const SizedBox(height: 8),
               Text(

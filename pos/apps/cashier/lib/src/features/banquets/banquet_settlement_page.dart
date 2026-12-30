@@ -112,10 +112,13 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
       // The remainder on the normal payment page: one sale receipt at the full total
       final PosOrder o = await scope.data.orders.get(order);
       if (!mounted) return;
-      await CashierRoutes.push<void>(
+      final PaymentOutcome? paid = await CashierRoutes.push<PaymentOutcome>(
         context,
         PaymentPage(bill: r.bill, order: o),
       );
+      if (paid != null && paid.change.isPositive && mounted) {
+        showChangeMessage(context, paid.change, "Qoldiq to'landi.");
+      }
     } else if (order != null) {
       if (!told) {
         showPosMessage(

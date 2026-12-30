@@ -283,7 +283,18 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     if (!mounted) return;
     await refresh();
     if (!mounted) return;
-    if (outcome != null && outcome.orderClosed) _finish();
+    if (outcome == null) return;
+    if (outcome.orderClosed) {
+      _finish(change: outcome.change);
+    } else if (outcome.change.isPositive) {
+      showChangeMessage(
+        context,
+        outcome.change,
+        outcome.bill.fiscal.status == 'offline'
+            ? PaymentPage.paidOffline
+            : "${outcome.bill.number}-schyot to'landi.",
+      );
+    }
   }
 
   Future<void> _retryFiscal(PosBill bill) async {
@@ -335,11 +346,12 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
   }
 
   /// Buyurtma yopildi: zal xaritasiga qaytish.
-  void _finish() {
+  void _finish({PosMoney change = PosMoney.zero}) {
     if (_online) {
       final String code = _order?.shortCode ?? '';
-      showPosMessage(
+      showChangeMessage(
         context,
+        change,
         _order?.status == 'delivered'
             ? '#$code: pul olindi.'
             : '#$code: pul olindi. Endi buyurtmani mijozga topshiring.',
@@ -347,7 +359,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
       unawaited(Navigator.of(context).maybePop());
       return;
     }
-    showPosMessage(context, "Buyurtma yopildi. Xona bo'shadi.");
+    showChangeMessage(context, change, "Buyurtma yopildi. Xona bo'shadi.");
     final PosScope scope = _scope;
     Navigator.of(context).popUntil((Route<Object?> r) => r.isFirst);
     scope.go(CashierDestination.floor);
