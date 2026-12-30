@@ -564,7 +564,7 @@ class _PaymentPageState extends State<PaymentPage> {
     });
     final LostRequestMemory memory = _scope.services.lostRequests;
     final String scope = LostRequest.billPayScope(_bill.uuid);
-    memory.cashSent(scope, signature, <CashGiven>[
+    final bool firstSend = memory.cashSent(scope, signature, <CashGiven>[
       for (final PosTenderInput t in tenders)
         if (t.tender == PosTender.cash && t.tendered != null)
           (amount: t.amount, given: t.tendered!),
@@ -620,7 +620,7 @@ class _PaymentPageState extends State<PaymentPage> {
       }
     } on PosConflict catch (e) {
       // With no reason: the same request is still being worked on, it may yet be taken
-      if (e.reason != null) memory.cashRefused(scope, signature);
+      if (firstSend && e.reason != null) memory.cashRefused(scope, signature);
       if (e.reason == 'shift_not_open' || e.reason == PosReasons.shiftClosed) {
         // P3-35: closed by a Z meanwhile, no money taken: the shift is read again, a new one is needed
         if (e.reason == PosReasons.shiftClosed) unawaited(reloadShift(_scope));
@@ -630,8 +630,9 @@ class _PaymentPageState extends State<PaymentPage> {
       }
     } on Object catch (e) {
       final int? status = e is PosException ? e.statusCode : null;
-      if (e is PosApprovalCancelled ||
-          (status != null && status >= 400 && status < 500)) {
+      if (firstSend &&
+          (e is PosApprovalCancelled ||
+              (status != null && status >= 400 && status < 500))) {
         memory.cashRefused(scope, signature);
       }
       // An expired or used approval is asked for again on the next try

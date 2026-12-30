@@ -584,6 +584,47 @@ void main() {
   );
 
   testWidgets(
+    'read back: the first sum typed again after another one, both refused: its change is still told',
+    (WidgetTester tester) async {
+      final P22 p = await atPayment(tester, FakeFiscalMode.issued);
+      loseAnswer(p);
+      for (final String given in <String>['10000', '20000', '10000']) {
+        await enter(tester, 'tender-given', given);
+        await tapKey(tester, 'payment-submit');
+        await online(tester);
+      }
+      expect(p.h.adapter.to('POST', '/payments'), hasLength(3));
+      expect(bills(p).single['payments'], hasLength(1));
+      await esc(tester);
+      expect(find.text("To'landi: ${uzs(5000)}"), findsOneWidget);
+      expect(tester.widget<Text>(key('paid-change')).data, uzs(5000));
+    },
+  );
+
+  testWidgets(
+    'read back: the lost payment sent again and turned away (too many requests): its change is still told',
+    (WidgetTester tester) async {
+      final P22 p = await atPayment(tester, FakeFiscalMode.issued);
+      loseAnswer(p);
+      await enter(tester, 'tender-given', '10000');
+      await tapKey(tester, 'payment-submit');
+      await online(tester);
+      p.h.adapter.respond = (RequestOptions o) =>
+          o.uri.path.endsWith('/payments')
+          ? const FakeResponse(429, <String, Object?>{
+              'success': false,
+              'message': "Juda ko'p so'rov.",
+              'data': null,
+            })
+          : null;
+      await tapKey(tester, 'payment-submit');
+      await esc(tester);
+      expect(find.text("To'landi: ${uzs(5000)}"), findsOneWidget);
+      expect(tester.widget<Text>(key('paid-change')).data, uzs(5000));
+    },
+  );
+
+  testWidgets(
     'the lock key does not leave the page that waits for the receipt: the sale would be left unfinished',
     (WidgetTester tester) async {
       final P22 p = await paid(tester);
