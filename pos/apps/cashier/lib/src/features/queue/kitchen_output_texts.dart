@@ -29,10 +29,10 @@ String acceptedOutputText(
       for (final PosStationOutput o in paper)
         if (o.tillUuid != thisDevice) o.tillName ?? 'boshqa kassa',
     };
-    if (here) parts.add('Marka shu kassadan chiqadi.');
+    if (here) parts.add('Oshxona cheki shu kassadan chiqadi.');
     if (others.isNotEmpty) {
       parts.add(
-        'Marka «${others.join('», «')}» kassasidan chiqadi; chiqmasa, shu yerda xabar chiqadi.',
+        'Oshxona cheki «${others.join('», «')}» kassasidan chiqadi; chiqmasa, shu yerda xabar chiqadi.',
       );
     }
     if (parts.isEmpty) parts.add("Oshxona ekranida ko'rinadi.");

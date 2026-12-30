@@ -492,7 +492,7 @@ class _CourierCashPageState extends State<CourierCashPage>
                   : "Topshiradigan puli yo'q")
             : _receive && a.dueOrders.isNotEmpty
             ? 'Buyurtma: ${a.dueOrders.map((PosCourierDueOrder o) => o.orderCode).join(', ')}'
-            : (_receive ? "Do'kon puli kuryerda" : 'Kuryerga tegishli'),
+            : (_receive ? "Restoran puli kuryerda" : 'Kuryerga tegishli'),
       ),
       trailing: stuck
           ? Icon(Icons.help_outline_rounded, color: c.warningSoftFg)
@@ -609,7 +609,7 @@ class _CourierCashPageState extends State<CourierCashPage>
     return <Widget>[
       if (_receive) ...<Widget>[
         if (a.balance.isPositive)
-          AmountRow(label: "Kuryerdagi do'kon puli", amount: a.balance),
+          AmountRow(label: "Kuryerdagi restoran puli", amount: a.balance),
         for (final PosCourierDueOrder o in a.dueOrders)
           AmountRow(
             label: 'Buyurtma ${o.orderCode} (olib ketishdan oldin)',

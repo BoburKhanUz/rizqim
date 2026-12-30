@@ -119,7 +119,7 @@ class _PairingScreenState extends State<PairingScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    "Boshqaruv panelida Sozlamalar → Qurilmalar → «Ulash kodini yaratish» (turi: kassa) orqali 8 belgili kod oling va shu yerga kiriting.",
+                    "Hamkor panelida Sozlamalar → Qurilmalar → «Ulash kodini yaratish» (turi: kassa) orqali 8 belgili kod oling va shu yerga kiriting.",
                     style: RzType.body.copyWith(color: c.fgMuted),
                     textAlign: TextAlign.center,
                   ),

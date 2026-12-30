@@ -166,7 +166,7 @@ class LabelSheet extends StatelessWidget {
                           },
                   )
                 : Text(
-                    "Stiker printeri sozlanmagan: boshqaruv panelida Printerlar bo'limida «Yorliq» printerini qo'shing.",
+                    "Stiker printeri sozlanmagan: hamkor panelida Printerlar bo'limida «Yorliq» printerini qo'shing.",
                     style: RzType.footnote.copyWith(color: c.fgMuted),
                   ),
           ),

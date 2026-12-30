@@ -21,7 +21,7 @@ Soxta backend'da ulash kodi — istalgan 8 belgi, PIN: kassir 4827, menejer 5926
 2. **PIN** — xodim ismini tanlab PIN teradi (kassirlar birinchi). Ko'p xato — kutish vaqti ko'rsatiladi.
 3. **Ish ekrani** — bootstrap yuklanadi (filial, printerlar, zallar, smena; menyu fonda keshga olinadi). Yuqorida:
    do'kon va filial, smena belgisi (bosilsa — Smena), aloqa ("Jonli", "Har 15 soniyada", "Aloqa yo'q"), sinxronlash
-   nishoni, xodim menyusi (qulflash, mavzu, menejer va egaga — «Terminalni uzish») va qulf tugmasi.
+   nishoni, xodim menyusi (qulflash, mavzu, menejer va egaga — «Kassani uzish») va qulf tugmasi.
 4. **Ekran qulfi** — filialning `screen_lock_minutes` (standart 5 daqiqa, 0 — qulflanmaydi) davomida tegilmasa PIN
    ekraniga qaytadi, ochiq oyna va sahifalar yopiladi.
 5. **Menejer tasdig'i** — `withApproval(context, (token) => ...)`: server tasdiq so'rasa menejer o'z PIN'ini teradi.
@@ -61,7 +61,7 @@ P3-21 da. Bog'liqliklar `PosScope.of(context)` dan: `data` (`PosData`), `session
   «O'CHIRILDI» markasi).
 - Pul to'liq olingan, fiskal chek hali chiqmagan bo'lsa ham sotuv mijoz uchun yakunlanadi: «To'landi», raqam, talon,
   qaytim va «Fiskal chek kutilmoqda» yozuvi; «Keyingi mijoz» darhol ishlaydi, «To'lash» va «Bekor qilish» yo'q. Sotuv
-  «Navbat»dagi «Fiskal kutmoqda» ro'yxatida (talon raqami bilan) turadi, chek chiqqanda server uni yopadi
+  «Navbat»dagi «Fiskal chek kutilmoqda» ro'yxatida (talon raqami bilan) turadi, chek chiqqanda server uni yopadi
   (`test/counter_fiscal_wait_test.dart`).
 - `queue_calling`: «Tayyor» ro'yxati (`GET /pos/queue`) — «Berildi», «Qayta chaqirish»; KDS'siz kassada tayyorlanayotgan
   raqamga «Tayyor». `queue.ready` (va qayta chaqiruv) — ovoz va ekranda e'lon.
@@ -100,7 +100,7 @@ P3-21 da. Bog'liqliklar `PosScope.of(context)` dan: `data` (`PosData`), `session
   mehmonlar o'zi takrorlanadi, qolganlari uchun kassirga aytiladi. Tarmoq xatosidan keyin bosqich o'sha
   `Idempotency-Key` bilan qayta yuboriladi.
 - Sex markalari: yuborilgan qatorlar sex va bosqich bo'yicha `kitchenPrinterFor(stationId)` ga, o'chirilgan qator —
-  «O'CHIRILDI». Chop etilmasa — «Marka chop etilmadi» banneri («Qayta urinish», «Yopish»); sotuv to'xtamaydi.
+  «O'CHIRILDI». Chop etilmasa — «Oshxona cheki chop etilmadi» banneri («Qayta urinish», «Yopish»); sotuv to'xtamaydi.
 
 ## Schyot va to'lov (`features/billing`)
 
@@ -110,7 +110,7 @@ P3-21 da. Bog'liqliklar `PosScope.of(context)` dan: `data` (`PosData`), `session
 - To'lov (`PaymentPage`): naqd (berilgan pul, qaytim, tez summalar), karta (turi va tranzaksiya raqami majburiy), QR,
   bron avansidan (birinchi taklif qilinadi), nasiyaga (hisob qidirish yoki ochish, limit, menejer tasdig'i); aralash
   («Qo'shish»). To'langach sotuv cheki (`FiscalReceipt` sale) chop etiladi, naqdda kassa qutisi ochiladi; chek kutilsa
-  — «Fiskal kutmoqda» va «Qayta urinish». Hamma schyot to'langach buyurtma yopiladi va kassa zalga qaytadi.
+  — «Fiskal chek kutilmoqda» va «Qayta urinish». Hamma schyot to'langach buyurtma yopiladi va kassa zalga qaytadi.
 - Qaytarish: yopilgan buyurtma — «Navbat → Bugun yopilgan» → schyot → «Pulni qaytarish» (sabab, `pos.refund` yoki
   tasdiq), qaytarish cheki. P3-35: naqd, karta, QR, **bron avansi va nasiya** qismlari (`refund_dialog.dart`: har to'lovdan
   qolgani — schyotlardagi `refunds` bo'yicha; tanlangan to'lov uchun pul qayerga borishi yoziladi — avans bronga
@@ -130,7 +130,7 @@ P3-21 da. Bog'liqliklar `PosScope.of(context)` dan: `data` (`PosData`), `session
   so'rovni** — o'sha kalit, tana va menejer tasdig'i bilan — yuboradi (`LostRequest`, `shell/approval_dialog.dart`):
   server bir marta bajaradi, PIN qayta so'ralmaydi.
 - Schyotlar: serverda «to'lanmoqda» holati yo'q — to'lov olingan schyot chek chiqquncha `open`/`printed` bo'lib qoladi
-  (`PosBill.isTaken`, `awaitingReceipt`). Bo'lishda va «Qisman to'langan» / «Fiskal kutmoqda» belgilarida shu
+  (`PosBill.isTaken`, `awaitingReceipt`). Bo'lishda va «Qisman to'langan» / «Fiskal chek kutilmoqda» belgilarida shu
   hisobga olinadi. Bo'lingan schyotlar pre-chekida avans har schyotga ulush bo'lib tushadi (`depositShare`).
 
 ## Smena, bronlar, nasiya, navbat, sozlamalar
@@ -148,7 +148,7 @@ P3-21 da. Bog'liqliklar `PosScope.of(context)` dan: `data` (`PosData`), `session
   cheki), hisob ochish va tahrirlash (limit, to'xtatish — `customer_accounts.manage`; kassir — menejer PIN'i bilan,
   to'lov sahifasidagi «Yangi hisob ochish» ham).
 - **Navbat:** qabul kutayotgan Telegram/ilova buyurtmalari (ovoz, N daqiqadan oshsa ogohlantirish, qabul qilish, rad
-  etish — `orders.cancel`), «Fiskal kutmoqda» ro'yxati (qayta urinish), ochiq buyurtmalar (kanal bo'yicha), bugun
+  etish — `orders.cancel`), «Fiskal chek kutilmoqda» ro'yxati (qayta urinish), ochiq buyurtmalar (kanal bo'yicha), bugun
   yopilganlar.
 - **Sozlamalar:** printerlar (holati, sinov chop etish, xato ishlarni qayta yuborish; shu qurilmada qog'oz eni va
   «matnni rasm sifatida»), ovoz, qurilma ma'lumoti va terminalni uzish.
@@ -169,7 +169,7 @@ P3-21 da. Bog'liqliklar `PosScope.of(context)` dan: `data` (`PosData`), `session
 - Onlayn tuzilgan va chiqarilgan schyot internet uzilgach ham chiqariladi va to'lanadi (schyot nusxasidan).
 - Navbatda serverga yetmagan amal bo'lsa terminalni uzib bo'lmaydi (oyna sababini aytadi); uzilganda yoki server
   terminalni bekor qilganda navbat va nusxalar o'chiriladi (`PosOffline.forget`), `seq` esa davom etadi.
-- «Sinxronlash xatolari» — Sozlamalar (`orders.cancel`): rad etilgan va farq bilan qo'llangan amallar, «Hal qilindi»
+- «Tekshiriladigan yozuvlar» — Sozlamalar (`orders.cancel`): rad etilgan va farq bilan qo'llangan amallar, «Hal qilindi»
   yoki «Yopish». Server matni bo'lmasa sabab matni `PosSyncReasons` dan (`invalid_payload`, `modifier_not_found`, ...).
 - P3-35: sinxronlashda qator server narxida saqlansa (`offline_price_mismatch`) tepada «Narx serverda boshqacha» lentasi
   («Tushunarli» bosilguncha; `SyncPriceBanner`), ochiq buyurtma ekrani xabar beradi va buyurtmani, schyot ekrani

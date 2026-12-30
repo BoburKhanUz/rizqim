@@ -71,7 +71,7 @@ void main() {
     expect(p.h.data.session.phase, PosSessionPhase.locked);
     expect(find.textContaining("PIN'siz davom etilmoqda"), findsNothing);
     expect(
-      find.textContaining('Sessiya tugadi. PIN bilan qayta kiring.'),
+      find.textContaining('Kirish vaqti tugadi. PIN bilan qayta kiring.'),
       findsOneWidget,
     );
 

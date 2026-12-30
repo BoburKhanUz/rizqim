@@ -137,7 +137,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining("3 ta amal (shundan 1 ta to'lov) o'chirilmadi"),
+        find.textContaining("3 ta yozuv (shundan 1 ta to'lov) o'chirilmadi"),
         findsOneWidget,
       );
       expect(sync.received, isEmpty);

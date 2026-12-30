@@ -189,7 +189,7 @@ void main() {
       await openSection(tester, 'Smena');
       await tapButton(tester, 'X hisobot');
       expect(find.text('Tadbirlar'), findsWidgets);
-      expect(find.text("Olindi (bo'nak) (2)"), findsOneWidget);
+      expect(find.text("Olindi (zaklad) (2)"), findsOneWidget);
       expect(
         tester
             .widget<AmountRow>(
@@ -200,7 +200,7 @@ void main() {
       );
       await tapButton(tester, 'Chop etish');
       expect(t.receipts.last, contains('TADBIRLAR'));
-      expect(t.receipts.last, contains('Tadbir avansi (naqd)'));
+      expect(t.receipts.last, contains('Tadbir zakladi (naqd)'));
     },
   );
 

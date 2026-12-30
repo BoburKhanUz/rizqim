@@ -253,7 +253,7 @@ void main() {
       expect(find.text(uzs(300000)), findsNothing);
       await tapKey(tester, 'courier-44');
       expect(find.text('Topshirishi kerak'), findsNothing);
-      expect(find.textContaining("Kuryerdagi do'kon puli"), findsNothing);
+      expect(find.textContaining("Kuryerdagi restoran puli"), findsNothing);
       expect(byKey('courier-all'), findsNothing);
       expect(
         find.descendant(

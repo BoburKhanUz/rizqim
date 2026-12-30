@@ -200,7 +200,7 @@ class _HomeShellState extends State<HomeShell> {
       ..showSnackBar(
         SnackBar(
           content: const Text(
-            "Internet uzoq vaqtdan beri yo'q. Navbatni faylga saqlab qo'yish mumkin.",
+            "Internet uzoq vaqtdan beri yo'q. Yuborilmagan yozuvlarni faylga saqlab qo'yish mumkin.",
           ),
           duration: const Duration(seconds: 30),
           action: SnackBarAction(

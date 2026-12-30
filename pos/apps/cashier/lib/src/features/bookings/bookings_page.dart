@@ -487,7 +487,7 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
                     <String>[
                       '${hm(b.startsAt)}–${hm(b.endsAt)}',
                       if (b.depositAvailable.isPositive)
-                        'avans ${b.depositAvailable.formatAmount()}',
+                        'zaklad ${b.depositAvailable.formatAmount()}',
                       if (b.itemsCount > 0) '${b.itemsCount} taom',
                     ].join(' · '),
                     maxLines: 1,
@@ -533,7 +533,7 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
           ?b.eventTypeLabel,
           ?b.contactPhone,
           if (b.depositAvailable.isPositive)
-            'avans ${b.depositAvailable.format()}',
+            'zaklad ${b.depositAvailable.format()}',
         ].join(' · '),
         style: RzType.footnote.copyWith(color: c.fgMuted),
       ),

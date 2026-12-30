@@ -263,7 +263,7 @@ void main() {
       await tapKey(tester, 'payout-ask');
       t.expectSentAgain('/refund');
       expect(p.drawerKicks, 1);
-      expect(find.text('Avans qaytarildi.'), findsOneWidget);
+      expect(find.text('Zaklad qaytarildi.'), findsOneWidget);
       expect(notice, findsNothing);
     },
   );
@@ -444,7 +444,7 @@ void main() {
         await tester.pump(const Duration(seconds: 10));
         await tester.pumpAndSettle();
         expect(
-          find.textContaining(RegExp(r"Avansni\sqaytarish,\s300\s000\sso'm")),
+          find.textContaining(RegExp(r"Zakladni\sqaytarish,\s300\s000\sso'm")),
           findsOneWidget,
         );
 

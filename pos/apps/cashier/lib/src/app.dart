@@ -311,7 +311,7 @@ class _TerminalHomeState extends State<TerminalHome> {
         _notice = switch (e.reason) {
           'idle' => "Ekranga uzoq tegilmagani uchun ekran qulflandi. Davom etish uchun PIN tering.",
           'expired' ||
-          'unauthorized' => 'Sessiya tugadi. PIN bilan qayta kiring.',
+          'unauthorized' => 'Kirish vaqti tugadi. PIN bilan qayta kiring.',
           // M5 S6-a: the PIN-less continuation after a restart is over
           'resume_ended' =>
             "Internet tiklandi: PIN'siz davom etish tugadi. PIN bilan kiring.",

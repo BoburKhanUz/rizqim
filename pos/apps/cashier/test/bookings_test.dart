@@ -117,7 +117,7 @@ void main() {
     expect(find.byType(BookingDetailPage), findsOneWidget);
 
     await tapKey(tester, 'booking-deposit');
-    expect(find.text('Avans olish'), findsWidgets);
+    expect(find.text('Zaklad olish'), findsWidgets);
     await enter(tester, 'tender-amount', '200000');
     await tapKey(tester, 'deposit-submit');
     expect(p.backend.bookings[uuid]!['deposit_available'], '200000.00');
@@ -199,7 +199,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(p.backend.bookings[uuid]!['status'], 'canceled');
       expect(
-        find.text('Avans hal qilinmagan: qaytaring yoki ushlab qoling.'),
+        find.text('Zaklad hal qilinmagan: qaytaring yoki ushlab qoling.'),
         findsOneWidget,
       );
 
@@ -276,7 +276,7 @@ void main() {
           t.expectSentAgain('/refund');
         }
         expect(p.drawerKicks, kicks + 1);
-        expect(find.text('Avans qaytarildi.'), findsOneWidget);
+        expect(find.text('Zaklad qaytarildi.'), findsOneWidget);
         expect(find.text("Menejer tasdig'i"), findsNothing);
       },
     );

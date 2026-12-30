@@ -70,7 +70,7 @@ class PlanButton extends StatelessWidget {
   );
 }
 
-/// [PlanButton] ning matnli (TextButton) ko'rinishi: kartochka sarlavhasi yonidagi "Avans olish", to'lov oynasidagi "Yangi
+/// [PlanButton] ning matnli (TextButton) ko'rinishi: kartochka sarlavhasi yonidagi "Zaklad olish", to'lov oynasidagi "Yangi
 /// hisob ochish".
 class PlanTextButton extends StatelessWidget {
   const PlanTextButton({

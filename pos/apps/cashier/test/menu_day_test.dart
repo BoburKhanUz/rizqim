@@ -120,7 +120,7 @@ void main() {
       expect(
         find.descendant(
           of: menuTile(6),
-          matching: find.text('Keyingi partiya 12:30'),
+          matching: find.text('Yangisi 12:30 da chiqadi'),
         ),
         findsOneWidget,
       );
@@ -139,7 +139,10 @@ void main() {
       );
       await tester.tap(menuTile(7));
       await tester.pumpAndSettle();
-      expect(find.text('Yangi bosqich (2) · ${som(45000)}'), findsOneWidget);
+      expect(
+        find.text('Yangi taomlar (2-yuborish) · ${som(45000)}'),
+        findsOneWidget,
+      );
       expect(find.text('· Birinchi: Mastava'), findsOneWidget);
       expect(find.text('· Non'), findsOneWidget);
 
@@ -156,7 +159,10 @@ void main() {
       );
       await tester.tap(menuTile(5), warnIfMissed: false);
       await tester.pumpAndSettle();
-      expect(find.text('Yangi bosqich (2) · ${som(45000)}'), findsOneWidget);
+      expect(
+        find.text('Yangi taomlar (2-yuborish) · ${som(45000)}'),
+        findsOneWidget,
+      );
     },
   );
 
@@ -189,7 +195,7 @@ void main() {
     await pumpHome(tester, p.h);
     await openPlace(tester, '1-xona');
     expect(menuTile(5), findsOneWidget, reason: 'daily_menu is off: no rule');
-    expect(find.text('Keyingi partiya 12:30'), findsNothing);
+    expect(find.text('Yangisi 12:30 da chiqadi'), findsNothing);
     expect(find.text('Birinchi: Mastava · Non'), findsNothing);
     expect(
       find.byKey(const ValueKey<String>('daily-menu-missing')),

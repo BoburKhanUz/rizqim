@@ -74,7 +74,7 @@ void main() {
       final String uuid = await _toPayment(tester, p);
 
       expect(
-        find.text('RRN (terminal chekidagi tranzaksiya raqami)'),
+        find.text('RRN (bank terminali chekidagi tranzaksiya raqami)'),
         findsOneWidget,
       );
       expect(
@@ -132,7 +132,7 @@ void main() {
       _enable(p, null);
       await _toPayment(tester, p);
       expect(
-        find.text('Tranzaksiya raqami (terminal chekidan)'),
+        find.text('Tranzaksiya raqami (bank terminali chekidan)'),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey<String>('tender-last4')), findsNothing);

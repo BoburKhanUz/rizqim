@@ -14,7 +14,7 @@ import 'printing_service.dart';
 /// * avval olinadi (`claim`; server javob bermasa chiqmaydi, keyingi o'qishda yana so'raladi), hozirgi tarkibi bilan;
 /// * qog'ozga chiqqach tasdiqlanadi (`printed`). Chiqqani diskda ham yoziladi: tasdiq yetib bormagan yoki kassa qayta
 ///   ishga tushgan bo'lsa, marka ikkinchi marta chiqmaydi;
-/// * printer chiqarmasa — oddiy marka kabi "Marka chop etilmadi" banneri ([KitchenPrintIssues]) va "Qayta urinish";
+/// * printer chiqarmasa — oddiy marka kabi "Oshxona cheki chop etilmadi" banneri ([KitchenPrintIssues]) va "Qayta urinish";
 /// * o'zi chiqmagani [missed] da: 20 daqiqadan eski (kassa o'chiq turgan), chiqaradigan kassa javob bermayapti (olmadi
 ///   yoki olib, chiqdi demadi) yoki shu kassadagi printerni ishlatib bo'lmaydi. Kassir "Chiqarish" yoki "Yopish"ni bosadi.
 ///
@@ -122,7 +122,7 @@ class KitchenTicketService extends ChangeNotifier {
       if (!_undrawn.contains(r.requestId)) _show(_without(r));
       return taken
           ? null
-          : "Marka endi kerak emas yoki uni boshqa kassa chiqardi.";
+          : "Oshxona cheki endi kerak emas yoki uni boshqa kassa chiqardi.";
     } on PosException catch (e) {
       return e.message;
     }

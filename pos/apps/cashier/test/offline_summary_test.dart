@@ -219,7 +219,7 @@ void main() {
       expect(t, contains('18 000.50'));
       expect(t, contains('Kassadagi naqd:'));
       expect(t, contains(paperAmount(const PosMoney.som(70000))));
-      expect(t, contains('Terminal (karta):'));
+      expect(t, contains('Karta (bank terminali):'));
       expect(t, contains('110 000.50'));
     });
 
@@ -290,7 +290,7 @@ void main() {
           PaperWidth.mm80,
         ),
       );
-      expect(t, contains('Navbatda hech narsa yo'));
+      expect(t, contains('Hammasi serverga yuborilgan'));
     });
   });
 
