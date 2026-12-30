@@ -631,7 +631,7 @@ class _CounterPageState extends State<CounterPage> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Expanded(child: _menuColumn(ctl, phone: false)),
+        Expanded(child: _menuColumn(ctl, phone: false, tight: width < 1100)),
         VerticalDivider(width: 1, color: c.line),
         SizedBox(
           width: width >= 1200 ? 420 : 360,
@@ -724,7 +724,11 @@ class _CounterPageState extends State<CounterPage> {
     );
   }
 
-  Widget _menuColumn(CounterController ctl, {required bool phone}) {
+  Widget _menuColumn(
+    CounterController ctl, {
+    required bool phone,
+    bool tight = false,
+  }) {
     final PosScope scope = _scope;
     final PosSession session = scope.session;
     final PosCatalog cat = ctl.catalog!;
@@ -736,7 +740,7 @@ class _CounterPageState extends State<CounterPage> {
         if (said != null) _announcementBanner(said),
         Padding(
           padding: EdgeInsets.fromLTRB(12, phone ? 8 : 12, 12, 0),
-          child: _header(ctl, phone: phone),
+          child: _header(ctl, phone: phone, tight: tight),
         ),
         Expanded(
           child: MenuPanel(
@@ -755,7 +759,12 @@ class _CounterPageState extends State<CounterPage> {
     );
   }
 
-  Widget _header(CounterController ctl, {required bool phone}) {
+  /// [tight]: a 1024 px till, where the quantities would not all fit beside the channel.
+  Widget _header(
+    CounterController ctl, {
+    required bool phone,
+    required bool tight,
+  }) {
     final PosSession session = _scope.session;
     final bool hall = ctl.channel == PosChannel.hall;
     final Widget channel = SegmentedButton<PosChannel>(
@@ -763,12 +772,12 @@ class _CounterPageState extends State<CounterPage> {
         ButtonSegment<PosChannel>(
           value: PosChannel.takeaway,
           label: const Text('Olib ketish'),
-          icon: phone ? null : const Icon(Icons.shopping_bag_outlined),
+          icon: phone || tight ? null : const Icon(Icons.shopping_bag_outlined),
         ),
         ButtonSegment<PosChannel>(
           value: PosChannel.hall,
           label: const Text('Zalda'),
-          icon: phone ? null : const Icon(Icons.restaurant_outlined),
+          icon: phone || tight ? null : const Icon(Icons.restaurant_outlined),
         ),
       ],
       selected: <PosChannel>{hall ? PosChannel.hall : PosChannel.takeaway},
@@ -778,7 +787,7 @@ class _CounterPageState extends State<CounterPage> {
     );
     final Widget quantity = PosQuickQuantityBar(
       value: ctl.multiplier,
-      compact: phone,
+      compact: phone || tight,
       onChanged: ctl.setMultiplier,
     );
     // Review L: a guest comes back with a receipt (a copy, a refund)

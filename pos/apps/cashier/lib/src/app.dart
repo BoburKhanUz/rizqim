@@ -97,6 +97,12 @@ ThemeData cashierTheme(ThemeData base) {
             : BorderSide(color: edge, width: 1.5),
       ),
     ),
+    // Six names side by side on a phone: "Sozlamalar" broke in the middle
+    navigationBarTheme: base.navigationBarTheme.copyWith(
+      labelTextStyle: WidgetStatePropertyAll<TextStyle>(
+        RzType.caption.copyWith(letterSpacing: 0, color: c.fg),
+      ),
+    ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
         minimumSize: const Size(0, 48),
