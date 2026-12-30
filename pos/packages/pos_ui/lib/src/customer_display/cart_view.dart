@@ -163,7 +163,7 @@ class _LinesPanelState extends State<_LinesPanel> {
                 ? Center(
                     child: Text(
                       "Taomlar qo'shilmoqda…",
-                      style: DisplayType.label.copyWith(color: c.fgSubtle),
+                      style: DisplayType.label.copyWith(color: c.fgMuted),
                     ),
                   )
                 : ListView.separated(
@@ -260,7 +260,7 @@ class _LineRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 // Uzun summa qatorga sig'masa kichrayadi (kam kengliklarda ham kesilmaydi)
-                Flexible(
+                Expanded(
                   flex: 2,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
@@ -410,7 +410,7 @@ class _SummaryPanel extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(
                   "Taomlar qo'shilmoqda…",
-                  style: DisplayType.modifier.copyWith(color: c.fgSubtle),
+                  style: DisplayType.modifier.copyWith(color: c.fgMuted),
                 ),
               ),
           ],
