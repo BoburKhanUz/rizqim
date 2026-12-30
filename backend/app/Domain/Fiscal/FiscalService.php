@@ -5,9 +5,16 @@ namespace App\Domain\Fiscal;
 use App\Domain\Fiscal\Gateways\FiscalGatewayException;
 use App\Domain\Fiscal\Gateways\FiscalGatewayManager;
 use App\Domain\Fiscal\Gateways\FiscalProviderResponse;
+use App\Domain\Fiscal\Gateways\FiscalStatusQuery;
 use App\Events\Broadcast\FiscalReceiptUpdatedBroadcast;
+use App\Models\FiscalManualMark;
 use App\Models\FiscalReceipt;
+use App\Models\FiscalReceiptRevision;
+use App\Models\OrderBill;
+use App\Models\PosRefund;
 use App\Models\Store;
+use App\Models\User;
+use App\Support\Money;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -26,9 +33,22 @@ use Throwable;
  * picks up whatever a lost job or a dead worker left behind. A provider that refuses the receipt, or retries that
  * run out (config fiscal.retry.max_attempts), make it `failed`; the owner can retry it by hand (retryNow), and the
  * POS asks again for it with reissue() (review P3-35).
+ *
+ * What is known of a receipt that was not registered is written with every attempt: `failure_kind` (FiscalFailureKind)
+ * and `may_be_registered`, true from the write that counts a send until that send is answered, and for good once one
+ * was not. On it stand the ways out of a refused receipt (config('fiscal.refused_ways_out'), which decides who may call
+ * them; they check nothing of the flag): resend() with corrected lines, withdraw(), recordManual(). None of them
+ * trusts silence: a receipt that the provider may hold is only changed or dropped on the provider's own word that it
+ * is not there (askProvider), given after its last attempt.
  */
 class FiscalService implements FiscalIssuer
 {
+    /** fiscal_receipts.provider of a receipt made on another device and marked by hand (driver `external`) */
+    public const MANUAL_PROVIDER = 'manual';
+
+    /** How far the other device's clock may be from ours */
+    private const CLOCK_LEEWAY_MINUTES = 5;
+
     public function __construct(
         private readonly FiscalGatewayManager $gateways,
         private readonly FiscalDocumentValidator $validator,
@@ -134,6 +154,70 @@ class FiscalService implements FiscalIssuer
     }
 
     /**
+     * A receipt that was made on another device, written down by a person: ours (the one stored under the document's
+     * key, or a new one when none was ever written) becomes `issued` with driver `external` and provider `manual`, and
+     * is never sent. The listeners of fiscal.receipt_updated then pay the bill and close the order, as after any
+     * registration.
+     *
+     * The provider is asked first when our receipt was ever sent: one it holds is recorded as ours and the mark is
+     * refused (`already_issued`). When it may hold it and gave no word, the person must say yes to that
+     * (ManualReceiptMark::$mayBeRegisteredConfirmed; else `may_be_registered`). Never call it inside a transaction.
+     *
+     * The same mark again returns the receipt. A stored receipt keeps its lines; a new one takes the document's, whatever
+     * problem they have (a missing MXIK is why it could not be sent).
+     *
+     * @param  (\Closure(FiscalReceipt, bool): void)|null  $within  run in the transaction that writes it: the caller's audit
+     *                                                             line and idempotency key; false: it was marked before
+     *
+     * @throws FiscalException 409 already_issued, receipt_withdrawn, receipt_busy, may_be_registered, receipt_already_used,
+     *                         platform_receipt; 422 amount_mismatch, issued_at_invalid, invalid_document, idempotency_conflict
+     */
+    public function recordManual(FiscalDocument $document, ManualReceiptMark $mark, ?\Closure $within = null): FiscalReceipt
+    {
+        $store = $this->store($document);
+        $this->checkMark($document, $mark);
+
+        $existing = $this->existing($document);
+        $word = $existing !== null ? $this->askProvider($existing) : null;
+
+        return DB::transaction(function () use ($document, $store, $mark, $within, $existing, $word) {
+            if ($existing === null) {
+                $receipt = $this->create($document, $store, $this->original($document, lenient: true), self::manualAttributes($mark, null));
+                if (!$receipt->wasRecentlyCreated) {
+                    // Written, and perhaps sent, by a request of this very moment
+                    throw FiscalException::busy();
+                }
+                $this->writeMark($receipt, $mark, null, false);
+                FiscalReceiptUpdatedBroadcast::dispatch($receipt);
+                $recorded = true;
+            } else {
+                $receipt = $existing;
+                $recorded = $this->settle($receipt, function (FiscalReceipt $row) use ($document, $mark, $word): ?array {
+                    if ($row->type !== $document->type || !$document->total->equals($row->total)) {
+                        throw FiscalException::idempotencyConflict($row->uuid);
+                    }
+                    $earlier = $row->manualMark;
+                    if ($row->status === FiscalReceiptStatus::ISSUED && $earlier !== null && $earlier->terminal === $mark->terminal && $earlier->number === $mark->number) {
+                        return null;
+                    }
+                    $doubt = $this->mayStillBeThere($row, $word);
+                    if ($doubt && !$mark->mayBeRegisteredConfirmed) {
+                        throw FiscalException::mayBeRegistered();
+                    }
+                    $this->writeMark($row, $mark, $row, $doubt);
+
+                    return self::manualAttributes($mark, $row);
+                });
+            }
+            if ($within !== null) {
+                $within($receipt, $recorded);
+            }
+
+            return $receipt;
+        });
+    }
+
+    /**
      * @param  array{fiscal_sign: string|null, receipt_number: string|null, qr_url: string|null, terminal_id: string|null}  $data
      * @param  array<string, mixed>  $providerData
      */
@@ -165,46 +249,85 @@ class FiscalService implements FiscalIssuer
         $now = now();
         $lease = $now->copy()->addSeconds(max(10, (int) config('fiscal.retry.lease_seconds', 120)));
         $token = (string) Str::uuid();
-        $claimed = FiscalReceipt::whereKey($receiptId)
-            ->where('status', FiscalReceiptStatus::PENDING->value)
-            ->where(fn ($query) => $query->whereNull('leased_until')->orWhere('leased_until', '<=', $now))
-            ->when(!$force, fn ($query) => $query->where(fn ($query) => $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', $now)))
-            ->update([
+        // What was known before this attempt: its own doubt goes with a clean answer, an earlier one stays
+        $doubt = DB::transaction(function () use ($receiptId, $force, $now, $lease, $token): ?bool {
+            $row = FiscalReceipt::whereKey($receiptId)
+                ->where('status', FiscalReceiptStatus::PENDING->value)
+                ->where(fn ($query) => $query->whereNull('leased_until')->orWhere('leased_until', '<=', $now))
+                ->when(!$force, fn ($query) => $query->where(fn ($query) => $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', $now)))
+                ->lockForUpdate()
+                ->first(['id', 'status', 'attempts', 'failure_kind', 'may_be_registered']);
+            if ($row === null) {
+                return null;
+            }
+            FiscalReceipt::whereKey($receiptId)->update([
                 'attempts' => DB::raw('attempts + 1'),
                 'next_attempt_at' => $lease,
                 'leased_until' => $lease,
                 'lease_token' => $token,
+                // In the write that counts the send, before anything leaves: a worker that dies after it leaves the doubt
+                'may_be_registered' => true,
                 'updated_at' => $now,
             ]);
-        if ($claimed === 0) {
+
+            return $row->mayBeRegistered();
+        });
+        if ($doubt === null) {
             return null;
         }
 
         $receipt = FiscalReceipt::with(['store', 'originalReceipt'])->findOrFail($receiptId);
         $store = $receipt->store;
+        // M3: no foreign key keeps the original; a month taken offline (archived) takes it out of the table. A refund is
+        // never sent without the receipt it refunds
+        if (!$store instanceof Store || ($receipt->original_receipt_id !== null && $receipt->originalReceipt === null)) {
+            $this->markFailed($receipt, $store instanceof Store
+                ? "Asl chek bazada yo'q (arxivga o'tkazilgan): bu chekni tizim orqali yuborib bo'lmaydi."
+                : "Do'kon topilmadi.", $token, FiscalFailureKind::INTERNAL, $doubt);
 
+            return $receipt->fresh();
+        }
+
+        $sent = false;
         try {
-            if (!$store instanceof Store) {
-                throw FiscalGatewayException::rejected("Do'kon topilmadi.");
-            }
-            // M3: no foreign key keeps the original; a month taken offline (archived) takes it out of the table. A
-            // refund is never sent without the receipt it refunds
-            if ($receipt->original_receipt_id !== null && $receipt->originalReceipt === null) {
-                throw FiscalGatewayException::rejected("Asl chek bazada yo'q (arxivga o'tkazilgan): bu chekni tizim orqali yuborib bo'lmaydi.");
-            }
             $gateway = $this->gateways->driver($receipt->driver);
             // A retry asks first: the provider may have taken the receipt just before an earlier attempt timed out
-            $response = ($receipt->attempts > 1 ? $gateway->status($receipt, $store) : null)
-                ?? $gateway->register($receipt, $receipt->toDocument(), $store);
-            $this->markIssued($receipt, $response, $token);
+            $known = $receipt->attempts > 1 ? $gateway->status($receipt, $store) : null;
+            if ($known !== null) {
+                $this->markIssued($receipt, $known, $token, (int) $receipt->sent_revision);
+            } elseif ($this->sends($receipt, $token)) {
+                $sent = true;
+                $this->markIssued($receipt, $gateway->register($receipt, $receipt->toDocument(), $store), $token, (int) $receipt->revision);
+            }
         } catch (FiscalGatewayException $e) {
-            $e->retryable ? $this->scheduleRetry($receipt, $e->getMessage(), $token) : $this->markFailed($receipt, $e->getMessage(), $token);
+            $e->retryable
+                ? $this->scheduleRetry($receipt, $e->getMessage(), $token, $sent || $doubt)
+                : $this->markFailed($receipt, $e->getMessage(), $token, FiscalFailureKind::REFUSED, $doubt);
         } catch (Throwable $e) {
             report($e);
-            $this->scheduleRetry($receipt, "Fiskal provayder bilan bog'lanib bo'lmadi.", $token);
+            $this->scheduleRetry($receipt, "Fiskal provayder bilan bog'lanib bo'lmadi.", $token, $sent || $doubt);
         }
 
         return $receipt->fresh();
+    }
+
+    /**
+     * The content that leaves now is the receipt's own: noted before the first send of a corrected content, so that a
+     * registration found later is known to be of it and not of the one before (a content that was never corrected needs
+     * no note). False when the receipt is not this attempt's any more: nothing is sent then.
+     */
+    private function sends(FiscalReceipt $receipt, string $token): bool
+    {
+        if ((int) $receipt->sent_revision === (int) $receipt->revision) {
+            return true;
+        }
+        $receipt->sent_revision = $receipt->revision;
+
+        return FiscalReceipt::whereKey($receipt->id)
+            ->where('status', FiscalReceiptStatus::PENDING->value)
+            ->where('lease_token', $token)
+            ->where('revision', $receipt->revision)
+            ->update(['sent_revision' => $receipt->revision, 'updated_at' => now()]) === 1;
     }
 
     /**
@@ -241,6 +364,338 @@ class FiscalService implements FiscalIssuer
     }
 
     /**
+     * Asks the provider whether it holds the receipt. One it holds becomes `issued` here and now, with the content that
+     * was sent last. An HTTP call: never inside a transaction. The word is what replaceContent() and withdraw() stand on;
+     * they check under the lock that nothing was sent since.
+     */
+    public function askProvider(FiscalReceipt $receipt): ProviderWord
+    {
+        $row = FiscalReceipt::with('store')->findOrFail($receipt->id);
+        $word = fn (ProviderAnswer $answer) => new ProviderWord($row->uuid, $answer, (int) $row->attempts);
+
+        if ($row->status === FiscalReceiptStatus::ISSUED) {
+            return $word(ProviderAnswer::FOUND);
+        }
+        if ($row->isLeased()) {
+            return $word(ProviderAnswer::BUSY);
+        }
+        if ((int) $row->attempts === 0) {
+            return $word(ProviderAnswer::NOT_THERE);
+        }
+        $store = $row->store;
+        if ($row->status === FiscalReceiptStatus::WITHDRAWN || $this->isPlatform($row) || !$store instanceof Store) {
+            return $word(ProviderAnswer::UNKNOWN);
+        }
+
+        try {
+            $gateway = $this->gateways->driver($row->driver);
+            if (!$gateway instanceof FiscalStatusQuery) {
+                return $word(ProviderAnswer::UNKNOWN);
+            }
+            $known = $gateway->status($row, $store);
+        } catch (Throwable $e) {
+            if (!$e instanceof FiscalGatewayException) {
+                report($e);
+            }
+
+            return $word(ProviderAnswer::UNKNOWN);
+        }
+        if ($known === null) {
+            return $word(ProviderAnswer::NOT_THERE);
+        }
+
+        $this->markIssued($row, $known, null, (int) $row->sent_revision);
+
+        return $word(ProviderAnswer::FOUND);
+    }
+
+    /**
+     * "Tuzatib qayta yuborish": the receipt sent again with $lines, built anew from today's fiscal data; the whole of
+     * the rule in one place:
+     *
+     * - refused, and never a send without an answer: the provider is asked; the new lines are sent, unless it holds the
+     *   receipt after all (then that is recorded, with the lines it was sent with);
+     * - any send without an answer: the new lines only on the provider's word that it does not hold the receipt; without
+     *   that word the SAME lines go again;
+     * - an attempt runs right now: nothing changes, that one answers.
+     *
+     * An issued, external or withdrawn receipt is returned as it is; null $lines, or a platform driver's receipt, is
+     * retryNow(). An HTTP call: never inside a transaction.
+     *
+     * @param  list<FiscalLine>|null  $lines
+     *
+     * @throws FiscalException 409 sale_changed, 409 tax_regime_changed (unless $acceptRegimeChange), 422 mxik_missing, invalid_document:
+     *                         the receipt stays as it was, nothing is sent
+     */
+    public function resend(FiscalReceipt $receipt, ?array $lines, ?User $by = null, bool $acceptRegimeChange = false): FiscalReceipt
+    {
+        $receipt = $receipt->fresh() ?? $receipt;
+        if (in_array($receipt->status, [FiscalReceiptStatus::ISSUED, FiscalReceiptStatus::WITHDRAWN], true) || $receipt->driver === 'external') {
+            return $receipt;
+        }
+
+        if ($lines !== null && !$this->isPlatform($receipt)) {
+            $word = $this->askProvider($receipt);
+            if (in_array($word->answer, [ProviderAnswer::FOUND, ProviderAnswer::BUSY], true)) {
+                return $receipt->fresh() ?? $receipt;
+            }
+            try {
+                $this->replaceContent($receipt, $lines, $word, $by, $acceptRegimeChange);
+            } catch (FiscalException $e) {
+                if (!in_array($e->reason, [FiscalException::MAY_BE_REGISTERED, FiscalException::RECEIPT_BUSY, FiscalException::ALREADY_ISSUED, FiscalException::RECEIPT_WITHDRAWN], true)) {
+                    throw $e;
+                }
+                // may_be_registered: the same lines go again below. The others: somebody else was faster; retryNow() finds
+                // nothing to send
+            }
+        }
+
+        return $this->retryNow($receipt);
+    }
+
+    /**
+     * Puts the content of a receipt that was not registered right: $lines, their VAT and the store's tax regime of now.
+     * The same row, uuid, key and driver; the total, the payments and the time of the sale are not even asked for. What
+     * is replaced goes to fiscal_receipt_revisions. The receipt is then `pending` and due: the caller sends it
+     * (retryNow(); resend() does all of it). The same content as stored writes no revision.
+     *
+     * @param  list<FiscalLine>  $lines
+     *
+     * @throws FiscalException 409 already_issued, receipt_withdrawn, platform_receipt, receipt_busy, may_be_registered,
+     *                         sale_changed, tax_regime_changed (unless $acceptRegimeChange); 422 mxik_missing, invalid_document
+     */
+    public function replaceContent(FiscalReceipt $receipt, array $lines, ProviderWord $word, ?User $by = null, bool $acceptRegimeChange = false): FiscalReceipt
+    {
+        $this->settle($receipt, function (FiscalReceipt $row) use ($lines, $word, $by, $acceptRegimeChange): array {
+            if ($this->mayStillBeThere($row, $word)) {
+                throw FiscalException::mayBeRegistered();
+            }
+            $store = Store::findOrFail($row->store_id);
+            $stored = TaxRegime::ofStore($row->tax_regime);
+            $regime = TaxRegime::ofStore($store->tax_regime);
+            if ($regime !== $stored && !$acceptRegimeChange) {
+                throw FiscalException::taxRegimeChanged($stored, $regime);
+            }
+
+            $document = $row->toDocument();
+            if (!ReceiptContent::sameSale($document->lines, $lines)) {
+                throw FiscalException::saleChanged();
+            }
+            $this->validator->validate($document->withLines($lines), $store, $row->originalReceipt);
+
+            $due = ['status' => FiscalReceiptStatus::PENDING, 'next_attempt_at' => now()];
+            $new = FiscalSnapshot::lines($lines, $regime);
+            if ($regime === $stored && $new === FiscalSnapshot::lines($document->lines, $stored)) {
+                return $due;
+            }
+
+            return $due + $this->replaced($row, $new, $this->vatOf($lines), $regime->value, $by);
+        }, broadcast: false);
+
+        return $receipt;
+    }
+
+    /**
+     * The sale was given back whole before the provider ever held its receipt: `withdrawn`, for good. No attempt, sweep,
+     * retry or shift close sends it, and it is in no list of failed receipts. A database write only, so it may stand in
+     * the transaction of the refund; $word comes from askProvider(), asked before that transaction. Withdrawn already: as
+     * it is. Whether a full refund does this at all: RefusedWaysOut::fullRefundWithoutReceipts().
+     *
+     * @throws FiscalException 409 already_issued, platform_receipt, receipt_busy, may_be_registered; 422 for anything but a sale
+     */
+    public function withdraw(FiscalReceipt $sale, ProviderWord $word): FiscalReceipt
+    {
+        $this->settle($sale, function (FiscalReceipt $row) use ($word): ?array {
+            if ($row->type !== FiscalReceiptType::SALE) {
+                throw FiscalException::invalid("Faqat sotuv chekini bekor qilish mumkin.");
+            }
+            if ($row->status === FiscalReceiptStatus::WITHDRAWN) {
+                return null;
+            }
+            if ($this->mayStillBeThere($row, $word)) {
+                throw FiscalException::mayBeRegistered();
+            }
+
+            return ['status' => FiscalReceiptStatus::WITHDRAWN, 'next_attempt_at' => null];
+        });
+
+        return $sale->fresh() ?? $sale;
+    }
+
+    /**
+     * Can resend() send this receipt with other lines, as far as is known without asking the provider: not registered,
+     * ours, of a subject whose lines can be built again, and not one the provider may hold and cannot be asked about.
+     */
+    public function canRebuild(FiscalReceipt $receipt): bool
+    {
+        if (!in_array($receipt->status, [FiscalReceiptStatus::FAILED, FiscalReceiptStatus::PENDING], true)
+            || $receipt->driver === 'external' || $this->isPlatform($receipt) || !$this->gateways->has($receipt->driver)
+            || !in_array($receipt->subject_type, [OrderBill::FISCAL_SUBJECT, PosRefund::FISCAL_SUBJECT], true)) {
+            return false;
+        }
+
+        return !$receipt->mayBeRegistered() || $this->gateways->driver($receipt->driver) instanceof FiscalStatusQuery;
+    }
+
+    /**
+     * May the provider hold this receipt, now that it was asked ($word). The row is locked, still ours to change, and
+     * no attempt runs.
+     *
+     * @throws FiscalException 409 already_issued, receipt_withdrawn, platform_receipt, receipt_busy
+     */
+    private function mayStillBeThere(FiscalReceipt $row, ?ProviderWord $word): bool
+    {
+        if ($word !== null && $word->receiptUuid !== $row->uuid) {
+            throw new \InvalidArgumentException('The word is about another receipt.');
+        }
+        if ($row->status === FiscalReceiptStatus::ISSUED) {
+            throw FiscalException::alreadyIssued();
+        }
+        if ($row->status === FiscalReceiptStatus::WITHDRAWN) {
+            throw FiscalException::withdrawn();
+        }
+        if ($this->isPlatform($row)) {
+            throw FiscalException::platformReceipt();
+        }
+        // Sent since the provider was asked: that send has its own answer to give
+        if ($row->isLeased() || ($word !== null && $word->attempts !== (int) $row->attempts)) {
+            throw FiscalException::busy();
+        }
+
+        return $word?->answer !== ProviderAnswer::NOT_THERE && $row->mayBeRegistered();
+    }
+
+    /** RIZQIM's own marketplace receipts: they have a send journal and a rebuild of their own (OfdSaleRebuild) */
+    private function isPlatform(FiscalReceipt $receipt): bool
+    {
+        return array_key_exists($receipt->driver, (array) config('fiscal.platform_drivers', []));
+    }
+
+    /**
+     * Keeps the row's content as a revision and returns the attributes that put another in its place.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return array<string, mixed>
+     */
+    private function replaced(FiscalReceipt $row, array $lines, string $vatTotal, ?string $regime, ?User $by): array
+    {
+        FiscalReceiptRevision::create([
+            'store_id' => $row->store_id,
+            'receipt_uuid' => $row->uuid,
+            'revision' => $row->revision,
+            'lines' => $row->lines,
+            'vat_total' => $row->vat_total,
+            'tax_regime' => $row->tax_regime,
+            'driver' => $row->driver,
+            'failure_kind' => $row->failure_kind,
+            'error' => $row->error,
+            'attempts' => $row->attempts,
+            'replaced_by_user' => $by?->id,
+            'replaced_at' => now(),
+        ]);
+
+        return ['lines' => $lines, 'vat_total' => $vatTotal, 'tax_regime' => $regime, 'revision' => (int) $row->revision + 1];
+    }
+
+    /**
+     * The provider holds the receipt with the content of $revision, which is not the row's any more: an answer came, or
+     * the receipt was found, after its content was put right. The receipt says what is registered; the content that
+     * was not goes to the history.
+     *
+     * @return array<string, mixed>
+     */
+    private function contentHeld(FiscalReceipt $row, int $revision): array
+    {
+        if ($revision === (int) $row->revision) {
+            return [];
+        }
+        Log::warning('A fiscal receipt was registered with the content it had before it was put right', ['store_id' => $row->store_id, 'receipt' => $row->uuid, 'registered' => $revision, 'stored' => $row->revision]);
+        $held = $row->revisions->firstWhere('revision', $revision);
+        if (!$held instanceof FiscalReceiptRevision) {
+            return [];
+        }
+
+        return $this->replaced($row, $held->lines, (string) $held->vat_total, $held->tax_regime, null) + ['sent_revision' => (int) $row->revision + 1];
+    }
+
+    private function checkMark(FiscalDocument $document, ManualReceiptMark $mark): void
+    {
+        foreach ([$mark->terminal, $mark->number, trim($mark->reason), trim($document->idempotencyKey)] as $value) {
+            if ($value === '') {
+                throw FiscalException::invalid("Boshqa kassadagi chek uchun kassa raqami, chek raqami va sabab kerak.");
+            }
+        }
+        if (!$document->total->isPositive() || !$mark->amount->equals($document->total)) {
+            throw FiscalException::amountMismatch($document->total->toString());
+        }
+        // Two devices, two clocks; the paper shows whole minutes
+        if ($mark->issuedAt->isAfter(now()->addMinutes(self::CLOCK_LEEWAY_MINUTES))) {
+            throw FiscalException::issuedAtInvalid("Chek vaqti kelajakda bo'lishi mumkin emas.");
+        }
+        if ($mark->notBefore !== null && $mark->issuedAt->isBefore(\Carbon\CarbonImmutable::instance($mark->notBefore)->subMinutes(self::CLOCK_LEEWAY_MINUTES))) {
+            throw FiscalException::issuedAtInvalid("Chek vaqti to'lovdan oldin bo'lishi mumkin emas.");
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function manualAttributes(ManualReceiptMark $mark, ?FiscalReceipt $before): array
+    {
+        return [
+            'driver' => 'external',
+            'provider' => self::MANUAL_PROVIDER,
+            'status' => FiscalReceiptStatus::ISSUED,
+            // A real receipt of the other device, whatever ours would have been
+            'non_fiscal' => false,
+            'fiscal_sign' => $mark->sign,
+            'receipt_number' => $mark->number,
+            'terminal_id' => $mark->terminal,
+            'qr_url' => null,
+            'provider_payload' => ['manual' => true, 'previous_driver' => $before?->driver],
+            'error' => null,
+            'failure_kind' => null,
+            'next_attempt_at' => null,
+            'issued_at' => $mark->issuedAt,
+        ];
+    }
+
+    private function writeMark(FiscalReceipt $receipt, ManualReceiptMark $mark, ?FiscalReceipt $before, bool $doubt): void
+    {
+        try {
+            // A savepoint: a refused insert must not spoil the caller's transaction
+            DB::transaction(fn () => FiscalManualMark::create([
+                'store_id' => $receipt->store_id,
+                'receipt_uuid' => $receipt->uuid,
+                'terminal' => $mark->terminal,
+                'number' => $mark->number,
+                'issued_at' => $mark->issuedAt,
+                'sign' => $mark->sign,
+                'photo_path' => $mark->photoPath,
+                'reason' => trim($mark->reason),
+                'marked_by' => $mark->markedBy,
+                'approved_by' => $mark->approvedBy,
+                'admin_id' => $mark->adminId,
+                'previous_driver' => $before?->driver,
+                'previous_error' => $before?->error,
+                'may_be_registered' => $doubt,
+            ]));
+        } catch (UniqueConstraintViolationException $e) {
+            $other = FiscalManualMark::where('store_id', $receipt->store_id)->where('terminal', $mark->terminal)->where('number', $mark->number)->value('receipt_uuid');
+
+            throw $other !== null ? FiscalException::receiptAlreadyUsed((string) $other) : $e;
+        }
+    }
+
+    /**
+     * @param  list<FiscalLine>  $lines
+     */
+    private function vatOf(array $lines): string
+    {
+        return array_reduce($lines, fn (Money $sum, FiscalLine $line) => $sum->plus($line->vatAmount), Money::zero())->toString();
+    }
+
+    /**
      * A failed receipt back to pending, due now.
      */
     private function reopen(FiscalReceipt $receipt): void
@@ -269,7 +724,7 @@ class FiscalService implements FiscalIssuer
             ->orderBy('created_at')
             ->limit($limit)
             ->get()
-            ->each(fn (FiscalReceipt $receipt) => $this->markFailed($receipt, "{$this->maxAgeDays()} kundan ortiq ro'yxatdan o'tmay turdi: avtomatik urinish to'xtatildi. Qo'lda qayta yuboring." . ($receipt->error !== null ? " Oxirgi xato: {$receipt->error}" : '')));
+            ->each(fn (FiscalReceipt $receipt) => $this->giveUp($receipt, "{$this->maxAgeDays()} kundan ortiq ro'yxatdan o'tmay turdi: avtomatik urinish to'xtatildi. Qo'lda qayta yuboring." . ($receipt->error !== null ? " Oxirgi xato: {$receipt->error}" : '')));
 
         FiscalReceipt::where('status', FiscalReceiptStatus::PENDING->value)
             ->where('created_at', '>=', $since)
@@ -278,7 +733,7 @@ class FiscalService implements FiscalIssuer
             ->orderBy('id')
             ->limit($limit)
             ->get()
-            ->each(fn (FiscalReceipt $receipt) => $this->markFailed($receipt, $receipt->error ?? "Urinishlar tugadi."));
+            ->each(fn (FiscalReceipt $receipt) => $this->giveUp($receipt, $receipt->error ?? "Urinishlar tugadi."));
 
         $ids = FiscalReceipt::where('status', FiscalReceiptStatus::PENDING->value)
             ->where('created_at', '>=', $since)
@@ -422,7 +877,7 @@ class FiscalService implements FiscalIssuer
     private function create(FiscalDocument $document, Store $store, ?FiscalReceipt $original, array $attributes, ?\Closure $validate = null): FiscalReceipt
     {
         $regime = TaxRegime::ofStore($store->tax_regime);
-        $vatTotal = array_reduce($document->lines, fn ($sum, FiscalLine $line) => $sum->plus($line->vatAmount), \App\Support\Money::zero());
+        $vatTotal = $this->vatOf($document->lines);
         $storeId = (int) $store->id;
 
         try {
@@ -451,7 +906,7 @@ class FiscalService implements FiscalIssuer
                     'subject_id' => $document->subjectId,
                     'tax_regime' => $regime->value,
                     'total' => $document->total->toString(),
-                    'vat_total' => $vatTotal->toString(),
+                    'vat_total' => $vatTotal,
                     'lines' => FiscalSnapshot::lines($document->lines, $regime),
                     'payments' => FiscalSnapshot::payments($document->payments),
                     'original_receipt_id' => $original?->id,
@@ -466,13 +921,19 @@ class FiscalService implements FiscalIssuer
 
     /**
      * The provider registered it. Written by the attempt holding the lease ($token), or with no token (a receipt the
-     * payment provider registered itself) over anything but issued; a provider's "issued" also wins over a `failed`
-     * an earlier attempt wrote.
+     * payment provider registered itself, or one the provider was asked about) over anything but issued; a provider's
+     * "issued" also wins over a `failed` an earlier attempt wrote. $revision: the content it was registered with (null:
+     * the row's).
      */
-    private function markIssued(FiscalReceipt $receipt, FiscalProviderResponse $response, ?string $token = null): void
+    private function markIssued(FiscalReceipt $receipt, FiscalProviderResponse $response, ?string $token = null, ?int $revision = null): void
     {
-        $this->settle($receipt, fn (FiscalReceipt $row) => $row->status === FiscalReceiptStatus::FAILED
-            || ($row->status === FiscalReceiptStatus::PENDING && ($token === null || $row->lease_token === $token)), [
+        $written = $this->settle($receipt, function (FiscalReceipt $row) use ($response, $token, $revision): ?array {
+            if ($row->status !== FiscalReceiptStatus::FAILED
+                && !($row->status === FiscalReceiptStatus::PENDING && ($token === null || $row->lease_token === $token))) {
+                return null;
+            }
+
+            return [
                 'status' => FiscalReceiptStatus::ISSUED,
                 'fiscal_sign' => $response->fiscalSign,
                 'receipt_number' => $response->receiptNumber,
@@ -483,27 +944,60 @@ class FiscalService implements FiscalIssuer
                 'error' => null,
                 'next_attempt_at' => null,
                 'issued_at' => $response->issuedAt ?? now(),
+                'failure_kind' => null,
+                'may_be_registered' => false,
+            ] + ($revision !== null ? $this->contentHeld($row, $revision) : []);
+        });
+        if ($written) {
+            return;
+        }
+
+        // An attempt that hung past its lease comes back after a person decided without it: two receipts of one sale, or
+        // one of a sale that was given back. Nothing here can undo it: the accountant must know
+        $now = FiscalReceipt::whereKey($receipt->id)->first();
+        if ($now !== null && ($now->status === FiscalReceiptStatus::WITHDRAWN || ($now->driver === 'external' && $now->provider === self::MANUAL_PROVIDER))) {
+            Log::critical('The provider registered a fiscal receipt that was withdrawn or marked by hand meanwhile', [
+                'store_id' => $now->store_id, 'receipt' => $now->uuid, 'status' => $now->status->value,
+                'receipt_number' => $response->receiptNumber, 'terminal_id' => $response->terminalId, 'fiscal_sign' => $response->fiscalSign,
             ]);
+        }
     }
 
     /**
-     * Refused or out of attempts: only a pending receipt, by the attempt holding the lease ($token), or with no token
-     * (the sweeper) one no attempt holds now.
+     * Refused, or out of attempts: only a pending receipt, by the attempt holding the lease ($token). $doubt: may the
+     * provider hold it all the same.
      */
-    private function markFailed(FiscalReceipt $receipt, string $error, ?string $token = null): void
+    private function markFailed(FiscalReceipt $receipt, string $error, string $token, FiscalFailureKind $kind, bool $doubt): void
     {
-        $this->settle($receipt, fn (FiscalReceipt $row) => $this->mayAnswer($row, $token), [
+        $this->settle($receipt, fn (FiscalReceipt $row) => $this->mayAnswer($row, $token) ? [
             'status' => FiscalReceiptStatus::FAILED,
             'error' => mb_substr($error, 0, 2000),
             'next_attempt_at' => null,
-        ]);
+            'failure_kind' => $kind,
+            'may_be_registered' => $doubt,
+        ] : null);
     }
 
-    private function scheduleRetry(FiscalReceipt $receipt, string $error, string $token): void
+    /**
+     * The sweeper stops trying: a pending receipt no attempt holds now becomes `failed`, with what its attempts left
+     * known.
+     */
+    private function giveUp(FiscalReceipt $receipt, string $error): void
+    {
+        $this->settle($receipt, fn (FiscalReceipt $row) => $this->mayAnswer($row, null) ? [
+            'status' => FiscalReceiptStatus::FAILED,
+            'error' => mb_substr($error, 0, 2000),
+            'next_attempt_at' => null,
+            'failure_kind' => $row->failure_kind ?? ((int) $row->attempts > 0 ? FiscalFailureKind::UNANSWERED : FiscalFailureKind::INTERNAL),
+            'may_be_registered' => $row->mayBeRegistered(),
+        ] : null);
+    }
+
+    private function scheduleRetry(FiscalReceipt $receipt, string $error, string $token, bool $doubt): void
     {
         $attempts = (int) $receipt->attempts;
         if ($attempts >= $this->maxAttempts()) {
-            $this->markFailed($receipt, "{$attempts} marta urinildi: {$error}", $token);
+            $this->markFailed($receipt, "{$attempts} marta urinildi: {$error}", $token, FiscalFailureKind::UNANSWERED, $doubt);
 
             return;
         }
@@ -512,10 +1006,12 @@ class FiscalService implements FiscalIssuer
         $delay = max(1, $backoff[min($attempts, count($backoff)) - 1] ?? 60);
         $next = now()->addSeconds($delay);
 
-        $written = $this->settle($receipt, fn (FiscalReceipt $row) => $this->mayAnswer($row, $token), [
+        $written = $this->settle($receipt, fn (FiscalReceipt $row) => $this->mayAnswer($row, $token) ? [
             'error' => mb_substr($error, 0, 2000),
             'next_attempt_at' => $next,
-        ], broadcast: false);
+            'failure_kind' => FiscalFailureKind::UNANSWERED,
+            'may_be_registered' => $doubt,
+        ] : null, broadcast: false);
         if (!$written) {
             return;
         }
@@ -538,17 +1034,17 @@ class FiscalService implements FiscalIssuer
     }
 
     /**
-     * Writes $attributes (and drops the lease) when the row, locked, still lets this writer answer; the receipt model
-     * then holds the row. Announces the change (fiscal.receipt_updated) after it is written.
+     * Writes what $decide returns for the row, locked (and drops the lease); null: this writer has nothing to say any
+     * more. The receipt model then holds the row. Announces the change (fiscal.receipt_updated) after it is written.
      *
-     * @param  \Closure(FiscalReceipt): bool  $allowed
-     * @param  array<string, mixed>  $attributes
+     * @param  \Closure(FiscalReceipt): (array<string, mixed>|null)  $decide
      */
-    private function settle(FiscalReceipt $receipt, \Closure $allowed, array $attributes, bool $broadcast = true): bool
+    private function settle(FiscalReceipt $receipt, \Closure $decide, bool $broadcast = true): bool
     {
-        $written = DB::transaction(function () use ($receipt, $allowed, $attributes) {
+        $written = DB::transaction(function () use ($receipt, $decide) {
             $row = FiscalReceipt::whereKey($receipt->id)->lockForUpdate()->first();
-            if ($row === null || !$allowed($row)) {
+            $attributes = $row !== null ? $decide($row) : null;
+            if ($row === null || $attributes === null) {
                 return false;
             }
 

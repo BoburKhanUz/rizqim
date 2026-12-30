@@ -30,4 +30,15 @@ final readonly class FiscalDocument
         // P3-31: when the sale happened, when earlier than the receipt (an offline sale receipted at sync)
         public ?\DateTimeInterface $soldAt = null,
     ) {}
+
+    /**
+     * The same receipt with other lines.
+     *
+     * @param  list<FiscalLine>  $lines
+     */
+    public function withLines(array $lines): self
+    {
+        return new self($this->type, $this->storeId, $this->branchId, $this->deviceId, $lines, $this->payments, $this->total,
+            $this->idempotencyKey, $this->originalReceiptUuid, $this->subjectType, $this->subjectId, $this->soldAt);
+    }
 }

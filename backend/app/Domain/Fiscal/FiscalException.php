@@ -8,7 +8,7 @@ use RuntimeException;
 
 /**
  * A receipt that cannot be made: `reason` is a stable code callers and clients branch on, the message is Uzbek and
- * fit to show to the cashier. Left uncaught in an API request it answers 422 in the standard error shape
+ * fit to show to the cashier. Left uncaught in an API request it answers 422 (or `status`) in the standard error shape
  * ({success: false, message, data: {reason, ...context}}).
  */
 class FiscalException extends RuntimeException
@@ -24,10 +24,33 @@ class FiscalException extends RuntimeException
     /** FiscalLineBuilder::forCharge with a charge it does not know */
     public const UNKNOWN_CHARGE = 'unknown_charge';
 
+    // The ways out of a refused receipt (config('fiscal.refused_ways_out')); all of them 409 but the last two (422)
+    /** An attempt is at the provider with the receipt now, or was since the provider was asked */
+    public const RECEIPT_BUSY = 'receipt_busy';
+    /** A send was left without an answer and the provider did not say that it does not hold the receipt */
+    public const MAY_BE_REGISTERED = 'may_be_registered';
+    /** The receipt is registered already */
+    public const ALREADY_ISSUED = 'already_issued';
+    /** The sale was given back whole: its receipt is never sent */
+    public const RECEIPT_WITHDRAWN = 'receipt_withdrawn';
+    /** RIZQIM's own marketplace receipt: it has its own rebuild (OfdSaleRebuild) */
+    public const PLATFORM_RECEIPT = 'platform_receipt';
+    /** A corrected content with another sum, quantity or price */
+    public const SALE_CHANGED = 'sale_changed';
+    /** The store's tax regime is not what it was at the sale: asked again with the person's yes (`stored`, `current`) */
+    public const TAX_REGIME_CHANGED = 'tax_regime_changed';
+    /** The same terminal and number are written down for another receipt of the store (`receipt_uuid`) */
+    public const RECEIPT_ALREADY_USED = 'receipt_already_used';
+    /** The sum on the paper receipt is not the sale's (`expected`) */
+    public const AMOUNT_MISMATCH = 'amount_mismatch';
+    /** The paper receipt's time is in the future or before the money was taken */
+    public const ISSUED_AT_INVALID = 'issued_at_invalid';
+
     /**
      * @param  array<string, mixed>  $context  extra machine-readable fields for the response (`data`), next to `reason`
+     * @param  int  $status  the HTTP status it answers when nobody catches it
      */
-    public function __construct(public readonly string $reason, string $message, public readonly array $context = [])
+    public function __construct(public readonly string $reason, string $message, public readonly array $context = [], public readonly int $status = 422)
     {
         parent::__construct($message);
     }
@@ -100,6 +123,61 @@ class FiscalException extends RuntimeException
         return new self(self::UNKNOWN_CHARGE, "Noma'lum xizmat turi: {$charge}.", ['charge' => $charge]);
     }
 
+    public static function busy(): self
+    {
+        return new self(self::RECEIPT_BUSY, "Chek hozir yuborilmoqda. Bir daqiqadan so'ng natijasini ko'ring.", status: 409);
+    }
+
+    public static function mayBeRegistered(): self
+    {
+        return new self(self::MAY_BE_REGISTERED, "Bu chek soliqqa allaqachon ketgan bo'lishi mumkin: provayder javob bermagan.", status: 409);
+    }
+
+    public static function alreadyIssued(): self
+    {
+        return new self(self::ALREADY_ISSUED, "Chek allaqachon ro'yxatdan o'tgan.", status: 409);
+    }
+
+    public static function withdrawn(): self
+    {
+        return new self(self::RECEIPT_WITHDRAWN, "Sotuv puli to'liq qaytarilgan: uning cheki endi yuborilmaydi.", status: 409);
+    }
+
+    public static function platformReceipt(): self
+    {
+        return new self(self::PLATFORM_RECEIPT, "Bu chekni RIZQIM chiqaradi: uni bu yerda o'zgartirib bo'lmaydi.", status: 409);
+    }
+
+    public static function saleChanged(): self
+    {
+        return new self(self::SALE_CHANGED, "Tuzatilgan chekda summa, miqdor yoki narx o'zgargan: faqat soliq ma'lumotlarini tuzatish mumkin.", status: 409);
+    }
+
+    public static function taxRegimeChanged(TaxRegime $stored, TaxRegime $current): self
+    {
+        return new self(
+            self::TAX_REGIME_CHANGED,
+            "Sotuvdan keyin soliq rejimi o'zgargan ({$stored->label()} → {$current->label()}). Chekni yangi rejimda yuborishni tasdiqlang.",
+            ['stored' => $stored->value, 'current' => $current->value],
+            409,
+        );
+    }
+
+    public static function receiptAlreadyUsed(string $receiptUuid): self
+    {
+        return new self(self::RECEIPT_ALREADY_USED, "Bu kassa va raqamdagi chek boshqa sotuvga yozilgan.", ['receipt_uuid' => $receiptUuid], 409);
+    }
+
+    public static function amountMismatch(string $expected): self
+    {
+        return new self(self::AMOUNT_MISMATCH, "Chek summasi sotuv summasiga ({$expected}) teng bo'lishi kerak.", ['expected' => $expected]);
+    }
+
+    public static function issuedAtInvalid(string $message): self
+    {
+        return new self(self::ISSUED_AT_INVALID, $message);
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -109,7 +187,7 @@ class FiscalException extends RuntimeException
     }
 
     /**
-     * Laravel renders the exception with this: a 422 for API requests, the default page otherwise.
+     * Laravel renders the exception with this: `status` for API requests, the default page otherwise.
      */
     public function render(Request $request): ?JsonResponse
     {
@@ -117,6 +195,6 @@ class FiscalException extends RuntimeException
             return null;
         }
 
-        return response()->json(['success' => false, 'message' => $this->getMessage(), 'data' => $this->data()], 422);
+        return response()->json(['success' => false, 'message' => $this->getMessage(), 'data' => $this->data()], $this->status);
     }
 }

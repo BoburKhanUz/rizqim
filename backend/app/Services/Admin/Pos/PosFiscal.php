@@ -142,6 +142,6 @@ class PosFiscal
 
     public function retryable(FiscalReceipt $receipt): bool
     {
-        return $receipt->status !== FiscalReceiptStatus::ISSUED && $receipt->driver !== 'external';
+        return !in_array($receipt->status, [FiscalReceiptStatus::ISSUED, FiscalReceiptStatus::WITHDRAWN], true) && $receipt->driver !== 'external';
     }
 }
