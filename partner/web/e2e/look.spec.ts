@@ -46,7 +46,7 @@ test('on a phone the red notice is one line and the waiting order is on the firs
   await expect(page.getByLabel('Turi')).toBeHidden()
   await page.getByRole('button', { name: 'Filtr', exact: true }).click()
   await page.getByLabel('Turi').selectOption('delivery')
-  await page.getByRole('button', { name: 'Filtr', exact: true }).click()
+  await page.getByRole('button', { name: 'Filtr', exact: true }).click({ force: true })
   await expect(page.getByLabel('Turi')).toBeVisible()
 
   // The live status and the sound button stand in the header, over nothing
@@ -192,4 +192,23 @@ test('the branch of an order is read whole on its card', async ({ page, api, sig
   const card = (await page.getByRole('article', { name: '#A101' }).boundingBox())!
   const box = (await branch.boundingBox())!
   expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width)
+})
+
+test('the filters of a phone stay open while one is set, and close by their button', async ({ page, signIn, reverb }) => {
+  void reverb
+  await page.setViewportSize(PHONE)
+  await openSignedIn(page, signIn, '/orders')
+  const button = page.getByRole('button', { name: 'Filtr', exact: true })
+  const type = page.getByLabel('Turi')
+  await button.click()
+  await type.selectOption('delivery')
+  // Nothing to close while an order may be hidden by a filter
+  await expect(button).toHaveAttribute('aria-disabled', 'true')
+  await button.click({ force: true })
+  await type.focus()
+  await type.selectOption('')
+  await expect(type).toBeVisible()
+  await expect(type).toBeFocused()
+  await button.click()
+  await expect(type).toBeHidden()
 })

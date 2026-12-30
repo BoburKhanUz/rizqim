@@ -82,9 +82,15 @@ export function OrdersBoard() {
   const [term, setTerm] = useState<string | undefined>(undefined);
   const [type, setType] = useState('');
   const [channel, setChannel] = useState('');
-  // On a phone the selects stand behind a button until one of them is asked for or chosen
+  // On a phone the selects stand behind a button. They close by it alone, and only while neither is set: setting one back to
+  // "all" must not take it from under the finger, and an order hidden by a filter always has the reason on the screen.
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const showSelects = filtersOpen || type !== '' || channel !== '';
+  const selectSet = type !== '' || channel !== '';
+  const showSelects = filtersOpen || selectSet;
+  const choose = (set: (value: string) => void) => (value: string) => {
+    setFiltersOpen(true);
+    set(value);
+  };
   useEffect(() => {
     const timer = setTimeout(() => setTerm(searchTerm(searchInput)), 300);
     return () => clearTimeout(timer);
@@ -206,17 +212,17 @@ export function OrdersBoard() {
             />
           </div>
         </div>
-        <Button variant="secondary" icon={SlidersHorizontal} aria-expanded={showSelects} className="sm:hidden" onClick={() => setFiltersOpen(!showSelects)}>
+        <Button variant="secondary" icon={SlidersHorizontal} aria-expanded={showSelects} aria-disabled={selectSet || undefined} className="sm:hidden" onClick={() => !selectSet && setFiltersOpen(!filtersOpen)}>
           {t('board_filters')}
         </Button>
-        <FilterSelect hidden={!showSelects} id={typeId} label={t('board_filterType')} value={type} onChange={setType} allLabel={t('board_filterAll')}>
+        <FilterSelect hidden={!showSelects} id={typeId} label={t('board_filterType')} value={type} onChange={choose(setType)} allLabel={t('board_filterAll')}>
           {BOARD_TYPES.map((value) => (
             <option key={value} value={value}>
               {orderTypeLabel(language, value)}
             </option>
           ))}
         </FilterSelect>
-        <FilterSelect hidden={!showSelects} id={channelId} label={t('board_filterChannel')} value={channel} onChange={setChannel} allLabel={t('board_filterAll')}>
+        <FilterSelect hidden={!showSelects} id={channelId} label={t('board_filterChannel')} value={channel} onChange={choose(setChannel)} allLabel={t('board_filterAll')}>
           {BOARD_CHANNELS.map((value) => (
             <option key={value} value={value}>
               {channelLabel(t, value)}
