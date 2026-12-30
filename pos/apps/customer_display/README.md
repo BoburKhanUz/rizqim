@@ -25,7 +25,7 @@ egasi uchun [docs/guides/mijoz-ekrani.md](../../../docs/guides/mijoz-ekrani.md).
 - **Tezlik:** hodisa kelishi bilan ekran kutmasdan qayta o'qiydi (2 soniyadan tez); tayyor raqam ovozi hodisaning o'zidan.
   Real-time bo'lmasa har 5 soniyada so'raydi (jonli bo'lsa ham 30 soniyada). Aloqa uzilsa oxirgi holat turadi, burchakda "Aloqa yo'q".
 - **Rejim:** ekranning pastki chap burchagini 2 soniya bosib turing: *Avto* (chek bor paytda chek, qolgan paytda raqamlar),
-  *Ikkinchi ekran*, *Raqamlar taxtasi*; ovoz, mavzu (standart qorong'i), shrift (100/125/150%).
+  *Ikkinchi ekran*, *Tayyor raqamlar ekrani*; ovoz, mavzu (standart qorong'i), shrift (100/125/150%).
 - **QR:** to'lov havolasi ekranda QR qilib chiziladi; kodlagich (`lib/src/qr/qr_encoder.dart`, bayt rejimi, versiya 1–10, daraja
   M yoki L) tashqi paketsiz yozilgan va xalqaro kutubxona bilan modulma-modul solishtirilgan matritsalar bilan tekshirilgan.
 
