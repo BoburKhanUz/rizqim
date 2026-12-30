@@ -23,6 +23,7 @@ use App\Traits\Auditable;
  * @property numeric-string $subscription_debt the part of debt_balance that is unpaid subscription invoices
  * @property array<string, mixed>|null $commission_overrides the store's own commission per App\Enums\CommissionChannel
  * @property \App\Enums\CourierType $delivery_courier who delivers its Mini App delivery orders
+ * @property string|null $delivery_by the owner's choice of RIZQIM ('rizqim', App\Domain\Fleet\FleetDelivery); null: not chosen
  *
  * P3-11: the store as a taxpayer (App\Domain\Fiscal)
  * @property string|null $tin STIR, 9 digits

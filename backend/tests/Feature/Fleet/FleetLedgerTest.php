@@ -208,6 +208,19 @@ class FleetLedgerTest extends TestCase
         }
     }
 
+    /** The store's own request takes the tenant role (CI job tests-app-role), which has no right on RIZQIM's tables */
+    public function test_in_the_stores_own_request_it_is_all_the_same(): void
+    {
+        [$kept, $failed] = [$this->fleetOrder($this->store), $this->fleetOrder($this->store)];
+        app(\App\Support\Tenancy\TenantContext::class)->runAs($this->store->id, function () use ($kept, $failed) {
+            app(OrderStatusService::class)->transition($kept, OrderStatus::DELIVERED, null);
+            $this->cancel($failed);
+        });
+        $this->assertNull($kept->refresh()->settlement_failed_at, (string) $kept->settlement_error);
+        $this->assertSame(['90000.00', '10200.00', '11800.00'], $this->sides($kept));
+        $this->assertSame([[], '10200.00'], [$this->rows($failed), $this->earned($failed)->toString()]);
+    }
+
     public function test_only_a_trip_that_was_made_is_paid(): void
     {
         // The store carried it; the food was not taken yet; cancelled on the way for a reason that is not the door

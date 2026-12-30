@@ -43,8 +43,6 @@ class LedgerService
         protected \App\Services\Finance\Billing\SubscriptionDebt $subscriptionDebt,
         // P4-23: platform-collected money pays the store's debt first (docs/BILLING.md "Netting")
         protected \App\Services\Finance\Netting\NettingService $netting,
-        // What the RIZQIM courier earned by it, booked with the order
-        protected \App\Domain\Fleet\FleetEarnings $fleetEarnings,
     ) {}
 
     /**
@@ -310,7 +308,7 @@ class LedgerService
         if ($order->payment_owner !== 'PLATFORM') {
             $settlement = $this->bookDeliveryService($order, \App\Domain\Fleet\FleetCarriage::feeOf($order), $performedBy) || $settlement;
         }
-        $this->fleetEarnings->delivered($order);
+        app(\App\Domain\Fleet\FleetEarnings::class)->delivered($order);
 
         return ['commission' => $commission, 'settlement' => $settlement];
     }
@@ -1029,7 +1027,7 @@ class LedgerService
             return null;
         }
         // An order given back before its booking succeeded: the courier earned all the same
-        $this->fleetEarnings->delivered($order);
+        app(\App\Domain\Fleet\FleetEarnings::class)->delivered($order);
 
         $service = StoreTransactionType::DELIVERY_SERVICE->value;
         $fee = Money::of($walletRows()->where('type', $service)->sum('amount'))->negated();
