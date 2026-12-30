@@ -57,12 +57,41 @@ class _WaiterAppState extends State<WaiterApp> {
   }
 }
 
-/// Rizqim mavzusi ofitsiant uchun: ikonka tugmalari kamida 48px (barmoq bilan bosiladi).
-ThemeData waiterTheme(ThemeData base) => base.copyWith(
-  iconButtonTheme: IconButtonThemeData(
-    style: IconButton.styleFrom(minimumSize: const Size.square(48)),
-  ),
-);
+/// Rizqim mavzusi ofitsiant uchun: ikonka tugmalari kamida 48px (barmoq bilan bosiladi), tanlangan chip va tugma
+/// (kurs, mehmon, toifa, "Hozir yuborish") rangi bilan ajraladi.
+ThemeData waiterTheme(ThemeData base) {
+  final RzColors c = base.brightness == Brightness.dark
+      ? RzColors.dark
+      : RzColors.light;
+  final Color chosen = Color.alphaBlend(c.brandSoft, c.surface);
+  bool on(Set<WidgetState> states) => states.contains(WidgetState.selected);
+  return base.copyWith(
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(minimumSize: const Size.square(48)),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      selectedColor: chosen,
+      checkmarkColor: c.brandSoftFg,
+      labelStyle: base.chipTheme.labelStyle?.copyWith(
+        color: WidgetStateColor.resolveWith(
+          (Set<WidgetState> s) => on(s) ? c.brandSoftFg : c.fg,
+        ),
+      ),
+      side: WidgetStateBorderSide.resolveWith(
+        (Set<WidgetState> s) =>
+            on(s) ? BorderSide(color: c.brand, width: 1.5) : BorderSide.none,
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        foregroundColor: c.fg,
+        selectedBackgroundColor: chosen,
+        selectedForegroundColor: c.brandSoftFg,
+        side: BorderSide(color: c.line),
+      ),
+    ),
+  );
+}
 
 /// [AuthSession] holatiga qarab ekranni almashtiradi (ulandi, server terminalni o'chirdi, "uzish" bosildi).
 class AuthGate extends StatefulWidget {
