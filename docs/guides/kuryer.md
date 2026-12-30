@@ -13,7 +13,7 @@ Restoranning o'z kuryeri uchun: [mini-app-xodim.md](mini-app-xodim.md) (10-bo'li
 3. Raqamingiz biror restoranda ham bo'lsa, ilova "Qaysi hisob bilan kirasiz?" deb so'raydi. **RIZQIM kuryeri** ni tanlang.
 4. Ilova bildirishnoma va batareya uchun ruxsat so'raydi. Ikkalasini ham bering: bo'lmasa yangi buyurtma jiringlamaydi.
 
-"Arizangiz ko'rib chiqilmoqda" deb chiqsa, RIZQIM hali sizni tasdiqlamagan. Tasdiqlangach shu sahifani yangilang.
+"Arizangiz ko'rib chiqilmoqda" deb chiqsa, RIZQIM hali sizni tasdiqlamagan. Tasdiqlangach **Qayta tekshirish** ni bosing.
 
 ## 2. Smena
 
@@ -37,7 +37,7 @@ kuryerga o'tadi va sizga qayta kelmaydi. Bir vaqtda bitta buyurtma olib borasiz.
 ## 4. Olib ketish va topshirish
 
 1. Restoranga boring. Nomi va manzili buyurtma ekranida katta yozilgan. **Yo'lni ko'rsatish** xaritani ochadi,
-   **Do'konga qo'ng'iroq** restoranga telefon qiladi.
+   **Restoranga qo'ng'iroq** restoranga telefon qiladi.
 2. Ovqatni oling, **Ovqatni oldim** ni bosing va mijozga boring. Mijozning telefoni va manzili shu ekranda.
 3. Yetib borgach **Yetib keldim** ni bosing.
 4. Ovqatni bering, **Topshirish** ni bosing. Ilova kod so'rasa, mijozdan 4 xonali kodni so'rang.
@@ -49,11 +49,16 @@ Internet yo'q bo'lsa ham tugmalarni bosavering: ilova saqlab qoladi va aloqa kel
 1. **Yetib keldim** ni bosing va mijozga qo'ng'iroq qiling.
 2. **10 daqiqa** kuting. Shundan keyin **Yetkazib bo'lmadi** ni bosib, sababini tanlang.
 3. Restoran qarorini kuting, ovqat sizda tursin. Mijoz topilsa, **Mijoz topildi, topshiraman** ni bosing.
-4. 20 daqiqada javob bo'lmasa, ovqatni restoranga qaytaring va **Ovqatni do'konga qaytardim** ni bosing.
+4. 20 daqiqada javob bo'lmasa, ovqatni restoranga qaytaring va **Ovqatni restoranga qaytardim** ni bosing.
 
 ## 6. Daromad
 
 **Daromad** bo'limida shu smenada, bugun, 7, 30 yoki 90 kunda qancha topganingiz bor. Hamma restoran birga hisoblanadi.
+
+Tanlangan kunlar uchun:
+
+- **To'langan**: RIZQIM sizga o'tkazib bo'lgan pul;
+- **To'lanmagan**: hali o'tkazilmagani.
 
 Ovqatni olib ketganingizdan keyin buyurtma bekor bo'lsa, haqingiz baribir yoziladi. Shuning uchun puli bor, lekin topshirilgan
 buyurtmasi yo'q kun ham bo'lishi mumkin.
@@ -66,5 +71,8 @@ buyurtmasi yo'q kun ham bo'lishi mumkin.
 | "Kechikdingiz: taklif vaqti tugagan" | Buyurtma boshqa kuryerga o'tdi. Keyingisini kuting |
 | "Ovqat hali tayyor emas" | Kuting va **Ovqatni oldim** ni qayta bosing |
 | "Bekor qilindi! Mijozga bermang" | Ovqatni restoranga qaytaring |
+| "Bu buyurtma endi sizda emas. Ovqatni olmang." | Kech qoldingiz yoki buyurtma sizdan olingan. Ovqatni restoranda qoldiring |
+| "Hisobingiz bloklangan" | RIZQIM yordamiga murojaat qiling. Bloklanganingizda ovqat qo'lingizda bo'lsa, avval uni yetkazasiz, bu sahifa keyin chiqadi |
+| "Kirish vaqti tugadi" | Telefon raqamingiz va SMS kod bilan qayta kiring. Hisobingiz bloklangan bo'lsa, shunda aytiladi |
 | Smena o'zi yopilib qolgan | Telefon uzoq vaqt aloqasiz qolgan yoki smena juda uzoq davom etgan. Qayta boshlang |
 | Yangi telefon oldingiz | Eski telefonda **Sozlamalar** dan chiqing, yangisida SMS kod bilan kiring |

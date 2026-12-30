@@ -36,7 +36,7 @@ void main() {
       final NavigatorState navigator = tester.state(find.byType(Navigator));
       unawaited(navigator.pushNamed(settingsRoute));
       await tester.pumpAndSettle();
-      expect(find.text("Push bildirishnomalar o'chiq"), findsOneWidget);
+      expect(find.text("Bu telefonga bildirishnoma kelmaydi"), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

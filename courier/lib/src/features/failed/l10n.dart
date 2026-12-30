@@ -39,7 +39,7 @@ const L10nTable failedL10n = <String, L10nText>{
     en: 'Really not delivered?',
   ),
   'failed.askText': L10nText(
-    uz: "{reason}. Do'konga xabar boradi, ovqat sizda qoladi.",
+    uz: "{reason}. Restoranga xabar boradi, ovqat sizda qoladi.",
     ru: '{reason}. Заведение узнает об этом, еда останется у вас.',
     en: '{reason}. The store will be told, the food stays with you.',
   ),
@@ -85,7 +85,7 @@ const L10nTable failedL10n = <String, L10nText>{
     en: 'Cancel the order?',
   ),
   'failed.resolve.cancelText': L10nText(
-    uz: "Buni qaytarib bo'lmaydi. Ovqatni do'konga qaytarish kerak bo'ladi.",
+    uz: "Buni qaytarib bo'lmaydi. Ovqatni restoranga qaytarish kerak bo'ladi.",
     ru: 'Это нельзя вернуть. Еду нужно будет привезти в заведение.',
     en: 'This cannot be undone. The food then has to go back to the store.',
   ),
@@ -95,7 +95,7 @@ const L10nTable failedL10n = <String, L10nText>{
     en: 'This order has already been decided.',
   ),
   'reason.already_returned': L10nText(
-    uz: "Ovqat endi kuryerda emas. Do'kon buyurtmani yana jo'natishi yoki bekor qilishi mumkin.",
+    uz: "Ovqat endi kuryerda emas. Restoran buyurtmani yana jo'natishi yoki bekor qilishi mumkin.",
     ru: 'Еды у курьера уже нет. Заведение может отправить заказ снова или отменить его.',
     en: 'The courier no longer has the food. The store can send the order out again or cancel it.',
   ),

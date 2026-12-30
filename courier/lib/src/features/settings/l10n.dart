@@ -28,7 +28,7 @@ const L10nTable settingsL10n = <String, L10nText>{
     en: 'Ask with the next route',
   ),
   'settings.pushOff': L10nText(
-    uz: "Push bildirishnomalar o'chiq",
+    uz: 'Bu telefonga bildirishnoma kelmaydi',
     ru: 'Push-уведомления выключены',
     en: 'Push notifications are off',
   ),
@@ -53,7 +53,7 @@ const L10nTable settingsL10n = <String, L10nText>{
     en: 'You will need an SMS code to sign in again.',
   ),
   'settings.signOut.onShift': L10nText(
-    uz: "Smenangiz ochiq. Chiqsangiz, yangi buyurtma kelmaydi va smena tugaydi. Qabul qilgan buyurtmangiz bo'lsa, u sizda qoladi, lekin do'kon uni boshqa kuryerga berishi mumkin.",
+    uz: "Smenangiz ochiq. Chiqsangiz, yangi buyurtma kelmaydi va smena tugaydi. Qabul qilgan buyurtmangiz bo'lsa, u sizda qoladi, lekin restoran uni boshqa kuryerga berishi mumkin.",
     ru: 'Смена открыта. После выхода новых заказов не будет, и смена закончится. Если вы уже приняли заказ, он останется за вами, но заведение может передать его другому курьеру.',
     en: 'Your shift is open. After you sign out no new orders will come and the shift ends. An order you have accepted stays yours, but the store may give it to another courier.',
   ),
@@ -63,12 +63,12 @@ const L10nTable settingsL10n = <String, L10nText>{
     en: 'Your shift is open. After you sign out no new orders will come and the shift ends. An order you have not picked up yet goes to another courier.',
   ),
   'settings.signOut.waiting': L10nText(
-    uz: 'Yuborilmagan amallar bor',
+    uz: 'Yuborilmagan yozuvlar bor',
     ru: 'Есть неотправленные действия',
     en: 'There are unsent actions',
   ),
   'settings.signOut.waiting.text': L10nText(
-    uz: '{count} ta amal hali serverga yetmagan. Ular telefonda saqlanadi va faqat siz shu telefondan qayta kirganingizda yuboriladi. Baribir chiqasizmi?',
+    uz: '{count} ta yozuv hali yuborilmagan. Ular telefonda saqlanadi va faqat siz shu telefondan qayta kirganingizda yuboriladi. Baribir chiqasizmi?',
     ru: 'Действий, не дошедших до сервера: {count}. Они останутся на телефоне и уйдут, только когда вы снова войдёте с него. Всё равно выйти?',
     en: '{count} actions have not reached the server. They stay on this phone and are sent only when you sign in on it again. Sign out anyway?',
   ),
@@ -78,7 +78,7 @@ const L10nTable settingsL10n = <String, L10nText>{
     en: 'You cannot sign out now',
   ),
   'settings.signOut.refused.text': L10nText(
-    uz: "Qo'lingizda buyurtma bor: {orders}. Avval uni topshiring yoki do'konga qaytaring.",
+    uz: "Qo'lingizda buyurtma bor: {orders}. Avval uni topshiring yoki restoranga qaytaring.",
     ru: 'У вас на руках заказ: {orders}. Сначала отдайте его клиенту или верните в заведение.',
     en: 'You have an order in hand: {orders}. Deliver it or bring it back to the store first.',
   ),

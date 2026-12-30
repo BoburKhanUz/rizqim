@@ -348,7 +348,129 @@ void main() {
     );
     final ShiftEarnings s = (await w.store.loadShiftEarnings())!;
     expect(<Object?>[s.total, s.deliveries], <Object?>['25600.00', 1]);
+    // What RIZQIM has transferred of it; a server that does not say leaves it out
+    expect((e.paid, e.unpaid), ('0.00', '25600.00'));
+    w.server.couriers[rizqim]!.paid = '12800.00';
+    final Earnings after = (await w.store.loadEarnings())!;
+    expect((after.paid, after.unpaid), ('12800.00', '12800.00'));
+    w.server.couriers[rizqim]!.paid = null;
+    final Earnings before = (await w.store.loadEarnings())!;
+    expect((before.paid, before.unpaid), (null, null));
     await w.close();
+  });
+
+  group('"Oldim" of an order that has gone back to its store', () {
+    const String said = "Bu buyurtma endi sizda emas. Ovqatni olmang.";
+
+    test('refused: the server\'s sentence is kept, the order leaves '
+        'the list', () async {
+      final World w = phone();
+      await w.start(rizqim);
+      final FakeDelivery d = offer(w, state: 'accepted');
+      await w.store.refresh();
+      w.server.release(d.uuid);
+      await w.store.pickedUp(d.uuid);
+      await w.idle();
+      expect(w.store.delivery(d.uuid), isNull);
+      final QueuedAction issue = w.store.issues.single;
+      expect(issue.outcome!.reason, SyncRejectReason.notAssigned);
+      expect(issue.outcome!.data!['message'], said);
+      await w.close();
+    });
+
+    test('refused long after it was pressed without a connection, the app '
+        'started anew in between', () async {
+      final World w = phone();
+      await w.start(rizqim);
+      final FakeDelivery d = offer(w, state: 'accepted');
+      await w.store.refresh();
+      w.server.offline = true;
+      w.server.release(d.uuid);
+      w.pass(const Duration(minutes: 1));
+      await w.store.pickedUp(d.uuid);
+      w.pass(const Duration(hours: 5));
+      await w.restart();
+      expect(w.store.delivery(d.uuid)!.state, DeliveryState.pickedUp);
+      w.server.offline = false;
+      await w.store.refresh();
+      await w.store.syncNow();
+      await w.idle();
+      expect(w.store.delivery(d.uuid), isNull);
+      expect(w.store.issues.single.outcome!.data!['message'], said);
+      await w.store.refresh();
+      expect(w.store.deliveries, isEmpty);
+      await w.close();
+    });
+
+    test('applied: pressed before it fell, the order is theirs again, also '
+        'when the list was read without it', () async {
+      final World w = phone();
+      await w.start(rizqim);
+      final FakeDelivery d = offer(w, state: 'accepted');
+      await w.store.refresh();
+      w.server.offline = true;
+      await w.store.pickedUp(d.uuid);
+      w.pass(const Duration(minutes: 3));
+      w.server.release(d.uuid);
+      w.pass(const Duration(minutes: 3));
+      w.server
+        ..offline = false
+        ..lockDelivery(d.uuid);
+      // The list comes first and does not name it
+      await w.store.refresh();
+      expect(w.store.delivery(d.uuid)!.hasPersonalData, isFalse);
+      await w.store.syncNow();
+      await w.idle();
+      w.pass(const Duration(minutes: 1));
+      await w.store.syncNow();
+      await w.idle();
+      expect(w.server.appliedBy(rizqim).single.status, 'applied');
+      final Delivery again = w.store.delivery(d.uuid)!;
+      expect(again.state, DeliveryState.pickedUp);
+      expect(again.hasPersonalData, isTrue);
+      expect(w.store.issues, isEmpty);
+      await w.store.refresh();
+      expect(w.store.deliveries.single.uuid, d.uuid);
+      await w.store.delivered(d.uuid, cashCollected: false);
+      await w.idle();
+      expect(d.state, 'delivered');
+      await w.close();
+    });
+  });
+
+  group('blocked by RIZQIM', () {
+    test('with food in hand: that delivery is finished, then the session '
+        'ends', () async {
+      final World w = phone();
+      await w.start(rizqim);
+      final FakeDelivery a = offer(w, state: 'picked_up');
+      offer(w, store: 'Somsa uyi', state: 'accepted');
+      await w.store.refresh();
+      expect(w.store.me!.courier.isBlocked, isFalse);
+      w.server.block(rizqim);
+      await w.store.refresh();
+      expect(w.store.session, CourierSession.active);
+      expect(w.store.me!.courier.isBlocked, isTrue);
+      expect(w.store.awaitsApproval, isFalse);
+      expect(w.store.deliveries.single.uuid, a.uuid);
+      await w.store.arrived(a.uuid);
+      await w.store.delivered(a.uuid, cashCollected: false);
+      await w.idle();
+      expect(a.state, 'delivered');
+      await w.store.refresh();
+      expect(w.store.session, CourierSession.expired);
+      await w.close();
+    });
+
+    test('without food: signed out at once', () async {
+      final World w = phone();
+      await w.start(rizqim);
+      offer(w, state: 'accepted');
+      w.server.block(rizqim);
+      await w.store.refresh();
+      expect(w.store.session, CourierSession.expired);
+      await w.close();
+    });
   });
 
   test('the shift ends: what was not picked up goes back, no cash is asked '

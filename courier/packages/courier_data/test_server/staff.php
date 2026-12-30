@@ -159,6 +159,19 @@ $commands = [
 
         return [];
     },
+    // The control centre blocks them
+    'fleet_block' => function (array $c) {
+        app(FleetCouriers::class)->block(User::findOrFail($c['courier']), null, 'Server check');
+
+        return [];
+    },
+    // They are late: the order falls to its store for good, as one the search had begun with
+    'fleet_drop' => function (array $c) {
+        $order = Order::where('uuid', $c['order'])->firstOrFail();
+        DB::table('deliveries')->where('order_id', $order->id)->update(['current_provider' => 'rizqim']);
+
+        return ['fell' => app(FleetAssignments::class)->drop($order, (int) $c['courier'])];
+    },
     // The search has found this courier for an order paid online that RIZQIM brings
     'fleet_offer' => function (array $c) {
         $order = Order::where('uuid', $c['order'])->firstOrFail();

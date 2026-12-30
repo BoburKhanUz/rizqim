@@ -233,6 +233,7 @@ class CourierProfile {
     required this.permissions,
     this.isFleet = false,
     this.awaitsApproval = false,
+    this.isBlocked = false,
   });
 
   factory CourierProfile.fromJson(Json j) => CourierProfile(
@@ -247,6 +248,7 @@ class CourierProfile {
     permissions: stringsOf(j['permissions']),
     isFleet: j['kind'] == 'fleet',
     awaitsApproval: j['state'] == 'new',
+    isBlocked: j['state'] == 'blocked',
   );
 
   final int id;
@@ -263,6 +265,9 @@ class CourierProfile {
 
   /// RIZQIM has not approved them yet: nothing but `me` answers.
   final bool awaitsApproval;
+
+  /// RIZQIM has blocked them: only the food in their hands is still theirs to bring, then the session ends.
+  final bool isBlocked;
 
   /// May decide a failed delivery (`resolve-failure: cancel`) from the phone.
   bool get canCancelOrders => permissions.contains('orders.cancel');

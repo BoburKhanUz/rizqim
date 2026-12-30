@@ -89,6 +89,9 @@ class _ShellGateState extends State<ShellGate> {
     }
   }
 
+  /// Not approved yet, or blocked: one page and no work.
+  bool get _shut => _session!.store!.awaitsApproval || _session!.accountBlocked;
+
   void _changed() {
     final bool atWork = _session!.phase == SessionPhase.active;
     if (atWork != _atWork) {
@@ -98,7 +101,7 @@ class _ShellGateState extends State<ShellGate> {
     if (!_atWork) return;
     _forgetEnded();
     final bool awaited = _awaits;
-    _awaits = _session!.store!.awaitsApproval;
+    _awaits = _shut;
     if (awaited && !_awaits) unawaited(_explainPermissions());
   }
 
@@ -107,7 +110,7 @@ class _ShellGateState extends State<ShellGate> {
   void _begin() {
     _known = <String>{};
     final CourierStore store = _session!.store!;
-    _awaits = store.awaitsApproval;
+    _awaits = _shut;
     _platform.permissions.withLocation = !store.isFleet;
     _pushes
       ..add(_platform.push.events.listen(_tell))
@@ -196,6 +199,7 @@ class _ShellGateState extends State<ShellGate> {
         SessionPhase.starting => const _Busy(),
         SessionPhase.checking => const _Busy(textKey: 'login.checking'),
         SessionPhase.leaving => const _Busy(textKey: 'login.leaving'),
+        _ when session.accountBlocked => _accountBlocked(context, session),
         SessionPhase.signedOut => const LoginPage(),
         SessionPhase.storageFailed => _storageFailed(context, session),
         SessionPhase.blocked => _blocked(context, session),
@@ -212,6 +216,18 @@ class _ShellGateState extends State<ShellGate> {
       };
     },
   );
+
+  Widget _accountBlocked(BuildContext context, SessionController session) =>
+      MessagePage(
+        icon: Icons.block,
+        title: context.tr.t('login.fleetBlocked.title'),
+        text: context.tr.t('login.fleetBlocked.text'),
+        primary: MessageAction(
+          key: const Key('account-blocked-leave'),
+          label: context.tr.t('login.otherNumber'),
+          onPressed: () => unawaited(session.leaveBlocked()),
+        ),
+      );
 
   Widget _notApproved(BuildContext context, SessionController session) {
     final AppL10n tr = context.tr;

@@ -90,7 +90,7 @@ const L10nTable onboardingL10n = <String, L10nText>{
     en: "When a new order comes, the phone rings, even with the screen off. The customer's phone and address are not shown on the lock screen.",
   ),
   'onboarding.notifications.without': L10nText(
-    uz: "Ruxsatsiz: yangi buyurtmani faqat ilova ochiq turganda ko'rasiz. Do'kon buyurtmani avval taklif qilsa, smena boshlanmaydi.",
+    uz: "Ruxsatsiz: yangi buyurtmani faqat ilova ochiq turganda ko'rasiz. Restoran buyurtmani avval taklif qilsa, smena boshlanmaydi.",
     ru: 'Без разрешения: новый заказ виден только при открытом приложении. Если заведение сначала предлагает заказ, смена не начнётся.',
     en: 'Without it: you see a new order only while the app is open. If the store offers orders first, the shift does not start.',
   ),
@@ -110,12 +110,12 @@ const L10nTable onboardingL10n = <String, L10nText>{
     en: 'Location',
   ),
   'onboarding.location.why': L10nText(
-    uz: 'Smena ochiq paytda do\'kon buyurtma qayerdaligini ko\'radi. Doimiy ruxsat so\'ralmaydi: ekran o\'chiq bo\'lsa ham ish smena bildirishnomasi bilan davom etadi.',
+    uz: 'Smena ochiq paytda restoran buyurtma qayerdaligini ko\'radi. Doimiy ruxsat so\'ralmaydi: ekran o\'chiq bo\'lsa ham ish smena bildirishnomasi bilan davom etadi.',
     ru: 'Пока смена открыта, заведение видит, где заказ. Постоянный доступ не запрашивается: при выключенном экране работа продолжается с уведомлением о смене.',
     en: 'While your shift is open, the store sees where the order is. Access all the time is not asked for: with the screen off, it goes on with the shift notification.',
   ),
   'onboarding.location.without': L10nText(
-    uz: "Ruxsatsiz: buyurtmani olish, yo'lni ochish va yetkazish ishlaydi, lekin do'kon sizni xaritada ko'rmaydi. Do'kon kuzatuvni talab qilsa, smena boshlanmaydi.",
+    uz: "Ruxsatsiz: buyurtmani olish, yo'lni ochish va yetkazish ishlaydi, lekin restoran sizni xaritada ko'rmaydi. Restoran joylashuvni talab qilsa, smena boshlanmaydi.",
     ru: 'Без разрешения: взять заказ, открыть маршрут и доставить можно, но заведение не видит вас на карте. Если заведение требует отслеживание, смена не начнётся.',
     en: 'Without it: taking an order, opening the route and delivering work, but the store does not see you on the map. If the store requires tracking, the shift does not start.',
   ),
@@ -136,12 +136,12 @@ const L10nTable onboardingL10n = <String, L10nText>{
     en: 'Your location',
   ),
   'onboarding.consent.main': L10nText(
-    uz: "Smena ochiq paytda Rizqim Kuryer joylashuvingizni oladi: do'kon va mijoz buyurtma qayerdaligini ko'rishi uchun. Ilova yopiq yoki ekran o'chiq bo'lsa ham.",
+    uz: "Smena ochiq paytda Rizqim Kuryer joylashuvingizni oladi: restoran va mijoz buyurtma qayerdaligini ko'rishi uchun. Ilova yopiq yoki ekran o'chiq bo'lsa ham.",
     ru: 'Пока смена открыта, Rizqim Kuryer получает данные о вашем местоположении, чтобы заведение и клиент видели, где заказ. Даже когда приложение закрыто или не используется.',
     en: 'While your shift is open, Rizqim Kuryer collects your location so that the store and the customer can see where the order is, even when the app is closed or not in use.',
   ),
   'onboarding.consent.store': L10nText(
-    uz: "Do'kon xodimlari sizni xaritada ko'radi: buyurtma qayerdaligi va kim yaqinroq ekani bilinadi.",
+    uz: "Restoran xodimlari sizni xaritada ko'radi: buyurtma qayerdaligi va kim yaqinroq ekani bilinadi.",
     ru: 'Сотрудники заведения видят вас на карте: где заказ и кто ближе.',
     en: "The store's staff see you on the map: where the order is and who is closer.",
   ),
@@ -161,7 +161,7 @@ const L10nTable onboardingL10n = <String, L10nText>{
     en: 'Your route is not kept: only your last place, for a few minutes. The place at the door and at the handover is kept for 30 days.',
   ),
   'onboarding.consent.required': L10nText(
-    uz: "Bu do'kon joylashuvsiz smena ochmaydi.",
+    uz: "Bu restoran joylashuvsiz smena ochmaydi.",
     ru: 'Это заведение не открывает смену без местоположения.',
     en: 'This store does not start a shift without a location.',
   ),
@@ -186,7 +186,7 @@ const L10nTable onboardingL10n = <String, L10nText>{
     en: 'Phone setup',
   ),
   'onboarding.phone.why': L10nText(
-    uz: "Ayrim telefonlar batareyani tejash uchun ilovani smena o'rtasida to'xtatadi. Shunda do'kon sizni ko'rmaydi va yangi buyurtma kechikadi. Bir marta sozlab qo'ying.",
+    uz: "Ayrim telefonlar batareyani tejash uchun ilovani smena o'rtasida to'xtatadi. Shunda restoran sizni ko'rmaydi va yangi buyurtma kechikadi. Bir marta sozlab qo'ying.",
     ru: 'Некоторые телефоны ради батареи останавливают приложение посреди смены. Тогда заведение вас не видит, а новый заказ опаздывает. Настройте один раз.',
     en: 'Some phones stop the app in the middle of a shift to save the battery. Then the store does not see you and a new order comes late. Set it up once.',
   ),
@@ -311,7 +311,7 @@ const L10nTable onboardingL10n = <String, L10nText>{
     en: 'Offer sound',
   ),
   'onboarding.signal.fix': L10nText(
-    uz: 'Kanal sozlamalari',
+    uz: 'Bildirishnoma sozlamalari',
     ru: 'Настройки канала',
     en: 'Channel settings',
   ),
@@ -321,22 +321,22 @@ const L10nTable onboardingL10n = <String, L10nText>{
     en: 'Notifications are off: a new order will not ring.',
   ),
   'onboarding.signal.channelMissing': L10nText(
-    uz: 'Takliflar kanali yaratilmadi. Ilovani yopib, qayta oching.',
+    uz: 'Taklif bildirishnomasi yaratilmadi. Ilovani yopib, qayta oching.',
     ru: 'Канал предложений не создан. Закройте приложение и откройте снова.',
     en: 'The offers channel was not created. Close the app and open it again.',
   ),
   'onboarding.signal.channelOff': L10nText(
-    uz: '"Yangi buyurtmalar" kanali o\'chirilgan: taklif jiringlamaydi.',
+    uz: '"Yangi buyurtmalar" bildirishnomasi o\'chirilgan: taklif jiringlamaydi.',
     ru: 'Канал «Новые заказы» выключен: предложение не зазвонит.',
     en: 'The "New orders" channel is off: an offer will not ring.',
   ),
   'onboarding.signal.channelQuiet': L10nText(
-    uz: '"Yangi buyurtmalar" kanali ovozsiz qilib qo\'yilgan. Muhimligini oshiring.',
+    uz: '"Yangi buyurtmalar" bildirishnomasi ovozsiz qilib qo\'yilgan. Muhimligini oshiring.',
     ru: 'Канал «Новые заказы» сделан беззвучным. Повысьте его важность.',
     en: 'The "New orders" channel was made silent. Raise its importance.',
   ),
   'onboarding.signal.channelSilent': L10nText(
-    uz: '"Yangi buyurtmalar" kanalidan ovoz olib tashlangan. Ovozni qayta tanlang.',
+    uz: '"Yangi buyurtmalar" bildirishnomasidan ovoz olib tashlangan. Ovozni qayta tanlang.',
     ru: 'У канала «Новые заказы» убран звук. Выберите звук снова.',
     en: 'The "New orders" channel has no sound. Choose a sound again.',
   ),
@@ -351,7 +351,7 @@ const L10nTable onboardingL10n = <String, L10nText>{
     en: 'The alarm volume is at zero. Offers ring at that volume: turn it up.',
   ),
   'onboarding.signal.pushOff': L10nText(
-    uz: 'Bu telefonda push ishlamayapti: takliflar faqat ilova ochiq turganda keladi.',
+    uz: 'Bu telefonga bildirishnoma kelmaydi: takliflar faqat ilova ochiq turganda keladi.',
     ru: 'На этом телефоне push не работает: предложения приходят только при открытом приложении.',
     en: 'Push does not work on this phone: offers come only while the app is open.',
   ),
@@ -426,7 +426,7 @@ const L10nTable onboardingL10n = <String, L10nText>{
     en: 'The list was updated.',
   ),
   'onboarding.push.return_food.title': L10nText(
-    uz: "Ovqatni do'konga qaytaring",
+    uz: "Ovqatni restoranga qaytaring",
     ru: 'Верните еду в заведение',
     en: 'Bring the food back to the store',
   ),
@@ -436,7 +436,7 @@ const L10nTable onboardingL10n = <String, L10nText>{
     en: 'Details are in the app.',
   ),
   'onboarding.push.cash_received.title': L10nText(
-    uz: "Do'kon naqd pulni qabul qildi",
+    uz: "Restoran naqd pulni qabul qildi",
     ru: 'Заведение приняло наличные',
     en: 'The store received the cash',
   ),
@@ -446,7 +446,7 @@ const L10nTable onboardingL10n = <String, L10nText>{
     en: 'See your balance in the app.',
   ),
   'onboarding.push.cash_paid_out.title': L10nText(
-    uz: "Do'kon sizga pul qaytardi",
+    uz: "Restoran sizga pul qaytardi",
     ru: 'Заведение вернуло вам деньги',
     en: 'The store paid money back to you',
   ),

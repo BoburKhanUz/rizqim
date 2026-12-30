@@ -180,6 +180,18 @@ class FleetCouriers
         return $courier !== null && $this->maySignIn((int) $courier->id) ? $courier : null;
     }
 
+    /**
+     * Whether RIZQIM's courier with this proved phone is blocked: for whoever has just shown that the phone is theirs, and nobody
+     * else (the sign-in, after the right code).
+     */
+    public function isBlockedOn(string $phone): bool
+    {
+        $courier = Fleet::enabled() ? User::query()->where('phone', $phone)->whereNotNull('phone_verified_at')->where('phone_verified_via', '!=', User::PHONE_VIA_TELEGRAM)
+            ->where('role', UserRole::FLEET_COURIER->value)->whereNull('erased_at')->orderBy('id')->first() : null;
+
+        return $courier !== null && ($courier->blocked_at !== null || $this->state((int) $courier->id) === FleetCourierState::BLOCKED);
+    }
+
     /** Not blocked, and RIZQIM's couriers are switched on: a new one signs in too, to read their own state. */
     public function maySignIn(int $courierId): bool
     {

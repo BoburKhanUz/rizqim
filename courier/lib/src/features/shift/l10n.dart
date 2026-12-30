@@ -72,7 +72,7 @@ const L10nTable shiftL10n = <String, L10nText>{
     en: 'Not yet',
   ),
   'shift.blocked.text': L10nText(
-    uz: "Qo'lingizda buyurtma bor: {orders}. Avval topshiring yoki do'konga qaytaring.",
+    uz: "Qo'lingizda buyurtma bor: {orders}. Avval topshiring yoki restoranga qaytaring.",
     ru: 'У вас на руках заказы: {orders}. Сначала отдайте их или верните в заведение.',
     en: 'You still have orders: {orders}. Deliver them or bring them back first.',
   ),
@@ -82,12 +82,12 @@ const L10nTable shiftL10n = <String, L10nText>{
     en: 'Show orders',
   ),
   'shift.cash.warn': L10nText(
-    uz: "Qo'lingizda do'konning {sum} puli bor. Uni kassaga topshirishni unutmang.",
+    uz: "Qo'lingizda restoranning {sum} puli bor. Uni kassaga topshirishni unutmang.",
     ru: 'У вас на руках деньги заведения: {sum}. Не забудьте сдать их в кассу.',
     en: "You are holding the store's money: {sum}. Do not forget to hand it in.",
   ),
   'shift.cash.block': L10nText(
-    uz: "Qo'lingizda do'konning {sum} puli bor. Avval uni kassaga topshiring, keyin smena tugaydi.",
+    uz: "Qo'lingizda restoranning {sum} puli bor. Avval uni kassaga topshiring, keyin smena tugaydi.",
     ru: 'У вас на руках деньги заведения: {sum}. Сначала сдайте их в кассу, потом смену можно закончить.',
     en: "You are holding the store's money: {sum}. Hand it in first, then the shift can end.",
   ),
@@ -102,12 +102,12 @@ const L10nTable shiftL10n = <String, L10nText>{
     en: 'See the account',
   ),
   'shift.cash.owed': L10nText(
-    uz: "Do'kon sizga qaytaradi: {sum}. Ketishdan oldin kassadan so'rang.",
+    uz: "Restoran sizga qaytaradi: {sum}. Ketishdan oldin kassadan so'rang.",
     ru: 'Заведение вернёт вам: {sum}. Спросите в кассе, прежде чем уйти.',
     en: 'The store pays you back: {sum}. Ask at the till before you leave.',
   ),
   'shift.location.on': L10nText(
-    uz: "Joylashuv yoqilgan: do'kon sizni xaritada ko'radi.",
+    uz: "Joylashuv yoqilgan: restoran sizni xaritada ko'radi.",
     ru: 'Местоположение включено: заведение видит вас на карте.',
     en: 'Location is on: the store sees you on the map.',
   ),
@@ -122,7 +122,7 @@ const L10nTable shiftL10n = <String, L10nText>{
     en: 'Location is lost.',
   ),
   'shift.location.consent': L10nText(
-    uz: "Do'kon sizni xaritada ko'rmayapti: hali rozilik bermagansiz.",
+    uz: "Restoran sizni xaritada ko'rmayapti: hali rozilik bermagansiz.",
     ru: 'Заведение не видит вас на карте: вы ещё не дали согласие.',
     en: 'The store does not see you on the map: you have not agreed yet.',
   ),
@@ -132,7 +132,7 @@ const L10nTable shiftL10n = <String, L10nText>{
     en: 'Read about it',
   ),
   'shift.location.permission': L10nText(
-    uz: "Ilovaga joylashuvga ruxsat berilmagan. Ishlayverasiz, lekin do'kon sizni ko'rmaydi.",
+    uz: "Ilovaga joylashuvga ruxsat berilmagan. Ishlayverasiz, lekin restoran sizni ko'rmaydi.",
     ru: 'У приложения нет доступа к местоположению. Работать можно, но заведение вас не видит.',
     en: 'The app has no access to your location. You can go on working, but the store does not see you.',
   ),
@@ -192,12 +192,12 @@ const L10nTable shiftL10n = <String, L10nText>{
     en: 'See how',
   ),
   'shift.needsReassign': L10nText(
-    uz: "Do'kon qo'lingizdagi buyurtmalarni boshqa kuryerga beradi. Yangi buyurtma kelmaydi.",
+    uz: "Restoran qo'lingizdagi buyurtmalarni boshqa kuryerga beradi. Yangi buyurtma kelmaydi.",
     ru: 'Заведение передаст ваши заказы другому курьеру. Новых заказов не будет.',
     en: 'The store will give your orders to another courier. No new ones will come.',
   ),
   'shift.ended.forced': L10nText(
-    uz: "Smenangizni do'kon tugatdi.",
+    uz: "Smenangizni restoran tugatdi.",
     ru: 'Вашу смену закончило заведение.',
     en: 'The store ended your shift.',
   ),
