@@ -2179,7 +2179,8 @@ xil (noto'g'ri — 422 `pin_invalid`, bloklangan — 429 `pin_locked`); menejerd
 `orders.manage`, `orders.cancel`, `orders.discount`, `orders.void_item`, `tables.manage`, `pos.*`, `bookings.manage`,
 `customer_accounts.manage`, `batches.manage` (P6-19: kassada qozonni hisobdan chiqarish). Token yo'q bo'lsa amal 403 `approval_required` (`data.permission`), muddati o'tgan,
 ishlatilgan, boshqa terminal yoki boshqa ruxsat uchun bo'lsa 403 `approval_expired` / `approval_used` /
-`approval_wrong_device` / `approval_wrong_permission`. Jurnalda ikkalasi: `pos.approval_granted` (kim tasdiqladi,
+`approval_wrong_device` / `approval_wrong_permission`; menejer PIN'dan keyin bloklangan yoki huquqini yo'qotgan bo'lsa
+`approver_not_allowed`. Jurnalda ikkalasi: `pos.approval_granted` (kim tasdiqladi,
 kim so'radi), `pos.approval_used`. L to'lqini: ruxsat nomi chalg'itadigan amalda kassa `action` ni ham yuboradi (hozircha
 `pos.shift_opening_corrected` — boshlang'ich naqdni tuzatish, ruxsati `orders.cancel`): oyna sarlavhasi va jurnalning ikkala
 qatori (`action`) amalni o'z nomi bilan aytadi; tekshiriladigan ruxsat o'zgarmaydi, notanish qiymat tashlab ketiladi.

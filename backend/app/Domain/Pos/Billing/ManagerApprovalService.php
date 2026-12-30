@@ -80,8 +80,7 @@ final class ManagerApprovalService implements ManagerApprovals
 
         $manager = $this->pins->verify($device, $userId, $staffCode, $pin);
 
-        $place = $device->branch_id !== null ? Branch::find($device->branch_id) : Store::find($device->store_id);
-        if (!$this->permissions->allows($manager, $permission, $place)) {
+        if (!$this->holds($manager, $permission, $device)) {
             throw PosActionException::forbidden('approver_not_allowed', "{$manager->name} bu amalni tasdiqlay olmaydi: unda bu ruxsat yo'q.");
         }
 
@@ -152,7 +151,10 @@ final class ManagerApprovalService implements ManagerApprovals
     }
 
     /**
-     * @throws PosActionException 403 approval_invalid, approval_used, approval_expired, approval_wrong_device, approval_wrong_permission
+     * The manager must still be one who could type their PIN here for it: not blocked, dismissed or demoted since.
+     *
+     * @throws PosActionException 403 approval_invalid, approval_used, approval_expired, approval_wrong_device,
+     *                            approval_wrong_permission, approver_not_allowed
      */
     private function usable(string $token, string $permission, ?int $deviceId, ?ApprovalAction $action, ?string $subject, ?\DateTimeInterface $askedAt = null, bool $lock = false): PosApproval
     {
@@ -174,8 +176,18 @@ final class ManagerApprovalService implements ManagerApprovals
         if ($approval->permission !== $permission) {
             throw PosActionException::forbidden('approval_wrong_permission', "Menejer tasdig'i boshqa amal uchun berilgan.");
         }
+        $device = Device::find($deviceId);
+        $manager = $device?->store_id !== null ? $this->pins->eligibleStaff($device)->whereKey($approval->manager_id)->first() : null;
+        if ($device === null || $manager === null || !$this->holds($manager, Permission::from($permission), $device)) {
+            throw PosActionException::forbidden('approver_not_allowed', "Tasdiqlagan menejer endi bu amalni tasdiqlay olmaydi. Boshqa menejer PIN'ini kiriting.");
+        }
 
         return $approval;
+    }
+
+    private function holds(User $manager, Permission $permission, Device $device): bool
+    {
+        return $this->permissions->allows($manager, $permission, $device->branch_id !== null ? Branch::find($device->branch_id) : Store::find($device->store_id));
     }
 
     /**
