@@ -99,7 +99,7 @@ class CheckUnacceptedAssignmentsJob implements ShouldQueue
     {
         $order = $assignment->order;
         $text = TelegramText::markdown("⚠️ *KURYER KECHIKMOQDA!*\n\n"
-            . "🔢 *Buyurtma ID:* #{code}\n"
+            . "🔢 *Buyurtma raqami:* #{code}\n"
             . "👤 *Kuryer:* {courier}\n"
             . "⏳ *Biriktirilgan vaqt:* {time}\n\n"
             . "Kuryer buyurtmani 15 daqiqa ichida qabul qilib yo'lga chiqmadi. Iltimos, tekshiring! 🛵", [

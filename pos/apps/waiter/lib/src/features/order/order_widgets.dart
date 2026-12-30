@@ -464,7 +464,7 @@ class RoundSection extends StatelessWidget {
                   Icon(Icons.layers_outlined, size: 18, color: c.fgMuted),
                   const SizedBox(width: 6),
                   Text(
-                    roundNo > 0 ? '$roundNo-bosqich' : 'Boshqa qatorlar',
+                    roundNo > 0 ? '$roundNo-yuborish' : 'Boshqa taomlar',
                     style: RzType.headline.copyWith(color: c.fg),
                   ),
                   if (at != null) ...<Widget>[
@@ -547,7 +547,7 @@ class OrderTotals extends StatelessWidget {
                 order.serviceChargeAmount,
               ),
             if (order.placeFeeAmount.isPositive)
-              row('Joy narxi', order.placeFeeAmount),
+              row('Joy puli', order.placeFeeAmount),
             if (order.roomFeeAmount.isPositive)
               row('Xona puli', order.roomFeeAmount),
             if (order.minSpendTopupAmount.isPositive)

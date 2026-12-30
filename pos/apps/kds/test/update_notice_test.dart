@@ -101,6 +101,6 @@ void main() {
     await tester.tap(buttonLabeled('Yuklab olish'));
     await tester.pump();
     expect(opened.single.toString(), endsWith('/kds/android/new.apk'));
-    expect(find.text('Terminalni ulash'), findsOneWidget);
+    expect(find.text('Ekranni ulash'), findsOneWidget);
   });
 }

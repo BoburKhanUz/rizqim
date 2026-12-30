@@ -1,6 +1,6 @@
 {
   "success": false,
-  "message": "Bu xodim hisobi: uni ilovadan o'chirib bo'lmaydi. Do'kon egasiga murojaat qiling.",
+  "message": "Bu xodim hisobi: uni ilovadan o'chirib bo'lmaydi. Restoran egasiga murojaat qiling.",
   "data": {
     "reason": "staff_account"
   }

@@ -121,12 +121,12 @@ final class ProfitReport
     public const LIMITS = [
         "Foyda faqat tannarxi ma'lum sotuvlar bo'yicha hisoblanadi: retseptsiz yoki narxi kiritilmagan sotuvlarning tushumi alohida ko'rsatiladi va foydaga qo'shilmaydi. Qamrov % — tushumning tannarxi ma'lum qismi.",
         "Retsept kiritilishidan oldingi sotuvlar \"retseptsiz\" bo'lib qoladi: eski sotuvlarga orqaga qarab tannarx yozilmaydi. Ular uchun \"bugungi narxda\" ko'rinishi bor — u taxminiy.",
-        "\"Bugungi narxda\" (taxminiy): sotilgan miqdor × bugungi retsept va bugungi narxdagi tannarx; qo'shimchalar (modifikator) hisobga olinmaydi, kombo va komplekslar qamrovga kirmaydi.",
+        "\"Bugungi narxda\" (taxminiy): sotilgan miqdor × bugungi retsept va bugungi narxdagi tannarx; qo'shimchalar hisobga olinmaydi, kombo va komplekslar qamrovga kirmaydi.",
         "Chegirma taomlar bo'yicha ko'rsatilmaydi: qatordagi foyda — chegirmadan oldin. Jami blokida foydadan faqat tannarxi ma'lum sotuvlarga to'g'ri kelgan chegirma bir marta ayiriladi; tannarxi noma'lum sotuvlarning chegirmasi foydaga ta'sir qilmaydi.",
-        "Kanal (agregator) komissiyasi, ish haqi, ijara va boshqa xarajatlar ayirilmagan: bu taom tannarxidan keyingi foyda.",
+        "Yandex va Uzum komissiyasi, ish haqi, ijara va boshqa xarajatlar ayirilmagan: bu taom tannarxidan keyingi foyda.",
         "Qaytarilgan to'lovlar (vozvrat) ayirilmagan: to'langan schyot sotuv bo'lib qoladi, chunki taom berilgan. Qaytarilgan summa alohida qatorda ko'rsatiladi; oldingi kunda sotilgan schyot uchun qaytarilgan pul qaytarilgan kunga yoziladi, sotuv kuni o'zgarmaydi. Qaytarilgan schyot keyin yana to'lansa, taom ikkinchi marta sotilgan hisoblanmaydi: sotuv va tannarx birinchi to'langan kunida qoladi. To'lovdan keyin, o'sha smena yopilmasdan bekor qilinib o'chirilgan taomlar bu hisobotga kirmaydi.",
-        "Xizmat haqi, xona va joy haqi, qadoq hamda banket paketlari tushumga kirmaydi: bu yerda faqat taom qatorlari.",
-        "Kun — biznes kun (filialning kun boshi bo'yicha): kassadagi sotuv to'langan smena kuniga, onlayn buyurtma berilgan kuniga yoziladi.",
+        "Xizmat haqi, xona va joy puli, qadoq hamda banket paketlari tushumga kirmaydi: bu yerda faqat taom qatorlari.",
+        "Kun — savdo kuni (filialning kun boshi bo'yicha): kassadagi sotuv to'langan smena kuniga, onlayn buyurtma berilgan kuniga yoziladi.",
         "Masalliq narxi: omborga kirim qilingan masalliqlar sotuv paytidagi filialning o'rtacha xarid narxida, kirim qilinmaganlari qo'lda yozilgan narxda hisoblanadi. \"Haqiqiy xarid narxida\" ulushi — tannarxning to'liq o'rtacha xarid narxidan chiqqan qismi.",
         "Tannarx sotuvdan keyin bir necha daqiqa ichida yoziladi: eng so'nggi sotuvlar qisqa vaqt \"kutilmoqda\" bo'lib turishi mumkin. " . CostSweeper::CATCH_UP_DAYS . " kundan eski, tannarxi yozilmagan sotuvlar \"retseptsiz\" deb ko'rsatiladi.",
     ];

@@ -108,7 +108,7 @@ class OpenCash
         $balance = Money::of($cash['balance']);
         $parts = [];
         if (!$balance->isZero()) {
-            $parts[] = $balance->isPositive() ? "kuryer do'konga " . PosOwnerAlerts::sum($balance) . ' qarz' : "do'kon kuryerga " . PosOwnerAlerts::sum($balance->abs()) . ' qarz';
+            $parts[] = $balance->isPositive() ? "kuryer restoranga " . PosOwnerAlerts::sum($balance) . ' qarz' : "restoran kuryerga " . PosOwnerAlerts::sum($balance->abs()) . ' qarz';
         }
         if (!Money::of($cash['held'])->isZero()) {
             // The goods in their hands alone: cash that is not booked yet is in the balance
@@ -133,7 +133,7 @@ class OpenCash
         }
 
         return $appOn
-            ? "Avval «Kuryerlar» sahifasida shu buyurtma ovqati nima bo'lganini belgilang (do'konga qaytdi yoki yo'qoldi) va hisobni yoping, keyin xodimni o'chiring."
+            ? "Avval «Kuryerlar» sahifasida shu buyurtma ovqati nima bo'lganini belgilang (restoranga qaytdi yoki yo'qoldi) va hisobni yoping, keyin xodimni o'chiring."
             : "Avval shu buyurtmani yakunlang, keyin xodimni o'chiring. Buyurtma allaqachon bekor qilingan bo'lsa, RIZQIM yordamiga yozing: kuryer ilovasi o'chirilgan paytda uni bu yerda yopib bo'lmaydi.";
     }
 

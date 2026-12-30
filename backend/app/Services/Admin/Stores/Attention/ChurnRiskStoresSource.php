@@ -27,7 +27,7 @@ class ChurnRiskStoresSource extends TodayAttentionSource
 
     public function label(): string
     {
-        return 'Ketish xavfidagi ovqatxonalar';
+        return 'Ketish xavfidagi restoranlar';
     }
 
     public function severity(): string

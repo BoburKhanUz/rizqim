@@ -356,7 +356,7 @@ class OrderCancelReasonTest extends TestCase
 
         $message = $this->messagesTo('5009')[0];
         $this->assertStringStartsWith('❌ *Buyurtmangiz bekor qilindi.*', $message);
-        $this->assertStringContainsString("📝 *Sabab:* Do'kon hozir ishlamayapti", $message);
+        $this->assertStringContainsString("📝 *Sabab:* Restoran hozir ishlamayapti", $message);
         $this->assertStringContainsString("💬 Elektr \\*yo'q\\*", $message);
         $this->assertStringContainsString("bog'laning", $message);
     }
@@ -391,7 +391,7 @@ class OrderCancelReasonTest extends TestCase
         $this->setStatus($order, $this->manager, 'canceled', ['reason' => 'no_show'])->assertOk();
 
         $this->expectException(\Exception::class);
-        $this->expectExceptionMessage('naqd pulda buyurtma berish taqiqlangan');
+        $this->expectExceptionMessage('naqd to\'lov yopilgan');
         try {
             $this->checkout($this->customer, 1);
         } catch (ValidationException $e) {

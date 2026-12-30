@@ -181,7 +181,7 @@ class BranchService
             }
         }
         if (!Branch::where('store_id', $branch->store_id)->whereKeyNot($branch->id)->exists()) {
-            return "Do'konning yagona filialini o'chirib bo'lmaydi.";
+            return "Restoranning yagona filialini o'chirib bo'lmaydi.";
         }
 
         return $this->referencesRefusal($branch);
@@ -226,7 +226,7 @@ class BranchService
         $counts = $this->references($branch);
         $parts = array_filter([
             $counts['staff'] > 0 ? "{$counts['staff']} ta xodim" : null,
-            $counts['devices'] > 0 ? "{$counts['devices']} ta faol qurilma (terminal)" : null,
+            $counts['devices'] > 0 ? "{$counts['devices']} ta ulangan qurilma" : null,
             $counts['zones'] > 0 ? "{$counts['zones']} ta yetkazib berish hududi" : null,
         ]);
 
@@ -236,7 +236,7 @@ class BranchService
 
         return "Filialni o'chirib bo'lmaydi: unga " . implode(', ', $parts) . " biriktirilgan. "
             . "Avval xodimlarni boshqa filialga o'tkazing, qurilmalarni bekor qiling va hududlarni boshqa filialga "
-            . "biriktiring yoki o'chiring. O'chirilsa ular butun do'konga tegishli bo'lib qolardi.";
+            . "biriktiring yoki o'chiring. O'chirilsa ular butun restoranga tegishli bo'lib qolardi.";
     }
 
     /**

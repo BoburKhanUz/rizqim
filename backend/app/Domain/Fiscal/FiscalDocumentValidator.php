@@ -42,11 +42,11 @@ class FiscalDocumentValidator
     private function checkPlace(FiscalDocument $document, Store $store): void
     {
         if ($document->branchId !== null && !Branch::where('store_id', $store->id)->whereKey($document->branchId)->exists()) {
-            throw FiscalException::invalid("Filial bu do'konga tegishli emas.");
+            throw FiscalException::invalid("Filial bu restoranga tegishli emas.");
         }
 
         if ($document->deviceId !== null && !Device::where('store_id', $store->id)->whereKey($document->deviceId)->exists()) {
-            throw FiscalException::invalid("Qurilma bu do'konga tegishli emas.");
+            throw FiscalException::invalid("Qurilma bu restoranga tegishli emas.");
         }
 
         if (($document->subjectType === null) !== ($document->subjectId === null)
@@ -99,7 +99,7 @@ class FiscalDocumentValidator
                 throw FiscalException::invalid("\"{$name}\": QQS stavkasi noto'g'ri.");
             }
             if (!$regime->chargesVat() && $rate !== '0') {
-                throw FiscalException::invalid("\"{$name}\": do'kon aylanma solig'ida, chekda QQS bo'lmaydi.");
+                throw FiscalException::invalid("\"{$name}\": restoran aylanma solig'ida, chekda QQS bo'lmaydi.");
             }
             if (!$line->vatAmount->equals(FiscalVat::included($line->amount, $rate))) {
                 throw FiscalException::invalid("\"{$name}\": QQS summasi stavka bo'yicha hisoblangan summaga teng emas.");
@@ -143,13 +143,13 @@ class FiscalDocumentValidator
             // Review P3-35: a refund of a sale gives its prepayment part back to the advance and takes its credit part
             // off the debt, in the same marks as the sale showed them
             if ($payment->prepayment && !in_array($document->type, [FiscalReceiptType::SALE, FiscalReceiptType::REFUND], true)) {
-                throw FiscalException::invalid("Avans hisobidan to'lov faqat sotuv chekida (va uni qaytarishda) bo'ladi.");
+                throw FiscalException::invalid("Bo'nak hisobidan to'lov faqat sotuv chekida (va uni qaytarishda) bo'ladi.");
             }
             if ($payment->credit && !in_array($document->type, [FiscalReceiptType::SALE, FiscalReceiptType::REFUND], true)) {
                 throw FiscalException::invalid("Nasiyaga (kreditga) sotish faqat sotuv chekida (va uni qaytarishda) bo'ladi.");
             }
             if ($payment->prepayment && $payment->credit) {
-                throw FiscalException::invalid("Bitta to'lov ham avans hisobidan, ham nasiyaga bo'lishi mumkin emas.");
+                throw FiscalException::invalid("Bitta to'lov ham bo'nak hisobidan, ham nasiyaga bo'lishi mumkin emas.");
             }
             if (($payment->cardType !== null && mb_strlen($payment->cardType) > 32)
                 || ($payment->transactionId !== null && mb_strlen($payment->transactionId) > 128)) {
@@ -178,7 +178,7 @@ class FiscalDocumentValidator
                 || (!FiscalSettings::of($store)->enabled() && trim($document->lines[0]->mxikCode) === ''));
             if (count($document->lines) !== 1 || !$codeMatches) {
                 throw FiscalException::invalid($type === FiscalReceiptType::ADVANCE
-                    ? "Bo'nak (avans) chekida bitta qator bo'ladi: avans xizmati (MXIK {$charge['mxik']})."
+                    ? "Bo'nak chekida bitta qator bo'ladi: bo'nak xizmati (MXIK {$charge['mxik']})."
                     : "Kredit chekida bitta qator bo'ladi: qarz to'lovi (MXIK {$charge['mxik']}).");
             }
         }
@@ -206,7 +206,7 @@ class FiscalDocumentValidator
             throw FiscalException::originalReceipt(match ($type) {
                 FiscalReceiptType::REFUND => "Faqat sotuv yoki bo'nak chekini qaytarish mumkin.",
                 FiscalReceiptType::CREDIT => "Kredit cheki faqat sotuv chekiga bog'lanadi.",
-                FiscalReceiptType::SALE => "Sotuv cheki faqat bo'nak (avans) chekiga bog'lanadi.",
+                FiscalReceiptType::SALE => "Sotuv cheki faqat bo'nak chekiga bog'lanadi.",
                 FiscalReceiptType::ADVANCE => "Bo'nak cheki boshqa chekka bog'lanmaydi.",
             });
         }

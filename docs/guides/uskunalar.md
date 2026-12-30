@@ -1,7 +1,7 @@
-# Uskunalar va lokal tarmoq: printer, skaner, kassa qutisi, internetsiz zal
+# Uskunalar va ichki Wi-Fi: printer, skaner, kassa qutisi, internetsiz zal
 
 Bu qo'llanma kassaga ulanadigan uskunalar (chek, oshxona va yorliq printerlari, kassa qutisi, skaner, ikkinchi ekran) va
-**lokal tarmoq** (internet uzilsa ham zalning ishlashi) haqida. Texnik bilim kerak emas. Uskunani sotib olgandan keyin
+**ichki Wi-Fi** (internet uzilsa ham zalning ishlashi) haqida. Texnik bilim kerak emas. Uskunani sotib olgandan keyin
 ro'yxat bo'yicha tekshirish — [HARDWARE_TEST.md](../HARDWARE_TEST.md).
 
 > **Muhim.** Bu qo'llanmaning bir qismi hali haqiqiy uskunada sinalmagan. Shunday joylar `<!-- TEKSHIRILMAGAN -->` belgisi bilan
@@ -18,7 +18,7 @@ ro'yxat bo'yicha tekshirish — [HARDWARE_TEST.md](../HARDWARE_TEST.md).
 6. [Skaner](#6-skaner)
 7. [Mijoz ekrani va Sunmi D2](#7-mijoz-ekrani-va-sunmi-d2)
 8. [Schyotni avtomatik chiqarish](#8-schyotni-avtomatik-chiqarish)
-9. [Lokal tarmoq: internet uzilsa ham zal ishlaydi](#9-lokal-tarmoq-internet-uzilsa-ham-zal-ishlaydi)
+9. [Ichki Wi-Fi: internet uzilsa ham zal ishlaydi](#9-ichki-wi-fi-internet-uzilsa-ham-zal-ishlaydi)
 10. [Muammolar va yechimlar](#10-muammolar-va-yechimlar)
 11. [Windows kassa](#11-windows-kassa)
 
@@ -26,7 +26,7 @@ ro'yxat bo'yicha tekshirish — [HARDWARE_TEST.md](../HARDWARE_TEST.md).
 
 | Uskuna | Qanday ulanadi | Holati |
 |---|---|---|
-| Windows monoblok va kassa | USB printer (Windows drayveri orqali), LAN printer, printer orqali kassa qutisi; ikkinchi monitorda mijoz ekrani; lokal tarmoq markazi ([11-bo'lim](#11-windows-kassa)) | USB va LAN printer ishlaydi; printer qidirish, ikkinchi monitor va markaz hozircha sinalmagan |
+| Windows monoblok va kassa | USB printer (Windows drayveri orqali), LAN printer, printer orqali kassa qutisi; ikkinchi monitorda mijoz ekrani; asosiy kassa bo'la oladi ([11-bo'lim](#11-windows-kassa)) | USB va LAN printer ishlaydi; printer qidirish, ikkinchi monitor va asosiy kassa hozircha sinalmagan |
 | Sunmi (V2, V2 Pro, D2) | ichki printer; D2'da ikkinchi ekran | ichki printer ishlaydi; D2 ikkinchi ekrani hozircha sinalmagan |
 | Android planshet | LAN printer; Bluetooth va USB (OTG) printer | LAN ishlaydi; Bluetooth va USB hozircha sinalmagan |
 | Oshxona printeri | LAN (port 9100) | ishlaydi |
@@ -34,7 +34,7 @@ ro'yxat bo'yicha tekshirish — [HARDWARE_TEST.md](../HARDWARE_TEST.md).
 | Skaner | USB/Bluetooth skaner "klaviatura" rejimida; Sunmi ichki skaneri | hozircha sinalmagan |
 | iPad | faqat LAN printer | v1 ga kirmaydi |
 
-Chop etishni **kassaning o'zi** bajaradi (LAN yoki USB orqali), server emas. Shuning uchun internet uzilsa ham sex markasi va
+Chop etishni **kassaning o'zi** bajaradi (LAN yoki USB orqali), internet shart emas. Shuning uchun internet uzilsa ham sex oshxona cheki va
 schyot chiqaveradi, faqat qurilma va printer bir tarmoqda bo'lsin.
 
 ## 2. Printer qo'shish (ega)
@@ -44,9 +44,9 @@ schyot chiqaveradi, faqat qurilma va printer bir tarmoqda bo'lsin.
 
 Qisqacha:
 
-- **Vazifasi**: **Chek** (schyot, to'lov cheki), **Oshxona** (sex markasi), **Yorliq** (stiker).
-- **Ulanish**: **LAN** (IP va port 9100), **Bluetooth** (MAC manzil), **USB** yoki **Ichki (Sunmi)** (kassa terminalini tanlang: printer shu
-  terminalga ulangan va faqat u chop etadi).
+- **Vazifasi**: **Chek** (schyot, to'lov cheki), **Oshxona** (sex oshxona cheki), **Yorliq** (stiker).
+- **Ulanish**: **LAN** (IP va port 9100), **Bluetooth** (MAC manzil), **USB** yoki **Ichki (Sunmi)** (kassani tanlang: printer shu
+  kassaga ulangan va faqat u chop etadi).
 - **Qog'oz kengligi**: 58 yoki 80 mm. Chek qog'ozi kamida 55 mm.
 - **Kodlash** va **Matnni rasm sifatida chop etish** — o'zbek harflari noto'g'ri chiqsa.
 
@@ -59,21 +59,21 @@ Maslahat: LAN printerga routerda **doimiy IP** bering; printer, router va kassag
 1. **Printerni qidirish** — kassa tarmoqni (LAN) tekshiradi va 9100 portida javob beradigan printerlarni ko'rsatadi; Bluetooth uchun
    avval telefon sozlamalarida **juftlangan** printerlar, USB uchun ulangan printerlar ro'yxatda chiqadi.
 2. Ro'yxatdan printerni tanlang va **vazifasini** belgilang: chek, oshxona yoki yorliq.
-3. **Sinov cheki** — sinov sahifasi chiqadi: do'kon nomi, printer nomi, kod sahifasi qatori, QR va qog'oz kesilishi. Matn o'qilsa,
+3. **Sinov cheki** — sinov sahifasi chiqadi: restoran nomi, printer nomi, kod sahifasi qatori, QR va qog'oz kesilishi. Matn o'qilsa,
    o'zbek harflari (`o'`, `g'`) to'g'ri bo'lsa va QR telefon bilan o'qilsa — printer tayyor.
 4. **Pul qutisini ochish** — kassa qutisi ochilishini tekshiradi.
 
 Topilmasa: printer yoqiq va kassa bilan bir Wi-Fi'dami? IP'ni qo'lda yozing (printerning o'zi o'z IP'sini sinov sahifasida
 chiqaradi: o'chirib, "FEED" tugmasini bosib yoqing).
 
-Chek yoki marka chiqmasa, ish ekranlarida **"Chop etilmadi"** banneri chiqadi; sababni tuzating va **Qayta urinish** ni bosing.
-Buyurtma va to'lov printerga bog'liq emas: chek chiqmasa ham to'lov o'tadi, ish navbatda turadi.
+Chek yoki oshxona cheki chiqmasa, ish ekranlarida **"Chop etilmadi"** banneri chiqadi; sababni tuzating va **Qayta urinish** ni bosing.
+Buyurtma va to'lov printerga bog'liq emas: chek chiqmasa ham to'lov o'tadi, chek keyin chiqarish uchun kutib turadi.
 
 ## 4. Printer turlari bo'yicha
 
 ### Sunmi ichki printer
 
-Alohida sozlash kerak emas: panelda **Ulanish: Ichki (Sunmi)** va shu Sunmi terminalini tanlang. Qog'oz — 58 mm. Qog'oz tugasa banner
+Alohida sozlash kerak emas: panelda **Ulanish: Ichki (Sunmi)** va shu Sunmi kassani tanlang. Qog'oz — 58 mm. Qog'oz tugasa banner
 chiqadi; qog'oz qo'yib **Qayta urinish** ni bosing.
 
 ### Bluetooth printer (58 mm)
@@ -86,7 +86,7 @@ Android 12 va yangisida ilova **Yaqin atrofdagi qurilmalar** ruxsatini so'raydi 
 
 ### USB printer
 
-- **Windows kassa**: printer Windows'da o'rnatilgan bo'lsin (drayver). Panelda **Ulanish: USB** va **Kassa terminali**. Printer nomi serverdagi
+- **Windows kassa**: printer Windows'da o'rnatilgan bo'lsin (drayver). Panelda **Ulanish: USB** va **Kassa**. Printer nomi paneldagi
   nom bilan bir xil bo'lishi kerak (boshqacha bo'lsa, kassa sozlamalarida almashtiring). Aniq nomni kassada **Printerni qidirish** →
   **Windows printerlari** ro'yxatida ko'rasiz ([11-bo'lim](#11-windows-kassa)).
 - **Android (OTG kabel)**: <!-- TEKSHIRILMAGAN: Android USB OTG printer hozir yozilmoqda --> **hozircha sinalmagan.** Printerni ulaganda Android
@@ -133,7 +133,7 @@ kassa ilovasining o'zi ichida chek va jamini ko'rsatadi, alohida qurilma kerak e
 <!-- TEKSHIRILMAGAN: avtomatik schyot chop etish emulyator va soxta printer bilan tekshirilgan, haqiqiy printerda sinalmagan -->
 
 Ofitsiant mehmon hisob so'raganda **Schyot so'rash** ni bosadi. Filialda **Schyotni avtomatik chiqarish** yoqiq bo'lsa (standart),
-server schyotni o'zi tuzadi va kassa uni **o'zi chop etadi** — kassir hech narsani bosmaydi. Schyot **fiskal chek emas** ("Bu fiskal chek emas"):
+Rizqim schyotni o'zi tuzadi va kassa uni **o'zi chop etadi** — kassir hech narsani bosmaydi. Schyot **fiskal chek emas** ("Bu fiskal chek emas"):
 bu faqat mehmonga ko'rsatiladigan hisob. To'lovni kassir oladi, fiskal chekni to'lovdan keyin kassa chiqaradi.
 
 ### Ega: sozlash
@@ -150,7 +150,7 @@ bu faqat mehmonga ko'rsatiladigan hisob. To'lovni kassir oladi, fiskal chekni to
 1. Buyurtmada **Schyot so'rash** → **So'rash**.
 2. "Schyot so'raldi: kassada chiqadi." yozuvi chiqadi. Schyot kassa printerida bir necha soniyada paydo bo'ladi. Uni mehmonga olib boring.
 3. Schyot yana kerak bo'lsa (yo'qolgan, mehmon ikkinchisini so'ragan): **Schyotni qayta chiqarish** → **Chiqarish**. Ofitsiantning bu
-   huquqi yo'q, shuning uchun **menejer PIN'i** so'raladi (menejer o'z PIN'ini kiritadi). Kassada **NUSXA** yozuvi bilan chiqadi.
+   ruxsati yo'q, shuning uchun **menejer PIN'i** so'raladi (menejer o'z PIN'ini kiritadi). Kassada **NUSXA** yozuvi bilan chiqadi.
    Qayta chiqarish jurnalga yoziladi (kim so'radi, kim tasdiqladi).
 
 Agar schyot hali tuzilmagan bo'lsa (buyurtma bo'sh, yoki og'irlik kutilmoqda), "Schyot hali tuzilmagan" deyiladi — avval taomni tuzating.
@@ -162,51 +162,51 @@ Schyot o'zi chiqadi. Chiqmasa — ekranda **"Chop etilmadi"** banneri: qog'oz/pr
 Avtomatik chiqqan schyot buyurtmani **qulflamaydi** (taom qo'shish/o'chirish oldingidek); kassir "Schyotni chiqarish" bosganda schyot rasman
 mehmonga topshirilgan hisoblanadi va buyurtma qulflanadi.
 
-## 9. Lokal tarmoq: internet uzilsa ham zal ishlaydi
+## 9. Ichki Wi-Fi: internet uzilsa ham zal ishlaydi
 
-<!-- TEKSHIRILMAGAN: lokal ko'prik (markaz, ofitsiant/oshxona/mijoz ekrani mijozlari) hozir yozilmoqda va haqiqiy uskunada sinalmagan (stage A/B) -->
+<!-- TEKSHIRILMAGAN: ichki Wi-Fi (asosiy kassa, ofitsiant/oshxona/mijoz ekrani) hozir yozilmoqda va haqiqiy uskunada sinalmagan (stage A/B) -->
 
 **Hozircha sinalmagan; hozir qurilmoqda.** Muammo: internet uzildi, lekin Wi-Fi ishlab turibdi. Oldin ofitsiantlar buyurtma ocha olmasdi.
 Endi:
 
-- **Asosiy kassa — markaz.** Ofitsiant telefonlari, oshxona ekrani va mijoz ekrani unga bitta Wi-Fi orqali ulanadi.
+- **Hammasi asosiy kassaga ulanadi.** Ofitsiant telefonlari, oshxona ekrani va mijoz ekrani unga bitta Wi-Fi orqali ulanadi.
 - Internet uzilsa: ofitsiantlar buyurtma oladi va yuboradi, **oshxona ekrani buyurtmalarni oladi**, oshpaz **Tayyor** bosadi va
   ofitsiant telefonida ko'rinadi, mijoz ekrani raqamlarni ko'rsatadi, schyot so'rash va avtomatik chop etish ishlaydi.
-  Ofitsiant yuborgan taomlarning sex markasini ham markaz kassa chiqaradi.
+  Ofitsiant yuborgan taomlarning sex oshxona chekini ham asosiy kassa chiqaradi.
 - **To'lov, chegirma, qaytarish va hisobni yopish faqat kassaning o'zida** (masofadan to'lov yo'q).
-- Internet qaytgach hammasi **tartib bilan serverga o'zi yuboriladi**; takror buyurtma bo'lmaydi.
-- Xavfsizlik: lokal xabarlar filial kaliti bilan imzolanadi; begona qurilma ulana olmaydi. Kalitni ega panelda yangilaydi (jurnalga yoziladi).
+- Internet qaytgach hammasi **tartib bilan Rizqimga o'zi yuboriladi**; takror buyurtma bo'lmaydi.
+- Xavfsizlik: ichki Wi-Fi'dagi xabarlar filial kaliti bilan himoyalangan; begona qurilma ulana olmaydi. Kalitni ega panelda yangilaydi (jurnalga yoziladi).
 
 ### Belgilar
 
-- Kassada **"Lokal tarmoq: 3 qurilma"** — markazga ulangan qurilmalar soni.
-- Ofitsiant va oshxona ilovasida holat belgisi: odatdagi (internet bor), **"Lokal tarmoq"** (internet yo'q, markaz bor — ish davom etadi),
-  **"Aloqa yo'q"** / **"Internet yo'q"** (na internet, na markaz — faqat ko'rish, yangi buyurtma ochilmaydi). Mijoz ekranining burchagida kichik
-  "Lokal tarmoq" yoki "Aloqa yo'q".
-- Lokal rejimda ofitsiant **schyotni qayta chiqara olmaydi** (menejer PIN'i internetsiz tekshirilmaydi) — kassada chiqaring. Oshxonada
+- Kassada **"Ichki Wi-Fi: 3 qurilma"** — asosiy kassaga ulangan qurilmalar soni.
+- Ofitsiant va oshxona ilovasida holat belgisi: odatdagi (internet bor), **"Ichki Wi-Fi"** (internet yo'q, asosiy kassa bor — ish davom etadi),
+  **"Aloqa yo'q"** / **"Internet yo'q"** (na internet, na asosiy kassa — faqat ko'rish, yangi buyurtma ochilmaydi). Mijoz ekranining burchagida kichik
+  "Ichki Wi-Fi" yoki "Aloqa yo'q".
+- Ichki Wi-Fi rejimida ofitsiant **schyotni qayta chiqara olmaydi** (menejer PIN'i internetsiz tekshirilmaydi) — kassada chiqaring. Oshxonada
   "Buyurtma tayyor" o'rniga taomlarni birma-bir **Tayyor** qiling.
-- Lokal rejimdan oddiy rejimga qaytish faqat markazdagi navbat serverga yetgandan keyin bo'ladi.
+- Ichki Wi-Fi rejimidan oddiy rejimga qaytish faqat asosiy kassadagi yuborilmagan yozuvlar Rizqimga yetgandan keyin bo'ladi.
 
 ### Sozlash
 
-1. Ega boshqaruv panelida markaz kassani tanlaydi: **Kassa sozlamalari** → **Lokal tarmoq** → **Markaz**. Tanlanmasa — chop etuvchi
-   kassa, u ham bo'lmasa birinchi ulangan kassa (ofitsiant telefoni hech qachon markaz bo'lmaydi). Filialda bitta markaz bo'ladi. Kassaning
-   o'zida **Sozlamalar** → **Lokal tarmoq** bo'limi holatni, IP, portni, ulangan qurilmalarni va qo'lda ulanish uchun QR'ni ko'rsatadi.
+1. Ega hamkor panelida asosiy kassani tanlaydi: **Kassa sozlamalari** → **Ichki Wi-Fi** → **Asosiy kassa**. Tanlanmasa — chop etuvchi
+   kassa, u ham bo'lmasa birinchi ulangan kassa (ofitsiant telefoni hech qachon asosiy kassa bo'lmaydi). Filialda bitta asosiy kassa bo'ladi. Kassaning
+   o'zida **Sozlamalar** → **Ichki Wi-Fi** bo'limi holatni, IP, portni, ulangan qurilmalarni va qo'lda ulanish uchun QR'ni ko'rsatadi.
 2. Hamma qurilma bitta Wi-Fi'da bo'lsin (routerda "klientlar bir-birini ko'rmasin" / AP isolation **o'chiq**).
-3. Har qurilma bir marta internet bilan kirsin (kalit shu paytda keladi). Keyin ular markazni o'zi topadi; topmasa, markaz manzilini
-   (kassadagi IP yoki `rizqim-lan://...`) qo'lda kiriting: ofitsiant — yuqoridagi aloqa belgisini bosing; oshxona — "Lokal tarmoq" /
-   "Internet yo'q" belgisini bosing; mijoz ekrani — pastki chap burchakni 2 soniya bosib turing → **Lokal tarmoq**.
+3. Har qurilma bir marta internet bilan kirsin (kalit shu paytda keladi). Keyin ular asosiy kassani o'zi topadi; topmasa, uning manzilini
+   (kassadagi IP yoki `rizqim-lan://...`) qo'lda kiriting: ofitsiant — yuqoridagi aloqa belgisini bosing; oshxona — "Ichki Wi-Fi" /
+   "Internet yo'q" belgisini bosing; mijoz ekrani — pastki chap burchakni 2 soniya bosib turing → **Ichki Wi-Fi**.
 4. Qurilmalar vaqti to'g'ri bo'lsin (avtomatik vaqt yoqiq).
 
 ### Nima qilmaslik
 
-- Markaz kassani yopib, boshqa kassada ishlayverish: markaz o'chiq bo'lsa lokal rejim ishlamaydi.
-- Wi-Fi'ni o'chirib qo'yish: lokal rejim Wi-Fi'ga tayanadi. Internet kabeli uzilsa ham Wi-Fi router yoqiq tursin (UPS).
+- Asosiy kassani yopib, boshqa kassada ishlayverish: asosiy kassa o'chiq bo'lsa ichki Wi-Fi rejimi ishlamaydi.
+- Wi-Fi'ni o'chirib qo'yish: ichki Wi-Fi rejimi Wi-Fi'ga tayanadi. Internet kabeli uzilsa ham Wi-Fi router yoqiq tursin (UPS).
 
 ### Telefon yo'qolsa: kalitni almashtirish
 
-Boshqaruv panelida **Kassa sozlamalari** → **Lokal tarmoq** → **Kalitni almashtirish** (tasdiqlang). Har kassa, telefon va ekran yangi kalitni
-keyingi kirishda (yoki qayta ishga tushganda) oladi; ungacha lokal tarmoqqa ulanmaydi — buni internet bor paytda qiling. Yo'qolgan telefonni
+Hamkor panelida **Kassa sozlamalari** → **Ichki Wi-Fi** → **Kalitni almashtirish** (tasdiqlang). Har kassa, telefon va ekran yangi kalitni
+keyingi kirishda (yoki qayta ishga tushganda) oladi; ungacha ichki Wi-Fi'ga ulanmaydi — buni internet bor paytda qiling. Yo'qolgan telefonni
 **Sozlamalar** → **Qurilmalar** da o'chirib qo'ying.
 
 Texnik tavsif: [POS_SPEC.md](../POS_SPEC.md) 5.5 va [pos_lan README](../../pos/packages/pos_lan/README.md).
@@ -221,10 +221,10 @@ Texnik tavsif: [POS_SPEC.md](../POS_SPEC.md) 5.5 va [pos_lan README](../../pos/p
 | Chek tor/keng chiqadi | qog'oz eni | sozlamada 58 yoki 80 mm |
 | Schyot hamma kassada chiqdi | chop etuvchi kassa tanlanmagan | panelda bitta chop etuvchi kassa yoki schyot printerini tanlang |
 | Schyot chiqmadi, ofitsiantga "so'raldi" dedi | printer/aloqa | kassadagi banner/xabarni o'qing; schyotni qo'lda chiqaring |
-| "Schyotni qayta chiqarish" menejer PIN'ini so'raydi | ofitsiantda huquq yo'q | menejer o'z PIN'ini kiritadi (to'g'ri ishlayapti) |
-| Lokal rejimda ofitsiant buyurtma ocha olmaydi ("yolg'iz") | markaz o'chiq yoki Wi-Fi yo'q | asosiy kassani yoqing, Wi-Fi'ni tekshiring |
-| Oshxona ekrani internet uzilganda buyurtma olmayapti | lokal tarmoq sozlanmagan | 9-bo'limdagi sozlashni bajaring (hozircha sinalmagan) |
-| Windows kassada qurilmalar markazga ulanmaydi | Windows xavfsizlik devori (firewall) | "Lokal tarmoq" belgisini bosing → **Ruxsat berish** yoki [11-bo'lim](#11-windows-kassa)dagi buyruq |
+| "Schyotni qayta chiqarish" menejer PIN'ini so'raydi | ofitsiantda ruxsat yo'q | menejer o'z PIN'ini kiritadi (to'g'ri ishlayapti) |
+| Ichki Wi-Fi rejimida ofitsiant buyurtma ocha olmaydi ("yolg'iz") | asosiy kassa o'chiq yoki Wi-Fi yo'q | asosiy kassani yoqing, Wi-Fi'ni tekshiring |
+| Oshxona ekrani internet uzilganda buyurtma olmayapti | ichki Wi-Fi sozlanmagan | 9-bo'limdagi sozlashni bajaring (hozircha sinalmagan) |
+| Windows kassaga boshqa qurilmalar ulanmaydi | Windows xavfsizlik devori (firewall) | "Ichki Wi-Fi" belgisini bosing → **Ruxsat berish** yoki [11-bo'lim](#11-windows-kassa)dagi buyruq |
 | Windows kassada "Windows printeri topilmadi" | paneldagi nom Windows'dagidan farq qiladi | **Printerni qidirish** dagi nomni panelga aynan yozing |
 
 ## 11. Windows kassa
@@ -239,7 +239,7 @@ Texnik tavsif: [POS_SPEC.md](../POS_SPEC.md) 5.5 va [pos_lan README](../../pos/p
    o'zidan "sinov sahifasi" chiqsin.
 2. Kassada **Sozlamalar** → **Printerni qidirish**: **Windows printerlari** ro'yxatida printer ko'rinadi (PDF, OneNote, faks kabi "virtual"
    printerlar oxirida, "printer emasdir" deb). Tanlang → **Chek** → **Sinov cheki**, **Pul qutisini ochish**.
-3. Panelda printer qo'shing: **Ulanish: USB**, **Kassa terminali** = shu kompyuter, **Nomi** — ro'yxatdagi nomi bilan **aynan bir xil**.
+3. Panelda printer qo'shing: **Ulanish: USB**, **Kassa** = shu kompyuter, **Nomi** — ro'yxatdagi nomi bilan **aynan bir xil**.
 
 Kassa baytlarni drayverga "RAW" holida beradi (drayver ularni o'zgartirmaydi), shuning uchun kesish, QR va kassa qutisi printerning o'z
 buyruqlari bilan ishlaydi. Ro'yxat bo'sh va "Print Spooler" haqida yozilsa — Windows'ning **Chop etish navbati** xizmati to'xtagan:
@@ -265,18 +265,18 @@ USB skaner Windows'da klaviatura sifatida ishlaydi (drayver kerak emas). Skanern
 yuboradigan qilib sozlang. Skaner kodi doim **fokusdagi oynaga** yoziladi — shuning uchun mijoz ekrani fokusni olmaydigan qilib ochiladi;
 boshqa oyna ochilgan bo'lsa, kassa oynasini bir marta bosing.
 
-### Kassa — lokal tarmoq markazi
+### Asosiy kassa (ichki Wi-Fi)
 
-Windows kassa filialning markazi bo'lishi mumkin ([9-bo'lim](#9-lokal-tarmoq-internet-uzilsa-ham-zal-ishlaydi)). Buning uchun Windows
+Windows kassa filialning asosiy kassasi bo'lishi mumkin ([9-bo'lim](#9-ichki-wi-fi-internet-uzilsa-ham-zal-ishlaydi)). Buning uchun Windows
 xavfsizlik devori (firewall) boshqa qurilmalarga **18480** portni ochishi kerak — **bir marta**:
 
-- Kassa birinchi marta markaz bo'lganda Windows "ruxsat berasizmi?" deb so'rasa — **Ruxsat berish** (administrator paroli bilan).
-- Yoki kassada yuqoridagi **Lokal tarmoq: 0 qurilma** belgisini bosing → **Ruxsat berish** → Windows so'raganda **Ha**. Kassa kerakli
+- Kassa birinchi marta asosiy kassa bo'lganda Windows "ruxsat berasizmi?" deb so'rasa — **Ruxsat berish** (administrator paroli bilan).
+- Yoki kassada yuqoridagi **Ichki Wi-Fi: 0 qurilma** belgisini bosing → **Ruxsat berish** → Windows so'raganda **Ha**. Kassa kerakli
   qoidalarni (`Rizqim POS lokal tarmoq`) o'zi qo'shadi — faqat **Xususiy (Private)** va domen tarmoqlarda, boshqa qoidalarga tegmaydi.
   Oldin Windows so'rovida "Bekor qilish" bosilgan bo'lsa, **Windows Defender Firewall → Kengaytirilgan sozlamalar → Kirish
   qoidalari** da `rizqim_cashier` ning **Bloklash** qoidasini qo'lda o'chiring.
 - Windows filial Wi-Fi'sini **Ommaviy (Public)** deb bilsa, qoida ishlamaydi: **Sozlamalar → Tarmoq → Wi-Fi → Tarmoq profili:
-  Xususiy**. Mehmonlar Wi-Fi'sida (ommaviy tarmoq) markaz ataylab yopiq.
+  Xususiy**. Mehmonlar Wi-Fi'sida (ommaviy tarmoq) asosiy kassa ataylab yopiq.
 - Yoki kompyuter ustasi administrator buyruq oynasida bajaradi:
 
   ```
@@ -284,6 +284,6 @@ xavfsizlik devori (firewall) boshqa qurilmalarga **18480** portni ochishi kerak 
   netsh advfirewall firewall add rule name="Rizqim POS lokal tarmoq" dir=in action=allow protocol=UDP localport=18480 profile=private,domain
   ```
 
-Oshxona ekrani yoki mijoz ekrani **boshqa** Windows kompyuterda bo'lsa, o'sha kompyuterda ham shu buyruqlar bajariladi (u markaz
-beacon'ini eshitishi uchun); topmasa, sozlamalarda kassa IP'sini qo'lda kiriting. Markaz kompyuter **uyquga ketmasin** (Quvvat va uyqu →
+Oshxona ekrani yoki mijoz ekrani **boshqa** Windows kompyuterda bo'lsa, o'sha kompyuterda ham shu buyruqlar bajariladi (u asosiy kassani
+topa olishi uchun); topmasa, sozlamalarda kassa IP'sini qo'lda kiriting. Asosiy kassa kompyuteri **uyquga ketmasin** (Quvvat va uyqu →
 Hech qachon) va Windows yangilanishi ish vaqtida qayta yuklamasin (**Faol soatlar**).

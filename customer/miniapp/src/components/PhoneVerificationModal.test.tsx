@@ -176,11 +176,11 @@ describe('PhoneVerificationModal: code step', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<PhoneVerificationModal onVerified={vi.fn()} />);
     await reachCodeStep();
-    expect(screen.getByText(/\(60s\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Kodni 60 soniyadan keyin/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Kodni qayta yuborish' })).not.toBeInTheDocument();
 
     await tick(30);
-    expect(screen.getByText(/\(30s\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Kodni 30 soniyadan keyin/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Kodni qayta yuborish' })).not.toBeInTheDocument();
 
     await tick(30);
@@ -191,7 +191,7 @@ describe('PhoneVerificationModal: code step', () => {
 
     expect(post).toHaveBeenLastCalledWith('/phone/send-code', { phone: '+998901234567' });
     expect(post).toHaveBeenCalledTimes(2);
-    expect(screen.getByText(/\(60s\)/)).toBeInTheDocument(); // a new countdown has started
+    expect(screen.getByText(/Kodni 60 soniyadan keyin/)).toBeInTheDocument(); // a new countdown has started
   });
 
   it('goes back to the phone step to change the number', async () => {

@@ -142,7 +142,7 @@ class OrderReportService
         $categories = Category::all();
 
         // Header columns starting with base columns
-        $headers = ['Buyurtma ID'];
+        $headers = ['Buyurtma raqami'];
         if ($withCustomer) {
             $headers[] = 'Mijoz nomi';
             $headers[] = 'Telefon';
@@ -155,11 +155,11 @@ class OrderReportService
         }
 
         // Base tail columns
-        $headers[] = 'Yetkazish xizmati (UZS)';
-        $headers[] = 'Jami Summa (UZS)';
+        $headers[] = 'Yetkazish xizmati (so\'m)';
+        $headers[] = 'Jami Summa (so\'m)';
         $headers[] = 'To\'lov Usuli';
         $headers[] = 'Kuryer';
-        $headers[] = 'Status';
+        $headers[] = 'Holati';
 
         fputcsv($file, $headers);
 
@@ -183,7 +183,7 @@ class OrderReportService
 
                     if (strtolower($itemCategoryName) === strtolower($category->name)) {
                         // P1-21: weight and modifiers as sold ("1.5 kg Osh", "2x Burger (Pishloq)")
-                        $categoryItems[] = $item->displayLine() . " (" . number_format(Money::of($item->total_price)->toFloat(), 0, '.', '') . " UZS)";
+                        $categoryItems[] = $item->displayLine() . " (" . number_format(Money::of($item->total_price)->toFloat(), 0, '.', '') . " so'm)";
                     }
                 }
                 $row[] = implode("\n", $categoryItems);
@@ -210,8 +210,8 @@ class OrderReportService
     {
         return TelegramText::markdown("📊 *{store} - Hisoboti*\n\n"
             . "📅 *Davr:* {period}\n"
-            . "💰 *Jami tushum:* {revenue} UZS\n"
-            . "✅ *Muvaffaqiyatli:* {delivered} ta\n"
+            . "💰 *Jami tushum:* {revenue} so'm\n"
+            . "✅ *Yetkazilgan:* {delivered} ta\n"
             . "❌ *Bekor qilingan:* {canceled} ta\n\n"
             . "📁 _Barcha ma'lumotlar CSV (Excel'da ochiladi) faylida biriktirildi._", [
                 'store' => $storeName ?? 'Restoran',

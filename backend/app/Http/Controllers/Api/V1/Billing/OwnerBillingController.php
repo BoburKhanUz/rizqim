@@ -48,7 +48,7 @@ class OwnerBillingController extends Controller
         $user = $request->user();
 
         if (!$user->store_id) {
-            return $this->error('Do\'kon topilmadi.', [], 404);
+            return $this->error('Restoran topilmadi.', [], 404);
         }
 
         return $this->success($this->entitlements->toArray((int) $user->store_id, null, $this->entitlements->showsInvoiceTo($user)));
@@ -66,7 +66,7 @@ class OwnerBillingController extends Controller
         $store = $user->store;
 
         if (!$store) {
-            return $this->error('Do\'kon topilmadi.', [], 404);
+            return $this->error('Restoran topilmadi.', [], 404);
         }
 
         return $this->success($this->subscriptions->overview($store));
@@ -90,7 +90,7 @@ class OwnerBillingController extends Controller
         $user = $request->user();
 
         if (!$user->store_id) {
-            return $this->error('Do\'kon topilmadi.', [], 404);
+            return $this->error('Restoran topilmadi.', [], 404);
         }
 
         $invoices = SubscriptionInvoice::query()

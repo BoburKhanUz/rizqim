@@ -89,7 +89,7 @@ class LateCourierTest extends TestCase
         $expected = [(string) $this->manager->telegram_id, (string) $second->telegram_id];
         $this->assertSame($expected, $this->warned());
         $message = array_values(array_filter($this->telegram('sendMessage'), fn (array $message) => str_contains((string) $message['text'], 'KECHIKMOQDA')))[0];
-        $this->assertSame("⚠️ *KURYER KECHIKMOQDA!*\n\n🔢 *Buyurtma ID:* #{$order->short_code}\n👤 *Kuryer:* {$this->courier->name}\n"
+        $this->assertSame("⚠️ *KURYER KECHIKMOQDA!*\n\n🔢 *Buyurtma raqami:* #{$order->short_code}\n👤 *Kuryer:* {$this->courier->name}\n"
             . "⏳ *Biriktirilgan vaqt:* {$at}\n\nKuryer buyurtmani 15 daqiqa ichida qabul qilib yo'lga chiqmadi. Iltimos, tekshiring! 🛵", $message['text']);
         $this->assertSame('Markdown', $message['parse_mode']);
 

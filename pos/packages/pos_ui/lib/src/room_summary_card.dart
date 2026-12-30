@@ -137,7 +137,7 @@ class RoomSummaryCard extends StatelessWidget {
                   ),
                 if (waiter != null) fact(Icons.badge_outlined, waiter!),
                 if (rounds != null)
-                  fact(Icons.layers_outlined, '$rounds bosqich'),
+                  fact(Icons.layers_outlined, '$rounds ta yuborish'),
                 if (itemsCount != null)
                   fact(Icons.restaurant_menu, '$itemsCount taom'),
               ],
@@ -152,7 +152,7 @@ class RoomSummaryCard extends StatelessWidget {
             moneyRow('Hisob', total, strong: true),
             if (prepaid != null && !prepaid!.isZero) ...<Widget>[
               const SizedBox(height: 4),
-              moneyRow('Avans', -prepaid!),
+              moneyRow('Zaklad', -prepaid!),
             ],
             if (minSpend != null) ...<Widget>[
               const SizedBox(height: 10),

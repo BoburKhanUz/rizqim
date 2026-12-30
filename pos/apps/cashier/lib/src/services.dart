@@ -129,7 +129,7 @@ class CashierServices {
     return s is MirroredSyncStorage ? s : null;
   }
 
-  /// M5 S4 (docs/scale/M5_DESIGN.md 5): "Navbatni faylga saqlash". Kalit va chetga olingan navbatlar mavjud
+  /// M5 S4 (docs/scale/M5_DESIGN.md 5): "Yozuvlarni faylga saqlash". Kalit va chetga olingan navbatlar mavjud
   /// manbalardan ([PosSyncKeys.current], [PosOffline.orphans]); server `offline.export: true` demaguncha taklif
   /// qilinmaydi (`null`: oflayn rejim yo'q).
   late final SyncExporter? exporter = data.offline == null

@@ -76,7 +76,7 @@ final class PartnerAnswer
     /** `until_close` where the branch works round the clock. */
     public static function noClosingTime(): JsonResponse
     {
-        return self::refuse(422, 'no_closing_time', 'Filial kecha-yu kunduz ishlaydi. Pauza uchun daqiqani tanlang.');
+        return self::refuse(422, 'no_closing_time', 'Filial kechayu kunduz ishlaydi. Pauza uchun daqiqani tanlang.');
     }
 
     /** `until_close` outside the working hours. */

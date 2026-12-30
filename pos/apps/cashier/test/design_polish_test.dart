@@ -106,12 +106,12 @@ void main() {
       await openOrder(tester, p.state.orders.keys.first);
       await reach(tester, menuTile(102));
       final Finder list = find.ancestor(
-        of: find.textContaining('Yangi bosqich ('),
+        of: find.textContaining('Yangi taomlar ('),
         matching: find.byType(ListView),
       );
       expect(tester.getSize(list).height, greaterThan(140));
       expect(
-        find.textContaining('Yangi bosqich (').hitTestable(),
+        find.textContaining('Yangi taomlar (').hitTestable(),
         findsOneWidget,
       );
       expect(find.text('Olib tashlash').hitTestable(), findsNothing);

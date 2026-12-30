@@ -12,7 +12,7 @@
   "status": 409,
   "response": {
     "success": false,
-    "message": "Qo'lingizda do'kon puli bor: avval topshiring.",
+    "message": "Qo'lingizda restoran puli bor: avval topshiring.",
     "data": {
       "reason": "cash_in_hand",
       "balance": "85000.00"

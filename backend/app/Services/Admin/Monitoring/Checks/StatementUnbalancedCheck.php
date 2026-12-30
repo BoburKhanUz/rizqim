@@ -62,7 +62,7 @@ class StatementUnbalancedCheck implements AlertCheck
         foreach ($rows as $row) {
             $payload = json_decode((string) ($payloads[$row->last_id] ?? '{}'), true);
             $violations = is_array($payload['violations'] ?? null) ? $payload['violations'] : [];
-            $name = (string) ($stores[$row->store_id] ?? "Do'kon #{$row->store_id}");
+            $name = (string) ($stores[$row->store_id] ?? "Restoran #{$row->store_id}");
             $invariants = array_values(array_unique(array_filter(array_map(fn ($violation) => is_array($violation) ? ($violation['invariant'] ?? null) : null, $violations), 'is_string')));
 
             $findings[] = new AlertFinding(

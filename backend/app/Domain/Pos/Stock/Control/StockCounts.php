@@ -145,7 +145,7 @@ final class StockCounts
 
         return $this->changing($count, function (StockCount $count) use ($rows, $actor) {
             if ((int) $count->created_by !== (int) $actor->id && !self::isOwner($actor)) {
-                throw PosActionException::forbidden('not_own_draft', "Sanoq qatorlarini faqat uni ochgan odam yoki do'kon egasi o'zgartiradi. Tuzatish kerak bo'lsa, sanoqni sababi bilan qaytaring.");
+                throw PosActionException::forbidden('not_own_draft', "Sanoq qatorlarini faqat uni ochgan odam yoki restoran egasi o'zgartiradi. Tuzatish kerak bo'lsa, sanoqni sababi bilan qaytaring.");
             }
             $this->needs($count, StockCountStatus::DRAFT);
             $storeId = (int) $count->store_id;
@@ -256,7 +256,7 @@ final class StockCounts
             // the opener rule is about a draft only
             $this->needs($count, StockCountStatus::DRAFT);
             if ((int) $count->created_by !== (int) $actor->id && !self::isOwner($actor)) {
-                throw PosActionException::forbidden('not_own_draft', "Sanoqni faqat uni ochgan odam yoki do'kon egasi tasdiqlashga yuboradi.");
+                throw PosActionException::forbidden('not_own_draft', "Sanoqni faqat uni ochgan odam yoki restoran egasi tasdiqlashga yuboradi.");
             }
             $lines = StockCountLine::where('store_id', $count->store_id)->where('count_id', $count->id)->count();
             if ($lines === 0) {

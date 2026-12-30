@@ -81,7 +81,7 @@ class HandoverCode
 
             throw new OrderTransitionException(match ($reason) {
                 CourierSyncRejectReason::CODE_INVALID => "Kod noto'g'ri. Yana {$result->attemptsLeft} marta urinish mumkin.",
-                CourierSyncRejectReason::CODE_LOCKED => "Kod 5 marta noto'g'ri kiritildi: do'konga qo'ng'iroq qiling.",
+                CourierSyncRejectReason::CODE_LOCKED => "Kod 5 marta noto'g'ri kiritildi: restoranga qo'ng'iroq qiling.",
                 default => 'Mijozdan 4 xonali kodni oling.',
             }, 422, $reason->value, $reason === CourierSyncRejectReason::CODE_INVALID ? ['attempts_left' => (int) $result->attemptsLeft] : []);
         }

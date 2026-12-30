@@ -87,7 +87,7 @@ Hech qaysi hududga tushmasa — `null` (yetkazib berilmaydi).
 Pul bilan ishlash `App\Support\Money` orqali (tiyingacha aniq), suzuvchi nuqtasiz.
 
 - **Yetkazib berish narxi** (`delivery_price`): hududning narxi.
-- **Minimal buyurtma** (`min_order_amount`): taomlar summasi (yetkazib berishsiz) shundan kam bo'lsa, buyurtma qabul
+- **Eng kam buyurtma** (`min_order_amount`): taomlar summasi (yetkazib berishsiz) shundan kam bo'lsa, buyurtma qabul
   qilinmasligi kerak. Narx so'rovi buni **rad etmaydi**, faqat `meets_min_order` bayrog'ini qaytaradi; buyurtmani
   `POST /orders` rad etadi (`below_minimum_order`).
 - **Bepul yetkazib berish** (`free_delivery_from`, bo'sh bo'lishi mumkin): taomlar summasi shu miqdorga **teng yoki
@@ -281,7 +281,7 @@ Misol: 8 000, 2 km, 1 500, 3,5 km to'g'ri chiziq → 4,6 km → 11 900 → **12 
   ega uni bir marta o'zgartiradi. Lekin u boshqa filial narxiga o'tib qolmaydi: `id` si kichikroq filialga birinchi raqam
   yozilsa yoki o'sha filial o'chirilsa, avvalgi raqamlar uning o'ziniki bo'ladi (`own: true`, o'z versiyasi va jurnal
   yozuvi bilan).
-- **Minimal buyurtma** — do'konning `min_order_amount` i ("Eng kam buyurtma summasi: ..."). **Bepul chegara** —
+- **Eng kam buyurtma** — do'konning `min_order_amount` i ("Eng kam buyurtma summasi: ..."). **Bepul chegara** —
   `free_delivery_from` (ixtiyoriy, bo'sh: hech qachon bepul emas).
 - **Versiyalar**: `branch_delivery_tariffs` qatori o'zgartirilmaydi, har saqlash — yangi versiya va jurnal yozuvi
   (`delivery_tariff.saved`). Xuddi shu raqamlar qayta saqlansa, versiya qo'shilmaydi. Ko'rish va buyurtma orasida narx
@@ -326,10 +326,10 @@ kartasidagi `branches[]` da faol emas yoki o'chirilgan filial yo'q.
 
 Mijozning nuqtasi hech bir do'kon doirasiga tushmasa, Mini App bo'sh sahifa o'rniga uch yo'l ko'rsatadi:
 
-1. "Bu manzilga hozircha yetkazib beradigan do'kon yo'q" xabari va "Manzilni o'zgartirish" tugmasi.
+1. "Bu manzilga hozircha yetkazib beradigan restoran yo'q" xabari va "Manzilni o'zgartirish" tugmasi.
 2. **Olib ketish**: 50 km ichidagi eng yaqin 5 ta ochiq, olib ketishni yoqqan do'kon masofasi bilan
    ("Asaka osh — 12 km, olib ketish mumkin"). Bosilsa do'kon sahifasi ochiladi.
-3. **"Do'kon ochilsa xabar bering"**: mijozning so'rovi saqlanadi (nuqta 100 m gacha yaxlitlanadi). Shu nuqtani
+3. **"Restoran ochilsa xabar bering"**: mijozning so'rovi saqlanadi (nuqta 100 m gacha yaxlitlanadi). Shu nuqtani
    qoplaydigan do'kon paydo bo'lganda mijozga Telegram orqali bir marta xabar boradi. Mijoz so'rovni bekor qila oladi.
 
 "Qoplaydi" degani: do'kon ro'yxatda ko'rinadi va filialining radiusi nuqtaga yetadi (qaysi filiallar: yuqorida); do'kon hudud (zona) chizgan

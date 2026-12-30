@@ -59,8 +59,8 @@ class FiscalReceiptController extends ManagementController
     #[QueryParameter('branch_id', description: 'Filial.', type: 'int', required: false)]
     #[QueryParameter('subject_type', description: 'Chek nimaga tegishli: order, order_bill, booking_payment ...', type: 'string', required: false)]
     #[QueryParameter('subject_id', description: 'subject_type bilan birga.', type: 'int', required: false)]
-    #[QueryParameter('from', description: 'YYYY-MM-DD (do\'kon vaqti).', type: 'string', required: false)]
-    #[QueryParameter('to', description: 'YYYY-MM-DD (do\'kon vaqti).', type: 'string', required: false)]
+    #[QueryParameter('from', description: 'YYYY-MM-DD (restoran vaqti).', type: 'string', required: false)]
+    #[QueryParameter('to', description: 'YYYY-MM-DD (restoran vaqti).', type: 'string', required: false)]
     #[QueryParameter('tender_changed', description: "true: faqat to'lov turi keyin o'zgartirilgan sotuv cheklari (hisobchi uchun).", type: 'bool', required: false)]
     #[QueryParameter('per_page', description: '1–100, standart 25.', type: 'int', required: false)]
     #[QueryParameter('page', description: 'Sahifa raqami, 1 dan (Laravel sahifalari).', type: 'int', required: false)]
@@ -164,7 +164,7 @@ class FiscalReceiptController extends ManagementController
 
         return $this->success(self::present($receipt->load('originalReceipt:id,uuid')), $sent?->message() ?? ($receipt->status === FiscalReceiptStatus::ISSUED
             ? "Chek ro'yxatdan o'tdi."
-            : "Chek hali ro'yxatdan o'tmadi: " . ($receipt->error ?? "provayder javob bermadi.")));
+            : "Chek hali ro'yxatdan o'tmadi: " . ($receipt->error ?? "soliq tizimi javob bermadi.")));
     }
 
     /**

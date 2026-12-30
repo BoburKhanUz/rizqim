@@ -490,7 +490,7 @@ class _OrderPageState extends State<OrderPage> {
       context,
       title: "${item.displayName}: o'chirish",
       message: sent
-          ? "Taom oshxonaga yuborilgan: sexga «O'CHIRILDI» markasi chiqadi. Menejer tasdig'i kerak bo'lishi mumkin."
+          ? "Taom oshxonaga yuborilgan: sexga «O'CHIRILDI» cheki chiqadi. Menejer tasdig'i kerak bo'lishi mumkin."
           : null,
       presets: const <String>[
         'Xato kiritildi',
@@ -686,7 +686,7 @@ class _OrderPageState extends State<OrderPage> {
           : 'Buyurtmani bekor qilish',
       message: emptied
           ? "Buyurtmada taom qolmadi, lekin raqami «Tayyor» bo'lib mijozlar ekranida turibdi. Bekor qilinsa raqam ekrandan olinadi. Menejer tasdig'i kerak."
-          : "Hamma taom o'chiriladi, oshxonaga yuborilganlari uchun «O'CHIRILDI» markasi chiqadi, joy bo'shaydi. Menejer tasdig'i kerak.",
+          : "Hamma taom o'chiriladi, oshxonaga yuborilganlari uchun «O'CHIRILDI» cheki chiqadi, joy bo'shaydi. Menejer tasdig'i kerak.",
       cancelLabel: emptied ? 'Qoldirish' : 'Bekor qilish',
       presets: const <String>[
         'Mehmonlar ketdi',
@@ -716,7 +716,7 @@ class _OrderPageState extends State<OrderPage> {
     if (ctl.draft.isNotEmpty) {
       _showNotice(
         const OrderNotice(
-          'Avval yangi bosqichni yuboring yoki saqlang: schyot faqat saqlangan taomlardan tuziladi.',
+          'Avval yangi taomlarni oshxonaga yuboring yoki saqlang: schyot faqat saqlangan taomlardan tuziladi.',
           error: true,
         ),
       );
@@ -736,7 +736,7 @@ class _OrderPageState extends State<OrderPage> {
     if (ctl.draft.isNotEmpty) {
       _showNotice(
         const OrderNotice(
-          'Avval yangi bosqichni yuboring yoki saqlang: yakuniy hisob faqat saqlangan taomlardan tuziladi.',
+          'Avval yangi taomlarni oshxonaga yuboring yoki saqlang: yakuniy hisob faqat saqlangan taomlardan tuziladi.',
           error: true,
         ),
       );
@@ -756,7 +756,7 @@ class _OrderPageState extends State<OrderPage> {
       context,
       title: 'Yangi taomlar saqlanmagan',
       message:
-          "Yangi bosqichdagi ${ctl.draft.length} ta taom saqlanmagan. Chiqsangiz, ular yo'qoladi.",
+          "Yangi qo'shilgan ${ctl.draft.length} ta taom saqlanmagan. Chiqsangiz, ular yo'qoladi.",
       confirmLabel: 'Chiqish',
       danger: true,
     );

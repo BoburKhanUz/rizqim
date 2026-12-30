@@ -43,7 +43,7 @@ final readonly class ReceiptSent
             $this->receipt->status === FiscalReceiptStatus::ISSUED => "Chek ro'yxatdan o'tdi.",
             $this->receipt->status === FiscalReceiptStatus::WITHDRAWN => FiscalException::withdrawn()->getMessage(),
             $this->busy => FiscalException::busy()->getMessage(),
-            default => "Chek hali ro'yxatdan o'tmadi: " . ($this->error() ?? 'provayder javob bermadi.'),
+            default => "Chek hali ro'yxatdan o'tmadi: " . ($this->error() ?? 'soliq tizimi javob bermadi.'),
         };
     }
 }

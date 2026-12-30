@@ -26,7 +26,7 @@ use Illuminate\Validation\Rule;
  * branch's devices, and nobody sees the app installs of people ranked as high as them or higher (a manager never
  * sees the owner's phone). Another store's device is simply not found.
  */
-#[Group('Owner: devices', "Do'kon qurilmalari: terminal ulash kodi, nomini o'zgartirish, o'chirish (ega, menejer).")]
+#[Group('Owner: devices', "Restoran qurilmalari: terminal ulash kodi, nomini o'zgartirish, o'chirish (ega, menejer).")]
 class StoreDeviceController extends Controller
 {
     use ApiResponse;
@@ -107,7 +107,7 @@ class StoreDeviceController extends Controller
 
         $this->devices->revoke($device, $user, false, $confirmed);
 
-        return $this->success($device->refresh()->toPublicArray(), "Qurilma o'chirildi. Undagi barcha sessiyalar yopildi.");
+        return $this->success($device->refresh()->toPublicArray(), "Qurilma o'chirildi. Undagi hamma xodim hisobidan chiqarildi.");
     }
 
     /**
@@ -184,7 +184,7 @@ class StoreDeviceController extends Controller
             'expires_at' => $result['expires_at']->toIso8601String(),
             'type' => $data['type'],
             'branch_id' => $branch?->id,
-        ], 'Ulash kodi yaratildi. Uni terminalda kiriting.', 201);
+        ], 'Ulash kodi yaratildi. Uni qurilmada kiriting.', 201);
     }
 
     /**

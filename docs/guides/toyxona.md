@@ -4,20 +4,20 @@ Bu qo'llanma to'yxona, banket zali va katta tadbirlar (to'y, osh, tug'ilgan kun,
 
 Tadbir shunday yuradi: **zalni band qilish → shartnoma va narxlarni muzlatish → zaklad → oraliq to'lovlar → ishlab chiqarish varag'i → tadbir kuni → yakuniy hisob → qoldiqni to'lash.** Pul qismi (zaklad, oraliq to'lov, yakuniy chek, bekor qilish) kassada, sozlash va hisobotlar hamkor panelida.
 
-> **Muhim.** Mavjud tadbirning pul qismi hech qachon to'xtamaydi: modul o'chsa ham zaklad olish, yakuniy hisob, bekor qilish va qaytarish ishlayveradi. Modul faqat **yangi** tadbir va yangi sozlashni yopadi. Naqd va karta bilan to'lash, schyot, chek, smena va Z avvalgidek.
+> **Muhim.** Mavjud tadbirning pul qismi hech qachon to'xtamaydi: imkoniyat o'chsa ham zaklad olish, yakuniy hisob, bekor qilish va qaytarish ishlayveradi. Imkoniyat faqat **yangi** tadbir va yangi sozlashni yopadi. Naqd va karta bilan to'lash, schyot, chek, smena va Z avvalgidek.
 >
-> **Chek summasi = schyot summasi.** Zakladlar alohida "bo'nak" cheki bilan chiqadi, yakuniy sotuv cheki esa tadbirning **to'liq summasiga** BITTA chek bo'ladi va zakladlar unda oldindan to'lov sifatida ayiriladi ([9-bo'lim](#9-yakuniy-hisob)).
+> **Chek summasi = schyot summasi.** Zakladlar alohida "zaklad" cheki bilan chiqadi, yakuniy sotuv cheki esa tadbirning **to'liq summasiga** BITTA chek bo'ladi va zakladlar unda oldindan to'lov sifatida ayiriladi ([9-bo'lim](#9-yakuniy-hisob)).
 
 Boshqa qo'llanmalar:
 
 - kassir: [kassa.md](kassa.md), to'lov turlari — [kassa.md](kassa.md#12-tolov-turlari);
-- panel: [hamkor-panel.md](hamkor-panel.md); filial formati va modullar: [ega-pos-sozlash.md](ega-pos-sozlash.md#filial-formati-birinchi-qadam);
-- bron va avans (xona bronlari): [ega-pos-sozlash.md](ega-pos-sozlash.md#12-bron-va-avans);
+- panel: [hamkor-panel.md](hamkor-panel.md); filial turi va imkoniyatlar: [ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam);
+- bron va zaklad (xona bronlari): [ega-pos-sozlash.md](ega-pos-sozlash.md#12-bron-va-zaklad);
 - printer: [uskunalar.md](uskunalar.md).
 
 ## Mundarija
 
-1. [Qaysi modul nimani yoqadi](#1-qaysi-modul-nimani-yoqadi)
+1. [Qaysi imkoniyat nimani yoqadi](#1-qaysi-imkoniyat-nimani-yoqadi)
 2. [Sozlash: zallar, vaqtlar, paketlar, qo'shimchalar, ijara](#2-sozlash-zallar-vaqtlar-paketlar-qoshimchalar-ijara)
 3. [To'lov shabloni va bekor qilish qoidalari](#3-tolov-shabloni-va-bekor-qilish-qoidalari)
 4. [Shartnoma shabloni va ishlab chiqarish sozlamalari](#4-shartnoma-shabloni-va-ishlab-chiqarish-sozlamalari)
@@ -31,9 +31,9 @@ Boshqa qo'llanmalar:
 12. [Hisobot, X va Z](#12-hisobot-x-va-z)
 13. [Muammolar va yechimlar](#13-muammolar-va-yechimlar)
 
-## 1. Qaysi modul nimani yoqadi
+## 1. Qaysi imkoniyat nimani yoqadi
 
-Egasi filial formatini **Kassa sozlamalari** → **Format** da tanlaydi. **To'yxona, banket** formatida **Banket va tadbirlar** moduli o'zi yoqiladi; boshqa formatda uni alohida yoqish mumkin. Modul Pro tarifda; tarifda yo'q bo'lsa yonida "Asosiy tarifda bor" kabi yozuv turadi ([hamkor-panel.md](hamkor-panel.md#tarif-va-tolov-sahifasi)).
+Egasi filial turini **Kassa sozlamalari** → **Filial turi** da tanlaydi. **To'yxona, banket** turida **Banket va tadbirlar** imkoniyati o'zi yoqiladi; boshqa filial turida uni alohida yoqish mumkin. Imkoniyat Pro tarifda; tarifda yo'q bo'lsa yonida "Asosiy tarifda bor" kabi yozuv turadi ([hamkor-panel.md](hamkor-panel.md#tarif-va-tolov-sahifasi)).
 
 Kim nima qiladi (ruxsat `banquets.manage`: menejer va ega):
 
@@ -47,7 +47,7 @@ Kim nima qiladi (ruxsat `banquets.manage`: menejer va ega):
 | Ishlab chiqarish varag'ini ko'rish | panel va kassa | menejer, kassir, oshxona (`kitchen.manage`) |
 | Shartnoma (ism va telefon bor) | panel va kassa | faqat `banquets.manage` |
 
-Butun do'konga tegishli tadbir sozlamalarini (paketlar, qo'shimchalar, to'lov va bekor qilish qoidalari, shartnoma shabloni) faqat ega yoki filialga biriktirilmagan menejer o'zgartiradi. Filial menejeri ularni ko'radi, lekin o'zgartira olmaydi; zal ijarasi narxlari bundan mustasno, ularni filial menejeri o'z zallari uchun o'zgartiradi.
+Butun restoranga tegishli tadbir sozlamalarini (paketlar, qo'shimchalar, to'lov va bekor qilish qoidalari, shartnoma shabloni) faqat ega yoki filialga biriktirilmagan menejer o'zgartiradi. Filial menejeri ularni ko'radi, lekin o'zgartira olmaydi; zal ijarasi narxlari bundan mustasno, ularni filial menejeri o'z zallari uchun o'zgartiradi.
 
 ## 2. Sozlash: zallar, vaqtlar, paketlar, qo'shimchalar, ijara
 
@@ -57,7 +57,7 @@ Butun do'konga tegishli tadbir sozlamalarini (paketlar, qo'shimchalar, to'lov va
 
 Zallar **Zal va stollar** bo'limida qo'shiladi ([ega-pos-sozlash.md](ega-pos-sozlash.md#2-zal-xaritasi)). Tadbir zalni band qiladi; bir nechta zalni bitta tadbirga **birlashtirish** mumkin (taqvimda tadbir har zal ostida ko'rinadi).
 
-### Vaqtlar (slotlar)
+### Vaqtlar
 
 **Sozlamalar** yorlig'ida:
 
@@ -113,7 +113,7 @@ Tadbir bekor qilinsa, to'langan puldan qancha **ushlab qolinishi** tadbirgacha q
 
 **Eslatma kunlari (vergul bilan)**: to'lov sanasidan necha kun oldin eslatish (standart 3 va 1). **Muddati o'tganda eslatish** — kalit. Eslatmalar [7-bo'limda](#eslatmalar).
 
-> Qoidalarni saqlash modulni so'raydi; ko'rish — yo'q. Xato yozilsa, panel sababini yozadi.
+> Qoidalarni saqlash imkoniyatni so'raydi; ko'rish — yo'q. Xato yozilsa, panel sababini yozadi.
 
 ## 4. Shartnoma shabloni va ishlab chiqarish sozlamalari
 
@@ -127,7 +127,7 @@ Tadbir bekor qilinsa, to'langan puldan qancha **ushlab qolinishi** tadbirgacha q
 
 ## 5. Taqvim va zalni band qilish
 
-**Qayerda (panel):** **Tadbirlar**. **Qayerda (kassa):** chap menyuda **Tadbirlar** (modul yoqiq bo'lsa). Kassada **14 kunlik** ro'yxat kun bo'yicha chiqadi (**Oldingi 2 hafta** / **Keyingi 2 hafta**, **Bugun**), **Hamma zallar** filtri bilan; har tadbirda holat, muddati o'tgan nishoni va **Qoldiq**. **Telefon bo'yicha** qidirish (raqamni to'liq yozing), **Yangi tadbir** (`banquets.manage`) va **Bozorlik ro'yxati** (chek printeriga). Tadbirni bossangiz tadbir kartasi ochiladi. Kartada **To'langan** qaytarilgan pulni ayirib ko'rsatadi; yakunlangan yoki bekor qilingan tadbirda **Qoldiq** ko'rinmaydi. Kassa tadbirlarni faqat internet bilan ishlaydi.
+**Qayerda (panel):** **Tadbirlar**. **Qayerda (kassa):** chap menyuda **Tadbirlar** (imkoniyat yoqiq bo'lsa). Kassada **14 kunlik** ro'yxat kun bo'yicha chiqadi (**Oldingi 2 hafta** / **Keyingi 2 hafta**, **Bugun**), **Hamma zallar** filtri bilan; har tadbirda holat, muddati o'tgan nishoni va **Qoldiq**. **Telefon bo'yicha** qidirish (raqamni to'liq yozing), **Yangi tadbir** (`banquets.manage`) va **Bozorlik ro'yxati** (chek printeriga). Tadbirni bossangiz tadbir kartasi ochiladi. Kartada **To'langan** qaytarilgan pulni ayirib ko'rsatadi; yakunlangan yoki bekor qilingan tadbirda **Qoldiq** ko'rinmaydi. Kassa tadbirlarni faqat internet bilan ishlaydi.
 
 Taqvimda **Oy** yoki **Hafta** ko'rinishi, **Bugun**, **Oldingi/Keyingi** va **Bekor qilinganlar ham** kalitlari bor. Qatorlar — zallar, ustunlar — kunlar, har katak — **Ertalab / Kunduzi / Kechqurun**. Tadbir holati rangi va yozuvi bilan ko'rinadi; to'lov muddati o'tgan tadbirda nishon bor.
 
@@ -135,7 +135,7 @@ Taqvimda **Oy** yoki **Hafta** ko'rinishi, **Bugun**, **Oldingi/Keyingi** va **B
 
 1. Bo'sh katakdagi **+** ni bosing (yoki **Yangi tadbir**).
 2. **Mijoz** va **Telefon**, **Tadbir turi** (To'y, Osh, Tug'ilgan kun, Korporativ, Boshqa), ixtiyoriy nomi.
-3. **Vaqt** (slot) yoki **Boshqa vaqt**; **Zallar** (bir nechtasi birlashtiriladi).
+3. **Vaqt** yoki **Boshqa vaqt**; **Zallar** (bir nechtasi birlashtiriladi).
 4. **Paket**, **Kafolatlangan mehmonlar**, **Minimal mehmonlar** (bo'sh — paketniki), **Qo'shimchalar**, **Izoh**. Kerak bo'lsa **Kelishuv valyutasi** va kurs (faqat ko'rsatish uchun).
 5. **Band qilish**.
 
@@ -144,7 +144,7 @@ Natija: zal **zaklad kutish soati** davomida band; zaklad olinmasa o'zi bo'shayd
 Eslatmalar:
 
 - Bir vaqtda ikki kishi **bir zal va bir vaqtni** band qilsa, **bittasi yutadi**, ikkinchisiga "zal band" deyiladi (to'qnashuv ko'rsatiladi).
-- Zalda **xona bron qilingan** bo'lsa, zalni band qilib bo'lmaydi (va aksincha) — [ega-pos-sozlash.md](ega-pos-sozlash.md#12-bron-va-avans).
+- Zalda **xona bron qilingan** bo'lsa, zalni band qilib bo'lmaydi (va aksincha) — [ega-pos-sozlash.md](ega-pos-sozlash.md#12-bron-va-zaklad).
 - O'tgan sanaga band qilib bo'lmaydi.
 - Mehmonlar chegaradan oshsa yoki vaqt oynadan chiqsa — ogohlantirish, rad etish emas.
 
@@ -156,7 +156,7 @@ Tadbir kartasida **O'zgartirish**: sana, vaqt, zallar, mehmonlar, qo'shimchalar.
 
 Shartnoma kuni tadbir kartasida **Narxlarni muzlatish** ni bosing: paket va narxlar tadbirga **muhrlanadi**. Keyin paket yoki narxni o'zgartirsangiz ham, bu tadbir o'zgarmaydi. Muzlatilgan tadbirda paketni almashtirib bo'lmaydi: avval **Muzlatishni bekor qilish** (sababi yoziladi, jurnalga tushadi).
 
-**Shartnoma**: sahifasida matn tadbir ma'lumotlari bilan to'ldirilgan. **Raqam berish** tugmasi shartnomaga raqam beradi: `2026-0001` (yil va tartib raqami, do'kon bo'yicha, bir marta). **Chop etish** matnni chop etadi. Kassada tadbir kartasidagi **Shartnoma** tugmasi shartnomani **chek printeriga** chiqaradi; A4 shartnomani boshqaruv panelida chop eting (kartaning tagidagi yozuv ham shuni aytadi).
+**Shartnoma**: sahifasida matn tadbir ma'lumotlari bilan to'ldirilgan. **Raqam berish** tugmasi shartnomaga raqam beradi: `2026-0001` (yil va tartib raqami, restoran bo'yicha, bir marta). **Chop etish** matnni chop etadi. Kassada tadbir kartasidagi **Shartnoma** tugmasi shartnomani **chek printeriga** chiqaradi; A4 shartnomani hamkor panelida chop eting (kartaning tagidagi yozuv ham shuni aytadi).
 
 ## 7. Zaklad va oraliq to'lovlar, eslatmalar
 
@@ -165,10 +165,10 @@ Shartnoma kuni tadbir kartasida **Narxlarni muzlatish** ni bosing: paket va narx
 ### Kassada (naqd, karta, QR)
 
 1. Kassada **Tadbirlar** → tadbirni oching. Kartada **To'lov jadvali**: har qatorda to'langan, kutilayotgan yoki muddati o'tgan holati, tepada muddati o'tganlar soni.
-2. Qator yonidagi **To'lash** ni bosing: oynada **To'lov summasi** (qatorning hammasi yoki **qismi**) va to'lov turi: **naqd**, **karta** yoki doimiy (statik) **QR**. Qism to'lansa, qolgani o'sha sanaga yangi qator bo'lib qoladi. Bank o'tkazmasi kassada yozilmaydi: "boshqaruv panelida yoziladi" deb ko'rsatiladi. Dinamik Click/Payme QR jadval qatori uchun hozircha yo'q.
+2. Qator yonidagi **To'lash** ni bosing: oynada **To'lov summasi** (qatorning hammasi yoki **qismi**) va to'lov turi: **naqd**, **karta** yoki doimiy **QR**. Qism to'lansa, qolgani o'sha sanaga yangi qator bo'lib qoladi. Bank o'tkazmasi kassada yozilmaydi: "hamkor panelida yoziladi" deb ko'rsatiladi. Dinamik Click/Payme QR jadval qatori uchun hozircha yo'q.
 3. **To'lovni olish**. Pul kassaning **ochiq smenasiga** tushadi (smena yopiq bo'lsa "Smena ochilmagan: to'lov olish uchun avval smenani oching" deydi, [kassa.md](kassa.md#4-smenani-ochish)).
 4. Darhol **bo'nak (avans) cheki** chop etiladi ("To'lov qabul qilindi, bo'nak cheki chop etildi"); naqdda kassa qutisi ochiladi, qaytim ko'rsatiladi. Bu tushum emas, oldindan to'lov.
-5. Chek chiqmay qolsa yoki aloqa uzilsa: xabar chiqadi, **xuddi shu to'lovni qayta yuborish xavfsiz**, ikki marta yozilmaydi. Chekni qayta chiqarish: qatorda **Bo'nak chekini qayta chop etish** (nusxa sifatida). Xato bergan avans va qaytarish cheklari har soatda o'zi qayta yuboriladi (ikkinchi chek chiqmaydi).
+5. Chek chiqmay qolsa yoki aloqa uzilsa: xabar chiqadi, **xuddi shu to'lovni qayta yuborish xavfsiz**, ikki marta yozilmaydi. Chekni qayta chiqarish: qatorda **Bo'nak chekini qayta chop etish** (nusxa sifatida). Xato bergan bo'nak va qaytarish cheklari har soatda o'zi qayta yuboriladi (ikkinchi chek chiqmaydi).
 
 **Zaklad** qatori to'liq to'langanda tadbir **Tasdiqlangan** bo'ladi va zal muddatsiz band qoladi.
 
@@ -182,9 +182,9 @@ Mijoz bank orqali o'tkazgan pul:
 2. **To'lov topshirig'i raqami**, **O'tkazma sanasi** va (bo'sh qoldirsangiz qatorning hammasi) **Summa**.
 3. **Saqlash**.
 
-Bu to'lov **smenaga tushmaydi va chek chiqmaydi** (hisob-faktura tizimdan tashqarida). U to'langan summaga kiradi va yakuniy chekda zaklad kabi oldindan to'lov sifatida ayiriladi.
+Bu to'lov **smenaga tushmaydi va chek chiqmaydi** (hisob-faktura Rizqimdan tashqarida). U to'langan summaga kiradi va yakuniy chekda zaklad kabi oldindan to'lov sifatida ayiriladi.
 
-Har bir o'tkazma haqida egasiga Telegram xabari boradi (summa va to'lov topshirig'i). Bir to'lov topshirig'ini bitta tadbirga ikki marta yozib bo'lmaydi. Xato yozilgan o'tkazmani **Pul harakatlari** jadvalida **Bekor qilish** (sabab bilan) orqali bekor qiling: qator yana to'lanmagan bo'ladi, egasiga xabar boradi; boshqa hech narsa to'lanmagan bo'lsa, tadbir yana bron holatiga qaytadi. Kassadagi PIN sessiyasida o'tkazma yozilmaydi.
+Har bir o'tkazma haqida egasiga Telegram xabari boradi (summa va to'lov topshirig'i). Bir to'lov topshirig'ini bitta tadbirga ikki marta yozib bo'lmaydi. Xato yozilgan o'tkazmani **Pul harakatlari** jadvalida **Bekor qilish** (sabab bilan) orqali bekor qiling: qator yana to'lanmagan bo'ladi, egasiga xabar boradi; boshqa hech narsa to'lanmagan bo'lsa, tadbir yana bron holatiga qaytadi. Kassada PIN bilan kirilganda o'tkazma yozilmaydi.
 
 **Yakuniy hisobdan keyin.** Yakuniy hisob (schyot) chiqqandan keyin to'lov jadvali yopiladi: qatorlarni o'zgartirish, qator to'lovi va bank o'tkazmasini yozish yoki bekor qilish mumkin emas. Qoldiq faqat yakuniy schyotda kassada naqd, karta yoki QR bilan to'lanadi. Mijoz qoldiqni bank orqali o'tkazmoqchi bo'lsa, o'tkazmani **yakuniy hisobdan oldin** yozing — keyin qoldiqni bank o'tkazmasi bilan to'lab bo'lmaydi.
 
@@ -196,7 +196,7 @@ Har bir o'tkazma haqida egasiga Telegram xabari boradi (summa va to'lov topshiri
 
 ### Eslatmalar
 
-Har kuni **ertalab soat 09:05 da** (Toshkent vaqti) do'kon egasi va admin chatiga Telegramda eslatma boradi: to'lanmagan qator sanasidan **3 va 1 kun oldin** (3. bo'limdagi kunlar), muddati o'tgach **birinchi kuni**, keyin **har 7 kunda**. Bir qatorga bir kunda bittadan ortiq xabar bormaydi. Eslatma mijozga emas, do'konning egasi va admin chatiga boradi.
+Har kuni **ertalab soat 09:05 da** (Toshkent vaqti) restoran egasi va admin chatiga Telegramda eslatma boradi: to'lanmagan qator sanasidan **3 va 1 kun oldin** (3. bo'limdagi kunlar), muddati o'tgach **birinchi kuni**, keyin **har 7 kunda**. Bir qatorga bir kunda bittadan ortiq xabar bormaydi. Eslatma mijozga emas, restoranning egasi va admin chatiga boradi.
 
 ## 8. Ishlab chiqarish varag'i, osh kalkulyatori, bozorlik ro'yxati
 
@@ -263,7 +263,7 @@ Yakuniy chek chiqqandan keyin tadbir buyurtmasiga qo'shilgan buyurtma alohida sc
 
 Agar zakladlar yakuniy summadan ko'p bo'lsa (kam mehmon kelgan, lekin zaklad katta), schyot zakladdan to'liq yopiladi, **ortig'i** eng yangi zakladdan **REFUND** chekida qaytariladi:
 
-- **naqd** — kassaning ochiq smenasidan, **qaytarish huquqi** (`pos.refund`) yoki **menejer tasdig'i** bilan ([kassa.md](kassa.md#2-pin-bilan-kirish-va-menejer-tasdigi));
+- **naqd** — kassaning ochiq smenasidan, **qaytarish ruxsati** (`pos.refund`) yoki **menejer tasdig'i** bilan ([kassa.md](kassa.md#2-pin-bilan-kirish-va-menejer-tasdigi));
 - smena ochiq bo'lmasa yoki tasdiq yo'q bo'lsa ortiqcha zaklad **kutilmoqda** holatida qoladi. Keyin **Ortiqcha zakladni qaytarish** tugmasi bilan (menejer PIN'i bilan) qaytariladi: "mijozga qaytariladi (naqd — shu kassadan)".
 
 ### Yakunlangandan keyin pul qaytarilsa
@@ -274,7 +274,7 @@ Mehmon norozi bo'lib, zakladdan yopilgan yakuniy schyotning puli (hammasi yoki b
 2. **Tadbirlar** → tadbir → **Yakuniy hisob**: **Mijozga beriladigan zaklad** summasi turadi. **Zakladni mijozga berish** → menejer PIN'i:
    naqd zaklad bugungi ochiq smenadan chiqadi, karta va QR o'z yo'li bilan, bank o'tkazmasi "o'tkazma bilan qaytariladi" deb belgilanadi.
 
-Kassa hisobida naqd shu summadan kam bo'lsa (masalan, kun davomida inkassatsiya qilingan), kassa bir marta **ogohlantiradi**: "Hisob bo'yicha kassada … naqd bor". Pul haqiqatan bo'lsa — **Baribir qaytarish** (menejer PIN'i qayta so'ralmaydi), farq smena hisobotida ko'rinadi; bo'lmasa — **Yo'q** va avval **Kirim**. Ortiqcha zakladni qaytarishda ham shunday. Yakuniy hisobda ortiqcha zaklad o'zi qaytadigan bo'lsa (hisobni qaytarish huquqi bor xodim yopsa), kassa qaytarish chekini chiqaradi va qutini ochadi. Naqd kam bo'lsa ham hisob yopiladi, savol faqat qaytarish haqida: **Yo'q** desangiz, pul **Ortiqcha zakladni qaytarish** tugmasida kutib turadi. Pulni shu orada boshqa kassa qaytargan bo'lsa, bu kassa chek chiqarmaydi, qutini ochmaydi va "Pul boshqa kassada qaytarilgan. Bu kassadan pul bermang." deydi. Pul qaytarish so'rovining **javobi kelmasa** (aloqa uzildi, sahifa yopildi), tadbir sahifasida va yakuniy hisobda "Oxirgi so'rovning javobi kelmadi" va qaysi so'rov, qancha pul ekani turadi: mijozga pul berishdan oldin **Javobini so'rash** ni bosing. Kassa serverdan tekshiradi. So'rov bajarilgan bo'lsa, chek va quti bir marta chiqadi, pul ikki marta yozilmaydi. Bajarilmagan bo'lsa, kassa so'raydi: **Hozir bajarish** yoki **Kerak emas** (so'rov o'chadi, pul qaytarilmaydi). Boshqa tugmani bossangiz ham (masalan, boshqa summa bilan bekor qilish yoki **Yakuniy schyot**), kassa avval shuni aniqlaydi, keyin siz bosgan ishni qiladi. Server bilan aloqa bo'lmasa, hech narsa yuborilmaydi va eslatma turadi. **Kerak emas** dan keyin ham sahifadagi holatga qarang: kechikkan so'rov serverga keyin yetib borgan bo'lishi mumkin. Buni o'sha kassir ilovani yopmasdan qilsin: ilova yopilsa yoki boshqa xodim kirsa, eslatma o'chadi va pul qaytarilganini tadbir sahifasidan ko'rasiz. Naqd qaytariladigan tadbirni bekor qilishda ham kassa bir marta so'raydi: **Baribir bekor qilish** yoki **Yo'q** (tadbir o'zgarmaydi).
+Kassa hisobida naqd shu summadan kam bo'lsa (masalan, kun davomida inkassatsiya qilingan), kassa bir marta **ogohlantiradi**: "Hisob bo'yicha kassada … naqd bor". Pul haqiqatan bo'lsa — **Baribir qaytarish** (menejer PIN'i qayta so'ralmaydi), farq smena hisobotida ko'rinadi; bo'lmasa — **Yo'q** va avval **Kirim**. Ortiqcha zakladni qaytarishda ham shunday. Yakuniy hisobda ortiqcha zaklad o'zi qaytadigan bo'lsa (hisobni qaytarish ruxsati bor xodim yopsa), kassa qaytarish chekini chiqaradi va qutini ochadi. Naqd kam bo'lsa ham hisob yopiladi, savol faqat qaytarish haqida: **Yo'q** desangiz, pul **Ortiqcha zakladni qaytarish** tugmasida kutib turadi. Pulni shu orada boshqa kassa qaytargan bo'lsa, bu kassa chek chiqarmaydi, qutini ochmaydi va "Pul boshqa kassada qaytarilgan. Bu kassadan pul bermang." deydi. Pul qaytarish so'rovining **javobi kelmasa** (aloqa uzildi, sahifa yopildi), tadbir sahifasida va yakuniy hisobda "Oxirgi so'rovning javobi kelmadi" va qaysi so'rov, qancha pul ekani turadi: mijozga pul berishdan oldin **Javobini so'rash** ni bosing. Kassa buni o'zi tekshiradi. So'rov bajarilgan bo'lsa, chek va quti bir marta chiqadi, pul ikki marta yozilmaydi. Bajarilmagan bo'lsa, kassa so'raydi: **Hozir bajarish** yoki **Kerak emas** (so'rov o'chadi, pul qaytarilmaydi). Boshqa tugmani bossangiz ham (masalan, boshqa summa bilan bekor qilish yoki **Yakuniy schyot**), kassa avval shuni aniqlaydi, keyin siz bosgan ishni qiladi. Aloqa bo'lmasa, hech narsa yuborilmaydi va eslatma turadi. **Kerak emas** dan keyin ham sahifadagi holatga qarang: kechikkan so'rov keyinroq yetib borgan bo'lishi mumkin. Buni o'sha kassir ilovani yopmasdan qilsin: ilova yopilsa yoki boshqa xodim kirsa, eslatma o'chadi va pul qaytarilganini tadbir sahifasidan ko'rasiz. Naqd qaytariladigan tadbirni bekor qilishda ham kassa bir marta so'raydi: **Baribir bekor qilish** yoki **Yo'q** (tadbir o'zgarmaydi).
 
 Pul bir marta beriladi: berilgach tugma yo'qoladi. Kassadagi kutilgan naqd va Z shu payt kamayadi.
 
@@ -284,7 +284,7 @@ Panelda **Yakuniy hisob** sahifasi faqat ko'rsatadi: yakunlash va to'lov kassada
 
 1. Tadbir kuni kassada tadbir kartasida **Tadbirni boshlash** ni bosing (tadbir **Tasdiqlangan** bo'lishi kerak: zaklad to'langan).
 2. Kassa **tadbir kuni buyurtmasini** (**Tadbir buyurtmasi**) ochadi: oddiy buyurtma ekrani, sarlavhasi **Tadbir: <tadbir nomi>**; stolsiz zal buyurtmasi. Zal ijarasi bu buyurtmada hisoblanmaydi (u paketda). Oshxona chekida va oshxona ekranida mijoz ismi chiqmaydi: faqat tadbir turi, zal va sana.
-3. Ichimlik va qo'shimcha taomlar shu buyurtmaga **oddiy bosqichlar** bilan qo'shiladi va **oshxonaga yuboriladi** (oshxona ekrani va printer avvalgidek). Xizmat haqi shu qatorlarga filial qoidasi bilan qo'shiladi.
+3. Ichimlik va qo'shimcha taomlar shu buyurtmaga odatdagidek qo'shiladi va **oshxonaga yuboriladi** (oshxona ekrani va printer avvalgidek). Xizmat haqi shu qatorlarga filial qoidasi bilan qo'shiladi.
 4. Mehmonlar kelganda **Kelgan mehmonlar** sonini yozing (yakuniy hisobga ta'sir qiladi, [9-bo'lim](#9-yakuniy-hisob)). Bir necha marta o'zgartirish mumkin.
 5. Tadbir tugagach — **Yakuniy hisob**.
 
@@ -309,9 +309,9 @@ Ushlab qolinadigan qism **eng eski to'lovlardan** (zakladdan boshlab) olinadi, q
 
 | To'langan usul | Qanday qaytariladi |
 |---|---|
-| **Naqd** | shu kassaning **ochiq smenasidan** (smena ochiq bo'lishi shart; qaytarish huquqi yoki menejer tasdig'i). Shuning uchun naqd qaytarishni **kassada** bajaring. |
+| **Naqd** | shu kassaning **ochiq smenasidan** (smena ochiq bo'lishi shart; qaytarish ruxsati yoki menejer tasdig'i). Shuning uchun naqd qaytarishni **kassada** bajaring. |
 | **Karta** va **QR** | to'langan yo'li bilan, har biri asl bo'nak chekiga bog'langan **REFUND** cheki bilan |
-| **Bank o'tkazmasi** | "o'tkazma bilan qaytariladi": pulni siz bank orqali qaytarasiz, tizimda belgi qoladi |
+| **Bank o'tkazmasi** | "o'tkazma bilan qaytariladi": pulni siz bank orqali qaytarasiz, Rizqimda belgi qoladi |
 
 Ushlab qolingan qism uchun **"Bekor qilish haqi"** sotuv cheki chiqadi (to'lovi oldindan to'langan pul hisobidan). Hech narsa to'lanmagan bo'lsa, tadbir shunchaki bekor qilinadi.
 
@@ -335,15 +335,15 @@ Menejer ushlab qolinadigan summani qoidadan **farqli** qo'yishi mumkin (**Ushlab
 
 ### X va Z
 
-Kassadagi X va Z hisobotda (ekranda ham, chekda ham) **Tadbirlar** bo'limi: shu smenada olingan tadbir to'lovlari (soni, summasi; naqd, karta, QR) va qaytarilganlari. **Naqd zakladlar kutilgan naqdga qo'shiladi**, naqd qaytarishlar ayiriladi. Z Telegram xulosasida **Tadbir avanslari** qatori bor.
+Kassadagi X va Z hisobotda (ekranda ham, chekda ham) **Tadbirlar** bo'limi: shu smenada olingan tadbir to'lovlari (soni, summasi; naqd, karta, QR) va qaytarilganlari. **Naqd zakladlar kutilgan naqdga qo'shiladi**, naqd qaytarishlar ayiriladi. Z Telegram xulosasida **Tadbir zakladlari** qatori bor.
 
 ## 13. Muammolar va yechimlar
 
 | Muammo | Sabab va yechim |
 |---|---|
-| Panelda **Tadbirlar** yo'q | Modul yoqilmagan, tarifda yo'q yoki sizda `banquets.manage` yo'q. **Kassa sozlamalari** → **Format**ni tekshiring. |
+| Panelda **Tadbirlar** yo'q | Imkoniyat yoqilmagan, tarifda yo'q yoki sizda `banquets.manage` yo'q. **Kassa sozlamalari** → **Filial turi**ni tekshiring. |
 | "Zal band" deydi | Shu zal va vaqtda boshqa tadbir bor (yoki ikki kishi bir vaqtda band qilgan: bittasi yutdi). Boshqa vaqt yoki zalni tanlang. |
-| Zalni band qilib bo'lmadi: xona bron qilingan | Shu zalda xona broni bor. Avval bronni ko'ring ([ega-pos-sozlash.md](ega-pos-sozlash.md#12-bron-va-avans)). |
+| Zalni band qilib bo'lmadi: xona bron qilingan | Shu zalda xona broni bor. Avval bronni ko'ring ([ega-pos-sozlash.md](ega-pos-sozlash.md#12-bron-va-zaklad)). |
 | Band qilingan zal o'zi bo'shab ketdi | Zaklad **zaklad kutish soati** ichida olinmagan. Qayta band qiling va zaklad oling. |
 | Paketni almashtirib bo'lmaydi | Narxlar muzlatilgan. Avval **Muzlatishni bekor qilish** ([6-bo'lim](#6-narxlarni-muzlatish-va-shartnoma)). |
 | To'lov olinmaydi: "smena ochiq emas" | Kassada smena yo'q. Smenani oching ([kassa.md](kassa.md#4-smenani-ochish)). |
@@ -354,5 +354,5 @@ Kassadagi X va Z hisobotda (ekranda ham, chekda ham) **Tadbirlar** bo'limi: shu 
 | Yakuniy chek chiqmadi: MXIK yo'q | **Ishlab chiqarish sozlamalari**da yakuniy chek MXIK kodlarini kiriting (buxgalter tasdiqlaydi). |
 | Ortiqcha zaklad qaytarilmadi | Smena ochiq emas yoki menejer tasdig'i yo'q. Smenani oching, **Ortiqcha zakladni qaytarish** ni menejer PIN'i bilan bajaring. |
 | Naqd qaytarish panelda ishlamadi | Naqd qaytarish kassaning ochiq smenasidan: bekor qilishni kassada bajaring. |
-| Eslatma kelmadi | Do'kon Telegram chati ulanmagan yoki **Eslatma kunlari** bo'sh ([3-bo'lim](#3-tolov-shabloni-va-bekor-qilish-qoidalari)). |
+| Eslatma kelmadi | Restoran Telegram chati ulanmagan yoki **Eslatma kunlari** bo'sh ([3-bo'lim](#3-tolov-shabloni-va-bekor-qilish-qoidalari)). |
 | Ishlab chiqarish varag'i bo'sh | Paketga menyu taomlari (kishi boshiga miqdor) qo'shilmagan ([2-bo'lim](#2-sozlash-zallar-vaqtlar-paketlar-qoshimchalar-ijara)). |

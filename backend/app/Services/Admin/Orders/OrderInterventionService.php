@@ -136,7 +136,7 @@ class OrderInterventionService
         $chatIds = $to === 'store' ? $this->storeChats($order) : $this->customerChats($order);
         if ($chatIds === []) {
             throw new AdminOrderException(
-                $to === 'store' ? "Ovqatxonaning Telegram chati topilmadi." : "Mijozning Telegram akkaunti yo'q.",
+                $to === 'store' ? "Restoranning Telegram chati topilmadi." : "Mijozning Telegram akkaunti yo'q.",
                 'no_recipient',
             );
         }

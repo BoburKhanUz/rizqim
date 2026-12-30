@@ -101,7 +101,7 @@ final class BankTerminalReconciler
             $count = count($transactions);
         } else {
             if ($shared) {
-                throw PosActionException::conflict('provider_report_unavailable', "Umumiy bank terminalining hisobotini provayder bermaydi: uni qo'lda kiriting.");
+                throw PosActionException::conflict('provider_report_unavailable', "Umumiy bank terminalining hisobotini bank yubormaydi: uni qo'lda kiriting.");
             }
             [$total, $count, $transactions] = $this->fromProvider($shift);
         }
@@ -306,7 +306,7 @@ final class BankTerminalReconciler
         }
         // Review P6 S#4: only the store's own kassa is asked
         if ($this->routing->kassaFor($device, $store) === null) {
-            throw PosActionException::conflict('provider_report_unavailable', "Smart-kassa raqami do'kon STIRiga tegishli emas yoki kiritilmagan: hisobotni qo'lda kiriting.");
+            throw PosActionException::conflict('provider_report_unavailable', "Smart-kassa raqami restoran STIRiga tegishli emas yoki kiritilmagan: hisobotni qo'lda kiriting.");
         }
 
         $gateway = $this->gateways->driver(FiscalSettings::of($store)->smartKassaDriver());
@@ -314,7 +314,7 @@ final class BankTerminalReconciler
         $to = ($shift->closed_at ?? now())->toImmutable();
         $totals = $gateway instanceof SmartKassaGateway ? $gateway->cardTotals($device, $store, $from, $to) : null;
         if ($totals === null) {
-            throw PosActionException::conflict('provider_report_unavailable', "Fiskal provayder kunlik karta hisobotini bermadi: uni qo'lda kiriting.");
+            throw PosActionException::conflict('provider_report_unavailable', "Soliq cheki xizmati kunlik karta hisobotini bermadi: uni qo'lda kiriting.");
         }
 
         // Review 11 M3: a UzQR payment is a card payment on the receipt (so the provider counts it with the kassa's
@@ -382,7 +382,7 @@ final class BankTerminalReconciler
         $this->alerts->send((int) $report->store_id, implode("\n", array_filter([
             "🏦 Bank terminali va Z mos emas: farq {$sign}" . PosOwnerAlerts::sum($difference->abs()),
             $branch?->name ? "Filial: {$branch->name}" : null,
-            ($report->shared ? "Umumiy terminal ({$shifts->count()} ta smena): " : '') . $zs . ', biznes kun ' . $report->business_date->format('d.m.Y'),
+            ($report->shared ? "Umumiy bank terminali ({$shifts->count()} ta smena): " : '') . $zs . ', savdo kuni ' . $report->business_date->format('d.m.Y'),
             'Bank terminali: ' . PosOwnerAlerts::sum($report->bank_total) . ', Rizqim (karta): ' . PosOwnerAlerts::sum($report->rizqim_total),
             'Chegara: ' . PosOwnerAlerts::sum($report->threshold),
             $actor !== null ? "Kiritdi: {$actor->name}" : null,

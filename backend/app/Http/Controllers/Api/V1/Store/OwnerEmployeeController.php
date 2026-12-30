@@ -109,7 +109,7 @@ class OwnerEmployeeController extends Controller
         return $this->success([
             'employee' => $employee,
             'invite_link' => $inviteLink,
-        ], 'Taklifnoma muvaffaqiyatli yaratildi.');
+        ], 'Taklif havolasi tayyor.');
     }
 
     /**
@@ -159,7 +159,7 @@ class OwnerEmployeeController extends Controller
             ],
         ]);
 
-        return $this->success($employee, 'Xodim filialga muvaffaqiyatli o\'tkazildi.');
+        return $this->success($employee, 'Xodim filialga o\'tkazildi.');
     }
 
     /**

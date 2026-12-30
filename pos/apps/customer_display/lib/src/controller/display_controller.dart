@@ -763,5 +763,5 @@ String describeLink(DisplayLink link) => switch (link) {
   DisplayLink.live => 'Jonli',
   DisplayLink.polling => 'Har bir necha soniyada',
   DisplayLink.offline => "Aloqa yo'q",
-  DisplayLink.lan => 'Lokal tarmoq',
+  DisplayLink.lan => 'Ichki Wi-Fi',
 };

@@ -23,7 +23,7 @@ class PosModuleDisabled extends RuntimeException implements ShouldntReport
 
     public static function for(PosModule $module, ?FormatProfile $profile): self
     {
-        return new self($module, $profile, "\"{$module->label()}\" moduli bu filialda o'chirilgan. Uni hamkor panelidagi \"Format\" sahifasida yoqish mumkin.");
+        return new self($module, $profile, "\"{$module->label()}\" bu filialda o'chirilgan. Uni hamkor panelidagi \"Filial turi\" sahifasida yoqish mumkin.");
     }
 
     public function render(): JsonResponse

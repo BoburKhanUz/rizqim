@@ -113,7 +113,7 @@ class LanPosRoute implements PosLanRoute {
 
   static PosNetworkException _network(LanUnreachable e, {String? opId}) =>
       PosNetworkException(
-        message: e.message ?? "Markaz kassa bilan aloqa yo'q.",
+        message: e.message ?? "Asosiy kassa bilan aloqa yo'q.",
         cause: e,
         idempotencyKey: opId,
       );

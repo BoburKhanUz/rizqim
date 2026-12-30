@@ -264,7 +264,7 @@ class _HomeShellState extends State<HomeShell> {
                               color: c.dangerSoftFg,
                             ),
                             title: Text(
-                              'Terminalni uzish',
+                              'Telefonni uzish',
                               style: TextStyle(color: c.dangerSoftFg),
                             ),
                           ),

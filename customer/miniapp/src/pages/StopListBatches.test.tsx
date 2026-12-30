@@ -451,7 +451,7 @@ describe('StopListBatches: the batches', () => {
     expect(start).toBeDisabled(); // nothing chosen yet
 
     fireEvent.change(screen.getByLabelText('Taom'), { target: { value: '2' } });
-    fireEvent.change(screen.getByLabelText('Variant'), { target: { value: '22' } });
+    fireEvent.change(screen.getByLabelText('Turi'), { target: { value: '22' } });
     fireEvent.change(screen.getByLabelText(/nechta porsiya chiqadi/), { target: { value: '30' } });
     fireEvent.change(screen.getByLabelText(/Izoh/), { target: { value: ' Kechki ' } });
     expect(screen.getByRole('button', { name: 'Qozonni ochish' })).toBeEnabled();

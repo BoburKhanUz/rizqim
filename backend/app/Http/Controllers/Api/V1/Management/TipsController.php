@@ -87,7 +87,7 @@ class TipsController extends ManagementController
         ]);
         $unknown = array_diff(array_map('strval', array_keys((array) ($data['role_weights'] ?? []))), TipSettings::poolRoles());
         if ($unknown !== []) {
-            throw ValidationException::withMessages(['role_weights' => "Noma'lum rol: " . implode(', ', $unknown) . '.']);
+            throw ValidationException::withMessages(['role_weights' => "Noma'lum lavozim: " . implode(', ', $unknown) . '.']);
         }
 
         $branch = $this->branch($request, Permission::SETTINGS_MANAGE);
@@ -251,7 +251,7 @@ class TipsController extends ManagementController
                 throw new HttpResponseException($this->error('Smena topilmadi.', [], 404));
             }
             if ($shift->business_date->toDateString() !== $data['business_date']) {
-                throw ValidationException::withMessages(['shift_uuid' => 'Smena boshqa biznes kunga tegishli.']);
+                throw ValidationException::withMessages(['shift_uuid' => 'Smena boshqa savdo kuniga tegishli.']);
             }
         }
 

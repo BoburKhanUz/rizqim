@@ -124,8 +124,8 @@ describe('DeliveryQuoteNote in ru and en', () => {
 
   it("keeps the server's sentence for a reason the app has no words for", () => {
     speak('en');
-    show({ status: 'refused', reason: 'zones_not_configured', message: "Bu do'kon uchun yetkazib berish hududlari hali sozlanmagan." });
-    expect(screen.getByText("Bu do'kon uchun yetkazib berish hududlari hali sozlanmagan.")).toBeInTheDocument();
+    show({ status: 'refused', reason: 'zones_not_configured', message: "Bu restoran uchun yetkazib berish hududlari hali sozlanmagan." });
+    expect(screen.getByText("Bu restoran uchun yetkazib berish hududlari hali sozlanmagan.")).toBeInTheDocument();
   });
 });
 

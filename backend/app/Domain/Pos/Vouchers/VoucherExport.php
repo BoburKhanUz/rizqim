@@ -19,7 +19,7 @@ use OpenSpout\Writer\XLSX\Writer;
  */
 final class VoucherExport
 {
-    public const HEADERS = ['Kod', 'Holat', 'Qiymat', 'Qoldiq', 'Sotilgan', 'Filial', "To'lov turi", 'Amal qiladi', 'Xaridor', 'Telefon', 'Izoh'];
+    public const HEADERS = ['Kod', 'Holat', 'Qiymat', 'Qoldiq', 'Sotilgan', 'Filial', "To'lov turi", 'Amal qiladi', 'Kimga sotilgan', 'Telefon', 'Izoh'];
 
     /**
      * @param  Collection<int, Voucher>  $vouchers
@@ -56,7 +56,7 @@ final class VoucherExport
         $writer->addRow(self::row(["Sertifikatlar hisoboti: {$report['from']} — {$report['to']}"], $bold));
         $writer->addRow(self::row([]));
         $writer->addRow(self::row(['', 'Soni', 'Summa'], $bold));
-        $writer->addRow(self::row(['Sotildi (avans)', (int) $report['sold']['count'], $number($report['sold']['amount'])]));
+        $writer->addRow(self::row(['Sotildi', (int) $report['sold']['count'], $number($report['sold']['amount'])]));
         foreach ($report['sold']['by_tender'] as $row) {
             $writer->addRow(self::row(['  ' . $row['tender'], (int) $row['count'], $number($row['amount'])]));
         }

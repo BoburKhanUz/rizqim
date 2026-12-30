@@ -6,7 +6,7 @@ Dizayn tizimi — [`@rizqim/ui`](../../packages/ts/ui/README.md) (Mini App bilan
 [`@rizqim/api-client`](../../packages/ts/api-client/README.md) (OpenAPI'dan yaratilgan), xodim ekranlari uchun umumiy kod (status nomlari, formatlar, API funksiyalari va hook'lar; Mini App xodim sahifalari bilan umumiy) —
 [`@rizqim/staff`](../../packages/ts/staff/README.md). Hozir `Buyurtmalar` sahifasi va status/tur/to'lov nomlari shu paketdan.
 
-Hozir (P1-25, skelet): telefon + SMS kod bilan kirish, yon menyu, **Boshqaruv paneli** (bugungi ko'rsatkichlar,
+Hozir (P1-25, skelet): telefon + SMS kod bilan kirish, yon menyu, **Bosh sahifa** (bugungi ko'rsatkichlar,
 `GET /api/v1/owner/analytics`) va **Buyurtmalar** (faol buyurtmalar, faqat ko'rish, `GET /api/v1/orders?scope=active`). Menyu,
 Stop-list, Filiallar, Xodimlar, Hisobotlar, Moliya va Sozlamalar sahifalari hozircha bo'sh joy (keyingi bosqichlar).
 Matnlar `uz` (asosiy), `ru`, `en` (`src/i18n/`); mavzu (yorug'/qorong'i) tizim sozlamasidan.
@@ -97,14 +97,14 @@ Menyu `GET /api/v1/me/permissions` ro'yxatiga qarab chiziladi (`src/lib/permissi
 
 | Bo'lim | Ruxsat (istalgan biri) |
 |---|---|
-| Boshqaruv paneli | `orders.view` (doska xulosasi), `reports.view` (bugungi analitika) |
+| Bosh sahifa | `orders.view` (doska xulosasi), `reports.view` (bugungi analitika) |
 | Buyurtmalar (jonli doska) | `orders.view` |
 | Menyu | `menu.view`, `menu.manage` |
 | Stop-list | `stoplist.manage` |
 | Qozon (`/stoplist/batches`) | `batches.manage` |
 | Xodimlar | `staff.view` |
 | Filiallar | `branches.manage`, `settings.manage` |
-| Yetkazish zonalari | `zones.manage` |
+| Yetkazish hududlari | `zones.manage` |
 | Sozlamalar | `settings.manage` |
 | Hisobotlar | `reports.view` |
 | Moliya | `finance.view` |

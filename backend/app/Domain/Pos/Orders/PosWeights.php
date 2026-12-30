@@ -72,7 +72,7 @@ class PosWeights
         }
         if ($variant->product?->batch_tracked) {
             if ($refuse) {
-                throw ValidationException::withMessages(["items.{$index}.awaiting_weight" => "'{$name}' qozon partiyasidan sotiladi: og'irlikni keyin kiritib bo'lmaydi."]);
+                throw ValidationException::withMessages(["items.{$index}.awaiting_weight" => "'{$name}' qozondan sotiladi: og'irlikni keyin kiritib bo'lmaydi."]);
             }
 
             return null;

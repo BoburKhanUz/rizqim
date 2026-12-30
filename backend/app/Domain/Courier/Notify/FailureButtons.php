@@ -22,7 +22,7 @@ use App\Services\Telegram\TelegramMessenger;
 class FailureButtons
 {
     /** Also after a loss: the refusal is the same */
-    private const GO_AGAIN_TEXT = "Ovqat endi kuryerda emas. Panel yoki Mini App'da buyurtmani yana jo'nating yoki bekor qiling.";
+    private const GO_AGAIN_TEXT = "Ovqat endi kuryerda emas. Hamkor paneli yoki Mini App'da buyurtmani yana jo'nating yoki bekor qiling.";
 
     public function __construct(
         private readonly TelegramMessenger $telegram,

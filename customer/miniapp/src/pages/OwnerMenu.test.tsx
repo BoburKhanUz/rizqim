@@ -241,8 +241,8 @@ describe('OwnerProductForm', () => {
       renderForm('/admin/catalog/edit/7');
       await flush();
 
-      expect(screen.getByText('Bu taomga modifikator ulanmagan')).toBeInTheDocument();
-      expect(screen.getByText('Web panelda tahrirlash')).toBeInTheDocument();
+      expect(screen.getByText('Bu taomga qo\'shimcha ulanmagan')).toBeInTheDocument();
+      expect(screen.getByText("Hamkor panelida o'zgartirish")).toBeInTheDocument();
     });
 
     it('saves only what it shows as editable: the unit and weight of a variant are not sent back', async () => {
@@ -266,7 +266,7 @@ describe('OwnerProductForm', () => {
       await flush();
 
       expect(callsTo(calls, '/owner/modifier-groups')).toHaveLength(0);
-      expect(screen.getByText('Web panelda tahrirlash')).toBeInTheDocument();
+      expect(screen.getByText("Hamkor panelida o'zgartirish")).toBeInTheDocument();
     });
 
     it('marks a dish sold from a batch', async () => {

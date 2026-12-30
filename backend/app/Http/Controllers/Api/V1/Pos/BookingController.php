@@ -481,7 +481,7 @@ class BookingController extends MenuStaffController
             'payment' => $this->presenter->payment($payment),
             // P3-26: the ADVANCE receipt as registered, for the till to print
             'fiscal' => PosFiscalReceipt::fiscal($payment->fiscal_status, $payment->fiscal_receipt_uuid, null, (int) $booking->store_id),
-        ], 'Avans qabul qilindi.', 201);
+        ], 'Zaklad qabul qilindi.', 201);
     }
 
     /**
@@ -534,7 +534,7 @@ class BookingController extends MenuStaffController
         $booking = $this->booking($request, $uuid);
         $payment = BookingPayment::where('booking_id', $booking->id)->where('uuid', $paymentUuid)->first();
         if ($payment === null) {
-            throw new HttpResponseException($this->error('Avans topilmadi.', [], 404));
+            throw new HttpResponseException($this->error('Zaklad topilmadi.', [], 404));
         }
 
         $deviceId = $this->permissions->terminalOf($user)?->id;
@@ -547,7 +547,7 @@ class BookingController extends MenuStaffController
             'payment' => $this->presenter->payment($payment),
             // P3-26: the receipt this settlement issued (REFUND or SALE; none when the store does not issue one)
             'fiscal' => PosFiscalReceipt::fiscal($payment->settle_fiscal_status, $payment->settle_receipt_uuid, null, (int) $booking->store_id),
-        ], $refund ? 'Avans qaytarildi.' : 'Avans ushlab qolindi.');
+        ], $refund ? 'Zaklad qaytarildi.' : 'Zaklad ushlab qolindi.');
     }
 
     /**

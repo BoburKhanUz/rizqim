@@ -160,7 +160,7 @@ class _OrderPanelState extends State<OrderPanel> {
           child: EmptyState(
             icon: Icons.restaurant_menu_outlined,
             title: "Hali taom yo'q",
-            message: 'Menyudan taom tanlang: u yangi bosqichga tushadi.',
+            message: 'Menyudan taom tanlang: u shu yerda chiqadi.',
           ),
         ),
       if (low && order != null)
@@ -423,7 +423,7 @@ class _RoundSection extends StatelessWidget {
           child: Row(
             children: <Widget>[
               Text(
-                round == 0 ? 'Bosqichsiz' : '$round-bosqich',
+                round == 0 ? 'Boshqa taomlar' : '$round-yuborish',
                 style: RzType.headline.copyWith(color: c.fg),
               ),
               const SizedBox(width: 8),
@@ -524,7 +524,7 @@ class _DraftSection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 8, 4),
             child: Text(
-              'Yangi bosqich ($round) · ${ctl.draftEstimate.format()}',
+              'Yangi taomlar ($round-yuborish) · ${ctl.draftEstimate.format()}',
               style: RzType.headline.copyWith(color: c.brandSoftFg),
             ),
           ),
@@ -628,7 +628,7 @@ class _Totals extends StatelessWidget {
     if (o == null) {
       return PosTotalsPanel(
         lines: const <PosTotalsLine>[],
-        totalLabel: 'Yangi bosqich (taxminan)',
+        totalLabel: 'Yangi taomlar (taxminan)',
         total: draft,
       );
     }
@@ -704,7 +704,7 @@ class _Totals extends StatelessWidget {
       ),
       ?charge(
         PosChargeKind.placeFee,
-        o.placeFeeIsCover ? 'Kuver' : 'Joy narxi',
+        o.placeFeeIsCover ? 'Joy puli (hamma mehmon)' : 'Joy puli',
         o.placeFeeAmount,
       ),
       // P6-34: each packaging line, removable with a reason (online only)
@@ -795,7 +795,7 @@ class _Totals extends StatelessWidget {
           ),
         if (!draft.isZero)
           Text(
-            '+ yangi bosqich ≈ ${draft.format()}',
+            '+ yangi taomlar ≈ ${draft.format()}',
             textAlign: TextAlign.right,
             style: RzType.footnote.copyWith(color: c.brandSoftFg),
           ),

@@ -16,7 +16,7 @@ const TEXT = {
   pinFailed: { uz: "PIN kodni saqlab bo'lmadi", ru: 'Не удалось сохранить PIN-код' },
   phoneTitle: { uz: '{{name}}: kirish raqami', ru: '{{name}}: номер для входа' },
   phoneDescription: {
-    uz: "Xodim shu raqamga kelgan SMS kod bilan kiradi. Raqam o'zgarsa, xodimning eski kirish seanslari yopiladi. Xodimning o'zi SMS bilan tasdiqlagan raqamni bu yerda o'zgartirib bo'lmaydi.",
+    uz: "Xodim shu raqamga kelgan SMS kod bilan kiradi. Raqam o'zgarsa, xodim eski telefonida hisobidan chiqadi. Xodimning o'zi SMS bilan tasdiqlagan raqamni bu yerda o'zgartirib bo'lmaydi.",
     ru: 'Сотрудник входит по SMS-коду на этот номер. При смене номера старые сеансы сотрудника закрываются. Номер, который сотрудник сам подтвердил по SMS, здесь изменить нельзя.',
   },
   phoneLabel: { uz: 'Telefon (+998XXXXXXXXX)', ru: 'Телефон (+998XXXXXXXXX)' },

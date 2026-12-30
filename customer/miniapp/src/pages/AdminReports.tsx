@@ -40,7 +40,7 @@ export default function AdminReports() {
       }
 
       const message = await exportReport(staffApi, payload);
-      result = { text: message || (uz ? 'Hisobot muvaffaqiyatli yuborildi!' : 'Отчёт успешно отправлен!'), ok: true };
+      result = { text: message || (uz ? 'Hisobot yuborildi!' : 'Отчёт успешно отправлен!'), ok: true };
     } catch (err) {
       result = { text: getApiErrorMessage(err) || (uz ? 'Xatolik yuz berdi.' : 'Произошла ошибка.'), ok: false };
     } finally {
@@ -134,16 +134,16 @@ export default function AdminReports() {
             <FileSpreadsheet aria-hidden="true" className="size-5" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-headline font-bold text-fg">{uz ? 'Excel fayl yaratish' : 'Создать файл Excel'}</h2>
+            <h2 className="text-headline font-bold text-fg">{uz ? 'Excel hisobot' : 'Создать файл Excel'}</h2>
             <p className="text-footnote text-fg-muted">
-              {uz ? "Kategoriyalar va mahsulotlar kesimida to'liq tahlil" : 'Полный анализ в разрезе категорий и продуктов'}
+              {uz ? "Kategoriya va taomlar bo'yicha to'liq hisobot" : 'Полный анализ по категориям и блюдам'}
             </p>
           </div>
         </div>
 
         <p className="text-footnote text-fg-muted">
           {uz
-            ? 'Tugma bosilganda tanlangan davrdagi barcha buyurtmalar yuklanadi va XLSX jadvali Telegramdagi profilingizga bot orqali yuboriladi.'
+            ? 'Tugmani bossangiz, bot tanlangan davrdagi hamma buyurtmalarni Excel jadvalda Telegramingizga yuboradi.'
             : 'При нажатии кнопки будут выгружены все заказы за выбранный период, и таблица XLSX будет отправлена на ваш аккаунт Telegram.'}
         </p>
 
@@ -166,7 +166,7 @@ export default function AdminReports() {
         <Card className="flex flex-col gap-1">
           <span className="flex items-center gap-1.5 text-footnote font-medium text-fg-muted">
             <CheckCircle2 aria-hidden="true" className="size-4 text-success" />
-            {uz ? 'Muvaffaqiyatli' : 'Успешные'}
+            {uz ? 'Yetkazilgan' : 'Успешные'}
           </span>
           <span className="text-title font-bold text-fg">{renderValue(`${deliveredCount} ${uz ? 'ta' : 'шт'}`, 'w-16')}</span>
         </Card>
@@ -182,7 +182,7 @@ export default function AdminReports() {
         <Card className="col-span-2 flex flex-col gap-2">
           <span className="flex items-center gap-1.5 text-footnote font-medium text-fg-muted">
             <Activity aria-hidden="true" className="size-4 text-brand" />
-            {uz ? "Muvaffaqiyat ko'rsatkichi" : 'Процент успеха'}
+            {uz ? "Yetkazilganlar ulushi" : 'Процент успеха'}
           </span>
           <div className="flex items-center justify-between gap-4">
             <span className="text-title font-bold text-fg">{renderValue(`${successRate}%`, 'w-16')}</span>

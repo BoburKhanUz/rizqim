@@ -38,7 +38,7 @@ class UnseenPaidOrdersSource extends OrderAttentionSource
             kind: self::KIND,
             severity: 'critical',
             title: self::title($order),
-            subtitle: "To'langan buyurtmani do'konda hech kim ko'rmadi",
+            subtitle: "To'langan buyurtmani restoranda hech kim ko'rmadi",
             href: self::href($order),
             since: $order->created_at?->toIso8601String(),
             storeId: (int) $order->store_id,

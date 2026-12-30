@@ -75,7 +75,7 @@ class BatchPlanController extends MenuStaffController
         $product = $this->product($request, (int) $data['product_id']);
         $variant = isset($data['product_variant_id']) ? ProductVariant::where('product_id', $product->id)->find((int) $data['product_variant_id']) : null;
         if (isset($data['product_variant_id']) && !$variant) {
-            throw ValidationException::withMessages(['product_variant_id' => 'Variant bu mahsulotga tegishli emas.']);
+            throw ValidationException::withMessages(['product_variant_id' => 'Tur bu mahsulotga tegishli emas.']);
         }
 
         $at = isset($data['planned_at']) ? \Illuminate\Support\Carbon::parse($data['planned_at']) : $plans->momentOf($branch, (string) $data['time']);
@@ -87,7 +87,7 @@ class BatchPlanController extends MenuStaffController
         $plan = $plans->plan($branch, $product, $variant, $at, $quantity, $data['label'] ?? null, $request->user());
         $zone = $plans->zones([(int) $branch->store_id])[(int) $branch->store_id];
 
-        return $this->success($this->present($plans, $plan->load(['product:id,name', 'variant:id,name']), $zone), 'Keyingi partiya rejalashtirildi.', 201);
+        return $this->success($this->present($plans, $plan->load(['product:id,name', 'variant:id,name']), $zone), 'Keyingi qozon vaqti belgilandi.', 201);
     }
 
     /**

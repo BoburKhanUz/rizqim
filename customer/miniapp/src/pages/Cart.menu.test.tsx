@@ -100,7 +100,7 @@ async function renderCart(items: CartItem[]) {
   await flush();
 }
 
-const orderButton = () => screen.getByRole('button', { name: /^(Buyurtma berish|Tugaganlarni olib tashlang|Yangi narxlarni tasdiqlang|Bu manzilga yetkazib berilmaydi|Minimal buyurtma: |Yetkazish narxi hisoblanmadi)/ }) as HTMLButtonElement;
+const orderButton = () => screen.getByRole('button', { name: /^(Buyurtma berish|Tugaganlarni olib tashlang|Yangi narxlarni tasdiqlang|Bu manzilga yetkazib berilmaydi|Eng kam buyurtma: |Yetkazish narxi hisoblanmadi)/ }) as HTMLButtonElement;
 const lastAlert = () => useDialogQueue.getState().queue.at(-1)?.message;
 // The list item of a dish by its exact name (the sold-out banner repeats the names inside longer sentences)
 const line = (name: RegExp) => screen.getByText(new RegExp(`^${name.source}$`)).closest('li') as HTMLElement;
@@ -223,14 +223,14 @@ describe('Cart: dishes that sold out', () => {
     post.mockRejectedValue(
       failedRequest(422, {
         message: 'The given data was invalid.',
-        errors: { items: ["Uzr, 'Cola' tugadi. Iltimos, savatni yangilang."] },
+        errors: { items: ["Uzr, 'Cola' tugadi. Savatdan olib tashlang."] },
       }, '/orders'),
     );
 
     fireEvent.click(orderButton());
     await flush();
 
-    expect(lastAlert()).toBe("Uzr, 'Cola' tugadi. Iltimos, savatni yangilang.");
+    expect(lastAlert()).toBe("Uzr, 'Cola' tugadi. Savatdan olib tashlang.");
     expect(lastAlert()).not.toMatch(/given data/);
     // ... and the menu is asked for again so the cart shows what sold out
     const availabilityCalls = get.mock.calls.filter(([url]) => url.startsWith('/catalog/availability')).length;
@@ -243,7 +243,7 @@ describe('Cart: the delivery quote of the server', () => {
     await renderCart([burger]);
 
     expect(screen.getByText(/Yetkazib berish: 12\s000\sso'm/)).toBeInTheDocument();
-    const totals = screen.getByText('Kuryer xizmati').closest('div') as HTMLElement;
+    const totals = screen.getByText('Yetkazish').closest('div') as HTMLElement;
     expect(totals).toHaveTextContent("12 000 so'm");
     expect(screen.getByRole('button', { name: /^Buyurtma berish · 78\s000\sso'm/ })).toBeInTheDocument(); // 66 000 + 12 000, not the store's 9 000
     expect(get).toHaveBeenCalledWith('/delivery/quote', { params: { store: '1', lat: 41.27, lng: 69.21, subtotal: 66000 } });
@@ -285,10 +285,10 @@ describe('Cart: the delivery quote of the server', () => {
     quote = () => Promise.resolve({ data: { success: true, data: quoteOf({ min_order_amount: '100000.00', meets_min_order: false }) } });
     await renderCart([burger]);
 
-    expect(screen.getByText('Minimal buyurtma miqdori yetarli emas')).toBeInTheDocument();
+    expect(screen.getByText('Buyurtma summasi yetmaydi')).toBeInTheDocument();
     expect(screen.getByText(/kamida 100\s000\sso'm/)).toBeInTheDocument();
     expect(orderButton()).toBeDisabled();
-    expect(orderButton()).toHaveTextContent("Minimal buyurtma: 100 000 so'm"); // the note above is at the end of the page
+    expect(orderButton()).toHaveTextContent("Eng kam buyurtma: 100 000 so'm"); // the note above is at the end of the page
   });
 
   it('keeps the store fee and minimum for a store that has drawn no zones', async () => {
@@ -313,7 +313,7 @@ describe('Cart: the delivery quote of the server', () => {
   it('shows the server\'s refusal of the order itself (below the minimum) in Uzbek', async () => {
     await renderCart([burger]);
     post.mockRejectedValue(
-      failedRequest(422, { success: false, message: 'Bu hududda eng kam buyurtma summasi: 30 000 UZS.', data: { reason: 'below_minimum_order', min_order_amount: '30000.00', subtotal: '20000.00' } }, '/orders'),
+      failedRequest(422, { success: false, message: 'Bu hududda eng kam buyurtma summasi: 30 000 so\'m.', data: { reason: 'below_minimum_order', min_order_amount: '30000.00', subtotal: '20000.00' } }, '/orders'),
     );
 
     fireEvent.click(orderButton());

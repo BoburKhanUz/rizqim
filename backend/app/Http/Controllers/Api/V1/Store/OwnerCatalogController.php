@@ -24,7 +24,7 @@ use App\Services\Catalog\MenuImageService;
  * owner may grant either to other roles), global categories (reading: menu.view; creating: super admin). Errors are
  * Uzbek in the standard shape ({success: false, message, data}).
  */
-#[Group('Owner: catalog', "Do'kon menyusini boshqarish (menu.view — ko'rish, menu.manage — o'zgartirish). Kategoriya yaratish faqat superadmin uchun.")]
+#[Group('Owner: catalog', "Restoran menyusini boshqarish (menu.view — ko'rish, menu.manage — o'zgartirish). Kategoriya yaratish faqat superadmin uchun.")]
 class OwnerCatalogController extends Controller
 {
     use ApiResponse;
@@ -318,7 +318,7 @@ class OwnerCatalogController extends Controller
             'variants.*.id' => 'required|integer|min:1|max:999999999999',
             'variants.*.unit_label' => 'present|nullable|string|max:64',
         ], $this->fiscalMessages() + [
-            'variants.*.id.required' => "Variant identifikatori kerak.",
+            'variants.*.id.required' => "Taom turi tanlanmagan.",
             'variants.*.unit_label.present' => "Chekdagi o'lchov birligini yuboring (bo'sh: o'lchovning o'zi).",
             'variants.*.unit_label.max' => "Chekdagi o'lchov birligi ko'pi bilan 64 belgi bo'lishi mumkin.",
         ]);
@@ -327,7 +327,7 @@ class OwnerCatalogController extends Controller
         $own = ProductVariant::where('product_id', $product->id)->whereIn('id', $variantIds)->pluck('id')->map(fn ($variantId) => (int) $variantId)->all();
         foreach ($variantIds as $index => $variantId) {
             if (!in_array($variantId, $own, true)) {
-                throw \Illuminate\Validation\ValidationException::withMessages(["variants.{$index}.id" => "Bu variant shu mahsulotga tegishli emas."]);
+                throw \Illuminate\Validation\ValidationException::withMessages(["variants.{$index}.id" => "Bu tur shu mahsulotga tegishli emas."]);
             }
         }
 
@@ -390,7 +390,7 @@ class OwnerCatalogController extends Controller
     {
         $storeId = $request->user()?->store_id;
         if ($storeId === null) {
-            throw new HttpResponseException($this->error("Do'kon biriktirilmagan.", ['reason' => 'store_required'], 403));
+            throw new HttpResponseException($this->error("Restoran biriktirilmagan.", ['reason' => 'store_required'], 403));
         }
 
         return (int) $storeId;

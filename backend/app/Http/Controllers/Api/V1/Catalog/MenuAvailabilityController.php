@@ -16,7 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
-#[Group('Catalog', "Mijoz uchun menyu: umumiy lenta yoki bitta do'kon menyusi.")]
+#[Group('Catalog', "Mijoz uchun menyu: umumiy lenta yoki bitta restoran menyusi.")]
 class MenuAvailabilityController extends Controller
 {
     use ApiResponse;

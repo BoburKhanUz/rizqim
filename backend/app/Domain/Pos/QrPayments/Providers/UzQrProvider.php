@@ -48,7 +48,7 @@ final class UzQrProvider implements QrPaymentProvider
      */
     public function readyFor(?Device $device, Store $store): ?string
     {
-        return $this->gateway?->readyFor($device, $store) ?? ($this->gateway === null ? "UzQR shlyuzi sozlanmagan" : null);
+        return $this->gateway?->readyFor($device, $store) ?? ($this->gateway === null ? "UzQR sozlanmagan" : null);
     }
 
     public function checkout(PosQrPayment $qr, Store $store): QrCheckout
@@ -74,7 +74,7 @@ final class UzQrProvider implements QrPaymentProvider
     public function refund(PosQrPayment $qr, Store $store, Money $amount, string $refundUuid): QrRefundResult
     {
         if ($this->gateway === null || $qr->gateway_reference === null) {
-            return QrRefundResult::failed("UzQR shlyuzi sozlanmagan");
+            return QrRefundResult::failed("UzQR sozlanmagan");
         }
 
         return $this->gateway->refund($qr, $amount, $store, $refundUuid);
@@ -83,7 +83,7 @@ final class UzQrProvider implements QrPaymentProvider
     public function refundStatus(PosQrPayment $qr, Store $store, Money $amount, string $refundUuid): QrRefundResult
     {
         if ($this->gateway === null || $qr->gateway_reference === null) {
-            return QrRefundResult::unknown("UzQR shlyuzi sozlanmagan");
+            return QrRefundResult::unknown("UzQR sozlanmagan");
         }
 
         return $this->gateway->refundStatus($qr, $amount, $store, $refundUuid);

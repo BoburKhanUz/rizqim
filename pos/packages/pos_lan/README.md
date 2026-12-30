@@ -204,7 +204,7 @@ da `origin_device` bo'lib boradi (`op_id` — mijozniki, `seq` — markaz navbat
 yuboruvchi shu filialning markazi bo'lishi (yoki markaz almashgan bo'lsa, almashishdan oldingi amal uchun eski markaz),
 `origin_device` shu filialning faol terminali bo'lishi, amal turi LAN'ga ruxsat etilgan bo'lishi kerak; xodim **kelib
 chiqqan qurilmada** 36 soat ichida PIN bilan kirgan va huquqi bor. Aks holda amal `rejected` (`relay_not_hub`,
-`origin_unknown`, `origin_wrong_branch`, `origin_revoked`, `relay_not_allowed`) — "Sinxronlash xatolari"da. Buyurtma
+`origin_unknown`, `origin_wrong_branch`, `origin_revoked`, `relay_not_allowed`) — "Tekshiriladigan yozuvlar"da. Buyurtma
 `device_id` si — kelib chiqqan qurilma. Relay amalida `idempotency_key` bo'lmasa server uning `op_id` sini kalit deb
 oladi: shu xodim shu kalit bilan onlayn bajargan so'rov qayta qo'llanmaydi (`replayed`); `order.open` — onlayn ochilgan
 o'sha buyurtma qaytadi va qurilmaning id'si (`order`) unga `external_id` bo'lib yoziladi (keyingi amallari topadi).
@@ -216,7 +216,7 @@ final LanCredentials creds = LanCredentials.fromBootstrap(bootstrap.raw)!;   // 
 // Markaz (kassa)
 final LanHub hub = LanHub(credentials: creds, applier: PosOfflineLanApplier(offline: pos.offline!));
 await hub.start();                      // HTTP + WebSocket (port 18480), beacon har 2 s
-hub.devices;                            // ulangan qurilmalar ("Lokal tarmoq: 3 qurilma")
+hub.devices;                            // ulangan qurilmalar ("Ichki Wi-Fi: 3 qurilma")
 hub.publish(LanMsg.cartDisplay, cart);
 // Mijoz (ofitsiant, KDS, mijoz ekrani — stage B)
 final LanClient client = LanClient(credentials: creds, app: LanApp.waiter);
@@ -241,9 +241,9 @@ client.events.listen(...);              // order.changed, kitchen.ticket, lan.st
   ishlagan manzil → UDP beaconlar (3 soniya to'liq tinglanadi, eshitilgan har manzil sinaladi; Android'da shu vaqt `WifiManager.MulticastLock` ushlanadi —
   `pos_hardware` `WifiMulticastLock`, ruxsat `CHANGE_WIFI_MULTICAST_STATE`) → `127.0.0.1` (Windows'da kassa bilan bir
   kompyuterdagi mijoz ekrani).
-- **Belgi:** ofitsiant — yuqori paneldagi aloqa belgisi "Lokal tarmoq" / "Aloqa yo'q" (bosilsa: markaz, xato, qo'lda
-  manzil) va lenta; KDS — "Lokal tarmoq" / "Internet yo'q" (bosilsa — xuddi shunday); mijoz ekrani — burchakda kichik
-  "Lokal tarmoq" yoki "Aloqa yo'q", manzil — ekran sozlamalarida (pastki chap burchakni 2 soniya bosib turish).
+- **Belgi:** ofitsiant — yuqori paneldagi aloqa belgisi "Ichki Wi-Fi" / "Aloqa yo'q" (bosilsa: markaz, xato, qo'lda
+  manzil) va lenta; KDS — "Ichki Wi-Fi" / "Internet yo'q" (bosilsa — xuddi shunday); mijoz ekrani — burchakda kichik
+  "Ichki Wi-Fi" yoki "Aloqa yo'q", manzil — ekran sozlamalarida (pastki chap burchakni 2 soniya bosib turish).
 
 **Ofitsiant** (`LanPosRoute` → `pos_data` `PosLanRoute`): `lan` rejimida `FloorRepository`, `PosOrderRepository`
 zal xaritasini, ochiq buyurtmalarni va buyurtmani markazdan (`state.get`, `order.get`) oladi; `open`, `addRound`,
@@ -288,7 +288,7 @@ navbatda 8 soniyadan ko'p javobsiz tursa (uzilish endi boshlangan), markaz uni o
 amal kaliti bilan e'lon qilganda kassa qayta chiqarmaydi (bir so'rov — bitta qog'oz). `PosOfflineLanApplier.printsBill`
 `Future<bool>` qaytarishi mumkin. Sex markalari (`LanKitchenTickets`) ham shunday; farqi: 8 soniyadan keyin yo'ldagi
 yuborish tugashi kutiladi, chiqarilgani `POST /pos/sync` ning `printed_tickets` ida aytiladi (LR sharhi C2), shu kassa
-server so'rovi bo'yicha chiqargan marka esa LAN orqali qayta kelgan so'rovda takrorlanmaydi (`remember`, C5). Sozlamalardagi "Lokal tarmoq" bo'limi:
+server so'rovi bo'yicha chiqargan marka esa LAN orqali qayta kelgan so'rovda takrorlanmaydi (`remember`, C5). Sozlamalardagi "Ichki Wi-Fi" bo'limi:
 holat, IP, port, ulangan qurilmalar, qo'lda ulanish uchun QR (`rizqim-lan://...`), hech kim ulanmagan bo'lsa —
 Wi-Fi va Windows ruxsat qoidasi bo'yicha maslahat. Markazni ega tanlaydi (boshqaruv paneli: Kassa sozlamalari →
 Lokal tarmoq); tanlanmagan bo'lsa server kassa ilovasini (`devices.app = cashier`) oladi, ofitsiant telefonini hech
@@ -312,4 +312,4 @@ ofitsiant repozitoriylari markaz orqali); `platform_bind_test.dart` — barcha i
 beacon `Host`, ushlangan `hello`, grantsiz qurilma ko'radigani.
 
 Kassada: `pos/apps/cashier/lib/src/lan/` (`CashierLanHub` — bootstrap'dan ishga tushadi, kalitlar xavfsiz xotirada,
-markaz emas bo'lsa to'xtaydi; yuqori paneldagi "Lokal tarmoq: N qurilma" belgisi va IP/QR manzili).
+markaz emas bo'lsa to'xtaydi; yuqori paneldagi "Ichki Wi-Fi: N qurilma" belgisi va IP/QR manzili).

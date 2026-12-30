@@ -88,7 +88,7 @@ void main() {
       );
       await tester.pumpWidget(KdsApp(services: services));
       await tester.pump();
-      expect(find.text('Terminalni ulash'), findsOneWidget);
+      expect(find.text('Ekranni ulash'), findsOneWidget);
 
       // --- Pair: the code the owner got from the panel
       await tester.enterText(find.byType(TextField), 'abcdefgh');

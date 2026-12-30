@@ -94,7 +94,7 @@ class AccountingExportTest extends TestCase
 
         $this->assertSame(['Kunlar', 'Sotuv', 'Chiqimlar', "Ma'lumot"], array_keys($sheets));
         $info = array_column($sheets["Ma'lumot"], 1, 0);
-        $this->assertSame($this->store->name, $info["Do'kon"]);
+        $this->assertSame($this->store->name, $info['Restoran']);
         $this->assertSame('123456789', $info['STIR']);
         $this->assertStringContainsString('2026-12-14', $info['Davr']);
         $this->assertContains('Cheklovlar', array_column($sheets["Ma'lumot"], 0));
@@ -111,7 +111,7 @@ class AccountingExportTest extends TestCase
 
         $rows = $this->workbook('from=2026-12-14&to=2026-12-16')['Kunlar'];
 
-        $this->assertSame(['Sana', 'Filial', 'Cheklar', 'Tushum', 'Naqd', 'Karta', 'QR', 'Nasiya', 'Avansdan', 'Sertifikatdan', 'Qaytarish', 'Chegirma', 'Xizmat haqi', 'Onlayn tushum', "Kechikkan to'lov"], $rows[0]);
+        $this->assertSame(['Sana', 'Filial', 'Cheklar', 'Tushum', 'Naqd', 'Karta', 'QR', 'Nasiya', 'Zakladdan', 'Sertifikatdan', 'Qaytarish', 'Chegirma', 'Xizmat haqi', 'Onlayn tushum', "Kechikkan to'lov"], $rows[0]);
         $this->assertCount(4, $rows); // header; the 14th of both branches; the 15th of the first; nothing on the 16th
         $this->assertSame(['2026-12-14', $this->branch->name, 2, 203000, 121000, 82000, 0, 0, 0, 0, 0, 5000, 11000, 70000, 0], $rows[1]);
         $this->assertSame(['2026-12-14', $this->otherBranch->name, 1, 41000, 0, 0, 41000, 0, 0, 0, 0, 0, 0, 0, 0], $rows[2]);
@@ -131,7 +131,7 @@ class AccountingExportTest extends TestCase
 
         $rows = $this->workbook()['Sotuv'];
 
-        $this->assertSame(['Filial', 'Taom', 'Variant', 'MXIK kodi', 'Qadoq kodi', 'Birlik', 'Miqdor', 'Summa', 'QQS stavkasi'], $rows[0]);
+        $this->assertSame(['Filial', 'Taom', 'Turi', 'MXIK kodi', 'Qadoq kodi', 'Birlik', 'Miqdor', 'Summa', 'QQS stavkasi'], $rows[0]);
         // Dishes with today's MXIK, quantity and amount added up over the bills
         $burger = array_values(array_filter($rows, fn (array $row) => ($row[1] ?? null) === 'Cheeseburger'));
         $this->assertCount(1, $burger);

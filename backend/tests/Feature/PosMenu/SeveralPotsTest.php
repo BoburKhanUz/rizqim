@@ -183,7 +183,7 @@ class SeveralPotsTest extends TestCase
         $second = $this->pot(6);
 
         $this->order([['variant_id' => $this->portion->uuid, 'quantity' => 7]])->assertStatus(422)
-            ->assertJsonPath('errors.items.0', "Uzr, 'Osh (1 porsiya)' yetarli emas (faqat 6 ta qoldi). Iltimos, savatni yangilang.");
+            ->assertJsonPath('errors.items.0', "Uzr, 'Osh (1 porsiya)' yetmaydi (faqat 6 ta qoldi). Savatdagi sonini kamaytiring.");
         // Three lines the two pots cannot hold: nothing of the order is taken
         $this->order(array_fill(0, 3, ['variant_id' => $this->portion->uuid, 'quantity' => 4]))->assertStatus(422);
 
@@ -210,7 +210,7 @@ class SeveralPotsTest extends TestCase
         $this->assertSame([], $this->availability(staff: true)['sold_out']['variants']);
         Event::assertDispatched(MenuAvailabilityChangedBroadcast::class, fn ($event) => $event->reason === 'batch' && $event->items !== [] && !in_array(true, array_column($event->items, 'available'), true));
         $this->order([['variant_id' => $this->portion->uuid, 'quantity' => 1]])->assertStatus(422)
-            ->assertJsonPath('errors.items.0', "Uzr, 'Osh (1 porsiya)' tugadi. Iltimos, savatni yangilang.");
+            ->assertJsonPath('errors.items.0', "Uzr, 'Osh (1 porsiya)' tugadi. Savatdan olib tashlang.");
         $this->assertSame('0', $this->left($second));
     }
 
@@ -688,7 +688,7 @@ class SeveralPotsTest extends TestCase
         $this->assertSame(['3.000', '0.000', $pot->id], $this->took($over));
         $this->assertSame('0', $this->left($pot));
         $this->order([['variant_id' => $this->portion->uuid, 'quantity' => 1]])->assertStatus(422)
-            ->assertJsonPath('errors.items.0', "Uzr, 'Osh (1 porsiya)' tugadi. Iltimos, savatni yangilang.");
+            ->assertJsonPath('errors.items.0', "Uzr, 'Osh (1 porsiya)' tugadi. Savatdan olib tashlang.");
 
         // Two answers: sold out for customers, on sale with 0 left for staff
         $this->assertContains($this->portion->id, $this->availability()['sold_out']['variants']);

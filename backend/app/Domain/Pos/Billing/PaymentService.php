@@ -181,7 +181,7 @@ final class PaymentService
                 $count = count(array_filter($normalized, fn (array $tender) => $tender['tender'] === $once));
                 if ($count > 1 || ($count === 1 && $existing->contains('provider', $once->value))) {
                     throw PosActionException::conflict('tender_once_per_bill', $once === PosTender::PREPAYMENT
-                        ? "Avans bitta schyotga bir marta ayiriladi."
+                        ? "Zaklad bitta schyotga bir marta ayiriladi."
                         : "Bitta schyot nasiyaga bir marta yoziladi.");
                 }
             }
@@ -193,7 +193,7 @@ final class PaymentService
                 if ($tender['tender'] === PosTender::PREPAYMENT) {
                     $available = $this->advances->available($order);
                     if ($tender['amount']->isGreaterThan($available)) {
-                        throw PosActionException::invalid('advance_insufficient', "Avans yetarli emas: mavjud {$available->toString()} so'm.", ['available' => $available->toString()]);
+                        throw PosActionException::invalid('advance_insufficient', "Zaklad yetarli emas: mavjud {$available->toString()} so'm.", ['available' => $available->toString()]);
                     }
                     $this->advances->apply($order, $tender['amount'], $bill->uuid);
                 }

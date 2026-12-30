@@ -31,11 +31,11 @@
           },
           {
             "value": "out_of_stock",
-            "label": "Mahsulot qolmagan"
+            "label": "Taom qolmagan"
           },
           {
             "value": "store_closed",
-            "label": "Do'kon yopiq"
+            "label": "Restoran yopiq"
           },
           {
             "value": "courier_unavailable",
@@ -54,7 +54,7 @@
             "amount": "85000.00"
           }
         ],
-        "text": "85 000 so'm mijozga qaytarilishi kerak: pulni ovqatxona o'z hisobidan qaytaradi.",
+        "text": "85 000 so'm mijozga qaytarilishi kerak: pulni restoran o'z hisobidan qaytaradi.",
         "hold_required": true
       }
     }

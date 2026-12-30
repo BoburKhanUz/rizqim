@@ -19,7 +19,7 @@ const L10nTable alertL10n = <String, L10nText>{
     en: 'An order is waiting',
   ),
   'alert.title.elsewhere': L10nText(
-    uz: "Boshqa do'konda buyurtma",
+    uz: "Boshqa restoranda buyurtma",
     ru: 'Заказ в другом заведении',
     en: 'Order at another store',
   ),
@@ -89,12 +89,12 @@ const L10nTable alertL10n = <String, L10nText>{
     en: 'The alarm volume is at zero: turn it up.',
   ),
   'alert.elsewhere.linked': L10nText(
-    uz: "Bu buyurtma «{store}» do'konida. Uni bu hisobdan qabul qilib bo'lmaydi: hisobni almashtiring yoki Telegram orqali qabul qiling.",
+    uz: "Bu buyurtma «{store}» restoranida. Uni bu hisobdan qabul qilib bo'lmaydi: hisobni almashtiring yoki Telegram orqali qabul qiling.",
     ru: 'Этот заказ в «{store}». Из этой учётной записи его не принять: смените учётную запись или примите его в Telegram.',
     en: 'This order is at “{store}”. It cannot be accepted from this account: switch the account or accept it in Telegram.',
   ),
   'alert.elsewhere.other': L10nText(
-    uz: "Bu buyurtma boshqa do'konda. Uni bu hisobdan qabul qilib bo'lmaydi: hisobni almashtiring yoki Telegram orqali qabul qiling.",
+    uz: "Bu buyurtma boshqa restoranda. Uni bu hisobdan qabul qilib bo'lmaydi: hisobni almashtiring yoki Telegram orqali qabul qiling.",
     ru: 'Этот заказ в другом заведении. Из этой учётной записи его не принять: смените учётную запись или примите его в Telegram.',
     en: 'This order is at another store. It cannot be accepted from this account: switch the account or accept it in Telegram.',
   ),

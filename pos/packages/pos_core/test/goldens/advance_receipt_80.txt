@@ -21,7 +21,7 @@ B1x2 |JAMI:                                  1 000 000|
      |------------------------------------------------|
      |Bron: 22.10.2026 19:00, Xona 3, 12 kishi        |
      |------------------------------------------------|
-     |        Avans yakuniy hisobda ayiriladi.        |
+     |        Bu pul keyin hisobdan ayiriladi.        |
      |Bo'nak chekida fiskal belgi va QR kod bo'lmaydi.|
      |                                                |
      |            Xaridingiz uchun rahmat!            |

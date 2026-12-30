@@ -81,7 +81,7 @@ class StoreBroadcastService
 
             $preview = $this->preview($audience);
             if ($preview['recipients'] === 0) {
-                throw new StoreAdminException("Bu e'lonni oladigan Telegram'li ovqatxona egasi yo'q.", 'no_recipient');
+                throw new StoreAdminException("Bu e'lonni oladigan Telegram'li restoran egasi yo'q.", 'no_recipient');
             }
             if ($preview['recipients'] !== $confirmedRecipients) {
                 throw new StoreAdminException("Qabul qiluvchilar soni o'zgardi: qayta ko'rib chiqing.", 'count_changed', 409, ['preview' => $preview]);

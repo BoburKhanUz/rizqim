@@ -81,8 +81,8 @@ class AdminStoreOwnRefundController extends AdminController
             $this->presenter->card($order->fresh() ?? $order, $member, $this->sla->limits()),
             match (true) {
                 $result['refund_by'] === \App\Services\Payment\StoreOwnRefund::REFUND_BY_CASH => $result['replayed']
-                    ? 'Allaqachon belgilangan: ovqatxona pulni naqd qaytargan.' : 'Belgilandi: ovqatxona pulni mijozga naqd qaytardi.',
-                $result['refund_by'] !== null => $result['replayed'] ? 'Allaqachon belgilangan: ovqatxona pulni qaytargan.' : 'Belgilandi: ovqatxona pulni mijozga qaytardi.',
+                    ? 'Allaqachon belgilangan: restoran pulni naqd qaytargan.' : 'Belgilandi: restoran pulni mijozga naqd qaytardi.',
+                $result['refund_by'] !== null => $result['replayed'] ? 'Allaqachon belgilangan: restoran pulni qaytargan.' : 'Belgilandi: restoran pulni mijozga qaytardi.',
                 default => $result['replayed'] ? 'Allaqachon belgilangan: RIZQIM pulni qaytargan.' : 'Belgilandi: RIZQIM pulni mijozga qaytardi.',
             },
         );

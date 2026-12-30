@@ -217,7 +217,7 @@ class FakeBanquetBackend {
   static FakeResponse _moduleDisabled() =>
       const FakeResponse(403, <String, Object?>{
         'success': false,
-        'message': "Bu modul filialda o'chirilgan.",
+        'message': "Bu imkoniyat filialda o'chirilgan.",
         'code': 'module_disabled',
         'module': 'banquet',
         'data': <String, Object?>{

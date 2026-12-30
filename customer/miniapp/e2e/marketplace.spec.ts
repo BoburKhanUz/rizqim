@@ -47,9 +47,9 @@ test('home: a dish with options loads its store menu and opens the same sheet as
 test('home: search finds a dish by its restaurant among the cards', async ({ page, api }) => {
   void api
   await page.goto('/')
-  await page.getByPlaceholder('Taom yoki oshxona qidirish').fill('evos')
+  await page.getByPlaceholder('Taom yoki restoran qidirish').fill('evos')
   await expect(feedCard(page, 'Lavash')).toBeVisible()
-  await page.getByPlaceholder('Taom yoki oshxona qidirish').fill('qazi')
+  await page.getByPlaceholder('Taom yoki restoran qidirish').fill('qazi')
   await expect(feedCard(page, 'Qazi')).toBeVisible()
   await expect(feedCard(page, 'Lavash')).toHaveCount(0)
 })

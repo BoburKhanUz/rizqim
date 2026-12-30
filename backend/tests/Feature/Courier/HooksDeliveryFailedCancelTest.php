@@ -83,7 +83,7 @@ class HooksDeliveryFailedCancelTest extends TestCase
         $this->assertSame($ledger, [StoreTransaction::count(), StoreWalletTransaction::count()]);
 
         $history = OrderStatusHistory::where('order_id', $order->id)->orderByDesc('id')->first();
-        $this->assertStringContainsString('isrof', (string) $history->notes);
+        $this->assertStringContainsString('qoldiqqa qaytarilmadi', (string) $history->notes);
         $log = AuditLog::where('action', 'order.cancelled')->where('model_id', $order->id)->sole();
         $this->assertSame('delivery_failed_absent', $log->payload_json['reason']);
         $this->assertTrue($log->payload_json['no_restock']);

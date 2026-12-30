@@ -191,7 +191,7 @@ class CancelPreviewEqualityTest extends TestCase
         $byProvider = $order->payments()->whereIn('id', $jobs)->pluck('amount')->reduce(fn (string $sum, $amount) => bcadd($sum, (string) $amount, 2), '0.00');
 
         $note = (string) $real['note'];
-        $noted = preg_match("/To'lov avtomatik qaytarilmadi: ([\d ]+) UZS/", $note, $m) === 1 ? str_replace(' ', '', $m[1]) . '.00' : null;
+        $noted = preg_match("/To'lov avtomatik qaytarilmadi: ([\d ]+) so'm/", $note, $m) === 1 ? str_replace(' ', '', $m[1]) . '.00' : null;
         $this->assertSame($real['manual'], $noted !== null, "{$case}: the note and the result agree");
         $flagged = array_filter($real['payments'], fn (array $payment) => ($payment['payload']['manual_refund_reason'] ?? null) === "order_{$to->value}");
         $this->assertSame($noted !== null && $real['payments'] !== [] && in_array('paid', array_column($real['payments'], 'status'), true), $flagged !== [], "{$case}: the payments are flagged");

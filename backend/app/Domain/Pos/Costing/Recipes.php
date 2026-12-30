@@ -382,7 +382,7 @@ final class Recipes
                 throw ValidationException::withMessages(["lines.{$i}.quantity" => "{$ingredient->name}: miqdor juda katta ({$quantity->toString()} {$unit->label()}). Bir qatorda ko'pi bilan " . self::MAX_BASE_QUANTITY . " {$ingredient->base_unit->label()} bo'ladi: birlikni tekshiring (kg o'rniga g emasmi?)."]);
             }
             if (!$quantity->isPositive() && $target !== RecipeTarget::MODIFIER) {
-                throw ValidationException::withMessages(["lines.{$i}.quantity" => "{$ingredient->name}: manfiy miqdor faqat qo'shimcha (modifikator) retseptida bo'ladi."]);
+                throw ValidationException::withMessages(["lines.{$i}.quantity" => "{$ingredient->name}: manfiy miqdor faqat qo'shimcha retseptida bo'ladi."]);
             }
 
             $normalized[] = [

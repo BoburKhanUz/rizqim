@@ -64,7 +64,7 @@ class ReceiptPrinter {
       if (context.mounted) {
         showPrinterProblem(
           context,
-          "Chek printeri sozlanmagan: boshqaruv panelida Printerlar bo'limidan qo'shing.",
+          "Chek printeri sozlanmagan: hamkor panelida Printerlar bo'limidan qo'shing.",
         );
       }
       return null;
@@ -152,7 +152,9 @@ PreCheck preCheckOf({
         BillChargeKind.placeFee,
         bill.placeFeeAmount,
         // P6-22: the restaurant cover per guest
-        label: (order?.placeFeeIsCover ?? false) ? 'Kuver' : null,
+        label: (order?.placeFeeIsCover ?? false)
+            ? 'Joy puli (hamma mehmon)'
+            : null,
         note: bill.serviceChargeAmount.isZero ? bill.serviceChargeNotice : null,
       ),
     if (!bill.minSpendTopupAmount.isZero)
@@ -499,7 +501,7 @@ FiscalReceipt refundReceiptOf({
   ].join('\n').ifEmpty,
 );
 
-/// Bo'nak (avans) cheki. [detail] — serverdagi chek (raqam, kassa, qatorlar; P3-26 avans javobi olib keladi).
+/// Bo'nak cheki. [detail] — serverdagi chek (raqam, kassa, qatorlar; P3-26 avans javobi olib keladi).
 FiscalReceipt advanceReceiptOf({
   required PosBooking booking,
   required PosBookingPayment payment,

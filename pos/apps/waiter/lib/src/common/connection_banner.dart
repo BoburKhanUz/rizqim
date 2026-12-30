@@ -21,7 +21,7 @@ class ConnectionBanner extends StatelessWidget {
       // P6: no internet, but the branch's hub (the main till) serves the hall over Wi-Fi
       if (state.lan) {
         return const RzOfflineBanner(
-          title: 'Lokal tarmoq',
+          title: 'Ichki Wi-Fi',
           message: "Internet yo'q: buyurtmalar Wi-Fi orqali kassaga boradi. Schyot va to'lov faqat kassada.",
         );
       }

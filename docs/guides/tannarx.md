@@ -1,7 +1,7 @@
 # Tannarx kartasi: taom qanchaga tushadi va qancha foyda beradi
 
 Ega (va ega ruxsat bergan menejer) uchun. Ombor yuritish shart emas: masalliq narxini va retseptni kiritsangiz, tizim har
-taomning tannarxi va foydasini o'zi hisoblaydi. Hisob-kitobni server qiladi, siz faqat narx va miqdor yozasiz. Kassa,
+taomning tannarxi va foydasini o'zi hisoblaydi. Hisob-kitobni Rizqim qiladi, siz faqat narx va miqdor yozasiz. Kassa,
 to'lov va chek avvalgidek ishlaydi: tannarx sotuvni hech qachon to'xtatmaydi.
 
 Hammasi [hamkor panelining](hamkor-panel.md) **Tannarx** bo'limida: **Taomlar foydasi**, **Masalliqlar**, **Bozor narxlari**,
@@ -13,7 +13,7 @@ Hammasi [hamkor panelining](hamkor-panel.md) **Tannarx** bo'limida: **Taomlar fo
   birlik uchun narxi bor.
 - **Retsept** — bitta taomga qancha masalliq ketishi.
 - **Tannarx** — retseptdagi masalliqlarning bugungi narxdagi puli, bitta porsiya (yoki 1 kg) uchun.
-- **Food cost** — tannarx sotuv narxining necha foizi. **Foyda** — sotuv narxidan tannarx ayirmasi. Ijara, ish haqi, gaz
+- **Tannarx ulushi** — tannarx sotuv narxining necha foizi. **Foyda** — sotuv narxidan tannarx ayirmasi. Ijara, ish haqi, gaz
   va elektr bu yerga kirmaydi.
 
 Boshlash tartibi: masalliqlar → narxlar → retseptlar → **Taomlar foydasi** jadvali.
@@ -33,7 +33,7 @@ Kundalik bozor narxlari uchun **Bozor narxlari** sahifasi qulay: faqat o'zgargan
 - Xato narx o'chirilmaydi: to'g'ri narxni qayta yozing. Xato narx bilan hisoblab bo'lingan sotuvlar o'zgarmaydi.
 - Har masalliqning **Narxlar tarixi** bor: sana, narx, kim yozgan.
 - O'chirilgan masalliq narxi yoki retseptda ishlatilgan bo'lsa **Arxiv** ga o'tadi va qaytarish mumkin.
-- Stop-list sahifasining **Ingredientlar** bo'limidan o'chirilgan masalliq ham, retseptda ishlatilgan yoki narxi bo'lsa, butunlay o'chmaydi: arxivga o'tadi. Uni **Tannarx** → **Masalliqlar** → **Arxiv** dan qaytarasiz.
+- Stop-list sahifasining **Masalliqlar** bo'limidan o'chirilgan masalliq ham, retseptda ishlatilgan yoki narxi bo'lsa, butunlay o'chmaydi: arxivga o'tadi. Uni **Tannarx** → **Masalliqlar** → **Arxiv** dan qaytarasiz.
 
 Agar siz [omborga kirim](ombor.md) yozsangiz, tannarx **haqiqiy o'rtacha xarid narxidan** hisoblanadi: tizim kelgan
 masalliq uchun to'langan pulni oladi, uni bu yerga alohida yozish shart emas. Narxli kirim shu sahifadagi narxni ham
@@ -54,10 +54,10 @@ qiladi.
 
 Narxi yo'q masalliq bo'lsa, taom **Narx kiritilmagan** bo'lib turadi va tannarx ko'rsatilmaydi.
 
-### Porsiyalar va variantlar
+### Porsiyalar va taom turlari
 
-Retseptni taomga yozsangiz, variantlar undan hisoblanadi (variantning sarf koeffitsiyenti bilan, masalan 0,7 porsiya).
-Katta va kichik porsiyaning tarkibi boshqacha bo'lsa, har variantga alohida retsept yozing. Narxlari har xil variantlar
+Retseptni taomga yozsangiz, hamma turlari shu retseptdan hisoblanadi (har turning o'z sarfi bilan, masalan 0,7 porsiya).
+Katta va kichik porsiyaning tarkibi boshqacha bo'lsa, har turga alohida retsept yozing. Narxlari har xil turlar
 bitta retseptdan hisoblansa, tizim ogohlantiradi.
 
 ### Kilogramlab sotiladigan taom (shashlik, osh)
@@ -98,16 +98,16 @@ Ularga retsept yozilmaydi: tannarx tarkibidagi taomlarning retseptidan yig'iladi
 
 ## 5. Taomlar foydasi jadvali
 
-**Taomlar foydasi** — bugungi retsept va narx bo'yicha: **Narx**, **Tannarx**, **Food cost**, **Foyda**, **Holat**
+**Taomlar foydasi** — bugungi retsept va narx bo'yicha: **Narx**, **Tannarx**, **Tannarx ulushi**, **Foyda**, **Holat**
 (**Hisoblandi**, **Zararda**, **Retseptsiz**, **Narx kiritilmagan**). Kategoriya va holat bo'yicha saralash va filtrlash
 mumkin. Kombo va kunlik setlar bu jadvalda yo'q.
 
-Tepadagi sonlar: **Taomlar** (har variant alohida), **Retsepti bor**, **Zararda**, **O'rtacha food cost**.
+Tepadagi sonlar: **Taomlar** (har turi alohida), **Retsepti bor**, **Zararda**, **O'rtacha tannarx ulushi (%)**.
 
 ### "Nima bo'lsa"
 
 Masalliq narxini o'zgartirib ko'rasiz, masalan go'sht 95 000 o'rniga 110 000. **Hisoblash** bosilgach jadvalda **Agar
-tannarx**, **Agar food cost**, **Agar foyda** ustunlari chiqadi. Hech narsa saqlanmaydi. Yarim tayyor mahsulot narxi bu
+tannarx**, **Agar tannarx ulushi**, **Agar foyda** ustunlari chiqadi. Hech narsa saqlanmaydi. Yarim tayyor mahsulot narxi bu
 yerda kiritilmaydi.
 
 ## 6. Foyda hisoboti
@@ -123,7 +123,7 @@ yerda kiritilmaydi.
 
 ### "Retseptsiz" va qamrov
 
-**Qamrov** — tushumning qancha qismida tannarx borligi. Foyda va food cost **faqat shu qismdan** hisoblanadi. Qolgani
+**Qamrov** — tushumning qancha qismida tannarx borligi. Foyda va tannarx ulushi **faqat shu qismdan** hisoblanadi. Qolgani
 alohida ko'rsatiladi:
 
 - **retseptsiz** — sotilgan paytda retsept yo'q edi (retsept kiritilgunga qadar bo'lgan hamma sotuv ham);
@@ -134,20 +134,20 @@ Retsept bugun kiritilsa, kechagi sotuvlar "retseptsiz" bo'lib qoladi: ularga orq
 taxminiy raqamni **Bugungi narxlarda** ko'rinishidan olasiz. Qamrov past bo'lsa, foydani butun savdoning foydasi deb
 o'qimang.
 
-Chek chegirmasi taomlarga bo'linmaydi, jami ostida alohida ayiriladi. Yetkazib berish kanallarining komissiyasi
-ayirilmaydi. Buxgalter uchun [Excel faylida](kunlik-hisobot.md) ham **Tannarx**, **Foyda**, **Food cost %** ustunlari chiqadi
+Chek chegirmasi taomlarga bo'linmaydi, jami ostida alohida ayiriladi. Yandex va Uzum kabi xizmatlarning komissiyasi
+ayirilmaydi. Buxgalter uchun [Excel faylida](kunlik-hisobot.md) ham **Tannarx**, **Foyda**, **Tannarx ulushi (%)** ustunlari chiqadi
 — faqat tannarxni ko'rish ruxsati bor odam yuklaganda.
 
 ## 7. Telefonda (Mini App)
 
-Ega **Analitika** ekranida **Tannarx kartasi** ni ko'radi: retsepti bor taomlar soni, zararga sotilayotganlar, o'rtacha food
-cost va eng katta zarar beradigan taomlar (ko'pi bilan 5 ta). Bu faqat ko'rish uchun; narx va retsept panelda kiritiladi.
+Ega **Hisobot** ekranida **Tannarx kartasi** ni ko'radi: retsepti bor taomlar soni, zararga sotilayotganlar, o'rtacha tannarx
+ulushi va eng katta zarar beradigan taomlar (ko'pi bilan 5 ta). Bu faqat ko'rish uchun; narx va retsept panelda kiritiladi.
 Raqamlar tepadagi davrga bog'liq emas — bugungi narxlar bo'yicha.
 
 ## 8. Tannarxni kim ko'radi
 
 - **Ega** — hammasini.
-- **Menejer** — faqat ega **Huquqlar** bo'limida ruxsat bersa: **Tannarx va foydani ko'rish** (faqat o'qish) yoki
+- **Menejer** — faqat ega **Ruxsatlar** bo'limida ruxsat bersa: **Tannarx va foydani ko'rish** (faqat o'qish) yoki
   **Masalliq narxi va retseptlar** (o'zgartirish ham). Menejer foyda hisobotida faqat o'z filialini ko'radi.
 - **Kassir, ofitsiant, oshpaz, kuryer va mijoz** — hech qachon. Kassa va ofitsiant ilovalarida hamda chekda tannarx yo'q;
   planshetga PIN bilan kirib ham ko'rib bo'lmaydi.

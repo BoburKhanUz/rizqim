@@ -107,7 +107,7 @@ void main() {
           qrProviders: const <ReportAmount>[
             ReportAmount('Click', PosMoney.som(143000), count: 2),
             ReportAmount('Payme', PosMoney.som(52000), count: 1),
-            ReportAmount("Statik QR (qo'lda)", PosMoney.som(30000), count: 1),
+            ReportAmount("Doimiy QR (qo'lda)", PosMoney.som(30000), count: 1),
           ],
           vouchers: const <ReportAmount>[
             ReportAmount('Sotildi', PosMoney.som(400000), count: 2),

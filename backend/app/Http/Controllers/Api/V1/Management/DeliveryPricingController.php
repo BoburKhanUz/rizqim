@@ -58,7 +58,7 @@ class DeliveryPricingController extends ManagementController
      * another way is chosen. 422 `tariff_required`: `distance` was chosen and no branch has numbers.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::SETTINGS . '}')]
-    #[ApiDocResponse(404, type: 'array{success: false, message: string, data: list<mixed>}', description: 'Filial topilmadi (yoki boshqa do\'konniki)')]
+    #[ApiDocResponse(404, type: 'array{success: false, message: string, data: list<mixed>}', description: 'Filial topilmadi (yoki boshqa restoranniki)')]
     public function update(Request $request): JsonResponse
     {
         $store = $this->currentStore($request);
@@ -95,7 +95,7 @@ class DeliveryPricingController extends ManagementController
      * each row says whether that branch's radius reaches it.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::TABLE . '}')]
-    #[ApiDocResponse(404, type: 'array{success: false, message: string, data: list<mixed>}', description: 'Filial topilmadi (yoki boshqa do\'konniki)')]
+    #[ApiDocResponse(404, type: 'array{success: false, message: string, data: list<mixed>}', description: 'Filial topilmadi (yoki boshqa restoranniki)')]
     public function table(Request $request): JsonResponse
     {
         $data = $request->validate([

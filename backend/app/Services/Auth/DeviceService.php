@@ -172,8 +172,8 @@ class DeviceService
      */
     public static function pendingOpsWarning(int $pending): string
     {
-        return "Bu kassada serverga yuborilmagan {$pending} ta amal bor. Avval kassani internetga ulang va navbat bo'shashini kuting. "
-            . "Hozir uzilsa, bu amallar serverga o'zi kelmaydi (kassaning o'zida saqlanib qoladi). Baribir uzish uchun tasdiqlang.";
+        return "Bu kassada serverga yuborilmagan {$pending} ta yozuv bor. Avval kassani internetga ulang va hammasi yuborilishini kuting. "
+            . "Hozir uzilsa, bu yozuvlar serverga o'zi kelmaydi (kassaning o'zida qoladi). Baribir uzish uchun tasdiqlang.";
     }
 
     /**

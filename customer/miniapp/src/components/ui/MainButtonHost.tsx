@@ -11,7 +11,7 @@ export function MainButtonHost() {
   const { owner, text, enabled, waiting, progress, visible, onClick } = useMainButtonFallback();
   const { offline } = useOffline();
   if (!owner || !visible) return null;
-  // Off, its label is the reason ("Minimal buyurtma: 30 000 so'm"): grey, and as easy to read as any other text
+  // Off, its label is the reason ("Eng kam buyurtma: 30 000 so'm"): grey, and as easy to read as any other text
   const off = ((!enabled && !waiting) || offline) && !progress;
   return (
     <div className="dock-ground px-4 pb-3">

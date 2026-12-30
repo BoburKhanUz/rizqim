@@ -54,7 +54,7 @@ class MenuBatchTest extends TestCase
     {
         $response = $this->order([['variant_id' => $this->portion->uuid, 'quantity' => 1]])->assertStatus(422);
 
-        $this->assertSame("Uzr, 'Osh (1 porsiya)' tugadi. Iltimos, savatni yangilang.", $response->json('errors.items.0'));
+        $this->assertSame("Uzr, 'Osh (1 porsiya)' tugadi. Savatdan olib tashlang.", $response->json('errors.items.0'));
         $this->assertContains($this->portion->id, $this->availability()['sold_out']['variants']);
     }
 
@@ -80,7 +80,7 @@ class MenuBatchTest extends TestCase
         });
 
         $response = $this->order([['variant_id' => $this->small->uuid, 'quantity' => 1]])->assertStatus(422);
-        $this->assertSame("Uzr, 'Osh (0.7 porsiya)' tugadi. Iltimos, savatni yangilang.", $response->json('errors.items.0'));
+        $this->assertSame("Uzr, 'Osh (0.7 porsiya)' tugadi. Savatdan olib tashlang.", $response->json('errors.items.0'));
         $this->assertEqualsCanonicalizing([$this->portion->id, $this->small->id], $this->availability()['sold_out']['variants']);
 
         // Another branch has its own (no) batch
@@ -92,7 +92,7 @@ class MenuBatchTest extends TestCase
         $batch = $this->openBatch('2');
 
         $response = $this->order([['variant_id' => $this->portion->uuid, 'quantity' => 3]])->assertStatus(422);
-        $this->assertSame("Uzr, 'Osh (1 porsiya)' yetarli emas (faqat 2 ta qoldi). Iltimos, savatni yangilang.", $response->json('errors.items.0'));
+        $this->assertSame("Uzr, 'Osh (1 porsiya)' yetmaydi (faqat 2 ta qoldi). Savatdagi sonini kamaytiring.", $response->json('errors.items.0'));
         $this->assertSame('2.000', $batch->fresh()->getRawOriginal('quantity_left'));
         $this->assertSame(0, Order::count());
     }

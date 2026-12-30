@@ -48,10 +48,10 @@ Arithmetic is exact; unit cost leaves with 4 decimals, money with 2, rounded onc
 - **Yield** > 0, default 1. It covers a portion (1), a weighed dish (1 kg), a qozon (50 portions) and a
   semi-finished product (3 l of sauce). The server sets `yield_unit`.
 - **Which recipe a variant uses:** its own; otherwise the dish's recipe x `variant.batch_consumption` (default 1).
-- **`batch_consumption` and "partiya birligi".** A dish-level recipe is divided by its yield and then multiplied by
+- **`batch_consumption` and "porsiya (qozondan)".** A dish-level recipe is divided by its yield and then multiplied by
   each variant's `batch_consumption`. So for a batch-tracked dish, or one with a variant whose `batch_consumption` is
   not 1, the yield is counted in **batch units**, not in what the till sells. The API says so
-  (`yield_in_batch_units`) and the editor labels the field "partiya birligi".
+  (`yield_in_batch_units`) and the editor labels the field "porsiya (qozondan)".
 - **Prepared ingredients:** `kind = prepared` has no price rows; its price is the unit cost of its own recipe. That
   recipe may name raw ingredients only: exactly **one level**, so no cycles.
 - **Modifiers:** a recipe per one take; lines may be negative (only here). In a sold line a modifier counts
@@ -171,7 +171,7 @@ mixed data set):
 
 ## 5. Accountant's workbook
 
-`GET /api/v1/owner/reports/accounting-export`: the sheet "Sotuv" gets **`Tannarx`, `Foyda`, `Food cost %`** only when
+`GET /api/v1/owner/reports/accounting-export`: the sheet "Sotuv" gets **`Tannarx`, `Foyda`, `Tannarx ulushi (%)`** only when
 the requester is an owner or manager holding `costs.view` or `costs.manage` **and** the store has a recipe; otherwise
 the file is as before. They come from the recorded cost of `costed` lines: empty when a row has none, and for a partly
 covered row they describe the costed part. They are before discount. One line in "Ma'lumot → Cheklovlar" says so.

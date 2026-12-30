@@ -33,7 +33,7 @@ enum RecipeTarget: string
     {
         return match ($this) {
             self::PRODUCT => 'Taom',
-            self::VARIANT => 'Variant',
+            self::VARIANT => 'Turi',
             self::MODIFIER => "Qo'shimcha",
             self::INGREDIENT => 'Yarim tayyor',
         };

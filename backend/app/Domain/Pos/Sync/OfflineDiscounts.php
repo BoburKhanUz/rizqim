@@ -301,7 +301,7 @@ final class OfflineDiscounts
             . "\nKassa: " . ($device->name ?: (string) $device->getAttribute('sync_prefix'))
             . ($from !== null && $to !== null ? "\nVaqti: " . ($clock($from) === $clock($to) ? $clock($from) : $clock($from) . ' – ' . $clock($to)) : '')
             . ($rows->isNotEmpty() ? "\nKim berdi:\n" . $byStaff->map(fn (array $row) => "• {$row['name']} — {$row['count']} ta, " . PosOwnerAlerts::sum($row['amount']))->implode("\n") : '')
-            . ($refused->isNotEmpty() ? "\nRad etilgan: {$refused->count()} ta — " . ($underpaid->isPositive() ? 'schyotlarda ' . PosOwnerAlerts::sum($underpaid) . " kam to'langan, " : '') . 'menejer tekshirsin ("Sinxronlash xatolari").' : '')
+            . ($refused->isNotEmpty() ? "\nRad etilgan: {$refused->count()} ta — " . ($underpaid->isPositive() ? 'schyotlarda ' . PosOwnerAlerts::sum($underpaid) . " kam to'langan, " : '') . 'menejer tekshirsin ("Tekshiriladigan yozuvlar").' : '')
             . ($rows->isNotEmpty() ? "\nBu chegirmalar kassa internetsiz ishlagan vaqtda berilgan va aloqa tiklangach serverga yozildi. Batafsil: smena hisobotidagi \"Internetsiz chegirma\" qatori." : '');
 
         // The message first, the mark after it: a sender that throws leaves these discounts untold for the next batch

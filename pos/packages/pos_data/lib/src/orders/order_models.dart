@@ -51,7 +51,7 @@ enum PosFireMode {
 /// Olib tashlanadigan xizmat qatorlari (`/charges/{charge}/waive|restore`).
 enum PosChargeKind {
   serviceCharge('service_charge', 'Xizmat haqi'),
-  placeFee('place_fee', 'Joy narxi'),
+  placeFee('place_fee', 'Joy puli'),
   roomFee('room_fee', 'Xona puli'),
   minSpendTopup('min_spend_topup', "Minimal summaga qo'shimcha");
 

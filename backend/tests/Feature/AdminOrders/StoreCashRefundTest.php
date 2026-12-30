@@ -52,14 +52,14 @@ class StoreCashRefundTest extends TestCase
         $approved = $this->approvePart($order, '20000');
 
         $approved->assertJsonPath('data.refund_by', 'store_cash')->assertJsonPath('data.execution.refund_by', 'store_cash')
-            ->assertJsonPath('message', "Tasdiqlandi. 20 000 so'mni mijozga ovqatxona naqd qaytaradi: ovqatxonaga va mijozga xabar yuborildi.");
+            ->assertJsonPath('message', "Tasdiqlandi. 20 000 so'mni mijozga restoran naqd qaytaradi: restoranga va mijozga xabar yuborildi.");
         $store = $this->sentTo('777001', $heard);
         $customer = $this->sentTo('555001', $heard);
         $this->assertCount(1, $store);
         $this->assertStringContainsString("Mijozga 20 000 so'm naqd qaytaring", $store[0]);
         $this->assertStringContainsString("#{$order->short_code}", $store[0]);
         $this->assertCount(1, $customer);
-        $this->assertStringContainsString("20 000 so'mni ovqatxona naqd qaytaradi", $customer[0]);
+        $this->assertStringContainsString("20 000 so'mni restoran naqd qaytaradi", $customer[0]);
         $this->assertStringContainsString('+998712000000', $customer[0]);
         $this->assertSame(['refund_promised'], $this->feed($this->customer));
         $this->assertContains('refund_store_cash', $this->feed($this->manager));
@@ -82,7 +82,7 @@ class StoreCashRefundTest extends TestCase
 
         $customer = $this->sentTo('555001', $heard);
         $this->assertCount(1, $customer);
-        $this->assertStringContainsString('Pulni ovqatxona naqd qaytaradi', $customer[0]);
+        $this->assertStringContainsString('Pulni restoran naqd qaytaradi', $customer[0]);
         $this->assertStringContainsString("Mijozga 50 000 so'm naqd qaytaring", implode("\n", $this->sentTo('777001', $heard)));
     }
 
@@ -121,10 +121,10 @@ class StoreCashRefundTest extends TestCase
         $this->assertSame(['refund_by' => 'store_cash', 'returned' => true], $this->customerOrder($order)['refund']);
         $told = $this->sentTo('555001', $heard);
         $this->assertCount(1, $told);
-        $this->assertStringContainsString('Ovqatxona pulingizni naqd qaytardi', $told[0]);
+        $this->assertStringContainsString('Restoran pulingizni naqd qaytardi', $told[0]);
 
         // RIZQIM's mark after it writes nothing either; a second part is a new sum of its own
-        $this->adminJson('POST', "/orders/{$order->uuid}/store-own-refund/returned", $this->boss(), ['reason' => 'Berildi'])->assertOk()->assertJsonPath('message', 'Allaqachon belgilangan: ovqatxona pulni naqd qaytargan.');
+        $this->adminJson('POST', "/orders/{$order->uuid}/store-own-refund/returned", $this->boss(), ['reason' => 'Berildi'])->assertOk()->assertJsonPath('message', 'Allaqachon belgilangan: restoran pulni naqd qaytargan.');
         $this->approvePart($order, '10000');
         $this->pos('GET', '/order-refunds')->assertJsonPath('data.0.amount', '10000.00');
         $pay(null, '10000')->assertOk();
@@ -181,7 +181,7 @@ class StoreCashRefundTest extends TestCase
         $order = $this->deliveredForCash();
         $this->approvePart($order, '20000');
         $done = $this->adminJson('POST', "/orders/{$order->uuid}/store-own-refund/returned", $this->boss(), ['reason' => "Qo'ng'iroqda tasdiqladi"])->assertOk()
-            ->assertJsonPath('message', 'Belgilandi: ovqatxona pulni mijozga naqd qaytardi.');
+            ->assertJsonPath('message', 'Belgilandi: restoran pulni mijozga naqd qaytardi.');
         $this->assertSame(['store_cash', true, '0.00'], [$done->json('data.payments.0.refund_by'), $done->json('data.payments.0.refund_returned'), $done->json('data.payments.0.refund_due')]);
         $audit = AuditLog::where('action', 'admin.orders.store_own_refund.returned')->sole();
         $this->assertSame(['store_cash', '20000.00'], [$audit->payload_json['refund_by'], $audit->payload_json['amount']]);

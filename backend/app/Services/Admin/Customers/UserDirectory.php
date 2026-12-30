@@ -136,7 +136,7 @@ class UserDirectory
      */
     public static function roleLabels(): array
     {
-        $labels = ['staff' => "Ovqatxona xodimlari (barchasi)"];
+        $labels = ['staff' => "Restoran xodimlari (barchasi)"];
         foreach ([UserRole::CUSTOMER, UserRole::COURIER, UserRole::OWNER, UserRole::MANAGER, UserRole::CASHIER, UserRole::WAITER, UserRole::COOK, UserRole::HOSTESS] as $role) {
             $labels[$role->value] = $role->labelUz();
         }

@@ -46,7 +46,7 @@ class KitchenBoardScreen extends StatefulWidget {
     this.ingredients,
   });
 
-  /// P6-55: "Ingredient tugadi" tez to'xtatish (ruxsat va modul bo'lsa lenta ko'rinadi); `null` — yo'q.
+  /// P6-55: "Masalliq tugadi" tez to'xtatish (ruxsat va modul bo'lsa lenta ko'rinadi); `null` — yo'q.
   final KdsIngredientsController? ingredients;
 
   final KitchenBoardController controller;
@@ -274,7 +274,7 @@ class _KitchenBoardScreenState extends State<KitchenBoardScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  "${board.skippedTickets} ta buyurtmani o'qib bo'lmadi va u doskada ko'rsatilmayapti. Ilovani yangilang yoki menejerga ayting.",
+                  "${board.skippedTickets} ta buyurtmani o'qib bo'lmadi va u ekranda ko'rinmayapti. Ilovani yangilang yoki menejerga ayting.",
                   style: RzType.body.copyWith(color: c.warningSoftFg),
                 ),
               ),

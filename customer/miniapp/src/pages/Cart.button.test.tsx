@@ -63,7 +63,7 @@ async function show({ type = 'delivery', quote = 'ready', preview = 'ready', bel
   server.preview = preview === 'ready'
     ? { status: 'ready', preview: { subtotal: '25000.00', discount: '0.00', delivery_price: '10000.00', packaging_amount: '0.00', packaging_lines: [], total: '35000.00', branch_id: 5, min_order_amount: `${minimum}.00`, meets_min_order: !below } }
     : preview === 'refused'
-      ? { status: 'refused', refusal: { message: 'Uzr, oshxona hozir yopiq.', promoMessage: promoRefused ? 'Kod eskirgan' : null, refreshMenu: false, refreshQuote: false } }
+      ? { status: 'refused', refusal: { message: 'Uzr, restoran hozir yopiq.', promoMessage: promoRefused ? 'Kod eskirgan' : null, refreshMenu: false, refreshQuote: false } }
       : { status: preview };
   useAddressStore.setState(address === 'none' ? { addresses: [], selectedAddressId: null } : {
     addresses: [{ id: 1, title: 'Uy', address: 'Chilonzor 12', ...(address === 'pin' ? { lat: 41.27, lng: 69.21 } : { lat: null, lng: null }), is_default: true }] as never,
@@ -117,7 +117,7 @@ describe("the cart's button", () => {
   });
 
   it("names the store's minimum only where the zone cannot have another", async () => {
-    const note = () => screen.queryByText('Minimal buyurtma miqdori yetarli emas');
+    const note = () => screen.queryByText('Buyurtma summasi yetmaydi');
     // The store's 40 000 is over the cart, the zone's is not known yet
     expect((await show({ quote: 'loading', preview: 'loading' })).text).toBe('Buyurtma berish');
     expect(note()).toBeNull();
@@ -126,10 +126,10 @@ describe("the cart's button", () => {
     expect(note()).toBeNull();
     cleanup();
     // A store without zones: its own minimum it is
-    expect(await show({ quote: 'unconfigured', preview: 'loading' })).toEqual({ text: "Minimal buyurtma: 40 000 so'm", colour: 'grey', enabled: false });
+    expect(await show({ quote: 'unconfigured', preview: 'loading' })).toEqual({ text: "Eng kam buyurtma: 40 000 so'm", colour: 'grey', enabled: false });
     expect(note()).toBeInTheDocument();
     cleanup();
-    expect((await show({ below: true })).text).toBe("Minimal buyurtma: 30 000 so'm");
+    expect((await show({ below: true })).text).toBe("Eng kam buyurtma: 30 000 so'm");
     expect(screen.getByText(/kamida 30\s000\sso'm/)).toBeInTheDocument();
   });
 
@@ -162,13 +162,13 @@ describe("the cart's button", () => {
     ['delivery', 'no pin', '*', '*', '*', 'Manzilni xaritada belgilang', 'grey', false],
     ['delivery', 'pin', 'error', '*', '*', 'Yetkazish narxi hisoblanmadi', 'grey', false],
     // The preview knows the minimum before the quote does
-    ['delivery', 'pin', 'loading', 'ready', true, "Minimal buyurtma: 30 000 so'm", 'grey', false],
+    ['delivery', 'pin', 'loading', 'ready', true, "Eng kam buyurtma: 30 000 so'm", 'grey', false],
     ['delivery', 'pin', 'loading', 'ready', false, ORDER, 'orange', false],
     ['delivery', 'pin', 'loading', 'loading', '*', 'Buyurtma berish', 'orange', false],
     ['delivery', 'pin', 'loading', 'error', '*', "Summani hisoblab bo'lmadi", 'grey', false],
     ['delivery', 'pin', 'loading', 'refused', '*', 'Buyurtma berilmaydi: sababi pastda', 'grey', false],
-    ['delivery', 'pin', 'ready', '*', true, "Minimal buyurtma: 30 000 so'm", 'grey', false],
-    ['pickup', '*', '*', '*', true, "Minimal buyurtma: 40 000 so'm", 'grey', false],
+    ['delivery', 'pin', 'ready', '*', true, "Eng kam buyurtma: 30 000 so'm", 'grey', false],
+    ['pickup', '*', '*', '*', true, "Eng kam buyurtma: 40 000 so'm", 'grey', false],
     // Below: a delivery with its quote, and a pickup whatever the quote and the address are
     ['*', '*', '*', 'ready', false, ORDER, 'orange', true],
     ['*', '*', '*', 'loading', false, 'Buyurtma berish', 'orange', false],

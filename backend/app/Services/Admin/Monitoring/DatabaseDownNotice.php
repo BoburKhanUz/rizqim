@@ -98,7 +98,7 @@ class DatabaseDownNotice
         $minutes = intdiv(now()->getTimestamp() - $since, 60);
 
         return "[KRITIK] Ma'lumotlar bazasi javob bermayapti" . ($minutes > 0 ? " ({$minutes} daqiqadan beri" . ($flaps > 0 ? ", {$flaps} marta uzilib-ulandi" : '') . ')' : '')
-            . ": ilova va ogohlantirishlar ishlamayapti, kassalar oflayn rejimda.\nNima qilish kerak: serverda docker compose ps postgres va docker compose logs --tail=50 postgres; disk to'lmaganini tekshiring (df -h).";
+            . ": ilova va ogohlantirishlar ishlamayapti, kassalar internetsiz rejimda.\nNima qilish kerak: serverda docker compose ps postgres va docker compose logs --tail=50 postgres; disk to'lmaganini tekshiring (df -h).";
     }
 
     /**

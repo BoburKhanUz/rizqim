@@ -53,12 +53,12 @@ export class FakeCouriers extends FakeDispatch {
     const right = this.on && order.courier_id === user.id ? this.codes[order.uuid] : undefined
     if (right === undefined || code === right) return null
     const wrong = this.wrong[order.uuid] ?? 0
-    if (wrong >= TRIES) return refuse('code_locked', "Kod 5 marta noto'g'ri kiritildi: do'konga qo'ng'iroq qiling.")
+    if (wrong >= TRIES) return refuse('code_locked', "Kod 5 marta noto'g'ri kiritildi: restoranga qo'ng'iroq qiling.")
     if (typeof code !== 'string' || code === '') return refuse('confirmation_required', 'Mijozdan 4 xonali kodni oling.')
     this.wrong[order.uuid] = wrong + 1
     const left = TRIES - wrong - 1
     return left === 0
-      ? refuse('code_locked', "Kod 5 marta noto'g'ri kiritildi: do'konga qo'ng'iroq qiling.")
+      ? refuse('code_locked', "Kod 5 marta noto'g'ri kiritildi: restoranga qo'ng'iroq qiling.")
       : refuse('code_invalid', `Kod noto'g'ri. Yana ${left} marta urinish mumkin.`, { attempts_left: left })
   }
 }

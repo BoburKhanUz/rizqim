@@ -139,7 +139,7 @@ class PosBookingArriveTest extends TestCase
             $this->fail('More than is left was applied.');
         } catch (AdvanceLedgerException $e) {
             $this->assertSame('insufficient_advance', $e->reason);
-            $this->assertSame("Avans yetarli emas: mavjud 400000.00 so'm, so'ralgan 400000.01 so'm.", $e->getMessage());
+            $this->assertSame("Zaklad yetarli emas: mavjud 400000.00 so'm, so'ralgan 400000.01 so'm.", $e->getMessage());
         }
 
         $ledger->apply($order, Money::of('400000'), $bill2);

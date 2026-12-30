@@ -50,9 +50,9 @@ return [
     | PENDING LAWYER REVIEW: a working draft, to be replaced by the wording the lawyer approves with the public offer.
     */
     'default_return_policy' => "Taom sifatsiz bo'lsa yoki buyurtmangizga mos kelmasa, yetkazilganidan keyin 24 soat ichida RIZQIM orqali shikoyat qiling. "
-        . "Do'kon shikoyatni ko'rib chiqadi va pulni qaytaradi yoki taomni almashtirib beradi. "
+        . "Restoran shikoyatni ko'rib chiqadi va pulni qaytaradi yoki taomni almashtirib beradi. "
         . "Online to'langan pulni RIZQIM qaytaradi. "
-        . "Do'kon asossiz rad etsa, RIZQIM qonun va do'kon bilan tuzilgan shartnoma asosida pulni o'zi qaytarishi mumkin.",
+        . "Restoran asossiz rad etsa, RIZQIM qonun va restoran bilan tuzilgan shartnoma asosida pulni o'zi qaytarishi mumkin.",
 
     'page_size' => 20,
     'page_size_max' => 50,

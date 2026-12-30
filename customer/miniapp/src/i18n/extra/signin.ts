@@ -15,7 +15,7 @@ export const signinTexts = defineTexts({
 
     // Phone
     appTitle: 'Rizqim ilovasi',
-    promise: "Yaqin do'konlardan taom buyurtma qiling.",
+    promise: 'Yaqin restoranlardan taom buyurtma qiling.',
     phoneLabel: 'Telefon raqamingiz',
     phoneHint: 'Shu raqamga SMS kod yuboramiz.',
     sendCode: 'Kod olish',
@@ -62,7 +62,7 @@ export const signinTexts = defineTexts({
 
     // Name
     nameTitle: 'Ismingiz nima?',
-    nameText: "Do'kon va kuryer sizga shu ism bilan murojaat qiladi.",
+    nameText: 'Restoran va kuryer sizga shu ism bilan murojaat qiladi.',
     nameLabel: 'Ism',
     nameSave: 'Saqlash',
     nameSkip: "O'tkazib yuborish",
@@ -100,7 +100,7 @@ export const signinTexts = defineTexts({
     errorDeletionPending: "Hisob o'chirilishi kutilmoqda. Avval o'chirishni bekor qiling.",
     errorDeletionOff: "Bu amal hozircha yoqilmagan. Yordam xizmatiga yozing.",
     errorNameInvalid: 'Ismingizni harflar bilan yozing.',
-    errorUnavailable: "Bu yerda kirib bo'lmaydi. Rizqim ilovasini rasmiy do'kondan o'rnating.",
+    errorUnavailable: "Bu yerda kirib bo'lmaydi. Rizqim ilovasini Play Market'dan o'rnating.",
 
     // Nobody signs in here now
     closedOffTitle: "Ilovaga kirish hozircha yopiq",
@@ -137,9 +137,9 @@ export const signinTexts = defineTexts({
     deletionHeldOrder: "O'chirish to'xtab turibdi: tugamagan buyurtmangiz bor. U tugagach o'chiriladi.",
     deletionHeldComplaint: "O'chirish to'xtab turibdi: shikoyatingiz ko'rib chiqilyapti. U yopilgach o'chiriladi.",
     deletionHeldDate: "O'chirishning yangi sanasi belgilanmoqda.",
-    deletionHeldCourierCredit: "O'chirish to'xtab turibdi: kuryer bo'lib ishlagan do'koningiz sizga pul qaytarishi kerak. Do'kon bilan bog'laning. Pul to'langach o'chiriladi.",
-    deletionHeldCourierDebt: "O'chirish to'xtab turibdi: kuryer bo'lib ishlagan do'koningizga pul berishingiz kerak. Do'kon bilan hisob-kitob qiling.",
-    deletionHeldCourierDebtOn: "O'chirish to'xtab turibdi: kuryer bo'lib ishlagan do'koningizga pul berishingiz kerak. Do'kon bilan hisob-kitob qiling. Hisob o'chiriladigan sana: {{date}}.",
+    deletionHeldCourierCredit: "O'chirish to'xtab turibdi: kuryer bo'lib ishlagan restoraningiz sizga pul berishi kerak. Restoran bilan bog'laning. Pul to'langach o'chiriladi.",
+    deletionHeldCourierDebt: "O'chirish to'xtab turibdi: kuryer bo'lib ishlagan restoraningizga pul berishingiz kerak. Restoran bilan hisob-kitob qiling.",
+    deletionHeldCourierDebtOn: "O'chirish to'xtab turibdi: kuryer bo'lib ishlagan restoraningizga pul berishingiz kerak. Restoran bilan hisob-kitob qiling. Hisob o'chiriladigan sana: {{date}}.",
     deletionLocked: "Shu vaqtgacha buyurtma berib bo'lmaydi.",
     deletionCancel: "O'chirishni bekor qilish",
     deletionGone: "O'chirish allaqachon bekor qilingan.",
@@ -169,7 +169,7 @@ export const signinTexts = defineTexts({
     close: 'Закрыть',
 
     appTitle: 'Приложение Rizqim',
-    promise: 'Заказывайте еду из заведений рядом.',
+    promise: 'Заказывайте еду из ресторанов рядом.',
     phoneLabel: 'Ваш номер телефона',
     phoneHint: 'Отправим на этот номер код в SMS.',
     sendCode: 'Получить код',
@@ -211,7 +211,7 @@ export const signinTexts = defineTexts({
     chooseAccountNoMonth: 'Аккаунт {{number}}',
 
     nameTitle: 'Как вас зовут?',
-    nameText: 'Так к вам обратятся заведение и курьер.',
+    nameText: 'Так к вам обратятся ресторан и курьер.',
     nameLabel: 'Имя',
     nameSave: 'Сохранить',
     nameSkip: 'Пропустить',
@@ -247,7 +247,7 @@ export const signinTexts = defineTexts({
     errorDeletionPending: 'Аккаунт ожидает удаления. Сначала отмените удаление.',
     errorDeletionOff: 'Это действие пока недоступно. Напишите в поддержку.',
     errorNameInvalid: 'Напишите имя буквами.',
-    errorUnavailable: 'Здесь войти нельзя. Установите приложение Rizqim из официального магазина.',
+    errorUnavailable: 'Здесь войти нельзя. Установите приложение Rizqim из Play Маркета.',
 
     closedOffTitle: 'Вход в приложение пока закрыт',
     closedOffText: 'Пока заказывайте через бота Rizqim в Telegram. Когда приложение откроется, вы войдёте здесь.',
@@ -279,9 +279,9 @@ export const signinTexts = defineTexts({
     deletionHeldOrder: 'Удаление приостановлено: у вас есть незавершённый заказ. После него аккаунт удалится.',
     deletionHeldComplaint: 'Удаление приостановлено: ваша жалоба на рассмотрении. После ответа аккаунт удалится.',
     deletionHeldDate: 'Назначаем новую дату удаления.',
-    deletionHeldCourierCredit: 'Удаление приостановлено: заведение, где вы работали курьером, должно вернуть вам деньги. Свяжитесь с ним. После выплаты аккаунт удалится.',
-    deletionHeldCourierDebt: 'Удаление приостановлено: вы должны сдать деньги заведению, где работали курьером. Рассчитайтесь с ним.',
-    deletionHeldCourierDebtOn: 'Удаление приостановлено: вы должны сдать деньги заведению, где работали курьером. Рассчитайтесь с ним. Аккаунт в любом случае удалится {{date}}.',
+    deletionHeldCourierCredit: 'Удаление приостановлено: ресторан, где вы работали курьером, должен вернуть вам деньги. Свяжитесь с ним. После выплаты аккаунт удалится.',
+    deletionHeldCourierDebt: 'Удаление приостановлено: вы должны сдать деньги ресторану, где работали курьером. Рассчитайтесь с ним.',
+    deletionHeldCourierDebtOn: 'Удаление приостановлено: вы должны сдать деньги ресторану, где работали курьером. Рассчитайтесь с ним. Аккаунт в любом случае удалится {{date}}.',
     deletionLocked: 'До этого заказывать нельзя.',
     deletionCancel: 'Отменить удаление',
     deletionGone: 'Удаление уже отменено.',
@@ -351,7 +351,7 @@ export const signinTexts = defineTexts({
     chooseAccountNoMonth: 'Account {{number}}',
 
     nameTitle: 'What is your name?',
-    nameText: 'The store and the courier will use it.',
+    nameText: 'The restaurant and the courier will use it.',
     nameLabel: 'Name',
     nameSave: 'Save',
     nameSkip: 'Skip',
@@ -387,7 +387,7 @@ export const signinTexts = defineTexts({
     errorDeletionPending: 'The account is waiting to be deleted. Cancel the deletion first.',
     errorDeletionOff: 'This is not available yet. Write to support.',
     errorNameInvalid: 'Write your name in letters.',
-    errorUnavailable: 'You cannot sign in here. Install the Rizqim app from the official store.',
+    errorUnavailable: 'You cannot sign in here. Install the Rizqim app from Google Play.',
 
     closedOffTitle: 'The app is not open yet',
     closedOffText: 'For now, order through the Rizqim bot in Telegram. You will sign in here once the app opens.',
@@ -419,9 +419,9 @@ export const signinTexts = defineTexts({
     deletionHeldOrder: 'Deletion is on hold: you have an unfinished order. The account goes once it is done.',
     deletionHeldComplaint: 'Deletion is on hold: your complaint is being looked at. The account goes once it is closed.',
     deletionHeldDate: 'A new deletion date is being set.',
-    deletionHeldCourierCredit: 'Deletion is on hold: the store you worked for as a courier owes you money. Contact them. The account goes once you are paid.',
-    deletionHeldCourierDebt: 'Deletion is on hold: you owe money to the store you worked for as a courier. Settle up with them.',
-    deletionHeldCourierDebtOn: 'Deletion is on hold: you owe money to the store you worked for as a courier. Settle up with them. The account goes on {{date}} in any case.',
+    deletionHeldCourierCredit: 'Deletion is on hold: the restaurant you worked for as a courier owes you money. Contact them. The account goes once you are paid.',
+    deletionHeldCourierDebt: 'Deletion is on hold: you owe money to the restaurant you worked for as a courier. Settle up with them.',
+    deletionHeldCourierDebtOn: 'Deletion is on hold: you owe money to the restaurant you worked for as a courier. Settle up with them. The account goes on {{date}} in any case.',
     deletionLocked: 'You cannot order until then.',
     deletionCancel: 'Cancel deletion',
     deletionGone: 'The deletion is already cancelled.',

@@ -96,7 +96,7 @@ class PosKitchenTicketController extends Controller
 
     private function unknown(): JsonResponse
     {
-        return $this->error("Marka so'rovi topilmadi.", ['reason' => 'request_not_found'], 404);
+        return $this->error("Oshxona cheki so'rovi topilmadi.", ['reason' => 'request_not_found'], 404);
     }
 
     private function till(Request $request): Device
@@ -104,7 +104,7 @@ class PosKitchenTicketController extends Controller
         $device = $request->user('device');
         abort_unless($device instanceof Device && $device->isTerminal(), 401);
         if ($device->type !== DeviceType::POS) {
-            abort($this->error('Markani faqat kassa chop etadi.', ['reason' => 'till_required'], 403));
+            abort($this->error('Oshxona chekini faqat kassa chop etadi.', ['reason' => 'till_required'], 403));
         }
 
         return $device;

@@ -99,7 +99,7 @@ class AdminPosDevicesTest extends TestCase
         $this->adminJson('POST', "/pos/devices/{$device->uuid}/revoke", $token, [])->assertStatus(422)->assertJsonValidationErrors('reason');
 
         $this->adminJson('POST', "/pos/devices/{$device->uuid}/revoke", $token, ['reason' => "Kassa o'g'irlangan"])->assertOk()
-            ->assertJsonPath('data.state', 'revoked')->assertJsonPath('message', "Qurilma o'chirildi. Undagi barcha sessiyalar yopildi.");
+            ->assertJsonPath('data.state', 'revoked')->assertJsonPath('message', "Qurilma o'chirildi. Undagi hamma xodim hisobidan chiqarildi.");
         $device->refresh();
         $this->assertSame([true, $sales->id], [$device->isRevoked(), $device->revoked_by]);
 
@@ -123,7 +123,7 @@ class AdminPosDevicesTest extends TestCase
 
         $refused = $this->adminJson('POST', "/pos/devices/{$device->uuid}/revoke", $token, ['reason' => "Kassa o'g'irlangan"])->assertStatus(409)
             ->assertJsonPath('code', 'pending_ops')->assertJsonPath('data.reason', 'pending_ops')->assertJsonPath('data.pending_ops', 4);
-        $this->assertStringContainsString('4 ta amal', (string) $refused->json('message'));
+        $this->assertStringContainsString('4 ta yozuv', (string) $refused->json('message'));
         $this->assertNull($device->refresh()->revoked_at);
         $this->assertSame(0, AuditLog::whereIn('action', ['admin.pos.device_revoked', 'device.revoked'])->count());
 

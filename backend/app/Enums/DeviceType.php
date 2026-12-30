@@ -56,7 +56,7 @@ enum DeviceType: string
     {
         return match ($this) {
             self::POS => 'Kassa (POS)',
-            self::KDS => 'Oshxona ekrani (KDS)',
+            self::KDS => 'Oshxona ekrani',
             self::DISPLAY => 'Mijoz ekrani',
             self::COURIER => 'Kuryer ilovasi',
             self::PARTNER_MOBILE => 'Hamkor ilovasi',

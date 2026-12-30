@@ -1074,7 +1074,7 @@ class FakePosState {
         return _fail(
           409,
           'shift_already_open',
-          'Bu terminalda smena allaqachon ochiq.',
+          'Bu kassada smena allaqachon ochiq.',
         );
       }
       openShift(openingCash: '${data['opening_cash'] ?? '0.00'}');

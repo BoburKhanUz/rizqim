@@ -80,15 +80,15 @@ describe('getAddBlockedMessage', () => {
   });
 
   it('blocks a variant with no stock, even when none is in the cart', () => {
-    expect(getAddBlockedMessage({ stock: 0 }, 0)).toBe('Kechirasiz, bu mahsulot tugagan.');
-    expect(getAddBlockedMessage({ stock: -1 }, 0)).toBe('Kechirasiz, bu mahsulot tugagan.');
+    expect(getAddBlockedMessage({ stock: 0 }, 0)).toBe('Kechirasiz, bu taom tugagan.');
+    expect(getAddBlockedMessage({ stock: -1 }, 0)).toBe('Kechirasiz, bu taom tugagan.');
   });
 
   it('allows adding one more unit up to the stock and blocks the one after', () => {
     expect(getAddBlockedMessage({ stock: 3 }, 0)).toBeNull();
     expect(getAddBlockedMessage({ stock: 3 }, 2)).toBeNull(); // the 3rd unit is the last one in stock
-    expect(getAddBlockedMessage({ stock: 3 }, 3)).toBe('Kechirasiz, omborda faqat 3 dona qolgan.');
-    expect(getAddBlockedMessage({ stock: 3 }, 10)).toBe('Kechirasiz, omborda faqat 3 dona qolgan.');
+    expect(getAddBlockedMessage({ stock: 3 }, 3)).toBe('Kechirasiz, faqat 3 dona qolgan.');
+    expect(getAddBlockedMessage({ stock: 3 }, 10)).toBe('Kechirasiz, faqat 3 dona qolgan.');
   });
 });
 
@@ -97,7 +97,7 @@ describe('getAddBlockedMessage for an item sold by weight', () => {
 
   it('adds a step at a time and says what is left in kg', () => {
     expect(getAddBlockedMessage(meat, 0.5, 0.5)).toBeNull();
-    expect(getAddBlockedMessage(meat, 1, 0.5)).toBe('Kechirasiz, omborda faqat 1,2\u00a0kg qolgan.');
+    expect(getAddBlockedMessage(meat, 1, 0.5)).toBe('Kechirasiz, faqat 1,2\u00a0kg qolgan.');
   });
 
   it('does not trip over float noise at the limit', () => {

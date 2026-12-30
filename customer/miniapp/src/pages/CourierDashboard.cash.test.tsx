@@ -95,7 +95,7 @@ describe('the courier’s cash', () => {
   it('says what to pay in after a refused pickup, shows the account, and remembers', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: /Yo'lga chiqdim/ }));
-    await waitFor(() => expect(useDialogQueue.getState().queue[0]?.message).toMatch(/^Avval do'konga .* to'lang, keyin buyurtmani olib ketasiz\.$/));
+    await waitFor(() => expect(useDialogQueue.getState().queue[0]?.message).toMatch(/^Avval restoranga .* to'lang, keyin buyurtmani olib ketasiz\.$/));
     expect(await screen.findByText(/^Avval .* to'lang$/)).toBeInTheDocument();
     expect(await screen.findByTestId('own-cash')).toBeInTheDocument();
     expect(await screen.findByText(/^45\s000 so'm$/)).toBeInTheDocument();

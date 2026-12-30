@@ -102,7 +102,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining("'Choy' offlayn 4000 so'mdan"),
+        find.textContaining("'Choy' internetsiz 4000 so'mdan"),
         findsOneWidget,
       );
       await tester.tap(find.text('Tushunarli'));
@@ -125,7 +125,10 @@ void main() {
       await goOffline(tester, p);
 
       expect(find.text('Internetsiz rejim: sotuv davom etadi'), findsOneWidget);
-      expect(find.textContaining("Navbat bo'sh"), findsOneWidget);
+      expect(
+        find.textContaining("Hammasi serverga yuborilgan"),
+        findsOneWidget,
+      );
 
       // A round on the room opened before the outage
       await openPlace(tester, '1-xona');
@@ -134,11 +137,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(sendButton);
       await tester.pumpAndSettle();
-      expect(find.text('2-bosqich'), findsOneWidget);
+      expect(find.text('2-yuborish'), findsOneWidget);
       expect(p.h.data.offline!.store.pendingCount, 1);
       Navigator.of(tester.element(find.byType(OrderPage))).pop();
       await tester.pumpAndSettle();
-      expect(find.textContaining('Navbatda 1 ta amal'), findsOneWidget);
+      expect(
+        find.textContaining('Hali yuborilmagan: 1 ta yozuv'),
+        findsOneWidget,
+      );
 
       // A walk-in from "Tez kassa": opened offline with the till's local number, one bill, cash
       await tester.tap(find.text('Tez kassa').first);
@@ -210,7 +216,7 @@ void main() {
   );
 
   testWidgets(
-    'a rejected offline operation shows in "Sinxronlash xatolari" and the manager resolves it',
+    'a rejected offline operation shows in "Tekshiriladigan yozuvlar" and the manager resolves it',
     (WidgetTester tester) async {
       final P22 p = await offlineTill(tester);
       final FakeSyncBackend sync = FakeSyncBackend(p.state);
@@ -235,17 +241,20 @@ void main() {
       sync.rejectNext['order.round'] = 'order_closed';
       await reconnect(tester, p);
 
-      expect(find.textContaining('Sinxronlash xatolari: 1'), findsOneWidget);
+      expect(
+        find.textContaining('Tekshiriladigan yozuvlar: 1'),
+        findsOneWidget,
+      );
       await tester.tap(find.textContaining('Xatolar (1)'));
       await tester.pumpAndSettle();
-      expect(find.text('Sinxronlash xatolari'), findsOneWidget);
+      expect(find.text('Tekshiriladigan yozuvlar'), findsOneWidget);
       expect(find.text('Rad etildi'), findsOneWidget);
-      expect(find.textContaining("Bosqich qo'shildi"), findsOneWidget);
+      expect(find.textContaining("Taom qo'shildi"), findsOneWidget);
 
       await tester.tap(find.text('Hal qilindi'));
       await tester.pumpAndSettle();
       expect(sync.resolved, hasLength(1));
-      expect(find.textContaining("Xato yo'q"), findsOneWidget);
+      expect(find.textContaining("Hammasi joyida"), findsOneWidget);
 
       noTimersLeft(p);
     },
@@ -275,7 +284,7 @@ void main() {
 
     expect(find.byKey(const ValueKey<String>('z-blocked')), findsOneWidget);
     expect(
-      find.textContaining("navbatda 1 ta amal serverga yetmagan"),
+      find.textContaining("1 ta yozuv hali serverga yuborilmagan"),
       findsOneWidget,
     );
     RzButton z() =>
@@ -457,13 +466,16 @@ void main() {
       Future<void> unpair() async {
         await tester.tap(find.byTooltip('Xodim menyusi'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Terminalni uzish'));
+        await tester.tap(find.text('Kassani uzish'));
         await tester.pumpAndSettle();
       }
 
       await unpair();
-      expect(find.text("Terminalni uzib bo'lmaydi"), findsOneWidget);
-      expect(find.textContaining('Navbatda 1 ta amal'), findsWidgets);
+      expect(find.text("Kassani uzib bo'lmaydi"), findsOneWidget);
+      expect(
+        find.textContaining('Hali yuborilmagan: 1 ta yozuv'),
+        findsWidgets,
+      );
       await tapButton(tester, 'Tushunarli');
       expect(p.h.client.auth.terminal, isNotNull);
       expect(p.h.data.offline!.store.pendingCount, 1);

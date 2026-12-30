@@ -323,7 +323,7 @@ class _WriteOffDialogState extends State<_WriteOffDialog> {
             ? const SizedBox(height: 96, child: LoadingBox())
             : choices.isEmpty
             ? Text(
-                "Hisobdan chiqariladigan ochiq qozon yoki partiya yo'q.",
+                "Hisobdan chiqariladigan ochiq qozon yo'q.",
                 key: const ValueKey<String>('writeoff-empty'),
                 style: RzType.body.copyWith(color: c.fgMuted),
               )

@@ -124,7 +124,7 @@ const L10nTable cancelL10n = <String, L10nText>{
     en: '{sum} has to be given back to the customer by hand.',
   ),
   'cancel.refund.store': L10nText(
-    uz: "{sum} mijozga qaytarilishi kerak: pulni do'koningiz o'z hisobidan qaytaradi.",
+    uz: "{sum} mijozga qaytarilishi kerak: pulni restoraningiz o'z hisobidan qaytaradi.",
     ru: '{sum} нужно вернуть клиенту: деньги возвращает ваше заведение со своего счёта.',
     en: '{sum} has to go back to the customer: your store pays it from its own account.',
   ),

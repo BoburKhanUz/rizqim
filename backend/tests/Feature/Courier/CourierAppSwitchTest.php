@@ -122,8 +122,8 @@ class CourierAppSwitchTest extends TestCase
         // The owner, and not the store's group chat
         $sent = $this->sent();
         $this->assertSame(['900100'], array_column($sent, 'chat'));
-        $this->assertStringContainsString("Karimov Sardor: kuryer do'konga 70 000 so'm qarz", $sent[0]['text']);
-        $this->assertStringContainsString("{$owed->name}: do'kon kuryerga 15 000 so'm qarz", $sent[0]['text']);
+        $this->assertStringContainsString("Karimov Sardor: kuryer restoranga 70 000 so'm qarz", $sent[0]['text']);
+        $this->assertStringContainsString("{$owed->name}: restoran kuryerga 15 000 so'm qarz", $sent[0]['text']);
 
         // Off already: pressing again neither refuses nor tells again
         $this->switch(false)->assertOk();

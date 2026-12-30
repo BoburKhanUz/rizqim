@@ -57,7 +57,7 @@ class AdminExportController extends AdminController
      * The filters of GET /admin/stores: `q`, `status`, `region_id`, `health`, `plan`, `debt`, `next_contact`. Needs
      * admin.export and admin.stores.view.
      */
-    #[ApiDocResponse(200, 'An .xlsx file: sheet "Ovqatxonalar" and the info sheet', type: 'string')]
+    #[ApiDocResponse(200, 'An .xlsx file: sheet "Restoranlar" and the info sheet', type: 'string')]
     public function stores(Request $request, StoresExport $dataset): BinaryFileResponse
     {
         return $this->download($request, $dataset);
@@ -154,7 +154,7 @@ class AdminExportController extends AdminController
      * The filters of GET /admin/metrics/cohorts: `months`, `segment`, `campaign_id`. One row per cohort and month:
      * counts and sums only, no personal data. Needs admin.export and admin.finance.view or admin.stores.view.
      */
-    #[ApiDocResponse(200, 'An .xlsx file: sheet "Kogorta" and the info sheet', type: 'string')]
+    #[ApiDocResponse(200, 'An .xlsx file: sheet "Mijozlar qaytishi" and the info sheet', type: 'string')]
     #[QueryParameter('months', description: 'Necha oy (3-24, standart 12).', type: 'int', required: false)]
     #[QueryParameter('segment', description: 'Segment: all, organic, referral, store_link, campaign.', type: CohortSegmentKind::class, required: false)]
     #[QueryParameter('campaign_id', description: 'Kampaniya (segment=campaign bo\'lsa majburiy).', type: 'int', required: false)]

@@ -210,7 +210,7 @@ class BranchHoursTest extends TestCase
         }
         $this->assertSame('Uzr, ushbu restoran hozir yopiq yoki ish vaqtidan tashqari.', $this->order('pickup')->assertStatus(400)->json('message'));
         $this->store->fresh()->update(['is_open' => true, 'status' => 'finance_hold']);
-        $this->order('pickup')->assertStatus(400)->assertJsonPath('message', "Restoran faoliyati moliyaviy tekshiruv tufayli to'xtatilgan.");
+        $this->order('pickup')->assertStatus(400)->assertJsonPath('message', "Restoran hozir buyurtma qabul qilmayapti. Boshqasini tanlang.");
         $this->assertSame(1, Order::query()->count());
     }
 

@@ -28,7 +28,7 @@ enum PosTender {
   cash('cash', 'Naqd'),
   card('card', 'Karta'),
   qr('qr', "QR orqali"),
-  prepayment('prepayment', 'Avans hisobidan'),
+  prepayment('prepayment', 'Zaklad hisobidan'),
   account('account', 'Nasiyaga'),
 
   /// P6-43: sovg'a sertifikati qoldig'idan (puli sotilganda bo'nak cheki bilan olingan — sotuv chekida "oldindan

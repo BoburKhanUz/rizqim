@@ -544,7 +544,7 @@ class Combos
     {
         $this->assertCanBeCombo($storeId, $product);
         if ($slots === [] || count($slots) > self::MAX_SLOTS) {
-            throw ValidationException::withMessages(['slots' => 'Komboda 1 tadan ' . self::MAX_SLOTS . ' tagacha slot bo\'lishi kerak.']);
+            throw ValidationException::withMessages(['slots' => 'Komboda 1 tadan ' . self::MAX_SLOTS . ' tagacha qism bo\'lishi kerak.']);
         }
 
         $variantIds = [];
@@ -569,10 +569,10 @@ class Combos
             $min = (int) ($slot['min_picks'] ?? 1);
             $max = (int) ($slot['max_picks'] ?? max(1, $min));
             if ($name === '') {
-                throw ValidationException::withMessages(["slots.{$s}.name" => 'Slot nomini yozing (masalan "Ichimlik").']);
+                throw ValidationException::withMessages(["slots.{$s}.name" => 'Qism nomini yozing (masalan "Ichimlik").']);
             }
             if ($options === [] || count($options) > self::MAX_OPTIONS) {
-                throw ValidationException::withMessages(["slots.{$s}.options" => "Slotda 1 tadan " . self::MAX_OPTIONS . " tagacha tanlov bo'lishi kerak."]);
+                throw ValidationException::withMessages(["slots.{$s}.options" => "Har qismda 1 tadan " . self::MAX_OPTIONS . " tagacha tanlov bo'lishi kerak."]);
             }
             if ($min < 0 || $max < 1 || $max > self::MAX_PICKS || $min > $max) {
                 throw ValidationException::withMessages(["slots.{$s}.max_picks" => "Tanlovlar soni: eng kami 0–{$max}, eng ko'pi 1–" . self::MAX_PICKS . '.']);
@@ -623,7 +623,7 @@ class Combos
                 ];
             }
             if ($defaults > 1) {
-                throw ValidationException::withMessages(["slots.{$s}.options" => 'Slotda bitta standart tanlov bo\'ladi.']);
+                throw ValidationException::withMessages(["slots.{$s}.options" => 'Har qismda bitta standart tanlov bo\'ladi.']);
             }
 
             $rows[] = [
@@ -694,7 +694,7 @@ class Combos
             throw ValidationException::withMessages(['product_id' => "Bu mahsulot kompleks: uni kombo qilib bo'lmaydi (avval kompleksni o'chiring)."]);
         }
         if ($product->variants()->where('unit', '!=', 'piece')->exists()) {
-            throw ValidationException::withMessages(['product_id' => "Kombo dona bilan sotiladi: kg yoki litr variantli mahsulotni kombo qilib bo'lmaydi."]);
+            throw ValidationException::withMessages(['product_id' => "Kombo dona bilan sotiladi: kg yoki litrda sotiladigan taomni kombo qilib bo'lmaydi."]);
         }
     }
 

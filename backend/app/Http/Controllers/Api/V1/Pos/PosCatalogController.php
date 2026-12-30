@@ -82,7 +82,7 @@ class PosCatalogController extends MenuStaffController
         if ($requested !== null && $requested !== '') {
             $store = Store::find($branch->store_id);
             if (!$store instanceof Store || !in_array((string) $requested, [(string) $store->id, (string) $store->uuid], true)) {
-                throw new HttpResponseException($this->error("Do'kon topilmadi.", [], 404));
+                throw new HttpResponseException($this->error("Restoran topilmadi.", [], 404));
             }
         }
 

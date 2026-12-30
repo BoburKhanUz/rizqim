@@ -638,7 +638,7 @@ class SalesInsightsReportsTest extends TestCase
 
         $weekdays = $this->csv('/owner/reports/export?report=weekdays&from=2026-10-12&to=2026-10-21');
         $this->assertStringStartsWith('Hafta kunlari: 2026-10-12 — 2026-10-21', $weekdays[0][0]);
-        $this->assertSame(['Hafta kuni', 'Kunlar soni', 'Buyurtmalar', 'Yetkazilgan', 'Tushum (UZS)'], $weekdays[1]);
+        $this->assertSame(['Hafta kuni', 'Kunlar soni', 'Buyurtmalar', 'Yetkazilgan', "Tushum (so'm)"], $weekdays[1]);
         $this->assertSame(['Dushanba', '2', '4', '3', '240000.00'], $weekdays[2]);
         $this->assertCount(2 + 7, $weekdays);
 
@@ -650,7 +650,7 @@ class SalesInsightsReportsTest extends TestCase
         $this->assertSame('Yakshanba', $heatmap[8][0]);
 
         $branches = $this->csv('/owner/reports/export?report=branches&from=2026-10-12&to=2026-10-21&compare=previous_period');
-        $this->assertContains("Tushum o'zgarishi (UZS)", $branches[1]);
+        $this->assertContains("Tushum o'zgarishi (so'm)", $branches[1]);
         $this->assertSame('Jami', end($branches)[0]);
         $this->assertSame('7', end($branches)[1]);
 
@@ -665,7 +665,7 @@ class SalesInsightsReportsTest extends TestCase
 
         // The old exports are unchanged
         $sales = $this->csv('/owner/reports/export?report=sales&from=2026-10-12&to=2026-10-21');
-        $this->assertSame(['Davr', 'Buyurtmalar', 'Yetkazilgan', 'Tushum (UZS)'], $sales[0]);
+        $this->assertSame(['Davr', 'Buyurtmalar', 'Yetkazilgan', "Tushum (so'm)"], $sales[0]);
     }
 
     public function test_xlsx_exports_have_a_sheet_per_table(): void
@@ -694,7 +694,7 @@ class SalesInsightsReportsTest extends TestCase
         $this->assertCount(3, $sheets);
         $this->assertContains("Sabab bo'yicha", array_keys($sheets));
         $this->assertSame(["Sabab bo'yicha"], $sheets["Sabab bo'yicha"][0]); // the title row
-        $this->assertSame(['Sabab', 'Soni', "Yo'qotilgan tushum (UZS)"], $sheets["Sabab bo'yicha"][1]);
+        $this->assertSame(['Sabab', 'Soni', "Yo'qotilgan tushum (so'm)"], $sheets["Sabab bo'yicha"][1]);
 
         // Every analytics report is available as a workbook, the order lists are not
         foreach (['weekdays', 'heatmap', 'hours', 'branches', 'quality'] as $report) {

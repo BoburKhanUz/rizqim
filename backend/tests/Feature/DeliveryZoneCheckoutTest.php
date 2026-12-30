@@ -170,7 +170,7 @@ class DeliveryZoneCheckoutTest extends TestCase
             ->assertStatus(422)
             ->assertExactJson([
                 'success' => false,
-                'message' => 'Bu hududda eng kam buyurtma summasi: 120 000 UZS.',
+                'message' => "Bu hududda eng kam buyurtma summasi: 120 000 so'm.",
                 'data' => ['reason' => 'below_minimum_order', 'min_order_amount' => '120000.00', 'subtotal' => '100000.00'],
             ]);
         $this->assertSame(0, Order::count());
@@ -362,7 +362,7 @@ class DeliveryZoneCheckoutTest extends TestCase
             ]);
 
         $this->store->forceFill(['min_order_amount' => 120000])->save();
-        $this->placeDelivery([], 2)->assertStatus(400)->assertJsonPath('message', 'Eng kam buyurtma summasi: 120 000 UZS.');
+        $this->placeDelivery([], 2)->assertStatus(400)->assertJsonPath('message', "Eng kam buyurtma summasi: 120 000 so'm.");
         $this->assertSame(0, Order::count());
     }
 
@@ -407,7 +407,7 @@ class DeliveryZoneCheckoutTest extends TestCase
         $this->placeDelivery([], 3)->assertStatus(422)
             ->assertJsonPath('data.min_order_amount', '99999.01')
             ->assertJsonPath('data.subtotal', '99999.00')
-            ->assertJsonPath('message', 'Bu hududda eng kam buyurtma summasi: 99 999.01 UZS.');
+            ->assertJsonPath('message', "Bu hududda eng kam buyurtma summasi: 99 999.01 so'm.");
 
         // Reaching the free-delivery threshold exactly: no fee
         DeliveryZone::query()->update(['min_order_amount' => 0, 'free_delivery_from' => '99999.00']);

@@ -363,7 +363,7 @@ final class StockView
         if (isset($ids[StockMovement::SOURCE_WRITEOFF])) {
             foreach (StockWriteoff::where('store_id', $storeId)->whereIn('id', array_keys($ids[StockMovement::SOURCE_WRITEOFF]))->get(['id', 'uuid', 'reason', 'voided_at']) as $writeoff) {
                 $out[StockMovement::SOURCE_WRITEOFF . ':' . $writeoff->id] = [
-                    'label' => 'Chiqit: ' . $writeoff->reason->label() . ($writeoff->voided_at === null ? '' : ' (bekor qilingan)'),
+                    'label' => 'Hisobdan chiqarildi: ' . $writeoff->reason->label() . ($writeoff->voided_at === null ? '' : ' (bekor qilingan)'),
                     'uuid' => (string) $writeoff->uuid,
                 ];
             }

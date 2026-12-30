@@ -173,7 +173,7 @@ final class StaffPayCalculator
                         $sharedBase = $sum($field, $shared);
                         $amount = $amount->plus(Money::sum('0', ...array_map(fn (array $day) => $day[$field]->percent($percent, 0), $shared)));
                         $base = $baseMoney->plus($sharedBase)->toString();
-                        $detail .= ' + ' . self::percentText($percent) . ' × ' . self::sum($sharedBase) . " (rol o'zgargan kun)";
+                        $detail .= ' + ' . self::percentText($percent) . ' × ' . self::sum($sharedBase) . " (lavozim o'zgargan kun)";
                     }
                     if ($mode === GuaranteeMode::PLUS) {
                         $returned = array_values(array_filter($days, fn (array $day) => !$day['worked'] && $day[$field]->isNegative()));

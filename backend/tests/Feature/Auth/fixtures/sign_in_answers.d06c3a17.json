@@ -270,7 +270,7 @@
         "status": 200,
         "body": {
             "success": true,
-            "message": "Telefon raqamingiz muvaffaqiyatli tasdiqlandi.",
+            "message": "Telefon raqamingiz tasdiqlandi.",
             "user": {
                 "id": "<id>",
                 "uuid": "<uuid>",
@@ -1425,7 +1425,7 @@
         "status": 201,
         "body": {
             "success": true,
-            "message": "Terminal ulandi.",
+            "message": "Qurilma ulandi.",
             "data": {
                 "token": "<token>",
                 "sync_key": {
@@ -1669,7 +1669,7 @@
         "status": 401,
         "body": {
             "success": false,
-            "message": "Sessiya muddati tugagan yoki yaroqsiz. Iltimos, qaytadan kiring.",
+            "message": "Kirish vaqti tugadi. Qaytadan kiring.",
             "data": {
                 "reason": "refresh_invalid"
             }

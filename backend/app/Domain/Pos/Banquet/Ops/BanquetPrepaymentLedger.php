@@ -40,11 +40,11 @@ final class BanquetPrepaymentLedger implements AdvanceLedger
     public function apply(Order $order, Money $amount, string $billUuid): void
     {
         if (!$amount->isPositive()) {
-            throw new AdvanceLedgerException("Avansdan ayiriladigan summa musbat bo'lishi kerak.", 'invalid_amount');
+            throw new AdvanceLedgerException("Zakladdan ayiriladigan summa musbat bo'lishi kerak.", 'invalid_amount');
         }
         $event = self::eventOf($order);
         if ($event === null) {
-            throw new AdvanceLedgerException("Bu buyurtma tadbirga bog'lanmagan: ayiriladigan avans yo'q.", 'no_booking');
+            throw new AdvanceLedgerException("Bu buyurtma tadbirga bog'lanmagan: ayiriladigan zaklad yo'q.", 'no_booking');
         }
 
         DB::transaction(function () use ($event, $amount, $billUuid) {
@@ -65,12 +65,12 @@ final class BanquetPrepaymentLedger implements AdvanceLedger
                     return;
                 }
 
-                throw new AdvanceLedgerException('Bu schyotga avans allaqachon boshqa summada ayirilgan (' . $already->toString() . " so'm).", 'already_applied', 409, ['applied' => $already->toString()]);
+                throw new AdvanceLedgerException('Bu schyotga zaklad allaqachon boshqa summada ayirilgan (' . $already->toString() . " so'm).", 'already_applied', 409, ['applied' => $already->toString()]);
             }
 
             $available = BanquetAdvances::total($event)->minus($settlement->applied_amount);
             if ($amount->isGreaterThan($available)) {
-                throw new AdvanceLedgerException('Avans yetarli emas: mavjud ' . $available->toString() . " so'm, so'ralgan " . $amount->toString() . " so'm.", 'insufficient_advance', 422, ['available' => $available->toString(), 'requested' => $amount->toString()]);
+                throw new AdvanceLedgerException('Zaklad yetarli emas: mavjud ' . $available->toString() . " so'm, so'ralgan " . $amount->toString() . " so'm.", 'insufficient_advance', 422, ['available' => $available->toString(), 'requested' => $amount->toString()]);
             }
 
             $applications = $settlement->applications ?? [];
@@ -85,7 +85,7 @@ final class BanquetPrepaymentLedger implements AdvanceLedger
     public function reverse(Order $order, Money $amount, string $billUuid): void
     {
         if (!$amount->isPositive()) {
-            throw new AdvanceLedgerException("Avansga qaytariladigan summa musbat bo'lishi kerak.", 'invalid_amount');
+            throw new AdvanceLedgerException("Zakladga qaytariladigan summa musbat bo'lishi kerak.", 'invalid_amount');
         }
         $event = self::eventOf($order);
 
@@ -98,7 +98,7 @@ final class BanquetPrepaymentLedger implements AdvanceLedger
                 }
             }
             if ($settlement === null || $amount->isGreaterThan($applied)) {
-                throw new AdvanceLedgerException("Bu schyotga avansdan {$applied->toString()} so'm ayirilgan: undan ko'pini qaytarib bo'lmaydi.", 'reverse_exceeds_applied', 409, ['applied' => $applied->toString()]);
+                throw new AdvanceLedgerException("Bu schyotga zakladdan {$applied->toString()} so'm ayirilgan: undan ko'pini qaytarib bo'lmaydi.", 'reverse_exceeds_applied', 409, ['applied' => $applied->toString()]);
             }
 
             $applications = $settlement->applications ?? [];

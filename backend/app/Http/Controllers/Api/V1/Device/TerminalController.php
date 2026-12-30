@@ -99,7 +99,7 @@ class TerminalController extends Controller
             'device' => $device->toPublicArray(),
             'store' => $device->store?->only(['id', 'name']),
             'branch' => $device->branch?->only(['id', 'name']),
-        ], 'Terminal ulandi.', 201);
+        ], 'Qurilma ulandi.', 201);
     }
 
     /**
@@ -154,7 +154,7 @@ class TerminalController extends Controller
         $terminalRoles = array_map(fn (\App\Enums\UserRole $role) => $role->value, \App\Enums\UserRole::terminalRoles());
         $roles = array_values(array_unique(array_filter(array_map('trim', explode(',', (string) $request->query('role', ''))), fn ($role) => $role !== '')));
         if (array_diff($roles, $terminalRoles) !== []) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['role' => "Rol noto'g'ri: faqat " . implode(', ', $terminalRoles) . '.']);
+            throw \Illuminate\Validation\ValidationException::withMessages(['role' => "Lavozim noto'g'ri: faqat " . implode(', ', $terminalRoles) . '.']);
         }
 
         $staff = $this->pins->eligibleStaff($this->device($request))
@@ -233,7 +233,7 @@ class TerminalController extends Controller
 
         $this->pins->endSessionsOn($device);
 
-        return $this->success(null, 'Xodim sessiyasi yopildi.');
+        return $this->success(null, 'Xodim hisobidan chiqdi.');
     }
 
     /**
@@ -249,7 +249,7 @@ class TerminalController extends Controller
     {
         $devices->revoke($this->device($request), null, true);
 
-        return $this->success(null, "Terminal uzildi. Qayta ulash uchun yangi kod kerak.");
+        return $this->success(null, "Qurilma uzildi. Qayta ulash uchun yangi kod kerak.");
     }
 
     /**
@@ -273,14 +273,14 @@ class TerminalController extends Controller
     {
         $device = $this->device($request);
         if ($device->type !== \App\Enums\DeviceType::POS || $device->store_id === null) {
-            return $this->error("Faqat kassa terminali navbat kalitini oladi.", ['reason' => 'terminal_required'], 403);
+            return $this->error("Bu kalitni faqat kassa oladi.", ['reason' => 'terminal_required'], 403);
         }
 
         $issued = SyncSignature::issueUnlessQueued($device);
         if ($issued === null) {
             // The server keeps one previous key: a second rotation over a waiting queue would leave its operations
             // unverifiable. Only what the till itself reported is known here
-            return $this->error("Kassa navbatida yuborilmagan amallar bor: avval navbat yuborilsin, keyin kalit yangilanadi.", [
+            return $this->error("Kassada yuborilmagan yozuvlar bor: kalit ular yuborilgandan keyin yangilanadi.", [
                 'reason' => 'queue_not_empty',
                 'pending_ops' => (int) $device->fresh()?->getAttribute('sync_pending_ops'),
             ], 409);
@@ -291,7 +291,7 @@ class TerminalController extends Controller
             'by' => 'terminal',
         ], ['actor' => null, 'device' => $device]);
 
-        return $this->success(['key' => $issued['key'], 'kid' => $issued['kid']], $issued['rotated'] ? 'Navbat kaliti yangilandi.' : 'Navbat kaliti berildi.');
+        return $this->success(['key' => $issued['key'], 'kid' => $issued['kid']], $issued['rotated'] ? 'Kassa kaliti yangilandi.' : 'Kassa kaliti berildi.');
     }
 
     /**

@@ -133,6 +133,6 @@ class AdminPosSyncErrorController extends AdminController
 
     private function notFound(): JsonResponse
     {
-        return $this->refuse('Sinxronlash xatosi topilmadi.', 'not_found', 404);
+        return $this->refuse('Bunday yozuv topilmadi.', 'not_found', 404);
     }
 }

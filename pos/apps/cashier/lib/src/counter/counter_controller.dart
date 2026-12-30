@@ -64,7 +64,7 @@ class CounterReceipt {
   PosMoney get total =>
       PosMoney.sum(<PosMoney>[for (final PosBill b in _all) b.total]);
 
-  /// The money is taken, the fiscal receipt is still on its way: the server keeps the order open ("Fiskal kutmoqda" in
+  /// The money is taken, the fiscal receipt is still on its way: the server keeps the order open ("Fiskal chek kutilmoqda" in
   /// "Navbat") and closes it itself when the receipt comes.
   bool get fiscalPending =>
       _all.any((PosBill b) => b.awaitingReceipt && b.fiscal.isPending);
@@ -515,7 +515,10 @@ class CounterController extends ChangeNotifier {
         );
       }
       if (kept.length != _lines.length) {
-        _emit("Bu kanal menyusida yo'q taomlar savatdan olindi.", error: true);
+        _emit(
+          "Bu buyurtma turida sotilmaydigan taomlar savatdan olindi.",
+          error: true,
+        );
       }
       _lines
         ..clear()

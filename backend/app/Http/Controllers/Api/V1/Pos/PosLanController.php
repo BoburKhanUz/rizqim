@@ -33,7 +33,7 @@ class PosLanController extends Controller
     {
         $device = $request->user('device');
         if (!$device instanceof Device || !$device->isTerminal()) {
-            return $this->error("Faqat terminal o'z tokeni bilan.", ['reason' => 'terminal_required'], 403);
+            return $this->error("Buni faqat filialga ulangan qurilma so'raydi.", ['reason' => 'terminal_required'], 403);
         }
 
         return $this->success(app(BranchLan::class)->deviceSection($device));

@@ -344,7 +344,7 @@ void main() {
     p.backend.announceTicket(order, itemIds: itemsOf(p, order), stationId: 1);
     await wait(tester);
     expect(kitchen(p), isEmpty);
-    expect(find.textContaining('Marka chop etilmadi'), findsOneWidget);
+    expect(find.textContaining('Oshxona cheki chop etilmadi'), findsOneWidget);
     expect(p.backend.kitchenTicketRows.single['printed'], isFalse);
 
     // Read again meanwhile (the poll): no second copy waits for the paper
@@ -356,7 +356,7 @@ void main() {
     await wait(tester);
     expect(kitchen(p), hasLength(1));
     expect(p.backend.kitchenTicketRows.single['printed'], isTrue);
-    expect(find.textContaining('Marka chop etilmadi'), findsNothing);
+    expect(find.textContaining('Oshxona cheki chop etilmadi'), findsNothing);
 
     // The next one waits for paper too, and its order is cancelled: the server no longer lists it
     p.h
@@ -370,7 +370,7 @@ void main() {
     p.backend.kitchenTicketRows.last['dismissed'] = true;
     p.h.hub.dropAll();
     await wait(tester);
-    expect(find.textContaining('Marka chop etilmadi'), findsNothing);
+    expect(find.textContaining('Oshxona cheki chop etilmadi'), findsNothing);
     expect(kitchen(p), hasLength(1));
   });
 
@@ -400,10 +400,7 @@ void main() {
       await pumpHome(tester, p.h);
       await wait(tester);
       expect(kitchen(p), isEmpty);
-      expect(
-        find.textContaining('Oshxona markasi chiqmadi (2)'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Oshxona cheki chiqmadi (2)'), findsOneWidget);
       expect(find.textContaining('«Kassa 2» chiqarmadi'), findsOneWidget);
 
       await tapKey(tester, 'missed-print-ticket-1');
@@ -415,7 +412,7 @@ void main() {
       await wait(tester);
       expect(kitchen(p), hasLength(1));
       expect(p.backend.kitchenTicketRows.last['dismissed'], isTrue);
-      expect(find.textContaining('Oshxona markasi chiqmadi'), findsNothing);
+      expect(find.textContaining('Oshxona cheki chiqmadi'), findsNothing);
     },
   );
 
@@ -446,7 +443,7 @@ void main() {
       await tapKey(tester, 'missed-print-ticket-1');
       await wait(tester);
       expect(kitchen(p), hasLength(1));
-      expect(find.textContaining('Oshxona markasi chiqmadi'), findsNothing);
+      expect(find.textContaining('Oshxona cheki chiqmadi'), findsNothing);
     },
   );
 
@@ -464,7 +461,10 @@ void main() {
           );
       p.backend.announceTicket(order, itemIds: itemsOf(p, order), stationId: 1);
       await wait(tester);
-      expect(find.textContaining('Marka chop etilmadi'), findsOneWidget);
+      expect(
+        find.textContaining('Oshxona cheki chop etilmadi'),
+        findsOneWidget,
+      );
 
       // The other till is slow too: the ticket is on this one's list again, as the other one's
       p.backend.kitchenTicketRows.single
@@ -473,7 +473,7 @@ void main() {
         ..['list'] = 'missed';
       p.h.hub.dropAll();
       await wait(tester);
-      expect(find.textContaining('Marka chop etilmadi'), findsNothing);
+      expect(find.textContaining('Oshxona cheki chop etilmadi'), findsNothing);
       expect(find.textContaining('«Kassa 2» olgan'), findsOneWidget);
       expect(kitchen(p), isEmpty);
     },
@@ -490,7 +490,7 @@ void main() {
       await pumpHome(tester, p.h);
       await wait(tester);
       expect(kitchen(p), isEmpty);
-      expect(find.textContaining('Oshxona markasi chiqmadi'), findsNothing);
+      expect(find.textContaining('Oshxona cheki chiqmadi'), findsNothing);
     },
   );
 
@@ -520,7 +520,10 @@ void main() {
       String text(List<PosStationOutput> o) =>
           acceptedOutputText(o, thisDevice: 'a');
       expect(text(<PosStationOutput>[]), '');
-      expect(text(<PosStationOutput>[here]), 'Marka shu kassadan chiqadi.');
+      expect(
+        text(<PosStationOutput>[here]),
+        'Oshxona cheki shu kassadan chiqadi.',
+      );
       expect(
         text(<PosStationOutput>[there]),
         contains('«Kassa 2» kassasidan chiqadi'),
@@ -554,7 +557,10 @@ void main() {
       await openSection(tester, 'Navbat');
       await tapButton(tester, 'Qabul qilish');
       expect(find.textContaining("oshxonaga o'zingiz ayting"), findsOneWidget);
-      expect(find.textContaining('Marka oshxonaga chiqadi'), findsNothing);
+      expect(
+        find.textContaining('Oshxona cheki oshxonaga chiqadi'),
+        findsNothing,
+      );
     });
   });
 }

@@ -97,7 +97,7 @@ void main() {
         ..queueCalling = false;
       await h.pump(tester);
       expect(find.text("Bu ekran hozircha o'chirilgan"), findsOneWidget);
-      expect(find.textContaining('Sozlamalar → Format'), findsOneWidget);
+      expect(find.textContaining('Sozlamalar → Filial turi'), findsOneWidget);
     },
   );
 

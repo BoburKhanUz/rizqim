@@ -55,8 +55,8 @@ class KdsPlan {
 
   /// "Oshxona ekrani (KDS) Asosiy tarifda bor" yoki "... tarifingizda yo'q".
   String get kdsLockLabel => kdsPlanName == null
-      ? "Oshxona ekrani (KDS) tarifingizda yo'q"
-      : 'Oshxona ekrani (KDS) $kdsPlanName tarifda bor';
+      ? "Oshxona ekrani tarifingizda yo'q"
+      : 'Oshxona ekrani $kdsPlanName tarifda bor';
 }
 
 /// To'lanmagan hisob-faktura xabari ([KdsPlan.notice]).

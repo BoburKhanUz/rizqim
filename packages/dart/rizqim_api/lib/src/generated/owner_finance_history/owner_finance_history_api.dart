@@ -32,9 +32,9 @@ abstract class OwnerFinanceHistoryApi {
   ///
   /// [type] - commission | topup | refund | adjustment | subscription | settlement | payout.
   ///
-  /// [from] - YYYY-MM-DD (do'kon vaqti).
+  /// [from] - YYYY-MM-DD (restoran vaqti).
   ///
-  /// [to] - YYYY-MM-DD (do'kon vaqti).
+  /// [to] - YYYY-MM-DD (restoran vaqti).
   ///
   /// [perPage] - 1–100, standart 25.
   ///
@@ -67,9 +67,9 @@ abstract class OwnerFinanceHistoryApi {
   /// days, `from` not after today in the store's timezone). `period.is_open` stays true for ten minutes after the.
   /// last day ended. At most 30 requests a minute per user.
   ///
-  /// [from] - Davr boshi, YYYY-MM-DD (do'kon vaqti).
+  /// [from] - Davr boshi, YYYY-MM-DD (restoran vaqti).
   ///
-  /// [to] - Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.
+  /// [to] - Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi.
   @GET('/v1/owner/finance/statement')
   Future<GetV1OwnerFinanceStatementResponse> statementShow({
     @Query('from') required String from,
@@ -86,9 +86,9 @@ abstract class OwnerFinanceHistoryApi {
   /// (csv: 200 000, xlsx: 100 000) — ask for a shorter one; 422 also for a period or `format` that is not valid.
   /// 403 / 409 as for the statement.
   ///
-  /// [from] - Davr boshi, YYYY-MM-DD (do'kon vaqti).
+  /// [from] - Davr boshi, YYYY-MM-DD (restoran vaqti).
   ///
-  /// [to] - Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.
+  /// [to] - Davr oxiri, YYYY-MM-DD (restoran vaqti), shu kun ham kiradi.
   ///
   /// [format] - Fayl turi.
   @GET('/v1/owner/finance/statement/export')
@@ -106,9 +106,9 @@ abstract class OwnerFinanceHistoryApi {
   ///
   /// [type] - settlement | payout | ...
   ///
-  /// [from] - YYYY-MM-DD (do'kon vaqti).
+  /// [from] - YYYY-MM-DD (restoran vaqti).
   ///
-  /// [to] - YYYY-MM-DD (do'kon vaqti).
+  /// [to] - YYYY-MM-DD (restoran vaqti).
   ///
   /// [perPage] - 1–100, standart 25.
   ///
@@ -138,9 +138,9 @@ abstract class OwnerFinanceHistoryApi {
   ///
   /// [branchId] - Filial.
   ///
-  /// [from] - YYYY-MM-DD (do'kon vaqti).
+  /// [from] - YYYY-MM-DD (restoran vaqti).
   ///
-  /// [to] - YYYY-MM-DD (do'kon vaqti).
+  /// [to] - YYYY-MM-DD (restoran vaqti).
   ///
   /// [perPage] - 1–100, standart 25.
   ///
@@ -163,9 +163,9 @@ abstract class OwnerFinanceHistoryApi {
   ///
   /// [status] - pending | completed | rejected.
   ///
-  /// [from] - YYYY-MM-DD (do'kon vaqti).
+  /// [from] - YYYY-MM-DD (restoran vaqti).
   ///
-  /// [to] - YYYY-MM-DD (do'kon vaqti).
+  /// [to] - YYYY-MM-DD (restoran vaqti).
   ///
   /// [perPage] - 1–100, standart 25.
   ///

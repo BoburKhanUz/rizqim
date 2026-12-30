@@ -25,7 +25,7 @@ class RejectStaffSession
         if ($token instanceof PersonalAccessToken && self::isStaffSession($token)) {
             return response()->json([
                 'success' => false,
-                'message' => "Bu amal terminaldagi xodim sessiyasida mavjud emas. Ilova yoki panel orqali kiring.",
+                'message' => "Bu amal kassada bajarilmaydi: uni ilovada yoki hamkor panelida qiling.",
                 'data' => ['reason' => 'staff_session_not_allowed'],
             ], 403);
         }

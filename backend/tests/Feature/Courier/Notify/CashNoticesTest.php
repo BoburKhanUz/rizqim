@@ -42,13 +42,13 @@ class CashNoticesTest extends TestCase
         $this->receive($this->courier, '50000', 'one')->assertOk();
         $this->receive($this->courier, '50000', 'one')->assertOk();
         $push = $this->cashPush('cash_received', '50000.00', '-50000.00');
-        $this->assertSame(['Pul qabul qilindi', "Do'kon sizdan 50 000 so'm oldi."], [$push['notification']['title'], $push['notification']['body']]);
+        $this->assertSame(['Pul qabul qilindi', "Restoran sizdan 50 000 so'm oldi."], [$push['notification']['title'], $push['notification']['body']]);
 
         $this->forgetMessages();
         $this->payout($this->courier, '20000', 'two', $this->owner)->assertOk();
         $this->payout($this->courier, '20000', 'two', $this->owner)->assertOk();
         $back = $this->cashPush('cash_paid_out', '20000.00', '-30000.00');
-        $this->assertSame("Do'kon sizga 20 000 so'm berdi.", $back['notification']['body']);
+        $this->assertSame("Restoran sizga 20 000 so'm berdi.", $back['notification']['body']);
         $this->assertNotSame($push['android']['notification']['tag'], $back['android']['notification']['tag'], 'one does not replace the other');
     }
 

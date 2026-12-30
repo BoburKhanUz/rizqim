@@ -248,7 +248,7 @@ class PaymentAfterClosingTest extends TestCase
         $missed = $this->pickup($this->checkout($this->customer, 1, 'click'), '22:59');
         $this->at('23:05');
         $this->pay($missed);
-        $this->assertStringContainsString("Do'kon hozir yopiq, 09:00 da ochiladi", $this->sentTo('5009')[0]);
+        $this->assertStringContainsString("Restoran hozir yopiq, 09:00 da ochiladi", $this->sentTo('5009')[0]);
         $this->assertStringContainsString("Olib ketish vaqti o'tgandan keyin to'landi", $this->sentTo('-1005')[0]);
 
         // Its time is still to come, the store was closed by hand
@@ -257,7 +257,7 @@ class PaymentAfterClosingTest extends TestCase
         $paused->forceFill(['pickup_at' => Carbon::parse('2026-12-30 14:00', 'Asia/Tashkent')->utc()])->save();
         $this->store->update(['is_open' => false]);
         $this->pay($paused);
-        $this->assertStringContainsString("Do'kon hozir yopiq. ", $this->sentTo('5009')[1]);
+        $this->assertStringContainsString("Restoran hozir yopiq. ", $this->sentTo('5009')[1]);
         $this->assertStringContainsString('yopilgandan keyin', $this->sentTo('-1005')[1]);
     }
 

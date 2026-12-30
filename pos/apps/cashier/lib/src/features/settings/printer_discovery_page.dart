@@ -25,7 +25,7 @@ enum DiscoveryPurpose {
 /// (Android), Windows'da o'rnatilgan printerlar (spooler) ro'yxati → printerni tanlash → vazifa (chek, oshxona,
 /// yorliq) → "Sinov cheki" va "Pul qutisini ochish".
 ///
-/// Printer shu yerda serverga qo'shilmaydi: ega uni boshqaruv panelida (Sozlamalar → Printerlar) ko'rsatilgan manzil
+/// Printer shu yerda serverga qo'shilmaydi: ega uni hamkor panelida (Sozlamalar → Printerlar) ko'rsatilgan manzil
 /// bilan qo'shadi; bu sahifa printer ishlashini va manzilini aniqlash uchun.
 class PrinterDiscoveryPage extends StatefulWidget {
   const PrinterDiscoveryPage({super.key, this.autoScan = true});
@@ -519,8 +519,8 @@ class _PrinterTestSheetState extends State<PrinterTestSheet> {
             if (p.target case final WindowsPrinterTarget t) ...<Widget>[
               const SizedBox(height: 16),
               Text(
-                "Doimiy ishlatish uchun boshqaruv panelida (Sozlamalar → Printerlar) printer qo'shing: ulanish — USB, "
-                "kassa terminali — shu kompyuter, nomi — «${t.printerName}» (Windows'dagi nomi bilan aynan bir xil).",
+                "Doimiy ishlatish uchun hamkor panelida (Sozlamalar → Printerlar) printer qo'shing: ulanish — USB, "
+                "kassa — shu kompyuter, nomi — «${t.printerName}» (Windows'dagi nomi bilan aynan bir xil).",
                 key: const ValueKey<String>('discovery-windows-hint'),
                 style: RzType.footnote.copyWith(color: c.fgMuted),
               ),
@@ -528,7 +528,7 @@ class _PrinterTestSheetState extends State<PrinterTestSheet> {
             if (address != null) ...<Widget>[
               const SizedBox(height: 16),
               Text(
-                "Doimiy ishlatish uchun boshqaruv panelida (Sozlamalar → Printerlar) printer qo'shing: ulanish — "
+                "Doimiy ishlatish uchun hamkor panelida (Sozlamalar → Printerlar) printer qo'shing: ulanish — "
                 "${p.kind == DiscoveryKind.lan ? 'LAN' : 'Bluetooth'}, manzil — $address.",
                 style: RzType.footnote.copyWith(color: c.fgMuted),
               ),

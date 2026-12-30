@@ -66,7 +66,7 @@ final class Features
         ],
         self::COURIER_APP => [
             'label' => 'Kuryer ilovasi',
-            'description' => "Do'konning o'z kuryerlari uchun ilova: smena, yetkazish, naqd pul. O'chiq bo'lsa kuryer va dispetcher yo'llari yopiq, buyurtmalar avvalgidek ishlaydi.",
+            'description' => "Restoranning o'z kuryerlari uchun ilova: smena, yetkazish, naqd pul. O'chiq bo'lsa kuryer va dispetcher yo'llari yopiq, buyurtmalar avvalgidek ishlaydi.",
             'default' => false,
             // K0 changes no answer of a store without the app (plan D6), GET /features included: its clients learn
             // it from the courier routes themselves (403 `courier_app_off`); the till from its bootstrap (K2)
@@ -74,7 +74,7 @@ final class Features
         ],
         self::COURIER_GPS => [
             'label' => 'Kuryer joylashuvi',
-            'description' => "Smenadagi kuryerning joylashuvi: do'kon va mijoz uni xaritada ko'radi, ilova to'xtab qolsa ogohlantiradi. Kuryer ilovasi yoqiq bo'lgan do'konda ishlaydi. O'chiq bo'lsa joylashuv so'ralmaydi, smena o'zi yopilmaydi.",
+            'description' => "Smenadagi kuryerning joylashuvi: restoran va mijoz uni xaritada ko'radi, ilova to'xtab qolsa ogohlantiradi. Kuryer ilovasi yoqiq bo'lgan restoranda ishlaydi. O'chiq bo'lsa joylashuv so'ralmaydi, smena o'zi yopilmaydi.",
             'default' => false,
             'client' => false,
         ],
@@ -87,13 +87,13 @@ final class Features
         ],
         self::DELIVERY_BY_DISTANCE => [
             'label' => 'Km bo\'yicha yetkazish narxi',
-            'description' => "Do'kon o'zi yetkazganda narxni masofaga qarab belgilaydi: boshlang'ich narx, ichidagi km, 1 km narxi va eng ko'p haq. O'chiq bo'lsa narx avvalgidek: zonalar yoki bitta narx.",
+            'description' => "Restoran o'zi yetkazganda narxni masofaga qarab belgilaydi: boshlang'ich narx, ichidagi km, 1 km narxi va eng ko'p haq. O'chiq bo'lsa narx avvalgidek: hududlar yoki bitta narx.",
             'default' => false,
             // As courier_app: the panel learns it from the routes themselves (403 `delivery_by_distance_off`)
             'client' => false,
         ],
         self::SELF_DELIVERY => [
-            'label' => "Do'kon o'zi yetkazadi",
+            'label' => "Restoran o'zi yetkazadi",
             'description' => "Kuryer biriktirilmagan yetkazish buyurtmasini kim \"Yo'lga chiqdi\" qilsa, o'sha xodim yetkazadi. Tayyor buyurtma 5 daqiqa kutib qolsa menejer va egaga bitta xabar boradi. O'chiq bo'lsa avval kuryer biriktiriladi.",
             'default' => false,
             // The apps see it in the answers about an order and the store's settings

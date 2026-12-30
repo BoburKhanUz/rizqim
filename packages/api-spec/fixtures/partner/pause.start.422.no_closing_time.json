@@ -12,7 +12,7 @@
   "status": 422,
   "response": {
     "success": false,
-    "message": "Filial kecha-yu kunduz ishlaydi. Pauza uchun daqiqani tanlang.",
+    "message": "Filial kechayu kunduz ishlaydi. Pauza uchun daqiqani tanlang.",
     "data": {
       "reason": "no_closing_time"
     }

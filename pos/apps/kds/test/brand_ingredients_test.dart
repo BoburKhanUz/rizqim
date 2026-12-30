@@ -8,7 +8,7 @@ import 'support/fake_kitchen_state.dart';
 import 'support/helpers.dart';
 
 // P6-55 / wave 5: the brand badge (short code on the brand colour) on ticket header and lines, and the kitchen's
-// "Ingredient tugadi" quick stop. A store without brands or the permission looks exactly as before.
+// "Masalliq tugadi" quick stop. A store without brands or the permission looks exactly as before.
 const Map<String, Object?> bek = <String, Object?>{
   'id': 1,
   'name': 'Bek Burger',
@@ -199,7 +199,7 @@ void main() {
     h.backend.respond = server.call;
     await pumpBoard(tester, h);
 
-    expect(find.text('Hamma ingredient bor'), findsOneWidget);
+    expect(find.text('Hamma masalliq bor'), findsOneWidget);
     await tester.tap(
       find.byKey(const ValueKey<String>('ingredient-stop-open')),
     );
@@ -242,7 +242,7 @@ void main() {
     expect(server.calls, contains('DELETE /v1/owner/ingredients/1/stop'));
     await tester.tap(find.byTooltip('Yopish'));
     await tester.pumpAndSettle();
-    expect(find.text('Hamma ingredient bor'), findsOneWidget);
+    expect(find.text('Hamma masalliq bor'), findsOneWidget);
   });
 
   testWidgets('hidden without the permission', (tester) async {
@@ -269,6 +269,6 @@ void main() {
     b.backend.respond = s2.call;
     await pumpBoard(tester, b);
     expect(s2.calls, isNotEmpty);
-    expect(find.text('Ingredient tugadi'), findsNothing);
+    expect(find.text('Masalliq tugadi'), findsNothing);
   });
 }

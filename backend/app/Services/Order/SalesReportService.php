@@ -141,8 +141,8 @@ class SalesReportService
         $timezone = $this->timezone($store);
         $this->bom($out);
         $this->row($out, [
-            'Buyurtma', 'Sana', 'Filial', 'Kanal', 'Turi', 'Holati', "To'lov usuli", "To'lov holati",
-            'Taomlar (UZS)', 'Chegirma (UZS)', 'Yetkazib berish (UZS)', 'Xizmat haqi (UZS)', 'Joy narxi (UZS)', 'Jami (UZS)', 'Kuryer',
+            'Buyurtma', 'Sana', 'Filial', 'Qayerdan kelgan', 'Turi', 'Holati', "To'lov usuli", "To'lov holati",
+            'Taomlar (so\'m)', 'Chegirma (so\'m)', 'Yetkazib berish (so\'m)', 'Xizmat haqi (so\'m)', 'Joy puli (so\'m)', 'Jami (so\'m)', 'Kuryer',
         ]);
 
         $rows = $this->analytics->ordersBetween((int) $store->id, $branchId, $first, $last)
@@ -186,7 +186,7 @@ class SalesReportService
     {
         $report = $this->sales($store, $branchId, $first, $last, $groupBy);
         $this->bom($out);
-        $this->row($out, ['Davr', 'Buyurtmalar', 'Yetkazilgan', 'Tushum (UZS)']);
+        $this->row($out, ['Davr', 'Buyurtmalar', 'Yetkazilgan', 'Tushum (so\'m)']);
         foreach ($report['series'] as $row) {
             $this->row($out, [$row['date'], (string) $row['orders'], (string) $row['delivered'], $row['revenue']]);
         }
@@ -201,7 +201,7 @@ class SalesReportService
     {
         $report = $this->topProducts($store, $branchId, $first, $last, self::TOP_MAX, $sort);
         $this->bom($out);
-        $this->row($out, ['Taom', 'Miqdor', 'Buyurtmalar', 'Tushum (UZS)']);
+        $this->row($out, ['Taom', 'Miqdor', 'Buyurtmalar', 'Tushum (so\'m)']);
         foreach ($report['products'] as $product) {
             $this->row($out, [$product['name'], (string) $product['quantity'], (string) $product['orders'], $product['revenue']]);
         }

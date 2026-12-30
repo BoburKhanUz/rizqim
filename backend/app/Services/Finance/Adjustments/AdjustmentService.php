@@ -247,7 +247,7 @@ class AdjustmentService
                 $before = Money::of($store->wallet_balance);
                 $change = $kind === AdjustmentKind::WALLET_CREDIT ? $amount : $amount->negated();
                 if ($before->plus($change)->isNegative()) {
-                    throw new AdjustmentException("Hamyonda yetarli mablag' yo'q: " . PayoutService::uzs($before) . '.', 'insufficient_wallet', 422, ['wallet_balance' => $before->toString()]);
+                    throw new AdjustmentException("Hamyonda pul yetmaydi: " . PayoutService::uzs($before) . '.', 'insufficient_wallet', 422, ['wallet_balance' => $before->toString()]);
                 }
                 $row = StoreWalletTransaction::create($links + [
                     'store_id' => $store->id,
@@ -287,7 +287,7 @@ class AdjustmentService
     {
         $wallet = Money::of((string) (Store::withTrashed()->whereKey($store->id)->value('wallet_balance') ?? $store->wallet_balance));
         if ($wallet->isLessThan($amount)) {
-            throw new AdjustmentException("Hamyonda yetarli mablag' yo'q: " . PayoutService::uzs($wallet) . '.', 'insufficient_wallet', 422, ['wallet_balance' => $wallet->toString()]);
+            throw new AdjustmentException("Hamyonda pul yetmaydi: " . PayoutService::uzs($wallet) . '.', 'insufficient_wallet', 422, ['wallet_balance' => $wallet->toString()]);
         }
     }
 

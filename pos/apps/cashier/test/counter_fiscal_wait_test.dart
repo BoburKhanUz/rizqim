@@ -39,7 +39,7 @@ void main() {
     await tapKey(tester, 'counter-pay');
     if (cash) await enter(tester, 'tender-given', '10000');
     await tapKey(tester, 'payment-submit');
-    expect(find.text('Fiskal kutmoqda'), findsOneWidget);
+    expect(find.text('Fiskal chek kutilmoqda'), findsOneWidget);
     return p;
   }
 
@@ -100,13 +100,13 @@ void main() {
       expect(find.text("Savat bo'sh"), findsOneWidget);
 
       await section(tester, 'Navbat');
-      expect(find.text('Fiskal kutmoqda (2)'), findsOneWidget);
+      expect(find.text('Fiskal chek kutilmoqda (2)'), findsOneWidget);
       expect(find.textContaining('raqam 1'), findsOneWidget);
       expect(find.textContaining('raqam 2'), findsOneWidget);
       final String first = p.state.orders.keys.first;
       await tapKey(tester, 'fiscal-retry-$first');
       expect(p.state.orders[first]!['status'], 'delivered');
-      expect(find.text('Fiskal kutmoqda (1)'), findsOneWidget);
+      expect(find.text('Fiskal chek kutilmoqda (1)'), findsOneWidget);
     },
   );
 
@@ -781,7 +781,7 @@ void main() {
 
       await lock();
       expect(find.byType(StaffSignInScreen), findsNothing);
-      expect(find.text('Fiskal kutmoqda'), findsOneWidget);
+      expect(find.text('Fiskal chek kutilmoqda'), findsOneWidget);
       await esc(tester);
       expect(tester.widget<Text>(key('paid-change')).data, uzs(5000));
       expect(talons(p), 1);
@@ -829,7 +829,7 @@ void main() {
       await tapKey(tester, 'counter-pay');
       await enter(tester, 'tender-given', '7500');
       await tapKey(tester, 'payment-submit');
-      expect(find.text('Fiskal kutmoqda'), findsOneWidget);
+      expect(find.text('Fiskal chek kutilmoqda'), findsOneWidget);
       p.h.services.auth.signOutStaff(reason: 'expired').ignore();
       await tester.pumpAndSettle();
       expect(find.byType(StaffSignInScreen), findsOneWidget);
@@ -848,7 +848,7 @@ void main() {
         await tapKey(tester, 'counter-pay');
         await enter(tester, 'tender-given', '7500');
         await tapKey(tester, 'payment-submit');
-        expect(find.text('Fiskal kutmoqda'), findsOneWidget);
+        expect(find.text('Fiskal chek kutilmoqda'), findsOneWidget);
         expect(talons(p), 0);
         // The other half is read from the server: slower than the PIN screen comes
         final Completer<void> read = Completer<void>();
@@ -877,7 +877,7 @@ void main() {
       expect(find.text('Fiskal kutayotgan cheklar: 1 ta'), findsOneWidget);
       expect(find.text('Zalga qaytish'), findsNothing);
       await tapText(tester, "Navbatda ko'rish");
-      expect(find.text('Fiskal kutmoqda (1)'), findsOneWidget);
+      expect(find.text('Fiskal chek kutilmoqda (1)'), findsOneWidget);
     },
   );
 

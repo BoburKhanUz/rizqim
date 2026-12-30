@@ -50,7 +50,7 @@ class SyncSigningController extends ManagementController
             'enforce' => 'required|boolean',
             'confirm_unsigned' => 'nullable|boolean',
         ]);
-        $this->assertStoreWide($request, "Imzo rejimi butun do'kon uchun: uni faqat do'kon egasi o'zgartiradi.");
+        $this->assertStoreWide($request, "Imzo rejimi butun restoran uchun: uni faqat restoran egasi o'zgartiradi.");
 
         $store = $this->currentStore($request);
         $policy = app(SignaturePolicy::class);

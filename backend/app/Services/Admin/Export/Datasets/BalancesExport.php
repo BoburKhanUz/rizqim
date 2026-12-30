@@ -39,7 +39,7 @@ final class BalancesExport extends ExportDataset
 
     public function label(): string
     {
-        return 'Moliya: ovqatxonalar balansi va qarzi';
+        return 'Moliya: restoranlar balansi va qarzi';
     }
 
     public function rules(): array
@@ -52,7 +52,7 @@ final class BalancesExport extends ExportDataset
 
     public function headers(): array
     {
-        return ['ID', 'Ovqatxona', 'Holat', "Hamyon (so'm)", "Qarz, jami (so'm)", "Obuna qarzi (so'm)", "Komissiya qarzi (so'm)", "Kredit limiti (so'm)", 'Limitdan oshgan', 'Buyurtmalar yopilgan', "Kutilayotgan payoutlar (so'm)"];
+        return ['ID', 'Restoran', 'Holat', "Hamyon (so'm)", "Qarz, jami (so'm)", "Obuna qarzi (so'm)", "Komissiya qarzi (so'm)", "Kredit limiti (so'm)", 'Limitdan oshgan', 'Buyurtmalar yopilgan', "Kutilayotgan payoutlar (so'm)"];
     }
 
     public function query(array $filters, User $viewer): Builder

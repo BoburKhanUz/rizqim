@@ -150,7 +150,10 @@ void main() {
       await openApp(tester, w);
       w.server.fault('/bootstrap', kind: FaultKind.slow, gate: gate);
       await signInByHand(tester, w);
-      expect(find.textContaining("Do'kon ma'lumoti olinmoqda"), findsOneWidget);
+      expect(
+        find.textContaining("Restoran ma'lumoti olinmoqda"),
+        findsOneWidget,
+      );
       gate.complete();
       await settle(tester);
       await leaveChecks(tester);

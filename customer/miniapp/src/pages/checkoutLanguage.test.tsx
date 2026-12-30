@@ -20,8 +20,8 @@ beforeEach(() => {
 });
 
 describe.each([
-  ['en', /[А-Яа-яЁё]|Asosiy|oshxona|raqam|yuborildi/],
-  ['ru', /Asosiy|oshxona|raqam|yuborildi|Other|phone/],
+  ['en', /[А-Яа-яЁё]|Asosiy|oshxona|restoran|raqam|yuborildi/],
+  ['ru', /Asosiy|oshxona|restoran|raqam|yuborildi|Other|phone/],
 ] as const)('%s', (language, foreign) => {
   beforeEach(() => useLanguageStore.setState({ language }));
 

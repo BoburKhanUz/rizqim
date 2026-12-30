@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-#[Group('Owner: service fees', "Xizmat haqi (%) va joy narxi: do'kon va filial sozlamalari (P1-21, POS zal uchun). Telegram buyurtmalariga qo'llanmaydi.")]
+#[Group('Owner: service fees', "Xizmat haqi (%) va joy narxi: restoran va filial sozlamalari (P1-21, POS zal uchun). Telegram buyurtmalariga qo'llanmaydi.")]
 class ServiceFeeController extends MenuStaffController
 {
     /**

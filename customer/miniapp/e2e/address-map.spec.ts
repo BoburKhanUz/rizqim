@@ -197,7 +197,7 @@ test.describe('the map pin', () => {
     expect(second.lat).toBeLessThan(first.lat)
     // The text in the field came from the first pin, not from the customer, so the new pin's address replaces it
     await expect(addressInput(page)).toHaveValue("Navoi ko'chasi, 5-uy")
-    await expect(page.getByRole('button', { name: /Xarita bo'yicha manzil/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Xaritadagi manzil/ })).toHaveCount(0)
   })
 
   test('keeps the address the customer typed and offers the one of the pin instead', async ({ page, api }) => {
@@ -206,7 +206,7 @@ test.describe('the map pin', () => {
 
     await tapMap(page, 30, 30)
 
-    const offer = page.getByRole('button', { name: /Xarita bo'yicha manzil/ })
+    const offer = page.getByRole('button', { name: /Xaritadagi manzil/ })
     await expect(offer).toContainText(api.reverseAddress ?? '')
     await expect(addressInput(page)).toHaveValue('Uyimning oldi')
 

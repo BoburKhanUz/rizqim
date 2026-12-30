@@ -482,7 +482,7 @@ class PosLineBuilder
         foreach ($lines as $line) {
             $variant = $variants->get($line['variant_uuid']);
             if ($variant === null || $variant->product === null) {
-                throw new \App\Domain\Pos\Sync\PosSyncException('variant_not_found', "Taom topilmadi (menyudan butunlay o'chirilgan yoki boshqa do'konniki).", ['variant_id' => $line['variant_uuid']]);
+                throw new \App\Domain\Pos\Sync\PosSyncException('variant_not_found', "Taom topilmadi (menyudan butunlay o'chirilgan yoki boshqa restoranniki).", ['variant_id' => $line['variant_uuid']]);
             }
 
             $name = $this->lines->nameOf($variant);
@@ -668,7 +668,7 @@ class PosLineBuilder
             ->keyBy(fn ($modifier) => strtolower((string) $modifier->uuid));
         foreach (array_unique($uuids) as $uuid) {
             if (!$rows->has($uuid)) {
-                throw new \App\Domain\Pos\Sync\PosSyncException('modifier_not_found', "Qo'shimcha topilmadi (menyudan butunlay o'chirilgan yoki boshqa do'konniki).", ['modifier_id' => $uuid]);
+                throw new \App\Domain\Pos\Sync\PosSyncException('modifier_not_found', "Qo'shimcha topilmadi (menyudan butunlay o'chirilgan yoki boshqa restoranniki).", ['modifier_id' => $uuid]);
             }
         }
 
@@ -894,7 +894,7 @@ class PosLineBuilder
         }
 
         if ($channelMenu->isVariantHidden($variant)) {
-            throw ValidationException::withMessages(['items' => "'{$name}' bu kanalda (zal yoki olib ketish) sotilmaydi."]);
+            throw ValidationException::withMessages(['items' => "'{$name}' bu buyurtma turida sotilmaydi (zal yoki olib ketish)."]);
         }
 
         $products = $stopList[StopListSubject::PRODUCT->value];

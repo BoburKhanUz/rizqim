@@ -29,7 +29,7 @@ class UnbookedSettlementsSource extends TodayAttentionSource
 
     public function label(): string
     {
-        return "To'langan, lekin do'konga yozilmagan";
+        return "To'langan, lekin restoranga yozilmagan";
     }
 
     public function severity(): string
@@ -56,7 +56,7 @@ class UnbookedSettlementsSource extends TodayAttentionSource
                 subtitle: $this->join([
                     $this->money($order->total_price),
                     "To'lov bor, hisob-kitob va qayta urinish belgisi yo'q",
-                    "Paneldagi «qayta urinish» buni yozmaydi: avval do'konning moliya tuzatishlarini tekshiring (pul qo'lda yozilgan bo'lishi mumkin), "
+                    "Paneldagi «qayta urinish» buni yozmaydi: avval restoranning moliya tuzatishlarini tekshiring (pul qo'lda yozilgan bo'lishi mumkin), "
                         . "keyin serverda: php artisan orders:retry-settlements {$order->id} --confirm-unbooked",
                 ]),
                 href: '/orders/' . $order->uuid,

@@ -65,7 +65,8 @@ function firstFieldError(body: ApiErrorBody | undefined): string | undefined {
 }
 
 // Whether the dishes the customer sees may be out of date: the menu and its availability are asked for again.
-const MENU_TROUBLE = /tugadi|tugagan|mavjud emas|sotilmaydi|savatni yangilang|menyu|qoldi/i;
+// The server's wording (CreateOrderAction) and the one before it: the app may be newer than the server.
+const MENU_TROUBLE = /tugadi|tugagan|mavjud emas|sotilmaydi|savatdan olib tashlang|savatdagi sonini|savatni yangilang|menyu|qoldi/i;
 
 export interface OrderFailure {
   message: string;
