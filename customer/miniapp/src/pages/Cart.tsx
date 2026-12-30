@@ -938,7 +938,7 @@ export default function Cart() {
           ? t('cartMarkAddressButton')
           : isMinOrderNotMet && minOrderLimit > 0
           ? t('cartMinOrderButton', { amount: formatMoney(minOrderLimit) })
-          : quote.status === 'error' || preview.status === 'error'
+          : (isQuoteBlocking && quote.status === 'error') || preview.status === 'error'
           ? t('cartTotalFailedButton')
           // The total is only ever the server's: without it the button names no sum (and cannot be pressed)
           : total === null ? t('cartOrderButtonPlain') : t('cartOrderButton', { total: formatMoney(total) }),
