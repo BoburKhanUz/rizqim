@@ -85,6 +85,7 @@ class UzQrOperatorTest extends TestCase
 
     public function test_it_creates_the_dynamic_qr_with_the_tills_key_the_exact_tiyin_and_our_invoice_id(): void
     {
+        $this->freezeSecond(); // the lifetime is counted to expires_at in whole seconds
         $qr = $this->created();
 
         $request = $this->sentTo(Api::PATH_CREATE);
