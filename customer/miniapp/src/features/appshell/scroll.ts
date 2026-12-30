@@ -17,6 +17,20 @@ const isTab = (state: unknown): boolean => typeof state === 'object' && state !=
 
 const MAX_PLACES = 50;
 
+// The last place the app itself moved the page to, until the scroll event it makes has come
+let placed: number | null = null;
+
+export function markPlaced(y: number): void {
+  placed = y;
+}
+
+/** Whether the scroll that brought the page to `y` was the app's own (a place given back), not the person's. Told once. */
+export function takePlaced(y: number): boolean {
+  const own = placed !== null && Math.abs(placed - y) < 2;
+  if (own) placed = null;
+  return own;
+}
+
 export interface ScrollMemory {
   save(place: Place, y: number): void;
   ofEntry(key: string): number | undefined;

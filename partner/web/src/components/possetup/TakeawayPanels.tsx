@@ -229,12 +229,12 @@ function RuleForm({ branchId, rule, onDone }: { branchId: number; rule: Packagin
     <Card>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4" aria-label={title}>
         <h2 className="text-headline font-bold text-fg">{title}</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField label={t('tkw_pkg_name')} value={draft.name} onChange={(name) => patch({ name })} placeholder={t('tkw_pkg_namePlaceholder')} maxLength={128} error={local.name ?? field('name')} autoFocus />
           <SelectField label={t('tkw_pkg_basis')} value={draft.basis} onChange={(basis) => patch({ basis })} options={PACKAGING_BASES.map((value) => ({ value, label: t(`tkw_pkg_basis_${value}`) }))} error={field('basis')} />
         </div>
         {draft.basis === 'item' && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <SelectField<Target> label={t('tkw_pkg_target')} value={draft.target} onChange={(target) => patch({ target })} options={[{ value: 'category', label: t('tkw_pkg_target_category') }, { value: 'product', label: t('tkw_pkg_target_product') }]} />
             {draft.target === 'category' ? (
               <SelectField
@@ -255,12 +255,12 @@ function RuleForm({ branchId, rule, onDone }: { branchId: number; rule: Packagin
             )}
           </div>
         )}
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <NumberField label={t('tkw_pkg_quantity')} hint={t('tkw_pkg_quantityHint')} value={draft.quantity} onChange={(quantity) => patch({ quantity })} inputMode="numeric" error={local.quantity ?? field('quantity')} />
           <NumberField label={t('tkw_pkg_price')} value={draft.price} onChange={(price) => patch({ price })} suffix="so'm" error={local.price ?? field('unit_price')} />
           <TextField label={t('tkw_pkg_unit')} value={draft.unit} onChange={(unit) => patch({ unit })} maxLength={32} error={field('unit')} />
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField label={t('tkw_pkg_mxik')} hint={t('tkw_pkg_mxikHint')} value={draft.mxik} onChange={(mxik) => patch({ mxik })} inputMode="numeric" maxLength={17} error={local.mxik ?? field('mxik')} />
           <TextField label={t('tkw_pkg_packageCode')} value={draft.packageCode} onChange={(packageCode) => patch({ packageCode })} inputMode="numeric" maxLength={20} error={local.packageCode ?? field('package_code')} />
         </div>
@@ -366,7 +366,7 @@ function PickupForm({ branchId, data }: { branchId: number; data: PickupSettings
       <Notice message={saved} />
       <Card className="flex flex-col gap-4">
         <p className="text-footnote font-bold text-fg">{hours}</p>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <NumberField label={t('tkw_pick_lead')} hint={t('tkw_pick_leadHint')} value={draft.lead} onChange={(lead) => patch({ lead })} inputMode="numeric" suffix="daq" error={local.lead ?? errors.fields.pickup_min_lead_minutes} />
           <NumberField label={t('tkw_pick_slot')} hint={t('tkw_pick_slotHint')} value={draft.slot} onChange={(slot) => patch({ slot })} inputMode="numeric" suffix="daq" error={local.slot ?? errors.fields.pickup_slot_minutes} />
           <NumberField label={t('tkw_pick_days')} hint={t('tkw_pick_daysHint')} value={draft.days} onChange={(days) => patch({ days })} inputMode="numeric" suffix="kun" error={local.days ?? errors.fields.pickup_max_days_ahead} />

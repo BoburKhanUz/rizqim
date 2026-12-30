@@ -834,7 +834,11 @@ class _OrderPageState extends State<OrderPage> {
     final PosOrder? o = ctl.order;
     final DateTime now = _scope.services.now();
     final String title =
-        widget.placeTitle ?? (o != null ? orderPlaceLabel(o) : 'Tez kassa');
+        widget.placeTitle ??
+        (o != null
+            ? orderPlaceLabel(o)
+            // An order that did not load is not a new quick sale
+            : (ctl.uuid != null ? 'Buyurtma' : 'Tez kassa'));
     final List<String> facts = <String>[
       if (o?.hall != null && o?.table != null) ?o!.hall!.name,
       if (o?.shortCode != null) '#${o!.shortCode}',
@@ -846,7 +850,58 @@ class _OrderPageState extends State<OrderPage> {
     // P3-31: offline only rounds, sending, unsent voids and the bill (POS_SPEC 5.1)
     final bool limited = limitedMode(context);
     final bool canChange = canEdit && !limited;
+    // The same width where the body shows the menu or the order, not both: the actions do not fit beside the name
+    final bool narrow = MediaQuery.sizeOf(context).width < 900;
+    final List<_BarAction> bar = <_BarAction>[
+      if (o != null && hall) ...<_BarAction>[
+        _BarAction(
+          id: 'move',
+          label: "Ko'chirish",
+          icon: Icons.open_with,
+          reason: limited ? offlineOnlyReason : null,
+          onPressed: canChange ? _move : null,
+        ),
+        _BarAction(
+          id: 'merge',
+          label: 'Birlashtirish',
+          icon: Icons.call_merge,
+          reason: limited ? offlineOnlyReason : null,
+          onPressed: canChange ? _merge : null,
+        ),
+      ],
+      if (o != null && DiscountRules.of(_scope.session).allowed)
+        _discountAction(o, limited: limited, canEdit: canEdit),
+      // P6-43: the store's promo code (the vouchers module, online)
+      if (o != null &&
+          _scope.session.hasModule(PosModule.vouchers) &&
+          promoCodeOf(o) == null)
+        _BarAction(
+          id: 'promo',
+          label: 'Promo-kod',
+          icon: Icons.confirmation_number_outlined,
+          reason: limited ? PosVoucherRepository.offlineMessage : null,
+          onPressed: canEdit ? _promo : null,
+        ),
+    ];
+    final Widget channel = SegmentedButton<PosChannel>(
+      segments: const <ButtonSegment<PosChannel>>[
+        ButtonSegment<PosChannel>(
+          value: PosChannel.takeaway,
+          label: Text('Olib ketish'),
+          icon: Icon(Icons.shopping_bag_outlined),
+        ),
+        ButtonSegment<PosChannel>(
+          value: PosChannel.hall,
+          label: Text('Zalda, stolsiz'),
+          icon: Icon(Icons.restaurant_outlined),
+        ),
+      ],
+      selected: <PosChannel>{ctl.channel},
+      onSelectionChanged: (Set<PosChannel> s) =>
+          unawaited(ctl.setDraftChannel(s.first)),
+    );
     return AppBar(
+      titleSpacing: narrow ? 0 : null,
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -858,28 +913,18 @@ class _OrderPageState extends State<OrderPage> {
             ),
         ],
       ),
+      bottom: narrow && ctl.isDraftOrder
+          ? PreferredSize(
+              preferredSize: const Size.fromHeight(56),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: SizedBox(width: double.infinity, child: channel),
+              ),
+            )
+          : null,
       actions: <Widget>[
-        if (ctl.isDraftOrder)
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: SegmentedButton<PosChannel>(
-              segments: const <ButtonSegment<PosChannel>>[
-                ButtonSegment<PosChannel>(
-                  value: PosChannel.takeaway,
-                  label: Text('Olib ketish'),
-                  icon: Icon(Icons.shopping_bag_outlined),
-                ),
-                ButtonSegment<PosChannel>(
-                  value: PosChannel.hall,
-                  label: Text('Zalda, stolsiz'),
-                  icon: Icon(Icons.restaurant_outlined),
-                ),
-              ],
-              selected: <PosChannel>{ctl.channel},
-              onSelectionChanged: (Set<PosChannel> s) =>
-                  unawaited(ctl.setDraftChannel(s.first)),
-            ),
-          ),
+        if (ctl.isDraftOrder && !narrow)
+          Padding(padding: const EdgeInsets.only(right: 8), child: channel),
         if (hall && (o != null || ctl.isDraftOrder))
           TextButton.icon(
             onPressed: ctl.isDraftOrder || canChange ? _guests : null,
@@ -889,61 +934,20 @@ class _OrderPageState extends State<OrderPage> {
               style: RzType.headline,
             ),
           ),
-        if (o != null && hall)
-          Tooltip(
-            message: limited ? offlineOnlyReason : "Ko'chirish",
-            child: TextButton.icon(
-              onPressed: canChange ? _move : null,
-              icon: const Icon(Icons.open_with),
-              label: const Text("Ko'chirish"),
+        if (!narrow)
+          for (final _BarAction a in bar)
+            Tooltip(
+              message: a.reason ?? a.label,
+              child: TextButton.icon(
+                key: ValueKey<String>('order-${a.id}'),
+                onPressed: a.onPressed,
+                icon: Icon(a.icon),
+                label: Text(a.label),
+              ),
             ),
-          ),
-        if (o != null && hall)
-          Tooltip(
-            message: limited ? offlineOnlyReason : 'Birlashtirish',
-            child: TextButton.icon(
-              onPressed: canChange ? _merge : null,
-              icon: const Icon(Icons.call_merge),
-              label: const Text('Birlashtirish'),
-            ),
-          ),
-        if (o != null && DiscountRules.of(_scope.session).allowed)
-          Builder(
-            builder: (BuildContext context) {
-              // M5 S2: offline the button works when the server takes offline discounts and the order allows one
-              final mode = discountOfflineMode(
-                limited: limited,
-                offline: _scope.data.offline,
-                orderUuid: o.uuid,
-              );
-              return Tooltip(
-                message: mode.reason ?? 'Chegirma',
-                child: TextButton.icon(
-                  key: const ValueKey<String>('order-discount'),
-                  onPressed: canEdit && mode.allowed ? _discount : null,
-                  icon: const Icon(Icons.percent_rounded),
-                  label: const Text('Chegirma'),
-                ),
-              );
-            },
-          ),
-        // P6-43: the store's promo code (the vouchers module, online)
-        if (o != null &&
-            _scope.session.hasModule(PosModule.vouchers) &&
-            promoCodeOf(o) == null)
-          Tooltip(
-            message: limited
-                ? PosVoucherRepository.offlineMessage
-                : 'Promo-kod',
-            child: TextButton.icon(
-              key: const ValueKey<String>('order-promo'),
-              onPressed: canEdit ? _promo : null,
-              icon: const Icon(Icons.confirmation_number_outlined),
-              label: const Text('Promo-kod'),
-            ),
-          ),
         if (o != null)
           PopupMenuButton<String>(
+            key: const ValueKey<String>('order-more'),
             tooltip: "Boshqa amallar",
             onSelected: (String v) {
               switch (v) {
@@ -951,9 +955,25 @@ class _OrderPageState extends State<OrderPage> {
                   unawaited(ctl.refresh());
                 case 'cancel':
                   unawaited(_cancelOrder());
+                default:
+                  for (final _BarAction a in bar) {
+                    if (a.id == v) a.onPressed?.call();
+                  }
               }
             },
             itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+              if (narrow)
+                for (final _BarAction a in bar)
+                  PopupMenuItem<String>(
+                    key: ValueKey<String>('order-${a.id}'),
+                    value: a.id,
+                    enabled: a.onPressed != null,
+                    child: ListTile(
+                      leading: Icon(a.icon),
+                      title: Text(a.label),
+                      subtitle: a.reason == null ? null : Text(a.reason!),
+                    ),
+                  ),
               const PopupMenuItem<String>(
                 value: 'refresh',
                 child: ListTile(
@@ -961,6 +981,7 @@ class _OrderPageState extends State<OrderPage> {
                   title: Text('Yangilash'),
                 ),
               ),
+              if (narrow) const PopupMenuDivider(),
               PopupMenuItem<String>(
                 value: 'cancel',
                 enabled: canChange,
@@ -972,17 +993,42 @@ class _OrderPageState extends State<OrderPage> {
               ),
             ],
           ),
-        const SizedBox(width: 8),
+        if (!narrow) const SizedBox(width: 8),
       ],
+    );
+  }
+
+  /// M5 S2: offline the button works when the server takes offline discounts and the order allows one.
+  _BarAction _discountAction(
+    PosOrder o, {
+    required bool limited,
+    required bool canEdit,
+  }) {
+    final mode = discountOfflineMode(
+      limited: limited,
+      offline: _scope.data.offline,
+      orderUuid: o.uuid,
+    );
+    return _BarAction(
+      id: 'discount',
+      label: 'Chegirma',
+      icon: Icons.percent_rounded,
+      reason: mode.reason,
+      onPressed: canEdit && mode.allowed ? _discount : null,
     );
   }
 
   Widget _body(OrderController ctl) {
     final PosException? error = ctl.loadError;
     if (error != null && ctl.catalog == null) {
-      return InlineError(
-        message: posErrorText(error),
-        onRetry: () => unawaited(ctl.load()),
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: InlineError(
+            message: posErrorText(error),
+            onRetry: () => unawaited(ctl.load()),
+          ),
+        ),
       );
     }
     final PosCatalog? cat = ctl.catalog;
@@ -1143,4 +1189,23 @@ class _OrderPageState extends State<OrderPage> {
       ],
     );
   }
+}
+
+/// An action of the order's top bar: a button beside the name, or (on a narrow screen) a line of the "⋮" menu.
+class _BarAction {
+  const _BarAction({
+    required this.id,
+    required this.label,
+    required this.icon,
+    required this.reason,
+    required this.onPressed,
+  });
+
+  final String id;
+  final String label;
+  final IconData icon;
+
+  /// Why it does not work now ("Internet kerak ...").
+  final String? reason;
+  final VoidCallback? onPressed;
 }

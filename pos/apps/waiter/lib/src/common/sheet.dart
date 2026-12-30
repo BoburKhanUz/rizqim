@@ -5,17 +5,19 @@ import '../shell/waiter_scope.dart';
 
 /// Pastdan chiqadigan oyna: [WaiterScope] ni saqlaydi (modal route alohida daraxtda yashaydi), klaviatura chiqsa
 /// ko'tariladi. [fullHeight] — ekranning ko'p qismi (menyu tanlash).
+/// [dragHandle] `false` — the sheet has its own close button and needs the height.
 Future<T?> showWaiterSheet<T>(
   BuildContext context, {
   required Widget Function(BuildContext context) builder,
   bool fullHeight = false,
+  bool dragHandle = true,
 }) {
   final WaiterScope scope = WaiterScope.of(context);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
+    showDragHandle: dragHandle,
     constraints: fullHeight
         ? BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.94)
         : null,

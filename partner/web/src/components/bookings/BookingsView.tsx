@@ -83,7 +83,7 @@ export function BookingsView() {
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-end gap-3">
             <BranchSelect branches={choice.branches} value={choice.branchId} onChange={choice.choose} className="sm:min-w-56" />
-            <div role="group" aria-label={t('book_mode')} className="flex gap-1 rounded-control border border-line bg-surface p-1">
+            <div role="group" aria-label={t('book_mode')} className="flex flex-wrap gap-1 rounded-control border border-line bg-surface p-1">
               {(['day', 'week'] as const).map((id) => (
                 <button
                   key={id}
@@ -96,7 +96,7 @@ export function BookingsView() {
                 </button>
               ))}
             </div>
-            <div className="flex items-end gap-1">
+            <div className="flex max-w-full flex-wrap items-end gap-1">
               <IconButton icon={ChevronLeft} label={t('book_prev')} onClick={() => setDay(addDays(chosenDay, -step))} />
               <DateField label={t('book_date')} value={chosenDay} onChange={(value) => value && setDay(value)} />
               <IconButton icon={ChevronRight} label={t('book_next')} onClick={() => setDay(addDays(chosenDay, step))} />

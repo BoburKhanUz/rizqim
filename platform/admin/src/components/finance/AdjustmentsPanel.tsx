@@ -19,10 +19,10 @@ import {
 } from '@/lib/api/finance';
 import { errorText, fieldError } from '@/lib/errors';
 import { when } from '@/lib/format';
+import { CHIP, chipTone } from '../chip';
 import { useT } from '../I18nProvider';
 import { StorePicker } from '../stores/StorePicker';
 import { ADJUSTMENT_FILTER_LABEL, adjustmentTone, KIND_LABEL, MAX_DOCUMENT_BYTES, parseAmountInput, reachesThreshold, signed, uzs } from './financeModel';
-import { CHIP, chipTone } from './PayoutsPanel';
 import { reasonOk, ReasonFields, Row } from './ReasonDialog';
 
 // Qo'lda tuzatish: manual changes of a store's debt or wallet with a reason and an optional document. From the threshold

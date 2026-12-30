@@ -85,12 +85,12 @@ export function TariffDialog({
             error={error('dining_table_id')}
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <SelectField label={t('floor_table_kind')} value={kind} onChange={setKind} options={TABLE_KINDS.map((value) => ({ value, label: labelFor(t, 'floor_kind_', value) }))} error={error('table_kind')} />
             <SelectField label={t('floor_table_hall')} value={hallId} onChange={setHallId} options={[{ value: '', label: t('floor_tariff_allHalls') }, ...halls.map((hall) => ({ value: String(hall.id), label: hall.name }))]} error={error('hall_id')} />
           </div>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SelectField label={t('floor_tariff_day')} value={dayType} onChange={setDayType} options={DAY_TYPES.map((value) => ({ value, label: labelFor(t, 'floor_day_', value) }))} error={error('day_type')} />
           <NumberField label={t('floor_tariff_price')} hint={t('floor_tariff_priceHint')} value={price} onChange={setPrice} suffix="so'm" error={error('price')} />
           <DateField label={t('floor_tariff_from')} value={from} onChange={setFrom} error={error('valid_from')} />

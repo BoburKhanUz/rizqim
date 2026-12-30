@@ -90,7 +90,7 @@ export function BanquetPaymentsSection({ eventUuid }: { eventUuid: string }) {
       <Notice message={notice} />
       {live && billed && <p className="rounded-control border border-line bg-surface-2 p-3 text-body">{t('bqp_billedNote')}</p>}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { label: t('bqp_total'), amount: summary.total },
           { label: t('bqp_paid'), amount: summary.paid },
@@ -410,7 +410,7 @@ function EditScheduleDialog({ schedule, onClose, onDone }: { schedule: Schedule;
     >
       <div className="flex flex-col gap-3">
         {rows.map((row, index) => (
-          <div key={row.uuid ?? `new-${index}`} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
+          <div key={row.uuid ?? `new-${index}`} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
             <SelectField<PaymentKind> label={t('bqp_colKind')} value={row.kind} options={kinds} onChange={(kind) => update(index, { kind })} />
             <DateField label={t('bqp_colDue')} value={row.due_date} onChange={(due_date) => update(index, { due_date })} />
             <TextField label={t('bqp_colAmount')} value={row.amount} inputMode="decimal" maxLength={14} onChange={(amount) => update(index, { amount })} />

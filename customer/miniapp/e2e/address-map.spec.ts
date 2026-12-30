@@ -293,11 +293,11 @@ test.describe('the service area', () => {
     // The total preview (POST /orders/preview, the code that places the order) refuses the address before anything is
     // ordered: the cart says so where the total would be, and the order cannot be sent
     await expect(page.getByTestId('checkout-preview-refused')).toContainText('Bu manzilga yetkazib berilmaydi')
-    await expect(page.getByRole('button', { name: /^Buyurtma berish/ })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Buyurtma berilmaydi: sababi pastda' })).toBeDisabled()
     expect(api.callsTo('POST', '/orders/preview').at(-1)?.status).toBe(400)
     expect(api.orders).toHaveLength(0)
     expect(api.callsTo('POST', '/orders')).toHaveLength(0)
     // The cart is still there
-    await expect(page.getByText('Lavash (Standart)')).toBeVisible()
+    await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
   })
 })

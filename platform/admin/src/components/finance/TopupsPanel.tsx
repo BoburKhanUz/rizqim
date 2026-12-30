@@ -6,10 +6,10 @@ import { Button, Card, CardSkeletons, cx, EmptyState, Field, fieldClass, InlineE
 import { TOPUP_STATUSES, useTopups, type TopupFilters } from '@/lib/api/finance';
 import { errorText } from '@/lib/errors';
 import { when } from '@/lib/format';
+import { CHIP, chipTone } from '../chip';
 import { ExportButton } from '../ExportButton';
 import { useT } from '../I18nProvider';
 import { TOPUP_STATUS_LABEL, uzs } from './financeModel';
-import { CHIP, chipTone } from './PayoutsPanel';
 
 // To'ldirishlar: owners' Click and Payme top-ups of their debt. A stuck one (pending for more than 30 minutes) is said in
 // words: the owner left the payment page, or the provider's callback never came.

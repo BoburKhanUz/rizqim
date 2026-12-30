@@ -11,6 +11,7 @@ import '../settings/kds_settings.dart';
 import 'grill_timer_label.dart';
 import 'kds_type.dart';
 import 'line_marks.dart';
+import 'ticket_place.dart';
 
 /// Mangal chiptasi: xona/stol va six sonlari katta. Har taom bir qatorda: "Qo'y — 6 six". Qatorni bosish shu taomning
 /// hamma donalarini "tayyor" qiladi (tayyorni bossangiz qaytariladi).
@@ -70,6 +71,13 @@ class MangalCard extends StatelessWidget {
       (SkewerGroup g) => g.bumpable.isNotEmpty,
     );
     final String? notes = ticket.notes?.trim();
+    // No table (delivery, takeaway): the number is what the cook looks for, not the type
+    final String place = placeLabel(ticket);
+    final String number = ticketNumber(ticket);
+    final bool atTable =
+        ticketTable(ticket) != null ||
+        (ticket.tableLabel?.trim().isNotEmpty ?? false);
+    final String headline = atTable ? place : number;
     return ValueListenableBuilder<DateTime>(
       valueListenable: clock,
       builder: (BuildContext context, DateTime now, Widget? body) {
@@ -106,10 +114,16 @@ class MangalCard extends StatelessWidget {
                 WaitLevel.warn => c.warning,
                 WaitLevel.late => c.danger,
               };
+        final Widget title = Text(
+          headline,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _place.copyWith(color: fg),
+        );
         return Semantics(
           container: true,
           label:
-              'Mangal ${placeLabel(ticket)}, ${ticket.code}, kutish ${formatDuration(waiting)}${label != null ? ', $label' : ''}',
+              'Mangal $place, ${ticket.code}, kutish ${formatDuration(waiting)}${label != null ? ', $label' : ''}',
           child: Material(
             color: c.surface,
             shape: RoundedRectangleBorder(
@@ -129,37 +143,40 @@ class MangalCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              placeLabel(ticket),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: _place.copyWith(color: fg),
+                      if (entry.voided)
+                        VoidedHeadRow(title: title, color: fg)
+                      else
+                        Row(
+                          children: <Widget>[
+                            Expanded(child: title),
+                            Icon(icon, color: fg, size: 26),
+                            const SizedBox(width: 6),
+                            Text(
+                              formatDuration(waiting),
+                              style: KdsType.timer.copyWith(color: fg),
                             ),
-                          ),
-                          Icon(icon, color: fg, size: 26),
-                          const SizedBox(width: 6),
-                          Text(
-                            formatDuration(waiting),
-                            style: KdsType.timer.copyWith(color: fg),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
                       const SizedBox(height: 4),
                       Wrap(
                         spacing: 8,
                         runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
-                          Text(
-                            ticket.code,
-                            style: KdsType.meta.copyWith(
-                              color: fg,
-                              fontWeight: FontWeight.w700,
+                          for (final String text in <String>[
+                            if (headline != place) place,
+                            if (headline != number &&
+                                ticket.queueNumber != null)
+                              number,
+                            if (headline != ticket.code) ticket.code,
+                          ])
+                            Text(
+                              text,
+                              style: KdsType.meta.copyWith(
+                                color: fg,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
                           for (final int r in (rounds.toList()..sort()))
                             RoundTag(round: r, onColor: fg),
                           if (isNew) const NewBadge(),
@@ -171,7 +188,7 @@ class MangalCard extends StatelessWidget {
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                          if (label != null)
+                          if (label != null && !entry.voided)
                             Text(
                               label,
                               style: KdsType.meta.copyWith(
@@ -256,10 +273,8 @@ class MangalCard extends StatelessWidget {
 
   /// Katta yozuv: xona/stol ("Xona 3", "Stol 7"); joy yo'q bo'lsa tur ("Olib ketish").
   static String placeLabel(KitchenTicket t) {
-    final String? table = t.tableRef?.trim();
-    if (table != null && table.isNotEmpty) {
-      return RegExp(r'^\d+$').hasMatch(table) ? 'Stol $table' : table;
-    }
+    final String? table = ticketTable(t);
+    if (table != null) return table;
     // P6-25: kassada to'langan buyurtmaning stol tablichkasi
     final String? plate = t.tableLabel?.trim();
     if (plate != null && plate.isNotEmpty) return TablePlate.text(plate);

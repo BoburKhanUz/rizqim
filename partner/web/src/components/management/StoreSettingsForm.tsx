@@ -148,7 +148,7 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
         <Section title={t('settings_sellerSection')}>
           <Card className="flex flex-col gap-4">
             <p className="text-footnote text-fg-muted">{t('settings_sellerHint')}</p>
-            <dl className="grid gap-3 sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-0.5">
                 <dt className="text-footnote text-fg-muted">{t('settings_legalName')}</dt>
                 <dd className="text-body font-bold text-fg">{settings.legal_name || t('settings_notSet')}</dd>
@@ -189,7 +189,7 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
           <Check checked={draft.isOpen} onChange={(value) => patch('isOpen', value)} label={t('settings_isOpen')} hint={t('settings_isOpenHint')} />
           <Check checked={draft.deliveryEnabled} onChange={(value) => patch('deliveryEnabled', value)} label={t('settings_delivery')} hint={t('settings_deliveryHint')} />
           <Check checked={draft.pickupEnabled} onChange={(value) => patch('pickupEnabled', value)} label={t('settings_pickup')} hint={t('settings_pickupHint')} />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <NumberField label={t('settings_deliveryFee')} value={draft.deliveryFee} onChange={(value) => patch('deliveryFee', value)} error={errors.delivery_fee} suffix="so'm" hint={t('settings_deliveryFeeHint')} />
             <NumberField label={t('settings_minOrder')} value={draft.minOrder} onChange={(value) => patch('minOrder', value)} error={errors.min_order_amount} suffix="so'm" hint={t('settings_minOrderHint')} />
             <Field label={t('settings_opens')}>
@@ -271,7 +271,7 @@ function MerchantFields({
     <Card className="mt-3 flex flex-col gap-3">
       <p className="text-body font-bold text-fg">{t('settings_merchantTitle', { name })}</p>
       <p className="text-footnote text-fg-muted">{t('settings_merchantHint')}</p>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {MERCHANT_FIELDS[provider].map((field) => (
           <Field key={field} label={t(field === 'service_id' ? 'settings_serviceId' : 'settings_merchantId', { name })} error={errors[`${provider}_${field}`]}>
             {(props) => <input {...props} type="text" autoComplete="off" spellCheck={false} maxLength={255} value={keys[field]} onChange={(event) => onChange(field, event.target.value)} className={fieldClass} />}
@@ -313,7 +313,7 @@ function PaylovFields({
     <Card className="mt-3 flex flex-col gap-3">
       <h3 className="text-body font-bold text-fg">{t('settings_paylovTitle')}</h3>
       <p className="text-footnote text-fg-muted">{t('settings_paylovHint')}</p>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label={t('settings_paylovMerchantId')} hint={t('settings_paylovMerchantIdHint')} error={errors.paylov_merchant_id}>
           {(props) => <input {...props} type="text" autoComplete="off" spellCheck={false} maxLength={255} value={keys.merchant_id} onChange={(event) => onMerchantId(event.target.value)} className={fieldClass} />}
         </Field>

@@ -72,10 +72,17 @@ describe('OrderCardView', () => {
       [`GET /orders/${UUID}`]: () => ok(active),
       [`POST /orders/${UUID}/cancel`]: () => ok(card({ status: 'canceled', status_label: 'Bekor qilindi', cancel: { reason: 'other', reason_label: 'Boshqa sabab', note: null } })),
     });
+    // The red action is the last one of the card
+    const actions = within(await screen.findByRole('group', { name: 'Amallar' })).getAllByRole('button');
+    expect(actions.length).toBeGreaterThan(1);
+    expect(actions.at(-1)).toHaveTextContent('Bekor qilish');
     await user.click(await screen.findByRole('button', { name: 'Bekor qilish' }));
     const dialog = await screen.findByRole('dialog', { name: 'Buyurtmani bekor qilish' });
     await user.selectOptions(within(dialog).getByLabelText('Bekor qilish sababi'), 'other');
     await user.type(within(dialog).getByLabelText('Sabab'), 'Ovqatxona javob bermadi');
+    // The way out never reads as the cancellation itself
+    expect(within(dialog).queryByRole('button', { name: 'Bekor qilish' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: "Yo'q, qolsin" })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Ha, bekor qilish' }));
     await vi.waitFor(() => expect(callsTo('POST', `/orders/${UUID}/cancel`)[0]?.body).toEqual({ cancel_reason: 'other', reason: 'Ovqatxona javob bermadi' }));
     expect(await screen.findByText('Buyurtma bekor qilindi.')).toBeInTheDocument();
@@ -302,6 +309,10 @@ describe('OrderCardView', () => {
     setup({ [`GET /orders/${UUID}`]: () => ok(paylov) });
     expect(await screen.findByText('Paylov tasdiqlamagan')).toBeInTheDocument();
     expect(screen.getByText('Paylov orqali qaytarilmoqda')).toBeInTheDocument();
+    // Names and statuses in words, not the backend's values
+    expect(screen.getAllByText('Paylov')).toHaveLength(2);
+    expect(screen.getByText('Kutilmoqda')).toBeInTheDocument();
+    expect(screen.queryByText('pending')).not.toBeInTheDocument();
   });
 
   it('is calm about an order that is not there and about a view-only member', async () => {

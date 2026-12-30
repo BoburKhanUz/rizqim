@@ -150,7 +150,7 @@ export default function HeroPromoSlider({ promos = [] }: { promos?: Promo[] }) {
       </div>
 
       {promos.length > 1 && (
-        <div className="flex justify-center">
+        <div className="-mb-3 flex justify-center">
           {promos.map((_, idx) => (
             <button
               key={idx}

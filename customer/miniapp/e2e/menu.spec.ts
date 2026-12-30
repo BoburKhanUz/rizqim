@@ -54,7 +54,7 @@ test.describe('modifiers', () => {
     await sheet.getByRole('button', { name: /^Tasdiqlash/ }).click()
 
     await openCart(page)
-    const line = page.getByRole('listitem').filter({ hasText: 'Burger (Standart)' })
+    const line = page.getByRole('listitem').filter({ hasText: 'Burger' })
     await expect(line.getByText(/Pishloqli · \+3.000\sso'm/)).toBeVisible()
     await expect(line.getByText('Zaytun · +2' + NBSP + '000' + NBSP + "so'm")).toBeVisible()
     await expect(line.getByText('55' + NBSP + '000' + NBSP + "so'm", { exact: true })).toBeVisible()
@@ -96,7 +96,7 @@ test.describe('modifiers', () => {
     }
     await openCart(page)
 
-    const lines = page.getByRole('listitem').filter({ hasText: 'Burger (Standart)' })
+    const lines = page.getByRole('listitem').filter({ hasText: 'Burger' })
     await expect(lines).toHaveCount(2)
     await expect(lines.filter({ hasText: 'Ketchup' }).getByText('100' + NBSP + '000' + NBSP + "so'm", { exact: true })).toBeVisible() // 2 × 50 000
     await expect(lines.filter({ hasText: 'Pishloqli' }).getByText('53' + NBSP + '000' + NBSP + "so'm", { exact: true })).toBeVisible()
@@ -138,7 +138,7 @@ test.describe('sold by weight', () => {
     await expect(dish(page, 'Qazi').getByText('Savatda: 1,5 kg')).toBeVisible()
 
     await openCart(page)
-    const line = page.getByRole('listitem').filter({ hasText: 'Qazi (kg)' })
+    const line = page.getByRole('listitem').filter({ hasText: 'Qazi' })
     await expect(line.getByText(/1,5.kg/).first()).toBeVisible()
     await expect(line.getByText('50' + NBSP + '000' + NBSP + "so'm", { exact: true })).toBeVisible() // 33 333 × 1.5 = 49 999.5 -> 50 000
 
@@ -271,7 +271,7 @@ test.describe('the delivery quote', () => {
 
     await expect(page.getByText('Minimal buyurtma miqdori yetarli emas')).toBeVisible()
     await expect(page.getByText(/kamida 30.000\sso'm/)).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Buyurtma berish/ })).toBeDisabled()
+    await expect(page.getByRole('button', { name: /^Minimal buyurtma: 30.000\sso'm$/ })).toBeDisabled()
 
     // One more dish and the (re-asked) quote lets it through
     await page.getByRole('button', { name: 'Lavash (Standart): ko\'paytirish' }).click()

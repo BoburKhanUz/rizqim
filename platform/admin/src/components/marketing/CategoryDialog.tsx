@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Field, fieldClass, Switch } from '@rizqim/ui';
+import { Field, fieldClass } from '@rizqim/ui';
 import { useCreateCategory, useUpdateCategory, type Category, type CategoryInput } from '@/lib/api/marketing';
 import { errorText, fieldError } from '@/lib/errors';
 import { useT } from '../I18nProvider';
+import { SwitchRow } from '../SwitchRow';
 import { ImageField, ReasonDialog } from './MarketingParts';
 
 // A new category or the change of one (marketing.manage + a reason). Two levels only: the parent is a top-level category, and a
@@ -85,8 +86,8 @@ export function CategoryDialog({ category, all, onDone, onClose }: { category: C
         }}
         error={fieldError(mutation.error, 'image')}
       />
-      {category?.image_preview && !image && <Switch checked={removeImage} onChange={setRemoveImage} label={t('marketing_category_removeIcon')} />}
-      <Switch checked={active} onChange={setActive} label={t('marketing_category_active')} />
+      {category?.image_preview && !image && <SwitchRow checked={removeImage} onChange={setRemoveImage} label={t('marketing_category_removeIcon')} />}
+      <SwitchRow checked={active} onChange={setActive} label={t('marketing_category_active')} />
     </ReasonDialog>
   );
 }

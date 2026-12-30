@@ -56,7 +56,7 @@ function FormatForm({ branchId, data }: { branchId: number; data: PosFormat }) {
 
       <Card className="flex flex-col gap-4">
         <h2 className="text-headline font-bold text-fg">{t('fmt_profile_title')}</h2>
-        <div role="radiogroup" aria-label={t('fmt_profile_group')} className="grid gap-3 sm:grid-cols-2">
+        <div role="radiogroup" aria-label={t('fmt_profile_group')} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {data.profiles.map((profile) => {
             const selected = profile.key === data.profile;
             return (
@@ -90,7 +90,7 @@ function FormatForm({ branchId, data }: { branchId: number; data: PosFormat }) {
             );
           })}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SelectField
             label={t('fmt_mode')}
             hint={t('fmt_firstScreen', { screen: labelFor(t, 'fmt_screen_', data.first_screen) })}
@@ -115,7 +115,7 @@ function FormatForm({ branchId, data }: { branchId: number; data: PosFormat }) {
       <Card className="flex flex-col gap-3">
         <h2 className="text-headline font-bold text-fg">{t('fmt_template_title')}</h2>
         <p className="text-footnote text-fg-muted">{t('fmt_template_intro', { profile: current?.label ?? data.profile_label })}</p>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TemplateList title={t('fmt_template_stations')} empty={t('fmt_template_none')} items={data.template.stations.map((station) => ({ name: `${station.name} (${station.kind_label})`, exists: station.exists }))} />
           <TemplateList title={t('fmt_template_dishes')} empty={t('fmt_template_none')} items={data.template.dishes.map((dish) => ({ name: `${dish.name} — ${dish.variants.join(', ')}`, exists: dish.exists }))} />
         </div>

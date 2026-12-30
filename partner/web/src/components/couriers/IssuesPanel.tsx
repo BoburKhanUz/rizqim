@@ -23,7 +23,7 @@ export function IssuesPanel({ manageCash, onDone }: { manageCash: boolean; onDon
     <Part
       title={t('cour_tab_issues')}
       action={
-        <div role="group" aria-label={t('cour_iss_view')} className="flex gap-1 rounded-control border border-line bg-surface p-1">
+        <div role="group" aria-label={t('cour_iss_view')} className="flex flex-wrap gap-1 rounded-control border border-line bg-surface p-1">
           {[false, true].map((value) => (
             <button
               key={String(value)}

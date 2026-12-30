@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
@@ -83,6 +84,56 @@ void main() {
       expect(taps, 1);
     });
 
+    testWidgets('secondary has a 1 px `line` edge; its size is as without it', (
+      WidgetTester tester,
+    ) async {
+      for (final (ThemeData theme, RzColors c) in <(ThemeData, RzColors)>[
+        (RzTheme.light(), RzColors.light),
+        (RzTheme.dark(), RzColors.dark),
+      ]) {
+        Future<(BorderSide, Size)> look(
+          RzButtonVariant variant, {
+          bool enabled = true,
+        }) async {
+          await tester.pumpWidget(
+            host(
+              RzButton(
+                label: 'Kirim',
+                variant: variant,
+                onPressed: enabled ? () {} : null,
+              ),
+              theme: theme,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final Finder material = find.descendant(
+            of: find.byType(RzButton),
+            matching: find.byType(Material),
+          );
+          final ShapeBorder? shape = tester.widget<Material>(material).shape;
+          return (
+            (shape! as OutlinedBorder).side,
+            tester.getSize(find.byType(RzButton)),
+          );
+        }
+
+        final (BorderSide edge, Size size) = await look(
+          RzButtonVariant.secondary,
+        );
+        expect(edge, BorderSide(color: c.line));
+        final (BorderSide none, Size plain) = await look(
+          RzButtonVariant.primary,
+        );
+        expect(none, BorderSide.none);
+        expect(size, plain);
+        final (BorderSide disabled, _) = await look(
+          RzButtonVariant.secondary,
+          enabled: false,
+        );
+        expect(disabled, BorderSide.none);
+      }
+    });
+
     testWidgets('fullWidth fills the row and a long label does not overflow', (
       WidgetTester tester,
     ) async {
@@ -106,6 +157,144 @@ void main() {
       );
       expect(tester.getSize(find.byKey(const Key('b'))).width, 200);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('RzButton: the icon goes before the label is cut', () {
+    const String label = "Schyot so'rash"; // 14 letters of 17 px, padding 48
+    const double whole = 14 * 17 + 48;
+
+    Future<void> pump(
+      WidgetTester tester,
+      double width, {
+      bool loading = false,
+    }) => tester.pumpWidget(
+      host(
+        SizedBox(
+          width: width,
+          child: RzButton(
+            label: label,
+            icon: Icons.receipt_long_outlined,
+            size: RzButtonSize.lg,
+            loading: loading,
+            fullWidth: true,
+            onPressed: () {},
+          ),
+        ),
+      ),
+    );
+
+    bool cut(WidgetTester tester) => tester
+        .renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text(label),
+            matching: find.byType(RichText),
+          ),
+        )
+        .didExceedMaxLines;
+
+    final Finder icon = find.byIcon(Icons.receipt_long_outlined).hitTestable();
+
+    testWidgets('room for both, for the label, for neither', (
+      WidgetTester tester,
+    ) async {
+      final Finder button = find.byType(FilledButton);
+      await pump(tester, whole + 28);
+      expect(icon, findsOneWidget);
+      expect(cut(tester), isFalse);
+      expect(
+        tester.getTopLeft(find.text(label)).dx - tester.getTopRight(icon).dx,
+        8,
+      );
+      final double height = tester.getSize(button).height;
+
+      await pump(tester, whole + 27);
+      expect(icon, findsNothing);
+      expect(cut(tester), isFalse);
+      expect(tester.getSize(button), Size(whole + 27, height));
+      expect(
+        tester.getCenter(find.text(label)).dx,
+        closeTo(tester.getCenter(button).dx, 0.01),
+        reason: 'the label takes the middle, no hole where the icon was',
+      );
+
+      await pump(tester, whole);
+      expect(cut(tester), isFalse);
+
+      await pump(tester, whole - 40);
+      expect(icon, findsNothing);
+      expect(cut(tester), isTrue);
+      expect(tester.getSize(button), Size(whole - 40, height));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a button as wide as its content does not shrink', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: whole + 20),
+            child: RzButton(
+              label: label,
+              icon: Icons.receipt_long_outlined,
+              size: RzButtonSize.lg,
+              onPressed: () {},
+            ),
+          ),
+        ),
+      );
+      expect(icon, findsNothing);
+      expect(cut(tester), isFalse);
+      final Finder button = find.byType(FilledButton);
+      expect(tester.getSize(button).width, whole + 20);
+      expect(
+        tester.getCenter(find.text(label)).dx,
+        closeTo(tester.getCenter(button).dx, 0.01),
+      );
+    });
+
+    testWidgets('the spinner stays', (WidgetTester tester) async {
+      await pump(tester, whole, loading: true);
+      expect(
+        tester.getSize(find.byType(CircularProgressIndicator)),
+        const Size.square(18),
+      );
+    });
+
+    testWidgets('dialogs that measure their children, and a free width', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          AlertDialog(
+            title: const Text('A'),
+            content: const Text('B'),
+            actions: <Widget>[
+              RzButton(label: 'Yopish', icon: Icons.check, onPressed: () {}),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(Icons.check).hitTestable(), findsOneWidget);
+
+      await tester.pumpWidget(
+        host(RzButton(label: 'Yopish', icon: Icons.check, onPressed: () {})),
+      );
+      // 6 letters of 15 px, padding 36, icon 28: as wide as it was with a Row
+      expect(tester.getSize(find.byType(FilledButton)).width, 6 * 15 + 64);
+    });
+
+    testWidgets('minWidth is where the label is whole', (
+      WidgetTester tester,
+    ) async {
+      await pump(tester, 600);
+      final Finder button = find.byType(RzButton);
+      expect(
+        tester.widget<RzButton>(button).minWidth(tester.element(button)),
+        whole,
+      );
     });
   });
 

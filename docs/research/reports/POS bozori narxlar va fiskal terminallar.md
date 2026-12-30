@@ -581,3 +581,45 @@ Narx masalasi kutilgandan oson chiqdi. 20 dollar bozorning o'rtasi. Choyxona uch
 Ikkinchi xulosa — bozor hajmi haqida. Faqat choyxonaning to'lovga qodir yadrosi uch yilda taxminan 22–72 ming dollar yillik daromad beradi. Bu biznes uchun yetarli emas. Shuning uchun tariflar format nomiga emas, xizmat darajasiga bog'langan: Start, Asosiy, Pro. Choyxona birinchi bozor bo'lib qoladi. Lekin o'sha tariflar kafe va oshxonaga (soni bo'yicha bozorning 45% i) o'zgarishsiz sotilishi kerak. Daromad o'sishi esa Pro tarifidagi Telegram buyurtma va filiallar orqali keladi.
 
 Keyingi eng qimmatli qadam kod yozish emas, uchta suhbat: pilot choyxona terminalining TXKM'i bilan, Rahmat bilan (API, bo'nak va kredit, shartnomadagi kafolat) va 3–5 choyxona egasi bilan 249 ming so'mlik narx bo'yicha.
+
+## Qayta tekshiruv: 30.12.2026 (1 USD = 12 301,66 so'm, cbu.uz)
+
+Sotuvchilarning o'z sahifalaridan, shu kuni o'qilgan [YB]. Uskuna va fiskal modul odatda alohida.
+
+| Tizim | Oylik narx | Birlik | Manba |
+|---|---|---|---|
+| **Jowi (jowi.app)** | bazaviy 0 so'm, muddatsiz; Julie moduli 30 kun bepul, keyin tushumdan 0,2% | restoran | [jowi.app/pricing](https://jowi.app/pricing/) |
+| Dastur-xon | 99 000 / 399 000 | joy | [dastur-xon.uz](https://dastur-xon.uz/) |
+| VKassa | 99 000 / 299 000 / 599 000 / 1 199 000 | 1 filial; KDS va cheksiz ofitsiant 299 000 dan | [vkassa.uz](https://vkassa.uz/) |
+| Paloma365 | 134 700 dan (yillikda 114 500) | nuqta | [paloma365.uz](https://paloma365.uz/) |
+| AliPos | 25 / 39 / 59 / 89 $ (≈ 307 500 / 479 800 / 725 800 / 1 094 800) | nuqta; +9 $ kassa, +5 $ ofitsiant, +3 $ KDS, +10 $ agregator; o'rnatish 1,5 mln | [alipos.uz](https://alipos.uz/uz/tariffs) |
+| Biznex | 349 000 / 549 000 (KDS va soliq 549 000 da) | joy | [biznex.uz](https://www.biznex.uz/) |
+| Mison | 390 000 / 690 000 / 1 200 000 dan | nuqta | [mison.uz](https://mison.uz/ru/) |
+| iiko (Enter-co) | 484 000 / 991 500 / 1 332 000 | **har kassa** | [enter-co.uz](https://enter-co.uz/) |
+| r_keeper (bulut) | 45 $ dan (≈ 553 600) | aniq narx so'rov bo'yicha | [r-keeper.uz](https://r-keeper.uz/) |
+
+- Oktyabrdan beri o'zgargani: Jowi jowi.app manzilida bepul bazaviy tarif bilan ishlayapti. Oktyabr yozuvidagi
+  "amalda bozordan chiqqan" degan xulosa **noto'g'ri**. Mison uchinchi tarif (1,2 mln dan) qo'shgan. Qolganlari o'sha narxda.
+- RAOS sayti endi do'konlarga (chakana) mo'ljallangan: 249 000 / 449 000 / 799 000.
+- RIZQIM: 149 000 / 249 000 / 449 000 ([BILLING.md](../../BILLING.md)).
+
+### O'rnatish va uskuna narxlari (30.12.2026, sotuvchilar sahifasidan [YB])
+
+| O'rnatish | Shart |
+|---|---|
+| AliPos | 1 500 000 so'm (1 kassa, 1 printer, 1 soat o'qitish); qo'shimcha kassa yoki printer 250 000; o'qitish 150 000 so'm/soat; agregator ulash 100 $; EPOS fiskal 1 140 000–1 500 000 |
+| Biznex | pullik, kelishuv bo'yicha; uskunani ijaraga ham beradi |
+| VKassa | o'rnatish va uskuna alohida, narxi restoranga qarab |
+| Mison | ikki tarifda mijoz o'zi ulaydi; joyiga borib o'rnatish 1 200 000 so'm/oydan boshlanadigan tarifda |
+| iiko (Zetta) | alohida hisoblanadi |
+| Paloma365, Dastur-xon | bepul ishga tushirish / o'zi ulanadi |
+
+| Uskuna | Narx, so'm | Sotuvchi |
+|---|---|---|
+| Sensorli monoblok 15,6" (Windows) | 4 000 000 – 4 800 000 | [REGOS](https://regos.uz/ru/market) |
+| Ikki ekranli monoblok 15"+15" | 5 489 000 | [Rofeev](https://www.rofeev.uz/category/all) |
+| Chek printeri 80 mm, LAN (Xprinter XP-T80Q) | 490 000 | REGOS |
+| Kassa qutisi | 660 000 – 770 000 | Rofeev, REGOS |
+| 2D skaner | 310 000 – 790 000 | REGOS, Rofeev |
+| Sunmi V2s / D2 mini / T2s | [Rahmat katalogi](https://rhmt.uz/pos/products/), narxlar QQS bilan | Rahmat (Sunmi'ning vakolatli servisi, 12 shahar) |
+| Monobloklar, printerlar | 235 $ dan / 18 $ dan | [YesPOS](https://dokon.yespos.uz/catalog), butun O'zbekistonga yetkazadi |

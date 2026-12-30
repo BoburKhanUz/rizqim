@@ -14,7 +14,7 @@ export function ProductFiscalFields({ draft, onChange, errors }: { draft: Fiscal
         <h2 className="text-headline font-bold text-fg">{t('fiscal_product_section')}</h2>
         <p className="text-footnote text-fg-muted">{t('fiscal_product_hint')}</p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label={t('fiscal_product_kind')} error={errors.kind}>
           {(control) => (
             <select {...control} className={fieldClass} value={draft.kind} onChange={(event) => onChange({ kind: event.target.value as ProductKind })}>

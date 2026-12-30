@@ -215,6 +215,8 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
         ),
       );
       if (!mounted) return;
+      // The rest divided anew: these are the next guests' bills
+      hideChangeMessage();
       setState(() {
         _billing = billing;
         _splitting = false;
@@ -224,6 +226,12 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     if (!mounted) return;
     setState(() => _busy = false);
     await refresh();
+  }
+
+  /// Another bill is another guest's: the change of the one before would lie on its button.
+  void _choose(PosBill b) {
+    if (b.uuid != _selectedBill?.uuid) hideChangeMessage();
+    setState(() => _selected = b.uuid);
   }
 
   Future<void> _printBill(PosBill bill) async {
@@ -283,7 +291,18 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     if (!mounted) return;
     await refresh();
     if (!mounted) return;
-    if (outcome != null && outcome.orderClosed) _finish();
+    if (outcome == null) return;
+    if (outcome.orderClosed) {
+      _finish(change: outcome.change);
+    } else if (outcome.change.isPositive) {
+      showChangeMessage(
+        context,
+        outcome.change,
+        outcome.bill.fiscal.status == 'offline'
+            ? PaymentPage.paidOffline
+            : "${outcome.bill.number}-schyot to'landi.",
+      );
+    }
   }
 
   Future<void> _retryFiscal(PosBill bill) async {
@@ -335,11 +354,12 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
   }
 
   /// Buyurtma yopildi: zal xaritasiga qaytish.
-  void _finish() {
+  void _finish({PosMoney change = PosMoney.zero}) {
     if (_online) {
       final String code = _order?.shortCode ?? '';
-      showPosMessage(
+      showChangeMessage(
         context,
+        change,
         _order?.status == 'delivered'
             ? '#$code: pul olindi.'
             : '#$code: pul olindi. Endi buyurtmani mijozga topshiring.',
@@ -347,7 +367,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
       unawaited(Navigator.of(context).maybePop());
       return;
     }
-    showPosMessage(context, "Buyurtma yopildi. Xona bo'shadi.");
+    showChangeMessage(context, change, "Buyurtma yopildi. Xona bo'shadi.");
     final PosScope scope = _scope;
     Navigator.of(context).popUntil((Route<Object?> r) => r.isFirst);
     scope.go(CashierDestination.floor);
@@ -1182,7 +1202,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(RzRadius.control),
-          onTap: () => setState(() => _selected = b.uuid),
+          onTap: () => _choose(b),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
@@ -1414,6 +1434,16 @@ class BillPreview extends StatelessWidget {
   final int billsCount;
   final PosMoney prepaid;
 
+  static Widget _quantity(
+    RzColors c,
+    PosBillItem i, {
+    TextAlign? align,
+  }) => Text(
+    '${i.quantity.label(i.unit)} × ${unitPriceOf(i.amount, i.quantity).formatAmount()}',
+    textAlign: align,
+    style: RzType.footnote.copyWith(color: c.fgMuted),
+  );
+
   @override
   Widget build(BuildContext context) {
     final RzColors c = context.rz;
@@ -1422,6 +1452,7 @@ class BillPreview extends StatelessWidget {
     final PosMoney? each =
         bill.perGuestAmount ??
         (guests != null && guests > 1 ? perPerson(bill.total, guests) : null);
+    final bool narrow = MediaQuery.sizeOf(context).width < 600;
     return PosCard(
       title:
           (billsCount > 1 ? 'Schyot ${bill.number}/$billsCount' : 'Schyot') +
@@ -1440,21 +1471,25 @@ class BillPreview extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Expanded(
-                    child: Text(
-                      i.variantName == null || i.variantName!.isEmpty
-                          ? i.productName
-                          : '${i.productName} (${i.variantName})',
-                      style: RzType.body.copyWith(color: c.fg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          i.variantName == null || i.variantName!.isEmpty
+                              ? i.productName
+                              : '${i.productName} (${i.variantName})',
+                          style: RzType.body.copyWith(color: c.fg),
+                        ),
+                        // On a phone a column of its own would leave the name a word per line
+                        if (narrow) _quantity(c, i),
+                      ],
                     ),
                   ),
-                  SizedBox(
-                    width: 120,
-                    child: Text(
-                      '${i.quantity.label(i.unit)} × ${unitPriceOf(i.amount, i.quantity).formatAmount()}',
-                      textAlign: TextAlign.right,
-                      style: RzType.footnote.copyWith(color: c.fgMuted),
+                  if (!narrow)
+                    SizedBox(
+                      width: 120,
+                      child: _quantity(c, i, align: TextAlign.right),
                     ),
-                  ),
                   SizedBox(
                     width: 110,
                     child: Text(

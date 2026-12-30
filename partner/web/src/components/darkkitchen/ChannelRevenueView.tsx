@@ -146,7 +146,7 @@ function Report({ data, money }: { data: ChannelRevenue; money: (value: string) 
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { label: t('dk_gross'), value: data.totals.gross },
           { label: t('dk_commission'), value: data.totals.commission },
@@ -187,7 +187,7 @@ function Report({ data, money }: { data: ChannelRevenue; money: (value: string) 
           </tbody>
         </DataTable>
       </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
         <Card>
           <h2 className="mb-2 text-headline font-extrabold text-fg">{t('dk_byChannel')}</h2>
           <DataTable caption={t('dk_byChannel')}>
@@ -283,7 +283,7 @@ function CommissionsDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
               <Field label={t('dk_percentOn', { channel: channelLabel(channel, t) })} className="w-40">
                 {(control) => <input {...control} className={fieldClass} inputMode="decimal" placeholder="—" value={rates[channel]?.percent ?? ''} onChange={(event) => change(channel, { percent: event.target.value })} />}
               </Field>
-              <Field label={t('dk_noteOn', { channel: channelLabel(channel, t) })} className="min-w-48 flex-1">
+              <Field label={t('dk_noteOn', { channel: channelLabel(channel, t) })} className="min-w-[min(100%,12rem)] flex-1">
                 {(control) => <input {...control} className={fieldClass} maxLength={255} value={rates[channel]?.note ?? ''} onChange={(event) => change(channel, { note: event.target.value })} />}
               </Field>
             </div>

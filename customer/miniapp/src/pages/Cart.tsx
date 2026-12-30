@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { logApiError } from '../lib/apiError';
-import { cartLineTotal, quantityOfVariant, useCartStore } from '../store/cartStore';
+import { cartLineTotal, quantityOfVariant, useCartStore, type CartItem } from '../store/cartStore';
 import { useAddressStore } from '../store/useAddressStore';
 import type { Address } from '../store/useAddressStore';
 import { hapticFeedback } from '../lib/telegram';
@@ -50,6 +50,7 @@ import { nearestBranchId, openBranches, pickupBranchHint } from '../lib/pickupBr
 import { useBackLayer, useOffline } from '../platform/hooks';
 import { useLanguageStore, type TranslationKey } from '../store/languageStore';
 import { parseAmount, toAmount } from '../lib/money';
+import { cartLineTitles } from '../lib/cartLineTitle';
 import { DEFAULT_STORE_ADDRESS, getProductBasePrice, getStoreInfo, parsePrice } from '../lib/catalog';
 import { ORDERS_KEY } from '../hooks/useOrders';
 import AddressLocationField from '../features/address/AddressLocationField';
@@ -294,6 +295,8 @@ export default function Cart() {
   // The menu of the cart's store; null until it has loaded (nothing is judged against a menu that is not there)
   const loadedProducts = catalog && catalog.storeId === cartStoreId ? catalog.products : null;
   const storeProducts = loadedProducts ?? NO_PRODUCTS;
+  const titles = cartLineTitles(items, (item) => storeProducts.find((product) => product.id === item.productId)?.variants?.length);
+  const titleOf = (item: CartItem) => titles.get(item.id) ?? item.name;
   // Audit au4 F5: the saved prices of the cart are only a guess until the menu has loaded, so no order before it has
   const isMenuReady = loadedProducts !== null;
   const isMenuFailed = !isMenuReady && cartStoreId !== undefined && catalogFailedFor === cartStoreId;
@@ -526,6 +529,9 @@ export default function Cart() {
   const isBelowPreviewMinimum = priced !== null && priced.meets_min_order === false;
   const minOrderLimit = isBelowPreviewMinimum ? toAmount(priced.min_order_amount) : deliveryMethod === 'delivery' && quoted ? toAmount(quoted.min_order_amount) : storeMinOrder;
   const isMinOrderNotMet = isBelowPreviewMinimum || (deliveryMethod === 'delivery' && quoted ? quoted.meets_min_order === false : subtotal < storeMinOrder);
+  // The sum may be named: the server's for this very cart, or the store's once no zone can have another. While the quote
+  // is asked for, or failed, the zone's minimum is not known (and the order waits for the quote anyway)
+  const isMinOrderKnown = isBelowPreviewMinimum || !isQuoteBlocking;
 
   // Dishes of the same restaurant offered below the list; the product sheet opens for the ones with choices
   const upsell = useAddToCart({ storeInfoOf: () => getStoreInfo({ name: storeName, address: storeAddress }), availability });
@@ -915,24 +921,41 @@ export default function Cart() {
     if (confirmed) clearCart();
   };
 
+  // Why the order cannot be placed, in the few words a button has; null when nothing is wrong or it is only a matter of
+  // waiting. In the order the customer can put things right
+  const blockedBy = (): string | null => {
+    if (!isOrderDisabled) return null;
+    if (isStoreLocked) return t('cartStoreLockedButton');
+    if (isNotAccepting) return tx('notAccepting');
+    if (lineProblems.length > 0) return t('cartRemoveSoldOutButton');
+    if (priceChanges.length > 0) return t('cartConfirmPricesButton');
+    if (isQuoteBlocking && quote.status === 'refused') return quote.storeClosed ? tx('notAccepting') : t('cartNoDeliveryButton');
+    if (deliveryMethod === null) return tx('notAccepting');
+    if (deliveryMethod === 'delivery' && !selectedAddress) return t('cartChooseAddressButton');
+    if (deliveryMethod === 'delivery' && !hasDeliveryLocation) return t('cartMarkAddressButton');
+    if (isQuoteBlocking && quote.status === 'error') return t('cartQuoteFailedButton');
+    if (isMinOrderNotMet && isMinOrderKnown && minOrderLimit > 0) return t('cartMinOrderButton', { amount: formatMoney(minOrderLimit) });
+    if (isMenuFailed) return t('cartMenuFailedButton');
+    if (preview.status === 'error') return t('cartTotalFailedButton');
+    // A promo code that was refused is dropped, and the total asked for again without it
+    if (previewRefusal && previewRefusal.promoMessage === null) return t('cartRefusedButton');
+    if (preview.status === 'loading' || isQuoteBlocking || !isMenuReady) return null;
+    if (effectivePaymentMethod === null) return t(availablePaymentMethods.length === 0 ? 'cartNoPaymentButton' : 'cartKeshbekShortButton');
+    return null;
+  };
+
+  const blockReason = blockedBy();
+
   // The checkout action is Telegram's MainButton (or its stand-in in the bottom dock). The variant sheet takes it
   // over while it is open and gives it back when it closes (useMainButton keeps a stack); while an address is being
   // edited the form's own Save/Cancel are the actions, so it steps aside.
   useMainButton({
-    text: isStoreLocked
-      ? t('cartStoreLockedButton')
-      : isNotAccepting
-        ? tx('notAccepting')
-        : lineProblems.length > 0
-        ? t('cartRemoveSoldOutButton')
-        : priceChanges.length > 0
-          ? t('cartConfirmPricesButton')
-          : isQuoteBlocking && quote.status === 'refused'
-          ? quote.storeClosed ? tx('notAccepting') : t('cartNoDeliveryButton')
-          // The total is only ever the server's: without it the button names no sum (and cannot be pressed)
-          : total === null ? t('cartOrderButtonPlain') : t('cartOrderButton', { total: formatMoney(total) }),
+    // The total is only ever the server's: without it the button names no sum (and cannot be pressed)
+    text: blockReason ?? (total === null ? t('cartOrderButtonPlain') : t('cartOrderButton', { total: formatMoney(total) })),
     onClick: handlePlaceOrder,
     enabled: !isOrderDisabled,
+    // Every +/- asks for the quote and the total again: the button does not blink grey for it
+    waiting: isOrderDisabled && !offline && blockReason === null,
     progress: isOrdering,
     visible: items.length > 0 && !orderSuccess && !showAddressForm,
   });
@@ -1017,7 +1040,7 @@ export default function Cart() {
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <div className="flex min-w-0 flex-col items-start gap-2">
             <p className="text-body font-bold">{t('cartLineProblemsTitle')}</p>
-            <p className="text-footnote">{t('cartLineProblemsText', { names: lineProblems.map((issue) => issue.item.name).join(', ') })}</p>
+            <p className="text-footnote">{t('cartLineProblemsText', { names: lineProblems.map((issue) => titleOf(issue.item)).join(', ') })}</p>
             <Button variant="secondary" onClick={removeUnavailableLines}>
               {t('cartRemoveSoldOut')}
             </Button>
@@ -1030,7 +1053,7 @@ export default function Cart() {
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <div className="flex min-w-0 flex-col items-start gap-2">
             <p className="text-body font-bold">{t('cartPriceChangedTitle')}</p>
-            <p className="text-footnote">{t('cartPriceChangedText', { names: priceChanges.map((issue) => issue.item.name).join(', ') })}</p>
+            <p className="text-footnote">{t('cartPriceChangedText', { names: priceChanges.map((issue) => titleOf(issue.item)).join(', ') })}</p>
             <Button variant="secondary" onClick={acceptNewPrices}>
               {t('cartAcceptPrices')}
             </Button>
@@ -1158,7 +1181,8 @@ export default function Cart() {
                                   <span className="shrink-0 rounded-control border border-line bg-surface px-1.5 py-0.5 text-caption font-bold text-fg-muted">{t('cartDefaultAddress')}</span>
                                 )}
                               </span>
-                              <span className="block truncate text-footnote text-fg-muted"><AddressText>{addr.address}</AddressText></span>
+                              {/* Two lines: the street, which tells one address from another, comes after the city and the district */}
+                              <span className="line-clamp-2 text-footnote text-fg-muted"><AddressText>{addr.address}</AddressText></span>
                               {/* Audit au4 F3: the apartment and floor go to the courier with the order */}
                               {details && <span className="block truncate text-caption text-fg-muted" data-testid="address-details">{details}</span>}
                               {!hasMapPoint && (
@@ -1289,7 +1313,7 @@ export default function Cart() {
               <li key={item.id} className="flex gap-3 p-3">
                 <ProductImage src={item.image} className={cx('size-14 rounded-control', lineBlocked && 'opacity-50 grayscale')} />
                 <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-body font-bold text-fg">{item.name}</p>
+                  <p className="line-clamp-2 text-body font-bold text-fg">{titleOf(item)}</p>
                   {item.combo && item.combo.length > 0 && (
                     <ul aria-label={t('cartComboParts')} className="mt-0.5 text-footnote text-fg-muted">
                       {item.combo.map((part, index) => (
@@ -1514,7 +1538,7 @@ export default function Cart() {
 
       {/* Total (the checkout button is the MainButton) */}
       <Card className="flex flex-col gap-3">
-        {isMinOrderNotMet && (
+        {isMinOrderNotMet && isMinOrderKnown && (
           <div role="alert" className="flex items-start gap-3 rounded-control bg-warning-soft p-3 text-warning-soft-fg">
             <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
             <div>

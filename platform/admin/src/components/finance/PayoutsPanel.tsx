@@ -7,14 +7,11 @@ import { idempotencyKey } from '@/lib/api/orders';
 import { PAYOUT_FILTERS, useDecidePayout, usePayout, usePayouts, type PayoutCard, type PayoutFilter, type PayoutRow } from '@/lib/api/finance';
 import { errorText, fieldError } from '@/lib/errors';
 import { when } from '@/lib/format';
+import { CHIP, chipTone } from '../chip';
 import { ExportButton } from '../ExportButton';
 import { useT } from '../I18nProvider';
 import { PAYOUT_FILTER_LABEL, payoutTone, uzs } from './financeModel';
 import { reasonOk, ReasonFields, Row } from './ReasonDialog';
-
-const CHIP = 'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-footnote font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
-export const chipTone = (on: boolean) => (on ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface text-fg hover:bg-surface-2');
-export { CHIP };
 
 // Payoutlar: the stores' payout requests. Open ones first (oldest first); a card shows "Hisoblangan — Ushlangan qarz —
 // O'tkaziladi" and the approve / reject actions.

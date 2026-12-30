@@ -91,7 +91,7 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
         {!closed && <p className="text-footnote text-fg-muted">{t('shift_xNote', { time: formatDateTime(report.generated_at, language) })}</p>}
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 print:grid-cols-2">
         <Section title={t('shift_sales')}>
           <dl>
             <Figure label={t('shift_bills')} value={report.sales.bills} />
@@ -150,7 +150,7 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
         </Section>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 print:grid-cols-2">
         <Section title={t('shift_tenders')}>
           <DataTable caption={t('shift_tenders')}>
             <thead>
@@ -246,7 +246,7 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
         )}
       </Section>
 
-      <div className="grid gap-4 lg:grid-cols-3 print:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 print:grid-cols-3">
         <Section title={t('shift_deposits')}>
           <dl>
             <Figure label={t('shift_depTaken')} value={`${money(report.deposits.taken.amount)} (${report.deposits.taken.count})`} />

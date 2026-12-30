@@ -2,11 +2,12 @@
 
 import { useState } from 'react';
 import { Check, Layers, X } from 'lucide-react';
-import { Button, Card, CardSkeletons, EmptyState, Field, fieldClass, InlineError, Notice, Pill, Section, Switch } from '@rizqim/ui';
+import { Button, Card, CardSkeletons, EmptyState, Field, fieldClass, InlineError, Notice, Pill, Section } from '@rizqim/ui';
 import { useCatalog, useUpdatePlan, type FeatureInfo, type Plan, type PlanChange } from '@/lib/api/pos';
 import { errorText, fieldError } from '@/lib/errors';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
+import { SwitchRow } from '../SwitchRow';
 import { featureLabel } from './featureLabels';
 import { money } from './posModel';
 import { Facts, ReasonDialog } from './PosParts';
@@ -192,7 +193,7 @@ function PlanDialog({ plan, features, onDone, onClose }: { plan: Plan; features:
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-footnote font-bold text-fg-muted">{t('pos_plans_features')}</legend>
         {gated.map((feature) => (
-          <Switch
+          <SwitchRow
             key={feature.key}
             checked={form.features.includes(feature.key)}
             onChange={(on) => set('features', on ? [...form.features, feature.key] : form.features.filter((key) => key !== feature.key))}
@@ -200,7 +201,7 @@ function PlanDialog({ plan, features, onDone, onClose }: { plan: Plan; features:
           />
         ))}
       </fieldset>
-      <Switch checked={form.is_active} onChange={(on) => set('is_active', on)} label={t('pos_plans_active')} />
+      <SwitchRow checked={form.is_active} onChange={(on) => set('is_active', on)} label={t('pos_plans_active')} />
     </ReasonDialog>
   );
 }

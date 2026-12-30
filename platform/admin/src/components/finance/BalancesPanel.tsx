@@ -7,10 +7,10 @@ import { Button, Card, CardSkeletons, cx, Dialog, EmptyState, Field, fieldClass,
 import { BALANCE_FILTERS, useBalances, useLedger, type BalanceFilter, type BalanceRow } from '@/lib/api/finance';
 import { errorText } from '@/lib/errors';
 import { when } from '@/lib/format';
+import { CHIP, chipTone } from '../chip';
 import { ExportButton } from '../ExportButton';
 import { useT } from '../I18nProvider';
 import { BALANCE_FILTER_LABEL, ledgerTypeLabel, signed, uzs } from './financeModel';
-import { CHIP, chipTone } from './PayoutsPanel';
 import { Row } from './ReasonDialog';
 
 // Balans va qarzlar: every store's wallet and debt, split into the subscription part and the commission part (only the

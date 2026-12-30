@@ -133,7 +133,7 @@ export function AccountDialog({ account, onClose, onSaved, initialKind = 'custom
         {corporate && (
           <fieldset className="flex flex-col gap-4 rounded-card border border-line p-3">
             <legend className="px-1 text-footnote font-bold text-fg-muted">{t('corp_kind_corporate')}</legend>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <TextField label={t('corp_companyName')} value={company} onChange={setCompany} maxLength={160} error={error('company_name')} />
               <TextField label={t('corp_inn')} hint={t('corp_innHint')} value={inn} onChange={setInn} maxLength={16} inputMode="numeric" error={error('inn')} />
               <TextField label={t('corp_contactName')} value={contact} onChange={setContact} maxLength={120} error={error('contact_name')} />
@@ -152,7 +152,7 @@ export function AccountDialog({ account, onClose, onSaved, initialKind = 'custom
             <Check checked={approval} onChange={setApproval} label={t('corp_chargeApproval')} hint={t('corp_chargeApprovalHint')} />
           </fieldset>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <PhoneField label={t('acct_phone')} value={phone} onChange={setPhone} error={error('phone')} />
           <TextField label={t('acct_group')} hint={t('acct_groupHint')} value={group} onChange={setGroup} maxLength={100} error={error('group_name')} />
         </div>

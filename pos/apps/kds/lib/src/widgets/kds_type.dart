@@ -14,15 +14,24 @@ abstract final class KdsType {
     fontWeight: FontWeight.w700,
     fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
   );
+
+  /// "Stol 7" in the head of a ticket.
+  static const TextStyle table = TextStyle(
+    fontSize: 24,
+    height: 30 / 24,
+    fontWeight: FontWeight.w800,
+  );
   static const TextStyle line = TextStyle(
     fontSize: 21,
     height: 27 / 21,
     fontWeight: FontWeight.w700,
   );
+
+  /// Larger than the dish, on a line of the same height.
   static const TextStyle quantity = TextStyle(
-    fontSize: 21,
-    height: 27 / 21,
-    fontWeight: FontWeight.w700,
+    fontSize: 26,
+    height: 27 / 26,
+    fontWeight: FontWeight.w800,
     fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
   );
   static const TextStyle modifier = TextStyle(

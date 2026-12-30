@@ -108,7 +108,7 @@ export function CountEntry({ uuid, detail }: { uuid: string; detail: StockCountD
     <Card className="flex flex-col gap-4">
       <p className="text-footnote font-bold text-warning-soft-fg">{t('cnt_entryNote')}</p>
       <div className="flex flex-wrap items-end gap-3">
-        <Field label={t('cnt_search')} className="min-w-56">
+        <Field label={t('cnt_search')} className="min-w-[min(100%,14rem)]">
           {(control) => <input {...control} className={fieldClass} value={search} onChange={(event) => setSearch(event.target.value)} />}
         </Field>
         <Button variant="secondary" icon={Plus} disabled={listed.length === all.length} onClick={() => setAdded(new Set(all.map((row) => row.id)))}>

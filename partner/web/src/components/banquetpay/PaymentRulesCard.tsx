@@ -59,7 +59,7 @@ function RulesForm({ initial, readOnly, onSaved }: { initial: PaymentRules; read
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-body font-bold">{t('bqp_template')}</legend>
         {template.map((row, index) => (
-          <div key={index} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
+          <div key={index} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
             <SelectField<PaymentKind> label={t('bqp_colKind')} value={row.kind} options={kinds} onChange={(kind) => setRow(index, { kind, ...(kind === 'final' ? { percent: null } : {}) })} />
             <TextField
               label={t('bqp_percent')}
@@ -91,7 +91,7 @@ function RulesForm({ initial, readOnly, onSaved }: { initial: PaymentRules; read
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-body font-bold">{t('bqp_cancelRules')}</legend>
         {cancellation.map((rule, index) => (
-          <div key={index} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
+          <div key={index} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
             <TextField label={t('bqp_minDays')} value={String(rule.min_days)} inputMode="numeric" maxLength={3} onChange={(days) => setRule(index, { min_days: Number(days) || 0 })} />
             <TextField label={t('bqp_retainedPercent')} value={rule.retained_percent} inputMode="decimal" maxLength={6} onChange={(retained_percent) => setRule(index, { retained_percent })} />
             <Button variant="secondary" icon={Trash2} aria-label={t('bqp_removeRow')} disabled={cancellation.length <= 1} onClick={() => setCancellation((rows) => rows.filter((_, i) => i !== index))} />
@@ -104,7 +104,7 @@ function RulesForm({ initial, readOnly, onSaved }: { initial: PaymentRules; read
         </div>
       </fieldset>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextField label={t('bqp_reminders')} value={reminders} maxLength={40} onChange={setReminders} />
         <label className="flex min-h-11 items-center gap-2 self-end text-body">
           <input type="checkbox" checked={overdue} onChange={(event) => setOverdue(event.target.checked)} className="size-5" />

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pos_data/pos_data.dart';
 
 import '../features/billing/billing_page.dart';
+import '../features/billing/cashier_ui.dart' show hideChangeMessage;
 import '../features/order/order_page.dart';
 import 'cashier_shortcuts.dart';
 import 'pos_scope.dart';
@@ -41,6 +42,7 @@ abstract final class CashierRoutes {
   /// Istalgan sahifani joriy [PosScope] bilan ochadi.
   static Future<T?> push<T>(BuildContext context, Widget page) {
     final PosScope scope = PosScope.of(context);
+    hideChangeMessage();
     return Navigator.of(context).push<T>(
       MaterialPageRoute<T>(
         builder: (BuildContext _) => PosScope(

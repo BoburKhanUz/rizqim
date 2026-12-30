@@ -97,7 +97,7 @@ async function renderCart(paymentSettings: unknown) {
 const tab = (name: RegExp) => screen.getByRole('button', { name });
 const paymentTile = (name: RegExp) => screen.getByRole('radio', { name });
 const queryPaymentTile = (name: RegExp) => screen.queryByRole('radio', { name });
-const orderButton = () => screen.getByRole('button', { name: /^Buyurtma berish/ }) as HTMLButtonElement;
+const orderButton = () => screen.getByRole('button', { name: /^(Buyurtma berish|To'lov qabul qilinmayapti|Hozir buyurtma qabul qilmayapti)/ }) as HTMLButtonElement;
 // A tab is pressed, a payment method (a radio) is checked
 const isSelected = (element: HTMLElement) => element.getAttribute('aria-pressed') === 'true' || element.getAttribute('aria-checked') === 'true';
 
@@ -203,6 +203,7 @@ describe('Cart: payment methods follow the store settings the server enforces', 
 
     expect(screen.getByText("Do'kon hozircha to'lov qabul qilmayapti. Keyinroq urinib ko'ring.")).toBeInTheDocument();
     expect(orderButton()).toBeDisabled();
+    expect(orderButton()).toHaveTextContent("To'lov qabul qilinmayapti");
 
     fireEvent.click(orderButton());
     expect(post).not.toHaveBeenCalled();
@@ -278,6 +279,7 @@ describe('Cart: delivery and pickup follow the store switches the server enforce
     expect(tab(PICKUP)).toBeDisabled();
     expect(screen.getAllByText(/Do'kon hozircha yetkazib berishni ham, olib ketishni ham qabul qilmayapti/)).not.toHaveLength(0);
     expect(orderButton()).toBeDisabled();
+    expect(orderButton()).toHaveTextContent('Hozir buyurtma qabul qilmayapti');
 
     fireEvent.click(orderButton());
     expect(post).not.toHaveBeenCalled();

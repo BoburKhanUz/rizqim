@@ -234,7 +234,7 @@ test.describe('no connection', () => {
     await expect(order).toBeEnabled()
     await setOffline(page, true)
     await expect(strip(page)).toBeVisible()
-    await expect(page.getByText('Lavash (Standart)')).toBeVisible()
+    await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
     await expect(order).toBeDisabled()
     await shoot(page, 'offline-cart')
     await setOffline(page, false)
@@ -353,7 +353,7 @@ const PAGES: [name: string, open: (page: Page, api: FakeApi) => Promise<unknown>
     await page.goto(`/store/${api.store.uuid}`)
     await page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lavash', exact: true }) }).getByRole('button', { name: /^Qo'shish/ }).click()
     await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
-    await expect(page.getByText('Lavash (Standart)')).toBeVisible()
+    await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
   }],
   ['orders', async (page, api) => {
     api.addOrder({ status: 'new', payment_status: 'pending' })

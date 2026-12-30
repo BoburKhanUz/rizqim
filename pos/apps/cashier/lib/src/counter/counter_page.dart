@@ -56,7 +56,7 @@ class CounterPage extends StatefulWidget {
   State<CounterPage> createState() => _CounterPageState();
 }
 
-class _CounterPageState extends State<CounterPage> {
+class _CounterPageState extends State<CounterPage> with RefreshingState {
   CounterController? _ctl;
   CounterReadyBoard? _board;
 
@@ -117,8 +117,14 @@ class _CounterPageState extends State<CounterPage> {
     ctl.addListener(_publishDisplay);
     ctl.addListener(_syncPlate);
     ctl.addListener(_syncPaying);
+    ctl.addListener(_syncChange);
     unawaited(ctl.load());
     unawaited(ctl.queue.topUp());
+    startRefreshing(
+      scope.realtime,
+      filter: (PosEvent e) =>
+          e is PosFiscalReceiptUpdated || e is PosOrderBillChanged,
+    );
     if (scope.session.queueCalling) {
       final CounterReadyBoard board = CounterReadyBoard(
         repository: ctl.queue.repository,
@@ -142,6 +148,10 @@ class _CounterPageState extends State<CounterPage> {
     });
   }
 
+  /// Only a paid sale on the screen that waits for its fiscal receipt has something to read again.
+  @override
+  Future<void> refresh() async => _ctl?.refreshReceipt();
+
   /// M5 S5 (review M1): a sale waiting for its payment ("To'lov kutilmoqda") is a payment in progress.
   PaymentHold? _awaiting;
 
@@ -152,6 +162,15 @@ class _CounterPageState extends State<CounterPage> {
       _awaiting?.release();
       _awaiting = null;
     }
+  }
+
+  CounterStage _lastStage = CounterStage.cart;
+
+  /// The next guest's cart begins here, with no other page opened: the change of the one before leaves the screen.
+  void _syncChange() {
+    final CounterStage stage = _ctl!.stage;
+    if (stage == CounterStage.cart && _lastStage != stage) hideChangeMessage();
+    _lastStage = stage;
   }
 
   CounterStage? _shownStage;
@@ -213,6 +232,7 @@ class _CounterPageState extends State<CounterPage> {
     _ctl?.removeListener(_publishDisplay);
     _ctl?.removeListener(_syncPlate);
     _ctl?.removeListener(_syncPaying);
+    _ctl?.removeListener(_syncChange);
     _awaiting?.release();
     _plate.dispose();
     _searchFocus.dispose();
@@ -397,18 +417,55 @@ class _CounterPageState extends State<CounterPage> {
     final CounterController ctl = _ctl!;
     final PosBill? bill = await ctl.checkout(approve: _approve);
     if (bill == null || !mounted) return;
-    final PaymentOutcome? outcome = await CashierRoutes.push<PaymentOutcome>(
+    final Set<String> told = <String>{
+      for (final PosPayment p in bill.payments) p.uuid,
+    };
+    // The till locked itself on the page that waits for the receipt: the sale is finished all the same (the talon)
+    PaymentOutcome? signedOut;
+    final PaymentOutcome? closed = await CashierRoutes.push<PaymentOutcome>(
       context,
-      PaymentPage(bill: bill, order: ctl.order),
+      PaymentPage(
+        bill: bill,
+        order: ctl.order,
+        told: told,
+        onSignedOut: (PaymentOutcome o) => signedOut = o,
+      ),
     );
+    final PaymentOutcome? outcome = closed ?? signedOut;
     if (!mounted) return;
+    var change = PosMoney.zero;
     if (outcome == null) {
-      await ctl.refreshSale();
+      // No drawer here, as on the bill's page: it opens only with the payment's own answer
+      final LostRequestMemory memory = _scope.services.lostRequests;
+      final String scope = LostRequest.billPayScope(bill.uuid);
+      change = await ctl.refreshSale(
+        told: told,
+        sent: memory.cashUntold(scope),
+      );
+      if (change.isPositive) memory.cashTold(scope);
     } else {
-      ctl.paymentFinished(outcome.bill, orderClosed: outcome.orderClosed);
+      change = outcome.change;
+      await ctl.paymentFinished(
+        outcome.bill,
+        order: outcome.order,
+        change: change,
+      );
     }
+    if (!mounted) return;
     final CounterReceipt? r = ctl.receipt;
-    if (r == null || !mounted) return;
+    if (r == null) {
+      // A part is paid (one bill of several, a part payment): its change is told here, the rest is paid on this screen
+      // (not over the PIN screen: a locked till shows no guest's change)
+      if (_scope.services.auth.staff != null &&
+          (outcome != null || change.isPositive)) {
+        showChangeMessage(
+          context,
+          change,
+          "Qisman to'landi. Qoldi: ${ctl.total.format()}",
+        );
+      }
+      return;
+    }
     // P6-32 (pay first): the cup stickers and the bag label go to the label printer; never waited for, never blocking
     _labels.printLater(_labels.forOrder(r.order, number: r.number));
     // A4: the talon goes with the sale receipt; no printer (phone mode) — the number is on the screen
@@ -627,7 +684,7 @@ class _CounterPageState extends State<CounterPage> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Expanded(child: _menuColumn(ctl, phone: false)),
+        Expanded(child: _menuColumn(ctl, phone: false, tight: width < 1100)),
         VerticalDivider(width: 1, color: c.line),
         SizedBox(
           width: width >= 1200 ? 420 : 360,
@@ -720,7 +777,11 @@ class _CounterPageState extends State<CounterPage> {
     );
   }
 
-  Widget _menuColumn(CounterController ctl, {required bool phone}) {
+  Widget _menuColumn(
+    CounterController ctl, {
+    required bool phone,
+    bool tight = false,
+  }) {
     final PosScope scope = _scope;
     final PosSession session = scope.session;
     final PosCatalog cat = ctl.catalog!;
@@ -732,7 +793,7 @@ class _CounterPageState extends State<CounterPage> {
         if (said != null) _announcementBanner(said),
         Padding(
           padding: EdgeInsets.fromLTRB(12, phone ? 8 : 12, 12, 0),
-          child: _header(ctl, phone: phone),
+          child: _header(ctl, phone: phone, tight: tight),
         ),
         Expanded(
           child: MenuPanel(
@@ -751,7 +812,12 @@ class _CounterPageState extends State<CounterPage> {
     );
   }
 
-  Widget _header(CounterController ctl, {required bool phone}) {
+  /// [tight]: a 1024 px till, where the quantities would not all fit beside the channel.
+  Widget _header(
+    CounterController ctl, {
+    required bool phone,
+    required bool tight,
+  }) {
     final PosSession session = _scope.session;
     final bool hall = ctl.channel == PosChannel.hall;
     final Widget channel = SegmentedButton<PosChannel>(
@@ -759,12 +825,12 @@ class _CounterPageState extends State<CounterPage> {
         ButtonSegment<PosChannel>(
           value: PosChannel.takeaway,
           label: const Text('Olib ketish'),
-          icon: phone ? null : const Icon(Icons.shopping_bag_outlined),
+          icon: phone || tight ? null : const Icon(Icons.shopping_bag_outlined),
         ),
         ButtonSegment<PosChannel>(
           value: PosChannel.hall,
           label: const Text('Zalda'),
-          icon: phone ? null : const Icon(Icons.restaurant_outlined),
+          icon: phone || tight ? null : const Icon(Icons.restaurant_outlined),
         ),
       ],
       selected: <PosChannel>{hall ? PosChannel.hall : PosChannel.takeaway},
@@ -774,7 +840,7 @@ class _CounterPageState extends State<CounterPage> {
     );
     final Widget quantity = PosQuickQuantityBar(
       value: ctl.multiplier,
-      compact: phone,
+      compact: phone || tight,
       onChanged: ctl.setMultiplier,
     );
     // Review L: a guest comes back with a receipt (a copy, a refund)
@@ -956,15 +1022,60 @@ class _CounterPageState extends State<CounterPage> {
     VoidCallback? onPay,
     VoidCallback? onCancel,
   }) {
-    final RzColors c = context.rz;
     if (ctl.stage == CounterStage.done) {
       return SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: _doneView(ctl, phone: phone),
       );
     }
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) => _openCart(
+        ctl,
+        phone: phone,
+        low: box.maxHeight < MediaQuery.textScalerOf(context).scale(_lowCart),
+        onPay: onPay,
+        onCancel: onCancel,
+      ),
+    );
+  }
+
+  /// Under this height the queue number and the note of a waiting sale scroll with its dishes: with the ready list
+  /// above, a 600 px till had no room left for the dishes.
+  static const double _lowCart = 480;
+
+  Widget _openCart(
+    CounterController ctl, {
+    required bool phone,
+    required bool low,
+    VoidCallback? onPay,
+    VoidCallback? onCancel,
+  }) {
+    final RzColors c = context.rz;
     final bool waiting = ctl.stage == CounterStage.awaitingPayment;
     final PosOrder? order = ctl.order;
+    // The list has 8 px of its own
+    final double side = low ? 8 : 16;
+    final List<Widget> head = <Widget>[
+      if (ctl.number != null)
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: side),
+          child: PosQueueNumberCard(
+            number: '${ctl.number}',
+            orderLabel: counterOrderLabel(
+              ctl.channel,
+              tableLabel: ctl.tableLabel,
+            ),
+            dense: true,
+          ),
+        ),
+      Padding(
+        padding: EdgeInsets.fromLTRB(side, 8, side, 0),
+        child: Text(
+          "Buyurtma ochildi va oshxonaga yuborildi. To'lovni oling yoki mijoz voz kechsa bekor qiling.",
+          style: RzType.footnote.copyWith(color: c.fgMuted),
+        ),
+      ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -993,32 +1104,13 @@ class _CounterPageState extends State<CounterPage> {
             ],
           ),
         ),
-        if (waiting) ...<Widget>[
-          if (ctl.number != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: PosQueueNumberCard(
-                number: '${ctl.number}',
-                orderLabel: counterOrderLabel(
-                  ctl.channel,
-                  tableLabel: ctl.tableLabel,
-                ),
-                dense: true,
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              "Buyurtma ochildi va oshxonaga yuborildi. To'lovni oling yoki mijoz voz kechsa bekor qiling.",
-              style: RzType.footnote.copyWith(color: c.fgMuted),
-            ),
-          ),
-        ],
+        if (waiting && !low) ...head,
         Expanded(
           child: waiting && order != null
               ? ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   children: <Widget>[
+                    if (low) ...head,
                     for (final PosOrderItem i in order.activeItems)
                       PosOrderLineTile(
                         quantityLabel: i.quantity.label(i.unit),
@@ -1114,10 +1206,10 @@ class _CounterPageState extends State<CounterPage> {
                     ),
                   ),
               ],
-              AmountRow(
-                label: waiting ? "To'lanadi" : 'Jami (taxminan)',
-                amount: ctl.total,
-                bold: true,
+              PosTotalsPanel(
+                lines: const <PosTotalsLine>[],
+                totalLabel: waiting ? "To'lanadi" : 'Jami (taxminan)',
+                total: ctl.total,
               ),
               const SizedBox(height: 12),
               Tooltip(
@@ -1224,6 +1316,7 @@ class _CounterPageState extends State<CounterPage> {
         ? l.modifierLabels
         : l.dialogModifierLabels,
     amount: l.estimate,
+    amountBelow: true,
     onTap: l.combo != null && ctl.editable
         ? () => unawaited(_editCombo(l))
         : null,
@@ -1274,7 +1367,40 @@ class _CounterPageState extends State<CounterPage> {
             ),
           ],
         ),
+        if (r.change.isPositive)
+          Row(
+            children: <Widget>[
+              Text('Qaytim', style: RzType.headline.copyWith(color: c.fgMuted)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    r.change.format(),
+                    key: const ValueKey<String>('paid-change'),
+                    style: RzType.display.copyWith(
+                      color: c.successSoftFg,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         const SizedBox(height: 12),
+        if (r.fiscalPending) ...<Widget>[
+          NoticeBanner(
+            key: const ValueKey<String>('counter-fiscal-wait'),
+            message: r.fiscalFailed
+                ? "Fiskal chek chiqmadi. Pul olingan, qayta olmang. «Navbat»da «Qayta urinish»ni bosing."
+                : "Fiskal chek kutilmoqda. Pul olingan, qayta olmang. Sotuv «Navbat»da turadi.",
+            icon: r.fiscalFailed
+                ? Icons.warning_amber_rounded
+                : Icons.hourglass_top_rounded,
+          ),
+          const SizedBox(height: 12),
+        ],
         if (r.number != null)
           PosQueueNumberCard(
             number: '${r.number}',

@@ -224,11 +224,15 @@ class _AccountsPageState extends State<AccountsPage> {
                         'Jami qarz',
                         style: RzType.body.copyWith(color: c.fgMuted),
                       ),
-                      Text(
-                        (d?.totalDebt ?? PosMoney.zero).format(),
-                        style: RzType.display.copyWith(
-                          color: c.fg,
-                          fontWeight: FontWeight.w800,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          (d?.totalDebt ?? PosMoney.zero).format(),
+                          style: RzType.display.copyWith(
+                            color: c.fg,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                       Text(
@@ -238,7 +242,8 @@ class _AccountsPageState extends State<AccountsPage> {
                     ],
                   ),
                 ),
-                if (manage)
+                if (manage) ...<Widget>[
+                  const SizedBox(width: 12),
                   // P4-21: a new nasiya account is the plan's customer_accounts; accounts that exist, repayments and
                   // paying a bill to an account never depend on the plan
                   PlanButton(
@@ -248,6 +253,7 @@ class _AccountsPageState extends State<AccountsPage> {
                     variant: RzButtonVariant.secondary,
                     onPressed: () => _edit(),
                   ),
+                ],
               ],
             ),
           ),
@@ -394,6 +400,15 @@ class _AccountsPageState extends State<AccountsPage> {
         (_scope.session.bootstrap?.branch.settings.debtReminders ?? false) &&
         !a.isCorporate &&
         a.balance.isPositive;
+    final bool narrow = MediaQuery.sizeOf(context).width < 600;
+    final Widget days = ChoiceRow<int>(
+      options: const <int, String>{30: '30 kun', 90: '90 kun', 0: 'Hammasi'},
+      selected: _days,
+      onSelected: (int d) {
+        setState(() => _days = d);
+        unawaited(_loadStatement());
+      },
+    );
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
@@ -500,23 +515,14 @@ class _AccountsPageState extends State<AccountsPage> {
         const SizedBox(height: 16),
         PosCard(
           title: "Ko'chirma",
-          trailing: ChoiceRow<int>(
-            options: const <int, String>{
-              30: '30 kun',
-              90: '90 kun',
-              0: 'Hammasi',
-            },
-            selected: _days,
-            onSelected: (int d) {
-              setState(() => _days = d);
-              unawaited(_loadStatement());
-            },
-          ),
+          // Beside the title they leave it no room on a phone
+          trailing: narrow ? null : days,
           child: s == null || _statementLoading
               ? const LoadingBox()
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
+                    if (narrow) ...<Widget>[days, const SizedBox(height: 8)],
                     AmountRow(
                       label: "Boshida",
                       amount: s.openingBalance,

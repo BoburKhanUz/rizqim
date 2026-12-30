@@ -178,7 +178,7 @@ export function BanquetEventDialog({
         <CardSkeletons count={1} lines={4} label={t('loading')} />
       ) : (
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <TextField label={t('bq_customer')} value={name} onChange={setName} maxLength={120} autoFocus error={error('customer_name')} />
             <PhoneField label={t('bq_phone')} value={phone} onChange={setPhone} error={error('customer_phone')} />
             <SelectField
@@ -192,7 +192,7 @@ export function BanquetEventDialog({
             />
             <TextField label={t('bq_eventTitle')} value={title} onChange={setTitle} maxLength={160} />
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <DateField label={t('bq_date')} value={day} onChange={setDay} error={error('event_date')} />
             <SelectField
               label={t('bq_slot')}
@@ -206,7 +206,7 @@ export function BanquetEventDialog({
             />
           </div>
           {slot === 'custom' && (
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <TimeField label={t('bq_start')} value={start} onChange={setStart} error={error('start_time')} />
               <TimeField label={t('bq_end')} value={end} onChange={setEnd} error={error('end_time')} hint={end !== '' && end <= start ? t('bq_endNextDay') : undefined} />
             </div>
@@ -232,7 +232,7 @@ export function BanquetEventDialog({
               </p>
             )}
           </fieldset>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <SelectField
               label={t('bq_package')}
               value={packageId}
@@ -330,7 +330,7 @@ export function BanquetEventDialog({
             )}
           </fieldset>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <TextField label={t('bq_quoteCurrency')} hint={t('bq_quoteHint')} value={currency} onChange={setCurrency} maxLength={3} error={error('quote_currency')} />
             <NumberField label={t('bq_quoteRate')} value={rate} onChange={setRate} suffix="so'm" error={error('quote_rate')} />
           </div>

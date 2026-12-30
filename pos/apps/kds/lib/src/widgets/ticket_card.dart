@@ -15,6 +15,7 @@ import 'grill_timer_label.dart';
 import 'kds_type.dart';
 import 'line_marks.dart';
 import 'target_timer_label.dart';
+import 'ticket_place.dart';
 
 /// Bitta oshxona chiptasi: raqam, turi, kutish vaqti (rang, ikonka va yorliq bilan), izoh, taomlar va tugmalar.
 class TicketCard extends StatelessWidget {
@@ -342,6 +343,7 @@ class _CourseHeading extends StatelessWidget {
               label: '${CourseTag.label(course!)} tayyor',
               icon: Icons.done_rounded,
               variant: RzButtonVariant.success,
+              size: RzButtonSize.lg,
               fullWidth: true,
               loading: busy,
               onPressed: onBump,
@@ -405,10 +407,8 @@ class _Header extends StatelessWidget {
     final List<String> place = <String>[
       type?.shortLabel ?? ticket.type,
       if (ticket.hallRef case final String hall when hall.isNotEmpty) hall,
-      if (ticket.tableRef case final String table when table.isNotEmpty)
-        // Xona, tapchan va nomli joy o'z nomi bilan ("Xona 3"), raqam bo'lsa "Stol 7"
-        RegExp(r'^\d+$').hasMatch(table) ? 'Stol $table' : table,
     ];
+    final String? table = ticketTable(ticket);
     // P6-25 (kafe): kassada to'langan buyurtmaning stol tablichkasi — yuguruvchi shu stolga olib boradi
     final String? plate = switch (ticket.tableLabel?.trim()) {
       final String t when t.isNotEmpty => t,
@@ -423,64 +423,83 @@ class _Header extends StatelessWidget {
         : OrderStatus.fromWire(ticket.status)?.staffLabel ?? ticket.status;
     final String accepted = storeHm(ticket.acceptedAt ?? ticket.createdAt);
     final TextStyle meta = KdsType.meta.copyWith(color: fg);
+    final Widget title = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Flexible(
+          child: Text(
+            // P6-14: kassa navbat raqami asosiy; buyurtma kodi pastdagi qatorda
+            ticketNumber(ticket),
+            key: ticket.queueNumber != null
+                ? const ValueKey<String>('queue-number')
+                : null,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: KdsType.code.copyWith(color: fg),
+          ),
+        ),
+        if (isNew) ...<Widget>[const SizedBox(width: 8), const NewBadge()],
+        if (plate != null && !voided) ...<Widget>[
+          const SizedBox(width: 10),
+          TablePlate(label: plate, color: fg),
+        ],
+      ],
+    );
 
     return Semantics(
       container: true,
       label:
-          '${ticket.code}, ${place.join(', ')}${plate != null ? ', ${TablePlate.text(plate)}' : ''}, kutish ${formatDuration(waiting)}${label != null ? ', $label' : ''}',
+          '${ticket.code}, ${<String>[...place, ?table].join(', ')}${plate != null ? ', ${TablePlate.text(plate)}' : ''}, kutish ${formatDuration(waiting)}${label != null ? ', $label' : ''}',
       child: Container(
         color: bg,
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Row(
-                    children: <Widget>[
-                      Flexible(
-                        child: Text(
-                          // P6-14: kassa navbat raqami asosiy; buyurtma kodi pastdagi qatorda
-                          ticket.queueNumber != null
-                              ? '№${ticket.queueNumber}'
-                              : ticket.code,
-                          key: ticket.queueNumber != null
-                              ? const ValueKey<String>('queue-number')
-                              : null,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: KdsType.code.copyWith(color: fg),
-                        ),
-                      ),
-                      if (isNew) ...<Widget>[
-                        const SizedBox(width: 8),
-                        const NewBadge(),
-                      ],
-                      if (plate != null) ...<Widget>[
-                        const SizedBox(width: 10),
-                        TablePlate(label: plate, color: fg),
-                      ],
-                    ],
+            if (voided)
+              VoidedHeadRow(title: title, color: fg)
+            else
+              Row(
+                children: <Widget>[
+                  Expanded(child: title),
+                  Icon(icon, color: fg, size: 26),
+                  const SizedBox(width: 6),
+                  Text(
+                    formatDuration(waiting),
+                    style: KdsType.timer.copyWith(color: fg),
                   ),
-                ),
-                Icon(icon, color: fg, size: 26),
-                const SizedBox(width: 6),
-                Text(
-                  formatDuration(waiting),
-                  style: KdsType.timer.copyWith(color: fg),
-                ),
-              ],
-            ),
+                ],
+              ),
             const SizedBox(height: 4),
             Row(
               children: <Widget>[
                 Icon(typeIcon, color: fg, size: 20),
                 const SizedBox(width: 6),
+                // Cancelled: "O'CHIRILDI" needs the first row, the number must stay whole there
+                if (plate != null && voided) ...<Widget>[
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 180),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: TablePlate(label: plate, color: fg),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
-                  child: Text(
-                    '${place.join(' · ')}  ·  $channel',
-                    maxLines: 1,
+                  child: Text.rich(
+                    TextSpan(
+                      children: <InlineSpan>[
+                        // The table is read from two metres, the hall and the till are not
+                        if (table != null)
+                          TextSpan(
+                            text: '$table  ',
+                            style: KdsType.table.copyWith(color: fg),
+                          ),
+                        TextSpan(text: '${place.join(' · ')} · $channel'),
+                      ],
+                    ),
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: meta.copyWith(fontWeight: FontWeight.w700),
                   ),
@@ -489,8 +508,8 @@ class _Header extends StatelessWidget {
                   const SizedBox(width: 6),
                   BrandBadge(brand: b, large: true),
                 ],
-                if (label != null) ...<Widget>[
-                  if (ticket.brands.isNotEmpty) const SizedBox(width: 8),
+                if (label != null && !voided) ...<Widget>[
+                  const SizedBox(width: 8),
                   Text(
                     label,
                     style: meta.copyWith(fontWeight: FontWeight.w700),
@@ -574,7 +593,7 @@ class _LineRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 52),
+                constraints: const BoxConstraints(minWidth: 56),
                 child: Text(
                   quantity,
                   style: KdsType.quantity.copyWith(
@@ -600,7 +619,7 @@ class _LineRow extends StatelessWidget {
                       Text(
                         '+ ${m.label}',
                         style: KdsType.modifier.copyWith(
-                          color: c.fgMuted,
+                          color: textColor,
                           decoration: strike,
                         ),
                       ),

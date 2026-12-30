@@ -126,7 +126,7 @@ class OwnerFinanceController extends Controller
             return $this->error($e->getMessage(), [], 422);
         }
 
-        return $this->success(PayoutView::presentLegacy($payout), 'Payout so\'rovi muvaffaqiyatli yuborildi.');
+        return $this->success(PayoutView::presentLegacy($payout), 'Pul yechish so\'rovi muvaffaqiyatli yuborildi.');
     }
 
     /**

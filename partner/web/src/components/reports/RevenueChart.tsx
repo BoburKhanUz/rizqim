@@ -32,7 +32,7 @@ export function RevenueChart({ series, groupBy }: { series: readonly Point[]; gr
         <h2 id={titleId} className="text-headline font-bold text-fg">
           {t('report_chartTitle')}
         </h2>
-        <div role="group" aria-label={t('report_chartTitle')} className="flex gap-1 rounded-control bg-surface-2 p-1">
+        <div role="group" aria-label={t('report_chartTitle')} className="flex flex-wrap gap-1 rounded-control bg-surface-2 p-1">
           {(['chart', 'table'] as const).map((mode) => (
             <button
               key={mode}

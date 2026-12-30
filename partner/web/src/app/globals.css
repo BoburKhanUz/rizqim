@@ -9,3 +9,131 @@
     cursor: pointer;
   }
 }
+
+/* A desktop is read from further away than a phone: the small sizes of the scale are one step larger there (docs/DESIGN.md) */
+@media (min-width: 1024px) {
+  :root {
+    --text-caption: 13px;
+    --text-caption--line-height: 18px;
+    --text-footnote: 14px;
+    --text-footnote--line-height: 20px;
+    --text-body: 16px;
+    --text-body--line-height: 22px;
+    --text-headline: 18px;
+    --text-headline--line-height: 24px;
+  }
+}
+
+/* components/reports/ui.tsx DataTable: how a table that does not fit is drawn. Outside the layers: it has the last word over the
+   utilities of the cells */
+/* Its cells wrap their words, and the buttons of a row stand under each other */
+.data-table[data-wrapped] {
+  table {
+    min-width: 0;
+  }
+  td > .flex {
+    flex-wrap: wrap;
+  }
+}
+/* Every row is a card */
+.data-table[data-stacked] {
+  table,
+  tbody,
+  tfoot,
+  tr {
+    display: block;
+    min-width: 0;
+  }
+  /* Out of sight, but a screen reader still has the header row */
+  thead {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  tr {
+    border-top: 1px solid var(--color-line);
+    padding-block: 0.75rem;
+  }
+  tbody:first-of-type > tr:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+  td,
+  tbody th,
+  tfoot th {
+    display: flow-root;
+    min-width: 0;
+    max-width: none;
+    border: 0;
+    padding: 0.1875rem 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  [data-label]::before {
+    content: attr(data-label);
+    text-align: left;
+    font-size: var(--text-footnote);
+    font-weight: 400;
+    color: var(--color-fg-muted);
+  }
+  [data-label=""]::before {
+    content: none;
+  }
+  [colspan] {
+    text-align: left;
+  }
+  td:empty {
+    display: none;
+  }
+}
+/* On a phone a cell is a line: the column's name on the left, the figure on the right */
+@media (width < 48rem) {
+  .data-table[data-stacked] {
+    td:not([colspan]),
+    tbody th:not([colspan]),
+    tfoot th:not([colspan]) {
+      text-align: right;
+    }
+    [data-label]::before {
+      float: left;
+      max-width: 50%;
+      padding-right: 0.75rem;
+    }
+    td > .flex,
+    td > div > .flex:not(.flex-col) {
+      justify-content: flex-end;
+    }
+    td > span.flex-col {
+      align-items: flex-end;
+    }
+  }
+}
+/* On a wider screen the figures stand side by side, each under its column's name */
+@media (width >= 48rem) {
+  .data-table[data-stacked] {
+    tr {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+      gap: 0.5rem 1rem;
+    }
+    td,
+    tbody th,
+    tfoot th {
+      text-align: left;
+    }
+    [data-label]::before {
+      display: block;
+    }
+    td > .flex {
+      flex-wrap: wrap;
+      justify-content: flex-start;
+    }
+    [colspan],
+    td:last-child:has(> .flex button) {
+      grid-column: 1 / -1;
+    }
+  }
+}

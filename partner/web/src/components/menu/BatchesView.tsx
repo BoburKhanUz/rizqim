@@ -113,7 +113,7 @@ function BatchBranch({ branches, branchId, onChoose, canManage }: { branches: Ar
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-4">
-        <BranchSelect branches={branches} value={branchId} onChange={onChoose} className="min-w-52 max-w-xs" />
+        <BranchSelect branches={branches} value={branchId} onChange={onChoose} className="min-w-[min(100%,13rem)] max-w-xs" />
         <div className="flex items-center gap-2">
           <Switch checked={includeClosed} onChange={setIncludeClosed} label={t('menu_batch_show_closed')} />
           <span className="text-body text-fg">{t('menu_batch_show_closed')}</span>
@@ -137,7 +137,7 @@ function BatchBranch({ branches, branchId, onChoose, canManage }: { branches: Ar
           action={canManage ? <Button onClick={() => setAction({ kind: 'open' })}>{t('menu_batch_open')}</Button> : undefined}
         />
       ) : (
-        <ul className="grid gap-3 lg:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {query.data.map((batch) => {
             const produced = Number(batch.quantity_produced ?? 0);
             const left = Number(batch.quantity_left ?? 0);

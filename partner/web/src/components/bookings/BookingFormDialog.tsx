@@ -126,7 +126,7 @@ export function BookingFormDialog({
           options={[{ value: '', label: t('book_noRoom') }, ...rooms.map((room) => ({ value: String(room.id), label: `${room.name}${room.hall_name ? ` (${room.hall_name})` : ''}` }))]}
           error={error('room')}
         />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <DateField label={t('book_date')} value={day} onChange={setDay} error={error('start')} />
           <TimeField label={t('book_start')} value={start} onChange={setStart} />
           <TimeField label={t('book_end')} value={end} onChange={setEnd} error={error('end')} hint={overnight ? t('book_endNextDay') : t('book_endHint')} />
@@ -143,7 +143,7 @@ export function BookingFormDialog({
             {errors.fields.extra_table_ids && <p role="alert" className="text-footnote font-bold text-danger-soft-fg">{errors.fields.extra_table_ids}</p>}
           </fieldset>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField label={t('book_name')} value={name} onChange={setName} maxLength={100} autoFocus error={error('name')} />
           <PhoneField label={t('book_phone')} value={phone} onChange={setPhone} error={error('phone')} />
           <TextField label={t('book_guests')} value={guests} inputMode="numeric" onChange={setGuests} error={error('guests')} />

@@ -248,7 +248,7 @@ function Details({ application, manage, onNotice }: { application: ApplicationCa
               [t('stores_assignee'), application.assignee?.name ?? t('stores_noAssignee')],
             ] as Array<[string, string]>
           ).map(([label, value]) => (
-            <div key={label} className="contents">
+            <div key={label} className="sm:contents">
               <dt className="text-fg-muted">{label}</dt>
               <dd className="whitespace-pre-wrap break-words text-fg">{value}</dd>
             </div>

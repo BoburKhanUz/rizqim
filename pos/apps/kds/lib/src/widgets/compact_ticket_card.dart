@@ -12,6 +12,7 @@ import 'brand_badge.dart';
 import 'kds_type.dart';
 import 'line_marks.dart';
 import 'target_timer_label.dart';
+import 'ticket_place.dart';
 
 /// P6-33: ixcham chipta (barista va ichimlik sexlari: ko'p mayda chipta bir ekranda). Raqam va kutish vaqti bir
 /// qatorda, har taom bir qatorda (modifikatorlari shu qatorda, vergul bilan); qatorni bosish "tayyor"; vaqt maqsadi
@@ -83,9 +84,13 @@ class CompactTicketCard extends StatelessWidget {
                 WaitLevel.warn => 'Shoshiling',
                 WaitLevel.late => 'Kechikdi',
               };
-        final String id = ticket.queueNumber != null
-            ? '№${ticket.queueNumber}'
-            : ticket.code;
+        final String id = ticketNumber(ticket);
+        final String? place =
+            ticketTable(ticket) ??
+            switch (ticket.tableLabel?.trim()) {
+              final String t when t.isNotEmpty => TablePlate.text(t),
+              _ => null,
+            };
         return Material(
           color: c.surface,
           shape: RoundedRectangleBorder(
@@ -108,15 +113,68 @@ class CompactTicketCard extends StatelessWidget {
               Semantics(
                 container: true,
                 label:
-                    '$id, kutish ${formatDuration(waiting)}${label.isEmpty ? '' : ', $label'}',
+                    '$id${place == null ? '' : ', $place'}, kutish ${formatDuration(waiting)}${label.isEmpty ? '' : ', $label'}',
                 child: Container(
                   color: bg,
                   padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Flexible(
-                        child: Text(
-                          id,
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Row(
+                              children: <Widget>[
+                                Flexible(
+                                  child: Text(
+                                    id,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: KdsType.line.copyWith(
+                                      color: fg,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                if (isNew) ...<Widget>[
+                                  const SizedBox(width: 6),
+                                  const NewBadge(),
+                                ],
+                                for (final KitchenBrand b
+                                    in ticket.brands) ...<Widget>[
+                                  const SizedBox(width: 6),
+                                  BrandBadge(brand: b),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          if (entry.voided)
+                            Expanded(
+                              child: VoidedHeadline(
+                                color: fg,
+                                style: KdsType.line,
+                                iconSize: 20,
+                              ),
+                            )
+                          else ...<Widget>[
+                            Icon(icon, color: fg, size: 20),
+                            const SizedBox(width: 4),
+                            Text(
+                              formatDuration(waiting),
+                              style: KdsType.line.copyWith(
+                                color: fg,
+                                fontFeatures: const <FontFeature>[
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (place != null)
+                        Text(
+                          place,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: KdsType.line.copyWith(
@@ -124,27 +182,6 @@ class CompactTicketCard extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                      ),
-                      if (isNew) ...<Widget>[
-                        const SizedBox(width: 6),
-                        const NewBadge(),
-                      ],
-                      for (final KitchenBrand b in ticket.brands) ...<Widget>[
-                        const SizedBox(width: 6),
-                        BrandBadge(brand: b),
-                      ],
-                      const Spacer(),
-                      Icon(icon, color: fg, size: 20),
-                      const SizedBox(width: 4),
-                      Text(
-                        formatDuration(waiting),
-                        style: KdsType.line.copyWith(
-                          color: fg,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -181,6 +218,7 @@ class CompactTicketCard extends StatelessWidget {
                 label: 'Hammasi tayyor',
                 icon: Icons.done_all_rounded,
                 variant: RzButtonVariant.success,
+                size: RzButtonSize.lg,
                 fullWidth: true,
                 loading: orderBusy,
                 onPressed: onBumpAll,
@@ -292,7 +330,7 @@ class _CompactLine extends StatelessWidget {
                       Text(
                         mods,
                         style: KdsType.modifier.copyWith(
-                          color: c.fgMuted,
+                          color: textColor,
                           decoration: strike,
                         ),
                       ),

@@ -59,7 +59,7 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
       )}
       onClick={onOpen}
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           className="min-h-11 rounded-control text-left text-headline font-bold text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
@@ -112,18 +112,18 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
         </p>
       )}
 
-      {(order.customer?.name || showBranch) && (
-        <p className="truncate text-footnote text-fg">
-          {order.customer?.name}
-          {order.customer?.name && showBranch && order.branch_name ? ' · ' : ''}
-          {showBranch && order.branch_name ? <span className="text-fg-muted">{order.branch_name}</span> : null}
-        </p>
+      {(order.customer?.name || (showBranch && order.branch_name)) && (
+        <div className="text-footnote text-fg">
+          {order.customer?.name && <p className="truncate">{order.customer.name}</p>}
+          {/* Whose order it is has to be read whole */}
+          {showBranch && order.branch_name && <p className="text-fg-muted [overflow-wrap:anywhere]">{order.branch_name}</p>}
+        </div>
       )}
 
       <ul className="flex flex-col gap-0.5 text-footnote text-fg">
         {order.items.slice(0, ITEMS_SHOWN).map((item) => (
           <li key={item.id} className="flex justify-between gap-2">
-            <span className="min-w-0 truncate">
+            <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
               {item.product_name}
               {item.variant_name ? ` (${item.variant_name})` : ''}
             </span>
@@ -133,12 +133,16 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
         {extra > 0 && <li className="text-fg-muted">{t('board_itemsMore', { n: extra })}</li>}
       </ul>
 
-      {inKitchen && order.items_total > 0 && (
-        <p className="text-caption font-medium text-fg-muted">{t('board_kitchenProgress', { ready: order.items_ready, total: order.items_total })}</p>
+      {inKitchen && (
+        // The column holds both the accepted and the started ones: the card says which this one is
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption font-medium text-fg-muted">
+          <StatusBadge status={order.status} label={statusLabel(language, order.status, order.type)} />
+          {order.items_total > 0 && <span>{t('board_kitchenProgress', { ready: order.items_ready, total: order.items_total })}</span>}
+        </p>
       )}
       {order.courier?.name && <p className="text-caption text-fg-muted">{t('board_courier', { name: order.courier.name })}</p>}
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-bold text-fg">{formatMoney(order.total_price, language)}</span>
         {(order.status === 'canceled' || order.status === 'rejected' || order.status === 'refunded' || order.status === 'delivered') && (
           <StatusBadge status={order.status} label={statusLabel(language, order.status, order.type)} />

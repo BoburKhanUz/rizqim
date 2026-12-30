@@ -1,3 +1,8 @@
+import 'package:pos_core/pos_core.dart';
+
+/// Cash handed over for a payment: the sum paid and what the guest gave.
+typedef CashGiven = ({PosMoney amount, PosMoney given});
+
 /// Audit F7: one unanswered request, as `LostRequest` keeps it.
 class LostRequestEntry {
   const LostRequestEntry({
@@ -34,8 +39,39 @@ class LostRequestMemory {
     }
   }
 
+  /// The cash of the payments sent for a scope whose result this till has not told, by the request's signature. Kept
+  /// apart from [entry]: that one goes when another sum is tried, though the server may have taken the first.
+  final Map<String, Map<String, List<CashGiven>>> _cash =
+      <String, Map<String, List<CashGiven>>>{};
+
+  List<CashGiven> cashUntold(String scope) => <CashGiven>[
+    for (final List<CashGiven> c in _cash[scope]?.values ?? const []) ...c,
+  ];
+
+  /// A payment goes out: until it is answered it may have been taken, and its change is told by nobody.
+  void cashSent(String scope, String signature, List<CashGiven> cash) {
+    if (cash.isEmpty) return;
+    final Map<String, List<CashGiven>> sent =
+        _cash.remove(scope) ?? <String, List<CashGiven>>{};
+    sent[signature] = cash;
+    _cash[scope] = sent;
+    while (_cash.length > keep) {
+      _cash.remove(_cash.keys.first);
+    }
+  }
+
+  /// The server refused that request: nothing was taken with it.
+  void cashRefused(String scope, String signature) =>
+      _cash[scope]?.remove(signature);
+
+  /// The change is told.
+  void cashTold(String scope) => _cash.remove(scope);
+
   /// Another staff member or terminal: nothing of the one before is sent again.
-  void clear() => _entries.clear();
+  void clear() {
+    _entries.clear();
+    _cash.clear();
+  }
 
   Object? _owner;
 

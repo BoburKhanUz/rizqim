@@ -27,7 +27,7 @@ export function FunnelPanel({ months, enabled }: { months: number; enabled: bool
           <p className="max-w-prose text-footnote text-fg-muted">{t('metrics_funnelText', { months })}</p>
         </div>
         {can('stores.view') && (
-          <Link href="/stores/applications" className="inline-flex min-h-10 items-center gap-1 rounded-control px-2 text-footnote font-bold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand">
+          <Link href="/stores/applications" className="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-footnote font-bold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand">
             {t('metrics_openStores')}
             <ChevronRight aria-hidden="true" className="size-4" />
           </Link>

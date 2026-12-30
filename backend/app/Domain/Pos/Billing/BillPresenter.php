@@ -15,6 +15,7 @@ use App\Models\Payment;
 use App\Models\PosRefund;
 use App\Support\Money;
 use App\Support\Quantity;
+use Illuminate\Support\Collection;
 
 /**
  * The JSON of bills, payments and refunds for the till (amounts as decimal strings, quantities as numbers). The card's
@@ -37,7 +38,7 @@ final class BillPresenter
     {
         $order ??= Order::find($bill->order_id);
         $payments = Payment::where('bill_id', $bill->id)->orderBy('id')->get();
-        $paid = Money::sum(...$payments->where('status', 'paid')->pluck('amount')->all(), ...$payments->where('status', 'refunded')->pluck('amount')->all());
+        $paid = self::paidOf($bill, $payments);
         $total = Money::of($bill->total);
         $shares = OrderBillItem::where('bill_id', $bill->id)->orderBy('order_item_id')->get();
         $items = OrderItem::withTrashed()->whereIn('id', $shares->pluck('order_item_id'))->get()->keyBy('id');
@@ -116,6 +117,25 @@ final class BillPresenter
     }
 
     /**
+     * What the bill's payments hold. A bill still to be paid counts what PaymentService counts: a payment given back on
+     * it (RefundService, a reversal) is owed again, and `due_amount` is what the till collects. A paid bill stays paid
+     * whatever is refunded from it since (the refunds tell that), at its total: money reversed before it was paid and
+     * taken again is not counted twice.
+     *
+     * @param  Collection<int, Payment>  $payments  the bill's
+     */
+    private static function paidOf(OrderBill $bill, Collection $payments): Money
+    {
+        $paid = Money::sum(...$payments->where('status', 'paid')->pluck('amount')->all());
+        if ($bill->status->isPayable()) {
+            return $paid;
+        }
+        $taken = $paid->plus(Money::sum(...$payments->where('status', 'refunded')->pluck('amount')->all()));
+
+        return $bill->status === BillStatus::PAID ? Money::min($taken, Money::of($bill->total)) : $taken;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function payment(Payment $payment): array
@@ -166,7 +186,8 @@ final class BillPresenter
     public function order(Order $order): array
     {
         $bills = OrderBill::where('order_id', $order->id)->current()->get();
-        $paid = Money::sum(...Payment::whereIn('bill_id', $bills->pluck('id'))->whereIn('status', ['paid', 'refunded'])->pluck('amount')->all());
+        $payments = Payment::whereIn('bill_id', $bills->pluck('id'))->get()->groupBy('bill_id');
+        $paid = Money::sum(...$bills->map(fn (OrderBill $bill) => self::paidOf($bill, $payments->get($bill->id, collect())))->all());
 
         $unbilled = null;
         $outOfDate = false;

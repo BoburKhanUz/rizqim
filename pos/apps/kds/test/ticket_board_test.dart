@@ -60,7 +60,10 @@ void main() {
 
       expect(find.text('3 ta chipta'), findsOneWidget);
       expect(find.text('#K101'), findsOneWidget);
-      expect(find.textContaining('Zal · Asosiy zal · Stol 7'), findsOneWidget);
+      expect(
+        find.textContaining('Stol 7  Zal · Asosiy zal · Zal kassasi'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Zal kassasi'), findsOneWidget);
       expect(find.textContaining('Olib ketish'), findsOneWidget);
       expect(find.textContaining('Yetkazish'), findsOneWidget);

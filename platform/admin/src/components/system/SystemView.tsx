@@ -7,6 +7,7 @@ import { Card, cx, EmptyState, PageHeader, TAB_CLASS, tabTone } from '@rizqim/ui
 import type { MessageKey } from '@/i18n';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
+import { TabStrip } from '../TabStrip';
 import { FlagsTab } from './FlagsTab';
 import { LocationsTab } from './LocationsTab';
 import { PaymentsTab } from './PaymentsTab';
@@ -58,22 +59,24 @@ export function SystemView({ initialTab = 'settings' }: { initialTab?: SystemTab
   return (
     <>
       <PageHeader title={t('nav_system')} subtitle={t('system_subtitle')} />
-      <div role="tablist" aria-label={t('system_tabsLabel')} className="mb-4 flex flex-wrap gap-2">
-        {SYSTEM_TABS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`${prefix}-tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls={`${prefix}-panel-${id}`}
-            onClick={() => choose(id)}
-            className={cx(TAB_CLASS, tabTone(tab === id))}
-          >
-            {t(`system_tab_${id}`)}
-          </button>
-        ))}
-      </div>
+      <TabStrip value={tab}>
+        <div role="tablist" aria-label={t('system_tabsLabel')} className="mb-4 flex flex-wrap gap-2">
+          {SYSTEM_TABS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`${prefix}-tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls={`${prefix}-panel-${id}`}
+              onClick={() => choose(id)}
+              className={cx(TAB_CLASS, tabTone(tab === id))}
+            >
+              {t(`system_tab_${id}`)}
+            </button>
+          ))}
+        </div>
+      </TabStrip>
       <div role="tabpanel" id={`${prefix}-panel-${tab}`} aria-labelledby={`${prefix}-tab-${tab}`}>
         {tab === 'settings' && <SettingsTab onOpenPayments={() => choose('payments')} />}
         {tab === 'payments' && <PaymentsTab />}

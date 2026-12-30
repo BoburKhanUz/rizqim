@@ -7,7 +7,8 @@ import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 
 import '../features/billing/billing_page.dart';
-import '../features/billing/cashier_ui.dart' show showPosMessage;
+import '../features/billing/cashier_ui.dart'
+    show hideChangeMessage, showPosMessage;
 import '../features/billing/qr_offline_guard.dart';
 import '../features/order/kitchen_missed_banner.dart';
 import '../features/order/kitchen_tickets.dart';
@@ -283,6 +284,13 @@ class _HomeShellState extends State<HomeShell> {
   /// Offlayn sotilgan, serverda boshqa narxda saqlangan qatorlar (kassir "Tushunarli" bosguncha ko'rinadi).
   final List<PosSyncPriceNotice> _priceNotices = <PosSyncPriceNotice>[];
 
+  /// The cashier's own way to a section: the next guest's bill may be there, so the change of the one before goes.
+  /// [_go] alone also brings back to the hall after a payment, which is where the change is to be read.
+  void _pick(CashierDestination d) {
+    hideChangeMessage();
+    _go(d);
+  }
+
   void _go(CashierDestination d) {
     // P6-12: no hall map in the counter mode — "back to the hall" is back to the counter
     if (d == CashierDestination.floor &&
@@ -386,7 +394,7 @@ class _HomeShellState extends State<HomeShell> {
                         labelType: NavigationRailLabelType.all,
                         minWidth: 88,
                         groupAlignment: -1,
-                        onDestinationSelected: (int i) => _go(visible[i]),
+                        onDestinationSelected: (int i) => _pick(visible[i]),
                         destinations: <NavigationRailDestination>[
                           for (final CashierDestination d in visible)
                             NavigationRailDestination(
@@ -405,7 +413,7 @@ class _HomeShellState extends State<HomeShell> {
                 ? null
                 : NavigationBar(
                     selectedIndex: index,
-                    onDestinationSelected: (int i) => _go(visible[i]),
+                    onDestinationSelected: (int i) => _pick(visible[i]),
                     destinations: <NavigationDestination>[
                       for (final CashierDestination d in visible)
                         NavigationDestination(
@@ -419,12 +427,12 @@ class _HomeShellState extends State<HomeShell> {
           return CashierShortcuts(
             actions: <Type, Action<Intent>>{
               PosFloorIntent: PosShortcutAction<PosFloorIntent>(
-                (_) => _go(CashierDestination.floor),
+                (_) => _pick(CashierDestination.floor),
               ),
               PosSectionIntent: PosShortcutAction<PosSectionIntent>((
                 PosSectionIntent i,
               ) {
-                if (i.index < visible.length) _go(visible[i.index]);
+                if (i.index < visible.length) _pick(visible[i.index]);
               }),
             },
             child: shell,

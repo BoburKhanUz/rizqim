@@ -249,6 +249,46 @@ void main() {
     expect(billing().bills.single.dueAmount, const PosMoney.som(200000));
   });
 
+  test('a payment given back on an open bill is still due when the rest is paid offline', () async {
+    final Map<String, Object?> bill = billOf(
+      'b1',
+      1,
+      total: '10000.00',
+      paid: '4000.00',
+      items: <Map<String, Object?>>[share(11, '1.000', '10000.00')],
+    );
+    (bill['payments']! as List<Object?>).add(<String, Object?>{
+      'uuid': 'p-reversed',
+      'tender': 'cash',
+      'amount': '3000.00',
+      'status': 'refunded',
+    });
+    await copies(
+      items: <Map<String, Object?>>[line(11, '1.000', '10000.00')],
+      total: '10000.00',
+      bills: <Map<String, Object?>>[bill],
+    );
+    Future<void> pay(String amount) =>
+        store.enqueue(SyncOpType.billPay, <String, Object?>{
+          'order': 'o1',
+          'bill': 'b1',
+          'tenders': <Object?>[
+            <String, Object?>{'tender': 'cash', 'amount': amount},
+          ],
+        }, staffId: 1);
+
+    await pay('3000.00');
+    expect(billing().bills.single.paidAmount, const PosMoney.som(7000));
+    expect(billing().bills.single.dueAmount, const PosMoney.som(3000));
+    expect(billing().bills.single.awaitingReceipt, isFalse);
+    expect(book.order('o1')!['status'], 'preparing');
+
+    await pay('3000.00');
+    expect(billing().bills.single.paidAmount, const PosMoney.som(10000));
+    expect(billing().bills.single.dueAmount, PosMoney.zero);
+    expect(book.order('o1')!['status'], 'delivered');
+  });
+
   test(
     'P6-16: an offline card payment keeps the RRN and the last four digits',
     () async {

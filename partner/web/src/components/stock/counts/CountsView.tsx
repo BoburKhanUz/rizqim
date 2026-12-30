@@ -144,7 +144,7 @@ function NewCount({ branchId }: { branchId: number }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-end gap-3">
-        <Field label={t('cnt_note')} className="min-w-64">
+        <Field label={t('cnt_note')} className="min-w-[min(100%,16rem)]">
           {(control) => <input {...control} className={fieldClass} value={note} maxLength={255} onChange={(event) => setNote(event.target.value)} />}
         </Field>
         <Button icon={Plus} loading={create.isPending} onClick={submit}>

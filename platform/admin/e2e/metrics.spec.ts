@@ -86,7 +86,7 @@ const LISTS: Array<{ path: string; heading: string; list: string; ready: (page: 
   { path: '/orders', heading: 'Buyurtmalar', list: 'orders', ready: async (page) => void (await expect(page.getByRole('list', { name: "Buyurtmalar ro'yxati" })).toBeVisible()) },
   { path: '/stores', heading: 'Ovqatxonalar', list: 'stores', ready: async (page) => void (await expect(page.getByRole('list', { name: "Ovqatxonalar ro'yxati" })).toBeVisible()) },
   { path: '/stores/applications', heading: 'Ulash jarayoni', list: 'store_applications', ready: async (page) => void (await expect(page.getByRole('region', { name: 'Ariza' }).first()).toBeVisible()) },
-  { path: '/finance', heading: 'Moliya', list: 'finance_payouts', ready: async (page) => void (await expect(page.getByRole('list', { name: "Payout so'rovlari" })).toBeVisible()) },
+  { path: '/finance', heading: 'Moliya', list: 'finance_payouts', ready: async (page) => void (await expect(page.getByRole('list', { name: "Pul yechish so'rovlari" })).toBeVisible()) },
   { path: '/finance?tab=topups', heading: 'Moliya', list: 'finance_topups', ready: async (page) => void (await expect(page.getByRole('tab', { name: /^To'ldirishlar/ })).toHaveAttribute('aria-selected', 'true')) },
   { path: '/finance?tab=balances', heading: 'Moliya', list: 'finance_balances', ready: async (page) => void (await expect(page.getByRole('tab', { name: /^Balans/ })).toHaveAttribute('aria-selected', 'true')) },
   { path: '/audit', heading: 'Harakatlar jurnali', list: 'audit_logs', ready: async (page) => void (await expect(page.getByRole('heading', { name: 'Harakatlar jurnali', level: 1 })).toBeVisible()) },

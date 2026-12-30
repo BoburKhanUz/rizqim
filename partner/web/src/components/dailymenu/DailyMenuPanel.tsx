@@ -29,7 +29,7 @@ export function DailyMenuPanel() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-4">
-        <BranchSelect branches={choice.branches} value={choice.branchId} onChange={(id) => { choice.choose(id); setDate(''); }} className="min-w-52 max-w-xs" />
+        <BranchSelect branches={choice.branches} value={choice.branchId} onChange={(id) => { choice.choose(id); setDate(''); }} className="min-w-[min(100%,13rem)] max-w-xs" />
       </div>
       <MenuOfDay key={choice.branchId} branchId={choice.branchId} date={date} onDate={setDate} canEdit={canEdit} />
     </div>
@@ -150,7 +150,7 @@ function MenuEditor({ menu, onDate, canEdit, saved, onSaved }: { menu: DailyMenu
       {failure && !confirmCopy && <ErrorBanner message={failure.message} />}
 
       <div className="flex flex-wrap items-end gap-4">
-        <Field label={t('dm_search')} className="min-w-52 max-w-xs">
+        <Field label={t('dm_search')} className="min-w-[min(100%,13rem)] max-w-xs">
           {(control) => <input {...control} className={fieldClass} value={search} onChange={(event) => setSearch(event.target.value)} />}
         </Field>
         <p className="pb-3 text-body font-bold text-fg">{t('dm_selected', { n: [...selected].filter((id) => rotating.has(id)).length })}</p>

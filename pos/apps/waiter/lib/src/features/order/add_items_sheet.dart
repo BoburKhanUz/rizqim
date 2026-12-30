@@ -26,6 +26,7 @@ Future<bool?> showAddItemsSheet(
 }) => showWaiterSheet<bool>(
   context,
   fullHeight: true,
+  dragHandle: false,
   builder: (BuildContext sheetContext) => AddItemsSheet(
     controller: controller,
     catalog: catalog,
@@ -241,10 +242,11 @@ class _AddItemsSheetState extends State<AddItemsSheet> {
         builder: (BuildContext context, _) {
           final List<PosProduct> products = _products;
           final bool searching = _search.text.trim().isNotEmpty;
+          final bool quick = !searching && _quick.isNotEmpty;
           return Column(
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 6),
                 child: Row(
                   children: <Widget>[
                     Expanded(
@@ -293,8 +295,7 @@ class _AddItemsSheetState extends State<AddItemsSheet> {
                   value: _cart.seat,
                   onChanged: (int? v) => _cart.seat = v,
                 ),
-              if (!searching) ...<Widget>[
-                _QuickRow(products: _quick, cart: _cart, onTap: _tap),
+              if (!searching)
                 SizedBox(
                   height: 56,
                   child: ListView(
@@ -320,38 +321,49 @@ class _AddItemsSheetState extends State<AddItemsSheet> {
                     ],
                   ),
                 ),
-              ],
               Expanded(
-                child: products.isEmpty
+                child: products.isEmpty && !quick
                     ? const EmptyState(
                         icon: Icons.search_off,
                         title: 'Taom topilmadi',
                       )
                     : ListView.separated(
+                        // Another category starts from its first dish
+                        key: ValueKey<int?>(searching ? null : _categoryId),
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                        itemCount: products.length,
+                        itemCount: products.length + (quick ? 1 : 0),
                         separatorBuilder: (_, _) =>
                             Divider(height: 1, color: c.line),
-                        itemBuilder: (BuildContext context, int i) =>
-                            _ProductRow(
-                              product: products[i],
-                              catalog: _catalog,
+                        itemBuilder: (BuildContext context, int row) {
+                          // Tea and bread scroll away with the dishes: on a phone every row counts
+                          if (quick && row == 0) {
+                            return _QuickRow(
+                              products: _quick,
                               cart: _cart,
-                              multipliers: _multipliers(products[i]),
-                              showWait: _session.skewersOn,
-                              weighedLater: _weighedLater(products[i]),
-                              onMultiply: (int n) =>
-                                  unawaited(_multiply(products[i], n)),
-                              onTap: () => unawaited(_tap(products[i])),
-                              onOptions: () =>
-                                  unawaited(_chooseOptions(products[i])),
-                              onRemoveOne: (PosVariant v) =>
-                                  _cart.setPlainQuantity(
-                                    products[i],
-                                    v,
-                                    _cart.plainQuantityOf(v) - PosQuantity.one,
-                                  ),
-                            ),
+                              onTap: _tap,
+                            );
+                          }
+                          final int i = quick ? row - 1 : row;
+                          return _ProductRow(
+                            product: products[i],
+                            catalog: _catalog,
+                            cart: _cart,
+                            multipliers: _multipliers(products[i]),
+                            showWait: _session.skewersOn,
+                            weighedLater: _weighedLater(products[i]),
+                            onMultiply: (int n) =>
+                                unawaited(_multiply(products[i], n)),
+                            onTap: () => unawaited(_tap(products[i])),
+                            onOptions: () =>
+                                unawaited(_chooseOptions(products[i])),
+                            onRemoveOne: (PosVariant v) =>
+                                _cart.setPlainQuantity(
+                                  products[i],
+                                  v,
+                                  _cart.plainQuantityOf(v) - PosQuantity.one,
+                                ),
+                          );
+                        },
                       ),
               ),
               if (!_cart.isEmpty) _bottomBar(context),
@@ -472,10 +484,10 @@ class _AddItemsSheetState extends State<AddItemsSheet> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: RzButton(
-                    label: sendLabel,
-                    icon: Icons.send_rounded,
                     size: RzButtonSize.lg,
                     fullWidth: true,
+                    label: sendLabel,
+                    icon: Icons.send_rounded,
                     loading: _sending,
                     onPressed: online && !_ctl.busy ? _send : null,
                   ),
@@ -506,7 +518,7 @@ class _QuickRow extends StatelessWidget {
     if (products.isEmpty) return const SizedBox.shrink();
     final RzColors c = context.rz;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: <Widget>[
           for (final PosProduct p in products) ...<Widget>[

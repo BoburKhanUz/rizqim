@@ -97,7 +97,7 @@ export function VariantFields({ variants, onChange, batchTracked, errors }: Vari
               <h3 className="text-body font-bold text-fg">{t('menu_variant_n', { n: index + 1 })}</h3>
               <IconButton icon={Trash2} label={`${t('menu_remove_variant')}: ${index + 1}`} onClick={() => onChange(variants.filter((_, i) => i !== index))} disabled={variants.length <= 1} />
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label={t('menu_variant_name')} error={error('name')}>
                 {(control) => <input {...control} className={fieldClass} value={variant.name} maxLength={255} onChange={(event) => update(index, { name: event.target.value })} />}
               </Field>

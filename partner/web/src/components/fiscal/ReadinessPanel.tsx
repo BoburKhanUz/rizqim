@@ -157,7 +157,7 @@ function ReadinessBody({
     <div className="flex flex-col gap-4">
       <p className="text-footnote text-fg-muted">{t('fiscal_ready_intro')}</p>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="flex flex-col gap-1">
           <span className="text-footnote font-bold text-fg-muted">{t('fiscal_tab_settings')}</span>
           <Pill tone={stateTone} className="self-start">

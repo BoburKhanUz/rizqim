@@ -29,13 +29,13 @@ function setup(routes: Parameters<typeof mockFetch>[0] = {}, { permissions = FIN
 describe('FinanceView', () => {
   it('lists the open payouts, counts the tabs and puts the second approvals on top', async () => {
     setup();
-    const list = await screen.findByRole('list', { name: "Payout so'rovlari" });
-    expect(within(list).getByRole('button', { name: 'Payout #12ni ochish' })).toHaveTextContent("400 000 so'm");
+    const list = await screen.findByRole('list', { name: "Pul yechish so'rovlari" });
+    expect(within(list).getByRole('button', { name: "#12 pul yechish so'rovini ochish" })).toHaveTextContent("400 000 so'm");
     expect(within(list).getByText('8600 **** **** 9012')).toBeInTheDocument();
-    expect(await screen.findByRole('tab', { name: 'Payoutlar (2)' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('tab', { name: "Pul yechish so'rovlari (2)" })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: "Qo'lda tuzatish (1)" })).toBeInTheDocument();
     const queue = await screen.findByRole('region', { name: 'Ikkinchi tasdiq kutilmoqda' });
-    expect(within(queue).getByText(/Payout: Lazzat Oshxona — 1 000 000.so'm \(birinchi tasdiq: Aziza Karimova\)/)).toBeInTheDocument();
+    expect(within(queue).getByText(/Pul yechish so'rovi: Lazzat Oshxona — 1 000 000.so'm \(birinchi tasdiq: Aziza Karimova\)/)).toBeInTheDocument();
     expect(within(queue).getByText(/Tuzatish: Lazzat Oshxona — 1 500 000.so'm \(Moliya 1\)/)).toBeInTheDocument();
     expect(screen.getByText(/1 000 000.so'm va undan katta summani ikki xodim tasdiqlaydi/)).toBeInTheDocument();
   });
@@ -43,8 +43,8 @@ describe('FinanceView', () => {
   it('shows "Hisoblangan — Ushlangan qarz — O\'tkaziladi" and approves with a reason and one Idempotency-Key', async () => {
     const approved = payoutCard({ status: 'completed', status_label: "O'tkazildi", netted_amount: '298000.00', transferred_amount: '102000.00', breakdown: { ...payoutCard().breakdown!, preview: false }, actions: { can_approve: false, can_reject: false, approve_completes: true } });
     const { user, callsTo, fetchMock } = setup({ 'POST /finance/payouts/12/approve': () => ok(approved) });
-    await user.click(await screen.findByRole('button', { name: 'Payout #12ni ochish' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Payout #12' });
+    await user.click(await screen.findByRole('button', { name: "#12 pul yechish so'rovini ochish" }));
+    const dialog = await screen.findByRole('dialog', { name: "Pul yechish so'rovi #12" });
     const breakdown = within(dialog).getByRole('region', { name: 'Hisob' });
     expect(within(breakdown).getByText('Hisoblangan').nextSibling).toHaveTextContent("400 000 so'm");
     expect(within(breakdown).getByText('Ushlangan qarz').nextSibling).toHaveTextContent("−298 000 so'm");
@@ -53,7 +53,7 @@ describe('FinanceView', () => {
     expect(within(breakdown).getByText(/Hozir tasdiqlansa shunday/)).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Tasdiqlash' }));
-    const form = await screen.findByRole('dialog', { name: 'Payoutni tasdiqlash' });
+    const form = await screen.findByRole('dialog', { name: "Pul yechish so'rovini tasdiqlash" });
     expect(form).toHaveAccessibleDescription(/102\s000\sso'm kartaga o'tkaziladi, 298\s000\sso'm qarzga ushlanadi/);
     const submit = within(form).getByRole('button', { name: 'Tasdiqlash' });
     expect(submit).toBeDisabled();
@@ -70,7 +70,7 @@ describe('FinanceView', () => {
   it('tells the first approver that another member completes a payout of a million', async () => {
     const first = payoutCard({ id: 20, amount: '1000000.00', status: 'awaiting_second', status_label: 'Ikkinchi tasdiq kutilmoqda', needs_second_approval: true, first_approval: { by: { id: 1, name: 'Aziza Karimova' }, at: '2026-10-28T09:30:00+05:00', note: null }, actions: { can_approve: false, can_reject: true, approve_completes: true } });
     setup({ 'GET /finance/payouts/20': () => ok(first) }, { initial: { ...START, payout: 20 } });
-    const dialog = await screen.findByRole('dialog', { name: 'Payout #20' });
+    const dialog = await screen.findByRole('dialog', { name: "Pul yechish so'rovi #20" });
     expect(await within(dialog).findByText('Siz birinchi tasdiqni bergansiz: ikkinchi tasdiqni boshqa xodim beradi.')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Tasdiqlash' })).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Rad etish' })).toBeInTheDocument();
@@ -82,9 +82,9 @@ describe('FinanceView', () => {
       'GET /finance/payouts/30': () => ok(pending),
       'POST /finance/payouts/30/approve': () => ok({ ...pending, status: 'awaiting_second', status_label: 'Ikkinchi tasdiq kutilmoqda' }),
     }, { initial: { ...START, payout: 30 } });
-    const dialog = await screen.findByRole('dialog', { name: 'Payout #30' });
+    const dialog = await screen.findByRole('dialog', { name: "Pul yechish so'rovi #30" });
     await user.click(await within(dialog).findByRole('button', { name: 'Birinchi tasdiq' }));
-    const form = await screen.findByRole('dialog', { name: 'Payoutni tasdiqlash' });
+    const form = await screen.findByRole('dialog', { name: "Pul yechish so'rovini tasdiqlash" });
     expect(form).toHaveAccessibleDescription(/birinchi tasdiq/);
     await user.type(within(form).getByLabelText('Sabab'), 'Tekshirildi');
     await user.click(within(form).getByRole('button', { name: 'Birinchi tasdiq' }));
@@ -93,9 +93,9 @@ describe('FinanceView', () => {
 
   it('says a refusal in the server\'s words (four eyes)', async () => {
     const { user } = setup({ 'POST /finance/payouts/12/approve': () => refusal(403, "Ikkinchi tasdiqni boshqa xodim beradi.", { reason: 'four_eyes' }, { code: 'four_eyes' }) }, { initial: { ...START, payout: 12 } });
-    const dialog = await screen.findByRole('dialog', { name: 'Payout #12' });
+    const dialog = await screen.findByRole('dialog', { name: "Pul yechish so'rovi #12" });
     await user.click(await within(dialog).findByRole('button', { name: 'Tasdiqlash' }));
-    const form = await screen.findByRole('dialog', { name: 'Payoutni tasdiqlash' });
+    const form = await screen.findByRole('dialog', { name: "Pul yechish so'rovini tasdiqlash" });
     await user.type(within(form).getByLabelText('Sabab'), 'Tasdiq');
     await user.click(within(form).getByRole('button', { name: 'Tasdiqlash' }));
     expect(await within(form).findByText('Ikkinchi tasdiqni boshqa xodim beradi.')).toBeInTheDocument();
@@ -104,7 +104,7 @@ describe('FinanceView', () => {
   it('shows no actions to a member who may only look', async () => {
     const viewOnly = payoutCard({ actions: { can_approve: false, can_reject: false, approve_completes: true } });
     setup({ 'GET /finance/payouts/12': () => ok(viewOnly) }, { permissions: ['admin.finance.view'], initial: { ...START, payout: 12 } });
-    const dialog = await screen.findByRole('dialog', { name: 'Payout #12' });
+    const dialog = await screen.findByRole('dialog', { name: "Pul yechish so'rovi #12" });
     expect(await within(dialog).findByText('Ovqatxona hozir')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Tasdiqlash' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Ikkinchi tasdiq kutilmoqda' })).not.toBeInTheDocument();

@@ -296,7 +296,12 @@ class FloorTile extends StatelessWidget {
                   // Kichik joyda faqat nom va holat ikonkasi (kichraytiriladi); o'rtachada belgilar; kattada hammasi
                   // Uzun nom ("Katta xona (oilaviy)") kesilmasin: joy yetsa ikki qator, tor joyda kichikroq matn
                   final bool roomy = box.maxHeight >= 80;
+                  // A room drawn large is read from a step away: bigger sum, state and marks
+                  final bool large =
+                      box.maxHeight >= 160 && box.maxWidth >= 200;
+                  final TextStyle small = large ? RzType.body : RzType.caption;
                   final TextStyle nameStyle = switch (box.maxWidth) {
+                    >= 200 when large => RzType.title,
                     >= 140 => RzType.headline,
                     >= 100 => RzType.body.copyWith(fontWeight: FontWeight.w700),
                     _ => RzType.footnote.copyWith(fontWeight: FontWeight.w700),
@@ -349,27 +354,31 @@ class FloorTile extends StatelessWidget {
                     );
                   }
                   final Widget badgeRow = SizedBox(
-                    height: 18,
+                    height: large ? 24 : 18,
                     child: Wrap(
-                      spacing: 6,
+                      spacing: large ? 12 : 6,
                       clipBehavior: Clip.hardEdge,
                       children: <Widget>[
                         for (final _Badge b in badges)
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
-                              Icon(b.icon, size: 13, color: c.fgMuted),
-                              const SizedBox(width: 2),
-                              Text(
-                                b.text,
-                                style: RzType.caption.copyWith(color: c.fg),
+                              Icon(
+                                b.icon,
+                                size: large ? 18 : 13,
+                                color: c.fgMuted,
                               ),
+                              SizedBox(width: large ? 4 : 2),
+                              Text(b.text, style: small.copyWith(color: c.fg)),
                             ],
                           ),
                       ],
                     ),
                   );
                   final bool full = box.maxHeight >= 96;
+                  bool fits(double height) =>
+                      box.maxHeight >=
+                      MediaQuery.textScalerOf(context).scale(height);
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
@@ -379,17 +388,31 @@ class FloorTile extends StatelessWidget {
                           item.status.label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: RzType.caption.copyWith(color: fg),
+                          style: small.copyWith(color: fg),
                         ),
                       const Spacer(),
-                      if (full && item.amount != null)
-                        Text(
-                          item.amount!.format(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: RzType.footnote.copyWith(
-                            color: c.fg,
-                            fontWeight: FontWeight.w700,
+                      // One line of the name, the sum and the marks fit from 64 px
+                      if (item.amount != null &&
+                          (full ||
+                              fits(64) &&
+                                  (!roomy ||
+                                      _oneLine(
+                                        context,
+                                        nameStyle,
+                                        box.maxWidth - 40,
+                                      ))))
+                        // A long sum is drawn smaller: cut, it reads as another sum
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            item.amount!.format(),
+                            maxLines: 1,
+                            style: (large ? RzType.title : RzType.footnote)
+                                .copyWith(
+                                  color: c.fg,
+                                  fontWeight: FontWeight.w700,
+                                ),
                           ),
                         ),
                       if (badges.isNotEmpty) badgeRow,
@@ -402,6 +425,22 @@ class FloorTile extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Whether the name takes one line in [width] (beside its two icons).
+  bool _oneLine(BuildContext context, TextStyle style, double width) {
+    final TextPainter name = TextPainter(
+      text: TextSpan(
+        text: item.label,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout(maxWidth: width);
+    final bool fits = !name.didExceedMaxLines;
+    name.dispose();
+    return fits;
   }
 }
 

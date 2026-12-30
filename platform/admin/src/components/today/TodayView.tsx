@@ -203,7 +203,7 @@ function ChangeLine({ label, change, before, t }: { label: string; change: Chang
   return (
     <div className="flex flex-wrap items-baseline gap-x-1.5">
       <dt className="text-fg-muted">{label}:</dt>
-      <dd className={cx('inline-flex items-center gap-1 font-bold', tone)}>
+      <dd className={cx('inline-flex items-baseline gap-1 font-bold', tone)}>
         <Icon aria-hidden="true" className="size-4 shrink-0 self-center" />
         <span>{changeText(change, before, t)}</span>
       </dd>

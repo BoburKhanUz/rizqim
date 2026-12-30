@@ -7,6 +7,7 @@ import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../shell/destinations.dart';
+import '../billing/cashier_ui.dart' show hideChangeMessage;
 import '../../shell/pos_scope.dart';
 import '../../shell/routes.dart';
 import '../order/kitchen_tickets.dart';
@@ -187,6 +188,7 @@ class _FloorPageState extends State<FloorPage> {
     // P6-12: where the format has the «Tez kassa» section (kafe, lag'monxona), the button goes there
     final PosScope scope = PosScope.of(context);
     if (CashierDestination.counter.visibleFor(scope.session)) {
+      hideChangeMessage();
       scope.go(CashierDestination.counter);
       return;
     }
@@ -305,59 +307,83 @@ class _Header extends StatelessWidget {
       color: c.surface,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: <Widget>[
-                    for (final FloorHall h in halls)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(
-                            '${h.name}${h.isActive ? '' : ' (yopiq)'}'
-                            ' · ${h.tables.where((FloorTable t) => t.orders.isNotEmpty).length}/${h.tables.length}',
-                          ),
-                          labelStyle: RzType.headline,
-                          selected: h.id == selected,
-                          showCheckmark: false,
-                          materialTapTargetSize: MaterialTapTargetSize.padded,
-                          onSelected: (_) => onHall(h.id),
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            final Widget tabs = SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: <Widget>[
+                  for (final FloorHall h in halls)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(
+                          '${h.name}${h.isActive ? '' : ' (yopiq)'}'
+                          ' · ${h.tables.where((FloorTable t) => t.orders.isNotEmpty).length}/${h.tables.length}',
                         ),
+                        labelStyle: RzType.headline,
+                        selected: h.id == selected,
+                        showCheckmark: false,
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
+                        onSelected: (_) => onHall(h.id),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
-            ),
-            if (stale)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Tooltip(
-                  message:
-                      "Xaritani yangilab bo'lmadi: oxirgi holat ko'rsatilmoqda",
-                  child: Icon(Icons.cloud_off, color: c.warning),
+            );
+            final List<Widget> state = <Widget>[
+              if (stale)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Tooltip(
+                    message: "Xaritani yangilab bo'lmadi: oxirgi holat ko'rsatilmoqda",
+                    child: Icon(Icons.cloud_off, color: c.warning),
+                  ),
                 ),
+              IconButton(
+                tooltip: 'Yangilash',
+                onPressed: loading ? null : onRefresh,
+                icon: loading
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh),
               ),
-            IconButton(
-              tooltip: 'Yangilash',
-              onPressed: loading ? null : onRefresh,
-              icon: loading
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh),
-            ),
-            const SizedBox(width: 8),
-            RzButton(
+            ];
+            Widget sale({required bool fullWidth}) => RzButton(
               label: 'Tez kassa',
               icon: Icons.bolt,
               size: RzButtonSize.lg,
+              fullWidth: fullWidth,
               onPressed: onQuickSale,
-            ),
-          ],
+            );
+            // A phone: the second hall would be out of sight behind the button
+            if (box.maxWidth < 600 && halls.length > 1) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  tabs,
+                  const SizedBox(height: 8),
+                  Row(
+                    children: <Widget>[
+                      Expanded(child: sale(fullWidth: true)),
+                      const SizedBox(width: 4),
+                      ...state,
+                    ],
+                  ),
+                ],
+              );
+            }
+            return Row(
+              children: <Widget>[
+                Expanded(child: tabs),
+                ...state,
+                const SizedBox(width: 8),
+                sale(fullWidth: false),
+              ],
+            );
+          },
         ),
       ),
     );

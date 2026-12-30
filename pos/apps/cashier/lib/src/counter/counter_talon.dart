@@ -224,7 +224,13 @@ class CounterReceiptView extends StatelessWidget {
               ),
             ] else if (bill.fiscal.status != 'issued')
               Text(
-                "Fiskal chek hali tayyor emas: tayyor bo'lganda «Navbat» bo'limidan chop etiladi.",
+                // "Qayta urinish" prints the receipt it gets; one that comes by itself is not printed
+                switch (bill.fiscal.status) {
+                  'failed' => "Fiskal chek chiqmadi: «Navbat»da «Qayta urinish»ni bosing, chek chiqsa chop etiladi.",
+                  'offline' =>
+                    'Fiskal chek internet tiklangach chiqadi va chop etiladi.',
+                  _ => "Fiskal chek hali tayyor emas: chiqqach nusxasi «Bugun yopilgan»dan chop etiladi.",
+                },
                 style: RzType.footnote.copyWith(color: c.fgMuted),
               ),
           ],

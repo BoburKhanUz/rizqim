@@ -148,7 +148,7 @@ export function ZonesView() {
       ) : zones.isError ? (
         <InlineError title={t('loadErrorTitle')} message={errorText(zones.error, t)} retryLabel={t('retry')} retrying={zones.isFetching} onRetry={() => void zones.refetch()} />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
           <div className={cx('flex flex-col gap-3', editing && 'order-2 lg:order-none')}>
             {editing ? (
               <Card className="flex flex-col gap-4">

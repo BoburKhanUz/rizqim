@@ -8,6 +8,7 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../common/connection_banner.dart';
 import '../../common/errors.dart';
+import '../../common/fit_button.dart';
 import '../../common/modules.dart';
 import '../../common/notices.dart';
 import '../../services.dart';
@@ -642,36 +643,30 @@ class _OrderPageState extends State<OrderPage> {
                 onPressed: act ? () => unawaited(_addItems()) : null,
               ),
               const SizedBox(height: 8),
-              Row(
-                children: <Widget>[
-                  if (pending > 0) ...<Widget>[
-                    Expanded(
-                      child: RzButton(
-                        label: 'Yuborish ($pending)',
-                        icon: Icons.send_rounded,
-                        variant: RzButtonVariant.success,
-                        size: RzButtonSize.lg,
-                        fullWidth: true,
-                        onPressed: act
-                            ? () => unawaited(_ctl.sendPending(_approving))
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(
-                    child: RzButton(
-                      label: _ctl.billRequested
-                          ? "Schyot so'ralgan"
-                          : "Schyot so'rash",
-                      icon: Icons.receipt_long_outlined,
-                      variant: RzButtonVariant.secondary,
+              FitButtonRow(
+                buttons: <RzButton>[
+                  if (pending > 0)
+                    RzButton(
                       size: RzButtonSize.lg,
                       fullWidth: true,
-                      onPressed: act && hasItems && !_ctl.billRequested
-                          ? () => unawaited(_requestBill())
+                      label: 'Yuborish ($pending)',
+                      icon: Icons.send_rounded,
+                      variant: RzButtonVariant.success,
+                      onPressed: act
+                          ? () => unawaited(_ctl.sendPending(_approving))
                           : null,
                     ),
+                  RzButton(
+                    size: RzButtonSize.lg,
+                    fullWidth: true,
+                    label: _ctl.billRequested
+                        ? "Schyot so'ralgan"
+                        : "Schyot so'rash",
+                    icon: Icons.receipt_long_outlined,
+                    variant: RzButtonVariant.secondary,
+                    onPressed: act && hasItems && !_ctl.billRequested
+                        ? () => unawaited(_requestBill())
+                        : null,
                   ),
                 ],
               ),

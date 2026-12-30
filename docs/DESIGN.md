@@ -89,6 +89,9 @@ sifatida kulrang sahifada 4.21–4.6 ga tushadi — ular faqat fon (`on-*` bilan
 Og'irlik: `font-medium` (500) va `font-bold` (700). `font-extrabold` (800) faqat jami summalar uchun. `font-black`
 ishlatilmaydi. KATTA HARFLI + keng harf oralig'i sarlavhalar yo'q.
 
+Hamkor paneli, 1024px va undan keng ekran: kompyuterga uzoqroqdan qaraladi, shuning uchun kichik o'lchamlar bir pog'ona katta: `caption`
+13 / 18, `footnote` 14 / 20, `body` 16 / 22, `headline` 18 / 24 (`partner/web/src/app/globals.css`). Mini App va admin saytda jadval o'zgarmaydi.
+
 ## Radius
 
 `rounded-control` 10px (input, chip) · `rounded-card` 16px (kartochka, tugma) · `rounded-sheet` 24px (sheet, dialog).
@@ -97,7 +100,7 @@ ishlatilmaydi. KATTA HARFLI + keng harf oralig'i sarlavhalar yo'q.
 
 | Komponent | Qachon |
 |---|---|
-| `Button` | Har qanday tugma. `variant`: `primary` (ekran/kartochkaning bitta asosiy amali), `secondary` (boshqa amallar), `ghost` (past urg'u), `danger` (o'chirish, rad etish), `success` (ijobiy holat o'zgarishi). `size`: `md` 44px, `lg` 52px. `loading`, `icon`, `fullWidth`. Link uchun: `buttonClasses()` |
+| `Button` | Har qanday tugma. `variant`: `primary` (ekran/kartochkaning bitta asosiy amali), `secondary` (boshqa amallar), `ghost` (past urg'u), `danger` (o'chirish, rad etish), `success` (ijobiy holat o'zgarishi). `size`: `md` 44px, `lg` 52px. `loading`, `icon`, `fullWidth`. O'chiq (`disabled`) tugma: `surface-2` fon, `fg-muted` matn, sabab o'qiladi; `loading` paytida rangi qoladi. Link uchun: `buttonClasses()` |
 | `IconButton` | Faqat ikonka. `label` majburiy (aria-label). Hit area 44×44 |
 | `StatusBadge` | Buyurtma holati. `audience="staff"` — xodim so'zlari ("Yangi") |
 | `InlineError` | Ma'lumot yuklanmadi: sahifa ichida, nav ishlab turadi, "Qayta urinish" (`onRetry={refetch}`) |

@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { Children, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Button, cx, fieldClass, IconButton, InlineError, Skeleton, PageHeader } from '@rizqim/ui';
 import {
   boardKeys,
@@ -82,6 +82,15 @@ export function OrdersBoard() {
   const [term, setTerm] = useState<string | undefined>(undefined);
   const [type, setType] = useState('');
   const [channel, setChannel] = useState('');
+  // On a phone the selects stand behind a button. They close by it alone, and only while neither is set: setting one back to
+  // "all" must not take it from under the finger, and an order hidden by a filter always has the reason on the screen.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const selectSet = type !== '' || channel !== '';
+  const showSelects = filtersOpen || selectSet;
+  const choose = (set: (value: string) => void) => (value: string) => {
+    setFiltersOpen(true);
+    set(value);
+  };
   useEffect(() => {
     const timer = setTimeout(() => setTerm(searchTerm(searchInput)), 300);
     return () => clearTimeout(timer);
@@ -184,8 +193,8 @@ export function OrdersBoard() {
       <NoPhoneNotice updatedAt={active.dataUpdatedAt} />
 
       <div className="mb-4 flex flex-wrap items-end gap-3" role="search">
-        <div className="flex w-full flex-col gap-1 sm:w-64">
-          <label htmlFor={searchId} className="text-footnote font-medium text-fg-muted">
+        <div className="flex min-w-0 flex-[1_1_9rem] flex-col gap-1 sm:w-72 sm:flex-none">
+          <label htmlFor={searchId} className="text-footnote font-medium text-fg-muted max-sm:sr-only">
             {t('board_search')}
           </label>
           <div className="relative">
@@ -203,14 +212,17 @@ export function OrdersBoard() {
             />
           </div>
         </div>
-        <FilterSelect id={typeId} label={t('board_filterType')} value={type} onChange={setType} allLabel={t('board_filterAll')}>
+        <Button variant="secondary" icon={SlidersHorizontal} aria-expanded={showSelects} aria-disabled={selectSet || undefined} className="sm:hidden" onClick={() => !selectSet && setFiltersOpen(!filtersOpen)}>
+          {t('board_filters')}
+        </Button>
+        <FilterSelect hidden={!showSelects} id={typeId} label={t('board_filterType')} value={type} onChange={choose(setType)} allLabel={t('board_filterAll')}>
           {BOARD_TYPES.map((value) => (
             <option key={value} value={value}>
               {orderTypeLabel(language, value)}
             </option>
           ))}
         </FilterSelect>
-        <FilterSelect id={channelId} label={t('board_filterChannel')} value={channel} onChange={setChannel} allLabel={t('board_filterAll')}>
+        <FilterSelect hidden={!showSelects} id={channelId} label={t('board_filterChannel')} value={channel} onChange={choose(setChannel)} allLabel={t('board_filterAll')}>
           {BOARD_CHANNELS.map((value) => (
             <option key={value} value={value}>
               {channelLabel(t, value)}
@@ -350,6 +362,7 @@ export function OrdersBoard() {
 }
 
 function FilterSelect({
+  hidden,
   id,
   label,
   value,
@@ -357,6 +370,7 @@ function FilterSelect({
   allLabel,
   children,
 }: {
+  hidden: boolean;
   id: string;
   label: string;
   value: string;
@@ -365,7 +379,7 @@ function FilterSelect({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex w-[calc(50%-0.375rem)] flex-col gap-1 sm:w-48">
+    <div className={cx('flex w-[calc(50%-0.375rem)] flex-col gap-1 sm:w-48', hidden && 'max-sm:hidden')}>
       <label htmlFor={id} className="text-footnote font-medium text-fg-muted">
         {label}
       </label>
@@ -407,7 +421,7 @@ function BoardColumn({ id, title, count, countLabel, emptyText, collapsed, onTog
     <section
       aria-labelledby={headingId}
       data-column={id}
-      className="flex w-72 max-w-full shrink-0 flex-col gap-2 rounded-card border border-line bg-surface-2 p-2 2xl:w-auto 2xl:min-w-0 2xl:flex-1 2xl:basis-0"
+      className="flex w-72 max-w-full shrink-0 flex-col gap-2 rounded-card border border-line bg-surface-2 p-2 lg:w-auto lg:min-w-56 lg:shrink lg:grow lg:basis-0"
     >
       <header className="flex min-h-11 items-center gap-2 px-1">
         <h2 id={headingId} className="flex-1 text-headline font-bold text-fg">
@@ -421,7 +435,7 @@ function BoardColumn({ id, title, count, countLabel, emptyText, collapsed, onTog
         </span>
         {onToggle && <IconButton icon={ChevronRight} label={toggleLabel} aria-expanded onClick={onToggle} />}
       </header>
-      {count === 0 ? <p className="px-1 py-6 text-center text-footnote text-fg-muted">{emptyText}</p> : <ul className="flex flex-col gap-2">{children}</ul>}
+      {Children.count(children) === 0 ? <p className="px-1 py-6 text-center text-footnote text-fg-muted">{emptyText}</p> : <ul className="flex flex-col gap-2">{children}</ul>}
       {footer}
     </section>
   );
@@ -431,7 +445,7 @@ function BoardSkeleton({ label }: { label: string }) {
   return (
     <div className="flex gap-3 overflow-hidden" role="status" aria-busy="true" aria-label={label}>
       {BOARD_COLUMNS.map((column) => (
-        <div key={column.id} className="flex w-72 max-w-full shrink-0 flex-col gap-2 rounded-card border border-line bg-surface-2 p-2 2xl:flex-1">
+        <div key={column.id} className="flex w-72 max-w-full shrink-0 flex-col gap-2 rounded-card border border-line bg-surface-2 p-2 lg:w-auto lg:min-w-56 lg:shrink lg:grow lg:basis-0">
           <Skeleton className="h-6 w-32" />
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />

@@ -7,13 +7,10 @@ import { Button, Card, CardSkeletons, cx, EmptyState, Field, fieldClass, InlineE
 import { DEFAULT_USER_FILTERS, ROLE_FILTERS, useUsers, type UserFilters, type UserRow } from '@/lib/api/customers';
 import { errorText } from '@/lib/errors';
 import { when } from '@/lib/format';
+import { CHIP, chipTone } from '../chip';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { ROLE_LABEL } from './customersModel';
-
-const CHIP = 'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-footnote font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
-export const chipTone = (on: boolean) => (on ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface text-fg hover:bg-surface-2');
-export { CHIP };
 
 // Foydalanuvchilar: customers, couriers and store staff, newest first, a page at a time. Search by name, or by phone: without
 // pii.view only the whole number finds anybody (a masked number cannot be read digit by digit). A row opens the user card.

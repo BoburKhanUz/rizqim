@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { BellRing, CheckCircle2, ChevronDown, ChevronUp, CircleAlert, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
-import { Button, Card, CardSkeletons, cx, EmptyState, Field, fieldClass, InlineError, Notice, Pill, TAB_CLASS, tabTone } from '@rizqim/ui';
+import { Button, Card, CardSkeletons, cx, EmptyState, Field, fieldClass, InlineError, Notice, Pill } from '@rizqim/ui';
 import { EMPTY_ALERT_FILTERS, useAlertAction, useAlerts, type AlertFilters, type AlertRow, type AlertStateFilter, type Severity } from '@/lib/api/monitoring';
 import { isMessageKey, type Translate } from '@/i18n';
 import { errorText } from '@/lib/errors';
 import { when } from '@/lib/format';
+import { CHIP, chipTone } from '../chip';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { NoteDialog } from './NoteDialog';
@@ -71,7 +72,7 @@ export function AlertsTab({ focusAlert }: { focusAlert: number | null }) {
               type="button"
               aria-pressed={filters.state === state.id}
               onClick={() => setFilters((previous) => ({ ...previous, state: state.id }))}
-              className={cx(TAB_CLASS, tabTone(filters.state === state.id))}
+              className={cx(CHIP, chipTone(filters.state === state.id))}
             >
               {state.label}
             </button>
@@ -184,7 +185,7 @@ function AlertCard({ alert, manage, focused, onAction }: { alert: AlertRow; mana
             {open && (
               <dl className="grid grid-cols-1 gap-x-4 gap-y-1 rounded-control bg-surface-2 p-3 text-footnote sm:grid-cols-[auto_1fr]">
                 {details.map(([name, value]) => (
-                  <div key={name} className="contents">
+                  <div key={name} className="sm:contents">
                     <dt className="font-bold text-fg-muted">{name}</dt>
                     <dd className="break-words text-fg">{value}</dd>
                   </div>

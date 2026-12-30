@@ -74,20 +74,20 @@ export function BanquetsView() {
         title={t('bq_title')}
         subtitle={t('bq_subtitle')}
         action={
-          <div className="flex flex-wrap items-center gap-3">
-            <Link href="/banquets/setup" className="font-bold text-brand underline-offset-2 hover:underline">
+          <div className="flex flex-wrap items-center gap-x-4">
+            <Link href="/banquets/setup" className="inline-flex min-h-11 items-center font-bold text-brand underline-offset-2 hover:underline">
               {t('bq_setupNav')}
             </Link>
             {/* P6-53: the "Tadbirlar" report and the payment rules */}
-            <Link href="/banquets/report" className="font-bold text-brand underline-offset-2 hover:underline">
+            <Link href="/banquets/report" className="inline-flex min-h-11 items-center font-bold text-brand underline-offset-2 hover:underline">
               {t('bqp_reportNav')}
             </Link>
             {/* P6-54: the shopping list and (banquets.manage) the production settings */}
-            <Link href="/banquets/shopping" className="font-bold text-brand underline-offset-2 hover:underline">
+            <Link href="/banquets/shopping" className="inline-flex min-h-11 items-center font-bold text-brand underline-offset-2 hover:underline">
               {t('bqo_navShopping')}
             </Link>
             {canManage && (
-              <Link href="/banquets/ops-settings" className="font-bold text-brand underline-offset-2 hover:underline">
+              <Link href="/banquets/ops-settings" className="inline-flex min-h-11 items-center font-bold text-brand underline-offset-2 hover:underline">
                 {t('bqo_navSettings')}
               </Link>
             )}
@@ -112,7 +112,7 @@ export function BanquetsView() {
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-end gap-3">
             <BranchSelect branches={choice.branches} value={choice.branchId} onChange={choice.choose} className="sm:min-w-56" />
-            <div role="group" aria-label={t('bq_mode')} className="flex gap-1 rounded-control border border-line bg-surface p-1">
+            <div role="group" aria-label={t('bq_mode')} className="flex flex-wrap gap-1 rounded-control border border-line bg-surface p-1">
               {(['month', 'week'] as const).map((id) => (
                 <button
                   key={id}
@@ -128,7 +128,7 @@ export function BanquetsView() {
                 </button>
               ))}
             </div>
-            <div className="flex items-end gap-1">
+            <div className="flex max-w-full flex-wrap items-end gap-1">
               <IconButton icon={ChevronLeft} label={t('bq_prev')} onClick={() => setDay(stepFrom(mode, chosen, -1))} />
               <DateField label={t('bq_date')} value={chosen} onChange={(value) => value && setDay(value)} />
               <IconButton icon={ChevronRight} label={t('bq_next')} onClick={() => setDay(stepFrom(mode, chosen, 1))} />
@@ -185,7 +185,7 @@ export function BanquetsView() {
                                       day: d,
                                       slot: t(`bq_slot_${slot}`),
                                     })}
-                                    className="min-h-8 rounded-control border border-dashed border-line px-2 text-caption text-fg-muted hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand"
+                                    className="min-h-11 min-w-11 rounded-control border border-dashed border-line px-2 text-caption text-fg-muted hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand"
                                   >
                                     + {t(`bq_slotShort_${slot}`)}
                                   </button>

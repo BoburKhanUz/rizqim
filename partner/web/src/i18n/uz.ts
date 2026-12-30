@@ -49,11 +49,13 @@ export const uz = {
   // Jonli yangilanish va ovoz (yuqori panel)
   liveOn: 'Jonli',
   liveConnecting: 'Ulanmoqda...',
+  liveConnectingShort: 'Ulanish…',
   livePolling: 'Har {{seconds}} soniyada yangilanadi',
+  livePollingShort: 'Har {{seconds}} s',
   liveHint: "Real-time ulanmagan: ro'yxat so'rov bilan yangilanadi",
   soundMute: "Yangi buyurtma ovozini o'chirish",
   soundUnmute: 'Yangi buyurtma ovozini yoqish',
-  soundNeedsClick: 'Ovoz chiqishi uchun sahifaning istalgan joyini bir marta bosing',
+  soundNeedsClick: 'Ovoz chiqishi uchun ekranga bir marta bosing',
   newOrdersCount: '{{n}} ta yangi buyurtma',
 
   // Kirish

@@ -9,7 +9,7 @@ Qo'llanma oddiy tilda yozilgan. Nimadan boshlash kerak:
 - **Yangi xodim**: [Kirish](#kirish), [2FA va tiklash kodlari](#2fa-va-tiklash-kodlari), [Menyu va qidiruv](#menyu-va-qidiruv),
   so'ng o'z rolingizning bo'limi ([Rollar](#rollar) jadvali qaysi rol nimani qilishini aytadi).
 - **Birinchi marta ishga tushirayotgan superadmin**: [Birinchi ishga tushirish](#birinchi-ishga-tushirish).
-- **Aniq ish kerak** (payoutni tasdiqlash, ovqatxonani to'xtatish, promo-kod...): [Kundalik ishlar](#kundalik-ishlar-qadamma-qadam).
+- **Aniq ish kerak** (pul yechishni tasdiqlash, ovqatxonani to'xtatish, promo-kod...): [Kundalik ishlar](#kundalik-ishlar-qadamma-qadam).
 
 ## Mundarija
 
@@ -69,7 +69,7 @@ eski ma'lumotlarni ko'chirish kerak emas: toza boshlaysiz. Server o'zi ([DEPLOY.
    `invite` buyrug'i yangi havola beradi.
 4. **Jamoani taklif qiling.** **Tizim → Jamoa → Xodim taklif qilish**: har bir odam uchun ism, email va bir yoki bir nechta rol. Markaz bir martalik
    havola ko'rsatadi — uni xodimga xavfsiz yo'l bilan yuboring ([Jamoa](#jamoa)). Kamida **ikkita** moliya vakolatli odam bo'lsin
-   (masalan Moliya roli va superadmin): 1 000 000 so'mdan katta payout va tuzatishni ikki kishi tasdiqlaydi
+   (masalan Moliya roli va superadmin): 1 000 000 so'mdan katta pul yechish va tuzatishni ikki kishi tasdiqlaydi
    ([Moliya](#moliya)). Ikkinchi superadmin ham tavsiya etiladi: yagona superadmin telefonini yo'qotsa, uni faqat serverdagi
    `rizqim:admin:reset-2fa` buyrug'i tiklaydi.
 5. **Rollarni ko'zdan kechiring.** **Tizim → Rollar**: standart ruxsatlar ko'pincha yetadi; o'zgartirsangiz, har katak jurnalga yoziladi.
@@ -358,7 +358,7 @@ Kartada yorliqlar:
 - **Filiallar** — filiallar, ish vaqti, yoqilgan/o'chirilgani.
 - **Qurilmalar va fiskal** — kassalar va oshxona ekranlari (onlayn/oflayn, versiya) hamda fiskal holat: yoqilganmi, 7 kunda yiqilgan cheklar,
   MXIK'siz taomlar soni.
-- **Moliya** — hamyon, qarz (obuna va komissiya qarzi alohida), kredit limiti, hisob-fakturalar, payoutlar, oxirgi yozuvlar.
+- **Moliya** — hamyon, qarz (obuna va komissiya qarzi alohida), kredit limiti, hisob-fakturalar, pul yechish so'rovlari, oxirgi yozuvlar.
 - **Buyurtmalar** — oxirgi 30 kunlik sifat (qabul qilish ulushi, o'rtacha vaqtlar, bekor qilish) va oxirgi buyurtmalar.
 - **Shikoyatlar**, **Tarix** (holat o'zgarishlari va jurnal), **CRM** (izohlar, vazifalar, keyingi aloqa sanasi).
 - **Davr akti** (faqat "Moliyani ko'rish" ruxsati borga) — ovqatxonaning ikki qoldig'i: hamyon (RIZQIM ovqatxonaga beradigan pul) va qarz
@@ -392,7 +392,7 @@ Summalar serverdan qanday kelsa, shunday ko'rsatiladi (ekranda hech narsa qayta 
 | **Ko'rsatish sozlamalari** | "Premium" va "Tavsiya etilgan" belgilari (marketpleysda ko'rinishi) |
 | **Telegram havola** | Egasi uchun bir martalik yangi havola; eskisi ishlamay qoladi. Havola egasining tasdiqlangan telefoniga **SMS bilan** boradi va ekranda ko'rinmaydi |
 | **Egasiga yozish** | Oddiy matn RIZQIM boti orqali egasining Telegramiga boradi |
-| **To'lov hisobi** | Onlayn to'lov pullari qayerga tushadi: RIZQIM hisobi (`platform_account` — pul hamyonga yig'iladi, ovqatxona payout so'raydi) yoki ovqatxonaning o'z hisobi (`own_account` — o'z Click/Payme kalitlari bilan). Shu yerda **payout zaxirasi** ham: hamyonda doim qoladigan, payout qilib bo'lmaydigan summa. Pul yo'nalishini o'zgartirgani uchun ovqatxonalarni boshqarish bilan birga **moliyani boshqarish** ruxsati ham kerak (standartda faqat Superadmin; ruxsat bo'lmasa tugma ko'rinmaydi). To'lanmagan onlayn buyurtmasi bor ovqatxonada (bekor qilingan, rad etilgan yoki qaytarilganidan boshqa — qaysi bosqichda bo'lmasin) hisob turini almashtirib bo'lmaydi — to'lovlar yakunlanguncha kuting. Allaqachon to'langan buyurtmaning qaytarilishi u to'langan hisob orqali o'tadi, hisob turi keyin o'zgargan bo'lsa ham |
+| **To'lov hisobi** | Onlayn to'lov pullari qayerga tushadi: RIZQIM hisobi (`platform_account` — pul hamyonga yig'iladi, ovqatxona pul yechishni so'raydi) yoki ovqatxonaning o'z hisobi (`own_account` — o'z Click/Payme kalitlari bilan). Shu yerda **pul yechish zaxirasi** ham: hamyonda doim qoladigan, pul yechish qilib bo'lmaydigan summa. Pul yo'nalishini o'zgartirgani uchun ovqatxonalarni boshqarish bilan birga **moliyani boshqarish** ruxsati ham kerak (standartda faqat Superadmin; ruxsat bo'lmasa tugma ko'rinmaydi). To'lanmagan onlayn buyurtmasi bor ovqatxonada (bekor qilingan, rad etilgan yoki qaytarilganidan boshqa — qaysi bosqichda bo'lmasin) hisob turini almashtirib bo'lmaydi — to'lovlar yakunlanguncha kuting. Allaqachon to'langan buyurtmaning qaytarilishi u to'langan hisob orqali o'tadi, hisob turi keyin o'zgargan bo'lsa ham |
 | **Kirish raqami** | Egasining hamkor paneliga SMS bilan kirish raqami (masalan, eski raqamini yo'qotgan bo'lsa). Faqat "Ovqatxona egasi sifatida kirish" (`stores.impersonate`, standartda Superadmin) ruxsati bor xodimda (u egasi nomidan kirishga ruxsat bermaydi — bunday imkoniyat yo'q); eski raqam bilan ochilgan sessiyalar yopiladi |
 
 Komissiya stavkasini o'zgartirish bu yerda emas — [POS va obunalar](#pos-va-obunalar) bo'limida. Karta tagidagi havolalar ovqatxonaning
@@ -515,18 +515,18 @@ ruxsati bilan (Savdo, Superadmin), hammasi sabab va kod so'raydi.
 
 ## Moliya
 
-**Moliya** — ovqatxonalarga pul o'tkazish (payout), ularning balans va qarzlari, balans to'ldirishlar, hisob-kitob xatolari, qo'lda
-tuzatishlar va RIZQIM daromadi. Ochish uchun "Moliyani ko'rish" ruxsati kerak (Moliya, Superadmin, "Faqat ko'rish"). Payoutni
+**Moliya** — ovqatxonalarga pul o'tkazish, ularning balans va qarzlari, balans to'ldirishlar, hisob-kitob xatolari, qo'lda
+tuzatishlar va RIZQIM daromadi. Ochish uchun "Moliyani ko'rish" ruxsati kerak (Moliya, Superadmin, "Faqat ko'rish"). Pul yechishni
 tasdiqlash — "Pul yechishni tasdiqlash" ruxsati, tuzatish va hisob-kitobni qayta yozish — "Moliya: qo'lda tuzatish va hisobotlar"
 ruxsati (Moliya va Superadmin). **Har bir pul amali sabab va 6 xonali kod so'raydi** va jurnalga yoziladi.
 
-Tepada qisqa raqamlar: tasdiq kutayotgan payoutlar, ikkinchi tasdiq kutayotganlar, tuzatishlar, hisob-kitob xatolari, kredit limitidan
+Tepada qisqa raqamlar: tasdiq kutayotgan pul yechish so'rovlari, ikkinchi tasdiq kutayotganlar, tuzatishlar, hisob-kitob xatolari, kredit limitidan
 oshganlar, to'lanmay qolgan to'ldirishlar. Pastda **"Ikkinchi tasdiq kutilmoqda"** navbati — boshqa xodim tasdiqlashi kerak bo'lgan
-so'rovlar. Oltita yorliq: **Payoutlar**, **To'ldirishlar**, **Hisob-kitob xatolari**, **Balans va qarzlar**, **Qo'lda tuzatish**, **Oylik hisobot**.
+so'rovlar. Oltita yorliq: **Pul yechish so'rovlari**, **To'ldirishlar**, **Hisob-kitob xatolari**, **Balans va qarzlar**, **Qo'lda tuzatish**, **Oylik hisobot**.
 
 ### Ikki kishilik qoida (four-eyes)
 
-Katta pulni bir kishi yolg'iz o'tkaza olmaydi. **1 000 000 so'm va undan katta** payout yoki qo'lda tuzatishni **ikki xodim** tasdiqlaydi
+Katta pulni bir kishi yolg'iz o'tkaza olmaydi. **1 000 000 so'm va undan katta** pul yechish yoki qo'lda tuzatishni **ikki xodim** tasdiqlaydi
 (chegara serverda sozlanadi, sahifada yozilgan turadi). Qoida:
 
 - Birinchi tasdiqni bergan (yoki tuzatishni yaratgan) xodim ikkinchisini bera olmaydi. **Superadmin ham istisno emas.**
@@ -535,18 +535,18 @@ Katta pulni bir kishi yolg'iz o'tkaza olmaydi. **1 000 000 so'm va undan katta**
 - Katta hisob-fakturani bekor qilish ([POS va obunalar](#pos-va-obunalar)) ham xuddi shunday ikkinchi tasdiq kutadi.
 - Pul qaytarish ([Buyurtmalar](#buyurtmalar)) ham ikki kishilik: biri so'raydi, boshqasi tasdiqlaydi.
 
-### Payoutlar
+### Pul yechish so'rovlari
 
 Ovqatxona egasi hamkor panelida pul yechishni so'raydi. Ro'yxatda holat: **Tasdiq kutilmoqda**, **Ikkinchi tasdiq**, **O'tkazilgan**,
-**Rad etilgan**. Payout kartasida:
+**Rad etilgan**. So'rov kartasida:
 
-- **Hisob**: hisoblangan summa, **ushlangan qarz** va **o'tkaziladigan summa**. Ovqatxonaning komissiya qarzi payoutdan avval ushlab
+- **Hisob**: hisoblangan summa, **ushlangan qarz** va **o'tkaziladigan summa**. Ovqatxonaning komissiya qarzi pul yechishdan avval ushlab
   qolinadi, shuning uchun o'tkaziladigan summa so'ralganidan kam bo'lishi mumkin. "Hozir tasdiqlansa shunday bo'ladi" ko'rinishi qarz
   o'zgarsa, o'zgaradi.
 - Ovqatxonaning hozirgi hamyoni, qarzi (obuna va komissiya alohida) va kredit limiti.
 - Egasining izohi, karta (raqam yarim yashirin) va avvalgi tasdiqlar.
 
-Qadamlar: [Kundalik ishlar](#payoutni-tasdiqlash-va-ikki-kishilik-qoida).
+Qadamlar: [Kundalik ishlar](#pul-yechishni-tasdiqlash-va-ikki-kishilik-qoida).
 
 ### To'ldirishlar
 
@@ -564,11 +564,11 @@ Takrorlansa — texnik jamoaga xabar bering.
 
 ### Balans va qarzlar
 
-Har ovqatxonaning hamyoni, qarzi (**obuna qarzi** va **komissiya qarzi** alohida), kredit limiti va kutilayotgan payouti; tepada jami
+Har ovqatxonaning hamyoni, qarzi (**obuna qarzi** va **komissiya qarzi** alohida), kredit limiti va kutilayotgan pul yechish so'rovi; tepada jami
 raqamlar. Filtr: Limitdan oshgan, Qarzdor, Obuna qarzi bor, Hamyonda puli bor; qidiruv — ovqatxona nomi. **Muhim:** kredit limitiga
 **faqat komissiya qarzi** kiradi. Limitdan oshsa, yangi Mini App buyurtmalari yopiladi ("Buyurtmalar yopiq"), kassa ishlayveradi;
 obuna qarzi buyurtmalarni to'xtatmaydi. **Daftar** tugmasi ovqatxonaning qarz va hamyon yozuvlarini ko'rsatadi: komissiya, to'lov,
-o'tkazma, payout, qaytarish, tuzatish, obuna; yozuvdagi buyurtma yoki hisob-fakturaga o'tish mumkin.
+o'tkazma, pul yechish, qaytarish, tuzatish, obuna; yozuvdagi buyurtma yoki hisob-fakturaga o'tish mumkin.
 
 ### Qo'lda tuzatish
 
@@ -589,7 +589,7 @@ qaytarilganlari ayirilgan), kanallar bo'yicha komissiya, obuna hisob-fakturalari
 | "Siz yaratgansiz: tasdiqni boshqa xodim beradi" (tuzatishda) | Xuddi shunday |
 | "Summani so'mda yozing: 0 dan katta, ko'pi bilan 2 xonali kasr" | Masalan `150000` yoki `150000,50` |
 | "Fayl 10 MB dan katta" | Hujjatni kichraytiring yoki rasm sifatida saqlang |
-| Payout summasi so'ralganidan kam | Qarz ushlangan: kartada "Ushlangan qarz" yozilgan |
+| Yechilgan summa so'ralganidan kam | Qarz ushlangan: kartada "Ushlangan qarz" yozilgan |
 | "Yana yozilmadi: …" (hisob-kitobda) | Qatordagi xatoni bartaraf eting yoki texnik jamoaga ayting |
 
 ### Keshbek: kunlik balanslar va restoranlarga to'langan
@@ -985,7 +985,7 @@ ruxsatlar (bo'limlar bo'yicha guruhlangan), ustunlar — rollar. Katakni (uyanin
 **darhol saqlanadi va jurnalga yoziladi**. Telefonda jadval o'z ichida yon tomonga suriladi.
 
 - **Superadmin** ustuni qulflangan: u hamma narsani qila oladi va buni o'zgartirib bo'lmaydi.
-- Pul yoki keng huquq beradigan ruxsatni (masalan, payoutni tasdiqlash) berayotganda markaz yana bir marta so'raydi.
+- Pul yoki keng huquq beradigan ruxsatni (masalan, pul yechishni tasdiqlash) berayotganda markaz yana bir marta so'raydi.
 - Bir rolning ruxsatlarini o'zgartirsangiz, shu rol bor barcha xodimlarga ta'sir qiladi (ular sahifani yangilaganda yangi menyuni ko'radi).
 - Bir nechta roli bor xodim har bir rolining barcha ruxsatlariga ega: biror ruxsatni bir roldan olsangiz, u boshqa rolida
   bo'lsa, xodimda qoladi.
@@ -997,7 +997,7 @@ ruxsatlar (bo'limlar bo'yicha guruhlangan), ustunlar — rollar. Katakni (uyanin
 | **Superadmin** | Hammasi, shu jumladan tizim sozlamalari, jamoa, marketing, integratsiyalarni boshqarish, to'liq telefon va karta raqamlari |
 | **Operator** | Bugun; buyurtmalar (bekor qilish, holatni tuzatish, xabar yozish, pul qaytarishni so'rash); ovqatxonalar, qurilmalar va integratsiyalarni ko'rish; Monitoring (ogohlantirish va yiqilgan vazifalar bilan ishlash) |
 | **Yordam** | Foydalanuvchilar va shikoyatlar (javob, bloklash, sessiyalarni yopish); buyurtmalar va ovqatxonalarni ko'rish; pul qaytarishni so'rash |
-| **Moliya** | Moliya (payout va qo'lda tuzatish, hisob-kitob); obunalar, tariflarni biriktirish va hisob-fakturalar; pul qaytarishni tasdiqlash; buyurtmalar va ovqatxonalarni ko'rish; Excel eksport |
+| **Moliya** | Moliya (pul yechish va qo'lda tuzatish, hisob-kitob); obunalar, tariflarni biriktirish va hisob-fakturalar; pul qaytarishni tasdiqlash; buyurtmalar va ovqatxonalarni ko'rish; Excel eksport |
 | **Savdo / ulash** | Ovqatxonalar (ariza, kartaga amallar, CRM, e'lon); obunalar va tarif biriktirish; qurilmalarni ko'rish va boshqarish |
 | **Faqat ko'rish** | Hamma bo'limni o'qiydi; hech narsani o'zgartirmaydi, to'liq telefonni ko'rmaydi, eksport qilmaydi |
 
@@ -1021,7 +1021,7 @@ Shu sahifada 2FA holati, qolgan tiklash kodlari soni va **"Yangi tiklash kodlari
 
 ## Excel eksport
 
-Buyurtmalar, Ovqatxonalar, Ulash jarayoni (arizalar), Moliya (payoutlar, to'ldirishlar, balans va qarzlar), POS (hisob-fakturalar,
+Buyurtmalar, Ovqatxonalar, Ulash jarayoni (arizalar), Moliya (pul yechish so'rovlari, to'ldirishlar, balans va qarzlar), POS (hisob-fakturalar,
 qurilmalar), Harakatlar jurnali ro'yxatlarida va Ko'rsatkichlar → Kogorta jadvalida **Excel yuklab olish** tugmasi bor. Tugma faqat **Eksport** ruxsati borlarga
 ko'rinadi (standart: Moliya va Superadmin; rollar sahifasida o'zgartiriladi).
 
@@ -1041,17 +1041,17 @@ ko'rinadi (standart: Moliya va Superadmin; rollar sahifasida o'zgartiriladi).
 Har bir amal oldidan markaz kerak bo'lsa **6 xonali kod** ("Amalni tasdiqlang" oynasi) va **sabab** so'raydi. Qaysi amal nima so'rashi:
 [jadval](#qayta-tasdiq-kod-va-sabab-qachon-soraladi). Tugmani ko'rmasangiz, rolingizda ruxsat yo'q ([Rollar](#rollar)).
 
-### Payoutni tasdiqlash va ikki kishilik qoida
+### Pul yechishni tasdiqlash va ikki kishilik qoida
 
 *Kim: Moliya, Superadmin ("Pul yechishni tasdiqlash").*
 
-1. **Moliya → Payoutlar**; "Tasdiq kutilmoqda" yoki "Ikkinchi tasdiq" holatidagi payoutni oching.
+1. **Moliya → Pul yechish so'rovlari**; "Tasdiq kutilmoqda" yoki "Ikkinchi tasdiq" holatidagi so'rovni oching.
 2. Kartani tekshiring: ovqatxona, karta (oxirgi raqamlar), **o'tkaziladigan summa** va **ushlangan qarz**. Hisob sizga mos kelmasa, avval
    ovqatxona kartasidagi [Moliya](#moliya) yozuvlariga qarang.
-3. **Chegaradan kichik payout** (1 000 000 so'mdan kam): pulni ovqatxona kartasiga **o'zingiz o'tkazing**, keyin **Tasdiqlash** → sabab
-   (masalan o'tkazma raqami) → kod. Payout "O'tkazilgan" bo'ladi, qarz ushlanadi.
-4. **Katta payout** (1 000 000 va undan ko'p): kartada "Bu summani ikki xodim tasdiqlaydi" turadi. Birinchi xodim **Birinchi tasdiq**ni
-   beradi — payout "Ikkinchi tasdiq" holatiga o'tadi, pul hali o'tkazilmaydi. **Boshqa** xodim ("Ikkinchi tasdiq kutilmoqda" navbatida
+3. **Chegaradan kichik pul yechish** (1 000 000 so'mdan kam): pulni ovqatxona kartasiga **o'zingiz o'tkazing**, keyin **Tasdiqlash** → sabab
+   (masalan o'tkazma raqami) → kod. So'rov "O'tkazilgan" bo'ladi, qarz ushlanadi.
+4. **Katta pul yechish** (1 000 000 va undan ko'p): kartada "Bu summani ikki xodim tasdiqlaydi" turadi. Birinchi xodim **Birinchi tasdiq**ni
+   beradi — so'rov "Ikkinchi tasdiq" holatiga o'tadi, pul hali o'tkazilmaydi. **Boshqa** xodim ("Ikkinchi tasdiq kutilmoqda" navbatida
    ko'radi) tekshirib, pulni o'tkazadi va **Tasdiqlash**ni bosadi. O'zingiz berganingizdan keyin ikkinchisini bera olmaysiz — hatto superadmin ham.
 5. **Rad etish**: sababni yozing — uni ovqatxona egasi ko'radi (masalan "Karta raqami noto'g'ri, yangisini kiriting").
 
@@ -1161,7 +1161,7 @@ Kod bir marta ishlaydi: hozirgina ishlatilgan kodni qayta kiritsangiz, "keyingi 
 | POS va obunalar | tarifni tahrirlash | ha | ha | faqat Superadmin |
 | POS va obunalar | hisob-fakturani to'langan deb belgilash / bekor qilish | ha | ha | katta summa — ikkinchi xodim |
 | POS va obunalar | qurilmani o'chirish, fiskal chekni qayta yuborish, sinxron xatoni hal qilish | ha | ha | |
-| Moliya | payoutni tasdiqlash / rad etish | ha | ha | 1 000 000 so'mdan — ikki xodim |
+| Moliya | pul yechishni tasdiqlash / rad etish | ha | ha | 1 000 000 so'mdan — ikki xodim |
 | Moliya | qo'lda tuzatish, hisob-kitobni qayta yozish | ha | ha | 1 000 000 so'mdan — ikki xodim |
 | Mijozlar va yordam | bloklash, blokdan chiqarish, sessiyalarni yopish | ha | ha | |
 | Mijozlar va yordam | shikoyatga javob, hal qilish, biriktirish, tayyor javoblar | yo'q | hal qilishda izoh | |

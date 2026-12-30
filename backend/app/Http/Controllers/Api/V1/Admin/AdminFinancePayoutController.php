@@ -157,7 +157,7 @@ class AdminFinancePayoutController extends AdminController
         }
 
         $message = match ($stage) {
-            PayoutService::AWAITING_SECOND => "Birinchi tasdiq yozildi. Payoutni boshqa xodim tasdiqlashi kerak.",
+            PayoutService::AWAITING_SECOND => "Birinchi tasdiq yozildi. Pul yechishni boshqa xodim tasdiqlashi kerak.",
             PayoutService::COMPLETED => 'Tasdiqlandi: ' . PayoutService::uzs(Money::of($payout->transferred_amount ?? $payout->amount)) . " kartaga o'tkaziladi"
                 . (Money::of($payout->netted_amount ?? 0)->isPositive() ? ', ' . PayoutService::uzs(Money::of($payout->netted_amount)) . ' qarzga ushlandi.' : '.'),
             default => "So'rov rad etildi.",

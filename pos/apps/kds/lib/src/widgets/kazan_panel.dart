@@ -255,6 +255,7 @@ class _KazanPanelState extends State<KazanPanel> {
               key: const ValueKey<String>('kazan-open'),
               label: 'Yangi qozon',
               icon: Icons.add_rounded,
+              size: RzButtonSize.lg,
               loading: _opening,
               onPressed: () => unawaited(_open()),
             ),
@@ -515,6 +516,7 @@ class _ClosedRow extends StatelessWidget {
           RzButton(
             key: ValueKey<String>('kazan-reopen-${batch.id}'),
             label: 'Qayta ochish',
+            size: RzButtonSize.lg,
             variant: RzButtonVariant.ghost,
             onPressed: onReopen,
           ),

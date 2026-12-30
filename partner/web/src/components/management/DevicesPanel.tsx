@@ -63,7 +63,7 @@ export function DevicesPanel() {
       ) : devices.data.length === 0 ? (
         <EmptyState icon={MonitorSmartphone} title={t('devices_empty')} text={t('devices_emptyText')} />
       ) : (
-        <ul className="grid gap-3 lg:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {devices.data.map((device) => (
             <li key={device.uuid}>
               <Card className="flex h-full flex-col gap-2">

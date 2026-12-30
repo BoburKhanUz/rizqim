@@ -2,15 +2,16 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, MessageSquareText, Search } from 'lucide-react';
-import { Button, Card, CardSkeletons, cx, EmptyState, Field, fieldClass, InlineError, Pill, Switch } from '@rizqim/ui';
+import { Button, Card, CardSkeletons, cx, EmptyState, Field, fieldClass, InlineError, Pill } from '@rizqim/ui';
 import { COMPLAINT_FILTERS, DEFAULT_COMPLAINT_FILTERS, useComplaints, type ComplaintFilters, type ComplaintRow } from '@/lib/api/customers';
 import { errorText } from '@/lib/errors';
 import { when } from '@/lib/format';
+import { CHIP, chipTone } from '../chip';
 import { useT } from '../I18nProvider';
+import { SwitchRow } from '../SwitchRow';
 import { CannedRepliesDialog } from './CannedRepliesDialog';
 import { ComplaintDialog } from './ComplaintDialog';
 import { COMPLAINT_FILTER_LABEL, SUPPORT_TONE } from './customersModel';
-import { CHIP, chipTone } from './UsersPanel';
 
 // Shikoyatlar qutisi: every customer complaint with its support status. The open ones (new, in progress) come first, the
 // longest waiting on top; "Kutmoqda" marks one waiting longer than the backend's limit (and not answered by the store). A
@@ -65,7 +66,7 @@ export function ComplaintsPanel({ initialComplaint, canManage, onNotice }: { ini
         </Field>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Switch checked={filters.waiting} onChange={(value) => set('waiting', value)} label={t('customers_waitingOnly', { hours: first?.waiting_hours ?? 4, count: counts?.waiting ?? 0 })} />
+        <SwitchRow checked={filters.waiting} onChange={(value) => set('waiting', value)} label={t('customers_waitingOnly', { hours: first?.waiting_hours ?? 4, count: counts?.waiting ?? 0 })} />
         <Button variant="secondary" icon={MessageSquareText} onClick={() => setCanned(true)}>
           {t('customers_cannedTitle')}
         </Button>

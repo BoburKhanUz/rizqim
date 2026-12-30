@@ -101,7 +101,7 @@ export function BanquetReportView() {
         {report.isError ? (
           <InlineError title={t('loadErrorTitle')} message={errorText(report.error, t)} retryLabel={t('retry')} retrying={report.isFetching} onRetry={() => void report.refetch()} />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {data
               ? [
                   { label: t('bqp_events'), amount: data.total, hint: t('bqp_eventsN', { n: data.events, guests: data.guests }) },
@@ -148,7 +148,7 @@ export function BanquetReportView() {
                     {formatDate(row.event_date, language)}
                   </Td>
                   <Td>
-                    <span className="flex flex-col gap-1">
+                    <span className="flex flex-col items-start gap-1">
                       <span className="font-bold">{row.title ?? row.event_type}</span>
                       <Pill tone={TONES[row.status]}>{row.status_label}</Pill>
                     </span>

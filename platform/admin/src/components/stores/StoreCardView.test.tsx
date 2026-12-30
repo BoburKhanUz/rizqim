@@ -89,6 +89,10 @@ describe('StoreCardView', () => {
         return ok(suspended);
       },
     });
+    // The red action is the last one of the card
+    const actions = within(await screen.findByRole('group', { name: 'Amallar' })).getAllByRole('button');
+    expect(actions.length).toBeGreaterThan(1);
+    expect(actions.at(-1)).toHaveTextContent("To'xtatish");
     await user.click(await screen.findByRole('button', { name: "To'xtatish" }));
     const dialog = screen.getByRole('dialog', { name: "Ovqatxonani to'xtatish" });
     expect(within(dialog).getByText(/Kassa ishlashda davom etadi/)).toBeInTheDocument();
@@ -158,8 +162,8 @@ describe('StoreCardView', () => {
     expect(save).toBeDisabled();
     await user.selectOptions(within(dialog).getByLabelText("To'lov hisobi"), 'own_account');
     expect(within(dialog).getByText(/Kalitlarni egasi hamkor panelida kiritadi/)).toBeInTheDocument();
-    await user.clear(within(dialog).getByLabelText("Payoutdan keyin hamyonda qoladigan summa (so'm)"));
-    await user.type(within(dialog).getByLabelText("Payoutdan keyin hamyonda qoladigan summa (so'm)"), '50 000');
+    await user.clear(within(dialog).getByLabelText("Pul yechilgandan keyin hamyonda qoladigan summa (so'm)"));
+    await user.type(within(dialog).getByLabelText("Pul yechilgandan keyin hamyonda qoladigan summa (so'm)"), '50 000');
     await user.click(save);
     expect(await screen.findByText("To'lov hisobi sozlamalari saqlandi.")).toBeInTheDocument();
     expect(callsTo('PUT', '/stores/12/payment-account')[0]?.body).toEqual({ payment_account_type: 'own_account', min_payout_reserve: '50000', reason: "O'z Payme kassasi" });

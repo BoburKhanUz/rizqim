@@ -1167,8 +1167,9 @@ class OfflineOrderState {
     }
     b['payments'] = payments;
     final PosMoney paid = PosMoney.sum(<PosMoney>[
+      // Given back on the open bill while online (a reversal): owed again, as the server counts it
       for (final Map<String, Object?> p in _maps(payments))
-        PosMoney.parse(p['amount']),
+        if (p['status'] != 'refunded') PosMoney.parse(p['amount']),
     ]);
     b['tips_amount'] = PosMoney.sum(<PosMoney>[
       for (final Map<String, Object?> p in _maps(payments))

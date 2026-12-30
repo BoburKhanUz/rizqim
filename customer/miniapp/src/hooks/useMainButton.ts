@@ -7,6 +7,7 @@ export interface MainButtonOptions {
   // May return a promise: further presses are ignored until it settles
   onClick: () => void | Promise<unknown>;
   enabled?: boolean; // false: shown, but cannot be pressed (e.g. the form is not complete)
+  waiting?: boolean; // with enabled false: only until an answer comes, so it keeps the look of the action
   progress?: boolean; // a request is running: a spinner, and it cannot be pressed
   visible?: boolean; // false: hidden (e.g. nothing in the cart); the owner below it, if any, shows instead
 }
@@ -15,6 +16,7 @@ interface Owner {
   id: string;
   text: string;
   enabled: boolean;
+  waiting: boolean;
   progress: boolean;
   visible: boolean;
   press: () => void;
@@ -26,12 +28,13 @@ interface FallbackState {
   owner: string | null;
   text: string;
   enabled: boolean;
+  waiting: boolean;
   progress: boolean;
   visible: boolean;
   onClick: () => void;
 }
 
-const NO_FALLBACK: FallbackState = { owner: null, text: '', enabled: true, progress: false, visible: false, onClick: () => {} };
+const NO_FALLBACK: FallbackState = { owner: null, text: '', enabled: true, waiting: false, progress: false, visible: false, onClick: () => {} };
 
 export const useMainButtonFallback = create<FallbackState>(() => NO_FALLBACK);
 
@@ -57,13 +60,15 @@ function render(): void {
     } else {
       // One handler for the button's whole life: it always presses whoever is on top at that moment
       if (!nativeOff) nativeOff = native.onClick(() => activeOwner()?.press());
+      const off = !active.enabled && !active.waiting && !active.progress;
       native.update({
         text: active.text,
         enabled: active.enabled,
         progress: active.progress,
         visible: true,
-        color: resolveCssColor('var(--rz-brand)'),
-        textColor: resolveCssColor('var(--rz-on-brand)'),
+        // Telegram draws a button that cannot be pressed like any other: it looks off only in other colours
+        color: resolveCssColor(off ? 'var(--rz-surface)' : 'var(--rz-brand)'),
+        textColor: resolveCssColor(off ? 'var(--rz-fg-muted)' : 'var(--rz-on-brand)'),
       });
     }
     if (useMainButtonFallback.getState().owner !== null) useMainButtonFallback.setState(NO_FALLBACK);
@@ -71,7 +76,7 @@ function render(): void {
   }
   useMainButtonFallback.setState(
     active
-      ? { owner: active.id, text: active.text, enabled: active.enabled, progress: active.progress, visible: true, onClick: active.press }
+      ? { owner: active.id, text: active.text, enabled: active.enabled, waiting: active.waiting, progress: active.progress, visible: true, onClick: active.press }
       : NO_FALLBACK,
   );
 }
@@ -93,7 +98,7 @@ const REPEAT_GUARD_MS = 700;
 // Inside Telegram it is Telegram's MainButton (painted in the brand colour); elsewhere an in-page button in the
 // bottom dock. Returns whether Telegram's button is used. A sheet that asks for it while its page has it takes it
 // over, and the page gets it back when the sheet closes.
-export function useMainButton({ text, onClick, enabled = true, progress = false, visible = true }: MainButtonOptions): { native: boolean } {
+export function useMainButton({ text, onClick, enabled = true, waiting = false, progress = false, visible = true }: MainButtonOptions): { native: boolean } {
   const id = useId();
   const isNative = nativeMainButton() !== null;
   const themeRevision = useThemeStore((state) => state.revision);
@@ -122,7 +127,7 @@ export function useMainButton({ text, onClick, enabled = true, progress = false,
         });
       }
     };
-    owners = [...owners, { id, text: '', enabled: false, progress: false, visible: false, press }];
+    owners = [...owners, { id, text: '', enabled: false, waiting: false, progress: false, visible: false, press }];
     return () => {
       owners = owners.filter((owner) => owner.id !== id);
       render();
@@ -131,9 +136,9 @@ export function useMainButton({ text, onClick, enabled = true, progress = false,
 
   // themeRevision: the brand colour differs per theme, read it again when the theme changes
   useEffect(() => {
-    owners = owners.map((owner) => (owner.id === id ? { ...owner, text, enabled, progress, visible } : owner));
+    owners = owners.map((owner) => (owner.id === id ? { ...owner, text, enabled, waiting, progress, visible } : owner));
     render();
-  }, [id, text, enabled, progress, visible, isNative, themeRevision]);
+  }, [id, text, enabled, waiting, progress, visible, isNative, themeRevision]);
 
   return { native: isNative };
 }

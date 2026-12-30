@@ -74,7 +74,7 @@ export function ComboView() {
           {query.data.combos.length === 0 ? (
             <EmptyState icon={Sandwich} title={t('combo_emptyTitle')} text={t('combo_emptyText')} />
           ) : (
-            <ul className="grid gap-3 lg:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {query.data.combos.map((combo) => (
                 <li key={combo.id}>
                   <ComboCard
@@ -331,7 +331,7 @@ function ComboDialog({ combo, combos, onClose, onSaved }: { combo: Combo | null;
         {slots.map((slot, s) => (
           <fieldset key={s} className="flex flex-col gap-3 rounded-card border border-line p-3">
             <legend className="px-1 text-footnote font-bold text-fg-muted">{t('combo_slot', { n: s + 1 })}</legend>
-            <div className="grid gap-2 sm:grid-cols-[1fr_6rem_6rem]">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_6rem_6rem]">
               <Field label={t('combo_slotName')} error={failure?.fields[`slots.${s}.name`]}>
                 {(control) => <input {...control} className={fieldClass} maxLength={60} value={slot.name} placeholder={t('combo_slotNameHint')} onChange={(event) => updateSlot(s, { name: event.target.value })} />}
               </Field>
@@ -351,7 +351,7 @@ function ComboDialog({ combo, combos, onClose, onSaved }: { combo: Combo | null;
               const modifiers = modifiersOf(option.variantId);
               const key = `slots.${s}.options.${o}`;
               return (
-                <div key={o} className="grid gap-2 rounded-card bg-surface-2 p-2 sm:grid-cols-[1fr_4rem_7rem]">
+                <div key={o} className="grid grid-cols-1 gap-2 rounded-card bg-surface-2 p-2 sm:grid-cols-[1fr_4rem_7rem]">
                   <Field label={t('combo_option')} error={failure?.fields[`${key}.variant_id`]}>
                     {(control) => (
                       <select {...control} className={fieldClass} value={option.variantId} onChange={(event) => updateOption(s, o, { variantId: event.target.value, modifierIds: [] })}>
@@ -434,7 +434,7 @@ function PreviewDialog({ combo, onClose }: { combo: Combo; onClose: () => void }
 
   return (
     <Dialog open onClose={onClose} title={t('combo_previewTitle', { name: combo.product_name ?? '' })} description={t('combo_previewText')} closeLabel={t('menu_close')} footer={<Button onClick={onClose}>{t('menu_close')}</Button>}>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {combo.slots.map((slot) => (
           <Field key={slot.id} label={slot.name}>
             {(control) => (

@@ -2,11 +2,12 @@
 
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Check, Copy } from 'lucide-react';
-import { Button, Dialog, Field, fieldClass, FormError, Notice, Switch } from '@rizqim/ui';
+import { Button, Dialog, Field, fieldClass, FormError, Notice } from '@rizqim/ui';
 import { copyText } from '@/lib/clipboard';
 import { useMessageOwner, useStoreAction, useTelegramLink, type PaymentAccountType, type StoreCard } from '@/lib/api/stores';
 import { errorText, fieldError } from '@/lib/errors';
 import { useT } from '../I18nProvider';
+import { SwitchRow } from '../SwitchRow';
 
 // The action dialogs of a store's 360° card. Each asks for a reason (3–500 characters, it goes into the audit log); the
 // step-up (a fresh 2FA code) is asked by the shell when the backend wants it (403 reauth_required).
@@ -147,8 +148,8 @@ function DisplayDialog({ store, onDone, onClose }: { store: StoreCard; onDone: (
       onClose={onClose}
       onSubmit={(reason) => action.mutate({ kind: 'display', is_premium: premium, is_featured: featured, reason }, { onSuccess: () => onDone(t('stores_displayDone')) })}
     >
-      <Switch checked={premium} onChange={setPremium} label={t('stores_displayPremium')} />
-      <Switch checked={featured} onChange={setFeatured} label={t('stores_displayFeatured')} />
+      <SwitchRow checked={premium} onChange={setPremium} label={t('stores_displayPremium')} />
+      <SwitchRow checked={featured} onChange={setFeatured} label={t('stores_displayFeatured')} />
     </ReasonForm>
   );
 }

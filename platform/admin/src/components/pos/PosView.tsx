@@ -6,6 +6,7 @@ import { CardSkeletons, EmptyState, PageHeader, Tabs } from '@rizqim/ui';
 import { useOverview, type Overview } from '@/lib/api/pos';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
+import { TabStrip } from '../TabStrip';
 import { DevicesTab } from './DevicesTab';
 import { FiscalTab } from './FiscalTab';
 import { InvoicesTab } from './InvoicesTab';
@@ -152,7 +153,9 @@ export function PosView({ initial = {} }: { initial?: PosInitial }) {
   return (
     <>
       <PageHeader title={t('pos_title')} subtitle={t('pos_subtitle')} />
-      <Tabs tabs={tabs} value={tab} onChange={choose} label={t('pos_tabs')} idPrefix="pos" />
+      <TabStrip value={tab}>
+        <Tabs tabs={tabs} value={tab} onChange={choose} label={t('pos_tabs')} idPrefix="pos" />
+      </TabStrip>
       <div role="tabpanel" id={`pos-panel-${tab}`} aria-labelledby={`pos-tab-${tab}`}>
         {tab === 'subscriptions' && <SubscriptionsTab selected={selection.store} onSelect={(store) => select('store', store)} onOpenInvoice={openInvoice} />}
         {tab === 'plans' && <PlansTab />}

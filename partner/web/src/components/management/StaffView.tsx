@@ -103,14 +103,14 @@ export function StaffView() {
       ) : (
         <>
           <div className="mb-4 flex flex-wrap gap-3">
-            <label className="relative min-w-52 flex-1">
+            <label className="relative min-w-[min(100%,13rem)] flex-1">
               <span className="sr-only">{t('staff_search')}</span>
               <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-subtle" />
               <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('staff_search')} className={cx(fieldClass, 'pl-9')} />
             </label>
-            <label>
+            <label className="max-w-full">
               <span className="sr-only">{t('staff_role')}</span>
-              <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className={cx(fieldClass, 'w-auto min-w-44')}>
+              <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className={cx(fieldClass, 'w-auto min-w-[min(100%,11rem)] max-w-full')}>
                 <option value="">{t('staff_allRoles')}</option>
                 {ASSIGNABLE_ROLES.map((value) => (
                   <option key={value} value={value}>

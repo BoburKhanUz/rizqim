@@ -107,7 +107,7 @@ export function CountTable({ caption, head, rows }: { caption: string; head: rea
       {rows.length === 0 ? (
         <p className="px-1 text-footnote text-fg-muted">{t('marketing_rep_noRows')}</p>
       ) : (
-        <DataTable caption={caption}>
+        <DataTable compact caption={caption}>
           <thead>
             <tr>
               <Th>{head[0]}</Th>

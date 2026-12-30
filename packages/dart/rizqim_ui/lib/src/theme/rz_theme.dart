@@ -58,11 +58,12 @@ abstract final class RzTheme {
   static ThemeData _build(RzColors c, Brightness brightness) {
     // Yarim shaffof tokenlar (qorong'i `surface2`, `*Soft`) Material rang sxemasiga tayyor rang bo'lib kiradi
     final Color surface2 = Color.alphaBlend(c.surface2, c.surface);
+    final Color chosen = Color.alphaBlend(c.brandSoft, c.surface);
     final ColorScheme scheme = ColorScheme(
       brightness: brightness,
       primary: c.brand,
       onPrimary: c.onBrand,
-      primaryContainer: Color.alphaBlend(c.brandSoft, c.surface),
+      primaryContainer: chosen,
       onPrimaryContainer: c.brandSoftFg,
       secondary: c.brandSoftFg,
       onSecondary: Color.alphaBlend(c.brandSoft, c.surface),
@@ -161,6 +162,11 @@ abstract final class RzTheme {
         fillColor: surface2,
         hintStyle: RzType.body.copyWith(color: c.fgSubtle),
         labelStyle: RzType.footnote.copyWith(color: c.fgMuted),
+        // The raised label is drawn at 75 %: 16 px gives 12
+        floatingLabelStyle: RzType.body.copyWith(
+          fontSize: 16,
+          color: c.fgMuted,
+        ),
         errorStyle: RzType.caption.copyWith(color: c.dangerSoftFg),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
@@ -189,13 +195,37 @@ abstract final class RzTheme {
           ),
         ),
       ),
+      // The chosen chip and segment differ by fill, edge and text; no size here
       chipTheme: ChipThemeData(
-        backgroundColor: surface2,
-        labelStyle: RzType.footnote.copyWith(color: c.fg),
+        color: WidgetStateProperty.resolveWith(
+          (Set<WidgetState> s) =>
+              s.contains(WidgetState.selected) ? chosen : surface2,
+        ),
+        checkmarkColor: c.brandSoftFg,
+        labelStyle: RzType.footnote.copyWith(
+          color: WidgetStateColor.resolveWith(
+            (Set<WidgetState> s) => s.contains(WidgetState.disabled)
+                ? c.fgSubtle
+                : s.contains(WidgetState.selected)
+                ? c.brandSoftFg
+                : c.fg,
+          ),
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(RzRadius.control),
         ),
-        side: BorderSide.none,
+        side: WidgetStateBorderSide.resolveWith(
+          (Set<WidgetState> s) => s.contains(WidgetState.selected)
+              ? BorderSide(color: c.brand, width: 1.5)
+              : BorderSide.none,
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          foregroundColor: c.fg,
+          selectedBackgroundColor: chosen,
+          selectedForegroundColor: c.brandSoftFg,
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,

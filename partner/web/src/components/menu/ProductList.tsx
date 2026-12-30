@@ -81,7 +81,7 @@ export function ProductList({ canManage }: { canManage: boolean }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="relative min-w-52 flex-1">
+        <label className="relative min-w-[min(100%,13rem)] flex-1">
           <span className="sr-only">{t('menu_search')}</span>
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-fg-muted" />
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('menu_search')} className={`${fieldClass} pl-10`} />
@@ -122,9 +122,10 @@ export function ProductList({ canManage }: { canManage: boolean }) {
                 <li key={product.id}>
                   <Card className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
                     <ProductThumb product={product} />
-                    <div className="min-w-0 flex-1">
+                    {/* On a phone the name has the row to itself and the controls stand under it */}
+                    <div className="min-w-0 flex-[1_1_calc(100%-6rem)] sm:flex-1">
                       <p className="flex flex-wrap items-center gap-x-2 text-body font-bold text-fg">
-                        <Link href={`/menu/${product.id}`} className="truncate hover:underline">
+                        <Link href={`/menu/${product.id}`} className="[overflow-wrap:anywhere] hover:underline max-sm:py-1.5">
                           {product.name}
                         </Link>
                         {product.batch_tracked && <span className="rounded-control bg-info-soft px-2 py-0.5 text-caption font-bold text-info-soft-fg">{t('menu_batch_badge')}</span>}
@@ -141,16 +142,17 @@ export function ProductList({ canManage }: { canManage: boolean }) {
                           checked={product.is_active}
                           label={`${product.name}: ${product.is_active ? t('menu_status_active') : t('menu_status_inactive')}`}
                           disabled={toggle.isPending && toggle.variables === product.id}
+                          className="max-sm:mr-auto"
                           onChange={() => toggle.mutate(product.id)}
                         />
                         <Link href={`/menu/${product.id}`} aria-label={`${t('menu_edit')}: ${product.name}`} className={buttonClasses({ variant: 'secondary' })}>
                           <Pencil aria-hidden="true" className="size-[18px]" />
-                          <span className="hidden sm:inline">{t('menu_edit')}</span>
+                          {t('menu_edit')}
                         </Link>
                         <IconButton icon={Trash2} label={`${t('menu_delete')}: ${product.name}`} onClick={() => setDeleting(product)} />
                       </>
                     ) : (
-                      <Link href={`/menu/${product.id}`} className={buttonClasses({ variant: 'secondary' })}>
+                      <Link href={`/menu/${product.id}`} className={buttonClasses({ variant: 'secondary', className: 'max-sm:ml-auto' })}>
                         {t('menu_open')}
                       </Link>
                     )}

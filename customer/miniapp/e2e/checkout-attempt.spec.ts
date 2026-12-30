@@ -37,12 +37,12 @@ test('two tabs with the same cart make one order', async ({ page, context, api, 
   await installTelegram(second)
   await installNetwork(second, api, new URL(baseURL ?? 'http://127.0.0.1').origin)
   await second.goto('/cart')
-  await expect(second.getByText('Lavash (Standart)')).toBeVisible()
+  await expect(second.getByText('Lavash', { exact: true })).toBeVisible()
 
   await orderButton(page).click()
   await expect(page.getByRole('heading', { name: accepted })).toBeVisible()
   // The other tab's cart is empty by itself: nothing is left to order there
-  await expect(second.getByText('Lavash (Standart)')).toHaveCount(0)
+  await expect(second.getByText('Lavash', { exact: true })).toHaveCount(0)
   await expect(orderButton(second)).toHaveCount(0)
   expect(api.orders).toHaveLength(1)
 })

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, Menu, Search, X } from 'lucide-react';
 import { Button, IconButton, InlineError } from '@rizqim/ui';
@@ -24,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { state, retry, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (state.status === 'anonymous') router.replace('/login');
@@ -34,6 +35,22 @@ export function AppShell({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to navigation
     setMenuOpen(false);
   }, [pathname]);
+
+  // The open drawer: Escape closes it (after the search, when that is open over it) and the page behind it stays still (from `md` up there is no drawer)
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || searchOpen) return;
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.body.classList.add('max-md:overflow-hidden');
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.classList.remove('max-md:overflow-hidden');
+    };
+  }, [menuOpen, searchOpen]);
 
   // Ctrl+K (Cmd+K on a Mac) opens the search from anywhere
   const signedIn = state.status === 'ready';
@@ -75,7 +92,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         userName={state.me.member.name}
         roles={memberRoles(state.me.member)}
         menuOpen={menuOpen}
+        menuButton={menuButton}
         onToggleMenu={() => setMenuOpen((open) => !open)}
+        onSamePage={() => setMenuOpen(false)}
         onSearch={() => setSearchOpen(true)}
         onLogout={() => void logout()}
       >
@@ -92,13 +111,15 @@ interface ShellFrameProps {
   userName: string;
   roles: readonly string[];
   menuOpen: boolean;
+  menuButton: RefObject<HTMLButtonElement | null>;
   onToggleMenu: () => void;
+  onSamePage: () => void;
   onSearch: () => void;
   onLogout: () => void;
   children: ReactNode;
 }
 
-function ShellFrame({ nav, userName, roles, menuOpen, onToggleMenu, onSearch, onLogout, children }: ShellFrameProps) {
+function ShellFrame({ nav, userName, roles, menuOpen, menuButton, onToggleMenu, onSamePage, onSearch, onLogout, children }: ShellFrameProps) {
   const t = useT();
   return (
     <div className="min-h-screen md:flex">
@@ -107,11 +128,12 @@ function ShellFrame({ nav, userName, roles, menuOpen, onToggleMenu, onSearch, on
       </a>
       {/* Phones and narrow windows: a top bar with the menu in a drawer */}
       <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface px-2 py-1 md:hidden print:hidden">
-        <IconButton icon={menuOpen ? X : Menu} label={menuOpen ? t('closeMenu') : t('openMenu')} aria-expanded={menuOpen} onClick={onToggleMenu} />
+        <IconButton ref={menuButton} icon={menuOpen ? X : Menu} label={menuOpen ? t('closeMenu') : t('openMenu')} aria-expanded={menuOpen} onClick={onToggleMenu} />
         <span className="min-w-0 flex-1 truncate text-headline font-bold text-fg">{t('appShortName')}</span>
         <IconButton icon={Search} label={t('search_button')} onClick={onSearch} />
       </header>
-      <Sidebar items={nav} userName={userName} roles={roles} open={menuOpen} onLogout={onLogout} />
+      {menuOpen && <div aria-hidden="true" data-testid="menu-scrim" onClick={onToggleMenu} className="fixed inset-0 z-20 bg-scrim md:hidden print:hidden" />}
+      <Sidebar items={nav} userName={userName} roles={roles} open={menuOpen} onSamePage={onSamePage} onLogout={onLogout} />
       <main id="content" className="min-w-0 flex-1 p-4 md:p-6 lg:p-8 print:p-0">
         {nav.every((item) => item.anyOf.length === 0) && <NoAccessBanner onLogout={onLogout} />}
         <div className="mb-4 hidden items-center justify-end border-b border-line pb-3 md:flex md:mb-6 print:hidden">

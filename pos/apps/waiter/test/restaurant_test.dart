@@ -545,7 +545,7 @@ void main() {
       expect(find.byType(HostessPage), findsOneWidget);
       expect(find.text('Kutish (2)'), findsOneWidget);
       expect(find.text('Jasur'), findsOneWidget);
-      expect(find.text('22 / 15 daq'), findsOneWidget);
+      expect(find.text("22 daq kutmoqda, va'da 15 daq"), findsOneWidget);
       expect(find.text('+998901234567'), findsOneWidget);
 
       // add

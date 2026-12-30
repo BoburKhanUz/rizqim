@@ -88,7 +88,7 @@ function Receipts({ link, canManage, canAddIngredient }: { link: ReceiptsLink; c
             setForm(null);
             setLinkDone(true);
           }}
-          className="min-w-52"
+          className="min-w-[min(100%,13rem)]"
         />
         {canManage && !form && (
           <Button icon={Plus} onClick={() => open(branchId)}>

@@ -131,7 +131,7 @@ function LabelForm({ branchId, data }: { branchId: number; data: LabelSettings }
           <p className="text-footnote text-fg-muted">{t('qs_lbl_sizeHint')}</p>
         </div>
         <div className="flex flex-wrap items-end gap-6">
-          <SelectField label={t('qs_lbl_size')} value={draft.size} onChange={(size) => patch({ size })} options={LABEL_SIZES.map((value) => ({ value, label: t(`qs_lbl_size_${value}`) }))} error={serverError('size')} className="min-w-48" />
+          <SelectField label={t('qs_lbl_size')} value={draft.size} onChange={(size) => patch({ size })} options={LABEL_SIZES.map((value) => ({ value, label: t(`qs_lbl_size_${value}`) }))} error={serverError('size')} className="min-w-[min(100%,12rem)]" />
           <StickerPreview size={draft.size} />
         </div>
       </Card>
@@ -146,7 +146,7 @@ function LabelForm({ branchId, data }: { branchId: number; data: LabelSettings }
           <fieldset className="flex min-w-0 flex-col gap-1 border-0 p-0">
             <legend className="text-body font-bold text-fg">{t('qs_lbl_categories')}</legend>
             {categories.isSuccess && list.length === 0 && <p className="text-footnote text-fg-muted">{t('qs_lbl_noCategories')}</p>}
-            <div className="grid gap-x-6 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
               {list.map((category) => (
                 <Check key={category.id} checked={draft.categoryIds.includes(category.id)} onChange={(on) => toggleCategory(category.id, on)} label={category.name} />
               ))}

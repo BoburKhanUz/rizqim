@@ -7,6 +7,7 @@ import { Button, Card, cx, EmptyState, IconButton, Notice, PageHeader, Section, 
 import { FINANCE_KEYS, useAdjustments, useFinanceSummary, usePayouts } from '@/lib/api/finance';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
+import { TabStrip } from '../TabStrip';
 import { AdjustmentDialog, AdjustmentsPanel } from './AdjustmentsPanel';
 import { BalancesPanel } from './BalancesPanel';
 import { FINANCE_TABS, TAB_LABEL, uzs, type FinanceTab } from './financeModel';
@@ -102,13 +103,15 @@ export function FinanceView({ initial }: { initial: FinanceInitial }) {
         </Section>
       )}
 
-      <Tabs
-        idPrefix="finance"
-        label={t('finance_tabs')}
-        value={tab}
-        onChange={choose}
-        tabs={FINANCE_TABS.map((id) => ({ id, label: counts[id] ? t('finance_tabCount', { label: t(TAB_LABEL[id]), count: counts[id] }) : t(TAB_LABEL[id]) }))}
-      />
+      <TabStrip value={tab}>
+        <Tabs
+          idPrefix="finance"
+          label={t('finance_tabs')}
+          value={tab}
+          onChange={choose}
+          tabs={FINANCE_TABS.map((id) => ({ id, label: counts[id] ? t('finance_tabCount', { label: t(TAB_LABEL[id]), count: counts[id] }) : t(TAB_LABEL[id]) }))}
+        />
+      </TabStrip>
       <div role="tabpanel" id={`finance-panel-${tab}`} aria-labelledby={`finance-tab-${tab}`}>
         {tab === 'payouts' && <PayoutsPanel enabled={allowed} onOpen={setPayoutId} />}
         {tab === 'topups' && <TopupsPanel enabled={allowed} highlight={initial.topup} />}

@@ -645,6 +645,13 @@ kelmasa (tarmoq, 5xx) buyurtma serverda shu savat bilan ochilgan bo'lishi mumkin
 «To'lash» aynan o'sha so'rovni takrorlaydi va server mavjud buyurtmani qaytaradi — kassir hech qachon ekrandagi savatdan boshqa
 savat uchun pul olmaydi. «Tozalash» qulfni olib yangi sotuvni boshlaydi (ochiq buyurtmalar ro'yxatini tekshirish eslatiladi).
 
+**Tez kassada chek kechiksa.** Pul to'liq olingan-u, fiskal chek hali chiqmagan bo'lsa (2.9, 4.5), kassir uchun sotuv tugagan:
+raqam, talon va qaytim ko'rsatiladi, «Fiskal chek kutilmoqda» deb yoziladi va keyingi mijozga darhol xizmat qilinadi. Buyurtma
+serverda ochiq qoladi, «Navbat»dagi «Fiskal kutmoqda» ro'yxatida talon raqami bilan turadi; chek chiqqanda server uni yopadi.
+Sotuv faqat buyurtmaning **hamma** puli olinganda tugaydi: boshqa kassa bo'lgan schyotning bir qismi to'langan bo'lsa yoki
+schyotga kirmagan taom qolgan bo'lsa, qolgan summa shu ekranda «To'lov kutilmoqda» bo'lib turadi. Provayder chekni rad etsa, yozuv «Fiskal chek chiqmadi» bo'ladi va
+«Navbat»dagi «Qayta urinish»ga yo'llaydi. O'zi kechikib chiqqan chek avtomatik chop etilmaydi: nusxasi «Bugun yopilgan»dan.
+
 **Raqam qayerdan olinadi (internetsiz ham takrorlanmaydi).**
 
 - Raqamlar filial va biznes kun bo'yicha (2.3): har kuni 1 dan, har filialda alohida. Har bir kassa serverdan

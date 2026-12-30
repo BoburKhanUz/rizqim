@@ -35,7 +35,7 @@ class PayoutRequest extends Model
 
             $newStatus = $payout->status;
             if (!in_array($newStatus, ['completed', 'rejected'], true)) {
-                throw new \DomainException("Payout so'rovi holatini '{$newStatus}' ga o'zgartirib bo'lmaydi.");
+                throw new \DomainException("Pul yechish so'rovi holatini '{$newStatus}' ga o'zgartirib bo'lmaydi.");
             }
 
             $payout->processed_at = now();
@@ -45,7 +45,7 @@ class PayoutRequest extends Model
                 // The in-memory original may be stale (double click / two admins): decide on the locked row.
                 $currentStatus = static::whereKey($payout->getKey())->lockForUpdate()->value('status');
                 if ($currentStatus !== 'pending') {
-                    throw new \DomainException("Payout so'rovi allaqachon ko'rib chiqilgan.");
+                    throw new \DomainException("Pul yechish so'rovi allaqachon ko'rib chiqilgan.");
                 }
 
                 // Transitioning from pending -> completed: P4-23, the store's debt is netted first, the rest goes to the

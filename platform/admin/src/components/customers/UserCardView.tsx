@@ -12,6 +12,7 @@ import { errorText, fieldError } from '@/lib/errors';
 import { when } from '@/lib/format';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
+import { TabStrip } from '../TabStrip';
 import { ReasonForm } from '../stores/StoreDialogs';
 import { CARD_TABS, complaintHref, signed, SUPPORT_TONE, uzs, type UserCardTab } from './customersModel';
 
@@ -135,7 +136,9 @@ export function UserCardView({ id }: { id: number }) {
           )}
         </Card>
 
-        <Tabs idPrefix="user" label={t('customers_cardTabs')} value={current} onChange={setTab} tabs={tabs.map((key) => ({ id: key, label: t(TAB_LABEL[key]) }))} />
+        <TabStrip value={current}>
+          <Tabs idPrefix="user" label={t('customers_cardTabs')} value={current} onChange={setTab} tabs={tabs.map((key) => ({ id: key, label: t(TAB_LABEL[key]) }))} />
+        </TabStrip>
         <div role="tabpanel" id={`user-panel-${current}`} aria-labelledby={`user-tab-${current}`} className="flex flex-col gap-5">
           {current === 'overview' && <Overview user={user} />}
           {current === 'orders' && <Orders user={user} />}
@@ -221,7 +224,7 @@ function Rows({ rows }: { rows: Array<[string, ReactNode]> }) {
   return (
     <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-footnote sm:grid-cols-[auto_1fr]">
       {rows.map(([label, value]) => (
-        <div key={label} className="contents">
+        <div key={label} className="sm:contents">
           <dt className="text-fg-muted">{label}</dt>
           <dd className="break-words text-fg">{value}</dd>
         </div>

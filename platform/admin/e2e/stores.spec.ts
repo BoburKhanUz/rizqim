@@ -69,7 +69,7 @@ test("P4-32: the payment account and reserve, and the owner's login phone, each 
   await page.getByRole('button', { name: "To'lov hisobi" }).click()
   const dialog = page.getByRole('dialog', { name: "To'lov hisobi va zaxira" })
   await dialog.getByLabel("To'lov hisobi").selectOption('own_account')
-  await dialog.getByLabel("Payoutdan keyin hamyonda qoladigan summa (so'm)").fill('50000')
+  await dialog.getByLabel("Pul yechilgandan keyin hamyonda qoladigan summa (so'm)").fill('50000')
   await dialog.getByLabel('Sabab', { exact: true }).fill("O'z Payme kassasi")
   await dialog.getByRole('button', { name: 'Saqlash' }).click()
   await expect(page.getByText("To'lov hisobi sozlamalari saqlandi.")).toBeVisible()

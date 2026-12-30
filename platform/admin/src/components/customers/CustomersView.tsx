@@ -5,6 +5,7 @@ import { ShieldAlert } from 'lucide-react';
 import { EmptyState, Notice, PageHeader, Tabs } from '@rizqim/ui';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
+import { TabStrip } from '../TabStrip';
 import { ComplaintsPanel } from './ComplaintsPanel';
 import { CUSTOMER_TABS, TAB_LABEL, TAB_PERMISSION, type CustomerTab } from './customersModel';
 import { SuspiciousPanel } from './SuspiciousPanel';
@@ -46,7 +47,9 @@ export function CustomersView({ initial }: { initial: CustomersInitial }) {
       <Notice message={notice} />
       {tab && (
         <>
-          <Tabs idPrefix="customers" label={t('customers_tabs')} value={tab} onChange={choose} tabs={tabs.map((id) => ({ id, label: t(TAB_LABEL[id]) }))} />
+          <TabStrip value={tab}>
+            <Tabs idPrefix="customers" label={t('customers_tabs')} value={tab} onChange={choose} tabs={tabs.map((id) => ({ id, label: t(TAB_LABEL[id]) }))} />
+          </TabStrip>
           <div role="tabpanel" id={`customers-panel-${tab}`} aria-labelledby={`customers-tab-${tab}`}>
             {tab === 'users' && <UsersPanel />}
             {tab === 'complaints' && <ComplaintsPanel initialComplaint={initial.tab === 'complaints' || !initial.tab ? initial.complaint : null} canManage={can('support.manage')} onNotice={setNotice} />}

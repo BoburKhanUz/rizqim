@@ -207,7 +207,7 @@ function SettingsForm({ branchId, data }: { branchId: number; data: BranchPosSet
 
       <Card className="flex flex-col gap-4">
         <h2 className="text-headline font-bold text-fg">{t('pos_set_till')}</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SelectField label={t('pos_set_mode')} hint={t(`pos_set_mode_${draft.mode}`)} value={draft.mode} onChange={(mode) => patch({ mode })} options={POS_MODES.map((value) => ({ value, label: labelFor(t, 'pos_mode_', value) }))} error={serverError('pos_settings.mode')} />
           <TimeField label={t('pos_set_dayStart')} hint={t('pos_set_dayStartHint')} value={draft.dayStart} onChange={(dayStart) => patch({ dayStart })} error={local.dayStart ?? serverError('business_day_starts_at')} />
           <SelectField
@@ -255,7 +255,7 @@ function SettingsForm({ branchId, data }: { branchId: number; data: BranchPosSet
           <h2 className="text-headline font-bold text-fg">{t('pos_set_alerts')}</h2>
           <p className="text-footnote text-fg-muted">{t('pos_set_alertsHint')}</p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {ALERT_KEYS.map((key) => {
             const entry = draft.alerts[key];
             return (

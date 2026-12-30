@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
@@ -74,6 +76,7 @@ class OrderPanel extends StatefulWidget {
 
 class _OrderPanelState extends State<OrderPanel> {
   final ScrollController _scroll = ScrollController();
+  final GlobalKey _charges = GlobalKey();
   int _lastCount = -1;
 
   @override
@@ -88,12 +91,40 @@ class _OrderPanelState extends State<OrderPanel> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
         _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        // To the last dish: the charges below it (a low screen) stay a scroll away. Measured at the end, where the
+        // list has built them
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final double below = _charges.currentContext?.size?.height ?? 0;
+          if (below <= 0 || !_scroll.hasClients) return;
+          final double at = _scroll.position.maxScrollExtent - below;
+          _scroll.jumpTo(at < 0 ? 0 : at);
+        });
+        WidgetsBinding.instance.ensureVisualUpdate();
       }
     });
   }
 
+  void _showCharges() {
+    if (!_scroll.hasClients) return;
+    unawaited(
+      _scroll.animateTo(
+        _scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      ),
+    );
+  }
+
+  /// A cheap till (1024x600): with every charge pinned the dishes would get about 100 px of it.
+  static const double _lowHeight = 620;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (BuildContext context, BoxConstraints box) =>
+        _panel(context, low: box.maxHeight < _lowHeight),
+  );
+
+  Widget _panel(BuildContext context, {required bool low}) {
     final RzColors c = context.rz;
     final OrderController ctl = widget.controller;
     final PosOrder? order = ctl.order;
@@ -103,6 +134,16 @@ class _OrderPanelState extends State<OrderPanel> {
         order?.itemsByRound ?? const <int, List<PosOrderItem>>{};
     final List<int> roundNos = rounds.keys.toList()..sort();
     _scrollToEnd((order?.items.length ?? 0) * 1000 + draft.length);
+
+    Widget totals(_TotalsPart part) => _Totals(
+      controller: ctl,
+      part: part,
+      onCharge: widget.onCharge,
+      onRemoveDiscount: widget.onRemoveDiscount,
+      onPackaging: widget.onPackaging,
+      onPickup: widget.onPickup,
+      onShowLines: _showCharges,
+    );
 
     final List<Widget> children = <Widget>[
       for (final int n in roundNos)
@@ -121,6 +162,12 @@ class _OrderPanelState extends State<OrderPanel> {
             title: "Hali taom yo'q",
             message: 'Menyudan taom tanlang: u yangi bosqichga tushadi.',
           ),
+        ),
+      if (low && order != null)
+        Padding(
+          key: _charges,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: totals(_TotalsPart.lines),
         ),
     ];
 
@@ -215,13 +262,7 @@ class _OrderPanelState extends State<OrderPanel> {
           Divider(height: 1, color: c.line),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: _Totals(
-              controller: ctl,
-              onCharge: widget.onCharge,
-              onRemoveDiscount: widget.onRemoveDiscount,
-              onPackaging: widget.onPackaging,
-              onPickup: widget.onPickup,
-            ),
+            child: totals(low ? _TotalsPart.total : _TotalsPart.all),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
@@ -505,6 +546,7 @@ class _DraftSection extends StatelessWidget {
               note: l.note,
               seat: l.seatNo,
               amount: l.estimate,
+              amountBelow: true,
               status: l.fireMode == PosFireMode.hold
                   ? const PosToneChip(
                       label: 'Ushlab turiladi',
@@ -553,9 +595,15 @@ class _DraftSection extends StatelessWidget {
   }
 }
 
+/// What of the order's sums is drawn: all together, or (a low screen) the charge lines under the dishes and the total
+/// pinned above the buttons.
+enum _TotalsPart { all, lines, total }
+
 class _Totals extends StatelessWidget {
   const _Totals({
     required this.controller,
+    required this.part,
+    required this.onShowLines,
     required this.onCharge,
     this.onRemoveDiscount,
     this.onPackaging,
@@ -563,6 +611,10 @@ class _Totals extends StatelessWidget {
   });
 
   final OrderController controller;
+  final _TotalsPart part;
+
+  /// Scrolls to the charge lines ([_TotalsPart.total]).
+  final VoidCallback onShowLines;
   final void Function(PosChargeKind kind, bool waived) onCharge;
   final VoidCallback? onRemoveDiscount;
   final ValueChanged<PosPackagingLine>? onPackaging;
@@ -675,6 +727,9 @@ class _Totals extends StatelessWidget {
         ),
     ];
     final PosPickupTime? pickup = o.pickup;
+    if (part == _TotalsPart.lines) {
+      return PosTotalsPanel(lines: lines, total: null);
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -691,7 +746,43 @@ class _Totals extends StatelessWidget {
               ),
             ),
           ),
-        PosTotalsPanel(lines: lines, total: o.totalPrice),
+        if (part == _TotalsPart.all)
+          PosTotalsPanel(lines: lines, total: o.totalPrice)
+        else
+          InkWell(
+            key: const ValueKey<String>('order-charges'),
+            onTap: onShowLines,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                PosTotalsPanel(
+                  lines: const <PosTotalsLine>[],
+                  total: o.totalPrice,
+                ),
+                if (lines.length > 1)
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          lines
+                              .skip(1)
+                              .map((PosTotalsLine l) => l.label)
+                              .join(', '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: RzType.footnote.copyWith(color: c.fgMuted),
+                        ),
+                      ),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 18,
+                        color: c.fgMuted,
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
         // Review P6 wave 4 (C1): the server dropped the promo code (the items fell under its minimum)
         if (o.promoNote != null && o.promoNote!.trim().isNotEmpty)
           Padding(

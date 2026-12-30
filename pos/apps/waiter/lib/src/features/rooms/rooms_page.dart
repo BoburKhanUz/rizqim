@@ -111,10 +111,11 @@ class _RoomsPageState extends State<RoomsPage> {
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text(
-                  'Mening xonalarim',
-                  style: RzType.title.copyWith(color: context.rz.fg),
-                ),
+                child: Text(switch (ctl.filter) {
+                  RoomsFilter.mine => 'Mening xonalarim',
+                  RoomsFilter.all => 'Xona va stollar',
+                  RoomsFilter.free => "Bo'sh joylar",
+                }, style: RzType.title.copyWith(color: context.rz.fg)),
               ),
             ),
             _FilterTabs(controller: ctl),
@@ -246,15 +247,19 @@ class _FilterTabs extends StatelessWidget {
                 label: '${f.label}, ${controller.count(f)} ta',
                 excludeSemantics: true,
                 child: Material(
-                  color: controller.filter == f
-                      ? c.brand
-                      : Color.alphaBlend(c.surface2, c.surface),
-                  borderRadius: BorderRadius.circular(RzRadius.card),
+                  color: controller.filter == f ? c.brand : c.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(RzRadius.card),
+                    side: controller.filter == f
+                        ? BorderSide.none
+                        : BorderSide(color: c.line),
+                  ),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(RzRadius.card),
                     onTap: () => controller.setFilter(f),
-                    child: SizedBox(
+                    child: Container(
                       height: 52,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: Center(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,

@@ -151,6 +151,7 @@ ikkinchi yil oxirida taxminan 1 TB ga yetadi, shuning uchun eski buyurtmalarni a
 | L: ish jarayonlarining mantiqiy tekshiruvi (mijoz, kassa, oshxona, kuryer, xodim, RIZQIM) | Bajarildi (PR #97, 29.12.2026): onlayn buyurtma pulining kassadagi yo'li, kechikkan qaytarish, to'lov turini tuzatish, taomni boshqa stolga ko'chirish, ekransiz oshxona markalari, qaytarilmagan pullar «Bugun»da, rol almashgan kun haqi kunma-kun. Joylashdan oldin: [OPERATIONS.md](OPERATIONS.md), 50.1 |
 | Redis uzilganda ham savdo to'xtamaydi | Bajarildi (PR #98, 29.12.2026): hisoblagichlar, qulflar va fon vazifalari vaqtincha bazada turadi, Redis qaytganda bir marta qaytariladi. [OPERATIONS.md](OPERATIONS.md), 53 |
 | Mayda ma'lum kamchiliklar | Bajarildi (PR #99, 12.2026): "Topshirildi" so'zi, summa butun so'mda, to'y va bron pulini qaytarishda ogohlantirish va javobi kelmagan so'rovni eslab qolish, boshqa stolga o'tgan taom oflaynda, server soati, QR va to'lov qulflari tartibi, 16 soatdan oshgan kuryer smenasi |
+| Internetsiz o'chirishda ajratilgan taom | Bajarildi (PR #100, 30.12.2026): boshqa stolga ajratilgan bo'lak endi o'chirilgan taom bilan birga ketmaydi; yangi yilda yiqiladigan ikki sinov tuzatildi |
 | L | Navbatda |
 
 ## P rejasi (egasi bilan kelishildi, 21.11.2026)

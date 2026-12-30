@@ -180,7 +180,7 @@ export function ProductForm({ product, categories, canManage, onCreated }: Produ
           <Field label={t('menu_description')} error={errors.description}>
             {(control) => <textarea {...control} className={`${fieldClass} min-h-24`} value={draft.description} onChange={(event) => patch({ description: event.target.value })} />}
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label={t('menu_category')} error={errors.category_id}>
               {(control) => (
                 <select {...control} className={fieldClass} value={draft.categoryId} onChange={(event) => patch({ categoryId: event.target.value })}>

@@ -141,7 +141,7 @@ test('A was signed out with a cart and addresses on the device: B sees none of i
   await launchAs(page, TELEGRAM_ID)
   await page.goto('/cart')
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
-  await expect(page.getByText('Lavash (Standart)')).toHaveCount(0)
+  await expect(page.getByText('Lavash', { exact: true })).toHaveCount(0)
   await expect(page.getByText(A_TRACES)).toHaveCount(0)
   await page.goto('/profile')
   await expect(page.getByText("Sizda hali saqlangan manzillar yo'q")).toBeVisible()
@@ -157,7 +157,7 @@ test('A was signed out with a cart and addresses on the device: B sees none of i
   // A comes back: their cart, note, open checkout and home address are all there
   await launchAs(page, A_ID)
   await page.goto('/cart')
-  await expect(page.getByText('Lavash (Standart)')).toBeVisible()
+  await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
   await expect(page.getByText(A_HOME.address)).toBeVisible()
   expect(await readStored(page, userStorageKey('cart-storage', A_ID))).toMatchObject({
     specialInstructions: 'Aziza: domofon 42',
@@ -183,7 +183,7 @@ test('two accounts open at once (two tabs) keep separate carts and addresses', a
   await installNetwork(tabB, api, new URL(baseURL ?? 'http://127.0.0.1').origin)
   await tabB.goto('/cart')
   await expect(tabB.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
-  await expect(tabB.getByText('Lavash (Standart)')).toHaveCount(0)
+  await expect(tabB.getByText('Lavash', { exact: true })).toHaveCount(0)
   await addLavashToCart(tabB)
   await expect(tabB.getByText(B_OFFICE.address)).toBeVisible()
   await expect(tabB.getByText(A_TRACES)).toHaveCount(0)

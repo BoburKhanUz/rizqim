@@ -46,7 +46,7 @@ function Balances({ branchId, money, canManage }: StockContext) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-4">
-        <Field label={t('stock_search')} className="min-w-56">
+        <Field label={t('stock_search')} className="min-w-[min(100%,14rem)]">
           {(control) => <input {...control} className={fieldClass} value={search} onChange={(event) => setSearch(event.target.value)} />}
         </Field>
         <Check label={t('stock_onlyNegative')} checked={onlyNegative} onChange={setOnlyNegative} />

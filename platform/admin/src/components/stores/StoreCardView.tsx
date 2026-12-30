@@ -11,6 +11,7 @@ import { errorText } from '@/lib/errors';
 import { when } from '@/lib/format';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
+import { TabStrip } from '../TabStrip';
 import { CrmPanel } from './CrmPanel';
 import { ReviewsPanel } from './ReviewsPanel';
 import { StatementPanel } from './StatementPanel';
@@ -120,11 +121,6 @@ export function StoreCardView({ id, initialTab = 'overview' }: { id: number; ini
           {profile.is_order_locked && <p className="text-footnote text-danger-soft-fg">{t('stores_orderLocked')}</p>}
           {anyAction && (
             <div role="group" aria-label={t('stores_actions')} className="flex flex-wrap gap-2">
-              {actions.suspend && (
-                <Button variant="danger" icon={Ban} onClick={() => setDialog('suspend')}>
-                  {t('stores_suspend')}
-                </Button>
-              )}
               {actions.activate && (
                 <Button icon={CircleCheck} onClick={() => setDialog('activate')}>
                   {t('stores_activate')}
@@ -160,6 +156,11 @@ export function StoreCardView({ id, initialTab = 'overview' }: { id: number; ini
                   {t('stores_loginPhone')}
                 </Button>
               )}
+              {actions.suspend && (
+                <Button variant="danger" icon={Ban} onClick={() => setDialog('suspend')}>
+                  {t('stores_suspend')}
+                </Button>
+              )}
             </div>
           )}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-footnote">
@@ -182,13 +183,15 @@ export function StoreCardView({ id, initialTab = 'overview' }: { id: number; ini
           </div>
         </Card>
 
-        <Tabs
-          idPrefix="store"
-          label={t('stores_cardTabs')}
-          value={tab}
-          onChange={setTab}
-          tabs={CARD_TABS.filter((key) => key !== 'statement' || can('finance.view')).map((key) => ({ id: key, label: t(`stores_card_${key}`) }))}
-        />
+        <TabStrip value={tab}>
+          <Tabs
+            idPrefix="store"
+            label={t('stores_cardTabs')}
+            value={tab}
+            onChange={setTab}
+            tabs={CARD_TABS.filter((key) => key !== 'statement' || can('finance.view')).map((key) => ({ id: key, label: t(`stores_card_${key}`) }))}
+          />
+        </TabStrip>
         <div role="tabpanel" id={`store-panel-${tab}`} aria-labelledby={`store-tab-${tab}`} className="flex flex-col gap-5">
           {tab === 'overview' && <Overview store={store} />}
           {tab === 'branches' && <Branches store={store} />}
@@ -212,7 +215,7 @@ function Rows({ rows }: { rows: Array<[string, ReactNode]> }) {
   return (
     <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-footnote sm:grid-cols-[auto_1fr]">
       {rows.map(([label, value]) => (
-        <div key={label} className="contents">
+        <div key={label} className="sm:contents">
           <dt className="text-fg-muted">{label}</dt>
           <dd className="break-words text-fg">{value}</dd>
         </div>

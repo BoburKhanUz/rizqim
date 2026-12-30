@@ -464,7 +464,7 @@ class _EntryCard extends StatelessWidget {
     final String? phone = e.guestPhone ?? e.guestPhoneMasked;
     final String wait = e.quotedWaitMinutes == null
         ? '${e.waitedMinutes} daq kutmoqda'
-        : '${e.waitedMinutes} / ${e.quotedWaitMinutes} daq';
+        : "${e.waitedMinutes} daq kutmoqda, va'da ${e.quotedWaitMinutes} daq";
     return Material(
       color: c.surface,
       shape: RoundedRectangleBorder(
@@ -623,7 +623,9 @@ Widget _fact(BuildContext context, IconData icon, String text, Color color) =>
       children: <Widget>[
         Icon(icon, size: 18, color: context.rz.fgMuted),
         const SizedBox(width: 5),
-        Text(text, style: RzType.body.copyWith(color: color)),
+        Flexible(
+          child: Text(text, style: RzType.body.copyWith(color: color)),
+        ),
       ],
     );
 

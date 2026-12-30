@@ -40,6 +40,8 @@ void main() {
         find.textContaining('Kassa ishlashda davom etadi'),
         findsOneWidget,
       );
+      // The invoice number and the debt are not for the waiter
+      expect(find.textContaining('hisob-faktura'), findsNothing);
       expect(find.byType(RoomsPage), findsOneWidget);
       expect(find.text('Mening xonalarim'), findsOneWidget);
     },

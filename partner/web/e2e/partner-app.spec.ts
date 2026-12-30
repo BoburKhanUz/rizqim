@@ -53,7 +53,7 @@ test('"Ko\'rdim" pressed twice is one record, says who, and goes when the order 
 
   order.status = 'preparing'
   reverb.emitOrder('order.status_changed', { uuid: order.uuid, status: 'preparing', branch_id: 1 }, ['private-store.1'])
-  await expect(page.getByRole('region', { name: /Tayyorlanmoqda/ }).getByRole('article', { name: '#PUL1' }).or(card(page, 'PUL1'))).toBeVisible()
+  await expect(page.getByRole('region', { name: /Oshxonada/ }).getByRole('article', { name: '#PUL1' }).or(card(page, 'PUL1'))).toBeVisible()
   await expect(card(page, 'PUL1').getByRole('status')).toHaveCount(0)
 })
 

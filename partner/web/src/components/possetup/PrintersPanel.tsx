@@ -215,12 +215,12 @@ function PrinterDialog({
     <Dialog open title={printer ? t('pos_printer_editTitle') : t('pos_printer_newTitle')} busy={busy} closeLabel={t('mgmt_close')} onClose={onClose}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <TextField label={t('pos_printer_name')} value={name} onChange={setName} maxLength={100} autoFocus error={error('name')} />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SelectField label={t('pos_printer_purpose')} value={purpose} onChange={setPurpose} options={PRINTER_PURPOSES.map((value) => ({ value, label: labelFor(t, 'pos_purpose_', value) }))} error={error('purpose')} />
           <SelectField label={t('pos_printer_connection')} value={connection} onChange={setConnection} options={PRINTER_CONNECTIONS.map((value) => ({ value, label: labelFor(t, 'pos_conn_', value) }))} error={error('connection')} />
         </div>
         {networked && (
-          <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_8rem]">
             <TextField label={t('pos_printer_address')} hint={connection === 'lan' ? t('pos_printer_addressLan') : t('pos_printer_addressBt')} value={address} onChange={setAddress} error={error('address')} />
             {connection === 'lan' && <TextField label={t('pos_printer_port')} hint="9100" value={port} inputMode="numeric" onChange={setPort} error={error('port')} />}
           </div>
@@ -235,7 +235,7 @@ function PrinterDialog({
             error={error('device_id')}
           />
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SelectField label={t('pos_printer_paper')} value={paper} onChange={setPaper} options={PAPER_WIDTHS.map((value) => ({ value: String(value), label: `${value} mm` }))} error={error('paper_width')} />
           {purpose !== 'receipt' && (
             <SelectField label={t('pos_printer_station')} value={stationId} onChange={setStationId} options={[{ value: '', label: t('pos_printer_noStation') }, ...stations.map((station) => ({ value: String(station.id), label: station.name }))]} error={error('station_id')} />

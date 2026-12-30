@@ -90,7 +90,7 @@ function ChannelPricesForm({ product, data, canManage }: { product: Product; dat
   return (
     <div className="flex flex-col gap-3">
       <p className="text-footnote text-fg-muted">{t('menu_channels_hint')}</p>
-      <fieldset disabled={!canManage || save.isPending} className="grid min-w-0 gap-3 border-0 p-0 lg:grid-cols-2">
+      <fieldset disabled={!canManage || save.isPending} className="grid grid-cols-1 min-w-0 gap-3 border-0 p-0 lg:grid-cols-2">
         {CHANNELS.map((channel) => (
           <Card key={channel} role="group" aria-label={t('menu_channel_telegram')} className="flex flex-col gap-3">
             <h3 className="text-body font-bold text-fg">{t('menu_channel_telegram')}</h3>

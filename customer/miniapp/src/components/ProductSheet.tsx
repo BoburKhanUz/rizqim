@@ -19,6 +19,7 @@ import { catalogTexts } from '../i18n/extra/catalog';
 import { getAddBlockedMessage, getVariantStock } from '../lib/stock';
 import { quantityOfVariant, useCartStore, type CartModifier } from '../store/cartStore';
 import { Button, Dialog, ProductImage, cx } from './ui';
+import { OFF_BUTTON } from './ui/offButton';
 import { ModifierGroupField } from './catalog/ModifierGroupField';
 import { ComboSlotField } from './catalog/ComboSlotField';
 import { QuantityStepper } from './catalog/QuantityStepper';
@@ -275,7 +276,7 @@ function Sheet({ product, availability, onClose, onAdd }: SheetProps) {
           />
         </div>
       )}
-      {/* What is still missing, in words at full contrast (a disabled button is dimmed) */}
+      {/* What is still missing, in words at full contrast (the button names one thing at a time) */}
       {selectionIssue && !productUnavailable && (
         <p role="status" className="text-footnote font-bold text-danger-soft-fg">
           {selectionIssue}
@@ -286,7 +287,7 @@ function Sheet({ product, availability, onClose, onAdd }: SheetProps) {
           A pinned box stops at the sheet's own padding: it goes down by that much, or the choices show in a strip under it */}
       {!hasNativeButton && (
         <div className="sticky bottom-0 -mx-5 flex gap-2 border-t border-line bg-surface px-5 pb-[calc(20px+var(--rz-inset-bottom))] pt-3 [&>*]:flex-1" style={OVER_SHEET_PADDING}>
-          <Button size="lg" disabled={!canConfirm} onClick={handleConfirm}>
+          <Button size="lg" variant={canConfirm ? 'primary' : 'secondary'} disabled={!canConfirm} onClick={handleConfirm} className={canConfirm ? undefined : OFF_BUTTON}>
             {confirmText}
           </Button>
         </div>

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_ui/pos_ui.dart';
@@ -221,4 +222,100 @@ void main() {
     expect(find.text('Bekzod'), findsOneWidget);
     expect(RzTheme.light().extension<RzColors>(), isNotNull);
   });
+
+  testWidgets('a line with buttons: the sum under the name, the name wide', (
+    WidgetTester tester,
+  ) async {
+    setScreen(tester, const Size(360, 400));
+    await tester.pumpWidget(
+      host(
+        const PosOrderLineTile(
+          quantityLabel: '2',
+          name: 'Osh',
+          amount: PosMoney.som(190000),
+          amountBelow: true,
+          trailing: SizedBox(width: 96, height: 48),
+        ),
+      ),
+    );
+    final Finder sum = find.text(const PosMoney.som(190000).format());
+    expect(
+      tester.getTopLeft(sum).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(find.text('Osh')).dy),
+    );
+    expect(tester.getTopLeft(sum).dx, tester.getTopLeft(find.text('Osh')).dx);
+  });
+
+  testWidgets('a small floor tile keeps the sum of its order', (
+    WidgetTester tester,
+  ) async {
+    setScreen(tester, const Size(400, 300));
+    const PosMoney sum = PosMoney.som(4548200);
+    await tester.pumpWidget(
+      host(
+        SizedBox(
+          width: 160,
+          height: 86,
+          child: FloorTile(
+            item: const FloorMapItem(
+              id: 't1',
+              label: 'T1',
+              rect: Rect.fromLTWH(0, 0, 10, 8),
+              status: FloorTableStatus.occupied,
+              guests: 4,
+              amount: sum,
+            ),
+            now: now,
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text(sum.format()), findsOneWidget);
+  });
+
+  for (final (double w, double h, String name, bool shown)
+      in <(double, double, String, bool)>[
+        (96, 84, 'T1', true),
+        (110, 84, 'T1', true),
+        (130, 96, 'T1', true),
+        (130, 104, 'T1', true),
+        (130, 104, 'Katta xona (oilaviy)', false),
+        (130, 120, 'Katta xona (oilaviy)', true),
+      ]) {
+    testWidgets('floor tile $w x $h, "$name": the whole sum or none', (
+      WidgetTester tester,
+    ) async {
+      setScreen(tester, const Size(400, 300));
+      const PosMoney sum = PosMoney.som(12500000);
+      await tester.pumpWidget(
+        host(
+          SizedBox(
+            width: w,
+            height: h,
+            child: FloorTile(
+              item: FloorMapItem(
+                id: 't1',
+                label: name,
+                rect: const Rect.fromLTWH(0, 0, 10, 8),
+                status: FloorTableStatus.occupied,
+                guests: 4,
+                amount: sum,
+              ),
+              now: now,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final Finder text = find.text(sum.format());
+      expect(text, shown ? findsOneWidget : findsNothing);
+      if (shown) {
+        expect(
+          tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
+          isFalse,
+        );
+      }
+    });
+  }
 }

@@ -8,6 +8,7 @@ import { ALERT_EVENTS, MONITORING_KEYS, useHealth } from '@/lib/api/monitoring';
 import { usePlatformOps } from '@/lib/realtime';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
+import { TabStrip } from '../TabStrip';
 import { AlertsTab } from './AlertsTab';
 import { ClientErrorsTab } from './ClientErrorsTab';
 import { FailedJobsTab } from './FailedJobsTab';
@@ -81,22 +82,24 @@ export function MonitoringView({ initialTab = 'status', focusAlert = null }: { i
   return (
     <>
       <PageHeader title={t('nav_monitoring')} subtitle={t('monitoring_subtitle')} />
-      <div role="tablist" aria-label={t('monitoring_tabsLabel')} className="mb-4 flex flex-wrap gap-2">
-        {tabs.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`${prefix}-tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls={`${prefix}-panel-${id}`}
-            onClick={() => choose(id)}
-            className={cx(TAB_CLASS, tabTone(tab === id))}
-          >
-            {label(id)}
-          </button>
-        ))}
-      </div>
+      <TabStrip value={tab}>
+        <div role="tablist" aria-label={t('monitoring_tabsLabel')} className="mb-4 flex flex-wrap gap-2">
+          {tabs.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`${prefix}-tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls={`${prefix}-panel-${id}`}
+              onClick={() => choose(id)}
+              className={cx(TAB_CLASS, tabTone(tab === id))}
+            >
+              {label(id)}
+            </button>
+          ))}
+        </div>
+      </TabStrip>
       <div role="tabpanel" id={`${prefix}-panel-${tab}`} aria-labelledby={`${prefix}-tab-${tab}`}>
         {tab === 'status' && <StatusTab onOpenTab={choose} />}
         {tab === 'alerts' && <AlertsTab focusAlert={focusAlert} />}

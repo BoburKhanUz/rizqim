@@ -7,6 +7,7 @@ import 'package:rizqim_api/rizqim_api.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import 'app_config.dart';
+import 'features/billing/cashier_ui.dart' show hideChangeMessage;
 import 'services.dart';
 import 'storage/journal_start.dart';
 import 'shell/home_shell.dart';
@@ -62,12 +63,38 @@ class _CashierAppState extends State<CashierApp> {
   }
 }
 
-/// Rizqim mavzusi kassa uchun: ikonka tugmalari kamida 48px (barmoq bilan bosiladi).
-ThemeData cashierTheme(ThemeData base) => base.copyWith(
-  iconButtonTheme: IconButtonThemeData(
-    style: IconButton.styleFrom(minimumSize: const Size.square(48)),
-  ),
-);
+/// Rizqim mavzusi kassa uchun: ikonka tugmalari, chip va segmentlar kamida 48px (barmoq bilan bosiladi).
+ThemeData cashierTheme(ThemeData base) {
+  final RzColors c = base.extension<RzColors>()!;
+  // Dark theme's `line` is faint on its own fill: a button's edge needs a little more in both themes
+  final Color edge = c.fg.withValues(alpha: 0.12);
+  return base.copyWith(
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(minimumSize: const Size.square(48)),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      labelStyle: RzType.body.copyWith(color: base.chipTheme.labelStyle?.color),
+      // 48 px high with one line of text
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
+      side: WidgetStateBorderSide.resolveWith(
+        (Set<WidgetState> s) => s.contains(WidgetState.selected)
+            ? WidgetStateProperty.resolveAs(base.chipTheme.side, s)
+            : BorderSide(color: edge, width: 1.5),
+      ),
+    ),
+    // Six names side by side on a phone: "Sozlamalar" broke in the middle
+    navigationBarTheme: base.navigationBarTheme.copyWith(
+      labelTextStyle: WidgetStatePropertyAll<TextStyle>(
+        RzType.caption.copyWith(letterSpacing: 0, color: c.fg),
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: base.segmentedButtonTheme.style?.copyWith(
+        minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 48)),
+      ),
+    ),
+  );
+}
 
 /// [AuthSession] holatiga qarab ekranni almashtiradi (ulandi, server terminalni o'chirdi, "uzish" bosildi).
 class AuthGate extends StatefulWidget {
@@ -265,6 +292,7 @@ class _TerminalHomeState extends State<TerminalHome> {
   void _onAuth(AuthEvent e) {
     switch (e.kind) {
       case AuthEventKind.terminalRevoked || AuthEventKind.terminalForgotten:
+        hideChangeMessage();
         // Another terminal next: nothing of this one is sent again
         _s.lostRequests.ownedBy(null);
         return;
@@ -276,6 +304,8 @@ class _TerminalHomeState extends State<TerminalHome> {
         _notice = null;
         unawaited(_loadBootstrap());
       case AuthEventKind.staffSignedOut:
+        // Locked, by hand or by itself: a guest's change is not left on a screen anyone sees
+        hideChangeMessage();
         // Review P6 hardware/LAN (C2): the printers stay (cleared on unpair): a locked till still prints the bills
         _bootstrapError = null;
         _notice = switch (e.reason) {

@@ -21,6 +21,7 @@ import {
 import { errorText } from '@/lib/errors';
 import { when } from '@/lib/format';
 import { OPS_EVENTS, usePlatformOps } from '@/lib/realtime';
+import { CHIP, chipTone } from '../chip';
 import { useCan } from '../AuthProvider';
 import { ExportButton } from '../ExportButton';
 import { useT } from '../I18nProvider';
@@ -38,9 +39,6 @@ import { useNow } from './useNow';
 
 // Real-time refetches of the list: the first event at once, the rest of a burst once at the end of this window
 export const ORDERS_EVENT_COALESCE_MS = 1_000;
-
-const CHIP = 'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-footnote font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
-const chipTone = (on: boolean) => (on ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface text-fg hover:bg-surface-2');
 
 // P4-22: `initial` carries ?store_id= and ?region_id= (the store card's "Buyurtmalarini ochish" link)
 export function OrdersView({ initial }: { initial?: Partial<Pick<OrderFilters, 'store_id' | 'region_id'>> } = {}) {

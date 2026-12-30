@@ -22,7 +22,10 @@ class PlanNoticeBanner extends StatelessWidget {
       if (notice == null) return const SizedBox.shrink();
       return PosPlanNoticeBar(
         title: notice.title(now()),
-        text: notice.text,
+        // The invoice number and the debt are the owner's, not the waiter's
+        text: notice.locked
+            ? "Buyurtma olish davom etadi. To'lovni ega qiladi."
+            : "Kassa ishlashda davom etadi. To'lovni ega qiladi.",
         locked: notice.locked,
       );
     },

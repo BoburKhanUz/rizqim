@@ -20,7 +20,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   { variant = 'primary', size = 'md', fullWidth = false, loading = false, icon: Icon, iconRight: IconRight, className, disabled, children, type = 'button', ...rest },
   ref,
 ) {
-  const iconSize = size === 'lg' ? 'size-5' : 'size-[18px]';
+  const iconSize = size === 'lg' ? 'size-5 shrink-0' : 'size-[18px] shrink-0';
   return (
     <button
       ref={ref}

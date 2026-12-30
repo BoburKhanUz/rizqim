@@ -346,29 +346,43 @@ class _ClockStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final RzColors c = context.rz;
+    // Large text: the button goes under the words, else they break in the middle
+    final bool stacked = MediaQuery.textScalerOf(context).scale(1) > 1.15;
+    final Widget text = Row(
+      children: <Widget>[
+        Icon(Icons.schedule, color: c.infoSoftFg),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'Ish vaqtingiz belgilanmagan.',
+            style: RzType.body.copyWith(color: c.infoSoftFg),
+          ),
+        ),
+      ],
+    );
+    final Widget button = RzButton(
+      label: 'Ishga keldim',
+      size: RzButtonSize.lg,
+      loading: busy,
+      fullWidth: stacked,
+      onPressed: busy ? null : onClockIn,
+    );
     return Material(
       color: c.infoSoft,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-        child: Row(
-          children: <Widget>[
-            Icon(Icons.schedule, color: c.infoSoftFg),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Ish vaqtingiz belgilanmagan.',
-                style: RzType.body.copyWith(color: c.infoSoftFg),
+        child: stacked
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[text, const SizedBox(height: 8), button],
+              )
+            : Row(
+                children: <Widget>[
+                  Expanded(child: text),
+                  const SizedBox(width: 8),
+                  button,
+                ],
               ),
-            ),
-            RzButton(
-              label: 'Ishga keldim',
-              icon: Icons.login_rounded,
-              size: RzButtonSize.lg,
-              loading: busy,
-              onPressed: busy ? null : onClockIn,
-            ),
-          ],
-        ),
       ),
     );
   }

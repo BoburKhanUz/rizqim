@@ -47,7 +47,7 @@ export function YieldView() {
       ) : (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-end gap-4">
-            <BranchSelect branches={choice.branches} value={choice.branchId} onChange={choice.choose} className="min-w-52 max-w-xs" />
+            <BranchSelect branches={choice.branches} value={choice.branchId} onChange={choice.choose} className="min-w-[min(100%,13rem)] max-w-xs" />
             <DateField label={t('dm_from')} value={from} max={to || undefined} onChange={setFrom} />
             <DateField label={t('dm_to')} value={to} min={from || undefined} onChange={setTo} />
           </div>

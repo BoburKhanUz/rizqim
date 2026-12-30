@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Bug, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
-import { Button, Card, CardSkeletons, cx, EmptyState, Field, fieldClass, InlineError, Notice, Pill, TAB_CLASS, tabTone, type PillTone } from '@rizqim/ui';
+import { Button, Card, CardSkeletons, cx, EmptyState, Field, fieldClass, InlineError, Notice, Pill, type PillTone } from '@rizqim/ui';
 import {
   CLIENT_ERROR_APPS,
   EMPTY_CLIENT_ERROR_FILTERS,
@@ -19,6 +19,7 @@ import {
 import { isMessageKey, type Translate } from '@/i18n';
 import { errorText } from '@/lib/errors';
 import { when } from '@/lib/format';
+import { CHIP, chipTone } from '../chip';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { elapsed, monitoringError } from './words';
@@ -86,7 +87,7 @@ export function ClientErrorsTab() {
               type="button"
               aria-pressed={filters.status === state.id}
               onClick={() => setFilters((previous) => ({ ...previous, status: state.id }))}
-              className={cx(TAB_CLASS, tabTone(filters.status === state.id))}
+              className={cx(CHIP, chipTone(filters.status === state.id))}
             >
               {state.label}
             </button>

@@ -227,8 +227,8 @@ export default function StoreDetail() {
 
   return (
     <div className="animate-fade-in">
-      {/* Cover with the back and favourite buttons */}
-      <div className="relative h-40 w-full bg-brand-soft">
+      {/* Cover with the back and favourite buttons: without a picture, only as high as they are */}
+      <div className={cx('relative w-full bg-brand-soft', store.banner_url ? 'h-40' : 'h-23')}>
         {store.banner_url && <img src={store.banner_url} alt="" decoding="async" className="size-full object-cover" />}
         <div className="absolute inset-x-3 top-3 flex items-center justify-between">
           {!isTelegramHost() ? (
@@ -442,7 +442,7 @@ export default function StoreDetail() {
                                       type="button"
                                       aria-label={text('addNamed', { name: product.name })}
                                       onClick={() => cart.start(product)}
-                                      className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-brand-soft px-4 text-body font-bold text-brand-soft-fg transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-safe:active:scale-95"
+                                      className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-brand-soft px-4 text-body font-bold text-brand-soft-fg max-[379px]:px-3 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-safe:active:scale-95"
                                     >
                                       <Plus aria-hidden="true" className="size-[18px]" />
                                       {text('add')}
@@ -464,7 +464,7 @@ export default function StoreDetail() {
                                     type="button"
                                     aria-label={text('addNamed', { name: product.name })}
                                     onClick={() => cart.start(product)}
-                                    className="ml-auto flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-brand-soft px-4 text-body font-bold text-brand-soft-fg transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-safe:active:scale-95"
+                                    className="ml-auto flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-brand-soft px-4 text-body font-bold text-brand-soft-fg max-[379px]:px-3 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-safe:active:scale-95"
                                   >
                                     <Plus aria-hidden="true" className="size-[18px]" />
                                     {text('add')}
@@ -473,7 +473,7 @@ export default function StoreDetail() {
                               )}
                             </div>
                           </div>
-                          <ProductImage src={product.image_url} thumbs={product.image_thumb_urls} sizes="80px" className={cx('size-20 rounded-control', (isSoldOut || !canOrder) && 'opacity-50 grayscale')} />
+                          <ProductImage src={product.image_url} thumbs={product.image_thumb_urls} sizes="80px" className={cx('size-20 rounded-control max-[379px]:size-18', (isSoldOut || !canOrder) && 'opacity-50 grayscale')} />
                         </Offscreen>
                       );
                     })}

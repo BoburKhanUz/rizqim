@@ -8,7 +8,7 @@ export const orders = defineSection({
 
     // Ustunlar
     board_col_new: 'Yangi',
-    board_col_preparing: 'Tayyorlanmoqda',
+    board_col_preparing: 'Oshxonada',
     board_col_ready: 'Tayyor',
     board_col_courier: "Yo'lda",
     board_col_doneToday: 'Bugun yakunlangan',
@@ -20,11 +20,14 @@ export const orders = defineSection({
 
     // Qidiruv va filtrlar
     board_search: 'Buyurtma raqami',
-    board_searchPlaceholder: 'Masalan, A105',
+    board_searchPlaceholder: 'Buyurtma raqami: A105',
     board_filterType: 'Turi',
     board_filterChannel: 'Kanal',
     board_filterAll: 'Hammasi',
     board_clearFilters: 'Filtrlarni tozalash',
+    board_filters: 'Filtr',
+    board_noPhoneShort: "Buyurtmaga tayyor telefon yo'q",
+    board_noPhoneMore: "Tayyor telefon yo'q: batafsil",
     board_noMatch: 'Bu filtrlar bo\'yicha buyurtma topilmadi',
     board_truncated: "Doskada eng so'nggi 500 ta faol buyurtma ko'rsatilgan.",
 
@@ -128,7 +131,7 @@ export const orders = defineSection({
     board_subtitle: 'В реальном времени: новые заказы появляются сами',
 
     board_col_new: 'Новые',
-    board_col_preparing: 'Готовятся',
+    board_col_preparing: 'На кухне',
     board_col_ready: 'Готовы',
     board_col_courier: 'В пути',
     board_col_doneToday: 'Завершены сегодня',
@@ -139,11 +142,14 @@ export const orders = defineSection({
     board_loadMore: 'Показать ещё',
 
     board_search: 'Номер заказа',
-    board_searchPlaceholder: 'Например, A105',
+    board_searchPlaceholder: 'Номер заказа: A105',
     board_filterType: 'Тип',
     board_filterChannel: 'Канал',
     board_filterAll: 'Все',
     board_clearFilters: 'Сбросить фильтры',
+    board_filters: 'Фильтр',
+    board_noPhoneShort: 'Нет телефона для заказов',
+    board_noPhoneMore: 'Нет готового телефона: подробнее',
     board_noMatch: 'По этим фильтрам заказов нет',
     board_truncated: 'На доске показаны последние 500 активных заказов.',
 
@@ -240,7 +246,7 @@ export const orders = defineSection({
     board_subtitle: 'Live: new orders appear by themselves',
 
     board_col_new: 'New',
-    board_col_preparing: 'Preparing',
+    board_col_preparing: 'In the kitchen',
     board_col_ready: 'Ready',
     board_col_courier: 'On the way',
     board_col_doneToday: 'Finished today',
@@ -251,11 +257,14 @@ export const orders = defineSection({
     board_loadMore: 'Show more',
 
     board_search: 'Order number',
-    board_searchPlaceholder: 'For example, A105',
+    board_searchPlaceholder: 'Order number: A105',
     board_filterType: 'Type',
     board_filterChannel: 'Channel',
     board_filterAll: 'All',
     board_clearFilters: 'Clear filters',
+    board_filters: 'Filter',
+    board_noPhoneShort: 'No phone ready for orders',
+    board_noPhoneMore: 'No phone is ready: details',
     board_noMatch: 'No orders match these filters',
     board_truncated: 'The board shows the latest 500 active orders.',
 

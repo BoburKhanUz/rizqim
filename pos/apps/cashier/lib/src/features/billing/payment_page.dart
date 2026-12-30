@@ -28,10 +28,35 @@ import 'voucher_tender.dart';
 
 /// To'lov natijasi ([PaymentPage] dan qaytadi).
 class PaymentOutcome {
-  const PaymentOutcome({required this.bill, required this.orderClosed});
+  const PaymentOutcome({
+    required this.bill,
+    required this.order,
+    this.change = PosMoney.zero,
+  });
 
   final PosBill bill;
-  final bool orderClosed;
+
+  /// The order as the payment's answer told it: closed, or what is still owed (another bill, dishes on no bill).
+  final PosBillingOrder order;
+
+  /// The change of what was paid on this page, as the server counted it: shown once more after the page closes.
+  final PosMoney change;
+  bool get orderClosed => order.isClosed;
+}
+
+/// The change of a payment this till sent and got no answer to ([sent]), found on the bill read back from the server.
+/// The server does not say which request a payment came with: it is known by its sum and the cash given. Any other new
+/// payment was taken elsewhere (the bill's page, another till), and its change was told there.
+PosMoney lostChange(PosBill bill, Set<String> told, Iterable<CashGiven> sent) {
+  final List<CashGiven> left = sent.toList();
+  return PosMoney.sum(<PosMoney>[
+    for (final PosPayment p in bill.payments)
+      if (p.tenderKind == PosTender.cash &&
+          p.tenderedAmount != null &&
+          !told.contains(p.uuid) &&
+          left.remove((amount: p.amount, given: p.tenderedAmount!)))
+        p.changeAmount ?? PosMoney.zero,
+  ]);
 }
 
 /// Qo'shilgan to'lov qatori (aralash to'lov uchun).
@@ -59,7 +84,12 @@ class PaymentPage extends StatefulWidget {
     this.booking,
     this.depositAvailable = PosMoney.zero,
     this.billsCount = 1,
+    this.told,
+    this.onSignedOut,
   });
+
+  static const String paidOffline =
+      "To'lov olindi (internetsiz). Fiskal chek internet tiklangach chiqadi va chop etiladi.";
 
   final PosBill bill;
   final PosOrder? order;
@@ -71,12 +101,30 @@ class PaymentPage extends StatefulWidget {
   final PosMoney depositAvailable;
   final int billsCount;
 
+  /// The payments whose change is already said, for a caller that reads the bill back itself when the page closes with
+  /// no result (a lost answer): the page adds those it tells. `null`: the ones [bill] came with.
+  final Set<String>? told;
+
+  /// The page was closed by a sign-out (the idle lock, an expired session) with the money taken and the receipt still
+  /// awaited: the page returns `null` then, this is what it would have returned.
+  final ValueChanged<PaymentOutcome>? onSignedOut;
+
   @override
   State<PaymentPage> createState() => _PaymentPageState();
 }
 
 class _PaymentPageState extends State<PaymentPage> {
   late PosBill _bill = widget.bill;
+
+  /// Payments whose change is not this page's news: made before it, or a part whose change was already said.
+  late final Set<String> _told =
+      widget.told ??
+      <String>{for (final PosPayment p in widget.bill.payments) p.uuid};
+
+  PosMoney _changeOf(PosBill bill) => PosMoney.sum(<PosMoney>[
+    for (final PosPayment p in bill.payments)
+      if (!_told.contains(p.uuid)) p.changeAmount ?? PosMoney.zero,
+  ]);
   final List<_Part> _parts = <_Part>[];
   PosTender _tab = PosTender.cash;
   late TenderDraft _draft = TenderDraft(amount: _remaining);
@@ -514,6 +562,13 @@ class _PaymentPageState extends State<PaymentPage> {
       _busy = true;
       _blocking = null;
     });
+    final LostRequestMemory memory = _scope.services.lostRequests;
+    final String scope = LostRequest.billPayScope(_bill.uuid);
+    memory.cashSent(scope, signature, <CashGiven>[
+      for (final PosTenderInput t in tenders)
+        if (t.tender == PosTender.cash && t.tendered != null)
+          (amount: t.amount, given: t.tendered!),
+    ]);
     try {
       final PosBillResult r = await _lost.run<PosBillResult>(
         context,
@@ -541,6 +596,8 @@ class _PaymentPageState extends State<PaymentPage> {
         );
       }
       if (!mounted) return;
+      // Told by this page and its outcome
+      memory.cashTold(scope);
       _bill = r.bill;
       _parts.clear();
       _tip.clear();
@@ -562,6 +619,8 @@ class _PaymentPageState extends State<PaymentPage> {
         );
       }
     } on PosConflict catch (e) {
+      // With no reason: the same request is still being worked on, it may yet be taken
+      if (e.reason != null) memory.cashRefused(scope, signature);
       if (e.reason == 'shift_not_open' || e.reason == PosReasons.shiftClosed) {
         // P3-35: closed by a Z meanwhile, no money taken: the shift is read again, a new one is needed
         if (e.reason == PosReasons.shiftClosed) unawaited(reloadShift(_scope));
@@ -570,6 +629,11 @@ class _PaymentPageState extends State<PaymentPage> {
         _refused(e, tenders);
       }
     } on Object catch (e) {
+      final int? status = e is PosException ? e.statusCode : null;
+      if (e is PosApprovalCancelled ||
+          (status != null && status >= 400 && status < 500)) {
+        memory.cashRefused(scope, signature);
+      }
       // An expired or used approval is asked for again on the next try
       if (e is PosApprovalRejected) {
         _tipApproval = null;
@@ -831,6 +895,12 @@ class _PaymentPageState extends State<PaymentPage> {
     navigator.pop(outcome);
   }
 
+  PaymentOutcome _outcome(PosBillResult r) =>
+      PaymentOutcome(bill: r.bill, order: r.order, change: _changeOf(r.bill));
+
+  /// Paid, the receipt is still on its way ("Keyinroq", Esc).
+  PaymentOutcome get _later => _outcome(_pending!);
+
   Future<void> _afterPayment(
     PosBillResult r, {
     required bool openDrawer,
@@ -843,7 +913,7 @@ class _PaymentPageState extends State<PaymentPage> {
       setState(() => _finished = true);
       await printSale(context, r.bill, widget.order, openDrawer: openDrawer);
       if (!mounted) return;
-      _close(PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed));
+      _close(_outcome(r));
       return;
     }
     if (r.bill.fiscal.status == 'not_required') {
@@ -852,18 +922,15 @@ class _PaymentPageState extends State<PaymentPage> {
       setState(() => _finished = true);
       await printSale(context, r.bill, widget.order);
       if (!mounted) return;
-      _close(PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed));
+      _close(_outcome(r));
       return;
     }
     if (r.bill.fiscal.status == 'offline') {
       _finished = true;
       // P3-31: the money is taken offline; the sale receipt is registered and printed once the till is back online
       if (openDrawer) printer.openDrawer();
-      showPosMessage(
-        context,
-        "To'lov olindi (internetsiz). Fiskal chek internet tiklangach chiqadi va chop etiladi.",
-      );
-      _close(PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed));
+      showPosMessage(context, PaymentPage.paidOffline);
+      _close(_outcome(r));
       return;
     }
     if (r.bill.dueAmount.isPositive) {
@@ -873,10 +940,14 @@ class _PaymentPageState extends State<PaymentPage> {
         _draft = TenderDraft(amount: _remaining);
         _tab = PosTender.cash;
       });
-      showPosMessage(
+      showChangeMessage(
         context,
+        _changeOf(r.bill),
         "Qisman to'landi. Qoldi: ${r.bill.dueAmount.format()}",
       );
+      _told.addAll(<String>[
+        for (final PosPayment p in r.bill.payments) p.uuid,
+      ]);
       return;
     }
     // Pul olindi, chek kutilmoqda
@@ -894,7 +965,7 @@ class _PaymentPageState extends State<PaymentPage> {
       if (r.bill.fiscal.status == 'issued') {
         await printSale(context, r.bill, widget.order);
         if (!mounted) return;
-        _close(PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed));
+        _close(_outcome(r));
       } else {
         setState(() => _pending = r);
         showPosMessage(
@@ -953,7 +1024,7 @@ class _PaymentPageState extends State<PaymentPage> {
 
   Future<void> _escape() async {
     if (_pending != null) {
-      _close(PaymentOutcome(bill: _bill, orderClosed: false));
+      _close(_later);
       return;
     }
     if (_started) {
@@ -989,22 +1060,59 @@ class _PaymentPageState extends State<PaymentPage> {
       (_) => unawaited(showShortcutHelp(context)),
       enabled: () => !_inFlight,
     ),
-    // Locking closes the page: never under a payment request or while a known payment is closing the page
+    // Locking closes the page: never under a payment request, nor while a known payment is closing the page or waits
+    // for its receipt (the caller has not shown the change yet)
     PosLockIntent: PosShortcutAction<PosLockIntent>(
       (_) => unawaited(_scope.session.lock()),
-      enabled: () => !_busy && !_settling,
+      enabled: () => !_busy && !_settling && _pending == null,
     ),
   };
 
   @override
   Widget build(BuildContext context) => PopScope<Object?>(
     // The back arrow and the system back: the same rule as Esc once the payment is known ([_close] still leaves)
-    canPop: !_settling,
+    canPop: !_settling && _pending == null,
+    onPopInvokedWithResult: (bool left, Object? result) {
+      if (_pending == null) return;
+      // Paid, the receipt is late: leaving tells the result (the change with it), as "Keyinroq" does
+      if (!left) {
+        _close(_later);
+      } else if (result == null) {
+        widget.onSignedOut?.call(_later);
+      }
+    },
     child: PosShortcutPage(actions: _pageActions, child: _page(context)),
+  );
+
+  /// From this width the sum and the button stand beside the form.
+  static const double _wideFrom = 900;
+
+  /// On a phone "To'lash" stays at the bottom, under the thumb: above the form it was out of reach, and out of sight
+  /// once the change was read. The page's own bar, so that a message appears over it and never on it; it rises with
+  /// the keyboard.
+  Widget _submitBar(RzColors c) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(top: BorderSide(color: c.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: _submitArea(c),
+        ),
+      ),
+    ),
   );
 
   Widget _page(BuildContext context) {
     final RzColors c = context.rz;
+    final bool bar =
+        _pending == null &&
+        !_nothingToPay &&
+        MediaQuery.sizeOf(context).width < _wideFrom;
     return Scaffold(
       backgroundColor: c.page,
       appBar: AppBar(
@@ -1012,6 +1120,11 @@ class _PaymentPageState extends State<PaymentPage> {
           widget.billsCount > 1 ? "To'lov · ${_bill.number}-schyot" : "To'lov",
         ),
       ),
+      bottomNavigationBar: bar
+          ? OfflineStatusBuilder(
+              builder: (BuildContext context, _) => _submitBar(c),
+            )
+          : null,
       // Review P6 wave 4 (C3): the page follows the till going offline and back (the QR panel's state)
       body: OfflineStatusBuilder(
         builder: (BuildContext context, _) => _pending != null
@@ -1043,6 +1156,16 @@ class _PaymentPageState extends State<PaymentPage> {
               textAlign: TextAlign.center,
               style: RzType.body.copyWith(color: c.fgMuted),
             ),
+            if (_changeOf(_bill).isPositive) ...<Widget>[
+              const SizedBox(height: 12),
+              AmountRow(
+                label: 'Qaytim',
+                amount: _changeOf(_bill),
+                bold: true,
+                large: true,
+                tone: StatusTone.success,
+              ),
+            ],
             if (_bill.fiscal.error != null) ...<Widget>[
               const SizedBox(height: 8),
               Text(
@@ -1062,8 +1185,7 @@ class _PaymentPageState extends State<PaymentPage> {
             RzButton(
               label: 'Keyinroq (Navbatda kuzatish)',
               variant: RzButtonVariant.ghost,
-              onPressed: () =>
-                  _close(PaymentOutcome(bill: _bill, orderClosed: false)),
+              onPressed: () => _close(_later),
             ),
           ],
         ),
@@ -1072,14 +1194,13 @@ class _PaymentPageState extends State<PaymentPage> {
   );
 
   Widget _form(RzColors c) {
-    final Widget summary = _summary(c);
     final Widget entry = _entry(c);
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints box) {
-        if (box.maxWidth < 900) {
+        if (box.maxWidth < _wideFrom) {
           return ListView(
             padding: const EdgeInsets.all(16),
-            children: <Widget>[summary, const SizedBox(height: 16), entry],
+            children: <Widget>[_summary(c), const SizedBox(height: 16), entry],
           );
         }
         return Row(
@@ -1089,7 +1210,11 @@ class _PaymentPageState extends State<PaymentPage> {
               flex: 4,
               child: ListView(
                 padding: const EdgeInsets.all(16),
-                children: <Widget>[summary],
+                children: <Widget>[
+                  _summary(c),
+                  const SizedBox(height: 12),
+                  _submitArea(c),
+                ],
               ),
             ),
             Expanded(
@@ -1178,7 +1303,16 @@ class _PaymentPageState extends State<PaymentPage> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  Widget _submitArea(RzColors c) {
+    final PosMoney remaining = _remaining;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
         if (_blocking != null) ...<Widget>[
           _shiftBanner(),
           const SizedBox(height: 12),

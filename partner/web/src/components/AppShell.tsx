@@ -127,6 +127,7 @@ function ShellFrame({ nav, userName, role, canPay, menuOpen, onToggleMenu, onLog
         <IconButton icon={menuOpen ? X : Menu} label={menuOpen ? t('closeMenu') : t('openMenu')} aria-expanded={menuOpen} onClick={onToggleMenu} />
         <span className="text-headline font-bold text-fg">{t('appName')}</span>
       </header>
+      {menuOpen && <div className="fixed inset-0 z-20 bg-scrim md:hidden print:hidden" data-testid="menu-scrim" onClick={onToggleMenu} />}
       <Sidebar items={nav} userName={userName} role={role} open={menuOpen} onLogout={onLogout} badges={{ orders: newCount, complaints }} />
       <main className="min-w-0 flex-1 p-4 md:p-6 lg:p-8 print:p-0">
         <BillingBanner canPay={canPay} />

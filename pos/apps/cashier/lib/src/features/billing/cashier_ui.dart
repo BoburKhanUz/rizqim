@@ -392,6 +392,94 @@ void showPosMessage(BuildContext context, String text) =>
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
 
+/// A message after a payment: the change to hand over in big figures (the payment page with it is closed by then) and
+/// [text] under it. It stays 10 s and can be closed; with no change it is a plain message.
+///
+/// The receipt that could not be printed was told a moment ago ([showPrinterProblem]); this message takes its place, so
+/// it says that too.
+void showChangeMessage(BuildContext context, PosMoney change, String text) {
+  final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  final String? problem = identical(_printerProblem?.on, messenger)
+      ? _printerProblem?.text
+      : null;
+  _printerProblem = null;
+  if (!change.isPositive) {
+    showPosMessage(context, problem == null ? text : '$text\n$problem');
+    return;
+  }
+  messenger.hideCurrentSnackBar();
+  final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> shown =
+      messenger.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 10),
+          showCloseIcon: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Qaytim: ${change.format()}',
+                  key: const ValueKey<String>('paid-change'),
+                  style: RzType.display.copyWith(
+                    color: context.rz.surface,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Text(text),
+              if (problem != null) Text(problem),
+            ],
+          ),
+        ),
+      );
+  _changeShown = (on: messenger, bar: shown);
+  unawaited(
+    shown.closed.then((_) {
+      if (identical(_changeShown?.bar, shown)) _changeShown = null;
+    }),
+  );
+}
+
+/// "The printer is not set", "did not print": a message like any other, which a message after the payment repeats.
+void showPrinterProblem(BuildContext context, String text) {
+  final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  messenger.hideCurrentSnackBar();
+  final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> shown =
+      messenger.showSnackBar(SnackBar(content: Text(text)));
+  _printerProblem = (on: messenger, text: text, bar: shown);
+  unawaited(
+    shown.closed.then((_) {
+      if (identical(_printerProblem?.bar, shown)) _printerProblem = null;
+    }),
+  );
+}
+
+/// The printer's message that is on the screen now.
+({
+  ScaffoldMessengerState on,
+  String text,
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason> bar,
+})?
+_printerProblem;
+
+/// The change that is on the screen now.
+({
+  ScaffoldMessengerState on,
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason> bar,
+})?
+_changeShown;
+
+/// The next page is open: the change is handed over, and its message must not lie on that page's buttons.
+void hideChangeMessage() {
+  final ScaffoldMessengerState? messenger = _changeShown?.on;
+  _changeShown = null;
+  if (messenger != null && messenger.mounted) messenger.hideCurrentSnackBar();
+}
+
 /// Sabab so'rash (bekor qilish, qaytarish, majburan yopish). Tez tugmalar + matn; bo'sh bo'lmasa qaytadi.
 Future<String?> askReason(
   BuildContext context, {

@@ -57,7 +57,7 @@ export function PoolPanel({ branchId, canManage }: { branchId: number; canManage
               onChange={setShiftUuid}
               disabled={shifts.isPending || dayShifts.length === 0}
               options={[{ value: '', label: shifts.isPending ? t('loading') : dayShifts.length === 0 ? t('tips_shiftNone') : t('tips_shiftPick') }, ...dayShifts.map((shift) => ({ value: shift.uuid, label: shiftName(shift.uuid) }))]}
-              className="min-w-56"
+              className="min-w-[min(100%,14rem)]"
             />
           )}
           <Button

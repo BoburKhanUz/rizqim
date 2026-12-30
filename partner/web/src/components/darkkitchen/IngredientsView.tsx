@@ -342,7 +342,7 @@ function LinksDialog({ ingredient, onClose, onSaved }: { ingredient: Ingredient;
     >
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end gap-2">
-          <Field label={t('dk_linkCategory')} className="min-w-56">
+          <Field label={t('dk_linkCategory')} className="min-w-[min(100%,14rem)]">
             {(control) => (
               <select {...control} className={fieldClass} value={category} onChange={(event) => setCategory(event.target.value)}>
                 <option value="">{t('dk_chooseCategory')}</option>
