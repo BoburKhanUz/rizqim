@@ -10,6 +10,20 @@
   }
 }
 
+/* A desktop is read from further away than a phone: the small sizes of the scale are one step larger there (docs/DESIGN.md) */
+@media (min-width: 1024px) {
+  :root {
+    --text-caption: 13px;
+    --text-caption--line-height: 18px;
+    --text-footnote: 14px;
+    --text-footnote--line-height: 20px;
+    --text-body: 16px;
+    --text-body--line-height: 22px;
+    --text-headline: 18px;
+    --text-headline--line-height: 24px;
+  }
+}
+
 /* components/reports/ui.tsx DataTable: how a table that does not fit is drawn. Outside the layers: it has the last word over the
    utilities of the cells */
 /* Phone: a row is a block, a cell a line with its column's name on the left */
