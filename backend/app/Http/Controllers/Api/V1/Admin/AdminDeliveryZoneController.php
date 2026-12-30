@@ -117,7 +117,7 @@ class AdminDeliveryZoneController extends AdminController
 
         return $this->success(['zones' => array_map(fn (array $row) => $row['zone']->only(['id', 'name', 'is_open', 'center_lat', 'center_lng', 'radius_m', 'geometry']) + [
             'couriers' => (int) ($couriers[$row['zone']->id] ?? 0),
-            'tariffs' => array_map(fn (FleetTariff $tariff) => ['version' => $tariff->version] + $tariff->numbers() + ['created_at' => $tariff->created_at?->toIso8601String()], $row['tariffs']),
+            'tariffs' => array_map(fn (FleetTariff $tariff) => ['version' => $tariff->version] + $tariff->numbers() + ['created_at' => $tariff->created_at->toIso8601String()], $row['tariffs']),
         ], $this->zones->all())], $message);
     }
 }
