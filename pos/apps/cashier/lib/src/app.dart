@@ -7,6 +7,7 @@ import 'package:rizqim_api/rizqim_api.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import 'app_config.dart';
+import 'features/billing/cashier_ui.dart' show hideChangeMessage;
 import 'services.dart';
 import 'storage/journal_start.dart';
 import 'shell/home_shell.dart';
@@ -314,6 +315,7 @@ class _TerminalHomeState extends State<TerminalHome> {
   void _onAuth(AuthEvent e) {
     switch (e.kind) {
       case AuthEventKind.terminalRevoked || AuthEventKind.terminalForgotten:
+        hideChangeMessage();
         // Another terminal next: nothing of this one is sent again
         _s.lostRequests.ownedBy(null);
         return;
@@ -325,6 +327,8 @@ class _TerminalHomeState extends State<TerminalHome> {
         _notice = null;
         unawaited(_loadBootstrap());
       case AuthEventKind.staffSignedOut:
+        // Locked, by hand or by itself: a guest's change is not left on a screen anyone sees
+        hideChangeMessage();
         // Review P6 hardware/LAN (C2): the printers stay (cleared on unpair): a locked till still prints the bills
         _bootstrapError = null;
         _notice = switch (e.reason) {

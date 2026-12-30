@@ -320,4 +320,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(key('paid-change'), findsNothing);
   });
+
+  for (final (String name, Future<void> Function(P22) lock)
+      in <(String, Future<void> Function(P22))>[
+        ('by hand', (P22 p) => p.h.services.session.lock()),
+        (
+          'by itself',
+          (P22 p) => p.h.services.auth.signOutStaff(reason: 'idle'),
+        ),
+      ]) {
+    testWidgets('a till locked $name shows no change', (
+      WidgetTester tester,
+    ) async {
+      final P22 p = await hall(tester, tablet);
+      await roomPaidWithChange(tester, p);
+      lock(p).ignore();
+      await tester.pumpAndSettle();
+      expect(find.byType(StaffSignInScreen), findsOneWidget);
+      expect(key('paid-change'), findsNothing);
+    });
+  }
 }
