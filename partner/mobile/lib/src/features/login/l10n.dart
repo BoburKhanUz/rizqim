@@ -108,7 +108,7 @@ const L10nTable loginL10n = <String, L10nText>{
     en: 'The partner app is off in this store',
   ),
   'login.appOff.text': L10nText(
-    uz: 'Buyurtmalarni hozircha panel yoki Telegram orqali boshqaring. Ilovani yoqish uchun Rizqim yordamiga yozing, keyin "Qayta tekshirish"ni bosing.',
+    uz: 'Buyurtmalarni hozircha panel yoki Telegram orqali boshqaring. Ilovani yoqish uchun RIZQIM yordamiga yozing, keyin "Qayta tekshirish"ni bosing.',
     ru: 'Пока управляйте заказами в панели или в Telegram. Чтобы включить приложение, напишите в поддержку Rizqim, затем нажмите «Проверить снова».',
     en: 'For now handle the orders in the panel or in Telegram. To turn the app on, write to Rizqim support, then press "Check again".',
   ),
