@@ -323,9 +323,34 @@ List<ReceiptLine> withComboParts(
   ];
 }
 
+/// The payments the bill was sold with. A part given back while the bill was still open (a reversal) is `refunded` like
+/// one refunded from the closed sale, but only the latter belongs on the sale's receipt. While what is `paid` covers the
+/// bill, that is the whole sale; once some of the sale is refunded, [refunds] (`GET /pos/orders/{uuid}/bills`) tell a
+/// reversal: it got no refund receipt (`fiscal.status` = `not_required`).
+List<PosPayment> salePayments(
+  PosBill bill, [
+  List<PosRefund> refunds = const <PosRefund>[],
+]) {
+  final List<PosPayment> paid = <PosPayment>[
+    for (final PosPayment p in bill.payments)
+      if (p.status != 'refunded') p,
+  ];
+  if (PosMoney.sum(paid.map((PosPayment p) => p.amount)) >= bill.total) {
+    return paid;
+  }
+  final Set<String?> reversed = <String?>{
+    for (final PosRefund r in refunds)
+      if (r.fiscal.status == 'not_required') r.paymentUuid,
+  };
+  return <PosPayment>[
+    for (final PosPayment p in bill.payments)
+      if (!reversed.contains(p.uuid)) p,
+  ];
+}
+
 /// Sotuv cheki: schyot qatorlari, xizmatlar va to'lovlar. [detail] — serverdagi chek (MXIK, QQS, fiskal belgi, QR,
 /// raqam, kassa; P3-26: to'lov javobidagi `fiscal.receipt`); bo'lmasa chek schyotdan tuziladi va fiskal belgi o'rniga
-/// "kutilmoqda" yoziladi.
+/// "kutilmoqda" yoziladi. [refunds]: [salePayments].
 FiscalReceipt saleReceiptOf({
   required PosBill bill,
   required ReceiptHeader header,
@@ -334,7 +359,9 @@ FiscalReceipt saleReceiptOf({
   PosOrder? order,
   String? cashier,
   bool copy = false,
+  List<PosRefund> refunds = const <PosRefund>[],
 }) {
+  final List<PosPayment> payments = salePayments(bill, refunds);
   final List<ReceiptLine> lines = detail != null && detail.lines.isNotEmpty
       ? withComboParts(<ReceiptLine>[
           for (final PosFiscalLine l in detail.lines) _lineOf(l),
@@ -377,7 +404,7 @@ FiscalReceipt saleReceiptOf({
   // Review L (LH 3): the payment's type was put right after the receipt was registered: the paper says how the guest
   // paid, and what the registered receipt holds
   final List<PosPayment> corrected = <PosPayment>[
-    for (final PosPayment p in bill.payments)
+    for (final PosPayment p in payments)
       if (p.registeredTender != null) p,
   ];
   final String? note = _nonFiscalNote(detail);
@@ -390,7 +417,7 @@ FiscalReceipt saleReceiptOf({
     payments:
         (corrected.isEmpty ? _paymentsOf(detail) : null) ??
         <ReceiptPayment>[
-          for (final PosPayment p in bill.payments)
+          for (final PosPayment p in payments)
             _payment(
               p.tender,
               p.amount,
@@ -404,7 +431,7 @@ FiscalReceipt saleReceiptOf({
     orderCode: order?.shortCode == null ? null : '#${order!.shortCode}',
     guests: order?.guestsCount,
     change: PosMoney.sum(
-      bill.payments.map((PosPayment p) => p.changeAmount ?? PosMoney.zero),
+      payments.map((PosPayment p) => p.changeAmount ?? PosMoney.zero),
     ),
     fiscal: _fiscalOf(detail),
     note: corrected.isEmpty

@@ -48,19 +48,23 @@ class LostRequestMemory {
     for (final List<CashGiven> c in _cash[scope]?.values ?? const []) ...c,
   ];
 
-  /// A payment goes out: until it is answered it may have been taken, and its change is told by nobody.
-  void cashSent(String scope, String signature, List<CashGiven> cash) {
-    if (cash.isEmpty) return;
+  /// A payment goes out: until it is answered it may have been taken, and its change is told by nobody. `false`: the
+  /// same payment was sent before and went unanswered.
+  bool cashSent(String scope, String signature, List<CashGiven> cash) {
+    if (cash.isEmpty) return true;
     final Map<String, List<CashGiven>> sent =
         _cash.remove(scope) ?? <String, List<CashGiven>>{};
+    final bool first = !sent.containsKey(signature);
     sent[signature] = cash;
     _cash[scope] = sent;
     while (_cash.length > keep) {
       _cash.remove(_cash.keys.first);
     }
+    return first;
   }
 
-  /// The server refused that request: nothing was taken with it.
+  /// The server refused that request: nothing was taken with it. Only for one sent for the first time ([cashSent]): a
+  /// refusal of a repeat says nothing of the send before it, which may have been taken.
   void cashRefused(String scope, String signature) =>
       _cash[scope]?.remove(signature);
 

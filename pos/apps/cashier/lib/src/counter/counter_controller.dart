@@ -794,17 +794,21 @@ class CounterController extends ChangeNotifier {
   /// To'lov sahifasi qaytdi: [paid] to'landi. Buyurtmaning puli to'liq olingan bo'lsa sotuv mijoz uchun yakunlandi
   /// ([receipt]) — fiskal chek hali kutilayotgan bo'lsa ham: keyingi mijoz kutmaydi, pul qayta so'ralmaydi, chek
   /// "Navbat"da kuzatiladi. Boshqa kassa bo'lgan buyurtmaning bir qismi bo'lsa — qolgani shu ekranda to'lanadi.
+  ///
+  /// [leaving]: the till locked itself and this screen goes with it. A settled sale is finished from the payment's answer
+  /// alone: the other bills are read for the screen only, and the talon must not wait for them.
   Future<void> paymentFinished(
     PosBill paid, {
     required PosBillingOrder order,
     PosMoney change = PosMoney.zero,
+    bool leaving = false,
   }) async {
     final bool settled =
         order.isClosed ||
         (!_owes(paid) &&
             !_unbilled(order) &&
             order.paidAmount >= order.billedAmount);
-    if (settled && order.billedAmount <= paid.total) {
+    if (settled && (leaving || order.billedAmount <= paid.total)) {
       _finish(paid, const <PosBill>[], change);
       return;
     }

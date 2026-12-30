@@ -257,7 +257,12 @@ class _HomeShellState extends State<HomeShell> {
             if (bill.fiscal.status != 'issued') continue;
             final BuildContext? ctx = _scopeContext;
             if (ctx == null || !ctx.mounted) return;
-            final PrintJob? job = await printSale(ctx, bill, order);
+            final PrintJob? job = await printSale(
+              ctx,
+              bill,
+              order,
+              refunds: billing.refunds,
+            );
             if (job == null) continue;
             _printing.add(sale.opId);
             // Marked only once it is on paper (paper out: the banner's retry finishes it)
