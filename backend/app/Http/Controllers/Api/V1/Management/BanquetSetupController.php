@@ -52,7 +52,7 @@ class BanquetSetupController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . BanquetSettings::VIEW . '}')]
     public function updateSettings(Request $request): JsonResponse
     {
-        $this->assertStoreWide($request, "Banket sozlamalari butun do'kon uchun: ularni faqat egasi yoki butun do'kon menejeri o'zgartiradi.");
+        $this->assertStoreWide($request, "Banket sozlamalari butun restoran uchun: ularni faqat egasi yoki butun restoran menejeri o'zgartiradi.");
         $store = $this->currentStore($request);
         $data = $request->validate([
             'slots' => 'sometimes|array:morning,day,evening',
@@ -100,7 +100,7 @@ class BanquetSetupController extends ManagementController
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: ' . BanquetCatalog::PACKAGE . '}')]
     public function storePackage(Request $request): JsonResponse
     {
-        $this->assertStoreWide($request, "Banket sozlamalari butun do'kon uchun: ularni faqat egasi yoki butun do'kon menejeri o'zgartiradi.");
+        $this->assertStoreWide($request, "Banket sozlamalari butun restoran uchun: ularni faqat egasi yoki butun restoran menejeri o'zgartiradi.");
         $store = $this->currentStore($request);
         $data = $request->validate([
             'name' => 'required|string|max:120',
@@ -132,7 +132,7 @@ class BanquetSetupController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . BanquetCatalog::PACKAGE . '}')]
     public function updatePackage(Request $request, string $package): JsonResponse
     {
-        $this->assertStoreWide($request, "Banket sozlamalari butun do'kon uchun: ularni faqat egasi yoki butun do'kon menejeri o'zgartiradi.");
+        $this->assertStoreWide($request, "Banket sozlamalari butun restoran uchun: ularni faqat egasi yoki butun restoran menejeri o'zgartiradi.");
         $store = $this->currentStore($request);
         $model = $this->findPackage((int) $store->id, $package);
         $data = $request->validate([
@@ -164,7 +164,7 @@ class BanquetSetupController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{deleted: bool}}')]
     public function destroyPackage(Request $request, string $package): JsonResponse
     {
-        $this->assertStoreWide($request, "Banket sozlamalari butun do'kon uchun: ularni faqat egasi yoki butun do'kon menejeri o'zgartiradi.");
+        $this->assertStoreWide($request, "Banket sozlamalari butun restoran uchun: ularni faqat egasi yoki butun restoran menejeri o'zgartiradi.");
         $model = $this->findPackage((int) $this->currentStore($request)->id, $package);
         $deleted = app(BanquetCatalog::class)->deletePackage($model, $request->user());
 
@@ -193,7 +193,7 @@ class BanquetSetupController extends ManagementController
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: ' . BanquetCatalog::EXTRA . '}')]
     public function storeExtra(Request $request): JsonResponse
     {
-        $this->assertStoreWide($request, "Banket sozlamalari butun do'kon uchun: ularni faqat egasi yoki butun do'kon menejeri o'zgartiradi.");
+        $this->assertStoreWide($request, "Banket sozlamalari butun restoran uchun: ularni faqat egasi yoki butun restoran menejeri o'zgartiradi.");
         $store = $this->currentStore($request);
         $data = $request->validate([
             'name' => 'required|string|max:120',
@@ -213,7 +213,7 @@ class BanquetSetupController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . BanquetCatalog::EXTRA . '}')]
     public function updateExtra(Request $request, string $extra): JsonResponse
     {
-        $this->assertStoreWide($request, "Banket sozlamalari butun do'kon uchun: ularni faqat egasi yoki butun do'kon menejeri o'zgartiradi.");
+        $this->assertStoreWide($request, "Banket sozlamalari butun restoran uchun: ularni faqat egasi yoki butun restoran menejeri o'zgartiradi.");
         $store = $this->currentStore($request);
         $model = $this->findExtra((int) $store->id, $extra);
         $data = $request->validate([
@@ -236,7 +236,7 @@ class BanquetSetupController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{deleted: bool}}')]
     public function destroyExtra(Request $request, string $extra): JsonResponse
     {
-        $this->assertStoreWide($request, "Banket sozlamalari butun do'kon uchun: ularni faqat egasi yoki butun do'kon menejeri o'zgartiradi.");
+        $this->assertStoreWide($request, "Banket sozlamalari butun restoran uchun: ularni faqat egasi yoki butun restoran menejeri o'zgartiradi.");
         $model = $this->findExtra((int) $this->currentStore($request)->id, $extra);
         $deleted = app(BanquetCatalog::class)->deleteExtra($model, $request->user());
 

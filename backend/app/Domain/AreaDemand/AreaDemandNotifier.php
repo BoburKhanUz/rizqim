@@ -192,7 +192,7 @@ final class AreaDemandNotifier
         $told[(int) $customer->id] = true;
 
         $options = [];
-        $button = $this->telegram->webAppButton("🏪 Do'konni ochish", $storeUuid !== '' ? '/store/'.$storeUuid : '');
+        $button = $this->telegram->webAppButton("🏪 Restoranni ochish", $storeUuid !== '' ? '/store/'.$storeUuid : '');
         if ($button !== null) {
             $options['reply_markup'] = ['inline_keyboard' => [[$button]]];
         }
@@ -200,7 +200,7 @@ final class AreaDemandNotifier
         // Plain text (no parse mode): a store's name is shown as it is written
         $this->router->send($customer, new NotificationMessage(
             NotificationType::ORDER_UPDATES,
-            telegram: new TelegramContent("Hududingizda yangi do'kon ochildi: {$storeName}. Buyurtma berish uchun bosing.", $options),
+            telegram: new TelegramContent("Hududingizda yangi restoran ochildi: {$storeName}. Buyurtma berish uchun bosing.", $options),
         ));
 
         return true;

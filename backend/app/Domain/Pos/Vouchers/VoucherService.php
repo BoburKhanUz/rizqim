@@ -76,7 +76,7 @@ class VoucherService
         if (filled($input['buyer_phone'] ?? null)) {
             $phone = UzPhone::normalize((string) $input['buyer_phone']);
             if ($phone === null) {
-                throw PosActionException::invalid('buyer_phone_invalid', "Xaridor telefoni noto'g'ri: +998 XX XXX XX XX.");
+                throw PosActionException::invalid('buyer_phone_invalid', "Mijoz telefoni noto'g'ri: +998 XX XXX XX XX.");
             }
         }
 

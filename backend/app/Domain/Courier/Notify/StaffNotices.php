@@ -83,9 +83,9 @@ class StaffNotices
             return;
         }
         $what = match ($issue->reason) {
-            CourierIssueReason::TOO_OLD => 'kuryer ilovasidan juda eski amal keldi',
-            CourierIssueReason::NOT_ASSIGNED => "buyurtma olib qo'yilgan kuryerdan amal keldi",
-            CourierIssueReason::ORDER_CANCELED => "bekor qilingan buyurtma bo'yicha kuryerdan amal keldi",
+            CourierIssueReason::TOO_OLD => 'kuryer ilovasidan juda eski yozuv keldi',
+            CourierIssueReason::NOT_ASSIGNED => "buyurtma olib qo'yilgan kuryerdan yozuv keldi",
+            CourierIssueReason::ORDER_CANCELED => "bekor qilingan buyurtma bo'yicha kuryerdan yozuv keldi",
             CourierIssueReason::UNPAID_ONLINE => "onlayn to'lanmagan buyurtma topshirildi",
             CourierIssueReason::CODE_MISMATCH => "buyurtma to'g'ri kodsiz topshirildi",
             CourierIssueReason::OVER_LIMIT => "kuryer naqd pul limitidan oshib buyurtmani olib ketdi",
@@ -155,7 +155,7 @@ class StaffNotices
         $money = SilentCouriers::holdsMoney($shift);
         if (!$shift->isOpen()) {
             if ($shift->end_reason === CourierShiftEndReason::STALE && $money) {
-                $this->silent($shift, "{$name} telefonidan signal kelmadi, smenasi yopildi. Unda do'kon puli bor. Kuryerga qo'ng'iroq qiling.");
+                $this->silent($shift, "{$name} telefonidan signal kelmadi, smenasi yopildi. Unda restoran puli bor. Kuryerga qo'ng'iroq qiling.");
             }
 
             return;
@@ -171,8 +171,8 @@ class StaffNotices
             . ($away->isNotEmpty() ? " Yo'ldagi buyurtmalari: {$codes($away)}." : '')
             . ($waiting->isNotEmpty() ? " Hali olib ketilmagan buyurtmalari: {$codes($waiting)}." : '')
             . ($food->isNotEmpty() ? " Ovqati unda qolgan buyurtmalar: {$codes($food)}." : '')
-            . ($money ? " Unda do'kon puli bor." : '')
-            . " Kuryerga qo'ng'iroq qiling." . ($waiting->isNotEmpty() ? " Buyurtma hali do'konda bo'lsa, uni boshqa kuryerga berishingiz mumkin." : '');
+            . ($money ? " Unda restoran puli bor." : '')
+            . " Kuryerga qo'ng'iroq qiling." . ($waiting->isNotEmpty() ? " Buyurtma hali restoranda bo'lsa, uni boshqa kuryerga berishingiz mumkin." : '');
         $this->silent($shift, $text);
     }
 

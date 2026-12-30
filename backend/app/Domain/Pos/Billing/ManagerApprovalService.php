@@ -171,7 +171,7 @@ final class ManagerApprovalService implements ManagerApprovals
             throw PosActionException::forbidden('approval_expired', "Menejer tasdig'ining muddati o'tdi (60 soniya). Menejer PIN'ini qayta kiriting.");
         }
         if ($deviceId === null || (int) $approval->device_id !== $deviceId) {
-            throw PosActionException::forbidden('approval_wrong_device', "Menejer tasdig'i boshqa terminal uchun berilgan.");
+            throw PosActionException::forbidden('approval_wrong_device', "Menejer tasdig'i boshqa kassa uchun berilgan.");
         }
         if ($approval->permission !== $permission) {
             throw PosActionException::forbidden('approval_wrong_permission', "Menejer tasdig'i boshqa amal uchun berilgan.");

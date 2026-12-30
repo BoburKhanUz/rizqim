@@ -98,11 +98,11 @@ class ProductPosServiceController extends MenuStaffController
     private function assertWeighable(Product $product): void
     {
         if ($product->batch_tracked) {
-            throw ValidationException::withMessages(['weight_mode' => "Qozon partiyasidan sotiladigan taomning og'irligi keyin kiritilmaydi."]);
+            throw ValidationException::withMessages(['weight_mode' => "Qozondan sotiladigan taomning og'irligi keyin kiritilmaydi."]);
         }
         $measured = $product->variants()->get()->contains(fn ($variant) => $variant->unit->isMeasured());
         if (!$measured) {
-            throw ValidationException::withMessages(['weight_mode' => "Og'irlikni keyin kiritish uchun taomning kg yoki litr varianti bo'lishi kerak."]);
+            throw ValidationException::withMessages(['weight_mode' => "Og'irlikni keyin kiritish uchun taomning kg yoki litr turi bo'lishi kerak."]);
         }
     }
 

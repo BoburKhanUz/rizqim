@@ -90,7 +90,7 @@ final class RefundService
         $order = Order::findOrFail($payment->order_id);
         $tender = PosTender::tryFrom((string) $payment->provider);
         if (!in_array($tender, self::TENDERS, true) || $payment->bill_id === null) {
-            throw PosActionException::invalid('refund_tender_invalid', "Bu to'lovni kassada qaytarib bo'lmaydi (schyotga tegishli naqd, karta, QR, avans yoki nasiya to'lovi emas).");
+            throw PosActionException::invalid('refund_tender_invalid', "Bu to'lovni kassada qaytarib bo'lmaydi (schyotga tegishli naqd, karta, QR, zaklad yoki nasiya to'lovi emas).");
         }
         if (!$amount->isPositive()) {
             throw PosActionException::invalid('amount_invalid', "Summa musbat bo'lishi kerak.");
@@ -107,7 +107,7 @@ final class RefundService
 
         $qr = $tender === PosTender::QR ? PosQrPayment::where('payment_id', $payment->id)->first() : null;
         if ($inCash && !in_array($tender, [PosTender::CASH, PosTender::CARD, PosTender::QR], true)) {
-            throw PosActionException::invalid('refund_method_invalid', "Avans, nasiya va sertifikat to'lovi naqd qaytarilmaydi: u o'z hisobiga qaytadi.");
+            throw PosActionException::invalid('refund_method_invalid', "Zaklad, nasiya va sertifikat to'lovi naqd qaytarilmaydi: u o'z hisobiga qaytadi.");
         }
         if ($qr !== null) {
             if ($inCash) {

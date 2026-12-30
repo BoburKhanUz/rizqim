@@ -73,7 +73,7 @@ final class PosSyncService
             $acquired = false;
         }
         if (!$acquired) {
-            throw new PosSyncException('sync_in_progress', "Bu kassaning boshqa sinxronlash so'rovi hali tugamadi. Birozdan keyin qayta yuboring.");
+            throw new PosSyncException('sync_in_progress', "Bu kassadan oldingi yuborish hali tugamadi. Birozdan keyin qayta yuboring.");
         }
 
         try {
@@ -113,7 +113,7 @@ final class PosSyncService
                     if ($existing !== null) {
                         if ((int) $existing->device_id !== (int) $device->id) {
                             // Somebody else's operation id: never shown, never applied
-                            throw new PosSyncException('op_id_conflict', "Amal raqami boshqa qurilmaga tegishli: ilovani qayta o'rnating.", ['op_id' => $opId]);
+                            throw new PosSyncException('op_id_conflict', "Yozuv raqami boshqa qurilmaga tegishli: ilovani qayta o'rnating.", ['op_id' => $opId]);
                         }
                         $results[] = $existing;
                         $duplicates[] = $opId;
@@ -122,7 +122,7 @@ final class PosSyncService
                         continue;
                     }
                     if (PosSyncOperation::where('device_id', $device->id)->where('seq', (int) $op['seq'])->exists()) {
-                        throw new PosSyncException('seq_reused', "Navbat raqami ({$op['seq']}) boshqa amalga berilgan: kassa navbati buzilgan, administratorga ayting.", ['seq' => (int) $op['seq']]);
+                        throw new PosSyncException('seq_reused', "Kassadagi yozuvlar tartibi buzilgan ({$op['seq']}): RIZQIM yordamiga ayting.", ['seq' => (int) $op['seq']]);
                     }
 
                     // Wave M5 S3: the signature's worth is recorded on the operation. Observe mode: applied as before

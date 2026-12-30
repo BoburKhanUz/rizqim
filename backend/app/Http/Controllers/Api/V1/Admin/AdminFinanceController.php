@@ -265,7 +265,7 @@ class AdminFinanceController extends AdminController
 
         $store = Store::withTrashed()->find($id);
         if ($store === null) {
-            return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
+            return $this->refuse('Restoran topilmadi.', 'not_found', 404);
         }
 
         $wallet = ($data['ledger'] ?? 'debt') === 'wallet';

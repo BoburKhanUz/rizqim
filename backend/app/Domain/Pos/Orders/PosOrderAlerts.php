@@ -147,7 +147,7 @@ class PosOrderAlerts
         $this->alerts->send((int) $order->store_id, "❌ Buyurtma bekor qilindi: " . PosOwnerAlerts::sum($amount)
             . "\n{$this->place($order)}"
             . "\nSabab: {$reason}"
-            . ($leftDeposit->isPositive() ? "\nBron avansi qoldi: " . PosOwnerAlerts::sum($leftDeposit) . ' (qaytarish yoki ushlab qolish kerak)' : '')
+            . ($leftDeposit->isPositive() ? "\nBron zakladi qoldi: " . PosOwnerAlerts::sum($leftDeposit) . ' (qaytarish yoki ushlab qolish kerak)' : '')
             . "\n{$this->people($actor, $approvedBy)}");
     }
 

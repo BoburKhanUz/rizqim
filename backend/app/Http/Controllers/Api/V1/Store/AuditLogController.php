@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
  * GET /owner/audit-logs: the store's harakatlar jurnali (audit.view, owners by default), newest first, with filters.
  * Only the caller's own store's entries exist here.
  */
-#[Group('Owner: audit log', "Do'kon harakatlar jurnali (ega). Maxfiy ma'lumotlar va telefon raqamlari yashirilgan.")]
+#[Group('Owner: audit log', "Restoran harakatlar jurnali (ega). Maxfiy ma'lumotlar va telefon raqamlari yashirilgan.")]
 class AuditLogController extends Controller
 {
     use ApiResponse;

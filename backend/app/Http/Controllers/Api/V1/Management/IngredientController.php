@@ -73,7 +73,7 @@ class IngredientController extends ManagementController
 
         $service = app(IngredientService::class);
 
-        return $this->success($service->present($service->create($this->storeId($request), $data), null, $this->permissions->actingBranchId($request->user())), "Ingredient qo'shildi.", 201);
+        return $this->success($service->present($service->create($this->storeId($request), $data), null, $this->permissions->actingBranchId($request->user())), "Masalliq qo'shildi.", 201);
     }
 
     /**
@@ -89,7 +89,7 @@ class IngredientController extends ManagementController
 
         $service = app(IngredientService::class);
 
-        return $this->success($service->present($service->update($ingredient, $data), null, $this->permissions->actingBranchId($request->user())), 'Ingredient saqlandi.');
+        return $this->success($service->present($service->update($ingredient, $data), null, $this->permissions->actingBranchId($request->user())), 'Masalliq saqlandi.');
     }
 
     /**
@@ -101,7 +101,7 @@ class IngredientController extends ManagementController
     {
         app(IngredientService::class)->delete($this->ingredient($request, $id), $request->user());
 
-        return $this->success(null, "Ingredient o'chirildi.");
+        return $this->success(null, "Masalliq o'chirildi.");
     }
 
     /**
@@ -172,7 +172,7 @@ class IngredientController extends ManagementController
             'reason' => $entry->reason,
             'until' => $entry->until?->toJSON(),
             'closed_product_ids' => IngredientStops::closedProductIds((int) $ingredient->id),
-        ], 'Ingredient stop-listga qo\'shildi.', 201);
+        ], 'Masalliq stop-listga qo\'shildi.', 201);
     }
 
     /**
@@ -190,17 +190,17 @@ class IngredientController extends ManagementController
         $branch = $this->branch($request, Permission::STOPLIST_MANAGE);
 
         if (!app(IngredientService::class)->reopen($branch, $ingredient, $request->user())) {
-            return $this->error('Bu ingredient filialda stop-listda emas.', [], 404);
+            return $this->error('Bu masalliq filialda stop-listda emas.', [], 404);
         }
 
-        return $this->success(['branch_id' => (int) $branch->id, 'ingredient_id' => (int) $ingredient->id], 'Ingredient qayta ochildi.');
+        return $this->success(['branch_id' => (int) $branch->id, 'ingredient_id' => (int) $ingredient->id], 'Masalliq qayta ochildi.');
     }
 
     private function ingredient(Request $request, int $id): Ingredient
     {
         $ingredient = Ingredient::where('store_id', $this->storeId($request))->active()->find($id);
         if (!$ingredient instanceof Ingredient) {
-            throw new HttpResponseException($this->error('Ingredient topilmadi.', [], 404));
+            throw new HttpResponseException($this->error('Masalliq topilmadi.', [], 404));
         }
 
         return $ingredient;

@@ -105,11 +105,11 @@ class BranchPosSettingsController extends ManagementController
             'pos_settings.split_step' => ['sometimes', 'integer', Rule::in(PosSettings::SPLIT_STEPS)],
         ], UzValidation::messages([
             'pos_settings.split_step.in' => "Teng bo'lish qadami 1, 100, 500 yoki 1000 so'm bo'lishi kerak.",
-            'business_day_starts_at.regex' => "Biznes kun boshlanishi SS:DD ko'rinishida, 00:00 dan 11:59 gacha bo'lishi kerak (masalan 05:00).",
+            'business_day_starts_at.regex' => "Savdo kuni boshlanishi SS:DD ko'rinishida, 00:00 dan 11:59 gacha bo'lishi kerak (masalan 05:00).",
             'pos_settings.mode.in' => "Rejim counter, table yoki hybrid bo'lishi kerak.",
             'pos_settings.holidays.*.date_format' => "Bayram sanasi YYYY-MM-DD ko'rinishida bo'lishi kerak.",
         ]), [
-            'business_day_starts_at' => 'Biznes kun boshlanishi',
+            'business_day_starts_at' => 'Savdo kuni boshlanishi',
             'pos_settings.mode' => 'Rejim',
             'pos_settings.printing_device_id' => 'Chop etuvchi kassa',
             'pos_settings.screen_lock_minutes' => 'Ekran qulfi (daqiqa)',
@@ -236,10 +236,10 @@ class BranchPosSettingsController extends ManagementController
 
         // What the tills are asked to print is read by branch: a till without one would never print it
         if ($device !== null && $device->branch_id === null) {
-            throw ValidationException::withMessages(['pos_settings.printing_device_id' => "Bu kassa filialsiz ulangan, shuning uchun marka chiqara olmaydi. Uni uzib, filialni tanlab qayta ulang."]);
+            throw ValidationException::withMessages(['pos_settings.printing_device_id' => "Bu kassa filialsiz ulangan, shuning uchun oshxona cheki chiqara olmaydi. Uni uzib, filialni tanlab qayta ulang."]);
         }
         if ($device === null) {
-            throw ValidationException::withMessages(['pos_settings.printing_device_id' => "Kassa terminali topilmadi (u shu filialniki bo'lishi kerak)."]);
+            throw ValidationException::withMessages(['pos_settings.printing_device_id' => "Kassa topilmadi (u shu filialniki bo'lishi kerak)."]);
         }
     }
 

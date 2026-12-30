@@ -287,14 +287,14 @@ class OrderLineBuilder
 
             if ($found === null) {
                 throw ValidationException::withMessages([
-                    $key => "Tanlangan qo'shimcha '{$name}' taomiga tegishli emas yoki hozir sotilmaydi. Iltimos, savatni yangilang.",
+                    $key => "Tanlangan qo'shimcha '{$name}' taomiga tegishli emas yoki hozir sotilmaydi. Savatdan olib tashlang.",
                 ]);
             }
 
             [$group, $modifier] = $found;
             if (array_key_exists((int) $modifier->id, $stoppedModifiers)) {
                 throw ValidationException::withMessages([
-                    $key => "Uzr, '{$modifier->name}' hozir ushbu filialda mavjud emas. Iltimos, boshqasini tanlang.",
+                    $key => "Uzr, '{$modifier->name}' bu filialda hozir sotilmaydi. Boshqasini tanlang.",
                 ]);
             }
             if ($count > max(1, (int) $modifier->max_quantity)) {

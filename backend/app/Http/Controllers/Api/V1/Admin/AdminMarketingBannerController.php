@@ -219,7 +219,7 @@ class AdminMarketingBannerController extends AdminMarketingController
     private function attributeNames(): array
     {
         return [
-            'title' => 'Sarlavha', 'image' => 'Rasm', 'store_id' => 'Ovqatxona', 'product_id' => 'Mahsulot',
+            'title' => 'Sarlavha', 'image' => 'Rasm', 'store_id' => 'Restoran', 'product_id' => 'Mahsulot',
             'starts_at' => 'Boshlanish vaqti', 'ends_at' => 'Tugash vaqti', 'ids' => 'Tartib', 'reason' => 'Sabab',
         ];
     }

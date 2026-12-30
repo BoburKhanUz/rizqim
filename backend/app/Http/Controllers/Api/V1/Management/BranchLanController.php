@@ -52,11 +52,11 @@ class BranchLanController extends ManagementController
             'hub_device_id' => ['sometimes', 'nullable', 'uuid'],
             'port' => ['sometimes', 'integer', 'min:1024', 'max:65535'],
         ], UzValidation::messages(), [
-            'hub_device_id' => 'Markaz kassa',
+            'hub_device_id' => 'Asosiy kassa',
             'port' => 'Port',
         ]);
 
-        return $this->success(app(BranchLan::class)->update($branch, $data, $request->user()), "Lokal ko'prik sozlamalari saqlandi.");
+        return $this->success(app(BranchLan::class)->update($branch, $data, $request->user()), "Ichki Wi-Fi sozlamalari saqlandi.");
     }
 
     /**
@@ -71,6 +71,6 @@ class BranchLanController extends ManagementController
     {
         $branch = $this->branch($request, Permission::SETTINGS_MANAGE);
 
-        return $this->success(app(BranchLan::class)->rotate($branch, $request->user()), "Lokal tarmoq kaliti yangilandi: qurilmalar uni keyingi kirishda oladi.");
+        return $this->success(app(BranchLan::class)->rotate($branch, $request->user()), "Ichki Wi-Fi kaliti yangilandi: qurilmalar uni keyingi kirishda oladi.");
     }
 }

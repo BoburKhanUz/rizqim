@@ -196,7 +196,7 @@ final class ReceiptRebuild
         }
         $current = TaxRegime::ofStore($store->tax_regime);
         if (self::onlyUnanswered($receipt, $current, $today)) {
-            throw new FiscalException(self::ONLY_UNANSWERED, "Provayder bu chekni rad etmagan, faqat javob bermagan: u avvalgi qatorlari bilan qayta yuboriladi.", status: 409);
+            throw new FiscalException(self::ONLY_UNANSWERED, "Soliq tizimi bu chekni rad etmagan, faqat javob bermagan: u avvalgi qatorlari bilan qayta yuboriladi.", status: 409);
         }
         $regime = $receipt->regimeToSend($current, $today);
         $source = $this->source->of($receipt) ?? throw self::notRebuildable();

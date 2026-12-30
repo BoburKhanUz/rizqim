@@ -139,13 +139,13 @@ class CreateOrderAction
                 throw new Exception("Restoran hozircha buyurtma qabul qilmayapti.");
             }
             if ($storeStatus === \App\Enums\StoreStatus::PAYMENT_REQUIRED->value) {
-                throw new Exception("Restoran vaqtincha to'lov qabul qilmayapti (Qarz limitidan oshgan).");
+                throw new Exception("Restoran hozir buyurtma qabul qilmayapti. Boshqasini tanlang.");
             }
             if ($storeStatus === \App\Enums\StoreStatus::FINANCE_HOLD->value) {
-                throw new Exception("Restoran faoliyati moliyaviy tekshiruv tufayli to'xtatilgan.");
+                throw new Exception("Restoran hozir buyurtma qabul qilmayapti. Boshqasini tanlang.");
             }
             if ($store->exceedsCreditLimit()) {
-                throw new Exception("Restoran vaqtincha to'lov qabul qilmayapti (Meyordagi qarz limitidan oshgan).");
+                throw new Exception("Restoran hozir buyurtma qabul qilmayapti. Boshqasini tanlang.");
             }
 
             // Phase 8 (H2-F): the hours are the branch's (BranchHours), asked where the branch is known; a store switched
@@ -178,7 +178,7 @@ class CreateOrderAction
                 throw new Exception("Ushbu restoranda yetkazib berish xizmati vaqtincha to'xtatilgan.");
             }
             if ($orderType === 'pickup' && !$pickupEnabled) {
-                throw new Exception("Ushbu restoranda olib ketish (takeaway) xizmati vaqtincha to'xtatilgan.");
+                throw new Exception("Bu restorandan hozircha olib ketib bo'lmaydi.");
             }
 
             if ($paymentMethod === 'cash') {
@@ -188,7 +188,7 @@ class CreateOrderAction
 
                 // Check for recent uncollected/customer-canceled cash pickup orders
                 if (Order::cashPickupBanApplies($user->id)) {
-                    throw new Exception("Sizda olib ketish buyurtmasini bekor qilish holatlari aniqlanganligi sababli, naqd pulda buyurtma berish taqiqlangan. Iltimos, onlayn to'lov turlaridan foydalaning.");
+                    throw new Exception("Oldingi olib ketish buyurtmalaringiz bekor bo'lgani uchun naqd to'lov yopilgan. Karta yoki onlayn to'lov bilan buyurtma bering.");
                 }
             }
             if ($paymentMethod === 'click' && !$acceptClick) {
@@ -362,7 +362,7 @@ class CreateOrderAction
 
                 if ($branchOverride && !$branchOverride->is_active) {
                     $reason = $branchOverride->hidden_reason ? " ({$branchOverride->hidden_reason})" : "";
-                    throw new Exception("Uzr, '{$variant->product->name} ({$variant->name})' mahsuloti ushbu filialda vaqtincha mavjud emas{$reason}.");
+                    throw new Exception("Uzr, '{$variant->product->name} ({$variant->name})' bu filialda hozir sotilmaydi{$reason}.");
                 }
 
                 $this->assertSellable($variant, $channelMenu, $stopList);
@@ -450,7 +450,7 @@ class CreateOrderAction
                 }
             } elseif ($minOrderAmount->isPositive() && $totalAmount->isLessThan($minOrderAmount)) {
                 if (!$preview) {
-                    throw new Exception("Eng kam buyurtma summasi: " . number_format($minOrderAmount->toFloat(), 0, '.', ' ') . " UZS.");
+                    throw new Exception("Eng kam buyurtma summasi: " . number_format($minOrderAmount->toFloat(), 0, '.', ' ') . " so'm.");
                 }
                 $meetsMinOrder = false;
             }
@@ -549,7 +549,7 @@ class CreateOrderAction
                 // insert below then takes FOR KEY SHARE on the store, which the ledger's store lock (FOR NO KEY UPDATE,
                 // Store::ledgerLock) does not block, so a referral grant waiting on this users row cannot deadlock it
                 $balance = Money::of(User::whereKey($user->id)->lockForUpdate()->value('balance'));
-                $insufficientBalance = "Keshbek balansi yetarli emas (Mavjud: " . number_format($balance->toFloat(), 0, '.', ' ') . " ball, Kerak: " . number_format($totalPrice->toFloat(), 0, '.', ' ') . " UZS).";
+                $insufficientBalance = "Keshbek balansi yetarli emas (Mavjud: " . number_format($balance->toFloat(), 0, '.', ' ') . " ball, Kerak: " . number_format($totalPrice->toFloat(), 0, '.', ' ') . " so'm).";
                 if ($balance->isLessThan($totalPrice)) {
                     throw new Exception($insufficientBalance);
                 }
@@ -777,7 +777,7 @@ class CreateOrderAction
         $availableText = $available !== null ? " (mavjud: " . Quantity::of(max(0, $available))->format() . " {$unit})" : '';
 
         return ValidationException::withMessages([
-            'items' => "Uzr, '{$name}' mahsulotidan yetarli miqdorda qolmagan{$availableText}. Iltimos, savatni yangilang.",
+            'items' => "Uzr, '{$name}' yetmaydi{$availableText}. Savatdagi sonini kamaytiring.",
         ]);
     }
 
@@ -792,7 +792,7 @@ class CreateOrderAction
 
         if ($channelMenu->isVariantHidden($variant)) {
             throw ValidationException::withMessages([
-                'items' => "Uzr, '{$name}' bu kanal orqali sotilmaydi. Iltimos, savatni yangilang.",
+                'items' => "Uzr, '{$name}' bu yerda sotilmaydi. Savatdan olib tashlang.",
             ]);
         }
 
@@ -802,7 +802,7 @@ class CreateOrderAction
             $reason = $variants[(int) $variant->id] ?? $product[(int) $variant->product_id] ?? null;
 
             throw ValidationException::withMessages([
-                'items' => "Uzr, '{$name}' hozir ushbu filialda mavjud emas" . ($reason ? " ({$reason})" : '') . ". Iltimos, savatni yangilang.",
+                'items' => "Uzr, '{$name}' bu filialda hozir sotilmaydi" . ($reason ? " ({$reason})" : '') . ". Savatdan olib tashlang.",
             ]);
         }
     }
@@ -878,8 +878,8 @@ class CreateOrderAction
 
         return ValidationException::withMessages([
             'items' => $units > 0 || ($variant->unit->isMeasured() && $left->isPositive())
-                ? "Uzr, '{$name}' yetarli emas{$text}. Iltimos, savatni yangilang."
-                : "Uzr, '{$name}' tugadi. Iltimos, savatni yangilang.",
+                ? "Uzr, '{$name}' yetmaydi{$text}. Savatdagi sonini kamaytiring."
+                : "Uzr, '{$name}' tugadi. Savatdan olib tashlang.",
         ]);
     }
 

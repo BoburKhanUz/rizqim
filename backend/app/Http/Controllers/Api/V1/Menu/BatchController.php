@@ -77,12 +77,12 @@ class BatchController extends MenuStaffController
             ? ProductVariant::where('product_id', $product->id)->find((int) $data['product_variant_id'])
             : null;
         if (isset($data['product_variant_id']) && !$variant) {
-            throw ValidationException::withMessages(['product_variant_id' => 'Variant bu mahsulotga tegishli emas.']);
+            throw ValidationException::withMessages(['product_variant_id' => 'Tur bu mahsulotga tegishli emas.']);
         }
 
         $batch = $batches->open($branch, $product, $variant, $this->quantity($data['quantity'], 'quantity'), $data['label'] ?? null, $request->user());
 
-        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Partiya ochildi.', 201);
+        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Qozon ochildi.', 201);
     }
 
     /**
@@ -108,7 +108,7 @@ class BatchController extends MenuStaffController
             $request->user(),
         );
 
-        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Partiya yangilandi.');
+        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Qozon yangilandi.');
     }
 
     /**
@@ -123,7 +123,7 @@ class BatchController extends MenuStaffController
         $data = $request->validate(['empty' => 'nullable|boolean']);
         $batch = $batches->close($this->batch($request, $id), $request->user(), (bool) ($data['empty'] ?? false));
 
-        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Partiya yopildi.');
+        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Qozon yopildi.');
     }
 
     /**
@@ -137,7 +137,7 @@ class BatchController extends MenuStaffController
     {
         $batch = $batches->reopen($this->batch($request, $id), $request->user());
 
-        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Partiya qayta ochildi.');
+        return $this->success($this->present($batch->load(['product:id,name', 'variant:id,name,unit'])), 'Qozon qayta ochildi.');
     }
 
     /**
@@ -219,7 +219,7 @@ class BatchController extends MenuStaffController
     {
         $batch = MenuBatch::where('store_id', $this->storeId($request))->find($id);
         if (!$batch) {
-            throw new \Illuminate\Http\Exceptions\HttpResponseException($this->error('Partiya topilmadi.', [], 404));
+            throw new \Illuminate\Http\Exceptions\HttpResponseException($this->error('Qozon topilmadi.', [], 404));
         }
 
         if ($authorize) {

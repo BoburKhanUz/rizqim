@@ -88,7 +88,7 @@ enum AlertKind: string
         return match ($this) {
             self::FAILED_JOBS_SPIKE => 'Yiqilgan vazifalar ko\'payishi',
             self::QUEUE_BACKLOG => 'Navbat to\'planishi',
-            self::POS_DEVICE_OFFLINE => 'Ish vaqtida oflayn kassa',
+            self::POS_DEVICE_OFFLINE => 'Ish vaqtida aloqasi yo\'q kassa',
             self::FISCAL_FAILURES => 'Fiskal cheklar yiqilishi',
             self::SETTLEMENT_FAILURES => 'Hisob-kitob xatolari',
             self::BACKUP_STALE => 'Zaxira nusxa eskirgan',
@@ -106,7 +106,7 @@ enum AlertKind: string
             self::TABLE_BLOAT => 'Jadvallarda o\'lik qatorlar ko\'p',
             self::PARTITIONS => 'Jurnallarning oylik bo\'limlari',
             self::TLS_EXPIRY => 'HTTPS sertifikati muddati tugayapti',
-            self::POS_SYNC_SIGNATURE => 'Kassa navbati imzosi',
+            self::POS_SYNC_SIGNATURE => 'Kassa yozuvlari imzosi',
             self::SMS_FAILURES => 'SMS yuborilmayapti',
             self::OWNER_REPORTS => 'Kunlik hisobot yuborilmayapti',
             self::CLIENT_ERRORS => 'Ilova xatolari ko\'paydi',
@@ -124,7 +124,7 @@ enum AlertKind: string
         return match ($this) {
             self::FAILED_JOBS_SPIKE => 'Oxirgi daqiqalarda yiqilgan fon vazifalari soni chegaradan oshdi.',
             self::QUEUE_BACKLOG => 'Navbatda vazifalar to\'planib qoldi yoki eng eskisi juda uzoq kutmoqda (sweep va hisobotlar navbati bu qoidaga kirmaydi: ular alohida qoidalarda, kutish vaqti bo\'yicha).',
-            self::POS_DEVICE_OFFLINE => 'Ovqatxona ish vaqtida kassa yoki oshxona ekrani aloqada emas.',
+            self::POS_DEVICE_OFFLINE => 'Restoran ish vaqtida kassa yoki oshxona ekrani aloqada emas.',
             self::FISCAL_FAILURES => 'Fiskal chek soliq tizimida ro\'yxatdan o\'tmadi (yiqilgan cheklar).',
             self::SETTLEMENT_FAILURES => 'Yetkazilgan buyurtma puli hisobga yozilmadi.',
             self::BACKUP_STALE => 'Ma\'lumotlar bazasining oxirgi zaxira nusxasi belgilangan muddatdan eski.',
@@ -142,16 +142,16 @@ enum AlertKind: string
             self::TABLE_BLOAT => 'Asosiy jadvallarda o\'chirilgan, lekin tozalanmagan qatorlar ko\'p yoki uzoq vaqt tozalanmagan: so\'rovlar sekinlashadi.',
             self::PARTITIONS => 'Jurnallar (audit, fiskal, bildirishnoma) uchun oldindagi oylar tayyor emas, zaxira bo\'limda qatorlar bor yoki arxivlashda xato.',
             self::TLS_EXPIRY => 'Saytning HTTPS sertifikati muddati tugashiga oz qoldi: tugasa mijozlar ilovani ocholmaydi.',
-            self::POS_SYNC_SIGNATURE => 'Kassaning internetsiz navbatidan kelgan amal imzosi noto\'g\'ri yoki navbatdan amal yo\'qolgan: navbat fayli qo\'lda o\'zgartirilgan bo\'lishi mumkin.',
+            self::POS_SYNC_SIGNATURE => 'Kassadan kelgan internetsiz yozuvning imzosi noto\'g\'ri yoki ba\'zi yozuvlar yo\'qolgan: kassadagi fayl qo\'lda o\'zgartirilgan bo\'lishi mumkin.',
             self::SMS_FAILURES => 'SMS (kirish kodlari) yuborilmadi: SMS xizmati sozlanmagan, kalit rad etilgan, SMS o\'chiq (log), gateway javob bermayapti yoki kodlar uchun qo\'yilgan chegara tugagan.',
             self::OWNER_REPORTS => 'Egalarning kechki Telegram hisobotlari ketmayapti: yuborilmagan (failed/unknown) hisobotlar ko\'paydi yoki vaqti kelgan hisobot kechikmoqda.',
             self::CLIENT_ERRORS => 'Bitta ilovadan (hamkor paneli, boshqaruv markazi, Mini App yoki kassa ilovalari) qisqa vaqt ichida ko\'p xato xabari keldi yoki bir nechta yangi xato paydo bo\'ldi.',
-            self::STATEMENT_UNBALANCED => 'Ovqatxonaning davr akti (pul hisoboti) o\'zini isbotlamadi va ko\'rsatilmadi: hamyon yoki qarz yozuvlari zanjiri uzilgan, noma\'lum turdagi yozuv bor yoki qoldiq yozuvlarga mos emas.',
-            self::OFD_MARKETPLACE => 'RIZQIM marketpleys cheklarini OFDga yuboradigan VFM sertifikati muddati tugayapti yoki tugagan, faol sertifikat yoki uning kaliti yo\'q, OFD imzoni rad etdi, ovqatxona komitentlar ro\'yxatidan chiqib qolgan yoki kunlik hisobot ketmadi. Buyurtma va to\'lovlarga ta\'sir qilmaydi.',
+            self::STATEMENT_UNBALANCED => 'Restoranning davr akti (pul hisoboti) o\'zini isbotlamadi va ko\'rsatilmadi: hamyon yoki qarz yozuvlari zanjiri uzilgan, noma\'lum turdagi yozuv bor yoki qoldiq yozuvlarga mos emas.',
+            self::OFD_MARKETPLACE => 'RIZQIM marketpleys cheklarini OFDga yuboradigan VFM sertifikati muddati tugayapti yoki tugagan, faol sertifikat yoki uning kaliti yo\'q, OFD imzoni rad etdi, restoran komitentlar ro\'yxatidan chiqib qolgan yoki kunlik hisobot ketmadi. Buyurtma va to\'lovlarga ta\'sir qilmaydi.',
             self::SWEEP_QUEUE_AGE => 'Sotilgan taomlarning tannarxi va ombor qoldig\'ini hisoblaydigan fon vazifalari (har 5 daqiqada) navbatda uzoq kutmoqda: foyda hisoboti va ombor qoldiqlari orqada qolmoqda. Sotuv, to\'lov va cheklarga ta\'sir qilmaydi.',
             self::REPORTS_QUEUE_AGE => 'Hisobotlar navbatidagi vazifalar (egalarning kechki Telegram hisobotlari, CSV eksport, statistika yig\'malari) uzoq kutmoqda. Sotuv, to\'lov va cheklarga ta\'sir qilmaydi.',
-            self::ALERTS_EXPIRED_SPIKE => 'Yangi buyurtma signali 10 daqiqa chalindi (telefonlar, Telegram, SMS), lekin hech kim javob bermadi, va bunday signallar ko\'paydi. Bir ovqatxonada bo\'lsa u yerda signal eshitilmayapti; bir nechtasida birdan bo\'lsa signalning o\'zi yetib bormayapti.',
-            self::ALERTS_QUEUE_AGE => 'Yangi buyurtma signalini telefonlarga yuboradigan vazifalar navbatda kutib qoldi. Signal 30 soniya yashaydi: navbat ikki daqiqa orqada bo\'lsa telefonlar jim. Birorta ovqatxonada hamkor ilovasi yoqilmagan bo\'lsa tekshirilmaydi.',
+            self::ALERTS_EXPIRED_SPIKE => 'Yangi buyurtma signali 10 daqiqa chalindi (telefonlar, Telegram, SMS), lekin hech kim javob bermadi, va bunday signallar ko\'paydi. Bir restoranda bo\'lsa u yerda signal eshitilmayapti; bir nechtasida birdan bo\'lsa signalning o\'zi yetib bormayapti.',
+            self::ALERTS_QUEUE_AGE => 'Yangi buyurtma signalini telefonlarga yuboradigan vazifalar navbatda kutib qoldi. Signal 30 soniya yashaydi: navbat ikki daqiqa orqada bo\'lsa telefonlar jim. Birorta restoranda hamkor ilovasi yoqilmagan bo\'lsa tekshirilmaydi.',
         };
     }
 
@@ -163,7 +163,7 @@ enum AlertKind: string
         return match ($this) {
             self::FAILED_JOBS_SPIKE => 'Monitoring → Yiqilgan vazifalar bo\'limida xatoni o\'qing va sababini tuzatib, vazifani qayta yuboring.',
             self::QUEUE_BACKLOG => 'Navbat ishchisi ishlayotganini tekshiring (docker compose ps queue) va kerak bo\'lsa qayta ishga tushiring.',
-            self::POS_DEVICE_OFFLINE => 'Ovqatxonaga qo\'ng\'iroq qilib kassaning interneti va ilovasini tekshirtiring.',
+            self::POS_DEVICE_OFFLINE => 'Restoranga qo\'ng\'iroq qilib kassaning interneti va ilovasini tekshirtiring.',
             self::FISCAL_FAILURES => 'Yiqilgan cheklarni Kassalar bo\'limida ko\'ring va xato sababini (STIR, kassa raqami, OFD) tuzating.',
             self::SETTLEMENT_FAILURES => 'Moliya bo\'limida hisobga yozilmagan buyurtmalarni ko\'ring; tizim ularni har 10 daqiqada qayta urinadi.',
             self::BACKUP_STALE => 'backup xizmatini tekshiring: docker compose logs backup; so\'ng docker compose exec backup sh /usr/local/bin/backup.sh bilan zaxira oling.',
@@ -184,13 +184,13 @@ enum AlertKind: string
             self::SMS_FAILURES => 'Tizim → Sozlamalar → SMS bo\'limida SMS usuli va API kalitini tekshiring (kalit sms:send ruxsati bilan, muddati o\'tmagan); sms.onlinegroup.uz kabinetida limit va SIM paketlarini ko\'ring. Chegara tugagan bo\'lsa: docs/OPERATIONS.md, 28-bo\'lim, «Kod yuborish chegaralari».',
             self::OWNER_REPORTS => 'reports navbati ishchisi va scheduler ishlayotganini tekshiring (docker compose ps queue-reports scheduler); yiqilgan hisobotni egaga bot ulanganini tekshirib, panelda "Sinov" (sana bilan) orqali qayta yuboring.',
             self::CLIENT_ERRORS => 'Monitoring → Ilova xatolari bo\'limida shu ilovaning oxirgi xatolarini oching: qaysi versiyada va qaysi sahifada chiqayotganini ko\'ring. Yangi versiyadan keyin boshlangan bo\'lsa, versiyani qaytaring yoki tuzatish chiqaring; ma\'lum va zararsiz xatoni "Jim" qiling.',
-            self::POS_SYNC_SIGNATURE => 'Qurilmalar bo\'limida kassani oching, ovqatxona egasi bilan bog\'lanib o\'sha kungi sotuv va smena pulini solishtiring; kassa qayta o\'rnatilgan bo\'lsa bu kutilgan holat.',
-            self::STATEMENT_UNBALANCED => 'Serverda php artisan finance:statement-check --store=<id> ni ishga tushiring: u qaysi yozuv (id) va qaysi tekshiruv buzilganini aytadi; Moliya → ovqatxona kartasidagi aktda ham tafsilot bor. Pulni faqat Qo\'lda tuzatish orqali to\'g\'rilang.',
-            self::OFD_MARKETPLACE => 'Sertifikat: php artisan ofd:csr bilan yangi so\'rov yarating, OFDdan sertifikat oling, ofd:cert:install va ofd:cert:activate bajaring; kalit fayli OFD_MARKETPLACE_KEY_DIR papkasida turganini tekshiring. Komitent: ovqatxona my.soliq.uz da RIZQIMni komissioner qilib qayta ro\'yxatdan o\'tkazsin. Hisobot: php artisan ofd:daily-report --date=<sana> --force (docs/OPERATIONS.md, 43-bo\'lim).',
+            self::POS_SYNC_SIGNATURE => 'Qurilmalar bo\'limida kassani oching, restoran egasi bilan bog\'lanib o\'sha kungi sotuv va smena pulini solishtiring; kassa qayta o\'rnatilgan bo\'lsa bu kutilgan holat.',
+            self::STATEMENT_UNBALANCED => 'Serverda php artisan finance:statement-check --store=<id> ni ishga tushiring: u qaysi yozuv (id) va qaysi tekshiruv buzilganini aytadi; Moliya → restoran kartasidagi aktda ham tafsilot bor. Pulni faqat Qo\'lda tuzatish orqali to\'g\'rilang.',
+            self::OFD_MARKETPLACE => 'Sertifikat: php artisan ofd:csr bilan yangi so\'rov yarating, OFDdan sertifikat oling, ofd:cert:install va ofd:cert:activate bajaring; kalit fayli OFD_MARKETPLACE_KEY_DIR papkasida turganini tekshiring. Komitent: restoran my.soliq.uz da RIZQIMni komissioner qilib qayta ro\'yxatdan o\'tkazsin. Hisobot: php artisan ofd:daily-report --date=<sana> --force (docs/OPERATIONS.md, 43-bo\'lim).',
             self::SWEEP_QUEUE_AGE => 'queue-sweep xizmati ishlayotganini tekshiring (docker compose ps queue-sweep; docker compose logs --tail=100 queue-sweep) va kerak bo\'lsa qayta ishga tushiring: docker compose up -d queue-sweep. Navbat bo\'shagach hisob o\'zi yetib oladi.',
             self::REPORTS_QUEUE_AGE => 'queue-reports xizmati ishlayotganini tekshiring (docker compose ps queue-reports; docker compose logs --tail=100 queue-reports) va kerak bo\'lsa qayta ishga tushiring: docker compose restart queue-reports.',
-            self::ALERTS_EXPIRED_SPIKE => 'Tafsilotdagi ovqatxonaga qo\'ng\'iroq qiling, buyurtmalarni ko\'rsin. Bir nechta ovqatxona bo\'lsa: queue xizmati va Firebase sozlamasini tekshiring (docker compose ps queue; docs/PARTNER_APP.md, «Signal eshitilmadi»).',
-            self::ALERTS_QUEUE_AGE => 'queue xizmati ishlayotganini va buyrug\'ida --queue=alerts,default,broadcasts borligini tekshiring (docker compose ps queue; docker compose logs --tail=100 queue), kerak bo\'lsa: docker compose up -d queue. Tuzalguncha pilot ovqatxonalarni telefon orqali ogohlantiring.',
+            self::ALERTS_EXPIRED_SPIKE => 'Tafsilotdagi restoranga qo\'ng\'iroq qiling, buyurtmalarni ko\'rsin. Bir nechta restoran bo\'lsa: queue xizmati va Firebase sozlamasini tekshiring (docker compose ps queue; docs/PARTNER_APP.md, «Signal eshitilmadi»).',
+            self::ALERTS_QUEUE_AGE => 'queue xizmati ishlayotganini va buyrug\'ida --queue=alerts,default,broadcasts borligini tekshiring (docker compose ps queue; docker compose logs --tail=100 queue), kerak bo\'lsa: docker compose up -d queue. Tuzalguncha pilot restoranlarni telefon orqali ogohlantiring.',
         };
     }
 
@@ -366,7 +366,7 @@ enum AlertKind: string
                 'window' => null,
             ],
             self::POS_SYNC_SIGNATURE => [
-                'threshold' => ['label' => 'Bitta kassadan kelgan shubhali amallar soni', 'unit' => 'ta', 'min' => 1, 'max' => 10000],
+                'threshold' => ['label' => 'Bitta kassadan kelgan shubhali yozuvlar soni', 'unit' => 'ta', 'min' => 1, 'max' => 10000],
                 'threshold_secondary' => null,
                 'window' => ['label' => 'Oxirgi qancha vaqt ichida', 'unit' => 'daqiqa', 'min' => 5, 'max' => 10080],
             ],
@@ -386,7 +386,7 @@ enum AlertKind: string
                 'window' => ['label' => 'Oxirgi qancha vaqt ichida', 'unit' => 'daqiqa', 'min' => 1, 'max' => 1440],
             ],
             self::STATEMENT_UNBALANCED => [
-                'threshold' => ['label' => 'Bitta ovqatxonada chiqmagan aktlar soni (soatiga ko\'pi bilan bitta yoziladi)', 'unit' => 'ta', 'min' => 1, 'max' => 1000],
+                'threshold' => ['label' => 'Bitta restoranda chiqmagan aktlar soni (soatiga ko\'pi bilan bitta yoziladi)', 'unit' => 'ta', 'min' => 1, 'max' => 1000],
                 'threshold_secondary' => null,
                 'window' => ['label' => 'Oxirgi qancha vaqt ichida', 'unit' => 'daqiqa', 'min' => 60, 'max' => 10080],
             ],
@@ -402,7 +402,7 @@ enum AlertKind: string
             ],
             self::ALERTS_EXPIRED_SPIKE => [
                 'threshold' => ['label' => 'Diqqat: javobsiz qolgan signallar soni', 'unit' => 'ta', 'min' => 1, 'max' => 10000],
-                'threshold_secondary' => ['label' => 'Kritik: nechta ovqatxonada', 'unit' => 'ta', 'min' => 1, 'max' => 1000],
+                'threshold_secondary' => ['label' => 'Kritik: nechta restoranda', 'unit' => 'ta', 'min' => 1, 'max' => 1000],
                 'window' => ['label' => 'Oxirgi qancha vaqt ichida', 'unit' => 'daqiqa', 'min' => 5, 'max' => 1440],
             ],
         };

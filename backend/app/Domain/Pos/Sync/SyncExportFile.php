@@ -100,6 +100,6 @@ final class SyncExportFile
 
     private static function tooLarge(): PosSyncImportException
     {
-        return new PosSyncImportException('file_too_large', 'Fayl juda katta: eng ko\'pi 8 MB va ' . number_format(self::MAX_LINES, 0, '', ' ') . ' ta amal.');
+        return new PosSyncImportException('file_too_large', 'Fayl juda katta: eng ko\'pi 8 MB va ' . number_format(self::MAX_LINES, 0, '', ' ') . ' ta yozuv.');
     }
 }

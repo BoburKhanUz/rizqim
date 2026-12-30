@@ -41,12 +41,12 @@ class PromoCodeService
         }
 
         if (!$promo->isValidForStore($storeId)) {
-            throw new InvalidPromoCodeException("Ushbu promo-kod tanlangan do'kon uchun yaroqsiz");
+            throw new InvalidPromoCodeException("Ushbu promo-kod tanlangan restoran uchun yaroqsiz");
         }
 
         if ($subtotal !== null && Money::of($subtotal)->isLessThan($promo->min_order_amount)) {
             $minFormatted = number_format((float) $promo->min_order_amount, 0, '.', ' ');
-            throw new InvalidPromoCodeException("Ushbu promo-koddan foydalanish uchun minimal buyurtma summasi {$minFormatted} UZS bo'lishi kerak");
+            throw new InvalidPromoCodeException("Bu promo-kod {$minFormatted} so'mdan boshlab ishlaydi. Yana taom qo'shing.");
         }
 
         if ($promo->usage_limit !== null && $promo->redemptions()->count() >= $promo->usage_limit) {

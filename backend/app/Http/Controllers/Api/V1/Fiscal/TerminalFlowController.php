@@ -191,7 +191,7 @@ class TerminalFlowController extends ManagementController
             'fiscal_kassa_id' => ['sometimes', 'nullable', 'string', 'regex:/^[A-Z0-9][A-Z0-9-]{5,31}$/'],
         ], UzValidation::messages([
             'fiscal_kassa_id.regex' => "Kassa raqami 6–32 belgi: lotin harflari, raqamlar va \"-\".",
-        ]), ['smart_kassa' => 'Smart-kassa', 'fiscal_kassa_id' => 'Provayder kassa raqami']);
+        ]), ['smart_kassa' => 'Smart-kassa', 'fiscal_kassa_id' => 'Kassa raqami']);
 
         $device = Str::isUuid($uuid) ? Device::where('store_id', $store->id)->where('uuid', $uuid)
             ->where('type', DeviceType::POS->value)->whereNull('revoked_at')->first() : null;
@@ -344,15 +344,15 @@ class TerminalFlowController extends ManagementController
             return;
         }
         if (blank($store->tin)) {
-            throw ValidationException::withMessages(['fiscal_kassa_id' => "Avval do'konning STIRini kiriting: kassa raqami STIR bo'yicha tekshiriladi."]);
+            throw ValidationException::withMessages(['fiscal_kassa_id' => "Avval restoranning STIRini kiriting: kassa raqami STIR bo'yicha tekshiriladi."]);
         }
         try {
             $belongs = $routing->belongs((string) $kassaId, $store);
         } catch (FiscalGatewayException $e) {
-            throw ValidationException::withMessages(['fiscal_kassa_id' => "Fiskal provayder kassani tekshira olmadi: {$e->getMessage()}"]);
+            throw ValidationException::withMessages(['fiscal_kassa_id' => "Soliq cheki xizmati kassani tekshira olmadi: {$e->getMessage()}"]);
         }
         if (!$belongs) {
-            throw ValidationException::withMessages(['fiscal_kassa_id' => "Bu kassa do'kon STIRiga tegishli emas (provayderda boshqa soliq to'lovchiga ro'yxatdan o'tgan yoki topilmadi)."]);
+            throw ValidationException::withMessages(['fiscal_kassa_id' => "Bu kassa restoran STIRiga tegishli emas (soliq tizimida boshqa soliq to'lovchi nomida yoki topilmadi)."]);
         }
     }
 

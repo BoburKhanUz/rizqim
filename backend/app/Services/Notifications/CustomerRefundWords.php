@@ -25,11 +25,11 @@ final class CustomerRefundWords
     public const WILL_BE = "To'lovingiz qaytariladi.";
 
     /** L review: Paylov gives it back by itself, from the restaurant's own account */
-    public const FROM_STORES_PAYLOV = "To'lovingiz ovqatxonaning Paylov hisobidan qaytariladi.";
+    public const FROM_STORES_PAYLOV = "To'lovingiz restoranning Paylov hisobidan qaytariladi.";
 
     public const IS_BACK = "To'lovingiz qaytarildi.";
 
-    public const TO_BALANCE = "Mablag' keshbek balansingizga qaytarildi.";
+    public const TO_BALANCE = "Pul keshbek balansingizga qaytarildi.";
 
     /** What the reads below need of a payment */
     private const PAYMENT = ['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload', 'shift_id'];

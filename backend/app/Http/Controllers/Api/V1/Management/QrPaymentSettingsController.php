@@ -78,7 +78,7 @@ class QrPaymentSettingsController extends ManagementController
         $settings = app(QrPaymentSettings::class);
         $providers = $data['providers'] ?? $settings->present($branch)['providers'];
         if (isset($data['default_provider']) && !in_array($data['default_provider'], $providers, true)) {
-            throw ValidationException::withMessages(['default_provider' => "Asosiy provayder yoqilganlar orasida bo'lishi kerak."]);
+            throw ValidationException::withMessages(['default_provider' => "Asosiy to'lov tizimi yoqilganlar orasida bo'lishi kerak."]);
         }
 
         $settings->update($branch, array_intersect_key($data, array_flip(['providers', 'default_provider', 'expiry_minutes'])), $request->user());

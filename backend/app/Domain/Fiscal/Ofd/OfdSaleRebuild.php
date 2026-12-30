@@ -99,7 +99,7 @@ class OfdSaleRebuild
             $problems = array_values(array_filter((array) ($fiscal['problems'] ?? []), 'is_string'));
 
             return ($fiscal['status'] ?? null) === OnlineFiscalRecorder::STATUS_BLOCKED
-                ? ['receipt' => null, 'refused' => [self::REFUSED_BLOCKED, "Chekni hali ham tuzib bo'lmaydi: ovqatxona ma'lumotlari to'liq emas."], 'problems' => $problems]
+                ? ['receipt' => null, 'refused' => [self::REFUSED_BLOCKED, "Chekni hali ham tuzib bo'lmaydi: restoran ma'lumotlari to'liq emas."], 'problems' => $problems]
                 : ['receipt' => null, 'refused' => [self::REFUSED_NOT_WRITTEN, "Chek yozilmadi: buyurtmada boshqa chek bor yoki chek hujjati tekshiruvdan o'tmadi (jurnalga qarang)."], 'problems' => $problems];
         });
     }

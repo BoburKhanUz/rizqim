@@ -82,9 +82,9 @@ class PosFormatController extends ManagementController
             'modules' => ['sometimes', 'array'],
             'modules.*' => ['nullable', 'boolean'],
         ], UzValidation::messages([
-            'profile.in' => "Format noto'g'ri tanlangan.",
+            'profile.in' => "Filial turi noto'g'ri tanlangan.",
             'mode.in' => "Rejim counter, table yoki hybrid bo'lishi kerak.",
-        ]), ['profile' => 'Format', 'mode' => 'Rejim', 'modules' => 'Modullar']);
+        ]), ['profile' => 'Format', 'mode' => 'Rejim', 'modules' => 'Imkoniyatlar']);
 
         $branch = $this->branch($request, Permission::SETTINGS_MANAGE);
         $entitlements->assertSettingsUnlocked((int) $branch->store_id);
@@ -94,7 +94,7 @@ class PosFormatController extends ManagementController
         if ($unknown !== []) {
             throw ValidationException::withMessages(array_combine(
                 array_map(fn (string $key) => "modules.{$key}", $unknown),
-                array_map(fn (string $key) => "Noma'lum modul: {$key}.", $unknown),
+                array_map(fn (string $key) => "Noma'lum imkoniyat: {$key}.", $unknown),
             ));
         }
 
@@ -140,7 +140,7 @@ class PosFormatController extends ManagementController
             'profile_to' => $profileChanged ? $profile->value : null,
         ]), ['store_id' => (int) $branch->store_id, 'branch_id' => (int) $branch->id]);
 
-        return $this->success($this->present($branch, $modules, $templates), $profileChanged ? "Format o'zgartirildi: {$profile->label()}." : 'Format sozlamalari saqlandi.');
+        return $this->success($this->present($branch, $modules, $templates), $profileChanged ? "Filial turi o'zgartirildi: {$profile->label()}." : 'Filial turi saqlandi.');
     }
 
     /**
@@ -164,7 +164,7 @@ class PosFormatController extends ManagementController
             'profile' => ['sometimes', 'string', Rule::in(FormatProfile::values())],
             'stations' => ['sometimes', 'boolean'],
             'menu' => ['sometimes', 'boolean'],
-        ], UzValidation::messages(['profile.in' => "Format noto'g'ri tanlangan."]), ['profile' => 'Format']);
+        ], UzValidation::messages(['profile.in' => "Filial turi noto'g'ri tanlangan."]), ['profile' => 'Format']);
 
         $branch = $this->branch($request, Permission::SETTINGS_MANAGE);
         $entitlements->assertSettingsUnlocked((int) $branch->store_id);

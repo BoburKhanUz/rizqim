@@ -37,7 +37,7 @@ class BookingAdvanceLedger implements AdvanceLedger
     public function apply(Order $order, Money $amount, string $billUuid): void
     {
         if (!$amount->isPositive()) {
-            throw new AdvanceLedgerException("Avansdan ayiriladigan summa musbat bo'lishi kerak.", 'invalid_amount');
+            throw new AdvanceLedgerException("Zakladdan ayiriladigan summa musbat bo'lishi kerak.", 'invalid_amount');
         }
 
         if (!\Illuminate\Support\Str::isUuid($billUuid)) {
@@ -46,7 +46,7 @@ class BookingAdvanceLedger implements AdvanceLedger
 
         $bookingId = $order->getAttribute('booking_id');
         if ($bookingId === null) {
-            throw new AdvanceLedgerException("Bu buyurtma bronga bog'lanmagan: ayiriladigan avans yo'q.", 'no_booking');
+            throw new AdvanceLedgerException("Bu buyurtma bronga bog'lanmagan: ayiriladigan zaklad yo'q.", 'no_booking');
         }
 
         DB::transaction(function () use ($bookingId, $amount, $billUuid) {
@@ -70,7 +70,7 @@ class BookingAdvanceLedger implements AdvanceLedger
                     return; // the same offset again (a retried payment)
                 }
 
-                throw new AdvanceLedgerException('Bu schyotga avans allaqachon boshqa summada ayirilgan (' . $already->toString() . " so'm).", 'already_applied', 409, [
+                throw new AdvanceLedgerException('Bu schyotga zaklad allaqachon boshqa summada ayirilgan (' . $already->toString() . " so'm).", 'already_applied', 409, [
                     'applied' => $already->toString(),
                 ]);
             }
@@ -79,7 +79,7 @@ class BookingAdvanceLedger implements AdvanceLedger
             $available = $taken->reduce(fn (Money $sum, BookingPayment $payment) => $sum->plus($payment->remaining()), Money::zero());
             if ($amount->isGreaterThan($available)) {
                 throw new AdvanceLedgerException(
-                    'Avans yetarli emas: mavjud ' . $available->toString() . " so'm, so'ralgan " . $amount->toString() . " so'm.",
+                    'Zaklad yetarli emas: mavjud ' . $available->toString() . " so'm, so'ralgan " . $amount->toString() . " so'm.",
                     'insufficient_advance',
                     422,
                     ['available' => $available->toString(), 'requested' => $amount->toString()],
@@ -123,7 +123,7 @@ class BookingAdvanceLedger implements AdvanceLedger
     public function reverse(Order $order, Money $amount, string $billUuid): void
     {
         if (!$amount->isPositive()) {
-            throw new AdvanceLedgerException("Avansga qaytariladigan summa musbat bo'lishi kerak.", 'invalid_amount');
+            throw new AdvanceLedgerException("Zakladga qaytariladigan summa musbat bo'lishi kerak.", 'invalid_amount');
         }
 
         $bookingId = $order->getAttribute('booking_id');
@@ -149,7 +149,7 @@ class BookingAdvanceLedger implements AdvanceLedger
             $applied = Money::sum(...array_values($net));
             if ($amount->isGreaterThan($applied)) {
                 throw new AdvanceLedgerException(
-                    "Bu schyotga avansdan {$applied->toString()} so'm ayirilgan: undan ko'pini qaytarib bo'lmaydi.",
+                    "Bu schyotga zakladdan {$applied->toString()} so'm ayirilgan: undan ko'pini qaytarib bo'lmaydi.",
                     'reverse_exceeds_applied',
                     409,
                     ['applied' => $applied->toString()],

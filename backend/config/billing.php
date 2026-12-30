@@ -52,7 +52,7 @@ return [
             'extra_kds_fee' => '29000.00',
             'trial_days' => 14,
             'features' => ['bookings', 'deposits', 'customer_accounts', 'kds', 'service_charge'],
-            'description' => "Start + bron va bo'nak, nasiya, oshxona ekrani (KDS), xizmat haqi; 2 terminal (1 kassa, 1 KDS).",
+            'description' => "Start + bron va zaklad, nasiya, oshxona ekrani, xizmat haqi; 2 qurilma (1 kassa, 1 oshxona ekrani).",
         ],
         'pro' => [
             'name' => 'Pro',
@@ -65,7 +65,7 @@ return [
             'extra_kds_fee' => '29000.00',
             'trial_days' => 14,
             'features' => ['bookings', 'deposits', 'customer_accounts', 'kds', 'service_charge', 'multi_branch_reports', 'aggregator_orders', 'banquet'],
-            'description' => "Asosiy + filiallar hisoboti, keyin Yandex/Uzum buyurtmalari va banket; 3 terminal (2 kassa, 1 KDS).",
+            'description' => "Asosiy + filiallar hisoboti, keyin Yandex/Uzum buyurtmalari va banket; 3 qurilma (2 kassa, 1 oshxona ekrani).",
         ],
     ],
 

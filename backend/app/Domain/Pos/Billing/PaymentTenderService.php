@@ -73,7 +73,7 @@ final class PaymentTenderService
         $order = Order::findOrFail($payment->order_id);
         $target = PosTender::tryFrom($to);
         if ($payment->bill_id === null || !in_array(PosTender::tryFrom((string) $payment->provider), self::TENDERS, true)) {
-            throw PosActionException::invalid('tender_change_unsupported', "Bu to'lovning turini o'zgartirib bo'lmaydi (avans, nasiya, keshbek yoki sertifikat). Pulni qaytaring va qayta to'lov oling.");
+            throw PosActionException::invalid('tender_change_unsupported', "Bu to'lovning turini o'zgartirib bo'lmaydi (zaklad, nasiya, keshbek yoki sertifikat). Pulni qaytaring va qayta to'lov oling.");
         }
         if ($target === null || !in_array($target, self::TENDERS, true)) {
             throw PosActionException::invalid('tender_change_unsupported', "To'lovni faqat naqd, karta yoki QR (o'tkazma) ga o'zgartirish mumkin.");

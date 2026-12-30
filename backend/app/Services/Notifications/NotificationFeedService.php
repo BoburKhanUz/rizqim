@@ -48,7 +48,7 @@ class NotificationFeedService
     protected function item(NotificationLog $log): array
     {
         $title = 'Xabar';
-        $message = 'Tizim xabarnomasi';
+        $message = 'RIZQIM xabari';
 
         // Normalize type by removing telegram prefix helper strings
         $normalizedType = str_replace(
@@ -82,15 +82,15 @@ class NotificationFeedService
                 $title = 'Sizga biriktirildi 🚚';
                 $message = "Buyurtma #{$short} sizga biriktirildi.";
             } elseif ($normalizedType === 'courier_assigned') {
-                $title = 'Kuryer tayinlandi 🚚';
-                $message = "Buyurtmangiz #{$short} uchun kuryer tayinlandi.";
+                $title = 'Kuryer biriktirildi 🚚';
+                $message = "Buyurtmangiz #{$short} uchun kuryer biriktirildi.";
             } elseif ($normalizedType === 'on_the_way') {
                 $title = 'Yo\'lda 🚀';
                 $message = "Buyurtmangiz #{$short} yo'lda.";
             } elseif ($normalizedType === 'delivered') {
                 $title = $delivery ? 'Yetkazib berildi 🎉' : 'Topshirildi 🎉';
                 $message = $delivery
-                    ? "Buyurtmangiz #{$short} muvaffaqiyatli yetkazildi. Yoqimli ishtaha!"
+                    ? "Buyurtmangiz #{$short} yetkazildi. Yoqimli ishtaha!"
                     : "Buyurtmangiz #{$short} topshirildi. Yoqimli ishtaha!";
             } elseif ($normalizedType === 'canceled' || $normalizedType === 'rejected') {
                 $title = 'Bekor qilindi ❌';
@@ -109,7 +109,7 @@ class NotificationFeedService
         $about = $log->order ? "Buyurtma #{$log->order->short_code}: " : '';
         if ($normalizedType === ComplaintNotices::STORE_ANSWERED) {
             $title = 'Shikoyatga javob ✍️';
-            $message = "{$about}ovqatxona shikoyatingizga javob berdi. Javobni «Shikoyatlar» bo'limida o'qing.";
+            $message = "{$about}restoran shikoyatingizga javob berdi. Javobni «Shikoyatlar» bo'limida o'qing.";
         } elseif ($normalizedType === ComplaintNotices::TEAM_ANSWERED) {
             $title = 'Shikoyatga javob ✍️';
             $message = "{$about}RIZQIM shikoyatingizga javob berdi. Javobni «Shikoyatlar» bo'limida o'qing.";
@@ -149,7 +149,7 @@ class NotificationFeedService
             $message = "{$about}pulingiz qaytarildi. Olmagan bo'lsangiz, shikoyat yuboring.";
         } elseif ($normalizedType === 'store_payment_required') {
             $title = 'To\'lov Talab Qilinadi ⚠️';
-            $message = "Do'konda qarz limiti tugaganligi sababli buyurtma olish to'xtatildi. Iltimos to'lov qiling.";
+            $message = "Qarzingiz belgilangan chegaradan oshgani uchun buyurtma olish to'xtatildi. Hisobingizni to'ldiring.";
         }
 
         return [

@@ -28,7 +28,7 @@ use Illuminate\Support\Collection;
 final class TillMoney
 {
     /** Who gives it back: the store and RIZQIM's staff read the same sentence. */
-    public const GIVEN_BACK_BY = 'Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi.';
+    public const GIVEN_BACK_BY = 'Bu buyurtmaning puli kassada olingan: uni restoran kassadan qaytaradi.';
 
     /** data.reason of the refusals */
     public const REASON = 'till_money';

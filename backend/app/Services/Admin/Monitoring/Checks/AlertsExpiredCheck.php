@@ -33,7 +33,7 @@ class AlertsExpiredCheck implements AlertCheck
         $names = Store::query()->whereIn('id', $worst->pluck('store_id'))->pluck('name', 'id');
         $critical = $rule->threshold_secondary !== null && $stores >= $rule->threshold_secondary;
 
-        return [new AlertFinding('expired', "Oxirgi {$window} daqiqada {$count} ta yangi buyurtma signaliga hech kim javob bermadi ({$stores} ta ovqatxona)", [
+        return [new AlertFinding('expired', "Oxirgi {$window} daqiqada {$count} ta yangi buyurtma signaliga hech kim javob bermadi ({$stores} ta restoran)", [
             'count' => $count,
             'store_count' => $stores,
             'window_minutes' => $window,

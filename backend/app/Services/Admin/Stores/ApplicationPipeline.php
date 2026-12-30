@@ -130,13 +130,13 @@ class ApplicationPipeline
                 throw new StoreAdminException("Ariza allaqachon «{$to->label()}» bosqichida.", 'unchanged', 409);
             }
             if ($from === StoreApplicationStage::ACTIVE) {
-                throw new StoreAdminException("Faol ovqatxonani ulash jarayoniga qaytarib bo'lmaydi: kerak bo'lsa, ovqatxonani to'xtating.", 'already_active');
+                throw new StoreAdminException("Faol restoranni ulash jarayoniga qaytarib bo'lmaydi: kerak bo'lsa, restoranni to'xtating.", 'already_active');
             }
             if ($from === StoreApplicationStage::REJECTED && !in_array($to, [StoreApplicationStage::APPLICATION, StoreApplicationStage::REVIEW], true)) {
                 throw new StoreAdminException("Rad etilgan ariza faqat «Ariza» yoki «Tekshiruv» bosqichida qayta ochiladi.", 'reopen_only');
             }
             if ($to->needsStore() && $application->store_id === null) {
-                throw new StoreAdminException("«{$to->label()}» bosqichi uchun avval ovqatxonani yarating (arizadan ovqatxona yaratish).", 'store_required');
+                throw new StoreAdminException("«{$to->label()}» bosqichi uchun avval restoranni yarating (arizadan restoran yaratish).", 'store_required');
             }
 
             if ($from !== StoreApplicationStage::REJECTED && $to->position() > $from->position()) {
@@ -227,10 +227,10 @@ class ApplicationPipeline
         return DB::transaction(function () use ($application, $data) {
             $application = StoreApplication::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
             if ($application->store_id !== null) {
-                throw new StoreAdminException('Bu arizadan ovqatxona allaqachon yaratilgan.', 'already_converted', 409, ['store_id' => (int) $application->store_id]);
+                throw new StoreAdminException('Bu arizadan restoran allaqachon yaratilgan.', 'already_converted', 409, ['store_id' => (int) $application->store_id]);
             }
             if (!$application->stage->isOpen()) {
-                throw new StoreAdminException("Yopilgan arizadan ovqatxona yaratib bo'lmaydi.", 'application_closed');
+                throw new StoreAdminException("Yopilgan arizadan restoran yaratib bo'lmaydi.", 'application_closed');
             }
 
             $created = $this->provisioner->create([
@@ -275,7 +275,7 @@ class ApplicationPipeline
                 throw new StoreAdminException('Ariza allaqachon rad etilgan.', 'already_rejected', 409);
             }
             if ($application->stage === StoreApplicationStage::ACTIVE) {
-                throw new StoreAdminException("Faol ovqatxonaning arizasini rad etib bo'lmaydi: kerak bo'lsa, ovqatxonani to'xtating.", 'already_active');
+                throw new StoreAdminException("Faol restoranning arizasini rad etib bo'lmaydi: kerak bo'lsa, restoranni to'xtating.", 'already_active');
             }
 
             $store = $application->store;

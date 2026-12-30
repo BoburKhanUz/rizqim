@@ -49,7 +49,7 @@ final class BillService
     {
         $splits = ($mode === 'equal' && $parts > 1) || ($mode === 'items' && count($billsSpec) > 1) || $mode === 'by_guest';
         if ($splits && !$this->permissions->allows($user, Permission::POS_TAKE_PAYMENT, $order)) {
-            throw PosActionException::forbidden('permission_denied', "Hisobni bo'lish uchun to'lov qabul qilish huquqi kerak.", ['permission' => Permission::POS_TAKE_PAYMENT->value]);
+            throw PosActionException::forbidden('permission_denied', "Hisobni bo'lish uchun to'lov qabul qilish ruxsati kerak.", ['permission' => Permission::POS_TAKE_PAYMENT->value]);
         }
 
         [$order, $bills, $voided] = DB::transaction(function () use ($user, $order, $mode, $parts, $billsSpec, $version, $device, $applied, $approvalToken) {

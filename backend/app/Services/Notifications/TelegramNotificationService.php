@@ -102,11 +102,11 @@ class TelegramNotificationService
 
         $this->sendMessage($chatId, TelegramText::html("👤 <b>Yangi xodim qo'shildi!</b>\n\n"
             . "Ismi: <b>{name}</b>\n"
-            . "Roli: <b>{role}</b>\n"
+            . "Lavozimi: <b>{role}</b>\n"
             . "Filial: <b>{branch}</b>\n\n"
-            . "🔗 <b>Ushbu linkni xodimga yuboring:</b>\n"
+            . "🔗 <b>Shu havolani xodimga yuboring:</b>\n"
             . "{link}\n\n"
-            . "<i>Xodim ushbu link ustiga bosib botga kirishi bilan tizimga ulanadi.</i>", [
+            . "<i>Xodim havolani bosib botga kirsa, ishga qo'shiladi.</i>", [
                 'name' => $employee->name,
                 'role' => strtoupper($employee->role->value ?? $employee->role),
                 'branch' => $employee->branch->name ?? 'Biriktirilmagan',
@@ -209,11 +209,11 @@ class TelegramNotificationService
 
                 foreach ($recipients as $recipient) {
                     $isFallback = !($courier && $courier->id === $recipient->id);
-                    $place = DeliveryPlace::of($order->shipping_address['address'] ?? null, $order->shipping_address, 'GPS lokatsiya 📍');
+                    $place = DeliveryPlace::of($order->shipping_address['address'] ?? null, $order->shipping_address, 'Xaritadagi joylashuv 📍');
                     $message = $isFallback
                         ? TelegramText::markdown("🚚 *Buyurtma yo'lda!* _(Kuryer yo'qligi sababli sizga yuborildi)_\n\n")
                         : TelegramText::markdown("🚚 *Buyurtma yo'lda!* \n\n");
-                    $message->say("🆔 *Buyurtma:* #{code}\n👤 *Mijoz:* {name}\n📞 *Telefon:* {phone}\n💰 *Jami summa:* {total} UZS\n💳 *To'lov usuli:* {method}\n📍 *Manzil:* {address}\n\n", [
+                    $message->say("🆔 *Buyurtma:* #{code}\n👤 *Mijoz:* {name}\n📞 *Telefon:* {phone}\n💰 *Jami summa:* {total} so'm\n💳 *To'lov usuli:* {method}\n📍 *Manzil:* {address}\n\n", [
                         'code' => $order->short_code,
                         'name' => $order->user->name ?? 'Mijoz',
                         'phone' => $order->user->phone ?? 'Kiritilmagan',
@@ -294,7 +294,7 @@ class TelegramNotificationService
             default => ['', 'Buyurtma'],
         };
 
-        return TelegramText::markdown("{sign}*{words} #{code}*\n\n💰 *{total} UZS*\n⏰ {time}\n\nMijoz ma'lumotlari yetkazish tugagach ko'rsatilmaydi.", [
+        return TelegramText::markdown("{sign}*{words} #{code}*\n\n💰 *{total} so'm*\n⏰ {time}\n\nMijoz ma'lumotlari yetkazish tugagach ko'rsatilmaydi.", [
             'sign' => $sign,
             'words' => $words,
             'code' => $order->short_code,
@@ -333,7 +333,7 @@ class TelegramNotificationService
             default => ['', 'Buyurtma'],
         };
 
-        $message = TelegramText::markdown("{sign}*{words} #{code}*\n\n👤 {name}\n💰 *{total} UZS*\n{type}\n", [
+        $message = TelegramText::markdown("{sign}*{words} #{code}*\n\n👤 {name}\n💰 *{total} so'm*\n{type}\n", [
             'sign' => $sign,
             'words' => $words,
             'code' => $order->short_code,
@@ -369,10 +369,10 @@ class TelegramNotificationService
         }
 
         // P1-21: the POS hall's service charge and place fee, as their own lines when charged
-        foreach (['service_charge_amount' => '🧾 Xizmat haqi', 'place_fee_amount' => '🪑 Joy narxi'] as $column => $label) {
+        foreach (['service_charge_amount' => '🧾 Xizmat haqi', 'place_fee_amount' => '🪑 Joy puli'] as $column => $label) {
             $amount = \App\Support\Money::of($order->{$column} ?? 0);
             if ($amount->isPositive()) {
-                $message->say("{label}: {amount} UZS\n", ['label' => $label, 'amount' => $this->sum($amount->toString())]);
+                $message->say("{label}: {amount} so'm\n", ['label' => $label, 'amount' => $this->sum($amount->toString())]);
             }
         }
 
@@ -534,7 +534,7 @@ class TelegramNotificationService
             return;
         }
 
-        $message = TelegramText::markdown("❌ *Mijoz buyurtmani bekor qildi #{code}*\n\n👤 {name}\n💰 *{total} UZS*\n🚫 *Sabab:* {reason}", [
+        $message = TelegramText::markdown("❌ *Mijoz buyurtmani bekor qildi #{code}*\n\n👤 {name}\n💰 *{total} so'm*\n🚫 *Sabab:* {reason}", [
             'code' => $order->short_code,
             'name' => $order->user->name ?? 'Mijoz',
             'total' => $this->sum($order->total_price),
@@ -565,19 +565,19 @@ class TelegramNotificationService
         $code = ['code' => $order->short_code];
         $delivery = $order->type === 'delivery';
         $message = match (true) {
-            $status === 'new' => TelegramText::markdown("🆕 *Buyurtmangiz muvaffaqiyatli qabul qilindi!*\n🆔 ID: #{code}", $code),
-            $status === 'accepted' && ($later = ScheduledPickup::say($order)) !== null => TelegramText::markdown("✅ *Buyurtmangiz qabul qilindi!*\n🆔 ID: #{code}\n👨‍🍳 Buyurtmangizni {later} tayyorlaymiz.", $code + ['later' => $later]),
-            $status === 'accepted' => TelegramText::markdown("✅ *Buyurtmangiz qabul qilindi!*\n🆔 ID: #{code}\n👨‍🍳 Oshxonamiz tez orada uni tayyorlashni boshlaydi.", $code),
-            $status === 'preparing' => TelegramText::markdown("🍳 *Buyurtmangiz tayyorlanmoqda!*\n🆔 ID: #{code}\n🔥 Oshpazlarimiz siz uchun eng shirin taomlarni tayyorlashmoqda.", $code),
-            $delivery && in_array($status, ['delivery', 'on_the_way'], true) => TelegramText::markdown("🚚 *Buyurtmangiz yo'lga chiqdi!*\n🆔 ID: #{code}\n🚴 Kuryerimiz uni sizga yetkazish uchun tezlikda yo'lga chiqdi.", $code),
+            $status === 'new' => TelegramText::markdown("🆕 *Buyurtmangiz yuborildi!*\n🔢 Raqami: #{code}", $code),
+            $status === 'accepted' && ($later = ScheduledPickup::say($order)) !== null => TelegramText::markdown("✅ *Buyurtmangiz qabul qilindi!*\n🔢 Raqami: #{code}\n👨‍🍳 Buyurtmangizni {later} tayyorlaymiz.", $code + ['later' => $later]),
+            $status === 'accepted' => TelegramText::markdown("✅ *Buyurtmangiz qabul qilindi!*\n🔢 Raqami: #{code}\n👨‍🍳 Oshxonamiz tez orada uni tayyorlashni boshlaydi.", $code),
+            $status === 'preparing' => TelegramText::markdown("🍳 *Buyurtmangiz tayyorlanmoqda!*\n🔢 Raqami: #{code}\n🔥 Oshpazlarimiz siz uchun eng shirin taomlarni tayyorlashmoqda.", $code),
+            $delivery && in_array($status, ['delivery', 'on_the_way'], true) => TelegramText::markdown("🚚 *Buyurtmangiz yo'lga chiqdi!*\n🔢 Raqami: #{code}\n🚴 Kuryerimiz uni sizga yetkazish uchun tezlikda yo'lga chiqdi.", $code),
             // P6-13: a pickup order with a queue number is called by it (again on every call from the till)
-            !$delivery && $status === 'ready' && $order->queue_number !== null => TelegramText::markdown("🔔 *Buyurtmangiz tayyor, raqam {number}!*\n🆔 ID: #{code}\n🏪 Kassaga kelib, raqamingizni ayting.", $code + ['number' => $order->queue_number]),
-            !$delivery && $status === 'ready' => TelegramText::markdown("🔔 *Buyurtmangiz tayyor, olib ketishingiz mumkin!*\n🆔 ID: #{code}\n🏪 Biz sizni kutmoqdamiz!", $code),
-            $status === 'ready' => TelegramText::markdown("📦 *Buyurtmangiz tayyor!*\n🆔 ID: #{code}\n🚴 Uni kuryer olib chiqadi.", $code),
-            $status === 'courier_assigned' => TelegramText::markdown("🚴 *Kuryer biriktirildi!*\n🆔 ID: #{code}\n📦 Buyurtmangizni kuryer olib chiqadi.", $code),
-            $delivery && $status === 'delivered' => TelegramText::markdown("🎉 *Buyurtmangiz muvaffaqiyatli yetkazildi!*\n🆔 ID: #{code}\n😋 Yoqimli ishtaha tilaymiz! Bizni tanlaganingiz uchun rahmat!", $code),
-            $status === 'delivered' => TelegramText::markdown("🎉 *Buyurtmangiz topshirildi!*\n🆔 ID: #{code}\n😋 Yoqimli ishtaha tilaymiz! Bizni tanlaganingiz uchun rahmat!", $code),
-            default => TelegramText::markdown("🔔 *Buyurtmangiz holati o'zgardi:* {status}\n🆔 ID: #{code}", $code + ['status' => $order->status->label($order->order_type)]),
+            !$delivery && $status === 'ready' && $order->queue_number !== null => TelegramText::markdown("🔔 *Buyurtmangiz tayyor, raqam {number}!*\n🔢 Buyurtma raqami: #{code}\n🏪 Kassaga kelib, raqamingizni ayting.", $code + ['number' => $order->queue_number]),
+            !$delivery && $status === 'ready' => TelegramText::markdown("🔔 *Buyurtmangiz tayyor, olib ketishingiz mumkin!*\n🔢 Raqami: #{code}\n🏪 Biz sizni kutmoqdamiz!", $code),
+            $status === 'ready' => TelegramText::markdown("📦 *Buyurtmangiz tayyor!*\n🔢 Raqami: #{code}\n🚴 Uni kuryer olib chiqadi.", $code),
+            $status === 'courier_assigned' => TelegramText::markdown("🚴 *Kuryer biriktirildi!*\n🔢 Raqami: #{code}\n📦 Buyurtmangizni kuryer olib chiqadi.", $code),
+            $delivery && $status === 'delivered' => TelegramText::markdown("🎉 *Buyurtmangiz yetkazildi!*\n🔢 Raqami: #{code}\n😋 Yoqimli ishtaha! Bizni tanlaganingiz uchun rahmat!", $code),
+            $status === 'delivered' => TelegramText::markdown("🎉 *Buyurtmangiz topshirildi!*\n🔢 Raqami: #{code}\n😋 Yoqimli ishtaha tilaymiz! Bizni tanlaganingiz uchun rahmat!", $code),
+            default => TelegramText::markdown("🔔 *Buyurtmangiz holati o'zgardi:* {status}\n🔢 Raqami: #{code}", $code + ['status' => $order->status->label($order->order_type)]),
         };
 
         if ($delivery) {
@@ -629,7 +629,7 @@ class TelegramNotificationService
     protected function cancelledText(Order $order): TelegramText
     {
         $reason = $order->cancel_reason;
-        $message = TelegramText::markdown("❌ *Buyurtmangiz bekor qilindi.*\n🆔 ID: #{code}", ['code' => $order->short_code]);
+        $message = TelegramText::markdown("❌ *Buyurtmangiz bekor qilindi.*\n🔢 Raqami: #{code}", ['code' => $order->short_code]);
         if ($reason) {
             $message->say("\n📝 *Sabab:* {reason}", ['reason' => $reason->customerLabel()]);
         }
@@ -660,13 +660,13 @@ class TelegramNotificationService
     {
         $returned = CustomerRefundWords::isBack($order);
         $message = $returned
-            ? TelegramText::markdown("💸 *Buyurtmangiz bo'yicha pul qaytarildi*\n🆔 ID: #{code}", ['code' => $order->short_code])
-            : TelegramText::markdown("💸 *Buyurtmangiz bo'yicha pul qaytariladi*\n🆔 ID: #{code}", ['code' => $order->short_code]);
+            ? TelegramText::markdown("💸 *Buyurtmangiz bo'yicha pul qaytarildi*\n🔢 Raqami: #{code}", ['code' => $order->short_code])
+            : TelegramText::markdown("💸 *Buyurtmangiz bo'yicha pul qaytariladi*\n🔢 Raqami: #{code}", ['code' => $order->short_code]);
         if ((float) $order->total_price > 0) {
-            $message->say("\n💰 Summa: *{total} UZS*", ['total' => $this->sum($order->total_price)]);
+            $message->say("\n💰 Summa: *{total} so'm*", ['total' => $this->sum($order->total_price)]);
         }
         if ($returned && $order->payment_method === 'keshbek') {
-            $message->say("\n👛 Mablag' keshbek balansingizga qaytarildi.");
+            $message->say("\n👛 Pul keshbek balansingizga qaytarildi.");
         }
 
         if (CustomerRefundWords::fromStoresPaylov($order)) {

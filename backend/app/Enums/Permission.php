@@ -98,16 +98,16 @@ enum Permission: string
             self::MENU_VIEW => "Menyuni ko'rish",
             self::MENU_MANAGE => 'Menyu va narxlarni tahrirlash',
             self::STOPLIST_MANAGE => 'Stop-list (tugadi belgisi)',
-            self::BATCHES_MANAGE => 'Qozon va partiya qoldig\'i',
+            self::BATCHES_MANAGE => 'Qozon qoldig\'i',
             self::STAFF_VIEW => "Xodimlarni ko'rish",
-            self::STAFF_MANAGE => 'Xodimlar va rollarni boshqarish',
+            self::STAFF_MANAGE => 'Xodimlar va lavozimlarni boshqarish',
             self::STAFF_PIN => "Xodim PIN kodini o'rnatish",
             self::DEVICES_VIEW => "Qurilmalarni ko'rish",
             self::DEVICES_MANAGE => 'Qurilmalarni ulash va o\'chirish',
             self::REPORTS_VIEW => 'Hisobotlar',
             self::FINANCE_VIEW => "Moliyani ko'rish",
             self::FINANCE_MANAGE => "Pul yechish va to'ldirish",
-            self::SETTINGS_MANAGE => "Do'kon sozlamalari",
+            self::SETTINGS_MANAGE => "Restoran sozlamalari",
             self::ZONES_MANAGE => 'Yetkazib berish hududlari va narxlari',
             self::AUDIT_VIEW => 'Harakatlar jurnali',
             self::PERMISSIONS_MANAGE => "Ruxsatlarni o'zgartirish",
@@ -117,7 +117,7 @@ enum Permission: string
             self::POS_TAKE_PAYMENT => "To'lov qabul qilish",
             self::POS_REPRINT_BILL => 'Schyotni qayta chiqarish',
             self::BRANCHES_MANAGE => 'Filiallar va ish vaqti', // P2-12
-            self::BOOKINGS_MANAGE => 'Bron, avans va oldindan buyurtma', // P3-17
+            self::BOOKINGS_MANAGE => 'Bron, zaklad va oldindan buyurtma', // P3-17
             self::CUSTOMER_ACCOUNTS_MANAGE => 'Nasiya hisoblari', // P3-17
             self::POS_REFUND => "Smena ichida pulni qaytarish", // P3-18
             self::ORDERS_TRANSFER => "Stolni boshqa ofitsiantga o'tkazish", // P6-24
@@ -188,7 +188,7 @@ enum Permission: string
 
         return in_array($this, self::costReaders(), true)
             ? "Tannarx va foyda ruxsati faqat menejerga beriladi: kassir, ofitsiant, oshpaz, hostes va kuryer tannarxni ko'rmaydi."
-            : "Bu ruxsatni faqat do'kon egasi bajaradi.";
+            : "Bu ruxsatni faqat restoran egasi bajaradi.";
     }
 
     /**

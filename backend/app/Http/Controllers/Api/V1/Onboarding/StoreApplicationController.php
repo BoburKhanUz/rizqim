@@ -18,7 +18,7 @@ use Illuminate\Http\Request;
  * (throttle:store-applications; a phone is bound by the one-application-a-day dedupe, not by a request limit) with a honeypot field. The application lands in the Boshqaruv
  * markazi's pipeline (Ovqatxonalar → Ulash jarayoni, "Yangi arizalar" in Bugun).
  */
-#[Group('Ovqatxona arizasi', 'Hamkor bo\'lish uchun ariza (sayt va bot).')]
+#[Group('Restoran arizasi', 'Hamkor bo\'lish uchun ariza (sayt va bot).')]
 class StoreApplicationController extends Controller
 {
     use ApiResponse;

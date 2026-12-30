@@ -48,7 +48,7 @@ class BatchService
     public function open(Branch $branch, Product $product, ?ProductVariant $variant, Quantity $produced, ?string $label, ?User $actor): MenuBatch
     {
         if ((int) $product->store_id !== (int) $branch->store_id || ($variant && (int) $variant->product_id !== (int) $product->id)) {
-            throw ValidationException::withMessages(['product_id' => "Mahsulot bu filial do'koniga tegishli emas."]);
+            throw ValidationException::withMessages(['product_id' => "Mahsulot bu filial restoraniga tegishli emas."]);
         }
         if (!$produced->isPositive()) {
             throw ValidationException::withMessages(['quantity' => "Miqdor noldan katta bo'lishi kerak."]);
@@ -156,7 +156,7 @@ class BatchService
             /** @var MenuBatch $batch */
             $batch = MenuBatch::whereKey($batch->id)->lock(StockLocks::mode())->firstOrFail();
             if ($batch->closed_at !== null) {
-                throw ValidationException::withMessages(['batch' => 'Yopilgan partiyani o\'zgartirib bo\'lmaydi.']);
+                throw ValidationException::withMessages(['batch' => 'Yopilgan qozonni o\'zgartirib bo\'lmaydi.']);
             }
 
             $before = ['quantity_produced' => Quantity::normalize($batch->quantity_produced), 'quantity_left' => Quantity::normalize($batch->quantity_left)];
@@ -323,12 +323,12 @@ class BatchService
             /** @var MenuBatch $batch */
             $batch = MenuBatch::whereKey($batch->id)->lock(StockLocks::mode())->firstOrFail();
             if ($batch->closed_at !== null) {
-                throw ValidationException::withMessages(['batch' => "Yopilgan partiyadan hisobdan chiqarib bo'lmaydi."]);
+                throw ValidationException::withMessages(['batch' => "Yopilgan qozondan hisobdan chiqarib bo'lmaydi."]);
             }
 
             $wasLeft = $batch->left();
             if ($quantity->isGreaterThan($wasLeft)) {
-                throw ValidationException::withMessages(['quantity' => "Partiyada faqat {$wasLeft->format()} qolgan: undan ko'p chiqarib bo'lmaydi."]);
+                throw ValidationException::withMessages(['quantity' => "Qozonda faqat {$wasLeft->format()} qolgan: undan ko'p chiqarib bo'lmaydi."]);
             }
             $left = $wasLeft->minus($quantity);
 

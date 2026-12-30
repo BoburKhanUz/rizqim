@@ -41,12 +41,12 @@ class BatchPlans
     public function plan(Branch $branch, Product $product, ?ProductVariant $variant, Carbon $at, ?Quantity $quantity, ?string $label, ?User $actor): MenuBatchPlan
     {
         if ((int) $product->store_id !== (int) $branch->store_id || ($variant !== null && (int) $variant->product_id !== (int) $product->id)) {
-            throw ValidationException::withMessages(['product_id' => "Mahsulot bu filial do'koniga tegishli emas."]);
+            throw ValidationException::withMessages(['product_id' => "Mahsulot bu filial restoraniga tegishli emas."]);
         }
         // Stored in the application's time zone whatever zone the moment came in (the column has no zone)
         $at = $at->copy()->setTimezone((string) config('app.timezone'));
         if ($at->lt(now()->subMinute()) || $at->gt(now()->addHours(self::MAX_AHEAD_HOURS))) {
-            throw ValidationException::withMessages(['time' => "Keyingi partiya vaqti hozirdan keyin, ko'pi bilan " . self::MAX_AHEAD_HOURS . ' soat ichida bo\'lishi kerak.']);
+            throw ValidationException::withMessages(['time' => "Keyingisi tayyor bo'ladigan vaqt hozirdan keyin, ko'pi bilan " . self::MAX_AHEAD_HOURS . ' soat ichida bo\'lishi kerak.']);
         }
         if ($quantity !== null && !$quantity->isPositive()) {
             throw ValidationException::withMessages(['quantity' => "Miqdor noldan katta bo'lishi kerak."]);

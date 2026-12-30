@@ -25,11 +25,11 @@ class OrderPushMessages
         $later = ScheduledPickup::say($order);
 
         [$title, $body] = match ($status) {
-            'new' => ['Buyurtma qabul qilindi', "Buyurtmangiz {$code} yuborildi, do'kon tasdiqlashini kuting."],
+            'new' => ['Buyurtma yuborildi', "Buyurtmangiz {$code} yuborildi, restoran tasdiqlashini kuting."],
             'accepted' => ['Buyurtma tasdiqlandi', "{$code} buyurtmangiz qabul qilindi, " . ($later ?? 'tez orada') . ' tayyorlanadi.'],
             'preparing' => ['Buyurtma tayyorlanmoqda', "{$code} buyurtmangiz hozir tayyorlanmoqda."],
             'ready' => ['Buyurtma tayyor', $delivery ? "{$code} buyurtmangiz tayyor, kuryer olib chiqadi." : "{$code} buyurtmangiz tayyor" . (SelfDelivery::pickupOnly($order) ? '. ' . $this->pickupPlace($order) . SelfDelivery::PICKUP_TEXT : ', olib ketishingiz mumkin.')],
-            'courier_assigned' => ['Kuryer tayinlandi', "{$code} buyurtmangizni kuryer olib chiqadi."],
+            'courier_assigned' => ['Kuryer biriktirildi', "{$code} buyurtmangizni kuryer olib chiqadi."],
             'delivery', 'on_the_way' => ["Buyurtma yo'lga chiqdi", "{$code} buyurtmangiz yo'lda."],
             'delivered' => $delivery
                 ? ['Buyurtma yetkazildi', "{$code} buyurtmangiz yetkazildi. Yoqimli ishtaha!"]
@@ -38,8 +38,8 @@ class OrderPushMessages
             // Owner decision 4: money paid into the restaurant's own account goes back from there, never "returned"
             // before it is seen back
             'refunded' => match (true) {
-                CustomerRefundWords::storeGivesBack($order) => ['Pulni ovqatxona qaytaradi', "{$code} buyurtmangiz bo'yicha pulni ovqatxona " . (CustomerRefundWords::storeRefundBy($order) === StoreOwnRefund::REFUND_BY_CASH ? 'naqd' : "o'z hisobidan") . ' qaytaradi.'],
-                CustomerRefundWords::fromStoresPaylov($order) => ['Pul qaytariladi', "{$code} buyurtmangiz bo'yicha pul ovqatxonaning Paylov hisobidan qaytariladi."],
+                CustomerRefundWords::storeGivesBack($order) => ['Pulni restoran qaytaradi', "{$code} buyurtmangiz bo'yicha pulni restoran " . (CustomerRefundWords::storeRefundBy($order) === StoreOwnRefund::REFUND_BY_CASH ? 'naqd' : "o'z hisobidan") . ' qaytaradi.'],
+                CustomerRefundWords::fromStoresPaylov($order) => ['Pul qaytariladi', "{$code} buyurtmangiz bo'yicha pul restoranning Paylov hisobidan qaytariladi."],
                 CustomerRefundWords::isBack($order) => ['Pul qaytarildi', "{$code} buyurtmangiz bo'yicha pul qaytarildi."],
                 default => ['Pul qaytariladi', "{$code} buyurtmangiz bo'yicha pul qaytariladi."],
             },
@@ -79,7 +79,7 @@ class OrderPushMessages
 
         return new PushContent(
             $paid ? "Yangi buyurtma, to'langan" : 'Yangi buyurtma',
-            "#{$order->short_code} - {$kind}, {$total} UZS." . ($decide ? ' Ilovaga kirib qabul qiling.' : ''),
+            "#{$order->short_code} - {$kind}, {$total} so'm." . ($decide ? ' Ilovaga kirib qabul qiling.' : ''),
             $this->data($order, 'staff_new_order'),
             $this->collapseKey($order),
         );
@@ -92,7 +92,7 @@ class OrderPushMessages
     {
         return new PushContent(
             "Buyurtma to'landi",
-            "#{$order->short_code}: {$sum} UZS {$method} orqali keldi. Mijozdan pul olmang.",
+            "#{$order->short_code}: {$sum} so'm {$method} orqali keldi. Mijozdan pul olmang.",
             $this->data($order, 'staff_new_order'),
             $this->collapseKey($order),
         );

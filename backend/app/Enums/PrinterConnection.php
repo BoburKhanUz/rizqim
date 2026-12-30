@@ -18,7 +18,7 @@ enum PrinterConnection: string
         return match ($this) {
             self::LAN => 'LAN (Wi-Fi yoki Ethernet)',
             self::USB => 'USB',
-            self::BUILTIN => 'Terminalning ichki printeri',
+            self::BUILTIN => 'Kassaning ichki printeri',
             self::BLUETOOTH => 'Bluetooth',
         };
     }

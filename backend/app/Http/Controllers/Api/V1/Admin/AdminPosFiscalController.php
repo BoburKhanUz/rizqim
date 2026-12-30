@@ -130,7 +130,7 @@ class AdminPosFiscalController extends AdminController
 
         return $this->success($this->fiscal->detail($receipt->fresh() ?? $receipt), $sent?->message() ?? ($receipt->status->value === 'issued'
             ? "Chek ro'yxatdan o'tdi."
-            : "Chek hali ro'yxatdan o'tmadi: " . ($receipt->error ?? 'provayder javob bermadi.')));
+            : "Chek hali ro'yxatdan o'tmadi: " . ($receipt->error ?? 'soliq tizimi javob bermadi.')));
     }
 
     private function notFound(): JsonResponse

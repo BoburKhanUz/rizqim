@@ -70,8 +70,8 @@ class OfdMarketplaceOrders
      */
     public const PROBLEM_PROVIDER_RECEIPT = 'provider_receipt_reported';
 
-    public const HOLD_TEXT = "To'lov provayderi bu to'lov uchun o'z chekini yuborganini xabar qildi: ikkita chek chiqmasligi uchun RIZQIM cheki to'xtatildi. "
-        . "RIZQIM jamoasi provayder bilan aniqlashtirsin (OPERATIONS 43-bo'lim), so'ng: php artisan ofd:provider-receipt:resolve.";
+    public const HOLD_TEXT = "To'lov tizimi bu to'lov uchun o'z chekini yuborganini xabar qildi: ikkita chek chiqmasligi uchun RIZQIM cheki to'xtatildi. "
+        . "RIZQIM jamoasi to\'lov tizimi bilan aniqlashtirsin (OPERATIONS 43-bo'lim), so'ng: php artisan ofd:provider-receipt:resolve.";
 
     /** Online payment methods a marketplace receipt is ever issued for; never the customer's balance, never cash */
     public const NEVER = ['keshbek', 'cash'];

@@ -78,12 +78,12 @@ class SyncImportController extends ManagementController
     {
         $totals = $outcome['totals'];
         $new = $totals['applied'] + $totals['conflict'] + $totals['rejected'];
-        $text = "Fayl o'qildi: {$new} ta amal yozildi, {$totals['duplicate']} tasi avval kelgan.";
+        $text = "Fayl o'qildi: {$new} ta yozuv yozildi, {$totals['duplicate']} tasi avval kelgan.";
         if ($totals['skipped'] > 0) {
             $text .= " {$totals['skipped']} ta qator o'tkazib yuborildi.";
         }
         if (!$outcome['complete']) {
-            $text .= " {$totals['pending']} ta amal qoldi: shu faylni yana bir marta yuklang.";
+            $text .= " {$totals['pending']} ta yozuv qoldi: shu faylni yana bir marta yuklang.";
         }
 
         return $text;

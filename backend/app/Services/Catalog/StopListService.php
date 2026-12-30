@@ -41,7 +41,7 @@ class StopListService
         };
 
         if (!$subject) {
-            throw ValidationException::withMessages(['id' => "Bu do'konda bunday mahsulot, variant yoki modifikator yo'q."]);
+            throw ValidationException::withMessages(['id' => "Bu restoranda bunday mahsulot, tur yoki qo'shimcha yo'q."]);
         }
 
         return $subject;

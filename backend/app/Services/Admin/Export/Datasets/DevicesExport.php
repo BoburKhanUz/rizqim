@@ -59,7 +59,7 @@ final class DevicesExport extends ExportDataset
 
     public function headers(): array
     {
-        return ['Qurilma', 'Turi', 'Ovqatxona', 'Filial', 'Platforma', 'Ilova versiyasi', 'Eng yangi versiya', 'Eskirgan', 'Holat', 'Oxirgi aloqa', 'Ulangan', 'Bekor qilingan', 'Yuborilmagan amallar', 'UUID'];
+        return ['Qurilma', 'Turi', 'Restoran', 'Filial', 'Platforma', 'Ilova versiyasi', 'Eng yangi versiya', 'Eskirgan', 'Holat', 'Oxirgi aloqa', 'Ulangan', 'Bekor qilingan', 'Yuborilmagan yozuvlar', 'UUID'];
     }
 
     public function query(array $filters, User $viewer): Builder
@@ -91,7 +91,7 @@ final class DevicesExport extends ExportDataset
             $cells->yesNo($row['outdated']),
             match ($row['state']) {
                 'online' => 'Onlayn',
-                'offline' => 'Oflayn',
+                'offline' => 'Aloqa yo\'q',
                 'never' => "Hech ulanmagan",
                 'revoked' => 'Bekor qilingan',
                 default => $row['state'],

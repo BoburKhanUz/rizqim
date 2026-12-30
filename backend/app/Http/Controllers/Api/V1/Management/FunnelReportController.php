@@ -26,7 +26,7 @@ use Illuminate\Validation\ValidationException;
 #[Group('Owner: reports', "Savdo hisobotlari: davr, eng ko'p sotilganlar, kanal va filial bo'yicha, CSV eksport (P2-12).")]
 class FunnelReportController extends ManagementController
 {
-    public const STORE_WIDE = "Voronka butun ovqatxona bo'yicha hisoblanadi: uni filialga biriktirilmagan xodim ko'ra oladi.";
+    public const STORE_WIDE = "Bu hisobot butun restoran bo'yicha hisoblanadi: uni filialga biriktirilmagan xodim ko'ra oladi.";
 
     private const ERROR = 'array{success: false, message: string, data: array{reason: string}}';
 

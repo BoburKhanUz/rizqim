@@ -77,7 +77,7 @@ class OfdTestReceipts
         }
         $tin = OfdReadiness::komitentId($store);
         if ($tin === null) {
-            throw new InvalidArgumentException("Ovqatxonaning STIRi (yoki JShShIR) ko'rsatilmagan: chekda komitent bo'lmaydi.");
+            throw new InvalidArgumentException("Restoranning STIRi (yoki JShShIR) ko'rsatilmagan: chekda komitent bo'lmaydi.");
         }
 
         $rate = TaxRegime::ofStore($store->tax_regime)->defaultVatRate();
@@ -292,7 +292,7 @@ class OfdTestReceipts
             $product = Product::where('store_id', $store->id)->whereNotNull('mxik_code')->whereNotNull('package_code')->orderBy('id')->limit(200)->get(['id', 'name', 'mxik_code', 'package_code'])
                 ->first(fn (Product $product) => preg_match(FiscalSettings::MXIK_PATTERN, (string) $product->mxik_code) === 1 && preg_match(FiscalSettings::PACKAGE_CODE_PATTERN, (string) $product->package_code) === 1);
             if ($product === null) {
-                throw new InvalidArgumentException("Ovqatxona menyusida MXIK va qadoq kodi bor taom yo'q: --mxik= va --package= bilan bering.");
+                throw new InvalidArgumentException("Restoran menyusida MXIK va qadoq kodi bor taom yo'q: --mxik= va --package= bilan bering.");
             }
             $mxik = $mxik !== '' ? $mxik : (string) $product->mxik_code;
             $package = $package !== '' ? $package : (string) $product->package_code;

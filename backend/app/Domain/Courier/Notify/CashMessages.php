@@ -38,7 +38,7 @@ class CashMessages
         $about = $this->about((string) $action->order?->short_code, $ask->courierId);
         $sum = CashText::sum($ask->sum);
         if ($ask->kind === TelegramOrderMessageKind::CASH_OWED) {
-            return "↩️ Kuryerga pul qaytarish kerak\n{$about}\nQaytariladigan pul, jami: {$sum}.\nPulni bergach, Mini App, panel yoki kassada belgilang.";
+            return "↩️ Kuryerga pul qaytarish kerak\n{$about}\nQaytariladigan pul, jami: {$sum}.\nPulni bergach, Mini App, hamkor paneli yoki kassada belgilang.";
         }
 
         $what = $ask->state === CashAsk::SOME ? "Kuryerning to'lagan puli hamma buyurtmasiga yetmaydi. Hammasini olib ketish uchun yana to'laydi: {$sum}."

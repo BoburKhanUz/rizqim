@@ -73,7 +73,7 @@ final class BanquetEventDay
             ])->save();
             OrderChargeWaiver::firstOrCreate(
                 ['order_id' => $order->id, 'charge' => PosCharge::PLACE_FEE->value],
-                ['reason' => 'Banket: joy narxi paketga kiradi', 'waived_by' => $actor->id],
+                ['reason' => 'Banket: joy puli paketga kiradi', 'waived_by' => $actor->id],
             );
             $this->charges->recalculate($order);
 

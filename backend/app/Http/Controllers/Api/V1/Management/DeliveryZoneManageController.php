@@ -54,7 +54,7 @@ class DeliveryZoneManageController extends ManagementController
      * One delivery zone
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::ZONE . '}')]
-    #[ApiDocResponse(404, type: 'array{success: false, message: string, data: list<mixed>}', description: 'Hudud topilmadi (yoki boshqa do\'konniki)')]
+    #[ApiDocResponse(404, type: 'array{success: false, message: string, data: list<mixed>}', description: 'Hudud topilmadi (yoki boshqa restoranniki)')]
     public function show(Request $request, int $id): JsonResponse
     {
         return $this->success($this->present($this->zone($request, $id)));
@@ -190,7 +190,7 @@ class DeliveryZoneManageController extends ManagementController
             'priority' => 'Ustuvorlik',
             'active' => 'Faol',
             'delivery_price' => 'Yetkazib berish narxi',
-            'min_order_amount' => 'Minimal buyurtma',
+            'min_order_amount' => 'Eng kam buyurtma',
             'free_delivery_from' => 'Bepul yetkazib berish chegarasi',
             'eta_minutes' => 'Taxminiy vaqt',
             'polygon' => 'Hudud',

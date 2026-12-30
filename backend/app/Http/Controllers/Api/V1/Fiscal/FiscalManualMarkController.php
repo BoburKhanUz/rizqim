@@ -41,7 +41,7 @@ class FiscalManualMarkController extends ManagementController
         $receipt = $this->receipt($request, $uuid, Permission::POS_REFUND);
         $user = $request->user();
         if (!$user instanceof User || !RefusedWaysOut::mayMark($user)) {
-            return $this->error("Chekni qo'lda faqat do'kon egasi belgilay oladi.", ['reason' => RefusedWaysOut::OWNER_ONLY], 403);
+            return $this->error("Chekni qo'lda faqat restoran egasi belgilay oladi.", ['reason' => RefusedWaysOut::OWNER_ONLY], 403);
         }
         $data = $request->validate(ManualMarkRules::rules(), ManualMarkRules::messages(), ManualMarkRules::attributes());
 

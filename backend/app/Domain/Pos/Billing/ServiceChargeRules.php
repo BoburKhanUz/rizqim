@@ -259,7 +259,7 @@ final class ServiceChargeRules
 
     private static function coverSentence(string $amount): string
     {
-        return 'Kuver: ' . number_format(Money::of($amount)->toFloat(), 0, '.', ' ') . " so'm har bir mehmon uchun.";
+        return 'Joy puli (kishi boshiga): ' . number_format(Money::of($amount)->toFloat(), 0, '.', ' ') . " so'm har bir mehmon uchun.";
     }
 
     /**

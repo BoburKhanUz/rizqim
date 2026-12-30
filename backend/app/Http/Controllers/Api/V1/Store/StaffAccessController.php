@@ -26,7 +26,7 @@ use Illuminate\Validation\Rule;
  * Staff access for a store: terminal PINs (staff.pin), roles (staff.manage) and the store's permission overrides
  * (permissions.manage). Only people of the caller's own store are ever found; anyone else is a 404.
  */
-#[Group('Owner: staff access', "Xodim PIN kodi, roli va do'kon ruxsatlari jadvali.")]
+#[Group('Owner: staff access', "Xodim PIN kodi, roli va restoran ruxsatlari jadvali.")]
 class StaffAccessController extends Controller
 {
     use ApiResponse;
@@ -139,7 +139,7 @@ class StaffAccessController extends Controller
             CourierWork::roleChanged($target, $actor);
         }
 
-        return $this->success($target->only(['id', 'name', 'role', 'branch_id']), "Xodim roli o'zgartirildi.");
+        return $this->success($target->only(['id', 'name', 'role', 'branch_id']), "Xodimning lavozimi o'zgartirildi.");
     }
 
     /**
@@ -244,7 +244,7 @@ class StaffAccessController extends Controller
      */
     private function noStore(): JsonResponse
     {
-        return $this->error("Ruxsatlar jadvali faqat do'kon hisobidan boshqariladi.", ['reason' => 'store_required'], 403);
+        return $this->error("Ruxsatlar jadvali faqat restoran hisobidan boshqariladi.", ['reason' => 'store_required'], 403);
     }
 
     private function storeUser(User $actor, int $id): ?User

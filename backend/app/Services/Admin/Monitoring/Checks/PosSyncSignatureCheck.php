@@ -95,15 +95,15 @@ class PosSyncSignatureCheck implements AlertCheck
             $rotations = (int) ($counts['key_rotations'] ?? 0);
             $stopped = (int) ($counts['stopped_signing'] ?? 0);
             $parts = array_filter([
-                $bad > 0 ? "{$bad} ta amal imzosi noto'g'ri" : null,
-                $gap > 0 ? "navbatdan amal yo'qolgan ({$gap} ta uzilish)" : null,
+                $bad > 0 ? "{$bad} ta yozuv imzosi noto'g'ri" : null,
+                $gap > 0 ? "ba'zi yozuvlar yo'qolgan ({$gap} ta uzilish)" : null,
                 $rotations > 0 ? "imzo kaliti {$rotations} marta yangilangan" : null,
                 $stopped > 0 ? "imzolab turgan kassa imzolashni to'xtatdi" : null,
             ]);
 
             $findings[] = new AlertFinding(
                 (string) $device->uuid,
-                ($store !== null ? $store->name : "Do'kon") . ': ' . ($device->name ?: 'Kassa') . ' — ' . implode(', ', $parts) . " (oxirgi {$hours} soat)",
+                ($store !== null ? $store->name : "Restoran") . ': ' . ($device->name ?: 'Kassa') . ' — ' . implode(', ', $parts) . " (oxirgi {$hours} soat)",
                 [
                     'device_uuid' => (string) $device->uuid,
                     'device_name' => $device->name,

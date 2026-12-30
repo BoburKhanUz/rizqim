@@ -18,9 +18,9 @@ enum PosCharge: string
     {
         return match ($this) {
             self::SERVICE_CHARGE => 'Xizmat haqi',
-            self::PLACE_FEE => 'Joy narxi',
+            self::PLACE_FEE => 'Joy puli',
             self::ROOM_FEE => 'Xona puli',
-            self::MIN_SPEND_TOPUP => 'Minimal summa farqi',
+            self::MIN_SPEND_TOPUP => 'Eng kam summa farqi',
         };
     }
 

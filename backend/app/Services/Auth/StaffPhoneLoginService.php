@@ -217,7 +217,7 @@ class StaffPhoneLoginService
             ->exists();
 
         return $provenElsewhere
-            ? "Bu raqam egasi uni boshqa do'kondagi xodim hisobida SMS kod bilan tasdiqlagan. Xodimni raqamsiz qo'shing: "
+            ? "Bu raqam egasi uni boshqa restorandagi xodim hisobida SMS kod bilan tasdiqlagan. Xodimni raqamsiz qo'shing: "
                 . "u taklif havolasi orqali kirib, raqamini o'zi tasdiqlaydi, yoki qo'llab-quvvatlash xizmatiga murojaat qiling."
             : null;
     }

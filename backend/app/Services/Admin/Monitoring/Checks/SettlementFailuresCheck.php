@@ -43,7 +43,7 @@ class SettlementFailuresCheck implements AlertCheck
             $oldest = (clone $unmarked)->toBase()->selectSub(SettlementRecoveryService::paidAtSubquery(), 'paid_at')
                 ->orderBy('paid_at')->limit(1)->value('paid_at');
 
-            $findings[] = new AlertFinding('unmarked', "{$unmarkedCount} ta to'langan buyurtma puli do'konga yozilmadi (qayta urinish belgisisiz)", [
+            $findings[] = new AlertFinding('unmarked', "{$unmarkedCount} ta to'langan buyurtma puli restoranga yozilmadi (qayta urinish belgisisiz)", [
                 'count' => $unmarkedCount,
                 'threshold' => $rule->threshold,
                 'oldest_paid_at' => $oldest !== null ? \Illuminate\Support\Carbon::parse((string) $oldest)->toIso8601String() : null,

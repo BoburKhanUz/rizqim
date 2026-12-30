@@ -22,8 +22,8 @@ class SendSettlementCompletedAlert implements ShouldQueue
         if (!$this->telegram->isConfigured() || !$store->telegram_admin_chat_id) return;
 
         $msg = TelegramText::markdown("💰 *Pulingiz o'tkazib berildi!*\n\n"
-            . "Platforma hisobidan *{amount} UZS* sizning hisobingizga muvaffaqiyatli o'tkazildi (Payout).\n"
-            . "Yangi qoldiq (Bizning qarzimiz): *{balance} UZS*", [
+            . "RIZQIM hisobingizga *{amount} so'm* o'tkazdi.\n"
+            . "RIZQIM'da qolgan pulingiz: *{balance} so'm*", [
                 'amount' => number_format($event->amount, 0, '.', ' '),
                 'balance' => number_format((float) $store->wallet_balance, 0, '.', ' '),
             ]);

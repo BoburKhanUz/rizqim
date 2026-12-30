@@ -275,9 +275,9 @@ final class FiscalSettings
         ], \App\Support\UzValidation::messages([
             'tin.regex' => "STIR 9 ta raqamdan iborat bo'lishi kerak.",
             'tax_regime.in' => "Soliq rejimi noto'g'ri: vat, vat_simplified yoki turnover.",
-            'fiscal_settings.driver.in' => "Fiskal drayver noto'g'ri.",
-            'fiscal_settings.smart_kassa_driver.in' => "Smart-kassa drayveri noto'g'ri.",
-            'fiscal_settings.uzqr.driver.in' => "UzQR drayveri noto'g'ri.",
+            'fiscal_settings.driver.in' => "Chek chiqarish usuli noto'g'ri.",
+            'fiscal_settings.smart_kassa_driver.in' => "Smart-kassa turi noto'g'ri.",
+            'fiscal_settings.uzqr.driver.in' => "UzQR turi noto'g'ri.",
             'fiscal_settings.charges.*.mxik.regex' => "MXIK kodi 17 ta raqamdan iborat bo'lishi kerak.",
             'fiscal_settings.charges.*.package_code.regex' => "Qadoq kodi faqat raqamlardan iborat bo'lishi kerak (ko'pi bilan 20 ta).",
         ]), [
@@ -289,8 +289,8 @@ final class FiscalSettings
             'fiscal_settings.sandbox.latency_ms' => 'Kechikish (ms)',
             'fiscal_settings.sandbox.fail_attempts' => 'Xato urinishlar soni',
             'fiscal_settings.sandbox.failure_rate' => 'Xato ehtimoli (%)',
-            'fiscal_settings.deposit_refund_receipt' => 'Avans qaytarilganda chek',
-            'fiscal_settings.retained_deposit_receipt' => 'Avans ushlab qolinganda chek',
+            'fiscal_settings.deposit_refund_receipt' => 'Zaklad qaytarilganda chek',
+            'fiscal_settings.retained_deposit_receipt' => 'Zaklad ushlab qolinganda chek',
             'fiscal_settings.combo_fiscal_mode' => 'Kombo fiskal chekda',
         ]);
 
@@ -306,7 +306,7 @@ final class FiscalSettings
                 $tin = array_key_exists('tin', $input) ? $input['tin'] : $store->tin;
                 $regime = array_key_exists('tax_regime', $input) ? $input['tax_regime'] : $store->tax_regime;
                 if (blank($tin)) {
-                    $validator->errors()->add('tin', "Fiskal rejimni yoqish uchun do'kon STIRini kiriting.");
+                    $validator->errors()->add('tin', "Fiskal rejimni yoqish uchun restoran STIRini kiriting.");
                 }
                 if (blank($regime)) {
                     $validator->errors()->add('tax_regime', 'Fiskal rejimni yoqish uchun soliq rejimini tanlang.');

@@ -18,7 +18,7 @@ use Illuminate\Http\Request;
  * Wave X7: "Do'kon ochilsa xabar bering" — the customer's own request to be told when a store starts delivering to a
  * pin nobody delivers to (App\Domain\AreaDemand). Only the pin rounded to about 100 m is stored.
  */
-#[Group('Stores', "Do'konlar ro'yxati va baholash.")]
+#[Group('Stores', "Restoranlar ro'yxati va baholash.")]
 class AreaDemandController extends Controller
 {
     private const STATE = 'array{available: bool, requested: bool, lat: string, lng: string, created_at: string|null}';
@@ -75,7 +75,7 @@ class AreaDemandController extends Controller
             return $this->refuse("Bu xizmat hozircha ishlamayapti.", 'area_demand_disabled', 503);
         }
         if ($demand->covered($point['lat'], $point['lng'])) {
-            return $this->refuse("Bu manzilga yetkazib beradigan do'kon bor. Ro'yxatni yangilang.", 'area_covered', 409);
+            return $this->refuse("Bu manzilga yetkazib beradigan restoran bor. Ro'yxatni yangilang.", 'area_covered', 409);
         }
 
         // Only rows of the regions / districts reference data are kept, by their own names: never the text as sent

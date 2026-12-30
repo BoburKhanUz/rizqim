@@ -28,7 +28,7 @@ abstract class MenuStaffController extends Controller
     {
         $user = $request->user();
         if (!$user instanceof User || $user->store_id === null) {
-            throw new HttpResponseException($this->error("Do'kon biriktirilmagan.", ['reason' => 'store_required'], 403));
+            throw new HttpResponseException($this->error("Restoran biriktirilmagan.", ['reason' => 'store_required'], 403));
         }
 
         return (int) $user->store_id;

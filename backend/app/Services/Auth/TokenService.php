@@ -108,8 +108,8 @@ class TokenService
 
         throw new AuthTokenException(
             $result === 'reused'
-                ? "Sessiya xavfsizlik sababli yopildi. Iltimos, qaytadan kiring."
-                : "Sessiya muddati tugagan yoki yaroqsiz. Iltimos, qaytadan kiring.",
+                ? "Xavfsizlik uchun hisobingizdan chiqarildingiz. Qaytadan kiring."
+                : "Kirish vaqti tugadi. Qaytadan kiring.",
             "refresh_{$result}",
         );
     }

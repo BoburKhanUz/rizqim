@@ -150,7 +150,7 @@ class BookingConfirmationService
         // The minimum spend: the booking's own, else the room's — the order's own rule (DiningFeeCalculator)
         $minimum = $this->fees->minimumSpend($booking->min_spend, $main, $guests);
         if ($minimum !== null) {
-            $add('min_spend', 'Minimal buyurtma', $minimum['per_person'] !== null
+            $add('min_spend', 'Eng kam buyurtma', $minimum['per_person'] !== null
                 ? self::money($minimum['per_person']) . ' kishi boshiga (jami ' . self::money($minimum['amount']) . ')'
                 : self::money($minimum['amount']));
         }
@@ -176,7 +176,7 @@ class BookingConfirmationService
                     . ($largeGroup ? " ({$rules->largeGroupMinGuests} va undan ko'p mehmon)" : ''));
             }
             if ($announced['place_fee']->isPositive()) {
-                $add('place_fee', $cover ? 'Kuver' : 'Joy narxi', $settings->place_fee_mode === PlaceFeeMode::PER_TABLE
+                $add('place_fee', $cover ? 'Joy puli (kishi boshiga)' : 'Joy puli', $settings->place_fee_mode === PlaceFeeMode::PER_TABLE
                     ? self::money($announced['place_fee'])
                     : self::money(Money::of($settings->place_fee_amount)->roundTo(0)) . ' kishi boshiga (jami ' . self::money($announced['place_fee']) . ')');
             }
@@ -193,7 +193,7 @@ class BookingConfirmationService
         $deposit = BookingPayment::where('booking_id', $booking->id)->get()
             ->reduce(fn (Money $sum, BookingPayment $payment) => $sum->plus($payment->amount)->minus($payment->refunded_amount), Money::zero());
         if ($deposit->isPositive()) {
-            $add('deposit', "Bo'nak olindi", self::money($deposit));
+            $add('deposit', "Zaklad olindi", self::money($deposit));
         }
 
         $policy = $this->settings($branch)['cancel_policy'];

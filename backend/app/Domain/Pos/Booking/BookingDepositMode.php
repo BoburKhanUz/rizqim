@@ -15,9 +15,9 @@ enum BookingDepositMode: string
     public function label(): string
     {
         return match ($this) {
-            self::OFF => "Bo'nak olinmaydi",
-            self::FLAT => "Bron uchun bir xil bo'nak",
-            self::PER_GUEST => "Har bir mehmon uchun bo'nak",
+            self::OFF => "Zaklad olinmaydi",
+            self::FLAT => "Bron uchun bir xil zaklad",
+            self::PER_GUEST => "Har bir mehmon uchun zaklad",
         };
     }
 

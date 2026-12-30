@@ -19,7 +19,7 @@ enum BanquetEntryType: string
     public function label(): string
     {
         return match ($this) {
-            self::PAYMENT => "To'lov (avans)",
+            self::PAYMENT => "To'lov (zaklad)",
             self::TRANSFER => "Bank o'tkazmasi",
             self::REFUND => 'Qaytarildi',
             self::RETAIN => 'Ushlab qolindi',

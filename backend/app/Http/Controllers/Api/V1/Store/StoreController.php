@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
 
 use App\Models\Store;
 
-#[Group('Stores', "Do'konlar ro'yxati va baholash.")]
+#[Group('Stores', "Restoranlar ro'yxati va baholash.")]
 class StoreController extends Controller
 {
     /**

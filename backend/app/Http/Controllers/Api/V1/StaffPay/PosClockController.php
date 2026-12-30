@@ -81,7 +81,7 @@ class PosClockController extends PosBillingController
     {
         $device = $this->terminal($user);
         if ($device === null) {
-            throw new HttpResponseException($this->error("Ish vaqti kassa yoki ofitsiant terminalida PIN bilan kirib belgilanadi.", ['reason' => 'terminal_required'], 403));
+            throw new HttpResponseException($this->error("Ish vaqti kassada yoki ofitsiant telefonida PIN bilan kirib belgilanadi.", ['reason' => 'terminal_required'], 403));
         }
 
         return $device;
