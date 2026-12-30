@@ -27,7 +27,7 @@ const DEFAULT_CHARGES: Record<ChargeKey, Charge> = {
 export interface FakeReceipt {
   uuid: string
   type: 'sale' | 'refund' | 'advance' | 'credit'
-  status: 'pending' | 'issued' | 'failed'
+  status: 'pending' | 'issued' | 'failed' | 'withdrawn'
   payment_form: 'cash' | 'card' | 'qr' | 'mixed'
   driver: string
   provider: string | null
@@ -51,6 +51,17 @@ export interface FakeReceipt {
   original_receipt_uuid: string | null
   lines: unknown[]
   payments: unknown[]
+  // The ways out of a refused receipt (config fiscal.refused_ways_out): a server without them sends none of these
+  failure_kind?: 'refused' | 'unanswered' | 'internal' | null
+  may_be_registered?: boolean
+  can_rebuild?: boolean
+  revisions?: unknown[]
+}
+
+interface FakeLine {
+  name: string
+  mxik_code: string
+  [key: string]: unknown
 }
 
 const MXIK = /^\d{17}$/
@@ -153,6 +164,35 @@ export class FakeFiscal {
     return receipt
   }
 
+  // The lines with the codes the menu has now
+  private linesOfToday(receipt: FakeReceipt) {
+    return (receipt.lines as FakeLine[]).map((line) => ({ ...line, mxik_code: this.backend.menu.products.find((product) => product.name === line.name)?.mxik_code ?? line.mxik_code }))
+  }
+
+  private preview(receipt: FakeReceipt) {
+    return {
+      receipt,
+      can_rebuild: true,
+      blocked_reason: null,
+      blocked_message: null,
+      tax_regime: { stored: receipt.tax_regime, current: this.taxRegime },
+      total: receipt.total,
+      vat_total: { old: receipt.vat_total, new: receipt.vat_total },
+      old_lines: receipt.lines,
+      new_lines: this.linesOfToday(receipt).map((line) => ({ ...line, product_id: this.backend.menu.products.find((product) => product.name === line.name)?.id ?? null })),
+    }
+  }
+
+  private markManual(receipt: FakeReceipt, req: FakeRequest): Reply {
+    const field = (name: string) => (req.body instanceof FormData ? req.body.get(name) : (req.body?.[name] ?? null))
+    if (!req.idempotencyKey) return fail(422, 'Idempotency-Key kerak.')
+    if (receipt.status === 'issued') return fail(409, "Chek allaqachon ro'yxatdan o'tgan.", undefined, { reason: 'already_issued' })
+    if (Number(field('amount')) !== Number(receipt.total)) return fail(422, "Chek summasi to'g'ri emas.", undefined, { reason: 'amount_mismatch', expected: receipt.total })
+    if (receipt.may_be_registered && !field('confirm_may_be_registered')) return fail(409, "Chek soliqqa ketgan bo'lishi mumkin.", undefined, { reason: 'may_be_registered' })
+    Object.assign(receipt, { status: 'issued', driver: 'external', provider: 'manual', error: null, failure_kind: null, may_be_registered: false, can_rebuild: false, terminal_id: field('terminal'), receipt_number: field('number'), issued_at: field('issued_at') })
+    return ok(receipt)
+  }
+
   handle(req: FakeRequest, body: Record<string, unknown> | null): Reply | null {
     const path = req.path
     let match: RegExpExecArray | null
@@ -175,12 +215,24 @@ export class FakeFiscal {
       const rows = this.receipts.filter((receipt) => (!req.query.status || receipt.status === req.query.status) && (!req.query.type || receipt.type === req.query.type))
       return ok({ data: rows, current_page: 1, last_page: 1, per_page: 25, total: rows.length, from: rows.length ? 1 : null, to: rows.length || null })
     }
+    if ((match = /^\/v1\/owner\/fiscal\/receipts\/([\w-]+)\/(rebuild-preview|manual)$/.exec(path))) {
+      const receipt = this.receipts.find((candidate) => candidate.uuid === match![1])
+      if (!receipt || receipt.failure_kind === undefined) return fail(404, 'Chek topilmadi.')
+      if (req.method === 'GET' && match[2] === 'rebuild-preview') return ok(this.preview(receipt))
+      if (req.method === 'POST' && match[2] === 'manual') return this.markManual(receipt, req)
+    }
     if ((match = /^\/v1\/owner\/fiscal\/receipts\/([\w-]+)(\/retry)?$/.exec(path))) {
       const receipt = this.receipts.find((candidate) => candidate.uuid === match![1])
       if (!receipt) return fail(404, 'Chek topilmadi.')
       if (req.method === 'GET' && !match[2]) return ok(receipt)
       if (req.method === 'POST' && match[2]) {
         if (receipt.status === 'issued') return fail(422, 'Chek allaqachon yuborilgan.', undefined, { reason: 'already_issued' })
+        if (receipt.can_rebuild) {
+          receipt.revisions = [...(receipt.revisions ?? []), { revision: receipt.revisions?.length ?? 0, lines: receipt.lines, vat_total: receipt.vat_total, tax_regime: receipt.tax_regime, driver: receipt.driver, failure_kind: receipt.failure_kind, error: receipt.error, attempts: receipt.attempts, replaced_by: { id: 1, name: 'Aziza' }, replaced_at: new Date().toISOString() }]
+          receipt.lines = this.linesOfToday(receipt)
+          receipt.can_rebuild = false
+          receipt.failure_kind = null
+        }
         receipt.status = 'issued'
         receipt.error = null
         receipt.attempts += 1

@@ -129,6 +129,8 @@ export interface FakeFiscal {
   store_id: number
   branch: string | null
   status: 'pending' | 'issued' | 'failed'
+  // With config fiscal.refused_ways_out only
+  failure_kind?: 'refused' | 'unanswered' | 'internal' | null
   driver: string
   provider: string | null
   total: string
@@ -351,6 +353,7 @@ export class FakePos {
       uuid: receipt.uuid, type: 'sale', status: receipt.status, driver: receipt.driver, provider: receipt.provider, non_fiscal: false, total: receipt.total, error: receipt.error,
       attempts: receipt.attempts, next_attempt_at: receipt.status === 'pending' ? iso(-5) : null, created_at: iso(receipt.created_minutes_ago), issued_at: receipt.status === 'issued' ? iso(1) : null,
       store: this.named(receipt.store_id), branch: receipt.branch ? { id: 1, name: receipt.branch } : null, retryable: receipt.status !== 'issued' && receipt.driver !== 'external', subject_type: 'order', subject_id: 1,
+      ...(receipt.failure_kind === undefined ? {} : { failure_kind: receipt.failure_kind, may_be_registered: false, can_rebuild: receipt.failure_kind === 'refused', revisions: [] }),
     }
   }
 
@@ -635,7 +638,7 @@ export class FakePos {
       rows.sort((a, b) => a.created_minutes_ago - b.created_minutes_ago)
       return ok({ ...this.page(rows.map((receipt) => this.fiscalRow(receipt)), req.query), summary: this.fiscalSummary() })
     }
-    const receipt = /^\/pos\/fiscal-receipts\/([0-9a-f-]{36})(\/retry)?$/.exec(path)
+    const receipt = /^\/pos\/fiscal-receipts\/([0-9a-f-]{36})(\/retry|\/manual)?$/.exec(path)
     if (receipt) {
       const row = this.fiscal.find((candidate) => candidate.uuid === receipt[1])
       const card = (value: FakeFiscal) => ({
@@ -650,6 +653,13 @@ export class FakePos {
       if (refused) return refused
       if (!row) return notFound('Chek')
       if (row.status === 'issued' || row.driver === 'external') return fail(422, "Chek allaqachon ro'yxatdan o'tgan.", { reason: 'already_issued' })
+      if (receipt[2] === '/manual') {
+        if (row.failure_kind === undefined) return notFound('Chek')
+        if (!req.headers?.['idempotency-key']) return validation('idempotency_key', 'Idempotency-Key kerak.')
+        if (Number(req.body?.amount) !== Number(row.total)) return fail(422, "Chek summasi to'g'ri emas.", { reason: 'amount_mismatch', expected: row.total })
+        Object.assign(row, { status: 'issued', driver: 'external', provider: 'manual', error: null, failure_kind: null })
+        return ok(card(row))
+      }
       row.attempts += 1
       // A receipt with a wrong MXIK keeps failing; the others go through
       if (row.error?.includes('MXIK')) {

@@ -242,6 +242,16 @@ describe('FiscalTab', () => {
     expect(await screen.findByText(/Payme yoki Click o'zi ro'yxatdan o'tkazadi/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Qayta yuborish' })).not.toBeInTheDocument();
   });
+
+  it('offers no way out of a refused receipt while the server sends none', async () => {
+    mockFetch({ ...ME(['devices.view', 'stores.manage']), [`GET /pos/fiscal-receipts/${FISCAL}`]: () => ok(fiscalCard()), 'GET /pos/fiscal-receipts': () => ok(page([fiscalRow()], { summary })) });
+    renderPage(<FiscalTab selected={FISCAL} onSelect={() => {}} />);
+    expect(await screen.findByRole('button', { name: 'Qayta yuborish' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Chek boshqa kassada chiqarilgan' })).not.toBeInTheDocument();
+    renderPage(<FiscalTab selected={null} onSelect={() => {}} />);
+    await screen.findByRole('list', { name: "Fiskal cheklar ro'yxati" });
+    expect(screen.queryByRole('button', { name: 'Yuborilmaydi' })).not.toBeInTheDocument();
+  });
 });
 
 describe('SyncTab', () => {

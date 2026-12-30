@@ -18,7 +18,7 @@ const BACKEND_TIMEOUT_MS = 20_000;
 const DOWNLOAD_TIMEOUT_MS = 300_000;
 const MAX_BODY_BYTES = 256 * 1024;
 // P4-23: the only calls that send a file (multipart/form-data, raw bytes passed on) and how big it may be
-const UPLOAD_PATHS = /^v1\/admin\/(?:finance\/adjustments|pos\/sync-import|marketing\/(?:promos|categories)(?:\/\d{1,18})?)$/;
+const UPLOAD_PATHS = /^v1\/admin\/(?:finance\/adjustments|pos\/sync-import|pos\/fiscal-receipts\/[A-Za-z0-9-]{1,64}\/manual|marketing\/(?:promos|categories)(?:\/\d{1,18})?)$/;
 const MAX_UPLOAD_BYTES = 11 * 1024 * 1024;
 // M5 S4: importing a till's queue file applies up to 10 000 operations in one request (the server stops after about 20 seconds)
 const IMPORT_PATH = 'v1/admin/pos/sync-import';

@@ -40,7 +40,7 @@ const PAYMENT_STATUS: Record<string, MessageKey | undefined> = {
 
 // FiscalReceiptType and FiscalReceiptStatus of the backend
 const RECEIPT_TYPE: Record<string, MessageKey | undefined> = { sale: 'orders_fiscalSale', refund: 'orders_fiscalRefund', advance: 'orders_fiscalAdvance', credit: 'orders_fiscalCredit' };
-const RECEIPT_STATUS: Record<string, MessageKey | undefined> = { pending: 'pos_fis_pending', issued: 'pos_fis_issued', failed: 'pos_fis_failed' };
+const RECEIPT_STATUS: Record<string, MessageKey | undefined> = { pending: 'pos_fis_pending', issued: 'pos_fis_issued', failed: 'pos_fis_failed', withdrawn: 'pos_fis_withdrawn', waiting_sale: 'pos_fis_waitingSale' };
 
 type Dialog =
   | { kind: 'cancel' }

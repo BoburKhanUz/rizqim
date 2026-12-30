@@ -56,6 +56,10 @@ export interface ShiftExtras {
   latePayments: ShiftLatePayments | null;
   // Review L: money of online cash pickups taken at this till; it IS part of `sales`, `by_tender` and `cash`
   onlineOrders: ShiftLatePayments | null;
+  // Sales whose money this shift took and whose fiscal receipt is not registered yet, and refunds given the same way (the
+  // server's ways out of a refused receipt; read here until the spec is regenerated with `unreceipted`)
+  unreceiptedSales: ShiftCountAmount | null;
+  unreceiptedRefunds: ShiftCountAmount | null;
 }
 
 // A {count, amount} line with something in it; null for a missing, empty or malformed one
@@ -86,7 +90,7 @@ export function readLateRefundItems(line: unknown): LateRefundItem[] {
 
 /** The optional lines of an X or Z report that have something in them (null: absent or zero, so not shown). */
 export function readShiftExtras(report: ShiftReport): ShiftExtras {
-  const loose = report as unknown as { discounts?: { complimentary?: unknown }; refunds?: { late?: unknown; pending_qr?: unknown }; late_payments?: unknown; online_orders?: unknown };
+  const loose = report as unknown as { discounts?: { complimentary?: unknown }; refunds?: { late?: unknown; pending_qr?: unknown }; late_payments?: unknown; online_orders?: unknown; unreceipted?: { sales?: unknown; refunds?: unknown } | null };
   const late = countAmount(loose.late_payments);
   const lateRefunds = countAmount(loose.refunds?.late);
   const { cash, tips } = (loose.late_payments ?? {}) as { cash?: unknown; tips?: unknown };
@@ -98,6 +102,8 @@ export function readShiftExtras(report: ShiftReport): ShiftExtras {
     pendingQrRefunds: countAmount(loose.refunds?.pending_qr),
     latePayments: late ? { ...late, cash: typeof cash === 'string' ? cash : '0.00', ...(typeof tips === 'string' && Number(tips) > 0 ? { tips } : {}) } : null,
     onlineOrders: online ? { ...online, cash: typeof onlineCash === 'string' ? onlineCash : '0.00' } : null,
+    unreceiptedSales: countAmount(loose.unreceipted?.sales),
+    unreceiptedRefunds: countAmount(loose.unreceipted?.refunds),
   };
 }
 

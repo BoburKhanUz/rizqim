@@ -11,6 +11,9 @@ import {
   isPackageCode,
   ONLINE_FISCAL_PROBLEMS,
   productFiscalPatch,
+  fetchFiscalRebuildPreview,
+  markFiscalReceiptManual,
+  readWaysOut,
   retryFiscalReceipt,
   saveFiscalSettings,
   saveProductFiscal,
@@ -103,5 +106,39 @@ describe('fiscal endpoints', () => {
     mockFetch({ 'POST /api/v1/owner/fiscal/receipts/r2/retry': () => json({ success: false, message: 'Chek allaqachon yuborilgan.', data: { reason: 'already_issued' } }, 422) });
     const error = (await retryFiscalReceipt(testApi(), 'r2').catch((e: unknown) => e)) as { reason?: string; message: string };
     expect(error.reason).toBe('already_issued');
+  });
+});
+
+describe('the ways out of a refused receipt', () => {
+  it('knows by the receipt itself whether the server has them', () => {
+    expect(readWaysOut({})).toBeNull();
+    expect(readWaysOut({ failure_kind: null })).toEqual({ failureKind: null, mayBeRegistered: false, canRebuild: false, revisions: [] });
+    expect(readWaysOut({ failure_kind: 'refused', may_be_registered: true, can_rebuild: true, revisions: [] })).toMatchObject({ failureKind: 'refused', mayBeRegistered: true, canRebuild: true });
+  });
+
+  it('reads the preview, and sends the yes to a new tax regime only when it was given', async () => {
+    const { calls } = mockFetch({
+      'GET /api/v1/owner/fiscal/receipts/r1/rebuild-preview': () => ok({ can_rebuild: false, blocked_reason: 'mxik_missing' }),
+      'POST /api/v1/owner/fiscal/receipts/r1/retry': () => ok({ uuid: 'r1', status: 'issued' }),
+    });
+    const api = testApi();
+    expect((await fetchFiscalRebuildPreview(api, 'r1')).blocked_reason).toBe('mxik_missing');
+    await retryFiscalReceipt(api, 'r1');
+    await retryFiscalReceipt(api, 'r1', true);
+    expect(await calls[1]!.text()).toBe('');
+    expect(await calls[2]!.json()).toEqual({ accept_regime_change: true });
+  });
+
+  it('marks by hand with JSON, or with a form when there is a photo', async () => {
+    const { calls } = mockFetch({ 'POST /api/v1/owner/fiscal/receipts/r1/manual': () => ok({ uuid: 'r1', status: 'issued' }) });
+    const api = testApi();
+    const input = { terminal: 'EP1', number: '42', issuedAt: '2026-10-21T05:30:00.000Z', amount: '77000', sign: '', reason: 'Zaxira kassa' };
+    await markFiscalReceiptManual(api, 'r1', input, 'key-1');
+    expect(calls[0]!.headers.get('Idempotency-Key')).toBe('key-1');
+    expect(await calls[0]!.json()).toEqual({ terminal: 'EP1', number: '42', issued_at: input.issuedAt, amount: '77000', reason: 'Zaxira kassa' });
+    await markFiscalReceiptManual(api, 'r1', { ...input, sign: '99', photo: new File(['x'], 'chek.jpg', { type: 'image/jpeg' }), confirmMayBeRegistered: true }, 'key-2');
+    expect(calls[1]!.headers.get('Content-Type')).toMatch(/^multipart\/form-data/);
+    const sent = await calls[1]!.text();
+    for (const name of ['terminal', 'number', 'issued_at', 'amount', 'sign', 'reason', 'confirm_may_be_registered', 'photo']) expect(sent).toContain(`name="${name}"`);
   });
 });

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setSession } from '@/lib/session/client';
@@ -217,9 +217,19 @@ describe('the Z report', () => {
     expect(within(article).getByText('shundan onlayn buyurtma puli').closest('div')).toHaveTextContent("96 000 so'm (2) · naqd 40 000 so'm");
   });
 
+  it('gives the sales and the refunds whose receipt is not made yet a line each, only when there are some', async () => {
+    const unreceipted = (sales: number, refunds: number) => report({ ...({ unreceipted: { sales: { count: sales, amount: '145000.00' }, refunds: { count: refunds, amount: '30000.00' } } } as object) });
+    const both = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary: unreceipted(2, 1) }) });
+    expect(within(both.article).getByText('Cheki chiqmagan sotuvlar').closest('div')).toHaveTextContent("2 ta, 145 000 so'm");
+    expect(within(both.article).getByText('Cheki chiqmagan qaytarishlar').closest('div')).toHaveTextContent("1 ta, 30 000 so'm");
+    cleanup();
+    const none = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary: unreceipted(0, 0) }) });
+    expect(within(none.article).queryByText(/Cheki chiqmagan/)).not.toBeInTheDocument();
+  });
+
   it('leaves those lines out of a report without the keys', async () => {
     const old = await openZ();
-    for (const label of ['shundan onlayn buyurtma puli', 'shundan mehmon hisobidan (100% chegirma)', "shundan oldingi sotuvlar uchun", 'QR qaytarish javobi kutilmoqda']) {
+    for (const label of ['Cheki chiqmagan sotuvlar', 'Cheki chiqmagan qaytarishlar', 'shundan onlayn buyurtma puli', 'shundan mehmon hisobidan (100% chegirma)', "shundan oldingi sotuvlar uchun", 'QR qaytarish javobi kutilmoqda']) {
       expect(within(old.article).queryByText(label)).not.toBeInTheDocument();
     }
     expect(within(old.article).queryByRole('group', { name: "Kechikib kelgan to'lovlar" })).not.toBeInTheDocument();

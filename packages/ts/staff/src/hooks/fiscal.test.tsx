@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Product } from '../types';
 import { json, makeQueryClient, mockFetch, ok, wrapperFor } from '../test/helpers';
-import { fiscalKeys, useFiscalReadiness, useFiscalReceipt, useFiscalReceipts, useFiscalSettings, useRetryFiscalReceipt, useSaveFiscalSettings, useSaveProductFiscal } from './fiscal';
+import { fiscalKeys, useFiscalReadiness, useFiscalReceipt, useFiscalReceipts, useFiscalSettings, useMarkFiscalReceiptManual, useRetryFiscalReceipt, useSaveFiscalSettings, useSaveProductFiscal } from './fiscal';
 import { staffKeys } from './keys';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -60,6 +60,32 @@ describe('fiscal hooks', () => {
       await result.current.mutateAsync('r1');
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: fiscalKeys.allReceipts });
+    expect(queryClient.getQueryData<{ status: string }>(fiscalKeys.receipt('r1'))?.status).toBe('issued');
+  });
+
+  it('sends the yes to a new tax regime with the retry', async () => {
+    const { calls } = mockFetch({ 'POST /api/v1/owner/fiscal/receipts/r1/retry': () => ok({ uuid: 'r1', status: 'issued' }) });
+    const { result } = renderHook(() => useRetryFiscalReceipt(), { wrapper: wrapperFor(makeQueryClient()) });
+    await act(async () => {
+      await result.current.mutateAsync({ uuid: 'r1', acceptRegimeChange: true });
+    });
+    expect(await calls[0]!.json()).toEqual({ accept_regime_change: true });
+  });
+
+  it('keeps the key of a mark while its answer is unknown, and takes a new one for another content', async () => {
+    let answers = 0;
+    const { calls } = mockFetch({ 'POST /api/v1/owner/fiscal/receipts/r1/manual': () => (answers++ === 0 ? json({}, 502) : ok({ uuid: 'r1', status: 'issued' })) });
+    const queryClient = makeQueryClient();
+    const input = { terminal: 'EP1', number: '42', issuedAt: '2026-10-21T05:30:00.000Z', amount: '77000', reason: 'Zaxira kassa' };
+    const first = renderHook(() => useMarkFiscalReceiptManual('r1'), { wrapper: wrapperFor(queryClient) });
+    await act(() => first.result.current.mutateAsync(input).catch(() => undefined));
+    // The form was closed and opened again
+    const again = renderHook(() => useMarkFiscalReceiptManual('r1'), { wrapper: wrapperFor(queryClient) });
+    await act(() => again.result.current.mutateAsync(input));
+    await act(() => again.result.current.mutateAsync({ ...input, number: '43' }));
+    const keys = calls.map((call) => call.headers.get('Idempotency-Key'));
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
     expect(queryClient.getQueryData<{ status: string }>(fiscalKeys.receipt('r1'))?.status).toBe('issued');
   });
 
