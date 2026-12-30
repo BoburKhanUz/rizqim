@@ -58,7 +58,7 @@ with 2.
 | `batch_open` | − | `menu_batch` | a qozon was opened or topped up |
 | `return` | + | `order_item` | a deducted line was voided before it reached the kitchen |
 | `adjust` ("Sanoq tuzatishi") | + or − | `count` | a count was approved: counted − expected (§7) |
-| `waste` ("Chiqit") | − (a void's reversal: +) | `writeoff` | a manual write-off (§9) |
+| `waste` ("Hisobdan chiqarildi") | − (a void's reversal: +) | `writeoff` | a manual write-off (§9) |
 | `waste` | − | `order_item` | a line was cooked and voided before payment, or its delivery failed and the order was cancelled (§10) |
 
 ## 3. Moving average

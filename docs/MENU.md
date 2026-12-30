@@ -138,7 +138,7 @@ filialida. Panelda "Stop-list" ekrani. Jurnal: `menu.stop_list_added`, `menu.sto
 P6-55 / B9 (modul `ingredient_stoplist`): `type: ingredient` — ingredient (masalan, "Tovuq") to'xtatiladi; unga muhim
 (`is_critical`) bog'langan hamma taom shu filialda barcha brend va kanalda bir vaqtda yopiladi (`MenuAvailability` va
 checkout shu yozuvni taomlarga aylantiradi, sabab "Tovuq tugadi"), `until` va muddati o'tish avvalgidek; yozuv olinsa
-taomlar qaytadi, o'z yozuvi bilan to'xtatilgan taom yopiq qoladi. Retsept emas: miqdor yo'q. Panelda "Ingredientlar"
+taomlar qaytadi, o'z yozuvi bilan to'xtatilgan taom yopiq qoladi. Retsept emas: miqdor yo'q. Panelda "Masalliqlar"
 (Stop-list → Ingredientlar). Endpointlar: [API.md](API.md) "Ko'p brend, ingredient stop-list, kanal tushumi".
 
 ## 6. Mavjudlik va real-time
@@ -266,7 +266,7 @@ tarkibni `order_items.set_parts` ga nusxalaydi (modifikatorlar kabi: keyin tahri
 **Ochiq masala:** kompleks sotilganda tarkibdagi taomlarning partiya qoldig'i va ombor qoldig'i kamaymaydi; hosil
 hisobotida ular `in_sets` da alohida ko'rsatiladi. Tarkib qismlari alohida sexga bo'linmaydi (qator kompleks mahsulotining sexiga ketadi).
 
-**Keyingi partiya** (`batches`). `menu_batch_plans`: filial + taom (ixtiyoriy variant) + vaqt. Taom "tugadi" bo'lganda kassa, ofitsiant
+**Keyingisi qachon tayyor bo'ladi** (`batches`). `menu_batch_plans`: filial + taom (ixtiyoriy variant) + vaqt. Taom "tugadi" bo'lganda kassa, ofitsiant
 telefoni va Mini App "keyingi partiya 12:30" ko'rsatadi; ro'yxatda `time` — do'kon vaqti bilan HH:MM. Reja qoldiq surmaydi.
 Partiya ochilganda (`BatchService::open`) eng yaqin mos reja `started` bo'ladi; vaqti o'tgan reja mijozga ko'rinmaydi (egasi
 ro'yxatida `overdue`). `GET /owner/batch-plans?branch_id=` (+ `modules`), `POST /owner/batch-plans {branch_id?, product_id,
@@ -283,7 +283,7 @@ qilinsa terminalning ochiq smenasiga bog'lanadi va **X/Z hisobotda `batch_writeo
 taom, birlik, sabab, miqdor); panelda qilinsa faqat hisobotlarda. `GET /owner/batch-writeoffs?branch_id=&from=&to=`.
 Jurnal: `menu.batch_written_off`.
 
-**Hosil hisoboti** (`batches`). `GET /owner/batch-yield?branch_id=&from=&to=` (reports.view | batches.manage; 93 kungacha): har
+**Qozondan qancha chiqdi** (`batches`). `GET /owner/batch-yield?branch_id=&from=&to=` (reports.view | batches.manage; 93 kungacha): har
 partiya uchun `sold` (qatorlar to'liq, sondan oshib sotilgani bilan; bekor qilingan/rad etilgan buyurtma va o'chirilgan
 qatorlarsiz), `written_off`, `left`. Odamga faqat qozondan chiqqani ko'rsatiladi: "90 porsiya", hisobdan chiqarilgani bo'lsa o'z
 qatorida, "Qoldi" faqat ochiq qozonda; Excel'dagi "Qozon hosili" varag'i ham shunday. `produced` (ochilganda yozilgan taxmin),
@@ -291,9 +291,9 @@ qatorida, "Qoldi" faqat ochiq qozonda; Excel'dagi "Qozon hosili" varag'i ham shu
 `days` — kun va taom bo'yicha yig'indi; `write_offs` — sabab bo'yicha; `in_sets` — kompleks ichida sotilgan porsiyalar. Miqdorlar partiya
 birligida (porsiya, kg) son bilan.
 
-Panel: "Bugungi menyu" (`/daily-menu`: menyu va Komplekslar), "Qozon" sahifasida (`/stoplist/batches`) "Keyingi partiya" va
-"Hisobdan chiqarish", "Hosil hisoboti" (`/yield`: hosil va hisobdan chiqarilganlar), Smenalar X/Z da "Hisobdan chiqarilgan taomlar".
-Mini App: sotuvda yo'q taom kartasida "Tugadi" ostida "Keyingi partiya 12:30".
+Panel: "Bugungi menyu" (`/daily-menu`: menyu va Komplekslar), "Qozon" sahifasida (`/stoplist/batches`) "Keyingisi qachon tayyor bo'ladi" va
+"Hisobdan chiqarish", "Qozondan qancha chiqdi" (`/yield`: hosil va hisobdan chiqarilganlar), Smenalar X/Z da "Hisobdan chiqarilgan taomlar".
+Mini App: sotuvda yo'q taom kartasida "Tugadi" ostida "Keyingisi qachon tayyor bo'ladi 12:30".
 
 Migratsiyalar: `2026_11_10_400100_create_menu_batch_plans_table`, `..400200_create_menu_batch_writeoffs_table` (+ `menu_batches.written_off_quantity`),
 `..400300_create_daily_menus_tables` (+ `products.daily_rotation`, keyin `2026_11_11_300100_create_branch_product_rotation_table` bilan filial jadvaliga ko'chirildi), `..400400_create_daily_sets_tables` (+ `order_items.set_parts`).
