@@ -246,8 +246,8 @@ Kartochkada **Hozir ochiq** yoki **Hozir yopiq** ko'rinadi. Manzil, hudud va rad
 ## 9. Hisobot, balans va sozlamalar (ega)
 
 - **Hisobot** (ega ochiladigan birinchi ekran): **Bugun**, **Hafta**, **Oy**, **Yil**. Umumiy savdo, to'lov turlari bo'yicha taqsimot,
-  **Eng ko'p sotilganlar**, **Kuryerlar reytingi**. Tepadagi **Tushum va Excel hisobot** tugmasi (yoki **Profil** → **Hisobotlar va
-  eksport**) istalgan davr hisobotini va CSV faylini ochadi.
+  **Eng ko'p sotilganlar**, **Kuryerlar reytingi**. Tepadagi **Tushum va Excel hisobot** tugmasi (yoki **Profil** → **Tushum va
+  Excel hisobot**) istalgan davr hisobotini va CSV faylini ochadi.
   **Batafsil tahlil** (ochilganda yuklanadi): oldingi davrga nisbatan tushum, buyurtmalar va o'rtacha chek farqi ("+150 000 so'm · +12%",
   oldingi davrda 0 bo'lsa foiz o'rniga **—**), hafta kunlari bo'yicha tushum va eng ko'p bekor qilish sabablari (uchtagacha). Asos —
   buyurtma joylashtirilgan sana (restoran vaqti). To'liq jadvallar va yuklab olish — hamkor panelining
