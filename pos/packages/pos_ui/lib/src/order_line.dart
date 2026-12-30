@@ -332,25 +332,33 @@ class PosTotalsPanel extends StatelessWidget {
           ),
         if (total != null) ...<Widget>[
           if (lines.isNotEmpty) Divider(color: c.line, height: 16),
-          Row(
-            children: <Widget>[
-              Text(totalLabel, style: RzType.title.copyWith(color: c.fg)),
-              const SizedBox(width: 12),
-              // Read from a step away; a long sum is drawn smaller, never cut
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints box) => Row(
+              children: <Widget>[
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
                   child: Text(
-                    total!.format(),
-                    style: RzType.display.copyWith(
-                      color: c.fg,
-                      fontWeight: FontWeight.w800,
+                    totalLabel,
+                    style: RzType.title.copyWith(color: c.fg),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                // Read from a step away; a long sum is drawn smaller, never cut
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      total!.format(),
+                      style: RzType.display.copyWith(
+                        color: c.fg,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ],
