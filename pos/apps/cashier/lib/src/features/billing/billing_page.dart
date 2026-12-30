@@ -215,6 +215,8 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
         ),
       );
       if (!mounted) return;
+      // The rest divided anew: these are the next guests' bills
+      hideChangeMessage();
       setState(() {
         _billing = billing;
         _splitting = false;
@@ -224,6 +226,12 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     if (!mounted) return;
     setState(() => _busy = false);
     await refresh();
+  }
+
+  /// Another bill is another guest's: the change of the one before would lie on its button.
+  void _choose(PosBill b) {
+    if (b.uuid != _selectedBill?.uuid) hideChangeMessage();
+    setState(() => _selected = b.uuid);
   }
 
   Future<void> _printBill(PosBill bill) async {
@@ -1194,7 +1202,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(RzRadius.control),
-          onTap: () => setState(() => _selected = b.uuid),
+          onTap: () => _choose(b),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(

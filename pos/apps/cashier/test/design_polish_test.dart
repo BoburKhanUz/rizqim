@@ -340,4 +340,27 @@ void main() {
       expect(key('paid-change'), findsNothing);
     });
   }
+
+  Future<void> firstOfTwoPaid(WidgetTester tester, P22 p) async {
+    await openBill(tester, p.state.orders.keys.elementAt(1));
+    await tapText(tester, "Teng bo'lish");
+    await tapButton(tester, 'Schyot tuzish');
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    await reach(tester, find.textContaining("To'lash: "));
+    await enter(tester, 'tender-given', '1000000');
+    await tapKey(tester, 'payment-submit');
+    // The wide test font pushes a sum out of its row on a phone
+    tester.takeException();
+    expect(key('paid-change'), findsOneWidget);
+  }
+
+  testWidgets('phone, split: the next bill chosen, no change over its button', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = await hall(tester, phone);
+    await firstOfTwoPaid(tester, p);
+    await tapText(tester, '2-schyot');
+    expect(key('paid-change'), findsNothing);
+  });
 }
