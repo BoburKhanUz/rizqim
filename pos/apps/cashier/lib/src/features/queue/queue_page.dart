@@ -678,7 +678,12 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
                     ),
                     title: Text(closedPlace(o)),
                     subtitle: Text(
-                      '#${o.shortCode ?? ''} · ${o.totalPrice.format()}',
+                      <String>[
+                        '#${o.shortCode ?? ''}',
+                        // A counter sale is known by the number on the guest's talon
+                        if (o.queueNumber case final int n) 'raqam $n',
+                        o.totalPrice.format(),
+                      ].join(' · '),
                     ),
                     trailing: RzButton(
                       key: ValueKey<String>('fiscal-retry-${o.uuid}'),

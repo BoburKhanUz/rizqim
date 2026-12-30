@@ -410,9 +410,11 @@ void main() {
         await tapText(tester, 'Keyinroq', contains: true);
       }
       expect(find.byType(CounterPage), findsOneWidget);
+      // The money is taken: the paid screen itself holds the change until the next guest
+      expect(find.text('Qaytim'), findsOneWidget);
       expect(
         tester.widget<Text>(key('paid-change')).data,
-        'Qaytim: ${const PosMoney.som(5000).format()}',
+        const PosMoney.som(5000).format(),
       );
     });
   }

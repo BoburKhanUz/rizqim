@@ -59,6 +59,10 @@ P3-21 da. Bog'liqliklar `PosScope.of(context)` dan: `data` (`PosData`), `session
   odatiy buyurtma o'lchovi — `test/counter_speed_test.dart`.
 - To'lov sahifasidan to'lovsiz qaytilsa — «To'lov kutilmoqda»: «To'lash» (o'sha schyot) yoki «Bekor qilish» (sabab,
   «O'CHIRILDI» markasi).
+- Pul to'liq olingan, fiskal chek hali chiqmagan bo'lsa ham sotuv mijoz uchun yakunlanadi: «To'landi», raqam, talon,
+  qaytim va «Fiskal chek kutilmoqda» yozuvi; «Keyingi mijoz» darhol ishlaydi, «To'lash» va «Bekor qilish» yo'q. Sotuv
+  «Navbat»dagi «Fiskal kutmoqda» ro'yxatida (talon raqami bilan) turadi, chek chiqqanda server uni yopadi
+  (`test/counter_fiscal_wait_test.dart`).
 - `queue_calling`: «Tayyor» ro'yxati (`GET /pos/queue`) — «Berildi», «Qayta chaqirish»; KDS'siz kassada tayyorlanayotgan
   raqamga «Tayyor». `queue.ready` (va qayta chaqiruv) — ovoz va ekranda e'lon.
 - `phone_mode` (somsaxona, tamaddixona): portret telefon — bir ustunli panjara, katta tugmalar, smena bir bosishda

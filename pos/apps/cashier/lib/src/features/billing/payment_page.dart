@@ -1030,7 +1030,11 @@ class _PaymentPageState extends State<PaymentPage> {
   @override
   Widget build(BuildContext context) => PopScope<Object?>(
     // The back arrow and the system back: the same rule as Esc once the payment is known ([_close] still leaves)
-    canPop: !_settling,
+    canPop: !_settling && _pending == null,
+    onPopInvokedWithResult: (bool left, _) {
+      // Paid, the receipt is late: leaving tells the result (the change with it), as "Keyinroq" does
+      if (!left && _pending != null) _close(_later);
+    },
     child: PosShortcutPage(actions: _pageActions, child: _page(context)),
   );
 

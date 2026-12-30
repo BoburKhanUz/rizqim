@@ -56,7 +56,7 @@ class CounterPage extends StatefulWidget {
   State<CounterPage> createState() => _CounterPageState();
 }
 
-class _CounterPageState extends State<CounterPage> {
+class _CounterPageState extends State<CounterPage> with RefreshingState {
   CounterController? _ctl;
   CounterReadyBoard? _board;
 
@@ -120,6 +120,11 @@ class _CounterPageState extends State<CounterPage> {
     ctl.addListener(_syncChange);
     unawaited(ctl.load());
     unawaited(ctl.queue.topUp());
+    startRefreshing(
+      scope.realtime,
+      filter: (PosEvent e) =>
+          e is PosFiscalReceiptUpdated || e is PosOrderBillChanged,
+    );
     if (scope.session.queueCalling) {
       final CounterReadyBoard board = CounterReadyBoard(
         repository: ctl.queue.repository,
@@ -142,6 +147,10 @@ class _CounterPageState extends State<CounterPage> {
       }
     });
   }
+
+  /// Only a paid sale on the screen that waits for its fiscal receipt has something to read again.
+  @override
+  Future<void> refresh() async => _ctl?.refreshReceipt();
 
   /// M5 S5 (review M1): a sale waiting for its payment ("To'lov kutilmoqda") is a payment in progress.
   PaymentHold? _awaiting;
@@ -423,18 +432,7 @@ class _CounterPageState extends State<CounterPage> {
       );
     }
     final CounterReceipt? r = ctl.receipt;
-    if (!mounted) return;
-    if (r == null) {
-      // Paid, but the sale stays open until its receipt comes: no paid screen to show the change on
-      if (outcome != null && outcome.change.isPositive) {
-        showChangeMessage(
-          context,
-          outcome.change,
-          'Pul olindi, fiskal chek kutilmoqda.',
-        );
-      }
-      return;
-    }
+    if (!mounted || r == null) return;
     // P6-32 (pay first): the cup stickers and the bag label go to the label printer; never waited for, never blocking
     _labels.printLater(_labels.forOrder(r.order, number: r.number));
     // A4: the talon goes with the sale receipt; no printer (phone mode) — the number is on the screen
@@ -1358,6 +1356,14 @@ class _CounterPageState extends State<CounterPage> {
             ],
           ),
         const SizedBox(height: 12),
+        if (r.fiscalPending) ...<Widget>[
+          const NoticeBanner(
+            key: ValueKey<String>('counter-fiscal-wait'),
+            message: "Fiskal chek kutilmoqda. Pul olingan, qayta olmang. Sotuv «Navbat»da turadi.",
+            icon: Icons.hourglass_top_rounded,
+          ),
+          const SizedBox(height: 12),
+        ],
         if (r.number != null)
           PosQueueNumberCard(
             number: '${r.number}',

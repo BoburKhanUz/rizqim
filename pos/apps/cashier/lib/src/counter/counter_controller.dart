@@ -54,6 +54,20 @@ class CounterReceipt {
   final PosQueueTicket? ticket;
 
   PosMoney get total => bill.total;
+
+  /// The money is taken, the fiscal receipt is still on its way: the server keeps the order open ("Fiskal kutmoqda" in
+  /// "Navbat") and closes it itself when the receipt comes.
+  bool get fiscalPending => bill.awaitingReceipt && bill.fiscal.isPending;
+
+  CounterReceipt withBill(PosBill next) => CounterReceipt(
+    order: order,
+    bill: next,
+    lines: lines,
+    paidAt: paidAt,
+    number: number,
+    ticket: ticket,
+    change: change,
+  );
 }
 
 /// Tez kassa holati (P6-12, A1, A4): menyudan savat (bosish = +1, tez miqdor ×2…×10), "To'lash" — navbat raqami
@@ -746,7 +760,8 @@ class CounterController extends ChangeNotifier {
     );
   }
 
-  /// To'lov sahifasi qaytdi: schyot to'landimi. To'langan bo'lsa sotuv yakunlanadi ([receipt]).
+  /// To'lov sahifasi qaytdi: schyot to'landimi. Puli to'liq olingan bo'lsa sotuv mijoz uchun yakunlandi ([receipt]) —
+  /// fiskal chek hali kutilayotgan bo'lsa ham: keyingi mijoz kutmaydi, pul qayta so'ralmaydi, chek "Navbat"da kuzatiladi.
   void paymentFinished(
     PosBill? paid, {
     required bool orderClosed,
@@ -756,7 +771,7 @@ class CounterController extends ChangeNotifier {
     if (o == null) return;
     if (paid != null) _bill = paid;
     final PosBill? b = _bill;
-    if (b == null || !(b.isPaid || orderClosed)) {
+    if (b == null || !(b.isPaid || b.awaitingReceipt || orderClosed)) {
       _notify();
       return;
     }
@@ -784,8 +799,10 @@ class CounterController extends ChangeNotifier {
       final PosBilling billing = await data.billing.bills(o.uuid);
       _bill = billing.bills.where((PosBill b) => b.status != 'void').lastOrNull;
       await _reloadOrder();
-      // Paid while the payment page waited for the receipt and was left: the sale is done
-      if ((_bill?.isPaid ?? false) || !(_order?.isOpen ?? true)) {
+      // Paid all the same (the answer was lost, or another till took the money): the sale is done
+      if ((_bill?.isPaid ?? false) ||
+          (_bill?.awaitingReceipt ?? false) ||
+          !(_order?.isOpen ?? true)) {
         paymentFinished(_bill, orderClosed: !(_order?.isOpen ?? true));
         return;
       }
@@ -793,6 +810,24 @@ class CounterController extends ChangeNotifier {
       // Keyingi bosishda
     }
     _notify();
+  }
+
+  /// The paid sale on the screen waits for its fiscal receipt: has it come.
+  Future<void> refreshReceipt() async {
+    final CounterReceipt? r = _receipt;
+    if (r == null || !r.fiscalPending) return;
+    try {
+      final PosBilling billing = await data.billing.bills(r.order.uuid);
+      final PosBill? now = billing.bills
+          .where((PosBill b) => b.uuid == r.bill.uuid)
+          .firstOrNull;
+      // The next guest may have begun meanwhile
+      if (now == null || !identical(_receipt, r)) return;
+      _receipt = r.withBill(now);
+      _notify();
+    } on PosException {
+      // Keyingi hodisada
+    }
   }
 
   Future<void> _reloadOrder() async {
