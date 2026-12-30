@@ -324,8 +324,9 @@ class LedgerService
      * store's debt or wallet. An order that does not qualify neither earns it nor uses the referral up.
      *
      * Exactly once per referred customer net of clawbacks (referralRewardedNet): once a bonus stands, no other order
-     * earns one; a full refund of the order that earned it takes it back (clawBackReferralReward) and the referral is
-     * open again for a later order. An order whose bonus was taken back, or that is no longer paid, never earns it.
+     * earns one; a refund that leaves RIZQIM no commission of the order that earned it (whereCommissionGivenBack) takes
+     * it back (clawBackReferralReward) and the referral is open again for a later order. An order whose bonus was taken
+     * back, whose commission was, or that is no longer paid, never earns it.
      * Rule B: at most ReferralService::MONTHLY_CAP_PER_REFERRER per referrer per month; at the cap nothing is granted
      * and the referral stays open.
      *
@@ -409,9 +410,9 @@ class LedgerService
                 return false;
             }
 
-            // A refunded order (its bonus taken back, or parts that reached everything paid) never earns it again
+            // A refunded order (its bonus taken back, or refunds that left none of its commission) never earns it again
             if (StoreTransaction::where('order_id', $order->id)->where('type', StoreTransactionType::REFERRAL_BONUS->value)->where('amount', '<', 0)->exists()
-                || \App\Models\OrderLedgerReversal::where('order_id', $order->id)->where('is_full', true)->exists()) {
+                || self::commissionGivenBack($order)) {
                 return false;
             }
 
@@ -459,8 +460,8 @@ class LedgerService
     }
 
     /**
-     * Review finding 1: the bonus the order earned goes back when the order is fully refunded (reverseDelivery, in the
-     * reversal's transaction): the referrer's balance −5 000 and a compensating REFERRAL_BONUS row (amount −5 000, no
+     * Review finding 1: the bonus the order earned goes back when the order is refunded in full, or in part with all of
+     * its commission (all the food, the delivery fee kept) — reverseDelivery, in the reversal's transaction: the referrer's balance −5 000 and a compensating REFERRAL_BONUS row (amount −5 000, no
      * effect on the store's balances, the note naming the referred customer and the order), so the monthly report nets
      * it out in the month it happens. Exactly once: only while the order's bonus rows still add up to more than 0,
      * under the locks the grant takes (store, then customer and referrer). The referrer's balance may go below zero (keshbek
@@ -507,6 +508,36 @@ class LedgerService
 
             return true;
         });
+    }
+
+    /**
+     * Narrows an orders query to the orders whose refunds left RIZQIM no commission: reversed in full, or a commission
+     * was booked and the reversals took all of it back (all the food refunded, the delivery fee kept). The referral
+     * bonus is paid out of that commission: such an order earns none (grantReferralReward, SweepMissedReferralBonusesJob)
+     * and gives back the one it earned (reverseDelivery). What was booked is counted as reverseDelivery counts it.
+     *
+     * @template TQuery of \Illuminate\Database\Eloquent\Builder<\App\Models\Order>|\Illuminate\Database\Query\Builder
+     *
+     * @param  TQuery  $query
+     * @return TQuery
+     */
+    public static function whereCommissionGivenBack($query)
+    {
+        $commission = StoreTransactionType::COMMISSION->value;
+        $booked = '(COALESCE((SELECT SUM(d.amount) FROM store_transactions d WHERE d.store_id = orders.store_id AND d.order_id = orders.id AND d.type = ? AND (d.notes IS NULL OR d.notes NOT LIKE ?)), 0)'
+            . ' - COALESCE((SELECT SUM(w.amount) FROM store_wallet_transactions w WHERE w.store_id = orders.store_id AND w.order_id = orders.id AND w.type = ?), 0))';
+        $reversed = "COALESCE((SELECT SUM(COALESCE((r.components->>'commission_wallet')::numeric, 0) + COALESCE((r.components->>'commission_debt')::numeric, 0)) FROM order_ledger_reversals r WHERE r.order_id = orders.id), 0)";
+        $bindings = [$commission, self::REFERRAL_NOTE . '%', $commission];
+
+        return $query->where(fn ($given) => $given
+            ->whereExists(fn ($full) => $full->selectRaw('1')->from('order_ledger_reversals as full_reversal')
+                ->whereColumn('full_reversal.order_id', 'orders.id')->where('full_reversal.is_full', true))
+            ->orWhereRaw("({$booked} > 0 AND {$reversed} >= {$booked})", [...$bindings, ...$bindings]));
+    }
+
+    private static function commissionGivenBack(\App\Models\Order $order): bool
+    {
+        return self::whereCommissionGivenBack(DB::table('orders')->where('orders.id', $order->id))->exists();
     }
 
     /**
@@ -881,9 +912,11 @@ class LedgerService
                 ]);
             }
 
-            // Review finding 1: the order is fully refunded (its own refund, or parts that reached everything paid): the
-            // referral bonus it earned goes back in this same transaction, once (store → customer → referrer locks)
-            if ($isFull) {
+            // Review finding 1: the order is fully refunded (its own refund, or parts that reached everything paid), or
+            // this reversal took the last of its commission (all the food, the fee kept): the referral bonus it earned
+            // goes back in this same transaction, once (store → customer → referrer locks). Only a reversal that takes
+            // commission itself: a replay or a catch-up of an order refunded before this rule claws nothing back
+            if ($isFull || ($delta['commission_wallet']->plus($delta['commission_debt'])->isPositive() && self::commissionGivenBack($order))) {
                 $this->clawBackReferralReward($order, $performedBy);
             }
 

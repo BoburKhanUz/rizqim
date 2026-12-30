@@ -151,6 +151,7 @@ class AdminOrderPresenter
             ->with(['requester:id,name', 'decider:id,name'])
             ->orderByDesc('id')
             ->get();
+        $requests->each(fn (OrderRefundRequest $request) => $request->setRelation('order', $order)->setRelation('orderRequests', $requests));
         $approved = $requests->filter(fn (OrderRefundRequest $request) => $request->status === OrderRefundRequest::APPROVED)->sortBy('id')->values()->all();
         $payments = StoreOwnRefund::withCash($order, $order->payments);
         $balance = RefundRequestService::balanceOf($payments, $approved);
@@ -335,13 +336,15 @@ class AdminOrderPresenter
      */
     public function refundRequest(OrderRefundRequest $request, User $viewer): array
     {
-        $request->loadMissing(['requester:id,name', 'decider:id,name']);
+        $request->loadMissing(['requester:id,name', 'decider:id,name', 'orderRequests:id,order_id,amount,kind,status']);
 
         return [
             'id' => (int) $request->id,
             'uuid' => (string) $request->uuid,
             'amount' => $request->amount,
             'kind' => $request->kind,
+            // Goods without the delivery fee the order has: the approver must not take the sum for all of it
+            'food_only' => $request->isFoodOnly(),
             'status' => $request->status,
             'status_label' => RefundRequestService::statusLabel($request->status),
             'reason' => $request->reason,

@@ -1517,7 +1517,7 @@ buyurtmalarga **faqat bonusni** beradi (`LedgerService::grantMissedReferralBonus
   narsa yozmaydi): shuning uchun qaror **to'lov paytidagi holat bo'yicha** ham tekshiriladi — o'sha paytgacha yozilgan
   bonus va qaytarib olishlar bo'yicha mijozning bonusi turmagan bo'lishi va taklif qiluvchining to'lov oyidagi chegarasida
   joy bo'lishi kerak (`referralRewardedNet` / `ReferralService::monthlyBonusesOf`, `$asOf` bilan), hozirgi qoidalar
-  ham (hozirgi oy chegarasi, bonus turmagani, komissiya ≥ bonus, to'liq qaytarilmagan). Keyingi qaytarib olish, qayta
+  ham (hozirgi oy chegarasi, bonus turmagani, komissiya ≥ bonus, komissiyasi to'liq qaytarilmagan). Keyingi qaytarib olish, qayta
   ochilgan taklif yoki yangi oy rad etishni bekor qilmaydi.
 - **Faqat bonus (review L1+L2).** Har nomzod alohida tranzaksiyada: avval buyurtma qatori qulflanadi (hamma joydagi
   «buyurtma → ovqatxona → users» tartibi), qulf ostida qayta tekshiriladi — hali yetkazilgan, to'langan, belgisiz,
@@ -1589,8 +1589,9 @@ hisoblanadi — o'sha qismlar tasdiqlanganda ham shunday hisoblangan (`deliveryS
 **Referal bonusi va to'liq qaytgan qismlar (review L1).** `book` tartibi: komissiya va hisob-kitob → qismlarning
 catch-up'i → referal bonusi. Qismlar jami to'langanga yetgan bo'lsa catch-up komissiyani to'liq qaytaradi va `is_full`
 qatorini yozadi; bonus shundan keyin ko'riladi va `is_full` qatori bor buyurtmaga berilmaydi — bonus qatori umuman
-yozilmaydi (avval yozuv paytida hech narsa turmagan bo'lsa +5 000 / −5 000 juftligi yozilardi). Qismlar to'liqqa
-yetmagan bo'lsa bonus odatdagidek bir marta beriladi.
+yozilmaydi (avval yozuv paytida hech narsa turmagan bo'lsa +5 000 / −5 000 juftligi yozilardi). Taomning hammasi
+qaytib, yetkazish haqi qolgan bo'lsa ham shunday: komissiya to'liq qaytgan (`LedgerService::whereCommissionGivenBack`).
+Komissiyaning bir qismi qolgan bo'lsa bonus odatdagidek bir marta beriladi.
 
 **Kechikkan to'lovning hisob-kitobi yiqilsa (review H1).** Click, Payme va Paylov to'lov commit qilingandan keyin
 `PaymentPaid` ni yuboradi va tinglovchi xatosini faqat log'ga yozadi — javob baribir muvaffaqiyat (go-live review M1),
@@ -1697,14 +1698,15 @@ Tekshiruv: `ReferralConcurrencyTest` (ikki ulanish: keshbek checkout va bir vaqt
 
 **To'liq qaytarilgan buyurtma: bonus qaytarib olinadi (review 1).** Bonus bergan buyurtma to'liq qaytarilsa — qaysi yo'l
 bilan bo'lmasin (butun buyurtma uchun qaytarish so'rovi, tasdiqlangan ovqatxona kassasi qaytarishi, provayder tasdiqlagan
-qaytarish, naqd/platforma buyurtmasini bitta xodim qaytarishi, yoki tasdiqlangan qismlar to'langan hammasiga yetsa) —
+qaytarish, naqd/platforma buyurtmasini bitta xodim qaytarishi, yoki tasdiqlangan qismlar to'langan hammasiga yetsa),
+yoxud qismlar bilan komissiyasining hammasi qaytsa (taom to'liq qaytdi, yetkazish haqi qoldi) —
 `LedgerService::reverseDelivery` ning o'sha tranzaksiyasida `clawBackReferralReward`: taklif qiluvchi balansidan −5 000
 va qarama-qarshi `referral_bonus` yozuvi (`amount` −5 000, ovqatxona balansiga ta'sirsiz, izohi `Referral bonus taken
 back for referred user #<id>: order #<kod> refunded`). Bir marta: buyurtmaning bonus yozuvlari yig'indisi musbat
 bo'lgandagina, grant bilan bir xil qulflar ostida. Oylik hisobot uni qaytarish bo'lgan oyda ayiradi (`referral_bonuses`
 yig'indi, `referral_count` sof son). Shundan so'ng taklif **yana ochiq**: keyingi haqiqiy mos buyurtma bonusni bir marta
-oladi; qaytarib olingan buyurtmaning o'zi esa (yoki to'lovi endi `paid` emas) hech qachon olmaydi. Qisman qaytarish
-bonusni qaytarib olmaydi. Eski, ovqatxona to'lagan bonus (`commission` + izoh) qaytarib olinmaydi (RIZQIM uni
+oladi; qaytarib olingan buyurtmaning o'zi esa (yoki to'lovi endi `paid` emas) hech qachon olmaydi. Komissiyaning bir
+qismi qolsa bonus ham qoladi; bu qoidadan oldin qaytarilgan buyurtmalardan bonus o'z-o'zidan qaytarib olinmaydi. Eski, ovqatxona to'lagan bonus (`commission` + izoh) qaytarib olinmaydi (RIZQIM uni
 to'lamagan) va taklifni yopiq saqlaydi. Raqamlar (`ReferralClawbackTest`): 50 000 / komissiya 5 000 / bonus 5 000 →
 to'liq qaytarish → taklif qiluvchi 0, bitta +5 000 va bitta −5 000 yozuv, hisobot sof 0; qayta ishlash hech narsani
 o'zgartirmaydi; keyingi mos buyurtma yana bir marta beradi; «buyurtma → bonus → qaytarish» aylanishi taklif qiluvchini
@@ -3246,7 +3248,7 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_11_100400_add_phone_sms_proof_to_users_table` | `users.phone_sms_proof` (nullable; 51-bo'lim) | **katta** (`users`) | faqat metama'lumot, `locked()` | yo'q. `down()` haqida yuqoridagidek: xodimning SMS bilan har kirishi shu ustunga yozadi |
 | `2027_01_13_100100_create_branch_pause_and_alert_setting_tables` | 2 ta yangi jadval: `branch_pauses` (tugaganidan keyin 180 kun), `partner_alert_settings` (signal SMS'i uchun qo'shimcha raqamlar: shaxsiy ma'lumot); do'kon siyosati (RLS) ostida, tashqi kalitlar `NO ACTION` | yangi (bo'sh) | tashqi kalitlar uchun `stores`, `branches`, `users` da qisqa `SHARE ROW EXCLUSIVE`, `locked()` | yo'q. `down()` ni pauzadagi filial bor paytda bajarmang: uni endi hech narsa o'zi ochmaydi |
 | `2027_01_13_100200_add_purpose_to_phone_verifications_table` | `phone_verifications.purpose` (nullable): SMS kod nima uchun yuborilgani | kichik (besh daqiqalik kodlar) | faqat metama'lumot, `locked()` | yo'q. `down()` kirish uchun bo'lmagan kodlarni o'chiradi |
-| `2027_01_18_100300_add_kind_to_order_refund_requests_table` | `order_refund_requests.kind` (nullable; `goods` yoki `delivery_fee`, `CHECK`). Eski qatorlar to'ldirilmaydi: null = eski ma'no (BILLING.md "Komissiya asosi") | kichik | faqat metama'lumot, `locked()`; `CHECK` `NOT VALID`, so'ng `VALIDATE` | yo'q. `down()` ni yangi kod ishlab turganda bajarmang: haq uchun qaytarilgani unutiladi |
+| `2027_01_18_100300_add_kind_to_order_refund_requests_table` | `order_refund_requests.kind` (nullable; `goods` yoki `delivery_fee`, `CHECK`). Eski qatorlar to'ldirilmaydi: null = eski ma'no (BILLING.md "Komissiya asosi") | kichik | faqat metama'lumot, `locked()`; `CHECK` `NOT VALID`, so'ng `VALIDATE` | yo'q. `down()` ni yangi kod ishlab turganda bajarmang: haq uchun qaytarilgani unutiladi. Eski kodga qaytishdan oldin yetkazish haqi uchun kutayotgan so'rovlarni hal qiling (tasdiqlang yoki rad eting): eski kod ularni butun buyurtmaning ulushi deb, komissiyasi bilan qaytaradi |
 
 9-bosqich migratsiyalarining hech biri `orders` ga tegmaydi. Tekshirilgan (C0-I1): `users` ga yozuvchi ochiq tranzaksiya 7 soniya turganda
 migratsiya 5 soniya qayta urinib kutdi, shu vaqt ichida `users` ga boshqa yozuvlar ko'pi bilan 0,3 s kutdi.

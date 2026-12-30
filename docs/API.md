@@ -4184,7 +4184,8 @@ o'z nomidan ishlaydi: `OrderPolicy` `platform` rolidagi a'zoga `orders.intervene
    haqi: komissiya qaytmaydi). Har biri o'zidan qolganidan oshmaydi, `goods` esa qolganning **hammasiga** ham teng bo'lishi
    mumkin (haq bilan birga); aks holda 422 `amount_exceeds_kind` (`data.kind`, `refundable`, `goods_refundable`,
    `delivery_fee_refundable`), tasdiqda ham qayta tekshiriladi. Faqat haq qolgan va hammasi so'ralsa, `kind` o'zi
-   `delivery_fee` bo'ladi. Javobdagi `kind` yetkazilmagan buyurtmada va eski so'rovlarda null.
+   `delivery_fee` bo'ladi. Javobdagi `kind` yetkazilmagan buyurtmada va eski so'rovlarda null. `food_only` (kartada,
+   navbatda va qarorda) — buyurtmada yetkazish haqi bor, bu summa esa faqat taom uchun.
 2. `POST /admin/refund-requests/{id}/approve {reason}` yoki `/reject {reason}` — **so'ragan a'zo emas** (403
    `four_eyes`, superadmin ham). `Idempotency-Key` yuboring: takror so'rov o'sha javobni qaytaradi va hech narsa ikki marta
    bajarilmaydi (jurnal ham ikki marta yozilmaydi). Bir xil qaror qayta yuborilsa ham shunday; boshqa qaror — 409
@@ -5487,7 +5488,7 @@ qoida); `pii.view` bilan istalgan 4+ raqam. Qator: `id`, `name`, `role`, `role_l
   keshbek va ovqatxonaning o'z Click/Payme/Uzum/Paynet hisobiga to'langanlar hisobga olinmaydi — `unverified_deliveries`
   shunday yetkazilganlar soni), `below_minimum`, `commission_below_bonus` (buyurtma komissiyasi bonusdan kam; komissiya yetkazish haqisiz
   hisoblanadi, ya'ni 10% da taomning o'zi 50 000 dan kam),
-  `referrer_cap` (taklif qiluvchining oylik chegarasi — 10 ta — to'lgan), `taken_back` (bonus to'liq qaytarishda qaytarib
+  `referrer_cap` (taklif qiluvchining oylik chegarasi — 10 ta — to'lgan), `taken_back` (bonus hammasi yoki taomning hammasi qaytarilganda qaytarib
   olingan, keyingi mos buyurtmada beriladi), `booking_pending` (hisob-kitobi qayta urinishda), `not_granted`; `label` —
   kartadagi o'zbekcha izoh. `referral_month` — kimnidir taklif qilgan foydalanuvchida `{count, cap, label: "Bu oy: N/10"}`
   (shu Toshkent oyidagi sof bonuslar), boshqalarda `null`),

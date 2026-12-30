@@ -9,6 +9,7 @@ use App\Enums\UserRole;
 use App\Jobs\RefundPaylovPayment;
 use App\Jobs\SendTelegramRequest;
 use App\Models\Order;
+use App\Models\OrderLedgerReversal;
 use App\Models\Payment;
 use App\Models\StoreTransaction;
 use App\Models\User;
@@ -16,8 +17,11 @@ use App\Services\Admin\Orders\RefundRequestService;
 use App\Services\Admin\Orders\StoreRefundReviewDecision;
 use App\Services\Finance\LedgerService;
 use App\Services\Finance\Reports\MonthlyRevenueReport;
+use App\Services\Finance\SettlementRecoveryService;
 use App\Services\Order\OrderStatusService;
 use App\Services\Payment\StoreRefundReview;
+use App\Support\Money;
+use Brick\Math\BigRational;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -191,6 +195,96 @@ class ReferralClawbackTest extends TestCase
         $this->assertCount(2, $this->rewards());
         $this->assertFalse(app(LedgerService::class)->grantReferralReward($order->fresh()));
         $this->assertSame(0.0, $this->referrerBalance());
+    }
+
+    /** Food 100 000 + delivery 12 000, commission 10 000 (10 % of the food), the bonus given: RIZQIM's net is 5 000. */
+    private function deliveredWithFee(array $attributes = []): Order
+    {
+        $order = $this->deliveredOrder('platform_click', $attributes + [
+            'total_price' => 112000, 'delivery_price' => 12000, 'commission_rate' => 10, 'commission_channel' => 'own_delivery', 'commission_amount' => 10000,
+        ]);
+        $this->assertSame(5000.0, $this->referrerBalance());
+
+        return $order;
+    }
+
+    private function refundPart(Order $order, string $amount, string $kind): void
+    {
+        $requests = app(RefundRequestService::class);
+        $requests->approve($requests->request($order->fresh(), $this->makeMember(), $amount, 'Qaytarish', $kind), $this->makeMember(), 'Tasdiq');
+    }
+
+    public function test_all_the_food_given_back_takes_the_bonus_back_and_the_fee_afterwards_not_again(): void
+    {
+        $order = $this->deliveredWithFee();
+
+        $this->refundPart($order, '100000', 'goods');
+
+        // The whole commission went back, the fee is still the store's: not a full refund, but nothing pays the bonus
+        $this->assertFalse(OrderLedgerReversal::where('order_id', $order->id)->sole()->is_full);
+        $this->assertSame(OrderStatus::DELIVERED, $order->fresh()->status);
+        $this->assertSame(0.0, $this->referrerBalance());
+        $this->assertSame(['5000.00', '-5000.00'], array_column($this->rewards(), 'amount'));
+        $this->assertFalse(app(LedgerService::class)->grantReferralReward($order->fresh()));
+
+        $this->refundPart($order, '12000', 'delivery_fee');
+        $this->assertTrue(OrderLedgerReversal::where('order_id', $order->id)->latest('id')->first()->is_full);
+        $this->assertCount(2, $this->rewards());
+        $this->assertSame(0.0, $this->referrerBalance());
+
+        // The referral is open again
+        $next = $this->deliveredWithFee();
+        $this->assertSame($next->id, $this->rewards()[2]['order_id']);
+    }
+
+    public function test_the_food_in_parts_takes_the_bonus_back_with_the_last_of_the_commission_also_when_it_was_spent(): void
+    {
+        $order = $this->deliveredWithFee();
+        $this->referrer->forceFill(['balance' => 0])->save();
+
+        $this->refundPart($order, '99000', 'goods');
+        $this->assertCount(1, $this->rewards(), 'some of the commission is still there');
+        $this->refundPart($order, '1000', 'goods');
+
+        $this->assertCount(2, $this->rewards());
+        $this->assertSame(-5000.0, $this->referrerBalance());
+    }
+
+    public function test_the_bonus_stays_while_some_of_the_commission_does(): void
+    {
+        $order = $this->deliveredWithFee();
+        $this->refundPart($order, '12000', 'delivery_fee');
+        $this->refundPart($order, '60000', 'goods');
+        $this->assertCount(1, $this->rewards());
+
+        // The commission was taken with the fee inside: 1 200 of it stays with the fee
+        $this->customer = $this->makeCustomer();
+        $this->customer->forceFill(['referred_by' => $this->referrer->id])->save();
+        $old = $this->deliveredOrder('platform_click', ['user_id' => $this->customer->id, 'total_price' => 112000, 'delivery_price' => 12000, 'commission_rate' => 10, 'commission_channel' => 'own_delivery', 'commission_amount' => 11200]);
+        $this->refundPart($old, '100000', 'goods');
+        $this->assertCount(2, $this->rewards());
+        $this->assertSame(10000.0, $this->referrerBalance());
+    }
+
+    /** Refunded before this rule was deployed: no replay, catch-up or retry starts a clawback of its own. */
+    public function test_a_refund_booked_before_the_rule_is_not_clawed_back_by_itself(): void
+    {
+        $order = $this->deliveredWithFee();
+        $this->refundPart($order, '100000', 'goods');
+        // As the old code left it: the commission all back, the bonus standing
+        StoreTransaction::where('order_id', $order->id)->where('type', StoreTransactionType::REFERRAL_BONUS->value)->where('amount', '<', 0)->toBase()->delete();
+        $this->referrer->forceFill(['balance' => 5000])->save();
+        $request = (int) OrderLedgerReversal::where('order_id', $order->id)->sole()->order_refund_request_id;
+
+        $ledger = app(LedgerService::class);
+        $share = [$request, Money::of('100000'), Money::of('112000'), null, BigRational::of(1)];
+        $ledger->reverseDeliveredOrderShare($order->fresh(), ...$share);
+        $ledger->reverseOutstandingShare($order->fresh(), ...$share);
+        app(SettlementRecoveryService::class)->bookAfterPayment($order->id);
+
+        $this->assertCount(1, $this->rewards());
+        $this->assertSame(5000.0, $this->referrerBalance());
+        $this->assertCount(1, OrderLedgerReversal::where('order_id', $order->id)->get());
     }
 
     public function test_the_referrer_may_go_below_zero_and_the_next_bonus_pays_the_debt(): void

@@ -351,10 +351,19 @@ export class FakeOrders {
     return order ? { uuid: order.uuid, short_code: order.short_code, status: order.status, status_label: LABELS[order.status], total: order.total, payment_method: order.payment_method } : null
   }
 
+  /** For the food without the delivery fee the order has (OrderRefundRequest::isFoodOnly) */
+  private foodOnly(refund: FakeRefundRequest): boolean {
+    const order = this.find(refund.order)
+    const fee = Number(order?.delivery_price ?? 0)
+    if (!order || refund.kind !== 'goods' || fee === 0) return false
+    const before = this.refunds.filter((row) => row.order === refund.order && row.id < refund.id && row.status === 'approved' && row.kind !== 'delivery_fee').reduce((sum, row) => sum + Number(row.amount), 0)
+    return before + Number(refund.amount) <= Number(order.total) - fee
+  }
+
   private presentRefund(refund: FakeRefundRequest, actor: { id: number }, can: (permission: string) => boolean) {
     const approvedManual = refund.status === 'approved' && this.find(refund.order)?.payment_method !== 'keshbek'
     return {
-      id: refund.id, uuid: `refund-${refund.id}`, amount: refund.amount, kind: refund.kind ?? null, status: refund.status,
+      id: refund.id, uuid: `refund-${refund.id}`, amount: refund.amount, kind: refund.kind ?? null, food_only: this.foodOnly(refund), status: refund.status,
       status_label: refund.status === 'pending' ? 'Tasdiq kutilmoqda' : refund.status === 'approved' ? 'Tasdiqlandi' : 'Rad etildi',
       reason: refund.reason, requested_by: refund.requested_by, requested_at: refund.requested_at, decided_by: refund.decided_by, decided_at: refund.decided_at,
       decision_note: refund.decision_note,

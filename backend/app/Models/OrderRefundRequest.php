@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToStore;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -58,6 +59,32 @@ class OrderRefundRequest extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    /**
+     * Every request of the same order, this one included.
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<self, $this>
+     */
+    public function orderRequests(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(self::class, 'order_id', 'order_id');
+    }
+
+    /**
+     * Whether the money is surely for the food alone while the order has a delivery fee: a `goods` request that, with
+     * what was given back before it and not for the fee, stays within the food (one for everything takes the fee with it).
+     */
+    public function isFoodOnly(): bool
+    {
+        if ($this->kind !== self::KIND_GOODS || !$this->order) {
+            return false;
+        }
+        $fee = \App\Services\Finance\Billing\CommissionPolicy::feeOf($this->order);
+        $food = $this->orderRequests->filter(fn (self $request) => $request->id < $this->id && $request->status === self::APPROVED && $request->kind !== self::KIND_DELIVERY_FEE)
+            ->reduce(fn (Money $sum, self $request) => $sum->plus($request->amount), Money::of($this->amount));
+
+        return $fee->isPositive() && $food->isLessThanOrEqualTo(Money::of($this->order->total_price)->minus($fee));
     }
 
     /**

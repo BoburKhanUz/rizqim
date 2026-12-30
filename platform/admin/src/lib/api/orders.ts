@@ -118,6 +118,8 @@ export interface RefundRequest {
   amount: string;
   /** null: a request made before the kinds, or of an order that was not delivered */
   kind?: RefundKind | null;
+  /** For the food while the order has a delivery fee that is not in the sum */
+  food_only?: boolean;
   status: 'pending' | 'approved' | 'rejected';
   status_label: string;
   reason: string;

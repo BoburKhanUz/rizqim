@@ -140,7 +140,10 @@ describe('OrderCardView', () => {
     const [kind, amount] = [within(dialog).getByLabelText('Nima uchun'), within(dialog).getByLabelText("Summa (so'm)")];
     // Everything, as before; its sum is not to be edited: a part says what it is for
     expect([(kind as HTMLSelectElement).value, (amount as HTMLInputElement).value, (amount as HTMLInputElement).readOnly]).toEqual(['all', '112000', true]);
+    const hint = 'Bir qismini qaytarish uchun taom yoki yetkazish haqini tanlang';
+    expect(within(dialog).getByText(hint)).toBeInTheDocument();
     await user.selectOptions(kind, 'Faqat taom');
+    expect(within(dialog).queryByText(hint)).not.toBeInTheDocument();
     expect(amount).toHaveValue('100000');
     await user.clear(amount);
     await user.type(amount, '105000');
@@ -169,6 +172,15 @@ describe('OrderCardView', () => {
     const rest = { ...refunds, refunded: '100000.00', refundable: '12000.00', goods_refundable: '0.00', requests: [refundRequest({ amount: '12000.00', kind: 'delivery_fee', can_decide: false })] };
     expect(await send(setup({ [`GET /orders/${UUID}`]: () => ok(card({ refunds: rest })), ...sent }))).toEqual([false, { amount: '12000', kind: 'delivery_fee', reason: 'Taom kelmadi' }]);
     expect(within(screen.getByTestId('refund-7')).getByText(/12.000.so'm \(yetkazish haqi\)/)).toBeInTheDocument();
+  });
+
+  it('tells the approver that the sum is for the food alone, on the card and in the dialog', async () => {
+    const request = refundRequest({ amount: '50000.00', kind: 'goods', food_only: true });
+    const { user } = setup({ [`GET /orders/${UUID}`]: () => ok(card({ refunds: { paid: '112000.00', refunded: '0.00', refundable: '112000.00', requests: [request] } })) });
+    const item = await screen.findByTestId('refund-7');
+    expect(within(item).getByText(/50.000.so'm \(taom\)/)).toBeInTheDocument();
+    await user.click(within(item).getByRole('button', { name: 'Tasdiqlash' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Qaytarishni tasdiqlash' })).getByText(/50.000.so'm \(taom\)\. /)).toBeInTheDocument();
   });
 
   it('approves a refund request: four eyes decided by the backend, the manual part said in words', async () => {

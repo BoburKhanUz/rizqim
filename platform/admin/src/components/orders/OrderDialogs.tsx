@@ -232,7 +232,7 @@ export function RefundRequestDialog({ order, onDone, onClose }: { order: OrderCa
           )}
         </Field>
       )}
-      <Field label={t('orders_refundAmount')} error={amountError}>
+      <Field label={t('orders_refundAmount')} error={amountError} hint={choice && chosen === 'all' ? t('orders_refundPartHint') : undefined}>
         {(control) => (
           <input
             {...control}

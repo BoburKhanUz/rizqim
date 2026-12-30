@@ -249,6 +249,8 @@ export const orders = defineSection({
     orders_refundFor_goods: 'Faqat taom',
     orders_refundFor_delivery_fee: 'Faqat yetkazish haqi',
     orders_refundIsFee: 'Yetkazish haqi',
+    orders_refundIsFood: 'Taom',
+    orders_refundPartHint: 'Bir qismini qaytarish uchun taom yoki yetkazish haqini tanlang',
     orders_refundAmount: "Summa (so'm)",
     orders_refundSend: "So'rov yuborish",
     orders_refundSent: "So'rov yuborildi. Tasdiq kutilmoqda.",

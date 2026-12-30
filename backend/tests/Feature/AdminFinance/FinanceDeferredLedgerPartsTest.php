@@ -427,6 +427,25 @@ class FinanceDeferredLedgerPartsTest extends TestCase
         $this->assertSame('0.00', $this->netCommission($order));
         $this->assertSame(['0.00', '0.00'], $this->balances());
     }
+
+    /** The same when only the food went back, all of it: the retry books the commission and takes it all back, no bonus. */
+    public function test_a_referred_order_whose_food_was_refunded_before_the_retry_earns_no_bonus(): void
+    {
+        $this->referrer = $this->makeCustomer();
+        $this->customer->forceFill(['referred_by' => $this->referrer->id])->save();
+        $order = $this->platformOrderWithDeferredCommission(['total_price' => 112000, 'delivery_price' => 12000, 'commission_rate' => 10, 'commission_channel' => 'own_delivery', 'commission_amount' => 10000]);
+
+        $this->refund($order, '100000', 'goods');
+        $this->repairCommissions();
+        $this->retry();
+        $this->retry();
+
+        $this->assertSame('0.00', $this->netCommission($order));
+        $this->assertSame(['0.00', '12000.00'], $this->balances());
+        $this->assertSame([], $this->rewards());
+        $this->assertSame(0.0, $this->referrerBalance());
+    }
+
     /** Commission and settlement rows refused, then allowed again (nothing at all is booked while it is installed). */
     private function deliveredWithNothingBooked(string $how): Order
     {

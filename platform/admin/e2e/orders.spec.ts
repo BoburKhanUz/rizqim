@@ -116,6 +116,20 @@ test('a refund of the delivery fee alone says so, and cannot be more than the fe
   expect(api.orders.refunds[0]).toMatchObject({ kind: 'delivery_fee', amount: '20000.00' })
 })
 
+test('a refund of the food alone says so to the one who approves it, in the queue and in the dialog', async ({ page, api, signIn }) => {
+  api.orders.find('ab55aa00-1111-4222-8333-444455556668')!.delivery_price = '20000.00'
+  api.orders.refunds.push({
+    id: 1, order: 'ab55aa00-1111-4222-8333-444455556668', amount: '100000.00', kind: 'goods', status: 'pending', reason: 'Taom kelmadi',
+    requested_by: { id: 99, name: 'Sardor Operator' }, requested_at: new Date().toISOString(), decided_by: null, decided_at: null, decision_note: null,
+  })
+  await openSignedIn(page, signIn, '/orders', 'aziza@rizqim.uz', { confirmed: true })
+  const queue = page.getByRole('region', { name: 'Tasdiq kutayotgan qaytarishlar' })
+  await expect(queue).toContainText("100 000 so'm (taom) · so'radi: Sardor Operator")
+  await queue.getByRole('link').click()
+  await page.getByRole('button', { name: 'Tasdiqlash' }).click()
+  await expect(page.getByRole('dialog', { name: 'Qaytarishni tasdiqlash' })).toContainText("100 000 so'm (taom)")
+})
+
 test("a refund from the store's own cashbox: one member proposes, another confirms, the commission goes back", async ({ page, api, signIn, context }) => {
   const held = heldStoreRefundOrder()
   api.orders.orders.push(held)

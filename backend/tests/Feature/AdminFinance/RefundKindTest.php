@@ -296,6 +296,35 @@ class RefundKindTest extends TestCase
             ->assertJsonPath('data.refunds.requests.0.kind', 'goods')->assertJsonPath('data.refunds.requests.1.kind', 'delivery_fee');
     }
 
+    /** The approver is told when the sum is for the food without the fee: in the queue, on the card and after the decision. */
+    public function test_a_request_says_when_it_is_for_the_food_without_the_fee(): void
+    {
+        [$asker, $approver] = [$this->confirmedSession($this->asker), $this->confirmedSession($this->approver)];
+        $ask = fn (Order $order, string $amount, ?string $kind = 'goods') => $this->financeJson('POST', "/orders/{$order->uuid}/refund-requests", $asker, array_filter(['amount' => $amount, 'kind' => $kind, 'reason' => 'Taom kelmadi']))->assertCreated();
+        $orders = array_map(fn () => $this->delivered(), range(1, 5));
+
+        $ask($orders[0], '50000')->assertJsonPath('data.food_only', true);
+        $ask($orders[1], '100000')->assertJsonPath('data.food_only', true);
+        $ask($orders[2], '112000')->assertJsonPath('data.food_only', false);
+        $ask($orders[3], '12000', 'delivery_fee')->assertJsonPath('data.food_only', false);
+        // Everything that is left after a part of the food: the fee is in it
+        $this->refund($orders[4], '50000', 'goods');
+        $ask($orders[4], '62000')->assertJsonPath('data.food_only', false);
+        // No delivery fee: nothing to tell apart
+        $plain = $this->delivered(attributes: ['total_price' => '100000.00', 'delivery_price' => '0.00']);
+        $ask($plain, '50000')->assertJsonPath('data.food_only', false);
+
+        $queries = 0;
+        \Illuminate\Support\Facades\DB::listen(function ($query) use (&$queries) {
+            $queries += str_contains($query->sql, 'order_refund_requests') ? 1 : 0;
+        });
+        $queue = $this->financeJson('GET', '/refund-requests', $approver)->assertOk()->json('data.data');
+        $this->assertSame([false, false, false, false, true, true], array_column($queue, 'food_only'));
+        $this->assertSame(2, $queries, 'the page and the requests of its orders: not one per row');
+        $this->financeJson('GET', "/orders/{$orders[0]->uuid}", $approver)->assertOk()->assertJsonPath('data.refunds.requests.0.food_only', true);
+        $this->financeJson('POST', "/refund-requests/{$queue[5]['id']}/approve", $approver, ['reason' => 'Tasdiq'])->assertOk()->assertJsonPath('data.food_only', true);
+    }
+
     /**
      * Random orders (rule, rate, fee, who holds the money, the store's debt and invoices), random refunds of both kinds,
      * some made before the kinds, until everything is given back: after every one the customer, the store and RIZQIM

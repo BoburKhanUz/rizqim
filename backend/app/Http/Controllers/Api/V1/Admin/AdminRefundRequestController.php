@@ -28,7 +28,7 @@ use Illuminate\Validation\Rule;
 #[Group('Admin')]
 class AdminRefundRequestController extends AdminController
 {
-    private const REQUEST = 'array{id: int, uuid: string, amount: string, kind: string|null, status: string, status_label: string, reason: string, requested_by: array{id: int, name: string}|null, requested_at: string|null, decided_by: array{id: int, name: string}|null, decided_at: string|null, decision_note: string|null, execution: array<string, mixed>|null, refund_by: string|null, mine: bool, can_decide: bool}';
+    private const REQUEST = 'array{id: int, uuid: string, amount: string, kind: string|null, food_only: bool, status: string, status_label: string, reason: string, requested_by: array{id: int, name: string}|null, requested_at: string|null, decided_by: array{id: int, name: string}|null, decided_at: string|null, decision_note: string|null, execution: array<string, mixed>|null, refund_by: string|null, mine: bool, can_decide: bool}';
 
     public function __construct(
         private readonly RefundRequestService $refunds,
@@ -54,7 +54,7 @@ class AdminRefundRequestController extends AdminController
         $status = $data['status'] ?? 'pending';
 
         $page = OrderRefundRequest::query()
-            ->with(['order:id,uuid,short_code,store_id,status,order_type,total_price,payment_method', 'store:id,name', 'requester:id,name', 'decider:id,name'])
+            ->with(['order:id,uuid,short_code,store_id,status,order_type,total_price,delivery_price,commission_amount,commission_rate,payment_method', 'store:id,name', 'requester:id,name', 'decider:id,name', 'orderRequests:id,order_id,amount,kind,status'])
             ->when($status !== 'all', fn (Builder $query) => $query->where('status', $status))
             ->when(isset($data['store_id']), fn (Builder $query) => $query->where('store_id', (int) $data['store_id']))
             ->orderByDesc('id')
