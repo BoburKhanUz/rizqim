@@ -14,6 +14,7 @@ use App\Models\Branch;
 use App\Models\Store;
 use App\Models\User;
 use App\Support\Money;
+use App\Support\Quantity;
 use App\Support\StoreTimezone;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -55,7 +56,7 @@ final class AccountingExport
 
     public const MOVEMENT_HEADERS = ['Sana', 'Vaqt', 'Filial', 'Z №', 'Turi', 'Kategoriya', 'Summa', 'Izoh', 'Kim kiritdi', 'Kim tasdiqladi', 'Kimga'];
 
-    public const YIELD_HEADERS = ['Sana', 'Filial', 'Taom', 'Birlik', 'Pishirildi', 'Sotildi', 'Hisobdan chiqarildi', 'Qoldi', 'Farq'];
+    public const YIELD_HEADERS = ['Sana', 'Filial', 'Taom', 'Birlik', 'Sotildi', 'Hisobdan chiqarildi', 'Qoldi'];
 
     public const WRITEOFF_HEADERS = ['Sana', 'Filial', 'Taom', 'Miqdor', 'Birlik', 'Sabab', 'Kim'];
 
@@ -207,8 +208,8 @@ final class AccountingExport
             $writer->addRow(self::row(self::YIELD_HEADERS, $bold));
             foreach ($data['yield'] as $row) {
                 $writer->addRow(self::row([
-                    $row['date'], $row['branch'], $row['product'], $row['unit'], (float) $row['produced'], (float) $row['sold'],
-                    (float) $row['written_off'], (float) $row['left'], (float) $row['variance'],
+                    $row['date'], $row['branch'], $row['product'], $row['unit'], (float) $row['sold'],
+                    (float) $row['written_off'], $row['left'] === null ? '' : (float) $row['left'],
                 ]));
             }
 
@@ -464,7 +465,8 @@ final class AccountingExport
     }
 
     /**
-     * The kazan yield per business day and dish (BatchYieldReport), for the branches that have batches.
+     * What came out of the kazans per business day and dish (BatchYieldReport), for the branches that have batches. The
+     * number written when a pot was opened is a guess and is not reported; `left` only of the pots still open.
      *
      * @param  list<Branch>  $branches
      * @param  array<int, string>  $names
@@ -475,17 +477,22 @@ final class AccountingExport
         $rows = [];
         foreach ($branches as $branch) {
             $report = app(BatchYieldReport::class)->build($branch, $from, $to);
+            $left = [];
+            foreach ($report['batches'] as $pot) {
+                if ($pot['is_open']) {
+                    $key = "{$pot['business_date']}|{$pot['product_id']}|{$pot['unit']}";
+                    $left[$key] = ($left[$key] ?? Quantity::zero())->plus($pot['left']);
+                }
+            }
             foreach (array_reverse($report['days']) as $day) {
                 $rows[] = [
                     'date' => (string) $day['business_date'],
                     'branch' => $names[(int) $branch->id] ?? '',
                     'product' => (string) $day['product_name'],
                     'unit' => (string) $day['unit'],
-                    'produced' => $day['produced'],
                     'sold' => $day['sold'],
                     'written_off' => $day['written_off'],
-                    'left' => $day['left'],
-                    'variance' => $day['variance'],
+                    'left' => ($left["{$day['business_date']}|{$day['product_id']}|{$day['unit']}"] ?? null)?->toNumber(),
                 ];
             }
         }

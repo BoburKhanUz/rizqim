@@ -883,7 +883,7 @@ class OrderStatusService
     {
         // P3-12: a voided POS line already gave its portion back, or was cooked and thrown away (PosOrderService::void)
         $items = $order->items()->where('kitchen_status', '!=', \App\Enums\KitchenItemStatus::VOID->value)
-            ->get(['product_variant_id', 'quantity', 'batch_id', 'batch_quantity', 'stock_taken']);
+            ->get(['product_variant_id', 'quantity', 'batch_id', 'batch_quantity', 'batch_taken', 'stock_taken']);
 
         // What each line took from its variant's stock when it was sold (stock_taken; null: none, the variant was not
         // under stock control then), not its quantity. Decimal quantities (P1-21: 0.5 kg) are added exactly
@@ -906,7 +906,7 @@ class OrderStatusService
         $batches = [];
         foreach ($items->whereNotNull('batch_id') as $item) {
             $batchId = (int) $item->batch_id;
-            $batches[$batchId] = ($batches[$batchId] ?? Quantity::zero())->plus($item->batch_quantity ?? $item->quantity);
+            $batches[$batchId] = ($batches[$batchId] ?? Quantity::zero())->plus($item->takenFromBatch());
         }
         if ($batches !== []) {
             app(\App\Services\Catalog\BatchService::class)->restore($batches);

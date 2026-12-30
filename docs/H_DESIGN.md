@@ -197,7 +197,7 @@ vaqtinchalik faylga yozib oqim bilan beriladi). CSV ko'p varaqni ko'tarmaydi; ma
 | Kunlar | Sana, Filial, Cheklar, Tushum, Naqd, Karta, QR, Nasiya, Avansdan, Sertifikatdan, Qaytarish, Chegirma, Xizmat haqi, Onlayn tushum | `DayReport` |
 | Sotuv (taom va MXIK) | Filial, Taom, Variant, MXIK kodi, Qadoq kodi, Birlik, Miqdor, Summa, QQS stavkasi; ostida: Taomlar jami, Chegirmalar, Xizmat haqi, Xona puli, Qadoq, Jami (= `bills_total`) | To'langan schyot qatorlari (`order_bill_items` → `order_items`, o'chirilmagan), `products` |
 | Chiqimlar | Sana, Vaqt, Filial, Z №, Turi, Kategoriya, Summa, Izoh, Kim kiritdi, Kim tasdiqladi, Kimga (ish haqi); ostida kategoriya bo'yicha jami | `cash_movements` (smenalar bo'yicha) |
-| Qozon hosili | Sana, Filial, Taom, Birlik, Pishirildi, Sotildi, Hisobdan chiqarildi, Qoldi, Farq | `BatchYieldReport::build()` |
+| Qozon hosili | Sana, Filial, Taom, Birlik, Sotildi, Hisobdan chiqarildi, Qoldi (faqat ochiq qozon) | `BatchYieldReport::build()` |
 | Hisobdan chiqarish | Sana, Filial, Taom, Miqdor, Sabab, Kim | `BatchYieldReport` `write_offs` |
 | Ma'lumot | Do'kon, STIR, davr, yaratilgan vaqt, "kun = biznes kun", cheklovlar | — |
 

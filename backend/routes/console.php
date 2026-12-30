@@ -88,6 +88,11 @@ Artisan::command('menu:expire-stop-list', function (\App\Services\Catalog\StopLi
     $this->info($stopList->expire() . ' expired stop-list entries removed');
 })->purpose('Remove stop-list entries whose until time passed and broadcast the change');
 Schedule::command('menu:expire-stop-list')->everyMinute()->withoutOverlapping(5);
+// An empty pot ("qozon") stays on the kitchen's screen until "Tugadi", a new pot or the next business day (docs/MENU.md §4)
+Artisan::command('menu:close-empty-pots', function (\App\Services\Catalog\BatchService $batches) {
+    $this->info($batches->closeEmptyOfEarlierDays() . ' empty pot(s) of earlier business days closed');
+})->purpose('Close the open menu batches that are at 0 and were started on an earlier business day of their branch');
+Schedule::command('menu:close-empty-pots')->hourlyAt(3)->withoutOverlapping(30);
 // P3 integration fix: every prunable model of app/Models (MassPrunable / Prunable: Idempotency-Key responses, expired
 // manager approvals of the POS, pos_approvals) is pruned daily; a new prunable model is picked up without a change here
 Schedule::command('model:prune')->daily()->withoutOverlapping(60);

@@ -11,18 +11,23 @@ use App\Models\Store;
 use App\Support\Quantity;
 use App\Support\StoreTimezone;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * "Hosil hisoboti" (P6-15): per batch and per day, what was cooked against what was sold and written off, so an owner
- * sees what a kazan or a tandir really yields. For every batch started in the business days from..to of the branch:
+ * "Hosil hisoboti" (P6-15): per batch and per day, what was sold and written off, so an owner sees what a kazan or a
+ * tandir really gave. For every batch started in the business days from..to of the branch:
  *
- *   produced   the batch's quantity (opening plus top-ups)
+ *   produced   the number written when the pot was opened (plus an installed app's top-ups): a guess
  *   sold       the portions its order lines took (lines not voided, orders not canceled or rejected)
  *   written_off  taken off with a reason (menu_batch_writeoffs)
- *   left       what the batch still holds (an open batch) or held when it closed
- *   variance   produced - sold - written_off - left: the part nobody explained (recounts, a line voided after the kitchen
- *              cooked it, a cancellation after the batch closed). Zero when the numbers agree.
+ *   left       what the batch still holds (an open batch) or held when it closed (0 after "Tugadi"), with what a
+ *              cancellation brought back since
+ *   variance   produced - sold - written_off - left: the guess against what the pot gave (below zero: it gave more), a
+ *              recount, a line voided after the kitchen cooked it.
+ *
+ * People are shown what came out of a pot (sold, written off, and left while it is open), never the guess, the variance or
+ * the percents of it: those stay in the data.
  *
  * All quantities are in the batch's unit (portions, kg) and are numbers. `in_sets` lists the portions of a dish sold
  * inside a kompleks (set_parts), which do not touch the batch counts.
@@ -55,16 +60,7 @@ final class BatchYieldReport
             ->get();
         $ids = $batches->pluck('id')->all();
 
-        $sold = $ids === [] ? [] : DB::table('order_items')
-            ->join('orders', 'orders.id', '=', 'order_items.order_id')
-            ->whereIn('order_items.batch_id', $ids)
-            ->whereNull('order_items.deleted_at')
-            ->where('order_items.kitchen_status', '!=', 'void')
-            ->whereNotIn('orders.status', ['canceled', 'rejected'])
-            ->groupBy('order_items.batch_id')
-            ->selectRaw('order_items.batch_id as batch_id, sum(coalesce(order_items.batch_quantity, order_items.quantity)) as sold')
-            ->pluck('sold', 'batch_id')
-            ->all();
+        $sold = self::soldOf($ids);
 
         $writeOffs = $ids === [] ? collect() : DB::table('menu_batch_writeoffs')
             ->whereIn('menu_batch_id', $ids)
@@ -113,6 +109,34 @@ final class BatchYieldReport
             'write_offs' => $this->byReason($writeOffs),
             'in_sets' => $this->inSets($branch, $start, $end),
         ];
+    }
+
+    /**
+     * What each batch sold.
+     *
+     * @param  array<int, int>  $ids
+     * @return array<int|string, string>
+     */
+    public static function soldOf(array $ids): array
+    {
+        return $ids === [] ? [] : self::soldLines(DB::query())
+            ->whereIn('order_items.batch_id', $ids)
+            ->groupBy('order_items.batch_id')
+            ->selectRaw('order_items.batch_id as batch_id, sum(coalesce(order_items.batch_quantity, order_items.quantity)) as sold')
+            ->pluck('sold', 'batch_id')
+            ->all();
+    }
+
+    /**
+     * The lines that count as sold: not voided, their orders not canceled or rejected.
+     */
+    public static function soldLines(Builder $query): Builder
+    {
+        return $query->from('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->whereNull('order_items.deleted_at')
+            ->where('order_items.kitchen_status', '!=', 'void')
+            ->whereNotIn('orders.status', ['canceled', 'rejected']);
     }
 
     /**

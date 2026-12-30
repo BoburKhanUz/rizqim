@@ -48,7 +48,7 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
 
     // Batch / kazan stock of a branch (cook, manager, owner)
     Route::get('/owner/batches', [BatchController::class, 'index'])->middleware('permission:batches.manage,menu.view');
-    Route::post('/owner/batches', [BatchController::class, 'store'])->middleware('permission:batches.manage');
+    Route::post('/owner/batches', [BatchController::class, 'store'])->middleware(['permission:batches.manage', EnsureIdempotency::class . ':owner.batches.store,optional']);
     Route::post('/owner/batches/{id}/adjust', [BatchController::class, 'adjust'])->where('id', RowId::ROUTE_PATTERN)->middleware('permission:batches.manage');
     Route::post('/owner/batches/{id}/close', [BatchController::class, 'close'])->where('id', RowId::ROUTE_PATTERN)->middleware('permission:batches.manage');
 

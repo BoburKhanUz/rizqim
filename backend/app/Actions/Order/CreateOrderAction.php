@@ -31,6 +31,7 @@ use App\Domain\Marketplace\WorkingBranches;
 use App\Services\Catalog\BatchService;
 use App\Services\Catalog\ChannelMenu;
 use App\Services\Catalog\MenuAvailability;
+use App\Services\Catalog\OpenPots;
 use App\Services\Order\DiningFeeCalculator;
 use App\Services\Order\OrderLineBuilder;
 use App\Support\Quantity;
@@ -807,9 +808,10 @@ class CreateOrderAction
     }
 
     /**
-     * The batches the order takes from (P1-21): for each line, the branch's open batch of its variant (else of its
-     * product), locked in id order after the variants; refused ("tugadi") when a batch-tracked product has no open
-     * batch or a batch has less left than its lines need. The decrement itself is conditional (BatchService::consume).
+     * The batches the order takes from (P1-21): for each line, the oldest of the branch's open batches of its variant
+     * (else of its product) that holds all of it (OpenPots), locked in id order after the variants; refused ("tugadi")
+     * when a batch-tracked product has no open batch or none holds the line. The decrement itself is conditional
+     * (BatchService::consume).
      *
      * @param  list<array{index: int, variant_uuid: string, quantity: Quantity, modifiers: array<string, int>}>  $lines
      * @param  Collection<string, ProductVariant>  $variants
@@ -842,39 +844,22 @@ class CreateOrderAction
             ->when($lock, fn ($query) => $query->lock(\App\Services\Catalog\StockLocks::mode()))
             ->get();
 
+        $pots = new OpenPots($open);
         $lineBatches = [];
-        $needs = [];
         foreach ($lines as $line) {
             $variant = $variants->get($line['variant_uuid']);
-            $batch = MenuAvailability::batchFor($variant, $open->where('product_id', $variant->product_id));
-
-            if ($batch === null) {
+            if (!$pots->serve($variant)) {
                 if ($variant->product->batch_tracked) {
                     throw $this->soldOut($variant);
                 }
                 continue;
             }
 
-            $lineBatches[$line['index']] = $batch;
-            $needs[$batch->id] ??= ['batch' => $batch, 'quantity' => Quantity::zero(), 'variants' => collect()];
-            $needs[$batch->id]['quantity'] = $needs[$batch->id]['quantity']->plus($line['quantity']->times(MenuAvailability::consumptionOf($variant)));
-            $needs[$batch->id]['variants']->push($variant);
+            $lineBatches[$line['index']] = $pots->take($variant, $line['quantity']->times(MenuAvailability::consumptionOf($variant)))
+                ?? throw $this->soldOut($variant, $pots->fullest($variant));
         }
 
-        ksort($needs);
-        foreach ($needs as $need) {
-            if ($need['batch']->left()->isLessThan($need['quantity'])) {
-                throw $this->soldOut($need['variants']->first(), $need['batch']);
-            }
-
-            // Every variant the batch serves, for the "now sold out" announcement
-            $need['variants'] = $need['batch']->product_variant_id !== null
-                ? $need['variants']->unique('id')->values()
-                : ProductVariant::where('product_id', $need['batch']->product_id)->get(['id', 'product_id', 'batch_consumption']);
-            $needs[$need['batch']->id] = $need;
-        }
-
-        return ['line_batches' => $lineBatches, 'batches' => array_values($needs)];
+        return ['line_batches' => $lineBatches, 'batches' => $pots->needs()];
     }
 
     private function soldOut(ProductVariant $variant, ?MenuBatch $batch = null): ValidationException

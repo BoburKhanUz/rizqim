@@ -26,7 +26,9 @@ class MenuAvailabilityController extends Controller
      *
      * What cannot be ordered right now on each active branch of the store (P1-21): `stopped` product/variant/modifier
      * ids (stop-list and branch switches, `stop_list` has reasons and `until`), `sold_out.variants` (batch stock:
-     * "tugadi") and the open `batches` with what is left. Refetch it on the `menu.availability_changed` event (public
+     * "tugadi") and the open `batches`, one row per dish with what is left in all its batches. With `branch_id` it is the
+     * staff's answer (tills, staff screens): a dish whose open batch is at 0 stays on sale there with 0 left, and only a
+     * closed batch makes it sold out; without it the customers', who stop at 0. Refetch it on the `menu.availability_changed` event (public
      * channel `menu.{store_id}`). `is_open` (without `branch_id`): whether the branch would take a customer's order
      * now. The same data is in GET /catalog?store_id=… as `availability`.
      *
