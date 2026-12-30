@@ -6,6 +6,7 @@ import { cx, EmptyState, PageHeader, TAB_CLASS, tabTone } from '@rizqim/ui';
 import { useStuck } from '@/lib/api/integrations';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
+import { TabStrip } from '../TabStrip';
 import { ConnectionsTab } from './ConnectionsTab';
 import { EventsTab } from './EventsTab';
 import { StuckTab } from './StuckTab';
@@ -61,22 +62,24 @@ export function IntegrationsView({ initial = {} }: { initial?: IntegrationsIniti
   return (
     <>
       <PageHeader title={t('nav_integrations')} subtitle={t('integrations_subtitle')} />
-      <div role="tablist" aria-label={t('integrations_tabsLabel')} className="mb-4 flex flex-wrap gap-2">
-        {INTEGRATIONS_TABS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`${prefix}-tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls={`${prefix}-panel-${id}`}
-            onClick={() => choose(id)}
-            className={cx(TAB_CLASS, tabTone(tab === id))}
-          >
-            {id === 'stuck' && stuckCount > 0 ? t('integrations_tab_stuckCount', { count: stuckCount }) : t(`integrations_tab_${id}`)}
-          </button>
-        ))}
-      </div>
+      <TabStrip value={tab}>
+        <div role="tablist" aria-label={t('integrations_tabsLabel')} className="mb-4 flex flex-wrap gap-2">
+          {INTEGRATIONS_TABS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`${prefix}-tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls={`${prefix}-panel-${id}`}
+              onClick={() => choose(id)}
+              className={cx(TAB_CLASS, tabTone(tab === id))}
+            >
+              {id === 'stuck' && stuckCount > 0 ? t('integrations_tab_stuckCount', { count: stuckCount }) : t(`integrations_tab_${id}`)}
+            </button>
+          ))}
+        </div>
+      </TabStrip>
       <div role="tabpanel" id={`${prefix}-panel-${tab}`} aria-labelledby={`${prefix}-tab-${tab}`}>
         {tab === 'connections' && (
           <ConnectionsTab

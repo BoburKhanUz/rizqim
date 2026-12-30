@@ -11,6 +11,7 @@ import { errorText } from '@/lib/errors';
 import { when } from '@/lib/format';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
+import { TabStrip } from '../TabStrip';
 import { CrmPanel } from './CrmPanel';
 import { ReviewsPanel } from './ReviewsPanel';
 import { StatementPanel } from './StatementPanel';
@@ -182,13 +183,15 @@ export function StoreCardView({ id, initialTab = 'overview' }: { id: number; ini
           </div>
         </Card>
 
-        <Tabs
-          idPrefix="store"
-          label={t('stores_cardTabs')}
-          value={tab}
-          onChange={setTab}
-          tabs={CARD_TABS.filter((key) => key !== 'statement' || can('finance.view')).map((key) => ({ id: key, label: t(`stores_card_${key}`) }))}
-        />
+        <TabStrip value={tab}>
+          <Tabs
+            idPrefix="store"
+            label={t('stores_cardTabs')}
+            value={tab}
+            onChange={setTab}
+            tabs={CARD_TABS.filter((key) => key !== 'statement' || can('finance.view')).map((key) => ({ id: key, label: t(`stores_card_${key}`) }))}
+          />
+        </TabStrip>
         <div role="tabpanel" id={`store-panel-${tab}`} aria-labelledby={`store-tab-${tab}`} className="flex flex-col gap-5">
           {tab === 'overview' && <Overview store={store} />}
           {tab === 'branches' && <Branches store={store} />}

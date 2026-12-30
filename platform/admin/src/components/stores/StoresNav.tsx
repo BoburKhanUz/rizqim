@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { cx, TAB_CLASS, tabTone } from '@rizqim/ui';
 import type { MessageKey } from '@/i18n';
 import { useT } from '../I18nProvider';
+import { TabStrip } from '../TabStrip';
 
 // The pages of Ovqatxonalar, as link tabs: the list, the pipeline, tasks, announcements, demand (wave X7)
 const TABS: ReadonlyArray<{ key: 'list' | 'pipeline' | 'tasks' | 'broadcasts' | 'demand'; href: string; label: MessageKey }> = [
@@ -17,12 +18,14 @@ const TABS: ReadonlyArray<{ key: 'list' | 'pipeline' | 'tasks' | 'broadcasts' | 
 export function StoresNav({ current }: { current: (typeof TABS)[number]['key'] }) {
   const t = useT();
   return (
-    <nav aria-label={t('stores_tabs')} className="mb-4 flex flex-wrap gap-2">
-      {TABS.map((tab) => (
-        <Link key={tab.key} href={tab.href} aria-current={tab.key === current ? 'page' : undefined} className={cx(TAB_CLASS, tabTone(tab.key === current))}>
-          {t(tab.label)}
-        </Link>
-      ))}
-    </nav>
+    <TabStrip value={current}>
+      <nav aria-label={t('stores_tabs')} className="mb-4 flex flex-wrap gap-2">
+        {TABS.map((tab) => (
+          <Link key={tab.key} href={tab.href} aria-current={tab.key === current ? 'page' : undefined} className={cx(TAB_CLASS, tabTone(tab.key === current))}>
+            {t(tab.label)}
+          </Link>
+        ))}
+      </nav>
+    </TabStrip>
   );
 }

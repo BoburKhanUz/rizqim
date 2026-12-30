@@ -5,6 +5,7 @@ import { ShieldAlert } from 'lucide-react';
 import { CardSkeletons, EmptyState, PageHeader, Tabs } from '@rizqim/ui';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
+import { TabStrip } from '../TabStrip';
 import { BannersTab } from './BannersTab';
 import { CampaignsTab } from './CampaignsTab';
 import { CategoriesTab } from './CategoriesTab';
@@ -50,7 +51,9 @@ export function MarketingView({ initialTab }: { initialTab?: string }) {
   return (
     <>
       <PageHeader title={t('marketing_title')} subtitle={t('marketing_subtitle')} />
-      <Tabs tabs={tabs} value={tab} onChange={choose} label={t('marketing_tabs')} idPrefix="marketing" />
+      <TabStrip value={tab}>
+        <Tabs tabs={tabs} value={tab} onChange={choose} label={t('marketing_tabs')} idPrefix="marketing" />
+      </TabStrip>
       <div role="tabpanel" id={`marketing-panel-${tab}`} aria-labelledby={`marketing-tab-${tab}`}>
         {tab === 'banners' && <BannersTab />}
         {tab === 'codes' && <CodesTab />}

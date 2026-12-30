@@ -8,6 +8,7 @@ import { DEFAULT_MONTHS, getMetrics, METRICS_KEYS, METRICS_MONTHS, useMetrics, t
 import { errorText } from '@/lib/errors';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
+import { TabStrip } from '../TabStrip';
 import { BarChart, type BarPoint } from './BarChart';
 import { CohortPanel } from './CohortPanel';
 import { CustomersPanel } from './CustomersPanel';
@@ -89,13 +90,15 @@ export function MetricsView({ initialTab = 'overview' }: { initialTab?: MetricsT
         }
       />
 
-      <div role="tablist" aria-label={t('metrics_tabsLabel')} className="mb-4 flex flex-wrap gap-2">
-        {METRICS_TABS.map((id) => (
-          <button key={id} type="button" role="tab" id={`${prefix}-tab-${id}`} aria-selected={tab === id} aria-controls={`${prefix}-panel-${id}`} onClick={() => choose(id)} className={cx(TAB_CLASS, tabTone(tab === id))}>
-            {t(`metrics_tab_${id}`)}
-          </button>
-        ))}
-      </div>
+      <TabStrip value={tab}>
+        <div role="tablist" aria-label={t('metrics_tabsLabel')} className="mb-4 flex flex-wrap gap-2">
+          {METRICS_TABS.map((id) => (
+            <button key={id} type="button" role="tab" id={`${prefix}-tab-${id}`} aria-selected={tab === id} aria-controls={`${prefix}-panel-${id}`} onClick={() => choose(id)} className={cx(TAB_CLASS, tabTone(tab === id))}>
+              {t(`metrics_tab_${id}`)}
+            </button>
+          ))}
+        </div>
+      </TabStrip>
 
       <div role="tabpanel" id={`${prefix}-panel-${tab}`} aria-labelledby={`${prefix}-tab-${tab}`} className="flex max-w-6xl flex-col gap-4">
         {tab === 'customers' ? (
