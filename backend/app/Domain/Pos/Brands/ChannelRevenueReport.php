@@ -24,9 +24,10 @@ use Illuminate\Support\Facades\DB;
  *    included); discounts = its discount; refunds = the POS refunds (pos_refunds), or the whole total of an order
  *    refunded without one; commission = the owner's percent for the channel × total_price when the owner set one
  *    (an aggregator's, ChannelCommissions), else the order's own RIZQIM commission snapshot (orders.commission_amount,
- *    docs/BILLING.md "Komissiya kanal bo'yicha"). A percent set for RIZQIM's own channels (Telegram, the mobile app) is
- *    of what RIZQIM charges on, without the delivery fee (CommissionPolicy::baseOf); one that is the rate the order was
- *    placed at gives the snapshot, so an order keeps what it was charged. net = gross − discounts − refunds − commission.
+ *    docs/BILLING.md "Komissiya kanal bo'yicha"). RIZQIM's own channels (Telegram, the mobile app) show what was really
+ *    charged, whatever percent is set: the percent is only for an order without a snapshot (no rate — placed before
+ *    Billing v2 — and no amount), of the food without the delivery fee (CommissionPolicy::baseOf).
+ *    net = gross − discounts − refunds − commission.
  *  - A refund belongs to the day the money went back (L review F2, as in the day and profit reports): the business day
  *    of its shift. One made by the end of the sale's own business day is taken off with its order; a later one off the
  *    day it was made, in its channel and brands, whatever the period of the sale (a row of refunds alone has `orders`
@@ -131,8 +132,9 @@ final class ChannelRevenueReport
             }
             $percent = $percents[$channel] ?? null;
             $ours = in_array($channel, OrderChannel::customerValues(), true);
+            $charged = Money::of((string) ($order->commission_amount ?? '0'));
             $commission = match (true) {
-                $percent === null, $ours && $order->commission_rate !== null && Money::of($order->commission_rate)->equals($percent) => Money::of((string) ($order->commission_amount ?? '0')),
+                $percent === null, $ours && ($order->commission_rate !== null || !$charged->isZero()) => $charged,
                 $ours => CommissionPolicy::amountOf($total, $order->delivery_price, $percent),
                 default => $total->percent($percent),
             };

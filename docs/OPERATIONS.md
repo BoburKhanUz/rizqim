@@ -1449,11 +1449,12 @@ Migratsiya yo'q, kesh/Redis'ga tegilmaydi: hamma narsa mavjud ustunlardan (`orde
 **Qoida (bitta joyda: `App\Services\Auth\ReferralService::qualifiesForReferralBonus()`).** Taklif qilganga 5 000 ball
 do'stning **mos** yetkazilgan buyurtmasi uchun beriladi. Buyurtma mos, agar:
 
-1. summasi kamida **50 000** so'm (`ReferralService::MIN_ORDER`);
+1. summasi kamida **50 000** so'm (`ReferralService::MIN_ORDER`, jami summa bo'yicha); 10% stavkada 3-shart tufayli
+   amalda taom summasi, ya'ni **yetkazish haqisiz**, kamida 50 000 bo'lishi kerak;
 2. to'lovini **platformaning o'zi tasdiqlagan** (`paymentVerifiedByPlatform`, jadval quyida);
 3. **egasining A qoidasi:** buyurtmaning yozilgan komissiyasi (`orders.commission_amount`, checkout'da olingan va
-   yetkazishda yechiladigan snapshot) bonusdan (`ReferralService::BONUS` = 5 000) **kam emas** — bonus platforma shu
-   buyurtmadan oladigan puldan oshmaydi. 50 000 × 10% = 5 000 — beriladi; 50 000 × 9% = 4 500 — yo'q; 100 000 × 5% —
+   yetkazishda yechiladigan snapshot) bonusdan (`ReferralService::BONUS` = 5 000) **kam emas** (komissiya yetkazish
+   haqisiz summadan olinadi) — bonus platforma shu buyurtmadan oladigan puldan oshmaydi. 50 000 (yetkazish haqisiz) × 10% = 5 000 — beriladi; 50 000 × 9% = 4 500 — yo'q; 100 000 × 5% —
    beriladi; 0% kanal — hech qachon.
 
 Bundan tashqari, bonus berish paytida (qulflar ostida, `LedgerService::grantReferralReward`):

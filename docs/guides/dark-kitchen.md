@@ -186,7 +186,7 @@ Qoidalar:
 
 ### Komissiyalar
 
-**Kanal tushumi** sahifasi tepasidagi **Komissiyalar** tugmasi: har kanal uchun foiz (0 dan 100 gacha) va izoh. Agregator (Yandex, Uzum) o'z komissiyasini o'zi oladi: shu foizni kiriting. Kanal bo'sh qolsa, buyurtmaning RIZQIM komissiyasi hisoblanadi ([hamkor-panel.md](hamkor-panel.md#11-hisobotlar-va-csv)). Komissiya = foiz × buyurtmaning to'lanadigan summasi; Telegram va mobil ilovaga foiz qo'ysangiz, yetkazish haqi ayiriladi (RIZQIM komissiyani yetkazish haqidan olmaydi).
+**Kanal tushumi** sahifasi tepasidagi **Komissiyalar** tugmasi: har kanal uchun foiz (0 dan 100 gacha) va izoh. Agregator (Yandex, Uzum) o'z komissiyasini o'zi oladi: shu foizni kiriting. Kanal bo'sh qolsa, buyurtmaning RIZQIM komissiyasi hisoblanadi ([hamkor-panel.md](hamkor-panel.md#11-hisobotlar-va-csv)). Komissiya = foiz × buyurtmaning to'lanadigan summasi; Telegram va mobil ilovada foiz qo'ysangiz ham RIZQIM haqiqatda olgan komissiya ko'rinadi (u taomdan, yetkazish haqisiz olinadi); foizingiz faqat komissiyasi yozilmagan eski buyurtmaga, yetkazish haqisiz summadan hisoblanadi.
 
 **Misol.** Agregatorda bitta buyurtma: yalpi 1 000 000, chegirma 50 000, to'lanadigan summa 950 000. Qaytarish yo'q. Komissiya 15%: 950 000 × 0,15 = 142 500. Sof tushum = 1 000 000 − 50 000 − 0 − 142 500 = **807 500** so'm.
 

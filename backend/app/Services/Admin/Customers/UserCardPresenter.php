@@ -184,7 +184,7 @@ class UserCardPresenter
             return $result('pending', 'below_minimum', "Bonus kutilmoqda: onlayn to'langan yetkazilgan buyurtmalar " . number_format(\App\Services\Auth\ReferralService::MIN_ORDER, 0, ',', ' ') . " so'mdan kam edi." . $later);
         }
 
-        return $result('pending', 'no_qualifying_order', "Bonus kutilmoqda: taklif qilganga {$amount} ball do'stning RIZQIM orqali onlayn to'langan (to'lovni platforma tasdiqlagan), " . number_format(\App\Services\Auth\ReferralService::MIN_ORDER, 0, ',', ' ') . " so'mdan kam bo'lmagan birinchi yetkazilgan buyurtmasidan so'ng beriladi. Naqd, keshbek va ovqatxonaning o'z Click, Payme, Uzum yoki Paynet hisobiga to'langan buyurtmalar hisobga olinmaydi"
+        return $result('pending', 'no_qualifying_order', "Bonus kutilmoqda: taklif qilganga {$amount} ball do'stning RIZQIM orqali onlayn to'langan (to'lovni platforma tasdiqlagan), " . number_format(\App\Services\Auth\ReferralService::MIN_ORDER, 0, ',', ' ') . " so'mdan (yetkazish haqisiz) kam bo'lmagan birinchi yetkazilgan buyurtmasidan so'ng beriladi. Naqd, keshbek va ovqatxonaning o'z Click, Payme, Uzum yoki Paynet hisobiga to'langan buyurtmalar hisobga olinmaydi"
             . ($unverified > 0 ? " (bunday yetkazilgan buyurtmalar: {$unverified})" : '') . '.');
     }
 
