@@ -55,6 +55,8 @@ class FleetConcurrencyTest extends TestCase
                 DB::table($table)->whereIn('courier_id', $fleet)->delete();
             }
             $this->purgeAsOwner('ALTER TABLE fleet_entries ENABLE TRIGGER USER');
+            // Of no store: purgeStores() does not find them
+            $this->withoutAuditLogGuard(fn () => DB::table('audit_logs')->where('action', 'like', 'fleet.courier%')->delete());
             IdempotencyKey::query()->where('actor_type', 'user')->whereIn('actor_id', $userIds)->delete();
             DB::table('personal_access_tokens')->whereIn('tokenable_id', $userIds)->delete();
             DB::table('features')->whereIn('scope', [Feature::serializeScope($this->store), Feature::serializeScope($this->other)])->delete();
