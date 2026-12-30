@@ -1109,14 +1109,39 @@ class _PaymentPageState extends State<PaymentPage> {
   );
 
   Widget _form(RzColors c) {
-    final Widget summary = _summary(c);
     final Widget entry = _entry(c);
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints box) {
         if (box.maxWidth < 900) {
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: <Widget>[summary, const SizedBox(height: 16), entry],
+          // The button stays at the bottom, under the thumb: above the form it was out of reach and out of sight
+          // once the change was read
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: <Widget>[
+                    _summary(c),
+                    const SizedBox(height: 16),
+                    entry,
+                  ],
+                ),
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  border: Border(top: BorderSide(color: c.line)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: _submitArea(c),
+                  ),
+                ),
+              ),
+            ],
           );
         }
         return Row(
@@ -1126,7 +1151,11 @@ class _PaymentPageState extends State<PaymentPage> {
               flex: 4,
               child: ListView(
                 padding: const EdgeInsets.all(16),
-                children: <Widget>[summary],
+                children: <Widget>[
+                  _summary(c),
+                  const SizedBox(height: 12),
+                  _submitArea(c),
+                ],
               ),
             ),
             Expanded(
@@ -1215,7 +1244,16 @@ class _PaymentPageState extends State<PaymentPage> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  Widget _submitArea(RzColors c) {
+    final PosMoney remaining = _remaining;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
         if (_blocking != null) ...<Widget>[
           _shiftBanner(),
           const SizedBox(height: 12),
