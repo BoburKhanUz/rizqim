@@ -13,10 +13,12 @@ import '../models/get_v1_owner_batches_response.dart';
 import '../models/post_v1_owner_batch_plans_response.dart';
 import '../models/post_v1_owner_batches_id_adjust_response.dart';
 import '../models/post_v1_owner_batches_id_close_response.dart';
+import '../models/post_v1_owner_batches_id_reopen_response.dart';
 import '../models/post_v1_owner_batches_id_write_off_response.dart';
 import '../models/post_v1_owner_batches_response.dart';
 import '../models/v1_owner_batch_plans_request_body.dart';
 import '../models/v1_owner_batches_id_adjust_request_body.dart';
+import '../models/v1_owner_batches_id_close_request_body.dart';
 import '../models/v1_owner_batches_id_write_off_request_body.dart';
 import '../models/v1_owner_batches_request_body.dart';
 
@@ -78,9 +80,10 @@ abstract class OwnerBatchesApi {
   /// Yield report (hosil hisoboti).
   ///
   /// P6-15, module `batches`: for the batches started between two business days (`from`, `to`, YYYY-MM-DD; default.
-  /// today; at most 93 days) what was cooked (`produced`), sold, written off, what is left and the unexplained.
-  /// `variance`, per batch (`batches`) and per day and dish (`days`); `write_offs` adds the written-off portions by.
-  /// reason and `in_sets` the portions of dishes sold inside a kompleks. Quantities are numbers in the batch's unit.
+  /// today; at most 93 days) what came out of them (`sold`, `written_off`) and what an open one still holds (`left`),.
+  /// per batch (`batches`) and per day and dish (`days`); `write_offs` adds the written-off portions by reason and.
+  /// `in_sets` the portions of dishes sold inside a kompleks. `produced` is the number guessed when the batch was.
+  /// opened; it, `variance` and the percents are data only and are shown to nobody. Quantities are numbers in the batch's unit.
   /// (portions, kg); percents are strings. Needs reports.view or batches.manage.
   ///
   /// [branchId] - Required unless the caller is bound to a branch.
@@ -97,8 +100,9 @@ abstract class OwnerBatchesApi {
 
   /// A branch's batches.
   ///
-  /// Open batches first (with what is left), then the latest closed ones. Branch-bound staff always get their own.
-  /// branch.
+  /// Open batches first, oldest first (with what is left; a dish may have several), then the latest closed ones.
+  /// Branch-bound staff always get their own branch. `last_yields`: what the last pot of each dish really gave.
+  /// (`actual`: sold and written off), to start a new pot's number with; only pots that ended empty and sold something.
   ///
   /// [branchId] - Required unless the caller is bound to a branch.
   ///
@@ -112,17 +116,23 @@ abstract class OwnerBatchesApi {
   /// Open a batch.
   ///
   /// What the branch cooked of a product (`product_variant_id` null: the batch serves every variant, each using its.
-  /// `batch_consumption` per unit, e.g. 0.7 for a "0.7 porsiya"). One open batch per branch and product/variant: 422.
-  /// otherwise.
+  /// `batch_consumption` per unit, e.g. 0.7 for a "0.7 porsiya"). One pot is one cooking: a second one opens also while.
+  /// the first still has food. Opening closes the dish's empty batches (less left than its smallest portion) and those of.
+  /// an earlier business day started more than 12 hours ago (their counts stay). Send an Idempotency-Key so a retry does.
+  /// not open the same pot twice; without one, the same person's same pot within 60 seconds, nothing sold from it yet, is.
+  /// answered with the first one.
+  ///
+  /// [idempotencyKey] - Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.
   @POST('/v1/owner/batches')
   Future<PostV1OwnerBatchesResponse> batchStore({
     @Body() required V1OwnerBatchesRequestBody body,
+    @Header('Idempotency-Key') String? idempotencyKey,
   });
 
-  /// Top up or correct a batch.
+  /// Correct a batch.
   ///
-  /// `add`: more was cooked (produced and left both grow). `quantity_left`: set what is left (a recount). One of.
-  /// them is required.
+  /// `quantity_left`: what is left now (a recount; it may be more than was written, `quantity_produced` stays). `add`:.
+  /// kept for installed apps (produced and left both grow; a new pot is a new batch). One of them is required.
   @POST('/v1/owner/batches/{id}/adjust')
   Future<PostV1OwnerBatchesIdAdjustResponse> batchAdjust({
     @Path('id') required int id,
@@ -131,10 +141,26 @@ abstract class OwnerBatchesApi {
 
   /// Close a batch.
   ///
-  /// A batch-tracked product is "tugadi" on the branch until a new batch opens. Closing a closed batch is a no-op.
+  /// `empty: true` ("Tugadi"): the pot is empty whatever its count says: `quantity_left` becomes 0 and the batch closes.
+  /// in one step, nothing is written off. Without it the count stays. A batch-tracked product without another open.
+  /// batch is "tugadi" until a new one opens. Closing a closed batch is a no-op.
   @POST('/v1/owner/batches/{id}/close')
   Future<PostV1OwnerBatchesIdCloseResponse> batchClose({
     @Path('id') required int id,
+    @Body() V1OwnerBatchesIdCloseRequestBody? body,
+  });
+
+  /// Reopen a batch closed by mistake.
+  ///
+  /// Undoes "Tugadi" or a closing of the same batch: it is sold from again with the count it had then, plus what canceled.
+  /// orders gave back to it since. Not a batch of an earlier business day started more than 12 hours ago (422 `errors.batch`). Reopening an.
+  /// open batch is a no-op. Audited (`menu.batch_reopened`).
+  ///
+  /// [idempotencyKey] - Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.
+  @POST('/v1/owner/batches/{id}/reopen')
+  Future<PostV1OwnerBatchesIdReopenResponse> batchReopen({
+    @Path('id') required int id,
+    @Header('Idempotency-Key') String? idempotencyKey,
   });
 
   /// Write off unsold portions.

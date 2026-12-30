@@ -6,7 +6,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'mode2.dart';
 import 'chosen.dart';
-import 'branches4.dart';
+import 'branches3.dart';
 
 part 'data148.g.dart';
 
@@ -26,7 +26,7 @@ class Data148 {
   final Chosen? chosen;
   @JsonKey(name: 'min_order_amount')
   final String minOrderAmount;
-  final List<Branches4> branches;
+  final List<Branches3> branches;
 
   Map<String, Object?> toJson() => _$Data148ToJson(this);
 }

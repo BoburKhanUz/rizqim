@@ -13,7 +13,7 @@ Data148 _$Data148FromJson(Map<String, dynamic> json) => Data148(
       : Chosen.fromJson(json['chosen'] as String?),
   minOrderAmount: json['min_order_amount'] as String,
   branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches4.fromJson(e as Map<String, dynamic>))
+      .map((e) => Branches3.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

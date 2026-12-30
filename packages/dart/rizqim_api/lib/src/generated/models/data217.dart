@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'modifiers7.dart';
-import 'product_rules2.dart';
+import 'modifiers6.dart';
+import 'product_rules.dart';
 
 part 'data217.g.dart';
 
@@ -47,11 +47,11 @@ class Data217 {
   final int sortOrder;
   @JsonKey(name: 'is_active')
   final bool isActive;
-  final List<Modifiers7> modifiers;
+  final List<Modifiers6> modifiers;
   @JsonKey(name: 'product_ids')
   final List<int> productIds;
   @JsonKey(name: 'product_rules')
-  final ProductRules2 productRules;
+  final ProductRules productRules;
 
   Map<String, Object?> toJson() => _$Data217ToJson(this);
 }

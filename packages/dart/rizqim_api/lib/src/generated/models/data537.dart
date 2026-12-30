@@ -4,10 +4,10 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items95.dart';
+import 'items94.dart';
 import 'pickup_status.dart';
-import 'assembly4.dart';
-import 'pickup49.dart';
+import 'assembly3.dart';
+import 'pickup48.dart';
 
 part 'data537.g.dart';
 
@@ -64,7 +64,7 @@ class Data537 {
   final int itemsTotal;
   @JsonKey(name: 'items_ready')
   final int itemsReady;
-  final List<Items95> items;
+  final List<Items94> items;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'accepted_at')
@@ -81,8 +81,8 @@ class Data537 {
   final int? queueNumber;
   @JsonKey(name: 'pickup_status')
   final PickupStatus? pickupStatus;
-  final Assembly4? assembly;
-  final Pickup49? pickup;
+  final Assembly3? assembly;
+  final Pickup48? pickup;
 
   Map<String, Object?> toJson() => _$Data537ToJson(this);
 }

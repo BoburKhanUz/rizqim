@@ -7,7 +7,7 @@ part of 'data532.dart';
 // **************************************************************************
 
 Data532 _$Data532FromJson(Map<String, dynamic> json) => Data532(
-  serviceChargeAmount: json['service_charge_amount'] as String,
+  discount: json['discount'] as String,
   shortCode: json['short_code'] as String?,
   status: json['status'] as String,
   statusLabel: json['status_label'] as String,
@@ -21,11 +21,11 @@ Data532 _$Data532FromJson(Map<String, dynamic> json) => Data532(
   awaitsPayment: json['awaits_payment'] as bool,
   pickup: json['pickup'] == null
       ? null
-      : Pickup45.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup44.fromJson(json['pickup'] as Map<String, dynamic>),
   subtotal: json['subtotal'] as String,
-  discount: json['discount'] as String,
-  deliveryPrice: json['delivery_price'] as String,
   uuid: json['uuid'] as String,
+  deliveryPrice: json['delivery_price'] as String,
+  serviceChargeAmount: json['service_charge_amount'] as String,
   placeFeeAmount: json['place_fee_amount'] as String,
   packagingAmount: json['packaging_amount'] as String,
   totalPrice: json['total_price'] as String,
@@ -35,43 +35,29 @@ Data532 _$Data532FromJson(Map<String, dynamic> json) => Data532(
   tableRef: json['table_ref'] as String?,
   cancelReason: json['cancel_reason'] as String?,
   cancelNote: json['cancel_note'] as String?,
-  customer: json['customer'] == null
-      ? null
-      : Customer9.fromJson(json['customer'] as Map<String, dynamic>),
+  waitingSeconds: (json['waiting_seconds'] as num).toInt(),
   delivery: json['delivery'] == null
       ? null
-      : Delivery9.fromJson(json['delivery'] as Map<String, dynamic>),
-  tillRefundDue: json['till_refund_due'] as String?,
+      : Delivery8.fromJson(json['delivery'] as Map<String, dynamic>),
+  closedAt: json['closed_at'] as String?,
   courier: json['courier'] == null
       ? null
-      : Courier15.fromJson(json['courier'] as Map<String, dynamic>),
+      : Courier14.fromJson(json['courier'] as Map<String, dynamic>),
   itemsTotal: (json['items_total'] as num).toInt(),
   itemsReady: (json['items_ready'] as num).toInt(),
-  canMarkCashRefunded: json['can_mark_cash_refunded'] as bool,
+  items: (json['items'] as List<dynamic>)
+      .map((e) => Items90.fromJson(e as Map<String, dynamic>))
+      .toList(),
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
   acceptedAt: json['accepted_at'] as String?,
   preparingAt: json['preparing_at'] as String?,
   readyAt: json['ready_at'] as String?,
-  closedAt: json['closed_at'] as String?,
-  waitingSeconds: (json['waiting_seconds'] as num).toInt(),
-  refundDue: json['refund_due'] as String?,
-  statusHistory: (json['status_history'] as List<dynamic>)
-      .map((e) => StatusHistory.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  refundBy: json['refund_by'] as String?,
-  refundReturned: json['refund_returned'] as bool?,
-  items: (json['items'] as List<dynamic>)
-      .map((e) => Items91.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  nextStatuses: (json['next_statuses'] as List<dynamic>?)
-      ?.map((e) => e as String)
-      .toList(),
-  canSendOut: json['can_send_out'] as bool?,
-  acceptedBy: json['accepted_by'] == null
+  customer: json['customer'] == null
       ? null
-      : AcceptedBy.fromJson(json['accepted_by'] as Map<String, dynamic>),
+      : Customer8.fromJson(json['customer'] as Map<String, dynamic>),
   tillUnpaid: json['till_unpaid'] as bool?,
+  canSendOut: json['can_send_out'] as bool?,
 );
 
 Map<String, dynamic> _$Data532ToJson(Data532 instance) => <String, dynamic>{
@@ -116,12 +102,4 @@ Map<String, dynamic> _$Data532ToJson(Data532 instance) => <String, dynamic>{
   'closed_at': instance.closedAt,
   'waiting_seconds': instance.waitingSeconds,
   'till_unpaid': instance.tillUnpaid,
-  'status_history': instance.statusHistory,
-  'refund_by': instance.refundBy,
-  'refund_returned': instance.refundReturned,
-  'refund_due': instance.refundDue,
-  'can_mark_cash_refunded': instance.canMarkCashRefunded,
-  'till_refund_due': instance.tillRefundDue,
-  'accepted_by': instance.acceptedBy,
-  'next_statuses': instance.nextStatuses,
 };

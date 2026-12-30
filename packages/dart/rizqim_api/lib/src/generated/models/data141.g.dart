@@ -7,6 +7,7 @@ part of 'data141.dart';
 // **************************************************************************
 
 Data141 _$Data141FromJson(Map<String, dynamic> json) => Data141(
+  saved: json['saved'] as bool,
   target: json['target'] as String,
   targetId: (json['target_id'] as num).toInt(),
   name: json['name'] as String,
@@ -14,16 +15,17 @@ Data141 _$Data141FromJson(Map<String, dynamic> json) => Data141(
   yieldInBatchUnits: json['yield_in_batch_units'] as bool,
   recipe: json['recipe'] == null
       ? null
-      : Recipe4.fromJson(json['recipe'] as Map<String, dynamic>),
+      : Recipe3.fromJson(json['recipe'] as Map<String, dynamic>),
   inherited: json['inherited'] == null
       ? null
-      : Inherited4.fromJson(json['inherited'] as Map<String, dynamic>),
+      : Inherited3.fromJson(json['inherited'] as Map<String, dynamic>),
   versions: (json['versions'] as List<dynamic>)
-      .map((e) => Versions4.fromJson(e as Map<String, dynamic>))
+      .map((e) => Versions3.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data141ToJson(Data141 instance) => <String, dynamic>{
+  'saved': instance.saved,
   'target': instance.target,
   'target_id': instance.targetId,
   'name': instance.name,

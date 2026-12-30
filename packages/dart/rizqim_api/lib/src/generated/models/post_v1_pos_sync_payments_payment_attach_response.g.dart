@@ -12,7 +12,7 @@ _$PostV1PosSyncPaymentsPaymentAttachResponseFromJson(
 ) => PostV1PosSyncPaymentsPaymentAttachResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data508.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data509.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosSyncPaymentsPaymentAttachResponseToJson(

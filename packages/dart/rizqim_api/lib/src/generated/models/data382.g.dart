@@ -8,7 +8,7 @@ part of 'data382.dart';
 
 Data382 _$Data382FromJson(Map<String, dynamic> json) => Data382(
   staff: (json['staff'] as List<dynamic>)
-      .map((e) => Staff11.fromJson(e as Map<String, dynamic>))
+      .map((e) => Staff10.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

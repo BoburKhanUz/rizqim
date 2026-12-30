@@ -216,10 +216,13 @@ class _OwnerBatchesApi implements OwnerBatchesApi {
   @override
   Future<PostV1OwnerBatchesResponse> batchStore({
     required V1OwnerBatchesRequestBody body,
+    String? idempotencyKey,
   }) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
-    final _headers = <String, dynamic>{};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{r'Idempotency-Key': idempotencyKey};
+    _headers.removeWhere((k, v) => v == null);
     final _data = <String, dynamic>{};
     _data.addAll(body.toJson());
     final _options = _setStreamType<PostV1OwnerBatchesResponse>(
@@ -278,11 +281,14 @@ class _OwnerBatchesApi implements OwnerBatchesApi {
   @override
   Future<PostV1OwnerBatchesIdCloseResponse> batchClose({
     required int id,
+    V1OwnerBatchesIdCloseRequestBody? body,
   }) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
+    queryParameters.removeWhere((k, v) => v == null);
     final _headers = <String, dynamic>{};
-    const Map<String, dynamic>? _data = null;
+    final _data = <String, dynamic>{};
+    _data.addAll(body?.toJson() ?? <String, dynamic>{});
     final _options = _setStreamType<PostV1OwnerBatchesIdCloseResponse>(
       Options(method: 'POST', headers: _headers, extra: _extra)
           .compose(
@@ -297,6 +303,38 @@ class _OwnerBatchesApi implements OwnerBatchesApi {
     late PostV1OwnerBatchesIdCloseResponse _value;
     try {
       _value = PostV1OwnerBatchesIdCloseResponse.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
+  Future<PostV1OwnerBatchesIdReopenResponse> batchReopen({
+    required int id,
+    String? idempotencyKey,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{r'Idempotency-Key': idempotencyKey};
+    _headers.removeWhere((k, v) => v == null);
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<PostV1OwnerBatchesIdReopenResponse>(
+      Options(method: 'POST', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/v1/owner/batches/${id}/reopen',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late PostV1OwnerBatchesIdReopenResponse _value;
+    try {
+      _value = PostV1OwnerBatchesIdReopenResponse.fromJson(_result.data!);
     } on Object catch (e, s) {
       errorLogger?.logError(e, s, _options, response: _result);
       rethrow;

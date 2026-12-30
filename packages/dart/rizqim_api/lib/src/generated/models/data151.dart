@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch5.dart';
-import 'polygon2.dart';
-import 'bbox2.dart';
+import 'branch4.dart';
+import 'polygon.dart';
+import 'bbox.dart';
 
 part 'data151.g.dart';
 
@@ -37,9 +37,9 @@ class Data151 {
   final String name;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final Branch5? branch;
-  final Polygon2 polygon;
-  final Bbox2 bbox;
+  final Branch4? branch;
+  final Polygon polygon;
+  final Bbox bbox;
   @JsonKey(name: 'area_km2')
   final String areaKm2;
   @JsonKey(name: 'delivery_price')

@@ -7,8 +7,8 @@ part of 'data389.dart';
 // **************************************************************************
 
 Data389 _$Data389FromJson(Map<String, dynamic> json) => Data389(
-  bill: Bill4.fromJson(json['bill'] as Map<String, dynamic>),
-  order: Order7.fromJson(json['order'] as Map<String, dynamic>),
+  bill: Bill3.fromJson(json['bill'] as Map<String, dynamic>),
+  order: Order6.fromJson(json['order'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data389ToJson(Data389 instance) => <String, dynamic>{

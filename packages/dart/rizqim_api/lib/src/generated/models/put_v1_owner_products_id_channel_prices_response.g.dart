@@ -12,7 +12,7 @@ _$PutV1OwnerProductsIdChannelPricesResponseFromJson(
 ) => PutV1OwnerProductsIdChannelPricesResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data275.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data276.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PutV1OwnerProductsIdChannelPricesResponseToJson(
