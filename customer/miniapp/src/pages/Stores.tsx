@@ -3,12 +3,13 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useLanguageStore } from '../store/languageStore';
 import { catalogTexts } from '../i18n/extra/catalog';
 import { hapticFeedback } from '../lib/telegram';
-import { Store } from 'lucide-react';
+import { Info, Store } from 'lucide-react';
 import { getLocationParams } from '../lib/location';
 import OutOfAreaState from '../features/address/OutOfAreaState';
 import { NBSP } from '../lib/format';
 import { searchStores, STORES_PER_PAGE } from '../lib/marketplace';
-import { Button, EmptyState, InlineError, PageHeader } from '../components/ui';
+import { EmptyState, InlineError, PageHeader } from '../components/ui';
+import { ShopButton } from '../components/look';
 import { HeaderLine } from '../components/catalog/HeaderLine';
 import { SearchField } from '../components/catalog/SearchField';
 import { StoreCard } from '../components/catalog/StoreCard';
@@ -73,37 +74,34 @@ export default function Stores() {
   useTrackSearch(searchQuery, filteredStores.length, !loading && (!hasNextPage || isFetchNextPageError));
 
   return (
-    <div className="flex flex-col gap-4 px-4 pb-4 pt-2 animate-fade-in">
+    <div className="flex flex-col px-5 pb-6 animate-fade-in">
       <PageHeader
         back
         title={text('allStores')}
         subtitle={loading ? <HeaderLine /> : error ? NBSP : text('storeCount', { count })}
       />
 
+      <SearchField value={searchQuery} onChange={setSearchQuery} placeholder={text('storeSearch')} className="mt-2" />
+
       <Link
         to="/stores/ranking"
         onClick={() => hapticFeedback('light')}
-        className="tap-area -mt-2 self-start text-footnote font-medium text-brand underline underline-offset-2"
+        className="mt-1 mb-1 flex min-h-11 items-center gap-2 self-start text-note font-bold text-fg focus-visible:outline-2 focus-visible:outline-brand"
       >
+        <Info aria-hidden="true" className="size-[18px] shrink-0" />
         {t('rankingLink')}
       </Link>
-
-      <SearchField
-        value={searchQuery}
-        onChange={setSearchQuery}
-        placeholder={text('storeSearch')}
-      />
 
       {error ? (
         <InlineError onRetry={() => void pages.refetch()} />
       ) : loading ? (
-        <div className="flex flex-col gap-3" aria-busy="true">
+        <div className="flex flex-col" aria-busy="true">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="flex gap-3 rounded-card border border-line bg-surface p-4">
-              <div className="size-16 animate-pulse rounded-card bg-surface-2" />
-              <div className="flex-1 space-y-2 pt-1">
-                <div className="h-4 w-2/3 animate-pulse rounded-control bg-surface-2" />
-                <div className="h-3 w-full animate-pulse rounded-control bg-surface-2" />
+            <div key={i} className="flex items-center gap-3.5 py-3">
+              <div className="h-23 w-26 animate-pulse rounded-tile bg-soft" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-2/3 animate-pulse rounded-control bg-soft" />
+                <div className="h-3 w-full animate-pulse rounded-control bg-soft" />
               </div>
             </div>
           ))}
@@ -112,24 +110,24 @@ export default function Stores() {
         !searching && Object.keys(location).length > 0 ? <OutOfAreaState /> :
         <EmptyState icon={Store} title={text('storesNotFound')} />
       ) : (
-        <div className="flex flex-col gap-3 animate-fade-in">
+        <div className="flex flex-col animate-fade-in">
           {filteredStores.map((store) => (
             <StoreCard
               key={store.id}
               store={store}
-              variant="wide"
+              variant="row"
               isFavorite={favoriteStores.includes(store.uuid)}
               onToggleFavorite={() => toggleFavoriteStore(store.uuid)}
             />
           ))}
           {hasNextPage && (
-            <div ref={sentinel} className="flex flex-col items-center gap-2 py-2">
+            <div ref={sentinel} className="flex flex-col items-center gap-2 py-3">
               {isFetchNextPageError ? (
                 <InlineError onRetry={() => void fetchNextPage()} />
               ) : (
-                <Button variant="secondary" onClick={() => void fetchNextPage()} disabled={isFetchingNextPage} aria-busy={isFetchingNextPage || undefined}>
+                <ShopButton kind="soft" size="sm" onClick={() => void fetchNextPage()} disabled={isFetchingNextPage} aria-busy={isFetchingNextPage || undefined}>
                   {text(isFetchingNextPage ? 'loadingMore' : 'showMore')}
-                </Button>
+                </ShopButton>
               )}
             </div>
           )}

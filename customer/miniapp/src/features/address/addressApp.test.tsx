@@ -97,13 +97,13 @@ describe('no store here: "tell me" for a customer Telegram cannot reach', () => 
     );
     await flush();
   };
-  const button = () => screen.queryByRole('button', { name: "Restoran ochilsa xabar bering" });
+  const button = () => screen.queryByRole('button', { name: 'Ochilsa xabar bering' });
 
   it.each([null, 'temp_1'])('the app does not promise it (telegram_id: %s)', async (id) => {
     inTheApp();
     await show(id);
     expect(button()).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: "Manzilni o'zgartirish" })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Boshqa manzil' })).toBeInTheDocument();
   });
 
   it('the app offers it with a linked Telegram, and says the message comes there', async () => {

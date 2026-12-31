@@ -108,7 +108,7 @@ describe('StoreDetail: return policy (wave Q1)', () => {
       user: { id: null, name: "O'chirilgan foydalanuvchi" },
     };
     await open(undefined, [rating]);
-    fireEvent.click(screen.getByRole('tab', { name: /Fikrlar/ }));
+    fireEvent.click(screen.getByRole('link', { name: 'Fikrlar 1' }));
     expect(screen.getByText("O'chirilgan foydalanuvchi")).toBeInTheDocument();
     expect(screen.getByText('Mazali edi')).toBeInTheDocument();
   });

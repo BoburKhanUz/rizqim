@@ -6,7 +6,7 @@ import { cx } from '@rizqim/ui';
 // which read on Telegram's light and dark backgrounds alike; the wordmark is text in the theme's foreground colour,
 // so it follows the theme. 28px tall: about the height of Telegram's own full-screen buttons.
 //
-// `mark`: the mark alone, without the wordmark.
+// `mark`: the mark alone, without the wordmark (the home screen, beside the address).
 //
 // Accessible as one image named "Rizqim" (inside the page's <h1>, the heading is named "Rizqim" too).
 export function BrandLogo({ className, mark = false }: { className?: string; mark?: boolean }) {
@@ -16,7 +16,7 @@ export function BrandLogo({ className, mark = false }: { className?: string; mar
   const leaf = `rz-logo-leaf-${id}`;
   return (
     <span role="img" aria-label="Rizqim" className={cx('inline-flex items-center gap-2', className)}>
-      <svg aria-hidden="true" focusable="false" viewBox="180 240 820 720" className="h-7 w-8 shrink-0">
+      <svg aria-hidden="true" focusable="false" viewBox="180 240 820 720" className={cx('shrink-0', mark ? 'h-[34px] w-[38px]' : 'h-7 w-8')}>
         <defs>
           <linearGradient id={body} x1="0.15" y1="0" x2="0.85" y2="1">
             <stop offset="0" stopColor="#F97316" />

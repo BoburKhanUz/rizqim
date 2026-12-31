@@ -24,7 +24,7 @@ export function PageHeader({ title, subtitle, back = false, action, large = fals
   const shop = useLook() === 'shop';
   const showBack = back && !isTelegramHost();
   return (
-    <header className={cx('flex items-center gap-2', shop ? 'min-h-15 pt-2 pb-1' : 'py-2')}>
+    <header className={cx('flex items-center', shop ? 'min-h-15 gap-3 pt-3 pb-1' : 'gap-2 py-2')}>
       {showBack && (
         <IconButton
           icon={ArrowLeft}

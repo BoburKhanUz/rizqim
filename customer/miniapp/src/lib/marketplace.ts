@@ -6,7 +6,7 @@ import type { Product, ProductCardItem, StoreListItem } from '../types';
 // How many cards the feed asks for: the most the server gives (50), as many products as the full feed had, so the
 // search over the feed finds what it found before.
 export const FEED_CARD_LIMIT = 50;
-// The home carousel shows the nearest stores; the list of all stores loads 20 at a time as it is scrolled.
+// The home screen shows the nearest stores; the list of all stores loads 20 at a time as it is scrolled.
 export const HOME_STORES_PER_PAGE = 10;
 export const STORES_PER_PAGE = 20;
 

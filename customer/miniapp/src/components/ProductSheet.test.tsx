@@ -19,7 +19,7 @@ function renderModal(product: Product | null, handlers: { onAdd?: (choice: Produ
   return { onAdd, onClose, ...view };
 }
 
-const confirmButton = () => screen.getByRole('button', { name: /Tasdiqlash|Turini tanlang|Tugadi|tanlang|hozir yo'q/ });
+const confirmButton = () => screen.getByRole('button', { name: /Savatga|Turini tanlang|Tugadi|tanlang|hozir yo'q/ });
 
 describe('ProductSheet', () => {
   it('renders nothing while closed or without a product', () => {
@@ -37,14 +37,22 @@ describe('ProductSheet', () => {
     expect(screen.getByText('Kichik')).toBeInTheDocument();
     expect(screen.getByText('Katta')).toBeInTheDocument();
     expect(screen.getByText("32 000 so'm")).toBeInTheDocument();
-    expect(confirmButton()).toHaveTextContent("Tasdiqlash · 18 000 so'm");
+    expect(confirmButton()).toHaveTextContent("Savatga 18 000 so'm");
     expect(confirmButton()).toBeEnabled();
   });
 
-  it('shows the cheapest variant as the starting price', () => {
+  it('says the price on every variant, and starts on the first one also when another is cheaper', () => {
     renderModal(makeProduct({ variants: [large, small] }));
 
-    expect(screen.getByText(/Asosiy narx/)).toHaveTextContent("Asosiy narx: 18 000 so'm");
+    expect(screen.getByRole('radio', { name: /Kichik.*18\s000\sso'm/ })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: /Katta.*32\s000\sso'm/ })).toBeChecked();
+    expect(confirmButton()).toHaveTextContent("Savatga 32 000 so'm");
+  });
+
+  it('names the restaurant over the dish when the page gives it', () => {
+    render(<ProductSheet isOpen product={makeProduct({ name: 'Lavash', variants: [small] })} storeName="Ko'cha Grill" onAdd={vi.fn()} onClose={vi.fn()} />);
+
+    expect(screen.getByRole('dialog', { name: 'Lavash' })).toHaveTextContent("Ko'cha Grill");
   });
 
   describe('out of stock', () => {
@@ -62,7 +70,7 @@ describe('ProductSheet', () => {
     it('does not preselect a sold-out first variant: it starts on the first one that can be ordered', () => {
       renderModal(makeProduct({ variants: [soldOut, large] }));
 
-      expect(confirmButton()).toHaveTextContent("Tasdiqlash · 32 000 so'm");
+      expect(confirmButton()).toHaveTextContent("Savatga 32 000 so'm");
     });
 
     it('ignores a click on a sold-out variant', () => {
@@ -70,7 +78,7 @@ describe('ProductSheet', () => {
 
       fireEvent.click(screen.getByText('Oilaviy'));
 
-      expect(confirmButton()).toHaveTextContent("Tasdiqlash · 18 000 so'm"); // still the small one
+      expect(confirmButton()).toHaveTextContent("Savatga 18 000 so'm"); // still the small one
       fireEvent.click(confirmButton());
       expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ variant: small, quantity: 1 }));
     });
@@ -108,14 +116,14 @@ describe('ProductSheet', () => {
     fireEvent.click(screen.getByText('Maxsus'));
     fireEvent.click(screen.getByText('Eski'));
 
-    expect(confirmButton()).toHaveTextContent("Tasdiqlash · 18 000 so'm");
+    expect(confirmButton()).toHaveTextContent("Savatga 18 000 so'm");
   });
 
   it('switches the selection and adds the chosen variant, then closes', () => {
     const { onAdd, onClose } = renderModal(makeProduct({ variants: [small, large] }));
 
     fireEvent.click(screen.getByText('Katta'));
-    expect(confirmButton()).toHaveTextContent("Tasdiqlash · 32 000 so'm");
+    expect(confirmButton()).toHaveTextContent("Savatga 32 000 so'm");
     fireEvent.click(confirmButton());
 
     expect(onAdd).toHaveBeenCalledTimes(1);
@@ -123,10 +131,13 @@ describe('ProductSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('closes from the backdrop without adding anything', () => {
+  it.each([
+    ['the button on the photo', () => fireEvent.click(screen.getByRole('button', { name: 'Yopish' }))],
+    ['Escape', () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })],
+  ])('closes with %s without adding anything', (_, close) => {
     const { onAdd, onClose } = renderModal(makeProduct({ variants: [small] }));
 
-    fireEvent.click(screen.getByRole('dialog').parentElement as HTMLElement); // the scrim around the sheet
+    close();
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onAdd).not.toHaveBeenCalled();
@@ -143,7 +154,7 @@ describe('ProductSheet', () => {
 
     rerender(<ProductSheet isOpen product={shawarma} onAdd={onAdd} onClose={onClose} />);
 
-    expect(confirmButton()).toHaveTextContent("Tasdiqlash · 21 000 so'm");
+    expect(confirmButton()).toHaveTextContent("Savatga 21 000 so'm");
   });
 });
 
@@ -177,7 +188,7 @@ describe('modifier groups', () => {
 
     expect(confirmButton()).toBeDisabled();
     expect(confirmButton()).toHaveTextContent('"Sous" tanlang');
-    expect(screen.getByText('Majburiy · 1 ta tanlang')).toBeInTheDocument();
+    expect(screen.getByText('1 ta tanlang')).toBeInTheDocument();
   });
 
   it('shows the running price and adds the chosen modifier once the required group is chosen', () => {
@@ -186,7 +197,7 @@ describe('modifier groups', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Pishloqli/ }));
 
     expect(confirmButton()).toBeEnabled();
-    expect(confirmButton()).toHaveTextContent(`Tasdiqlash · ${som('53 000')}`);
+    expect(confirmButton()).toHaveTextContent(`Savatga ${som('53 000')}`);
 
     fireEvent.click(confirmButton());
     expect(onAdd).toHaveBeenCalledWith({
@@ -204,7 +215,7 @@ describe('modifier groups', () => {
 
     expect(screen.getByRole('radio', { name: /Ketchup/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: /Pishloqli/ })).not.toBeChecked();
-    expect(confirmButton()).toHaveTextContent(`Tasdiqlash · ${som('50 000')}`);
+    expect(confirmButton()).toHaveTextContent(`Savatga ${som('50 000')}`);
   });
 
   it('lets an optional group stay empty, and stops at its maximum', () => {
@@ -216,7 +227,7 @@ describe('modifier groups', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Zaytun/ })); // the group takes two
 
     expect(screen.getByRole('checkbox', { name: /Zaytun/ })).not.toBeChecked();
-    expect(confirmButton()).toHaveTextContent(`Tasdiqlash · ${som('61 000')}`);
+    expect(confirmButton()).toHaveTextContent(`Savatga ${som('61 000')}`);
   });
 
   it('multiplies the price by the number of pieces: the modifiers are on every piece', () => {
@@ -225,7 +236,7 @@ describe('modifier groups', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Pishloqli/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Burger: ko\'paytirish' }));
 
-    expect(confirmButton()).toHaveTextContent(`Tasdiqlash · ${som('106 000')}`);
+    expect(confirmButton()).toHaveTextContent(`Savatga ${som('106 000')}`);
     fireEvent.click(confirmButton());
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ quantity: 2 }));
   });
@@ -253,7 +264,7 @@ describe('modifier groups', () => {
 
     fireEvent.click(screen.getByRole('checkbox', { name: /Pishloq/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Pishloq: ko\'paytirish' }));
-    expect(confirmButton()).toHaveTextContent(`Tasdiqlash · ${som('54 000')}`);
+    expect(confirmButton()).toHaveTextContent(`Savatga ${som('54 000')}`);
 
     fireEvent.click(confirmButton());
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ modifiers: [expect.objectContaining({ id: 3, quantity: 2 })] }));
@@ -270,9 +281,9 @@ describe('an item sold by weight', () => {
   it('shows the price per kg and starts at the least quantity', () => {
     renderModal(meat());
 
-    expect(screen.getByText(`Narxi: ${som('120 000')} / kg`)).toBeInTheDocument();
+    expect(screen.getByText(`1 kg: ${som('120 000')}`)).toBeInTheDocument();
     expect(screen.getByText('0,5 kg')).toBeInTheDocument();
-    expect(confirmButton()).toHaveTextContent(`Tasdiqlash · ${som('60 000')}`);
+    expect(confirmButton()).toHaveTextContent(`Savatga ${som('60 000')}`);
   });
 
   it('moves in the step of the item, never below the minimum', () => {
@@ -281,7 +292,7 @@ describe('an item sold by weight', () => {
     fireEvent.click(screen.getByRole('button', { name: "Qazi: ko'paytirish" }));
     fireEvent.click(screen.getByRole('button', { name: "Qazi: ko'paytirish" }));
     expect(screen.getByText('1,5 kg')).toBeInTheDocument();
-    expect(confirmButton()).toHaveTextContent(`Tasdiqlash · ${som('180 000')}`);
+    expect(confirmButton()).toHaveTextContent(`Savatga ${som('180 000')}`);
 
     fireEvent.click(screen.getByRole('button', { name: 'Qazi: kamaytirish' }));
     fireEvent.click(screen.getByRole('button', { name: 'Qazi: kamaytirish' }));
@@ -309,7 +320,7 @@ describe('an item sold by weight', () => {
   it('rounds the line like the server: 33 333 per kg × 0.5 kg is 16 667', () => {
     renderModal(meat({ price: '33333.00' }));
 
-    expect(confirmButton()).toHaveTextContent(`Tasdiqlash · ${som('16 667')}`);
+    expect(confirmButton()).toHaveTextContent(`Savatga ${som('16 667')}`);
   });
 
   it('does not go past the stock', () => {

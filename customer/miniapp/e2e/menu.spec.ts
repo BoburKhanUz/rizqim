@@ -16,7 +16,7 @@ async function openStore(page: Page) {
 const dish = (page: Page, name: string): Locator => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name, level: 3, exact: true }) })
 
 async function openCart(page: Page) {
-  await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+  await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
 }
 
@@ -44,15 +44,15 @@ test.describe('modifiers', () => {
     await dish(page, 'Burger').getByRole('button', { name: "Qo'shish: Burger" }).click()
 
     const sheet = page.getByRole('dialog', { name: 'Burger' })
-    await expect(sheet.getByText('Majburiy · 1 ta tanlang')).toBeVisible()
+    await expect(sheet.getByText('1 ta tanlang')).toBeVisible()
     // Nothing can be added yet, and the button says why
     await expect(sheet.getByRole('button', { name: '"Sous" tanlang' })).toBeDisabled()
 
     await chooseSauce(page, 'Pishloqli')
     await sheet.getByRole('checkbox', { name: /Zaytun/ }).click()
     // 50 000 + 3 000 (sauce) + 2 000 (olives): the running price
-    await expect(sheet.getByRole('button', { name: /^Tasdiqlash · 55.000\sso'm/ })).toBeEnabled()
-    await sheet.getByRole('button', { name: /^Tasdiqlash/ }).click()
+    await expect(sheet.getByRole('button', { name: /^Savatga 55.000\sso'm/ })).toBeEnabled()
+    await sheet.getByRole('button', { name: /^Savatga/ }).click()
 
     await openCart(page)
     const line = page.getByRole('listitem').filter({ hasText: 'Burger' })
@@ -90,10 +90,10 @@ test.describe('modifiers', () => {
   test('the same dish with another choice is another line of the cart', async ({ page, api }) => {
     expect(api.orders).toHaveLength(0)
     await openStore(page)
-    for (const sauce of ['Ketchup', 'Pishloqli', 'Ketchup']) {
-      await dish(page, 'Burger').getByRole('button', { name: "Qo'shish: Burger" }).click()
+    for (const [added, sauce] of ['Ketchup', 'Pishloqli', 'Ketchup'].entries()) {
+      await dish(page, 'Burger').getByRole('button', { name: added === 0 ? "Qo'shish: Burger" : `Burger: savatda ${added}` }).click()
       const sheet = await chooseSauce(page, sauce)
-      await sheet.getByRole('button', { name: /^Tasdiqlash/ }).click()
+      await sheet.getByRole('button', { name: /^Savatga/ }).click()
     }
     await openCart(page)
 
@@ -107,7 +107,7 @@ test.describe('modifiers', () => {
     await openStore(page)
     await dish(page, 'Burger').getByRole('button', { name: "Qo'shish: Burger" }).click()
     const sheet = await chooseSauce(page, 'Pishloqli')
-    await sheet.getByRole('button', { name: /^Tasdiqlash/ }).click()
+    await sheet.getByRole('button', { name: /^Savatga/ }).click()
     await openCart(page)
     await page.getByRole('button', { name: /Olib ketish/ }).click()
 
@@ -131,12 +131,12 @@ test.describe('sold by weight', () => {
 
     const sheet = page.getByRole('dialog', { name: 'Qazi' })
     await expect(sheet.getByText('0,5 kg', { exact: true })).toBeVisible() // starts at the least quantity
-    await expect(sheet.getByRole('button', { name: /^Tasdiqlash · 16.667\sso'm/ })).toBeVisible() // 33 333 × 0.5 = 16 666.5, rounded half up
+    await expect(sheet.getByRole('button', { name: /^Savatga 16.667\sso'm/ })).toBeVisible() // 33 333 × 0.5 = 16 666.5, rounded half up
     await sheet.getByRole('button', { name: "Qazi: ko'paytirish" }).click()
     await sheet.getByRole('button', { name: "Qazi: ko'paytirish" }).click()
     await expect(sheet.getByText('1,5 kg', { exact: true })).toBeVisible()
-    await sheet.getByRole('button', { name: /^Tasdiqlash/ }).click()
-    await expect(dish(page, 'Qazi').getByText('Savatda: 1,5 kg')).toBeVisible()
+    await sheet.getByRole('button', { name: /^Savatga/ }).click()
+    await expect(dish(page, 'Qazi').getByRole('button', { name: /^Qazi: savatda 1,5\skg$/ })).toBeVisible()
 
     await openCart(page)
     const line = page.getByRole('listitem').filter({ hasText: 'Qazi' })

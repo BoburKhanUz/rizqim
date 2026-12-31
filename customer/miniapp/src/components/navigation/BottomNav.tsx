@@ -62,8 +62,8 @@ function Bar({ items, shop, onTheWay }: BarProps) {
         const isActive = item.to === current;
         const dot = item.orderDot === true && onTheWay;
         const badge = item.cartBadge && totalItems > 0 ? totalItems : null;
-        // What the number and the dot mean, after the word that is seen: "Savat, 2 ta taom"
-        const meaning = !shop ? null : badge !== null ? lookTexts.get('tabCount', { count: badge }) : dot ? lookTexts.get('tabOnWay') : null;
+        // The tab's name with what its number or dot means, read instead of the word that is seen: "Savat, 2 ta taom"
+        const name = !shop ? null : badge !== null ? lookTexts.get('cartTab', { count: badge }) : dot ? lookTexts.get('ordersTabOnWay') : null;
         return (
           <Link
             key={item.to}
@@ -81,6 +81,7 @@ function Bar({ items, shop, onTheWay }: BarProps) {
                 : isActive ? 'font-bold text-brand' : 'font-medium text-fg-muted',
             )}
           >
+            {name && <span className="sr-only">{name}</span>}
             <span className="relative">
               <Icon aria-hidden="true" className={shop ? 'size-[26px]' : 'size-6'} />
               {badge !== null && (
@@ -99,9 +100,8 @@ function Bar({ items, shop, onTheWay }: BarProps) {
               )}
               {dot && <span data-testid="order-dot" className="absolute -right-1 -top-[3px] size-2.5 rounded-full bg-action ring-2 ring-page" />}
             </span>
-            <span data-tab-label className={cx('relative max-w-full text-center', shop ? 'text-[length:calc(var(--text-footnote)*var(--rz-tab-scale,1))]' : 'text-[length:calc(var(--text-caption)*var(--rz-tab-scale,1))]')}>
+            <span data-tab-label aria-hidden={name ? true : undefined} className={cx('max-w-full text-center', shop ? 'text-[length:calc(var(--text-footnote)*var(--rz-tab-scale,1))]' : 'text-[length:calc(var(--text-caption)*var(--rz-tab-scale,1))]')}>
               {t(item.labelKey)}
-              {meaning && <span className="sr-only left-0">{meaning}</span>}
             </span>
           </Link>
         );

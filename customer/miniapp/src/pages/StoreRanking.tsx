@@ -1,34 +1,36 @@
-import { ArrowDownUp, Ban, Dices, MapPin, Store as StoreIcon } from 'lucide-react';
+import { CookingPot, List, MapPin, Store as StoreIcon } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { Card, PageHeader } from '../components/ui';
+import { PageHeader } from '../components/ui';
 import { useLanguageStore, type TranslationKey } from '../store/languageStore';
 
 // Wave Q1 (e-commerce law): how the list of stores is ordered, in plain words (exactly what the backend does, nothing more).
 const RULES: { icon: LucideIcon; title: TranslationKey; body: TranslationKey }[] = [
   { icon: MapPin, title: 'rankingWithLocationTitle', body: 'rankingWithLocation' },
-  { icon: ArrowDownUp, title: 'rankingWithoutLocationTitle', body: 'rankingWithoutLocation' },
-  { icon: Ban, title: 'rankingNoPaidTitle', body: 'rankingNoPaid' },
+  { icon: List, title: 'rankingWithoutLocationTitle', body: 'rankingWithoutLocation' },
   { icon: StoreIcon, title: 'rankingClosedTitle', body: 'rankingClosed' },
-  { icon: Dices, title: 'rankingFeedTitle', body: 'rankingFeed' },
+  { icon: CookingPot, title: 'rankingFeedTitle', body: 'rankingFeed' },
 ];
 
 export default function StoreRanking() {
   const { t } = useLanguageStore();
   return (
-    <div data-testid="store-ranking" className="flex flex-col gap-4 px-4 pb-4 pt-2 animate-fade-in">
+    <div data-testid="store-ranking" className="flex flex-col gap-6.5 px-5 pb-6 animate-fade-in">
       <PageHeader back title={t('rankingTitle')} />
-      <p className="text-body text-fg-muted">{t('rankingIntro')}</p>
-      <div className="flex flex-col gap-3">
+      <section className="-mt-2 rounded-panel bg-soft p-5">
+        <h2 className="text-title font-extrabold text-fg">{t('rankingNoPaidTitle')}</h2>
+        <p className="mt-1.5 text-body leading-[1.47] text-fg">{t('rankingNoPaid')}</p>
+      </section>
+      <ul className="flex flex-col gap-5.5">
         {RULES.map(({ icon: Icon, title, body }) => (
-          <Card key={title} className="flex flex-col gap-1">
-            <h2 className="flex items-center gap-2 text-body font-bold text-fg">
-              <Icon aria-hidden="true" className="size-5 shrink-0 text-brand" />
-              {t(title)}
-            </h2>
-            <p className="text-footnote text-fg">{t(body)}</p>
-          </Card>
+          <li key={title} className="flex gap-3.5">
+            <Icon aria-hidden="true" className="size-6 shrink-0 text-fg" />
+            <div className="min-w-0">
+              <h2 className="text-item font-bold text-fg">{t(title)}</h2>
+              <p className="mt-0.5 text-body leading-[1.47] text-fg-muted">{t(body)}</p>
+            </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }

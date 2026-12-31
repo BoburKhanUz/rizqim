@@ -14,3 +14,4 @@ export { SelectRow } from './SelectRow';
 export { TextField } from './TextField';
 export { BAND, choiceClasses, shopButtonClasses, softFieldClass, type ShopButtonKind, type ShopButtonSize } from './classes';
 export { QuantityStepper } from '../catalog/QuantityStepper';
+export { ShopSection } from './ShopSection';

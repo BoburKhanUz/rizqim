@@ -62,7 +62,7 @@ const lost = (page: Page) => page.evaluate(() => {
     }
   }
   for (const bar of document.querySelectorAll('nav')) {
-    const words = [...bar.querySelectorAll('a')].map((link) => ({ text: link.textContent, box: boxOf(link.lastElementChild!) }))
+    const words = [...bar.querySelectorAll('a')].map((link) => ({ text: link.textContent, box: boxOf(link.lastElementChild ?? link) }))
     for (const [i, one] of words.entries()) if (i > 0 && one.box.left < words[i - 1].box.right) found.push(`"${one.text}" lies on "${words[i - 1].text}"`)
   }
   return found

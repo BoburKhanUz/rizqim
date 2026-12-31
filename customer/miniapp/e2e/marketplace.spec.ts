@@ -20,7 +20,7 @@ test('home: a plain dish goes into the cart from its card at once, without loadi
   expect(api.callsTo('GET', '/stores')[0].query).toMatchObject({ page: '1', per_page: '10' })
 
   // The cart and the order are the ones a full product made
-  await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+  await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: /Olib ketish/ }).click()
   await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
@@ -35,12 +35,12 @@ test('home: a dish with options loads its store menu and opens the same sheet as
   await feedCard(page, 'Burger').getByRole('button', { name: "Savatga qo'shish" }).click()
 
   const sheet = page.getByRole('dialog', { name: 'Burger' })
-  await expect(sheet.getByText('Majburiy · 1 ta tanlang')).toBeVisible()
+  await expect(sheet.getByText('1 ta tanlang')).toBeVisible()
   expect(api.callsTo('GET', '/catalog').some((call) => call.query.store_id === api.store.uuid)).toBe(true)
   await sheet.getByRole('radio', { name: /Pishloqli/ }).click()
-  await sheet.getByRole('button', { name: /^Tasdiqlash/ }).click()
+  await sheet.getByRole('button', { name: /^Savatga/ }).click()
 
-  await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+  await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await expect(page.getByRole('listitem').filter({ hasText: 'Burger' }).getByText(/Pishloqli/)).toBeVisible()
 })
 
@@ -70,7 +70,7 @@ test('a cart of a store that stopped taking orders cannot be checked out', async
   await page.goto('/')
   await feedCard(page, 'Lavash').getByRole('button', { name: "Savatga qo'shish" }).click()
   api.acceptingOrders = false
-  await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+  await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
 
   await expect(page.getByRole('alert').filter({ hasText: 'Hozir buyurtma qabul qilmayapti' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Hozir buyurtma qabul qilmayapti' })).toBeDisabled()

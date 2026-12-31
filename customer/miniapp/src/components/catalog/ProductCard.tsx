@@ -1,10 +1,11 @@
-import { Plus } from 'lucide-react';
 import type { MenuUnit, Product } from '../../types';
-import { getProductBasePrice } from '../../lib/catalog';
+import { getProductBasePrice, hasSeveralPrices } from '../../lib/catalog';
+import { formatMoney } from '../../lib/format';
 import { isProductSoldOut } from '../../lib/stock';
 import { isMeasuredUnit, unitLabel } from '../../lib/quantity';
 import { catalogTexts } from '../../i18n/extra/catalog';
 import { ProductImage, cx } from '../ui';
+import { AddButton } from './AddButton';
 import { Money } from './Money';
 import { Offscreen } from './Offscreen';
 import { SoldOutBadge } from './SoldOutBadge';
@@ -26,7 +27,7 @@ interface ProductCardProps {
   busy?: boolean;
 }
 
-// A dish of the feed and of the category pages (two columns): photo, restaurant, name, description, price, add.
+// A dish of the feed and of the category pages (two columns): the photo with the "+" on it, the name, the restaurant, the price.
 export function ProductCard({ product, priceUnit, storeName, cartQty, onOpen, onAdd, blockedText, busy = false }: ProductCardProps) {
   const t = catalogTexts.use();
   const store = product.store;
@@ -36,19 +37,19 @@ export function ProductCard({ product, priceUnit, storeName, cartQty, onOpen, on
   const name = <span className="line-clamp-2 text-left">{product.name}</span>;
 
   return (
-    <Offscreen as="article" name={`dish:${product.id}`} estimate={250} className="relative flex flex-col overflow-hidden rounded-card border border-line bg-surface">
-      <div className="flex flex-col gap-1.5 p-3 pb-1">
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-control">
-          <ProductImage src={product.image_url} thumbs={product.image_thumb_urls} sizes="50vw" className={cx('size-full', soldOut && 'opacity-50 grayscale')} />
-          {soldOut && <SoldOutBadge className="absolute left-2 top-2" />}
-          {cartQty > 0 && (
-            <span className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-caption font-bold text-on-brand">
-              {cartQty}
-            </span>
-          )}
-        </div>
-        {(store?.name ?? storeName) && <p className="truncate text-caption font-medium text-fg-muted">{store?.name ?? storeName}</p>}
-        <h3 className="text-body font-bold text-fg">
+    <Offscreen as="article" name={`dish:${product.id}`} estimate={218} className="relative flex flex-col gap-2">
+      <div className="relative">
+        <ProductImage src={product.image_url} thumbs={product.image_thumb_urls} sizes="50vw" className={cx('h-[146px] w-full rounded-photo', soldOut && 'opacity-50 grayscale')} />
+        {soldOut && <SoldOutBadge className="absolute left-2 top-2" />}
+        {cartQty > 0 && (
+          <span className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-ink px-1.5 text-caption font-bold text-on-ink">
+            {cartQty}
+          </span>
+        )}
+        {!soldOut && !blockedText && <AddButton label={t('addToCart')} onClick={onAdd} busy={busy} className="bottom-2 right-2" />}
+      </div>
+      <div className="text-note text-fg-muted">
+        <h3 className="text-item font-bold break-words text-fg">
           {onOpen ? (
             // The whole card opens the restaurant (the add button stays above this overlay)
             <button type="button" onClick={onOpen} className="cursor-pointer text-left after:absolute after:inset-0 after:content-['']">
@@ -58,28 +59,27 @@ export function ProductCard({ product, priceUnit, storeName, cartQty, onOpen, on
             name
           )}
         </h3>
-        {product.description && <p className="line-clamp-2 text-footnote text-fg-muted">{product.description}</p>}
-      </div>
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 pb-2">
-        <span className={cx('text-body font-bold', soldOut ? 'text-fg-muted' : 'text-fg')}>
-          <Money amount={getProductBasePrice(product)} />
-          {measured && <span className="text-footnote font-medium text-fg-muted"> / {unitLabel(measured.unit)}</span>}
-        </span>
-        {!soldOut && blockedText && <span className="text-caption font-medium text-fg-muted">{blockedText}</span>}
-        {!soldOut && !blockedText && (
-          <button
-            type="button"
-            aria-label={t('addToCart')}
-            title={t('addToCart')}
-            onClick={onAdd}
-            disabled={busy}
-            aria-busy={busy || undefined}
-            className="relative z-10 ml-auto flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand-soft text-brand-soft-fg transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-wait disabled:opacity-60 motion-safe:active:scale-90"
-          >
-            <Plus aria-hidden="true" className={cx('size-5', busy && 'motion-safe:animate-pulse')} />
-          </button>
-        )}
+        {(store?.name ?? storeName) && <p className="truncate">{store?.name ?? storeName}</p>}
+        <p className={cx('text-item font-bold', soldOut ? 'text-fg-muted' : 'text-fg')}>
+          {hasSeveralPrices(product) ? t('priceFrom', { amount: formatMoney(getProductBasePrice(product)) }) : <Money amount={getProductBasePrice(product)} />}
+          {measured && <span className="text-note font-medium text-fg-muted"> / {unitLabel(measured.unit)}</span>}
+        </p>
+        {!soldOut && blockedText && <p>{blockedText}</p>}
       </div>
     </Offscreen>
   );
 }
+
+// Dishes that are not there yet
+export function ProductCardSkeletons({ className }: { className?: string }) {
+  return [1, 2, 3, 4].map((i) => (
+    <div key={i} className={cx('space-y-2', className)}>
+      <div className="h-[146px] animate-pulse rounded-photo bg-soft" />
+      <div className="h-4 w-3/4 animate-pulse rounded-control bg-soft" />
+      <div className="h-3 w-1/2 animate-pulse rounded-control bg-soft" />
+    </div>
+  ));
+}
+
+// Two columns of dishes
+export const DISH_GRID = 'grid grid-cols-2 gap-x-3.5 gap-y-6';

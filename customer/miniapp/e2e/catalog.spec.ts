@@ -49,7 +49,7 @@ test('pictures: the small variant where the server made one, the icon where a pi
   makeBigShop(api)
   const pictures = await servePictures(page)
   await page.goto('/')
-  await expect(page.getByRole('link', { name: 'Milliy taomlar' }).getByTestId('product-image-placeholder')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Milliy taomlar' }).getByTestId('category-drawing')).toBeVisible()
   await expect.poll(() => pictures.asked).toContain('dish1.png')
   // 64px on this screen of two device pixels: 160px is enough
   await expect.poll(() => pictures.asked).toContain('thumbs/category-sm.png')
@@ -57,7 +57,7 @@ test('pictures: the small variant where the server made one, the icon where a pi
 })
 
 test('the strip under the pinned button of the dish sheet shows nothing of what is scrolled', async ({ page, api }) => {
-  await page.setViewportSize({ width: 360, height: 560 })
+  await page.setViewportSize({ width: 360, height: 480 })
   const sheet = await openDishSheet(page, api)
   await buttonCoversTheBottom(page, sheet, 0)
   await buttonCoversTheBottom(page, sheet, 24)
@@ -91,7 +91,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
       expect.soft(await unreadable(page), path).toEqual([])
     }
-    await page.getByRole('tab', { name: 'Fikrlar' }).click()
+    await page.getByRole('link', { name: /^Fikrlar/ }).click()
+    await expect(page.getByTestId('seller-info')).toBeVisible()
     expect.soft(await unreadable(page), 'reviews').toEqual([])
     await openDishSheet(page, api)
     expect(await unreadable(page), 'the dish sheet').toEqual([])

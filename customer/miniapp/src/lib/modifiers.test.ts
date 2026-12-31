@@ -94,11 +94,11 @@ describe('what stops the product from being added', () => {
 });
 
 it('says what a group asks for', () => {
-  expect(groupRule(single())).toBe('Majburiy · 1 ta tanlang');
+  expect(groupRule(single())).toBe('1 ta tanlang');
   expect(groupRule(group())).toBe('Ixtiyoriy');
-  expect(groupRule(group({ max_select: 3 }))).toBe("Ixtiyoriy · ko'pi bilan 3 ta");
-  expect(groupRule(group({ min_select: 1, max_select: 3, is_required: true }))).toBe('Majburiy · 1–3 ta tanlang');
-  expect(groupRule(group({ max_select: 1 }))).toBe('Ixtiyoriy · 1 tagacha');
+  expect(groupRule(group({ max_select: 3 }))).toBe('3 tagacha');
+  expect(groupRule(group({ min_select: 1, max_select: 3, is_required: true }))).toBe('1–3 ta tanlang');
+  expect(groupRule(group({ max_select: 1 }))).toBe('1 tagacha');
 });
 
 describe('the choices as the cart and the order carry them', () => {

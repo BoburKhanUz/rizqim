@@ -5,6 +5,7 @@ import { useConsentStore } from '../store/consentStore';
 import { useLanguageStore } from '../store/languageStore';
 import { isCustomerRole } from '../lib/roles';
 import { legalLinks } from '../lib/legalLinks';
+import { useKeyboard } from '../platform/hooks';
 import { IconButton } from './ui';
 import { LegalLink } from './LegalLink';
 
@@ -28,13 +29,15 @@ export function ConsentNotice() {
 
 function ConsentBar() {
   const { t } = useLanguageStore();
+  const { open: typing } = useKeyboard();
   const [visible, setVisible] = useState(() => !useConsentStore.getState().noticeSeen);
 
   useEffect(() => {
-    if (visible) useConsentStore.getState().markNoticeSeen();
-  }, [visible]);
+    if (visible && !typing) useConsentStore.getState().markNoticeSeen();
+  }, [visible, typing]);
 
-  if (!visible) return null;
+  // The little room over a keyboard is the page's; the line comes back after it
+  if (!visible || typing) return null;
   const links = legalLinks();
   const linkClass = 'font-medium text-fg underline underline-offset-2';
 

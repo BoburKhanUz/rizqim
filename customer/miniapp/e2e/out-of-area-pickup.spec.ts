@@ -28,7 +28,7 @@ test('an address nobody delivers to: the nearest store, then a pickup order plac
   // The store's menu, then the cart
   await expect(page.getByRole('heading', { name: 'Evos', level: 1 })).toBeVisible()
   await page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lavash', exact: true }) }).getByRole('button', { name: /^Qo'shish/ }).click()
-  await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+  await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
 
   // Pickup only, with the reason; the branch is the nearest one, not the first
@@ -73,7 +73,7 @@ test('a zone that reaches past the radius: the store is not listed for the addre
   await page.goto(`/store/${api.store.uuid}`)
   await expect(page.getByRole('heading', { name: 'Evos', level: 1 })).toBeVisible()
   await page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lavash', exact: true }) }).getByRole('button', { name: /^Qo'shish/ }).click()
-  await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+  await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
 
   const orderType = page.getByRole('group', { name: 'Buyurtma turi' })

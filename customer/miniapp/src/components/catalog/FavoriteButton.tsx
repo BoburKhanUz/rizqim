@@ -24,11 +24,11 @@ export function FavoriteButton({ active, onToggle, onPhoto = false, className }:
       className={cx(
         'flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform motion-safe:active:scale-90',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-        onPhoto && 'border border-line bg-surface',
+        onPhoto && 'bg-surface',
         className,
       )}
     >
-      <Heart aria-hidden="true" className={cx('size-5', active ? 'fill-danger text-danger' : 'text-fg-muted')} />
+      <Heart aria-hidden="true" className={cx('size-[22px]', active ? 'fill-action text-action' : onPhoto ? 'text-fg' : 'text-fg-muted')} />
     </button>
   );
 }
