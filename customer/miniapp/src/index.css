@@ -69,6 +69,12 @@
   --rz-track: #dfe3e8;
   --rz-sun: #ffe3a6;
   --rz-on-sun: #0f172a;
+  /* The ground a category's cut-out picture stands on: the common one, and those of the pictures that have their own */
+  --rz-plate: #f8e3c0;
+  --rz-plate-kebab: #f1ddc6;
+  --rz-plate-burger: #ffe3a6;
+  --rz-plate-pizza: #f9dccb;
+  --rz-plate-cake: #f8dde2;
   /* The black card. In the dark theme it is a raised surface: black on dark would be a hole */
   --rz-night: #0f172a;
   --rz-on-night: #ffffff;
@@ -84,6 +90,11 @@
   --rz-track: rgba(255, 255, 255, 0.16);
   --rz-sun: #4a3a16;
   --rz-on-sun: #ffe3a6;
+  --rz-plate: #453a2b;
+  --rz-plate-kebab: #40362d;
+  --rz-plate-burger: #4a3d20;
+  --rz-plate-pizza: #47342b;
+  --rz-plate-cake: #463238;
   --rz-night: #2a3a4f;
 }
 @media (prefers-color-scheme: dark) {
@@ -95,6 +106,11 @@
     --rz-track: rgba(255, 255, 255, 0.16);
     --rz-sun: #4a3a16;
     --rz-on-sun: #ffe3a6;
+    --rz-plate: #453a2b;
+    --rz-plate-kebab: #40362d;
+    --rz-plate-burger: #4a3d20;
+    --rz-plate-pizza: #47342b;
+    --rz-plate-cake: #463238;
     --rz-night: #2a3a4f;
   }
 }
@@ -129,13 +145,19 @@ html[data-offline] {
   --color-track: var(--rz-track);
   --color-sun: var(--rz-sun);
   --color-on-sun: var(--rz-on-sun);
+  --color-plate: var(--rz-plate);
+  --color-plate-kebab: var(--rz-plate-kebab);
+  --color-plate-burger: var(--rz-plate-burger);
+  --color-plate-pizza: var(--rz-plate-pizza);
+  --color-plate-cake: var(--rz-plate-cake);
   --color-night: var(--rz-night);
   --color-on-night: var(--rz-on-night);
   --color-night-muted: var(--rz-night-muted);
 
-  /* Buttons, choices, notices, a dish in the cart / photos and banners / the page's sheet over a photo, big cards */
+  /* Fields / buttons, choices, notices / the pictures of rows and categories / photos and banners / the page's sheet over a photo, big cards */
   --radius-field: 16px;
   --radius-button: 18px;
+  --radius-tile: 20px;
   --radius-photo: 22px;
   --radius-panel: 28px;
 
