@@ -20,16 +20,16 @@ async function openCart(page: Page) {
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
 }
 
-// From "Buyurtma qabul qilindi!" to the order's details in "Buyurtmalarim". The tap is a router transition into a lazily
-// loaded page: until its chunk is in, React keeps the success screen up, and that screen shows "#<code>" too. So the
-// code is looked for in the orders list only, never on whatever screen is still up.
+// From "Buyurtma qabul qilindi!" to the dishes on the order's own page, through "Buyurtmalarim". The tap is a router
+// transition into a lazily loaded page: until its chunk is in, React keeps the success screen up, and that screen shows
+// "#<code>" too. So the code is looked for in the orders list only, never on whatever screen is still up.
 async function openPlacedOrder(page: Page, shortCode: string | null): Promise<Locator> {
   expect(shortCode).toBeTruthy()
   await page.getByRole('link', { name: 'Buyurtmani kuzatish' }).click()
   const active = page.getByRole('region', { name: 'Faol buyurtmalar' })
-  await active.getByText(`#${shortCode}`, { exact: true }).click()
-  await expect(active.getByRole('button', { name: `#${shortCode}: Yig'ish` })).toHaveAttribute('aria-expanded', 'true')
-  return active
+  await active.getByRole('link', { name: `#${shortCode}: batafsil` }).click()
+  await expect(page.getByRole('heading', { name: `Buyurtma #${shortCode}`, level: 1 })).toBeVisible()
+  return page.getByRole('list', { name: 'Taomlar' })
 }
 
 async function chooseSauce(page: Page, name: string) {

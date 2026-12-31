@@ -177,7 +177,13 @@ test('the customer sees that the courier is on the way, with the code to tell', 
   await page.goto('/orders')
   const block = page.getByTestId('order-courier')
   await expect(block).toHaveCount(1)
-  await expect(block).toContainText("Kuryeringiz yo'lda")
-  await expect(block.getByText('4821')).toBeVisible()
+  // Said in big words on that order's card, and the code under them, a box for each digit
+  const card = page.getByTestId('order-card').filter({ hasText: '#D404' })
+  await expect(card.getByRole('heading', { name: "Kuryeringiz yo'lda", level: 2 })).toBeVisible()
+  await expect(card.getByTestId('order-courier')).toBeVisible()
+  for (const digit of '4821') await expect(block.getByText(digit, { exact: true })).toBeVisible()
+  // In order, and read out once, digit by digit
+  await expect(block.getByRole('paragraph').first()).toMatchAriaSnapshot('- paragraph: 4 8 2 1')
+  await expect(block.locator('[aria-hidden="true"]')).toHaveText('4821')
   await look(page, 'customer')
 })

@@ -95,7 +95,7 @@ test('customer (axios): the repeated poll of unchanged orders is a 304 and the o
   api.addOrder({ status: 'preparing', short_code: 'C304' })
   await page.clock.install()
   await page.goto('/orders')
-  await expect(page.getByText('#C304')).toBeVisible()
+  await expect(page.getByText('#C304', { exact: true })).toBeVisible()
   const first = of('/orders', 'active').length
   expect(first).toBeGreaterThan(0)
   expect(of('/orders', 'active')[0]?.status).toBe(200)
@@ -107,14 +107,14 @@ test('customer (axios): the repeated poll of unchanged orders is a 304 and the o
     expect(exchange.ifNoneMatch).toMatch(/^(W\/)?"e2e\./)
     expect(exchange.status).toBe(304)
   }
-  await expect(page.getByText('#C304')).toBeVisible()
+  await expect(page.getByText('#C304', { exact: true })).toBeVisible()
 
   // A change is a 200 with the new body, never the stored one
   api.orders[0]!.status = 'ready'
   const before = of('/orders', 'active').length
   await page.clock.fastForward(11_000)
   await expect.poll(() => of('/orders', 'active').slice(before).some((exchange) => exchange.status === 200 && exchange.ifNoneMatch !== null)).toBe(true)
-  await expect(page.getByText('Tayyor').first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ovqatingiz tayyor', exact: true })).toBeVisible()
 })
 
 test('staff (fetch of @rizqim/staff): the repeated poll of an unchanged board is a 304 and the card stays', async ({ page }) => {

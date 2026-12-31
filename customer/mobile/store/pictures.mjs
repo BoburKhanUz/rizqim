@@ -20,9 +20,9 @@ const { chromium } = createRequire(join(miniapp, 'package.json'))('@playwright/t
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' }
 const LANGUAGES = {
-  uz: { locale: 'uz-UZ', line: "Yaqin restoranlardan taom", store: 'Bahor Choyxona', dish: 'Lavash', order: 'Buyurtma berish' },
-  ru: { locale: 'ru-RU', line: 'Еда из ресторанов рядом', store: 'Чайхана Бахор', dish: 'Лаваш', order: /заказ/i },
-  en: { locale: 'en-US', line: 'Food from places near you', store: 'Bahor Tea House', dish: 'Lavash wrap', order: /order/i },
+  uz: { locale: 'uz-UZ', line: "Yaqin restoranlardan taom", store: 'Bahor Choyxona', dish: 'Lavash' },
+  ru: { locale: 'ru-RU', line: 'Еда из ресторанов рядом', store: 'Чайхана Бахор', dish: 'Лаваш' },
+  en: { locale: 'en-US', line: 'Food from places near you', store: 'Bahor Tea House', dish: 'Lavash wrap' },
 }
 
 const work = mkdtempSync(join(tmpdir(), 'rizqim-store-'))
@@ -58,7 +58,7 @@ try {
   await drawn.setContent(`<body style="margin:0">${iconSvg(mark, ICON.width)}`)
   keep('icon-512.png', await drawn.screenshot({ omitBackground: true }), ICON)
 
-  for (const [language, { locale, line, store, dish, order }] of Object.entries(LANGUAGES)) {
+  for (const [language, { locale, line, store, dish }] of Object.entries(LANGUAGES)) {
     await drawn.setViewportSize({ width: WIDE.width, height: WIDE.height })
     await drawn.setContent(widePage(mark, line, ['osh', 'lavash', 'somsa', 'pitsa'].map((name) => readFileSync(join(miniapp, `src/platform/app/native/demo/pictures/${name}.svg`), 'utf8'))))
     keep(`${language}/feature-1024x500.png`, await drawn.screenshot(), WIDE)
@@ -69,8 +69,9 @@ try {
     await page.clock.install({ time: new Date('2026-10-14T12:30:00+05:00') })
     let number = 0
     const shoot = async (name) => {
-      // No band, and no toast of a moment ago
-      await page.addStyleTag({ content: '[data-testid="demo-band"]{display:none!important}:root{--rz-tg-content-top:0px!important}' })
+      // No band, and no toast of a moment ago. The cart's button and the tabs under it meet at half a pixel, which would be
+      // left see-through: the ground of the one goes a point under the other
+      await page.addStyleTag({ content: '[data-testid="demo-band"]{display:none!important}:root{--rz-tg-content-top:0px!important}[data-testid="main-button"]{box-shadow:0 1px 0 white}' })
       await page.evaluate(() => document.activeElement?.blur?.())
       await page.waitForTimeout(1500)
       keep(`${language}/${++number}-${name}.png`, await page.screenshot(), SCREEN)
@@ -98,16 +99,17 @@ try {
     await sheet.waitFor({ state: 'detached' })
 
     await page.goto(`${origin}/cart`)
-    const total = page.getByTestId('checkout-total')
-    await total.filter({ hasText: /\d/ }).waitFor()
+    // The total is on the button, once it is counted
+    const order = page.getByTestId('main-button').getByRole('button')
+    await order.filter({ hasText: /\d/ }).waitFor()
     await shoot('cart')
-    await page.getByRole('button', { name: order }).last().click()
+    await order.click()
     await page.getByText('#N2').waitFor()
     // Three minutes later the courier is on the way
     await page.clock.fastForward(200_000)
     await page.goto(`${origin}/orders`)
-    // Not opened further: the sample seller's telephone number is there, and it may be somebody's
-    await page.getByRole('button', { name: /^#N2/ }).waitFor()
+    // The order's own page is not opened: the sample seller's telephone number is there, and it may be somebody's
+    await page.getByRole('link', { name: /#N2: / }).waitFor()
     await shoot('order')
     await context.close()
   }
