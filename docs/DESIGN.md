@@ -140,7 +140,7 @@ Fayllar ilova ichida, tarmoqdan olinmaydi. U kelguncha telefonning kengligi teng
 |---|---|---|---|
 | `action` / `on-action` | `#f4590b` / `#ffffff` | shu | ekrandagi bitta asosiy tugma, dumaloq "+", belgilangan radio va katak, buyurtmaning hozirgi qadami, ochiq bo'lim (ikonka va yozuv), sevimlining yuragi. Boshqa hech qayerda |
 | `ink` / `on-ink` | `#0f172a` / `#ffffff` | `#f1f5f9` / `#0f172a` | kichik va ikkinchi asosiy tugma, savatdagi son |
-| `soft` | `#f4f5f7` | oq, 8% | sokin tugma, maydon, oddiy eslatma, bo'limlar orasidagi 8px tasma |
+| `soft` | `#f4f5f7` (xodim ochgan do'kon sahifasida `ink`, 4,5%: u yerda sahifaning o'zi `#f4f5f7`) | oq, 8% | sokin tugma, maydon, oddiy eslatma, bo'limlar orasidagi 8px tasma |
 | `sun` / `on-sun` | `#ffe3a6` / `#0f172a` | `#4a3a16` / `#ffe3a6` | aksiya, kirish ekranining tepasi, "taom tugadi" va "eng kam summa" eslatmalari, to'lov kutilayotgan holat |
 | `plate`, `plate-kebab`, `plate-burger`, `plate-pizza`, `plate-cake` | `#f8e3c0`, `#f1ddc6`, `#ffe3a6`, `#f9dccb`, `#f8dde2` | sokin to'q | turkum rasmi turgan joy |
 | `night` / `on-night` / `night-muted` | `#0f172a` / `#ffffff` / `#cbd5e1` | `#2a3a4f` / shu / shu | keshbek, do'stni taklif qilish, "Ertaga 09:00 da ochiladi" |
