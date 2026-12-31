@@ -3,7 +3,6 @@ import { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useCartStore } from '../store/cartStore';
 import { catalogTexts } from '../i18n/extra/catalog';
-import { selectionChanged } from '../lib/twa';
 import { useCardToCart, useFeedCards, feedKey, fetchStoresPage } from '../hooks/useMarketplace';
 import { useTrackSearch } from '../hooks/useAnalytics';
 import { useAddressStore } from '../store/useAddressStore';
@@ -12,12 +11,15 @@ import { getLocationParams } from '../lib/location';
 import { storeText } from '../lib/storeText';
 import OutOfAreaState from '../features/address/OutOfAreaState';
 import { cardToProduct, isAcceptingOrders, searchCards } from '../lib/marketplace';
-import { ShoppingBag } from 'lucide-react';
+import { Search, ShoppingBag, X } from 'lucide-react';
 import ProductSheet from '../components/ProductSheet';
 import { EmptyState, InlineError, PageHeader, cx } from '../components/ui';
-import { CHIP, CHIP_ROW } from '../components/catalog/chips';
+import { Chip, RoundButton } from '../components/look';
+import { useBackLayer } from '../platform/hooks';
+import { useLanguageStore } from '../store/languageStore';
+import { CHIP_ROW } from '../components/catalog/chips';
 import { HeaderLine } from '../components/catalog/HeaderLine';
-import { ProductCard } from '../components/catalog/ProductCard';
+import { DISH_GRID, ProductCard, ProductCardSkeletons } from '../components/catalog/ProductCard';
 import { ReplaceCartDialog } from '../components/catalog/ReplaceCartDialog';
 import { SearchField } from '../components/catalog/SearchField';
 import type { Category, FeedCards, ProductCardItem } from '../types';
@@ -29,6 +31,7 @@ export default function CategoryDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const t = catalogTexts.use();
+  const close = useLanguageStore((state) => state.t('close'));
   const cartItems = useCartStore((state) => state.items);
   const { addresses, selectedAddressId } = useAddressStore();
   const activeAddress = addresses.find(a => a.id === selectedAddressId) || addresses[0];
@@ -54,6 +57,7 @@ export default function CategoryDetail() {
 
   const [selectedSubCategoryId, setSelectedSubCategoryId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const currentCategory = useMemo(() => {
     return categories.find(c => c.id === Number(id));
@@ -71,39 +75,39 @@ export default function CategoryDetail() {
   // Analytics (wave P): how many dishes a search found and how long it was, never what was typed
   useTrackSearch(searchQuery, filteredProducts.length, !loading);
 
-  const selectSubCategory = (subCategoryId: number | null) => {
-    selectionChanged();
-    setSelectedSubCategoryId(subCategoryId);
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setSearchQuery('');
   };
+  useBackLayer(searchOpen, closeSearch);
 
   return (
-    <div className="flex flex-col gap-4 px-4 pb-4 pt-2 animate-fade-in">
+    <div className="flex flex-col gap-4 px-5 pb-6 animate-fade-in">
       <PageHeader
         back
         title={storeText(currentCategory?.name, 'category')}
         subtitle={loading ? <HeaderLine /> : error ? NBSP : t('dishCount', { count: filteredProducts.length })}
+        action={
+          <RoundButton
+            icon={searchOpen ? X : Search}
+            tone="soft"
+            label={searchOpen ? close : t('dishSearch')}
+            aria-expanded={searchOpen}
+            onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+          />
+        }
       />
 
-      <SearchField
-        value={searchQuery}
-        onChange={setSearchQuery}
-        placeholder={t('dishSearch')}
-      />
+      {searchOpen && <SearchField autoFocus value={searchQuery} onChange={setSearchQuery} placeholder={t('dishSearch')} />}
 
       {subCategories.length > 0 && (
         <div className={CHIP_ROW}>
           {[{ id: null, name: t('all') }, ...subCategories].map((subCat) => {
             const isSelected = selectedSubCategoryId === subCat.id;
             return (
-              <button
-                key={subCat.id ?? 'all'}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => selectSubCategory(subCat.id === null || isSelected ? null : subCat.id)}
-                className={cx(CHIP, isSelected ? 'bg-brand text-on-brand' : 'border border-line bg-surface text-fg')}
-              >
+              <Chip key={subCat.id ?? 'all'} selected={isSelected} onClick={() => setSelectedSubCategoryId(subCat.id === null || isSelected ? null : subCat.id)}>
                 {subCat.name}
-              </button>
+              </Chip>
             );
           })}
         </div>
@@ -112,14 +116,8 @@ export default function CategoryDetail() {
       {error ? (
         <InlineError onRetry={() => void feed.refetch()} />
       ) : loading ? (
-        <div className="grid grid-cols-2 gap-3" aria-busy="true">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="space-y-2 rounded-card border border-line bg-surface p-3">
-              <div className="aspect-[4/3] animate-pulse rounded-control bg-surface-2" />
-              <div className="h-4 w-3/4 animate-pulse rounded-control bg-surface-2" />
-              <div className="h-3 w-full animate-pulse rounded-control bg-surface-2" />
-            </div>
-          ))}
+        <div className={DISH_GRID} aria-busy="true">
+          <ProductCardSkeletons />
         </div>
       ) : outOfArea ? (
         <OutOfAreaState />
@@ -127,10 +125,10 @@ export default function CategoryDetail() {
         <EmptyState
           icon={ShoppingBag}
           title={t('dishesNotFound')}
-          text={t('categoryEmpty')}
+          text={t(searchQuery.trim() ? 'tryOtherWord' : 'categoryEmpty')}
         />
       ) : (
-        <div className="grid grid-cols-2 gap-3 animate-fade-in">
+        <div className={cx(DISH_GRID, 'animate-fade-in')}>
           {filteredProducts.map((card) => {
             const matchStore = card.store;
             const cartQty = cartItems
@@ -154,12 +152,13 @@ export default function CategoryDetail() {
         </div>
       )}
 
-      {/* The product sheet: variant, modifiers, weight */}
+      {/* The page of a dish: variant, modifiers, weight */}
       {cart.sheetProduct && (
         <ProductSheet
           isOpen
           product={cart.sheetProduct}
           availability={cart.availability}
+          storeName={products.find((card) => card.id === cart.sheetProduct?.id)?.store?.name}
           onClose={cart.closeSheet}
           onAdd={cart.addFromSheet}
         />

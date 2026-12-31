@@ -32,6 +32,8 @@ export interface NativeBridge {
   startLink(): { param: string; id: string } | undefined;
   /** The same, for a link or notification that arrives while the app is running. Returns the unsubscribe. */
   onStartLink(listener: (opened: { param: string; id: string }) => void): () => void;
+  /** The text copied after this moment (epoch ms) and when it was; null: none. Android may tell the person that it was read. */
+  copiedText(after: number): Promise<{ text: string; at: number } | null>;
   keyboard(): KeyboardState;
   /** `keyboard()` has changed (it opened, closed or grew). Returns the unsubscribe. */
   onKeyboard(listener: () => void): () => void;
@@ -61,6 +63,7 @@ const web: NativeBridge = {
   onActive: () => () => {},
   startLink: () => undefined,
   onStartLink: () => () => {},
+  copiedText: () => Promise.resolve(null),
   keyboard: () => ({ open: false, height: 0 }),
   onKeyboard: () => () => {},
   hostName: () => undefined,

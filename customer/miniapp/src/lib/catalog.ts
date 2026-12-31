@@ -29,6 +29,11 @@ export function getProductBasePrice(
   return 0;
 }
 
+// Whether its variants cost different sums: then the price in a list is where they start ("24 000 so'mdan").
+export function hasSeveralPrices(product: { price?: Amount; variants?: Pick<ProductVariant, 'price'>[] | null }): boolean {
+  return new Set((product.variants ?? []).map((variant) => toAmount(variant.price))).size > 1;
+}
+
 export const DEFAULT_STORE_ADDRESS = 'Asosiy filial';
 
 // What the cart remembers about the store its items come from.

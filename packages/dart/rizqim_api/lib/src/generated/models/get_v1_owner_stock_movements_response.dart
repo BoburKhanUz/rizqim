@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data345.dart';
+import 'data346.dart';
 import 'meta4.dart';
 
 part 'get_v1_owner_stock_movements_response.g.dart';
@@ -24,7 +24,7 @@ class GetV1OwnerStockMovementsResponse {
 
   final bool success;
   final String message;
-  final Data345 data;
+  final Data346 data;
   final Meta4 meta;
 
   Map<String, Object?> toJson() =>

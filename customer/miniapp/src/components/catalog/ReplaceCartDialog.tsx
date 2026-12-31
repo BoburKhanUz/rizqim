@@ -2,7 +2,8 @@ import { hapticFeedback } from '../../lib/telegram';
 import { trackAddToCart } from '../../hooks/useAnalytics';
 import { checkoutTexts } from '../../i18n/extra/checkout';
 import { useCartStore, type PendingCartItem } from '../../store/cartStore';
-import { Button, Dialog } from '../ui';
+import { ShopButton } from '../look';
+import { Dialog } from '../ui';
 
 interface ReplaceCartDialogProps {
   // The item that could not be added because the cart holds another store's food; null: closed
@@ -27,16 +28,16 @@ export function ReplaceCartDialog({ pending, onClose }: ReplaceCartDialogProps) 
       description={t('replaceText')}
       footer={
         <>
-          <Button
-            variant="secondary"
+          <ShopButton
+            kind="soft"
             onClick={() => {
               hapticFeedback('light');
               onClose();
             }}
           >
             {t('replaceNo')}
-          </Button>
-          <Button
+          </ShopButton>
+          <ShopButton
             data-autofocus
             onClick={() => {
               if (pending) {
@@ -48,7 +49,7 @@ export function ReplaceCartDialog({ pending, onClose }: ReplaceCartDialogProps) 
             }}
           >
             {t('replaceYes')}
-          </Button>
+          </ShopButton>
         </>
       }
     />

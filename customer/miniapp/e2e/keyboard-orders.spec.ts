@@ -12,6 +12,12 @@ test.use({ viewport: PHONE })
 const isApp = () => test.info().project.name === 'app'
 const wayBack = (page: Page) => (isApp() ? page.getByRole('button', { name: 'Orqaga' }) : page.getByRole('heading', { level: 1 }))
 
+/** Pressed while the keyboard is open, the button does its work at the first tap: it does not move away from under it. */
+const pressed = async (press: Promise<void>, sent: () => unknown[]) => {
+  await press
+  await expect.poll(() => sent().length).toBe(1)
+}
+
 test('the rating: the stars, the words and the button', async ({ page, api }) => {
   const order = api.addOrder({ status: 'delivered', payment_status: 'paid' })
   await page.goto(`/orders/${order.uuid}/rate`)
@@ -27,6 +33,7 @@ test('cancelling an order: the note, and both answers', async ({ page, api }) =>
   const dialog = page.getByRole('dialog')
   await type(page, dialog.getByRole('textbox'))
   await aboveKeyboard(page, 'Bekor', { field: dialog.getByRole('textbox'), button: dialog.getByRole('button', { name: 'Bekor qilish' }), out: dialog.getByRole('button', { name: 'Yopish' }) })
+  await pressed(dialog.getByRole('button', { name: 'Bekor qilish' }).click(), () => api.callsTo('POST', `/orders/${order.uuid}/cancel`))
 })
 
 test('a complaint', async ({ page, api }) => {
@@ -35,14 +42,28 @@ test('a complaint', async ({ page, api }) => {
   const field = page.getByRole('textbox')
   await type(page, field)
   await aboveKeyboard(page, 'Shikoyat', { field, button: page.getByRole('button', { name: 'Yuborish' }), out: wayBack(page) })
+  await field.fill('Taom sovuq keldi')
+  const handle = api.handle.bind(api)
+  const sent: unknown[] = []
+  api.handle = (...args) => {
+    if (args[0] !== 'POST' || args[1] !== '/complaints') return handle(...args)
+    sent.push(args[3])
+    return { status: 201, body: { success: true, message: '' } }
+  }
+  await pressed(page.getByRole('button', { name: 'Yuborish' }).click(), () => sent)
 })
 
 test('the name', async ({ page, api }) => {
+  const handle = api.handle.bind(api)
+  api.handle = (...args) => (args[1] === '/user/profile' ? { status: 200, body: { success: true, message: '' } } : handle(...args))
   await page.goto('/profile/info')
   const field = page.getByRole('textbox', { name: 'Ism-familiya' })
   await expect(field).toHaveValue(api.user.name)
   await type(page, field)
   await aboveKeyboard(page, 'Malumotlar', { field, button: page.getByRole('button', { name: 'Saqlash' }), out: wayBack(page) })
+  // Saved at the first tap: the page is left
+  await page.getByRole('button', { name: 'Saqlash' }).click()
+  await expect(page).toHaveURL(/\/profile$/)
 })
 
 test('an address: its name, the street and the note for the courier', async ({ page, api }) => {

@@ -9,6 +9,7 @@ import '../models/get_v1_me_permissions_response.dart';
 import '../models/post_v1_auth_logout_all_response.dart';
 import '../models/post_v1_auth_logout_response.dart';
 import '../models/post_v1_auth_phone_select_account_response.dart';
+import '../models/post_v1_auth_phone_send_code_response.dart';
 import '../models/post_v1_auth_phone_verify_response.dart';
 import '../models/post_v1_auth_refresh_response.dart';
 import '../models/post_v1_auth_telegram_response.dart';
@@ -53,8 +54,15 @@ abstract class AuthApi {
   /// `client: customer_mobile` (the customer app, while `customer_app.enabled` is on): a phone that holds no account.
   /// yet is texted too, out of a budget of its own, and past that budget it is answered the same 200 without an SMS:.
   /// the answer never says whether the phone holds an account. Without `client` nothing changes.
+  ///
+  /// `channel` (with `client` only) says how the code should come, and the answer then says how it came, in `channel`.
+  /// `auto`: through the Telegram bot when the phone has exactly one customer account, with a Telegram that takes the.
+  /// message (`telegram`, with `bot_url`, the bot's link or null: POST /auth/phone/verify then takes the code with.
+  /// `channel: telegram`); otherwise by SMS (`sms`). `sms`: by SMS. Without `channel` the code goes by SMS and the answer.
+  /// has only `code`. A phone gets one SMS a minute and one code of the bot a minute: after `telegram` the SMS can be asked.
+  /// for at once.
   @POST('/v1/auth/phone/send-code')
-  Future<dynamic> phoneLoginSendCode({
+  Future<PostV1AuthPhoneSendCodeResponse> phoneLoginSendCode({
     @Body() required V1AuthPhoneSendCodeRequestBody body,
   });
 
@@ -78,6 +86,10 @@ abstract class AuthApi {
   /// with `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`). A refused code is 422.
   /// with `reason`: `code_invalid`, or `code_expired` when it can fit no more (ask for a new one); the message is the.
   /// same. With `account: staff` that 422 carries no reason.
+  ///
+  /// `channel: telegram` (customer app only): `code` is the one the Telegram bot sent (POST /auth/phone/send-code.
+  /// answered `channel: telegram`). A right one is answered with the session (200) at once: no 202, no 409. A code from an.
+  /// SMS is refused here, and the bot's code without `channel`.
   @POST('/v1/auth/phone/verify')
   Future<PostV1AuthPhoneVerifyResponse> phoneLoginVerify({
     @Body() required V1AuthPhoneVerifyRequestBody body,

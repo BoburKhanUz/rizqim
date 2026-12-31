@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { addressRow } from './cartFlow'
 import { expect, test, userStorageKey } from './fixtures'
 
 // The menu model of P1-21 in the Mini App (P1-31): modifiers, items sold by weight, the stop-list and the delivery quote.
@@ -15,7 +16,7 @@ async function openStore(page: Page) {
 const dish = (page: Page, name: string): Locator => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name, level: 3, exact: true }) })
 
 async function openCart(page: Page) {
-  await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+  await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
 }
 
@@ -43,15 +44,15 @@ test.describe('modifiers', () => {
     await dish(page, 'Burger').getByRole('button', { name: "Qo'shish: Burger" }).click()
 
     const sheet = page.getByRole('dialog', { name: 'Burger' })
-    await expect(sheet.getByText('Majburiy · 1 ta tanlang')).toBeVisible()
+    await expect(sheet.getByText('1 ta tanlang')).toBeVisible()
     // Nothing can be added yet, and the button says why
     await expect(sheet.getByRole('button', { name: '"Sous" tanlang' })).toBeDisabled()
 
     await chooseSauce(page, 'Pishloqli')
     await sheet.getByRole('checkbox', { name: /Zaytun/ }).click()
     // 50 000 + 3 000 (sauce) + 2 000 (olives): the running price
-    await expect(sheet.getByRole('button', { name: /^Tasdiqlash · 55.000\sso'm/ })).toBeEnabled()
-    await sheet.getByRole('button', { name: /^Tasdiqlash/ }).click()
+    await expect(sheet.getByRole('button', { name: /^Savatga 55.000\sso'm/ })).toBeEnabled()
+    await sheet.getByRole('button', { name: /^Savatga/ }).click()
 
     await openCart(page)
     const line = page.getByRole('listitem').filter({ hasText: 'Burger' })
@@ -89,10 +90,10 @@ test.describe('modifiers', () => {
   test('the same dish with another choice is another line of the cart', async ({ page, api }) => {
     expect(api.orders).toHaveLength(0)
     await openStore(page)
-    for (const sauce of ['Ketchup', 'Pishloqli', 'Ketchup']) {
-      await dish(page, 'Burger').getByRole('button', { name: "Qo'shish: Burger" }).click()
+    for (const [added, sauce] of ['Ketchup', 'Pishloqli', 'Ketchup'].entries()) {
+      await dish(page, 'Burger').getByRole('button', { name: added === 0 ? "Qo'shish: Burger" : `Burger: savatda ${added}` }).click()
       const sheet = await chooseSauce(page, sauce)
-      await sheet.getByRole('button', { name: /^Tasdiqlash/ }).click()
+      await sheet.getByRole('button', { name: /^Savatga/ }).click()
     }
     await openCart(page)
 
@@ -106,12 +107,12 @@ test.describe('modifiers', () => {
     await openStore(page)
     await dish(page, 'Burger').getByRole('button', { name: "Qo'shish: Burger" }).click()
     const sheet = await chooseSauce(page, 'Pishloqli')
-    await sheet.getByRole('button', { name: /^Tasdiqlash/ }).click()
+    await sheet.getByRole('button', { name: /^Savatga/ }).click()
     await openCart(page)
     await page.getByRole('button', { name: /Olib ketish/ }).click()
 
     // The server has priced the cart (the button names its total): only then does the sauce run out
-    await expect(page.getByRole('button', { name: /^Buyurtma berish · / })).toBeEnabled()
+    await expect(page.getByRole('button', { name: /^Buyurtma berish ?\d/ })).toBeEnabled()
     api.stoppedModifierIds.push(2) // the cheese sauce ran out after the cart last looked
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
 
@@ -130,12 +131,12 @@ test.describe('sold by weight', () => {
 
     const sheet = page.getByRole('dialog', { name: 'Qazi' })
     await expect(sheet.getByText('0,5 kg', { exact: true })).toBeVisible() // starts at the least quantity
-    await expect(sheet.getByRole('button', { name: /^Tasdiqlash · 16.667\sso'm/ })).toBeVisible() // 33 333 × 0.5 = 16 666.5, rounded half up
+    await expect(sheet.getByRole('button', { name: /^Savatga 16.667\sso'm/ })).toBeVisible() // 33 333 × 0.5 = 16 666.5, rounded half up
     await sheet.getByRole('button', { name: "Qazi: ko'paytirish" }).click()
     await sheet.getByRole('button', { name: "Qazi: ko'paytirish" }).click()
     await expect(sheet.getByText('1,5 kg', { exact: true })).toBeVisible()
-    await sheet.getByRole('button', { name: /^Tasdiqlash/ }).click()
-    await expect(dish(page, 'Qazi').getByText('Savatda: 1,5 kg')).toBeVisible()
+    await sheet.getByRole('button', { name: /^Savatga/ }).click()
+    await expect(dish(page, 'Qazi').getByRole('button', { name: /^Qazi: savatda 1,5\skg$/ })).toBeVisible()
 
     await openCart(page)
     const line = page.getByRole('listitem').filter({ hasText: 'Qazi' })
@@ -179,12 +180,13 @@ test.describe('sold out', () => {
     api.stoppedVariantIds = [2] // the cola is stopped
     await page.goto('/cart')
 
-    const cola = page.getByRole('listitem').filter({ hasText: 'Cola (0.5 l)' })
+    const cola = page.getByRole('listitem').filter({ hasText: 'Cola' }).filter({ hasText: '0.5 l' })
     await expect(cola.getByText('Tugadi')).toBeVisible()
-    await expect(page.getByRole('alert').filter({ hasText: 'hozir buyurtma qilinmaydi' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Tugaganlarni olib tashlang' })).toBeDisabled()
+    await expect(page.getByRole('alert').filter({ hasText: 'tugadi' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Buyurtma berish/ })).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Tugaganlarni olib tashlash' }).click()
+    await page.getByRole('button', { name: 'Tugaganini olib tashlash' }).click()
+    expect(api.callsTo('POST', '/orders')).toHaveLength(0)
     await expect(cola).toHaveCount(0)
     await page.getByRole('button', { name: /Olib ketish/ }).click()
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
@@ -199,7 +201,7 @@ test.describe('sold out', () => {
     await page.getByRole('button', { name: /Olib ketish/ }).click()
 
     // The server has priced the cart (the button names its total): only then does the dish sell out
-    await expect(page.getByRole('button', { name: /^Buyurtma berish · / })).toBeEnabled()
+    await expect(page.getByRole('button', { name: /^Buyurtma berish ?\d/ })).toBeEnabled()
     api.stoppedVariantIds = [2]
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
 
@@ -209,7 +211,7 @@ test.describe('sold out', () => {
     await alert.getByRole('button', { name: 'OK' }).click()
 
     // The cart asked for the menu again and now shows what ran out
-    await expect(page.getByRole('listitem').filter({ hasText: 'Cola (0.5 l)' }).getByText('Tugadi')).toBeVisible()
+    await expect(page.getByRole('listitem').filter({ hasText: 'Cola' }).filter({ hasText: '0.5 l' }).getByText('Tugadi')).toBeVisible()
     expect(api.orders).toHaveLength(0)
   })
 })
@@ -223,14 +225,14 @@ test.describe('a price that changed while the dish was in the cart', () => {
     api.products[1].variants![0].price = '12000.00' // the store raised the price meanwhile (was 8 000)
     await page.goto('/cart')
 
-    const cola = page.getByRole('listitem').filter({ hasText: 'Cola (0.5 l)' })
+    const cola = page.getByRole('listitem').filter({ hasText: 'Cola' }).filter({ hasText: '0.5 l' })
     await expect(cola.getByText(`Narxi o'zgardi: 8${NBSP}000${NBSP}so'm → 12${NBSP}000${NBSP}so'm`)).toBeVisible()
     await expect(cola.getByText(`12${NBSP}000${NBSP}so'm`, { exact: true })).toBeVisible()
     await page.getByRole('button', { name: /Olib ketish/ }).click()
     await expect(page.getByRole('button', { name: 'Yangi narxlarni tasdiqlang' })).toBeDisabled()
 
     await page.getByRole('button', { name: 'Yangi narxlarni qabul qilish' }).click()
-    await page.getByRole('button', { name: `Buyurtma berish · 12${NBSP}000${NBSP}so'm` }).click()
+    await page.getByRole('button', { name: /^Buyurtma berish ?12\s000\sso'm$/ }).click()
     await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
     expect(api.orders.at(-1)?.items?.[0]?.total_price).toBe('12000.00')
   })
@@ -258,8 +260,8 @@ test.describe('the delivery quote', () => {
 
     await expect(page.getByText(/Yetkazib berish: 12.000\sso'm/)).toBeVisible()
     await expect(page.getByText(/Eng kam buyurtma: 20.000\sso'm/)).toBeVisible()
-    await expect(page.getByText(/~40 daqiqa/)).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Buyurtma berish · 37.000\sso'm/ })).toBeEnabled() // 25 000 + 12 000
+    await expect(page.getByText('~40 daqiqa', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Buyurtma berish ?37.000\sso'm/ })).toBeEnabled() // 25 000 + 12 000
   })
 
   test('by the kilometre: the store says its least price, the cart the price and the distance, and another address its own', async ({ page, api }) => {
@@ -281,6 +283,7 @@ test.describe('the delivery quote', () => {
     await expect(quoted).toBeVisible()
     await expect(page.getByText(/daqiqa/)).toHaveCount(0)
     const first = await quoted.textContent()
+    await addressRow(page).click()
     await page.getByRole('radio', { name: /Ish/ }).click()
     await expect(quoted).not.toHaveText(first!)
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
@@ -297,13 +300,13 @@ test.describe('the delivery quote', () => {
     await dish(page, 'Lavash').getByRole('button', { name: "Qo'shish: Lavash" }).click()
     await openCart(page)
 
-    await expect(page.getByText('Buyurtma summasi yetmaydi')).toBeVisible()
-    await expect(page.getByText(/kamida 30.000\sso'm/)).toBeVisible()
+    await expect(page.getByText(/^Yana .* yetmayapti$/)).toBeVisible()
+    await expect(page.getByText(/kamida 30.000\sso'mlik/)).toBeVisible()
     await expect(page.getByRole('button', { name: /^Eng kam buyurtma: 30.000\sso'm$/ })).toBeDisabled()
 
     // One more dish and the (re-asked) quote lets it through
     await page.getByRole('button', { name: 'Lavash (Standart): ko\'paytirish' }).click()
-    await expect(page.getByText('Buyurtma summasi yetmaydi')).toHaveCount(0)
+    await expect(page.getByText(/^Yana .* yetmayapti$/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Buyurtma berish/ })).toBeEnabled()
   })
 

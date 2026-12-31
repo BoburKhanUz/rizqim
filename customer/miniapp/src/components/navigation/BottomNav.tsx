@@ -52,7 +52,7 @@ function Bar({ items, shop, onTheWay }: BarProps) {
       className={cx(
         'flex items-stretch justify-around border-t border-line',
         shop
-          ? 'bg-page px-1 pt-1.5 pb-[max(var(--rz-inset-bottom),8px)]'
+          ? 'bg-page px-1 pb-[max(var(--rz-inset-bottom),8px)]'
           : // Blurring what scrolls under it costs a cheap phone its frames: the installed app draws it solid
             cx('pb-[var(--rz-inset-bottom)]', platform.kind === 'app' ? 'bg-surface' : 'bg-surface/95 backdrop-blur-md'),
       )}
@@ -62,31 +62,37 @@ function Bar({ items, shop, onTheWay }: BarProps) {
         const isActive = item.to === current;
         const dot = item.orderDot === true && onTheWay;
         const badge = item.cartBadge && totalItems > 0 ? totalItems : null;
+        // The tab's name with what its number or dot means, read instead of the word that is seen: "Savat, 2 ta taom"
+        const name = !shop ? null : badge !== null ? lookTexts.get('cartTab', { count: badge }) : dot ? lookTexts.get('ordersTabOnWay') : null;
         return (
           <Link
             key={item.to}
             to={item.to}
             state={TAB_STATE}
             onClick={() => selectionChanged()}
-            aria-label={shop && badge !== null ? lookTexts.get('cartTab', { count: badge }) : dot ? lookTexts.get('ordersTabOnWay') : undefined}
             // A page under the tab lights it too, but only the tab's own page is "this page"
             aria-current={!isActive ? undefined : pathname === item.to ? 'page' : true}
             className={cx(
-              'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 transition-colors',
-              shop ? 'text-footnote leading-4' : 'py-2 text-caption',
+              'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 transition-colors',
+              shop ? 'min-h-15.5 pt-2 pb-0.5 text-footnote leading-[1.23]' : 'min-h-14 py-2 text-caption',
               'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand',
               shop
                 ? isActive ? 'font-extrabold text-action' : 'font-semibold text-fg-muted'
                 : isActive ? 'font-bold text-brand' : 'font-medium text-fg-muted',
             )}
           >
+            {name && <span className="sr-only">{name}</span>}
             <span className="relative">
               <Icon aria-hidden="true" className={shop ? 'size-[26px]' : 'size-6'} />
               {badge !== null && (
                 <span
+                  aria-hidden={shop || undefined}
                   className={cx(
-                    'absolute flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-caption ring-2',
-                    shop ? '-right-[11px] -top-[7px] bg-ink font-extrabold text-on-ink ring-page' : '-right-2.5 -top-1.5 bg-danger font-bold text-on-danger ring-surface',
+                    'absolute flex h-5 min-w-5 items-center justify-center rounded-full px-1 ring-2',
+                    shop
+                      ? // A larger text of the phone stays inside the circle
+                        '-right-[11px] -top-[7px] bg-ink text-[length:min(var(--text-caption),16px)] leading-none font-extrabold text-on-ink ring-page'
+                      : 'text-caption -right-2.5 -top-1.5 bg-danger font-bold text-on-danger ring-surface',
                   )}
                 >
                   {badge}
@@ -94,7 +100,7 @@ function Bar({ items, shop, onTheWay }: BarProps) {
               )}
               {dot && <span data-testid="order-dot" className="absolute -right-1 -top-[3px] size-2.5 rounded-full bg-action ring-2 ring-page" />}
             </span>
-            <span data-tab-label className={cx('max-w-full text-center', shop ? 'text-[length:calc(var(--text-footnote)*var(--rz-tab-scale,1))]' : 'text-[length:calc(var(--text-caption)*var(--rz-tab-scale,1))]')}>
+            <span data-tab-label aria-hidden={name ? true : undefined} className={cx('max-w-full text-center', shop ? 'text-[length:calc(var(--text-footnote)*var(--rz-tab-scale,1))]' : 'text-[length:calc(var(--text-caption)*var(--rz-tab-scale,1))]')}>
               {t(item.labelKey)}
             </span>
           </Link>

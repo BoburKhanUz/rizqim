@@ -7,23 +7,25 @@ part of 'data179.dart';
 // **************************************************************************
 
 Data179 _$Data179FromJson(Map<String, dynamic> json) => Data179(
-  store: Store6.fromJson(json['store'] as Map<String, dynamic>),
-  period: Period2.fromJson(json['period'] as Map<String, dynamic>),
-  accounts: Accounts.fromJson(json['accounts'] as Map<String, dynamic>),
-  summary: (json['summary'] as List<dynamic>)
-      .map((e) => Summary4.fromJson(e as Map<String, dynamic>))
+  data: (json['data'] as List<dynamic>)
+      .map((e) => Data178.fromJson(e as Map<String, dynamic>))
       .toList(),
-  net: Net.fromJson(json['net'] as Map<String, dynamic>),
-  info: Info.fromJson(json['info'] as Map<String, dynamic>),
-  checks: Checks2.fromJson(json['checks'] as Map<String, dynamic>),
+  currentPage: (json['current_page'] as num).toInt(),
+  lastPage: (json['last_page'] as num).toInt(),
+  perPage: (json['per_page'] as num).toInt(),
+  total: (json['total'] as num).toInt(),
+  from: (json['from'] as num?)?.toInt(),
+  to: (json['to'] as num?)?.toInt(),
+  rizqimDelivery: json['rizqim_delivery'] as bool?,
 );
 
 Map<String, dynamic> _$Data179ToJson(Data179 instance) => <String, dynamic>{
-  'store': instance.store,
-  'period': instance.period,
-  'accounts': instance.accounts,
-  'summary': instance.summary,
-  'net': instance.net,
-  'info': instance.info,
-  'checks': instance.checks,
+  'data': instance.data,
+  'current_page': instance.currentPage,
+  'last_page': instance.lastPage,
+  'per_page': instance.perPage,
+  'total': instance.total,
+  'from': instance.from,
+  'to': instance.to,
+  'rizqim_delivery': instance.rizqimDelivery,
 };

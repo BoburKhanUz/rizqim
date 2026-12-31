@@ -25,6 +25,7 @@ function fakeShell({ push = true, permission = 'granted' as string, token = 'tok
     shell: {
       info: vi.fn(async () => ({ push })),
       openExternal: vi.fn(async () => {}),
+      copiedText: vi.fn(async (): Promise<{ text?: string; at?: number }> => ({})),
       ready: vi.fn(async () => {}),
     },
     app: { addListener: listen('app'), minimizeApp: vi.fn(async () => {}) },
@@ -100,6 +101,18 @@ describe('the way out of the app', () => {
     bridge.openPayment('https://pay.example/1');
     await settle();
     expect(plugins.shell.openExternal).toHaveBeenCalledWith({ url: 'https://pay.example/1' });
+  });
+});
+
+describe('the clipboard', () => {
+  it('hands over what the phone found, and nothing where it finds none or has no such thing', async () => {
+    const { bridge, plugins } = await start();
+    expect(await bridge.copiedText(17)).toBeNull();
+    expect(plugins.shell.copiedText).toHaveBeenCalledWith({ after: 17 });
+    plugins.shell.copiedText.mockResolvedValueOnce({ text: '482193', at: 18 });
+    expect(await bridge.copiedText(17)).toEqual({ text: '482193', at: 18 });
+    plugins.shell.copiedText.mockRejectedValueOnce(new Error('not implemented'));
+    expect(await bridge.copiedText(17)).toBeNull();
   });
 });
 

@@ -30,6 +30,8 @@
 // - One plugin state per process: a page or an activity that starts again finds the same session.
 // - Nothing of a request or an answer goes to the system log.
 
+import type { ProvedChannel } from '../../../features/signin/codeChannel';
+
 /** POST paths behind each step: the plugin sends to these and to no other. */
 export const SESSION_PATHS = {
   verify: '/auth/phone/verify',
@@ -100,7 +102,8 @@ export interface SessionDevice {
 export interface SessionBridge {
   /* The sign-in steps. When `status` is 200 and `data.token` is there, the plugin stores the pair BEFORE it resolves
      (replacing any session it held), so a killed app is signed in when it opens again. */
-  verify(input: { phone: string; code: string }): Promise<SessionAnswer>;
+  /** `channel` is sent as it came, and left out when it is: only a code from the bot has one. */
+  verify(input: { phone: string; code: string; channel?: ProvedChannel }): Promise<SessionAnswer>;
   selectAccount(input: { selection_token: string; ref: string }): Promise<SessionAnswer>;
   approval(input: { approval_token: string }): Promise<SessionAnswer>;
   decline(input: { approval_token: string }): Promise<SessionAnswer>;
@@ -129,7 +132,8 @@ export interface SessionBridge {
   device(): Promise<SessionDevice>;
 
   /**
-   * Small values that must not lie in the WebView's localStorage (the signed-in person, the open checkout attempt).
+   * Small values that must not lie in the WebView's localStorage (the signed-in person, the open checkout attempt, the
+   * number a sign-in code was sent to). Works signed out too.
    * Encrypted at rest, wiped by `signOut` and when another person signs in. Keys: [a-z0-9_.:-]{1,64}, 32 at most; values up
    * to 64 KB.
    */

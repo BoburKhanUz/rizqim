@@ -4,25 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'ticket12.dart';
+import 'branches9.dart';
 
 part 'data454.g.dart';
 
 @JsonSerializable()
 class Data454 {
-  const Data454({
-    required this.requestId,
-    required this.claimed,
-    required this.ticket,
-  });
+  const Data454({required this.silent, required this.branches});
 
   factory Data454.fromJson(Map<String, Object?> json) =>
       _$Data454FromJson(json);
 
-  @JsonKey(name: 'request_id')
-  final String requestId;
-  final bool claimed;
-  final Ticket12? ticket;
+  final bool silent;
+  final List<Branches9> branches;
 
   Map<String, Object?> toJson() => _$Data454ToJson(this);
 }

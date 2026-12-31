@@ -22,7 +22,7 @@ const card = (over: Partial<StoreListItem>) => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <StoreCard store={store} isFavorite={false} onToggleFavorite={() => {}} variant="wide" />
+        <StoreCard store={store} isFavorite={false} onToggleFavorite={() => {}} variant="row" />
       </MemoryRouter>
     </QueryClientProvider>,
   );

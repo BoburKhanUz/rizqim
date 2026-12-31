@@ -11,7 +11,7 @@ PostV1CourierLocationsResponse _$PostV1CourierLocationsResponseFromJson(
 ) => PostV1CourierLocationsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data21.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data22.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1CourierLocationsResponseToJson(

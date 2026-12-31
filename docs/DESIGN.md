@@ -142,11 +142,12 @@ Fayllar ilova ichida, tarmoqdan olinmaydi. U kelguncha telefonning kengligi teng
 | `ink` / `on-ink` | `#0f172a` / `#ffffff` | `#f1f5f9` / `#0f172a` | kichik va ikkinchi asosiy tugma, savatdagi son |
 | `soft` | `#f4f5f7` | oq, 8% | sokin tugma, maydon, oddiy eslatma, bo'limlar orasidagi 8px tasma |
 | `sun` / `on-sun` | `#ffe3a6` / `#0f172a` | `#4a3a16` / `#ffe3a6` | aksiya, kirish ekranining tepasi, "taom tugadi" va "eng kam summa" eslatmalari, to'lov kutilayotgan holat |
+| `plate`, `plate-kebab`, `plate-burger`, `plate-pizza`, `plate-cake` | `#f8e3c0`, `#f1ddc6`, `#ffe3a6`, `#f9dccb`, `#f8dde2` | sokin to'q | turkum rasmi turgan joy |
 | `night` / `on-night` / `night-muted` | `#0f172a` / `#ffffff` / `#cbd5e1` | `#2a3a4f` / shu / shu | keshbek, do'stni taklif qilish, "Ertaga 09:00 da ochiladi" |
 | `outline` / `track` | `#cbd2da` / `#dfe3e8` | oq, 24% / 16% | tanlanmagan tanlov chizig'i / qadamlar chizig'i |
 
 O'lchamlar: matn `note` 14/20, `item` 16/22, `main` 19/24, `heading` 21/27, `screen` 25/30, `hero` 28/35; radius `field` 16,
-`button` 18, `photo` 22, `panel` 28. Sahifa cheti 20px (`px-5`).
+`button` 18, `tile` 20, `photo` 22, `panel` 28. Sahifa cheti 20px (`px-5`).
 
 ### Kontrast
 
@@ -172,13 +173,22 @@ bo'lsa, tugma `ink` bo'ladi. Telegram'ning o'z tugmasida harf o'lchami bizniki e
 - `ShopButton` (`kind`: `main` 56px, `ink`, `soft`, `link`; `amount` — o'ngdagi summa), havola uchun `shopButtonClasses()`; `RoundButton` — 44px ikonka.
 - Sahifaning asosiy tugmasi: `useMainButton({ text, amount, onClick })`. Uni pastki dock chizadi va klaviatura ustida tutadi. Dock yo'q
   ekranda yoki tugma yonida yana biror narsa kerak bo'lsa: `<ActionBar>`. O'zi joy qoldiradi, klaviatura ochilsa uning ustida turadi.
-- `Segmented`, `Chip`, `ChoiceTile`, `ChoiceRow` — tanlovlar; `QuantityStepper` (`size`: `line`, `bar`, `weight`); `ListRow`; `TextField`, `softFieldClass`.
+- `Segmented`, `Chip`, `ChoiceTile`, `ChoiceRow` — tanlovlar; `QuantityStepper` (`size`: `line`, `bar`, `weight`); `ListRow`; `SelectRow` — telefonning o'z ro'yxatidan tanlanadigan qator (filial, vaqt);
+  `TextField`, `softFieldClass`. `Segmented` da `note` — bo'lak nega o'chiqligi, `reselect` — olinganini yana bosish ham aytiladi.
+- Bo'lim sahifasi ustida ochiladigan ekran (savatdagi to'lov, manzil, qabul qilingan buyurtma): `useSubPageOpen('step' | 'end')`
+  (`lib/subPage.ts`). Pastki bo'limlar yashirinadi; `step` da Telegram'ning orqaga tugmasi chiqadi, `end` da ekranning o'z tugmalari bor.
 - `NightCard`, `SunNotice`, `SoftNotice`, `NightNotice`; `BAND` — bo'limlar orasidagi tasma; `PageHeader` da `large` — bo'limning o'z sahifasi.
+- `ShopSection` — sarlavhasi (va o'ngda havolasi) bor bo'lim.
+- Katalog (`components/catalog`): `CategoryTile`; `StoreCard` (`cover` — katta rasm, `row` — qator) va `StoreRow`; `DishRow` — taom qatori;
+  `ProductCard` — ikki ustunli taom; `AddButton` — rasm ustidagi "+" yoki savatdagi son; `PickRow` — radio/katakli qator; `Rating`, `Stars`.
+- `DishPage` — taomning butun ekranli oynasi (`ProductSheet` shuni ishlatadi): Escape, tizimning "orqaga"si, tugma va pastga surish yopadi.
+- Savat paneli (`FloatingCartBar`) faqat restoran menyusida, pastki menyu o'rnida turadi. Boshqa ekranlarda savatga pastki menyudan kiriladi.
+- Server yubormagan narsa (vaqt, baho, yetkazish narxi) yozilmaydi va o'rniga taxmin qo'yilmaydi.
 - Pastki menyu: `components/navigation` (`shopIcons.tsx`). Buyurtmalardagi nuqta ilova o'qib bo'lgan ro'yxatdan chiqadi, alohida so'rov yo'q.
-- Rasmlar: `src/pictures/index.ts` — turkum va bo'sh holatlar uchun yagona joy. Rasmi yo'q nom ikonkasi bilan qoladi.
+- Rasmlar: `src/pictures/index.ts` — turkum va bo'sh holatlar uchun yagona joy. Rasmi yo'q nom ikonkasi bilan qoladi. Server bergan rasm har doim birinchi.
 
 **Klaviatura.** Maydoni bor har bir ekranda klaviatura ochiq paytda maydon, asosiy tugma va chiqish yo'li ko'rinib turadi; pastki menyu
-yashirinadi, katta rasm kichrayadi. `--rz-keyboard` — klaviatura sahifani qancha yopgani.
+va rozilik satri yashirinadi, katta rasm kichrayadi. `--rz-keyboard` — klaviatura sahifani qancha yopgani.
 Bitta tekshiruv ikkala ilova uchun: `e2e/keyboardFlow.ts` (`aboveKeyboard`).
 
 **Pastki menyusiz sahifa.** `useFullScreenPage()` — sahifa ochiq turganda menyu yo'q (to'lov kutilmoqda, baholash, ma'lumotlar, manzil, raqam,

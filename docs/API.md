@@ -7801,7 +7801,7 @@ yuboradigan tanalar; `CustomerContractTest` ularni haqiqiy yo'llarda, ilova test
 | Yo'l | Nima uchun |
 |---|---|
 | `GET /app/config` | ilova ochiqmi, versiya darvozasi (`X-Rizqim-App-Version`), havolalar; tokensiz, kalit o'chiq bo'lsa ham javob beradi |
-| `POST /auth/phone/send-code`, `/auth/phone/verify`, `/auth/phone/select-account` | telefon bilan kirish; `verify` da `device {type: customer_mobile, uuid}` majburiy; 200, 202 (keyingi qadam) yoki 409 (hisob tanlash) |
+| `POST /auth/phone/send-code`, `/auth/phone/verify`, `/auth/phone/select-account` | telefon bilan kirish; `verify` da `device {type: customer_mobile, uuid}` majburiy; 200, 202 (keyingi qadam) yoki 409 (hisob tanlash). `send-code` da `client: customer_mobile` bilan `channel: auto` (avval Telegram bot) yoki `sms`; javobda `channel: telegram` (`bot_url` bilan) yoki `sms`. Bot kodi `verify` ga `channel: telegram` bilan boradi va darhol 200 beradi. Bitta raqamga daqiqasiga bitta SMS va bitta bot kodi (AUTH.md, «Kod Telegram bot orqali») |
 | `POST /auth/phone/approval`, `…/approval/decline`, `/auth/phone/claim` | bot tasdig'i va "bu hisob meniki / meniki emas" |
 | `GET /me/sign-in-notice`, `POST /me/sign-in-notice/{id}/answer` | "boshqa qurilmadan kirildi" xabari |
 | `POST /me/phone-change`, `…/prove`, `…/finish` | raqamni almashtirish |

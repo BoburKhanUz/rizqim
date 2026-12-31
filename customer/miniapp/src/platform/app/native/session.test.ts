@@ -32,6 +32,8 @@ describe('the session bridge over the native plugin', () => {
     await bridge.decline({ approval_token: 'a', ...extra });
     await expect(bridge.claim({ claim_token: 'c', answer: 'mine', ...extra })).resolves.toEqual(answer);
     expect(plugin.verify).toHaveBeenCalledWith({ phone: '+998901234567', code: '1' });
+    await bridge.verify({ phone: '+998901234567', code: '1', channel: 'telegram', ...extra });
+    expect(plugin.verify).toHaveBeenLastCalledWith({ phone: '+998901234567', code: '1', channel: 'telegram' });
     expect(plugin.selectAccount).toHaveBeenCalledWith({ selection_token: 's', ref: 'r' });
     expect(plugin.approval).toHaveBeenCalledWith({ approval_token: 'a' });
     expect(plugin.decline).toHaveBeenCalledWith({ approval_token: 'a' });

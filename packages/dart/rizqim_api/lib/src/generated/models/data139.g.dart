@@ -7,11 +7,15 @@ part of 'data139.dart';
 // **************************************************************************
 
 Data139 _$Data139FromJson(Map<String, dynamic> json) => Data139(
-  deleted: json['deleted'] as bool,
-  archived: json['archived'] as bool,
+  changed: (json['changed'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
+      .toList(),
+  unchanged: (json['unchanged'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
+      .toList(),
 );
 
 Map<String, dynamic> _$Data139ToJson(Data139 instance) => <String, dynamic>{
-  'deleted': instance.deleted,
-  'archived': instance.archived,
+  'changed': instance.changed,
+  'unchanged': instance.unchanged,
 };

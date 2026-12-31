@@ -4,29 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'mode2.dart';
-import 'chosen.dart';
-import 'branches3.dart';
-
 part 'data157.g.dart';
 
 @JsonSerializable()
 class Data157 {
-  const Data157({
-    required this.mode,
-    required this.chosen,
-    required this.minOrderAmount,
-    required this.branches,
-  });
+  const Data157({required this.branchId, required this.productIds});
 
   factory Data157.fromJson(Map<String, Object?> json) =>
       _$Data157FromJson(json);
 
-  final Mode2 mode;
-  final Chosen? chosen;
-  @JsonKey(name: 'min_order_amount')
-  final String minOrderAmount;
-  final List<Branches3> branches;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'product_ids')
+  final List<dynamic> productIds;
 
   Map<String, Object?> toJson() => _$Data157ToJson(this);
 }

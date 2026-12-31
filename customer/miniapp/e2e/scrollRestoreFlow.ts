@@ -54,7 +54,7 @@ export async function storesListKeepsItsPlace(page: Page, goBack: () => Promise<
   expect(card.text).toMatch(/^Oshxona \d+/)
 
   await page.getByText(card.text, { exact: true }).click()
-  await expect(page.getByRole('tab', { name: 'Menyu' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Menyudan qidirish' })).toBeVisible()
   // A page that is opened starts at its top, not in the middle where the list was
   expect(await scrollY(page)).toBe(0)
 
@@ -82,9 +82,11 @@ export function giveLongMenu(api: FakeApi, count = 40): void {
 export async function storeMenuKeepsItsPlace(page: Page, api: FakeApi, goBack: () => Promise<unknown>): Promise<void> {
   const dish = page.getByRole('heading', { name: 'Taom 20', exact: true })
   await expect(dish).toBeAttached()
+  await page.getByRole('button', { name: "Qo'shish: Cola" }).click()
   const left = await scrollDownTo(page, 1500)
-  await page.getByTestId('bottom-dock').getByRole('navigation').getByRole('link', { name: 'Profil' }).click()
-  await expect(page.getByRole('heading', { name: 'Ali Valiyev' }).first()).toBeVisible()
+  await page.getByTestId('cart-bar').getByRole('link').click()
+  await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
+  await page.waitForLoadState('networkidle')
   expect(await scrollY(page)).toBe(0)
   const reads = api.callsTo('GET', '/catalog').length
   await goBack()

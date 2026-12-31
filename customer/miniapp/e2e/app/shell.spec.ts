@@ -80,7 +80,7 @@ test.describe('the system back', () => {
   test('a store opened from the catalog: its dish, then the store, then the catalog', async ({ page, api, native }) => {
     await page.goto('/')
     await page.getByRole('heading', { name: 'Evos', level: 3 }).click()
-    await expect(page.getByRole('tab', { name: 'Menyu' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Menyudan qidirish' })).toBeVisible()
     await page.getByRole('button', { name: "Qo'shish: Burger" }).click()
     const sheet = page.getByRole('dialog', { name: 'Burger' })
     await expect(sheet).toBeVisible()
@@ -104,7 +104,7 @@ test.describe('the system back', () => {
 
   test('a page opened from a link, with nothing before it, goes to the first tab', async ({ page, api, native }) => {
     await page.goto(`/store/${api.store.uuid}`)
-    await expect(page.getByRole('tab', { name: 'Menyu' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Menyudan qidirish' })).toBeVisible()
     await native.back()
     await expect.poll(() => pathOf(page)).toBe('/')
   })
@@ -114,7 +114,7 @@ test.describe('the place in a list', () => {
   test('back from a store: the list of stores is where it was left', async ({ page, api, native }) => {
     listManyStores(api)
     await page.goto('/')
-    await page.getByRole('link', { name: "Barchasini ko'rish" }).click()
+    await page.getByRole('link', { name: 'Hammasi' }).click()
     await expect(page.getByText('Oshxona 3', { exact: true })).toBeVisible()
     await storesListKeepsItsPlace(page, () => native.back())
   })
@@ -230,7 +230,7 @@ test.describe('no connection', () => {
     await page.goto('/')
     await page.getByRole('heading', { name: 'Evos', level: 3 }).click()
     await page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lavash', exact: true }) }).getByRole('button', { name: /^Qo'shish/ }).click()
-    await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+    await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
     await page.getByRole('button', { name: /Olib ketish/ }).click()
     const order = page.getByRole('button', { name: /^Buyurtma berish/ })
     await expect(order).toBeEnabled()
@@ -277,6 +277,8 @@ test('back from the background: orders at once, the menu after six minutes and n
   // Read behind the menu that is on the screen
   await expect(page.getByRole('heading', { name: 'Burger', exact: true })).toBeVisible()
 
+  // A store's page has no tabs
+  await page.getByRole('button', { name: 'Orqaga' }).click()
   orders = reads('/orders')
   await tab(page, 'Buyurtmalar').click()
   await expect.poll(() => reads('/orders')).toBeGreaterThan(orders)
@@ -354,7 +356,7 @@ const PAGES: [name: string, open: (page: Page, api: FakeApi) => Promise<unknown>
   ['cart', async (page, api) => {
     await page.goto(`/store/${api.store.uuid}`)
     await page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lavash', exact: true }) }).getByRole('button', { name: /^Qo'shish/ }).click()
-    await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+    await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
     await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
   }],
   ['orders', async (page, api) => {

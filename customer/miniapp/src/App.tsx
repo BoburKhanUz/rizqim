@@ -23,6 +23,8 @@ import { useLaunchNavigation } from './lib/launchStart';
 import './lib/cartTabs';
 import { useAppliedLook, useLook } from './lib/look';
 import { getRoleHomePath, isCustomerRole } from './lib/roles';
+import { useSubPage } from './lib/subPage';
+import { useKeyboard } from './platform/hooks';
 import { useTelegramBackButton } from './hooks/useTelegramBackButton';
 import { BottomNav } from './components/navigation/BottomNav';
 import { useIsFullScreen } from './components/navigation/fullScreen';
@@ -35,6 +37,8 @@ import { useDeletion } from './features/account-deletion/state';
 import { ShellRouting } from './features/appshell/ShellRouting';
 import { useReloads } from './features/appshell/reload';
 import { MainButtonHost } from './components/ui/MainButtonHost';
+import { ShopButton } from './components/look/ShopButton';
+import { lookTexts } from './i18n/extra/look';
 import type { User } from './types';
 
 // The customer's landing page is part of the entry bundle; every other page is its own chunk that is
@@ -95,31 +99,29 @@ function HomeRoute() {
   return <Home />;
 }
 
-// Hide the navigation on these screens (the order confirmation has its own way out)
+// Hide the navigation on these screens (the order confirmation has its own way out; a store's page has the way to the cart)
 const NAV_HIDDEN_PATHS = ['/success'];
 
-// Screens where the "view cart" bar is not shown: the cart itself, the customer's own pages, every staff screen
-const CART_BAR_HIDDEN_PREFIXES = ['/cart', '/success', '/orders', '/profile', '/complaints', '/notifications'];
-const isCartBarHidden = (pathname: string) =>
-  CART_BAR_HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
-  pathname.includes('/admin') ||
-  pathname === '/courier' ||
-  pathname === '/manager';
+// A store's menu: the cart bar stands there in place of the tabs. Its reviews (?section=reviews) have the tabs
+const isMenu = (pathname: string, search: string) => pathname.startsWith('/store/') && new URLSearchParams(search).get('section') !== 'reviews';
 
-// What is fixed at the bottom, for every role: the in-page main button, the cart bar (shop screens) and the tabs; above
-// them, on a customer's first launch, the consent notice.
+// What is fixed at the bottom, for every role: the in-page main button and the tabs, or the cart bar; above them, on a
+// customer's first launch, the consent notice.
 function AppDock() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { user } = useAuthStore();
   const isFullScreen = useIsFullScreen();
-  const showNav = !NAV_HIDDEN_PATHS.includes(pathname) && !isFullScreen;
-  const showCartBar = isCustomerRole(user?.role) && !isCartBarHidden(pathname);
+  const subPage = useSubPage((state) => state.open);
+  // Followed for --rz-keyboard: the main button stands on the keyboard also where no tabs ask for it
+  useKeyboard();
+  const showCartBar = isCustomerRole(user?.role) && isMenu(pathname, search);
+  const showNav = !NAV_HIDDEN_PATHS.includes(pathname) && !showCartBar && !isFullScreen && subPage === null;
   return (
     <BottomDock withNav={showNav}>
       <MainButtonHost />
-      {showCartBar && <FloatingCartBar />}
       {/* First launch only, customers only: using the app = accepting the Terms and the Privacy Policy */}
       <ConsentNotice />
+      {showCartBar && <FloatingCartBar />}
       {showNav && <BottomNav items={getNavItems(user?.role)} />}
     </BottomDock>
   );
@@ -262,6 +264,21 @@ function AppContent() {
 
 function OfflineScreen() {
   const { t } = useLanguageStore();
+  const text = lookTexts.use();
+  if (useLook() === 'shop') {
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-page p-inset-screen animate-fade-in" role="alert">
+        <div className="m-auto flex flex-col items-center py-6 text-center">
+          <WifiOff aria-hidden="true" strokeWidth={1.5} className="size-30 text-action" />
+          <h2 className="mt-7 text-hero font-extrabold text-fg">{text('offlineTitle')}</h2>
+          <p className="mt-2 max-w-xs text-item leading-normal text-fg-muted">{text('offlineText')}</p>
+        </div>
+        <ShopButton kind="main" onClick={() => platform.reload()} className="mx-auto w-full max-w-md shrink-0">
+          {text('retry')}
+        </ShopButton>
+      </div>
+    );
+  }
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-page p-inset-screen text-center animate-fade-in" role="alert">
       <span className="flex size-14 items-center justify-center rounded-full bg-danger-soft text-danger-soft-fg">

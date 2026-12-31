@@ -42,6 +42,23 @@ return [
         'device_block_hours' => 24,
     ],
 
+    // H3a (owner, 31.12.2026): the sign-in code comes through the Telegram bot when the phone's one account has used it and
+    // did not block it; otherwise by SMS (`channel: auto` of POST /auth/phone/send-code; Identity\BotCode). Off: always by
+    // SMS, and codes of the bot open nothing. How many codes an account may be sent an hour and a day, whoever asks, and
+    // the whole platform a minute and a day (past them: SMS). How long the app waits for Telegram's answer, and for how long
+    // nobody asks Telegram after it did not answer (a 429 says itself for how long, down_at_most is the end of that): a request
+    // that waits holds a worker of the `default` PHP-FPM pool, where orders are placed (seconds)
+    'bot_code' => [
+        'enabled' => (bool) env('CUSTOMER_BOT_CODE_ENABLED', true),
+        'per_hour' => 5,
+        'per_day' => 10,
+        'platform_per_minute' => 60,
+        'platform_per_day' => 1000,
+        'timeout' => 2.5,
+        'down_for' => 45,
+        'down_at_most' => 60,
+    ],
+
     // Lifetimes of the one-time tokens, seconds: "is this account yours", the choice between several accounts, a
     // phone change
     'claim' => ['ttl' => 600],

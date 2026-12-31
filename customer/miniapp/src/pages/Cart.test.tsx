@@ -10,6 +10,7 @@ import { makeOrder, makeProduct, makeStore, makeUser, makeVariant } from '../tes
 import { fakePreview } from '../test/checkoutPreview';
 import type { BranchSummary, PaymentSettings, StoreListItem } from '../types';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
+import { closePayment, openPayment } from '../test/cartSteps';
 import Cart from './Cart';
 
 // The cart on a fake API: which payment methods and ways of getting the order it offers must follow what the server
@@ -99,7 +100,7 @@ const paymentTile = (name: RegExp) => screen.getByRole('radio', { name });
 const queryPaymentTile = (name: RegExp) => screen.queryByRole('radio', { name });
 const orderButton = () => screen.getByRole('button', { name: /^(Buyurtma berish|To'lov qabul qilinmayapti|Hozir buyurtma qabul qilmayapti)/ }) as HTMLButtonElement;
 // A tab is pressed, a payment method (a radio) is checked
-const isSelected = (element: HTMLElement) => element.getAttribute('aria-pressed') === 'true' || element.getAttribute('aria-checked') === 'true';
+const isSelected = (element: HTMLElement) => element.getAttribute('aria-pressed') === 'true' || (element instanceof HTMLInputElement && element.checked);
 
 const DELIVERY = /^Yetkazib berish/;
 const PICKUP = /^Olib ketish/;
@@ -134,10 +135,12 @@ describe('Cart: payment methods follow the store settings the server enforces', 
     ['without Click and Payme (older stores)', { delivery_fee: 10000, working_hours: { open: '09:00', close: '22:00' } }],
   ])('offers cash alone when the payment settings are %s: Click and Payme missing means off', async (_label, settings) => {
     await renderCart(settings);
+    await openPayment();
 
     expect(queryPaymentTile(/click/i)).not.toBeInTheDocument();
     expect(queryPaymentTile(/payme/i)).not.toBeInTheDocument();
     expect(isSelected(paymentTile(/naqd/i))).toBe(true);
+    await closePayment();
 
     fireEvent.click(orderButton());
     await flush();
@@ -148,6 +151,7 @@ describe('Cart: payment methods follow the store settings the server enforces', 
 
   it('does not preselect Click when the store has it switched off, whatever else it takes', async () => {
     await renderCart({ cash: { enabled: true }, click: { enabled: false, merchant_id: '1' }, payme: { enabled: true } });
+    await openPayment();
 
     expect(queryPaymentTile(/click/i)).not.toBeInTheDocument();
     expect(isSelected(paymentTile(/naqd/i))).toBe(true);
@@ -156,6 +160,8 @@ describe('Cart: payment methods follow the store settings the server enforces', 
 
   it('offers Click and Payme once the store switched them on, with Click preselected and the customer free to change it', async () => {
     await renderCart({ cash: { enabled: true }, click: { enabled: true }, payme: { enabled: true } });
+    expect(screen.getByRole('button', { name: /^Click/ })).toBeInTheDocument(); // the row of the cart names it
+    await openPayment();
 
     expect(isSelected(paymentTile(/click/i))).toBe(true);
     expect(isSelected(paymentTile(/naqd/i))).toBe(false);
@@ -163,6 +169,8 @@ describe('Cart: payment methods follow the store settings the server enforces', 
     fireEvent.click(paymentTile(/payme/i));
     expect(isSelected(paymentTile(/payme/i))).toBe(true);
     expect(isSelected(paymentTile(/click/i))).toBe(false);
+    await closePayment();
+    expect(screen.getByRole('button', { name: /^Payme/ })).toBeInTheDocument();
 
     fireEvent.click(orderButton());
     await flush();
@@ -172,6 +180,7 @@ describe('Cart: payment methods follow the store settings the server enforces', 
 
   it('does not offer cash to a store that switched it off, and pays with what is left', async () => {
     await renderCart({ cash: { enabled: false }, click: { enabled: true } });
+    await openPayment();
 
     expect(queryPaymentTile(/naqd/i)).not.toBeInTheDocument();
     expect(isSelected(paymentTile(/click/i))).toBe(true);
@@ -179,6 +188,7 @@ describe('Cart: payment methods follow the store settings the server enforces', 
 
   it('moves to the first method on offer when the one the customer picked is switched off meanwhile', async () => {
     await renderCart({ cash: { enabled: true }, click: { enabled: true }, payme: { enabled: true } });
+    await openPayment();
     fireEvent.click(paymentTile(/payme/i));
     expect(isSelected(paymentTile(/payme/i))).toBe(true);
 
@@ -190,6 +200,7 @@ describe('Cart: payment methods follow the store settings the server enforces', 
     expect(queryPaymentTile(/payme/i)).not.toBeInTheDocument();
     expect(isSelected(paymentTile(/naqd/i))).toBe(true);
 
+    await closePayment();
     await settle();
     await flush();
     fireEvent.click(orderButton());
@@ -212,8 +223,10 @@ describe('Cart: payment methods follow the store settings the server enforces', 
   it('offers cashback next to the store methods, but only lets it pay for an order it covers', async () => {
     useAuthStore.getState().setAuth('token', makeUser({ balance: '12000.00' }), makeStore(), false);
     await renderCart({ cash: { enabled: true } });
+    expect(screen.getByText("12 000 so'm keshbekingiz bor")).toBeInTheDocument();
+    await openPayment();
 
-    const keshbek = paymentTile(/keshbek/i) as HTMLButtonElement;
+    const keshbek = paymentTile(/keshbek/i) as HTMLInputElement;
     expect(keshbek).toBeDisabled(); // 25 000 + 10 000 delivery is more than the 12 000 balance
     expect(isSelected(paymentTile(/naqd/i))).toBe(true);
   });
@@ -234,7 +247,7 @@ describe('Cart: delivery and pickup follow the store switches the server enforce
     expect(tab(DELIVERY)).toBeDisabled();
     expect(tab(PICKUP)).toBeEnabled();
     expect(isSelected(tab(PICKUP))).toBe(true);
-    expect(screen.queryByText('Yetkazib berish manzili')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Yetkazib berish manzili' })).not.toBeInTheDocument();
 
     expect(orderButton()).toBeEnabled();
     fireEvent.click(orderButton());
@@ -251,7 +264,7 @@ describe('Cart: delivery and pickup follow the store switches the server enforce
 
     fireEvent.click(tab(PICKUP));
     expect(isSelected(tab(DELIVERY))).toBe(true);
-    expect(screen.getByText('Yetkazib berish manzili')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Yetkazib berish manzili' })).toBeInTheDocument();
 
     fireEvent.click(orderButton());
     await flush();
@@ -334,7 +347,7 @@ describe('Cart: the screen', () => {
   it('shows the total in the checkout button (the MainButton stand-in)', async () => {
     await renderCart(null);
 
-    expect(orderButton()).toHaveTextContent("Buyurtma berish · 35 000 so'm"); // 25 000 + 10 000 delivery
+    expect(orderButton()).toHaveTextContent(/^Buyurtma berish ?35 000 so'm$/); // 25 000 + 10 000 delivery
   });
 
   it('offers the catalog when the cart is empty, and has no checkout button', async () => {
@@ -342,7 +355,7 @@ describe('Cart: the screen', () => {
     await renderCart(null);
 
     expect(screen.getByRole('heading', { name: "Savat bo'sh" })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: "Katalogga o'tish" })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Taom tanlash' })).toHaveAttribute('href', '/');
     expect(screen.queryByRole('button', { name: /^Buyurtma berish/ })).not.toBeInTheDocument();
   });
 });

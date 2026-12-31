@@ -73,6 +73,9 @@ access). The sample build therefore keeps the permission; that it sends nothing 
 * **A tapped notification proves nothing:** any app can start the launcher activity with the extras of one. It opens one of two
   fixed pages or nothing, and nothing at all while an order is being sent.
 * **The payment tab** is a Custom Tab in the app's own task; `MainActivity` is `singleTask`, so the return link closes it.
+* **The clipboard is looked at only on the screen that waits for the bot's code** (`ShellPlugin.copiedText`), when the app comes to
+  the front: first the clip's description (Android tells nobody), and the text only when it was copied after the code was asked
+  for (Android 12+ then says so to the person). The page keeps the time of the clip, never its text, so each is read once.
 * **The code from the SMS is not read by the app.** The SMS User Consent API needs one more Google library; the keyboard's own
   suggestion (`autocomplete="one-time-code"`) fills the field in version 1. `SessionBridge.listenForCode` stays absent.
 * **No plugin for** sharing (Telegram's share page), vibration, keyboard, preferences: fewer permissions and less code.
@@ -101,3 +104,4 @@ As steps for a person with a phone, in Uzbek: docs/CUSTOMER_DEVICE_TEST.md.
     longer than that. Then another person signs in on the same phone: nothing of the first one is there.
 16. After a voluntary sign-out the sign-in screen says goodbye ("Hisobdan chiqdingiz"), not that the sign-in ran out.
 17. The version in the profile is the installed package's (`versionName`).
+18. The bot's code: copy it in Telegram and come back. It is in the boxes and signs in; also when Android closed the app meanwhile.

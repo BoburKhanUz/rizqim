@@ -7,7 +7,7 @@ import { giveLongMenu, listManyStores, scrollDownTo, scrollY, storeMenuKeepsItsP
 test('back from a store: the list of stores is where it was left', async ({ page, api }) => {
   listManyStores(api)
   await page.goto('/')
-  await page.getByRole('link', { name: "Barchasini ko'rish" }).click()
+  await page.getByRole('link', { name: 'Hammasi' }).click()
   await expect(page.getByText('Oshxona 3', { exact: true })).toBeVisible()
   await storesListKeepsItsPlace(page, () => page.goBack())
 })

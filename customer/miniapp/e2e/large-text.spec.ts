@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { addLavashToCart } from './cartFlow'
+import { addLavashToCart, addressRow, mainButton } from './cartFlow'
 import { expect, test } from './fixtures'
 
 // Whoever reads with the largest text of the phone, in Russian (the longest words of the three languages), on the narrowest
@@ -61,9 +61,9 @@ const lost = (page: Page) => page.evaluate(() => {
       if (box.left < own.left - 1 || box.right > own.right + 1 || box.top < own.top - 1 || box.bottom > own.bottom + 1) found.push(`"${text}" is out of its button`)
     }
   }
-  for (const bar of document.querySelectorAll('[data-testid="bottom-dock"] nav')) {
-    const words = [...bar.querySelectorAll('a')].map((link) => ({ text: link.textContent, box: boxOf(link.lastElementChild!) }))
-    for (const [i, one] of words.entries()) if (i > 0 && one.box.left < words[i - 1].box.right) found.push(`"${one.text}" lies on "${words[i - 1].text}"`)
+  for (const bar of document.querySelectorAll('nav')) {
+    const words = [...bar.querySelectorAll('a')].map((link) => ({ text: link.textContent, box: boxOf(link.lastElementChild ?? link) }))
+    for (const [i, one] of words.entries()) if (i > 0 && one.box.left < words[i - 1].box.right && one.box.top < words[i - 1].box.bottom) found.push(`"${one.text}" lies on "${words[i - 1].text}"`)
   }
   return found
 })
@@ -95,17 +95,20 @@ test('in Russian with the text twice as large every word of the way to an order 
   await check('store')
 
   await page.goto('/cart')
-  await expect(page.getByRole('button', { name: 'Добавить', exact: true }).first()).toBeVisible()
+  await expect(addressRow(page)).toBeVisible()
   await check('cart-delivery')
   await page.goto('/cart')
-  await page.getByRole('button', { name: 'Добавить новый адрес' }).click()
-  await expect(page.getByRole('button', { name: 'Сохранить' })).toBeVisible()
+  await addressRow(page).click()
+  await expect(mainButton(page)).toBeVisible()
   await expect(page.locator('.leaflet-container')).toBeVisible()
   await check('cart-address')
   await page.goto('/cart')
   await page.getByRole('button', { name: /Самовывоз/ }).click()
-  await expect(page.getByTestId('checkout-total')).toHaveText(/1\s250\s000/)
+  await expect(mainButton(page)).toHaveText(/1\s250\s000/)
   await check('cart-pickup')
+  await page.goto('/cart?step=payment')
+  await expect(page.getByTestId('checkout-total')).toBeVisible()
+  await check('cart-payment')
 
   await page.goto('/orders')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

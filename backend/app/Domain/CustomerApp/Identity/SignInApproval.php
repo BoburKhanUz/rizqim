@@ -103,6 +103,7 @@ class SignInApproval
             $this->closeOpen($entry);
 
             if ($entry['state'] === self::DENIED) {
+                BotCode::holderRefused((int) $entry['user_id']);
                 // The install the holder refused cannot make the bot write to them again for a day
                 StandIn::memory()->put(self::blockKey((int) $entry['user_id'], (string) $entry['device']['uuid_hash']), true,
                     max(1, (int) config('customer_app.approval.device_block_hours', 24)) * 3600);

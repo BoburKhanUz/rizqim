@@ -4,16 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'preferences2.dart';
+
 part 'data77.g.dart';
 
 @JsonSerializable()
 class Data77 {
-  const Data77({required this.awayUntil});
+  const Data77({required this.preferences});
 
   factory Data77.fromJson(Map<String, Object?> json) => _$Data77FromJson(json);
 
-  @JsonKey(name: 'away_until')
-  final String? awayUntil;
+  final List<Preferences2> preferences;
 
   Map<String, Object?> toJson() => _$Data77ToJson(this);
 }

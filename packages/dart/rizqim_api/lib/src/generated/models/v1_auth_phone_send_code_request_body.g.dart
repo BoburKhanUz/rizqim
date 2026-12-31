@@ -13,8 +13,15 @@ V1AuthPhoneSendCodeRequestBody _$V1AuthPhoneSendCodeRequestBodyFromJson(
   client: json['client'] == null
       ? null
       : Client.fromJson(json['client'] as String),
+  channel: json['channel'] == null
+      ? null
+      : Channel2.fromJson(json['channel'] as String),
 );
 
 Map<String, dynamic> _$V1AuthPhoneSendCodeRequestBodyToJson(
   V1AuthPhoneSendCodeRequestBody instance,
-) => <String, dynamic>{'phone': instance.phone, 'client': instance.client};
+) => <String, dynamic>{
+  'phone': instance.phone,
+  'client': instance.client,
+  'channel': instance.channel,
+};

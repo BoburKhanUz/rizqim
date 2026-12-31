@@ -9,7 +9,7 @@ import Stores from '../../pages/Stores';
 import OutOfAreaState from './OutOfAreaState';
 
 // Wave X7: a pin nobody delivers to offers two ways on: the nearest stores to collect an order from, and
-// "Restoran ochilsa xabar bering" (a request the customer can take back).
+// 'Ochilsa xabar bering' (a request the customer can take back).
 
 vi.mock('../../lib/telegram', () => ({ hapticFeedback: vi.fn(), tg: { initDataUnsafe: {} } }));
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
@@ -84,7 +84,7 @@ describe('out of the delivery area: what the customer can do', () => {
   it('keeps the message and the change-address button', async () => {
     await open();
     expect(screen.getByText("Bu manzilga hozircha yetkazib beradigan restoran yo'q")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: "Manzilni o'zgartirish" }));
+    fireEvent.click(screen.getByRole('link', { name: 'Boshqa manzil' }));
     expect(screen.getByText('Profil sahifasi')).toBeInTheDocument();
   });
 
@@ -94,7 +94,7 @@ describe('out of the delivery area: what the customer can do', () => {
     expect(get).toHaveBeenCalledWith('/stores', expect.objectContaining({ params: expect.objectContaining({ fulfilment: 'pickup', lat: 40.8, lng: 72.3 }) }));
     const list = screen.getByRole('list', { name: "Yaqin restoranlardan olib ketish" });
     const rows = within(list).getAllByRole('listitem');
-    expect(rows.map((row) => row.textContent)).toEqual(['Andijon kabob — 4,3 km, olib ketish mumkin', 'Asaka osh — 12 km, olib ketish mumkin']);
+    expect(rows.map((row) => row.textContent)).toEqual(['AKAndijon kabobOlib ketish mumkin4,3 km', 'AOAsaka oshOlib ketish mumkin12 km']);
 
     fireEvent.click(within(rows[1]).getByRole('link'));
     expect(screen.getByText("Restoran sahifasi")).toBeInTheDocument();
@@ -109,13 +109,13 @@ describe('out of the delivery area: what the customer can do', () => {
   it('sends the request with the names of the list the address text states, then says it was sent', async () => {
     await open();
 
-    fireEvent.click(screen.getByRole('button', { name: "Restoran ochilsa xabar bering" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ochilsa xabar bering' }));
     await flush();
 
     // "Andijon tumani" is switched off: it is a row of GET /locations all the same
     expect(post).toHaveBeenCalledWith('/area-demand', { lat: 40.8, lng: 72.3, region: 'Andijon viloyati', district: 'Andijon tumani' });
     expect(screen.getByText("So'rov yuborildi")).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: "Restoran ochilsa xabar bering" })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ochilsa xabar bering' })).not.toBeInTheDocument();
   });
 
   // Review of X7 (privacy): the text of an address typed by hand never leaves the phone as a "district"
@@ -125,7 +125,7 @@ describe('out of the delivery area: what the customer can do', () => {
       selectedAddressId: 5,
     });
     await open();
-    fireEvent.click(screen.getByRole('button', { name: "Restoran ochilsa xabar bering" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ochilsa xabar bering' }));
     await flush();
 
     expect(post).toHaveBeenCalledWith('/area-demand', { lat: 40.8, lng: 72.3, region: null, district: null });
@@ -137,7 +137,7 @@ describe('out of the delivery area: what the customer can do', () => {
       selectedAddressId: 5,
     });
     await open();
-    fireEvent.click(screen.getByRole('button', { name: "Restoran ochilsa xabar bering" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ochilsa xabar bering' }));
     await flush();
 
     expect(post).toHaveBeenCalledWith('/area-demand', { lat: 40.8, lng: 72.3, region: 'Andijon viloyati', district: 'Asaka tumani' });
@@ -147,7 +147,7 @@ describe('out of the delivery area: what the customer can do', () => {
   it('sends the request without names when the list cannot be read', async () => {
     locationsAnswer = () => Promise.reject(new Error('network'));
     await open();
-    fireEvent.click(screen.getByRole('button', { name: "Restoran ochilsa xabar bering" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ochilsa xabar bering' }));
     await flush();
 
     expect(post).toHaveBeenCalledWith('/area-demand', { lat: 40.8, lng: 72.3, region: null, district: null });
@@ -163,7 +163,7 @@ describe('out of the delivery area: what the customer can do', () => {
     await open();
     expect(get).toHaveBeenCalledWith('/area-demand', { params: { lat: 40.8, lng: 72.301 } });
 
-    fireEvent.click(screen.getByRole('button', { name: "Restoran ochilsa xabar bering" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ochilsa xabar bering' }));
     await flush();
     expect(post).toHaveBeenCalledWith('/area-demand', { lat: 40.8, lng: 72.301, region: 'Andijon viloyati', district: 'Andijon tumani' });
 
@@ -183,24 +183,24 @@ describe('out of the delivery area: what the customer can do', () => {
     await flush();
 
     expect(remove).toHaveBeenCalledWith('/area-demand', { params: { lat: 40.8, lng: 72.3 } });
-    expect(screen.getByRole('button', { name: "Restoran ochilsa xabar bering" })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ochilsa xabar bering' })).toBeInTheDocument();
   });
 
   it('says so when the request could not be sent and keeps the button', async () => {
     post.mockRejectedValue(new Error('network'));
     await open();
 
-    fireEvent.click(screen.getByRole('button', { name: "Restoran ochilsa xabar bering" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ochilsa xabar bering' }));
     await flush();
 
     expect(screen.getByRole('alert')).toHaveTextContent("So'rov yuborilmadi. Qayta urinib ko'ring.");
-    expect(screen.getByRole('button', { name: "Restoran ochilsa xabar bering" })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ochilsa xabar bering' })).toBeInTheDocument();
   });
 
   it('hides the request button when requests are switched off', async () => {
     demandAnswer = demand(false, false);
     await open();
-    expect(screen.queryByRole('button', { name: "Restoran ochilsa xabar bering" })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ochilsa xabar bering' })).not.toBeInTheDocument();
   });
 
   it('asks nothing for an address without a pin', async () => {
@@ -212,7 +212,7 @@ describe('out of the delivery area: what the customer can do', () => {
 
   it.each([
     ['ru', 'Самовывоз из ближайших ресторанов', 'Сообщить, когда откроется'],
-    ['en', 'Pick up from nearby restaurants', 'Notify me when a restaurant opens'],
+    ['en', 'Pick up from nearby restaurants', 'Tell me when one opens'],
   ] as const)('speaks %s', async (language, pickup, notify) => {
     useLanguageStore.setState({ language });
     await open();
@@ -224,6 +224,6 @@ describe('out of the delivery area: what the customer can do', () => {
     await open(<Stores />);
     expect(screen.getByText("Bu manzilga hozircha yetkazib beradigan restoran yo'q")).toBeInTheDocument();
     expect(screen.getByRole('list', { name: "Yaqin restoranlardan olib ketish" })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: "Restoran ochilsa xabar bering" })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ochilsa xabar bering' })).toBeInTheDocument();
   });
 });

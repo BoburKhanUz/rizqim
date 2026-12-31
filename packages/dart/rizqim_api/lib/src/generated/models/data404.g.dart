@@ -6,9 +6,12 @@ part of 'data404.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data404 _$Data404FromJson(Map<String, dynamic> json) =>
-    Data404(qr: Qr.fromJson(json['qr'] as Map<String, dynamic>));
+Data404 _$Data404FromJson(Map<String, dynamic> json) => Data404(
+  qrs: (json['qrs'] as List<dynamic>)
+      .map((e) => Qrs.fromJson(e as Map<String, dynamic>))
+      .toList(),
+);
 
 Map<String, dynamic> _$Data404ToJson(Data404 instance) => <String, dynamic>{
-  'qr': instance.qr,
+  'qrs': instance.qrs,
 };

@@ -7,13 +7,13 @@ part of 'data67.dart';
 // **************************************************************************
 
 Data67 _$Data67FromJson(Map<String, dynamic> json) => Data67(
-  attemptsLeft: (json['attempts_left'] as num?)?.toInt(),
-  waitS: (json['wait_s'] as num?)?.toInt(),
-  message: json['message'] as String?,
+  shift: Shift7.fromJson(json['shift'] as Map<String, dynamic>),
+  ingest: json['ingest'],
+  gps: json['gps'],
 );
 
 Map<String, dynamic> _$Data67ToJson(Data67 instance) => <String, dynamic>{
-  'attempts_left': instance.attemptsLeft,
-  'wait_s': instance.waitS,
-  'message': instance.message,
+  'shift': instance.shift,
+  'ingest': instance.ingest,
+  'gps': instance.gps,
 };

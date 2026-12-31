@@ -8,11 +8,11 @@ part 'data54.g.dart';
 
 @JsonSerializable()
 class Data54 {
-  const Data54({required this.unpaid});
+  const Data54({required this.paid});
 
   factory Data54.fromJson(Map<String, Object?> json) => _$Data54FromJson(json);
 
-  final String unpaid;
+  final String paid;
 
   Map<String, Object?> toJson() => _$Data54ToJson(this);
 }

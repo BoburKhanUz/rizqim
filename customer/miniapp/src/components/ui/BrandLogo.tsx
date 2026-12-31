@@ -6,15 +6,17 @@ import { cx } from '@rizqim/ui';
 // which read on Telegram's light and dark backgrounds alike; the wordmark is text in the theme's foreground colour,
 // so it follows the theme. 28px tall: about the height of Telegram's own full-screen buttons.
 //
+// `mark`: the mark alone, without the wordmark (the home screen, beside the address).
+//
 // Accessible as one image named "Rizqim" (inside the page's <h1>, the heading is named "Rizqim" too).
-export function BrandLogo({ className }: { className?: string }) {
+export function BrandLogo({ className, mark = false }: { className?: string; mark?: boolean }) {
   // Unique gradient ids: two logos on a page must not share them
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const body = `rz-logo-body-${id}`;
   const leaf = `rz-logo-leaf-${id}`;
   return (
     <span role="img" aria-label="Rizqim" className={cx('inline-flex items-center gap-2', className)}>
-      <svg aria-hidden="true" focusable="false" viewBox="180 240 820 720" className="h-7 w-8 shrink-0">
+      <svg aria-hidden="true" focusable="false" viewBox="180 240 820 720" className={cx('shrink-0', mark ? 'h-[34px] w-[38px]' : 'h-7 w-8')}>
         <defs>
           <linearGradient id={body} x1="0.15" y1="0" x2="0.85" y2="1">
             <stop offset="0" stopColor="#F97316" />
@@ -39,9 +41,11 @@ export function BrandLogo({ className }: { className?: string }) {
           <path d="M754 304C738 326 764 346 752 372C749 384 746 392 742 398" />
         </g>
       </svg>
-      <span aria-hidden="true" className="text-title font-extrabold tracking-tight text-fg">
-        Rizqim
-      </span>
+      {!mark && (
+        <span aria-hidden="true" className="text-title font-extrabold tracking-tight text-fg">
+          Rizqim
+        </span>
+      )}
     </span>
   );
 }

@@ -111,11 +111,11 @@ test.describe('the dish sheet', () => {
     await expect(sheet).toHaveCount(0)
     expect(pathOf(page)).toBe(`/store/${api.store.uuid}`)
     // Nothing was put into the cart by it
-    await expect(page.getByRole('link', { name: /Savatni ko'rish/ })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: /^Savat, \d+ ta taom/ })).toHaveCount(0)
   })
 
   test('a sheet that is scrolled down is scrolled, not closed', async ({ page, api }) => {
-    await page.setViewportSize({ width: 360, height: 560 })
+    await page.setViewportSize({ width: 360, height: 480 })
     const sheet = await openDishSheet(page, api)
     const box = (await sheet.boundingBox())!
     const drag = await finger(page)
@@ -131,7 +131,7 @@ test.describe('the dish sheet', () => {
   })
 
   test('the strip under its pinned button shows nothing of what is scrolled', async ({ page, api }) => {
-    await page.setViewportSize({ width: 360, height: 560 })
+    await page.setViewportSize({ width: 360, height: 480 })
     const sheet = await openDishSheet(page, api)
     await buttonCoversTheBottom(page, sheet, 0)
     await buttonCoversTheBottom(page, sheet, 24)
@@ -177,7 +177,7 @@ test('long lists draw what is near the screen, and back from a store the dishes 
     const { top, bottom } = name.getBoundingClientRect()
     return top > innerHeight / 4 && bottom < innerHeight * 3 / 4
   })!.click())
-  await expect(page.getByRole('tab', { name: 'Menyu' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Menyudan qidirish' })).toBeVisible()
   await native.back()
   await expect(page.getByRole('article').first()).toBeAttached()
   await expect.poll(() => scrollY(page)).toBe(place)
@@ -219,7 +219,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
       expect.soft(await unreadable(page), path).toEqual([])
     }
-    await page.getByRole('tab', { name: 'Fikrlar' }).click()
+    await page.getByRole('link', { name: /^Fikrlar/ }).click()
+    await expect(page.getByTestId('seller-info')).toBeVisible()
     expect.soft(await unreadable(page), 'reviews').toEqual([])
     await openDishSheet(page, api)
     expect(await unreadable(page), 'the dish sheet').toEqual([])

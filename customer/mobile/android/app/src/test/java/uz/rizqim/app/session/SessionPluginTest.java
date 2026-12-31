@@ -143,6 +143,15 @@ public class SessionPluginTest {
         expectNothingOfIt();
     }
 
+    @Test
+    public void thePageSaysWhoseCodeItIs() throws Exception {
+        plugin.start(new SessionCore(wire, vault, "Phone", "1.0.0"));
+        call("verify", "phone", "+998901234567", "code", "123456", "channel", "telegram");
+        call("verify", "phone", "+998901234567", "code", "123456");
+        assertEquals("telegram", wire.sent.get(0).body.get("channel"));
+        assertFalse(wire.sent.get(1).body.containsKey("channel"));
+    }
+
     /** The activity is made anew when the page's process dies: two cores would spend one refresh token twice. */
     @Test
     public void aSecondPluginOfTheProcessHasTheSameSessionAndGoesOnAfterTheFirstIsGone() throws Exception {

@@ -6,6 +6,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'device6.dart';
 import 'account.dart';
+import 'channel3.dart';
 
 part 'v1_auth_phone_verify_request_body.g.dart';
 
@@ -17,6 +18,7 @@ class V1AuthPhoneVerifyRequestBody {
     this.device,
     this.account,
     this.fleet,
+    this.channel,
   });
 
   factory V1AuthPhoneVerifyRequestBody.fromJson(Map<String, Object?> json) =>
@@ -27,6 +29,7 @@ class V1AuthPhoneVerifyRequestBody {
   final String code;
   final Account? account;
   final bool? fleet;
+  final Channel3? channel;
 
   Map<String, Object?> toJson() => _$V1AuthPhoneVerifyRequestBodyToJson(this);
 }

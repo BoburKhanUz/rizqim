@@ -5,7 +5,7 @@
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
-import '../models/channel.dart';
+import '../models/channel4.dart';
 import '../models/get_v1_catalog_availability_response.dart';
 
 part 'catalog_api.g.dart';
@@ -65,7 +65,7 @@ abstract class CatalogApi {
     @Query('brand') String? brand,
     @Query('view') String? view,
     @Query('limit') int? limit,
-    @Query('channel') Channel? channel,
+    @Query('channel') Channel4? channel,
     @Header('If-None-Match') String? ifNoneMatch,
   });
 

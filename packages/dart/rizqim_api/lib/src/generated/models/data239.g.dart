@@ -6,24 +6,9 @@ part of 'data239.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data239 _$Data239FromJson(Map<String, dynamic> json) => Data239(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  name: json['name'] as String,
-  price: json['price'] as String,
-  pricing: json['pricing'] as String,
-  pricingLabel: json['pricing_label'] as String,
-  isActive: json['is_active'] as bool,
-  sortOrder: (json['sort_order'] as num).toInt(),
-);
+Data239 _$Data239FromJson(Map<String, dynamic> json) =>
+    Data239(deleted: json['deleted'] as bool);
 
 Map<String, dynamic> _$Data239ToJson(Data239 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'price': instance.price,
-  'pricing': instance.pricing,
-  'pricing_label': instance.pricingLabel,
-  'is_active': instance.isActive,
-  'sort_order': instance.sortOrder,
+  'deleted': instance.deleted,
 };

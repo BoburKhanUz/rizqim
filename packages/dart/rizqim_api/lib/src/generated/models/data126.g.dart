@@ -12,7 +12,7 @@ Data126 _$Data126FromJson(Map<String, dynamic> json) => Data126(
   isOpenNow: json['is_open_now'] as bool,
   pause: json['pause'] == null
       ? null
-      : Pause6.fromJson(json['pause'] as Map<String, dynamic>),
+      : Pause5.fromJson(json['pause'] as Map<String, dynamic>),
   serverTime: json['server_time'] as String,
 );
 

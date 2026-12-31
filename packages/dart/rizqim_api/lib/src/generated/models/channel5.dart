@@ -4,14 +4,13 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+/// P1-34: accepted for older apps, ignored: the channel is the sign-in's (channelOf)
 @JsonEnum()
 enum Channel5 {
-  @JsonValue('auto')
-  auto('auto'),
   @JsonValue('telegram')
   telegram('telegram'),
-  @JsonValue('sms')
-  sms('sms'),
+  @JsonValue('mobile')
+  mobile('mobile'),
 
   /// The name has been replaced because it contains a keyword. Original name: `null`.
   @JsonValue(null)

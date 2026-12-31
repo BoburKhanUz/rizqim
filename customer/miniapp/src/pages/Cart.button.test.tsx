@@ -113,11 +113,11 @@ afterEach(cleanup);
 
 describe("the cart's button", () => {
   it('says nothing of the delivery quote when the order is picked up', async () => {
-    expect(await show({ type: 'pickup', quote: 'error' })).toEqual({ text: "Buyurtma berish · 35 000 so'm", colour: 'orange', enabled: true });
+    expect(await show({ type: 'pickup', quote: 'error' })).toEqual({ text: "Buyurtma berish35 000 so'm", colour: 'orange', enabled: true });
   });
 
   it("names the store's minimum only where the zone cannot have another", async () => {
-    const note = () => screen.queryByText('Buyurtma summasi yetmaydi');
+    const note = () => screen.queryByText(/yetmayapti$/);
     // The store's 40 000 is over the cart, the zone's is not known yet
     expect((await show({ quote: 'loading', preview: 'loading' })).text).toBe('Buyurtma berish');
     expect(note()).toBeNull();
@@ -130,7 +130,7 @@ describe("the cart's button", () => {
     expect(note()).toBeInTheDocument();
     cleanup();
     expect((await show({ below: true })).text).toBe("Eng kam buyurtma: 30 000 so'm");
-    expect(screen.getByText(/kamida 30\s000\sso'm/)).toBeInTheDocument();
+    expect(screen.getByText(/kamida 30\s000\sso'mlik/)).toBeInTheDocument();
   });
 
   it.each<[string, Situation, string]>([
@@ -155,7 +155,7 @@ describe("the cart's button", () => {
   });
 
   // Every state there is. A row is the first that fits; '*': whatever it is
-  const ORDER = "Buyurtma berish · 35 000 so'm";
+  const ORDER = "Buyurtma berish35 000 so'm";
   type Row = [type: string, address: string, quote: string, preview: string, below: '*' | boolean, text: string, colour: 'orange' | 'grey', enabled: boolean];
   const TABLE: Row[] = [
     ['delivery', 'none', '*', '*', '*', 'Yetkazish manzilini tanlang', 'grey', false],

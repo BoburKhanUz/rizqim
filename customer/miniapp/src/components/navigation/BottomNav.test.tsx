@@ -67,6 +67,14 @@ describe('BottomNav', () => {
     expect(lit).not.toHaveClass('text-action');
   });
 
+  it('says how many are in the cart in the name of the tab, and the number on it is not read twice', () => {
+    useCartStore.setState({ items: [{ id: '1-v', productId: 1, variantId: 'v', storeId: '1', name: 'Osh', price: 35000, quantity: 2 }] });
+    show('/');
+    const tab = screen.getByRole('link', { name: 'Savat, 2 ta taom' });
+    expect(within(tab).getByText('Savat')).toBeInTheDocument();
+    expect(within(tab).getByText('2')).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('has a dot on the orders while one is on its way, from what was read already', () => {
     const asked = vi.spyOn(api, 'get');
     const client = new QueryClient();

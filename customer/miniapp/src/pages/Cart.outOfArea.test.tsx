@@ -13,6 +13,7 @@ import { fakePreview, type PreviewBody } from '../test/checkoutPreview';
 import { makeProduct, makeStore, makeUser, makeVariant } from '../test/factories';
 import { failedRequest } from '../test/httpErrors';
 import type { BranchSummary, StoreListItem } from '../types';
+import { openPayment } from '../test/cartSteps';
 import Cart from './Cart';
 
 // Round X2: a store that does not deliver to the selected address is not in GET /stores?for=checkout (the list is
@@ -122,7 +123,7 @@ describe('Cart: a store that does not deliver to the address (pickup only)', () 
     // The nearest branch to the pin, not the first of the list
     expect((screen.getByRole('combobox', { name: /filial/i }) as HTMLSelectElement).value).toBe('6');
     await waitFor(() => expect(lastPreview()).toMatchObject({ store_id: 1, type: 'pickup', branch_id: 6 }));
-    await waitFor(() => expect(screen.getByTestId('checkout-total')).toHaveTextContent("25 000 so'm"));
+    await waitFor(() => expect(orderButton()).toHaveTextContent("25 000 so'm"));
 
     fireEvent.click(orderButton());
     await flush();
@@ -163,6 +164,7 @@ describe('Cart: a store that does not deliver to the address (pickup only)', () 
   it('offers only the payment methods of the menu\'s store', async () => {
     menuStore = { ...menuStore, payment_settings: { ...SETTINGS, cash: { enabled: false }, click: { enabled: true } } };
     await renderCart();
+    await openPayment();
 
     expect(screen.queryByRole('radio', { name: /naqd/i })).toBeNull();
     expect(screen.getByRole('radio', { name: /click/i })).toBeInTheDocument();
@@ -209,7 +211,7 @@ describe('Cart: a store that does not deliver to the address (pickup only)', () 
       expect(tab(/^Yetkazib berish/)).toHaveAttribute('aria-pressed', 'true');
       expect(screen.queryByTestId('cart-out-of-area-note')).toBeNull();
       // 25 000 + 15 000 delivery
-      await waitFor(() => expect(screen.getByTestId('checkout-total')).toHaveTextContent("40 000 so'm"));
+      await waitFor(() => expect(orderButton()).toHaveTextContent("40 000 so'm"));
 
       fireEvent.click(orderButton());
       await flush();

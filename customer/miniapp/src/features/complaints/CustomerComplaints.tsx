@@ -4,6 +4,7 @@ import { ChevronDown, ReceiptText } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { ShopButton, choiceClasses, softFieldClass } from '../../components/look';
 import { FOCUS } from '../../components/look/classes';
+import { keepFocus } from '../signin/keepFocus';
 import { cx, InlineError, PageHeader, Skeleton } from '../../components/ui';
 import { mergeOrders, useOrderHistory, useOrders } from '../../hooks/useOrders';
 import { profileTexts } from '../../i18n/extra/profile';
@@ -204,7 +205,7 @@ export function CustomerComplaints() {
 
         {/* Right under the field; where the keyboard or the tabs would cover it, it stands above them */}
         <div className="sticky bottom-[calc(var(--rz-keyboard,0px)+var(--rz-dock-height,0px))] bg-page pt-4 pb-3">
-          <ShopButton kind="main" type="submit" fullWidth loading={send.isPending} disabled={offline}>
+          <ShopButton kind="main" type="submit" fullWidth loading={send.isPending} disabled={offline} onMouseDown={keepFocus}>
             {t('complaintSubmit')}
           </ShopButton>
         </div>

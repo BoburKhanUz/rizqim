@@ -26,6 +26,8 @@ export function useLabelScale(bar: RefObject<HTMLElement | null>, labels: string
     };
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(later);
     observer?.observe(nav);
+    // The bar may have room for a larger text and keep its height
+    for (const label of nav.querySelectorAll('[data-tab-label]')) observer?.observe(label);
     return () => {
       observer?.disconnect();
       cancelAnimationFrame(frame);

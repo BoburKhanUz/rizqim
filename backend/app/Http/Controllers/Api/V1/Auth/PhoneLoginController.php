@@ -6,6 +6,7 @@ use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use App\Actions\Auth\GenerateAuthTokenAction;
 use App\Domain\CustomerApp\CustomerAppServiceProvider;
 use App\Domain\CustomerApp\Http\EnsureCustomerAppEnabled;
+use App\Domain\CustomerApp\Identity\BotCode;
 use App\Domain\CustomerApp\Identity\CustomerSignIn;
 use App\Domain\CustomerApp\Identity\DeviceInfo;
 use App\Domain\CustomerApp\Identity\IdentityRefusal;
@@ -19,6 +20,7 @@ use App\Models\Store;
 use App\Services\Auth\AccountBlockedException;
 use App\Services\Auth\AccountLinkingService;
 use App\Services\Auth\DeviceService;
+use App\Services\Auth\OtpSendLimits;
 use App\Services\Auth\PhoneOtpService;
 use App\Services\Auth\PlatformAccountSignInException;
 use App\Services\Auth\SmsSessionProof;
@@ -62,13 +64,35 @@ class PhoneLoginController extends Controller
      * `client: customer_mobile` (the customer app, while `customer_app.enabled` is on): a phone that holds no account
      * yet is texted too, out of a budget of its own, and past that budget it is answered the same 200 without an SMS:
      * the answer never says whether the phone holds an account. Without `client` nothing changes.
+     *
+     * `channel` (with `client` only) says how the code should come, and the answer then says how it came, in `channel`.
+     * `auto`: through the Telegram bot when the phone has exactly one customer account, with a Telegram that takes the
+     * message (`telegram`, with `bot_url`, the bot's link or null: POST /auth/phone/verify then takes the code with
+     * `channel: telegram`); otherwise by SMS (`sms`). `sms`: by SMS. Without `channel` the code goes by SMS and the answer
+     * has only `code`. A phone gets one SMS a minute and one code of the bot a minute: after `telegram` the SMS can be asked
+     * for at once.
      */
+    #[ApiDocResponse(200, type: "array{success: true, message: string, data: array{code: string|null, channel?: 'telegram'|'sms', bot_url?: string|null}}")]
     public function sendCode(Request $request): JsonResponse
     {
         $request->validate([
             'phone' => 'required|string|regex:/^\+998\d{9}$/',
             'client' => 'sometimes|string|in:customer_mobile',
+            // Through the Telegram bot when it can be (auto), or by SMS; the customer app only
+            'channel' => 'sometimes|string|in:auto,sms|prohibited_unless:client,customer_mobile',
         ]);
+
+        // H3a: the bot first, when the app asks for it; whatever keeps the bot from it, the code goes by SMS as ever (a
+        // reviewers' phone holds no account the bot could write to). The minute of the phone: OtpSendLimits
+        if ($request->input('channel') === 'auto') {
+            OtpSendLimits::takeBotMinute((string) $request->phone);
+            if (app(BotCode::class)->send((string) $request->phone)) {
+                return $this->codeSent($request, null, BotCode::TELEGRAM);
+            }
+        }
+        if ($request->has('channel')) {
+            OtpSendLimits::takeSmsMinute((string) $request->phone, afterBot: $request->input('channel') === 'auto');
+        }
 
         // The store reviewers of the staff apps: nobody reads an SMS there, whoever asks and in every mode below
         if ($this->staffReview->appOf($request->phone) !== null) {
@@ -76,7 +100,7 @@ class PhoneLoginController extends Controller
                 throw new ThrottleRequestsException('Too Many Attempts.', null, ['Retry-After' => 60]);
             }
 
-            return $this->success(['code' => null], 'Tasdiqlash kodi yuborildi.');
+            return $this->codeSent($request, null);
         }
 
         // A customer app that signs new people up by phone (auth.phone_login.sms_to_unknown_phones): every phone gets
@@ -93,7 +117,7 @@ class PhoneLoginController extends Controller
                 return $this->error("SMS yuborib bo'lmadi. Birozdan so'ng qayta urinib ko'ring.", [], 500);
             }
 
-            return $this->success(['code' => PhoneOtpService::exposeCode($sent['code'])], 'Tasdiqlash kodi yuborildi.');
+            return $this->codeSent($request, PhoneOtpService::exposeCode($sent['code']));
         }
 
         $app = $request->input('client') === 'customer_mobile' && CustomerAppServiceProvider::enabled();
@@ -117,7 +141,26 @@ class PhoneLoginController extends Controller
             throw new ThrottleRequestsException('Too Many Attempts.', null, ['Retry-After' => 60]);
         }
 
-        return $this->success(['code' => PhoneOtpService::exposeCode($sent['code'])], 'Tasdiqlash kodi yuborildi.');
+        return $this->codeSent($request, PhoneOtpService::exposeCode($sent['code']));
+    }
+
+    /**
+     * The one answer of sendCode. How the code went is told only to a caller who sent `channel`; `sms` says nothing about
+     * the phone (also when no SMS goes), `telegram` says that it is linked to the bot (accepted by the owner, H3a).
+     */
+    private function codeSent(Request $request, ?string $code, string $channel = BotCode::SMS): JsonResponse
+    {
+        $data = ['code' => $code];
+        if ($request->has('channel')) {
+            $data['channel'] = $channel;
+            if ($channel === BotCode::TELEGRAM) {
+                $data['bot_url'] = CustomerAppServiceProvider::botUrl();
+            } else {
+                app(BotCode::class)->smsGoes((string) $request->phone);
+            }
+        }
+
+        return $this->success($data, 'Tasdiqlash kodi yuborildi.');
     }
 
     /**
@@ -154,6 +197,10 @@ class PhoneLoginController extends Controller
      * with `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`). A refused code is 422
      * with `reason`: `code_invalid`, or `code_expired` when it can fit no more (ask for a new one); the message is the
      * same. With `account: staff` that 422 carries no reason.
+     *
+     * `channel: telegram` (customer app only): `code` is the one the Telegram bot sent (POST /auth/phone/send-code
+     * answered `channel: telegram`). A right one is answered with the session (200) at once: no 202, no 409. A code from an
+     * SMS is refused here, and the bot's code without `channel`.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{token: string, user: User, store: Store|null, sms_verification_required: bool, is_new_user: bool, token_expires_at?: string, refresh_token?: string, refresh_token_expires_at?: string, device?: array{uuid: string, type: string, name: string, platform: string|null, app_version: string|null, store_id: int|null, branch_id: int|null, user: array{id: int, name: string, role: string}|null, has_push_token: bool, last_seen_at: string|null, revoked_at: string|null, created_at: string|null}, deletion?: array{state: string, execute_after?: string, held_reason?: string}|null}}')]
     #[ApiDocResponse(202, 'Customer app: the sign-in goes on (reason: approval_required with approval_token and match_code, or existing_account with claim_token and opened_month)', type: 'array{success: true, message: string, data: array{reason: string, approval_token?: string, match_code?: string, claim_token?: string, opened_month?: string, expires_in: int}}')]
@@ -171,6 +218,8 @@ class PhoneLoginController extends Controller
             // The courier app that knows of RIZQIM's couriers: with `account: staff` such an account of the phone signs in too
             // (docs/FLEET_API.md); `store` is then null
             'fleet' => 'sometimes|boolean',
+            // The code came through the Telegram bot (the customer app)
+            'channel' => 'sometimes|string|in:telegram|prohibited_if:account,staff',
         ], $staff ? self::staffDeviceRules() : []));
 
         if (!$staff) {
@@ -216,6 +265,11 @@ class PhoneLoginController extends Controller
         $phone = (string) $request->phone;
         $signIn = app(CustomerSignIn::class);
 
+        if ($request->input('channel') === BotCode::TELEGRAM) {
+            return $signIn->signInByBotCode($phone, (string) $request->code, $device)
+                ?? $this->codeRefused(app(BotCode::class)->refusalReason($phone));
+        }
+
         try {
             // The store reviewers' phone: its configured code and their own account, never anybody else's
             $review = app(ReviewAccount::class);
@@ -227,11 +281,11 @@ class PhoneLoginController extends Controller
                 }
                 $this->otp->countRefusal($phone);
 
-                return $this->codeRefused($phone);
+                return $this->codeRefused($this->otp->refusalReason($phone));
             }
 
             if ($this->otp->verify($phone, (string) $request->code) !== null) {
-                return $this->codeRefused($phone);
+                return $this->codeRefused($this->otp->refusalReason($phone));
             }
 
             return $signIn->signIn($phone, $device);
@@ -243,9 +297,9 @@ class PhoneLoginController extends Controller
     /**
      * The one refusal text of a code, with the reason the app's screen goes by (PhoneOtpService::refusalReason).
      */
-    private function codeRefused(string $phone): JsonResponse
+    private function codeRefused(string $reason): JsonResponse
     {
-        return $this->error(PhoneOtpService::SIGN_IN_REFUSAL, ['reason' => $this->otp->refusalReason($phone)], 422);
+        return $this->error(PhoneOtpService::SIGN_IN_REFUSAL, ['reason' => $reason], 422);
     }
 
     /**
