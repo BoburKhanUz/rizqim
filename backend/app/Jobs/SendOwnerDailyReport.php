@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Domain\Pos\Costing\Reports\DailyProfitNote;
 use App\Domain\Pos\Reports\OwnerDailyReports;
 use App\Models\OwnerReportRun;
 use App\Models\OwnerReportSetting;
@@ -36,6 +37,9 @@ use Throwable;
  * Wave A3: last, the stock message (sendStock) unless the owner switched it off — what is low, the counts waiting for
  * approval, the day's write-offs; no money, so it goes to the report's own chats.
  *
+ * "Kechagi kun": the reasons of the day (DayStory) and the cost sweep before them are extras too. Together they get
+ * config('reports.daily.reasons_seconds') (TimeBudget); a report whose reasons are not ready by then goes out without.
+ *
  * Nothing here can fail or slow a sale: a report's error ends in its run row and the log.
  */
 class SendOwnerDailyReport extends SendTelegramRequest
@@ -57,10 +61,10 @@ class SendOwnerDailyReport extends SendTelegramRequest
     /** A timeout goes to failed() too, instead of another attempt */
     public bool $failOnTimeout = true;
 
-    /** Telegram's 400 answers that are about the chat, like a 403: the owner links the chat again */
     /** The cost sweep before the profit and the stock message ran in this attempt: once per send is enough */
     private bool $swept = false;
 
+    /** Telegram's 400 answers that are about the chat, like a 403: the owner links the chat again */
     private const CHAT_ERRORS = ['chat not found', 'group chat was upgraded', 'have no rights to send', 'peer_id_invalid'];
 
     /**
@@ -129,7 +133,14 @@ class SendOwnerDailyReport extends SendTelegramRequest
                 $composed = $reports->composeCorrection($store, $setting, $this->businessDate, $run !== null ? ($run->totals ?? []) : []);
                 $messages = $composed['message'] !== null ? [$composed['message']] : [];
             } else {
-                $composed = $reports->compose($store, $setting, $this->businessDate, $this->kind === self::TEST);
+                // The report waits so long for its reasons and no longer: without them it is still the day's report
+                $time = $reports::reasonsTime();
+                if ($setting->include_profit) {
+                    // Whether the report or the profit message tells the reasons depends on the day's costs: the same for both
+                    rescue(fn () => $time->run(fn () => app(DailyProfitNote::class)->sweep($store)), report: false);
+                    $this->swept = true;
+                }
+                $composed = $reports->compose($store, $setting, $this->businessDate, $this->kind === self::TEST, $time);
                 if ($composed['skip'] !== null) {
                     $this->finish($run, $composed['skip'], null, null, null, $composed['totals']);
                     return;
@@ -233,12 +244,13 @@ class SendOwnerDailyReport extends SendTelegramRequest
         ));
         // One text per audience: null — the report's branches; a branch — its own figures (a manager tied to it)
         $texts = [];
+        $time = $reports::reasonsTime();
 
         foreach ($recipients as $recipient) {
             $chat = $recipient['chat'];
             $audience = $recipient['branch_id'] ?? 0;
             if (!array_key_exists($audience, $texts)) {
-                $texts[$audience] = $reports->profitNote($store, $setting, $this->businessDate, $recipient['branch_id'], !$this->swept);
+                $texts[$audience] = $reports->profitNote($store, $setting, $this->businessDate, $recipient['branch_id'], !$this->swept, $time);
                 $this->swept = true;
             }
             $text = $texts[$audience];

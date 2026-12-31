@@ -4,14 +4,13 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event12.dart';
-import 'guests5.dart';
-import 'lines57.dart';
-import 'orders5.dart';
-import 'advances4.dart';
-import 'settlement6.dart';
-import 'warnings20.dart';
-import 'refund_entries2.dart';
+import 'event11.dart';
+import 'guests4.dart';
+import 'lines56.dart';
+import 'orders4.dart';
+import 'advances3.dart';
+import 'settlement5.dart';
+import 'warnings19.dart';
 
 part 'data405.g.dart';
 
@@ -31,30 +30,27 @@ class Data405 {
     required this.excess,
     required this.settlement,
     required this.warnings,
-    required this.refundEntries,
   });
 
   factory Data405.fromJson(Map<String, Object?> json) =>
       _$Data405FromJson(json);
 
-  final Event12 event;
-  final Guests5 guests;
-  final List<Lines57> lines;
+  final Event11 event;
+  final Guests4 guests;
+  final List<Lines56> lines;
   @JsonKey(name: 'package_total')
   final String packageTotal;
   @JsonKey(name: 'hall_total')
   final String hallTotal;
   @JsonKey(name: 'extras_total')
   final String extrasTotal;
-  final Orders5 orders;
+  final Orders4 orders;
   final String total;
-  final Advances4 advances;
+  final Advances3 advances;
   final String due;
   final String excess;
-  final Settlement6? settlement;
-  final List<Warnings20> warnings;
-  @JsonKey(name: 'refund_entries')
-  final List<RefundEntries2> refundEntries;
+  final Settlement5? settlement;
+  final List<Warnings19> warnings;
 
   Map<String, Object?> toJson() => _$Data405ToJson(this);
 }

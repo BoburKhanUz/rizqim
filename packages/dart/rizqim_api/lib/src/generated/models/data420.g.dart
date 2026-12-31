@@ -6,12 +6,9 @@ part of 'data420.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data420 _$Data420FromJson(Map<String, dynamic> json) => Data420(
-  bookings: (json['bookings'] as List<dynamic>)
-      .map((e) => Bookings.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data420 _$Data420FromJson(Map<String, dynamic> json) =>
+    Data420(qr: Qr.fromJson(json['qr'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data420ToJson(Data420 instance) => <String, dynamic>{
-  'bookings': instance.bookings,
+  'qr': instance.qr,
 };

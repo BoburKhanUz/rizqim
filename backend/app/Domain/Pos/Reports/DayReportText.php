@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Reports;
 
+use App\Domain\Pos\Reports\DayStory\DayStoryText;
 use App\Domain\Pos\Shifts\DrawerLedger;
 use App\Domain\Pos\Shifts\OpeningCheck;
 use App\Domain\Pos\Shifts\ShiftOwnerSummary;
@@ -24,7 +25,7 @@ final class DayReportText
 
     public const HARD_LIMIT = 4096;
 
-    private const WEEKDAYS = [1 => 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba', 'yakshanba'];
+    public const WEEKDAYS = [1 => 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba', 'yakshanba'];
 
     private const TENDERS = ['cash' => 'Naqd', 'card' => 'Karta', 'qr' => 'QR', 'prepayment' => 'Zakladdan', 'account' => 'Nasiya', 'voucher' => 'Sertifikatdan'];
 
@@ -37,12 +38,14 @@ final class DayReportText
     /**
      * @param  array<string, mixed>  $report  DayReport::build()
      * @param  string|null  $branch  the branch's name when the message is about one branch of several
+     * @param  array<string, mixed>|null  $story  the day explained in takings (DayStory::SHAPE); null: nothing of it is said
+     * @param  bool  $reasons  false: only what it is compared with (the reasons go out with the profit)
      */
-    public function render(array $report, ?string $branch = null): string
+    public function render(array $report, ?string $branch = null, ?array $story = null, bool $reasons = true): string
     {
         $text = '';
         foreach ([[10, 10, null, 10], [5, 10, null, 10], [5, 5, null, 10], [5, 5, 5, 5], [3, 3, 3, 3], [0, 0, 0, 0]] as [$waiters, $products, $branches, $shifts]) {
-            $text = $this->compose($report, $branch, $waiters, $products, $branches, $shifts);
+            $text = $this->compose($report, $branch, $waiters, $products, $branches, $shifts, $story, $reasons);
             if (mb_strlen($text) <= self::SOFT_LIMIT) {
                 return $text;
             }
@@ -102,13 +105,16 @@ final class DayReportText
 
     /**
      * @param  array<string, mixed>  $report
+     * @param  array<string, mixed>|null  $story
      */
-    private function compose(array $report, ?string $branch, int $waiterLimit, int $productLimit, ?int $branchLimit, int $shiftLimit): string
+    private function compose(array $report, ?string $branch, int $waiterLimit, int $productLimit, ?int $branchLimit, int $shiftLimit, ?array $story, bool $reasons): string
     {
         $sales = $report['sales'];
         $date = CarbonImmutable::parse((string) $report['business_date'], 'UTC');
         $weekday = self::WEEKDAYS[$date->dayOfWeekIso];
         $hasTill = $report['shifts'] !== [];
+        // Not of "Tushum", which also holds the service charge and other fees
+        $compared = DayStoryText::comparison($story, 'taomlar tushumi ');
 
         $lines = [$this->heading($report), $this->storeLine($report, $branch)];
 
@@ -116,12 +122,29 @@ final class DayReportText
             $lines[] = 'Tushum: ' . self::som($sales['received']);
             $day = $report['compare']['previous_day']['percent'] ?? null;
             $week = $report['compare']['previous_week']['percent'] ?? null;
-            if ($day !== null || $week !== null) {
+            // The same weekday is said once: in so'm when the day is finished ($compared), else in percent
+            if ($compared !== null && $day !== null) {
+                $lines[] = '  kechagiga nisbatan ' . self::percent($day);
+            } elseif ($compared === null && ($day !== null || $week !== null)) {
                 $lines[] = '  kechagiga nisbatan ' . self::percent($day) . ", o'tgan {$weekday}ga " . self::percent($week);
             }
+            if ($compared !== null) {
+                $lines[] = "  {$compared}";
+            }
             $lines[] = 'Cheklar: ' . (int) $sales['bills'] . ' ta' . ((int) $sales['bills'] > 0 ? ", o'rtacha chek " . self::som($sales['average_bill']) : '');
+        }
+        if (!$hasTill && $compared !== null) {
+            $lines[] = 'T' . mb_substr($compared, 1);
+        }
+        $why = $reasons ? DayStoryText::reasons($story) : [];
+        if ($why !== []) {
+            array_push($lines, '', ...$why);
+        }
+        if ($hasTill || $why !== []) {
             $lines[] = '';
+        }
 
+        if ($hasTill) {
             $tenders = [];
             foreach ($report['by_tender'] as $row) {
                 if (Money::of($row['amount'])->isPositive()) {
@@ -312,7 +335,7 @@ final class DayReportText
     /**
      * One line, at most $length characters.
      */
-    private static function clip(string $text, int $length): string
+    public static function clip(string $text, int $length): string
     {
         $text = trim((string) preg_replace('/\s+/u', ' ', $text));
 

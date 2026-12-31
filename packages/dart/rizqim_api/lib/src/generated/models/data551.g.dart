@@ -6,12 +6,9 @@ part of 'data551.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data551 _$Data551FromJson(Map<String, dynamic> json) => Data551(
-  sendAt: json['send_at'] as String,
-  devices: (json['devices'] as num).toInt(),
-);
+Data551 _$Data551FromJson(Map<String, dynamic> json) =>
+    Data551(serverTime: json['server_time'] as String);
 
 Map<String, dynamic> _$Data551ToJson(Data551 instance) => <String, dynamic>{
-  'send_at': instance.sendAt,
-  'devices': instance.devices,
+  'server_time': instance.serverTime,
 };

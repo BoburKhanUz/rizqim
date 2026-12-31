@@ -7,39 +7,19 @@ part of 'data404.dart';
 // **************************************************************************
 
 Data404 _$Data404FromJson(Map<String, dynamic> json) => Data404(
-  event: Event11.fromJson(json['event'] as Map<String, dynamic>),
-  guests: Guests4.fromJson(json['guests'] as Map<String, dynamic>),
-  lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines56.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  packageTotal: json['package_total'] as String,
-  hallTotal: json['hall_total'] as String,
-  extrasTotal: json['extras_total'] as String,
-  orders: Orders4.fromJson(json['orders'] as Map<String, dynamic>),
-  total: json['total'] as String,
-  advances: Advances3.fromJson(json['advances'] as Map<String, dynamic>),
-  due: json['due'] as String,
-  excess: json['excess'] as String,
-  settlement: json['settlement'] == null
+  settlement: Settlement4.fromJson(json['settlement'] as Map<String, dynamic>),
+  bill: Bill.fromJson(json['bill'] as Map<String, dynamic>),
+  excessShort: json['excess_short'] == null
       ? null
-      : Settlement5.fromJson(json['settlement'] as Map<String, dynamic>),
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings19.fromJson(e as Map<String, dynamic>))
+      : ExcessShort.fromJson(json['excess_short'] as Map<String, dynamic>),
+  refundEntries: (json['refund_entries'] as List<dynamic>)
+      .map((e) => RefundEntries.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data404ToJson(Data404 instance) => <String, dynamic>{
-  'event': instance.event,
-  'guests': instance.guests,
-  'lines': instance.lines,
-  'package_total': instance.packageTotal,
-  'hall_total': instance.hallTotal,
-  'extras_total': instance.extrasTotal,
-  'orders': instance.orders,
-  'total': instance.total,
-  'advances': instance.advances,
-  'due': instance.due,
-  'excess': instance.excess,
   'settlement': instance.settlement,
-  'warnings': instance.warnings,
+  'bill': instance.bill,
+  'excess_short': instance.excessShort,
+  'refund_entries': instance.refundEntries,
 };

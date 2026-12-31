@@ -105,6 +105,9 @@ final class TenantRls
         // Entering a stock receipt from a photo (migration 2027_01_21_100100): the imports, their photos with what stands on
         // them, and what the names on suppliers' papers mean to the store. Written the same way
         'stock_imports', 'stock_import_photos', 'stock_paper_names',
+        // The day explained (migration 2027_01_22_100100): when a dish was off sale. Written beside the stop-list by tenant
+        // requests of their own store and by the expiry (the login role); read by the day story
+        'stop_list_history',
     ];
 
     /**

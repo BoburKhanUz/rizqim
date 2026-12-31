@@ -45,6 +45,15 @@ function routes(over: Record<string, (request: Request) => Response | Promise<Re
   };
 }
 
+it('opens on the day a link names ("To\'liq hisobotni ochish" of Kechagi kun)', async () => {
+  const { calls } = mockFetch(routes());
+  renderPage(<ReportsView day="2026-10-05" />);
+  expect(await screen.findByTestId('day-report')).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Kunlik' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByLabelText('Savdo kuni')).toHaveValue('2026-10-05');
+  expect(callsTo(calls, 'owner/reports/day').map(params)).toEqual([{ date: '2026-10-05' }]);
+});
+
 const openTab = (name: string) => userEvent.click(screen.getByRole('tab', { name }));
 
 describe('Kunlik', () => {

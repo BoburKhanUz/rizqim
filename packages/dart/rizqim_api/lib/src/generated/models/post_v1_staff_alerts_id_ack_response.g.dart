@@ -11,7 +11,7 @@ PostV1StaffAlertsIdAckResponse _$PostV1StaffAlertsIdAckResponseFromJson(
 ) => PostV1StaffAlertsIdAckResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data553.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data554.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1StaffAlertsIdAckResponseToJson(

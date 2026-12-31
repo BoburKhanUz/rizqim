@@ -7,25 +7,35 @@ part of 'data304.dart';
 // **************************************************************************
 
 Data304 _$Data304FromJson(Map<String, dynamic> json) => Data304(
-  period: Period7.fromJson(json['period'] as Map<String, dynamic>),
-  collecting: json['collecting'] as bool,
-  dataSince: json['data_since'] as String?,
-  minGroup: (json['min_group'] as num).toInt(),
-  suppressedWeeks: (json['suppressed_weeks'] as num).toInt(),
-  steps: (json['steps'] as List<dynamic>)
-      .map((e) => Steps.fromJson(e as Map<String, dynamic>))
+  date: json['date'] as String,
+  state: StoryState.fromJson(json['state'] as String),
+  holiday: json['holiday'] as bool,
+  mode: StoryMode.fromJson(json['mode'] as String),
+  value: json['value'] as String?,
+  coveragePercent: json['coverage_percent'] as String?,
+  comparedValue: json['compared_value'] as String?,
+  baseDate: json['base_date'] as String?,
+  baseValue: json['base_value'] as String?,
+  difference: json['difference'] as String?,
+  direction: StoryDirection.fromJson(json['direction'] as String),
+  reasons: (json['reasons'] as List<dynamic>)
+      .map((e) => Reasons.fromJson(e as Map<String, dynamic>))
       .toList(),
-  weeks: (json['weeks'] as List<dynamic>)
-      .map((e) => Weeks.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  other: json['other'] as String?,
 );
 
 Map<String, dynamic> _$Data304ToJson(Data304 instance) => <String, dynamic>{
-  'period': instance.period,
-  'collecting': instance.collecting,
-  'data_since': instance.dataSince,
-  'min_group': instance.minGroup,
-  'suppressed_weeks': instance.suppressedWeeks,
-  'steps': instance.steps,
-  'weeks': instance.weeks,
+  'date': instance.date,
+  'state': instance.state,
+  'holiday': instance.holiday,
+  'mode': instance.mode,
+  'value': instance.value,
+  'coverage_percent': instance.coveragePercent,
+  'compared_value': instance.comparedValue,
+  'base_date': instance.baseDate,
+  'base_value': instance.baseValue,
+  'difference': instance.difference,
+  'direction': instance.direction,
+  'reasons': instance.reasons,
+  'other': instance.other,
 };
