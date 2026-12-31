@@ -190,9 +190,28 @@ A separate message after the nightly owner report ([H_DESIGN.md](H_DESIGN.md)), 
   figures only (the branch is named), as `/owner/reports/profit` shows them their own branch only; nothing when the
   report's branches (`branch_ids`) leave their branch out or the branch had no sales.
 - The store is swept first, then the recorded profit of the business day is read for the report's branches.
-- It gives the profit (before discount), food cost % and coverage. With **coverage under 50 %**
+- It gives the profit **after discount** (`profit_after_discount`, the number of the profit report and of the "Kechagi kun"
+  page), food cost % and coverage. When the day is finished and there is a day to compare it with, also how much more or
+  less that is than on the same weekday before, and why (section 6a). With **coverage under 50 %**
   (`reports.daily.profit_min_coverage_percent`) it gives **no profit figure**, only says that coverage is low.
 - No message for a store without recipes or a day without sales. A failure never holds up the report.
+
+## 6a. "Kechagi kun": why a day earned more or less
+
+`GET /owner/reports/day-story`, the panel's `/reports/yesterday` and the nightly messages. Code: `Pos\Reports\DayStory`.
+
+- **The figure** is `profit_after_discount` of the day; for who may not see costs, or when one of the two days is under the
+  coverage minimum, the dishes' takings after discount (mode `revenue`, no trace of costs).
+- **The sales** are `ProfitReport`'s own lines (`billedLines`, `onlineLines`), grouped by channel and dish variant (`DaySales`).
+- **The sum** (`Difference`, pure, exact fractions, property-tested). For each channel × variant, with `q` the quantity of the
+  day (A) and of the compared day (B): quantity `(qA − qB) × B's profit per unit`, price `qA × (price A − price B)`, cost
+  `−qA × (cost A − cost B)`, discount `−(A − B)`. They add up to the whole difference. Each quantity effect goes to one reason:
+  dishes that ran out first, then the largest group among "one dish" and "one channel" whose count moved the same way.
+- **What proves a reason:** ran out — `stop_list_history` (when a dish was on the stop-list; kept 400 days) or the last pot's end,
+  confirmed by the sales; menu price — `menu_price_history` (till channels only); ingredient price — the ledger's `sale`
+  rows, when they add up to the recorded cost of the dish on both days. Anything else is in `other`.
+- Known limit: when every dish was sold a little less in the same number of orders, no single reason is large enough and the
+  whole difference stays in `other`.
 
 ## 7. Permissions
 

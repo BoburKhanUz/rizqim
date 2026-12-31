@@ -8,14 +8,16 @@ part of 'data336.dart';
 
 Data336 _$Data336FromJson(Map<String, dynamic> json) => Data336(
   branchId: (json['branch_id'] as num).toInt(),
-  counts: (json['counts'] as List<dynamic>)
-      .map((e) => Counts6.fromJson(e as Map<String, dynamic>))
+  seesMoney: json['sees_money'] as bool,
+  balances: (json['balances'] as List<dynamic>)
+      .map((e) => Balances.fromJson(e as Map<String, dynamic>))
       .toList(),
-  nextCursor: json['next_cursor'] as String?,
+  summary: Summary9.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data336ToJson(Data336 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'counts': instance.counts,
-  'next_cursor': instance.nextCursor,
+  'sees_money': instance.seesMoney,
+  'balances': instance.balances,
+  'summary': instance.summary,
 };

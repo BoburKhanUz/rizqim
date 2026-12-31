@@ -4,31 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settlement4.dart';
-import 'bill.dart';
-import 'excess_short.dart';
-import 'refund_entries.dart';
+import 'event9.dart';
+import 'guests2.dart';
+import 'stations11.dart';
+import 'osh5.dart';
+import 'warnings17.dart';
 
 part 'data389.g.dart';
 
 @JsonSerializable()
 class Data389 {
   const Data389({
-    required this.settlement,
-    required this.bill,
-    required this.excessShort,
-    required this.refundEntries,
+    required this.event,
+    required this.guests,
+    required this.stations,
+    required this.osh,
+    required this.warnings,
   });
 
   factory Data389.fromJson(Map<String, Object?> json) =>
       _$Data389FromJson(json);
 
-  final Settlement4 settlement;
-  final Bill bill;
-  @JsonKey(name: 'excess_short')
-  final ExcessShort? excessShort;
-  @JsonKey(name: 'refund_entries')
-  final List<RefundEntries> refundEntries;
+  final Event9 event;
+  final Guests2 guests;
+  final List<Stations11> stations;
+  final Osh5? osh;
+  final List<Warnings17> warnings;
 
   Map<String, Object?> toJson() => _$Data389ToJson(this);
 }

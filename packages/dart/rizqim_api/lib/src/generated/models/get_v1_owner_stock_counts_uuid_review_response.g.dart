@@ -11,7 +11,7 @@ _$GetV1OwnerStockCountsUuidReviewResponseFromJson(Map<String, dynamic> json) =>
     GetV1OwnerStockCountsUuidReviewResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data343.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data344.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1OwnerStockCountsUuidReviewResponseToJson(

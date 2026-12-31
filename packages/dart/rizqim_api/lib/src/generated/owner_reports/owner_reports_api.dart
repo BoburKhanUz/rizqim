@@ -14,6 +14,7 @@ import '../models/get_v1_owner_reports_cohorts_response.dart';
 import '../models/get_v1_owner_reports_customers_response.dart';
 import '../models/get_v1_owner_reports_daily_settings_response.dart';
 import '../models/get_v1_owner_reports_day_response.dart';
+import '../models/get_v1_owner_reports_day_story_response.dart';
 import '../models/get_v1_owner_reports_funnel_response.dart';
 import '../models/get_v1_owner_reports_hourly_response.dart';
 import '../models/get_v1_owner_reports_kitchen_times_response.dart';
@@ -224,6 +225,34 @@ abstract class OwnerReportsApi {
   /// [branchId] - Filial.
   @GET('/v1/owner/reports/day')
   Future<GetV1OwnerReportsDayResponse> reportDay({
+    @Query('date') String? date,
+    @Query('branch_id') int? branchId,
+  });
+
+  /// Why the day earned more or less ("Kechagi kun").
+  ///
+  /// A finished business day (default: yesterday) against the same weekday a week before; when nothing was sold then,.
+  /// two, three or four weeks before. `mode` is what `value`, `base_value` and `difference` are: `profit`, the profit.
+  /// report's `profit_after_discount` to the tiyin (for a caller who may see costs, when both days have enough costed.
+  /// sales), or `revenue`, the dishes' takings less the discounts; then nothing in the answer tells of costs.
+  ///
+  /// `reasons`: at most four, the largest first; `amount` is signed (above zero it added to the day). They and `other`.
+  /// add up to `difference` exactly, no so'm is in two. `kind` says which facts a reason has, the others are null:.
+  /// `sold_out` (`name`, `at`, `quantity`, `base_quantity`, `unit`: the dish went off sale at `at` for the rest of the day),.
+  /// `not_on_sale` (the same without `at`: off the whole day), `dish_quantity` (`name`, `quantity`, `base_quantity`, `unit`),.
+  /// `channel_orders` (`channel`, `count`, `base_count`: orders), `discount` (`count`, `base_count`: bills with a discount),.
+  /// `menu_price` (`name`, `price`, `base_price`, `quantity`, `base_quantity`, `unit`), `ingredient_price` (`name`,.
+  /// `price` and `base_price` per `unit`, `quantity`: how much was used), `dish_cost` (none: the dishes cost more or less to make).
+  ///
+  /// `direction`: `up`, `down`, `same` (almost nothing changed: no reasons), `none` (nothing to compare with: `base_date`.
+  /// is null). `finished: false`: the day is not over (a shift is open): no figures. `has_sales: false`: nothing was sold.
+  /// A branch-bound manager always gets their branch. The result is kept for a minute.
+  ///
+  /// [date] - Biznes kun (YYYY-MM-DD); standart: kechagi.
+  ///
+  /// [branchId] - Filial.
+  @GET('/v1/owner/reports/day-story')
+  Future<GetV1OwnerReportsDayStoryResponse> reportDayStory({
     @Query('date') String? date,
     @Query('branch_id') int? branchId,
   });

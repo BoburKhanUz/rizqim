@@ -7,13 +7,15 @@ part of 'data432.dart';
 // **************************************************************************
 
 Data432 _$Data432FromJson(Map<String, dynamic> json) => Data432(
-  accounts: (json['accounts'] as List<dynamic>)
-      .map((e) => Accounts2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  meta: Meta7.fromJson(json['meta'] as Map<String, dynamic>),
+  handoverUuid: json['handover_uuid'] as String,
+  cashMovementUuid: json['cash_movement_uuid'] as String,
+  balance: json['balance'] as String,
+  held: json['held'] as String,
 );
 
 Map<String, dynamic> _$Data432ToJson(Data432 instance) => <String, dynamic>{
-  'accounts': instance.accounts,
-  'meta': instance.meta,
+  'handover_uuid': instance.handoverUuid,
+  'cash_movement_uuid': instance.cashMovementUuid,
+  'balance': instance.balance,
+  'held': instance.held,
 };

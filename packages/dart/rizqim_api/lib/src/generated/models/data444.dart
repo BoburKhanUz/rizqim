@@ -4,42 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channels5.dart';
-import 'debt_reminder_refusal.dart';
-
 part 'data444.g.dart';
 
 @JsonSerializable()
 class Data444 {
   const Data444({
-    required this.text,
-    required this.channels,
-    required this.enabled,
-    required this.cooldownDays,
-    required this.canSend,
-    required this.reason,
-    required this.reasonText,
-    required this.lastRemindedAt,
-    required this.nextAllowedAt,
+    required this.uuid,
+    required this.name,
+    required this.phone,
+    required this.code,
+    required this.dailyLimit,
+    required this.mealsPerDay,
+    required this.isActive,
+    required this.note,
+    required this.createdAt,
+    required this.updatedAt,
   });
 
   factory Data444.fromJson(Map<String, Object?> json) =>
       _$Data444FromJson(json);
 
-  final String? text;
-  final Channels5 channels;
-  final bool enabled;
-  @JsonKey(name: 'cooldown_days')
-  final int cooldownDays;
-  @JsonKey(name: 'can_send')
-  final bool canSend;
-  final DebtReminderRefusal? reason;
-  @JsonKey(name: 'reason_text')
-  final String? reasonText;
-  @JsonKey(name: 'last_reminded_at')
-  final String? lastRemindedAt;
-  @JsonKey(name: 'next_allowed_at')
-  final String? nextAllowedAt;
+  final String uuid;
+  final String name;
+  final String? phone;
+  final String code;
+  @JsonKey(name: 'daily_limit')
+  final String? dailyLimit;
+  @JsonKey(name: 'meals_per_day')
+  final int? mealsPerDay;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final String? note;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data444ToJson(this);
 }

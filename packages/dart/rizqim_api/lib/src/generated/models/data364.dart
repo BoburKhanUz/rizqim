@@ -4,24 +4,30 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'sms_phones2.dart';
+
 part 'data364.g.dart';
 
 @JsonSerializable()
 class Data364 {
   const Data364({
-    required this.phone,
-    required this.expiresIn,
-    required this.resendIn,
+    required this.branchId,
+    required this.smsEnabled,
+    required this.smsPhones,
+    required this.maxSmsPhones,
   });
 
   factory Data364.fromJson(Map<String, Object?> json) =>
       _$Data364FromJson(json);
 
-  final String phone;
-  @JsonKey(name: 'expires_in')
-  final int expiresIn;
-  @JsonKey(name: 'resend_in')
-  final int resendIn;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'sms_enabled')
+  final bool smsEnabled;
+  @JsonKey(name: 'sms_phones')
+  final List<SmsPhones2> smsPhones;
+  @JsonKey(name: 'max_sms_phones')
+  final int maxSmsPhones;
 
   Map<String, Object?> toJson() => _$Data364ToJson(this);
 }

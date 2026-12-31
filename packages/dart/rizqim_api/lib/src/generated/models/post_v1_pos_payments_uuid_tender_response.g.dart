@@ -11,7 +11,7 @@ _$PostV1PosPaymentsUuidTenderResponseFromJson(Map<String, dynamic> json) =>
     PostV1PosPaymentsUuidTenderResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data497.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data498.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1PosPaymentsUuidTenderResponseToJson(

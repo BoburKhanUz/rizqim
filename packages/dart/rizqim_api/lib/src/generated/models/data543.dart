@@ -4,21 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'pickup48.dart';
-import 'customer12.dart';
-import 'delivery10.dart';
-import 'courier16.dart';
-import 'fleet5.dart';
-import 'items94.dart';
-import 'status_history.dart';
-import 'accepted_by.dart';
+import 'pickup47.dart';
+import 'customer11.dart';
+import 'delivery9.dart';
+import 'courier15.dart';
+import 'fleet4.dart';
+import 'items93.dart';
 
 part 'data543.g.dart';
 
 @JsonSerializable()
 class Data543 {
   const Data543({
-    required this.serviceChargeAmount,
+    required this.subtotal,
     required this.shortCode,
     required this.status,
     required this.statusLabel,
@@ -31,10 +29,10 @@ class Data543 {
     required this.paymentStatus,
     required this.awaitsPayment,
     required this.pickup,
-    required this.subtotal,
+    required this.uuid,
     required this.discount,
     required this.deliveryPrice,
-    required this.uuid,
+    required this.serviceChargeAmount,
     required this.placeFeeAmount,
     required this.packagingAmount,
     required this.totalPrice,
@@ -45,29 +43,21 @@ class Data543 {
     required this.cancelReason,
     required this.cancelNote,
     required this.customer,
-    required this.delivery,
-    required this.tillRefundDue,
+    required this.waitingSeconds,
+    required this.closedAt,
     required this.courier,
-    required this.canMarkCashRefunded,
+    required this.readyAt,
     required this.itemsTotal,
-    required this.refundDue,
+    required this.itemsReady,
     required this.items,
     required this.createdAt,
     required this.updatedAt,
     required this.acceptedAt,
     required this.preparingAt,
-    required this.readyAt,
-    required this.closedAt,
-    required this.waitingSeconds,
-    required this.refundReturned,
-    required this.statusHistory,
-    required this.refundBy,
-    required this.itemsReady,
-    this.nextStatuses,
-    this.fleet,
+    required this.delivery,
     this.canSendOut,
-    this.acceptedBy,
     this.tillUnpaid,
+    this.fleet,
   });
 
   factory Data543.fromJson(Map<String, Object?> json) =>
@@ -93,7 +83,7 @@ class Data543 {
   final String paymentStatus;
   @JsonKey(name: 'awaits_payment')
   final bool awaitsPayment;
-  final Pickup48? pickup;
+  final Pickup47? pickup;
   final String subtotal;
   final String discount;
   @JsonKey(name: 'delivery_price')
@@ -117,17 +107,17 @@ class Data543 {
   final String? cancelReason;
   @JsonKey(name: 'cancel_note')
   final String? cancelNote;
-  final Customer12? customer;
-  final Delivery10? delivery;
+  final Customer11? customer;
+  final Delivery9? delivery;
   @JsonKey(name: 'can_send_out')
   final bool? canSendOut;
-  final Courier16? courier;
-  final Fleet5? fleet;
+  final Courier15? courier;
+  final Fleet4? fleet;
   @JsonKey(name: 'items_total')
   final int itemsTotal;
   @JsonKey(name: 'items_ready')
   final int itemsReady;
-  final List<Items94> items;
+  final List<Items93> items;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')
@@ -144,22 +134,6 @@ class Data543 {
   final int waitingSeconds;
   @JsonKey(name: 'till_unpaid')
   final bool? tillUnpaid;
-  @JsonKey(name: 'status_history')
-  final List<StatusHistory> statusHistory;
-  @JsonKey(name: 'refund_by')
-  final String? refundBy;
-  @JsonKey(name: 'refund_returned')
-  final bool? refundReturned;
-  @JsonKey(name: 'refund_due')
-  final String? refundDue;
-  @JsonKey(name: 'can_mark_cash_refunded')
-  final bool canMarkCashRefunded;
-  @JsonKey(name: 'till_refund_due')
-  final String? tillRefundDue;
-  @JsonKey(name: 'accepted_by')
-  final AcceptedBy? acceptedBy;
-  @JsonKey(name: 'next_statuses')
-  final List<String>? nextStatuses;
 
   Map<String, Object?> toJson() => _$Data543ToJson(this);
 }

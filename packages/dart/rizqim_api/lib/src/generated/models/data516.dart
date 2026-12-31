@@ -4,38 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'results4.dart';
-import 'unreadable.dart';
-import 'device24.dart';
+import 'shift12.dart';
+import 'report3.dart';
 
 part 'data516.g.dart';
 
 @JsonSerializable()
 class Data516 {
-  const Data516({
-    required this.serverTime,
-    required this.clockSkewSeconds,
-    required this.clockWarning,
-    required this.stoppedAt,
-    required this.results,
-    required this.unreadable,
-    required this.device,
-  });
+  const Data516({required this.shift, required this.report});
 
   factory Data516.fromJson(Map<String, Object?> json) =>
       _$Data516FromJson(json);
 
-  @JsonKey(name: 'server_time')
-  final String serverTime;
-  @JsonKey(name: 'clock_skew_seconds')
-  final int? clockSkewSeconds;
-  @JsonKey(name: 'clock_warning')
-  final bool clockWarning;
-  @JsonKey(name: 'stopped_at')
-  final int? stoppedAt;
-  final List<Results4> results;
-  final List<Unreadable> unreadable;
-  final Device24 device;
+  final Shift12 shift;
+  final Report3 report;
 
   Map<String, Object?> toJson() => _$Data516ToJson(this);
 }

@@ -7,27 +7,24 @@ part of 'data391.dart';
 // **************************************************************************
 
 Data391 _$Data391FromJson(Map<String, dynamic> json) => Data391(
-  event: Event12.fromJson(json['event'] as Map<String, dynamic>),
-  guests: Guests5.fromJson(json['guests'] as Map<String, dynamic>),
+  event: Event11.fromJson(json['event'] as Map<String, dynamic>),
+  guests: Guests4.fromJson(json['guests'] as Map<String, dynamic>),
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines50.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines49.fromJson(e as Map<String, dynamic>))
       .toList(),
   packageTotal: json['package_total'] as String,
   hallTotal: json['hall_total'] as String,
   extrasTotal: json['extras_total'] as String,
-  orders: Orders5.fromJson(json['orders'] as Map<String, dynamic>),
+  orders: Orders4.fromJson(json['orders'] as Map<String, dynamic>),
   total: json['total'] as String,
-  advances: Advances4.fromJson(json['advances'] as Map<String, dynamic>),
+  advances: Advances3.fromJson(json['advances'] as Map<String, dynamic>),
   due: json['due'] as String,
   excess: json['excess'] as String,
   settlement: json['settlement'] == null
       ? null
-      : Settlement6.fromJson(json['settlement'] as Map<String, dynamic>),
+      : Settlement5.fromJson(json['settlement'] as Map<String, dynamic>),
   warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings20.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  refundEntries: (json['refund_entries'] as List<dynamic>)
-      .map((e) => RefundEntries2.fromJson(e as Map<String, dynamic>))
+      .map((e) => Warnings19.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
@@ -45,5 +42,4 @@ Map<String, dynamic> _$Data391ToJson(Data391 instance) => <String, dynamic>{
   'excess': instance.excess,
   'settlement': instance.settlement,
   'warnings': instance.warnings,
-  'refund_entries': instance.refundEntries,
 };

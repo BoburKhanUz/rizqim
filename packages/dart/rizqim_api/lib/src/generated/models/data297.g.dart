@@ -7,25 +7,31 @@ part of 'data297.dart';
 // **************************************************************************
 
 Data297 _$Data297FromJson(Map<String, dynamic> json) => Data297(
-  period: Period7.fromJson(json['period'] as Map<String, dynamic>),
-  collecting: json['collecting'] as bool,
-  dataSince: json['data_since'] as String?,
-  minGroup: (json['min_group'] as num).toInt(),
-  suppressedWeeks: (json['suppressed_weeks'] as num).toInt(),
-  steps: (json['steps'] as List<dynamic>)
-      .map((e) => Steps.fromJson(e as Map<String, dynamic>))
+  date: json['date'] as String,
+  finished: json['finished'] as bool,
+  hasSales: json['has_sales'] as bool,
+  mode: StoryMode.fromJson(json['mode'] as String),
+  value: json['value'] as String?,
+  baseDate: json['base_date'] as String?,
+  baseValue: json['base_value'] as String?,
+  difference: json['difference'] as String?,
+  direction: StoryDirection.fromJson(json['direction'] as String),
+  reasons: (json['reasons'] as List<dynamic>)
+      .map((e) => Reasons.fromJson(e as Map<String, dynamic>))
       .toList(),
-  weeks: (json['weeks'] as List<dynamic>)
-      .map((e) => Weeks.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  other: json['other'] as String?,
 );
 
 Map<String, dynamic> _$Data297ToJson(Data297 instance) => <String, dynamic>{
-  'period': instance.period,
-  'collecting': instance.collecting,
-  'data_since': instance.dataSince,
-  'min_group': instance.minGroup,
-  'suppressed_weeks': instance.suppressedWeeks,
-  'steps': instance.steps,
-  'weeks': instance.weeks,
+  'date': instance.date,
+  'finished': instance.finished,
+  'has_sales': instance.hasSales,
+  'mode': instance.mode,
+  'value': instance.value,
+  'base_date': instance.baseDate,
+  'base_value': instance.baseValue,
+  'difference': instance.difference,
+  'direction': instance.direction,
+  'reasons': instance.reasons,
+  'other': instance.other,
 };

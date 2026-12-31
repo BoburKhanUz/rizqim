@@ -7,15 +7,11 @@ part of 'data426.dart';
 // **************************************************************************
 
 Data426 _$Data426FromJson(Map<String, dynamic> json) => Data426(
-  session: json['session'] == null
-      ? null
-      : Session2.fromJson(json['session'] as Map<String, dynamic>),
-  todayMinutes: (json['today_minutes'] as num).toInt(),
-  businessDate: json['business_date'] as String,
+  accepted: (json['accepted'] as num).toInt(),
+  dropped: (json['dropped'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data426ToJson(Data426 instance) => <String, dynamic>{
-  'session': instance.session,
-  'today_minutes': instance.todayMinutes,
-  'business_date': instance.businessDate,
+  'accepted': instance.accepted,
+  'dropped': instance.dropped,
 };

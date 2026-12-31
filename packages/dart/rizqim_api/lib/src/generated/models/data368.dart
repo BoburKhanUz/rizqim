@@ -4,28 +4,55 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'approved_by6.dart';
+import 'by_status2.dart';
+import 'alarm.dart';
 
 part 'data368.g.dart';
 
 @JsonSerializable()
 class Data368 {
   const Data368({
-    required this.token,
-    required this.permission,
-    required this.expiresAt,
-    required this.approvedBy,
+    required this.date,
+    required this.branchId,
+    required this.ordersCount,
+    required this.deliveredCount,
+    required this.canceledCount,
+    required this.refundedCount,
+    required this.activeCount,
+    required this.revenue,
+    required this.averageCheck,
+    required this.byStatus,
+    required this.alarm,
+    required this.computedAt,
+    required this.serverTime,
   });
 
   factory Data368.fromJson(Map<String, Object?> json) =>
       _$Data368FromJson(json);
 
-  final String token;
-  final String permission;
-  @JsonKey(name: 'expires_at')
-  final String expiresAt;
-  @JsonKey(name: 'approved_by')
-  final ApprovedBy6 approvedBy;
+  final String date;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  @JsonKey(name: 'orders_count')
+  final int ordersCount;
+  @JsonKey(name: 'delivered_count')
+  final int deliveredCount;
+  @JsonKey(name: 'canceled_count')
+  final int canceledCount;
+  @JsonKey(name: 'refunded_count')
+  final int refundedCount;
+  @JsonKey(name: 'active_count')
+  final int activeCount;
+  final String revenue;
+  @JsonKey(name: 'average_check')
+  final String averageCheck;
+  @JsonKey(name: 'by_status')
+  final List<ByStatus2> byStatus;
+  final Alarm alarm;
+  @JsonKey(name: 'computed_at')
+  final String computedAt;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data368ToJson(this);
 }

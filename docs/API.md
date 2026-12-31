@@ -1171,6 +1171,27 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   `compare.previous_day|previous_week.percent` — o'zgarish, o'sha kunda tushum bo'lmasa `null`. `top_products` — kun smenalarida to'langan
   schyotlardagi taomlar (buyurtmaning keyingi holatidan qat'i nazar; ikki kunga bo'lib to'langan taom har kunda o'z ulushida, qayta to'langani
   birinchi kunida) va topshirilgan onlayn buyurtmalar, bekor qilingan qatorlarsiz. Javob 60 soniya keshlanadi.
+- `GET /owner/reports/day-story?date&branch_id` (`reports.view`; ruxsat va filial qoidalari `/owner/reports/day` niki) — **"Kechagi
+  kun"**: tugagan biznes kun (standart: kecha) nega ko'p yoki kam bo'lgani, aniq so'mda. Solishtiriladigan kun `base_date` — bir hafta
+  oldingi shu hafta kuni; unda sotuv bo'lmasa 2, 3, 4 hafta oldingisi; bo'lmasa `null` va `direction: "none"`.
+  `mode`: `profit` — `value` foyda hisobotining `profit_after_discount` iga tiyingacha teng (tannarxni ko'ra oladigan foydalanuvchi va ikkala
+  kunda qamrov `reports.daily.profit_min_coverage_percent` dan past emas); aks holda `revenue` — chegirmadan keyingi taomlar tushumi, javobda
+  tannarx va foydadan hech qanday iz yo'q. `direction`: `up`, `down`, `same` (farq asosning 2 % idan va 50 000 so'mdan kam: sabablarsiz), `none`.
+  `reasons` — ko'pi bilan 4 ta, kattasidan boshlab, har biri farqning 5 % idan va 10 000 so'mdan kam emas; `amount` ishorali. **`reasons` yig'indisi +
+  `other` = `difference` tiyingacha**, bir so'm ikki sababda turmaydi. Sabab maydonlari hammasida bir xil, tegishli bo'lmagani `null`:
+  | `kind` | Ma'nosi | Maydonlari |
+  |---|---|---|
+  | `sold_out` | taom `at` da sotuvdan chiqqan va kun oxirigacha qaytmagan (stop-list tarixi yoki tugagan qozon), kamroq sotilgan | `name`, `at`, `quantity`, `base_quantity`, `unit` |
+  | `not_on_sale` | taom kun bo'yi sotuvda bo'lmagan | `name`, `quantity`, `base_quantity`, `unit` |
+  | `dish_quantity` | bitta taom hamma kanalda ko'p yoki kam sotilgan | `name`, `quantity`, `base_quantity`, `unit` |
+  | `channel_orders` | bitta kanalda (`hall`, `takeaway`, `aggregator`, `online`) buyurtma ko'p yoki kam | `channel`, `count`, `base_count` |
+  | `discount` | chegirma ko'p yoki kam berilgan | `count`, `base_count` (chegirmali cheklar) |
+  | `menu_price` | menyudagi narx o'zgargan (`menu_price_history`) | `name`, `price`, `base_price`, `quantity`, `base_quantity`, `unit` |
+  | `ingredient_price` | masalliq narxi o'zgargan (ombor daftari isbotlagan) | `name`, `price`, `base_price`, `quantity` (ishlatilgani), `unit` |
+  | `dish_cost` | taomlar tannarxi o'zgargan, aniq masalliq isbotlanmagan | — |
+
+  Ikki kun orasida retsepti qo'shilgan yoki olib tashlangan taom hech qachon sabab bo'lmaydi: puli `other` da. `finished: false` — kun
+  tugamagan (ochiq smena bor), raqamlar yo'q; `has_sales: false` — sotuv bo'lmagan. Tugagan kun javobi bir daqiqa saqlanadi.
 - `GET /owner/reports/hourly?from&to&branch_id` (`reports.view`) — soatlar bo'yicha savdo; `from`, `to` biznes kunlar, ko'pi
   bilan 93 kun. `hours` — 24 ta (05, 06 … 04): `payments`, `bills`, `revenue`, `online_orders`, `online_revenue`,
   `average_per_day`; soatlar yig'indisi smenalarning `received` iga teng, qaytarishlar `totals` da. Internetsiz olingan to'lov —

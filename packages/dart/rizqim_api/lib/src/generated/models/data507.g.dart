@@ -12,17 +12,17 @@ Data507 _$Data507FromJson(Map<String, dynamic> json) => Data507(
   branchId: (json['branch_id'] as num).toInt(),
   device: json['device'] == null
       ? null
-      : Device16.fromJson(json['device'] as Map<String, dynamic>),
+      : Device15.fromJson(json['device'] as Map<String, dynamic>),
   businessDate: json['business_date'] as String,
   openedAt: json['opened_at'] as String,
   openedBy: json['opened_by'] == null
       ? null
-      : OpenedBy2.fromJson(json['opened_by'] as Map<String, dynamic>),
+      : OpenedBy.fromJson(json['opened_by'] as Map<String, dynamic>),
   openingCash: json['opening_cash'] as String,
   closedAt: json['closed_at'] as String?,
   closedBy: json['closed_by'] == null
       ? null
-      : ClosedBy5.fromJson(json['closed_by'] as Map<String, dynamic>),
+      : ClosedBy4.fromJson(json['closed_by'] as Map<String, dynamic>),
   expectedCash: json['expected_cash'] as String?,
   countedCash: json['counted_cash'] as String?,
   countedBreakdown: (json['counted_breakdown'] as Map<String, dynamic>?)?.map(
@@ -34,7 +34,7 @@ Data507 _$Data507FromJson(Map<String, dynamic> json) => Data507(
   closeNote: json['close_note'] as String?,
   openingCheck: json['opening_check'] == null
       ? null
-      : OpeningCheck3.fromJson(json['opening_check'] as Map<String, dynamic>),
+      : OpeningCheck2.fromJson(json['opening_check'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data507ToJson(Data507 instance) => <String, dynamic>{

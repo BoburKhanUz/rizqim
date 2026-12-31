@@ -11,7 +11,7 @@ _$GetV1OwnerReportsMenuConversionResponseFromJson(Map<String, dynamic> json) =>
     GetV1OwnerReportsMenuConversionResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data300.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data301.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1OwnerReportsMenuConversionResponseToJson(
