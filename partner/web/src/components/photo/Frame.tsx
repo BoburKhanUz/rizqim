@@ -6,6 +6,7 @@ import { ChevronLeft } from 'lucide-react';
 import { cx } from '@rizqim/ui';
 import { useT } from '../I18nProvider';
 import { useKeyboardRoom, useWide } from './hooks';
+import type { PhotoKind } from './kind';
 import { Problems } from './Problems';
 
 // With the keyboard open the buttons take as little of what is left as they can
@@ -13,6 +14,7 @@ const ABOVE_KEYBOARD =
   '[html[data-keyboard]_&]:py-1.5 [html[data-keyboard]_&_:is(a,button)]:min-h-11! [html[data-keyboard]_&_:is(a,button)]:py-1! [html[data-keyboard]_&_:is(a,button)]:text-[length:min(var(--text-headline),6vw)]! [html[data-keyboard]_&_:is(a,button)]:leading-tight!';
 
 interface FrameProps {
+  kind: Pick<PhotoKind, 'words' | 'home'>;
   // The narrow bar of a phone: where the person is
   bar: string;
   title: string;
@@ -28,8 +30,8 @@ interface FrameProps {
   children?: ReactNode;
 }
 
-// One step of entering a menu from photos: a screen of its own under a "back to the menu" bar.
-export function Frame({ bar, title, text, arrived = false, beside, actions, trouble = [], children }: FrameProps) {
+// One step of the way from photos to what they are read for: a screen of its own under a "back to the page" bar.
+export function Frame({ kind, bar, title, text, arrived = false, beside, actions, trouble = [], children }: FrameProps) {
   const t = useT();
   const wide = useWide();
   const dock = useRef<HTMLDivElement>(null);
@@ -41,7 +43,7 @@ export function Frame({ bar, title, text, arrived = false, beside, actions, trou
   }, [arrived]);
 
   const back = (
-    <Link href="/menu" aria-label={t('mph_back')} className="grid size-12 shrink-0 place-items-center rounded-full text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+    <Link href={kind.home} aria-label={t(`${kind.words}_back`)} className="grid size-12 shrink-0 place-items-center rounded-full text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
       <ChevronLeft aria-hidden="true" className="size-6" />
     </Link>
   );
@@ -89,7 +91,10 @@ export function Frame({ bar, title, text, arrived = false, beside, actions, trou
       {docked && (
         <div ref={dock} className={cx('sticky bottom-[var(--rz-keyboard,0px)] z-20 border-t border-line bg-surface px-4 pb-[max(12px,calc(var(--rz-safe-bottom)+4px))] pt-3', ABOVE_KEYBOARD)}>
           <div className="mx-auto flex max-w-2xl flex-col gap-2">
-            <Problems list={trouble} />
+            {/* While something is typed the keyboard leaves no room for it, and a refused line has its own words */}
+            <div className="contents [html[data-keyboard]_&]:hidden">
+              <Problems list={trouble} />
+            </div>
             {actions}
           </div>
         </div>

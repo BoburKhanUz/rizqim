@@ -6,28 +6,25 @@ import { Button, CardSkeletons, cx, EmptyState, fieldClass, formatNumber, Inline
 import { useOwnerCategories, useOwnerProducts, type Category } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
-import type { ApplyResult, ImportItem, MenuImport } from './api';
-import { AskCard, openField } from './AskCard';
-import { editOf, frameOf, isPrice, isRenamed, nameOf, openPricesOf, separateDishes, shownItems, sortOut, twoPrices, withTyped, type Existing, type HeadingGroup, type MenuDish } from './check';
-import { DiscardDialog } from './DiscardDialog';
-import { DishFields, DishRow, ExistingRow, LIST, SkippedRow } from './DishRows';
+import { DiscardDialog } from '../photo/DiscardDialog';
+import { Frame } from '../photo/Frame';
+import { useDiscard, usePhotoUrls, useWide } from '../photo/hooks';
+import type { CheckProps } from '../photo/PhotoFlow';
+import { PhotoViewer } from '../photo/PhotoViewer';
+import { Problems } from '../photo/Problems';
+import { SidePhoto } from '../photo/SidePhoto';
+import { SkippedRow } from '../photo/SkippedRow';
+import { LIST, openField } from '../photo/styles';
+import { MENU_PHOTO, type ApplyResult, type ImportItem, type MenuImport } from './api';
+import { AskCard } from './AskCard';
+import { editOf, isPrice, isRenamed, nameOf, openPricesOf, separateDishes, shownItems, sortOut, twoPrices, withTyped, type Existing, type HeadingGroup, type MenuDish } from './check';
+import { DishFields, DishRow, ExistingRow } from './DishRows';
 import { DishSheet } from './DishSheet';
-import { Frame } from './Frame';
-import { useDiscard, usePhotoUrls, useWide } from './hooks';
-import { PhotoViewer } from './PhotoViewer';
-import { Problems } from './Problems';
-import { useApply, type ByDish, type OwnRequest } from './useApply';
+import { useApply, type ByDish } from './useApply';
 import { useCheck } from './useCheck';
 import { mainWords, separateWords } from './words';
 
-interface CheckingProps {
-  current: MenuImport;
-  arrived: boolean;
-  onRequest: (own: OwnRequest) => void;
-  onDone: (result: ApplyResult) => void;
-  // Thrown away: `again` starts with new photos, otherwise it is back to the menu
-  onDiscarded: (again: boolean) => void;
-}
+type CheckingProps = CheckProps<MenuImport, ApplyResult>;
 
 export function Checking(props: CheckingProps) {
   const { t } = useI18n();
@@ -36,7 +33,7 @@ export function Checking(props: CheckingProps) {
   if (categories.data && products.data) return <CheckList {...props} categories={categories.data} menu={products.data} />;
   const failed = [categories, products].filter((query) => query.isError);
   return (
-    <Frame bar={t('mph_check_bar')} title={t('mph_found', { n: props.current.items.length })} arrived={props.arrived}>
+    <Frame kind={MENU_PHOTO} bar={t('mph_check_bar')} title={t('mph_found', { n: props.current.items.length })} arrived={props.arrived}>
       {failed.length > 0 ? (
         <InlineError title={t('loadErrorTitle')} message={describeError(failed[0]?.error, t).message} retryLabel={t('retry')} retrying={failed.some((query) => query.isFetching)} onRetry={() => failed.forEach((query) => void query.refetch())} />
       ) : (
@@ -88,10 +85,10 @@ function CheckList({ current: read, arrived, onRequest, onDone, onDiscarded, cat
   const known = useMemo(() => new Set(categories.map((category) => category.id)), [categories]);
   const names = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories]);
   const sorted = useMemo(() => sortOut(items, edits, known), [items, edits, known]);
-  const { urls, error: photosError, retry } = usePhotoUrls(current.id, useMemo(() => photos.map((photo) => photo.n), [photos]));
+  const { urls, error: photosError, retry } = usePhotoUrls(MENU_PHOTO, current.id, useMemo(() => photos.map((photo) => photo.n), [photos]));
   const { apply, sending, problems } = useApply({ current, edits, setEdits, known, onFound: (more) => setFound((old) => new Map([...old, ...more])), onRefused: refused, onRequest, onDone });
   const trouble = taken.length === 0 ? problems : [...problems, t('mph_taken', { names: taken.slice(0, 3).join(', ') + (taken.length > 3 ? ` (+${taken.length - 3})` : '') })];
-  const discard = useDiscard(current.id, onDiscarded);
+  const discard = useDiscard(MENU_PHOTO, current.id, onDiscarded);
   // A refusal is read at its dish: gone to once, when it arrives and the list may be used again
   const answered = useRef<ByDish | null>(null);
   useEffect(() => {
@@ -123,14 +120,14 @@ function CheckList({ current: read, arrived, onRequest, onDone, onDiscarded, cat
 
   if (items.length === 0) {
     return (
-      <Frame bar={t('mph_check_bar')} title={t('mph_start')} arrived={arrived}>
+      <Frame kind={MENU_PHOTO} bar={t('mph_check_bar')} title={t('ph_start')} arrived={arrived}>
         <EmptyState
           icon={SearchX}
           title={t('mph_none_title')}
           text={t('mph_none_text')}
           action={
             <Button loading={discard.isPending} onClick={() => discard.mutate(true)}>
-              {t('mph_other_photos')}
+              {t('ph_other_photos')}
             </Button>
           }
         />
@@ -167,7 +164,7 @@ function CheckList({ current: read, arrived, onRequest, onDone, onDiscarded, cat
   const dishes = (
     // What was sent is what stands here: nothing in it is changed on the way
     <div ref={list} inert={sending} aria-busy={sending || undefined} className={cx('flex min-w-0 flex-col gap-5', sending && 'opacity-60')}>
-      {photosError && <InlineError title={t('mph_photos_failed')} message={describeError(photosError, t).message} retryLabel={t('retry')} onRetry={retry} />}
+      {photosError && <InlineError title={t('ph_photos_failed')} message={describeError(photosError, t).message} retryLabel={t('retry')} onRetry={retry} />}
       <p role="status" className="sr-only">
         {open ? mainWords(sorted, t) : asked ? t('mph_all_priced') : ''}
       </p>
@@ -229,25 +226,26 @@ function CheckList({ current: read, arrived, onRequest, onDone, onDiscarded, cat
           <h2 className={heading}>{t('mph_skipped')}</h2>
           <ul className={LIST}>
             {sorted.skipped.map((item) => (
-              <SkippedRow key={item.key} item={item} edit={editOf(item, edits)} actions={actions} />
+              <SkippedRow key={item.key} name={nameOf(item, editOf(item, edits))} onBack={() => actions.skip(item, false)} />
             ))}
           </ul>
         </section>
       )}
       <Button variant="ghost" className="self-center text-fg-muted!" onClick={() => setDiscarding(true)}>
-        {t('mph_discard')}
+        {t('ph_discard')}
       </Button>
     </div>
   );
 
   return (
     <Frame
+      kind={MENU_PHOTO}
       bar={t('mph_check_bar')}
       title={t('mph_found', { n: items.length })}
       arrived={arrived}
       beside={
         <Button variant="secondary" className="bg-surface!" onClick={() => setViewer({ item: null, n: photos[0]?.n ?? 1 })}>
-          {t('mph_photos')}
+          {t('ph_photos')}
         </Button>
       }
       actions={main}
@@ -255,37 +253,7 @@ function CheckList({ current: read, arrived, onRequest, onDone, onDiscarded, cat
     >
       {wide ? (
         <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start gap-6">
-          <aside className="sticky top-20 flex flex-col gap-3">
-            <button
-              type="button"
-              onClick={() => setViewer({ item: marked, n: side })}
-              aria-label={`${t('mph_photo_alt', { n: side })}. ${t('mph_line_open')}`}
-              className="relative mx-auto block max-w-full cursor-zoom-in overflow-hidden rounded-card bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-              style={sideSize(photos.find((photo) => photo.n === side))}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- an object URL of an authenticated picture */}
-              {urls[side] && <img src={urls[side]} alt="" className="size-full" />}
-              {marked?.box && marked.photo === side && <Mark item={marked} />}
-            </button>
-            {photos.length > 1 && (
-              <div role="group" aria-label={t('mph_photos')} className="flex flex-wrap gap-2">
-                {photos.map((photo) => (
-                  <button
-                    key={photo.n}
-                    type="button"
-                    aria-pressed={photo.n === side}
-                    onClick={() => setTab(photo.n)}
-                    className={cx(
-                      'min-h-11 rounded-control border border-line px-4 text-body font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-                      photo.n === side ? 'bg-fg text-surface' : 'bg-surface text-fg',
-                    )}
-                  >
-                    {t('mph_photo_n', { n: photo.n })}
-                  </button>
-                ))}
-              </div>
-            )}
-          </aside>
+          <SidePhoto kind={MENU_PHOTO} photos={photos} urls={urls} n={side} marked={marked} onChoose={setTab} onOpen={() => setViewer({ item: marked, n: side })} />
           <div onFocusCapture={() => setTab(null)}>{dishes}</div>
         </div>
       ) : (
@@ -307,22 +275,10 @@ function CheckList({ current: read, arrived, onRequest, onDone, onDiscarded, cat
           onClose={() => setOpened(null)}
         />
       )}
-      {viewer && <PhotoViewer photos={photos} urls={urls} item={viewer.item} start={viewer.n} onClose={() => setViewer(null)} />}
-      {discarding && <DiscardDialog discard={discard} onClose={() => setDiscarding(false)} />}
+      {viewer && <PhotoViewer kind={MENU_PHOTO} photos={photos} urls={urls} line={viewer.item} start={viewer.n} onClose={() => setViewer(null)} />}
+      {discarding && <DiscardDialog words="mph" discard={discard} onClose={() => setDiscarding(false)} />}
     </Frame>
   );
-}
-
-// As large as the window lets it be, all of it in sight
-const sideSize = (photo: { width: number; height: number } | undefined) => {
-  const ratio = photo && photo.width && photo.height ? photo.width / photo.height : 3 / 4;
-  return { aspectRatio: ratio, width: `min(100%, calc((100dvh - 172px) * ${ratio}))` };
-};
-
-function Mark({ item }: { item: ImportItem }) {
-  if (!item.box) return null;
-  const { x, y, w, h } = frameOf(item.box);
-  return <span data-testid="line-mark" className="absolute rounded-control border-3 border-brand transition-[top,left] duration-150 motion-reduce:transition-none" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }} />;
 }
 
 // The dishes under one heading of the paper that is no category of the menu: one choice for all of them

@@ -684,7 +684,26 @@ test('a photo taken again on another phone is shown as it is now', async ({ page
   const before = await size()
   api.menuPhoto.pictures.set(1, menuPicture(2))
   await comeBack(page)
-  await expect.poll(size).not.toBe(before)
+  // Asked in the very moment the old picture is given up, its address answers nothing: asked again
+  await expect.poll(() => size().catch(() => before)).not.toBe(before)
+})
+
+test('a photo taken again while the dishes were on their way: the list is new, and that is said in one line', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  choyxona(api)
+  const opened = api.menuPhoto.ready()
+  await openSignedIn(page, signIn, '/menu/photo')
+  await allSaid(page)
+  api.menuPhoto.before = (req) => {
+    if (!req.path.endsWith('/apply')) return null
+    api.menuPhoto.before = () => null
+    opened.items = opened.items.map((item, index) => ({ ...item, key: `9107-${index + 1}` }))
+    const told = "Bu taom ro'yxatda yo'q. Sahifani yangilang."
+    return { status: 422, body: { success: false, message: told, errors: { 'items.0.key': [told] } } }
+  }
+  await main(page, "19 ta taomni qo'shish").click()
+  await expect(page.getByText("ro'yxat yangilandi", { exact: false })).toBeInViewport()
+  await expect(page.getByText("Bu taom ro'yxatda yo'q", { exact: false })).toHaveCount(0)
 })
 
 test('a colleague set the price of the paper already: there is nothing to choose again', async ({ page, api, signIn }) => {

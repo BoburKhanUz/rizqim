@@ -1,7 +1,6 @@
 import { formatNumber } from '@rizqim/ui';
-import { isStaffApiError, type Language } from '@rizqim/staff';
+import type { Language } from '@rizqim/staff';
 import type { Translate } from '@/i18n';
-import { describeError } from '../menu/serverError';
 import type { ImportItem, ItemVariant } from './api';
 import { isPrice, MAX_PRICE, type MenuDish, pricesBeside, readPrice, type Sorted, type VariantDraft } from './check';
 import { nameKey } from './nameKey';
@@ -44,13 +43,6 @@ export function whyAsked(item: ImportItem, variant: ItemVariant, items: readonly
 
 // Why what is typed is no price
 export const priceTrouble = (price: number | null, t: Translate, language: Language): string => (price !== null && price > MAX_PRICE ? t('mph_price_high', { price: formatNumber(MAX_PRICE, language) }) : t('mph_price_full'));
-
-// What a failed request about the photos says. A limit (of the day, of one import) is said in the server's own words.
-export function photoTrouble(error: unknown, t: Translate): string {
-  if (isStaffApiError(error) && error.status === 429 && error.reason === 'menu_photo_limit') return error.message;
-  const view = describeError(error, t);
-  return [view.message, ...Object.values(view.fields)].join(' ');
-}
 
 // The words of the main button: what is left, or what it does
 export function mainWords({ openPrices, openGroups, toAdd, toReprice }: Sorted, t: Translate): string {

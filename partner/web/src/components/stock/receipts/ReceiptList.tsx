@@ -7,6 +7,7 @@ import { formatQuantityNumber, useStockReceipts, useVoidStockReceipt, type Stock
 import { useI18n } from '../../I18nProvider';
 import { describeError } from '../../menu/serverError';
 import { DataTable, Td, Th } from '../../reports/ui';
+import { paperOf } from '../../stockphoto/words';
 
 export function ReceiptList({ branchId, canManage, onVoided }: { branchId: number; canManage: boolean; onVoided: () => void }) {
   const { t, language } = useI18n();
@@ -52,6 +53,7 @@ export function ReceiptList({ branchId, canManage, onVoided }: { branchId: numbe
                       </li>
                     ))}
                   </ul>
+                  {paperOf(receipt, { t, language }) && <span className="block text-footnote text-fg-muted">{paperOf(receipt, { t, language })}</span>}
                   {receipt.note && <span className="block text-footnote text-fg-muted">{receipt.note}</span>}
                 </Td>
                 {money && <Td numeric>{receipt.total_amount == null ? '—' : formatMoney(receipt.total_amount, language)}</Td>}
@@ -96,7 +98,7 @@ export function ReceiptList({ branchId, canManage, onVoided }: { branchId: numbe
   );
 }
 
-function VoidDialog({ receipt, onClose, onDone }: { receipt: StockReceipt; onClose: () => void; onDone: () => void }) {
+export function VoidDialog({ receipt, onClose, onDone }: { receipt: StockReceipt; onClose: () => void; onDone: () => void }) {
   const { t } = useI18n();
   const [reason, setReason] = useState('');
   const [missing, setMissing] = useState(false);

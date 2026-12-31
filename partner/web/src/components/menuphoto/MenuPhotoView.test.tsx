@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setSession } from '@/lib/session/client';
 import { json, mockFetch, renderPage } from '@/test/helpers';
 import { permissionsAnswer } from '../menu/menuFixtures';
-import { photoKeys } from './hooks';
+import { photoKeys } from '../photo/kind';
+import { MENU_PHOTO } from './api';
 import { MenuPhotoView } from './MenuPhotoView';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn(), push: vi.fn() }) }));
@@ -16,7 +17,7 @@ afterEach(() => setSession(null));
 function AskAgain() {
   const queryClient = useQueryClient();
   return (
-    <button type="button" onClick={() => void queryClient.refetchQueries({ queryKey: photoKeys.feature }).then(() => queryClient.refetchQueries({ queryKey: photoKeys.open }))}>
+    <button type="button" onClick={() => void queryClient.refetchQueries({ queryKey: ['features'] }).then(() => queryClient.refetchQueries({ queryKey: photoKeys.open(MENU_PHOTO) }))}>
       again
     </button>
   );

@@ -4,15 +4,14 @@ import { memo, useState } from 'react';
 import { ChevronRight, Pencil, X } from 'lucide-react';
 import { cx, fieldClass, formatNumber, IconButton } from '@rizqim/ui';
 import { useI18n } from '../I18nProvider';
+import { openField } from '../photo/styles';
 import type { ImportItem } from './api';
 import { editOf, isPrice, likelyPrices, nameOf, openPricesOf, twoPrices, variantsOf, withEdit, withPrice, withReprice, type Edits, type ItemEdit } from './check';
-import { openField } from './AskCard';
 import { PriceInput } from './PriceInput';
 import { PriceQuestion } from './PriceQuestion';
 import type { ItemActions } from './useCheck';
 import { portionOf, priceLabel, priceTrouble } from './words';
 
-export const LIST = 'overflow-hidden rounded-card border border-line bg-surface [&>li+li]:border-t [&>li+li]:border-line';
 // Three hundred dishes: the ones out of sight are not laid out
 const FAR = '[content-visibility:auto] [contain-intrinsic-size:auto_57px]';
 
@@ -170,24 +169,6 @@ export function ExistingRow({ item, items, edits, error, actions }: { item: Impo
           {error}
         </p>
       )}
-    </li>
-  );
-}
-
-export function SkippedRow({ item, edit, actions }: { item: ImportItem; edit: ItemEdit | undefined; actions: ItemActions }) {
-  const { t } = useI18n();
-  const name = nameOf(item, edit);
-  return (
-    <li className="flex min-h-14 items-center justify-between gap-3 py-1 pl-4 pr-2">
-      <span className="min-w-0 text-body text-fg-muted [overflow-wrap:anywhere]">{name}</span>
-      <button
-        type="button"
-        aria-label={t('mph_bring_back_name', { name })}
-        onClick={() => actions.skip(item, false)}
-        className="min-h-11 shrink-0 rounded-control px-2 text-body font-bold text-brand focus-visible:outline-2 focus-visible:outline-brand"
-      >
-        {t('mph_bring_back')}
-      </button>
     </li>
   );
 }

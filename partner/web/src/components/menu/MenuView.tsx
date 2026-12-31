@@ -7,7 +7,7 @@ import { buttonClasses, PageHeader, Tabs } from '@rizqim/ui';
 import { useOwnerProducts } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { MenuPhotoOffer, MenuPhotoOpen, useMenuPhotoDone } from '../menuphoto/MenuPhotoNotice';
-import { useMenuPhotoOn } from '../menuphoto/hooks';
+import { useFeature } from '../photo/hooks';
 import { useMenuAccess } from './access';
 import { ModifierGroupList } from './ModifierGroupList';
 import { ProductList } from './ProductList';
@@ -20,7 +20,7 @@ export function MenuView() {
   const access = useMenuAccess();
   const [tab, setTab] = useState<MenuTab>('products');
   const canManage = access.can('menu.manage');
-  const photos = useMenuPhotoOn(canManage).data === true;
+  const photos = useFeature('menu_photo', canManage).data === true;
   const products = useOwnerProducts();
   // Nothing on the menu yet: the offer below has both ways to begin
   const offer = photos && products.data?.length === 0;
@@ -37,7 +37,7 @@ export function MenuView() {
     <div className="flex flex-wrap gap-2 max-sm:w-full">
       <Link href="/menu/photo" className={buttonClasses({ variant: 'secondary', className: 'flex-auto bg-surface! px-3 max-sm:px-2' })}>
         <Camera aria-hidden="true" className="size-[18px] shrink-0" />
-        {t('mph_start')}
+        {t('ph_start')}
       </Link>
       {add}
     </div>

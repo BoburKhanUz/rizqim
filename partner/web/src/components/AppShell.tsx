@@ -20,7 +20,7 @@ const NO_PERMISSIONS: readonly string[] = [];
 
 // Pages that are one job from its first step to its last: they draw their own "back" bar and main button, so the bar of the panel
 // and what stands above every page stay away.
-const OWN_FRAME = ['/menu/photo'];
+const OWN_FRAME = ['/menu/photo', '/stock/receipts/photo'];
 
 // The frame of every signed-in page: restores the session, keeps people without a session or without access out, and
 // draws the sidebar. The sections a person sees follow the backend's permissions (GET /me/permissions).
