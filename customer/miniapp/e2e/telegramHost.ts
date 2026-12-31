@@ -34,6 +34,8 @@ export interface TelegramHost {
    * its size, only its visible part is smaller. `event`: the same, and only Telegram's viewportChanged tells it.
    */
   keyboard: (height: number, how: 'resize' | 'overlay' | 'event') => Promise<void>
+  /** The panel opened by half: the page keeps its size and only its first `height` pixels are on the screen. Not `stable`: it is being dragged. */
+  sheet: (height: number, state?: { expanded?: boolean; stable?: boolean }) => Promise<void>
 }
 
 /** Before page.goto(). */
@@ -71,6 +73,7 @@ export async function hostedByTelegram(page: Page, theme: keyof typeof THEMES = 
     shown,
     bottomBar: () => bottomBar,
     press: () => receive('main_button_pressed', null),
+    sheet: (height, { expanded = false, stable = true } = {}) => receive('viewport_changed', { height, is_expanded: expanded, is_state_stable: stable }),
     keyboard: async (height, how) => {
       if (how === 'resize') {
         keyboard = height

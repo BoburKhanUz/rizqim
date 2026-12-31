@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { SETTLE_MS } from './pressTimes';
 
 // The second tap of a double one lands on whatever stands there by then. For a button of the page that cannot be undone (the
-// page's own main button has the same in useMainButton.ts).
-const SETTLE_MS = 700;
+// page's own main button has the same in useMainButton.ts, and all that stands at the bottom of the screen: pressGuard.ts).
 
 /**
  * Whether what stands on the screen has been there long enough for a press to be meant for it. `key`: what is shown; another

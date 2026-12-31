@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { cx } from '@rizqim/ui';
+import { GUARDED } from '../../hooks/pressGuard';
 import { useKeyboard } from '../../platform/hooks';
 
 // The main action of a screen that has no dock (the sign-in, a full-screen form) or needs more there than one button (a
@@ -27,15 +28,15 @@ export function ActionBar({ children, line = false, className }: { children: Rea
 
   return (
     <>
-      <div aria-hidden="true" className="h-[calc(var(--rz-bar-height,0px)+var(--rz-keyboard,0px))]" />
       <div
         ref={ref}
         data-testid="action-bar"
+        {...GUARDED}
         // While something is typed the field keeps the focus: else the keyboard goes at the first touch and the button moves
         // away from under the finger before the tap is over
         onMouseDown={typing ? (event) => event.preventDefault() : undefined}
         className={cx(
-          'fixed inset-x-0 bottom-[calc(var(--rz-keyboard,0px)+var(--rz-dock-height,0px))] z-40 mx-auto flex max-w-md flex-col gap-2.5 bg-page px-5 pt-3',
+          'fixed inset-x-0 bottom-[calc(var(--rz-keyboard,0px)+var(--rz-dock-height,0px))] z-40 mx-auto flex w-full max-w-md flex-col gap-2.5 bg-page px-5 pt-3 low:static low:px-0',
           // Its ground goes on down to the edge: an empty dock under it is only the room beside the home indicator
           'after:absolute after:inset-x-0 after:top-full after:h-[var(--rz-dock-height,0px)] after:bg-page',
           // Above the tabs or the keyboard 12px; at the edge of the screen 22px, or the home indicator
@@ -46,6 +47,8 @@ export function ActionBar({ children, line = false, className }: { children: Rea
       >
         {children}
       </div>
+      {/* Its room at the end of the page; under it where it is not fixed */}
+      <div aria-hidden="true" className="h-[calc(var(--rz-bar-height,0px)+var(--rz-keyboard,0px))]" />
     </>
   );
 }

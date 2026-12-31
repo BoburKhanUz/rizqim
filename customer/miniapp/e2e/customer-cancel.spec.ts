@@ -13,6 +13,7 @@ test('customer cancels a new unpaid order with a note and sees the reason', asyn
   await expect(active.getByText(code(accepted.uuid), { exact: true })).toBeVisible()
 
   await active.getByRole('link', { name: code(cancellable.uuid) }).click() // the order's own page
+  await settled(page)
   await page.getByRole('button', { name: /Bekor qilish/ }).click()
 
   const dialog = page.getByRole('dialog')
@@ -53,6 +54,7 @@ test('customer cancels an order paid after the closing, which the store has not 
   await page.goto('/orders')
   const active = page.getByRole('region', { name: 'Faol buyurtmalar' })
   await active.getByRole('link', { name: `#${paid.short_code}` }).click()
+  await settled(page)
   await page.getByRole('button', { name: /Bekor qilish/ }).click()
 
   const dialog = page.getByRole('dialog')

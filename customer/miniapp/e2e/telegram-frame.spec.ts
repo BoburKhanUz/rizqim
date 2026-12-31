@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { addLavashToCart, addressRow, mainButton } from './cartFlow'
+import { addLavashToCart, addressRow, mainButton, pause } from './cartFlow'
 import type { FakeApi } from './fakeApi'
 import { expect, test, userStorageKey } from './fixtures'
 import { hostedByTelegram, HOME_INDICATOR, type TelegramHost } from './telegramHost'
@@ -53,6 +53,7 @@ test('the cart and all its steps', async ({ page, api }) => {
   await ownButton(page, host, /^Buyurtma berish/)
   await page.getByRole('button', { name: /^Promo-kod/ }).click()
   await ownButton(page, host, 'Tayyor')
+  await pause(page)
   await mainButton(page).click()
   await ownButton(page, host, /^Buyurtma berish/)
   await addressRow(page).click()
@@ -69,6 +70,102 @@ test('the cart and all its steps', async ({ page, api }) => {
   expect(api.callsTo('POST', '/orders')).toHaveLength(1)
   expect(host.shown).toEqual([])
 })
+
+test('a panel opened by half: the button and the tabs stand at the end of what is seen, and do not jump while it is dragged', async ({ page, api }) => {
+  void api
+  const host = await hostedByTelegram(page)
+  await withHome(page)
+  await addLavashToCart(page)
+  const end = async () => { const bar = await box(tabs(page)); return Math.round(bar.y + bar.height) }
+  expect(await end()).toBe(844)
+  await host.sheet(500)
+  await expect.poll(end).toBe(500)
+  expect((await box(mainButton(page))).y).toBeLessThan(500)
+  // The last words of the page can be brought above them
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const last = await page.getByText('Taomni restoran sotadi.').boundingBox()
+  expect(last!.y + last!.height).toBeLessThanOrEqual((await box(page.getByTestId('bottom-dock'))).y)
+
+  for (const [height, expanded] of [[560, false], [640, false], [760, true]] as const) {
+    await host.sheet(height, { stable: false, expanded })
+    await page.waitForTimeout(100)
+    expect(await end(), `dragged to ${height}`).toBe(500)
+  }
+  await host.sheet(844, { expanded: true })
+  await expect.poll(end).toBe(844)
+
+  // What cannot be true is not believed
+  for (const wrong of [40, 5000]) {
+    await host.sheet(500)
+    await expect.poll(end).toBe(500)
+    await host.sheet(wrong)
+    await expect.poll(end, `${wrong}`).toBe(844)
+  }
+})
+
+test('typing in a panel opened by half: the button stands on the keyboard', async ({ page, api }) => {
+  void api
+  const host = await hostedByTelegram(page)
+  await withHome(page)
+  await addLavashToCart(page)
+  await page.getByTestId('consent-notice').getByRole('button').click()
+  await host.sheet(500)
+  await page.getByRole('button', { name: /^Promo-kod/ }).click()
+  const field = page.getByRole('textbox', { name: 'Promo-kod' })
+  await field.click()
+  const end = async () => { const button = await box(page.getByTestId('main-button')); return Math.round(button.y + button.height) }
+  await host.sheet(300)
+  await expect.poll(end).toBe(300)
+  await expect(field).toBeInViewport()
+  expect((await box(field)).y + (await box(field)).height).toBeLessThanOrEqual((await box(page.getByTestId('main-button'))).y)
+  // Telegram opened the panel for the keyboard
+  await host.sheet(844 - 336, { expanded: true })
+  await expect.poll(end).toBe(844 - 336)
+  await host.sheet(844, { expanded: true })
+  await expect.poll(end).toBe(844 - HOME_INDICATOR)
+})
+
+for (const how of ['resize', 'overlay', 'event'] as const) {
+  test(`a phone on its side: the field being typed in is seen (${how})`, async ({ page, api }) => {
+    const [height, keys] = [360, 190]
+    await page.setViewportSize({ width: 740, height })
+    const past = api.addOrder({ status: 'delivered', payment_status: 'paid' })
+    const host = await hostedByTelegram(page)
+    await withHome(page)
+    for (const [path, field, button] of [
+      ['/profile/info', page.getByRole('textbox', { name: 'Ism-familiya' }), page.getByRole('button', { name: 'Saqlash' })],
+      [`/orders/${past.uuid}/rate`, page.getByRole('textbox', { name: /^Fikringiz/ }), page.getByRole('button', { name: 'Yuborish' })],
+      ['/complaints', page.getByRole('textbox', { name: 'Batafsil yozing' }), page.getByRole('button', { name: 'Yuborish' })],
+    ] as const) {
+      await page.goto(path)
+      await field.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await field.click()
+      await host.keyboard(keys, how)
+      const place = async () => {
+        const { y, height: tall } = await box(field)
+        return y >= 0 && y + Math.min(tall, 56) <= height - keys && (await field.evaluate((element) => {
+          const at = element.getBoundingClientRect()
+          return element.contains(document.elementFromPoint(at.left + at.width / 2, at.top + 28)) || element === document.elementFromPoint(at.left + at.width / 2, at.top + 28)
+        }))
+      }
+      await expect.poll(place, path).toBe(true)
+      // The button is after the fields, and can be brought above the keyboard
+      await button.evaluate((element) => element.scrollIntoView({ block: 'nearest' }))
+      await expect.poll(async () => { const at = await box(button); return at.y >= 0 && at.y + at.height <= height - keys }, `${path}: the button`).toBe(true)
+      await host.keyboard(0, how)
+      await field.blur()
+    }
+    // The dock's own button does the same
+    await addLavashToCart(page)
+    await page.getByRole('button', { name: /^Promo-kod/ }).click()
+    const promo = page.getByRole('textbox', { name: 'Promo-kod' })
+    await promo.click()
+    await host.keyboard(keys, how)
+    await expect.poll(async () => { const at = await box(promo); return at.y >= 0 && at.y + at.height <= height - keys }, 'the promo code').toBe(true)
+    await mainButton(page).evaluate((element) => element.scrollIntoView({ block: 'nearest' }))
+    await expect.poll(async () => { const at = await box(mainButton(page)); return at.y >= 0 && at.y + at.height <= height - keys }, 'its button').toBe(true)
+  })
+}
 
 test('a dish has one button, on its own sheet, with its count beside it', async ({ page, api }) => {
   const host = await hostedByTelegram(page)
@@ -219,6 +316,7 @@ for (const how of ['resize', 'overlay', 'event'] as const) {
     await name.click()
     await host.keyboard(336, how)
     await expect(tabs(page)).toHaveCount(0)
+    await pause(page)
     await page.getByRole('button', { name: 'Saqlash' }).click()
     await expect(page).toHaveURL(/\/profile$/)
     expect(host.shown).toEqual([])

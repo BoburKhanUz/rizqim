@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { pause } from './cartFlow'
 import { unreadable } from './catalogFlow'
 import { expect, test, userStorageKey } from './fixtures'
 import { giveLongMenu } from './scrollRestoreFlow'
@@ -152,6 +153,7 @@ test('back from the cart: the menu is where it was left, and the cart bar is the
   const bar = page.getByTestId('cart-bar')
   for (let step = 0; step < 6; step += 1) await scroll(page, 100)
   const left = await page.evaluate(() => window.scrollY)
+  await pause(page)
   await bar.getByRole('link').click()
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
   await page.goBack()

@@ -40,6 +40,10 @@ describe.each(DARK.map((block, index) => [['asked for', 'of the system'][index],
     expect(contrast(token('fg-muted'), softOn(ground))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each(GROUNDS)("the open tab's words are read on %s", (ground) => {
+    expect(contrast(token('tab-on'), ground)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('the black card is darker than any ground, with an edge that is seen', () => {
     for (const ground of GROUNDS) expect(luminance(token('night'))).toBeLessThan(luminance(ground));
     expect(token('night-line')).toMatch(/^rgba\(255, 255, 255, 0\.1\d?\)$/);

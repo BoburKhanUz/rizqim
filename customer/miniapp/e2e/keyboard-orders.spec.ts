@@ -64,6 +64,7 @@ test('the name', async ({ page, api }) => {
   await type(page, field)
   await aboveKeyboard(page, 'Malumotlar', { field, button: page.getByRole('button', { name: 'Saqlash' }), out: wayBack(page) })
   // Saved at the first tap: the page is left
+  await settled(page)
   await page.getByRole('button', { name: 'Saqlash' }).click()
   await expect(page).toHaveURL(/\/profile$/)
 })
@@ -106,6 +107,7 @@ test('the Mini App: another number in the profile, then its code', async ({ page
   await number.fill('+998912345678')
   await type(page, number)
   await aboveKeyboard(page, 'Malumotlar-raqam', { field: number, button: page.getByRole('button', { name: 'Saqlash' }), out: wayBack(page) })
+  await settled(page)
   await page.getByRole('button', { name: 'Saqlash' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: 'Tasdiqlash' }).click()

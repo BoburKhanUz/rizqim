@@ -57,6 +57,7 @@ Vaqt bo'lsa, har qatorni Android, iPhone va Desktop'da belgilang.
 | 26 | Egasi: Xodimlar → taklif havolasini ulashish | Telegram'ning ulashish oynasi ochiladi | ☐ | ☐ | ☐ |
 | 27 | Egasi: To'lovlar → balansni to'ldirish | To'lov sahifasi Telegram orqali ochiladi | ☐ | ☐ | ☐ |
 | 28 | Mini App manzilini oddiy brauzerda oching | "Telegram Mini App — Bot orqali ochish" ekrani | — | — | ☐ |
+| 29 | Ilovani yarim ochilgan oynada oching (yuqoriga tortmang), savatga kiring va izoh yozing; keyin oynani tortib to'liq oching | Tugma va bo'limlar ko'rinib turgan joyning oxirida; yozganda tugma klaviatura ustida; tortayotganda sakramaydi | ☐ | ☐ | — |
 
 Qo'shimcha, imkon bo'lsa: eski Telegram (Bot API 7.7 dan past) o'rnatilgan bitta Android telefonda 1, 4, 5, 7 va 9-qatorlar
 — u yerda Telegram tugmalari o'rniga sahifa ichidagi tugma va oynalar chiqishi kerak, xato bo'lmasligi kerak.

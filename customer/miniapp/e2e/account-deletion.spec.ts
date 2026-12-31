@@ -2,6 +2,7 @@ import { look } from './checkoutFlow'
 import { installDeletion } from './deletionFlow'
 import { TELEGRAM_ID } from './fakeApi'
 import { expect, relaunchAs, test } from './fixtures'
+import { settled } from './settled'
 
 // C1-W5: deleting the account from the Mini App (the installed app: e2e/app/account-deletion.spec.ts)
 test('what is lost is said first, the cashback is given up in so many words, then the waiting screen and the way back', async ({ page, api }) => {
@@ -18,6 +19,7 @@ test('what is lost is said first, the cashback is given up in so many words, the
   const next = page.getByRole('button', { name: 'Davom etish' })
   await expect(next).toBeDisabled()
   await page.getByRole('checkbox').check()
+  await settled(page)
   await next.click()
   await page.getByRole('textbox').fill('111111')
   await expect(page.getByText(/Kod noto'g'ri/)).toBeVisible()
@@ -46,6 +48,7 @@ test('asked for in a Mini App opened long ago: it has to be opened again to take
   // The server takes no launch older than 10 minutes, and every session ends with the request
   api.now = () => Date.now() + 11 * 60_000
   await ask.click()
+  await settled(page)
   await page.getByRole('button', { name: 'Davom etish' }).click()
   await page.getByRole('textbox').fill('123456')
   await expect(page.getByRole('heading', { name: "Hisobingiz o'chiriladi" })).toBeVisible()

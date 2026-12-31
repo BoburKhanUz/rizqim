@@ -12,7 +12,7 @@ export interface KeyboardInput {
   visual: number;
   /** How far the visible part was moved down over the page (iOS moves it to show the field). */
   offset?: number;
-  /** The visible height as the host tells it (Telegram's viewportHeight), where it does. */
+  /** The visible height as the host tells it (createKeyboardWatch), where it does. */
   reported?: number;
 }
 
@@ -32,6 +32,33 @@ export function keyboardState({ native, typing, base, inner, visual: visible, of
   return CLOSED;
 }
 
+/** What the host says of the part of the page that is on the screen. */
+export interface HostViewport {
+  /** Its height now, and when nothing moved last. */
+  height: number;
+  stable: number;
+  /** false: the panel is open only by half. The page then may go on below the screen. */
+  expanded: boolean;
+}
+
+// Less than this is not a panel anybody can use, but a number that is wrong
+const MIN_SEEN_PX = 120;
+const sane = (height: number, inner: number) => height >= MIN_SEEN_PX && height <= inner;
+
+/**
+ * How much of the page's end is below the screen while the panel is open by half. While it is being dragged it stays as it
+ * was, and a keyboard is not counted here: `typing`, it can only become less.
+ */
+export function belowScreen(before: number, { viewport, inner, typing }: { viewport: HostViewport | undefined; inner: number; typing: boolean }): number {
+  if (!viewport) return 0;
+  if (viewport.height !== viewport.stable) return before;
+  const below = viewport.expanded || !sane(viewport.stable, inner) ? 0 : Math.round(inner - viewport.stable);
+  return typing ? Math.min(before, below) : below;
+}
+
+/** With the keyboard open less than this is left on a phone on its side: a field and a button over it are too much there. */
+const LOW_PX = 220;
+
 const TEXT_INPUT = /^(?:text|search|tel|url|email|password|number|)$/;
 
 function isTyping(element: Element | null): element is HTMLElement {
@@ -47,11 +74,15 @@ export interface KeyboardWatch {
 
 /**
  * Follows the keyboard for the whole app: one set of listeners however many components ask. `onNative` subscribes to
- * the shell's own keyboard events where it has them; the page's size and the focus tell the rest, with `reported`, the
- * visible height the host tells.
+ * the shell's own keyboard events where it has them; the page's size and the focus tell the rest, with `host`, what the
+ * host says is seen of the page.
+ *
+ * On <html>: --rz-keyboard, how much of the page's end is not seen (the keyboard over it, and what a half-open panel leaves
+ * below the screen); data-keyboard, it is open; data-low, and little is left above it (index.css).
  */
-export function createKeyboardWatch(native: () => KeyboardState, onNative: (listener: () => void) => () => void, reported: () => number | undefined = () => undefined): KeyboardWatch {
+export function createKeyboardWatch(native: () => KeyboardState, onNative: (listener: () => void) => () => void, host: () => HostViewport | undefined = () => undefined): KeyboardWatch {
   let state = CLOSED;
+  let below = 0;
   let base = 0;
   let width = 0;
   const listeners = new Set<() => void>();
@@ -63,12 +94,20 @@ export function createKeyboardWatch(native: () => KeyboardState, onNative: (list
       base = inner;
     }
     base = Math.max(base, inner);
-    const next = keyboardState({ native: native(), typing: isTyping(document.activeElement), base, inner, visual: window.visualViewport?.height ?? inner, offset: window.visualViewport?.offsetTop, reported: reported() });
-    if (next.open === state.open && next.height === state.height) return;
+    const typing = isTyping(document.activeElement);
+    const viewport = host();
+    const hidden = belowScreen(below, { viewport, inner, typing });
+    // Counted from the page's top as the page's own measures are: what is below the screen is no keyboard
+    const reported = !viewport ? undefined : viewport.expanded ? viewport.height || undefined : sane(viewport.stable, inner) ? viewport.stable + hidden : undefined;
+    const next = keyboardState({ native: native(), typing, base, inner, visual: window.visualViewport?.height ?? inner, offset: window.visualViewport?.offsetTop, reported });
+    if (next.open === state.open && next.height === state.height && hidden === below) return;
     const opened = next.open && !state.open;
     state = next;
-    document.documentElement.style.setProperty('--rz-keyboard', `${state.height}px`);
-    document.documentElement.toggleAttribute('data-keyboard', state.open);
+    below = hidden;
+    const root = document.documentElement;
+    root.style.setProperty('--rz-keyboard', `${state.height + below}px`);
+    root.toggleAttribute('data-keyboard', state.open);
+    root.toggleAttribute('data-low', state.open && inner - state.height - below < LOW_PX);
     listeners.forEach((listener) => listener());
     // The field being typed in stays in sight: above the keyboard and the main button (scroll-padding, index.css)
     if (opened) {
@@ -97,8 +136,11 @@ export function createKeyboardWatch(native: () => KeyboardState, onNative: (list
       document.removeEventListener('focusout', read);
       offNative();
       state = CLOSED;
-      document.documentElement.style.removeProperty('--rz-keyboard');
-      document.documentElement.removeAttribute('data-keyboard');
+      below = 0;
+      const root = document.documentElement;
+      root.style.removeProperty('--rz-keyboard');
+      root.removeAttribute('data-keyboard');
+      root.removeAttribute('data-low');
     };
   };
 

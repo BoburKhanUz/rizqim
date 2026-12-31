@@ -33,7 +33,7 @@ export function startTelegramChrome(): () => void {
 }
 
 // The host says nothing of the visible height here: the shell's own keyboard events do (native.ts)
-export const viewportHeight: () => number | undefined = () => undefined;
+export const hostViewport: () => undefined = () => undefined;
 
 export const onViewportChanged: (listener: () => void) => () => void = () => () => {};
 

@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "@rizqim/ui/styles.css";
 
+/* The keyboard leaves little of the screen (features/appshell/keyboard.ts, data-low) */
+@custom-variant low (:root[data-low] &);
+
 /*
  * Mini App specifics on top of the shared design tokens (packages/ts/ui/src/styles.css, docs/DESIGN.md).
  *
@@ -54,6 +57,11 @@
 :root[data-keyboard] {
   --rz-inset-bottom: 0px;
 }
+/* Little is left above it: what stands at the bottom goes to the end of the page and takes no room from the field */
+:root[data-low] {
+  --rz-dock-height: 0px !important;
+  --rz-bar-height: 0px !important;
+}
 
 /*
  * The customer's own look (docs/DESIGN.md, "Mijoz ilovasining ko'rinishi"): the names below, for the customer's screens
@@ -62,6 +70,7 @@
  */
 :root {
   --rz-action: #f4590b;
+  --rz-tab-on: var(--rz-action);
   --rz-on-action: #ffffff;
   --rz-ink: #0f172a;
   --rz-on-ink: #ffffff;
@@ -146,13 +155,16 @@
   --radius-card: 18px;
   --radius-sheet: 28px;
 }
-/* The package's bluish greys stand out on Telegram's dark ground, which is a plain grey: here they have no hue. Twice, as above */
+/* The package's bluish greys stand out on Telegram's dark ground, which is a plain grey: here they have no hue. The words of
+   the open tab are small: their orange is a little lighter than the button's. Twice, as above */
 :root[data-look="shop"][data-theme="dark"] {
+  --rz-tab-on: #ff6a1f;
   --rz-fg-muted: #aeaeb2;
   --rz-fg-subtle: var(--rz-host-fg-subtle, #8e8e93);
 }
 @media (prefers-color-scheme: dark) {
   :root[data-look="shop"]:not([data-theme="light"]) {
+    --rz-tab-on: #ff6a1f;
     --rz-fg-muted: #aeaeb2;
     --rz-fg-subtle: var(--rz-host-fg-subtle, #8e8e93);
   }
@@ -165,6 +177,7 @@ html[data-offline] {
 @theme {
   --color-action: var(--rz-action);
   --color-on-action: var(--rz-on-action);
+  --color-tab-on: var(--rz-tab-on);
   --color-ink: var(--rz-ink);
   --color-on-ink: var(--rz-on-ink);
   --color-soft: var(--rz-soft);
@@ -293,7 +306,7 @@ html[data-offline] {
   }
   /* Keeps a fixed element above the dock (toasts, floating buttons of a page) */
   .bottom-dock {
-    bottom: calc(var(--rz-dock-height) + 12px);
+    bottom: calc(var(--rz-dock-height) + var(--rz-keyboard, 0px) + 12px);
   }
 
   /* While the "no connection" line is shown (the installed app only) the page and what sticks to its top start below it */

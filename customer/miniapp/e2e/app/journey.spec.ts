@@ -1,6 +1,7 @@
 import { addLavashToCart } from '../cartFlow'
 import { choosePickup, installTill, look, orderButton } from '../checkoutFlow'
 import { installDeletion } from '../deletionFlow'
+import { settled } from '../settled'
 import { expect, test } from './sessionServer'
 
 // C1-I: the whole way of somebody who has just installed the app, in one go and on one page that is never told anything
@@ -43,20 +44,24 @@ test('installed, signed in, ordered, paid, followed, account deleted', async ({ 
   })
 
   await test.step('the order is among the orders', async () => {
+    await settled(page)
     await page.getByRole('link', { name: 'Buyurtmani kuzatish' }).click()
     await expect(page.getByText(`#${api.orders[0].short_code}`, { exact: true })).toBeVisible()
     await look(page, 'journey-orders')
   })
 
   await test.step('the account is deleted from the profile, and the phone keeps nothing of it', async () => {
+    await settled(page)
     await page.getByRole('navigation').getByRole('link', { name: 'Profil' }).click()
     await page.getByRole('link', { name: /^Sozlamalar/ }).click()
     await page.getByRole('link', { name: "Hisobni o'chirish" }).click()
     await page.getByRole('checkbox').check()
+    await settled(page)
     await page.getByRole('button', { name: 'Davom etish' }).click()
     await page.getByRole('textbox').fill('123456')
     await expect(page.getByRole('heading', { name: "So'rovingiz qabul qilindi" })).toBeVisible()
     expect(deletion.state).toMatchObject({ state: 'pending' })
+    await settled(page)
     await page.getByRole('button', { name: 'Tushunarli' }).click()
     await expect(page.getByTestId('app-sign-in-gate')).toBeVisible()
     await expect.poll(() => session.holds()).toEqual({ session: false, values: [] })

@@ -6,6 +6,7 @@
 // Through lib/telegram, not ./webapp: that module is the one the unit tests replace with a fake WebApp
 import { tg } from '../../lib/telegram';
 import { resolveCssColor, useThemeStore } from '../theme';
+import type { HostViewport } from '../../features/appshell/keyboard';
 import type { ColorScheme, NativeMainButtonParams, PopupButtonSpec } from '../types';
 
 export type { ColorScheme, NativeMainButtonParams, PopupButtonSpec };
@@ -165,11 +166,13 @@ export function startTelegramChrome(): () => void {
 
 /* ----------------------------------------------------------------- viewport */
 
-// The height that is seen, as Telegram tells it (less while a keyboard is open); undefined: it says none, or the panel is
-// only half open, where it is less without a keyboard too
-export function viewportHeight(): number | undefined {
+// What is seen of the page, as Telegram tells it: less while a keyboard is open, and while the panel is open only by half.
+// undefined: it says nothing, or nothing that can be a height
+export function hostViewport(): HostViewport | undefined {
   const app = webApp();
-  return isTelegramHost() && app?.isExpanded && typeof app.viewportHeight === 'number' && app.viewportHeight > 0 ? app.viewportHeight : undefined;
+  if (!isTelegramHost() || !app) return undefined;
+  const { viewportHeight: height, viewportStableHeight: stable, isExpanded } = app;
+  return Number.isFinite(height) && Number.isFinite(stable) ? { height: height!, stable: stable!, expanded: isExpanded !== false } : undefined;
 }
 
 export function onViewportChanged(listener: () => void): () => void {

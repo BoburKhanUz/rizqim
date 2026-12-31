@@ -24,6 +24,7 @@ import './lib/cartTabs';
 import { useAppliedLook, useLook } from './lib/look';
 import { getRoleHomePath, isCustomerRole } from './lib/roles';
 import { useSubPage } from './lib/subPage';
+import { guardPresses } from './hooks/pressGuard';
 import { useKeyboard } from './platform/hooks';
 import { useTelegramBackButton } from './hooks/useTelegramBackButton';
 import { BottomNav } from './components/navigation/BottomNav';
@@ -295,6 +296,7 @@ function OfflineScreen() {
 
 function App() {
   useAppliedLook();
+  useEffect(() => guardPresses(), []);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   // Opened without a connection: there is nothing to show yet, whichever build it is
   const [startedOffline, setStartedOffline] = useState(isOffline);

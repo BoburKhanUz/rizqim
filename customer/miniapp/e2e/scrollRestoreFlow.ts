@@ -1,6 +1,7 @@
 // The place in a list is kept, in both builds (C1-W3): e2e/scroll-restore.spec.ts runs it in the Telegram build,
 // e2e/app/shell.spec.ts in the installed app's. Long lists are made here, by standing in front of FakeApi.handle.
 import { expect, type Page } from '@playwright/test'
+import { pause } from './cartFlow'
 import type { FakeApi } from './fakeApi'
 
 /** GET /stores (paged) lists `count` stores: the fake's own one first, then its copies under other names. */
@@ -84,6 +85,7 @@ export async function storeMenuKeepsItsPlace(page: Page, api: FakeApi, goBack: (
   await expect(dish).toBeAttached()
   await page.getByRole('button', { name: "Qo'shish: Cola" }).click()
   const left = await scrollDownTo(page, 1500)
+  await pause(page)
   await page.getByTestId('cart-bar').getByRole('link').click()
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
   await page.waitForLoadState('networkidle')

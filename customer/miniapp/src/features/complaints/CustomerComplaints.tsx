@@ -204,7 +204,7 @@ export function CustomerComplaints() {
         />
 
         {/* Right under the field; where the keyboard or the tabs would cover it, it stands above them */}
-        <div className="sticky bottom-[calc(var(--rz-keyboard,0px)+var(--rz-dock-height,0px))] bg-page pt-4 pb-3">
+        <div className="sticky low:static bottom-[calc(var(--rz-keyboard,0px)+var(--rz-dock-height,0px))] bg-page pt-4 pb-3">
           <ShopButton kind="main" type="submit" fullWidth loading={send.isPending} disabled={offline} onMouseDown={keepFocus}>
             {t('complaintSubmit')}
           </ShopButton>

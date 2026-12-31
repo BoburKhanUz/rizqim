@@ -16,8 +16,10 @@ async function openStore(page: Page) {
 const dish = (page: Page, name: string): Locator => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name, level: 3, exact: true }) })
 
 async function openCart(page: Page) {
+  await pause(page)
   await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
+  await pause(page)
 }
 
 // From "Buyurtma qabul qilindi!" to the dishes on the order's own page, through "Buyurtmalarim". The tap is a router
@@ -25,6 +27,7 @@ async function openCart(page: Page) {
 // "#<code>" too. So the code is looked for in the orders list only, never on whatever screen is still up.
 async function openPlacedOrder(page: Page, shortCode: string | null): Promise<Locator> {
   expect(shortCode).toBeTruthy()
+  await pause(page)
   await page.getByRole('link', { name: 'Buyurtmani kuzatish' }).click()
   const active = page.getByRole('region', { name: 'Faol buyurtmalar' })
   await active.getByRole('link', { name: `#${shortCode}: batafsil` }).click()
@@ -324,6 +327,7 @@ test.describe('the delivery quote', () => {
 
     await page.getByRole('button', { name: 'Olib ketishni tanlash' }).click()
     await expect(page.getByRole('button', { name: /^Buyurtma berish/ })).toBeEnabled()
+    await pause(page)
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
     await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
   })

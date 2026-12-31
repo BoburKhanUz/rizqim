@@ -124,6 +124,11 @@ Pastki dock (`components/ui/BottomDock.tsx`): asosiy tugma → savat paneli → 
 Safe area (`env(safe-area-inset-bottom)`, `--tg-safe-area-inset-bottom`, `--tg-content-safe-area-inset-bottom`)
 hisobga olinadi. Sahifalarda `fixed bottom-[NNpx]` yozmang.
 
+**Ikki marta bosish.** Mijoz ekranining pastida turgan hamma narsa (dock va `ActionBar`) uchun bitta qoida, bitta joyda:
+`hooks/pressGuard.ts`. Oxirgi 700 ms ichida boshqa bosish bo'lgan bo'lsa va barmoq ostidagi tugma o'shandan beri paydo bo'lgan,
+siljigan yoki boshqa ishga o'tgan bo'lsa, bosish olinmaydi. O'zgarmagan narsa (bo'limlar) istalgancha tez bosiladi; klaviatura va ekran
+o'quvchisi har doim ishlaydi. Yangi tugmaga alohida belgi kerak emas: u dock yoki `ActionBar` ichida tursa, bas.
+
 ## Mijoz ilovasining ko'rinishi
 
 Mijoz ko'radigan ekranlar (Mini App'da mijoz roli, kirishdan oldingi ekran, o'rnatiladigan ilova) o'z ko'rinishiga ega.
@@ -140,7 +145,8 @@ Fayllar ilova ichida, tarmoqdan olinmaydi. U kelguncha telefonning kengligi teng
 
 | Token | Light | Dark | Qayerda |
 |---|---|---|---|
-| `action` / `on-action` | `#f4590b` / `#ffffff` | shu | ekrandagi bitta asosiy tugma, dumaloq "+", belgilangan radio va katak, buyurtmaning hozirgi qadami, ochiq bo'lim (ikonka va yozuv), sevimlining yuragi. Boshqa hech qayerda |
+| `action` / `on-action` | `#f4590b` / `#ffffff` | shu | ekrandagi bitta asosiy tugma, dumaloq "+", belgilangan radio va katak, buyurtmaning hozirgi qadami, ochiq bo'lim (ikonka va yozuv; qorong'i temada `tab-on`), sevimlining yuragi. Boshqa hech qayerda |
+| `tab-on` | `action` | `#ff6a1f` | faqat ochiq bo'limning ikonkasi va yozuvi: 13px yozuv `#2c2c2e` da ham 4.5 dan past bo'lmasin |
 | `ink` / `on-ink` | `#0f172a` / `#ffffff` | `#f5f5f7` / `#101012` | kichik va ikkinchi asosiy tugma, savatdagi son |
 | `soft` | `#f4f5f7` (xodim ochgan do'kon sahifasida `ink`, 4,5%: u yerda sahifaning o'zi `#f4f5f7`) | oq, 8% | sokin tugma, maydon, oddiy eslatma, bo'limlar orasidagi 8px tasma |
 | `sun` / `on-sun` | `#ffe3a6` / `#0f172a` | `#4a3a16` / `#ffe3a6` | aksiya, kirish ekranining tepasi, "taom tugadi" va "eng kam summa" eslatmalari, to'lov kutilayotgan holat |
@@ -157,7 +163,7 @@ O'lchamlar: matn `note` 14/20, `item` 16/22, `main` 19/24, `heading` 21/27, `scr
 | Juftlik | Light | Dark |
 |---|---|---|
 | `on-action` / `action` | **3.34** | **3.34** |
-| `action` / sahifa (ochiq bo'lim yozuvi) | **3.34** | 4.87 |
+| `tab-on` / sahifa (`#17212b`; Telegram'da `#2c2c2e`) | **3.34** | 5.69; 4.87 |
 | `on-ink` / `ink` | 17.85 | 17.46 |
 | `fg` / `soft` | 16.37 | 11.75 |
 | `fg-muted` / sahifa (`#17212b`; Telegram'da `#2c2c2e`) | 5.43 | 7.37; 6.3 |
@@ -166,7 +172,7 @@ O'lchamlar: matn `note` 14/20, `item` 16/22, `main` 19/24, `heading` 21/27, `scr
 | `night-muted` / `night` | 12.02 | 11.29 |
 
 **Egasining qarori (31.12.2026):** `#f4590b` ustidagi oq yozuv (3.34:1) 4.5:1 dan past, lekin ikki joyda ruxsat etilgan: 19px/800 va
-undan katta tugma yozuvi hamda ochiq bo'limning 13px yozuvi (u ikonka va qalinlik bilan ham ajraladi). Kichikroq oq yozuv kerak
+undan katta tugma yozuvi hamda yorug' temada ochiq bo'limning 13px yozuvi (u ikonka va qalinlik bilan ham ajraladi). Kichikroq oq yozuv kerak
 bo'lsa, tugma `ink` bo'ladi.
 `sun` ustida `fg-muted` yozilmaydi (4.34).
 
@@ -194,6 +200,9 @@ va rozilik satri yashirinadi, katta rasm kichrayadi. `--rz-keyboard` — klaviat
 sahifa klaviatura uchun kichraygan bo'lsa 0, aks holda balandligi. Telegram ikkalasini ham qilishi mumkin; balandlik `visualViewport`
 va Telegram'ning `viewportChanged` xabaridan (qaysi biri kichik bo'lsa) olinadi, ikki marta sanalmaydi. Klaviatura ochiqligida
 `<html data-keyboard>` turadi va pastki safe area 0 bo'ladi: uni klaviatura yopgan.
+Telegram oynasi yarim ochilgan bo'lsa, sahifaning oxiri ekrandan pastda qoladi: `--rz-keyboard` ga shu ham qo'shiladi, dock va varaqlar ko'rinib
+turgan joyning oxirida turadi. Oyna sudralayotganda qiymat o'zgarmaydi. Klaviatura ustida 220px dan kam joy qolsa (yonboshlatilgan
+telefon) `<html data-low>` turadi: dock va `ActionBar` qotib turmaydi, sahifa oxiriga o'tadi, joy maydonga qoladi (`low:` varianti).
 Brauzer testida Telegram'ning o'z tugmasi, klaviaturasi va ranglari: `e2e/telegramHost.ts`.
 Bitta tekshiruv ikkala ilova uchun: `e2e/keyboardFlow.ts` (`aboveKeyboard`).
 

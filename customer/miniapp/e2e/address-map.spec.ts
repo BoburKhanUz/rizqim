@@ -44,6 +44,7 @@ function pointOf(call: ApiCall) {
 }
 
 async function saveAddress(page: Page) {
+  await pause(page)
   await page.getByRole('button', { name: 'Manzilni saqlash' }).click()
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
 }
@@ -269,6 +270,7 @@ test.describe('the service area', () => {
 
     // Another address, inside the zone
     await addressRow(page).click()
+    await pause(page)
     await page.getByRole('button', { name: "Yangi manzil qo'shish" }).click()
     await addressInput(page).fill('Amir Temur')
     await page.getByRole('button', { name: 'Manzilni qidirish' }).click()

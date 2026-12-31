@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { unreadable } from '../catalogFlow'
+import { settled } from '../settled'
 import { FAKE_NATIVE_KEY } from './fakeNative'
 import { answer, daysAgo, expect, fixtureBody, INSTALL_ID, test, type SessionServer } from './sessionServer'
 
@@ -135,11 +136,13 @@ test.describe('Telegram approval', () => {
     session.reply(APPROVAL, answer('approval.200.pending'))
     session.reply(DECLINE, session.signedIn('decline.200'))
     await enterCode(page)
+    await settled(page)
     await button(page, "I can't open Telegram").click()
     await expect(page.getByRole('alertdialog')).toContainText('Your old orders and cashback will not be in it')
     await button(page, 'Open a new account').click()
     // A new account: the name, then home
     await expect(heading(page, 'What is your name?')).toBeVisible()
+    await settled(page)
     await button(page, 'Skip').click()
     await expect(home(page)).toBeVisible()
     expect(session.sentTo(DECLINE)[0].body).toEqual({ approval_token: '<approval-token>' })
@@ -165,6 +168,7 @@ test.describe('whose account', () => {
     session.reply(VERIFY, answer('verify.202.existing_account'))
     session.reply(CLAIM, session.signedIn('claim.200.not_mine'))
     await enterCode(page)
+    await settled(page)
     await button(page, 'No, not mine').click()
     await button(page, 'Open a new account').click()
     await expect(heading(page, 'What is your name?')).toBeVisible()
@@ -175,6 +179,7 @@ test.describe('whose account', () => {
     session.reply(VERIFY, answer('verify.202.existing_account'))
     session.reply(CLAIM, answer('claim.410.expired'))
     await enterCode(page)
+    await settled(page)
     await button(page, 'Yes, it is mine').click()
     await expect(page.getByRole('alert')).toHaveText('The time to answer ran out. Get a new code.')
   })
@@ -183,6 +188,7 @@ test.describe('whose account', () => {
     session.reply(VERIFY, answer('verify.202.existing_account'))
     session.reply(CLAIM, answer('claim.429.new_account_limit'), session.signedIn('claim.200.mine'))
     await enterCode(page)
+    await settled(page)
     await button(page, 'No, not mine').click()
     await button(page, 'Open a new account').click()
     await expect(page.getByRole('alert')).toContainText('You can open another in 28 days. For now, use your old account or write to support.')
@@ -420,6 +426,7 @@ test.describe('before the app', () => {
     await button(page, 'My orders').click()
     await expect(home(page)).toBeVisible()
     await expect(page).toHaveURL(/\/orders$/)
+    await settled(page)
     await home(page).getByRole('link').first().click()
     await expect(heading(page, 'Update the app')).toBeVisible()
   })
@@ -835,8 +842,10 @@ test.describe('360x640 with a keyboard of 300px over the page', () => {
     await expectAbove(button(page, 'Save'))
     await expectAbove(button(page, 'Skip'))
     await native.keyboard(0)
+    await settled(page)
     await button(page, 'Skip').click()
 
+    await settled(page)
     await button(page, 'Get a code').click()
     await expect(page.getByLabel('SMS code')).toBeFocused()
     await native.keyboard(KEYBOARD)

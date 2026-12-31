@@ -1,5 +1,5 @@
 import { expect, test, userStorageKey } from './fixtures'
-import { mainButton } from './cartFlow'
+import { mainButton, pause } from './cartFlow'
 
 // Round X2: the whole way of a customer nobody delivers to. The lists narrowed to the address are empty, the
 // out-of-area screen names the nearest store to collect an order from, and the cart (whose GET /stores?for=checkout does
@@ -28,6 +28,7 @@ test('an address nobody delivers to: the nearest store, then a pickup order plac
   // The store's menu, then the cart
   await expect(page.getByRole('heading', { name: 'Evos', level: 1 })).toBeVisible()
   await page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lavash', exact: true }) }).getByRole('button', { name: /^Qo'shish/ }).click()
+  await pause(page)
   await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
 
@@ -73,6 +74,7 @@ test('a zone that reaches past the radius: the store is not listed for the addre
   await page.goto(`/store/${api.store.uuid}`)
   await expect(page.getByRole('heading', { name: 'Evos', level: 1 })).toBeVisible()
   await page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lavash', exact: true }) }).getByRole('button', { name: /^Qo'shish/ }).click()
+  await pause(page)
   await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
 
@@ -85,6 +87,7 @@ test('a zone that reaches past the radius: the store is not listed for the addre
   expect(listCall.query).toMatchObject({ lat: '41.19', lng: '69.01' })
 
   await expect(mainButton(page)).toContainText("37 000 so'm") // 25 000 + 12 000
+  await pause(page)
   await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
   await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
 

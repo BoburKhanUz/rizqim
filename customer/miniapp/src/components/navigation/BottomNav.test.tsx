@@ -50,7 +50,7 @@ describe('BottomNav', () => {
     expect(others).toEqual([]);
     expect(lit).toHaveAccessibleName('Buyurtmalar');
     expect(lit).toHaveAttribute('aria-current', 'page');
-    expect(lit).toHaveClass('text-action');
+    expect(lit).toHaveClass('text-tab-on');
   });
 
   it('lights the tab a page belongs to without calling it the page', () => {
@@ -58,13 +58,13 @@ describe('BottomNav', () => {
     expect(others).toEqual([]);
     expect(lit).toHaveAccessibleName('Profil');
     expect(lit).toHaveAttribute('aria-current', 'true');
-    expect(lit).toHaveClass('text-action');
+    expect(lit).toHaveClass('text-tab-on');
   });
 
   it('keeps the look of a staff role', () => {
     const [lit] = show('/manager', 'manager');
     expect(lit).toHaveClass('text-brand', 'text-caption');
-    expect(lit).not.toHaveClass('text-action');
+    expect(lit).not.toHaveClass('text-tab-on');
   });
 
   it('says how many are in the cart in the name of the tab, and the number on it is not read twice', () => {

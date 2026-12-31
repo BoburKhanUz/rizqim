@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { addLavashToCart, addressRow, mainButton } from './cartFlow'
+import { addLavashToCart, addressRow, mainButton, pause } from './cartFlow'
 import { expect, test, userStorageKey } from './fixtures'
 import { hostedByTelegram } from './telegramHost'
 
@@ -55,6 +55,7 @@ test('a promo code that was typed goes with "Tayyor"; a refused one is said ther
   await addLavashToCart(page)
   await openPayment(page)
   await page.getByRole('textbox', { name: 'Promo-kod' }).fill('LAVASH')
+  await pause(page)
   await mainButton(page).click()
   await expect(page.getByRole('alert').filter({ hasText: "Bunday promo-kod yo'q." })).toBeInViewport()
   await expect(page).toHaveURL(/step=payment/)

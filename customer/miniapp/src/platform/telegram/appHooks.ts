@@ -3,7 +3,7 @@ import { createKeyboardWatch } from '../../features/appshell/keyboard';
 import { useMainButtonFallback } from '../../hooks/useMainButton';
 import { useLook } from '../../lib/look';
 import type { AppHooks, KeyboardState, OfflineState, PullToRefresh } from '../types';
-import { isTelegramHost, onViewportChanged, viewportHeight } from './chrome';
+import { hostViewport, isTelegramHost, onViewportChanged } from './chrome';
 
 // The shared app hooks in Telegram: nothing to do but the keyboard. Pulling down is Telegram's own swipe, the full-screen
 // notice covers the app while offline, and Telegram's BackButton is the back.
@@ -15,7 +15,7 @@ const ONLINE: OfflineState = { offline: false };
 // smaller for the keyboard or lay the keyboard over it, and the page's main button stands on it both ways. On the customer's
 // screens only, and where a member of the staff has a shop page open: the staff's keep their tabs while typing, as they
 // always did
-const keyboard = createKeyboardWatch(() => KEYBOARD_CLOSED, onViewportChanged, viewportHeight);
+const keyboard = createKeyboardWatch(() => KEYBOARD_CLOSED, onViewportChanged, hostViewport);
 const notWatched = () => () => {};
 const closed = () => KEYBOARD_CLOSED;
 
