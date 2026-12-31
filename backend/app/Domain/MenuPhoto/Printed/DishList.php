@@ -19,12 +19,10 @@ final class DishList
 {
     public const DISHES_MAX = 150;
 
-    public const OPTIONS_MAX = 3;
+    /** Prices side by side that are taken from a corrected one */
+    private const SEEN_MAX = 3;
 
     private const VARIANTS_MAX = 10;
-
-    /** So'm: nothing on a menu costs less, so a smaller price lost its thousands */
-    private const LEAST = 500;
 
     /**
      * @param  array<int, string>  $categories  the ones the reader was given
@@ -57,34 +55,51 @@ final class DishList
     {
         $variants = array_map(function (array $row) use ($thousands): array {
             $name = Checked::text($row['name'] ?? null);
-            // Only a whole kilo is sold by weight: "0,5 kg" or "100 gr" is a portion of that size, and its price is not a kilo's
-            $kilo = ($row['unit'] ?? null) === MenuImportUnit::KG->value && preg_match('/^(?:(?:1 ?)?(?:kg|кг)\.?)?$/iu', $name) === 1;
             $state = $row['state'] ?? null;
             $printed = $state === 'clear' ? self::price($row['printed'] ?? null) : null;
-            $price = $printed?->som($thousands);
-            // Beside prices in full a short one may be either: 25 000 with its thousands left out, or a slip of the pen
-            $zeros = $printed !== null && (($printed->short && !$thousands) || ($price !== null && $price < self::LEAST)) ? array_filter([$printed->thousandfold(), $price]) : [];
-            $price = $zeros === [] ? $price : null;
-            $seen = $state === MenuPriceDoubt::CORRECTED->value
-                ? array_map(fn (mixed $text) => self::price($text)?->som(true), array_slice(is_array($row['seen'] ?? null) ? array_values($row['seen']) : [], 0, self::OPTIONS_MAX))
-                : [];
+            $seen = $state === MenuPriceDoubt::CORRECTED->value && is_array($row['seen'] ?? null)
+                ? array_values(array_filter(array_map(self::price(...), array_slice(array_values($row['seen']), 0, self::SEEN_MAX)))) : [];
+
+            // Only a whole kilo is sold by weight: "0,5 kg" or "100 gr" is a portion of that size, and its price is not a kilo's.
+            // Where the price itself says "/kg", a size with another name cannot be priced by it
+            $perKilo = array_filter([$printed, ...$seen], fn (?PrintedPrice $price) => $price?->perKilo === true) !== [];
+            $kilo = ($perKilo || ($row['unit'] ?? null) === MenuImportUnit::KG->value) && PrintedPrice::isKilo($name);
+
+            $readings = $printed?->readings($thousands) ?? [];
+            $reason = match (true) {
+                $state === MenuPriceDoubt::CORRECTED->value => MenuPriceDoubt::CORRECTED,
+                $printed === null || $readings === [] || $printed->year || ($perKilo && !$kilo) => MenuPriceDoubt::UNREADABLE,
+                $printed->isDoubtful($thousands) => MenuPriceDoubt::ZEROS,
+                default => null,
+            };
 
             return [
                 'name' => $kilo || $name === '' ? null : $name,
                 'unit' => $kilo ? MenuImportUnit::KG->value : MenuImportUnit::PIECE->value,
-                'price' => $price,
-                'reason' => match (true) {
-                    $price !== null => null,
-                    $zeros !== [] => MenuPriceDoubt::ZEROS->value,
-                    $state === MenuPriceDoubt::CORRECTED->value => MenuPriceDoubt::CORRECTED->value,
-                    default => MenuPriceDoubt::UNREADABLE->value,
-                },
-                'options' => array_values(array_unique(array_filter([...$zeros, ...$seen], is_int(...)))),
+                'price' => $reason === null ? $readings[0] : null,
+                'reason' => $reason?->value,
+                'options' => $reason === null ? [] : array_values(array_unique([...$readings, ...self::seen($seen, $thousands)])),
             ];
         }, array_slice(Checked::rows($prices), 0, self::VARIANTS_MAX));
 
         return $variants !== [] ? $variants
             : [['name' => null, 'unit' => MenuImportUnit::PIECE->value, 'price' => null, 'reason' => MenuPriceDoubt::UNREADABLE->value, 'options' => []]];
+    }
+
+    /**
+     * The prices that stand side by side, in their order: first as each is most likely meant, then the other readings of those
+     * with three digits. What is still shorter can only be thousands.
+     *
+     * @param  list<PrintedPrice>  $seen
+     * @return list<int>
+     */
+    private static function seen(array $seen, bool $thousands): array
+    {
+        $readings = array_map(fn (PrintedPrice $price) => $price->readings($thousands), $seen);
+        $first = array_map(fn (array $of) => array_slice($of, 0, 1), $readings);
+        $other = array_map(fn (array $of) => array_filter(array_slice($of, 1), fn (int $som) => $som > $of[0]), $readings);
+
+        return [...array_merge(...$first), ...array_merge(...$other)];
     }
 
     /**

@@ -952,7 +952,7 @@ $owner = [
     'GET api/v1/owner/stock/movements' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'ingredient_id' => $s['ingredient']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/stock/purchases' => ['body' => $period, 'ok' => $o(200, 200, 403)],
     // A receipt from a photo of its paper (the world's reader is the fake one): stock.manage, as a receipt by hand
-    'POST api/v1/owner/stock/imports' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'cash_movement_uuid' => $s['purchase']->uuid], 'ok' => $o(422, 422, 403)],
+    'POST api/v1/owner/stock/imports' => ['ok' => $o(422, 422, 403), 'not_ref' => ['cash_movement_uuid' => 'without the files no request comes as far as the expense: StockImportTest sends them']],
     'GET api/v1/owner/stock/imports/open' => ['body' => $branch, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/stock/imports/{id}' => ['params' => $id('stock_import'), 'ok' => $o(200, 200, 403)],
     'DELETE api/v1/owner/stock/imports/{id}' => ['params' => $id('stock_import'), 'ok' => $o(200, 200, 403)],

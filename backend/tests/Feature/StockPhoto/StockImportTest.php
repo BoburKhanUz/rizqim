@@ -250,8 +250,11 @@ class StockImportTest extends TestCase
         $junk = \Illuminate\Http\UploadedFile::fake()->createWithContent('qogoz.jpg', 'not a picture');
         $this->send('', ['branch_id' => $this->branch->id, 'photos' => [$junk]])->assertUnprocessable();
         $this->send('', ['photos' => [$this->invoice()]])->assertUnprocessable()->assertJsonPath('data.errors.branch_id.0', 'Filialni tanlang.');
-        $foreign = $this->expense('meat', '10000', $this->otherBranch);
-        $this->send('', ['photos' => [$this->invoice()], 'branch_id' => $this->branch->id, 'cash_movement_uuid' => $foreign->uuid])->assertUnprocessable()->assertJsonValidationErrors('cash_movement_uuid');
+        // An expense of another branch, and of another store
+        foreach ([$this->otherBranch, $this->makeBranch($this->makeStore('Boshqa'), 'Boshqa filial')] as $elsewhere) {
+            $foreign = $this->expense('meat', '10000', $elsewhere);
+            $this->send('', ['photos' => [$this->invoice()], 'branch_id' => $this->branch->id, 'cash_movement_uuid' => $foreign->uuid])->assertUnprocessable()->assertJsonValidationErrors('cash_movement_uuid');
+        }
         $this->assertSame(0, StockImport::count());
     }
 

@@ -35,8 +35,12 @@ final readonly class PrintedMoney
         // "т.с." is тысяч сум
         $text = (string) preg_replace('/(?<=\d) ?т\. ?с\.?$/u', ' тыс', $text);
         $text = (string) preg_replace('/^(?:' . self::CURRENCY . ')[.:]? ?(?=\d)/u', '', $text);
-        // What may follow: the currency, "/kg", "=", ",-", "/-"
-        $text = (string) preg_replace('/(?: ?(?:' . self::CURRENCY . '))?\.?(?: ?\/ ?(?:1 ?)?(?:kg|кг|l|л|dona|ta|шт|bog\p{L}*|пуч\p{L}*)\.?)?(?:[ .,=–—-]|\/-)*$/u', '', $text);
+        // What may follow, in either order: "/kg" and the currency; then "=", ",-", "/-"
+        $end = '(?:[ .,=–—-]|\/-)*$/u';
+        foreach ([1, 2] as $_) {
+            $text = (string) preg_replace('/ ?\/ ?(?:1 ?)?(?:kg|кг|l|л|dona|ta|шт|bog\p{L}*|пуч\p{L}*)' . $end, '', $text);
+            $text = (string) preg_replace('/(?: ?(?:' . self::CURRENCY . '))?' . $end, '', $text);
+        }
 
         if (preg_match('/^(\d{1,3}(?:[.,]\d{1,3})?|\d{1,6}|\d{1,3} \d{3}) ?(' . self::THOUSAND . ')\.?$/u', $text, $parts) === 1) {
             return self::of(BigDecimal::of(strtr($parts[1], [',' => '.', ' ' => '']))->multipliedBy(1000), false);

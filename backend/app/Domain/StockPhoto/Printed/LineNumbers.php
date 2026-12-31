@@ -177,7 +177,7 @@ final class LineNumbers
         }
 
         $this->pack = $pack;
-        $this->printedPack = $inOne === null ? null : $size?->text;
+        $this->printedPack = $inOne === null ? null : $size->text;
         $inOne ??= self::decimal($this->kept['pack_each'] ?? ($pack === StockPackUnit::PIECE && $this->unit->base() === $this->base ? $this->kept['piece_each'] ?? null : null));
         $this->each = $inOne?->multipliedBy($times);
         $this->worked = true;
