@@ -58,11 +58,11 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api', 'not
     // reader and the store's flag are all on
     Route::middleware(['permission:stock.manage', EnsureStockPhoto::class])->prefix('imports')->where(['id' => RowId::ROUTE_PATTERN, 'n' => '[1-4]'])->group(function () {
         // Every photo costs money to read: not while the subscription is locked. A receipt by hand is open as ever
-        Route::post('/', [StockImportController::class, 'store'])->middleware(['billing.unlocked', EnsureIdempotency::class . ':owner.stock_imports.store,optional']);
+        Route::post('/', [StockImportController::class, 'store'])->middleware(['throttle:10,1,stock-photos', 'billing.unlocked', EnsureIdempotency::class . ':owner.stock_imports.store,optional']);
         Route::get('/open', [StockImportController::class, 'open']);
         Route::get('/{id}', [StockImportController::class, 'show']);
         Route::get('/{id}/photos/{n}', [StockImportController::class, 'photo']);
-        Route::post('/{id}/photos/{n}', [StockImportController::class, 'replacePhoto'])->middleware('billing.unlocked');
+        Route::post('/{id}/photos/{n}', [StockImportController::class, 'replacePhoto'])->middleware(['throttle:10,1,stock-photos', 'billing.unlocked']);
         Route::delete('/{id}/photos/{n}', [StockImportController::class, 'removePhoto']);
         Route::post('/{id}/apply', [StockImportController::class, 'apply']);
         Route::delete('/{id}', [StockImportController::class, 'destroy']);

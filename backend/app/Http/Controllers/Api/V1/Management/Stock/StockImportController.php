@@ -80,7 +80,8 @@ class StockImportController extends StockController
      * 2 MB and 2600 px on the long side), `branch_id` (a branch-bound caller: their own), `cash_movement_uuid` (optional: the
      * branch's bozorlik expense the goods were bought with). Each photo is read on its own; ask GET /owner/stock/imports/{id}
      * every 2–3 seconds until `status` is not `reading`. The branch's open import, if any, is discarded. Send an
-     * Idempotency-Key. 429 `stock_photo_limit`: the day's limit is used up.
+     * Idempotency-Key. 429 `stock_photo_limit`: the day's limit is used up; 429 without a reason: ten uploads a
+     * minute.
      */
     #[ApiDocResponse(201, type: self::ONE)]
     #[ApiDocResponse(429, type: self::REFUSED, description: 'stock_photo_limit')]
@@ -100,7 +101,7 @@ class StockImportController extends StockController
                 throw ValidationException::withMessages(['cash_movement_uuid' => 'Bozorlik chiqimi bu filialda topilmadi.']);
             }
         }
-        $this->imports->checkDay((int) $branch->store_id); // before a picture is decoded
+        $this->imports->mayStart((int) $branch->store_id);
         $pictures = self::pictures($request, 'Qog\'oz rasmini tanlang.');
 
         return $this->shown($request, $this->imports->start($branch, $pictures, $expense, $this->actor($request), $request), 201);
@@ -167,7 +168,8 @@ class StockImportController extends StockController
      * Take a photo again
      *
      * multipart/form-data: `photo`, as in POST /owner/stock/imports. Takes the place of photo `n` with its lines, and is read
-     * anew. 409 `stock_import_closed`: applied or discarded. 429 `stock_photo_limit`: the import has asked for 12 readings.
+     * anew. 409 `stock_import_closed`: applied or discarded. 429 `stock_photo_limit`: the import has asked for 12 readings;
+     * 429 without a reason: ten uploads a minute.
      */
     #[ApiDocResponse(200, type: self::ONE)]
     #[ApiDocResponse(409, type: self::REFUSED, description: 'stock_import_closed')]
@@ -176,7 +178,7 @@ class StockImportController extends StockController
     {
         $import = $this->import($request, $id);
         $request->validate(['photo' => 'required|file|max:' . self::PHOTO_KB], self::photoMessages('photo', self::PHOTO_KB) + UzValidation::messages(['photo.required' => 'Qog\'oz rasmini tanlang.']), ['photo' => 'Rasm']);
-        $this->imports->checkReadings($import); // before the picture is decoded
+        $this->imports->mayReplace($import, $n);
         $picture = self::picture($request->file('photo'), 'photo');
 
         return $this->shown($request, $this->imports->replacePhoto($import, $n, $picture));

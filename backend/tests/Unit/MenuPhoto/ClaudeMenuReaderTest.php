@@ -14,24 +14,27 @@ use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
+use GuzzleHttp\Promise\Create;
+use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\RequestInterface;
 
 /** The request the Claude API gets and what counts as an answer. A pretended HTTP layer: nothing leaves this machine. */
 class ClaudeMenuReaderTest extends TestCase
 {
-    /** @var array<int, array{request: \Psr\Http\Message\RequestInterface, options: array<string, mixed>}> */
+    /** @var array<int, array{request: RequestInterface, options: array<string, mixed>}> */
     private array $sent = [];
 
     /**
-     * @param  list<Response|\Throwable>  $answers
+     * @param  list<Response|\Throwable>|\Closure(RequestInterface, array<string, mixed>): PromiseInterface  $answers  the last: what happens on the line itself
      * @param  array<int, string>  $categories
      */
-    private function read(array $answers, array $categories = [5 => 'Kaboblar', 9 => 'Ichimliklar'], float $seconds = 120, int $width = 60, int $height = 40): PictureAnswer
+    private function read(array|\Closure $answers, array $categories = [5 => 'Kaboblar', 9 => 'Ichimliklar'], float $seconds = 120, int $width = 60, int $height = 40): PictureAnswer
     {
-        $stack = HandlerStack::create(new MockHandler($answers));
+        $stack = HandlerStack::create($answers instanceof \Closure ? $answers : new MockHandler($answers));
         $stack->push(Middleware::history($this->sent));
         ob_start();
         imagejpeg(imagecreatetruecolor($width, $height));
@@ -40,16 +43,35 @@ class ClaudeMenuReaderTest extends TestCase
         return (new ClaudeMenuReader(new PictureQuestion('test-key', 'test-model', 'medium', 'https://reader.test', $seconds, 32000, fn () => new Client(['handler' => $stack]))))->read($picture, $categories);
     }
 
-    /**
-     * @param  array<string, mixed>  $more
-     */
-    private function answer(string $text, string $stop = 'end_turn', array $more = []): Response
+    /** An answer as it comes: piece by piece. */
+    private function answer(string $text, string $stop = 'end_turn', string $begun = ''): Response
     {
-        return new Response(200, ['content-type' => 'application/json'], (string) json_encode($more + [
-            'id' => 'msg_1', 'type' => 'message', 'role' => 'assistant', 'model' => 'test-model', 'stop_reason' => $stop, 'stop_sequence' => null,
-            'content' => [['type' => 'text', 'text' => $text]],
-            'usage' => ['input_tokens' => 5600, 'output_tokens' => 1500, 'cache_creation_input_tokens' => 0, 'cache_read_input_tokens' => 0],
-        ]));
+        return new Response(200, ['content-type' => 'text/event-stream'], $this->pieces($text, $begun) . $this->event('message_delta', [
+            'delta' => ['stop_reason' => $stop, 'stop_sequence' => null], 'usage' => ['output_tokens' => 1500],
+        ]) . $this->event('message_stop'));
+    }
+
+    private function pieces(string $text, string $begun = ''): string
+    {
+        $events = $this->event('message_start', ['message' => ['id' => 'msg_1', 'type' => 'message', 'role' => 'assistant', 'model' => 'test-model', 'stop_reason' => null, 'stop_sequence' => null, 'content' => [],
+            'usage' => ['input_tokens' => 5600, 'output_tokens' => 3, 'cache_creation_input_tokens' => 0, 'cache_read_input_tokens' => 0]]]) . $this->event('ping');
+        foreach (array_values(array_filter([$begun, $text], fn (string $block) => $block !== '')) as $i => $block) {
+            $events .= $this->event('content_block_start', ['index' => $i, 'content_block' => ['type' => 'text', 'text' => '']]);
+            foreach (mb_str_split($block, 7) as $piece) {
+                $events .= $this->event('content_block_delta', ['index' => $i, 'delta' => ['type' => 'text_delta', 'text' => $piece]]);
+            }
+            $events .= $this->event('content_block_stop', ['index' => $i]);
+        }
+
+        return $events;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function event(string $type, array $data = []): string
+    {
+        return "event: {$type}\ndata: " . json_encode(['type' => $type] + $data) . "\n\n";
     }
 
     private function error(int $status, string $type, array $headers = []): Response
@@ -69,8 +91,9 @@ class ClaudeMenuReaderTest extends TestCase
         $this->assertGreaterThan(100, $this->sent[0]['options']['timeout']);
 
         $body = json_decode((string) $request->getBody(), true);
-        $this->assertEqualsCanonicalizing(['model', 'max_tokens', 'messages', 'output_config', 'fallbacks'], array_keys($body), 'no tools, no sampling, nothing about who asks');
+        $this->assertEqualsCanonicalizing(['model', 'max_tokens', 'messages', 'output_config', 'fallbacks', 'stream'], array_keys($body), 'no tools, no sampling, nothing about who asks');
         $this->assertSame(['test-model', 32000, 'default', 'medium'], [$body['model'], $body['max_tokens'], $body['fallbacks'], $body['output_config']['effort']]);
+        $this->assertTrue($body['stream'], 'a dense page takes minutes: a silent connection would not live that long');
         $this->assertCount(1, $body['messages']);
 
         [$picture, $text] = $body['messages'][0]['content'];
@@ -134,9 +157,7 @@ class ClaudeMenuReaderTest extends TestCase
         $dish = ['name' => 'Tovuq', 'heading' => 'KABOBLAR, 1 SIX', 'category_id' => 5, 'box' => ['left' => 6, 'top' => 4, 'right' => 54, 'bottom' => 8],
             'prices' => [['name' => '1 six', 'unit' => 'piece', 'state' => 'clear', 'printed' => '18 000', 'seen' => []]]];
         // A substitute took over: what the first one had begun stands before it
-        $reading = $this->read([$this->answer('', more: ['content' => [
-            ['type' => 'text', 'text' => 'cut'], ['type' => 'text', 'text' => (string) json_encode(['readable' => true, 'dishes' => [$dish]])],
-        ]])]);
+        $reading = $this->read([$this->answer((string) json_encode(['readable' => true, 'dishes' => [$dish]]), begun: 'cut')]);
 
         $this->assertSame([60, 40, ['input_tokens' => 5600, 'output_tokens' => 1500]], [$reading->width, $reading->height, $reading->usage]);
         $this->assertSame([['name' => 'Tovuq', 'heading' => 'KABOBLAR, 1 SIX', 'category_id' => 5, 'box' => ['x' => 0.1, 'y' => 0.1, 'w' => 0.8, 'h' => 0.1],
@@ -214,6 +235,53 @@ class ClaudeMenuReaderTest extends TestCase
             $this->assertStringNotContainsString('test-key', $e->getMessage());
         }
         $this->assertCount($asked, $this->sent);
+    }
+
+    /**
+     * @return array<string, array{\Closure(self): string}>
+     */
+    public static function brokenOff(): array
+    {
+        return [
+            'between two pieces' => [fn (self $t) => $t->pieces('{"readable":true,"dishes":[]}')],
+            'in the middle of one' => [fn (self $t) => substr($t->pieces('{"readable":true,"dishes":[]}'), 0, -20)],
+        ];
+    }
+
+    /** The time is over, or the line went dead, while the answer was coming: what is known to be spent is kept. */
+    #[DataProvider('brokenOff')]
+    public function test_an_answer_that_breaks_off(\Closure $came): void
+    {
+        $handler = function (RequestInterface $request, array $options) use ($came): PromiseInterface {
+            $options['on_headers'](new Response(200, ['content-type' => 'text/event-stream']));
+            $options['sink']->write($came($this));
+
+            return Create::rejectionFor(new ConnectException('Operation timed out', $request));
+        };
+        try {
+            $this->read($handler);
+            $this->fail('taken for an answer');
+        } catch (PictureUnanswered $e) {
+            $this->assertSame(['input_tokens' => 5600], $e->usage, 'how much was answered is said only at the end');
+        }
+        $this->assertCount(1, $this->sent, 'not asked again: it would be paid twice');
+    }
+
+    public function test_a_service_that_gives_up_in_the_middle(): void
+    {
+        $body = $this->pieces('{"readable":tr') . $this->event('error', ['error' => ['type' => 'overloaded_error', 'message' => 'Overloaded']]);
+        try {
+            $this->read([new Response(200, ['content-type' => 'text/event-stream'], $body)]);
+            $this->fail('taken for an answer');
+        } catch (PictureUnanswered $e) {
+            $this->assertSame(['input_tokens' => 5600], $e->usage);
+        }
+    }
+
+    public function test_an_empty_answer(): void
+    {
+        $this->expectException(PictureUnanswered::class);
+        $this->read([new Response(200, ['content-type' => 'text/event-stream'], '')]);
     }
 
     public function test_a_hiccup_is_tried_again(): void

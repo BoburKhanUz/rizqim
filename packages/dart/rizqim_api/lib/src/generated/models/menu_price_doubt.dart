@@ -9,7 +9,7 @@ import 'package:json_annotation/json_annotation.dart';
 /// |---|.
 /// | `unreadable` <br/> Not legible |.
 /// | `corrected` <br/> Corrected by hand, or two prices for one thing |.
-/// | `zeros` <br/> A zero too many or too few against its neighbours (App\Domain\MenuPhoto\Printed\PriceZeros) |.
+/// | `zeros` <br/> Zeros too many or too few against its neighbours, or "25" on a photo that also writes prices in full |.
 @JsonEnum()
 enum MenuPriceDoubt {
   @JsonValue('unreadable')

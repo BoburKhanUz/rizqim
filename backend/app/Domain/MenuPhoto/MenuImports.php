@@ -126,13 +126,13 @@ final class MenuImports extends PhotoImports
     private function menu(int $storeId): array
     {
         $menu = [];
-        $products = Product::query()->where('store_id', $storeId)->with('variants:id,product_id,unit,price')
+        $products = Product::query()->where('store_id', $storeId)->with('variants:id,product_id,name,unit,price')
             ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")->orderBy('id')->get(['id', 'name']);
         foreach ($products as $product) {
             $menu[NameKey::of((string) $product->name)] ??= [
                 'product_id' => $product->id,
                 'variants' => array_values($product->variants->map(fn (ProductVariant $variant) => [
-                    'id' => $variant->id, 'unit' => $variant->unit->value, 'price' => self::som($variant),
+                    'id' => $variant->id, 'name' => $variant->name, 'unit' => $variant->unit->value, 'price' => self::som($variant),
                 ])->all()),
             ];
         }
@@ -164,11 +164,11 @@ final class MenuImports extends PhotoImports
 
     /**
      * The dishes the person kept become products and the prices they chose take effect: all of it or nothing. A second time
-     * the first one's result, whatever is sent.
+     * the first one's result, whatever is sent, and `already`.
      *
      * @param  list<NewDish>  $dishes
      * @param  list<NewPrice>  $prices
-     * @return array{created: int, repriced: int}
+     * @return array{created: int, repriced: int, already: bool}
      *
      * @throws MenuImportRefused
      */
@@ -177,7 +177,7 @@ final class MenuImports extends PhotoImports
         return DB::transaction(function () use ($import, $dishes, $prices) {
             $import = $this->lockForApply($import);
             if ($import->closed === MenuImportStatus::APPLIED) {
-                return $import->result ?? ['created' => 0, 'repriced' => 0];
+                return ($import->result ?? ['created' => 0, 'repriced' => 0]) + ['already' => true];
             }
 
             $changes = $this->changePrices($import->store_id, $prices);
@@ -190,7 +190,7 @@ final class MenuImports extends PhotoImports
             $this->close($import, MenuImportStatus::APPLIED, $result);
             $this->audit->record('menu_import.applied', $import, after: $result, meta: $changes === [] ? [] : ['prices' => $changes]);
 
-            return $result;
+            return $result + ['already' => false];
         });
     }
 
