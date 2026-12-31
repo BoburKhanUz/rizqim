@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { cx } from '@rizqim/ui';
 import { useT } from '../I18nProvider';
@@ -12,6 +12,9 @@ import { Problems } from './Problems';
 // With the keyboard open the buttons take as little of what is left as they can
 const ABOVE_KEYBOARD =
   '[html[data-keyboard]_&]:py-1.5 [html[data-keyboard]_&_:is(a,button)]:min-h-11! [html[data-keyboard]_&_:is(a,button)]:py-1! [html[data-keyboard]_&_:is(a,button)]:text-[length:min(var(--text-headline),6vw)]! [html[data-keyboard]_&_:is(a,button)]:leading-tight!';
+
+// A line under the title of every step: something about the open import that the person may not expect
+export const Notice = createContext<string | null>(null);
 
 interface FrameProps {
   kind: Pick<PhotoKind, 'words' | 'home'>;
@@ -37,6 +40,12 @@ export function Frame({ kind, bar, title, text, arrived = false, beside, actions
   const dock = useRef<HTMLDivElement>(null);
   const docked = !wide && Boolean(actions);
   useKeyboardRoom(dock, docked);
+  const notice = useContext(Notice);
+  const said = notice && (
+    <p role="note" className="rounded-card bg-surface-2 px-4 py-3 text-body font-bold text-fg">
+      {notice}
+    </p>
+  );
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (arrived) heading.current?.focus();
@@ -67,6 +76,7 @@ export function Frame({ kind, bar, title, text, arrived = false, beside, actions
           )}
         </header>
         {text && <p className="-mt-6 max-w-2xl pl-10 text-body text-fg-muted">{text}</p>}
+        {said}
         {children}
       </div>
     );
@@ -86,6 +96,7 @@ export function Frame({ kind, bar, title, text, arrived = false, beside, actions
           </div>
           {text && <p className="mt-1 text-body text-fg-muted">{text}</p>}
         </div>
+        {said}
         {children}
       </div>
       {docked && (

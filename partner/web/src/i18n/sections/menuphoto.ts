@@ -84,7 +84,7 @@ export const menuphoto = defineSection({
     mph_discard_text: "O'qilgan taomlar va tuzatishlaringiz o'chadi. Menyuga hech narsa qo'shilmaydi.",
 
     mph_applied_title: "Bu taomlar menyuga qo'shib bo'lingan",
-    mph_applied_text: "Rasmlardagi taomlarni kimdir allaqachon qo'shgan. Qayta qo'shish kerak emas.",
+    mph_applied_text: "Qayta qo'shish kerak emas. Ularni Menyu sahifasida ko'rasiz.",
     mph_applied_other: "Keyingi o'zgarishlaringiz menyuga tushmagan bo'lishi mumkin. Narxlarni Menyu sahifasida to'g'rilang.",
   },
   ru: {
@@ -168,7 +168,7 @@ export const menuphoto = defineSection({
     mph_discard_text: 'Прочитанные блюда и ваши исправления удалятся. В меню ничего не добавится.',
 
     mph_applied_title: 'Эти блюда уже добавлены в меню',
-    mph_applied_text: 'Кто-то уже добавил блюда с этих фото. Добавлять ещё раз не нужно.',
+    mph_applied_text: 'Добавлять ещё раз не нужно. Они есть на странице меню.',
     mph_applied_other: 'Ваши последние изменения могли не попасть в меню. Поправьте цены на странице «Меню».',
   },
   en: {
@@ -252,7 +252,7 @@ export const menuphoto = defineSection({
     mph_discard_text: 'The dishes that were read and your corrections are deleted. Nothing is added to the menu.',
 
     mph_applied_title: 'These dishes are on the menu already',
-    mph_applied_text: 'Somebody has already added the dishes of these photos. There is no need to add them again.',
+    mph_applied_text: 'There is no need to add them again. You will find them on the Menu page.',
     mph_applied_other: 'Your last changes may not be on the menu. Correct the prices on the Menu page.',
   },
 });

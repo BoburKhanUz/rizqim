@@ -10,7 +10,7 @@ import { useT } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
 import { ChoosePhotos } from './ChoosePhotos';
 import type { Draft } from './draft';
-import { Frame } from './Frame';
+import { Frame, Notice } from './Frame';
 import { closeImport, useImport, useOpenImport } from './hooks';
 import { photoKeys, stepOf, type PhotoImport, type PhotoKind } from './kind';
 import { FailedPhoto, Reading, usePhotoWork } from './Reading';
@@ -38,6 +38,10 @@ interface PhotoFlowProps<Import extends PhotoImport, Result> {
   failed?: { error: unknown; isFetching: boolean; refetch: () => unknown } | null;
   // A word more under the title of the first step
   note?: string;
+  // Something to say of the open import on every step
+  noticeOf?: (current: Import) => string | null;
+  // Over with this import, and on with new photos
+  onStartOver?: (id: number) => void;
   resultOf: (current: Import) => Result | null;
   Check: ComponentType<CheckProps<Import, Result>>;
 }
@@ -95,7 +99,9 @@ export function PhotoFlow<Import extends PhotoImport, Result>({ on, failed, ...r
   );
 }
 
-function Flow<Import extends PhotoImport, Result>({ kind, draft, note, resultOf, Check, start, again, onOver }: Omit<PhotoFlowProps<Import, Result>, 'on' | 'failed'> & { start: Import | null; again: boolean; onOver: () => void }) {
+type FlowProps<Import extends PhotoImport, Result> = Omit<PhotoFlowProps<Import, Result>, 'on' | 'failed'> & { start: Import | null; again: boolean; onOver: () => void };
+
+function Flow<Import extends PhotoImport, Result>({ kind, draft, note, noticeOf, onStartOver, resultOf, Check, start, again, onOver }: FlowProps<Import, Result>) {
   const t = useT();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -125,6 +131,7 @@ function Flow<Import extends PhotoImport, Result>({ kind, draft, note, resultOf,
   const startOver = () => {
     draft.forget();
     closeImport(kind, queryClient);
+    if (id !== null) onStartOver?.(id);
     onOver();
   };
 
@@ -148,7 +155,9 @@ function Flow<Import extends PhotoImport, Result>({ kind, draft, note, resultOf,
   }, [own, current, finish, resultOf]);
 
   const gone = id !== null && (current === null || current?.status === 'discarded');
-  const step = id === null || (gone && !live) ? 'choose' : current === undefined ? 'loading' : gone ? 'gone' : stepOf(current);
+  // Only corrections are left of it here, and yet it is not over: somebody else's, who goes on with it
+  const theirs = !live && current != null && current.status !== 'applied';
+  const step = id === null || (gone && !live) || theirs ? 'choose' : current === undefined ? 'loading' : gone ? 'gone' : stepOf(current);
   // A step that came after another one says its name
   const [seen, setSeen] = useState({ step, arrived: again });
   if (seen.step !== step) setSeen({ step, arrived: seen.step !== 'loading' || again });
@@ -200,7 +209,15 @@ function Flow<Import extends PhotoImport, Result>({ kind, draft, note, resultOf,
       </Frame>
     );
   }
-  if (step === 'reading') return <Reading kind={kind} current={current} arrived={arrived} work={work} trouble={query.isRefetchError ? query.error : null} onDiscarded={finish} />;
-  if (step === 'failed') return <FailedPhoto kind={kind} current={current} arrived={arrived} work={work} onDiscarded={startOver} />;
-  return <Check kind={kind} current={current} arrived={arrived} onRequest={onRequest} onDone={finish} onDiscarded={(more) => (more ? startOver() : finish())} />;
+  return (
+    <Notice.Provider value={noticeOf?.(current) ?? null}>
+      {step === 'reading' ? (
+        <Reading kind={kind} current={current} arrived={arrived} work={work} trouble={query.isRefetchError ? query.error : null} onDiscarded={finish} />
+      ) : step === 'failed' ? (
+        <FailedPhoto kind={kind} current={current} arrived={arrived} work={work} onDiscarded={startOver} />
+      ) : (
+        <Check kind={kind} current={current} arrived={arrived} onRequest={onRequest} onDone={finish} onDiscarded={(more) => (more ? startOver() : finish())} />
+      )}
+    </Notice.Provider>
+  );
 }

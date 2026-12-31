@@ -1,5 +1,7 @@
 'use client';
 
+import { useMemo } from 'react';
+import { useAccess } from '../AuthProvider';
 import { PhotoFlow } from '../photo/PhotoFlow';
 import { useFeature } from '../photo/hooks';
 import { useMenuAccess } from '../menu/access';
@@ -14,10 +16,12 @@ export function MenuPhotoView() {
   const access = useMenuAccess();
   const canManage = access.can('menu.manage');
   const on = useFeature('menu_photo', canManage);
+  const userId = useAccess()?.userId ?? null;
+  const draft = useMemo(() => menuDraft(userId), [userId]);
   return (
     <PhotoFlow
       kind={MENU_PHOTO}
-      draft={menuDraft}
+      draft={draft}
       on={!access.isPending && !canManage ? false : on.data}
       failed={on.isError && on.data === undefined ? on : null}
       resultOf={resultOf}

@@ -8,7 +8,7 @@ import { useI18n } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
 import { DiscardDialog } from '../photo/DiscardDialog';
 import { Frame } from '../photo/Frame';
-import { useDiscard, usePhotoUrls, useWide } from '../photo/hooks';
+import { useDiscard, useKeepFocus, usePhotoUrls, useWide } from '../photo/hooks';
 import type { CheckProps } from '../photo/PhotoFlow';
 import { PhotoViewer } from '../photo/PhotoViewer';
 import { Problems } from '../photo/Problems';
@@ -89,6 +89,8 @@ function CheckList({ current: read, arrived, onRequest, onDone, onDiscarded, cat
   const { apply, sending, problems } = useApply({ current, edits, setEdits, known, onFound: (more) => setFound((old) => new Map([...old, ...more])), onRefused: refused, onRequest, onDone });
   const trouble = taken.length === 0 ? problems : [...problems, t('mph_taken', { names: taken.slice(0, 3).join(', ') + (taken.length > 3 ? ` (+${taken.length - 3})` : '') })];
   const discard = useDiscard(MENU_PHOTO, current.id, onDiscarded);
+  const pressed = useRef<HTMLButtonElement>(null);
+  useKeepFocus(pressed, sending || discard.isPending);
   // A refusal is read at its dish: gone to once, when it arrives and the list may be used again
   const answered = useRef<ByDish | null>(null);
   useEffect(() => {
@@ -152,6 +154,7 @@ function CheckList({ current: read, arrived, onRequest, onDone, onDiscarded, cat
 
   const main = (
     <Button
+      ref={pressed}
       size={wide ? 'md' : 'lg'}
       loading={sending || (nothing && discard.isPending)}
       onClick={press}

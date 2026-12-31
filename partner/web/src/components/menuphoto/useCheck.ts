@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Language } from '@rizqim/staff';
+import { useAccess } from '../AuthProvider';
 import type { ImportItem } from './api';
 import { withEdit, type Edits } from './check';
 import { menuDraft } from './draft';
@@ -30,11 +31,13 @@ function goTo(element: HTMLElement | null | undefined, typing: boolean): void {
 
 // The corrections of one import, kept in this browser, and the way from one open price to the next.
 export function useCheck(id: number, language: Language, on: { see: (item: ImportItem) => void; open: (item: ImportItem) => void; touched: (item: ImportItem) => void }) {
-  const [edits, setEdits] = useState<Edits>(() => menuDraft.read(id));
+  const userId = useAccess()?.userId ?? null;
+  const draft = useMemo(() => menuDraft(userId), [userId]);
+  const [edits, setEdits] = useState<Edits>(() => draft.read(id));
   const [looked, setLooked] = useState<ImportItem | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLHeadingElement>(null);
-  useEffect(() => menuDraft.keep(id, edits), [id, edits]);
+  useEffect(() => draft.keep(id, edits), [draft, id, edits]);
 
   const callbacks = useRef(on);
   useEffect(() => {
