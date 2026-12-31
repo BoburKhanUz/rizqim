@@ -41,6 +41,9 @@ Lines32 _$Lines32FromJson(Map<String, dynamic> json) => Lines32(
   pack: json['pack'] == null
       ? null
       : Pack2.fromJson(json['pack'] as Map<String, dynamic>),
+  leaveOut: json['leave_out'] == null
+      ? null
+      : StockLineOut.fromJson(json['leave_out'] as String),
 );
 
 Map<String, dynamic> _$Lines32ToJson(Lines32 instance) => <String, dynamic>{
@@ -62,4 +65,5 @@ Map<String, dynamic> _$Lines32ToJson(Lines32 instance) => <String, dynamic>{
   'options': instance.options,
   'ask': instance.ask,
   'pack': instance.pack,
+  'leave_out': instance.leaveOut,
 };

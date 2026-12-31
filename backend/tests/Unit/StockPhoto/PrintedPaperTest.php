@@ -10,7 +10,6 @@ use App\Domain\StockPhoto\Printed\LineNumbers;
 use App\Domain\StockPhoto\Printed\PackSize;
 use App\Domain\StockPhoto\Printed\Paper;
 use App\Domain\StockPhoto\Printed\PaperDate;
-use App\Domain\StockPhoto\Printed\PrintedCount;
 use App\Domain\StockPhoto\Printed\PrintedMoney;
 use App\Domain\StockPhoto\Printed\PrintedUnit;
 use App\Domain\StockPhoto\Printed\Sheet;
@@ -62,6 +61,8 @@ class PrintedPaperTest extends TestCase
             'a slash and a dash' => ['25 000/-', '25000'],
             'a comma and a dash' => ['25 000,-', '25000'],
             'bare' => ['760', '760', true],
+            'tiyin printed: in full' => ['850,00', '850.00'],
+            'too little for anything, tiyin or not' => ['12,50', '12.50', true],
             'two amounts' => ['25 000 / 38 000', null],
             'a range' => ['25-30 ming', null],
             'words' => ['qarzga', null],
@@ -77,34 +78,6 @@ class PrintedPaperTest extends TestCase
         $money = PrintedMoney::read($text);
         $this->assertSame($som, $money === null ? null : (string) $money->number);
         $this->assertSame($short, $money->short ?? false);
-    }
-
-    /** @return array<string, array{string, string|null, 2?: string}> */
-    public static function counts(): array
-    {
-        return [
-            'whole' => ['15', '15'],
-            'half' => ['20,5', '20.5'],
-            'a comma and three digits' => ['1,500', '1.500'],
-            'spaced thousands' => ['1 000', '1000'],
-            'one half' => ['1/2', '0.500000'],
-            'one and a half' => ['1 1/2', '1.500000'],
-            'a sign for a half' => ['½', '0.5'],
-            'two and a half' => ['2½', '2.5'],
-            'with its unit' => ['8 kg', '8', 'kg'],
-            'times' => ['2 x 25 кг', '2', 'x 25 кг'],
-            'none' => ['', null],
-            'zero' => ['0', null],
-            'words' => ['ikki', null],
-        ];
-    }
-
-    #[DataProvider('counts')]
-    public function test_counts(string $text, ?string $number, string $rest = ''): void
-    {
-        $count = PrintedCount::read($text);
-        $this->assertSame($number, $count === null ? null : (string) $count->number);
-        $this->assertSame($rest, $count->rest ?? '');
     }
 
     /** @return array<string, array{string, MenuUnit|StockPackUnit|null, 2?: string}> */
@@ -142,6 +115,9 @@ class PrintedPaperTest extends TestCase
             'a box of bottles' => ['Кола 12 x 1,5 л', '18.0', MenuUnit::LITRE, 'Кола'],
             'bottles in a box' => ['Кола 1,5 л x 12', '18.0', MenuUnit::LITRE, 'Кола'],
             'pieces' => ['Яйцо С1 (360 шт)', '360', MenuUnit::PIECE, 'Яйцо С1'],
+            'thousands of grams' => ['Сметана 1 500 гр', '1.500', MenuUnit::KG, 'Сметана'],
+            'a per cent and grams' => ['Сметана 20 400 гр', '0.400', MenuUnit::KG, 'Сметана 20'],
+            'a bottle and how many' => ['Кола 1,5 л, 12 шт', '18.0', MenuUnit::LITRE, 'Кола'],
             'no size' => ['Говядина б/к', null],
             'a sort' => ['Мука 1 сорт', null],
         ];
@@ -162,6 +138,7 @@ class PrintedPaperTest extends TestCase
             'points' => ['30.12.2026', '2026-12-30'], 'a short year' => ['30/12/26', '2026-12-30'], 'the other way round' => ['2026-12-30', '2026-12-30'],
             'Russian' => ['от 30 декабря 2026 г.', '2026-12-30'], 'Uzbek' => ['30-dekabr, bozor', '2026-12-30'], 'Uzbek with a year' => ['2026 yil 30 dekabr', '2026-12-30'],
             'Cyrillic Uzbek' => ['5 январь 2026', '2026-01-05'], 'no year' => ['30.12', '2026-12-30'],
+            'more than a year ago' => ['30.11.2025', '2025-11-30'], 'longer ago than anybody enters a paper' => ['20.11.2025', null],
             'tomorrow' => ['01.01.2027', '2027-01-01'], 'to come' => ['05.03.2027', null], 'long past' => ['30.12.2016', null],
             'no such day' => ['31.02.2026', null], 'none' => ['', null], 'words' => ['bozor', null],
         ];
@@ -232,9 +209,15 @@ class PrintedPaperTest extends TestCase
         $line = $this->line('мешок', '1', '300 000', '300 000', name: 'Мука 50 кг', kept: $kept, known: '6100');
         $this->assertSame(['50', '1 × 50 кг'], [$line['quantity'], $line['printed_pack']]);
         // Remembered
-        $line = $this->line('мешок', '1', '300 000', '300 000', kept: $kept, known: '6100');
+        $line = $this->line('мешок', '1', '300 000', '300 000', kept: $kept);
         $this->assertSame(['40', null, '40'], [$line['quantity'], $line['printed_pack'], $line['pack']['each'] ?? null]);
         $this->assertYellow([], $line);
+        $this->assertYellow([], $this->line('мешок', '1', '240 000', '240 000', kept: $kept, known: '6100'));
+        // Remembered, and the last price speaks of another size: both are offered
+        $line = $this->line('мешок', '1', '300 000', '300 000', kept: $kept, known: '6100');
+        $this->assertSame(['40', '40'], [$line['quantity'], $line['pack']['each'] ?? null]);
+        $this->assertYellow(['pack_differs'], $line);
+        $this->assertSame([['quantity' => '40', 'amount' => '300000.00'], ['quantity' => '50', 'amount' => '300000.00']], $line['options']);
         // From the last price
         $line = $this->line('мешок', '1', '300 000', '300 000', known: '6100');
         $this->assertSame(['50', '50'], [$line['quantity'], $line['pack']['each'] ?? null]);
@@ -246,6 +229,25 @@ class PrintedPaperTest extends TestCase
             $this->assertSame([null, StockLineAsk::PACK, '900000.00', null], [$line['quantity'], $line['ask'], $line['amount'], $line['unit_price']]);
             $this->assertSame(['count' => '3', 'unit' => StockPackUnit::SACK, 'label' => 'qop', 'each' => null], $line['pack']);
         }
+    }
+
+    /** What one box holds says nothing about a sack, a packet or a piece. */
+    public function test_a_remembered_weight_is_that_of_its_own_pack(): void
+    {
+        $box = $this->kept(pack: '20', of: StockPackUnit::BOX);
+        $this->assertSame('60', $this->line('ящик', '3', '', '', kept: $box)['quantity']);
+        foreach (['мешок', 'упак', 'шт', 'бут'] as $unit) {
+            $line = $this->line($unit, '3', '', '', kept: $box);
+            $this->assertSame([null, StockLineAsk::PACK], [$line['quantity'], $line['ask']], $unit);
+        }
+        // Eggs in packets: as many as the store said
+        $eggs = $this->kept(StockRowUnit::PIECE, pack: '30', of: StockPackUnit::PACK);
+        $this->assertSame('90', $this->line('упак', '3', '', '', base: MenuUnit::PIECE, kept: $eggs)['quantity']);
+        $this->assertSame(StockLineAsk::PACK, $this->line('кор', '3', '', '', base: MenuUnit::PIECE, kept: $eggs)['ask']);
+        // A bunch is not a piece
+        $bunch = $this->kept(StockRowUnit::BUNCH, piece: '0.1');
+        $this->assertSame([['kg', '1'], ['piece', null]], $this->choices($this->line('кг', '3', '', '', kept: ['unit' => StockRowUnit::KG] + $bunch)));
+        $this->assertSame(StockLineAsk::PACK, $this->line('шт', '3', '', '', kept: $bunch)['ask']);
     }
 
     public function test_bottles_and_packets_with_their_size(): void
@@ -270,6 +272,9 @@ class PrintedPaperTest extends TestCase
 
         // Without a price the paper's sum belongs to the printed count
         $this->assertSame('112000.00', $this->line('кг', ['28', '30'], '', '120 000')['amount']);
+        // The whole text of both numbers counts
+        $this->assertSame(['50', '75'], array_column($this->line('', ['2 x 25 кг', '3 x 25 кг'], '', '900 000')['options'], 'quantity'));
+        $this->assertSame('2.5', $this->line('', ['2 kg 500', '2 kg 300'], '', '')['quantity']);
         // The price was changed
         $line = $this->line('кг', '10', ['5 000', '4 000'], '40 000');
         $this->assertSame(['50000.00', [['quantity' => '10', 'amount' => '50000.00'], ['quantity' => '10', 'amount' => '40000.00']]], [$line['amount'], $line['options']]);
@@ -359,6 +364,7 @@ class PrintedPaperTest extends TestCase
         $this->assertFalse($paper('760', '5 000'));
         $this->assertFalse($paper('760 ming', '50 ming'));
         $this->assertTrue($paper('760', '50 ming'));
+        $this->assertFalse($paper('760', '850,00'), 'whoever prints tiyin leaves no thousands out');
         $this->assertFalse($paper());
     }
 
@@ -368,6 +374,29 @@ class PrintedPaperTest extends TestCase
         $this->assertSame('1500', $this->line('кг', '1.500', '6 000', '9 000 000')['quantity']);
         $this->assertSame('1500', $this->line('шт', '1.500', '', '', base: MenuUnit::PIECE)['quantity']);
         $this->assertSame('2', $this->line('шт', '2,000', '', '', base: MenuUnit::PIECE)['quantity']);
+        // With a full stop it is two, or two thousand
+        $line = $this->line('шт', '2.000', '', '', base: MenuUnit::PIECE);
+        $this->assertYellow(['unsure'], $line);
+        $this->assertSame(['2', '2000'], array_column($line['options'], 'quantity'));
+        $this->assertYellow([], $this->line('шт', '2.000', '1 500', '3 000', base: MenuUnit::PIECE));
+        // Kilograms with a space: the arithmetic of the line tells, or the row says so
+        $this->assertSame('2.5', $this->line('кг', '2 500', '10 000', '25 000')['quantity']);
+        $this->assertYellow([], $this->line('кг', '2 500', '10 000', '25 000 000'));
+    }
+
+    /** "2" of something whose name says how much is in one: two, or two of those. */
+    public function test_a_size_nobody_counted_by(): void
+    {
+        $line = $this->line('кг', '2', '', '900 000', name: 'Рис 25 кг');
+        $this->assertYellow(['unsure'], $line);
+        $this->assertSame([['quantity' => '2', 'amount' => '900000.00'], ['quantity' => '50', 'amount' => '900000.00']], $line['options']);
+        $this->assertYellow([], $this->line('кг', '2', '', '36 000', name: 'Рис 25 кг', known: '17500'), 'what it cost says which');
+        $this->assertYellow([], $this->line('кг', '50', '', '900 000', name: 'Рис 25 кг'));
+        $line = $this->line('шт', '2', '', '', name: 'Яйцо, 30 шт', base: MenuUnit::PIECE);
+        $this->assertSame([['2', '60'], ['unsure']], [array_column($line['options'], 'quantity'), array_column($line['marks'], 'value')]);
+        // A name with two weights, or a bottle and a box of them
+        $this->assertYellow(['unsure'], $this->line('меш', '2', '', '', name: 'Мука 50 кг 25 кг'));
+        $this->assertYellow(['unsure'], $this->line('шт', '3', '', '', name: 'Кола 1,5 л, 12 шт', base: MenuUnit::LITRE));
     }
 
     public function test_the_price_beside_the_last_one(): void
@@ -384,6 +413,29 @@ class PrintedPaperTest extends TestCase
         $this->assertYellow(['first_price'], $this->line(...$packed, name: 'Рис 25 кг', priced: false));
         $this->assertYellow([], $this->line(...$packed, name: 'Рис 25 кг', base: null, priced: false), 'a new one says "yangi" itself');
         $this->assertYellow([], $this->line('кг', '2', '', '900 000', priced: false), 'the quantity stands on the paper');
+    }
+
+    /** What did not come, went back or cost nothing is left out until a person says otherwise, with a word why. */
+    public function test_lines_that_are_no_receipt(): void
+    {
+        $out = fn (string $count, string $price, string $sum, string $name = 'Мука') => ($line = $this->line('кг', $count, $price, $sum, name: $name)) ? [$line['leave_out']?->value, $line['quantity'], $line['amount'], $line['ask']?->value] : null;
+        $back = ['return', null, null, 'quantity'];
+        $this->assertSame($back, $out('-5', '6 000', '-30 000'));
+        $this->assertSame($back, $out('5', '6 000', '-30 000'));
+        $this->assertSame($back, $out('5', '6 000', '30 000', 'Возврат: мука'));
+        $this->assertSame($back, $out('5', '6 000', '30 000', 'Un (qaytarildi)'));
+        $this->assertSame(['nothing', null, null, 'quantity'], $out('0', '6 000', '0'));
+        $this->assertSame(['nothing', null, null, 'quantity'], $out('0,000', '', ''));
+        $this->assertSame(['nothing', null, null, 'quantity'], $out('', '6 000', '0,00'));
+        // A misread digit, more likely
+        $this->assertSame([null, '5', '30000.00', null], $out('0', '6 000', '30 000'));
+        $this->assertSame([null, null, '30000.00', 'quantity'], $out('0', '', '30 000'));
+        // It came, and cost nothing
+        $this->assertSame(['free', '5', null, null], $out('5', '0', '0'));
+        $this->assertSame(['free', '5', null, null], $out('5', '6 000', '0.00 сум'));
+        $this->assertSame(['free', '5', null, null], $out('5', '0', ''));
+        $this->assertSame([null, '5', null, null], $out('5', '', ''));
+        $this->assertSame([[], []], [$this->line('кг', '5', '—', '-')['marks'], $this->line('кг', '5', '0', '0')['marks']], 'a dash is no sum nobody can read');
     }
 
     public function test_the_readers_own_doubt(): void
@@ -417,7 +469,7 @@ class PrintedPaperTest extends TestCase
 
     public function test_kilograms_of_something_kept_by_the_bunch(): void
     {
-        $line = $this->line('кг', '2', '', '30 000', base: MenuUnit::PIECE, likely: 'bunch', kept: $this->kept(StockRowUnit::BUNCH, piece: '0.1'), known: '1500');
+        $line = $this->line('кг', '2', '', '30 000', base: MenuUnit::PIECE, likely: 'bunch', kept: $this->kept(StockRowUnit::BUNCH, piece: '0.1', weighed: StockRowUnit::KG), known: '1500');
         $this->assertSame(['2', StockRowUnit::KG, null, '15000', '15000'], [$line['quantity'], $line['unit'], $line['ask'], $line['unit_price'], $line['last_price']]);
         $this->assertSame([['kg', '0.1'], ['bunch', '1']], $this->choices($line));
         $this->assertSame(StockLineAsk::PACK, $this->line('кг', '2', '', '', base: MenuUnit::PIECE)['ask']);
@@ -482,10 +534,10 @@ class PrintedPaperTest extends TestCase
         $page = $of(['readable' => true, 'number' => '№ 418', 'supplier' => str_repeat('a', 400), 'lines' => [
             ['name' => "Лук\n репчатый", 'ingredient_id' => 5, 'count' => ['state' => 'corrected', 'seen' => ['28', '30', '31']], 'kept' => 'bunch', 'sure' => true],
             ['name' => 'Морковь', 'ingredient_id' => 6, 'count' => ['state' => 'clear', 'printed' => '20'], 'sum' => 'junk', 'kept' => 'mile', 'box' => ['left' => 90, 'top' => 100, 'right' => 450, 'bottom' => 200]],
-            ...array_fill(0, 200, ['name' => 'x']),
+            ...array_fill(0, 200, ['name' => 'x']), ['name' => ' '],
         ]]);
         $this->assertNotNull($page);
-        $this->assertSame(['418', 255, 100], [$page['number'], mb_strlen($page['supplier']), count($page['lines'])]);
+        $this->assertSame(['418', 255, 100, 102], [$page['number'], mb_strlen($page['supplier']), count($page['lines']), $page['cut'] ?? null]);
         [$onion, $carrot] = $page['lines'];
         $this->assertSame(['Лук репчатый', 5, ['state' => 'corrected', 'seen' => ['28', '30']], 'bunch', true], [$onion['name'], $onion['ingredient_id'], $onion['count'], $onion['kept'], $onion['sure']]);
         $this->assertSame([null, ['state' => 'clear', 'seen' => ['20']], ['state' => 'unreadable', 'seen' => []], 'kg', false], [$carrot['ingredient_id'], $carrot['count'], $carrot['sum'], $carrot['kept'], $carrot['sure']]);
@@ -520,6 +572,28 @@ class PrintedPaperTest extends TestCase
         $this->assertSame([], array_merge(...array_column($lines, 'marks')));
         $this->assertSame(['911000.00', '911000.00'], [Sheet::total($lines), $sheet->head(CarbonImmutable::parse('2026-12-31'))['total']]);
         $this->assertSame(["Go'sht", 'Sabzi', 'Pomidor', "Ko'kat", 'Tuz'], array_values($sheet->printed()));
+    }
+
+    /** A long paper on two photos: what stands at the foot of the one and at the head of the other is one and the same. */
+    public function test_photos_that_overlap(): void
+    {
+        $page = fn (string ...$rows) => Paper::of(new PictureAnswer(['readable' => true, 'lines' => array_map(function (string $row) {
+            [$name, $count, $sum] = explode('|', $row);
+
+            return ['name' => $name, 'unit' => 'кг', 'count' => ['state' => 'clear', 'printed' => $count], 'price' => ['state' => 'clear', 'printed' => ''], 'sum' => ['state' => 'clear', 'printed' => $sum], 'kept' => 'kg', 'sure' => true];
+        }, $rows)], 900, 1000), []);
+        $repeated = function (?array ...$pages): array {
+            $lines = (new Sheet(array_combine(range(1, count($pages)), $pages), new Goods([], [])))->lines([], [], true);
+
+            return array_values(array_map(fn (array $line) => $line['key'], array_filter($lines, fn (array $line) => in_array('repeated', array_column($line['marks'], 'value'), true))));
+        };
+        $this->assertSame(['2-1', '2-2'], $repeated($page('Лук|5|20 000', 'Мука|2|12 000', 'Соль|1|3 000'), $page('Мука|2|12000', 'СОЛЬ|1|3 000', 'Рис|4|70 000')));
+        // Cut off at the edge, and read another way
+        $this->assertSame(['2-1'], $repeated($page('Лук|5|20 000', 'Мука|2|12 000', 'Со|1|'), $page('Мука|2|12 000', 'Соль|1|3 000')));
+        // Twice on a paper, not at the joint; and another quantity at it
+        $this->assertSame([], $repeated($page('Мука|2|12 000', 'Лук|5|20 000', 'Чай|1|9 000'), $page('Рис|4|70 000', 'Сок|1|8 000', 'Мука|2|12 000')));
+        $this->assertSame([], $repeated($page('Лук|5|20 000', 'Мука|2|12 000'), $page('Мука|3|18 000', 'Рис|4|70 000')));
+        $this->assertSame([], $repeated($page('Мука|2|12 000', 'Мука|2|12 000')));
     }
 
     // --- Shared -------------------------------------------------------------------------------------------------------
@@ -558,9 +632,9 @@ class PrintedPaperTest extends TestCase
         return LineNumbers::of($this->row($unit, $count, $price, $sum, $name, $pack, $likely, $sure), $base, $kept, $thousands, $known, $priced, $seesMoney);
     }
 
-    private function kept(StockRowUnit $unit = StockRowUnit::KG, ?string $pack = null, ?string $piece = null, int $id = 1): array
+    private function kept(StockRowUnit $unit = StockRowUnit::KG, ?string $pack = null, ?string $piece = null, int $id = 1, StockPackUnit $of = StockPackUnit::SACK, ?StockRowUnit $weighed = null): array
     {
-        return ['ingredient_id' => $id, 'unit' => $unit, 'pack_each' => $pack, 'piece_each' => $piece];
+        return ['ingredient_id' => $id, 'unit' => $unit, 'pack_each' => $pack, 'pack_unit' => $pack === null ? null : $of, 'piece_each' => $piece, 'piece_unit' => $piece === null ? null : $weighed ?? $unit];
     }
 
     /** @return list<array{string, string|null}> */

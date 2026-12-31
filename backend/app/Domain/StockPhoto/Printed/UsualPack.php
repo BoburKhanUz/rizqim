@@ -34,7 +34,7 @@ final class UsualPack
             return null;
         }
         $worked = BigRational::of($paid)->dividedBy($price);
-        $away = fn (int $size): BigRational => $worked->minus($size)->abs()->dividedBy($size);
+        $away = fn (int $size): BigRational => self::away($worked, BigDecimal::of($size));
         $sizes = self::SIZES[$base->value];
         usort($sizes, fn (int $a, int $b) => $away($a)->compareTo($away($b)));
         $size = $sizes[0];
@@ -46,5 +46,16 @@ final class UsualPack
         usort($others, fn (int $a, int $b) => max($a, $size) / min($a, $size) <=> max($b, $size) / min($b, $size));
 
         return [$size, $others[0]];
+    }
+
+    /** Whether so much in one can still be a pack of this size */
+    public static function isNear(BigRational $worked, BigDecimal $size): bool
+    {
+        return self::away($worked, $size)->isLessThanOrEqualTo(self::WITHIN);
+    }
+
+    private static function away(BigRational $worked, BigDecimal $size): BigRational
+    {
+        return $worked->minus($size)->abs()->dividedBy($size);
     }
 }

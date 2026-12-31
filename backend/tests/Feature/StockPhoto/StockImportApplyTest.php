@@ -13,6 +13,7 @@ use App\Models\StockImport;
 use App\Models\StockMovement;
 use App\Models\StockPaperName;
 use App\Models\StockReceipt;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -43,8 +44,11 @@ class StockImportApplyTest extends TestCase
             $lines,
         )], 450, 600));
 
-        return $this->import($this->invoice(++$height));
+        return $this->import($this->invoice(++$height), $this->reader);
     }
+
+    /** Who photographs the next paper(); null: the owner */
+    private ?User $reader = null;
 
     /** One line taken as shown, with what the person changed */
     private function lines(int $id, array ...$changes): array
@@ -107,7 +111,7 @@ class StockImportApplyTest extends TestCase
     {
         $id = $this->paper(...array_map(fn (int $i) => ['name' => "Tovar nomi {$i}", 'count' => '1', 'sum' => '5 000'], range(1, 60)));
         $this->apply($id, $this->asShown($id))->assertOk()->assertJsonPath('data.lines', 60)->assertJsonPath('data.created', 60);
-        $body = ['lines' => array_map(fn (int $i) => ['key' => "1-{$i}", 'ingredient_id' => $this->goods['meat']->id, 'quantity' => '1', 'unit' => 'kg'], range(1, 101))];
+        $body = ['lines' => array_map(fn (int $i) => ['key' => "9-{$i}", 'ingredient_id' => $this->goods['meat']->id, 'quantity' => '1', 'unit' => 'kg'], range(1, 101))];
         $this->apply($this->import(), $body)->assertUnprocessable()->assertJsonValidationErrors('lines');
     }
 
@@ -227,7 +231,7 @@ class StockImportApplyTest extends TestCase
         $id = $this->import();
         $line = $this->asShown($id)['lines'][0];
         foreach ([
-            'lines.0.key' => [['key' => '1-99']],
+            'lines.0.key' => [['key' => $this->key($id, 99)]],
             'lines.0.ingredient_id' => [['ingredient_id' => null]],
             'lines.0.quantity' => [['quantity' => '0']],
             'lines.0.unit' => [['unit' => 'sack']],
@@ -240,8 +244,45 @@ class StockImportApplyTest extends TestCase
             $errors = $this->apply($id, ['lines' => $lines])->assertUnprocessable()->json('errors') ?? [];
             $this->assertNotSame([], array_filter(array_keys($errors), fn (string $key) => str_starts_with($key, $field) || ($field === 'lines.1.key' && $key === 'lines.0.key')), $field . ' => ' . json_encode($errors));
         }
-        $this->apply($id, ['paper' => ['date' => '30.12.2026'], 'lines' => [$line]])->assertUnprocessable()->assertJsonValidationErrors('paper.date');
+        // Not a day, a day to come, and one nobody has a paper of any more
+        foreach (['30.12.2026', now('Asia/Tashkent')->addDays(2)->toDateString(), now('Asia/Tashkent')->subDays(401)->toDateString()] as $date) {
+            $this->apply($id, ['paper' => ['date' => $date], 'lines' => [$line]])->assertUnprocessable()->assertJsonValidationErrors('paper.date');
+        }
         $this->nothingHappened($id);
+    }
+
+    /** The photo was taken again while a list lay open elsewhere: its rows are another photo's. */
+    public function test_an_old_page_is_told_to_load_again(): void
+    {
+        $id = $this->import();
+        $old = $this->asShown($id);
+        $this->send("/{$id}/photos/1", ['photo' => $this->market()])->assertOk();
+        $error = $this->apply($id, $old)->assertUnprocessable()->json('data.errors')['lines.0.key'][0] ?? '';
+        $this->assertStringContainsString('Sahifani yangilang', $error);
+        $this->nothingHappened($id);
+        $new = $this->asShown($id);
+        $new['lines'][3]['quantity'] = '10';
+        $this->apply($id, $new)->assertOk()->assertJsonPath('data.lines', 5);
+    }
+
+    public function test_what_went_back_and_what_cost_nothing(): void
+    {
+        $id = $this->paper(['name' => 'Лук', 'ingredient_id' => $this->goods['onion']->id, 'count' => '10', 'sum' => '40 000'],
+            ['name' => 'Возврат: лук', 'ingredient_id' => $this->goods['onion']->id, 'count' => '-2', 'sum' => '-8 000'],
+            ['name' => 'Рис', 'ingredient_id' => $this->goods['rice']->id, 'count' => '5', 'price' => '0', 'sum' => '0']);
+        $shown = $this->look($id)->json('data');
+        $this->assertSame([[null, 'return', 'free'], '40000.00'], [array_column($shown['lines'], 'leave_out'), $shown['total']]);
+        $body = $this->asShown($id);
+        $this->assertCount(1, $body['lines']);
+        // Taken in after all: for nothing only when the person says so
+        $rice = ['key' => $this->key($id, 3), 'ingredient_id' => $this->goods['rice']->id, 'quantity' => '5', 'unit' => 'kg'];
+        foreach ([[], ['amount' => '0']] as $more) {
+            $this->apply($id, ['lines' => [...$body['lines'], $more + $rice]])->assertUnprocessable()->assertJsonValidationErrors('lines.1.amount');
+        }
+        $this->apply($id, ['lines' => [...$body['lines'], ['free' => true, 'amount' => '0'] + $rice]])->assertOk()->assertJsonPath('data.total', '40000.00');
+        // A gift takes the average nowhere
+        $this->assertSame(['5.000000', '17500.0000'], $this->held($this->goods['rice']));
+        $this->assertSame('10.000000', $this->held($this->goods['onion'])[0]);
     }
 
     // --- Prices -------------------------------------------------------------------------------------------------------
@@ -253,11 +294,11 @@ class StockImportApplyTest extends TestCase
         $id = $this->import();
         $body = $this->asShown($id);
         $answer = $this->apply($id, $body)->assertConflict()->assertJsonPath('data.reason', 'price_jump')->json('data.lines');
-        $this->assertSame(['1-1', '1-5'], array_column($answer, 'key'));
+        $this->assertSame([$this->key($id), $this->key($id, 5)], array_column($answer, 'key'));
         $this->assertSame([$this->goods['meat']->id, "Go'sht (mol, suyaksiz)", '20000'], [$answer[0]['ingredient_id'], $answer[0]['name'], rtrim(rtrim($answer[0]['current_price'], '0'), '.')]);
         $this->nothingHappened($id);
-        $this->apply($id, $body + ['seen_jumps' => ['1-1']])->assertConflict()->assertJsonPath('data.lines.0.key', '1-5');
-        $this->apply($id, $body + ['seen_jumps' => ['1-1', '1-5']])->assertOk();
+        $this->apply($id, $body + ['seen_jumps' => [$this->key($id)]])->assertConflict()->assertJsonPath('data.lines.0.key', $this->key($id, 5));
+        $this->apply($id, $body + ['seen_jumps' => [$this->key($id), $this->key($id, 5)]])->assertOk();
         $this->assertSame('102000.0000', $this->held($this->goods['meat'])[1]);
     }
 
@@ -266,7 +307,7 @@ class StockImportApplyTest extends TestCase
     {
         $this->prices()->set($this->goods['meat'], '20000');
         $this->grant(UserRole::COOK, Permission::STOCK_MANAGE);
-        $cook = $this->makeCook($this->branch);
+        $this->reader = $cook = $this->makeCook($this->branch);
         $id = $this->paper(['name' => 'Мясо', 'ingredient_id' => $this->goods['meat']->id, 'count' => '10', 'sum' => '1 020 000']);
         $this->apply($id, $this->asShown($id, $cook), $cook)->assertOk();
         $this->assertSame('20000.0000', (string) $this->prices()->current($this->goods['meat'])?->price);
@@ -274,7 +315,7 @@ class StockImportApplyTest extends TestCase
         $id = $this->paper(['name' => 'Мясо', 'ingredient_id' => $this->goods['meat']->id, 'count' => '10', 'sum' => '10 200 000']);
         $this->assertSame(['price'], $this->look($id, $cook)->json('data.lines.0.marks'));
         $told = $this->apply($id, $this->asShown($id, $cook), $cook)->assertConflict()->json('data.lines');
-        $this->assertSame([['key' => '1-1', 'ingredient_id' => $this->goods['meat']->id, 'name' => "Go'sht (mol, suyaksiz)"]], $told);
+        $this->assertSame([['key' => $this->key($id), 'ingredient_id' => $this->goods['meat']->id, 'name' => "Go'sht (mol, suyaksiz)"]], $told);
     }
 
     // --- Quantities ---------------------------------------------------------------------------------------------------
@@ -308,19 +349,72 @@ class StockImportApplyTest extends TestCase
         $id = $this->paper($line);
         $this->assertSame('pack', $this->look($id)->json('data.lines.0.ask'));
         $sugar = $this->ingredient('Shakar oq', 'kg');
-        $this->apply($id, ['lines' => [['key' => '1-1', 'ingredient_id' => $sugar->id, 'quantity' => '100', 'unit' => 'kg', 'amount' => '1000000', 'pack_each' => '50']]])->assertOk();
+        $this->apply($id, ['lines' => [['key' => $this->key($id), 'ingredient_id' => $sugar->id, 'quantity' => '100', 'unit' => 'kg', 'amount' => '1000000', 'pack_each' => '50']]])->assertOk();
 
         $id = $this->paper(['count' => '3', 'sum' => '1 500 000'] + $line);
         $shown = $this->look($id)->json('data.lines.0');
         $this->assertSame([$sugar->id, '150', null, [], '50'], [$shown['ingredient']['id'], $shown['quantity'], $shown['ask'], $shown['marks'], $shown['pack']['each']]);
         // A later word takes the place of the first: another ingredient, whose sack nobody has weighed
         $brown = $this->ingredient('Shakar jigarrang', 'kg');
-        $this->apply($id, ['lines' => [['key' => '1-1', 'ingredient_id' => $brown->id, 'quantity' => '90', 'unit' => 'kg', 'amount' => '1500000', 'pack_each' => '30']]])->assertOk();
+        $this->apply($id, ['lines' => [['key' => $this->key($id), 'ingredient_id' => $brown->id, 'quantity' => '90', 'unit' => 'kg', 'amount' => '1500000', 'pack_each' => '30']]])->assertOk();
         $shown = $this->look($this->paper($line))->json('data.lines.0');
         $this->assertSame([$brown->id, '60'], [$shown['ingredient']['id'], $shown['quantity']]);
         $this->assertSame(1, StockPaperName::where('store_id', $this->store->id)->count());
         // Another store has said nothing
         $this->assertSame(0, StockPaperName::where('store_id', '!=', $this->store->id)->count());
+    }
+
+    /** What the system made of the last price is not what this store said: only a person's word is remembered. */
+    public function test_a_guess_from_the_price_is_no_lesson(): void
+    {
+        $line = ['name' => 'Мука в/с', 'ingredient_id' => $this->goods['flour']->id, 'unit' => 'мешок', 'count' => '2', 'sum' => '600 000'];
+        $kept = function (): ?array {
+            $name = StockPaperName::where('store_id', $this->store->id)->sole();
+
+            return $name->pack_each === null ? null : [(float) $name->pack_each, $name->pack_unit?->value];
+        };
+        $shown = $this->look($id = $this->paper($line))->json('data.lines.0');
+        $this->assertSame([['pack_from_price'], '100', '50'], [$shown['marks'], $shown['quantity'], $shown['pack']['each']]);
+        $this->assertArrayNotHasKey('lesson', $shown);
+        // Nobody objected; the panel sends back what it was shown, or nothing
+        $this->apply($id, $this->asShown($id))->assertOk();
+        $this->assertNull($kept());
+        $id = $this->paper($line);
+        $this->apply($id, $this->lines($id, ['pack_each' => null]))->assertOk();
+        $this->assertNull($kept());
+        // Another quantity of the same sacks: one was torn
+        $id = $this->paper($line);
+        $this->apply($id, $this->lines($id, ['quantity' => '97']))->assertOk();
+        $this->assertNull($kept());
+        // Confirmed
+        $id = $this->paper($line);
+        $this->apply($id, $this->lines($id, ['pack_confirmed' => true]))->assertOk();
+        $this->assertSame([50.0, 'sack'], $kept());
+        $this->assertSame([], $this->look($this->paper($line))->json('data.lines.0.marks'));
+        // The price speaks of sacks of 25 now: both are offered, and the one chosen is the answer
+        $shown = $this->look($id = $this->paper(['sum' => '300 000'] + $line))->json('data.lines.0');
+        $this->assertSame([['pack_differs'], ['100', '50']], [$shown['marks'], array_column($shown['options'], 'quantity')]);
+        $this->apply($id, $this->lines($id, ['quantity' => '50']))->assertOk();
+        $this->assertSame([25.0, 'sack'], $kept());
+        // Of a sack, and of nothing else
+        $this->assertSame('pack', $this->look($this->paper(['unit' => 'кор', 'sum' => ''] + $line))->json('data.lines.0.ask'));
+    }
+
+    /** Eggs are kept by the piece: how many a packet holds is asked once. */
+    public function test_packets_of_what_is_kept_by_the_piece(): void
+    {
+        $eggs = $this->ingredient('Tuxum', 'piece');
+        $line = ['name' => 'Яйцо', 'ingredient_id' => $eggs->id, 'unit' => 'упак', 'count' => '3', 'sum' => '', 'kept' => 'piece'];
+        $id = $this->paper($line);
+        $this->assertSame(['pack', null], [$this->look($id)->json('data.lines.0.ask'), $this->look($id)->json('data.lines.0.quantity')]);
+        $this->apply($id, $this->lines($id, ['quantity' => '90', 'pack_each' => '30']))->assertOk();
+        $this->assertSame([null, '90'], [$this->look($id = $this->paper($line))->json('data.lines.0.ask'), $this->look($id)->json('data.lines.0.quantity')]);
+        // "2 x 30 шт" is no word about a piece
+        $id = $this->paper(['count' => '2 x 30 шт', 'unit' => ''] + $line);
+        $this->apply($id, $this->asShown($id))->assertOk();
+        $this->assertSame('150.000000', $this->held($eggs)[0]);
+        $this->assertSame(['pack', 30.0], [StockPaperName::sole()->pack_unit?->value, (float) StockPaperName::sole()->pack_each]);
+        $this->assertSame('5', $this->look($this->paper(['count' => '5', 'unit' => 'шт'] + $line))->json('data.lines.0.quantity'));
     }
 
     /** "balki ko'kat kilolikdir?": the store chooses the unit once, and says once what a bunch weighs. */
@@ -329,7 +423,7 @@ class StockImportApplyTest extends TestCase
         $line = ['name' => "Ko'kat", 'unit' => '', 'count' => '3', 'sum' => '15 000', 'kept' => 'bunch'];
         $id = $this->paper($line);
         $this->assertSame('bunch', $this->look($id)->json('data.lines.0.unit'));
-        $this->apply($id, ['lines' => [['key' => '1-1', 'new' => ['name' => "Ko'kat", 'base_unit' => 'kg', 'unit' => 'kg'], 'quantity' => '3', 'unit' => 'kg', 'amount' => '15000']]])->assertOk();
+        $this->apply($id, ['lines' => [['key' => $this->key($id), 'new' => ['name' => "Ko'kat", 'base_unit' => 'kg', 'unit' => 'kg'], 'quantity' => '3', 'unit' => 'kg', 'amount' => '15000']]])->assertOk();
         $greens = $this->named("Ko'kat");
         $this->assertSame([MenuUnit::KG, '3.000000'], [$greens->base_unit, $this->held($greens)[0]]);
 

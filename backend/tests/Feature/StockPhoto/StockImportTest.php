@@ -16,6 +16,7 @@ use App\Models\Branch;
 use App\Models\StockImport;
 use App\Models\StockImportPhoto;
 use App\Models\StockReceipt;
+use App\Services\Finance\Billing\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -69,9 +70,11 @@ class StockImportTest extends TestCase
 
     public function test_only_who_receives_goods_and_only_their_own(): void
     {
-        $id = $this->import();
         $there = $this->import($this->invoice(510), null, ['branch_id' => $this->otherBranch->id]);
         $cook = $this->makeCook($this->branch);
+        $this->grant(UserRole::COOK, Permission::STOCK_MANAGE);
+        $id = $this->import(by: $cook);
+        $this->grant(UserRole::COOK, Permission::STOCK_MANAGE, false);
         $this->look($id, $cook)->assertForbidden();
         $this->grant(UserRole::COOK, Permission::STOCK_VIEW);
         foreach ([['GET', '/open'], ['GET', "/{$id}"], ['DELETE', "/{$id}"], ['POST', "/{$id}/apply"], ['GET', "/{$id}/photos/1"], ['POST', "/{$id}/photos/1"], ['DELETE', "/{$id}/photos/1"], ['POST', '']] as [$method, $uri]) {
@@ -100,24 +103,37 @@ class StockImportTest extends TestCase
         $this->assertNull(StockImport::findOrFail($there)->closed);
     }
 
+    /** Each reading costs RIZQIM money; what is read already, and a receipt by hand, are the store's own work. */
+    public function test_a_locked_subscription_has_no_photo_read(): void
+    {
+        $id = $this->import();
+        $this->partialMock(Entitlements::class, fn ($mock) => $mock->shouldReceive('settingsLocked')->andReturn(true));
+        $this->send('', ['photos' => [$this->market()], 'branch_id' => $this->branch->id])->assertForbidden()->assertJsonPath('data.reason', 'subscription_locked');
+        $this->send("/{$id}/photos/1", ['photo' => $this->market()])->assertForbidden()->assertJsonPath('data.reason', 'subscription_locked');
+        $this->look($id)->assertJsonPath('data.status', 'ready');
+        $this->apply($id, $this->asShown($id))->assertOk();
+        $this->receive([[$this->goods['meat'], '1', 'kg', '102000']])->assertCreated();
+    }
+
     // --- The list -----------------------------------------------------------------------------------------------------
 
     public function test_a_paper_becomes_one_list(): void
     {
         $id = $this->import();
         $data = $this->look($id)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->json('data');
-        $this->assertSame(['id', 'status', 'branch_id', 'created_at', 'sees_money', 'photos', 'paper', 'total', 'same_as', 'lines', 'result'], array_keys($data));
+        $this->assertSame(['id', 'status', 'branch_id', 'created_at', 'sees_money', 'photos', 'paper', 'total', 'same_as', 'lines', 'lines_max', 'lines_cut', 'result'], array_keys($data));
         $this->assertSame(['ready', $this->branch->id, true, '3426000.00', null, null], [$data['status'], $data['branch_id'], $data['sees_money'], $data['total'], $data['same_as'], $data['result']]);
+        $this->assertSame([100, 0], [$data['lines_max'], $data['lines_cut']]);
         $this->assertSame([['n' => 1, 'status' => 'done', 'reason' => null, 'lines' => 7, 'width' => 450, 'height' => 500]], $data['photos']);
         $this->assertSame(['418', 'ООО «Namuna Savdo»', '3434000.00'], [$data['paper']['number'], $data['paper']['supplier'], $data['paper']['total']]);
 
         $this->assertSame([
-            'key' => '1-4', 'photo' => 1, 'box' => ['h' => 0.05, 'w' => 0.8889, 'x' => 0.0556, 'y' => 0.504], 'printed' => 'Лук репчатый',
+            'key' => $this->key($id, 4), 'photo' => 1, 'box' => ['h' => 0.05, 'w' => 0.8889, 'x' => 0.0556, 'y' => 0.504], 'printed' => 'Лук репчатый',
             'ingredient' => ['id' => $this->goods['onion']->id, 'name' => 'Piyoz'], 'new' => null,
             'printed_pack' => null, 'quantity' => '28', 'unit' => 'kg', 'unit_label' => 'kg',
             'units' => [['unit' => 'kg', 'label' => 'kg', 'each' => '1'], ['unit' => 'piece', 'label' => 'dona', 'each' => null]],
             'amount' => '112000.00', 'unit_price' => '4000', 'last_price' => '3900', 'marks' => ['corrected'],
-            'options' => [['quantity' => '28', 'amount' => '112000.00'], ['quantity' => '30', 'amount' => '120000.00']], 'ask' => null, 'pack' => null,
+            'options' => [['quantity' => '28', 'amount' => '112000.00'], ['quantity' => '30', 'amount' => '120000.00']], 'ask' => null, 'pack' => null, 'leave_out' => null,
         ], $data['lines'][3]);
         $this->assertSame([null, ['name' => 'Tomat pastasi', 'base_unit' => 'kg', 'unit' => 'kg'], '6 × 0,8 кг', '4.8', []],
             [$data['lines'][5]['ingredient'], $data['lines'][5]['new'], $data['lines'][5]['printed_pack'], $data['lines'][5]['quantity'], $data['lines'][5]['marks']]);
@@ -134,6 +150,41 @@ class StockImportTest extends TestCase
         $greens = $this->look($this->import($this->market()))->json('data.lines.3');
         $this->assertSame(['quantity', null, 'bunch', [['unit' => 'bunch', 'label' => "bog'lam", 'each' => '1'], ['unit' => 'kg', 'label' => 'kg', 'each' => '1']], ['name' => "Ko'kat", 'base_unit' => 'piece', 'unit' => 'bunch'], '15000.00'],
             [$greens['ask'], $greens['quantity'], $greens['unit'], $greens['units'], $greens['new'], $greens['amount']]);
+    }
+
+    /** Whoever may not see prices sees the papers they brought themselves: another's are full of prices. */
+    public function test_without_money_only_their_own_imports(): void
+    {
+        $this->grant(UserRole::COOK, Permission::STOCK_MANAGE);
+        [$cook, $other] = [$this->makeCook($this->branch), $this->makeCook($this->branch)];
+        $id = $this->import(by: $cook);
+        $body = $this->asShown($id, $cook);
+        $body['lines'][6]['quantity'] = '50';
+        foreach ([['GET', ''], ['GET', '/photos/1'], ['DELETE', '/photos/1'], ['DELETE', '']] as [$method, $uri]) {
+            $this->stock($method, "/imports/{$id}{$uri}", [], $other)->assertNotFound();
+        }
+        $this->send("/{$id}/photos/1", ['photo' => $this->market()], $other)->assertNotFound();
+        $this->apply($id, $body, $other)->assertNotFound();
+        $this->stock('GET', '/imports/open', [], $other)->assertOk()->assertJsonPath('data', null);
+        $this->stock('GET', '/imports/open', [], $cook)->assertOk()->assertJsonPath('data.id', $id);
+        // One they cannot know of is not thrown away under somebody's hands; an old one is
+        $this->send('', ['photos' => [$this->market()]], $other)->assertConflict()->assertJsonPath('data.reason', 'stock_import_open');
+        $this->look($id, $cook)->assertJsonPath('data.status', 'ready');
+        // With the right to see costs: every import of their branches, and their totals
+        $this->look($id)->assertOk()->assertJsonPath('data.total', '3426000.00');
+        $this->stock('GET', "/imports/open?branch_id={$this->branch->id}")->assertJsonPath('data.id', $id);
+
+        $this->apply($id, $body, $cook)->assertOk();
+        $this->look($id, $cook)->assertOk()->assertJsonPath('data.result.total', '3426000.00');
+        foreach (['', '/photos/1'] as $uri) {
+            $this->stock('GET', "/imports/{$id}{$uri}", [], $other)->assertNotFound();
+        }
+        $this->apply($id, $body, $other)->assertNotFound(); // "already", with its total
+
+        $left = $this->import($this->invoice(510), $cook);
+        $this->travel(13)->hours();
+        $this->import($this->invoice(520), $other);
+        $this->look($left, $cook)->assertJsonPath('data.status', 'discarded');
     }
 
     /** A cook who may not see prices: what the paper says they see, what the store paid before they never do. */
@@ -174,8 +225,11 @@ class StockImportTest extends TestCase
         // Another branch's person is not told of it, whoever sees both is
         $there = $this->import($this->invoice(520), null, ['branch_id' => $this->otherBranch->id]);
         $this->assertNotNull($this->look($there)->json('data.same_as'));
+
+        $this->stock('DELETE', "/imports/{$there}")->assertOk();
         $this->grant(UserRole::COOK, Permission::STOCK_MANAGE);
-        $this->assertNull($this->look($there, $this->makeCook($this->otherBranch))->assertOk()->json('data.same_as'));
+        $cook = $this->makeCook($this->otherBranch);
+        $this->assertNull($this->look($this->import($this->invoice(520), $cook, ['branch_id' => $this->otherBranch->id]), $cook)->assertOk()->json('data.same_as'));
 
         // The very same picture, whatever is read off it: the list from the market has no number
         $first = $this->import($this->market());
@@ -188,6 +242,22 @@ class StockImportTest extends TestCase
         // A voided receipt was a mistake: entering it again is right
         StockReceipt::query()->latest('id')->firstOrFail()->forceFill(['voided_at' => now(), 'voided_by' => $this->owner->id, 'void_reason' => 'Xato'])->save();
         $this->assertNull($this->look($second)->json('data.same_as'));
+    }
+
+    public function test_one_picture_twice_and_a_paper_longer_than_a_receipt(): void
+    {
+        $this->send('', ['photos' => [$this->invoice(), $this->market(), $this->invoice()], 'branch_id' => $this->branch->id])->assertUnprocessable()->assertJsonValidationErrors('photos.2');
+        $this->assertSame(0, StockImport::count());
+        $this->assertSame([], Storage::disk('local')->allFiles('stock-imports'));
+        $id = $this->import([$this->invoice(), $this->market()]);
+        $this->send("/{$id}/photos/2", ['photo' => $this->invoice()])->assertUnprocessable()->assertJsonValidationErrors('photo');
+        // The very same one in its own place: read again
+        $this->send("/{$id}/photos/1", ['photo' => $this->invoice()])->assertOk();
+
+        $row = fn (int $i) => ['name' => "Tovar {$i}", 'unit' => 'kg', 'count' => ['state' => 'clear', 'printed' => '1'], 'sum' => ['state' => 'clear', 'printed' => '5 000'], 'kept' => 'kg', 'sure' => true];
+        $this->mock(StockReader::class)->shouldReceive('read')->andReturn(new PictureAnswer(['readable' => true, 'lines' => array_map($row, range(1, 130))], 450, 500));
+        $data = $this->look($this->import($this->invoice(530)))->json('data');
+        $this->assertSame([100, 100, 30], [count($data['lines']), $data['lines_max'], $data['lines_cut']]);
     }
 
     // --- Photos -------------------------------------------------------------------------------------------------------
@@ -234,7 +304,7 @@ class StockImportTest extends TestCase
 
         $this->send("/{$id}/photos/2", ['photo' => $this->market()])->assertOk();
         $lines = $this->look($id)->json('data.lines');
-        $this->assertSame(['1-7', '2-1'], [$lines[6]['key'], $lines[7]['key']]);
+        $this->assertSame([$this->key($id, 7), $this->key($id, 1, 2)], [$lines[6]['key'], $lines[7]['key']]);
         $this->assertCount(12, $lines);
         $this->assertCount(5, $this->stock('DELETE', "/imports/{$id}/photos/1")->assertOk()->json('data.lines'));
         $this->stock('DELETE', "/imports/{$id}/photos/2")->assertConflict()->assertJsonPath('data.reason', 'stock_import_last_photo');
@@ -290,7 +360,7 @@ class StockImportTest extends TestCase
         $id = $this->import();
         Bus::assertDispatched(fn (ReadStockPhoto $job) => $job->queue === 'photos' && $job->connection === 'photos' && $job->tries === 1);
         $this->look($id)->assertJsonPath('data.status', 'reading')->assertJsonPath('data.lines', []);
-        $this->apply($id, ['lines' => [['key' => '1-1', 'ingredient_id' => $this->goods['meat']->id, 'quantity' => '1', 'unit' => 'kg']]])->assertConflict()->assertJsonPath('data.reason', 'stock_import_reading');
+        $this->apply($id, ['lines' => [['key' => $this->key($id), 'ingredient_id' => $this->goods['meat']->id, 'quantity' => '1', 'unit' => 'kg']]])->assertConflict()->assertJsonPath('data.reason', 'stock_import_reading');
 
         // Switched off while the photo waited: it is sent nowhere
         Feature::for($this->store)->deactivate(Features::STOCK_PHOTO);

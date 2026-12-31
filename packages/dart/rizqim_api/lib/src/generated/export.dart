@@ -276,6 +276,7 @@ export 'models/statement_line.dart';
 export 'models/statement_summary_row.dart';
 export 'models/stock_line_ask.dart';
 export 'models/stock_line_mark.dart';
+export 'models/stock_line_out.dart';
 export 'models/stock_pack_unit.dart';
 export 'models/stock_row_unit.dart';
 export 'models/stop_list_subject.dart';

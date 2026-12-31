@@ -2,7 +2,10 @@
 
 namespace App\Domain\StockPhoto\Printed;
 
+use App\Domain\PhotoImport\ImportedPhoto;
+use App\Domain\PhotoImport\NameKey;
 use App\Enums\MenuUnit;
+use App\Enums\StockLineMark;
 use App\Enums\StockRowUnit;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -15,38 +18,67 @@ use Carbon\CarbonImmutable;
  * @phpstan-import-type Page from Paper
  * @phpstan-import-type Row from Paper
  * @phpstan-import-type Known from Goods
+ * @phpstan-import-type Remembered from Goods
  * @phpstan-import-type Numbers from LineNumbers
  * @phpstan-type Head array{number: string|null, date: string|null, supplier: string|null, total: string|null}
  */
 final class Sheet
 {
-    /** @var list<array{key: string, photo: int, row: Row, ingredient: Known|null, new: string|null}> */
+    /** @var list<array{key: string, photo: int, row: Row, ingredient: Known|null, new: string|null, repeated: bool}> */
     private array $lines = [];
 
     private readonly bool $thousands;
 
     /**
      * @param  array<int, Page>  $pages  photo => what stands on it, in the order of the paper
+     * @param  array<int, int>  $ids  photo => its id, for the keys (ImportedPhoto::key); without one its number
      */
-    public function __construct(private readonly array $pages, private readonly Goods $goods)
+    public function __construct(private readonly array $pages, private readonly Goods $goods, array $ids = [])
     {
         $rows = [];
+        $before = [];
         foreach ($pages as $n => $page) {
+            $repeated = self::repeated($before, $page['lines']);
+            $before = $page['lines'];
             foreach ($page['lines'] as $index => $row) {
                 $rows[] = $row;
                 $found = $goods->find($row['name'], $row['ingredient_id'], $row['new_name']);
                 // Where the store or the name itself says what it is, the reader's doubt about it says nothing
                 $row['sure'] = $row['sure'] || !$found['read'];
-                $this->lines[] = ['key' => self::key($n, $index), 'photo' => $n, 'row' => $row, 'ingredient' => $found['ingredient'], 'new' => $found['new']];
+                $this->lines[] = ['key' => ImportedPhoto::key($ids[$n] ?? $n, $index), 'photo' => $n, 'row' => $row, 'ingredient' => $found['ingredient'], 'new' => $found['new'], 'repeated' => in_array($index, $repeated, true)];
             }
         }
         $this->thousands = Paper::inThousands($rows);
     }
 
-    /** The line's name in the API: "1-4" is the fourth line of the first photo */
-    public static function key(int $photo, int $index): string
+    /**
+     * The lines at the head of a photo that stand at the foot of the one before it. A line cut off by either edge may be in
+     * between.
+     *
+     * @param  list<Row>  $before
+     * @param  list<Row>  $lines
+     * @return list<int> their places
+     */
+    private static function repeated(array $before, array $lines): array
     {
-        return $photo . '-' . ($index + 1);
+        $read = fn (array $row) => implode('|', array_map(NameKey::of(...), [$row['name'], $row['unit'], $row['pack'], ...array_map(fn (string $field) => str_replace(' ', '', implode(' ', $row[$field]['seen'])), ['count', 'price', 'sum'])]));
+        [$foot, $head] = [array_map($read, $before), array_map($read, $lines)];
+        foreach ([[0, 0], [1, 0], [0, 1], [1, 1]] as [$last, $first]) {
+            [$end, $start] = [array_slice($foot, 0, count($foot) - $last), array_slice($head, $first)];
+            for ($same = min(count($end), count($start)); $same > 0; $same--) {
+                if (array_slice($end, -$same) === array_slice($start, 0, $same)) {
+                    return range($first, $first + $same - 1);
+                }
+            }
+        }
+
+        return [];
+    }
+
+    /** How many lines more the photos have than are taken */
+    public function cut(): int
+    {
+        return array_sum(array_map(fn (array $page) => $page['cut'] ?? 0, $this->pages));
     }
 
     /**
@@ -62,7 +94,7 @@ final class Sheet
     /**
      * What the store said of a line's printed name last time.
      *
-     * @return array{ingredient_id: int, unit: StockRowUnit, pack_each: string|null, piece_each: string|null}|null
+     * @return Remembered|null
      */
     public function remembered(string $key): ?array
     {
@@ -93,6 +125,9 @@ final class Sheet
                 $id !== null && isset($priced[$id]),
                 $seesMoney,
             );
+            if ($line['repeated']) {
+                $numbers['marks'][] = StockLineMark::REPEATED;
+            }
 
             return [
                 'key' => $line['key'],

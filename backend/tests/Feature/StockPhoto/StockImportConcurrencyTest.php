@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\StockPhoto;
 
+use App\Enums\Permission;
+use App\Enums\UserRole;
 use App\Models\Ingredient;
 use App\Models\StockImport;
 use App\Models\StockReceipt;
@@ -53,6 +55,8 @@ class StockImportConcurrencyTest extends TestCase
 
     public function test_two_people_apply_one_import(): void
     {
+        // Without the right to see costs the owner's paper is not there for them at all
+        $this->grant(UserRole::MANAGER, Permission::COSTS_VIEW);
         $id = $this->import();
         $body = $this->asShown($id);
         $answers = $this->race([$this->owner, $this->manager], fn (User $by) => $this->apply($id, $body, $by), fn () => StockImport::lockForUpdate()->findOrFail($id));

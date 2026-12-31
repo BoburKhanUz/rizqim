@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StockPackUnit;
 use App\Enums\StockRowUnit;
 use App\Models\Concerns\BelongsToStore;
 use Illuminate\Database\Eloquent\Model;
@@ -15,7 +16,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $ingredient_id
  * @property StockRowUnit $unit
  * @property numeric-string|null $pack_each base units in one sack or box
+ * @property StockPackUnit|null $pack_unit the pack that was weighed
  * @property numeric-string|null $piece_each kilograms (litres) in one piece or bunch
+ * @property StockRowUnit|null $piece_unit which of them
  */
 class StockPaperName extends Model
 {
@@ -25,6 +28,6 @@ class StockPaperName extends Model
 
     protected function casts(): array
     {
-        return ['store_id' => 'integer', 'ingredient_id' => 'integer', 'unit' => StockRowUnit::class];
+        return ['store_id' => 'integer', 'ingredient_id' => 'integer', 'unit' => StockRowUnit::class, 'pack_unit' => StockPackUnit::class, 'piece_unit' => StockRowUnit::class];
     }
 }

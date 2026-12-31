@@ -23,6 +23,8 @@ Data358 _$Data358FromJson(Map<String, dynamic> json) => Data358(
   lines: (json['lines'] as List<dynamic>)
       .map((e) => Lines36.fromJson(e as Map<String, dynamic>))
       .toList(),
+  linesMax: (json['lines_max'] as num).toInt(),
+  linesCut: (json['lines_cut'] as num).toInt(),
   result: json['result'] == null
       ? null
       : Result11.fromJson(json['result'] as Map<String, dynamic>),
@@ -39,5 +41,7 @@ Map<String, dynamic> _$Data358ToJson(Data358 instance) => <String, dynamic>{
   'total': instance.total,
   'same_as': instance.sameAs,
   'lines': instance.lines,
+  'lines_max': instance.linesMax,
+  'lines_cut': instance.linesCut,
   'result': instance.result,
 };

@@ -19,8 +19,9 @@ final class ClaudeStockReader implements StockReader
         - lines: every line of goods, in the order of the paper. Leave out totals, VAT rows, delivery, old debts and payments, signatures, stamps, phone numbers and a line struck out as a whole.
         - name: exactly as written, with a size in it such as "Рис лазер, 25 кг". On a list by hand only the name: "Go'sht 8 kg 760 ming" has the name "Go'sht", the count "8", the unit "kg" and the sum "760 ming".
         - box: the line in pixels of this picture, from the start of its name to its last number; all four numbers 0 when you are not sure.
-        - count: how many came. unit: what they are counted in, as written ("кг", "шт", "мешок", "bog'lam"); "" when the paper does not say it. "2 x 25 кг" is the count "2 x 25" with the unit "кг".
+        - count: how many came, with everything that is written there: "2 kg 500", "10+5", "50-1,5", "25 кг x 2" and "2 yarim" are copied whole, never shortened or worked out. unit: what they are counted in, as written ("кг", "шт", "мешок", "bog'lam"); "" when the paper does not say it. "2 x 25 кг" is the count "2 x 25" with the unit "кг".
         - pack: how much one sack, box or bottle holds when a column of its own says so ("25 кг"); otherwise "".
+        - Goods that went back or did not come are lines too: keep a minus sign, brackets and a "0" as they are. Under a heading such as "Возврат" write that word before the name.
         - price: the price of one. sum: what the whole line costs; where the paper has a sum with VAT and one without, the one with VAT. A single amount of money on a line by hand is the sum.
         - count, price and sum each have:
           - state: "clear" when you can read every digit, or when nothing stands there. "corrected" when it was changed by hand: struck out, written over or a new number beside it. "unreadable" when a digit is worn, blurred, covered or cut off.
