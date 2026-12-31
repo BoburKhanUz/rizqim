@@ -13,13 +13,19 @@ return new class extends Migration
 
     private const LOCK_RETRY_SECONDS = 60;
 
+    /** As StopListHistory::ranOut(): the reason is free text (the capitals a C locale does not lower are written out) */
+    private const RAN_OUT = 'tuga|qolma|[зЗ]аконч|[кК]онч|[нН]ет в нал|sold ?out|ran out|run out|out of|no stock';
+
+    private const TIME_ENDED = 'muddat|vaqt|smena|[сС]рок|[вВ]рем|[сС]мен|expir|shift|time';
+
     /** As TenantRls::POLICY when this migration was written (a migration does not follow later changes of the code) */
     private const POLICY = "store_id = nullif(current_setting('app.store_id', true), '')::bigint";
 
     /**
      * When a dish was off sale: one row per time something was on a branch's stop-list (App\Services\Catalog\StopListHistory),
      * which keeps only what is stopped now. `ended_at` null: it still is, or `until` has passed. `product_ids`: the dishes a
-     * stopped ingredient closed. `entry_id` and `subject_id` are ids without a foreign key: the history outlives both.
+     * stopped ingredient closed. `ran_out` false: it was stopped for another reason than running out. `entry_id` and
+     * `subject_id` are ids without a foreign key: the history outlives both.
      *
      * NOT NULL store_id, under the policy `tenant` (TenantRls::TABLES), every key ON DELETE NO ACTION (a branch without
      * orders is deleted with its rows: BranchService::delete). Rows are kept StopListHistory::KEEP_DAYS days after they ended.
@@ -40,6 +46,7 @@ return new class extends Migration
                     $table->string('subject_type', 16);
                     $table->unsignedBigInteger('subject_id');
                     $table->jsonb('product_ids')->nullable();
+                    $table->boolean('ran_out')->default(true);
                     $table->timestamp('started_at');
                     $table->timestamp('until')->nullable();
                     $table->timestamp('ended_at')->nullable();
@@ -56,12 +63,14 @@ return new class extends Migration
         }
 
         $this->locked(fn () => DB::table('stop_list_history')->insertUsing(
-            ['store_id', 'branch_id', 'entry_id', 'subject_type', 'subject_id', 'product_ids', 'started_at', 'until'],
+            ['store_id', 'branch_id', 'entry_id', 'subject_type', 'subject_id', 'product_ids', 'ran_out', 'started_at', 'until'],
             DB::table('stop_list_entries as e')
                 ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('stop_list_history as h')->whereColumn('h.entry_id', 'e.id'))
                 ->selectRaw("e.store_id, e.branch_id, e.id, e.subject_type, e.subject_id, case when e.subject_type = 'ingredient' then "
                     . "(select coalesce(jsonb_agg(p.product_id order by p.product_id), '[]'::jsonb) from product_ingredients p where p.ingredient_id = e.subject_id and p.is_critical) end, "
-                    . "coalesce(e.created_at, e.updated_at, ?::timestamp), e.until", [now()->utc()->format('Y-m-d H:i:s')]),
+                    . "(e.reason is null or (lower(e.reason) ~ ? and lower(e.reason) !~ ?)), "
+                    . "coalesce(e.created_at, e.updated_at, ?::timestamp), e.until", [self::RAN_OUT, self::TIME_ENDED, now()->utc()->format('Y-m-d H:i:s')])
+                ->orderBy('e.id'),
         ));
     }
 

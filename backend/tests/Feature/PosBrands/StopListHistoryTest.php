@@ -86,6 +86,43 @@ class StopListHistoryTest extends TestCase
         $this->assertSame([['09:00', '10:00', '10:00'], ['10:30', null, null]], $this->periods());
     }
 
+    public function test_it_is_kept_whether_the_dish_ran_out(): void
+    {
+        $ranOut = fn () => StopListPeriod::query()->orderByDesc('id')->firstOrFail()->ran_out;
+        // The button says "Tugadi": without a reason it ran out
+        $id = $this->stop(['type' => 'product', 'id' => $this->dish->id]);
+        $this->assertTrue($ranOut());
+        // The reason of an entry can be changed while it stands
+        $this->stop(['type' => 'product', 'id' => $this->dish->id, 'reason' => 'Oshpaz kelmadi']);
+        $this->assertFalse($ranOut());
+        $this->stop(['type' => 'product', 'id' => $this->dish->id, 'reason' => 'Guruch tugadi']);
+        $this->assertTrue($ranOut());
+        $this->assertSame(1, StopListPeriod::query()->count());
+        $this->deleteJson("/api/v1/owner/stop-list/{$id}")->assertOk();
+
+        foreach ([
+            'Tugadi' => true, "Go'sht qolmadi" => true, 'Закончилось мясо' => true, 'Нет в наличии' => true, 'sold out' => true,
+            'Pech buzildi' => false, "Sifati yomon" => false, 'Muddati tugagan' => false, 'Сломалась печь' => false, 'Срок годности закончился' => false,
+        ] as $reason => $expected) {
+            $id = $this->stop(['type' => 'ingredient', 'id' => $this->chicken->id, 'reason' => $reason]);
+            $this->assertSame($expected, $ranOut(), $reason);
+            $this->deleteJson("/api/v1/owner/stop-list/{$id}")->assertOk();
+        }
+    }
+
+    public function test_a_time_whose_entry_is_gone_is_ended_by_the_next_sweep(): void
+    {
+        $id = $this->stop(['type' => 'product', 'id' => $this->dish->id]);
+        $this->stop(['type' => 'ingredient', 'id' => $this->chicken->id]);
+        // Gone without a word: a cascade of the database, or an end that could not be written
+        DB::table('stop_list_entries')->where('id', $id)->delete();
+        $this->assertSame([['09:00', null, null], ['09:00', null, null]], $this->periods());
+
+        $this->travel(1)->hours();
+        $this->assertSame(0, app(StopListService::class)->expire());
+        $this->assertSame([['09:00', null, '10:00'], ['09:00', null, null]], $this->periods());
+    }
+
     public function test_a_stopped_ingredient_keeps_the_dishes_it_closed_also_when_it_is_deleted(): void
     {
         $this->stop(['type' => 'ingredient', 'id' => $this->chicken->id]);
@@ -147,6 +184,7 @@ class StopListHistoryTest extends TestCase
         $this->stop(['type' => 'product', 'id' => $this->dish->id]);
         $this->travel(1)->hours();
         $this->stop(['type' => 'ingredient', 'id' => $this->chicken->id, 'until' => now()->addHour()->toIso8601String()]);
+        $this->stop(['type' => 'variant', 'id' => $this->dish->variants()->firstOrFail()->id, 'reason' => 'Oshpaz kelmadi']);
         StopListPeriod::query()->delete();
 
         // Twice: run again, it copies nothing a second time
@@ -154,11 +192,11 @@ class StopListHistoryTest extends TestCase
         $migration->up();
         $migration->up();
 
-        $this->assertSame([['09:00', null, null], ['10:00', '11:00', null]], $this->periods());
-        $this->assertSame([null, [(int) $this->dish->id]], StopListPeriod::query()->orderBy('id')->get()->pluck('product_ids')->all());
+        $this->assertSame([['09:00', null, null], ['10:00', '11:00', null], ['10:00', null, null]], $this->periods());
+        $this->assertSame([[null, true], [[(int) $this->dish->id], true], [null, false]], StopListPeriod::query()->orderBy('id')->get()->map(fn (StopListPeriod $row) => [$row->product_ids, $row->ran_out])->all());
         $this->travelTo(now()->setTime(12, 0));
         app(StopListService::class)->expire();
-        $this->assertSame([['09:00', null, null], ['10:00', '11:00', '11:00']], $this->periods(), 'a copied time ends like any other');
+        $this->assertSame([['09:00', null, null], ['10:00', '11:00', '11:00'], ['10:00', null, null]], $this->periods(), 'a copied time ends like any other');
     }
 
     /** A write that goes round the model would leave no history: the model's events are the only writer. */

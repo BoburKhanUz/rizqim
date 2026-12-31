@@ -119,6 +119,7 @@ class StopListService
                 ->flatMap(fn (StopListEntry $entry) => self::changed($entry->subject_type, (int) $entry->subject_id, true))
                 ->values()->all(), 'stop_list'));
         }
+        StopListHistory::endLost();
 
         return $expired->count();
     }

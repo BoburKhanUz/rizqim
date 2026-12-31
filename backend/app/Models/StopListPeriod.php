@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property StopListSubject $subject_type
  * @property int $subject_id
  * @property list<int>|null $product_ids the dishes a stopped ingredient closed; null for any other subject
+ * @property bool $ran_out false: it was taken off sale for another reason than running out
  * @property \Illuminate\Support\Carbon $started_at
  * @property \Illuminate\Support\Carbon|null $until
  * @property \Illuminate\Support\Carbon|null $ended_at
@@ -36,12 +37,15 @@ class StopListPeriod extends Model
 
     protected $guarded = ['id'];
 
+    protected $attributes = ['ran_out' => true];
+
     protected function casts(): array
     {
         return [
             'subject_type' => StopListSubject::class,
             'subject_id' => 'integer',
             'product_ids' => 'array',
+            'ran_out' => 'boolean',
             'started_at' => 'datetime',
             'until' => 'datetime',
             'ended_at' => 'datetime',
