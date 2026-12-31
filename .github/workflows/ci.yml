@@ -168,6 +168,7 @@ jobs:
               - 'customer/mobile/android/**'
               - 'customer/mobile/package*.json'
               - 'customer/mobile/scripts/check-server.sh'
+              - 'scripts/php-no-jit/**'
               - 'customer/mobile/scripts/check-ran.sh'
               - 'customer/mobile/scripts/lossy-proxy.mjs'
               - 'backend/app/Actions/Auth/**'
@@ -231,6 +232,7 @@ jobs:
               - 'packages/ts/**'
               - 'e2e/**'
               - 'scripts/e2e-stack.sh'
+              - 'scripts/php-no-jit/**'
               - '.github/workflows/ci.yml'
             # P6 hardware: the POS apps' Android builds (android-build job): the apps and plugins under pos/ and the shared
             # Dart packages they link
@@ -335,6 +337,7 @@ jobs:
               - 'packages/dart/rizqim_api/**'
               - 'e2e/pos/**'
               - 'scripts/pos-e2e.sh'
+              - 'scripts/php-no-jit/**'
               - 'pubspec*'
               - '.github/workflows/ci.yml'
             # PHASE8 H1-I: the alarm of a new order against the real backend (partner-stack-e2e job): the backend, the
@@ -418,6 +421,8 @@ jobs:
           php-version: '8.3'
           extensions: pdo_pgsql, pgsql, redis, intl, gd, bcmath, zip
           coverage: none
+          # setup-php turns the JIT on (opcache.jit=1235), production has it off: backend/docker/php.ini says why
+          ini-values: opcache.jit=off, opcache.jit_buffer_size=0
 
       - name: Composer cache directory
         id: composer-cache
@@ -531,6 +536,8 @@ jobs:
           php-version: '8.3'
           extensions: pdo_pgsql, pgsql, redis, intl, gd, bcmath, zip
           coverage: none
+          # setup-php turns the JIT on (opcache.jit=1235), production has it off: backend/docker/php.ini says why
+          ini-values: opcache.jit=off, opcache.jit_buffer_size=0
 
       - name: Composer cache directory
         id: composer-cache
@@ -667,6 +674,8 @@ jobs:
           php-version: '8.3'
           extensions: pdo_pgsql, pgsql, redis, intl, gd, bcmath, zip
           coverage: none
+          # setup-php turns the JIT on (opcache.jit=1235), production has it off: backend/docker/php.ini says why
+          ini-values: opcache.jit=off, opcache.jit_buffer_size=0
 
       - name: Composer cache directory
         id: composer-cache
@@ -750,6 +759,8 @@ jobs:
           php-version: '8.3'
           extensions: pdo_pgsql, pgsql, redis, intl, gd, bcmath, zip
           coverage: none
+          # setup-php turns the JIT on (opcache.jit=1235), production has it off: backend/docker/php.ini says why
+          ini-values: opcache.jit=off, opcache.jit_buffer_size=0
 
       - name: Composer cache directory
         id: composer-cache
@@ -1430,6 +1441,8 @@ jobs:
           php-version: '8.3'
           extensions: pdo_pgsql, pgsql, redis, intl, gd, bcmath, zip
           coverage: none
+          # setup-php turns the JIT on (opcache.jit=1235), production has it off: backend/docker/php.ini says why
+          ini-values: opcache.jit=off, opcache.jit_buffer_size=0
 
       - name: Composer cache directory
         id: composer-cache
@@ -1480,6 +1493,11 @@ jobs:
 
       - name: Build, start the stack and run the tests
         run: scripts/e2e-stack.sh
+
+      # A worker of the server that dies says nothing in its log
+      - name: Processes that crashed
+        if: failure()
+        run: scripts/ci-dead-processes.sh
 
       - name: Upload Playwright report and server logs
         if: failure()
@@ -1536,6 +1554,8 @@ jobs:
           php-version: '8.3'
           extensions: pdo_pgsql, pgsql, redis, intl, gd, bcmath, zip
           coverage: none
+          # setup-php turns the JIT on (opcache.jit=1235), production has it off: backend/docker/php.ini says why
+          ini-values: opcache.jit=off, opcache.jit_buffer_size=0
 
       - name: Composer cache directory
         id: composer-cache
@@ -1568,6 +1588,11 @@ jobs:
 
       - name: Start the stack and run the tests
         run: scripts/pos-e2e.sh
+
+      # A worker of the server that dies says nothing in its log
+      - name: Processes that crashed
+        if: failure()
+        run: scripts/ci-dead-processes.sh
 
       - name: Upload the servers' logs
         if: failure()
@@ -1622,6 +1647,8 @@ jobs:
           php-version: '8.3'
           extensions: pdo_pgsql, pgsql, redis, intl, gd, bcmath, zip
           coverage: none
+          # setup-php turns the JIT on (opcache.jit=1235), production has it off: backend/docker/php.ini says why
+          ini-values: opcache.jit=off, opcache.jit_buffer_size=0
 
       - name: Composer cache directory
         id: composer-cache
@@ -1681,6 +1708,11 @@ jobs:
       - name: A courier's day across the stack
         run: scripts/courier-e2e.sh
 
+      # A worker of the server that dies says nothing in its log
+      - name: Processes that crashed
+        if: failure()
+        run: scripts/ci-dead-processes.sh
+
       # Kept by the scripts only when they fail; the codes and tokens in them are this run's
       - name: Upload the servers' logs
         if: failure()
@@ -1729,6 +1761,8 @@ jobs:
           php-version: '8.3'
           extensions: pdo_pgsql, pgsql, redis, intl, gd, bcmath, zip, pcntl
           coverage: none
+          # setup-php turns the JIT on (opcache.jit=1235), production has it off: backend/docker/php.ini says why
+          ini-values: opcache.jit=off, opcache.jit_buffer_size=0
 
       - name: Composer cache directory
         id: composer-cache
@@ -1770,6 +1804,11 @@ jobs:
           TMPDIR: ${{ runner.temp }}
         run: partner/mobile/tool/server-check.sh
 
+      # A worker of the server that dies says nothing in its log
+      - name: Processes that crashed
+        if: failure()
+        run: scripts/ci-dead-processes.sh
+
       - name: Upload the servers' logs
         if: failure()
         uses: actions/upload-artifact@v4
@@ -1808,6 +1847,8 @@ jobs:
           php-version: '8.3'
           extensions: pdo_pgsql, pgsql, redis, intl, gd, bcmath, zip
           coverage: none
+          # setup-php turns the JIT on (opcache.jit=1235), production has it off: backend/docker/php.ini says why
+          ini-values: opcache.jit=off, opcache.jit_buffer_size=0
 
       - name: Composer cache directory
         id: composer-cache
@@ -2588,6 +2629,8 @@ jobs:
           php-version: '8.3'
           extensions: pdo_pgsql, pgsql, redis, intl, gd, bcmath, zip
           coverage: none
+          # setup-php turns the JIT on (opcache.jit=1235), production has it off: backend/docker/php.ini says why
+          ini-values: opcache.jit=off, opcache.jit_buffer_size=0
 
       - name: Composer cache directory
         id: composer-cache
@@ -2636,6 +2679,11 @@ jobs:
 
       - name: The session code against the real server
         run: customer/mobile/scripts/check-server.sh
+
+      # A worker of the server that dies says nothing in its log
+      - name: Processes that crashed
+        if: failure()
+        run: scripts/ci-dead-processes.sh
 
       - name: Upload the test report
         if: failure()
