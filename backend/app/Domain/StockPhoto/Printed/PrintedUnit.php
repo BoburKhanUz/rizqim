@@ -86,6 +86,12 @@ final readonly class PrintedUnit
         return $this->base !== null && !$this->isPiece();
     }
 
+    /** Grams, millilitres */
+    public function isSmall(): bool
+    {
+        return $this->isMeasure() && $this->factor->isLessThan(1);
+    }
+
     public function isPiece(): bool
     {
         return $this->base === MenuUnit::PIECE;

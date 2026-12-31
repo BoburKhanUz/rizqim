@@ -302,10 +302,32 @@ class StockImportApplyTest extends TestCase
         $second = $this->headed(['total' => '55 000'] + $head, $onion('11', '55 000'));
         $this->look($second)->assertJsonPath('data.same_as.uuid', $uuid);
         $this->apply($second, array_diff_key($this->asShown($second), ['seen_same_as' => true]))->assertConflict()->assertJsonPath('data.reason', 'same_paper');
-        // Another day's № 77 is another paper; one whose date nobody could read is the same when what it says it comes to is
-        $this->look($this->headed(['date' => '29.12.2026'] + $head, $onion('10', '40 000'), $rice))->assertJsonPath('data.same_as', null);
+        // Another day's № 77 is another paper, unless it comes to the same: then the date was read wrong, or not at all
+        $this->look($this->headed(['date' => '29.12.2026', 'total' => '55 000'] + $head, $onion('11', '55 000')))->assertJsonPath('data.same_as', null);
+        $this->look($this->headed(['date' => '29.12.2026'] + $head, $onion('10', '40 000'), $rice))->assertJsonPath('data.same_as.uuid', $uuid);
         $this->look($this->headed(['date' => ''] + $head, $onion('10', '40 000'), $rice))->assertJsonPath('data.same_as.uuid', $uuid);
         $this->look($this->headed(['date' => '', 'total' => '55 000'] + $head, $onion('11', '55 000')))->assertJsonPath('data.same_as', null);
+    }
+
+    /** Of two photos of one paper only the first had its number in it. */
+    public function test_a_list_without_the_number_of_the_first(): void
+    {
+        $line = ['name' => 'Лук', 'ingredient_id' => $this->goods['onion']->id, 'count' => '10', 'sum' => '40 000'];
+        $first = $this->headed(['number' => '77', 'date' => '30.12.2026'], $line);
+        $uuid = $this->apply($first, $this->asShown($first))->assertOk()->json('data.receipt_uuid');
+        $this->look($this->paper($line))->assertJsonPath('data.same_as.uuid', $uuid);
+        // Two numbers are two papers, however alike
+        $this->look($this->headed(['number' => '78', 'date' => '30.12.2026'], $line))->assertJsonPath('data.same_as', null);
+    }
+
+    /** And the other way round: the number was read on the second one only. */
+    public function test_a_number_the_first_photo_did_not_show(): void
+    {
+        $line = ['name' => 'Лук', 'ingredient_id' => $this->goods['onion']->id, 'count' => '10', 'sum' => '40 000'];
+        $first = $this->paper($line);
+        $uuid = $this->apply($first, $this->asShown($first))->assertOk()->json('data.receipt_uuid');
+        $this->look($this->headed(['number' => '77', 'date' => '30.12.2026'], $line))->assertJsonPath('data.same_as.uuid', $uuid);
+        $this->look($this->headed(['number' => '77', 'date' => '30.12.2026'], ['count' => '9', 'sum' => '36 000'] + $line))->assertJsonPath('data.same_as', null);
     }
 
     /** A list from the market has no number: the same branch, the same day, and as much money for as many lines, or mostly the same goods. */

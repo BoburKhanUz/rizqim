@@ -226,8 +226,8 @@ final class StockImports extends PhotoImports
 
     /**
      * The live receipt this very paper seems to have made already: one of the same number and date, or of the very same picture.
-     * With one of the two dates not read, they also come to the same. A paper without a number, a list from the market above all,
-     * may be one that was photographed in the same branch within a day.
+     * One of the same number that comes to the same is it too, whatever date was read. When one of the two has no number, a list
+     * from the market above all, it may be one that was photographed in the same branch within a day.
      *
      * @param  array{number: string|null, date: string|null, ...}  $paper
      * @param  list<string|null>  $totals  what it comes to: any of them
@@ -245,12 +245,12 @@ final class StockImports extends PhotoImports
         if ($paper['number'] !== null) {
             $numbered = fn () => $live()->where('document_number', $paper['number']);
             $receipt = $paper['date'] === null ? null : $numbered()->where('document_date', $paper['date'])->first();
-            $receipt ??= $this->comingTo($totals, $numbered()->when($paper['date'] !== null, fn ($query) => $query->whereNull('document_date'))->limit(self::ALIKE_MAX)->get())->first();
+            $receipt ??= $this->comingTo($totals, $numbered()->limit(self::ALIKE_MAX)->get())->first();
         }
         $receipt ??= $live()->whereIn('id', $applied()->whereHas('photos', fn ($query) => $query->whereIn('picture_hash', $import->photos->pluck('picture_hash')))->select('stock_receipt_id'))->first();
-        if ($receipt === null && $paper['number'] === null && $goods !== []) {
+        if ($receipt === null && $goods !== []) {
             $recent = $live()->where('branch_id', $import->branch_id)->where('received_at', '>=', now()->subDay())->whereIn('id', $applied()->select('stock_receipt_id'))
-                ->with('movements')->limit(self::ALIKE_MAX)->get();
+                ->when($paper['number'] !== null, fn ($query) => $query->whereNull('document_number'))->with('movements')->limit(self::ALIKE_MAX)->get();
             $asMuch = $this->comingTo($totals, $recent->filter(fn (StockReceipt $one) => $one->movements->count() === count($goods)))->modelKeys();
             $receipt = $recent->first(fn (StockReceipt $one) => in_array($one->id, $asMuch, true) || self::mostlyTheSame($goods, $one));
         }

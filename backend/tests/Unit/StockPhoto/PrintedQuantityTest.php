@@ -8,6 +8,8 @@ use App\Domain\StockPhoto\Printed\Paper;
 use App\Enums\MenuUnit;
 use App\Enums\StockLineAsk;
 use App\Enums\StockLineMark;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -100,7 +102,7 @@ class PrintedQuantityTest extends TestCase
             // The columns of the unit and the pack
             'a size in the unit' => ['2', 'меш (25 кг)', '50'], 'a size alone in the unit' => ['2', '25 кг', '50'], 'an unknown unit' => ['5', 'порция', '5', self::UNSURE], 'a unit and something' => ['5', 'кг нетто', '5', self::UNSURE],
             'a size in the pack' => ['2', 'меш', '50', null, [], MenuUnit::KG, '25 кг'], 'sacks in the pack' => ['2', '', '50', null, [], MenuUnit::KG, 'мешок 25 кг'],
-            'a number alone in the pack' => ['2', 'меш', '50', self::UNSURE, [], MenuUnit::KG, '25'], 'something else in the pack' => ['2', 'меш', '50', self::UNSURE, [], MenuUnit::KG, 'около 25 кг'],
+            'a number alone in the pack' => ['2', 'меш', '50', self::UNSURE, [], MenuUnit::KG, '25'], 'something else in the pack' => ['2', 'меш', '50', self::UNSURE, [], MenuUnit::KG, 'нетто 25 кг'], 'about so much in the pack' => ['2', 'меш', null, self::PACK, [], MenuUnit::KG, 'около 25 кг'],
             // What nobody can read
             'something behind it' => ['15 kg ?', '', '15', self::UNSURE], 'a word behind it' => ['15 taxminan', 'kg', '15', self::UNSURE], 'about' => ['~15', 'кг', '15', self::UNSURE],
             'half of a number' => [',5', 'кг', '5', self::UNSURE], 'thousands twice' => ['1.000.000', 'кг', null, self::ASK], 'two numbers' => ['15 20', 'кг', null, self::ASK],
@@ -141,23 +143,64 @@ class PrintedQuantityTest extends TestCase
             if (in_array($rest, ['7', '07', '-', '+', '/', '='], true) && preg_match('~^[-+/=] |\d [-+/=] \d|\d - \p{L}|\d (?:kg|кг|л|т) 0?7(?!\d)|^0?7 |[-+=]$~u', $text) === 1) {
                 continue; // that may be a notation of its own
             }
-            $line = $inUnit ? $this->line($count, $text, $one[5] ?? MenuUnit::KG, $one[6] ?? '') : $this->line($text, $unit, $one[5] ?? MenuUnit::KG, $one[6] ?? '');
+            // Money that goes with the number proves nothing about what was left over
+            $money = mt_rand(0, 1) === 0 || $quantity === null ? [] : ['price' => '10 000', 'sum' => (string) BigDecimal::of($quantity)->multipliedBy(10_000)->toScale(0, RoundingMode::HalfUp), 'known' => '10000'];
+            $line = $inUnit ? $this->line($count, $text, $one[5] ?? MenuUnit::KG, $one[6] ?? '', ...$money) : $this->line($text, $unit, $one[5] ?? MenuUnit::KG, $one[6] ?? '', ...$money);
             $this->assertTrue($line['ask'] === StockLineAsk::QUANTITY || in_array(StockLineMark::UNSURE, $line['marks'], true),
                 "«{$count}» «{$unit}» = {$quantity}, with «{$rest}» in it («{$text}»): {$line['quantity']}, and not a word");
+        }
+    }
+
+    /** Two numbers with whatever sign between them before "кг", in the name, the pack or the unit: no size in silence. */
+    public function test_an_unknown_shape_of_a_size_never_passes_silently(): void
+    {
+        mt_srand(418);
+        $signs = ['/', '~', '÷', ':', '+', '=', '|', '\\', '&', '…', '...', '-', '–', '—', '−', ' до ', '<', '>', '≈', '±', '_', '^', '@', '#', '!', '?', ';', '→', '//', ' / ', ' ~ ', ' - '];
+        $about = ['до ', '~', '≈', '±', '<', '>', '≤', 'около ', 'примерно ', 'от ', 'taxminan '];
+        for ($i = 0; $i < 4000; $i++) {
+            $low = mt_rand(1, 39) / 10;
+            $high = $low + mt_rand(1, 20) / 10;
+            [$low, $high] = array_map(fn (float $number) => str_replace('.', ',', (string) round($number, 1)), [$low, $high]);
+            $unit = ['кг', 'kg', 'л', 'г', 'гр'][mt_rand(0, 4)];
+            $size = (mt_rand(0, 4) === 0 ? $about[mt_rand(0, count($about) - 1)] . $high : $low . $signs[mt_rand(0, count($signs) - 1)] . $high) . [' ', ''][mt_rand(0, 1)] . $unit;
+            $base = $unit === 'л' ? MenuUnit::LITRE : MenuUnit::KG;
+            $line = match (mt_rand(0, 2)) {
+                0 => $this->line('10', 'шт', $base, name: "Tovar {$size}"),
+                1 => $this->line('10', 'шт', $base, $size),
+                default => $this->line('10', "кор {$size}", $base),
+            };
+            $this->assertTrue($line['ask'] !== null || in_array(StockLineMark::UNSURE, $line['marks'], true), "«{$size}»: {$line['quantity']}, and not a word");
+        }
+    }
+
+    /** Grams and millilitres are whole numbers: one with three decimals, or less than one of them, is doubted whatever it cost. */
+    public function test_odd_grams_never_pass_silently(): void
+    {
+        mt_srand(418);
+        for ($i = 0; $i < 3000; $i++) {
+            $kilos = mt_rand(0, 3) === 0 ? '0' : (string) mt_rand(0, 999);
+            $number = $kilos === '0' && mt_rand(0, 1) === 0 ? '0,' . mt_rand(1, 99) : $kilos . ['.', ','][mt_rand(0, 1)] . sprintf('%03d', mt_rand(1, 999));
+            $value = BigDecimal::of(str_replace(',', '.', $number));
+            [$unit, $base] = [['гр', MenuUnit::KG], ['г', MenuUnit::KG], ['мл', MenuUnit::LITRE]][mt_rand(0, 2)];
+            $price = mt_rand(1, 200) * 1000;
+            $sum = $value->multipliedBy($price)->multipliedBy([1, '0.001', 1000][mt_rand(0, 2)])->toScale(0, RoundingMode::HalfUp);
+            $money = mt_rand(0, 3) === 0 ? [] : ['price' => (string) $price, 'sum' => (string) $sum, 'known' => mt_rand(0, 1) === 0 ? null : (string) $price];
+            $line = mt_rand(0, 1) === 0 ? $this->line($number, $unit, $base, ...$money) : $this->line("{$number} {$unit}", '', $base, ...$money);
+            $this->assertTrue($line['ask'] !== null || $line['leave_out'] !== null || in_array(StockLineMark::UNSURE, $line['marks'], true), "«{$number}» {$unit}: {$line['quantity']}, and not a word");
         }
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function line(string $count, string $unit, MenuUnit $base = MenuUnit::KG, string $pack = ''): array
+    private function line(string $count, string $unit, MenuUnit $base = MenuUnit::KG, string $pack = '', string $name = 'Tovar', string $price = '', string $sum = '', ?string $known = null): array
     {
         $number = fn (string $printed) => ['state' => 'clear', 'printed' => $printed];
         $page = Paper::of(new PictureAnswer(['readable' => true, 'lines' => [[
-            'name' => 'Tovar', 'unit' => $unit, 'pack' => $pack, 'count' => $number($count), 'price' => $number(''), 'sum' => $number(''), 'kept' => $base === MenuUnit::PIECE ? 'piece' : 'kg', 'sure' => true,
+            'name' => $name, 'unit' => $unit, 'pack' => $pack, 'count' => $number($count), 'price' => $number($price), 'sum' => $number($sum), 'kept' => $base === MenuUnit::PIECE ? 'piece' : 'kg', 'sure' => true,
         ]]], 900, 1000), []);
         $this->assertNotNull($page);
 
-        return LineNumbers::of($page['lines'][0], $base, priced: true);
+        return LineNumbers::of($page['lines'][0], $base, known: $known, priced: true);
     }
 }
