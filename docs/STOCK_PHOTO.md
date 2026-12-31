@@ -22,13 +22,23 @@ Kod: `backend/app/Domain/StockPhoto`, umumiy qismi `backend/app/Domain/PhotoImpo
    |---|---|
    | `corrected` | son qo'lda o'zgartirilgan: yangisi olingan, ikkalasi `options` da |
    | `pack_from_price` | qop yoki quti og'irligi oxirgi narxdan topilgan |
+   | `pack_differs` | eslab qolingan og'irlik oxirgi narxga to'g'ri kelmaydi: ikkalasi `options` da |
    | `sum` | soni × narxi qog'ozdagi summaga teng emas: qog'ozdagi summa olingan |
    | `price` | narxi oldingisidan 3 baravardan ko'p farq qiladi |
    | `first_price` | bu masalliqning birinchi narxi, miqdorini esa tizim topgan |
-   | `unsure` | masalliq, raqam, birlik yoki uchta nol aniq emas |
+   | `unsure` | masalliq, raqam, birlik yoki uchta nol aniq emas, yoki miqdor yozuvining bir qismi tushunilmagan |
+   | `repeated` | ketma-ket ikki rasmning chetida bir xil qatorlar: qog'ozning bir joyi ikki marta olingan bo'lishi mumkin |
+
+   **Miqdor qoidasi:** son faqat yozuvning **hammasi** tushunilganda belgisiz olinadi («2 kg 500 gr», «25 кг x 2», «2 yarim»). Biror
+   narsa ortib qolsa qator sariq bo'ladi yoki miqdor so'raladi. Qoida bitta joyda: `Printed\PrintedQuantity`.
+
+   Ba'zi qatorlar kirimga o'zi qo'shilmaydi (`leave_out`): `return` — qaytarilgan (minus yoki «Возврат»), `nothing` — soni 0, kelmagan,
+   `free` — narxi 0. Bepul kelgan narsa faqat odam shuni belgilaganda (`free: true`) kiritiladi.
 
 4. Masalliq qaysi: shu restoran o'tgan safar aytgani → nomi bir xil (arxivdagisi qaytadi) → o'quvchi ro'yxatimizdan tanlagani → yangi.
    Qop og'irligi: qog'ozda yozilgani → eslab qolingani → oxirgi narx bo'yicha odatdagi o'lchov (12% ichida) → so'raladi.
+   Eslab qolingani faqat **o'sha o'ram** uchun (yashik 20 kg bo'lsa, bu «upak» haqida hech narsa demaydi). Faqat qog'ozda yozilgani va
+   odam tasdiqlagani eslab qolinadi, narxdan qilingan taxmin emas.
 5. `POST …/apply`: bitta tranzaksiya, ombor daftarining qulfi ostida. Yangi masalliqlar qo'shiladi (faqat nom va birlik), kirim
    `StockReceipts::create` orqali yoziladi, bosma nomlar eslab qolinadi (`stock_paper_names`). Bittasi yozilmasa hech biri yozilmaydi.
    Ikki odam birga bossa ham kirim bitta: ikkinchisi birinchisining natijasini `already: true` bilan oladi.
@@ -61,19 +71,24 @@ qoladi, navbatda turgan rasm hech qayerga yuborilmaydi.
 ## 3. Kim ishlata oladi va nimani ko'radi
 
 - `stock.manage` ruxsati bor odam, kirimdagi filial qoidalari bilan. Filialga biriktirilgan odamga boshqa filialning ro'yxati 404.
-- **Qog'ozning o'zidagi** narx va summani rasmga olgan hamma ko'radi. Oldingi narx (`last_price`) faqat tannarx huquqi borga. Huquqi
+- Tannarx huquqi yo'q odam faqat **o'zi boshlagan** ro'yxatni ko'radi (omborga kiritilgandan keyin ham), boshqanikiga 404. Filialda
+  hamkasbining 12 soatdan yangi ochiq ro'yxati tursa, yangisini boshlay olmaydi: 409 `stock_import_open`. Eskirgani bekor qilinadi.
+- **Qog'ozning o'zidagi** narx va summani rasmga olgan odam ko'radi. Oldingi narx (`last_price`) faqat tannarx huquqi borga. Huquqi
   yo'q odamga qop og'irligi va narx farqi faqat **o'zlari** kiritgan kirimlardan hisoblanadi: egasi qo'ygan narx taxminning o'zidan
   ham bilinmasin.
 - **Yangi masalliq qo'shish** odatda alohida ruxsat. Bu yerda `stock.manage` yetadi, faqat nom va birlik bilan; kim nima
   qo'shgani jurnalda (`stock_import.applied`, `meta.new_ingredients`).
-- Obunasi cheklangan restoranda ham ochiq, omborning boshqa sahifalari kabi (menyuni rasmdan kiritish esa yopiladi). Sarfni kunlik
-  chegara ushlaydi.
+- Obunasi cheklangan restoranda **yangi rasm o'qilmaydi**: 403 `subscription_locked`, menyudagi kabi. O'qib bo'lingan ro'yxatni omborga
+  kiritish va qo'lda kirim qilish ochiq qoladi.
 
 ## 4. Chegaralar
 
 - Bitta kiritishda 4 tagacha rasm, qayta olinganlari bilan 12 ta o'qish. Kunlik chegaradan oshsa 429 `stock_photo_limit`. Bir odam bir
   daqiqada 10 martagacha rasm yuboradi (oddiy 429).
-- Bitta rasmdan 100 tagacha qator, bitta kirimda ham 100 tagacha (qo'lda kiritish oynasida avvalgidek 50).
+- Bitta rasmdan 100 tagacha qator, bitta kirimda ham 100 tagacha (qo'lda kiritish oynasida avvalgidek 50). Rasmda ko'p bo'lsa,
+  olinmagan qatorlar soni `lines_cut` da aytiladi.
+- Bitta rasm bir kiritishga ikki marta qo'shilmaydi (422). Qog'ozning sanasi 400 kundan eski yoki ertadan keyin bo'lsa olinmaydi.
+- Rasm qayta olinsa qatorlarining kaliti (`key`) ham yangi: eski sahifadan yuborilgan ro'yxat 422 oladi va hech narsa yozilmaydi.
 - Rasmlar 30 kunda o'chadi: `stock-photo:sweep`, har kuni 03:55 (Toshkent). Filial o'chirilsa kirim bo'lmagan ro'yxatlari ham ketadi.
 - **Navbat menyu bilan bitta** (`photos`, ishchisi `queue-photos`), rasmlar birin-ketin o'qiladi. Kirim esa kuniga bir necha marta va
   odam kutib turganda kiritiladi: sakkiz rasmli menyu undan oldin tursa, kirim ikkita ishchi bilan ham bir necha daqiqa kutadi.
@@ -88,7 +103,7 @@ nomi `stock_import_photos`.
 
 ## 6. Dasturchilar uchun
 
-- Hamma son `Printed\` dagi toza sinflarda, har qoidaning sinovi `tests/Unit/StockPhoto/PrintedPaperTest.php` da. Yangi yozilish turi
+- Hamma son `Printed\` dagi toza sinflarda, har qoidaning sinovi `tests/Unit/StockPhoto` da (miqdor yozuvlari jadvali: `PrintedQuantityTest`). Yangi yozilish turi
   chiqsa avval o'sha yerga qator qo'shiladi.
 - Boshqa xizmatga o'tish: `Reader\StockReader` ning yangi sinfi; javob shakli `ClaudeStockReader::schema()`, uni `Printed\Paper` tekshiradi.
 - Mahalliy sinov va e2e: `STOCK_PHOTO_ENABLED=1`, `STOCK_PHOTO_READER=fake` (production'da ishlamaydi): tik rasm — № 418 nakladnoy (7 qator),

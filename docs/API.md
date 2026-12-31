@@ -177,6 +177,7 @@ ga aylantiradi; boshqa klientlar (Dart) ham shunday qilishi kerak.
 | `stock_photo_limit` | 429 | `POST /owner/stock/imports`, `.../photos/{n}` | kunlik chegara (restoran yoki hammasi) yoki bitta kiritishdagi 12 ta o'qish tugagan |
 | `stock_import_closed` | 409 | `/owner/stock/imports/{id}*` | ro'yxat omborga kiritilgan yoki bekor qilingan |
 | `stock_import_reading` | 409 | `.../apply` | rasmlardan biri hali o'qilmoqda: kuting yoki uni olib tashlang |
+| `stock_import_open` | 409 | `POST /owner/stock/imports` | filialda hamkasbining ochiq ro'yxati bor, bu odam uni ko'ra olmaydi: kuting yoki kirimni qo'lda yozing |
 | `stock_import_last_photo` | 409 | `DELETE .../photos/{n}` | oxirgi rasm: almashtiring yoki ro'yxatni bekor qiling |
 | `validation` | 422 | `/api/*` dagi har qanday so'rov | P3-26: maydon xatosi; `data.errors` (va yuqoridagi `errors`) — maydon → xabarlar |
 
