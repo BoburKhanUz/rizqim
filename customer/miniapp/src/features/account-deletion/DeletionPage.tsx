@@ -21,7 +21,7 @@ import { readFailure, type ServerAnswer } from '../signin/answers';
 import { CodeForm } from '../signin/CodeForm';
 import { FormError } from '../signin/ui';
 import { failureText, maskedPhone } from '../signin/words';
-import { answerOf } from './server';
+import { answerOf, WAIT_AT_MOST } from './server';
 import { deletionAsked, readWaiting, useDeletion, type WaitingDeletion } from './state';
 
 const RESEND_AFTER_MS = 60_000;
@@ -65,7 +65,7 @@ export function DeletionPage({ onClose }: { onClose: () => void }) {
   const digits = getUzPhoneDigits(user?.phone);
   const phone = digits ? maskedPhone(digits) : user?.phone ?? '';
 
-  const call = async (request: () => Promise<{ status?: number; data?: unknown }>, then: (answer: ServerAnswer) => void, code?: string) => {
+  const call = async (request: () => Promise<{ status?: number; data?: unknown }>, then: (answer: ServerAnswer) => void, no: (answer: ServerAnswer) => void = refused) => {
     if (running.current) return;
     running.current = true;
     setBusy(true);
@@ -74,7 +74,7 @@ export function DeletionPage({ onClose }: { onClose: () => void }) {
     running.current = false;
     setBusy(false);
     if (answer.status >= 200 && answer.status < 300) then(answer);
-    else refused(answer, code);
+    else no(answer);
   };
 
   const refused = (answer: ServerAnswer, code?: string) => {
@@ -110,22 +110,30 @@ export function DeletionPage({ onClose }: { onClose: () => void }) {
 
   const sendCode = () => {
     const again = step.name === 'code';
-    return call(() => api.post('/me/deletion/code'), () => setStep({ name: 'code', resendAt: Date.now() + RESEND_AFTER_MS, resent: again }));
+    return call(() => api.post('/me/deletion/code', undefined, WAIT_AT_MOST), () => setStep({ name: 'code', resendAt: Date.now() + RESEND_AFTER_MS, resent: again }));
   };
 
-  const request = (code?: string) =>
-    call(
-      () => api.post('/me/deletion', { ...(code ? { code } : {}), ...(keshbek > 0 ? { forfeit_keshbek: true } : {}) }),
+  const request = (code?: string) => {
+    const { token } = useAuthStore.getState();
+    return call(
+      () => api.post('/me/deletion', { ...(code ? { code } : {}), ...(keshbek > 0 ? { forfeit_keshbek: true } : {}) }, WAIT_AT_MOST),
       (answer) => {
         const waiting = readWaiting(answer.data) ?? { executeAfter: null, heldReason: null };
         // The server has ended every session, this one too. In Telegram the waiting screen takes the app's place and the
         // next request signs in again by itself; the installed app says goodbye first
-        if (!platform.features.signOut) deletionAsked(waiting);
+        if (!platform.features.signOut) deletionAsked(waiting, token);
         else if (open.current) setStep({ name: 'done', waiting });
         else leaveAccount();
       },
-      code,
+      (answer) => {
+        if (answer.status !== 0) return refused(answer, code);
+        // It may have been taken all the same. Asked again, the server answers the request that stands. Meanwhile the account
+        // says it: Telegram then shows the waiting screen (state.ts), the installed app, signed out by the server, its sign-in
+        setError(t('errNoAnswer'));
+        void api.get('/user', WAIT_AT_MOST).catch(() => {});
+      },
     );
+  };
 
   const done = step.name === 'done';
   // Asked, the server may already have ended the session: its answer is waited for. Then the only way is out of the account

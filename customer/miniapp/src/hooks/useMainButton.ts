@@ -133,7 +133,7 @@ export function useMainButton({ text, amount, onClick, enabled = true, waiting =
     let pending = false;
     const press = () => {
       const { text: action, onClick: handler, enabled: canPress, progress: running, settle: mustSettle } = latest.current;
-      const now = Date.now();
+      const now = performance.now();
       if (mustSettle && isEarly()) return;
       if (!canPress || running || pending) return;
       if (action === lastPress.text && now - lastPress.at < REPEAT_GUARD_MS) return;

@@ -13,6 +13,7 @@ import { useBackLayer } from '../../platform/hooks';
 import api from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import type { User } from '../../types';
+import { WAIT_AT_MOST } from '../account-deletion/server';
 import { readFailure, type ServerAnswer } from '../signin/answers';
 import { CodeForm } from '../signin/CodeForm';
 import { FormError, Spinner } from '../signin/ui';
@@ -79,7 +80,7 @@ export function PhonePage() {
   const start = async () => {
     if (digits.length !== 9) return;
     setError(null);
-    const answer = await call(() => api.post('/me/phone-change', { new_phone: `${UZ_PHONE_PREFIX}${digits}` }));
+    const answer = await call(() => api.post('/me/phone-change', { new_phone: `${UZ_PHONE_PREFIX}${digits}` }, WAIT_AT_MOST));
     if (!answer) return;
     const token = text(answer.data?.change_token);
     if (!isOk(answer) || token === '') return refused(answer, 'send');
@@ -89,7 +90,7 @@ export function PhonePage() {
 
   const prove = async (token: string, code: string) => {
     setError(null);
-    const answer = await call(() => api.post('/me/phone-change/prove', { change_token: token, code }));
+    const answer = await call(() => api.post('/me/phone-change/prove', { change_token: token, code }, WAIT_AT_MOST));
     if (!answer) return;
     if (isOk(answer) && answer.data?.state === 'proved') go({ name: 'new', token });
     else refused(answer, 'code');
@@ -99,7 +100,7 @@ export function PhonePage() {
   const look = useEffectEvent(async () => {
     if (step.name !== 'telegram') return;
     const { token } = step;
-    const answer = await ask(() => api.post('/me/phone-change/prove', { change_token: token }));
+    const answer = await ask(() => api.post('/me/phone-change/prove', { change_token: token }, WAIT_AT_MOST));
     if (!answer) return;
     if (isOk(answer) && answer.data?.state === 'proved') go({ name: 'new', token });
     // A lost or a too early question is asked again; only a clear refusal ends it
@@ -118,7 +119,7 @@ export function PhonePage() {
 
   const finish = async (token: string, code: string) => {
     setError(null);
-    const answer = await call(() => api.post('/me/phone-change/finish', { change_token: token, code }));
+    const answer = await call(() => api.post('/me/phone-change/finish', { change_token: token, code }, WAIT_AT_MOST));
     if (!answer) return;
     if (!isOk(answer)) return refused(answer, 'code');
     const changed = answer.data?.user as Pick<User, 'phone' | 'phone_verified_at'> | undefined;

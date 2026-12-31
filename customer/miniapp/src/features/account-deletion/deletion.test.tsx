@@ -28,9 +28,16 @@ const fixture = (name: string) => {
 // The real client over a fake server: what the interceptors hear is part of what is tested
 const sent: { url: string; body: unknown }[] = [];
 let answers: Record<string, { status: number; body: unknown }>;
+const SILENT = -1;
+let giveUp: (value?: unknown) => void = () => {};
 const adapter: AxiosAdapter = async (config) => {
   sent.push({ url: `${config.method} ${config.url}`, body: config.data ? JSON.parse(config.data as string) : undefined });
   const { status, body } = answers[`${config.method} ${config.url}`] ?? { status: 0, body: null };
+  // As axios does: given up after its timeout, and never without one
+  if (status === SILENT) {
+    await new Promise((resolve) => (giveUp = config.timeout ? resolve : () => {}));
+    throw new AxiosError('timeout', AxiosError.ECONNABORTED, config);
+  }
   if (status === 0) throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config);
   const response = { data: body, status, statusText: '', headers: {}, config };
   if (status >= 400) throw new AxiosError('refused', 'ERR_BAD_REQUEST', config, null, response);
@@ -223,10 +230,10 @@ describe('asking for a deletion', () => {
       await agreeAgain();
       delete answers[ASK];
       await click('Davom etish');
-      expect(screen.getByRole('alert')).toHaveTextContent("Internet yo'q");
+      expect(screen.getByRole('alert')).toHaveTextContent("Internetni tekshirib, qayta urinib ko'ring");
       serve(ASK, 200, fixture('deletion.post.pending'));
       await click('Davom etish');
-      expect(sent.map(({ url }) => url)).toEqual([ASK, ASK]);
+      expect(sent.filter(({ url }) => url.startsWith('post')).map(({ url }) => url)).toEqual([ASK, ASK]);
     });
 
     it('an account without a proved phone is not asked for a code, either', async () => {
@@ -269,6 +276,64 @@ describe('asking for a deletion', () => {
     expect(sent.map(({ url }) => url)).toEqual([CODE]);
     await click("O'chirishni so'rash");
     expect(sent.map(({ url }) => url)).toEqual([CODE, ASK]);
+  });
+
+  describe('without an answer', () => {
+    const askedOnce = async () => {
+      useAuthStore.getState().updateUser({ balance: 0 });
+      open();
+      await click('Davom etish');
+      serve(ASK, SILENT, null);
+      await typeCode();
+      expect(screen.queryByRole('button', { name: 'Orqaga' })).not.toBeInTheDocument();
+      giveUp();
+      await turn();
+    };
+    const state = (deletion: unknown) => serve('get /user', 200, { success: true, data: { user: makeUser(), store: null, sms_verification_required: false, account_deletion: true, deletion } });
+
+    it('to the code: says so, and one may leave or try again', async () => {
+      useAuthStore.getState().updateUser({ balance: 0 });
+      serve(CODE, SILENT, null);
+      open();
+      await click('Davom etish');
+      expect(screen.queryByRole('button', { name: 'Orqaga' })).not.toBeInTheDocument();
+      giveUp();
+      await turn();
+      expect(screen.getByRole('alert')).toHaveTextContent("Internet yo'q");
+      expect(screen.getByRole('button', { name: 'Orqaga' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Davom etish' })).toBeEnabled();
+    });
+
+    it('to the request, which was not made: it does not say so for sure, and the same code asks again', async () => {
+      state(null);
+      await askedOnce();
+      expect(screen.getByRole('alert')).toHaveTextContent("Javob kelmadi, so'rov yetib borgani aniq emas.");
+      expect(screen.getByRole('button', { name: 'Orqaga' })).toBeInTheDocument();
+      expect(useDeletion.getState().waiting).toBeNull();
+      serve(ASK, 200, fixture('deletion.post.pending'));
+      await click('Davom etish');
+      expect(sent.at(-1)).toEqual({ url: ASK, body: { code: '123456' } });
+      expect(useDeletion.getState().waiting?.executeAfter).toBe(fixture('deletion.post.pending').data.execute_after);
+    });
+
+    it('to the request, which was made: the server is asked, and the waiting screen comes by itself', async () => {
+      state(fixture('deletion.get.pending').data);
+      await askedOnce();
+      expect(useDeletion.getState().waiting?.executeAfter).toBe(fixture('deletion.get.pending').data.execute_after);
+    });
+
+    it('asked again in a new session: that one is not taken for ended', async () => {
+      serve('get /user', 0, null);
+      await askedOnce();
+      // The first request was made after all: its session is over, and the second goes out in a new one
+      api.defaults.adapter = (config) => {
+        useAuthStore.getState().setAuth('new token', makeUser(), null, false);
+        return adapter(config);
+      };
+      serve(ASK, 200, fixture('deletion.post.pending'));
+      await click('Davom etish');
+      expect(useDeletion.getState()).toMatchObject({ waiting: { heldReason: null }, endedToken: 'token' });
+    });
   });
 
   it('an account without a proved phone confirms with a fresh sign-in', async () => {

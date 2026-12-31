@@ -63,3 +63,23 @@ for (const gap of [80, 300, 600]) {
     await expect.poll(() => api.callsTo('POST', `/orders/${order.uuid}/complete`).length).toBe(1)
   })
 }
+
+for (const gap of [250, 600]) {
+  test(`two taps ${gap} ms apart on a lower card hand over one order`, async ({ page, api }) => {
+    const courier = api.signInAs('courier')
+    const orders = ['D301', 'D302', 'D303', 'D304'].map((short_code) =>
+      api.addOrder({ status: 'on_the_way', order_type: 'delivery', type: 'delivery', courier_id: courier.id, short_code, address: 'Chilonzor 9' }))
+    const complete = () => orders.filter(({ uuid }) => api.callsTo('POST', `/orders/${uuid}/complete`).length > 0).length
+    await page.goto('/courier')
+    const lower = page.getByRole('button', { name: /^Yetkazib berdim #/ }).first()
+    await lower.scrollIntoViewIfNeeded()
+    await pause(page)
+    const box = (await lower.boundingBox())!
+    const at = [box.x + box.width / 2, box.y + box.height / 2] as const
+    await page.touchscreen.tap(...at)
+    await page.waitForTimeout(gap)
+    await page.touchscreen.tap(...at)
+    await pause(page)
+    expect(complete()).toBe(1)
+  })
+}

@@ -17,8 +17,19 @@ const openAddress = async (page: Page) => {
   await page.getByRole('button', { name: 'Manzilni tahrirlash: Uy' }).click()
 }
 
-for (const gap of [80, 300]) {
-  test(`the button on the page: two taps ${gap} ms apart close a step and order nothing; a later one orders`, async ({ page, api }) => {
+// The order's own button, wherever it stands, a set time after it took the place of the step's
+const pressOrder = (page: Page, after: number) => page.evaluate(async (wait) => {
+  const button = () => document.querySelector<HTMLButtonElement>('[data-testid="main-button"] button')
+  const order = () => (button()?.textContent?.startsWith('Buyurtma berish') && !button()?.disabled ? button() : null)
+  const rest = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  button()!.click()
+  for (let i = 0; i < 1000 && !order(); i += 1) await rest(4)
+  await rest(wait)
+  order()!.click()
+}, after)
+
+for (const after of [10, 80, 300]) {
+  test(`the button on the page: a press ${after} ms after it left a step orders nothing; a later one orders`, async ({ page, api }) => {
     await withHome(page)
     await addLavashToCart(page)
     await expect(mainButton(page)).toBeEnabled()
@@ -26,11 +37,7 @@ for (const gap of [80, 300]) {
       await open(page)
       await expect(mainButton(page)).toHaveText(text)
       await page.waitForTimeout(800)
-      const box = (await mainButton(page).boundingBox())!
-      const at = [box.x + box.width / 2, box.y + box.height / 2] as const
-      await page.touchscreen.tap(...at)
-      await page.waitForTimeout(gap)
-      await page.touchscreen.tap(...at)
+      await pressOrder(page, after)
       await expect(mainButton(page)).toHaveText(/^Buyurtma berish/)
       await page.waitForTimeout(900)
       expect(api.callsTo('POST', '/orders')).toHaveLength(0)

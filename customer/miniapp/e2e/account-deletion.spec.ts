@@ -65,6 +65,19 @@ test('asked for in a Mini App opened long ago: it has to be opened again to take
   expect(deletion.state).toBeNull()
 })
 
+test('the answer is lost on the way: the request was made, and the waiting screen comes by itself', async ({ page, api }) => {
+  const deletion = installDeletion(api, '0.00')
+  await page.goto('/profile/delete')
+  await page.getByRole('button', { name: 'Davom etish' }).click()
+  await page.route('**/me/deletion', async (route) => {
+    api.handle('POST', '/me/deletion', {}, route.request().postDataJSON(), await route.request().headerValue('authorization'))
+    await route.abort('connectionreset')
+  })
+  await page.getByRole('textbox').fill('123456')
+  await expect(page.getByRole('heading', { name: "Hisobingiz o'chiriladi" })).toBeVisible()
+  expect(deletion.state).not.toBeNull()
+})
+
 test('held back: the reason is said', async ({ page, api }) => {
   installDeletion(api, '0.00').state = { state: 'held', held_reason: 'refund_due' }
   await page.goto('/')

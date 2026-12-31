@@ -27,10 +27,17 @@ const fixture = (name: string) => {
 
 const sent: { url: string; body: unknown }[] = [];
 let answers: Record<string, { status: number; body: unknown }>;
+const SILENT = -1;
+let giveUp: (value?: unknown) => void = () => {};
 const adapter: AxiosAdapter = async (config) => {
   const url = `${config.method} ${config.url}`;
   sent.push({ url, body: config.data ? JSON.parse(config.data as string) : undefined });
   const { status, body } = answers[url] ?? { status: 200, body: { success: true, data: [] } };
+  // As axios does: given up after its timeout, and never without one
+  if (status === SILENT) {
+    await new Promise((resolve) => (giveUp = config.timeout ? resolve : () => {}));
+    throw new AxiosError('timeout', AxiosError.ECONNABORTED, config);
+  }
   const response = { data: body, status, statusText: '', headers: {}, config };
   if (status >= 400) throw new AxiosError('refused', 'ERR_BAD_REQUEST', config, null, response);
   return response;
@@ -253,6 +260,29 @@ describe('the profile in the installed app', () => {
     ]);
     expect(shown()).toHaveTextContent("Raqamingiz o'zgardi: +998 90 765 43 21");
     expect(useAuthStore.getState().user?.phone).toBe('+998907654321');
+  });
+
+  it('without an answer at any step it says so, and one may leave', async () => {
+    const steps = [
+      ['post /me/phone-change', 'phone-change.200.old_phone'],
+      ['post /me/phone-change/prove', 'phone-change-prove.200.proved'],
+      ['post /me/phone-change/finish', 'phone-change-finish.200'],
+    ] as const;
+    await show();
+    await go("Raqamni o'zgartirish");
+    for (const [index, [path, name]] of steps.entries()) {
+      serve(path, SILENT, null);
+      await typeIn(index === 0 ? '907654321' : '111111');
+      if (index === 0) await click('Davom etish');
+      expect(screen.queryByRole('button', { name: 'Orqaga' })).not.toBeInTheDocument();
+      giveUp();
+      await turn();
+      expect(screen.getByRole('alert')).toHaveTextContent("Internet yo'q");
+      expect(screen.getByRole('button', { name: 'Orqaga' })).toBeInTheDocument();
+      serve(path, 200, fixture(name));
+      await click('Davom etish');
+    }
+    expect(shown()).toHaveTextContent("Raqamingiz o'zgardi");
   });
 
   it('or is proved in Telegram: the number to press, and the answer is found on the way back', async () => {

@@ -76,8 +76,6 @@ function DeliveryCard({ order, due, isCurrent, showCurrentMark, onPickUp, onDeli
   const phone = order.user?.phone;
   const waiting = order.status === 'courier_assigned';
   const paid = order.payment_status === 'paid';
-  // The button to hand over takes the place of "Yo'lga chiqdim", under a finger that may still be tapping
-  const settled = useSettled(`${order.status}|${isCurrent}`, false);
 
   return (
     <article
@@ -168,7 +166,7 @@ function DeliveryCard({ order, due, isCurrent, showCurrentMark, onPickUp, onDeli
             {actionLabel('pick_up', language, 'courier')}
           </Button>
         ) : (
-          <Button variant="success" icon={CheckCircle2} loading={busy} onClick={() => { if (settled()) onDeliver(order); }} fullWidth aria-label={`${actionLabel('confirm_delivery', language, 'courier')} ${code}`}>
+          <Button variant="success" icon={CheckCircle2} loading={busy} onClick={() => onDeliver(order)} fullWidth aria-label={`${actionLabel('confirm_delivery', language, 'courier')} ${code}`}>
             {actionLabel('confirm_delivery', language, 'courier')}
           </Button>
         ))}
@@ -251,6 +249,9 @@ export default function CourierDashboard() {
 
   const pickUp = (order: Order) => updateStatusMutation.mutate({ uuid: order.uuid, status: 'on_the_way' });
   const deliver = (order: Order) => completeMutation.mutate(order.uuid);
+  // Another button of the list slides under a finger that may still be tapping: the next step of the same delivery, or the
+  // next delivery once one is gone. That may be long after the press, when the answer is slow
+  const settled = useSettled(activeOrders.map((order) => `${order.uuid} ${order.status}`).join());
 
   // The screen's one main action is for the current delivery: always at the bottom, above the navigation, never
   // scrolled away. With several deliveries it is the first card, marked "Hozirgi" (current).
@@ -340,8 +341,8 @@ export default function CourierDashboard() {
                 due={dueOf(order)}
                 isCurrent={index === 0}
                 showCurrentMark={activeOrders.length > 1}
-                onPickUp={pickUp}
-                onDeliver={deliver}
+                onPickUp={(taken) => settled() && pickUp(taken)}
+                onDeliver={(taken) => settled() && deliver(taken)}
                 busy={busyUuid === order.uuid}
               />
             ))

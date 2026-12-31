@@ -8,7 +8,7 @@ import api from '../../services/api';
 import { readFailure } from '../signin/answers';
 import { Help } from '../signin/parts';
 import { failureText } from '../signin/words';
-import { answerOf } from './server';
+import { answerOf, WAIT_AT_MOST } from './server';
 import { DeletionWaits } from './DeletionWaits';
 import { mustReopen, setWaiting, useDeletion, type WaitingDeletion } from './state';
 
@@ -36,7 +36,7 @@ export function WaitingScreen({ deletion }: { deletion: WaitingDeletion }) {
     running.current = true;
     setBusy(true);
     setError(null);
-    const answer = await answerOf(api.post('/me/deletion/cancel'));
+    const answer = await answerOf(api.post('/me/deletion/cancel', undefined, WAIT_AT_MOST));
     running.current = false;
     // 409 not_requested: cancelled already
     if (answer.status === 200 || answer.data?.reason === 'not_requested') return setWaiting(null);

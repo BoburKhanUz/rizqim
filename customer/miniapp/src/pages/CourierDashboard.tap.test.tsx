@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
 import { resetMainButtonForTests } from '../hooks/useMainButton';
 import { useAuthStore } from '../store/authStore';
@@ -20,16 +20,21 @@ let orders: Order[];
 let calls: FakeCall[];
 let client: QueryClient;
 let now = 0;
+/** The answer to a press comes after this. */
+let answered: Promise<void>;
 
 beforeEach(() => {
   now = Date.now();
   vi.spyOn(Date, 'now').mockImplementation(() => now);
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  answered = Promise.resolve();
   client = new QueryClient();
   useLanguageStore.setState({ language: 'uz' });
   useAuthStore.getState().setAuth('token', makeUser({ role: 'courier' }), makeStore(), false);
-  ({ calls } = stubStaffApi((call) => {
+  ({ calls } = stubStaffApi(async (call) => {
     const [, uuid, step] = /^\/orders\/([^/]+)\/(status|complete)$/.exec(call.path) ?? [];
     if (call.method === 'POST' && uuid) {
+      await answered;
       orders = orders.map((order) => (order.uuid === uuid ? { ...order, status: step === 'status' ? 'on_the_way' : 'delivered' } : order));
       return success({});
     }
@@ -42,10 +47,12 @@ afterEach(() => {
   client.clear();
   resetMainButtonForTests();
   useAuthStore.getState().logout();
-  vi.mocked(Date.now).mockRestore();
+  vi.restoreAllMocks();
 });
 
 const delivery = (id: number, status: Order['status']) => makeOrder({ id, uuid: `o-${id}`, short_code: `K${id}`, status, order_type: 'delivery', type: 'delivery' });
+/** Whatever a press sends has been sent. */
+const quiet = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 const sent = () => calls.filter((call) => call.method === 'POST').map((call) => call.path);
 // The main button; the one of a card also names its order
 const button = () => screen.getByRole('button', { name: 'Yetkazib berdim' });
@@ -67,6 +74,7 @@ it('the second tap on "Yo\'lga chiqdim" does not hand the order over; one a mome
   await waitFor(() => expect(next).toBeEnabled());
   now += 300;
   fireEvent.click(next);
+  await quiet();
   expect(sent()).toEqual(['/orders/o-1/status']);
 
   now += 400;
@@ -86,6 +94,7 @@ it('a tap meant for one delivery does not hand over the next one, which has the 
   await waitFor(() => expect(button()).toBeEnabled());
   now += 100;
   fireEvent.click(button());
+  await quiet();
   expect(sent()).toEqual([`/orders/o-${first}/complete`]);
 
   now += 600;
@@ -96,14 +105,58 @@ it('a tap meant for one delivery does not hand over the next one, which has the 
 it("the button in the card of a further delivery waits the same way", async () => {
   orders = [delivery(1, 'on_the_way'), delivery(2, 'courier_assigned')];
   show();
-  fireEvent.click(await screen.findByRole('button', { name: "Yo'lga chiqdim #K2" }));
+  const pickUp = await screen.findByRole('button', { name: "Yo'lga chiqdim #K2" });
+  now += 1000;
+  fireEvent.click(pickUp);
   const next = await screen.findByRole('button', { name: 'Yetkazib berdim #K2' });
   await waitFor(() => expect(next).toBeEnabled());
   now += 300;
   fireEvent.click(next);
+  await quiet();
   expect(sent()).toEqual(['/orders/o-2/status']);
 
   now += 800;
   fireEvent.click(next);
   await waitFor(() => expect(sent()).toEqual(['/orders/o-2/status', '/orders/o-2/complete']));
+});
+
+describe('several deliveries on their way', () => {
+  const card = (id: number) => screen.findByRole('button', { name: `Yetkazib berdim #K${id}` });
+  beforeEach(() => {
+    orders = [1, 2, 3, 4].map((id) => ({ ...delivery(id, 'on_the_way'), created_at: `2026-10-0${id}T09:00:00Z` }));
+  });
+
+  it.each([250, 600])('two taps %i ms apart on a lower card do not hand over the one that slides under the finger', async (gap) => {
+    show();
+    const first = await card(2);
+    now += 1000;
+    fireEvent.click(first);
+    await waitFor(() => expect(first).not.toBeInTheDocument());
+    now += gap;
+    fireEvent.click(await card(3));
+    await quiet();
+    expect(sent()).toEqual(['/orders/o-2/complete']);
+
+    // Meant, it works; the ignored tap did not start the time again
+    now += 700 - gap;
+    fireEvent.click(await card(3));
+    await waitFor(() => expect(sent()).toEqual(['/orders/o-2/complete', '/orders/o-3/complete']));
+  });
+
+  it('nor does one that comes right after a slow answer', async () => {
+    let answer = () => {};
+    answered = new Promise((resolve) => (answer = resolve));
+    show();
+    const first = await card(2);
+    now += 1000;
+    fireEvent.click(first);
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    now += 3000;
+    answer();
+    await waitFor(() => expect(first).not.toBeInTheDocument());
+    now += 100;
+    fireEvent.click(await card(3));
+    await quiet();
+    expect(sent()).toEqual(['/orders/o-2/complete']);
+  });
 });

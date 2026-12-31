@@ -99,7 +99,7 @@ beforeEach(() => {
   fake.initData = '';
   // Presses further apart than the repeat guard, unless a test says otherwise
   now += 10_000;
-  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
 });
 
 afterEach(() => {
@@ -457,6 +457,21 @@ describe.each(['the dock', 'Telegram'])('useMainButton: an action that cannot be
     now += 600;
     press();
     expect(deliver.mock.calls).toEqual([['K1'], ['K2']]);
+  });
+
+  it("is not dead for as long as the phone's clock was put back", () => {
+    const order = vi.fn();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(5_000_000);
+    const { rerender } = render(step('Tayyor', vi.fn()));
+    press();
+    rerender(step('Buyurtma berish', order));
+    clock.mockReturnValue(5_000_000 - 3_600_000);
+    now += 700;
+    press();
+    clock.mockReturnValue(5_000_000 - 7_200_000);
+    now += 700;
+    press();
+    expect(order).toHaveBeenCalledTimes(2);
   });
 
   it('is pressed at once when nothing else could be pressed there', () => {

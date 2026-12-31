@@ -28,6 +28,37 @@ test('the deletion runs: back does nothing, and the app says goodbye', async ({ 
   await expect(page).toHaveURL(/\/profile\/delete$/)
 })
 
+test('the deletion gets no answer: after 20 seconds it says so, and back works', async ({ page, api, native, session }) => {
+  test.setTimeout(60_000)
+  session.hold({ ...api.user, ...proved() }, 24 * 60)
+  installDeletion(api, '0.00')
+  await page.goto('/profile/settings')
+  await page.getByRole('link', { name: "Hisobni o'chirish" }).tap()
+  await page.getByRole('button', { name: 'Davom etish' }).tap()
+  await page.route('**/me/deletion', () => {})
+  await page.getByRole('textbox').fill('123456')
+  await expect(page.getByRole('button', { name: 'Orqaga' })).toHaveCount(0)
+  await expect(page.getByRole('alert').filter({ hasText: "so'rov yetib borgani aniq emas" })).toBeVisible({ timeout: 25_000 })
+  await native.back()
+  await expect(page).toHaveURL(/\/profile\/settings$/)
+})
+
+test('the deletion was made, its answer lost: signed out, and the waiting comes after signing in', async ({ page, api, session }) => {
+  session.hold({ ...api.user, ...proved() }, 24 * 60)
+  const deletion = installDeletion(api, '0.00')
+  await page.goto('/profile/delete')
+  await page.getByRole('button', { name: 'Davom etish' }).tap()
+  session.reply('/auth/refresh', { status: 401, body: { success: false, message: '', data: { reason: 'refresh_invalid' } } })
+  await page.route('**/me/deletion', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback()
+    api.handle('POST', '/me/deletion', {}, route.request().postDataJSON(), await route.request().headerValue('authorization'))
+    await route.abort('connectionreset')
+  })
+  await page.getByRole('textbox').fill('123456')
+  await expect(page.getByTestId('app-sign-in-gate')).toBeVisible()
+  expect(deletion.state).not.toBeNull()
+})
+
 test('the number changes: back does nothing while the server is asked', async ({ page, api, native, session }) => {
   session.hold({ ...api.user, ...proved() }, 24 * 60)
   session.reply('/me/phone-change', answer('phone-change.200.old_phone'))
