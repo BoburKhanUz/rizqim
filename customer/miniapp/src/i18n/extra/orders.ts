@@ -5,6 +5,7 @@ import { defineTexts } from '../defineTexts';
 export const addressTexts = defineTexts({
   uz: {
     locate: 'Joylashuvimni aniqlash',
+    locateShort: 'Joylashuvim',
     locating: 'Aniqlanmoqda...',
     // The installed app only: said before the phone asks for the permission
     locateWhy: "Manzilni tezroq topish uchun. Ruxsat bermasangiz ham, xaritada belgilash va qidirish ishlaydi.",
@@ -27,13 +28,14 @@ export const addressTexts = defineTexts({
     pinMissing: 'Joylashuv hali belgilanmagan: xaritani bosing, joylashuvingizni aniqlang yoki manzilni qidiring.',
     mapLoading: 'Xarita yuklanmoqda...',
     mapFailed: "Xaritani yuklab bo'lmadi.",
-    mapFailedHint: 'Joylashuvni "Joylashuvimni aniqlash" tugmasi yoki manzilni qidirish orqali belgilashingiz mumkin.',
+    mapFailedHint: 'Joylashuvni "Joylashuvim" tugmasi yoki manzilni qidirish orqali belgilashingiz mumkin.',
     mapReload: 'Sahifani yangilash',
     zoomIn: 'Kattalashtirish',
     zoomOut: 'Kichiklashtirish',
   },
   ru: {
     locate: 'Определить моё место',
+    locateShort: 'Моё место',
     locating: 'Определяем...',
     locateWhy: 'Чтобы быстрее найти адрес. Без разрешения тоже можно: отметьте место на карте или найдите адрес.',
     locateUnsupported: 'Телефон не может определить место. Отметьте его на карте или найдите адрес.',
@@ -55,13 +57,14 @@ export const addressTexts = defineTexts({
     pinMissing: 'Место ещё не отмечено: нажмите на карту, определите своё место или найдите адрес.',
     mapLoading: 'Карта загружается...',
     mapFailed: 'Не удалось загрузить карту.',
-    mapFailedHint: 'Место можно указать кнопкой «Определить моё место» или через поиск адреса.',
+    mapFailedHint: 'Место можно указать кнопкой «Моё место» или через поиск адреса.',
     mapReload: 'Обновить страницу',
     zoomIn: 'Приблизить',
     zoomOut: 'Отдалить',
   },
   en: {
     locate: 'Find my location',
+    locateShort: 'My location',
     locating: 'Finding...',
     locateWhy: 'To find your address faster. You can also say no: tap the map or search instead.',
     locateUnsupported: 'Your phone cannot find its location. Tap the map or search for the address.',
@@ -83,7 +86,7 @@ export const addressTexts = defineTexts({
     pinMissing: 'Your place is not marked yet: tap the map, find your location or search for the address.',
     mapLoading: 'Loading the map...',
     mapFailed: 'The map could not be loaded.',
-    mapFailedHint: 'You can still use “Find my location” or search for the address.',
+    mapFailedHint: 'You can still use “My location” or search for the address.',
     mapReload: 'Reload the page',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',

@@ -43,6 +43,12 @@ export function cartLineTitle(item: Pick<CartItem, 'name' | 'variantId' | 'unit'
   return said ? dish : item.name;
 }
 
+// The title in its two parts, for a screen that sets the size on a line of its own; `size` is absent where the title leaves it out.
+export function cartLineParts(item: Pick<CartItem, 'name' | 'variantId'>, title: string): { dish: string; size?: string } {
+  const parts = item.variantId && title === item.name ? splitName(item.name) : null;
+  return parts && parts[0] ? { dish: parts[0], size: parts[1] } : { dish: title };
+}
+
 type Line = Pick<CartItem, 'id' | 'name' | 'variantId' | 'unit'>;
 
 // The titles of a whole cart, by line. Two different variants never read the same: where the short names meet, each has

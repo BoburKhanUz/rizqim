@@ -279,6 +279,9 @@ export async function unreadable(page: Page): Promise<string[]> {
     const { violations } = await (window as unknown as { axe: Axe }).axe.run(document, { resultTypes: ['violations'] })
     return violations.filter(({ impact }) => impact === 'serious' || impact === 'critical').flatMap(({ id, impact, nodes }) => nodes.map(({ html, failureSummary }) => `axe ${impact} ${id}: ${html.slice(0, 160)} ${failureSummary.replace(/\s+/g, ' ').slice(0, 200)}`))
   })
+  // The one label under 4.5:1, by the owner's decision of 31.12.2026 (docs/DESIGN.md): the open tab, in the action's orange on
+  // white. Any other colours of it, and any other words, are still a finding
+  const allowed = (finding: string) => finding.startsWith('axe serious color-contrast: <span data-tab-label') && /foreground color: #f4590b, background color: #ffffff/.test(finding)
   await still.evaluate((style) => style.parentNode?.removeChild(style))
-  return [...found, ...violations]
+  return [...found, ...violations.filter((finding) => !allowed(finding))]
 }

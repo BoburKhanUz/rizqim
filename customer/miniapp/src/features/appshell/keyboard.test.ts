@@ -13,6 +13,8 @@ describe('keyboardState', () => {
     // The shell does not resize the page: the keyboard lies over it
     ['the shell says so and the page kept its size', input({ native: { open: true, height: 300 } }), { open: true, height: 300 }],
     ['only the visible part became smaller', input({ typing: true, visual: 480 }), { open: true, height: 300 }],
+    // iOS moved the visible part down to the field: less of the keyboard is below the page's bottom
+    ['the visible part was moved down', input({ typing: true, visual: 480, offset: 120 }), { open: true, height: 180 }],
     // Not a keyboard: a split screen, or the browser's own bars
     ['the page is smaller without a field', input({ inner: 480, visual: 480 }), { open: false, height: 0 }],
     ['a few pixels less while typing', input({ typing: true, inner: 724, visual: 724 }), { open: false, height: 0 }],

@@ -1,5 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+// Here and not an @import of index.css: Tailwind joins the files without moving the addresses of the fonts
+import './fonts/rizqimSans.css';
 import './index.css';
 import App from './App.tsx';
 import { initSentry, isSentryConfigured, reportCaughtError } from './lib/sentry';

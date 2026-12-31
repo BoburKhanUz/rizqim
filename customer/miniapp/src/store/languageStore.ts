@@ -91,6 +91,7 @@ export const translations = {
     offlineTitle: "Internet yo'q",
     offlineText: "Iltimos, internet aloqasini tekshiring va qaytadan urining.",
     // Bottom navigation
+    nav_home: 'Bosh sahifa',
     nav_analytics: 'Hisobot',
     nav_menu: 'Menyu',
     nav_orders: 'Buyurtmalar',
@@ -417,6 +418,7 @@ export const translations = {
     pageLoadErrorTitle: 'Не удалось загрузить страницу',
     offlineTitle: 'Нет подключения к интернету',
     offlineText: 'Проверьте подключение к интернету и попробуйте снова.',
+    nav_home: 'Главная',
     nav_analytics: 'Аналитика',
     nav_menu: 'Меню',
     nav_orders: 'Заказы',
@@ -741,6 +743,7 @@ export const translations = {
     pageLoadErrorTitle: 'Could not load the page',
     offlineTitle: 'No internet connection',
     offlineText: 'Check your internet connection and try again.',
+    nav_home: 'Home',
     nav_analytics: 'Analytics',
     nav_menu: 'Menu',
     nav_orders: 'Orders',

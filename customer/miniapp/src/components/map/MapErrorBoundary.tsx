@@ -6,7 +6,7 @@ import { Button } from '../ui';
 
 interface MapErrorBoundaryProps {
   children: ReactNode;
-  height: number;
+  height: number | string;
   /** Shown instead of the notice of the address form. */
   fallback?: ReactNode;
 }
@@ -32,7 +32,7 @@ export default class MapErrorBoundary extends Component<MapErrorBoundaryProps, M
   }
 }
 
-function MapFailed({ height }: { height: number }) {
+function MapFailed({ height }: { height: number | string }) {
   const t = useAddressTexts();
   return (
     <div className="flex flex-col items-center justify-center gap-2 rounded-card bg-danger-soft px-4 text-center" style={{ height }} role="alert">

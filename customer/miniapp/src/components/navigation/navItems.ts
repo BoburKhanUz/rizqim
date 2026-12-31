@@ -1,33 +1,33 @@
 import {
   BarChart3,
   ClipboardList,
-  Home as HomeIcon,
   LayoutGrid,
-  List,
   PackageX,
-  ShoppingBag,
   User as UserIcon,
   Users,
-  type LucideIcon,
 } from 'lucide-react';
+import type { ComponentType } from 'react';
+import { BasketIcon, HomeIcon, PersonIcon, ReceiptIcon } from './shopIcons';
 import type { TranslationKey } from '../../store/languageStore';
 import type { UserRole } from '../../types';
 
 export interface NavItem {
   to: string;
-  icon: LucideIcon;
+  icon: ComponentType<{ className?: string; 'aria-hidden'?: 'true' }>;
   labelKey: TranslationKey;
   // Shows the number of items in the cart
   cartBadge?: boolean;
+  // Shows a dot while an order is on its way
+  orderDot?: boolean;
 }
 
 const PROFILE: NavItem = { to: '/profile', icon: UserIcon, labelKey: 'nav_profile' };
 
 const CUSTOMER: NavItem[] = [
-  { to: '/', icon: HomeIcon, labelKey: 'catalog' },
-  { to: '/cart', icon: ShoppingBag, labelKey: 'cart', cartBadge: true },
-  { to: '/orders', icon: List, labelKey: 'myOrders' },
-  PROFILE,
+  { to: '/', icon: HomeIcon, labelKey: 'nav_home' },
+  { to: '/orders', icon: ReceiptIcon, labelKey: 'nav_orders', orderDot: true },
+  { to: '/cart', icon: BasketIcon, labelKey: 'cart', cartBadge: true },
+  { ...PROFILE, icon: PersonIcon },
 ];
 
 const STAFF: Partial<Record<UserRole, NavItem[]>> = {

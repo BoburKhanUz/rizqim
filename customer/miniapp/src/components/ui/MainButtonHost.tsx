@@ -1,6 +1,8 @@
 import { useMainButtonFallback } from '../../hooks/useMainButton';
 import { useOffline } from '../../platform/hooks';
 import { Button, cx } from '@rizqim/ui';
+import { useLook } from '../../lib/look';
+import { ShopButton } from '../look/ShopButton';
 import { OFF_BUTTON } from './offButton';
 
 // The in-page stand-in for Telegram's MainButton (hooks/useMainButton.ts), drawn in the bottom dock above the
@@ -8,11 +10,31 @@ import { OFF_BUTTON } from './offButton';
 // installed app; Telegram's build covers the whole app then). Renders nothing while no screen asks for a main button or
 // while Telegram's own is used.
 export function MainButtonHost() {
-  const { owner, text, enabled, waiting, progress, visible, onClick } = useMainButtonFallback();
+  const { owner, text, amount, enabled, waiting, progress, visible, onClick } = useMainButtonFallback();
   const { offline } = useOffline();
+  const shop = useLook() === 'shop';
   if (!owner || !visible) return null;
   // Off, its label is the reason ("Eng kam buyurtma: 30 000 so'm"): grey, and as easy to read as any other text
   const off = ((!enabled && !waiting) || offline) && !progress;
+  if (shop) {
+    return (
+      <div data-testid="main-button" className="bg-page px-5 pt-2.5 pb-3">
+        <ShopButton
+          // Off, it is grey and says why
+          kind={off ? 'soft' : 'main'}
+          fullWidth
+          disabled={!enabled || offline}
+          loading={progress}
+          onClick={onClick}
+          amount={off ? undefined : amount}
+          // Waiting for an answer, it keeps the look of the action
+          className={cx(off ? 'min-h-14' : amount && 'px-5', !off && !enabled && 'disabled:bg-action! disabled:text-main! disabled:font-extrabold! disabled:text-on-action!')}
+        >
+          {text}
+        </ShopButton>
+      </div>
+    );
+  }
   return (
     <div className="dock-ground px-4 pb-3">
       {/* A colour of the dark theme lets the page's text through: the button has a ground of its own */}

@@ -124,6 +124,65 @@ Pastki dock (`components/ui/BottomDock.tsx`): MainButton o'rinbosari → savat p
 Safe area (`env(safe-area-inset-bottom)`, `--tg-safe-area-inset-bottom`, `--tg-content-safe-area-inset-bottom`)
 hisobga olinadi. Sahifalarda `fixed bottom-[NNpx]` yozmang.
 
+## Mijoz ilovasining ko'rinishi
+
+Mijoz ko'radigan ekranlar (Mini App'da mijoz roli, kirishdan oldingi ekran, o'rnatiladigan ilova) o'z ko'rinishiga ega.
+Xodim ekranlari, hamkor paneli va admin sayt yuqoridagi umumiy ko'rinishda qoladi; `packages/ts/ui` o'zgarmaydi.
+
+`src/lib/look.ts` rolga qarab `<html data-look="shop">` yoki `"staff"` qo'yadi. `shop` da `src/index.css` paket tokenlarini
+qayta bog'laydi (sahifa = `surface`, `brand` = `ink`, `surface-2` va `brand-soft` = `soft`), shuning uchun paketning
+`Button`, `Dialog`, `Field` kabi qismlari ham shu ko'rinishda chiqadi. Telegram bergan ranglar (`--rz-host-*`) avvalgidek ishlaydi.
+
+**Shrift.** "Rizqim Sans": lotin uchun Plus Jakarta Sans, kirill uchun Manrope (ikkalasi OFL, `src/fonts/`), qalinligi 500–800.
+Fayllar ilova ichida, tarmoqdan olinmaydi. U kelguncha telefonning kengligi tenglashtirilgan o'z shrifti turadi.
+
+| Token | Light | Dark | Qayerda |
+|---|---|---|---|
+| `action` / `on-action` | `#f4590b` / `#ffffff` | shu | ekrandagi bitta asosiy tugma, dumaloq "+", belgilangan radio va katak, buyurtmaning hozirgi qadami, ochiq bo'lim (ikonka va yozuv), sevimlining yuragi. Boshqa hech qayerda |
+| `ink` / `on-ink` | `#0f172a` / `#ffffff` | `#f1f5f9` / `#0f172a` | kichik va ikkinchi asosiy tugma, savatdagi son |
+| `soft` | `#f4f5f7` | oq, 8% | sokin tugma, maydon, oddiy eslatma, bo'limlar orasidagi 8px tasma |
+| `sun` / `on-sun` | `#ffe3a6` / `#0f172a` | `#4a3a16` / `#ffe3a6` | aksiya, kirish ekranining tepasi, "taom tugadi" va "eng kam summa" eslatmalari, to'lov kutilayotgan holat |
+| `night` / `on-night` / `night-muted` | `#0f172a` / `#ffffff` / `#cbd5e1` | `#2a3a4f` / shu / shu | keshbek, do'stni taklif qilish, "Ertaga 09:00 da ochiladi" |
+| `outline` / `track` | `#cbd2da` / `#dfe3e8` | oq, 24% / 16% | tanlanmagan tanlov chizig'i / qadamlar chizig'i |
+
+O'lchamlar: matn `note` 14/20, `item` 16/22, `main` 19/24, `heading` 21/27, `screen` 25/30, `hero` 28/35; radius `field` 16,
+`button` 18, `photo` 22, `panel` 28. Sahifa cheti 20px (`px-5`).
+
+### Kontrast
+
+| Juftlik | Light | Dark |
+|---|---|---|
+| `on-action` / `action` | **3.34** | **3.34** |
+| `action` / sahifa (ochiq bo'lim yozuvi) | **3.34** | 4.87 |
+| `on-ink` / `ink` | 17.85 | 16.3 |
+| `fg` / `soft` | 16.37 | 11.75 |
+| `fg-muted` / sahifa | 5.43 | 6.71 |
+| `fg-muted` / `soft` | 4.97 | 5.3 |
+| `on-sun` / `sun` | 14.27 | 8.8 |
+| `night-muted` / `night` | 12.02 | 7.79 |
+| `on-action` / `action-deep` (Telegram'ning o'z tugmasi) | 5.18 | 5.18 |
+
+**Egasining qarori (31.12.2026):** `#f4590b` ustidagi oq yozuv (3.34:1) 4.5:1 dan past, lekin ikki joyda ruxsat etilgan: 19px/800 va
+undan katta tugma yozuvi hamda ochiq bo'limning 13px yozuvi (u ikonka va qalinlik bilan ham ajraladi). Kichikroq oq yozuv kerak
+bo'lsa, tugma `ink` bo'ladi. Telegram'ning o'z tugmasida harf o'lchami bizniki emas, shuning uchun u `action-deep` (`#c2410c`).
+`sun` ustida `fg-muted` yozilmaydi (4.34).
+
+### Qismlar (`src/components/look`)
+
+- `ShopButton` (`kind`: `main` 56px, `ink`, `soft`, `link`; `amount` — o'ngdagi summa), havola uchun `shopButtonClasses()`; `RoundButton` — 44px ikonka.
+- Sahifaning asosiy tugmasi: `useMainButton({ text, amount, onClick })`. Uni pastki dock chizadi va klaviatura ustida tutadi. Dock yo'q
+  ekranda yoki tugma yonida yana biror narsa kerak bo'lsa: `<ActionBar>`. O'zi joy qoldiradi, klaviatura ochilsa uning ustida turadi.
+- `Segmented`, `Chip`, `ChoiceTile`, `ChoiceRow` — tanlovlar; `QuantityStepper` (`size`: `line`, `bar`, `weight`); `ListRow`; `SelectRow` — telefonning o'z ro'yxatidan tanlanadigan qator (filial, vaqt);
+  `TextField`, `softFieldClass`. `Segmented` da `note` — bo'lak nega o'chiqligi, `reselect` — olinganini yana bosish ham aytiladi.
+- Bo'lim sahifasi ustida ochiladigan ekran (savatdagi to'lov, manzil, qabul qilingan buyurtma): `useSubPageOpen('step' | 'end')`
+  (`lib/subPage.ts`). Pastki bo'limlar yashirinadi; `step` da Telegram'ning orqaga tugmasi chiqadi, `end` da ekranning o'z tugmalari bor.
+- `NightCard`, `SunNotice`, `SoftNotice`, `NightNotice`; `BAND` — bo'limlar orasidagi tasma; `PageHeader` da `large` — bo'limning o'z sahifasi.
+- Pastki menyu: `components/navigation` (`shopIcons.tsx`). Buyurtmalardagi nuqta ilova o'qib bo'lgan ro'yxatdan chiqadi, alohida so'rov yo'q.
+- Rasmlar: `src/pictures/index.ts` — turkum va bo'sh holatlar uchun yagona joy. Rasmi yo'q nom ikonkasi bilan qoladi.
+
+**Klaviatura.** Maydoni bor har bir ekranda klaviatura ochiq paytda maydon, asosiy tugma va chiqish yo'li ko'rinib turadi; pastki menyu
+yashirinadi, katta rasm kichrayadi. `--rz-keyboard` — klaviatura sahifani qancha yopgani.
+
 ## Holat ranglari (`packages/ts/ui/src/lib/orderStatus.ts`; Mini App'da `lib/orderStatus.ts` unga yorliq kalitlarini qo'shadi)
 
 | Guruh | Holatlar | Badge |

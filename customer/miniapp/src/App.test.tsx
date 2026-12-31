@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeStore, makeUser } from './test/factories';
 import type { UserRole } from './types';
@@ -124,14 +124,14 @@ describe('/profile', () => {
 });
 
 describe('navigation bar', () => {
-  it('offers a customer the catalog, cart and orders', async () => {
+  it('offers a customer the shop, the orders and the cart, in the look of the shop', async () => {
     signInAs('customer');
     openApp('/');
     await screen.findByText(stubs.Home);
 
-    expect(screen.getByText('Katalog')).toBeInTheDocument();
-    expect(screen.getByText('Savat')).toBeInTheDocument();
-    expect(screen.getByText('Buyurtmalarim')).toBeInTheDocument();
+    const tabs = within(screen.getByRole('navigation')).getAllByRole('link').map((link) => link.textContent);
+    expect(tabs).toEqual(['Bosh sahifa', 'Buyurtmalar', 'Savat', 'Profil']);
+    expect(document.documentElement).toHaveAttribute('data-look', 'shop');
   });
 
   it.each([

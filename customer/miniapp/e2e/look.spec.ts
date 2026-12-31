@@ -34,8 +34,8 @@ const loaded = async (page: Page) => {
 test('every page lights the tab it belongs to', async ({ page, api }) => {
   const lit = page.getByTestId('bottom-dock').getByRole('navigation').locator('[aria-current]')
   for (const [path, tab] of [
-    ['/', 'Katalog'], ['/stores', 'Katalog'], ['/stores/ranking', 'Katalog'], [`/store/${api.store.uuid}`, 'Katalog'], ['/category/1', 'Katalog'],
-    ['/cart', 'Savat'], ['/orders', 'Buyurtmalarim'], ['/profile', 'Profil'], ['/notifications', 'Profil'], ['/complaints', 'Profil'],
+    ['/', 'Bosh sahifa'], ['/stores', 'Bosh sahifa'], ['/stores/ranking', 'Bosh sahifa'], [`/store/${api.store.uuid}`, 'Bosh sahifa'], ['/category/1', 'Bosh sahifa'],
+    ['/cart', 'Savat'], ['/orders', 'Buyurtmalar'], ['/profile', 'Profil'], ['/notifications', 'Profil'], ['/complaints', 'Profil'],
   ]) {
     await page.goto(path)
     await expect.soft(lit, path).toHaveText(tab)
@@ -255,9 +255,9 @@ test('nothing that tells one thing from another is cut: an address in the cart, 
   await page.goto(`/store/${api.store.uuid}`)
   await page.getByRole('button', { name: "Qo'shish: Lavash" }).click()
   const cut = (element: Element) => element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1
-  await page.goto('/cart')
+  await page.goto('/cart?step=address')
   for (const address of ADDRESSES) {
-    const words = page.getByRole('radio', { name: address.address }).locator('.line-clamp-2')
+    const words = page.getByRole('radio', { name: address.address }).locator('[class*="line-clamp"]')
     expect(await words.evaluate(cut), address.address).toBe(false)
   }
   await page.goto('/stores/ranking')
