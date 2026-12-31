@@ -79,6 +79,19 @@ class PrintedMenuTest extends TestCase
         $this->assertSame([$som, $inThousands], [$price?->som(false), $price?->som(true)]);
     }
 
+    /** A bare 2024 is more often a year than a price; with a gap or the currency it is a price like any other. */
+    public function test_a_year_is_a_doubt(): void
+    {
+        $first = fn (string $printed, string ...$others) => array_slice(((array) $this->dishes([$this->dish('Osh', $printed), ...array_map(fn (string $other) => $this->dish('Manti', $other), $others)]))[0]['variants'][0], 2);
+        foreach (['1998', '2000', '2024', '2024.'] as $year) {
+            $this->assertSame(['price' => null, 'reason' => 'unreadable', 'options' => [(int) $year]], $first($year, '25 000'), $year);
+        }
+        foreach (['2 000' => 2000, "2000 so'm" => 2000, '1800' => 1800, '2100' => 2100, '20000' => 20000] as $printed => $price) {
+            $this->assertSame(['price' => $price, 'reason' => null, 'options' => []], $first((string) $printed), (string) $printed);
+        }
+        $this->assertSame(['price' => 25000, 'reason' => null, 'options' => []], $first('25', '2024'), 'a year does not say that the menu writes its thousands');
+    }
+
     /**
      * @return array<string, array{string, string, bool}>
      */
@@ -198,11 +211,24 @@ class PrintedMenuTest extends TestCase
             $first([$this->dish('Osh', '', [], ['state' => 'corrected', 'seen' => ['30', '28 000']]), $this->dish('Manti', '12.500')]));
     }
 
+    /** 800 beside 25 000 may well be bread for 800: what is printed stands first. */
+    public function test_a_price_of_three_digits_beside_full_ones(): void
+    {
+        $first = fn (array $price) => array_slice(((array) $this->dishes([$this->dish('Non', '', [], $price), $this->dish('Osh', '25 000')]))[0]['variants'][0], 2);
+        $this->assertSame(['price' => null, 'reason' => 'zeros', 'options' => [800, 800000]], $first(['printed' => '800']));
+        $this->assertSame(['price' => null, 'reason' => 'zeros', 'options' => [300, 300000]], $first(['printed' => '300']));
+        $this->assertSame(['price' => null, 'reason' => 'corrected', 'options' => [800, 500, 800000, 500000]], $first(['state' => 'corrected', 'seen' => ['800', '500']]));
+        $this->assertSame(['price' => null, 'reason' => 'corrected', 'options' => [12000, 900, 900000]], $first(['state' => 'corrected', 'seen' => ['12 000', '900']]));
+
+        $short = $this->dishes([$this->dish('Barra', '', [], ['state' => 'corrected', 'seen' => ['800', '500']]), $this->dish('Osh', '25')]);
+        $this->assertSame([800000, 500000], $short[0]['variants'][0]['options'] ?? null, 'where all prices leave their thousands out there is one reading');
+    }
+
     public function test_no_price_under_five_hundred_passes_unmarked(): void
     {
         $first = fn (string $printed) => array_slice(((array) $this->dishes([$this->dish('Osh', $printed)]))[0]['variants'][0], 2);
-        $this->assertSame(['price' => null, 'reason' => 'zeros', 'options' => [300000, 300]], $first('0,3 ming'));
-        $this->assertSame(['price' => null, 'reason' => 'zeros', 'options' => [499000, 499]], $first('0.499'));
+        $this->assertSame(['price' => null, 'reason' => 'zeros', 'options' => [300, 300000]], $first('0,3 ming'));
+        $this->assertSame(['price' => null, 'reason' => 'zeros', 'options' => [499, 499000]], $first('0.499'));
         $this->assertSame(['price' => 500, 'reason' => null, 'options' => []], $first('0,5 ming'));
     }
 
@@ -210,12 +236,29 @@ class PrintedMenuTest extends TestCase
     public function test_a_price_by_weight(): void
     {
         $first = fn (string $name) => array_slice(((array) $this->dishes([$this->dish('Kabob', '95 000', [], ['name' => $name, 'unit' => 'kg'])]))[0]['variants'][0], 0, 2);
-        foreach (['', 'kg', 'КГ', 'Kg.', '1 kg', '1kg', '1 кг'] as $kilo) {
+        foreach (['', 'kg', 'КГ', 'Kg.', '1 kg', '1kg', '1 кг', '1 кило', '1 kilo', 'kilogramm', '1,0 kg', '1.0 кг', '1000 gr', '1000 г', '1 000 g'] as $kilo) {
             $this->assertSame(['name' => null, 'unit' => 'kg'], $first($kilo), $kilo);
         }
-        foreach (['0,5 kg', '100 gr', '1.5 кг', '2 kg', '11 kg', 'yarim kilo'] as $size) {
+        foreach (['0,5 kg', '100 gr', '1.5 кг', '2 kg', '11 kg', 'yarim kilo', '1,5 kg', '1 gr', '1000', '10 000 gr'] as $size) {
             $this->assertSame(['name' => $size, 'unit' => 'piece'], $first($size), $size);
         }
+    }
+
+    /** The paper says "/kg", the reader says a piece: the price is a kilo's. For a size with a name the two cannot both be right. */
+    public function test_a_kilo_said_by_the_price_alone(): void
+    {
+        $first = fn (string $printed, string $name = '', array $price = []) => ((array) $this->dishes([$this->dish('Kabob', $printed, [], $price + ['name' => $name])]))[0]['variants'][0];
+        $kilo = ['name' => null, 'unit' => 'kg', 'price' => 190000, 'reason' => null, 'options' => []];
+        foreach (['190 000/kg', "190 000 so'm / 1 кг", '190 000/ 1 kilo', '190 000 / 1000 gr', '190 ming/kg.'] as $printed) {
+            $this->assertSame($kilo, $first($printed), $printed);
+        }
+        $this->assertSame($kilo, $first('190 000/kg', '1 kg'));
+        $this->assertSame(['name' => null, 'unit' => 'kg', 'price' => null, 'reason' => 'corrected', 'options' => [190000, 170000]],
+            $first('', '', ['state' => 'corrected', 'seen' => ['190 000/kg', '170 000']]));
+        foreach (['0,5 kg', "qo'y"] as $size) {
+            $this->assertSame(['name' => $size, 'unit' => 'piece', 'price' => null, 'reason' => 'unreadable', 'options' => [190000]], $first('190 000/kg', $size), $size);
+        }
+        $this->assertSame(['name' => null, 'unit' => 'piece'], array_slice($first('190 000'), 0, 2));
     }
 
     /** Whatever the paper talked the reader into: cut, checked, never a guess. */
@@ -279,13 +322,18 @@ class PrintedMenuTest extends TestCase
     /** One size on the menu and another on the paper: no price of the one for the other. */
     public function test_an_existing_dish_in_another_size(): void
     {
-        $variant = fn (?string $read, string $onMenu) => ImportItems::of([1 => [$this->read('Osh', 24000, '', ['name' => $read])]],
+        $variant = fn (?string $read, string $onMenu, ?int $price = 24000) => ImportItems::of([1 => [$this->read('Osh', $price, '', ['name' => $read])]],
             ['osh' => ['product_id' => 1, 'variants' => [['id' => 2, 'name' => $onMenu, 'unit' => 'piece', 'price' => 38000]]]])[0]['existing'];
 
         $this->assertSame(['product_id' => 1, 'variant_id' => null, 'price' => null], $variant('yarim', "to'liq"));
-        foreach ([[null, 'Standart'], [null, "to'liq"], ['yarim', 'Standart'], ['Standart', "to'liq"], ['1 SIX', '1 six'], ["To'liq", 'Тўлиқ']] as [$read, $onMenu]) {
+        foreach ([[null, 'Standart'], [null, "to'liq"], ['Standart', "to'liq"], ['1 SIX', '1 six'], ["To'liq", 'Тўлиқ']] as [$read, $onMenu]) {
             $this->assertSame(['product_id' => 1, 'variant_id' => 2, 'price' => 38000], $variant($read, $onMenu), "{$read} / {$onMenu}");
         }
+        // A size on the paper, none on the menu: the same dish while its price is near, for half a portion it is not
+        foreach ([24000 => false, 29230 => false, 29231 => true, 38000 => true, 49400 => true, 49401 => false] as $price => $near) {
+            $this->assertSame($near ? 2 : null, $variant('yarim', 'Standart', $price)['variant_id'] ?? null, (string) $price);
+        }
+        $this->assertSame(['product_id' => 1, 'variant_id' => null, 'price' => null], $variant('yarim', 'Standart', null));
     }
 
     /** Names of signs alone have nothing in common but having no letters. */
