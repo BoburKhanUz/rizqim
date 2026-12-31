@@ -764,6 +764,8 @@ $owner = [
     'PUT api/v1/owner/meal-sets/{id}' => ['params' => $id('meal_set'), 'body' => fn (array $s) => ['parts' => [['variant_id' => $s['variant']->id]]], 'ok' => $o(200, 403, 403)],
     'DELETE api/v1/owner/meal-sets/{id}' => ['params' => $id('meal_set'), 'ok' => $o(200, 403, 403)],
     // A menu entered from photos (the world's reader is the fake one): menu.manage, so the owner alone
+    'POST api/v1/owner/menu-imports' => ['ok' => $o(422, 403, 403)],
+    'POST api/v1/owner/menu-imports/{id}/photos/{n}' => ['params' => fn (array $s) => ['id' => $s['menu_import']->id, 'n' => 1], 'ok' => $o(422, 403, 403)],
     'GET api/v1/owner/menu-imports/open' => ['ok' => $o(200, 403, 403)],
     'GET api/v1/owner/menu-imports/{id}' => ['params' => $id('menu_import'), 'ok' => $o(200, 403, 403)],
     'DELETE api/v1/owner/menu-imports/{id}' => ['params' => $id('menu_import'), 'ok' => $o(200, 403, 403)],
@@ -775,7 +777,15 @@ $owner = [
         ],
         'ok' => $o(200, 403, 403),
     ],
-    'GET api/v1/owner/menu-imports/{id}/photos/{n}' => ['params' => fn (array $s) => ['id' => $s['menu_import']->id, 'n' => 1], 'ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/menu-imports/{id}/photos/{n}' => [
+        // The file again: another route of this list may have deleted it, and no rollback brings a file back
+        'params' => function (array $s) {
+            \App\Domain\MenuPhoto\MenuImports::disk()->put("menu-imports/{$s['store']->id}/world-1.jpg", 'rasm');
+
+            return ['id' => $s['menu_import']->id, 'n' => 1];
+        },
+        'ok' => $o(200, 403, 403),
+    ],
     'DELETE api/v1/owner/menu-imports/{id}/photos/{n}' => ['params' => fn (array $s) => ['id' => $s['menu_import']->id, 'n' => 2], 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/modifier-groups' => ['ok' => $o(200)],
     'POST api/v1/owner/modifier-groups' => ['body' => fn (array $s) => ['name' => 'Non', 'modifiers' => [['name' => 'Patir']]], 'ok' => $o(201, 403, 403)],

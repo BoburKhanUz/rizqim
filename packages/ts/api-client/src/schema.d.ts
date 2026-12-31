@@ -20656,6 +20656,12 @@ export interface components {
          */
         MenuImportStatus: "reading" | "ready" | "failed" | "applied" | "discarded";
         /**
+         * MenuImportUnit
+         * @description How a dish read from a photo is sold: by the piece or by the kilogram. Two of MenuUnit's: nothing is read as sold by the litre.
+         * @enum {string}
+         */
+        MenuImportUnit: "piece" | "kg";
+        /**
          * MenuPriceDoubt
          * @description Why a price read from a photo is left empty for a person to type.
          *     | |
@@ -54932,7 +54938,7 @@ export interface operations {
                                 category_id: number | null;
                                 variants: {
                                     name: string | null;
-                                    unit: components["schemas"]["MenuUnit"];
+                                    unit: components["schemas"]["MenuImportUnit"];
                                     price: number | null;
                                     reason: components["schemas"]["MenuPriceDoubt"] | null;
                                     options: number[];
@@ -55007,7 +55013,7 @@ export interface operations {
                                 category_id: number | null;
                                 variants: {
                                     name: string | null;
-                                    unit: components["schemas"]["MenuUnit"];
+                                    unit: components["schemas"]["MenuImportUnit"];
                                     price: number | null;
                                     reason: components["schemas"]["MenuPriceDoubt"] | null;
                                     options: number[];
@@ -55074,7 +55080,7 @@ export interface operations {
                                 category_id: number | null;
                                 variants: {
                                     name: string | null;
-                                    unit: components["schemas"]["MenuUnit"];
+                                    unit: components["schemas"]["MenuImportUnit"];
                                     price: number | null;
                                     reason: components["schemas"]["MenuPriceDoubt"] | null;
                                     options: number[];
@@ -55141,7 +55147,7 @@ export interface operations {
                                 category_id: number | null;
                                 variants: {
                                     name: string | null;
-                                    unit: components["schemas"]["MenuUnit"];
+                                    unit: components["schemas"]["MenuImportUnit"];
                                     price: number | null;
                                     reason: components["schemas"]["MenuPriceDoubt"] | null;
                                     options: number[];
@@ -55322,7 +55328,7 @@ export interface operations {
                                 category_id: number | null;
                                 variants: {
                                     name: string | null;
-                                    unit: components["schemas"]["MenuUnit"];
+                                    unit: components["schemas"]["MenuImportUnit"];
                                     price: number | null;
                                     reason: components["schemas"]["MenuPriceDoubt"] | null;
                                     options: number[];
@@ -55409,7 +55415,7 @@ export interface operations {
                                 category_id: number | null;
                                 variants: {
                                     name: string | null;
-                                    unit: components["schemas"]["MenuUnit"];
+                                    unit: components["schemas"]["MenuImportUnit"];
                                     price: number | null;
                                     reason: components["schemas"]["MenuPriceDoubt"] | null;
                                     options: number[];
@@ -59147,7 +59153,7 @@ export interface operations {
                     "application/json": {
                         success: boolean;
                         message: string;
-                        data: string;
+                        data: components["schemas"]["Product"];
                     };
                 };
             };

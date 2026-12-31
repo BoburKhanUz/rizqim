@@ -1,12 +1,12 @@
 <?php
 
-namespace App\Domain\MenuPhoto\Reader;
+namespace App\Domain\Ai;
 
 use RuntimeException;
 use Throwable;
 
-/** The reader was not there or gave no whole answer. The message is for the log: never a piece of the answer. */
-final class MenuReadingFailed extends RuntimeException
+/** Nobody was there to ask, or there was no whole answer. The message is for the log: never a piece of the answer. */
+final class PictureUnanswered extends RuntimeException
 {
     /**
      * @param  array<string, int>  $usage  tokens spent all the same

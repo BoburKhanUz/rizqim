@@ -99961,7 +99961,7 @@
                                                                             ]
                                                                         },
                                                                         "unit": {
-                                                                            "$ref": "#/components/schemas/MenuUnit"
+                                                                            "$ref": "#/components/schemas/MenuImportUnit"
                                                                         },
                                                                         "price": {
                                                                             "type": [
@@ -100232,7 +100232,7 @@
                                                                             ]
                                                                         },
                                                                         "unit": {
-                                                                            "$ref": "#/components/schemas/MenuUnit"
+                                                                            "$ref": "#/components/schemas/MenuImportUnit"
                                                                         },
                                                                         "price": {
                                                                             "type": [
@@ -100497,7 +100497,7 @@
                                                                             ]
                                                                         },
                                                                         "unit": {
-                                                                            "$ref": "#/components/schemas/MenuUnit"
+                                                                            "$ref": "#/components/schemas/MenuImportUnit"
                                                                         },
                                                                         "price": {
                                                                             "type": [
@@ -100760,7 +100760,7 @@
                                                                             ]
                                                                         },
                                                                         "unit": {
-                                                                            "$ref": "#/components/schemas/MenuUnit"
+                                                                            "$ref": "#/components/schemas/MenuImportUnit"
                                                                         },
                                                                         "price": {
                                                                             "type": [
@@ -101314,7 +101314,7 @@
                                                                             ]
                                                                         },
                                                                         "unit": {
-                                                                            "$ref": "#/components/schemas/MenuUnit"
+                                                                            "$ref": "#/components/schemas/MenuImportUnit"
                                                                         },
                                                                         "price": {
                                                                             "type": [
@@ -101608,7 +101608,7 @@
                                                                             ]
                                                                         },
                                                                         "unit": {
-                                                                            "$ref": "#/components/schemas/MenuUnit"
+                                                                            "$ref": "#/components/schemas/MenuImportUnit"
                                                                         },
                                                                         "price": {
                                                                             "type": [
@@ -113937,7 +113937,7 @@
                                             "type": "string"
                                         },
                                         "data": {
-                                            "type": "string"
+                                            "$ref": "#/components/schemas/Product"
                                         }
                                     },
                                     "required": [
@@ -244928,6 +244928,15 @@
                     "discarded"
                 ],
                 "title": "MenuImportStatus"
+            },
+            "MenuImportUnit": {
+                "type": "string",
+                "description": "How a dish read from a photo is sold: by the piece or by the kilogram. Two of MenuUnit's: nothing is read as sold by the litre.\n",
+                "enum": [
+                    "piece",
+                    "kg"
+                ],
+                "title": "MenuImportUnit"
             },
             "MenuPriceDoubt": {
                 "type": "string",

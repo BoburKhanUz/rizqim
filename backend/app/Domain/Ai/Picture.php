@@ -1,12 +1,12 @@
 <?php
 
-namespace App\Domain\MenuPhoto\Reader;
+namespace App\Domain\Ai;
 
 use GdImage;
 use RuntimeException;
 
 /** A cleaned picture (PhotoFile::clean) as a reader gets it: JPEG bytes and their size in pixels. */
-final readonly class MenuPicture
+final readonly class Picture
 {
     /** The largest picture the reader sees as it is; a larger one it makes smaller itself, and its pixels are no longer ours */
     private const MAX_SIDE = 2576;
@@ -31,7 +31,7 @@ final readonly class MenuPicture
         $image = imagecreatefromstring($this->jpeg);
         $small = $image instanceof GdImage ? imagescale($image, $width, $height, IMG_BICUBIC) : false;
         if (!$small instanceof GdImage) {
-            throw new RuntimeException('The picture of the menu could not be made smaller.');
+            throw new RuntimeException('The picture could not be made smaller.');
         }
         ob_start();
         imagejpeg($small, null, 90);

@@ -2,11 +2,11 @@
 
 namespace App\Jobs;
 
+use App\Domain\Ai\Picture;
+use App\Domain\Ai\PictureUnanswered;
 use App\Domain\MenuPhoto\MenuImports;
 use App\Domain\MenuPhoto\Printed\DishList;
-use App\Domain\MenuPhoto\Reader\MenuPicture;
 use App\Domain\MenuPhoto\Reader\MenuReader;
-use App\Domain\MenuPhoto\Reader\MenuReadingFailed;
 use App\Enums\MenuImportPhotoFailure;
 use App\Enums\MenuImportPhotoStatus;
 use App\Models\Category;
@@ -59,14 +59,14 @@ class ReadMenuPhoto implements ShouldQueue
         try {
             $jpeg = $photo->path === null ? null : MenuImports::disk()->get($photo->path);
             if ($jpeg === null) {
-                throw new MenuReadingFailed('The picture is not on the disk');
+                throw new PictureUnanswered('The picture is not on the disk');
             }
             $categories = self::categories();
-            $reading = app(MenuReader::class)->read(new MenuPicture($jpeg, $photo->width, $photo->height), $categories);
+            $reading = app(MenuReader::class)->read(new Picture($jpeg, $photo->width, $photo->height), $categories);
             $dishes = DishList::of($reading, $categories);
             $this->finish($dishes, $dishes === null ? MenuImportPhotoFailure::UNREADABLE : null, $reading->usage);
             $this->log('Menu photo read', $began, $reading->usage, ['dishes' => count($dishes ?? [])]);
-        } catch (MenuReadingFailed $e) {
+        } catch (PictureUnanswered $e) {
             $this->finish(null, MenuImportPhotoFailure::UNAVAILABLE, $e->usage);
             $this->log('Menu photo not read', $began, $e->usage, ['error' => $e->getMessage()], 'warning');
         }

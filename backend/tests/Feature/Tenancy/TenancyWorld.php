@@ -405,7 +405,10 @@ trait TenancyWorld
         $this->own($o, 'POST', '/owner/meal-sets', ['product_id' => $w['set_product']->id, 'parts' => [['variant_id' => $w['tea']->id], ['variant_id' => $w['variant']->id]]]);
         $w['meal_set'] = $latest(\App\Models\DailySet::class);
         // An open import of a menu from photos, both read already (the fake reader is configured, nobody is asked)
-        config(['menu.photo.enabled' => true, 'menu.photo.reader' => \App\Domain\MenuPhoto\MenuPhoto::READER_FAKE]);
+        config(['menu.photo.enabled' => true, 'menu.photo.reader' => \App\Domain\MenuPhoto\MenuPhoto::READER_FAKE, 'menu.photo.disk' => 'menu-photos']);
+        if ($this->building === 'A') {
+            \Illuminate\Support\Facades\Storage::fake('menu-photos');
+        }
         \Laravel\Pennant\Feature::for($store)->activate(\App\Features\Features::MENU_PHOTO);
         $w['menu_import'] = \App\Models\MenuImport::create(['store_id' => $store->id]);
         foreach ([1, 2] as $n) {

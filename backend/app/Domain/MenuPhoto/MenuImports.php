@@ -2,9 +2,9 @@
 
 namespace App\Domain\MenuPhoto;
 
+use App\Domain\Ai\Picture;
 use App\Domain\MenuPhoto\Printed\ImportItems;
 use App\Domain\MenuPhoto\Printed\NameKey;
-use App\Domain\MenuPhoto\Reader\MenuPicture;
 use App\Enums\MenuImportPhotoStatus;
 use App\Enums\MenuImportStatus;
 use App\Jobs\ReadMenuPhoto;
@@ -139,7 +139,7 @@ final class MenuImports
     /**
      * A new import; the open one, if any, is discarded.
      *
-     * @param  non-empty-list<MenuPicture>  $pictures
+     * @param  non-empty-list<Picture>  $pictures
      *
      * @throws MenuImportRefused
      */
@@ -170,7 +170,7 @@ final class MenuImports
      *
      * @throws MenuImportRefused
      */
-    public function replacePhoto(MenuImport $import, int $n, MenuPicture $picture): MenuImport
+    public function replacePhoto(MenuImport $import, int $n, Picture $picture): MenuImport
     {
         return $this->withFiles($import->store_id, [$picture], fn (array $paths) => DB::transaction(function () use ($import, $n, $picture, $paths) {
             $import = $this->lockOpen($import);
@@ -354,7 +354,7 @@ final class MenuImports
         return $import->closed === null ? $import : throw MenuImportRefused::closed();
     }
 
-    private function addPhoto(MenuImport $import, int $n, MenuPicture $picture, string $path): void
+    private function addPhoto(MenuImport $import, int $n, Picture $picture, string $path): void
     {
         $photo = $import->readings()->create([
             'store_id' => $import->store_id, 'n' => $n, 'path' => $path, 'width' => $picture->width, 'height' => $picture->height,
@@ -395,7 +395,7 @@ final class MenuImports
      *
      * @template T
      *
-     * @param  list<MenuPicture>  $pictures
+     * @param  list<Picture>  $pictures
      * @param  \Closure(list<string>): T  $work
      * @return T
      */

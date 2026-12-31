@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Domain\MenuPhoto\Reader;
+namespace App\Domain\Ai;
 
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;

@@ -1,6 +1,6 @@
 # Menyuni rasmdan kiritish: reja
 
-Holat: **reja, kod yozilmagan** (31.12.2026). Maqsad: yangi restoranning qog'oz menyusini qo'lda termasdan, rasmdan tayyor ro'yxatga
+Holat: server qismi yozilgan, qanday ishlashi [MENU_PHOTO.md](MENU_PHOTO.md) da; farq bo'lsa o'sha hujjat to'g'ri. Pastdagisi boshlang'ich reja (31.12.2026). Maqsad: yangi restoranning qog'oz menyusini qo'lda termasdan, rasmdan tayyor ro'yxatga
 aylantirish. AI faqat o'qiydi; menyuga nima tushishini odam tasdiqlaydi.
 
 ## 1. Hozir qanday

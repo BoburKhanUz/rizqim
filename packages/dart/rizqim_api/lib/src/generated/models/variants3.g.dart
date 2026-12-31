@@ -8,7 +8,7 @@ part of 'variants3.dart';
 
 Variants3 _$Variants3FromJson(Map<String, dynamic> json) => Variants3(
   name: json['name'] as String?,
-  unit: MenuUnit.fromJson(json['unit'] as String),
+  unit: MenuImportUnit.fromJson(json['unit'] as String),
   price: (json['price'] as num?)?.toInt(),
   reason: json['reason'] == null
       ? null

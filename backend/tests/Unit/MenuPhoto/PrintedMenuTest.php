@@ -1,0 +1,230 @@
+<?php
+
+namespace Tests\Unit\MenuPhoto;
+
+use App\Domain\Ai\PictureAnswer;
+use App\Domain\MenuPhoto\Printed\DishList;
+use App\Domain\MenuPhoto\Printed\ImportItems;
+use App\Domain\MenuPhoto\Printed\NameKey;
+use App\Domain\MenuPhoto\Printed\PriceZeros;
+use App\Domain\MenuPhoto\Printed\PrintedPrice;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/** What becomes of a reader's answer (docs/MENU_PHOTO.md): prices, names, zeros, twins, what the menu has already. */
+class PrintedMenuTest extends TestCase
+{
+    /**
+     * @return array<string, array{string, int|null, int|null}>  as printed, in so'm, in so'm on a menu that leaves the thousands out
+     */
+    public static function prices(): array
+    {
+        return [
+            'spaced' => ['25 000', 25000, 25000],
+            'a no-break space' => ["25\u{A0}000", 25000, 25000],
+            'dotted' => ['25.000', 25000, 25000],
+            'with a comma' => ['25,000', 25000, 25000],
+            'plain' => ['25000', 25000, 25000],
+            'with the currency' => ["25 000 so'm", 25000, 25000],
+            'with another apostrophe' => ['25 000 soʻm.', 25000, 25000],
+            'in Cyrillic' => ['25 000 сўм', 25000, 25000],
+            'a dash after it' => ['25 000,-', 25000, 25000],
+            'with tiyin' => ['25 000.00', 25000, 25000],
+            'a word' => ['25 ming', 25000, 25000],
+            'a word in Cyrillic' => ['25 минг', 25000, 25000],
+            'a letter' => ['25k', 25000, 25000],
+            'half a thousand' => ['12,5 ming', 12500, 12500],
+            'a big one' => ['1 250 000', 1250000, 1250000],
+            'bare' => ['25', 25, 25000],
+            'bare with a half' => ['25.5', null, 25500],
+            'nothing' => ['', null, null],
+            'zero' => ['0', null, null],
+            'two prices' => ['24 000 / 38 000', null, null],
+            'a word alone' => ['kelishiladi', null, null],
+            'digits missing' => ['2? 000', null, null],
+            'a phone number' => ['+998 90 123 45 67', null, null],
+            'above any price' => ['900 000 000', null, null],
+        ];
+    }
+
+    #[DataProvider('prices')]
+    public function test_a_printed_price(string $text, ?int $som, ?int $inThousands): void
+    {
+        $price = PrintedPrice::read($text);
+        $this->assertSame([$som, $inThousands], [$price?->som(false), $price?->som(true)]);
+    }
+
+    /**
+     * @return array<string, array{string, string, bool}>
+     */
+    public static function names(): array
+    {
+        return [
+            'letter case' => ['LAG\'MON', "Lag'mon", true],
+            'spaces' => ["Qo'y  go'shti ", "Qo'ygo'shti", true],
+            'kinds of apostrophe' => ["Sho‘rva", "Shoʻrva", true],
+            'an accent and a backtick' => ["Lag`mon", "Lag’mon", true],
+            'Cyrillic letters' => ['Лағмон', "Lag'mon", true],
+            'Cyrillic o and g' => ['Қўй гўшти', "Qo'y go'shti", true],
+            'Cyrillic sh and ch' => ['Шашлик, чучвара', 'Shashlik chuchvara', true],
+            'Cyrillic ye' => ['Ели', 'yeli', true],
+            'Cyrillic e inside' => ['Перашки', 'Perashki', true],
+            'brackets' => ['Manti (5 dona)', 'Manti, 5 dona', true],
+            'another count' => ['Manti (5 dona)', 'Manti (3 dona)', false],
+            'a litre and a half' => ['Cola 1,5 l', 'Cola 1.5L', true],
+            'not fifteen' => ['Cola 1.5 l', 'Cola 15 l', false],
+            'another dish' => ["Ko'k choy", 'Qora choy', false],
+            'a longer name' => ['Osh', "To'y oshi", false],
+        ];
+    }
+
+    #[DataProvider('names')]
+    public function test_one_dish_in_two_spellings(string $one, string $other, bool $same): void
+    {
+        $this->assertSame($same, NameKey::of($one) === NameKey::of($other), NameKey::of($one) . ' / ' . NameKey::of($other));
+    }
+
+    public function test_a_zero_too_many_or_too_few(): void
+    {
+        $tea = [5000, 50000, 5000, 12000, 15000, 14000];
+        $this->assertSame(5000, PriceZeros::likely($tea, 1));
+        foreach ([0, 2, 3, 4, 5] as $right) {
+            $this->assertNull(PriceZeros::likely($tea, $right), "{$tea[$right]} is right");
+        }
+        $this->assertNull(PriceZeros::likely([28000, 35000, 40000, 62000, 190000], 4), 'a dear dish: 19 000 is not among the others');
+        $this->assertSame(30000, PriceZeros::likely([28000, 3000, 35000, 40000], 1), 'a zero too few');
+        $this->assertNull(PriceZeros::likely([28000, 1000, 35000, 40000], 1), 'bread: 10 000 is not among the others');
+        $this->assertNull(PriceZeros::likely([5000, 50000, 5000], 1), 'two others say too little');
+        $this->assertNull(PriceZeros::likely([20000, 50000, 20000, 20000], 1), 'exactly 2.5 times is not far');
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $dishes
+     * @return list<array<string, mixed>>|null
+     */
+    private function dishes(array $dishes, bool $readable = true): ?array
+    {
+        return DishList::of(new PictureAnswer(['readable' => $readable, 'dishes' => $dishes], 1000, 2000), [5 => 'Kaboblar']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $more
+     * @return array<string, mixed>
+     */
+    private function dish(string $name, string $printed, array $more = [], array $price = []): array
+    {
+        return $more + ['name' => $name, 'heading' => '', 'category_id' => 0, 'box' => ['left' => 0, 'top' => 0, 'right' => 0, 'bottom' => 0],
+            'prices' => [$price + ['name' => '', 'unit' => 'piece', 'state' => 'clear', 'printed' => $printed, 'seen' => []]]];
+    }
+
+    public function test_an_answer_becomes_dishes(): void
+    {
+        $dishes = $this->dishes([
+            $this->dish("Qo'y go'shti", '', ['heading' => 'KABOBLAR, 1 SIX', 'category_id' => 5, 'box' => ['left' => 100, 'top' => 500, 'right' => 900, 'bottom' => 600]],
+                ['name' => '1 six', 'state' => 'corrected', 'seen' => ['28 000', '25 000']]),
+            $this->dish("To'y oshi", '', ['prices' => [
+                ['name' => 'yarim', 'unit' => 'piece', 'state' => 'clear', 'printed' => '24 000', 'seen' => []],
+                ['name' => "to'liq", 'unit' => 'piece', 'state' => 'clear', 'printed' => '38 000', 'seen' => []],
+            ]]),
+            $this->dish('Qozon kabob', '190 000', [], ['name' => '1 kg', 'unit' => 'kg']),
+            $this->dish('Mastava', '', [], ['state' => 'unreadable']),
+        ]);
+
+        $this->assertSame([
+            ['name' => "Qo'y go'shti", 'heading' => 'KABOBLAR, 1 SIX', 'category_id' => 5, 'box' => ['x' => 0.1, 'y' => 0.25, 'w' => 0.8, 'h' => 0.05],
+                'variants' => [['name' => '1 six', 'unit' => 'piece', 'price' => null, 'reason' => 'corrected', 'options' => [28000, 25000]]]],
+            ['name' => "To'y oshi", 'heading' => '', 'category_id' => null, 'box' => null, 'variants' => [
+                ['name' => 'yarim', 'unit' => 'piece', 'price' => 24000, 'reason' => null, 'options' => []],
+                ['name' => "to'liq", 'unit' => 'piece', 'price' => 38000, 'reason' => null, 'options' => []],
+            ]],
+            ['name' => 'Qozon kabob', 'heading' => '', 'category_id' => null, 'box' => null, 'variants' => [['name' => null, 'unit' => 'kg', 'price' => 190000, 'reason' => null, 'options' => []]]],
+            ['name' => 'Mastava', 'heading' => '', 'category_id' => null, 'box' => null, 'variants' => [['name' => null, 'unit' => 'piece', 'price' => null, 'reason' => 'unreadable', 'options' => []]]],
+        ], $dishes);
+    }
+
+    /** 25 is 25 000 only where every price is written so. */
+    public function test_a_menu_without_thousands(): void
+    {
+        $price = fn (array $dishes) => array_map(fn (array $dish) => $dish['variants'][0]['price'], (array) $this->dishes($dishes));
+
+        $this->assertSame([25000, 32500, 40000], $price([$this->dish('Osh', '25'), $this->dish('Manti', '32.5'), $this->dish('Norin', '40 ming')]));
+        $this->assertSame([25, 30000], $price([$this->dish('Osh', '25'), $this->dish('Manti', '30 000')]));
+        $corrected = $this->dishes([$this->dish('Osh', '25'), $this->dish('Manti', '', [], ['state' => 'corrected', 'seen' => ['30', '28']])]);
+        $this->assertSame([30000, 28000], $corrected[1]['variants'][0]['options'] ?? null);
+    }
+
+    /** Whatever the paper talked the reader into: cut, checked, never a guess. */
+    public function test_nothing_in_an_answer_is_taken_on_trust(): void
+    {
+        $dishes = $this->dishes([
+            $this->dish('   ', '10 000'),
+            $this->dish(str_repeat('a', 400), '10 000', ['heading' => str_repeat('b', 400), 'category_id' => 77, 'box' => ['left' => -50, 'top' => 1900, 'right' => 5000, 'bottom' => 9000]]),
+            $this->dish("Osh\u{0}\n<b>", 'bepul', ['category_id' => '5', 'box' => ['left' => 900, 'top' => 10, 'right' => 100, 'bottom' => 20]]),
+            $this->dish('Norin', '', [], ['state' => 'corrected', 'seen' => ['1 000', '1 000', '2 000', '3 000', 'x', 7]]),
+            $this->dish('Somsa', '', ['prices' => 'yo\'q']),
+            ['name' => ['Osh']],
+        ]);
+
+        $this->assertSame([str_repeat('a', 255), 'Osh <b>', 'Norin', 'Somsa'], array_column((array) $dishes, 'name'));
+        $this->assertSame([255, null], [mb_strlen($dishes[0]['heading']), $dishes[0]['category_id']]);
+        $this->assertSame(['x' => 0.0, 'y' => 0.95, 'w' => 1.0, 'h' => 0.05], $dishes[0]['box']);
+        $this->assertSame([null, null, 'unreadable'], [$dishes[1]['category_id'], $dishes[1]['box'], $dishes[1]['variants'][0]['reason']]);
+        $this->assertSame([1000, 2000], $dishes[2]['variants'][0]['options']);
+        $this->assertSame([['name' => null, 'unit' => 'piece', 'price' => null, 'reason' => 'unreadable', 'options' => []]], $dishes[3]['variants']);
+
+        $this->assertCount(150, (array) $this->dishes(array_map(fn (int $i) => $this->dish("Taom {$i}", '10 000'), range(1, 200))));
+        $this->assertNull($this->dishes([$this->dish('Osh', '10 000')], false), 'the reader says it could not read');
+        $this->assertNull($this->dishes([]), 'no dish is no menu');
+        $this->assertNull(DishList::of(new PictureAnswer(['osh'], 10, 10), []));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function read(string $name, ?int $price, string $heading = '', array $variant = []): array
+    {
+        return ['name' => $name, 'heading' => $heading, 'category_id' => null, 'box' => null,
+            'variants' => [$variant + ['name' => null, 'unit' => 'piece', 'price' => $price, 'reason' => $price === null ? 'unreadable' : null, 'options' => []]]];
+    }
+
+    public function test_the_photos_become_one_list(): void
+    {
+        $items = ImportItems::of([
+            1 => [$this->read("Lag'mon", 35000), $this->read('Manti (5 dona)', 35000), $this->read("Lag'mon", 38000)],
+            3 => [$this->read('ЛАҒМОН', 35000), $this->read('Norin', 30000)],
+        ], [
+            NameKey::of('Manti, 5 dona') => ['product_id' => 7, 'variants' => [['id' => 9, 'unit' => 'piece', 'price' => 33000]]],
+            NameKey::of('Norin') => ['product_id' => 8, 'variants' => [['id' => 10, 'unit' => 'piece', 'price' => 30000], ['id' => 11, 'unit' => 'piece', 'price' => 40000]]],
+        ]);
+
+        $this->assertSame(['1-1', '1-2', '1-3', '3-2'], array_column($items, 'key'), 'the twin of another photo is dropped, the one with another price stays');
+        $this->assertSame([1, 1, 1, 3], array_column($items, 'photo'));
+        $this->assertSame([null, ['product_id' => 7, 'variant_id' => 9, 'price' => 33000], null, ['product_id' => 8, 'variant_id' => null, 'price' => null]], array_column($items, 'existing'));
+        $this->assertSame([null, null, null, null], array_map(fn (array $item) => $item['variants'][0]['reason'], $items));
+    }
+
+    /** A portion's price says nothing about a kilo's: which variant is meant is a person's to say. */
+    public function test_an_existing_dish_of_another_unit(): void
+    {
+        $menu = ['osh' => ['product_id' => 1, 'variants' => [['id' => 2, 'unit' => 'piece', 'price' => 30000]]]];
+        $items = ImportItems::of([1 => [$this->read('Osh', 190000, '', ['unit' => 'kg'])]], $menu);
+        $this->assertSame(['product_id' => 1, 'variant_id' => null, 'price' => null], $items[0]['existing']);
+    }
+
+    public function test_zeros_are_looked_at_under_one_heading(): void
+    {
+        $drinks = array_map(fn (int $i, int $price) => $this->read("Choy {$i}", $price, 'ICHIMLIKLAR'), range(1, 6), [5000, 50000, 5000, 12000, 15000, 14000]);
+        $hot = array_map(fn (int $i, int $price) => $this->read("Taom {$i}", $price, 'TAOMLAR'), range(1, 4), [28000, 40000, 62000, 190000]);
+        $kilo = $this->read('Kabob', 300000, 'TAOMLAR', ['unit' => 'kg']);
+
+        $items = ImportItems::of([1 => [...$drinks, ...$hot, $kilo]], []);
+        $doubtful = array_values(array_filter($items, fn (array $item) => $item['variants'][0]['price'] === null));
+        $this->assertCount(1, $doubtful);
+        $this->assertSame('1-2', $doubtful[0]['key']);
+        $this->assertSame(['name' => null, 'unit' => 'piece', 'price' => null, 'reason' => 'zeros', 'options' => [5000, 50000]], $doubtful[0]['variants'][0]);
+
+        // The heading goes on with the next page's photo
+        $over = ImportItems::of([1 => array_slice($drinks, 0, 2), 2 => array_slice($drinks, 2)], []);
+        $this->assertSame('zeros', $over[1]['variants'][0]['reason']);
+    }
+}

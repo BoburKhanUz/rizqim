@@ -3218,6 +3218,7 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_19_100310_add_delivery_chain_columns` | `deliveries.current_provider`, `provider_reason`, `search_ends_at`, `pickup_due_at` (hammasi nullable, standart qiymatsiz) va ikkita qisman indeks | **katta** (`deliveries`), indekslarga hozircha hech narsa kirmaydi | ustunlar: faqat metama'lumot, `locked()`; `CHECK` `NOT VALID` + `VALIDATE`; indekslar `CONCURRENTLY` | yo'q |
 | `2027_01_19_100320_add_accepted_at_to_fleet_assignments` | `fleet_assignments.accepted_at` (nullable: kuryer qabul qilmagan taklifda bo'sh) | kichik | bir lahzalik `ACCESS EXCLUSIVE`, `locked()`; to'ldirish: qabul qilingan qatorlar, `created_at` dan | yo'q |
 | `2027_01_19_100400_create_fleet_payout_tables` | `fleet_payout_lists`, `fleet_payouts`, `fleet_payout_entries` (kuryerlarga haftalik to'lov); platforma jadvallari: `rizqim_tenant` da huquq yo'q | bo'sh jadvallar | yo'q | yo'q |
+| `2027_01_20_100100_create_menu_import_tables` | `menu_imports`, `menu_import_photos` (menyuni rasmdan kiritish), RLS ostida, tashqi kalitlar `NO ACTION` | yangi (bo'sh) | tashqi kalitlar uchun `stores` da bir lahzalik qulf, `locked()` | yo'q |
 | `2027_01_03_100300_add_shift_store_order_index_to_payments` | qisman indeks `payments_shift_store_order_index (store_id, order_id) WHERE shift_id IS NOT NULL AND status IN ('paid', 'refunded')` (foyda va kun hisoboti) | **katta** (`payments`, bo'linmagan) | `CONCURRENTLY`: kassaning `INSERT`/`UPDATE` ini to'xtatadigan qulf yo'q; jadvalni bir marta o'qiydi (million to'lovga ~1 s) va o'sha paytda ochiq tranzaksiyalar tugashini kutadi | yo'q. Narxi: har kassa to'loviga yana bitta indeks yozuvi (onlayn to'lovga yo'q) |
 | `2027_01_04_100100_add_branch_history_index_to_stock_movements` (V) | `stock_movements_branch_history_index (store_id, branch_id, id)`: «Harakatlar» sahifasi (filial bo'yicha, filtrsiz) va sahifani filialning eng yangi `id` si bilan chegaralash; dalil [scale/RESULTS_A.md](scale/RESULTS_A.md), 10-bo'lim | **katta** | `CONCURRENTLY`: `SHARE UPDATE EXCLUSIVE`, o'qish ham yozish ham to'xtamaydi; jadvalni bir marta o'qiydi (0,5 mln qator ~0,3 s; million qatorga ~0,6 s, taxmin) | yo'q. Narxi: har daftar qatoriga yana bitta indeks yozuvi (~40 bayt). Hech bir indeks o'chirilmaydi |
 
@@ -4300,3 +4301,13 @@ SELECT provider_reason, count(*) FROM deliveries WHERE current_provider = 'store
 ```
 
 Kuryer taklif olmasa: u tasdiqlangan, smenada va `fleet_couriers.zone_id` si restoran hududiga teng bo'lishi kerak (bo'sh hududga taklif bormaydi).
+
+## 57. Menyuni rasmdan kiritish (`AI_*`, `MENU_PHOTO_*`)
+
+Sukut bo'yicha o'chiq. To'liq qo'llanma (yoqish, chegaralar, sarf, nosozliklar): [MENU_PHOTO.md](MENU_PHOTO.md). Qisqasi:
+
+- **Yoqish:** ildizdagi `.env` da `AI_API_KEY`, `AI_MODEL` (hamma AI imkoniyatlar uchun bir marta) va `MENU_PHOTO_ENABLED=1`; `docker compose up -d --force-recreate backend queue
+  queue-reports queue-sweep scheduler`; `menu-photo:check` bilan bitta rasmni sinash; keyin restoranga **Funksiyalar** da `menu_photo`.
+- **O'chirish:** `MENU_PHOTO_ENABLED=0` va o'sha buyruq. Menyudagi taomlarga tegmaydi.
+- **Navbat:** `queue-reports`. U to'xtasa rasmlar o'qilmaydi, savdoga ta'siri yo'q.
+- **Zaxira:** rasmlar zaxira nusxaga kerak emas (30 kunda o'chadi), ro'yxatlar bazada.

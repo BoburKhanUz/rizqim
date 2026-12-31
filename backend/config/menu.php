@@ -32,21 +32,15 @@ return [
         'lock_seconds' => 60,
     ],
 
-    // Entering a menu from photos (App\Domain\MenuPhoto, docs/MENU_PHOTO.md). Off until the switch is on, the reader has
-    // a key and a model, and the store has the flag `menu_photo`.
+    // Entering a menu from photos (App\Domain\MenuPhoto, docs/MENU_PHOTO.md). Off until the switch is on, the
+    // service has its key and model (config/ai.php), and the store has the flag `menu_photo`.
     'photo' => [
         'enabled' => (bool) env('MENU_PHOTO_ENABLED', false),
         // claude: the Claude API; fake: a fixed answer for tests, e2e and a local demo (never in production)
         'reader' => env('MENU_PHOTO_READER') ?: 'claude',
-        'api_key' => env('MENU_PHOTO_API_KEY'),
-        // The exact model, no default: without it the feature is off
-        'model' => env('MENU_PHOTO_MODEL'),
         'effort' => env('MENU_PHOTO_EFFORT') ?: 'medium',
-        // Another address of the same API (a proxy); empty: the official one
-        'base_url' => env('MENU_PHOTO_BASE_URL') ?: 'https://api.anthropic.com',
         // Seconds for one photo, both tries together. Below the job's 140 s and the `reports` worker's 150 s
         'timeout' => min(125, max(10, (int) (env('MENU_PHOTO_TIMEOUT') ?: 120))),
-        'connect_timeout' => 10,
         'max_tokens' => 32000,
         // Where the pictures lie: a disk nobody reads without this application
         'disk' => env('MENU_PHOTO_DISK') ?: 'local',
