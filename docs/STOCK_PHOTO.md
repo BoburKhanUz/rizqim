@@ -33,7 +33,9 @@ Kod: `backend/app/Domain/StockPhoto`, umumiy qismi `backend/app/Domain/PhotoImpo
    **Miqdor qoidasi:** son faqat yozuvning **hammasi** tushunilganda belgisiz olinadi («2 kg 500 gr», «25 кг x 2», «2 yarim»). Biror
    narsa ortib qolsa qator sariq bo'ladi yoki miqdor so'raladi. Qoida bitta joyda: `Printed\PrintedQuantity`.
    Ikki xil o'qiladigani ham sariq: «Кола 0,5л х12» yonida 24 dona, nomida 25 kg, ustunida 50 kg, birligi yo'q son va eslab qolingan qop.
-   «1,4-1,6 кг» og'irlik emas: qancha kelgani so'raladi. Oddiy qog'oz esa oq qolishi shart (`QuietPaperTest`).
+   «1,4-1,6 кг», «200/300 г», «до 1,5 кг» og'irlik emas: ikki son orasida yoki son oldida qanday notanish belgi tursa ham, qancha kelgani
+   so'raladi. Uch xonali kasr yoki bir grammdan kam gramm (ml) har doim sariq. «250 гр» yonidagi narx 1 kg niki deb olinadi: buni oxirgi
+   narx tasdiqlamasa, ikkala summa ko'rsatiladi. Birligi yo'q son faqat oxirgi narx tasdiqlasa kilogramm deb qabul qilinadi. Oddiy qog'oz esa oq qolishi shart (`QuietPaperTest`).
 
    Ba'zi qatorlar kirimga o'zi qo'shilmaydi (`leave_out`): `return` — qaytarilgan (minus yoki «Возврат»), `nothing` — soni 0, kelmagan,
    `free` — narxi 0. Bepul kelgan narsa faqat odam shuni belgilaganda (`free: true`) kiritiladi.
@@ -44,10 +46,12 @@ Kod: `backend/app/Domain/StockPhoto`, umumiy qismi `backend/app/Domain/PhotoImpo
    odam tasdiqlagani eslab qolinadi, narxdan qilingan taxmin emas.
 5. `POST …/apply`: bitta tranzaksiya, ombor daftarining qulfi ostida. Yangi masalliqlar qo'shiladi (faqat nom va birlik), kirim
    `StockReceipts::create` orqali yoziladi, bosma nomlar eslab qolinadi (`stock_paper_names`). Bittasi yozilmasa hech biri yozilmaydi.
+   Ekran har qatorda odam ko'rgan miqdorni ham yuboradi (`stock_quantity`, masalliqning o'z birligida): serverniki undan 0,5% dan ko'p
+   farq qilsa 422, hech narsa yozilmaydi.
    Ikki odam birga bossa ham kirim bitta: ikkinchisi birinchisining natijasini `already: true` bilan oladi.
    Bitta qog'ozni ikki kishi alohida rasmga olgan bo'lsa, keyin bosgani bir marta to'xtatiladi: 409 `same_paper`, qaysi kirim ekani
    `data.same_as` da. Uning `uuid` sini `seen_same_as` da yuborsa, yozilaveradi. Qog'oz raqami va sanasi yoki aynan bir rasm
-   bo'yicha taniladi (sanalardan biri o'qilmagan bo'lsa, summasi ham teng bo'lishi kerak). Raqamsiz bozor ro'yxati shu filialda oxirgi
+   bo'yicha taniladi (sanasi boshqa yoki o'qilmagan bo'lsa, summasi ham teng bo'lishi kerak). Ikkisidan birida raqam bo'lmasa, shu filialda oxirgi
    24 soatda rasmdan qilingan kirim bilan solishtiriladi: summasi va qatorlar soni teng yoki qatorlarning yarmidan ko'pi bir xil.
 
 Claude API'ga faqat **rasm va masalliq nomlari** ketadi (1500 tagacha; tayyorlanadiganlari va arxivdagilari ketmaydi). Narx va

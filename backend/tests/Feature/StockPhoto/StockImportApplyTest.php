@@ -302,10 +302,32 @@ class StockImportApplyTest extends TestCase
         $second = $this->headed(['total' => '55 000'] + $head, $onion('11', '55 000'));
         $this->look($second)->assertJsonPath('data.same_as.uuid', $uuid);
         $this->apply($second, array_diff_key($this->asShown($second), ['seen_same_as' => true]))->assertConflict()->assertJsonPath('data.reason', 'same_paper');
-        // Another day's № 77 is another paper; one whose date nobody could read is the same when what it says it comes to is
-        $this->look($this->headed(['date' => '29.12.2026'] + $head, $onion('10', '40 000'), $rice))->assertJsonPath('data.same_as', null);
+        // Another day's № 77 is another paper, unless it comes to the same: then the date was read wrong, or not at all
+        $this->look($this->headed(['date' => '29.12.2026', 'total' => '55 000'] + $head, $onion('11', '55 000')))->assertJsonPath('data.same_as', null);
+        $this->look($this->headed(['date' => '29.12.2026'] + $head, $onion('10', '40 000'), $rice))->assertJsonPath('data.same_as.uuid', $uuid);
         $this->look($this->headed(['date' => ''] + $head, $onion('10', '40 000'), $rice))->assertJsonPath('data.same_as.uuid', $uuid);
         $this->look($this->headed(['date' => '', 'total' => '55 000'] + $head, $onion('11', '55 000')))->assertJsonPath('data.same_as', null);
+    }
+
+    /** Of two photos of one paper only the first had its number in it. */
+    public function test_a_list_without_the_number_of_the_first(): void
+    {
+        $line = ['name' => 'Лук', 'ingredient_id' => $this->goods['onion']->id, 'count' => '10', 'sum' => '40 000'];
+        $first = $this->headed(['number' => '77', 'date' => '30.12.2026'], $line);
+        $uuid = $this->apply($first, $this->asShown($first))->assertOk()->json('data.receipt_uuid');
+        $this->look($this->paper($line))->assertJsonPath('data.same_as.uuid', $uuid);
+        // Two numbers are two papers, however alike
+        $this->look($this->headed(['number' => '78', 'date' => '30.12.2026'], $line))->assertJsonPath('data.same_as', null);
+    }
+
+    /** And the other way round: the number was read on the second one only. */
+    public function test_a_number_the_first_photo_did_not_show(): void
+    {
+        $line = ['name' => 'Лук', 'ingredient_id' => $this->goods['onion']->id, 'count' => '10', 'sum' => '40 000'];
+        $first = $this->paper($line);
+        $uuid = $this->apply($first, $this->asShown($first))->assertOk()->json('data.receipt_uuid');
+        $this->look($this->headed(['number' => '77', 'date' => '30.12.2026'], $line))->assertJsonPath('data.same_as.uuid', $uuid);
+        $this->look($this->headed(['number' => '77', 'date' => '30.12.2026'], ['count' => '9', 'sum' => '36 000'] + $line))->assertJsonPath('data.same_as', null);
     }
 
     /** A list from the market has no number: the same branch, the same day, and as much money for as many lines, or mostly the same goods. */
@@ -526,6 +548,29 @@ class StockImportApplyTest extends TestCase
         $this->assertSame('150.000000', $this->held($eggs)[0]);
         $this->assertSame(['pack', 30.0], [StockPaperName::sole()->pack_unit?->value, (float) StockPaperName::sole()->pack_each]);
         $this->assertSame('5', $this->look($this->paper(['count' => '5', 'unit' => 'шт'] + $line))->json('data.lines.0.quantity'));
+    }
+
+    /** The screen and the server work the quantity out each on its own: what the person saw is what is booked, or nothing is. */
+    public function test_the_quantity_the_person_saw(): void
+    {
+        $meat = $this->goods['meat'];
+        $id = $this->paper(['name' => 'Баранина', 'ingredient_id' => $meat->id, 'unit' => 'шт', 'count' => '25', 'sum' => '3 562 500'], ['name' => 'Зира', 'count' => '1', 'sum' => '90 000']);
+        $line = ['key' => $this->key($id), 'ingredient_id' => $meat->id, 'quantity' => '25', 'unit' => 'piece', 'amount' => '3562500'];
+        $new = ['key' => $this->key($id, 2), 'new' => ['name' => 'Zira', 'base_unit' => 'kg', 'unit' => 'kg'], 'quantity' => '1', 'unit' => 'kg', 'amount' => '90000', 'stock_quantity' => '1'];
+        $send = fn (array $more, array $second = []) => $this->apply($id, ['lines' => [$second + $new, $more + $line]]);
+
+        // 25 pieces on the screen, 625 kg here; then a little more than rounding, both ways, and nothing at all
+        foreach ([['25', '25'], ['1.5', '37.7'], ['1.5', '37.3'], ['1.5', '0']] as [$each, $seen]) {
+            $error = $send(['pack_each' => $each, 'stock_quantity' => $seen])->assertUnprocessable()->json('data.errors')['lines.1.quantity'][0] ?? '';
+            $this->assertStringContainsString('Sahifani yangilang', $error, $seen);
+        }
+        $send(['pack_each' => '1.5', 'stock_quantity' => '37.5'], ['stock_quantity' => '1000'])->assertUnprocessable()->assertJsonValidationErrors('lines.0.quantity');
+        $send(['pack_each' => '1.5', 'stock_quantity' => 'x'])->assertUnprocessable()->assertJsonValidationErrors('lines.1.stock_quantity');
+        $this->nothingHappened($id);
+
+        // Rounded to half a per cent
+        $send(['pack_each' => '1.5', 'stock_quantity' => '37.6'])->assertOk();
+        $this->assertSame(['37.500000', '1.000000'], [$this->held($meat)[0], $this->held($this->named('Zira'))[0]]);
     }
 
     /** "balki ko'kat kilolikdir?": the store chooses the unit once, and says once what a bunch weighs. */

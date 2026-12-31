@@ -432,10 +432,13 @@ class PrintedPaperTest extends TestCase
         // The price of a sack: both, and the price looks odd too
         $line = $this->line('', '2', '', '300 000', kept: $sack, known: '6000');
         $this->assertSame([['2', '50'], ['unsure', 'price']], [array_column($line['options'], 'quantity'), array_column($line['marks'], 'value')]);
-        // No doubt: it cost what two kilograms cost, there are more than a sack holds, or no whole number of them
+        // More than a sack holds, or no whole number of them: still nobody has said it
+        $this->assertBoth(['40', '1000'], $this->line('', '40', '', '', kept: $sack));
+        $this->assertBoth(['2.5', '62.5'], $this->line('', '2,5', '', '30 000', kept: $sack));
+        // No doubt: it cost what so many kilograms cost
         $this->assertYellow([], $this->line('', '2', '', '12 000', kept: $sack, known: '6000'));
-        $this->assertYellow([], $this->line('', '40', '', '', kept: $sack));
-        $this->assertYellow([], $this->line('', '2,5', '', '', kept: $sack));
+        $this->assertYellow([], $this->line('', '40', '6 200', '248 000', kept: $sack, known: '6000'));
+        $this->assertYellow([], $this->line('', '2,5', '', '15 000', kept: $sack, known: '6000'));
         $this->assertYellow([], $this->line('кг', '2', '', '', kept: $sack));
         $this->assertYellow([], $this->line('', '2', '', '', kept: $this->kept()));
     }
@@ -447,7 +450,7 @@ class PrintedPaperTest extends TestCase
         $this->assertYellow(['unsure'], $this->line('', '2 кг', '', '', pack: 'мешок'));
         $this->assertBoth(['2', '50'], $this->line('кг', '2', '', '', pack: 'мешок', kept: $this->kept(pack: '25')));
         $this->assertYellow([], $this->line('кг', '50', '', '300 000', pack: 'мешок', known: '6100'), 'what a kilogram costs says so');
-        $this->assertYellow([], $this->line('кг', '50', '', '', pack: 'мешок', kept: $this->kept(pack: '25')));
+        $this->assertBoth(['50', '1250'], $this->line('кг', '50', '', '', pack: 'мешок', kept: $this->kept(pack: '25')));
         $this->assertYellow([], $this->line('кг', '50', '', '', pack: 'мешок 25 кг'));
     }
 
@@ -457,7 +460,14 @@ class PrintedPaperTest extends TestCase
         $this->assertBoth(['1.5', '0.0015'], $this->line('', '1,500 гр', '', ''));
         $this->assertBoth(['25', '0.025'], $this->line('мл', '25.000', '', '', base: MenuUnit::LITRE));
         $this->assertBoth(['0.50025', '500.25'], $this->line('г', '500,250', '', ''), 'scales weigh so');
-        $this->assertYellow([], $this->line('гр', '1.500', '30', '45 000'), 'the arithmetic of the line says which');
+        // Whatever the money says: 1,25 x 80 000 is the price of 1 kg 250
+        foreach ([['гр', '1.500', '30', '45 000', '1.5'], ['гр', '1.250', '80 000', '100 000', '1.25'], ['гр', '0,750', '80 000', '60 000', '0.75'], ['гр', '0,750', '', '', '0.75'], ['гр', '0,5', '', '40 000', '0.5'],
+            ['', '0.5 гр', '', '', '0.5'], ['г', '500,250', '10 000', '5 002 500', '500.25'], ['г', '500,250', '10 000', '5 002,50', '0.50025']] as [$unit, $count, $price, $sum, $quantity]) {
+            $line = $this->line($unit, $count, $price, $sum);
+            $this->assertSame([$quantity, true], [$line['quantity'], in_array('unsure', array_column($line['marks'], 'value'), true)], "{$count} {$unit}, {$sum}");
+        }
+        $this->assertBoth(['0.5', '0.0005'], $this->line('мл', '0,500', '', '', base: MenuUnit::LITRE));
+        $this->assertSame(StockLineAsk::QUANTITY, $this->line('', '2 кг 0,500 гр', '', '')['ask']);
         $this->assertYellow([], $this->line('гр', '1 500', '', ''));
         $this->assertYellow([], $this->line('кг', '1.500', '', ''));
         // In a size too
@@ -465,10 +475,31 @@ class PrintedPaperTest extends TestCase
         $this->assertBoth(['3', '0.003'], $this->line('', '2 x 1.500 гр', '', ''));
     }
 
+    /** 80 000 beside "250 гр" is what a kilogram costs. */
+    public function test_a_price_beside_grams(): void
+    {
+        $line = $this->line('гр', '250', '80 000', '');
+        $this->assertYellow(['unsure'], $line);
+        $this->assertSame(['20000.00', ['20000.00', '20000000.00']], [$line['amount'], array_column($line['options'], 'amount')]);
+        $this->assertSame(['40000.00', ['40000.00', '40000000.00']], [($line = $this->line('мл', '500', '80 000', '', base: MenuUnit::LITRE))['amount'], array_column($line['options'], 'amount')]);
+        // The last price, or the sum, says which
+        $line = $this->line('гр', '250', '80 000', '', known: '78000');
+        $this->assertSame('20000.00', $line['amount']);
+        $this->assertYellow([], $line);
+        $this->assertSame('20000.00', $this->line('гр', '250', '80', '', known: '78000')['amount'], 'thousands left out');
+        foreach ([['80 000', '20 000'], ['800', '200 000']] as [$price, $sum]) {
+            $line = $this->line('гр', '250', $price, $sum);
+            $this->assertSame([str_replace(' ', '', $sum) . '.00', []], [$line['amount'], $line['marks']]);
+        }
+        // Of a ton, or of one of its kilograms
+        $this->assertYellow(['unsure'], $this->line('т', '1,5', '4 000', ''));
+        $this->assertSame('6000000.00', $this->line('т', '1,5', '4 000', '', known: '3900')['amount']);
+    }
+
     /** "1,4-1,6 кг" is what one weighs, more or less: how much came nobody can say from it. */
     public function test_a_range_is_no_weight(): void
     {
-        foreach (['Курица 1,4-1,6 кг', 'Курица 1,4 – 1,6 кг', 'Курица 1,4кг-1,6кг', 'Курица 1400-1600 г', 'Курица от 1,4 до 1,6 кг', 'Курица (1.4…1.6 кг)'] as $name) {
+        foreach (['Курица 200/300 г', 'Курица 0,8~1 кг', 'Курица до 1,5 кг', 'Курица 1,5/2 кг', 'Курица 1/2 кг', 'Курица ~1,5 кг', 'Курица около 1,5 кг', 'Курица 1,5 кг gacha', 'Курица >1 кг', 'Курица 1,4-1,6 кг', 'Курица 1,4 – 1,6 кг', 'Курица 1,4кг-1,6кг', 'Курица 1400-1600 г', 'Курица от 1,4 до 1,6 кг', 'Курица (1.4…1.6 кг)'] as $name) {
             foreach ([MenuUnit::KG, null] as $base) {
                 $line = $this->line('шт', '10', '', '450 000', name: $name, base: $base);
                 $this->assertSame([null, StockLineAsk::PACK, null, 'kg'], [$line['quantity'], $line['ask'], $line['printed_pack'], $line['unit']->value], $name);

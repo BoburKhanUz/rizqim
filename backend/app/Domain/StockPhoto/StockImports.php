@@ -53,7 +53,7 @@ use Ramsey\Uuid\Uuid;
  * @phpstan-import-type Head from Sheet
  * @phpstan-import-type Remembered from Printed\Goods
  * @phpstan-import-type Said from StoreGoods
- * @phpstan-type Kept array{key: string, ingredient_id: int|null, new: array{name: string, base_unit: MenuUnit}|null, quantity: string, unit: StockRowUnit, amount: string|null, pack_each: string|null, pack_confirmed: bool, free: bool}
+ * @phpstan-type Kept array{key: string, ingredient_id: int|null, new: array{name: string, base_unit: MenuUnit}|null, quantity: string, unit: StockRowUnit, amount: string|null, pack_each: string|null, stock_quantity: string|null, pack_confirmed: bool, free: bool}
  * @phpstan-type Goods array{ingredient_id: int|null, quantity: string|null, ...}
  * @phpstan-type Result array{receipt_uuid: string, lines: int, created: int, total: string}
  */
@@ -62,6 +62,9 @@ final class StockImports extends PhotoImports
     public const PHOTOS_MAX = 4;
 
     public const LINES_MAX = 100;
+
+    /** How far the quantity on the screen may be from ours: a part of it */
+    private const SEEN_ROUNDED = '0.005';
 
     /** Receipts looked at for one that seems to be of the same paper */
     private const ALIKE_MAX = 50;
@@ -223,8 +226,8 @@ final class StockImports extends PhotoImports
 
     /**
      * The live receipt this very paper seems to have made already: one of the same number and date, or of the very same picture.
-     * With one of the two dates not read, they also come to the same. A paper without a number, a list from the market above all,
-     * may be one that was photographed in the same branch within a day.
+     * One of the same number that comes to the same is it too, whatever date was read. When one of the two has no number, a list
+     * from the market above all, it may be one that was photographed in the same branch within a day.
      *
      * @param  array{number: string|null, date: string|null, ...}  $paper
      * @param  list<string|null>  $totals  what it comes to: any of them
@@ -242,12 +245,12 @@ final class StockImports extends PhotoImports
         if ($paper['number'] !== null) {
             $numbered = fn () => $live()->where('document_number', $paper['number']);
             $receipt = $paper['date'] === null ? null : $numbered()->where('document_date', $paper['date'])->first();
-            $receipt ??= $this->comingTo($totals, $numbered()->when($paper['date'] !== null, fn ($query) => $query->whereNull('document_date'))->limit(self::ALIKE_MAX)->get())->first();
+            $receipt ??= $this->comingTo($totals, $numbered()->limit(self::ALIKE_MAX)->get())->first();
         }
         $receipt ??= $live()->whereIn('id', $applied()->whereHas('photos', fn ($query) => $query->whereIn('picture_hash', $import->photos->pluck('picture_hash')))->select('stock_receipt_id'))->first();
-        if ($receipt === null && $paper['number'] === null && $goods !== []) {
+        if ($receipt === null && $goods !== []) {
             $recent = $live()->where('branch_id', $import->branch_id)->where('received_at', '>=', now()->subDay())->whereIn('id', $applied()->select('stock_receipt_id'))
-                ->with('movements')->limit(self::ALIKE_MAX)->get();
+                ->when($paper['number'] !== null, fn ($query) => $query->whereNull('document_number'))->with('movements')->limit(self::ALIKE_MAX)->get();
             $asMuch = $this->comingTo($totals, $recent->filter(fn (StockReceipt $one) => $one->movements->count() === count($goods)))->modelKeys();
             $receipt = $recent->first(fn (StockReceipt $one) => in_array($one->id, $asMuch, true) || self::mostlyTheSame($goods, $one));
         }
@@ -497,6 +500,10 @@ final class StockImports extends PhotoImports
             : LineNumbers::inBase(BigDecimal::of($line['quantity']), $line['unit'], $ingredient->base_unit, $pieceEach === null ? null : BigDecimal::of($pieceEach));
         if ($quantity === null || !$quantity->isPositive()) {
             throw ValidationException::withMessages(["lines.{$i}.quantity" => 'Qancha kelganini yozing.']);
+        }
+        // The screen made its own number of the same answers, and the person has agreed to that one
+        if ($line['stock_quantity'] !== null && $quantity->minus($line['stock_quantity'])->abs()->isGreaterThan($quantity->multipliedBy(self::SEEN_ROUNDED))) {
+            throw ValidationException::withMessages(["lines.{$i}.quantity" => 'Miqdor ekrandagidan boshqacha chiqdi. Sahifani yangilang.']);
         }
 
         return (string) $quantity;

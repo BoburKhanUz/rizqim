@@ -19,6 +19,16 @@ final readonly class PackSize
 
     private const TIMES = '[xх×*]';
 
+    /** What may stand between two numbers, or before one, and leave the size as it is; any other sign says "about" */
+    private const PLAIN_SIGNS = '\\p{L}\\p{N}\\s.,()%*×';
+
+    private const QUIET_SIGNS = self::PLAIN_SIGNS . ':;\\/\\[\\]"\'’‘ʻʼ`´«»“”„_|–—−-';
+
+    /** "до 1,5 кг", "1,5 кг gacha" */
+    private const ABOUT = 'до|от|около|ок\.?|примерно|прим\.|приблизительно|порядка|свыше|более|менее|больше|меньше|taxminan|тахминан|kamida|камида';
+
+    private const ABOUT_AFTER = 'gacha|гача|dan ortiq|дан ортиқ|atrofida|атрофида|и более|и выше|примерно|около|taxminan|тахминан|[+~≈±]';
+
     private function __construct(
         /** In base units */
         public BigDecimal $each,
@@ -37,7 +47,7 @@ final readonly class PackSize
         public ?BigDecimal $other = null,
         /** Of one bottle that stands in a box of so many ("0,5 л х12"): how many */
         public ?int $boxed = null,
-        /** "1,4-1,6 кг": about so much, and so nobody knows how much came; `each` is the most */
+        /** "1,4-1,6 кг", "до 1,5 кг": about so much, and so nobody knows how much came; `each` is the most */
         public bool $range = false,
     ) {}
 
@@ -47,11 +57,20 @@ final readonly class PackSize
         $number = self::NUMBER;
         $unit = '(' . self::UNIT . ')\.?(?!\p{L})';
         $before = '(?<![\p{L}\p{N}.,])';
-        $range = '/' . $before . "(\\d{1,4}(?:[.,]\\d{1,3})?) ?(?:{$unit})? ?(?:[-–—−]|\\.{2,3}|…|до) ?({$number}) ?{$unit}/ui";
-        if (preg_match($range, $text, $parts) === 1 && BigDecimal::of(strtr($parts[1], [',' => '.']))->isLessThan(strtr($parts[3], [' ' => '', ',' => '.']))) {
-            $most = self::found($parts[3], $parts[4], 1, $parts[0]);
-
-            return $most === null ? null : new self($most->each, $most->base, 1, $most->text, $most->unit, range: true);
+        // "1,4-1,6 кг", "200/300 г", "0,8~1 кг", whatever the sign; "Кола-2 - 1 л" is none
+        $between = '(\.{2,3}|до|[^' . self::PLAIN_SIGNS . ']+)';
+        if (preg_match('/' . $before . "(\\d{1,4}(?:[.,]\\d{1,3})?) ?(?:{$unit})? ?{$between} ?({$number}) ?{$unit}/ui", $text, $parts) === 1) {
+            $rises = BigDecimal::of(strtr($parts[1], [',' => '.']))->isLessThan(strtr($parts[4], [' ' => '', ',' => '.']));
+            $alike = $parts[2] === '' || PrintedUnit::read($parts[2])?->base === PrintedUnit::read($parts[5])?->base; // "5 л / 4,6 кг" are two sizes
+            if ($alike && ($rises || preg_match('/^[-–—−]$/u', $parts[3]) !== 1)) {
+                return self::about($parts[4], $parts[5], $parts[0]);
+            }
+        }
+        // "до 1,5 кг", "~1 кг", "1,5 кг gacha"
+        $many = '(?:\d{1,3} ?' . self::TIMES . ' ?)?';
+        if (preg_match('/(?:(?<![\p{L}\p{N}])(?:' . self::ABOUT . ')|[^' . self::QUIET_SIGNS . "]) ?{$many}({$number}) ?{$unit}/ui", $text, $parts) === 1
+            || preg_match('/' . $before . "({$number}) ?{$unit} ?(?:" . self::ABOUT_AFTER . ')(?!\p{L})/ui', $text, $parts) === 1) {
+            return self::about($parts[1], $parts[2], $parts[0]);
         }
         // "12 x 1 л" and "1 л x 12": so many of so much
         if (preg_match('/' . $before . '(\d{1,3}) ?' . self::TIMES . " ?({$number}) ?{$unit}/ui", $text, $parts) === 1) {
@@ -113,13 +132,14 @@ final readonly class PackSize
     }
 
     /**
-     * Grams and millilitres are whole: "1.500 гр" is fifteen hundred, or one and a half with the noughts of a scale.
+     * Grams and millilitres are whole: "1.500 гр" is fifteen hundred, or one and a half with the noughts of a scale, and
+     * "0,5 гр" is half a kilogram, or a pinch.
      *
      * @return array{BigDecimal, BigDecimal|null} the likelier number, the other one
      */
     public static function grams(string $text, BigDecimal $number, PrintedUnit $unit): array
     {
-        if (!$unit->isMeasure() || !$unit->factor->isLessThan(1) || preg_match('/^\d{1,3}[.,]\d{3}$/', $text) !== 1) {
+        if (!$unit->isSmall() || !$number->isPositive() || (!$number->isLessThan(1) && preg_match('/^\d{1,3}[.,]\d{3}$/', $text) !== 1)) {
             return [$number, null];
         }
         $thousandfold = $number->multipliedBy(1000);
@@ -151,6 +171,14 @@ final readonly class PackSize
         $from = (string) strstr($text, $first);
 
         return substr($from, 0, (int) strrpos($from, $last) + strlen($last));
+    }
+
+    /** Nobody knows how much: the most it may be, and not to be counted with */
+    private static function about(string $number, string $unit, string $text): ?self
+    {
+        $most = self::found($number, $unit, 1, $text);
+
+        return $most === null ? null : new self($most->each, $most->base, 1, $most->text, $most->unit, range: true);
     }
 
     private static function found(string $number, string $unit, int $times, string $text): ?self

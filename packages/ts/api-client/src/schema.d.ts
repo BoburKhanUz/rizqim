@@ -13819,6 +13819,9 @@ export interface paths {
          *     worked out from the last price (`pack_from_price`) is remembered only when the person says it: another `pack_each`, the
          *     other of the two `options`, or `pack_confirmed` true. `free` true with no `amount` (or "0"): it came for nothing; a line
          *     whose `leave_out` is `free` needs one or the other.
+         *     `stock_quantity` (optional): what the person saw would go into the stock, in the unit the ingredient is KEPT in (kg, l or
+         *     pieces; for `new` its `base_unit`), whatever `unit` is. When ours is more than 0.5 % away from it: 422 `lines.N.quantity`,
+         *     and nothing is booked.
          *     `paper`: the number, date (tomorrow at the latest, 400 days ago at the earliest) and supplier to keep with the receipt.
          *     422 `lines.N.key`: the photo was taken again meanwhile, load the import anew.
          *
@@ -65086,6 +65089,7 @@ export interface operations {
                         unit: components["schemas"]["StockRowUnit"];
                         amount?: string | null;
                         pack_each?: string | null;
+                        stock_quantity?: string | null;
                         pack_confirmed?: boolean | null;
                         free?: boolean | null;
                     }[];
