@@ -3,7 +3,7 @@ import { useLanguageStore } from '../store/languageStore';
 import { hapticFeedback } from '../lib/telegram';
 import { openExternalLink } from '../lib/openMap';
 import { isOpenableReceipt, isTaxReceiptUrl, receiptLabelKey } from '../lib/receipts';
-import { cx } from './ui';
+import { shopButtonClasses } from './look';
 import type { OrderReceipt } from '../types';
 
 // Wave P (receipts): the order's fiscal receipts (ZRU-792 art. 23: the receipt reaches the buyer's personal cabinet).
@@ -14,7 +14,7 @@ export function OrderReceipts({ receipts }: { receipts: OrderReceipt[] | undefin
   if (!receipts || receipts.length === 0) return null;
 
   return (
-    <div data-testid="order-receipts" className="flex flex-col gap-2">
+    <div data-testid="order-receipts" className="flex flex-col gap-2.5">
       {receipts.map((receipt, index) => {
         const label = t(receiptLabelKey(receipt));
         const key = receipt.uuid ?? `${receipt.type}-${index}`;
@@ -28,21 +28,17 @@ export function OrderReceipts({ receipts }: { receipts: OrderReceipt[] | undefin
                 hapticFeedback('light');
                 openExternalLink(receipt.url);
               }}
-              className={cx(
-                'inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-card px-4 text-body font-bold',
-                'transition-transform motion-safe:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-                'bg-brand-soft text-brand-soft-fg',
-              )}
+              className={shopButtonClasses({ kind: 'soft', fullWidth: true })}
             >
-              <ReceiptText aria-hidden="true" className="size-4" />
+              <ReceiptText aria-hidden="true" className="size-5 shrink-0" />
               {label}
             </button>
           );
         }
         const Icon = receipt.status === 'pending' ? Clock : TriangleAlert;
         return (
-          <p key={key} className="flex items-center gap-2 rounded-control bg-surface-2 p-3 text-footnote text-fg-muted">
-            <Icon aria-hidden="true" className="size-4 shrink-0" />
+          <p key={key} className="flex items-center gap-3 rounded-button bg-soft px-4 py-3.5 text-note text-fg-muted">
+            <Icon aria-hidden="true" className="size-[22px] shrink-0" />
             {label}
           </p>
         );

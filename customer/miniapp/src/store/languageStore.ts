@@ -174,9 +174,8 @@ export const translations = {
     // the words are @rizqim/staff's, shared with the partner web
     ...STAFF_WORDS.uz,
     // Customer screens: orders (merged from the former lib/customerCopy.ts)
-    ordersSubtitle: 'Buyurtmalar tarixi va holati',
     ordersActive: 'Faol buyurtmalar',
-    ordersHistory: 'Tarix',
+    ordersHistory: 'Oldingi buyurtmalar',
     ordersHistoryLabel: 'Buyurtmalar tarixi',
     ordersEmptyTitle: "Buyurtmalar yo'q",
     ordersEmptyText: "Hali hech qanday buyurtma bermadingiz. Mazali taomlarimizni tatib ko'ring!",
@@ -500,9 +499,8 @@ export const translations = {
     // Payment methods and staff order statuses: @rizqim/staff's words
     ...STAFF_WORDS.ru,
     // Customer screens: orders (merged from the former lib/customerCopy.ts)
-    ordersSubtitle: 'История и статус заказов',
     ordersActive: 'Активные заказы',
-    ordersHistory: 'История',
+    ordersHistory: 'Прошлые заказы',
     ordersHistoryLabel: 'История заказов',
     ordersEmptyTitle: 'Заказов пока нет',
     ordersEmptyText: 'Вы ещё не сделали ни одного заказа. Самое время заказать что-нибудь вкусное!',
@@ -825,9 +823,8 @@ export const translations = {
     // Payment methods and staff order statuses: @rizqim/staff's words
     ...STAFF_WORDS.en,
     // Customer screens: orders (merged from the former lib/customerCopy.ts)
-    ordersSubtitle: 'Order history and status',
     ordersActive: 'Active orders',
-    ordersHistory: 'History',
+    ordersHistory: 'Past orders',
     ordersHistoryLabel: 'Order history',
     ordersEmptyTitle: 'No orders yet',
     ordersEmptyText: "You haven't placed any orders yet. Time to order something tasty!",

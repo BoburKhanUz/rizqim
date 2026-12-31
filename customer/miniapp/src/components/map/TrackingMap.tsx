@@ -67,7 +67,7 @@ function Follow({ courier, address, store }: Pick<TrackingMapProps, 'courier' | 
 // beside it (components/OrderTracking.tsx) say the same to a screen reader, so the picture itself is hidden from it.
 export default function TrackingMap({ courier, address, store, height, zoomInLabel, zoomOutLabel }: TrackingMapProps) {
   return (
-    <div className="rz-map rz-tracking-map relative isolate overflow-hidden rounded-card border border-line bg-surface-2" style={{ height }} onClickCapture={openAttributionLink}>
+    <div className="rz-map rz-tracking-map relative isolate overflow-hidden rounded-photo bg-soft" style={{ height }} onClickCapture={openAttributionLink}>
       <MapContainer
         center={pointOf(courier)}
         zoom={AREA_ZOOM}

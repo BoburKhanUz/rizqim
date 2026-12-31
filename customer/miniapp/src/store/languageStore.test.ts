@@ -45,7 +45,7 @@ describe('the translation table', () => {
 
   // The words of the customer's order, profile, complaint and notification screens used to live in lib/customerCopy.ts
   it('holds the customer screens\' phrases too, in all three languages', () => {
-    const keys = ['ordersSubtitle', 'rateTitle', 'profileTitle', 'addressDeleteConfirm', 'complaintType_WRONG_ITEM', 'complaintStatus_owner_replied', 'notificationsEmptyStaff'] as const;
+    const keys = ['ordersEmptyTitle', 'rateTitle', 'profileTitle', 'addressDeleteConfirm', 'complaintType_WRONG_ITEM', 'complaintStatus_owner_replied', 'notificationsEmptyStaff'] as const;
     const texts = { uz: 'Mening profilim', ru: 'Мой профиль', en: 'My profile' };
 
     for (const language of ['uz', 'ru', 'en'] as const) {

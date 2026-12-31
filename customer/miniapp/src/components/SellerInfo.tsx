@@ -32,12 +32,12 @@ export function SellerInfo({
   if (fields.phone) rows.push({ label: t('sellerPhone'), value: fields.phone });
 
   return (
-    <div data-testid="seller-info" className={cx('flex flex-col gap-2 rounded-control bg-surface-2 p-3 text-footnote', className)}>
+    <div data-testid="seller-info" className={cx('flex flex-col gap-2 rounded-button bg-soft px-4 py-3.5 text-note', className)}>
       {withTitle && (
-        <div className="flex items-start gap-2">
-          <StoreIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand" />
+        <div className="flex items-start gap-3">
+          <StoreIcon aria-hidden="true" className="mt-px size-[22px] shrink-0 text-fg" />
           <div className="min-w-0">
-            <span className="block text-caption text-fg-muted">{t('sellerTitle')}</span>
+            <span className="block text-fg-muted">{t('sellerTitle')}</span>
             {fields.legal_name && <span className="select-text break-words font-bold text-fg">{fields.legal_name}</span>}
           </div>
         </div>
@@ -54,12 +54,12 @@ export function SellerInfo({
       )}
       <p className="text-fg-muted">
         <span className="font-bold text-fg">{t('sellerComplaint')}: </span>
-        <Link to="/complaints" onClick={() => hapticFeedback('light')} className="tap-area font-medium text-brand underline underline-offset-2">
+        <Link to="/complaints" onClick={() => hapticFeedback('light')} className="tap-area font-bold text-fg underline underline-offset-2">
           {t('sellerComplaintText')}
         </Link>
         {fields.complaint_contact && <span className="select-text"> {t('sellerComplaintContact', { contact: fields.complaint_contact })}</span>}
       </p>
-      {showOperator && <p className="text-caption text-fg-muted">{t('sellerOperator')}</p>}
+      {showOperator && <p className="text-footnote text-fg-muted">{t('sellerOperator')}</p>}
     </div>
   );
 }
@@ -71,9 +71,9 @@ export function ReturnPolicyInfo({ seller, className }: { seller: StoreSeller | 
   const policy = seller?.return_policy?.trim();
   if (!policy) return null;
   return (
-    <div data-testid="return-policy" className={cx('flex flex-col gap-2 rounded-control bg-surface-2 p-3 text-footnote', className)}>
+    <div data-testid="return-policy" className={cx('flex flex-col gap-2 rounded-button bg-soft px-4 py-3.5 text-note', className)}>
       <p className="select-text whitespace-pre-line break-words text-fg">{policy}</p>
-      {seller?.return_policy_is_default && <p className="text-caption text-fg-muted">{t('returnPolicyDefaultNote')}</p>}
+      {seller?.return_policy_is_default && <p className="text-footnote text-fg-muted">{t('returnPolicyDefaultNote')}</p>}
     </div>
   );
 }

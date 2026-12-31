@@ -99,9 +99,9 @@ function serveOrders(orders: Order[]) {
   get.mockImplementation(serveOrdersApi(orders));
 }
 
-// The header of an order card: its code, date, status badge and total
+// An order on the list: what is said of it there
 const cardOf = (id: number) => {
-  const header = screen.getByText(`#${codeOf(id)}`).closest<HTMLElement>('.cursor-pointer');
+  const header = screen.getByText(`#${codeOf(id)}`).closest<HTMLElement>('[data-testid="order-card"]');
   if (!header) throw new Error(`no card for order ${id}`);
   return header;
 };
@@ -154,21 +154,27 @@ describe('Orders: status of each order', () => {
     }
   });
 
-  it('colours each badge by its semantic group (lib/orderStatus.ts), never like a pending order unless it is one', async () => {
+  it('lights the step an open order is at, and colours a finished one by its semantic group (lib/orderStatus.ts)', async () => {
     serveOrders(ordersOfEveryStatus());
 
     renderOrders();
     await screen.findByText(`#${codeOf(1)}`);
 
-    const badge = (status: OrderStatus) => within(cardOf(STATUSES.indexOf(status) + 1)).getByText(LABELS.uz[status]).parentElement;
-    expect(badge('new')).toHaveClass('text-warning-soft-fg');
-    for (const status of ['accepted', 'preparing', 'ready', 'courier_assigned', 'on_the_way', 'delivery'] as const) {
-      expect(badge(status), status).toHaveClass('text-info-soft-fg');
+    const card = (status: OrderStatus) => within(cardOf(STATUSES.indexOf(status) + 1));
+    const at = { new: 0, accepted: 0, preparing: 1, ready: 1, courier_assigned: 2, on_the_way: 2, delivery: 2 } as const;
+    for (const [status, index] of Object.entries(at) as [keyof typeof at, number][]) {
+      const steps = card(status).getAllByRole('listitem');
+      expect(steps, status).toHaveLength(4);
+      expect(steps.map((step) => step.getAttribute('aria-current') === 'step'), status).toEqual([0, 1, 2, 3].map((n) => n === index));
+      expect(steps[index], status).toHaveTextContent(LABELS.uz[status]);
+      expect(steps[index].querySelector('.bg-action'), status).not.toBeNull();
+      expect(card(status).queryAllByText('bajarildi'), status).toHaveLength(index);
     }
-    expect(badge('delivered')).toHaveClass('text-success-soft-fg');
-    expect(badge('canceled')).toHaveClass('text-danger-soft-fg');
-    expect(badge('rejected')).toHaveClass('text-danger-soft-fg');
-    expect(badge('refunded')).toHaveClass('text-fg-muted');
+    const mark = (status: OrderStatus) => card(status).getByTestId('order-status-mark');
+    expect(mark('delivered')).toHaveClass('text-success-soft-fg');
+    expect(mark('canceled')).toHaveClass('text-danger-soft-fg');
+    expect(mark('rejected')).toHaveClass('text-danger-soft-fg');
+    expect(mark('refunded')).toHaveClass('text-fg-muted');
   });
 
   it('shows a status the app has never heard of as it came, not as "Pending"', async () => {
@@ -180,17 +186,18 @@ describe('Orders: status of each order', () => {
     const card = within(cardOf(1));
     expect(card.getByText('awaiting_pickup')).toBeInTheDocument();
     expect(card.queryByText(LABELS.uz.new)).not.toBeInTheDocument();
-    expect(card.getByText('awaiting_pickup').parentElement).toHaveClass('text-fg-muted');
+    expect(card.queryByRole('listitem')).not.toBeInTheDocument(); // no step is made up for it
   });
 });
 
 const ordersAt = (id: number, overrides: Partial<Order> = {}) =>
   makeOrder({ id, uuid: `${codeOf(id)}-0000-4000-8000-000000000000`, short_code: codeOf(id), payment_status: 'pending', ...overrides });
 
-const expand = (id: number) => fireEvent.click(screen.getByText(`#${codeOf(id)}`));
+// Its own page
+const expand = (id: number) => fireEvent.click(within(cardOf(id)).getByRole('link', { name: new RegExp(codeOf(id)) }));
 
 describe('Orders: the lines of the new menu', () => {
-  it('shows the weight as "1,5 kg", pieces as "x2", and the modifiers of a line', async () => {
+  it('shows the weight as "1,5 kg", pieces as "2 ta", and the modifiers of a line', async () => {
     serveOrders([
       ordersAt(1, {
         status: 'preparing',
@@ -214,10 +221,10 @@ describe('Orders: the lines of the new menu', () => {
     await screen.findByText(`#${codeOf(1)}`);
     expand(1);
 
-    const items = within(screen.getByRole('list'));
+    const items = within(screen.getByRole('list', { name: 'Taomlar' }));
     expect(items.getByText('1,5 kg')).toBeInTheDocument();
     expect(items.getByText("180 000 so'm")).toBeInTheDocument();
-    expect(items.getByText('x2')).toBeInTheDocument();
+    expect(items.getByText('2 ta')).toBeInTheDocument();
     expect(items.getByText('Pishloqli')).toBeInTheDocument();
     expect(items.getByText("106 000 so'm")).toBeInTheDocument();
   });

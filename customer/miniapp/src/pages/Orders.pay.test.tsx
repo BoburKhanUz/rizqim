@@ -25,7 +25,7 @@ const codeOf = (id: number) => String(id).padStart(8, '0');
 const uuidOf = (id: number) => `${codeOf(id)}-0000-4000-8000-000000000000`;
 const orderAt = (id: number, overrides: Partial<Order> = {}) =>
   makeOrder({ id, uuid: uuidOf(id), short_code: codeOf(id), status: 'new', payment_status: 'pending', payment_method: 'click', total_price: '57000.00', ...overrides });
-const cardOf = (id: number) => screen.getByText(`#${codeOf(id)}`).closest<HTMLElement>('.cursor-pointer')!.parentElement!;
+const cardOf = (id: number) => screen.getByText(`#${codeOf(id)}`).closest<HTMLElement>('[data-testid="order-card"]')!;
 const lastAlert = () => useDialogQueue.getState().queue.at(-1)?.message;
 
 let client: QueryClient;
@@ -78,7 +78,7 @@ describe('Orders: paying an unpaid online order', () => {
     until.setHours(23, 0, 0, 0);
     await renderOrders([orderAt(1, { payment_expires_at: until.toISOString() }), orderAt(2, { payment_status: 'paid' }), orderAt(3, { payment_status: 'paid', status: 'accepted' })]);
 
-    expect(within(cardOf(1)).getByTestId('order-awaiting-payment')).toHaveTextContent("To'lov kutilmoqda. Soat 23:00 gacha to'lang");
+    expect(within(cardOf(1)).getByTestId('order-awaiting-payment')).toHaveTextContent(/To'lov kutilmoqda.*Soat 23:00 gacha to'lang, bo'lmasa buyurtma bekor qilinadi/);
     expect(within(cardOf(2)).getByTestId('order-paid-undecided')).toHaveTextContent("Restoran buyurtmani hali tasdiqlamadi");
     expect(within(cardOf(3)).queryByTestId('order-paid-undecided')).not.toBeInTheDocument();
   });
@@ -93,8 +93,8 @@ describe('Orders: paying an unpaid online order', () => {
     expect(within(cardOf(1)).getByTestId('order-paid-undecided')).toHaveTextContent(hint);
     expect(within(cardOf(2)).getByTestId('order-paid-undecided')).not.toHaveTextContent(hint);
 
-    fireEvent.click(screen.getByText(`#${codeOf(1)}`));
-    fireEvent.click(within(cardOf(1)).getByRole('button', { name: new RegExp(button) }));
+    fireEvent.click(within(cardOf(1)).getByRole('link', { name: new RegExp(codeOf(1)) }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(button) }));
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent(words);
 
@@ -140,6 +140,23 @@ describe('Orders: paying an unpaid online order', () => {
     expect(lastAlert()).toMatch(/To'lov vaqti tugadi/);
     expect(openLink).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole('button', { name: /^To'lash/ })).not.toBeInTheDocument());
+  });
+
+  it('is a page of its own too: until when, the sum, the button, and the way to cancel', async () => {
+    const until = new Date();
+    until.setHours(23, 0, 0, 0);
+    post.mockResolvedValue({ data: { success: true, data: { payment_url: 'https://pay.example/57', payment_method: 'click', expires_at: null } } });
+    await renderOrders([orderAt(1, { payment_expires_at: until.toISOString(), can_cancel: true })]);
+    fireEvent.click(within(cardOf(1)).getByRole('link', { name: new RegExp(codeOf(1)) }));
+
+    expect(screen.getByRole('heading', { name: "To'lov kutilmoqda" })).toBeInTheDocument();
+    expect(screen.getByTestId('order-awaiting-payment')).toHaveTextContent("Soat 23:00 gacha to'lang, bo'lmasa buyurtma bekor qilinadi.");
+    expect(screen.getByRole('button', { name: 'Bekor qilish' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: 'Bosh sahifaga qaytish' })).toHaveAttribute('href', '/');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: "To'lash" }));
+    });
+    expect(openLink).toHaveBeenCalledWith('https://pay.example/57');
   });
 
   it('speaks Russian', async () => {

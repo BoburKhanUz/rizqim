@@ -25,6 +25,7 @@ import { useAppliedLook, useLook } from './lib/look';
 import { getRoleHomePath, isCustomerRole } from './lib/roles';
 import { useTelegramBackButton } from './hooks/useTelegramBackButton';
 import { BottomNav } from './components/navigation/BottomNav';
+import { useIsFullScreen } from './components/navigation/fullScreen';
 import { FloatingCartBar } from './components/navigation/FloatingCartBar';
 import { getNavItems, getRootPaths } from './components/navigation/navItems';
 import { BottomDock } from './components/ui/BottomDock';
@@ -110,7 +111,8 @@ const isCartBarHidden = (pathname: string) =>
 function AppDock() {
   const { pathname } = useLocation();
   const { user } = useAuthStore();
-  const showNav = !NAV_HIDDEN_PATHS.includes(pathname);
+  const isFullScreen = useIsFullScreen();
+  const showNav = !NAV_HIDDEN_PATHS.includes(pathname) && !isFullScreen;
   const showCartBar = isCustomerRole(user?.role) && !isCartBarHidden(pathname);
   return (
     <BottomDock withNav={showNav}>
@@ -237,7 +239,7 @@ function AppContent() {
             {/* The routes besides the customer's own: the staff screens in Telegram, none in the installed app */}
             {shell.routes()}
             <Route path="/cart" element={<Cart />} />
-            <Route path="/orders" element={<Orders />} />
+            <Route path="/orders/:uuid?/rate?" element={<Orders />} />
             <Route path="/profile" element={isCustomer ? <CustomerProfile /> : shell.staffProfile() ?? <CustomerProfile />} />
             <Route path="/complaints" element={<Complaints />} />
             <Route path="/success" element={<Success />} />
