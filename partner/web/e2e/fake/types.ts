@@ -16,8 +16,8 @@ export interface Reply {
   status: number
   body: unknown
   headers?: Record<string, string>
-  // A reply that is not JSON (the CSV export)
-  raw?: string
+  // A reply that is not JSON (the CSV export, a picture)
+  raw?: string | Uint8Array
 }
 
 export interface RecordedCall {

@@ -19,6 +19,7 @@ import { FakeHostess } from './hostess'
 import { FakeKds } from './kds'
 import { FakeLan } from './lan'
 import { FakeMenu } from './menu'
+import { FakeMenuPhoto } from './menuphoto'
 import { FakeOrders } from './orders'
 import { FakePartnerApp } from './partner'
 import { FakePermissions } from './permissions'
@@ -118,6 +119,8 @@ export class FakeBackend {
 
   orders: FakeOrders
   menu: FakeMenu
+  // The menu entered from photos, and what GET /v1/features says of it
+  menuPhoto: FakeMenuPhoto
   team: FakeTeam
   zones: FakeZones
   // One price, zones or by the kilometre: off as in every store until a test switches it on
@@ -167,6 +170,7 @@ export class FakeBackend {
   constructor() {
     this.orders = new FakeOrders(this)
     this.menu = new FakeMenu(this)
+    this.menuPhoto = new FakeMenuPhoto(this)
     this.team = new FakeTeam(this)
     this.zones = new FakeZones(this)
     this.deliveryPricing = new FakeDeliveryPricing(this)
@@ -408,7 +412,7 @@ export class FakeBackend {
     if (dispatched) return dispatched
     const alerted = this.partner.handleRequest(req)
     if (alerted) return alerted
-    for (const area of [this.combos, this.billing, this.orders, this.menu, this.team, this.zones, this.deliveryPricing, this.customerStats, this.reports, this.fiscal, this.floor, this.shifts, this.bookings, this.permissions, this.format, this.hostess, this.terminal, this.staffPay, this.tips, this.kds, this.takeaway, this.lan, this.vouchers, this.corporate, this.banquetPay, this.banquetOps, this.banquets, this.darkKitchen, this.storeSettings, this.waiter]) {
+    for (const area of [this.combos, this.billing, this.orders, this.menu, this.menuPhoto, this.team, this.zones, this.deliveryPricing, this.customerStats, this.reports, this.fiscal, this.floor, this.shifts, this.bookings, this.permissions, this.format, this.hostess, this.terminal, this.staffPay, this.tips, this.kds, this.takeaway, this.lan, this.vouchers, this.corporate, this.banquetPay, this.banquetOps, this.banquets, this.darkKitchen, this.storeSettings, this.waiter]) {
       const reply = area.handle(req, json)
       if (reply) return reply
     }
