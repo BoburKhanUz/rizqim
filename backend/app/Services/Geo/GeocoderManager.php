@@ -2,6 +2,7 @@
 
 namespace App\Services\Geo;
 
+use App\Domain\AreaDemand\PlaceNames;
 use Illuminate\Support\Manager;
 
 /**
@@ -9,6 +10,10 @@ use Illuminate\Support\Manager;
  *
  * To add a provider, write a GeocoderInterface implementation (HTTP calls only: caching is applied here) and add a
  * create<Name>Driver() method, e.g. createYandexDriver() for GEOCODING_PROVIDER=yandex.
+ *
+ * The address text leaves here with its regions and districts named in Uzbek, whatever the provider said. That is done
+ * after the cache, so answers cached earlier and names changed in the control center are covered too. `district` and
+ * `region` stay the provider's own: the apps match them against GET /locations.
  */
 class GeocoderManager extends Manager implements GeocoderInterface
 {
@@ -25,12 +30,29 @@ class GeocoderManager extends Manager implements GeocoderInterface
 
     public function reverse(float $lat, float $lng): ?GeocodedPlace
     {
-        return $this->driver()->reverse($lat, $lng);
+        $place = $this->driver()->reverse($lat, $lng);
+
+        return $place === null ? null : $this->inUzbek([$place])[0];
     }
 
     public function search(string $query, int $limit = 5): array
     {
-        return $this->driver()->search($query, $limit);
+        return $this->inUzbek($this->driver()->search($query, $limit));
+    }
+
+    /**
+     * @param  list<GeocodedPlace>  $places
+     * @return list<GeocodedPlace>
+     */
+    private function inUzbek(array $places): array
+    {
+        $addresses = PlaceNames::inUzbek(array_map(fn (GeocodedPlace $place): string => $place->address, $places));
+
+        return array_map(
+            fn (GeocodedPlace $place, string $address): GeocodedPlace => new GeocodedPlace($address, $place->lat, $place->lng, $place->district, $place->region),
+            $places,
+            $addresses,
+        );
     }
 
     protected function createNominatimDriver(): GeocoderInterface
