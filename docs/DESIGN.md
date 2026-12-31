@@ -179,6 +179,11 @@ bo'lsa, tugma `ink` bo'ladi. Telegram'ning o'z tugmasida harf o'lchami bizniki e
 
 **Klaviatura.** Maydoni bor har bir ekranda klaviatura ochiq paytda maydon, asosiy tugma va chiqish yo'li ko'rinib turadi; pastki menyu
 yashirinadi, katta rasm kichrayadi. `--rz-keyboard` — klaviatura sahifani qancha yopgani.
+Bitta tekshiruv ikkala ilova uchun: `e2e/keyboardFlow.ts` (`aboveKeyboard`).
+
+**Pastki menyusiz sahifa.** `useFullScreenPage()` — sahifa ochiq turganda menyu yo'q (to'lov kutilmoqda, baholash, ma'lumotlar, manzil, raqam,
+hisobni o'chirish). Ishini tugatgan sahifadan `useLeave(ota sahifa)` bilan chiqiladi. Profil sahifalari: `/profile/{info,addresses,invite,settings,phone,delete}`,
+buyurtma: `/orders/<uuid>` va `/orders/<uuid>/rate`.
 
 ## Holat ranglari (`packages/ts/ui/src/lib/orderStatus.ts`; Mini App'da `lib/orderStatus.ts` unga yorliq kalitlarini qo'shadi)
 

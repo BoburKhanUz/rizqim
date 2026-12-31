@@ -87,13 +87,21 @@ describe('CustomerProfile: the list', () => {
     });
 
   it('leads to every page of the person, and says what is new', async () => {
-    pages(0);
+    pages(1);
     renderAt('/profile');
     await flush();
     const to = Object.fromEntries(screen.getAllByRole('link').map((link) => [link.getAttribute('href'), link.textContent]));
     expect(Object.keys(to)).toEqual(['/profile/info', '/orders', '/profile/addresses', '/profile/invite', '/notifications', '/complaints', '/profile/settings']);
     expect(to['/notifications']).toContain('1 ta yangi');
     expect(screen.queryByText('Doimiy mijoz')).not.toBeInTheDocument();
+  });
+
+  it('says nothing of orders before the first one is delivered', async () => {
+    pages(0);
+    renderAt('/profile');
+    await flush();
+    expect(screen.queryByText(/buyurtma yetkazildi/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Buyurtmalarim' })).not.toBeInTheDocument();
   });
 
   it.each([[2, false, '2 ta buyurtma yetkazildi', false], [3, false, '3 ta buyurtma yetkazildi', true], [50, true, '50+ ta buyurtma yetkazildi', true]])(

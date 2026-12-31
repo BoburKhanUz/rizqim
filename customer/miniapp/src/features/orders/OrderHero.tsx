@@ -137,7 +137,7 @@ export function OrderHero({ order, paying, onPage = false }: { order: Order; pay
             <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-muted" />
           </Link>
           {order.store_phone && (
-            <a href={`tel:${order.store_phone}`} aria-label={`${t('callStore')}: ${order.store_phone}`} onClick={() => hapticFeedback('light')} className={shopButtonClasses({ kind: 'soft', size: 'sm', className: 'shrink-0' })}>
+            <a href={`tel:${order.store_phone}`} aria-label={`${tx('store')}. ${t('callStore')}: ${order.store_phone}`} onClick={() => hapticFeedback('light')} className={shopButtonClasses({ kind: 'soft', size: 'sm', className: 'shrink-0' })}>
               <Phone aria-hidden="true" className="size-[19px]" />
               {tx('store')}
             </a>

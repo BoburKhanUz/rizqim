@@ -143,7 +143,7 @@ test('A was signed out with a cart and addresses on the device: B sees none of i
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
   await expect(page.getByText('Lavash', { exact: true })).toHaveCount(0)
   await expect(page.getByText(A_TRACES)).toHaveCount(0)
-  await page.goto('/profile')
+  await page.goto('/profile/addresses')
   await expect(page.getByText("Sizda hali saqlangan manzillar yo'q")).toBeVisible()
   await expect(page.getByText(A_TRACES)).toHaveCount(0)
   const stored = await allStorage(page)
@@ -224,7 +224,7 @@ test.describe('data saved before per-user storage (legacy keys)', () => {
     const seed = { 'auth-storage': legacyAuth(api.user, 'own-token'), 'cart-storage': legacyCart('Ali: ofis'), 'address-storage': addressStore(B_OFFICE) }
     await seedOnce(page, seed)
 
-    await page.goto('/profile')
+    await page.goto('/profile/addresses')
 
     await expect(page.getByText("Sizda hali saqlangan manzillar yo'q")).toBeVisible()
     await expect(page.getByText(B_OFFICE.address)).toHaveCount(0)
@@ -245,7 +245,7 @@ test.describe('data saved before per-user storage (legacy keys)', () => {
       'address-storage': addressStore(A_HOME),
     })
 
-    await page.goto('/profile')
+    await page.goto('/profile/addresses')
 
     await expect(page.getByText("Sizda hali saqlangan manzillar yo'q")).toBeVisible()
     await expect(page.getByText(A_TRACES)).toHaveCount(0)
@@ -269,7 +269,7 @@ test.describe('data saved before per-user storage (legacy keys)', () => {
       'address-storage': addressStore(A_HOME),
     })
 
-    await page.goto('/profile')
+    await page.goto('/profile/addresses')
 
     await expect(page.getByText("Sizda hali saqlangan manzillar yo'q")).toBeVisible()
     const stored = await allStorage(page)
@@ -313,7 +313,7 @@ test.describe('the stored user loses its telegram_id', () => {
       [userStorageKey('address-storage')]: addressStore(B_OFFICE),
       [userStorageKey('cart-storage')]: JSON.stringify({ state: { items: [], storeName: '', storeAddress: '', specialInstructions: 'Ali: ofis', checkoutAttempt: null }, version: 0 }),
     })
-    await page.goto('/profile')
+    await page.goto('/profile/addresses')
   }
 
   test('a re-sign-in signs the same person in again, and nothing of theirs is lost', async ({ page, api }) => {

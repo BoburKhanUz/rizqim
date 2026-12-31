@@ -11,8 +11,8 @@ test('customer cancels a new unpaid order with a note and sees the reason', asyn
   await expect(active.getByText(code(cancellable.uuid), { exact: true })).toBeVisible()
   await expect(active.getByText(code(accepted.uuid), { exact: true })).toBeVisible()
 
-  await active.getByText(code(cancellable.uuid), { exact: true }).click() // opens the details
-  await active.getByRole('button', { name: /Bekor qilish/ }).click()
+  await active.getByRole('link', { name: code(cancellable.uuid) }).click() // the order's own page
+  await page.getByRole('button', { name: /Bekor qilish/ }).click()
 
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Izoh (ixtiyoriy)').fill('Fikrimni o\'zgartirdim')
@@ -22,7 +22,9 @@ test('customer cancels a new unpaid order with a note and sees the reason', asyn
   const [request] = api.callsTo('POST', `/orders/${cancellable.uuid}/cancel`)
   expect(request.body).toEqual({ reason: 'customer_request', note: 'Fikrimni o\'zgartirdim' })
 
-  // The order left the active ones and is now in the history, with the reason and the note
+  // Said on the page; and the order left the active ones and is now in the history, with the reason and the note
+  await expect(page.getByTestId('order-status')).toHaveText('Bekor qilindi')
+  await page.goto('/orders')
   const history = page.getByRole('region', { name: 'Buyurtmalar tarixi' })
   await expect(history.getByText(code(cancellable.uuid), { exact: true })).toBeVisible()
   await expect(history.getByText('Bekor qilindi')).toBeVisible()
@@ -36,11 +38,11 @@ test('customer cannot cancel an order the store already accepted', async ({ page
 
   await page.goto('/orders')
   const active = page.getByRole('region', { name: 'Faol buyurtmalar' })
-  await active.getByText(`#${accepted.short_code}`, { exact: true }).click()
+  await active.getByRole('link', { name: `#${accepted.short_code}` }).click()
 
-  // The details are open (the complaint link is there), yet there is no way to cancel
-  await expect(active.getByRole('link', { name: /Shikoyat qilish/ })).toBeVisible()
-  await expect(active.getByRole('button', { name: /Bekor qilish/ })).toHaveCount(0)
+  // The order's page is open (the complaint link is there), yet there is no way to cancel
+  await expect(page.getByRole('link', { name: /Shikoyat qilish/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Bekor qilish/ })).toHaveCount(0)
 })
 
 test('customer cancels an order paid after the closing, which the store has not decided about', async ({ page, api }) => {
@@ -48,12 +50,13 @@ test('customer cancels an order paid after the closing, which the store has not 
 
   await page.goto('/orders')
   const active = page.getByRole('region', { name: 'Faol buyurtmalar' })
-  await active.getByText(`#${paid.short_code}`, { exact: true }).click()
-  await active.getByRole('button', { name: /Bekor qilish/ }).click()
+  await active.getByRole('link', { name: `#${paid.short_code}` }).click()
+  await page.getByRole('button', { name: /Bekor qilish/ }).click()
 
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('To\'lovingiz qaytariladi')
   await dialog.getByRole('button', { name: 'Bekor qilish', exact: true }).click()
   await expect(dialog).toBeHidden()
+  await page.goto('/orders')
   await expect(page.getByRole('region', { name: 'Buyurtmalar tarixi' }).getByText(`#${paid.short_code}`, { exact: true })).toBeVisible()
 })

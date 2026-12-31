@@ -21,7 +21,7 @@ const pathOf = (page: Page) => new URL(page.url()).pathname
 const map = (page: Page): Locator => page.locator('.rz-map')
 const pin = (page: Page): Locator => map(page).locator('.leaflet-marker-icon')
 const reason = (page: Page) => page.getByText(/Joylashuvga ruxsat berilmagan/)
-const card = (page: Page, code: string): Locator => page.getByRole('button', { name: `#${code}: Yig'ish` })
+const titled = (page: Page, code: string): Locator => page.getByRole('heading', { name: `Buyurtma #${code}`, level: 1 })
 
 /** `area`: only what is in it must fit (the rest of the page is another row's). */
 async function look(page: Page, name: string, area = 'body'): Promise<void> {
@@ -62,23 +62,24 @@ async function openPicker(page: Page) {
 }
 
 test.describe('a tapped notification', () => {
-  test('opens the order it is about, in sight, from any page and on the open list', async ({ page, api, native }) => {
+  test('opens the order it is about, from any page and from another order', async ({ page, api, native }) => {
     const orders = Array.from({ length: 12 }, () => api.addOrder({ status: 'preparing' }))
     const [last, first] = [orders[11], orders[0]]
     await page.goto('/stores')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
     await native.openPush({ type: 'order_updates', order_uuid: last.uuid, status: 'preparing' })
-    await expect.poll(() => pathOf(page)).toBe('/orders')
-    await expect(card(page, last.short_code!)).toBeInViewport()
-    await expect(page.getByRole('button', { expanded: true })).toHaveCount(1)
+    await expect.poll(() => pathOf(page)).toBe(`/orders/${last.uuid}`)
+    await expect(titled(page, last.short_code!)).toBeInViewport()
     await look(page, 'pushed')
 
     await native.openPush({ type: 'order_updates', order_uuid: first.uuid, status: 'preparing' })
-    await expect(card(page, first.short_code!)).toBeInViewport()
-    await expect(page.getByRole('button', { expanded: true })).toHaveCount(1)
+    await expect.poll(() => pathOf(page)).toBe(`/orders/${first.uuid}`)
+    await expect(titled(page, first.short_code!)).toBeInViewport()
 
-    // The orders are a tab: back from them is the catalog
+    // Back from an order is the list; the orders are a tab: back from them is the catalog
+    await native.back()
+    await expect.poll(() => pathOf(page)).toBe('/orders')
     await native.back()
     await expect.poll(() => pathOf(page)).toBe('/')
   })
@@ -139,12 +140,12 @@ test.describe('the system back with the picker open', () => {
   })
 
   test('closes it in the profile', async ({ page, native }) => {
-    await page.goto('/profile')
-    await page.getByRole('button', { name: 'Yangi manzil', exact: true }).click()
+    await page.goto('/profile/addresses')
+    await page.getByRole('button', { name: "Yangi manzil qo'shish" }).click()
     await expect(map(page).locator('.leaflet-container')).toBeVisible()
     await native.back()
     await expect(map(page)).toHaveCount(0)
-    expect(pathOf(page)).toBe('/profile')
+    expect(pathOf(page)).toBe('/profile/addresses')
   })
 
   test('does not swallow a press when the form is out of sight (pickup chosen)', async ({ page, native }) => {
@@ -210,15 +211,18 @@ test('in Russian with the text twice as large everything has room', async ({ pag
 
   const order = api.addOrder({ status: 'preparing' })
   await native.openPush({ type: 'order_updates', order_uuid: order.uuid, status: 'preparing' })
-  await expect(page.getByRole('button', { name: `#${order.short_code}: Свернуть` })).toBeVisible()
-  // The words of the date and the price do not lie on each other
-  const boxes = await page.getByText(`#${order.short_code}`, { exact: true }).evaluate((code) => {
-    const range = document.createRange()
-    range.selectNodeContents(code.nextElementSibling!)
-    const price = code.parentElement!.nextElementSibling!.lastElementChild!.getBoundingClientRect()
-    return { price: price.toJSON() as DOMRect, date: [...range.getClientRects()].map((rect) => rect.toJSON() as DOMRect) }
+  await expect(page.getByRole('heading', { name: `Заказ #${order.short_code}`, level: 1 })).toBeVisible()
+  // A dish and its price, a sum and its name do not lie on each other
+  const covered = await page.evaluate(() => {
+    const boxes = (element: Element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      return [...range.getClientRects()]
+    }
+    return [...document.querySelectorAll('li, dl > div')].filter((row) => row.children.length === 2 && row.closest('ul, dl')).filter((row) =>
+      boxes(row.children[0]).some((one) => boxes(row.children[1]).some((two) => one.left < two.right && two.left < one.right && one.top < two.bottom && two.top < one.bottom))).map((row) => row.textContent)
   })
-  for (const line of boxes.date) expect(line.right <= boxes.price.left || line.bottom <= boxes.price.top || line.top >= boxes.price.bottom).toBe(true)
+  expect(covered).toEqual([])
   await look(page, 'pushed-ru-200')
 })
 

@@ -79,10 +79,13 @@ export function ProfileHome() {
         {balance !== 0 && <p className="mt-auto max-w-[270px] pt-3 text-body">{balance < 0 ? t('profileCashbackDebt') : tx('cashbackUse')}</p>}
       </NightCard>
 
-      <Link to="/orders" onClick={tap} className={cx('mt-3.5 flex min-h-[58px] flex-wrap items-center justify-between gap-x-3 rounded-button bg-soft px-4 py-2', FOCUS)}>
-        <span className="text-item font-bold">{delivered ? tx('delivered', { n: `${delivered.count}${delivered.more ? '+' : ''}` }) : tx('orders')}</span>
-        {delivered && delivered.count >= REGULAR_FROM && <span className="text-note font-bold">{t('profilePremium')}</span>}
-      </Link>
+      {/* Nothing delivered yet: nothing to say */}
+      {delivered?.count !== 0 && (
+        <Link to="/orders" onClick={tap} className={cx('mt-3.5 flex min-h-[58px] flex-wrap items-center justify-between gap-x-3 rounded-button bg-soft px-4 py-2', FOCUS)}>
+          <span className="text-item font-bold">{delivered ? tx('delivered', { n: `${delivered.count}${delivered.more ? '+' : ''}` }) : tx('orders')}</span>
+          {delivered && delivered.count >= REGULAR_FROM && <span className="text-note font-bold">{t('profilePremium')}</span>}
+        </Link>
+      )}
 
       <nav aria-label={t('nav_profile')} className="mt-2 flex flex-col divide-y divide-line">
         <ListRow icon={MapPin} title={tx('addresses')} value={addresses > 0 && tx('pieces', { n: addresses })} to="/profile/addresses" onClick={tap} />

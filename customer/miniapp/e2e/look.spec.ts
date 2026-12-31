@@ -35,7 +35,7 @@ test('every page lights the tab it belongs to', async ({ page, api }) => {
   const lit = page.getByTestId('bottom-dock').getByRole('navigation').locator('[aria-current]')
   for (const [path, tab] of [
     ['/', 'Bosh sahifa'], ['/stores', 'Bosh sahifa'], ['/stores/ranking', 'Bosh sahifa'], [`/store/${api.store.uuid}`, 'Bosh sahifa'], ['/category/1', 'Bosh sahifa'],
-    ['/cart', 'Savat'], ['/orders', 'Buyurtmalar'], ['/profile', 'Profil'], ['/notifications', 'Profil'], ['/complaints', 'Profil'],
+    ['/cart', 'Savat'], ['/orders', 'Buyurtmalar'], ['/profile', 'Profil'], ['/profile/addresses', 'Profil'], ['/profile/invite', 'Profil'], ['/profile/settings', 'Profil'], ['/notifications', 'Profil'], ['/complaints', 'Profil'],
   ]) {
     await page.goto(path)
     await expect.soft(lit, path).toHaveText(tab)
@@ -45,13 +45,26 @@ test('every page lights the tab it belongs to', async ({ page, api }) => {
   }
 })
 
+test('a page with one thing to do has no tabs under it, and they are back after it', async ({ page, api }) => {
+  const order = api.addOrder({ status: 'delivered', payment_status: 'paid' })
+  const tabs = page.getByTestId('bottom-dock').getByRole('navigation')
+  for (const path of ['/profile/info', '/profile/addresses/new', `/orders/${order.uuid}/rate`]) {
+    await page.goto(path)
+    await expect(page.getByRole('textbox').first()).toBeVisible()
+    await expect(tabs, path).toHaveCount(0)
+  }
+  await page.goto(`/orders/${order.uuid}`)
+  await expect(tabs).toBeVisible()
+})
+
 test('the headings start on the line of the cards below them', async ({ page, api }) => {
   api.addOrder({ status: 'delivered' })
   await withAddresses(page)
-  for (const path of ['/', '/orders', '/profile', '/complaints', `/store/${api.store.uuid}`]) {
+  // The orders' and the profile's pages have the new look's margin
+  for (const [path, margin] of [['/', 16], ['/orders', 20], ['/profile/settings', 20], ['/complaints', 20], [`/store/${api.store.uuid}`, 16]] as const) {
     await page.goto(path)
     await loaded(page)
-    const starts = await page.locator('section[aria-label] h2').evaluateAll((headings) =>
+    const starts = await page.locator('section:is([aria-label], [aria-labelledby]) h2').evaluateAll((headings) =>
       headings.filter((heading) => !heading.closest('.rounded-card') && getComputedStyle(heading).textAlign !== 'center').map((heading) => {
         const words = document.createRange()
         words.selectNodeContents(heading)
@@ -59,7 +72,7 @@ test('the headings start on the line of the cards below them', async ({ page, ap
       }))
     expect.soft(starts.length, path).toBeGreaterThan(0)
     // The page's own margin, where every card starts
-    expect.soft(starts.filter((start) => !start.endsWith(': 16')), path).toEqual([])
+    expect.soft(starts.filter((start) => !start.endsWith(`: ${margin}`)), path).toEqual([])
   }
 })
 
@@ -88,7 +101,7 @@ const brokenNumbers = (page: Page) =>
   })
 
 test('the number of a house stays on one line, at any width', async ({ page, api }) => {
-  api.addOrder({ status: 'delivered', order_type: 'delivery', address: ADDRESSES[0].address })
+  const order = api.addOrder({ status: 'delivered', order_type: 'delivery', address: ADDRESSES[0].address })
   await withAddresses(page)
   const everyWidth = async (what: string) => {
     for (let width = 300; width <= 412; width += 4) {
@@ -97,11 +110,10 @@ test('the number of a house stays on one line, at any width', async ({ page, api
     }
     await page.setViewportSize({ width: 360, height: 640 })
   }
-  await page.goto('/profile')
+  await page.goto('/profile/addresses')
   await expect(page.getByText(/5-uy/).first()).toBeVisible()
-  await everyWidth('the profile')
-  await page.goto('/orders')
-  await page.getByRole('button', { name: /Batafsil/ }).click()
+  await everyWidth('the addresses')
+  await page.goto(`/orders/${order.uuid}`)
   await expect(page.getByText(/5-uy/).first()).toBeVisible()
   await everyWidth('the order')
 })
@@ -265,11 +277,10 @@ test('nothing that tells one thing from another is cut: an address in the cart, 
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`a profile with saved addresses can be read aloud, ${colorScheme}`, async ({ page }) => {
+  test(`the saved addresses can be read aloud, ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme })
     await withAddresses(page)
-    await page.goto('/profile')
-    await loaded(page)
+    await page.goto('/profile/addresses')
     // Two of the same name: the whole address tells them apart
     await expect(page.getByRole('button', { name: /^Uy .*5-uy/, pressed: true })).toHaveCount(1)
     await expect(page.getByRole('button', { name: /^Uy .*15-uy/, pressed: false })).toHaveCount(1)

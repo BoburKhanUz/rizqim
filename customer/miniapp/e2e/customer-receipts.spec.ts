@@ -77,6 +77,7 @@ test('the order shows its fiscal and refund receipts and opens them on ofd.soliq
     : await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)
   expect(opened).toEqual([SALE_URL, REFUND_URL])
 
+  await page.goto('/orders')
   await history.getByText(`#${pending.short_code}`, { exact: true }).click()
   await expect(page.getByText('Chek tayyorlanmoqda')).toBeVisible()
 })

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Star, UtensilsCrossed, X } from 'lucide-react';
+import { Star, Utensils, X } from 'lucide-react';
 import { ActionBar, RoundButton, ShopButton, softFieldClass } from '../../components/look';
 import { FOCUS } from '../../components/look/classes';
 import { useFullScreenPage } from '../../components/navigation/fullScreen';
@@ -53,7 +53,7 @@ export function RatePage({ order }: { order: Order }) {
       <div className="flex min-h-15 items-center pt-2">{!isTelegramHost() && <RoundButton icon={X} label={t('close')} className="-ml-2" disabled={isSending} onClick={leave} />}</div>
       {!keyboard.open && (
         <span aria-hidden="true" className="mx-auto mt-5 flex size-[116px] items-center justify-center rounded-full bg-soft">
-          <UtensilsCrossed className="size-12" />
+          <Utensils className="size-12" />
         </span>
       )}
       <h1 className={cx('text-center font-extrabold break-words', keyboard.open ? 'text-heading' : 'mt-5 text-hero')}>{tx('rateTitle')}</h1>

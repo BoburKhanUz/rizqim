@@ -61,7 +61,7 @@ const lost = (page: Page) => page.evaluate(() => {
       if (box.left < own.left - 1 || box.right > own.right + 1 || box.top < own.top - 1 || box.bottom > own.bottom + 1) found.push(`"${text}" is out of its button`)
     }
   }
-  for (const bar of document.querySelectorAll('nav')) {
+  for (const bar of document.querySelectorAll('[data-testid="bottom-dock"] nav')) {
     const words = [...bar.querySelectorAll('a')].map((link) => ({ text: link.textContent, box: boxOf(link.lastElementChild!) }))
     for (const [i, one] of words.entries()) if (i > 0 && one.box.left < words[i - 1].box.right) found.push(`"${one.text}" lies on "${words[i - 1].text}"`)
   }
