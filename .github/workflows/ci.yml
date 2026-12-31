@@ -118,6 +118,7 @@ jobs:
               # The deploy and release workflows (actionlint in the infra job)
               - '.github/workflows/deploy.yml'
               - '.github/workflows/release-*.yml'
+              - '.github/workflows/audit.yml'
               # its write-key-properties.sh writes the key of every Android release
               - 'customer/mobile/scripts/**'
             # P1-25: the partner web (partner/web) and the TypeScript packages it links (packages/ts: ui, api-client)
@@ -928,7 +929,7 @@ jobs:
 
       # This job runs when one of these workflows changes (the `infra` filter): zero findings, shellcheck included
       - name: actionlint (workflows)
-        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color .github/workflows/ci.yml .github/workflows/deploy.yml .github/workflows/release-customer.yml .github/workflows/release-pos.yml .github/workflows/release-flutter-app.yml .github/workflows/release-partner.yml .github/workflows/release-courier.yml
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color .github/workflows/ci.yml .github/workflows/audit.yml .github/workflows/deploy.yml .github/workflows/release-customer.yml .github/workflows/release-pos.yml .github/workflows/release-flutter-app.yml .github/workflows/release-partner.yml .github/workflows/release-courier.yml
 
       # The release of the partner and courier apps (docs/MOBILE_RELEASE.md): the tag, the finished files' manifest and signature
       - name: App release scripts
