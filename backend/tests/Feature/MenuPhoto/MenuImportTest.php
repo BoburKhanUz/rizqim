@@ -337,7 +337,7 @@ class MenuImportTest extends TestCase
         Bus::fake([ReadMenuPhoto::class]);
         $id = $this->import($this->photo(), $this->photo());
         Bus::assertDispatchedTimes(ReadMenuPhoto::class, 2);
-        Bus::assertDispatched(fn (ReadMenuPhoto $job) => $job->queue === 'reports' && $job->tries === 1 && $job->storeId === $this->store->id);
+        Bus::assertDispatched(fn (ReadMenuPhoto $job) => $job->queue === 'photos' && $job->tries === 1 && $job->storeId === $this->store->id);
         $this->get_($id)->assertJsonPath('data.status', 'reading')->assertJsonPath('data.items', [])->assertJsonPath('data.photos.1.status', 'reading');
 
         // The list grows with each photo
@@ -400,7 +400,7 @@ class MenuImportTest extends TestCase
         Bus::fake([ReadMenuPhoto::class]);
         $id = $this->import();
         $job = new ReadMenuPhoto((int) MenuImportPhoto::sole()->id, $this->store->id);
-        $this->assertLessThan(150, $job->timeout);
+        $this->assertLessThan(300, $job->timeout);
         $this->assertGreaterThan((float) config('menu.photo.timeout'), $job->timeout);
         $job->failed(null);
         $this->get_($id)->assertJsonPath('data.photos.0.reason', 'unavailable');

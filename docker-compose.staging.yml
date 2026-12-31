@@ -108,6 +108,13 @@ services:
     mem_limit: 1g
     cpus: 0.5
 
+  # Rasmdan o'qish (`photos` navbati). php -d memory_limit=768M: chegara undan yuqori
+  queue-photos:
+    environment:
+      <<: *staging-environment
+    mem_limit: 1g
+    cpus: 0.25
+
   scheduler:
     environment:
       <<: *staging-environment

@@ -5,6 +5,7 @@ namespace Tests\Feature\Queues;
 use App\Enums\RecipeTarget;
 use App\Jobs\AggregateFunnelJob;
 use App\Jobs\CostSoldLines;
+use App\Jobs\ReadMenuPhoto;
 use App\Jobs\RefreshCampaignStatsJob;
 use App\Jobs\SendOrderReport;
 use App\Jobs\SendOwnerDailyReport;
@@ -155,9 +156,52 @@ class BackgroundQueueSplitTest extends TestCase
         $this->assertSame('sync', config('queue.connections.sweep.driver'));
     }
 
-    public function test_monitoring_lists_both_background_queues(): void
+    /**
+     * Reading a photo (App\Jobs\ReadMenuPhoto) takes up to four minutes and a menu is eight of them: a queue and a worker of
+     * their own, so that no evening report waits. In order: the reader's limit, the job's, the worker's, the time to stop, and
+     * only then would the queue hand the photo to somebody else.
+     */
+    public function test_photos_are_read_on_a_queue_of_their_own_with_time_for_a_dense_page(): void
+    {
+        $job = new ReadMenuPhoto(1, 7);
+        $this->assertSame(['photos', 'photos'], [$job->connection, $job->queue]);
+        $this->assertSame(1, $job->tries);
+
+        $compose = (string) file_get_contents(base_path('../docker-compose.yml'));
+        $this->assertSame(1, preg_match('/^  queue-photos:\n((?:    .*\n)+)/m', $compose, $service));
+        $this->assertStringContainsString('"queue:work", "photos", "--queue=photos"', $service[1]);
+        $this->assertStringContainsString('"--tries=1"', $service[1]);
+        $this->assertSame(1, preg_match('/"--timeout=(\d+)"/', $service[1], $worker));
+        $this->assertSame(1, preg_match('/stop_grace_period: (\d+)s/', $service[1], $stop));
+        foreach (['docker-compose.images.yml', 'docker-compose.staging.yml'] as $file) {
+            $this->assertMatchesRegularExpression('/^  queue-photos:$/m', (string) file_get_contents(base_path("../{$file}")), $file);
+        }
+
+        $reader = config('menu.photo.timeout');
+        $this->assertSame(240, $reader);
+        $steps = [$reader, $job->timeout, (int) $worker[1], (int) $stop[1], config('queue.connections.photos.retry_after')];
+        foreach (array_slice($steps, 1) as $i => $step) {
+            $this->assertGreaterThanOrEqual($steps[$i] + 10, $step, implode(' < ', $steps));
+        }
+        $this->assertGreaterThanOrEqual((int) $worker[1] + 30, config('queue.connections.photos.retry_after'));
+        // A reading that is still going is not yet taken for a lost one
+        $this->assertGreaterThan(config('queue.connections.photos.retry_after'), config('menu.photo.stuck_minutes') * 60);
+    }
+
+    public function test_the_reader_never_gets_more_time_than_its_job(): void
+    {
+        $_ENV['MENU_PHOTO_TIMEOUT'] = $_SERVER['MENU_PHOTO_TIMEOUT'] = '900';
+        try {
+            $this->assertLessThanOrEqual((new ReadMenuPhoto(1, 7))->timeout - 30, (require config_path('menu.php'))['photo']['timeout']);
+        } finally {
+            unset($_ENV['MENU_PHOTO_TIMEOUT'], $_SERVER['MENU_PHOTO_TIMEOUT']);
+        }
+    }
+
+    public function test_monitoring_lists_the_background_queues(): void
     {
         $names = app(QueueInspector::class)->names();
+        $this->assertContains('photos', $names);
         $this->assertContains('sweep', $names);
         $this->assertContains('reports', $names);
         $this->assertContains('default', $names);

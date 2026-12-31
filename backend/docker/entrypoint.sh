@@ -112,10 +112,10 @@ if [ "$RUN_MIGRATIONS" = "true" ]; then
     # The webhook route requires secret_token, so (re)register it on every deploy
     as_app php artisan telegram:set-webhook --if-configured \
         || echo "OGOHLANTIRISH: Telegram webhook o'rnatilmadi — 'php artisan telegram:set-webhook' ni qo'lda ishga tushiring." >&2
-    # Last, because the restart signal is stored in the cache (Redis): the queue workers (queue, queue-reports and queue-sweep) that
+    # Last, because the restart signal is stored in the cache (Redis): the queue workers (queue, queue-reports, queue-sweep and queue-photos) that
     # still run old code finish their current job and exit, and Docker starts them again with the new code
     as_app php artisan queue:restart \
-        || echo "OGOHLANTIRISH: queue:restart bajarilmadi — Redis/kesh ulanishini tekshiring, so'ng 'docker compose restart queue queue-reports queue-sweep' ni ishga tushiring." >&2
+        || echo "OGOHLANTIRISH: queue:restart bajarilmadi — Redis/kesh ulanishini tekshiring, so'ng 'docker compose restart queue queue-reports queue-sweep queue-photos' ni ishga tushiring." >&2
 fi
 
 # A new container does not know that Redis was away: what was forgotten meanwhile (a permission taken away) is deleted

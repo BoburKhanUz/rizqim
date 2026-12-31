@@ -12,10 +12,10 @@ Yo'llar: [API.md](API.md), "Menyuni rasmdan kiritish".
 1. `POST /owner/menu-imports`: 1–8 ta rasm. Server har rasmni **qayta chizadi**: telefon yozgan burilish bo'yicha to'g'rilaydi, uzun
    tomonini 2576 px gacha kichraytiradi, joylashuv va boshqa yashirin ma'lumotni tashlab yuboradi. Rasm yopiq diskda turadi
    (`storage/app/private/menu-imports`), ochiq havolasi yo'q.
-2. Har rasm uchun navbatda alohida ish (`reports` navbati). Bitta rasm odatda bir daqiqacha, ko'pi bilan 2 daqiqa o'qiladi. Sahifa
-   yopilsa ham ish davom etadi. Buyurtma va signallar bu navbatda emas, ularga ta'siri yo'q. `queue-reports` bitta ishchi: rasmlar
-   birin-ketin o'qiladi, kechki hisobotlar va CSV ham shu navbatda kutadi. Ko'p restoran bir vaqtda kiritadigan kunlarda ikkinchi ishchi
-   qo'shing: `docker compose up -d --scale queue-reports=2` (0,75 yadro va 512 MB gacha xotira oladi).
+2. Har rasm uchun navbatda alohida ish (`photos` navbati, ishchisi `queue-photos`). Bitta rasm odatda bir daqiqacha, zich sahifa
+   ko'pi bilan 4 daqiqa o'qiladi. Sahifa yopilsa ham ish davom etadi. Navbat faqat rasmlarniki: buyurtma, signal va hisobotlar uni
+   kutmaydi. Ishchi bitta, rasmlar birin-ketin o'qiladi. Navbat 30 daqiqadan uzoq kutgan rasm o'qilmagan deb belgilanadi; ko'p restoran
+   bir vaqtda kiritadigan kunlarda ikkinchi ishchi qo'shing: `docker compose up -d --scale queue-photos=2` (512 MB gacha xotira oladi).
 3. Javob tekshiriladi: narx butun so'mga aylantiriladi, uzun matn kesiladi, ro'yxatda yo'q kategoriya bo'sh qoladi, ikki rasmda
    takrorlangan taom bitta bo'ladi. Shubhali narx **taxmin qilinmaydi**: bo'sh qoladi va sababi yoziladi.
 
@@ -24,6 +24,10 @@ Yo'llar: [API.md](API.md), "Menyuni rasmdan kiritish".
    | `unreadable` | narx o'chib ketgan, yaltiragan yoki yo'q | bo'sh |
    | `corrected` | ustidan qo'lda tuzatilgan yoki bitta taomda ikki xil narx | ko'ringan narxlar, yangisi birinchi |
    | `zeros` | bitta nol ortiqcha yoki kamga o'xshaydi: shu sarlavha ostidagi kamida uchta boshqa narxga solishtiriladi | ehtimoliy narx, keyin o'qilgani |
+   | `zeros` | shu rasmda ham «25», ham «25 000» kabi narx bor: qisqasi 25 000 mi yoki 25 mi, noma'lum. 500 so'mdan past chiqqan narx ham shunday | 25 000, keyin 25 |
+
+   Hamma narxi «25» kabi yozilgan rasmda esa u 25 000 deb olinadi. Kilolik narx faqat «kg» yoki «1 kg» uchun: «0,5 kg», «100 gr» o'sha
+   nomli dona bo'ladi.
 
 4. Menyuda shu nomli taom bo'lsa (`existing`), u ikkinchi marta qo'shilmaydi: odam xohlasa narxini yangilaydi. Nom solishtirishda
    katta-kichik harf, bo'sh joy, tutuq belgisining turi va lotin-kirill farqi hisobga olinmaydi.
@@ -51,13 +55,13 @@ Uchta kalit bor, uchalasi ham yoqilgan bo'lsa ishlaydi. Bittasi yo'q bo'lsa pane
    | `MENU_PHOTO_STORE_PER_DAY` | 5 | bitta restoran bir kunda necha marta boshlay oladi |
    | `MENU_PHOTO_PLATFORM_PER_DAY` | 50 | hamma restoran birga |
 
-   So'ng `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`. Server tashqariga
+   So'ng `docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler`. Server tashqariga
    (`api.anthropic.com`, 443) chiqa olishi kerak.
 2. **Tekshirish.** Bitta haqiqiy menyu rasmi bilan (bitta o'qish puli ketadi, hech narsa saqlanmaydi):
 
    ```bash
-   docker compose cp menyu.jpg queue-reports:/tmp/menyu.jpg
-   docker compose exec -u www-data queue-reports php artisan menu-photo:check /tmp/menyu.jpg
+   docker compose cp menyu.jpg queue-photos:/tmp/menyu.jpg
+   docker compose exec -u www-data queue-photos php artisan menu-photo:check /tmp/menyu.jpg
    ```
 
    Taomlar jadvali, vaqti va sarflangan tokenlar chiqadi. Xato bo'lsa sababi yoziladi.
@@ -107,7 +111,7 @@ oldin to'xtatish uchun.
 | `error` da 401 yoki 403 | kalit noto'g'ri yoki o'chirilgan | yangi kalit yozib, xizmatlarni qayta yarating |
 | `error` da 400 | model nomi yoki rasm o'lchami to'g'ri kelmaydi | `AI_MODEL` ni tekshiring |
 | `error` da 429 | provayderdagi chegara tugagan | kabinetdagi limitni ko'ring |
-| Uzoq vaqt `reading` | `queue-reports` to'xtagan yoki band | `docker compose ps queue-reports`; 30 daqiqada (boshlangan bo'lsa 10 daqiqada) rasm o'zi `unavailable` bo'ladi |
+| Uzoq vaqt `reading` | `queue-photos` to'xtagan yoki band | `docker compose ps queue-photos`; 30 daqiqada (boshlangan bo'lsa 10 daqiqada) rasm o'zi `unavailable` bo'ladi |
 
 Xizmat butunlay ishlamasa ham restoran hech narsa yo'qotmaydi: taom avvalgidek bittadan qo'shiladi.
 

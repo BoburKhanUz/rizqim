@@ -47,7 +47,7 @@ yoza olmaydi ([DEPLOY.md](DEPLOY.md)).
    (birortasi eski qiymatda qolsa, undan chiqqan signal eski navbatga tushadi):
 
    ```bash
-   docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler reverb
+   docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler reverb
    ```
 
    Teskari tartibda signal hech kim o'qimaydigan navbatga tushadi va **telefonlar jim turadi**. Shu qadamsiz ham signal
