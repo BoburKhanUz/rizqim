@@ -49,9 +49,12 @@ return [
         'store_per_day' => (int) (env('MENU_PHOTO_STORE_PER_DAY') ?: 5),
         'platform_per_day' => (int) (env('MENU_PHOTO_PLATFORM_PER_DAY') ?: 50),
         'readings_per_import' => 16,
-        // A photo whose reading began this long ago and never ended counts as failed; one that no worker took, after the second
+        // A photo whose reading began this long ago and never ended counts as failed. One that no worker took does so when the line
+        // stands still, that is when no photo of the platform has begun for `still_minutes` (App\Domain\Ai\PhotoLine; longer than
+        // one reading takes); in a line that moves, after `queued_minutes`. The alert `photos_queue_age` goes by the same two
         'stuck_minutes' => 10,
-        'queued_minutes' => 30,
+        'still_minutes' => 10,
+        'queued_minutes' => 60,
     ],
 
 ];

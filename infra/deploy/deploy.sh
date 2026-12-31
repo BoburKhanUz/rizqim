@@ -151,13 +151,25 @@ dc_files() {
 list_services() { dc config --services; }
 
 # -a: bir martalik (tugagan) konteynerlar ham ro'yxatda bo'lsin
-service_cid() { dc ps -a -q "$1" 2> /dev/null | head -n 1; }
+service_cids() { dc ps -a -q "$1" 2> /dev/null || true; }
 
-# Xizmat holati: healthy | unhealthy | starting | running | exited:<kod> | missing
+# Xizmat holati: healthy | unhealthy | starting | running | exited:<kod> | missing. Bir nechta konteynerli xizmatda
+# (queue-photos, `deploy.replicas`) birinchi tayyor bo'lmagan konteynerniki. `docker compose run` dan qolgan konteynerlar sanalmaydi
 service_state() {
-    local cid state health code
-    cid="$(service_cid "$1")"
-    [ -n "$cid" ] || { echo missing; return 0; }
+    local cid st state=missing
+    for cid in $(service_cids "$1"); do
+        [ "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.oneoff"}}' "$cid" 2> /dev/null || true)" != True ] || continue
+        st="$(container_state "$cid")"
+        case "$st" in
+            healthy | running) [ "$state" != missing ] || state="$st" ;;
+            *) echo "$st"; return 0 ;;
+        esac
+    done
+    echo "$state"
+}
+
+container_state() {
+    local cid="$1" state health code
     state="$(docker inspect -f '{{.State.Status}}' "$cid" 2> /dev/null || echo missing)"
     health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$cid" 2> /dev/null || true)"
     case "$state" in

@@ -2,11 +2,11 @@
 
 namespace App\Domain\PhotoImport;
 
+use App\Domain\Ai\PhotoLine;
 use App\Enums\MenuImportPhotoFailure;
 use App\Enums\MenuImportPhotoStatus;
 use App\Models\Concerns\BelongsToStore;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 
 /**
  * One photo of an import, and one reading of it. A photo taken again or left out keeps its row (`left_at`): the rows count
@@ -52,7 +52,10 @@ abstract class ImportedPhoto extends Model
         ];
     }
 
-    /** A reading that began and never ended (its worker died), or that no worker took for long, is a failed one. */
+    /** Whether the photo, not begun, is given up; asked once in a photo's life in memory, so that one answer tells one thing */
+    private ?bool $givenUp = null;
+
+    /** A reading that began and never ended (its worker died), or that no worker will take, is a failed one. */
     public function state(): MenuImportPhotoStatus
     {
         return $this->isLost() ? MenuImportPhotoStatus::FAILED : $this->status;
@@ -67,12 +70,17 @@ abstract class ImportedPhoto extends Model
     {
         return $this->status === MenuImportPhotoStatus::READING && ($this->started_at !== null
             ? $this->started_at->lt(now()->subMinutes((int) config(static::settings() . '.stuck_minutes')))
-            : $this->created_at->lt(static::queuedSince()));
+            : $this->givenUp ??= $this->waitsInVain());
     }
 
-    /** A photo from before that which nobody has begun to read is a failed one. */
-    public static function queuedSince(): Carbon
+    /** Its turn may take long while others are read; it will not come when none of the platform's photos has begun for some time. */
+    private function waitsInVain(): bool
     {
-        return now()->subMinutes((int) config(static::settings() . '.queued_minutes'));
+        $still = now()->subMinutes((int) config(static::settings() . '.still_minutes'));
+        if ($this->created_at->gte($still)) {
+            return false;
+        }
+
+        return $this->created_at->lt(now()->subMinutes((int) config(static::settings() . '.queued_minutes'))) || !(PhotoLine::lastStart()?->gte($still) ?? false);
     }
 }

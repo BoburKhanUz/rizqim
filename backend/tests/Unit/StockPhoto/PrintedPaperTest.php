@@ -56,6 +56,7 @@ class PrintedPaperTest extends TestCase
             'сум/кг' => ['25 000 сум/кг', '25000'],
             '/кг сум' => ['25 000/кг сум', '25000'],
             'ming/kg' => ["25 ming so'm/kg", '25000'],
+            '/kilo' => ['25 000/kilo', '25000'],
             'UZS' => ['UZS 25 000', '25000'],
             'an equals sign' => ['25000=', '25000'],
             'a slash and a dash' => ['25 000/-', '25000'],

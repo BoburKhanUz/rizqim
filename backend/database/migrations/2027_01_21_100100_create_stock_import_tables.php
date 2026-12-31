@@ -82,6 +82,8 @@ return new class extends Migration
                     $table->index('stock_import_id');
                 });
                 DB::statement('CREATE UNIQUE INDEX stock_import_photos_place ON stock_import_photos (stock_import_id, n) WHERE left_at IS NULL');
+                // The last start on the platform: whether the line of photos moves (App\Domain\Ai\PhotoLine)
+                DB::statement('CREATE INDEX stock_import_photos_started ON stock_import_photos (started_at) WHERE started_at IS NOT NULL');
                 // The daily removal of old pictures
                 DB::statement('CREATE INDEX stock_import_photos_kept ON stock_import_photos (created_at) WHERE path IS NOT NULL');
             });

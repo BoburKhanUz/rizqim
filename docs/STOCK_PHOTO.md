@@ -76,8 +76,10 @@ qoladi, navbatda turgan rasm hech qayerga yuborilmaydi.
 - Bitta rasmdan 100 tagacha qator, bitta kirimda ham 100 tagacha (qo'lda kiritish oynasida avvalgidek 50).
 - Rasmlar 30 kunda o'chadi: `stock-photo:sweep`, har kuni 03:55 (Toshkent). Filial o'chirilsa kirim bo'lmagan ro'yxatlari ham ketadi.
 - **Navbat menyu bilan bitta** (`photos`, ishchisi `queue-photos`), rasmlar birin-ketin o'qiladi. Kirim esa kuniga bir necha marta va
-  odam kutib turganda kiritiladi: sakkiz rasmli menyu undan oldin tursa, kirim bir necha daqiqa kutadi. Ko'p restoranga
-  yoqishdan oldin ikkinchi ishchini qo'shing: `docker compose up -d --scale queue-photos=2`.
+  odam kutib turganda kiritiladi: sakkiz rasmli menyu undan oldin tursa, kirim ikkita ishchi bilan ham bir necha daqiqa kutadi.
+  Ko'p restoranga yoqilganda kerak bo'lsa ishchini oshiring: ildizdagi `.env` da `QUEUE_PHOTOS_WORKERS` (standart 2).
+  Kutayotgan rasmdan faqat navbat to'xtaganda voz kechiladi: 10 daqiqa davomida platformada bironta rasm (menyuniki ham, kirimniki
+  ham) boshlanmasa, yoki rasmning o'zi 60 daqiqa kutsa.
 
 ## 5. Sarf
 

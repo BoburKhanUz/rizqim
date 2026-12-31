@@ -421,10 +421,53 @@ class MenuImportTest extends TestCase
         $id = $this->import($this->photo(), $this->photo());
         MenuImportPhoto::where('n', 1)->update(['started_at' => now()]);
         $this->travel(11)->minutes();
-        $this->get_($id)->assertJsonPath('data.status', 'reading')->assertJsonPath('data.photos.0.status', 'failed')->assertJsonPath('data.photos.0.reason', 'unavailable')
-            ->assertJsonPath('data.photos.1.status', 'reading');
-        $this->travel(20)->minutes();
-        $this->get_($id)->assertJsonPath('data.status', 'failed')->assertJsonPath('data.photos.1.reason', 'unavailable');
+        // The second one waited as long, and nothing on the platform has begun since: the line stands still
+        $this->get_($id)->assertJsonPath('data.status', 'failed')->assertJsonPath('data.photos.*.status', ['failed', 'failed'])
+            ->assertJsonPath('data.photos.*.reason', ['unavailable', 'unavailable']);
+    }
+
+    /** Whoever's photo it is that is being read: while the line moves nobody's place in it is lost, for an hour at most. */
+    public function test_a_waiting_photo_is_given_up_only_when_the_line_stands_still(): void
+    {
+        Bus::fake([ReadMenuPhoto::class]);
+        $foreign = $this->send(self::URL, ['photos' => [$this->photo()]], $this->foreignOwner)->assertCreated()->json('data.id');
+        $id = $this->import();
+        $wait = function (int $minutes) use ($id) {
+            $this->travel($minutes)->minutes();
+
+            return $this->get_($id)->json('data.photos.0.status');
+        };
+        $this->assertSame('reading', $wait(9));
+        $move = fn () => MenuImportPhoto::where('menu_import_id', $foreign)->update(['started_at' => now()]);
+        $move();
+        $this->assertSame('reading', $wait(9), '18 minutes in a line that moved 9 minutes ago');
+        foreach (range(1, 4) as $_) {
+            $move();
+            $this->assertSame('reading', $wait(9));
+        }
+        $move();
+        $this->assertSame('reading', $wait(5), '59 minutes');
+        $this->assertSame('failed', $wait(2), '61 minutes, however well the line moves');
+    }
+
+    public function test_a_photo_that_has_just_come_does_not_care_how_long_nobody_was_read(): void
+    {
+        Bus::fake([ReadMenuPhoto::class]);
+        $this->import();
+        MenuImportPhoto::query()->update(['started_at' => now()]);
+        $this->travel(2)->days();
+        $id = $this->import();
+        $this->get_($id)->assertJsonPath('data.photos.0.status', 'reading');
+        $this->travel(9)->minutes();
+        $this->get_($id)->assertJsonPath('data.photos.0.status', 'reading');
+    }
+
+    /** The planner goes to the newest start alone, however many photos there are. */
+    public function test_the_last_start_is_one_step_in_an_index(): void
+    {
+        DB::statement('SET LOCAL enable_seqscan = off');
+        $plan = implode("\n", array_column(DB::select('EXPLAIN SELECT max(started_at) FROM menu_import_photos'), 'QUERY PLAN'));
+        $this->assertMatchesRegularExpression('/Limit.*Index Only Scan Backward using menu_import_photos_started/s', $plan);
     }
 
     /** Switched off while the photo waited its turn: the picture does not leave, for this restaurant or for anybody. */
@@ -448,16 +491,39 @@ class MenuImportTest extends TestCase
         $this->assertSame([0, 0], [$asked, MenuImportPhoto::whereNotNull('started_at')->count()], 'the count of answers that never came is not misled');
     }
 
-    /** The person was told that nobody could read it: a worker that comes after that neither asks nor writes. */
-    public function test_a_job_that_comes_too_late_does_nothing(): void
+    /**
+     * The person was told that nobody could read it: a worker that comes after that asks nobody. What was told is written down,
+     * so that it stays true once the line moves again.
+     */
+    public function test_a_job_that_comes_too_late_asks_nobody(): void
     {
         Bus::fake([ReadMenuPhoto::class]);
-        $this->import();
+        $id = $this->import($this->photo(), $this->photo());
+        $told = fn () => $this->get_($id)->assertOk()->json('data.photos');
         $this->reader(fn () => $this->fail('asked'));
-        $before = MenuImportPhoto::sole()->getAttributes();
-        $this->travel(31)->minutes();
-        (new ReadMenuPhoto((int) $before['id'], $this->store->id))->handle();
-        $this->assertSame($before, MenuImportPhoto::sole()->getAttributes());
+        $this->travel(11)->minutes();
+        $before = $told();
+        $this->assertSame(['failed', 'failed'], array_column($before, 'status'));
+        foreach (MenuImportPhoto::orderBy('n')->pluck('id') as $photo) {
+            (new ReadMenuPhoto((int) $photo, $this->store->id))->handle();
+        }
+        $this->assertSame($before, $told());
+        $this->assertSame(0, MenuImportPhoto::whereNotNull('started_at')->count());
+
+        // Another restaurant's photo begins
+        $this->send(self::URL, ['photos' => [$this->photo()]], $this->foreignOwner)->assertCreated();
+        MenuImportPhoto::latest('id')->firstOrFail()->update(['started_at' => now()]);
+        $this->assertSame($before, $told());
+    }
+
+    public function test_a_photo_that_waited_long_in_a_moving_line_is_read(): void
+    {
+        Bus::fake([ReadMenuPhoto::class]);
+        $id = $this->import($this->photo(), $this->photo());
+        $this->travel(35)->minutes();
+        MenuImportPhoto::where('n', 1)->update(['started_at' => now()->subMinutes(4)]);
+        (new ReadMenuPhoto((int) MenuImportPhoto::where('n', 2)->sole()->id, $this->store->id))->handle();
+        $this->get_($id)->assertJsonPath('data.photos.1.status', 'done');
     }
 
     public function test_a_job_that_breaks_says_so(): void

@@ -18,6 +18,7 @@ use App\Support\HealthReport;
  *  - `reports_queue_age`: the owners' nightly reports, the CSV exports and the rollups (worker `queue-reports`);
  *  - `alerts_queue_age` (Phase 8): the alarm of a new order (PARTNER_ALERTS_QUEUE), once a store has it. Where the alarm
  *    still shares `default` the rule looks at that queue, and QueueBacklogCheck goes on judging it by its own limits.
+ *  - `photos_queue_age`: the photos to be read; judged by PhotosQueueCheck, for whom a long wait alone is no trouble.
  *
  * The age is QueueInspector's "overdue since", the same on the database and the Redis queue: counted from the moment
  * a job may run (a nightly report spread behind the others by reports.daily.rate_per_second is not waiting until its
@@ -44,6 +45,7 @@ class QueueAgeCheck implements AlertCheck
             AlertKind::SWEEP_QUEUE_AGE->value => CostSoldLines::queueName(),
             AlertKind::REPORTS_QUEUE_AGE->value => (string) config('orders.reports.queue', 'reports'),
             AlertKind::ALERTS_QUEUE_AGE->value => (string) config('partner.alerts.queue', 'default'),
+            AlertKind::PHOTOS_QUEUE_AGE->value => (string) config('queue.photos.queue'),
             default => null,
         };
     }
@@ -60,6 +62,7 @@ class QueueAgeCheck implements AlertCheck
         return array_values(array_unique(array_filter([
             self::queueOf(AlertKind::SWEEP_QUEUE_AGE->value),
             self::queueOf(AlertKind::REPORTS_QUEUE_AGE->value),
+            self::queueOf(AlertKind::PHOTOS_QUEUE_AGE->value),
             // Its own queue only: everybody's `default` keeps its limits of size and age
             in_array($alerts, ['default', OrderBroadcast::QUEUE], true) ? null : $alerts,
         ])));
