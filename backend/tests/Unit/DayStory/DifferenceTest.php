@@ -103,7 +103,9 @@ class DifferenceTest extends TestCase
             }
         }
 
-        $this->addToAssertionCount(1);
+        // Also of a day without a reason: what no row explains is said to be of other reasons, and nothing else is
+        $rows = array_map(fn (Reason $reason) => $reason->amount, $explained->reasons);
+        $this->assertSame($value->minus($baseValue)->toString(), Money::sum('0', $explained->other, ...$rows)->toString(), 'the rows and the rest are the difference');
 
         // What the changed quantity of one dish brought is in no two reasons, and never more than all of it
         $told = [];
