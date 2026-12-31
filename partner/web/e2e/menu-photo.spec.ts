@@ -808,13 +808,14 @@ for (const large of [false, true]) {
 test('a price written short, a size of its own and a part of a kilo are shown as the server gives them', async ({ page, api, signIn }) => {
   await page.setViewportSize(PHONE)
   choyxona(api)
-  const [soup, , , , osh, , kabob, stew] = api.menuPhoto.dishes.get(1)!
+  const [soup, , , , osh, , kabob, stew, kebab] = api.menuPhoto.dishes.get(1)!
   Object.assign(soup.variants[0], { reason: 'zeros', options: [32500] })
   Object.assign(stew.variants[0], { price: null, reason: 'zeros', options: [25000, 25] })
   Object.assign(kabob.variants[0], { name: '0,5 kg', unit: 'piece', price: 95000 })
   osh.variants = [osh.variants[0]]
-  api.menu.addProduct({ name: "To'y oshi", variants: [{ name: "To'liq", unit: 'piece', price: '38000.00' }] })
-  api.menuPhoto.dishes.set(1, [soup, osh, kabob, stew])
+  api.menu.addProduct({ name: "To'y oshi", variants: [{ name: "to'liq", unit: 'piece', price: '38000.00' }] })
+  api.menu.addProduct({ name: "Mol go'shti shashlik", variants: [{ name: '1 six', price: '22000.00' }, { name: '2 six', price: '40000.00' }] })
+  api.menuPhoto.dishes.set(1, [soup, osh, kabob, stew, kebab])
   api.menuPhoto.dishes.set(2, [])
   api.menuPhoto.ready()
   await openSignedIn(page, signIn, '/menu/photo')
@@ -825,13 +826,24 @@ test('a price written short, a size of its own and a part of a kilo are shown as
   const short = page.getByRole('group', { name: /^Dimlama/ })
   await expect(short.getByRole('button')).toHaveText([/25\s000/, 'Boshqa'])
   await expect(page.getByText('0,5 kg')).toBeVisible()
-  // The menu has another size of it: no price of the one is offered to the other
+  // The menu has another size of it: no price of the one is offered to the other, and it is said what becomes of this one
   await expect(page.getByText(/bo'lsin/)).toHaveCount(0)
+  const separate = page.locator('[data-dish="1-5"]').getByText("Menyuda «To'y oshi» bor (to'liq). Bu alohida taom bo'lib qo'shiladi.")
+  await expect(separate).toBeVisible()
+  // Of the kebab the menu has two sizes, and this may be one of them: it is not added
+  await expect(page.locator('[data-dish="1-9"]')).toContainText("Mol go'shti shashlik")
+  await expect(page.getByRole('heading', { name: "Menyuda bor, qayta qo'shilmaydi" })).toBeVisible()
   await shot(page, 'phone-short')
+  expect(await unreadable(page)).toEqual([])
+  await page.setViewportSize(COMPUTER)
+  await expect(separate).toBeVisible()
+  await shot(page, 'computer-separate')
+  await page.setViewportSize(PHONE)
   await mastava.getByRole('button').first().click()
   await short.getByRole('button').first().click()
-  await main(page, "3 ta taomni qo'shish").click()
-  await expect(page.getByText("3 ta taom qo'shildi")).toBeVisible()
+  await main(page, "4 ta taomni qo'shish").click()
+  await expect(page.getByText("4 ta taom qo'shildi")).toBeVisible()
+  expect(api.menu.products.filter((product) => product.name === "To'y oshi").map((product) => Number(product.variants[0].price)).sort()).toEqual([24000, 38000])
 })
 
 test('too many uploads in a minute: it is said, and the photos stay', async ({ page, api, signIn }) => {

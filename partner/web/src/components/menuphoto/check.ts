@@ -184,6 +184,27 @@ export const categoryOf = (item: ImportItem, edits: Edits, known: ReadonlySet<nu
 
 // --- A dish that is on the menu already --------------------------------------------------------------------------------
 
+// The menu has a dish of this name in one size, the paper in one other ("yarim" against "to'liq"; the server sets no price
+// against the other then): it is added as a dish of its own. With more sizes on either side it may be the same dish: it is not.
+export const mayBeSeparate = (item: ImportItem): boolean => item.existing !== null && item.existing.variant_id === null && item.variants.length === 1;
+
+export interface MenuDish {
+  id: number;
+  name: string;
+  variants?: ReadonlyArray<{ name?: string | null; unit?: string | null }> | null;
+}
+
+// Those dishes, by key, with the dish the menu has
+export function separateDishes(items: readonly ImportItem[], menu: readonly MenuDish[]): Map<string, MenuDish> {
+  const separate = new Map<string, MenuDish>();
+  for (const item of items) {
+    if (!mayBeSeparate(item)) continue;
+    const dish = menu.find((one) => one.id === item.existing?.product_id);
+    if (dish?.variants?.length === 1) separate.set(item.key, dish);
+  }
+  return separate;
+}
+
 // The two prices it may have; null: they cannot be set against each other (several portions, or the paper's price is not clear)
 export function twoPrices(item: ImportItem, edits: Edits): { variantId: number; menu: number; paper: number } | null {
   const { existing, variants } = item;

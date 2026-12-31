@@ -3,10 +3,18 @@ import { isStaffApiError, type Language } from '@rizqim/staff';
 import type { Translate } from '@/i18n';
 import { describeError } from '../menu/serverError';
 import type { ImportItem, ItemVariant } from './api';
-import { isPrice, MAX_PRICE, pricesBeside, readPrice, type Sorted, type VariantDraft } from './check';
+import { isPrice, MAX_PRICE, type MenuDish, pricesBeside, readPrice, type Sorted, type VariantDraft } from './check';
 
 // What the portion of a dish is called: its name on the paper, the kilogram, nothing for a dish that has only one
 export const portionOf = (variant: Pick<VariantDraft, 'name' | 'unit'>, t: Translate): string => [variant.name?.trim(), variant.unit === 'kg' ? t('mph_kg') : ''].filter(Boolean).join(', ');
+
+// What becomes of a dish the menu has in another size only
+export function separateWords(dish: MenuDish | undefined, t: Translate): string | undefined {
+  if (!dish) return undefined;
+  const variant = dish.variants?.[0];
+  const name = variant?.name && variant.name !== 'Standart' ? variant.name : null;
+  return t('mph_separate', { name: dish.name, size: portionOf({ name, unit: variant?.unit === 'kg' ? 'kg' : 'piece' }, t) || t('mph_portion_one') });
+}
 
 // "Narxi, so'm", "1 six narxi, so'm"
 export const priceLabel = (variant: Pick<VariantDraft, 'name' | 'unit'>, t: Translate): string => {

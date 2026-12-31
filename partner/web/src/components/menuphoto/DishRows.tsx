@@ -16,12 +16,16 @@ export const LIST = 'overflow-hidden rounded-card border border-line bg-surface 
 // Three hundred dishes: the ones out of sight are not laid out
 const FAR = '[content-visibility:auto] [contain-intrinsic-size:auto_57px]';
 
+const NOTE = 'w-full text-footnote text-warning-soft-fg [overflow-wrap:anywhere]';
+
 interface RowProps {
   item: ImportItem;
   items: readonly ImportItem[];
   // The button was pressed: a price that is not right says why
   insist: boolean;
   edit: ItemEdit | undefined;
+  // What else there is to know about it
+  note: string | undefined;
   errors: Record<string, string> | undefined;
   actions: ItemActions;
 }
@@ -35,7 +39,7 @@ function Errors({ errors }: { errors: Record<string, string> | undefined }) {
 }
 
 // A phone: the whole row opens the dish
-export const DishRow = memo(function DishRow({ item, items, edit, errors, actions }: RowProps) {
+export const DishRow = memo(function DishRow({ item, items, edit, note, errors, actions }: RowProps) {
   const { t, language } = useI18n();
   const name = nameOf(item, edit);
   return (
@@ -58,6 +62,7 @@ export const DishRow = memo(function DishRow({ item, items, edit, errors, action
           </span>
           <ChevronRight aria-hidden="true" className="size-4.5 shrink-0 text-fg-subtle" />
         </span>
+        {note && <span className={NOTE}>{note}</span>}
         <Errors errors={errors} />
       </button>
     </li>
@@ -65,7 +70,7 @@ export const DishRow = memo(function DishRow({ item, items, edit, errors, action
 });
 
 // A computer: the name and the prices are fields of the row itself
-export const DishFields = memo(function DishFields({ item, items, insist, edit, errors, actions }: RowProps) {
+export const DishFields = memo(function DishFields({ item, items, insist, edit, note, errors, actions }: RowProps) {
   const { t, language } = useI18n();
   // The price that was left with Enter or Tab as it cannot stay
   const [left, setLeft] = useState<number | null>(null);
@@ -129,6 +134,7 @@ export const DishFields = memo(function DishFields({ item, items, insist, edit, 
           </p>
         );
       })}
+      {note && <p className={cx(NOTE, 'px-1')}>{note}</p>}
       <Errors errors={errors} />
     </li>
   );
