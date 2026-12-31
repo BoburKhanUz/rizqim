@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { unreadable } from '../catalogFlow'
 import { FAKE_NATIVE_KEY } from './fakeNative'
 import { answer, daysAgo, expect, fixtureBody, INSTALL_ID, test, type SessionServer } from './sessionServer'
 
@@ -53,8 +54,10 @@ test.describe('signing in', () => {
     session.reply(VERIFY, session.signedIn('verify.200.known'))
     await enterCode(page)
     await expect(home(page)).toBeVisible()
-    expect(session.sentTo('/auth/phone/send-code')).toEqual([{ path: '/auth/phone/send-code', body: { phone: '+998901234567', client: 'customer_mobile' }, native: false }])
+    expect(session.sentTo('/auth/phone/send-code')).toEqual([{ path: '/auth/phone/send-code', body: { phone: '+998901234567', client: 'customer_mobile', channel: 'auto' }, native: false }])
     expect(session.sentTo(VERIFY)[0]).toMatchObject({ native: true, body: { phone: '+998901234567', code: '123456', device: { type: 'customer_mobile' } } })
+    // Nothing is said of an SMS's code: a server that knows no channels gets what it always got
+    expect(session.sentTo(VERIFY)[0].body).not.toHaveProperty('channel')
     // The consent sentence was on the sign-in screen: not a second time inside
     await expect(page.getByTestId('consent-notice')).toHaveCount(0)
     await expectNoRefreshToken(page, session)
@@ -115,8 +118,11 @@ test.describe('Telegram approval', () => {
     await expect(heading(page, 'This number has an account')).toBeVisible({ timeout: 10_000 })
     await expect(page.getByText('It was opened in March 2026. Is it yours?')).toBeVisible()
     // (an icon names the year of the SVG namespace)
-    const dom = (await page.locator('body').innerHTML()).replaceAll('www.w3.org/2000/svg', '')
-    expect(dom).not.toMatch(/Aziz|claim-token|90 ?123|keshbek|balance/)
+    // The number as it was typed here is all the card says, with the same words for everybody
+    const card = page.locator('main strong').locator('..')
+    await expect(card).toHaveText('+998 90 123 45 67Its earlier orders and cashback are kept there')
+    const dom = (await page.locator('body').innerHTML()).replaceAll('www.w3.org/2000/svg', '').replace(await card.innerHTML(), '')
+    expect(dom).not.toMatch(/Aziz|claim-token|90 ?123|keshbek|cashback|balance/)
     expect(dom.match(/\d{4}/g)).toEqual(['2026'])
 
     await button(page, 'Yes, it is mine').click()
@@ -238,7 +244,7 @@ test.describe('refused', () => {
   })
 })
 
-test('"I can\'t sign in" is on every step', async ({ page, session, native }) => {
+test('help is on every step, and the step waits behind it', async ({ page, session, native }) => {
   session.reply(VERIFY, answer('verify.202.approval_required'))
   session.reply(APPROVAL, answer('approval.200.pending'), answer('approval.200.approved'))
   const help = button(page, "I can't sign in")
@@ -247,7 +253,14 @@ test('"I can\'t sign in" is on every step', async ({ page, session, native }) =>
   await page.getByLabel('Your phone number').fill('901234567')
   await button(page, 'Get a code').click()
   await expect(heading(page, 'Enter the code')).toBeVisible()
-  await expect(help).toBeVisible()
+  // Its page lies over the step: the digits typed so far are there afterwards, and the system's back closes it alone
+  await page.getByLabel('SMS code').fill('12')
+  await button(page, 'No code?').click()
+  const helpPage = page.getByRole('dialog', { name: 'Help with signing in' })
+  await expect(helpPage.getByRole('listitem').first()).toBeVisible()
+  await native.back()
+  await expect(helpPage).toHaveCount(0)
+  await expect(page.getByLabel('SMS code')).toHaveValue('12')
   await page.getByLabel('SMS code').fill('123456')
   await expect(heading(page, 'Confirm in Telegram')).toBeVisible()
   await expect(help).toBeVisible()
@@ -475,7 +488,7 @@ async function largeText(page: Page) {
     document.addEventListener('DOMContentLoaded', () => {
       const root = document.documentElement
       const css = getComputedStyle(root)
-      for (const name of ['caption', 'footnote', 'body', 'headline', 'title', 'display']) {
+      for (const name of ['caption', 'footnote', 'note', 'body', 'item', 'headline', 'main', 'title', 'heading', 'screen', 'hero', 'display']) {
         const size = parseFloat(css.getPropertyValue(`--text-${name}`))
         if (size) root.style.setProperty(`--text-${name}`, `${size * 1.3}px`)
       }
@@ -517,7 +530,7 @@ for (const { locale, texts } of [
       session.reply(APPROVAL, answer('approval.200.pending'), answer('approval.200.pending'), answer('approval.200.approved'))
       await page.goto('/')
       await expect(page.getByLabel(texts.phone)).toBeVisible()
-      expect(await page.evaluate(() => getComputedStyle(document.querySelector('h1')!).fontSize)).toBe('26px')
+      expect(await page.evaluate(() => getComputedStyle(document.querySelector('h1')!).fontSize)).toBe('36.4px')
       await expectFits(page, texts.send)
       // The keyboard takes the lower part (adjustResize): what is left of 640 is about 340
       await page.setViewportSize({ width: 360, height: 340 })
@@ -558,3 +571,204 @@ test('the system back goes one step back', async ({ page, session, native }) => 
   await native.back()
   await expect(page.getByLabel('Your phone number')).toBeVisible()
 })
+
+test.describe('the code from the Telegram bot', () => {
+  const botField = (page: Page) => page.getByLabel('Code from Telegram')
+
+  async function askTheBot(page: Page) {
+    await page.goto('/')
+    await page.getByLabel('Your phone number').fill('901234567')
+    await button(page, 'Get a code').click()
+    await expect(heading(page, 'Enter the code from Telegram')).toBeVisible()
+  }
+
+  test('to Telegram and back: the digits are kept, the code pasted in one go signs in', async ({ page, session, native }) => {
+    session.withBot()
+    await askTheBot(page)
+    await expect(botField(page)).toHaveAttribute('autocomplete', 'off')
+    await botField(page).pressSequentially('48')
+    await button(page, 'Open Telegram').click()
+    expect(await native.callsTo('openExternal')).toEqual([{ method: 'openExternal', args: ['https://t.me/rizqim_bot'] }])
+    await native.activate()
+    await expect(botField(page)).toHaveValue('48')
+
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.evaluate(() => navigator.clipboard.writeText('Rizqim: kirish kodi 482 193'))
+    await botField(page).press('Control+V')
+    await expect(home(page)).toBeVisible()
+    expect(session.sentTo('/auth/phone/send-code').map(({ body }) => body.channel)).toEqual(['auto'])
+    expect(session.sentTo(VERIFY).map(({ body }) => [body.code, body.channel])).toEqual([['482193', 'telegram']])
+  })
+
+  test('by SMS instead: at once, and that code is an SMS\'s', async ({ page, session }) => {
+    session.withBot()
+    await askTheBot(page)
+    await botField(page).fill('482')
+    await button(page, 'Get the code by SMS').click()
+    await expect(heading(page, 'Enter the code')).toBeVisible()
+    await expect(page.getByLabel('SMS code')).toHaveValue('')
+    // The bot's code proves nothing here
+    await page.getByLabel('SMS code').fill('482193')
+    await expect(page.getByRole('alert')).toHaveText('The code is wrong or too old. Check it or get a new one.')
+    await page.getByLabel('SMS code').fill('654321')
+    await expect(home(page)).toBeVisible()
+    expect(session.sentTo('/auth/phone/send-code').map(({ body }) => body.channel)).toEqual(['auto', 'sms'])
+    for (const { body } of session.sentTo(VERIFY)) expect(body).not.toHaveProperty('channel')
+  })
+
+  test('no address of the bot: no button to it, the way by SMS is there', async ({ page, session }) => {
+    session.withBot({ botUrl: null })
+    await askTheBot(page)
+    await expect(button(page, 'Open Telegram')).toHaveCount(0)
+    await expect(button(page, 'Get the code by SMS')).toBeVisible()
+  })
+
+  test('refused: every answer has its words here too', async ({ page, session }) => {
+    session.withBot()
+    await askTheBot(page)
+    const refused = (status: number, headers?: Record<string, string>) => ({ status, headers, body: { success: false, message: '', data: null } })
+    session.reply(VERIFY, answer('verify.422.code'), answer('verify.422.code_expired'), refused(429, { 'retry-after': '600' }), 'offline', answer('verify.403.platform_account'))
+    for (const [code, words] of [
+      ['111111', 'The code is wrong or too old. Enter the last code from the bot or get one by SMS.'],
+      ['111112', 'This code has run out. Get one by SMS.'],
+      ['111113', 'Too many tries. Try again in 10 min.'],
+      ['111114', 'No internet. Check your connection and try again.'],
+    ]) {
+      await botField(page).fill(code)
+      await expect(page.getByRole('alert')).toHaveText(words)
+    }
+    session.reply('/auth/phone/send-code', refused(429, { 'retry-after': '40' }))
+    await button(page, 'Get the code by SMS').click()
+    await expect(page.getByRole('alert')).toHaveText('Too many tries. Try again in 40 s.')
+    await expect(botField(page)).toHaveValue('111114')
+    await botField(page).fill('111115')
+    await expect(heading(page, 'This number is a service account')).toBeVisible()
+  })
+})
+
+// The owner: with the keyboard open nothing that is needed may stay under it. The keyboard here COVERS the page, as in
+// the installed app; the other kind, which makes the page smaller, is in the tests of 130% text above.
+test.describe('360x640 with a keyboard of 300px over the page', () => {
+  test.use({ viewport: { width: 360, height: 640 } })
+  const KEYBOARD = 300
+
+  /** Wholly on the part of the screen the keyboard leaves, and really there for a finger. */
+  async function expectAbove(control: Locator) {
+    await expect.poll(() => control.evaluate((element, limit) => {
+      const box = element.getBoundingClientRect()
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+      if (box.top < 0 || box.bottom > limit) return `${Math.round(box.top)}..${Math.round(box.bottom)}`
+      return hit && (element.contains(hit) || hit.contains(element)) ? 'above' : `under ${hit?.tagName} "${hit?.textContent?.slice(0, 30)}"`
+    }, 640 - KEYBOARD)).toBe('above')
+  }
+  const gapUnder = async (page: Page, name: string) => 640 - KEYBOARD - (await button(page, name).evaluate((element) => element.getBoundingClientRect().bottom))
+
+  test('the number: the field and "Get a code" right above it, help by scrolling', async ({ page, native }) => {
+    await page.goto('/')
+    await page.getByLabel('Your phone number').click()
+    await native.keyboard(KEYBOARD)
+    await page.getByLabel('Your phone number').pressSequentially('901234567')
+    await expectAbove(page.getByLabel('Your phone number'))
+    await expectAbove(button(page, 'Get a code'))
+    expect(await gapUnder(page, 'Get a code')).toBeLessThanOrEqual(22)
+    const help = button(page, "I can't sign in")
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expectAbove(help)
+    await expectAbove(button(page, 'Get a code'))
+    // Closed again: the page as it was
+    await native.keyboard(0)
+    await expect(page.getByRole('img', { name: 'Rizqim' })).toBeVisible()
+    await expect(page.getByLabel('Your phone number')).toHaveValue('90 123 45 67')
+  })
+
+  test('the bot\'s code: the boxes, both ways on and "Continue", without scrolling', async ({ page, session, native }) => {
+    session.withBot()
+    await page.goto('/')
+    await page.getByLabel('Your phone number').fill('901234567')
+    await native.keyboard(KEYBOARD)
+    await button(page, 'Get a code').click()
+    const field = page.getByLabel('Code from Telegram')
+    await expect(field).toBeFocused()
+    for (const control of [field, button(page, 'Open Telegram'), button(page, 'Code by SMS'), button(page, 'Continue')]) await expectAbove(control)
+    expect(await gapUnder(page, 'Continue')).toBeLessThanOrEqual(22)
+    await field.pressSequentially('48')
+    // The keyboard stays: what is pressed does not take the focus from the field, so nothing moves away from the finger
+    await button(page, 'Open Telegram').click()
+    await expect(field).toBeFocused()
+    await button(page, 'Code by SMS').click()
+    await expect(page.getByLabel('SMS code')).toBeFocused()
+  })
+
+  test('the SMS code: the field, both ways on and "Continue", without scrolling', async ({ page, session, native }) => {
+    void session // answers send-code
+    await page.goto('/')
+    await page.getByLabel('Your phone number').fill('901234567')
+    await native.keyboard(KEYBOARD)
+    await button(page, 'Get a code').click()
+    const field = page.getByLabel('SMS code')
+    await expect(field).toBeFocused()
+    await expectAbove(field)
+    for (const name of ['Change number', 'No code?', 'Continue']) await expectAbove(button(page, name))
+    expect(await gapUnder(page, 'Continue')).toBeLessThanOrEqual(22)
+  })
+
+  test('the name, and the proof of a number: the field, the button and the way out', async ({ page, session, native }) => {
+    session.reply(VERIFY, session.signedIn('verify.200.new', { phone_verified_at: daysAgo(181) }))
+    await enterCode(page)
+    await expect(page.getByLabel('Name')).toBeFocused()
+    await native.keyboard(KEYBOARD)
+    await expectAbove(page.getByLabel('Name'))
+    await expectAbove(button(page, 'Save'))
+    await expectAbove(button(page, 'Skip'))
+    await native.keyboard(0)
+    await button(page, 'Skip').click()
+
+    await button(page, 'Get a code').click()
+    await expect(page.getByLabel('SMS code')).toBeFocused()
+    await native.keyboard(KEYBOARD)
+    await expectAbove(page.getByLabel('SMS code'))
+    await expectAbove(button(page, 'Continue'))
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expectAbove(button(page, 'Sign out'))
+  })
+})
+
+test.describe('360x640, the offer to prove the number, in Russian', () => {
+  test.use({ viewport: { width: 360, height: 640 }, locale: 'ru-RU' })
+
+  test('with the keyboard open the field, the button and "later" are all above it', async ({ page, session, native }) => {
+    session.hold({ phone_verified_at: daysAgo(151) })
+    await page.goto('/')
+    const offer = page.getByRole('dialog')
+    await offer.getByRole('button', { name: 'Получить код' }).click()
+    await expect(offer.getByLabel('Код из SMS')).toBeFocused()
+    await native.keyboard(300)
+    for (const control of [offer.getByLabel('Код из SMS'), offer.getByRole('button', { name: 'Продолжить' }), offer.getByRole('button', { name: 'Позже' })]) {
+      await expect.poll(() => control.evaluate((element) => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(340)
+      await expect(control).toBeInViewport({ ratio: 1 })
+    }
+    if (process.env.APP_SHOTS_DIR) await page.screenshot({ path: `${process.env.APP_SHOTS_DIR}/Raqam-tasdiq-offer-ru-keyboard.png` })
+  })
+})
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`every step can be read and is named, ${colorScheme}`, async ({ page, session }) => {
+    await page.emulateMedia({ colorScheme })
+    session.withBot()
+    session.reply(VERIFY, answer('verify.202.approval_required'))
+    session.reply(APPROVAL, answer('approval.200.pending'), answer('approval.200.approved'))
+    await page.goto('/')
+    expect(await unreadable(page)).toEqual([])
+    await page.getByLabel('Your phone number').fill('901234567')
+    await button(page, 'Get a code').click()
+    await expect(heading(page, 'Enter the code from Telegram')).toBeVisible()
+    expect(await unreadable(page)).toEqual([])
+    await page.getByLabel('Code from Telegram').fill('482193')
+    await expect(heading(page, 'Confirm in Telegram')).toBeVisible()
+    expect(await unreadable(page)).toEqual([])
+    await expect(heading(page, 'This number has an account')).toBeVisible({ timeout: 10_000 })
+    expect(await unreadable(page)).toEqual([])
+    await button(page, "I can't sign in").click()
+    expect(await unreadable(page)).toEqual([])
+  })
+}

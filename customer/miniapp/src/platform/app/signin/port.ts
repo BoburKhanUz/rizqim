@@ -35,7 +35,7 @@ export const signInPort: SignInPort = {
     if (!config.enabled) return 'off';
     return config.release === 'outdated' ? 'outdated' : 'open';
   },
-  sendCode: (phone) => answerOf(authClient.post('/auth/phone/send-code', { phone, client: 'customer_mobile' }, { timeout: 20_000 })),
+  sendCode: (phone, channel) => answerOf(authClient.post('/auth/phone/send-code', { phone, client: 'customer_mobile', channel }, { timeout: 20_000 })),
   verify: (input) => sessionBridge().verify(input),
   selectAccount: (input) => sessionBridge().selectAccount(input),
   approval: (input) => sessionBridge().approval(input),

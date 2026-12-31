@@ -243,6 +243,15 @@ public class SessionCoreTest {
         for (Sent sent : wire.sent) assertNull(sent.bearer);
     }
 
+    @Test
+    public void aCodeOfTheBotIsSentAsOneAndACodeOfAnSmsSaysNothing() {
+        core.verify("+998901234567", "123456", "telegram");
+        core.verify("+998901234567", "123456", null);
+        assertEquals("telegram", wire.sent.get(0).body.get("channel"));
+        assertFalse(wire.sent.get(1).body.containsKey("channel"));
+        assertEquals("123456", wire.sent.get(0).body.get("code"));
+    }
+
     /** The bodies both sides agreed on (packages/api-spec/fixtures/customer-requests.json). */
     @Test
     public void everyRequestIsTheFrozenOne() throws Exception {

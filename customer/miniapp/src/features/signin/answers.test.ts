@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readFailure, readSignIn, type ServerAnswer } from './answers';
-import { failureText } from './words';
+import { readFailure, readSentCode, readSignIn, type ServerAnswer } from './answers';
+import { codeInside, codeTyped, failureText } from './words';
 
 // The frozen answers of the server: packages/api-spec/fixtures/customer
 const fixtures = import.meta.glob<{ success?: boolean; message?: string; data?: unknown }>('../../../../../packages/api-spec/fixtures/customer/*.json', { eager: true, import: 'default' });
@@ -97,5 +97,36 @@ describe('what the fixtures do not say', () => {
 
   it('a month that is not one is left out rather than shown', () => {
     expect(readSignIn(answer(202, { data: { reason: 'existing_account', claim_token: 'c', opened_month: 'Aziz' } }))).toMatchObject({ kind: 'claim', openedMonth: '' });
+  });
+});
+
+describe('where the code went', () => {
+  const sent = (data: Record<string, unknown> | null) => readSentCode({ status: 200, data, message: '', retryAfter: null });
+
+  it('is an SMS unless the server says "telegram": an older one says nothing', () => {
+    expect(readSentCode(fixtureAnswer('send-code.200'))).toEqual({ channel: 'sms' });
+    expect(sent(null)).toEqual({ channel: 'sms' });
+    expect(sent({ code: null, channel: 'sms' })).toEqual({ channel: 'sms' });
+    expect(sent({ code: null, channel: 'telegram', bot_url: 'https://t.me/rizqim_bot' })).toEqual({ channel: 'telegram', botUrl: 'https://t.me/rizqim_bot' });
+    expect(sent({ code: null, channel: 'telegram', bot_url: null })).toEqual({ channel: 'telegram', botUrl: null });
+    expect(sent({ code: null, channel: 'telegram', bot_url: 'javascript:alert(1)' })).toEqual({ channel: 'telegram', botUrl: null });
+  });
+});
+
+describe('the code in what was typed or copied', () => {
+  it.each([
+    ['482193', '482193'],
+    [' 482 193 ', '482193'],
+    ['482-193', '482193'],
+    ['Rizqim kodi: 482193. 5 daqiqa.', '482193'],
+    ['+998901234567', null],
+    ['48219', null],
+    ['', null],
+  ])('%j holds %j', (text, code) => expect(codeInside(text)).toBe(code));
+
+  it('a whole new code takes the place of the digits before it; more than six are not kept', () => {
+    expect(codeTyped('48x2')).toBe('482');
+    expect(codeTyped('48482193', '48')).toBe('482193');
+    expect(codeTyped('4821937', '482193')).toBe('482193');
   });
 });

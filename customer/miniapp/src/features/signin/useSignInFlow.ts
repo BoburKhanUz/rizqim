@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { UZ_PHONE_PREFIX } from '../../lib/phone';
-import { readFailure, readSignIn, type Account, type ClosedReason, type Failure, type ServerAnswer, type SignInResult } from './answers';
+import { readFailure, readSentCode, readSignIn, type Account, type ClosedReason, type Failure, type SentCode, type ServerAnswer, type SignInResult } from './answers';
+import type { AskedChannel } from './codeChannel';
 import type { SignInPort } from './port';
 
 export type Step =
   | { name: 'phone' }
-  | { name: 'code' }
+  | ({ name: 'code' } & SentCode)
   | { name: 'approval'; token: string; matchCode: string }
   | { name: 'claim'; token: string; month: string }
   | { name: 'choose'; token: string; accounts: Account[] }
@@ -31,6 +32,8 @@ export function useSignInFlow(port: SignInPort) {
   // Counts what the person asked for: the answer to an older question changes nothing
   const turn = useRef(0);
   const running = useRef(false);
+  // How the code on the screen was asked for: "send again" asks the same way
+  const asked = useRef<AskedChannel>('auto');
   // The question to Telegram that is on its way, and an "approved" that came while something else was asked: the server
   // says it once
   const polling = useRef<Promise<void> | null>(null);
@@ -87,20 +90,23 @@ export function useSignInFlow(port: SignInPort) {
     }
   }, []);
 
-  const send = async (again: boolean): Promise<void> => {
+  const send = async (channel: AskedChannel, again: boolean): Promise<void> => {
     const ready = again ? 'open' : await port.ready();
     if (ready === 'off') return go({ name: 'closed', reason: 'customer_app_off' });
     if (ready === 'outdated') return;
-    const answer = await port.sendCode(`${UZ_PHONE_PREFIX}${phone}`).catch(() => broken);
+    const answer = await port.sendCode(`${UZ_PHONE_PREFIX}${phone}`, channel).catch(() => broken);
     if (answer.status !== 200) {
       const refused = readSignIn(answer);
       if (refused.kind === 'closed') return go({ name: 'closed', reason: refused.reason });
       setFailure(readFailure(answer, 'send'));
       return;
     }
-    setResendAt(Date.now() + RESEND_AFTER_MS);
-    if (again) setResent(true);
-    else go({ name: 'code' });
+    asked.current = channel;
+    const sent = readSentCode(answer);
+    if (sent.channel === 'sms') setResendAt(Date.now() + RESEND_AFTER_MS);
+    // Another SMS to the screen that waits for one: it stays, with what is typed in it
+    if (sent.channel === 'sms' && step.name === 'code' && step.channel === 'sms') setResent(true);
+    else go({ name: 'code', ...sent });
   };
 
   const ask = (question: () => Promise<ServerAnswer>, what: 'code' | 'step' = 'step') =>
@@ -158,9 +164,14 @@ export function useSignInFlow(port: SignInPort) {
       setFailure(null);
     },
     clearFailure: () => setFailure(null),
-    sendCode: () => run(() => send(false)),
-    resendCode: () => run(() => send(true)),
-    verify: (code: string) => ask(() => port.verify({ phone: `${UZ_PHONE_PREFIX}${phone}`, code }), 'code'),
+    sendCode: () => run(() => send('auto', false)),
+    resendCode: () => run(() => send(asked.current, true)),
+    /** The person would rather have an SMS than the bot's code. */
+    codeBySms: () => run(() => send('sms', true)),
+    verify: (code: string) => {
+      const input = { phone: `${UZ_PHONE_PREFIX}${phone}`, code };
+      return ask(() => port.verify(step.name === 'code' && step.channel === 'telegram' ? { ...input, channel: 'telegram' } : input), 'code');
+    },
     withoutTelegram: (token: string) =>
       run(async () => {
         const mine = turn.current;

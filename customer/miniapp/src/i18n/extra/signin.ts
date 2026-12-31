@@ -14,10 +14,9 @@ export const signinTexts = defineTexts({
     close: 'Yopish',
 
     // Phone
-    appTitle: 'Rizqim ilovasi',
-    promise: 'Yaqin restoranlardan taom buyurtma qiling.',
+    promise: 'Yaqin restoranlardan taom buyurtma qiling',
     phoneLabel: 'Telefon raqamingiz',
-    phoneHint: 'Shu raqamga SMS kod yuboramiz.',
+    phoneHint: 'Kod Telegram botimizga yoki SMS orqali keladi.',
     sendCode: 'Kod olish',
 
     // Code
@@ -31,6 +30,17 @@ export const signinTexts = defineTexts({
     resent: 'Yangi kod yuborildi.',
     codeMissing: 'Kod kelmadimi?',
     changeNumber: "Raqamni o'zgartirish",
+    codeShort: 'Kodning 6 ta raqamini yozing.',
+
+    // The code from the Telegram bot
+    botCodeTitle: 'Telegramdagi kodni kiriting',
+    botCodeSent: '6 xonali kodni {{bot}} yubordik.',
+    botName: 'Rizqim botiga',
+    botCodeLabel: 'Telegramdagi kod',
+    openTelegram: 'Telegramni ochish',
+    noTelegramHere: 'Telegramga kira olmayapsizmi?',
+    codeBySms: 'Kodni SMS orqali olish',
+    codeBySmsShort: 'SMS orqali olish',
 
     // Telegram approval
     approvalTitle: "Telegram'da tasdiqlang",
@@ -48,6 +58,7 @@ export const signinTexts = defineTexts({
     claimTitle: 'Bu raqamda hisob bor',
     claimText: 'U {{month}} oyida ochilgan. Bu sizning hisobingizmi?',
     claimTextNoMonth: 'U oldin ochilgan. Bu sizning hisobingizmi?',
+    claimHolds: 'Eski buyurtmalar va keshbek shu hisobda',
     claimMine: 'Ha, meniki',
     claimNotMine: "Yo'q, meniki emas",
     claimNotMineTitle: 'Yangi hisob ochilsinmi?',
@@ -87,6 +98,8 @@ export const signinTexts = defineTexts({
     errorSmsFailed: "SMS yuborib bo'lmadi. Birozdan keyin qayta urinib ko'ring.",
     errorCodeWrong: "Kod noto'g'ri yoki eskirgan. Uni tekshiring yoki yangi kod oling.",
     errorCodeExpired: 'Kodning muddati tugadi. Yangi kod oling.',
+    errorBotCodeWrong: "Kod noto'g'ri yoki eskirgan. Botdan kelgan oxirgi kodni yozing yoki kodni SMS orqali oling.",
+    errorBotCodeExpired: "Kodning muddati tugadi. Kodni SMS orqali oling.",
     errorApprovalDenied: "Telegram'da kirish rad etildi. Bu siz bo'lsangiz, qaytadan kod oling va to'g'ri sonni bosing.",
     errorApprovalExpired: "Telegram'da tasdiqlash vaqti tugadi. Qaytadan kod oling.",
     errorClaimExpired: 'Javob berish vaqti tugadi. Qaytadan kod oling.',
@@ -168,10 +181,9 @@ export const signinTexts = defineTexts({
     later: 'Позже',
     close: 'Закрыть',
 
-    appTitle: 'Приложение Rizqim',
-    promise: 'Заказывайте еду из ресторанов рядом.',
+    promise: 'Заказывайте еду из ресторанов рядом',
     phoneLabel: 'Ваш номер телефона',
-    phoneHint: 'Отправим на этот номер код в SMS.',
+    phoneHint: 'Код придёт в наш Telegram-бот или по SMS.',
     sendCode: 'Получить код',
 
     codeTitle: 'Введите код из SMS',
@@ -184,6 +196,16 @@ export const signinTexts = defineTexts({
     resent: 'Новый код отправлен.',
     codeMissing: 'Код не пришёл?',
     changeNumber: 'Изменить номер',
+    codeShort: 'Введите все 6 цифр кода.',
+
+    botCodeTitle: 'Введите код из Telegram',
+    botCodeSent: 'Мы отправили код из 6 цифр в {{bot}}.',
+    botName: 'бот Rizqim',
+    botCodeLabel: 'Код из Telegram',
+    openTelegram: 'Открыть Telegram',
+    noTelegramHere: 'Не получается войти в Telegram?',
+    codeBySms: 'Получить код по SMS',
+    codeBySmsShort: 'Код по SMS',
 
     approvalTitle: 'Подтвердите в Telegram',
     approvalText: 'Бот Rizqim написал вам в Telegram. Нажмите там из трёх чисел вот это:',
@@ -199,6 +221,7 @@ export const signinTexts = defineTexts({
     claimTitle: 'На этот номер есть аккаунт',
     claimText: 'Он открыт в {{month}}. Это ваш аккаунт?',
     claimTextNoMonth: 'Он открыт раньше. Это ваш аккаунт?',
+    claimHolds: 'Прошлые заказы и кешбэк в этом аккаунте',
     claimMine: 'Да, мой',
     claimNotMine: 'Нет, не мой',
     claimNotMineTitle: 'Открыть новый аккаунт?',
@@ -234,6 +257,8 @@ export const signinTexts = defineTexts({
     errorSmsFailed: 'Не удалось отправить SMS. Попробуйте немного позже.',
     errorCodeWrong: 'Код неверный или устарел. Проверьте его или получите новый.',
     errorCodeExpired: 'Срок действия кода вышел. Получите новый код.',
+    errorBotCodeWrong: 'Код неверный или устарел. Введите последний код от бота или получите код по SMS.',
+    errorBotCodeExpired: 'Срок действия кода вышел. Получите код по SMS.',
     errorApprovalDenied: 'Вход отклонён в Telegram. Если это были вы, получите код заново и нажмите верное число.',
     errorApprovalExpired: 'Время на подтверждение в Telegram вышло. Получите код заново.',
     errorClaimExpired: 'Время на ответ вышло. Получите код заново.',
@@ -308,10 +333,9 @@ export const signinTexts = defineTexts({
     later: 'Later',
     close: 'Close',
 
-    appTitle: 'Rizqim app',
-    promise: 'Order food from places near you.',
+    promise: 'Order food from restaurants near you',
     phoneLabel: 'Your phone number',
-    phoneHint: 'We will text a code to this number.',
+    phoneHint: 'The code comes from our Telegram bot or by SMS.',
     sendCode: 'Get a code',
 
     codeTitle: 'Enter the code',
@@ -324,6 +348,16 @@ export const signinTexts = defineTexts({
     resent: 'A new code was sent.',
     codeMissing: 'No code?',
     changeNumber: 'Change number',
+    codeShort: 'Enter all 6 digits of the code.',
+
+    botCodeTitle: 'Enter the code from Telegram',
+    botCodeSent: 'We sent a 6-digit code to the {{bot}}.',
+    botName: 'Rizqim bot',
+    botCodeLabel: 'Code from Telegram',
+    openTelegram: 'Open Telegram',
+    noTelegramHere: "Can't get into Telegram?",
+    codeBySms: 'Get the code by SMS',
+    codeBySmsShort: 'Code by SMS',
 
     approvalTitle: 'Confirm in Telegram',
     approvalText: 'The Rizqim bot has messaged you in Telegram. Of the three numbers there, tap this one:',
@@ -339,6 +373,7 @@ export const signinTexts = defineTexts({
     claimTitle: 'This number has an account',
     claimText: 'It was opened in {{month}}. Is it yours?',
     claimTextNoMonth: 'It was opened earlier. Is it yours?',
+    claimHolds: 'Its earlier orders and cashback are kept there',
     claimMine: 'Yes, it is mine',
     claimNotMine: 'No, not mine',
     claimNotMineTitle: 'Open a new account?',
@@ -374,6 +409,8 @@ export const signinTexts = defineTexts({
     errorSmsFailed: 'We could not send the text. Try again a little later.',
     errorCodeWrong: 'The code is wrong or too old. Check it or get a new one.',
     errorCodeExpired: 'This code has run out. Get a new one.',
+    errorBotCodeWrong: 'The code is wrong or too old. Enter the last code from the bot or get one by SMS.',
+    errorBotCodeExpired: 'This code has run out. Get one by SMS.',
     errorApprovalDenied: 'The sign-in was refused in Telegram. If that was you, get a new code and tap the right number.',
     errorApprovalExpired: 'The time to confirm in Telegram ran out. Get a new code.',
     errorClaimExpired: 'The time to answer ran out. Get a new code.',

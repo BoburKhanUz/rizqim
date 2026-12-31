@@ -408,6 +408,9 @@ export class FakeApi {
     }
   }
 
+  /** The SMS code that proves a number in the Mini App's phone prompt; null: the server asks for no proof. */
+  phoneCode: string | null = null
+
   /** Wave M2: what GET /realtime says. Real-time is off in these tests (no Reverb key in the build, none here). */
   realtimeStatus: Record<string, unknown> = {
     status: 'off',
@@ -461,7 +464,11 @@ export class FakeApi {
     if (method === 'GET' && path === '/app/config') return ok({ enabled: false })
 
     if (method === 'GET' && path === '/user') {
-      return ok({ user: this.user, store: this.userStore(), sms_verification_required: false })
+      return ok({ user: this.user, store: this.userStore(), sms_verification_required: this.phoneCode !== null })
+    }
+    if (this.phoneCode !== null && method === 'POST' && path === '/phone/send-code') return { status: 200, body: { success: true, message: '', code: null } }
+    if (this.phoneCode !== null && method === 'POST' && path === '/phone/verify-code') {
+      return body?.code === this.phoneCode ? { status: 200, body: { success: true, message: '' } } : fail(422, 'Kod xato yoki eskirgan.')
     }
     if (method === 'GET' && path === '/stores') return this.stores(query)
     if (method === 'GET' && path === '/catalog') return this.catalog(query)
@@ -523,7 +530,7 @@ export class FakeApi {
     // The account of the Telegram user the initData names (the default user unless another account was added)
     const account = this.accounts.get(telegramIdOf(body?.initData))
     if (account) this.sessions.set(token, account)
-    return ok({ token, user: account ?? this.user, store: this.userStore(), sms_verification_required: false })
+    return ok({ token, user: account ?? this.user, store: this.userStore(), sms_verification_required: this.phoneCode !== null })
   }
 
   private userStore(): Store | null {

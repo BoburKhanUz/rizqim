@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../services/api';
 import { showAlert } from '../lib/dialogs';
+import { normalizeUser } from '../lib/user';
+import { useAuthStore } from '../store/authStore';
+import { makeUser } from '../test/factories';
 import { failedRequest, secretsIn } from '../test/httpErrors';
 import PhoneVerificationModal from './PhoneVerificationModal';
 
@@ -201,5 +204,26 @@ describe('PhoneVerificationModal: code step', () => {
     fireEvent.click(screen.getByRole('button', { name: "Raqamni o'zgartirish" }));
 
     expect(phoneInput()).toHaveValue('901234567');
+  });
+});
+
+// The customer sees the shop's look, the staff's profile keeps the shared one; both do the same
+describe('PhoneVerificationModal: whose look', () => {
+  afterEach(() => useAuthStore.setState({ user: null }));
+
+  it.each([
+    ['customer', 6],
+    ['owner', 0],
+  ] as const)('%s: %i boxes for the code over one field', async (role, boxes) => {
+    useAuthStore.setState({ user: normalizeUser(makeUser({ role })) });
+    const onVerified = vi.fn();
+    render(<PhoneVerificationModal onVerified={onVerified} />);
+    await reachCodeStep();
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    expect(codeInput().parentElement!.querySelectorAll('[aria-hidden] > span')).toHaveLength(boxes);
+    fireEvent.change(codeInput(), { target: { value: '482193' } });
+    // Whole, and still not sent by itself
+    expect(post).not.toHaveBeenCalledWith('/phone/verify-code', expect.anything());
+    expect(verifyButton()).toBeEnabled();
   });
 });

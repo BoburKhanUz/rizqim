@@ -57,7 +57,7 @@ interface Held {
 }
 
 type Path = string
-type Answer = Reply | (() => Reply) | 'offline'
+type Answer = Reply | ((body: Json) => Reply) | 'offline'
 
 export class SessionServer {
   /** Every call of the sign-in and session endpoints, the plugin's and the page's, oldest first. */
@@ -104,6 +104,19 @@ export class SessionServer {
 
   private account(user: Json): ApiUser {
     return { ...makeUser({ telegram_id: null, telegram_username: null, store_id: null }), ...(user as Partial<ApiUser>) }
+  }
+
+  /**
+   * The server that sends the code through the Telegram bot: `auto` -> the bot, `sms` -> an SMS. Each code proves the number
+   * only as what it is, as on the real one. `botUrl` null: the server has no address to give.
+   */
+  withBot({ botUrl = 'https://t.me/rizqim_bot', botCode = '482193', smsCode = '654321' }: { botUrl?: string | null; botCode?: string; smsCode?: string } = {}): void {
+    this.reply('/auth/phone/send-code', (body) => {
+      const sent = answer('send-code.200')
+      Object.assign(sent.body.data as Json, body.channel === 'auto' ? { channel: 'telegram', bot_url: botUrl } : { channel: 'sms' })
+      return sent
+    })
+    this.reply('/auth/phone/verify', (body) => (body.code === (body.channel === 'telegram' ? botCode : smsCode) ? this.signedIn('verify.200.known')() : answer('verify.422.code')))
   }
 
   reply(path: Path, ...answers: Answer[]): void {
@@ -165,12 +178,12 @@ export class SessionServer {
     return { access: String(data.token), refresh: String(data.refresh_token), expiresAt: String(data.token_expires_at), device: String((data.device as Json).uuid) }
   }
 
-  private take(path: Path): Reply | null {
+  private take(path: Path, body: Json): Reply | null {
     const list = this.answers.get(path)
     if (!list || list.length === 0) throw new Error(`SessionServer: no answer set for ${path}`)
     const next = list.length > 1 ? list.shift()! : list[0]
     if (next === 'offline') return null
-    return typeof next === 'function' ? next() : next
+    return typeof next === 'function' ? next(body) : next
   }
 
   private wipe(): void {
@@ -185,7 +198,7 @@ export class SessionServer {
     await new Promise((resolve) => setTimeout(resolve, 40))
     // As the server does (TokenService): a refresh token sent with another device than its own ends the whole session
     if (path === '/auth/refresh' && body.device_uuid !== this.device) return { status: 401, body: { success: false, message: '', data: { reason: 'refresh_invalid' } } }
-    return this.take(path)
+    return this.take(path, body)
   }
 
   private async step(path: Path, body: Json): Promise<Json> {
@@ -274,7 +287,7 @@ export class SessionServer {
       return { status: 401, body: { success: false, message: 'Unauthenticated.', data: null } }
     }
     this.sent.push({ path: key, body: body ?? {}, native: false })
-    return this.take(key) ?? 'offline'
+    return this.take(key, body ?? {}) ?? 'offline'
   }
 }
 

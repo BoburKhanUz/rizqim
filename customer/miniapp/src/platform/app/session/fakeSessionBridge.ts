@@ -106,8 +106,8 @@ export function createFakeSessionBridge(options: FakeOptions = {}): SessionBridg
   };
 
   return {
-    verify: ({ phone, code }) =>
-      step(SESSION_PATHS.verify, { phone, code, device: { type: 'customer_mobile', uuid: INSTALL_ID, name: 'Web', platform: device.platform, app_version: device.appVersion } }),
+    verify: ({ phone, code, channel }) =>
+      step(SESSION_PATHS.verify, { phone, code, ...(channel && { channel }), device: { type: 'customer_mobile', uuid: INSTALL_ID, name: 'Web', platform: device.platform, app_version: device.appVersion } }),
     selectAccount: (input) => step(SESSION_PATHS.selectAccount, { ...input }),
     approval: (input) => step(SESSION_PATHS.approval, { ...input }),
     decline: (input) => step(SESSION_PATHS.decline, { ...input }),
