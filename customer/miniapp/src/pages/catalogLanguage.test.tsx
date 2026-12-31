@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../services/api';
 import { showAlert } from '../lib/dialogs';
+import { catalogTexts } from '../i18n/extra/catalog';
 import { useCartStore } from '../store/cartStore';
 import { useLanguageStore, type Language } from '../store/languageStore';
 import { makeProduct, makeStore, makeVariant } from '../test/factories';
@@ -128,7 +129,7 @@ function words(): string[] {
   while (walker.nextNode()) add(walker.currentNode.textContent);
   for (const element of document.body.querySelectorAll('*')) for (const name of ['aria-label', 'title', 'placeholder', 'aria-roledescription']) add(element.getAttribute(name));
   // A store's own words are fine alone; inside a sentence of the app's the sentence still counts
-  return [...found].filter((text) => !/^§\S*$/.test(text));
+  return [...found].filter((text) => !/^§\S*(\. §\S*)*$/.test(text));
 }
 
 const SCREENS: Record<string, { path: string; data?: Data; then?: () => Promise<void> | void }> = {
@@ -148,8 +149,10 @@ const SCREENS: Record<string, { path: string; data?: Data; then?: () => Promise<
   'a store that takes no orders': { path: '/store/store', data: { store: { accepting_orders: false } } },
   'stores priced by the kilometre': { path: '/stores', data: { stores: [listed({ delivery_fee_from: '8000.00' })] } },
   'a store priced by the kilometre': { path: '/store/store', data: { store: { delivery_fee_from: '8000.00' } } },
-  reviews: { path: '/store/store', then: () => void fireEvent.click(screen.getAllByRole('tab')[1]) },
-  'no reviews': { path: '/store/store', data: { store: { ratings: [] } }, then: () => void fireEvent.click(screen.getAllByRole('tab')[1]) },
+  'a search in a menu': { path: '/store/store', then: () => void fireEvent.click(screen.getByRole('button', { name: catalogTexts.get('menuSearch') })) },
+  'a search in a category': { path: '/category/1', then: () => void fireEvent.click(document.querySelector('button[aria-expanded]')!) },
+  reviews: { path: '/store/store?section=reviews' },
+  'no reviews': { path: '/store/store?section=reviews', data: { store: { ratings: [] } } },
   'the sheet: options and choices': { path: '/store/store?product_id=2', then: () => void fireEvent.click(screen.getByRole('checkbox', { name: /§M50/ })) },
   'the sheet: a weight': { path: '/store/store?product_id=3' },
   'the sheet: a combo': { path: '/store/store?product_id=5' },
@@ -189,7 +192,7 @@ describe('the messages of adding to the cart', () => {
     useLanguageStore.setState({ language });
     serve({ cards: [{ ...card(plain), variant: { ...card(plain).variant!, stock: 1 } }] });
     await open('/category/1');
-    const button = document.querySelector<HTMLButtonElement>('article button.bg-brand-soft')!;
+    const button = document.querySelector<HTMLButtonElement>('article button[aria-label]')!;
     fireEvent.click(button);
     fireEvent.click(button);
     expect(vi.mocked(showAlert)).toHaveBeenLastCalledWith(message);
@@ -200,10 +203,10 @@ describe('the messages of adding to the cart', () => {
 describe('the sources of the catalogue', () => {
   const sources = import.meta.glob<string>(
     ['./{Home,Stores,CategoryDetail,StoreRanking,StoreDetail}.tsx', '../components/{ProductSheet,HeroPromoSlider}.tsx',
-      '../components/catalog/{ProductCard,StoreCard,StoreLogo,SearchField,FavoriteButton,QuantityStepper,ModifierGroupField,ComboSlotField,SoldOutBadge,NotificationBell}.tsx', '../components/ui/ProductImage.tsx'],
+      '../components/catalog/{AddButton,CategoryTile,DishPage,DishRow,PickRow,ProductCard,Rating,StoreCard,StoreReviews,StoreLogo,SearchField,FavoriteButton,QuantityStepper,ModifierGroupField,ComboSlotField,SoldOutBadge,NotificationBell}.tsx', '../components/ui/ProductImage.tsx'],
     { query: '?raw', import: 'default', eager: true },
   );
-  it('are all read', () => expect(Object.keys(sources)).toHaveLength(18));
+  it('are all read', () => expect(Object.keys(sources)).toHaveLength(25));
   it.each(Object.entries(sources))('%s picks no language by hand', (_path, source) => {
     expect(source).not.toMatch(/language\s*[!=]==?\s*'/);
     expect(source).not.toMatch(/\p{Script=Cyrillic}/u);
@@ -212,7 +215,7 @@ describe('the sources of the catalogue', () => {
 });
 
 describe('what a delivery costs, before the address is known', () => {
-  it.each([['/stores', 'Yetkazish: 8 000 so\'mdan'], ['/store/store', "Yetkazish8 000 so'mdan"]])('%s: from the least price, where the store counts by the kilometre', async (path, words) => {
+  it.each([['/stores', "yetkazish 8 000 so'mdan"], ['/store/store', "yetkazish8 000 so'mdan"]])('%s: from the least price, where the store counts by the kilometre', async (path, words) => {
     useLanguageStore.setState({ language: 'uz' });
     serve({ stores: [listed({ delivery_fee_from: '8000.00' })], store: { delivery_fee_from: '8000.00' } });
     await open(path);
@@ -225,10 +228,11 @@ describe('what a delivery costs, before the address is known', () => {
     useLanguageStore.setState({ language: 'uz' });
     serve();
     await open('/stores');
-    expect(screen.queryByText(/Yetkazish/)).not.toBeInTheDocument();
+    expect(document.body.textContent?.replace(/\s/g, ' ')).toContain("yetkazish 7 000 so'm");
+    expect(document.body.textContent).not.toContain("so'mdan");
     cleanup();
     await open('/store/store');
-    expect(document.body.textContent?.replace(/\s/g, ' ')).toContain("Yetkazish7 000 so'm");
+    expect(document.body.textContent?.replace(/\s/g, ' ')).toContain("yetkazish7 000 so'm");
     expect(document.body.textContent).not.toContain("so'mdan");
   });
 });

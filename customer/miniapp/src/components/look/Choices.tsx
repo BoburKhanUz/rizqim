@@ -88,7 +88,7 @@ interface ChoiceProps {
 // A choice as a tile, two or three in a row: a size with its price. `hideControl`: the edge alone says which is taken.
 export function ChoiceTile({ type, name, checked, onChange, title, note, disabled, hideControl = false, className }: ChoiceProps & { hideControl?: boolean }) {
   return (
-    <label className={cx('relative flex min-w-0 flex-1 flex-col gap-1 rounded-button px-4 py-3.5', choiceClasses(checked, disabled), className)}>
+    <label className={cx('relative flex min-w-0 flex-1 flex-col rounded-button px-4', hideControl ? 'gap-0.5 py-2.5' : 'gap-1 py-3.5', choiceClasses(checked, disabled), className)}>
       <span className="flex items-center justify-between gap-2">
         <span className="min-w-0 text-item font-bold break-words">{title}</span>
         <input type={type} name={name} checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} className={hideControl ? 'absolute opacity-0' : cx(CONTROL, 'size-5')} />

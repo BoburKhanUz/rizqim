@@ -1,7 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useTrackOnce } from '../hooks/useAnalytics';
 import { track } from '../lib/analytics';
-import { Check } from 'lucide-react';
 import { hapticFeedback } from '../lib/telegram';
 import { nativeMainButton } from '../lib/twa';
 import { showAlert } from '../lib/dialogs';
@@ -14,16 +13,16 @@ import { groupsOf, selectionProblem, toCartModifiers, type ModifierSelection } f
 import { comboDelta, comboProblem, defaultComboSelection, isCombo, optionsOf, toCartCombo, toggleOption, type CartComboPart, type ComboSelection } from '../lib/combo';
 import { NO_AVAILABILITY, isProductUnavailable, isVariantUnavailable, type AvailabilityView } from '../lib/menuAvailability';
 import { addQuantities, formatQuantity, isMeasuredUnit, minQuantityOf, quantityStepOf, subtractQuantities } from '../lib/quantity';
-import { storeText } from '../lib/storeText';
+import { ownText } from '../lib/storeText';
 import { catalogTexts } from '../i18n/extra/catalog';
 import { getAddBlockedMessage, getVariantStock } from '../lib/stock';
 import { quantityOfVariant, useCartStore, type CartModifier } from '../store/cartStore';
-import { Button, Dialog, ProductImage, cx } from './ui';
-import { OFF_BUTTON } from './ui/offButton';
+import { ProductImage, cx } from './ui';
+import { ChoiceTile, ShopButton } from './look';
+import { DishPage } from './catalog/DishPage';
 import { ModifierGroupField } from './catalog/ModifierGroupField';
 import { ComboSlotField } from './catalog/ComboSlotField';
 import { QuantityStepper } from './catalog/QuantityStepper';
-import { useSheetSwipe } from './catalog/sheetSwipe';
 import { SoldOutBadge } from './catalog/SoldOutBadge';
 import type { Product, ProductVariant } from '../types';
 
@@ -42,32 +41,31 @@ interface ProductSheetProps {
   product: Product | null;
   // What is stopped on the menu now (stop-list, sold out); without it only the stock the catalog carries counts
   availability?: AvailabilityView;
+  // The restaurant's name, over the dish's
+  storeName?: string;
   onAdd: (choice: ProductChoice) => void;
 }
 
-// The sheet of a product: the variant, the modifier groups (required ones must be chosen), the weight of an item sold
+// The page of a dish, over the one it was opened from: the variant, the modifier groups (required ones must be chosen), the weight of an item sold
 // by the kilogram, and the running price of the line.
-export default function ProductSheet({ isOpen, onClose, product, availability = NO_AVAILABILITY, onAdd }: ProductSheetProps) {
+export default function ProductSheet({ isOpen, onClose, product, availability = NO_AVAILABILITY, storeName, onAdd }: ProductSheetProps) {
   if (!isOpen || !product) return null;
 
   // Keyed by product so every product starts with its own default selection
-  return <Sheet key={product.uuid} product={product} availability={availability} onClose={onClose} onAdd={onAdd} />;
+  return <Sheet key={product.uuid} product={product} availability={availability} storeName={storeName} onClose={onClose} onAdd={onAdd} />;
 }
-
-// The bottom padding of the sheet (@rizqim/ui Dialog)
-const OVER_SHEET_PADDING = { bottom: 'calc(-20px - var(--rz-inset-bottom))', marginBottom: 'calc(-20px - var(--rz-inset-bottom))' };
 
 interface SheetProps {
   product: Product;
   availability: AvailabilityView;
+  storeName?: string;
   onClose: () => void;
   onAdd: (choice: ProductChoice) => void;
 }
 
-function Sheet({ product, availability, onClose, onAdd }: SheetProps) {
+function Sheet({ product, availability, storeName, onClose, onAdd }: SheetProps) {
   const t = catalogTexts.use();
-  const content = useRef<HTMLDivElement>(null);
-  useSheetSwipe(content, onClose);
+  const variantGroup = useId();
   const variants = useMemo(() => product.variants ?? [], [product]);
   const groups = useMemo(() => groupsOf(product), [product]);
   const cartItems = useCartStore((state) => state.items);
@@ -89,7 +87,6 @@ function Sheet({ product, availability, onClose, onAdd }: SheetProps) {
   const step = quantityStepOf(selectedVariant);
   const minimum = minQuantityOf(selectedVariant);
   const quantity = selectedVariant ? (quantities[selectedVariant.uuid] ?? minimum) : 1;
-  const showQuantity = selectedVariant !== null && (measured || groups.length > 0 || isCombo(product));
 
   const inCart = quantityOfVariant(cartItems, selectedVariant?.uuid);
   const stock = getVariantStock(selectedVariant);
@@ -161,80 +158,83 @@ function Sheet({ product, availability, onClose, onAdd }: SheetProps) {
       ? t('pickVariantButton')
       : selectionIssue ?? t('confirm', { price: formatMoney(total) });
 
-  // The confirm action is Telegram's MainButton; outside Telegram the button sits in the sheet itself (the page's
-  // own dock is behind the scrim)
+  // The confirm action is Telegram's MainButton; outside Telegram the button sits on the page itself (the dock is behind it)
   const hasNativeButton = nativeMainButton() !== null;
   useMainButton({ text: confirmText, onClick: handleConfirm, enabled: canConfirm, visible: hasNativeButton });
 
-  const basePrice =
-    product.price && toAmount(product.price) > 0
-      ? toAmount(product.price)
-      : variants.length > 0
-        ? Math.min(...variants.map((v) => toAmount(v.price)))
-        : 0;
+  const single = variants.length === 1 ? variants[0] : null;
+  const wordsFirst = groups.length > 0 || combo !== null;
+  const stepper = selectedVariant && (
+    <QuantityStepper
+      size={measured ? 'weight' : hasNativeButton ? 'line' : 'bar'}
+      quantity={quantity}
+      valueLabel={measured ? formatQuantity(quantity, selectedVariant.unit) : undefined}
+      decrementLabel={t('decrease', { name: product.name })}
+      incrementLabel={t('increase', { name: product.name })}
+      decrementDimmed={quantity <= minimum}
+      incrementDimmed={atStockLimit}
+      onDecrement={handleDecrement}
+      onIncrement={handleIncrement}
+    />
+  );
 
   return (
-    <Dialog
-      open
-      variant="sheet"
+    <DishPage
       onClose={onClose}
+      over={wordsFirst ? undefined : storeName}
       title={product.name}
-      description={variants.length > 1 ? t('pickVariant') : combo ? t('comboHint') : undefined}
+      titleSize={wordsFirst ? 'screen' : 'hero'}
+      description={ownText(product.description) ?? undefined}
+      photoSize={!product.image_url || wordsFirst ? 'short' : measured ? 'medium' : 'tall'}
+      photo={<ProductImage src={product.image_url} thumbs={product.image_thumb_urls} sizes="100vw" className={cx(productUnavailable && 'grayscale')} />}
+      // Outside Telegram the confirm button is the page's own
+      bar={!hasNativeButton && (
+        <>
+          {!measured && stepper}
+          <ShopButton kind={canConfirm ? 'main' : 'soft'} disabled={!canConfirm} onClick={handleConfirm} className="min-h-14 min-w-0 flex-1 px-2!">
+            {confirmText}
+          </ShopButton>
+        </>
+      )}
     >
-      <div ref={content} className="flex gap-3 rounded-card bg-surface-2 p-3">
-        <ProductImage src={product.image_url} thumbs={product.image_thumb_urls} sizes="64px" className="size-16 rounded-control" />
-        <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-footnote text-fg-muted">{storeText(product.description, 'dishNoDescription')}</p>
-          <p className="mt-1 text-footnote font-bold text-fg">
-            {variants.length === 1 && variants[0] ? t('priceIs', { price: formatUnitPrice(variants[0]) }) : t('basePriceIs', { price: formatMoney(basePrice) })}
-          </p>
-        </div>
-      </div>
-
-      {variants.length > 1 && (
-        <div role="radiogroup" aria-label={t('variants')} className="flex flex-col gap-2">
-          {variants.map((v) => {
-            const isSelected = selectedVariant?.uuid === v.uuid;
-            const isSoldOut = isVariantUnavailable(product, v, availability);
-
-            return (
-              <button
-                key={v.id}
-                type="button"
-                role="radio"
-                aria-checked={isSelected}
-                disabled={isSoldOut}
-                onClick={() => handleSelect(v)}
-                className={cx(
-                  'flex min-h-14 w-full items-center gap-3 rounded-card border-2 px-3 py-2 text-left transition-colors',
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-                  isSoldOut
-                    ? 'cursor-not-allowed border-line bg-surface-2'
-                    : isSelected
-                      ? 'cursor-pointer border-brand bg-brand-soft'
-                      : 'cursor-pointer border-line bg-surface',
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cx(
-                    'flex size-6 shrink-0 items-center justify-center rounded-full border-2',
-                    isSelected ? 'border-brand bg-brand text-on-brand' : 'border-fg-subtle bg-surface',
-                  )}
-                >
-                  {isSelected && <Check className="size-4 stroke-[3]" />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className={cx('block text-body font-bold', isSoldOut ? 'text-fg-muted' : 'text-fg')}>{v.name}</span>
-                </span>
-                {isSoldOut && <SoldOutBadge nextBatch={availability.nextBatch(product.id, v.id)} />}
-                <span className={cx('shrink-0 pl-2 text-body font-bold', isSoldOut ? 'text-fg-muted' : 'text-fg')}>{formatUnitPrice(v)}</span>
-              </button>
-            );
-          })}
-        </div>
+      {/* A combo's price moves with what is picked: the button alone says it */}
+      {single && (!combo || productUnavailable) && (
+        <p className="-mt-4 flex flex-wrap items-center gap-x-3 text-item font-bold">
+          {!combo && (isMeasuredUnit(single.unit) ? `${formatQuantity(1, single.unit)}: ${formatMoney(single.price)}` : formatUnitPrice(single))}
+          {productUnavailable && <SoldOutBadge nextBatch={availability.nextBatch(product.id)} className="items-start" />}
+        </p>
       )}
 
+      {variants.length > 1 && (
+        <section className="flex flex-col gap-2.5">
+          {!wordsFirst && <h3 className="text-headline font-bold">{t('pickVariant')}</h3>}
+          <div role="radiogroup" aria-label={t('variants')} className="grid grid-cols-2 gap-3">
+            {variants.map((v) => {
+              const isSoldOut = isVariantUnavailable(product, v, availability);
+              return (
+                <ChoiceTile
+                  key={v.id}
+                  type="radio"
+                  name={variantGroup}
+                  hideControl={wordsFirst}
+                  checked={selectedVariant?.uuid === v.uuid}
+                  disabled={isSoldOut}
+                  onChange={() => handleSelect(v)}
+                  title={v.name}
+                  note={
+                    <>
+                      <span className="block">{formatUnitPrice(v)}</span>
+                      {isSoldOut && <SoldOutBadge nextBatch={availability.nextBatch(product.id, v.id)} className="mt-1 items-start" />}
+                    </>
+                  }
+                />
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {combo && <p className="-mt-5 text-body text-fg-muted">{t('comboHint')}</p>}
       {selectedVariant &&
         combo?.slots.map((slot) => (
           <ComboSlotField
@@ -254,44 +254,26 @@ function Sheet({ product, availability, onClose, onAdd }: SheetProps) {
           <ModifierGroupField key={group.id} group={group} selection={selection} onChange={setSelection} availability={availability} />
         ))}
 
-      {showQuantity && (
-        <div className="flex items-center justify-between gap-3 rounded-card bg-surface-2 p-3">
-          <div className="min-w-0">
-            <p className="text-body font-bold text-fg">{t(measured ? 'weight' : 'quantity')}</p>
-            {measured && (
-              <p className="text-footnote text-fg-muted">
-                {t(minimum > step ? 'byStepFrom' : 'byStep', { step: formatQuantity(step, selectedVariant?.unit), min: formatQuantity(minimum, selectedVariant?.unit) })}
-              </p>
-            )}
-          </div>
-          <QuantityStepper
-            quantity={quantity}
-            valueLabel={formatQuantity(quantity, selectedVariant?.unit)}
-            decrementLabel={t('decrease', { name: product.name })}
-            incrementLabel={t('increase', { name: product.name })}
-            decrementDimmed={quantity <= minimum}
-            incrementDimmed={atStockLimit}
-            onDecrement={handleDecrement}
-            onIncrement={handleIncrement}
-          />
+      {measured && stepper && (
+        <section className="flex flex-col gap-2.5">
+          <h3 className="text-headline font-bold">{t('weight')}</h3>
+          {stepper}
+          <p className="text-note text-fg-muted">
+            {t(minimum > step ? 'byStepFrom' : 'byStep', { step: formatQuantity(step, selectedVariant?.unit), min: formatQuantity(minimum, selectedVariant?.unit) })}
+          </p>
+        </section>
+      )}
+      {/* Beside Telegram's own button there is no place for it */}
+      {!measured && hasNativeButton && stepper && (
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-headline font-bold">{t('quantity')}</h3>
+          {stepper}
         </div>
       )}
-      {/* What is still missing, in words at full contrast (the button names one thing at a time) */}
-      {selectionIssue && !productUnavailable && (
-        <p role="status" className="text-footnote font-bold text-danger-soft-fg">
-          {selectionIssue}
-        </p>
-      )}
-
-      {/* Outside Telegram the confirm button is the sheet's own: pinned to the bottom, so a long combo never hides it.
-          A pinned box stops at the sheet's own padding: it goes down by that much, or the choices show in a strip under it */}
-      {!hasNativeButton && (
-        <div className="sticky bottom-0 -mx-5 flex gap-2 border-t border-line bg-surface px-5 pb-[calc(20px+var(--rz-inset-bottom))] pt-3 [&>*]:flex-1" style={OVER_SHEET_PADDING}>
-          <Button size="lg" variant={canConfirm ? 'primary' : 'secondary'} disabled={!canConfirm} onClick={handleConfirm} className={canConfirm ? undefined : OFF_BUTTON}>
-            {confirmText}
-          </Button>
-        </div>
-      )}
-    </Dialog>
+      {/* What is still missing is on the button; a screen reader hears it change */}
+      <p role="status" className="sr-only">
+        {!productUnavailable && selectionIssue}
+      </p>
+    </DishPage>
   );
 }

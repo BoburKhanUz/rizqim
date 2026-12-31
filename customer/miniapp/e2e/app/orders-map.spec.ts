@@ -234,6 +234,6 @@ test('no store here, and no Telegram to write to: the message is not promised', 
   await page.goto('/stores')
   await expect(page.getByText("Bu manzilga hozircha yetkazib beradigan restoran yo'q")).toBeVisible()
   await page.waitForLoadState('networkidle')
-  await expect(page.getByRole('button', { name: "Restoran ochilsa xabar bering" })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Ochilsa xabar bering' })).toHaveCount(0)
   await look(page, 'no-store')
 })

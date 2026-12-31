@@ -62,14 +62,14 @@ describe('combo on the product sheet', () => {
 
     const main = screen.getByRole('radiogroup', { name: 'Asosiy' });
     expect(within(main).getByRole('radio', { name: /Lavash/ })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('button', { name: /Tasdiqlash/ })).toHaveTextContent("Tasdiqlash · 45 000 so'm");
+    expect(screen.getByRole('button', { name: /^Savatga/ })).toHaveTextContent("Savatga 45 000 so'm");
 
     fireEvent.click(within(main).getByRole('radio', { name: /Tovuq lavash/ }));
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Ichimlik' })).getByRole('radio', { name: /Ayran/ }));
     fireEvent.click(within(screen.getByRole('group', { name: 'Sous' })).getByRole('checkbox', { name: /Achchiq sous/ }));
-    expect(screen.getByRole('button', { name: /Tasdiqlash/ })).toHaveTextContent("Tasdiqlash · 52 000 so'm");
+    expect(screen.getByRole('button', { name: /^Savatga/ })).toHaveTextContent("Savatga 52 000 so'm");
 
-    fireEvent.click(screen.getByRole('button', { name: /Tasdiqlash/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Savatga/ }));
     const choice = onAdd.mock.calls[0]![0];
     expect(choice.combo!.map((part) => part.label)).toEqual(['Asosiy — Tovuq lavash', 'Ichimlik — Ayran', 'Sous — Achchiq sous']);
 
@@ -88,7 +88,7 @@ describe('combo on the product sheet', () => {
     // The default is gone: the drink must be picked
     expect(screen.getByRole('button', { name: /Ichimlik/ })).toBeDisabled();
     fireEvent.click(within(drinks).getByRole('radio', { name: /Ayran/ }));
-    expect(screen.getByRole('button', { name: /Tasdiqlash/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Savatga/ })).toBeEnabled();
     unmount();
 
     const drinksGone = availabilityView([{ branch_id: 1, stopped: { products: [4, 5], variants: [], modifiers: [] }, sold_out: { variants: [] } }], 1);
@@ -109,7 +109,7 @@ describe('combo on the product sheet', () => {
     render(<ProductSheet isOpen product={lavashKombo()} onAdd={onAdd} onClose={vi.fn()} />);
 
     expect(screen.getByText("Odatdagi tanlov belgilangan: xohlasangiz o'zgartiring")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Tasdiqlash/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Savatga/ }));
     expect(onAdd.mock.calls[0]![0].combo!.map((part) => part.label)).toEqual(['Asosiy — Lavash (Katta)', 'Ichimlik — 0,4 l Pepsi']);
   });
 
@@ -124,8 +124,15 @@ describe('combo on the product sheet', () => {
     expect(within(sauces).getByRole('checkbox', { name: /Achchiq sous/ })).not.toHaveTextContent('Narxga kiradi');
   });
 
+  it('says when the whole combo has run out', () => {
+    const gone = availabilityView([{ branch_id: 1, stopped: { products: [9], variants: [], modifiers: [] }, sold_out: { variants: [] } }], 1);
+    render(<ProductSheet isOpen product={lavashKombo()} availability={gone} onAdd={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getAllByText('Tugadi')).toHaveLength(2); // under the name, and the button
+    expect(screen.getByRole('button', { name: 'Tugadi' })).toBeDisabled();
+  });
+
   it('keeps the confirm button pinned in the sheet while Telegram has no main button', () => {
     render(<ProductSheet isOpen product={lavashKombo()} onAdd={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.getByRole('button', { name: /Tasdiqlash/ }).parentElement).toHaveClass('sticky', 'bottom-0');
+    expect(screen.getByRole('button', { name: /^Savatga/ }).parentElement).toHaveClass('sticky', 'bottom-0');
   });
 });

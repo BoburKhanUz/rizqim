@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { cardToProduct } from '../../lib/marketplace';
+import { normalizeUser } from '../../lib/user';
+import { useAuthStore } from '../../store/authStore';
+import { makeUser } from '../../test/factories';
 import type { ProductCardItem } from '../../types';
 import { StoreLogo } from '../catalog/StoreLogo';
 import HeroPromoSlider from '../HeroPromoSlider';
@@ -55,6 +58,17 @@ describe('ProductImage', () => {
   it('a dish without a real picture shows the icon at once', () => {
     render(<ProductImage src="https://ui-avatars.com/api/?name=L" thumbs={THUMBS} />);
     expect(screen.getByTestId('product-image-placeholder')).toBeInTheDocument();
+  });
+
+  it('a customer sees a plain fork and knife there, the staff their crossed ones', () => {
+    const { unmount } = render(<ProductImage src={null} />);
+    const plain = screen.getByTestId('product-image-placeholder').innerHTML;
+    unmount();
+    useAuthStore.setState({ user: normalizeUser(makeUser({ role: 'owner' })) });
+    render(<ProductImage src={null} />);
+    expect(plain).toContain('lucide-utensils ');
+    expect(screen.getByTestId('product-image-placeholder').innerHTML).toContain('lucide-utensils-crossed');
+    useAuthStore.setState({ user: null });
   });
 });
 

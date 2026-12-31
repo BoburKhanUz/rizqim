@@ -6,18 +6,18 @@ import { ownText, storeText } from './storeText';
 // What a store wrote has one language, the store's: the server keeps one name and one description per dish. The order
 // is fixed: 1. the store's own text as it is, in whatever language; 2. the app's words in the chosen language.
 describe('storeText', () => {
-  const words = { uz: 'Mazali taom', ru: 'Вкусное блюдо', en: 'Tasty dish' };
+  const words = { uz: 'Boshqalar', ru: 'Другое', en: 'Other' };
 
   it.each(Object.entries(words) as Array<[Language, string]>)('in %s', (language, fallback) => {
     useLanguageStore.setState({ language });
     // 1. The store's text is never translated, replaced or marked, whatever the language
-    for (const own of ['Mol go‘shtli lavash', 'Лаваш с говядиной', 'Beef lavash']) expect(storeText(own, 'dishNoDescription')).toBe(own);
+    for (const own of ['Mol go‘shtli lavash', 'Лаваш с говядиной', 'Beef lavash']) expect(storeText(own, 'otherDishes')).toBe(own);
     // 2. Nothing written: the app's words in the chosen language
-    for (const empty of [null, undefined, '', '   ', '\n']) expect(storeText(empty, 'dishNoDescription')).toBe(fallback);
+    for (const empty of [null, undefined, '', '   ', '\n']) expect(storeText(empty, 'otherDishes')).toBe(fallback);
   });
 
   it('gives the text without the spaces around it', () => {
-    expect(storeText('  Lavash ', 'dishNoDescription')).toBe('Lavash');
+    expect(storeText('  Lavash ', 'otherDishes')).toBe('Lavash');
     expect(ownText('  Lavash ')).toBe('Lavash');
     expect(ownText('  ')).toBeNull();
   });

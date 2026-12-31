@@ -11,6 +11,8 @@ import type { ApiUser } from '../types';
 import { ConsentNotice } from './ConsentNotice';
 
 vi.mock('../lib/openMap', () => ({ openExternalLink: vi.fn() }));
+const keyboard = vi.hoisted(() => ({ open: false, height: 0 }));
+vi.mock('../platform/hooks', () => ({ useKeyboard: () => keyboard }));
 
 const signIn = (overrides: Partial<ApiUser> = {}) =>
   useAuthStore.getState().setAuth('token', makeUser({ phone: '+998901234567', ...overrides }), makeStore(), false);
@@ -55,6 +57,17 @@ describe('ConsentNotice: the first-launch "using the app = consent" line', () =>
     unmount();
     render(<ConsentNotice />);
     expect(screen.queryByTestId('consent-notice')).toBeNull();
+  });
+
+  it('gives its place to the page while the keyboard is open, and comes back after it', () => {
+    const again = () => act(() => useLanguageStore.setState({ language: 'uz' })); // draws it once more
+    render(<ConsentNotice />);
+    keyboard.open = true;
+    again();
+    expect(screen.queryByTestId('consent-notice')).toBeNull();
+    keyboard.open = false;
+    again();
+    expect(screen.getByTestId('consent-notice')).toBeInTheDocument();
   });
 
   it('can be closed', () => {

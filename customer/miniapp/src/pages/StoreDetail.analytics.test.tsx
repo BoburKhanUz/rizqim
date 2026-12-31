@@ -90,7 +90,7 @@ describe('StoreDetail analytics', () => {
     fireEvent.click(within(row('Burger')).getByRole('button', { name: "Qo'shish: Burger" }));
     await flush();
     expect(tracked()).toEqual([['product_view', { store_id: 7, product_id: 31 }]]);
-    fireEvent.click(screen.getByRole('button', { name: /^Tasdiqlash/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Savatga \d/ }));
     expect(tracked()).toEqual([
       ['product_view', { store_id: 7, product_id: 31 }],
       ['add_to_cart', { store_id: 7, product_id: 31, props: { qty: 1 } }],

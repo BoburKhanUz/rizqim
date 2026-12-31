@@ -111,8 +111,8 @@ test('the default combo goes into the cart in two taps and the order carries the
   await expect(sheet.getByRole('radio', { name: /^Lavash/ })).toContainText('Narxga kiradi')
   await shot(page, 'combo-sheet-top')
 
-  await sheet.getByRole('button', { name: /^Tasdiqlash · 45.000\sso'm/ }).click() // tap 2
-  await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+  await sheet.getByRole('button', { name: /^Savatga 45.000\sso'm/ }).click() // tap 2
+  await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
 
   const line = page.getByRole('listitem').filter({ hasText: 'Lavash kombo' })
   await expect(line.getByRole('list', { name: 'Kombo tarkibi' })).toContainText("1 ta lavash — katta, mol go'shtli")
@@ -136,9 +136,9 @@ test('another pick shows its delta in the sheet, the cart and the order card', a
   await shot(page, 'combo-sheet-picked')
   await sheet.getByRole('radio', { name: /^Sok/ }).scrollIntoViewIfNeeded()
   await shot(page, 'combo-sheet-bottom')
-  await expect(sheet.getByRole('button', { name: /^Tasdiqlash · 52.000\sso'm/ })).toBeVisible()
-  await sheet.getByRole('button', { name: /^Tasdiqlash/ }).click()
-  await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+  await expect(sheet.getByRole('button', { name: /^Savatga 52.000\sso'm/ })).toBeVisible()
+  await sheet.getByRole('button', { name: /^Savatga/ }).click()
+  await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
 
   const line = page.getByRole('listitem').filter({ hasText: 'Lavash kombo' })
   await expect(line.getByRole('list', { name: 'Kombo tarkibi' })).toContainText("1 ta lavash — katta, tovuqli")
@@ -152,8 +152,8 @@ test('a pickup time is picked at checkout, shown in the summary, sent with the o
   api.products.push(lavashKombo())
   api.pickupSlots = pickupSlots()
   const sheet = await openCombo(page)
-  await sheet.getByRole('button', { name: /^Tasdiqlash/ }).click()
-  await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+  await sheet.getByRole('button', { name: /^Savatga/ }).click()
+  await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await page.getByRole('button', { name: /Olib ketish/ }).click()
 
   const picker = page.getByRole('combobox', { name: 'Olib ketish vaqti' })
