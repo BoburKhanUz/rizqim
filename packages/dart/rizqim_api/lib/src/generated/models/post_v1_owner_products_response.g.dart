@@ -11,7 +11,7 @@ PostV1OwnerProductsResponse _$PostV1OwnerProductsResponseFromJson(
 ) => PostV1OwnerProductsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: json['data'] as String,
+  data: Product.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerProductsResponseToJson(

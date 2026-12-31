@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'menu_unit.dart';
+import 'menu_import_unit.dart';
 import 'menu_price_doubt.dart';
 
 part 'variants8.g.dart';
@@ -23,7 +23,7 @@ class Variants8 {
       _$Variants8FromJson(json);
 
   final String? name;
-  final MenuUnit unit;
+  final MenuImportUnit unit;
   final int? price;
   final MenuPriceDoubt? reason;
   final List<int> options;

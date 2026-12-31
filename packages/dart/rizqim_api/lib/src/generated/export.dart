@@ -209,6 +209,7 @@ export 'models/menu_batch.dart';
 export 'models/menu_import_photo_failure.dart';
 export 'models/menu_import_photo_status.dart';
 export 'models/menu_import_status.dart';
+export 'models/menu_import_unit.dart';
 export 'models/menu_price_doubt.dart';
 export 'models/menu_unit.dart';
 export 'models/min_spend_mode.dart';
