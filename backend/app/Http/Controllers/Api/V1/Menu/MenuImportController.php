@@ -67,7 +67,7 @@ class MenuImportController extends MenuStaffController
      * multipart/form-data: `photos[]`, 1 to 8 photos of a menu in its order (JPG, PNG or WebP, each at most 2 MB and
      * 2600 px on the long side). Each is read on its own; ask GET /owner/menu-imports/{id} every 2–3 seconds until `status`
      * is not `reading`. The store's open import, if any, is discarded. Send an Idempotency-Key. 429 `menu_photo_limit`: the
-     * day's limit is used up.
+     * day's limit is used up; 429 without a reason: ten uploads a minute.
      */
     #[ApiDocResponse(201, type: self::ONE)]
     #[ApiDocResponse(429, type: self::REFUSED, description: 'menu_photo_limit')]
@@ -78,6 +78,8 @@ class MenuImportController extends MenuStaffController
             'photos' => 'required|array|min:1|max:' . MenuImports::PHOTOS_MAX,
             'photos.*' => 'required|file|max:' . self::PHOTO_KB,
         ], self::photoMessages('photos.*') + UzValidation::messages(['photos.required' => 'Menyu rasmini tanlang.', 'photos.max' => 'Ko\'pi bilan :max ta rasm yuklash mumkin.']), ['photos' => 'Rasmlar', 'photos.*' => 'Rasm']);
+
+        $this->imports->mayStart($storeId);
 
         $pictures = [];
         foreach (array_values((array) $request->file('photos')) as $i => $file) {
@@ -147,7 +149,7 @@ class MenuImportController extends MenuStaffController
      *
      * multipart/form-data: `photo`, as in POST /owner/menu-imports. Takes the place of photo `n` with its dishes, and is
      * read anew. 409 `menu_import_closed`: applied or discarded. 429 `menu_photo_limit`: the import has asked for 16
-     * readings.
+     * readings; 429 without a reason: ten uploads a minute.
      */
     #[ApiDocResponse(200, type: self::ONE)]
     #[ApiDocResponse(409, type: self::REFUSED, description: 'menu_import_closed')]
@@ -156,6 +158,7 @@ class MenuImportController extends MenuStaffController
     {
         $import = $this->import($request, $id);
         $request->validate(['photo' => 'required|file|max:' . self::PHOTO_KB], self::photoMessages('photo') + UzValidation::messages(['photo.required' => 'Menyu rasmini tanlang.']), ['photo' => 'Rasm']);
+        $this->imports->mayReplace($import, $n);
         $picture = self::picture($request->file('photo'), 'photo');
 
         return $this->success($this->imports->present($this->imports->replacePhoto($import, $n, $picture)));
@@ -180,18 +183,19 @@ class MenuImportController extends MenuStaffController
      * `items`: the dishes to add (at most 300, each `key` once), as the person left them; they become active products
      * without a picture and without a stock count. A variant's `name` may be null when it is the only one. `prices`: new
      * prices of variants the menu has; `was`: the price the person saw. One of the two lists may be empty. All or nothing.
-     * Asked again, answers the first result and changes nothing. 409 `price_changed`: a price is no longer `was`
+     * Asked again, answers the first result and changes nothing; `already`: the import had been applied before this request
+     * came, by an earlier one of this person or by somebody else. 409 `price_changed`: a price is no longer `was`
      * (`data.prices`: what they are now); `menu_import_reading`: a photo is still being read; `menu_import_closed`: the
      * import was discarded.
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::RESULT . '}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{created: int, repriced: int, already: bool}}')]
     #[ApiDocResponse(409, type: 'array{success: false, message: string, data: array{reason: string, prices?: list<array{variant_id: int, price: int}>}}', description: 'price_changed, menu_import_reading, menu_import_closed')]
     public function apply(Request $request, int $id): JsonResponse
     {
         $import = $this->import($request, $id);
         // The first answer again before the body is looked at: by now its prices are the old ones
         if ($import->closed === MenuImportStatus::APPLIED && $import->result !== null) {
-            return $this->success($import->result, "Menyuga qo'shilgan.");
+            return $this->success($import->result + ['already' => true], "Menyuga qo'shilgan.");
         }
 
         $data = $request->validate([

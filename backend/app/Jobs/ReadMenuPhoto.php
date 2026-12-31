@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Domain\Ai\Picture;
 use App\Domain\Ai\PictureUnanswered;
 use App\Domain\MenuPhoto\MenuImports;
+use App\Domain\MenuPhoto\MenuPhoto;
 use App\Domain\MenuPhoto\Printed\DishList;
 use App\Domain\MenuPhoto\Reader\MenuReader;
 use App\Enums\MenuImportPhotoFailure;
@@ -50,13 +51,18 @@ class ReadMenuPhoto implements ShouldQueue
 
     public function handle(): void
     {
-        if ($this->wanted()->whereNull('started_at')->update(['started_at' => now()]) !== 1) {
+        // Past its time in the queue the person has been told that nobody could read it (MenuImportPhoto::state())
+        $fresh = now()->subMinutes((int) config('menu.photo.queued_minutes'));
+        if ($this->wanted()->whereNull('started_at')->where('created_at', '>=', $fresh)->update(['started_at' => now()]) !== 1) {
             return;
         }
         $photo = MenuImportPhoto::query()->where('store_id', $this->storeId)->findOrFail($this->photoId);
         $began = microtime(true);
 
         try {
+            if (!MenuPhoto::onFor($this->storeId)) {
+                throw new PictureUnanswered('Switched off since the photo was sent');
+            }
             $jpeg = $photo->path === null ? null : MenuImports::disk()->get($photo->path);
             if ($jpeg === null) {
                 throw new PictureUnanswered('The picture is not on the disk');
