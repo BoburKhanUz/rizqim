@@ -151,7 +151,7 @@ qurilma yaratiladi.
 - **Kodni taxmin qilish ehtimoli.** 900 000 xil kod, har kodga 5 urinish, bitta hisobga sutkasiga 30 urinish (SMS kodlarinikidan alohida; tugasa
   `auto` SMS yuboradi). Bitta hisobga: kuniga ko'pi bilan 10 kod × 5 urinish = 50/900 000, ya'ni **18 000 dan 1**; egasi shu kuni 10 ta so'ralmagan
   kod xabarini oladi. Hamma hisobga birga: 1000 kod × 5 urinish = 5000/900 000, ya'ni kuniga **180 dan 1** ehtimol bilan qaysidir bitta
-  hisob; buning uchun kamida 300 ta Telegram'li raqam va 15 ta manzil kerak, jurnalda 80% va "used up" qatorlari chiqadi, egasiga H4
+  hisob; buning uchun kamida 100 ta Telegram'li raqam va 5 ta manzil kerak, jurnalda 80% va "used up" qatorlari chiqadi, egasiga H4
   xabari boradi. Shunday hujumda `platform_per_day` ni kamaytiring yoki kalitni o'chiring.
 - **Telegram ishlamay qolsa.** Javob bo'lmasa yoki 5xx bo'lsa 45 soniya, 429 da Telegram aytgan muddat (ko'pi 60 soniya) davomida bot umuman
   so'ralmaydi, kod darhol SMS bilan ketadi. Bu hech bir egasi haqida ma'lumot emas: Telegram tasdig'i o'z kuchida.
