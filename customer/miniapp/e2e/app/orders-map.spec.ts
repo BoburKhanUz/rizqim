@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { addLavashToCart } from '../cartFlow'
+import { addLavashToCart, addressRow } from '../cartFlow'
 import { unreadable } from '../catalogFlow'
 import { expect, test as base } from './sessionServer'
 
@@ -57,7 +57,7 @@ const doubleText = (page: Page) => page.evaluate(() => {
 async function openPicker(page: Page) {
   await page.route(/^https:\/\/tile\.openstreetmap\.org\//, (route) => route.fulfill({ contentType: 'image/svg+xml', body: TILE }))
   await addLavashToCart(page)
-  await page.getByRole('button', { name: "Yangi manzil qo'shish" }).click()
+  await addressRow(page).click()
   await expect(map(page).locator('.leaflet-container')).toBeVisible()
 }
 
@@ -122,8 +122,8 @@ test.describe('the location', () => {
     await map(page).click({ position: { x: 90, y: 140 } })
     await expect(pin(page)).toHaveCount(1)
     await expect(page.getByLabel('Manzil', { exact: true })).toHaveValue(api.reverseAddress ?? '')
-    await page.getByRole('button', { name: 'Saqlash', exact: true }).click()
-    await expect(page.getByRole('radiogroup', { name: 'Manzillar' })).toBeVisible()
+    await page.getByRole('button', { name: 'Manzilni saqlash' }).click()
+    await expect(addressRow(page)).toContainText(api.reverseAddress ?? '')
   })
 })
 
@@ -133,7 +133,7 @@ test.describe('the system back with the picker open', () => {
     await native.back()
     await expect(map(page)).toHaveCount(0)
     expect(pathOf(page)).toBe('/cart')
-    await expect(page.getByRole('button', { name: "Yangi manzil qo'shish" })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
     await native.back()
     await expect.poll(() => pathOf(page)).not.toBe('/cart')
   })
@@ -147,8 +147,9 @@ test.describe('the system back with the picker open', () => {
     expect(pathOf(page)).toBe('/profile')
   })
 
-  test('does not swallow a press when the form is out of sight (pickup chosen)', async ({ page, native }) => {
+  test('does not swallow a press once the picker is gone (pickup chosen)', async ({ page, native }) => {
     await openPicker(page)
+    await page.getByRole('button', { name: 'Orqaga' }).click()
     await page.getByRole('group', { name: 'Buyurtma turi' }).getByRole('button', { name: /Olib ketish/ }).click()
     await expect(map(page)).toHaveCount(0)
     await native.back()
@@ -158,11 +159,12 @@ test.describe('the system back with the picker open', () => {
 
 test('one finger on the map moves the map, two zoom it, and the page stays; beside it the page scrolls', async ({ page }) => {
   await openPicker(page)
-  await map(page).evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  // Low enough for the page to have something to scroll
+  await page.setViewportSize({ width: 360, height: 480 })
   const box = (await map(page).boundingBox())!
-  // The edge of the screen is the system's back gesture
-  expect(box.x).toBeGreaterThanOrEqual(16)
-  expect(box.x + box.width).toBeLessThanOrEqual(360 - 16)
+  // The edge of the screen is the system's back gesture: the map is seen there, but it is not the map that is touched
+  const touched = (x: number) => page.evaluate(([x, y]) => document.elementFromPoint(x, y)!.closest('.leaflet-container') !== null, [x, box.y + box.height / 2])
+  expect([await touched(2), await touched(15), await touched(180), await touched(360 - 15), await touched(360 - 2)]).toEqual([false, false, true, false, false])
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 
   const cdp = await page.context().newCDPSession(page)
@@ -201,7 +203,7 @@ test('in Russian with the text twice as large everything has room', async ({ pag
   await openPicker(page)
   await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ state: { language: 'ru' }, version: 0 })), 'restaurant-language-store')
   await page.goto('/cart')
-  await page.getByRole('button', { name: 'Добавить новый адрес' }).click()
+  await addressRow(page).click()
   await expect(map(page).locator('.leaflet-container')).toBeVisible()
   await page.getByRole('button', { name: 'Определить моё место' }).click()
   await expect(page.getByText(/Нет доступа к местоположению/)).toBeVisible()

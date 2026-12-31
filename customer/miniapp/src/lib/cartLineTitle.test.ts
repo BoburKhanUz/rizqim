@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cartLineTitle, cartLineTitles } from './cartLineTitle';
+import { cartLineParts, cartLineTitle, cartLineTitles } from './cartLineTitle';
 
 const title = (name: string, sizes?: number, more: { unit?: 'kg' | 'l'; variantId?: string } = {}) => cartLineTitle({ name, variantId: 'v', ...more }, sizes);
 
@@ -54,5 +54,16 @@ describe('cartLineTitles: two variants in one cart never have the same title', (
   it('lines of one variant, with other modifiers, stay short', () => {
     const titles = cartLineTitles([line('a', 'Burger (Standart)', 'v'), line('a+m', 'Burger (Standart)', 'v')], () => 1);
     expect([...titles.values()]).toEqual(['Burger', 'Burger']);
+  });
+});
+
+describe('cartLineParts', () => {
+  it('sets the size apart only where the title says it', () => {
+    const pizza = { name: 'Pitsa (Katta (30 sm))', variantId: 'v' };
+    expect(cartLineParts(pizza, pizza.name)).toEqual({ dish: 'Pitsa', size: 'Katta (30 sm)' });
+    expect(cartLineParts(pizza, 'Pitsa')).toEqual({ dish: 'Pitsa' });
+    // A dish with brackets in its own name, whose size was left out
+    expect(cartLineParts({ name: 'Lavash (achchiq) (Standart)', variantId: 'v' }, 'Lavash (achchiq)')).toEqual({ dish: 'Lavash (achchiq)' });
+    expect(cartLineParts({ name: 'Combo (2 kishi)', variantId: undefined }, 'Combo (2 kishi)')).toEqual({ dish: 'Combo (2 kishi)' });
   });
 });

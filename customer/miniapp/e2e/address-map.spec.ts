@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { addLavashToCart } from './cartFlow'
+import { addLavashToCart, addressRow, mainButton } from './cartFlow'
 import { expect, test } from './fixtures'
 import type { ApiCall } from './fakeApi'
 
@@ -12,7 +12,6 @@ const YUNUSOBOD = { address: "Amir Temur shoh ko'chasi, Yunusobod, Toshkent", la
 // Samarkand: far outside the 15 km service radius of the store's only branch (Chilonzor)
 const SAMARKAND = { address: "Amir Temur ko'chasi, Samarqand", lat: 39.6542, lng: 66.9597 }
 
-const form = (page: Page): Locator => page.getByText('Yangi manzil', { exact: true }).locator('xpath=..')
 const addressInput = (page: Page): Locator => page.getByLabel('Manzil', { exact: true })
 const map = (page: Page): Locator => page.locator('.rz-map')
 const pin = (page: Page): Locator => map(page).locator('.leaflet-marker-icon')
@@ -23,7 +22,7 @@ const BRANCH_POINT = { lat: 41.2753, lng: 69.2037 }
 
 async function openNewAddressForm(page: Page) {
   await addLavashToCart(page)
-  await page.getByRole('button', { name: "Yangi manzil qo'shish" }).click()
+  await addressRow(page).click()
   await expect(addressInput(page)).toBeVisible()
   // Leaflet is loaded on demand; the pin goes on its map
   await expect(map(page).locator('.leaflet-container')).toBeVisible()
@@ -45,8 +44,8 @@ function pointOf(call: ApiCall) {
 }
 
 async function saveAddress(page: Page) {
-  await page.getByRole('button', { name: 'Saqlash', exact: true }).click()
-  await expect(page.getByRole('radiogroup', { name: 'Manzillar' })).toBeVisible()
+  await page.getByRole('button', { name: 'Manzilni saqlash' }).click()
+  await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
 }
 
 test.describe('address search', () => {
@@ -57,7 +56,7 @@ test.describe('address search', () => {
     // Nothing is picked yet: no pin, and the address cannot be saved
     await expect(page.getByText('Joylashuv hali belgilanmagan')).toBeVisible()
     await expect(pin(page)).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Saqlash', exact: true })).toBeDisabled()
+    await expect(mainButton(page)).toBeDisabled()
 
     await addressInput(page).fill('Amir Temur')
     await page.getByRole('button', { name: 'Manzilni qidirish' }).click()
@@ -77,7 +76,7 @@ test.describe('address search', () => {
     expect(api.callsTo('GET', '/geocode/reverse')).toHaveLength(0)
 
     await saveAddress(page)
-    await expect(page.getByRole('radio', { name: new RegExp(CHILONZOR.address) })).toBeChecked()
+    await expect(addressRow(page)).toContainText(CHILONZOR.address)
 
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
     await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
@@ -127,10 +126,10 @@ test.describe('address search', () => {
     await expect(page.getByText('Hech narsa topilmadi')).toHaveCount(0)
 
     // Without a pin the address cannot be saved however it was typed; with one it can, even though nothing resolves
-    await expect(page.getByRole('button', { name: 'Saqlash', exact: true })).toBeDisabled()
+    await expect(mainButton(page)).toBeDisabled()
     await tapMap(page, 40, -30)
     await expect(page.getByText("Manzil matnini aniqlab bo'lmadi")).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Saqlash', exact: true })).toBeEnabled()
+    await expect(mainButton(page)).toBeEnabled()
     await expect(addressInput(page)).toHaveValue('Mavjud emas') // the customer's own text is left alone
   })
 })
@@ -224,10 +223,10 @@ test.describe('the map pin', () => {
     await expect(page.getByText('Bu nuqta uchun manzil topilmadi')).toBeVisible()
     await expect(page.getByText('Joylashuv belgilandi')).toBeVisible() // the pin stays
     await expect(addressInput(page)).toHaveValue('')
-    await expect(page.getByRole('button', { name: 'Saqlash', exact: true })).toBeDisabled() // no text yet
+    await expect(mainButton(page)).toBeDisabled() // no text yet
 
     await addressInput(page).fill("Bog'ishamol, 7")
-    await expect(page.getByRole('button', { name: 'Saqlash', exact: true })).toBeEnabled()
+    await expect(mainButton(page)).toBeEnabled()
     await saveAddress(page)
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
     await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
@@ -239,10 +238,10 @@ test.describe('the map pin', () => {
     await tapMap(page, 10, 10)
     await expect(addressInput(page)).toHaveValue(api.reverseAddress ?? '')
 
-    await form(page).getByRole('button', { name: 'Bekor qilish' }).click()
+    await page.getByRole('button', { name: 'Orqaga' }).click()
 
-    await expect(page.getByRole('radiogroup', { name: 'Manzillar' })).toHaveCount(0)
-    await page.getByRole('button', { name: "Yangi manzil qo'shish" }).click()
+    await expect(addressRow(page)).toContainText('yetkazib berish manzilini tanlang')
+    await addressRow(page).click()
     await expect(addressInput(page)).toHaveValue('')
     await expect(pin(page)).toHaveCount(0)
   })
@@ -266,12 +265,13 @@ test.describe('the service area', () => {
     expect(api.callsTo('POST', '/orders')).toHaveLength(0)
 
     // Another address, inside the zone
+    await addressRow(page).click()
     await page.getByRole('button', { name: "Yangi manzil qo'shish" }).click()
     await addressInput(page).fill('Amir Temur')
     await page.getByRole('button', { name: 'Manzilni qidirish' }).click()
     await page.getByRole('list', { name: 'Topilgan manzillar' }).getByRole('button', { name: CHILONZOR.address }).click()
     await saveAddress(page)
-    await expect(page.getByRole('radio', { name: new RegExp(CHILONZOR.address) })).toBeChecked()
+    await expect(addressRow(page)).toContainText(CHILONZOR.address)
     await expect(page.getByText(/Yetkazib berish: 12\s000/)).toBeVisible()
 
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()

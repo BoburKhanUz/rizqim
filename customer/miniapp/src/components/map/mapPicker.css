@@ -30,3 +30,18 @@
 .rz-map .leaflet-control-attribution a {
   color: var(--rz-brand);
 }
+/* Picking an address, in the customer's look */
+.rz-picker .leaflet-bar {
+  border: 0;
+  border-radius: var(--radius-field);
+  box-shadow: var(--shadow-lift);
+}
+/* A sheet lies over the last 28px of the map (features/address/AddressScreen.tsx): the credits and the zoom stand above it */
+.rz-map-sheet .leaflet-bottom {
+  bottom: 28px;
+}
+
+.rz-pin {
+  color: var(--rz-action);
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 30%));
+}

@@ -23,6 +23,8 @@ import { useLaunchNavigation } from './lib/launchStart';
 import './lib/cartTabs';
 import { useAppliedLook, useLook } from './lib/look';
 import { getRoleHomePath, isCustomerRole } from './lib/roles';
+import { useSubPage } from './lib/subPage';
+import { useKeyboard } from './platform/hooks';
 import { useTelegramBackButton } from './hooks/useTelegramBackButton';
 import { BottomNav } from './components/navigation/BottomNav';
 import { FloatingCartBar } from './components/navigation/FloatingCartBar';
@@ -110,7 +112,10 @@ const isCartBarHidden = (pathname: string) =>
 function AppDock() {
   const { pathname } = useLocation();
   const { user } = useAuthStore();
-  const showNav = !NAV_HIDDEN_PATHS.includes(pathname);
+  const subPage = useSubPage((state) => state.open);
+  // Followed for --rz-keyboard: the main button stands on the keyboard also where no tabs ask for it
+  useKeyboard();
+  const showNav = !NAV_HIDDEN_PATHS.includes(pathname) && subPage === null;
   const showCartBar = isCustomerRole(user?.role) && !isCartBarHidden(pathname);
   return (
     <BottomDock withNav={showNav}>

@@ -172,7 +172,10 @@ bo'lsa, tugma `ink` bo'ladi. Telegram'ning o'z tugmasida harf o'lchami bizniki e
 - `ShopButton` (`kind`: `main` 56px, `ink`, `soft`, `link`; `amount` — o'ngdagi summa), havola uchun `shopButtonClasses()`; `RoundButton` — 44px ikonka.
 - Sahifaning asosiy tugmasi: `useMainButton({ text, amount, onClick })`. Uni pastki dock chizadi va klaviatura ustida tutadi. Dock yo'q
   ekranda yoki tugma yonida yana biror narsa kerak bo'lsa: `<ActionBar>`. O'zi joy qoldiradi, klaviatura ochilsa uning ustida turadi.
-- `Segmented`, `Chip`, `ChoiceTile`, `ChoiceRow` — tanlovlar; `QuantityStepper` (`size`: `line`, `bar`, `weight`); `ListRow`; `TextField`, `softFieldClass`.
+- `Segmented`, `Chip`, `ChoiceTile`, `ChoiceRow` — tanlovlar; `QuantityStepper` (`size`: `line`, `bar`, `weight`); `ListRow`; `SelectRow` — telefonning o'z ro'yxatidan tanlanadigan qator (filial, vaqt);
+  `TextField`, `softFieldClass`. `Segmented` da `note` — bo'lak nega o'chiqligi, `reselect` — olinganini yana bosish ham aytiladi.
+- Bo'lim sahifasi ustida ochiladigan ekran (savatdagi to'lov, manzil, qabul qilingan buyurtma): `useSubPageOpen('step' | 'end')`
+  (`lib/subPage.ts`). Pastki bo'limlar yashirinadi; `step` da Telegram'ning orqaga tugmasi chiqadi, `end` da ekranning o'z tugmalari bor.
 - `NightCard`, `SunNotice`, `SoftNotice`, `NightNotice`; `BAND` — bo'limlar orasidagi tasma; `PageHeader` da `large` — bo'limning o'z sahifasi.
 - Pastki menyu: `components/navigation` (`shopIcons.tsx`). Buyurtmalardagi nuqta ilova o'qib bo'lgan ro'yxatdan chiqadi, alohida so'rov yo'q.
 - Rasmlar: `src/pictures/index.ts` — turkum va bo'sh holatlar uchun yagona joy. Rasmi yo'q nom ikonkasi bilan qoladi.

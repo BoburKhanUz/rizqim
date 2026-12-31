@@ -10,6 +10,7 @@ export { ActionBar } from './ActionBar';
 export { Chip, ChoiceRow, ChoiceTile, Segmented } from './Choices';
 export { ListRow } from './ListRow';
 export { NightCard, NightNotice, SoftNotice, SunNotice } from './Notices';
+export { SelectRow } from './SelectRow';
 export { TextField } from './TextField';
 export { BAND, choiceClasses, shopButtonClasses, softFieldClass, type ShopButtonKind, type ShopButtonSize } from './classes';
 export { QuantityStepper } from '../catalog/QuantityStepper';

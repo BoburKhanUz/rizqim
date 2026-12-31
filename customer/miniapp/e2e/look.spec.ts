@@ -255,9 +255,9 @@ test('nothing that tells one thing from another is cut: an address in the cart, 
   await page.goto(`/store/${api.store.uuid}`)
   await page.getByRole('button', { name: "Qo'shish: Lavash" }).click()
   const cut = (element: Element) => element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1
-  await page.goto('/cart')
+  await page.goto('/cart?step=address')
   for (const address of ADDRESSES) {
-    const words = page.getByRole('radio', { name: address.address }).locator('.line-clamp-2')
+    const words = page.getByRole('radio', { name: address.address }).locator('[class*="line-clamp"]')
     expect(await words.evaluate(cut), address.address).toBe(false)
   }
   await page.goto('/stores/ranking')

@@ -100,7 +100,8 @@ async function renderCart(items: CartItem[]) {
   await flush();
 }
 
-const orderButton = () => screen.getByRole('button', { name: /^(Buyurtma berish|Tugaganlarni olib tashlang|Yangi narxlarni tasdiqlang|Bu manzilga yetkazib berilmaydi|Eng kam buyurtma: |Yetkazish narxi hisoblanmadi)/ }) as HTMLButtonElement;
+const orderButton = () => screen.getByRole('button', { name: /^(Buyurtma berish|Yangi narxlarni tasdiqlang|Bu manzilga yetkazib berilmaydi|Eng kam buyurtma: |Yetkazish narxi hisoblanmadi)/ }) as HTMLButtonElement;
+const removeButton = () => screen.getByRole('button', { name: /^(Tugaganini|Tugaganlarni) olib tashlash$/ });
 const lastAlert = () => useDialogQueue.getState().queue.at(-1)?.message;
 // The list item of a dish by its exact name (the sold-out banner repeats the names inside longer sentences)
 const line = (name: RegExp) => screen.getByText(new RegExp(`^${name.source}$`)).closest('li') as HTMLElement;
@@ -134,7 +135,8 @@ describe('Cart: lines of the new menu', () => {
 
     const meatLine = line(/Qazi/);
     expect(within(meatLine).getByText("180 000 so'm")).toBeInTheDocument(); // 120 000 × 1,5
-    expect(within(meatLine).getByText(/120\s000\sso'm \/ kg · 1,5\skg/)).toBeInTheDocument();
+    expect(within(meatLine).getByText(/120\s000\sso'm \/ kg/)).toBeInTheDocument();
+    expect(within(meatLine).getByText(/^1,5\skg$/)).toBeInTheDocument();
   });
 
   it('moves a weighed line in the step of the item and removes it at the minimum', async () => {
@@ -175,9 +177,11 @@ describe('Cart: dishes that sold out', () => {
 
     expect(within(line(/Cola/)).getByText('Tugadi')).toBeInTheDocument();
     expect(within(line(/Burger/)).queryByText('Tugadi')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('alert').map((alert) => alert.textContent).join(' ')).toContain("Savatdagi ba'zi taomlar hozir buyurtma qilinmaydi");
-    expect(orderButton()).toBeDisabled();
-    expect(orderButton()).toHaveTextContent('Tugaganlarni olib tashlang');
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent).join(' ')).toContain('Cola tugadi');
+    // The button takes it out instead of ordering
+    expect(screen.queryByRole('button', { name: /^Buyurtma berish/ })).not.toBeInTheDocument();
+    expect(removeButton()).toHaveTextContent('Tugaganini olib tashlash');
+    expect(removeButton()).toBeEnabled();
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -185,11 +189,31 @@ describe('Cart: dishes that sold out', () => {
     availability = [{ branch_id: 5, stopped: { products: [], variants: [], modifiers: [] }, sold_out: { variants: [3] } }];
     await renderCart([burger, cola]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tugaganlarni olib tashlash' }));
+    fireEvent.click(removeButton());
+    expect(post).not.toHaveBeenCalled();
     await settle();
 
     expect(useCartStore.getState().items.map((item) => item.id)).toEqual([burger.id]);
     expect(orderButton()).toBeEnabled();
+  });
+
+  it('names them all when more than one sold out, and one press takes them all out', async () => {
+    availability = [{ branch_id: 5, stopped: { products: [], variants: [2, 3], modifiers: [] }, sold_out: { variants: [] } }];
+    await renderCart([burger, meat, cola]);
+
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent).join(' ')).toContain("Savatdagi ba'zi taomlar hozir buyurtma qilinmaydi");
+    expect(removeButton()).toHaveTextContent('Tugaganlarni olib tashlash');
+    fireEvent.click(removeButton());
+    expect(useCartStore.getState().items.map((item) => item.id)).toEqual([burger.id]);
+  });
+
+  it('does not offer to take out a dish of which fewer can still be ordered: the notice asks for it, the button gives the reason', async () => {
+    await renderCart([burger, { ...cola, quantity: 21 }]); // 20 in stock
+
+    const button = screen.getByRole('button', { name: 'Tugaganlarni olib tashlang' });
+    expect(button).toBeDisabled();
+    fireEvent.click(removeButton()); // the notice's own
+    expect(useCartStore.getState().items.map((item) => item.id)).toContain(burger.id);
   });
 
   it('flags a stopped modifier and names it', async () => {
@@ -197,14 +221,14 @@ describe('Cart: dishes that sold out', () => {
     await renderCart([burger]);
 
     expect(within(line(/Burger/)).getByText(/"Pishloqli" tugadi/)).toBeInTheDocument();
-    expect(orderButton()).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^Buyurtma berish/ })).not.toBeInTheDocument();
   });
 
   it('flags a dish the store took off its menu', async () => {
     await renderCart([{ ...cola, id: '9-gone', productId: 9, variantId: 'gone', name: 'Eski taom' }]);
 
     expect(within(line(/Eski taom/)).getByText(/menyudan olib tashlangan/)).toBeInTheDocument();
-    expect(orderButton()).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^Buyurtma berish/ })).not.toBeInTheDocument();
   });
 
   it('judges by the branch that will cook it: sold out on another branch only is fine', async () => {
@@ -243,9 +267,8 @@ describe('Cart: the delivery quote of the server', () => {
     await renderCart([burger]);
 
     expect(screen.getByText(/Yetkazib berish: 12\s000\sso'm/)).toBeInTheDocument();
-    const totals = screen.getByText('Yetkazish').closest('div') as HTMLElement;
-    expect(totals).toHaveTextContent("12 000 so'm");
-    expect(screen.getByRole('button', { name: /^Buyurtma berish · 78\s000\sso'm/ })).toBeInTheDocument(); // 66 000 + 12 000, not the store's 9 000
+    expect(screen.getByTestId('checkout-delivery')).toHaveTextContent("12 000 so'm");
+    expect(screen.getByRole('button', { name: /^Buyurtma berish ?78\s000\sso'm/ })).toBeInTheDocument(); // 66 000 + 12 000, not the store's 9 000
     expect(get).toHaveBeenCalledWith('/delivery/quote', { params: { store: '1', lat: 41.27, lng: 69.21, subtotal: 66000 } });
   });
 
@@ -255,7 +278,7 @@ describe('Cart: the delivery quote of the server', () => {
     await renderCart([burger]);
 
     expect(screen.getByText('Yetkazib berish: Bepul')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Buyurtma berish · 66\s000\sso'm/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Buyurtma berish ?66\s000\sso'm/ })).toBeInTheDocument();
   });
 
   it('refuses an address nobody delivers to, in Uzbek, and does not let the order go', async () => {
@@ -285,7 +308,7 @@ describe('Cart: the delivery quote of the server', () => {
     quote = () => Promise.resolve({ data: { success: true, data: quoteOf({ min_order_amount: '100000.00', meets_min_order: false }) } });
     await renderCart([burger]);
 
-    expect(screen.getByText('Buyurtma summasi yetmaydi')).toBeInTheDocument();
+    expect(screen.getByText("Yana 34 000 so'm yetmayapti")).toBeInTheDocument(); // 100 000 − 66 000
     expect(screen.getByText(/kamida 100\s000\sso'm/)).toBeInTheDocument();
     expect(orderButton()).toBeDisabled();
     expect(orderButton()).toHaveTextContent("Eng kam buyurtma: 100 000 so'm"); // the note above is at the end of the page
@@ -297,7 +320,7 @@ describe('Cart: the delivery quote of the server', () => {
     await renderCart([burger]);
 
     expect(screen.queryByText('Bu manzilga yetkazib berilmaydi')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Buyurtma berish · 75\s000\sso'm/ })).toBeInTheDocument(); // 66 000 + the store's 9 000
+    expect(screen.getByRole('button', { name: /^Buyurtma berish ?75\s000\sso'm/ })).toBeInTheDocument(); // 66 000 + the store's 9 000
   });
 
   it('waits for the quote before the order can go, and offers a retry when it cannot be asked', async () => {
@@ -445,7 +468,7 @@ describe('Cart: prices of the menu as it is now', () => {
     expect(useCartStore.getState().items.find((item) => item.id === cola.id)?.price).toBe(12000);
     expect(screen.queryByText("Ba'zi taomlarning narxi o'zgardi")).not.toBeInTheDocument();
     expect(orderButton()).toBeEnabled();
-    expect(orderButton()).toHaveTextContent(/^Buyurtma berish · 102\s000\sso'm/); // 90 000 + delivery 12 000
+    expect(orderButton()).toHaveTextContent(/^Buyurtma berish ?102\s000\sso'm/); // 90 000 + delivery 12 000
   });
 
   it('prices modifiers at their current delta', async () => {

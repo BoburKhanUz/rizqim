@@ -4,6 +4,7 @@
 // 160px wide for a category, 480px for a state), import it and name it below. What has none keeps its drawn icon.
 // A picture the restaurant or the server gives always comes first.
 import national from './category-national.webp';
+import emptyBag from './empty-bag.webp';
 import plate from './plate.webp';
 import scooter from './scooter.webp';
 import storefront from './storefront.webp';
@@ -24,11 +25,11 @@ export const CATEGORY_PICTURES: readonly CategoryPicture[] = [
 ];
 
 // The states of a screen, and the plates that stand on the sun-yellow ground
-export const PICTURES: { plate: string; noStores: string; onTheWay: string; emptyCart?: string } = {
+export const PICTURES: { plate: string; noStores: string; onTheWay: string; emptyCart: string } = {
   plate, // the default banner, the top of the sign-in
   noStores: storefront,
   onTheWay: scooter,
-  emptyCart: undefined, // the empty delivery bag, when it is made
+  emptyCart: emptyBag,
 };
 
 export const categoryPicture = (name: string): string | undefined => CATEGORY_PICTURES.find(({ words }) => words.test(name.toLowerCase()))?.src;

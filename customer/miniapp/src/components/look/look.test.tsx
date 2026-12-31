@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { Bell } from 'lucide-react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { ActionBar, Chip, ChoiceRow, ChoiceTile, ListRow, RoundButton, Segmented, ShopButton, SunNotice, TextField } from '.';
+import { ActionBar, Chip, ChoiceRow, ChoiceTile, ListRow, RoundButton, Segmented, SelectRow, ShopButton, SunNotice, TextField } from '.';
 
 describe('ShopButton', () => {
   it('has the size white words on orange need, and the sum beside them', () => {
@@ -47,6 +47,18 @@ describe('choices', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Olib ketish', pressed: false }));
     expect(onChange).toHaveBeenCalledWith('pickup');
   });
+
+  it('say why a way is off, take none, and tell a press on the taken one where that is asked for', () => {
+    const onChange = vi.fn();
+    const segments = [{ value: 'delivery', label: 'Yetkazib berish', disabled: true, note: "Hozir yo'q" }, { value: 'pickup', label: 'Olib ketish' }];
+    const { rerender } = render(<Segmented label="Qanday olasiz" value={null} onChange={onChange} segments={segments} />);
+    expect(screen.getByRole('button', { name: /^Yetkazib berish/ })).toBeDisabled();
+    expect(screen.getByText("Hozir yo'q")).toBeInTheDocument();
+    expect(screen.queryByRole('button', { pressed: true })).not.toBeInTheDocument();
+    rerender(<Segmented reselect label="Qanday olasiz" value="pickup" onChange={onChange} segments={segments} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Olib ketish', pressed: true }));
+    expect(onChange).toHaveBeenCalledWith('pickup');
+  });
 });
 
 describe('ListRow', () => {
@@ -63,6 +75,21 @@ describe('ListRow', () => {
     fireEvent.click(screen.getByRole('button', { name: /Til/ }));
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+});
+
+describe('SelectRow', () => {
+  it('is one choice by name, with the words of its own in the row', () => {
+    const onChange = vi.fn();
+    render(
+      <SelectRow icon={Bell} label="Filialni tanlang" title="Chilonzor filiali" note="Bunyodkor 5" value={5} onChange={onChange}>
+        <option value={5}>Chilonzor</option>
+        <option value={6}>Yunusobod</option>
+      </SelectRow>,
+    );
+    expect(screen.getByText('Bunyodkor 5')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filialni tanlang' }), { target: { value: '6' } });
+    expect(onChange).toHaveBeenCalledWith('6');
   });
 });
 

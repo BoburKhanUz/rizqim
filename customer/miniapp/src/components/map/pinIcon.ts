@@ -1,17 +1,10 @@
 import L from 'leaflet';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 
-// Leaflet finds its default marker images by sniffing the CSS, which breaks once Vite fingerprints the files
-// (the pin renders as a broken image). Pointing an icon at the bundled files fixes that without touching
-// L.Icon.Default.
-export const pinIcon = L.icon({
-  iconUrl: markerIcon,
-  iconRetinaUrl: markerIcon2x,
-  shadowUrl: markerShadow,
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-  popupAnchor: [1, -34],
-  shadowSize: [41, 41],
+// The pin of the picked place, in the colour of the action; its tip is the point. Drawn here: Leaflet's own picture is
+// blue, and its path breaks once Vite fingerprints the files.
+export const pinIcon = L.divIcon({
+  className: 'rz-pin',
+  html: '<svg viewBox="0 0 36 46" width="36" height="46" aria-hidden="true"><path d="M18 45C10 33 2 26.5 2 17.5a16 16 0 0 1 32 0C34 26.5 26 33 18 45Z" fill="currentColor" stroke="#fff" stroke-width="2.5"/><circle cx="18" cy="17.5" r="6" fill="none" stroke="#fff" stroke-width="3.5"/></svg>',
+  iconSize: [36, 46],
+  iconAnchor: [18, 45],
 });

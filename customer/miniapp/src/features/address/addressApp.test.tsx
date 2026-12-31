@@ -49,10 +49,10 @@ describe('the location permission', () => {
     field();
     fireEvent.click(screen.getByRole('button', { name: button }));
     await flush();
-    // Right under the button that was tapped: the line below the map may be off the screen
+    // Right under the button that was tapped (it stands in the map's bottom corner), before every other line
     const said = screen.getByText(reason);
     expect(said.closest('[role="status"]')).toBe(screen.getAllByRole('status')[0]);
-    expect(said.compareDocumentPosition(screen.getByRole('textbox')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(said.compareDocumentPosition(screen.getByRole('button', { name: button })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(said).not.toHaveTextContent('Telegram');
     expect(screen.getByTestId('map')).toBeInTheDocument();
     expect(screen.getByRole('textbox')).toBeEnabled();

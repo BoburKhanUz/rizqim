@@ -2,6 +2,12 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect } from './fixtures'
 
+// The cart's main button, whatever it says (what is missing, or the action)
+export const mainButton = (page: Page): Locator => page.getByTestId('main-button').getByRole('button')
+
+// The delivery address in the cart: its row opens the saved ones, or, with none saved, the map
+export const addressRow = (page: Page): Locator => page.getByRole('region', { name: /^(Yetkazib berish manzili|Адрес доставки)$/ }).getByRole('button').first()
+
 // The row of one product on the store page: the list item that holds both its name and its "add" button
 export const productCard = (page: Page, name: string): Locator =>
   page

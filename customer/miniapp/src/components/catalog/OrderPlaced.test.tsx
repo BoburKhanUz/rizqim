@@ -45,6 +45,6 @@ describe('OrderPlaced', () => {
     // must say that it is opening
     const pending = screen.getByRole('link', { name: 'Buyurtmani kuzatish' });
     expect(pending).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByRole('link', { name: 'Katalogga qaytish' })).not.toHaveAttribute('aria-busy');
+    expect(screen.getByRole('link', { name: 'Bosh sahifaga qaytish' })).not.toHaveAttribute('aria-busy');
   });
 });
