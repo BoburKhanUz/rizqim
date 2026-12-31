@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
+import { resetPressTimes } from '../hooks/pressTimes';
 import type { AddressLocationValue } from '../features/address/types';
 import { useSubPage } from '../lib/subPage';
 import api from '../services/api';
@@ -11,13 +12,16 @@ import { useAuthStore } from '../store/authStore';
 import { useCartStore } from '../store/cartStore';
 import { fakePreview } from '../test/checkoutPreview';
 import { makeProduct, makeStore, makeUser, makeVariant } from '../test/factories';
+import { failedRequest } from '../test/httpErrors';
+import { openPayment } from '../test/cartSteps';
 import type { StoreListItem } from '../types';
 import Cart from './Cart';
 
 // The screens the cart opens over itself: the payment, the addresses, the address on the map
 
 vi.mock('../lib/telegram', () => ({ hapticFeedback: vi.fn(), tg: { initDataUnsafe: {} } }));
-const { post, previewPost } = vi.hoisted(() => ({ post: vi.fn(), previewPost: vi.fn() }));
+const { post, previewPost, offline } = vi.hoisted(() => ({ post: vi.fn(), previewPost: vi.fn(), offline: { value: false } }));
+vi.mock('../platform/hooks', async (importOriginal) => ({ ...(await importOriginal<typeof import('../platform/hooks')>()), useOffline: () => ({ offline: offline.value }) }));
 vi.mock('../services/api', () => ({
   default: { get: vi.fn(), post: (url: string, ...rest: unknown[]) => (url === '/orders/preview' ? previewPost(url, ...rest) : post(url, ...rest)) },
 }));
@@ -64,6 +68,7 @@ const addressRow = () => within(screen.getByRole('region', { name: 'Yetkazib ber
 
 beforeEach(() => {
   zoneMinimum = '0.00';
+  offline.value = false;
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   useAuthStore.getState().setAuth('token', makeUser({ balance: '0.00' }), makeStore(), false);
   useCartStore.setState({
@@ -105,9 +110,67 @@ describe('Cart: the payment', () => {
 
     expect(where(router)).toBe('/cart');
     expect(useSubPage.getState().open).toBeNull();
+    // The second tap of a double one lands on "Buyurtma berish", which stands there now
+    expect(mainButton()).toHaveTextContent(/^Buyurtma berish/);
+    await press(mainButton());
     expect(post).not.toHaveBeenCalled();
+
+    resetPressTimes(); // a moment later
     await press(mainButton());
     expect(post.mock.calls[0][1]).toMatchObject({ payment_method: 'cash' });
+  });
+
+  describe('a promo code that was typed and not applied', () => {
+    const field = () => screen.getByRole('textbox', { name: 'Promo-kod' });
+    const type = (code: string) => fireEvent.change(field(), { target: { value: code } });
+    const validations = () => post.mock.calls.filter(([url]) => url === '/promo/validate');
+    const answer = (validate: () => Promise<unknown>) =>
+      post.mockImplementation((url: string) => (url === '/promo/validate' ? validate() : Promise.resolve({ data: { success: true, data: { order_number: 'A100' } } })));
+
+    it('is applied by "Tayyor", which then leads back; the order goes with it', async () => {
+      answer(() => Promise.resolve({ data: { success: true, data: { code: 'LAVASH', type: 'percentage', amount: 10 } } }));
+      const router = await open();
+      await openPayment();
+      type('lavash');
+      await press(mainButton());
+
+      expect(validations()).toHaveLength(1);
+      expect(validations()[0][1]).toMatchObject({ code: 'LAVASH' });
+      expect(where(router)).toBe('/cart');
+      resetPressTimes();
+      await waitFor(() => expect(mainButton()).toBeEnabled());
+      await press(mainButton());
+      expect(post.mock.lastCall?.[1]).toMatchObject({ promo_code: 'LAVASH' });
+    });
+
+    it('refused, it is said and nothing is left; with the field empty one may leave', async () => {
+      answer(() => Promise.reject(failedRequest(422, { success: false, message: 'Bunday promo-kod yo\'q' }, '/promo/validate')));
+      const router = await open();
+      await openPayment();
+      type('XATO');
+      await press(mainButton());
+      expect(screen.getByRole('alert')).toHaveTextContent("Bunday promo-kod yo'q");
+      expect(where(router)).toBe('/cart?step=payment');
+
+      type('');
+      await press(mainButton());
+      expect(where(router)).toBe('/cart');
+      expect(validations()).toHaveLength(1);
+    });
+
+    it('still being asked about when the person goes back by themselves: they are not taken one more step back', async () => {
+      let say: (value: unknown) => void = () => {};
+      answer(() => new Promise((resolve) => { say = resolve; }));
+      const router = await open();
+      await openPayment();
+      type('LAVASH');
+      await press(mainButton());
+      expect(mainButton()).toBeDisabled();
+      await act(() => router.navigate(-1));
+      await act(async () => say({ data: { success: true, data: { code: 'LAVASH', type: 'percentage', amount: 10 } } }));
+      await flush();
+      expect(where(router)).toBe('/cart');
+    });
   });
 
   it('takes the back of the browser, the phone and Telegram as "back to the cart"', async () => {
@@ -185,6 +248,42 @@ describe('Cart: the address', () => {
     const router = await open();
     await press(addressRow());
     expect(where(router)).toBe('/cart?step=map');
+  });
+});
+
+describe('Cart: without a connection', () => {
+  it('what needs no server can be pressed; the order and a promo code wait', async () => {
+    const router = await open();
+    offline.value = true;
+    await press(screen.getByRole('button', { name: /^Click/ }));
+    expect(mainButton()).toHaveTextContent('Tayyor');
+    expect(mainButton()).toBeEnabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Promo-kod' }), { target: { value: 'LAVASH' } });
+    expect(mainButton()).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Promo-kod' }), { target: { value: '' } });
+    await press(mainButton());
+    expect(where(router)).toBe('/cart');
+    expect(mainButton()).toBeDisabled();
+
+    await press(addressRow());
+    expect(mainButton()).toHaveTextContent("Yangi manzil qo'shish");
+    await press(mainButton());
+    await press(screen.getByRole('button', { name: 'pin' }));
+    expect(mainButton()).toHaveTextContent('Manzilni saqlash');
+    await press(mainButton());
+    expect(where(router)).toBe('/cart');
+    expect(useAddressStore.getState().addresses).toHaveLength(3);
+  });
+
+  it('a sold-out dish can be taken out', async () => {
+    const answer = vi.mocked(api.get).getMockImplementation()!;
+    const gone = makeProduct({ id: 1, variants: [makeVariant({ id: 1, uuid: 'lavash', product_id: 1, price: '25000.00', stock: 0 })] });
+    vi.mocked(api.get).mockImplementation((url, ...rest) => (/^\/catalog(\?|$)/.test(url) ? Promise.resolve({ data: { success: true, data: { products: [gone] } } }) : answer(url, ...rest)));
+    offline.value = true;
+    await open();
+    expect(mainButton()).toHaveTextContent('Tugaganini olib tashlash');
+    await press(mainButton());
+    expect(useCartStore.getState().items).toEqual([]);
   });
 });
 

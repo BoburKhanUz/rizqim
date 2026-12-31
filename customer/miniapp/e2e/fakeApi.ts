@@ -263,6 +263,8 @@ export class FakeApi {
   stoppedModifierIds: number[] = []
   /** The delivery zone of the store (one zone: the branch's service area). Set zoneMinOrder to give it a minimum order. */
   zoneMinOrder = 0
+  /** The promo code that POST /promo/validate takes; any other is refused. */
+  promoCode: string | null = null
   /** The store prices by the kilometre (docs/ZONES.md): the quote has no zone and no time, the store says its least price. */
   distancePricing: { base_fee: number; included_km: number; per_km_fee: number; max_fee: number } | null = null
   /** false: the store has drawn no zones yet, so GET /delivery/quote answers zones_not_configured. */
@@ -498,6 +500,11 @@ export class FakeApi {
     if (method === 'POST' && path === '/orders') return this.placeOrder(body ?? {}, idempotencyKey)
     // The cart's total preview: priced by the code that places the order, nothing written
     if (method === 'POST' && path === '/orders/preview') return this.placeOrder(body ?? {}, null, true)
+    if (method === 'POST' && path === '/promo/validate') {
+      return this.promoCode !== null && body?.code === this.promoCode
+        ? ok({ code: this.promoCode, type: 'percentage', amount: 10 })
+        : reply(422, { success: false, message: "Bunday promo-kod yo'q." })
+    }
     if (method === 'POST' && path === '/analytics/events') return this.analyticsEvents(body)
 
     const courierReply = this.couriers.answer(method, path, query, body, idempotencyKey, this.user)

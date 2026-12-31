@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { create } from 'zustand';
 import { nativeMainButton, resolveCssColor, useThemeStore } from '../lib/twa';
+import { noteAction, notePress } from './pressTimes';
 
 export interface MainButtonOptions {
   text: string;
@@ -12,6 +13,11 @@ export interface MainButtonOptions {
   waiting?: boolean; // with enabled false: only until an answer comes, so it keeps the look of the action
   progress?: boolean; // a request is running: a spinner, and it cannot be pressed
   visible?: boolean; // false: hidden (e.g. nothing in the cart); the owner below it, if any, shows instead
+  // It spends money or cannot be undone: a press within 700 ms after any press of the main button, or after the button
+  // began to do something else, is ignored. That finger may have been meant for what stood there before
+  settle?: boolean;
+  // false: it works without the server, so it can be pressed without a connection too
+  needsNetwork?: boolean;
 }
 
 interface Owner {
@@ -22,6 +28,7 @@ interface Owner {
   waiting: boolean;
   progress: boolean;
   visible: boolean;
+  needsNetwork: boolean;
   press: () => void;
 }
 
@@ -35,10 +42,11 @@ interface FallbackState {
   waiting: boolean;
   progress: boolean;
   visible: boolean;
+  needsNetwork: boolean;
   onClick: () => void;
 }
 
-const NO_FALLBACK: FallbackState = { owner: null, text: '', enabled: true, waiting: false, progress: false, visible: false, onClick: () => {} };
+const NO_FALLBACK: FallbackState = { owner: null, text: '', enabled: true, waiting: false, progress: false, visible: false, needsNetwork: true, onClick: () => {} };
 
 export const useMainButtonFallback = create<FallbackState>(() => NO_FALLBACK);
 
@@ -55,6 +63,8 @@ const activeOwner = (): Owner | null => {
 
 function render(): void {
   const active = activeOwner();
+  // Waiting for an answer it looks like the action, so a finger may be on its way to it
+  noteAction(active && (active.enabled || active.waiting) && !active.progress ? `${active.id}|${active.text}` : null);
   const native = nativeMainButton();
   if (native) {
     if (!active) {
@@ -81,7 +91,7 @@ function render(): void {
   }
   useMainButtonFallback.setState(
     active
-      ? { owner: active.id, text: active.text, amount: active.amount, enabled: active.enabled, waiting: active.waiting, progress: active.progress, visible: true, onClick: active.press }
+      ? { owner: active.id, text: active.text, amount: active.amount, enabled: active.enabled, waiting: active.waiting, progress: active.progress, visible: true, needsNetwork: active.needsNetwork, onClick: active.press }
       : NO_FALLBACK,
   );
 }
@@ -96,21 +106,21 @@ export function resetMainButtonForTests(): void {
 
 // A second press of the same action that arrives before the first one disabled the button (two quick taps, two
 // events from Telegram) is dropped. A new action (the text changed, e.g. the courier's next step) is pressed at once,
-// and so is the same action once the first press's promise has settled (a retry after a refused order).
+// and so is the same action once the first press's promise has settled (a retry). What cannot be undone asks for more: `settle`.
 const REPEAT_GUARD_MS = 700;
 
 // The one main action of a screen ("Buyurtma berish", "Saqlash"), at the bottom, always in reach.
 // Inside Telegram it is Telegram's MainButton (painted in the brand colour); elsewhere an in-page button in the
 // bottom dock. Returns whether Telegram's button is used. A sheet that asks for it while its page has it takes it
 // over, and the page gets it back when the sheet closes.
-export function useMainButton({ text, amount, onClick, enabled = true, waiting = false, progress = false, visible = true }: MainButtonOptions): { native: boolean } {
+export function useMainButton({ text, amount, onClick, enabled = true, waiting = false, progress = false, visible = true, settle = false, needsNetwork = true }: MainButtonOptions): { native: boolean } {
   const id = useId();
   const isNative = nativeMainButton() !== null;
   const themeRevision = useThemeStore((state) => state.revision);
 
-  const latest = useRef({ text, onClick, enabled, progress });
+  const latest = useRef({ text, onClick, enabled, progress, settle });
   useEffect(() => {
-    latest.current = { text, onClick, enabled, progress };
+    latest.current = { text, onClick, enabled, progress, settle };
   });
 
   // Mount: join the stack on top; unmount: leave it (whoever is below is drawn again)
@@ -118,8 +128,10 @@ export function useMainButton({ text, amount, onClick, enabled = true, waiting =
     let lastPress = { text: '', at: -Infinity };
     let pending = false;
     const press = () => {
-      const { text: action, onClick: handler, enabled: canPress, progress: running } = latest.current;
+      const { text: action, onClick: handler, enabled: canPress, progress: running, settle: mustSettle } = latest.current;
       const now = Date.now();
+      const early = notePress();
+      if (mustSettle && early) return;
       if (!canPress || running || pending) return;
       if (action === lastPress.text && now - lastPress.at < REPEAT_GUARD_MS) return;
       lastPress = { text: action, at: now };
@@ -132,7 +144,7 @@ export function useMainButton({ text, amount, onClick, enabled = true, waiting =
         });
       }
     };
-    owners = [...owners, { id, text: '', enabled: false, waiting: false, progress: false, visible: false, press }];
+    owners = [...owners, { id, text: '', enabled: false, waiting: false, progress: false, visible: false, needsNetwork: true, press }];
     return () => {
       owners = owners.filter((owner) => owner.id !== id);
       render();
@@ -141,9 +153,9 @@ export function useMainButton({ text, amount, onClick, enabled = true, waiting =
 
   // themeRevision: the brand colour differs per theme, read it again when the theme changes
   useEffect(() => {
-    owners = owners.map((owner) => (owner.id === id ? { ...owner, text, amount, enabled, waiting, progress, visible } : owner));
+    owners = owners.map((owner) => (owner.id === id ? { ...owner, text, amount, enabled, waiting, progress, visible, needsNetwork } : owner));
     render();
-  }, [id, text, amount, enabled, waiting, progress, visible, isNative, themeRevision]);
+  }, [id, text, amount, enabled, waiting, progress, visible, needsNetwork, isNative, themeRevision]);
 
   return { native: isNative };
 }

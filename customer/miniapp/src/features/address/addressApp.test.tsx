@@ -58,14 +58,14 @@ describe('the location permission', () => {
     expect(screen.getByRole('textbox')).toBeEnabled();
   });
 
-  it('in Telegram: no new line, the same words, whatever the language', async () => {
+  it('in Telegram: no new line, the words of Telegram, in the chosen language', async () => {
     useLanguageStore.setState({ language: 'ru' });
     vi.mocked(getCurrentPosition).mockRejectedValue(new GeolocationError('denied'));
     field();
     expect(screen.queryByText(/tezroq topish|быстрее/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Joylashuvimni aniqlash' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Определить моё место' }));
     await flush();
-    expect(screen.getByText('Joylashuvga ruxsat berilmagan. Telegram yoki qurilma sozlamalaridan ruxsat bering yoki xaritada belgilang.')).toBeInTheDocument();
+    expect(screen.getByText('Нет доступа к местоположению. Разрешите его в настройках Telegram или телефона либо отметьте место на карте.')).toBeInTheDocument();
   });
 });
 

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetPressTimes } from '../hooks/pressTimes';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
 import { useDialogQueue } from '../lib/dialogs';
 import api from '../services/api';
@@ -189,6 +190,7 @@ describe('Cart: dishes that sold out', () => {
     availability = [{ branch_id: 5, stopped: { products: [], variants: [], modifiers: [] }, sold_out: { variants: [3] } }];
     await renderCart([burger, cola]);
 
+    resetPressTimes(); // not in the moment the button changed
     fireEvent.click(removeButton());
     expect(post).not.toHaveBeenCalled();
     await settle();
@@ -197,12 +199,24 @@ describe('Cart: dishes that sold out', () => {
     expect(orderButton()).toBeEnabled();
   });
 
+  it('a tap that was meant for "Buyurtma berish" takes nothing out, though the button has just changed', async () => {
+    await renderCart([burger, cola]);
+    expect(orderButton()).toBeEnabled();
+    availability = [{ branch_id: 5, stopped: { products: [], variants: [3], modifiers: [] }, sold_out: { variants: [] } }];
+    await act(() => queryClient.invalidateQueries());
+    await flush();
+    fireEvent.click(removeButton());
+    expect(useCartStore.getState().items).toHaveLength(2);
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('names them all when more than one sold out, and one press takes them all out', async () => {
     availability = [{ branch_id: 5, stopped: { products: [], variants: [2, 3], modifiers: [] }, sold_out: { variants: [] } }];
     await renderCart([burger, meat, cola]);
 
     expect(screen.getAllByRole('alert').map((alert) => alert.textContent).join(' ')).toContain("Savatdagi ba'zi taomlar hozir buyurtma qilinmaydi");
     expect(removeButton()).toHaveTextContent('Tugaganlarni olib tashlash');
+    resetPressTimes(); // not in the moment the button changed
     fireEvent.click(removeButton());
     expect(useCartStore.getState().items.map((item) => item.id)).toEqual([burger.id]);
   });
@@ -374,6 +388,7 @@ describe('Cart: one Idempotency-Key per checkout attempt', () => {
 
     fireEvent.click(orderButton());
     await flush();
+    resetPressTimes(); // later
     fireEvent.click(orderButton());
     await flush();
 
@@ -389,6 +404,7 @@ describe('Cart: one Idempotency-Key per checkout attempt', () => {
     await flush();
     act(() => useCartStore.getState().updateQuantity(burger.id, 3));
     await settle();
+    resetPressTimes(); // later
     fireEvent.click(orderButton());
     await flush();
 
@@ -412,6 +428,7 @@ describe('Cart: the checkout attempt outlives the cart page', () => {
     cleanup(); // the customer looks at "Buyurtmalarim", then comes back to the cart (or Telegram reloads the Mini App)
     await renderCart(useCartStore.getState().items);
     await settle();
+    resetPressTimes(); // later
     fireEvent.click(orderButton());
     await flush();
 
@@ -430,6 +447,7 @@ describe('Cart: the checkout attempt outlives the cart page', () => {
     cleanup();
     await renderCart([cola]);
     await settle();
+    resetPressTimes(); // later
     fireEvent.click(orderButton());
     await flush();
 

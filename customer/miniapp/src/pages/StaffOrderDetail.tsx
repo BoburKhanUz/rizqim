@@ -126,6 +126,7 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
       if (action) board.mutate({ uuid: order.uuid, action });
     },
     progress: board.isPending,
+    settle: true, // a step of an order is not taken back
     visible: action !== null,
   });
 

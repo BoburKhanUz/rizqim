@@ -25,7 +25,7 @@ interface AddressStepProps {
 // Which of the saved addresses to bring the order to. A step of the cart: a tap chooses and leads back there.
 export function AddressStep({ addresses, selectedId, isOnMap, onSelect, onEdit, onAdd }: AddressStepProps) {
   const { t } = useLanguageStore();
-  useMainButton({ text: t('cartAddAddress'), onClick: onAdd });
+  useMainButton({ text: t('cartAddAddress'), onClick: onAdd, needsNetwork: false });
   return (
     <div className="flex flex-col px-5 pb-6 animate-fade-in">
       <PageHeader back title={t('cartDeliveryAddress')} />

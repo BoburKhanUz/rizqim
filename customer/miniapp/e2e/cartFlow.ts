@@ -5,6 +5,10 @@ import { expect } from './fixtures'
 // The cart's main button, whatever it says (what is missing, or the action)
 export const mainButton = (page: Page): Locator => page.getByTestId('main-button').getByRole('button')
 
+// "Buyurtma berish" ignores a press for 700 ms after any other one and after the button began to do something else
+// (settle, src/hooks/useMainButton.ts): a person is slower than a test
+export const pause = (page: Page): Promise<void> => page.waitForTimeout(750)
+
 // The delivery address in the cart: its row opens the saved ones, or, with none saved, the map
 export const addressRow = (page: Page): Locator => page.getByRole('region', { name: /^(Yetkazib berish manzili|Адрес доставки)$/ }).getByRole('button').first()
 

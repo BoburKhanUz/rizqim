@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { addressRow } from './cartFlow'
+import { addressRow, pause } from './cartFlow'
 import { expect, test, userStorageKey } from './fixtures'
 
 // The menu model of P1-21 in the Mini App (P1-31): modifiers, items sold by weight, the stop-list and the delivery quote.
@@ -189,6 +189,7 @@ test.describe('sold out', () => {
     expect(api.callsTo('POST', '/orders')).toHaveLength(0)
     await expect(cola).toHaveCount(0)
     await page.getByRole('button', { name: /Olib ketish/ }).click()
+    await pause(page)
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
     await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
   })
@@ -286,6 +287,7 @@ test.describe('the delivery quote', () => {
     await addressRow(page).click()
     await page.getByRole('radio', { name: /Ish/ }).click()
     await expect(quoted).not.toHaveText(first!)
+    await pause(page)
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
     await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
     const priced = Number(api.orders.at(-1)?.delivery_price)

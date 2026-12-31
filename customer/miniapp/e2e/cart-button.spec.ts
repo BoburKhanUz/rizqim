@@ -1,0 +1,97 @@
+import type { Page } from '@playwright/test'
+import { addLavashToCart, addressRow, mainButton } from './cartFlow'
+import { expect, test, userStorageKey } from './fixtures'
+
+// The one button of the cart does several things: "Tayyor", "Manzilni saqlash", "Buyurtma berish". The second tap of a
+// double one must not place the order that nobody asked for.
+
+const HOME = { id: 1, title: 'Uy', address: 'Chilonzor 9, 14-uy', lat: 41.2856, lng: 69.2037, is_default: true }
+
+const withHome = (page: Page) => page.addInitScript(({ key, address }) => {
+  if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ state: { addresses: [address], selectedAddressId: 1 }, version: 1 }))
+}, { key: userStorageKey('address-storage'), address: HOME })
+
+const openPayment = (page: Page) => page.getByRole('button', { name: /^Promo-kod/ }).click()
+const openAddress = async (page: Page) => {
+  await addressRow(page).click()
+  await page.getByRole('button', { name: 'Manzilni tahrirlash: Uy' }).click()
+}
+
+for (const gap of [80, 300]) {
+  test(`the button on the page: two taps ${gap} ms apart close a step and order nothing; a later one orders`, async ({ page, api }) => {
+    await withHome(page)
+    await addLavashToCart(page)
+    await expect(mainButton(page)).toBeEnabled()
+    for (const [open, text] of [[openPayment, 'Tayyor'], [openAddress, 'Manzilni saqlash']] as const) {
+      await open(page)
+      await expect(mainButton(page)).toHaveText(text)
+      await page.waitForTimeout(800)
+      const box = (await mainButton(page).boundingBox())!
+      const at = [box.x + box.width / 2, box.y + box.height / 2] as const
+      await page.touchscreen.tap(...at)
+      await page.waitForTimeout(gap)
+      await page.touchscreen.tap(...at)
+      await expect(mainButton(page)).toHaveText(/^Buyurtma berish/)
+      await page.waitForTimeout(900)
+      expect(api.callsTo('POST', '/orders')).toHaveLength(0)
+    }
+    await expect(mainButton(page)).toBeEnabled()
+    await mainButton(page).click()
+    await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
+    expect(api.callsTo('POST', '/orders')).toHaveLength(1)
+  })
+}
+
+test('a promo code that was typed goes with "Tayyor"; a refused one is said there', async ({ page, api }) => {
+  await withHome(page)
+  await addLavashToCart(page)
+  await openPayment(page)
+  await page.getByRole('textbox', { name: 'Promo-kod' }).fill('LAVASH')
+  await mainButton(page).click()
+  await expect(page.getByRole('alert').filter({ hasText: "Bunday promo-kod yo'q." })).toBeInViewport()
+  await expect(page).toHaveURL(/step=payment/)
+
+  api.promoCode = 'LAVASH'
+  await page.waitForTimeout(800)
+  await mainButton(page).click()
+  await expect(page).toHaveURL(/\/cart$/)
+  await expect(page.getByRole('button', { name: /^Promo-kod/ })).toContainText('LAVASH')
+  expect(api.callsTo('POST', '/orders')).toHaveLength(0)
+})
+
+// Telegram draws its own button and tells of a press by an event: where it stands and what it says is not the page's
+test("Telegram's own button: a double tap on it closes a step and orders nothing", async ({ page, api }) => {
+  test.skip(test.info().project.name === 'app', 'there is no such button in the installed app')
+  await page.addInitScript(() => {
+    const sent: [string, string][] = []
+    Object.assign(window, { sent, TelegramWebviewProxy: { postEvent: (name: string, data: string) => sent.push([name, data]) } })
+  })
+  await withHome(page)
+  await addLavashToCart(page)
+  const text = () => page.evaluate(() => {
+    const last = (window as unknown as { sent: [string, string][] }).sent.filter(([name]) => name === 'web_app_setup_main_button').at(-1)
+    return (JSON.parse(last?.[1] ?? '{}') as { text?: string }).text
+  })
+  const press = (times: number, gap = 0) => page.evaluate(async ([count, pause]) => {
+    const { WebView } = (window as unknown as { Telegram: { WebView: { receiveEvent: (name: string, data: unknown) => void } } }).Telegram
+    for (let i = 0; i < count; i += 1) {
+      if (i > 0) await new Promise((resolve) => setTimeout(resolve, pause))
+      WebView.receiveEvent('main_button_pressed', null)
+    }
+  }, [times, gap] as const)
+  await expect.poll(text).toMatch(/^Buyurtma berish · 37/)
+  for (const gap of [60, 150, 300]) {
+    for (const [open, name] of [[openPayment, 'Tayyor'], [openAddress, 'Manzilni saqlash']] as const) {
+      await open(page)
+      await expect.poll(text).toBe(name)
+      await page.waitForTimeout(800)
+      await press(2, gap)
+      await expect.poll(text).toMatch(/^Buyurtma berish · 37/)
+      await page.waitForTimeout(900)
+      expect(api.callsTo('POST', '/orders'), `${name}, ${gap} ms`).toHaveLength(0)
+    }
+  }
+  await press(1)
+  await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
+  expect(api.callsTo('POST', '/orders')).toHaveLength(1)
+})
