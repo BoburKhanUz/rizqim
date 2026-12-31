@@ -7,27 +7,25 @@ part of 'data444.dart';
 // **************************************************************************
 
 Data444 _$Data444FromJson(Map<String, dynamic> json) => Data444(
-  text: json['text'] as String?,
-  channels: Channels5.fromJson(json['channels'] as Map<String, dynamic>),
-  enabled: json['enabled'] as bool,
-  cooldownDays: (json['cooldown_days'] as num).toInt(),
-  canSend: json['can_send'] as bool,
-  reason: json['reason'] == null
-      ? null
-      : DebtReminderRefusal.fromJson(json['reason'] as String),
-  reasonText: json['reason_text'] as String?,
-  lastRemindedAt: json['last_reminded_at'] as String?,
-  nextAllowedAt: json['next_allowed_at'] as String?,
+  courier: Courier10.fromJson(json['courier'] as Map<String, dynamic>),
+  balance: json['balance'] as String,
+  held: json['held'] as String,
+  limit: json['limit'] as String,
+  limitOwn: json['limit_own'] as bool,
+  maxReceivable: json['max_receivable'] as String,
+  maxPayout: json['max_payout'] as String,
+  dueOrders: (json['due_orders'] as List<dynamic>)
+      .map((e) => DueOrders2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data444ToJson(Data444 instance) => <String, dynamic>{
-  'text': instance.text,
-  'channels': instance.channels,
-  'enabled': instance.enabled,
-  'cooldown_days': instance.cooldownDays,
-  'can_send': instance.canSend,
-  'reason': instance.reason,
-  'reason_text': instance.reasonText,
-  'last_reminded_at': instance.lastRemindedAt,
-  'next_allowed_at': instance.nextAllowedAt,
+  'courier': instance.courier,
+  'balance': instance.balance,
+  'held': instance.held,
+  'limit': instance.limit,
+  'limit_own': instance.limitOwn,
+  'max_receivable': instance.maxReceivable,
+  'max_payout': instance.maxPayout,
+  'due_orders': instance.dueOrders,
 };

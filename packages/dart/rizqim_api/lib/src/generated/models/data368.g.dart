@@ -7,15 +7,13 @@ part of 'data368.dart';
 // **************************************************************************
 
 Data368 _$Data368FromJson(Map<String, dynamic> json) => Data368(
-  token: json['token'] as String,
-  permission: json['permission'] as String,
-  expiresAt: json['expires_at'] as String,
-  approvedBy: ApprovedBy6.fromJson(json['approved_by'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  changed: (json['changed'] as List<dynamic>)
+      .map((e) => Changed.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data368ToJson(Data368 instance) => <String, dynamic>{
-  'token': instance.token,
-  'permission': instance.permission,
-  'expires_at': instance.expiresAt,
-  'approved_by': instance.approvedBy,
+  'branch_id': instance.branchId,
+  'changed': instance.changed,
 };

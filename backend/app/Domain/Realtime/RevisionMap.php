@@ -335,6 +335,7 @@ final class RevisionMap
         'owner_report_runs' => [[self::NONE, 'one row per sent nightly report, written by the reports queue; read with the settings card']],
         // Plan step 5 (T3): the availability journal; read only by the quality report (closed_minutes), which is not polled
         'store_availability_events' => [[self::NONE, 'availability journal: read by the owner quality report on request; the stores / branches row it records is touched itself']],
+        'stop_list_history' => [[self::NONE, 'what was on the stop-list and when: read by the day story on request; the stop_list_entries row it records is touched itself']],
         // T4 (docs/ANALYTICS_PLAN.md rows 13-18): report rollups written by the reports queue, read when a report page opens
         'store_customer_stats' => [[self::NONE, 'nightly report rollup; no screen polls it']],
         'store_cohort_stats' => [[self::NONE, 'nightly report rollup; no screen polls it']],
@@ -372,6 +373,11 @@ final class RevisionMap
         'password_reset_tokens' => [[self::NONE, 'auth']],
         'payout_requests' => [[self::NONE, 'RIZQIM finance (admin)']],
         'personal_access_tokens' => [[self::NONE, 'auth tokens (last_used_at is written on requests)']],
+        'menu_imports' => [[self::NONE, 'a menu being entered from photos: its page asks the row itself, no ETag; what it puts on the menu touches products and variants']],
+        'menu_import_photos' => [[self::NONE, 'as menu_imports']],
+        'stock_imports' => [[self::NONE, 'a stock receipt being entered from a photo: as menu_imports; the receipt it makes writes the ledger']],
+        'stock_import_photos' => [[self::NONE, 'as stock_imports']],
+        'stock_paper_names' => [[self::NONE, 'what a printed name meant last time: read only while an import is shown']],
         'phone_verifications' => [[self::NONE, 'auth']],
         // Phase 9 (customer app): sign-in bookkeeping and account deletion, platform tables without a synced screen
         'device_account_links' => [[self::NONE, 'auth']],

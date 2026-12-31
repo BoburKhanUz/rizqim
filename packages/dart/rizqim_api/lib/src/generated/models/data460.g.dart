@@ -7,23 +7,13 @@ part of 'data460.dart';
 // **************************************************************************
 
 Data460 _$Data460FromJson(Map<String, dynamic> json) => Data460(
-  orderUuid: json['order_uuid'] as String,
-  shortCode: json['short_code'] as String?,
-  amount: json['amount'] as String,
-  orderTotal: json['order_total'] as String,
-  orderType: json['order_type'] as String,
-  customerName: json['customer_name'] as String?,
-  decidedAt: json['decided_at'] as String?,
-  billRefund: json['bill_refund'] as bool?,
+  channel: json['channel'] as String,
+  lastRemindedAt: json['last_reminded_at'] as String,
+  nextAllowedAt: json['next_allowed_at'] as String,
 );
 
 Map<String, dynamic> _$Data460ToJson(Data460 instance) => <String, dynamic>{
-  'order_uuid': instance.orderUuid,
-  'short_code': instance.shortCode,
-  'amount': instance.amount,
-  'order_total': instance.orderTotal,
-  'order_type': instance.orderType,
-  'customer_name': instance.customerName,
-  'decided_at': instance.decidedAt,
-  'bill_refund': instance.billRefund,
+  'channel': instance.channel,
+  'last_reminded_at': instance.lastRemindedAt,
+  'next_allowed_at': instance.nextAllowedAt,
 };

@@ -6,9 +6,16 @@ part of 'data342.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data342 _$Data342FromJson(Map<String, dynamic> json) =>
-    Data342(count: Count6.fromJson(json['count'] as Map<String, dynamic>));
+Data342 _$Data342FromJson(Map<String, dynamic> json) => Data342(
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  role: UserRole.fromJson(json['role'] as String),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+);
 
 Map<String, dynamic> _$Data342ToJson(Data342 instance) => <String, dynamic>{
-  'count': instance.count,
+  'id': instance.id,
+  'name': instance.name,
+  'role': instance.role,
+  'branch_id': instance.branchId,
 };

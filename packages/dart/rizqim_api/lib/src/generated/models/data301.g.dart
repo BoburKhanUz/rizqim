@@ -7,33 +7,43 @@ part of 'data301.dart';
 // **************************************************************************
 
 Data301 _$Data301FromJson(Map<String, dynamic> json) => Data301(
-  period: Period10.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  groupBy: json['group_by'] as String,
-  basis: json['basis'] as String,
-  basisLabel: json['basis_label'] as String,
-  estimate: json['estimate'] as bool,
-  hasRecipes: json['has_recipes'] as bool,
-  totals: Totals7.fromJson(json['totals'] as Map<String, dynamic>),
-  refunds: Refunds3.fromJson(json['refunds'] as Map<String, dynamic>),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows6.fromJson(e as Map<String, dynamic>))
+  enabled: json['enabled'] as bool,
+  sendTime: json['send_time'] as String,
+  recipients: json['recipients'] as String,
+  branchIds: (json['branch_ids'] as List<dynamic>?)
+      ?.map((e) => (e as num).toInt())
       .toList(),
-  limits: (json['limits'] as List<dynamic>).map((e) => e as String).toList(),
-  generatedAt: json['generated_at'] as String,
+  perBranch: json['per_branch'] as bool,
+  includeProfit: json['include_profit'] as bool,
+  includeLowStock: json['include_low_stock'] as bool,
+  timezone: json['timezone'] as String,
+  nextDueAt: json['next_due_at'] as String?,
+  sendTimes: (json['send_times'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  storeChatLinked: json['store_chat_linked'] as bool,
+  ownersWithTelegram: (json['owners_with_telegram'] as num).toInt(),
+  paused: json['paused'] as String?,
+  lastError: json['last_error'] as String?,
+  lastRun: json['last_run'] == null
+      ? null
+      : LastRun2.fromJson(json['last_run'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data301ToJson(Data301 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'group_by': instance.groupBy,
-  'basis': instance.basis,
-  'basis_label': instance.basisLabel,
-  'estimate': instance.estimate,
-  'has_recipes': instance.hasRecipes,
-  'totals': instance.totals,
-  'refunds': instance.refunds,
-  'rows': instance.rows,
-  'limits': instance.limits,
-  'generated_at': instance.generatedAt,
+  'enabled': instance.enabled,
+  'send_time': instance.sendTime,
+  'recipients': instance.recipients,
+  'branch_ids': instance.branchIds,
+  'per_branch': instance.perBranch,
+  'include_profit': instance.includeProfit,
+  'include_low_stock': instance.includeLowStock,
+  'timezone': instance.timezone,
+  'next_due_at': instance.nextDueAt,
+  'send_times': instance.sendTimes,
+  'store_chat_linked': instance.storeChatLinked,
+  'owners_with_telegram': instance.ownersWithTelegram,
+  'paused': instance.paused,
+  'last_error': instance.lastError,
+  'last_run': instance.lastRun,
 };

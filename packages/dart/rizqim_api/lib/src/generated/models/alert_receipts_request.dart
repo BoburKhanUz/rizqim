@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items100.dart';
+import 'items107.dart';
 
 part 'alert_receipts_request.g.dart';
 
@@ -30,7 +30,7 @@ class AlertReceiptsRequest {
   final bool channelEnabled;
 
   /// At most 50; empty: only `channel_enabled` is reported and the server's time asked for.
-  final List<Items100> items;
+  final List<Items107> items;
 
   Map<String, Object?> toJson() => _$AlertReceiptsRequestToJson(this);
 }

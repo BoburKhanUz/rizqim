@@ -4,42 +4,63 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order_alert_state.dart';
-import 'acked_by2.dart';
-import 'order_alert_ack_via.dart';
-import 'order_alert_ack_reason.dart';
+import 'staff36.dart';
+import 'holders14.dart';
+import 'recorded_by14.dart';
+import 'corrections21.dart';
 
 part 'data539.g.dart';
 
 @JsonSerializable()
 class Data539 {
   const Data539({
-    required this.id,
+    required this.uuid,
+    required this.method,
+    required this.source,
+    required this.amount,
+    required this.originalAmount,
+    required this.mode,
+    required this.staff,
+    required this.holders,
+    required this.businessDate,
     required this.orderUuid,
-    required this.state,
-    required this.ackedAt,
-    required this.ackedBy,
-    required this.ackVia,
-    required this.ackReason,
-    required this.version,
+    required this.billUuid,
+    required this.paymentUuid,
+    required this.shiftUuid,
+    required this.recordedBy,
+    required this.closed,
+    required this.corrections,
+    required this.createdAt,
   });
 
   factory Data539.fromJson(Map<String, Object?> json) =>
       _$Data539FromJson(json);
 
-  final int id;
+  final String uuid;
+  final String method;
+  final String? source;
+  final String amount;
+  @JsonKey(name: 'original_amount')
+  final String originalAmount;
+  final String mode;
+  final Staff36? staff;
+  final List<Holders14> holders;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
   @JsonKey(name: 'order_uuid')
-  final String orderUuid;
-  final OrderAlertState state;
-  @JsonKey(name: 'acked_at')
-  final String? ackedAt;
-  @JsonKey(name: 'acked_by')
-  final AckedBy2? ackedBy;
-  @JsonKey(name: 'ack_via')
-  final OrderAlertAckVia? ackVia;
-  @JsonKey(name: 'ack_reason')
-  final OrderAlertAckReason? ackReason;
-  final int version;
+  final String? orderUuid;
+  @JsonKey(name: 'bill_uuid')
+  final String? billUuid;
+  @JsonKey(name: 'payment_uuid')
+  final String? paymentUuid;
+  @JsonKey(name: 'shift_uuid')
+  final String? shiftUuid;
+  @JsonKey(name: 'recorded_by')
+  final RecordedBy14? recordedBy;
+  final bool closed;
+  final List<Corrections21> corrections;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data539ToJson(this);
 }

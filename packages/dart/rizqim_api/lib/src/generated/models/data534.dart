@@ -4,34 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'poll_seconds.dart';
-import 'reverb.dart';
+import 'payment13.dart';
+import 'bill8.dart';
+import 'order19.dart';
+import 'remainder.dart';
 
 part 'data534.g.dart';
 
 @JsonSerializable()
 class Data534 {
   const Data534({
-    required this.status,
-    required this.live,
-    required this.heartbeatSeconds,
-    required this.silenceSeconds,
-    required this.pollSeconds,
-    required this.reverb,
+    required this.payment,
+    required this.bill,
+    required this.order,
+    required this.remainder,
   });
 
   factory Data534.fromJson(Map<String, Object?> json) =>
       _$Data534FromJson(json);
 
-  final String status;
-  final bool live;
-  @JsonKey(name: 'heartbeat_seconds')
-  final int heartbeatSeconds;
-  @JsonKey(name: 'silence_seconds')
-  final int silenceSeconds;
-  @JsonKey(name: 'poll_seconds')
-  final PollSeconds pollSeconds;
-  final Reverb? reverb;
+  final Payment13 payment;
+  final Bill8 bill;
+  final Order19 order;
+  final Remainder? remainder;
 
   Map<String, Object?> toJson() => _$Data534ToJson(this);
 }

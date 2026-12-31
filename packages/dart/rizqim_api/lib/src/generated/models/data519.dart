@@ -4,29 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'payment13.dart';
-import 'bill8.dart';
-import 'order19.dart';
-import 'remainder.dart';
+import 'fiscal43.dart';
 
 part 'data519.g.dart';
 
 @JsonSerializable()
 class Data519 {
   const Data519({
-    required this.payment,
-    required this.bill,
-    required this.order,
-    required this.remainder,
+    required this.uuid,
+    required this.orderUuid,
+    required this.billUuid,
+    required this.paymentUuid,
+    required this.amount,
+    required this.method,
+    required this.reason,
+    required this.approvedBy,
+    required this.fiscal,
+    required this.createdAt,
   });
 
   factory Data519.fromJson(Map<String, Object?> json) =>
       _$Data519FromJson(json);
 
-  final Payment13 payment;
-  final Bill8 bill;
-  final Order19 order;
-  final Remainder? remainder;
+  final String uuid;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
+  @JsonKey(name: 'bill_uuid')
+  final String? billUuid;
+  @JsonKey(name: 'payment_uuid')
+  final String? paymentUuid;
+  final String amount;
+  final String method;
+  final String reason;
+  @JsonKey(name: 'approved_by')
+  final int? approvedBy;
+  final Fiscal43 fiscal;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data519ToJson(this);
 }

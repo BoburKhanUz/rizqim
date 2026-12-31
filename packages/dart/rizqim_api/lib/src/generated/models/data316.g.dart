@@ -6,12 +6,9 @@ part of 'data316.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data316 _$Data316FromJson(Map<String, dynamic> json) => Data316(
-  staff: Staff6.fromJson(json['staff'] as Map<String, dynamic>),
-  inviteLink: json['invite_link'] as String,
-);
+Data316 _$Data316FromJson(Map<String, dynamic> json) =>
+    Data316(id: (json['id'] as num).toInt());
 
 Map<String, dynamic> _$Data316ToJson(Data316 instance) => <String, dynamic>{
-  'staff': instance.staff,
-  'invite_link': instance.inviteLink,
+  'id': instance.id,
 };

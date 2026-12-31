@@ -584,7 +584,8 @@ class OwnerDailyReportsTest extends TestCase
         $this->partialMock(Entitlements::class, fn ($mock) => $mock->shouldReceive('settingsLocked')->andReturn(true));
         $this->api($this->owner, 'PUT', '/daily-settings', $valid)->assertOk()->assertJsonPath('data.enabled', false)->assertJsonPath('data.paused', 'subscription_locked');
         $routes = collect(app('router')->getRoutes())->filter(fn ($route) => str_contains($route->uri(), 'owner/reports/da'));
-        $this->assertCount(4, $routes);
+        // The three settings routes, the day and the day explained
+        $this->assertCount(5, $routes);
         foreach ($routes as $route) {
             $this->assertNotContains('billing.unlocked', $route->gatherMiddleware(), $route->uri());
             $this->assertContains('not-staff-session', $route->gatherMiddleware(), $route->uri());

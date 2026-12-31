@@ -4,28 +4,44 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'user37.dart';
+import 'store10.dart';
+import 'branches10.dart';
+import 'linked_stores.dart';
+import 'features.dart';
+import 'alert.dart';
+import 'app.dart';
+
 part 'data555.g.dart';
 
 @JsonSerializable()
 class Data555 {
   const Data555({
-    required this.id,
-    required this.name,
-    required this.role,
-    required this.staffCode,
-    required this.photoUrl,
+    required this.user,
+    required this.store,
+    required this.branches,
+    required this.linkedStores,
+    required this.permissions,
+    required this.features,
+    required this.alert,
+    required this.app,
+    required this.serverTime,
   });
 
   factory Data555.fromJson(Map<String, Object?> json) =>
       _$Data555FromJson(json);
 
-  final int id;
-  final String name;
-  final String role;
-  @JsonKey(name: 'staff_code')
-  final String? staffCode;
-  @JsonKey(name: 'photo_url')
-  final String? photoUrl;
+  final User37 user;
+  final Store10 store;
+  final List<Branches10> branches;
+  @JsonKey(name: 'linked_stores')
+  final List<LinkedStores> linkedStores;
+  final List<String> permissions;
+  final Features features;
+  final Alert alert;
+  final App app;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data555ToJson(this);
 }

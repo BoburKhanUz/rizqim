@@ -7,13 +7,17 @@ part of 'data364.dart';
 // **************************************************************************
 
 Data364 _$Data364FromJson(Map<String, dynamic> json) => Data364(
-  phone: json['phone'] as String,
-  expiresIn: (json['expires_in'] as num).toInt(),
-  resendIn: (json['resend_in'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  seesMoney: json['sees_money'] as bool,
+  receipts: (json['receipts'] as List<dynamic>)
+      .map((e) => Receipts2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data364ToJson(Data364 instance) => <String, dynamic>{
-  'phone': instance.phone,
-  'expires_in': instance.expiresIn,
-  'resend_in': instance.resendIn,
+  'branch_id': instance.branchId,
+  'sees_money': instance.seesMoney,
+  'receipts': instance.receipts,
+  'next_cursor': instance.nextCursor,
 };

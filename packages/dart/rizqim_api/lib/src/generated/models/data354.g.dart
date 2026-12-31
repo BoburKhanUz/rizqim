@@ -7,35 +7,41 @@ part of 'data354.dart';
 // **************************************************************************
 
 Data354 _$Data354FromJson(Map<String, dynamic> json) => Data354(
+  id: (json['id'] as num).toInt(),
+  status: MenuImportStatus.fromJson(json['status'] as String),
   branchId: (json['branch_id'] as num).toInt(),
+  createdAt: json['created_at'] as String,
   seesMoney: json['sees_money'] as bool,
-  from: json['from'] as String,
-  to: json['to'] as String,
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients6.fromJson(e as Map<String, dynamic>))
+  photos: (json['photos'] as List<dynamic>)
+      .map((e) => Photos7.fromJson(e as Map<String, dynamic>))
       .toList(),
-  dishes: (json['dishes'] as List<dynamic>)
-      .map((e) => Dishes5.fromJson(e as Map<String, dynamic>))
+  paper: Paper.fromJson(json['paper'] as Map<String, dynamic>),
+  total: json['total'] as String,
+  sameAs: json['same_as'] == null
+      ? null
+      : SameAs.fromJson(json['same_as'] as Map<String, dynamic>),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines31.fromJson(e as Map<String, dynamic>))
       .toList(),
-  ingredientsAmount: json['ingredients_amount'] as String?,
-  ingredientsAmountPartial: json['ingredients_amount_partial'] as bool?,
-  dishesAmount: json['dishes_amount'] as String?,
-  dishesAmountPartial: json['dishes_amount_partial'] as bool?,
-  unsoldAmount: json['unsold_amount'] as String?,
-  unsoldAmountPartial: json['unsold_amount_partial'] as bool?,
+  linesMax: (json['lines_max'] as num).toInt(),
+  linesCut: (json['lines_cut'] as num).toInt(),
+  result: json['result'] == null
+      ? null
+      : Result7.fromJson(json['result'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data354ToJson(Data354 instance) => <String, dynamic>{
+  'id': instance.id,
+  'status': instance.status,
   'branch_id': instance.branchId,
+  'created_at': instance.createdAt,
   'sees_money': instance.seesMoney,
-  'from': instance.from,
-  'to': instance.to,
-  'ingredients': instance.ingredients,
-  'dishes': instance.dishes,
-  'ingredients_amount': instance.ingredientsAmount,
-  'ingredients_amount_partial': instance.ingredientsAmountPartial,
-  'dishes_amount': instance.dishesAmount,
-  'dishes_amount_partial': instance.dishesAmountPartial,
-  'unsold_amount': instance.unsoldAmount,
-  'unsold_amount_partial': instance.unsoldAmountPartial,
+  'photos': instance.photos,
+  'paper': instance.paper,
+  'total': instance.total,
+  'same_as': instance.sameAs,
+  'lines': instance.lines,
+  'lines_max': instance.linesMax,
+  'lines_cut': instance.linesCut,
+  'result': instance.result,
 };

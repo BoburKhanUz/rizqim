@@ -113,6 +113,7 @@ const CATEGORIES = [
 const slugify = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'taom'
 
 export class FakeMenu {
+  categories = [...CATEGORIES]
   products: FakeProduct[] = []
   groups: FakeGroup[] = []
   stopList: FakeStopEntry[] = []
@@ -133,10 +134,15 @@ export class FakeMenu {
     this.addProduct({ name: 'Lagmon', categoryId: 2, variants: [{ name: 'Kichik', price: '28000.00' }, { name: 'Katta', price: '38000.00' }] })
   }
 
+  /** One more category (test setup). */
+  addCategory(id: number, name: string): void {
+    this.categories.push({ id, uuid: `c0000000-0000-4000-8000-${String(id).padStart(12, '0')}`, parent_id: null, name, slug: slugify(name), sort_order: this.categories.length, is_active: true })
+  }
+
   /** Puts a product into the menu directly (test setup). */
   addProduct(input: { name: string; categoryId?: number; variants: Array<{ name: string; price: string; unit?: FakeVariant['unit']; step?: string; min?: string }> }): FakeProduct {
     const id = ++this.counter
-    const category = CATEGORIES.find((candidate) => candidate.id === (input.categoryId ?? 2)) ?? null
+    const category = this.categories.find((candidate) => candidate.id === (input.categoryId ?? 2)) ?? null
     const product: FakeProduct = {
       id,
       uuid: `p0000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
@@ -195,7 +201,7 @@ export class FakeMenu {
     const variants = JSON.parse(String(form.get('variants') ?? '[]')) as Array<Record<string, unknown>>
     const errors: Record<string, string[]> = {}
     if (name === '') errors.name = ["Taom nomini kiriting."]
-    if (!CATEGORIES.some((category) => category.id === Number(form.get('category_id')))) errors.category_id = ['Kategoriya topilmadi.']
+    if (!this.categories.some((category) => category.id === Number(form.get('category_id')))) errors.category_id = ['Kategoriya topilmadi.']
     if (variants.length === 0) errors.variants = ["Kamida bitta variant bo'lishi kerak."]
     variants.forEach((variant, index) => {
       if (!(Number(variant.price) > 0)) errors[`variants.${index}.price`] = ["Narx noldan katta bo'lishi kerak."]
@@ -213,7 +219,7 @@ export class FakeMenu {
     if (Object.keys(errors).length > 0) return fail(422, 'The given data was invalid.', errors)
 
     const id = existing?.id ?? ++this.counter
-    const category = CATEGORIES.find((candidate) => candidate.id === Number(form.get('category_id')))!
+    const category = this.categories.find((candidate) => candidate.id === Number(form.get('category_id')))!
     const kept = new Map((existing?.variants ?? []).map((variant) => [variant.id, variant]))
     const product: FakeProduct = {
       ...(existing ?? this.addBlank(id)),
@@ -378,7 +384,7 @@ export class FakeMenu {
     const path = req.path
 
     if (req.method === 'GET' && path === '/v1/owner/products') return ok(this.products)
-    if (req.method === 'GET' && path === '/v1/owner/categories') return ok(CATEGORIES)
+    if (req.method === 'GET' && path === '/v1/owner/categories') return ok(this.categories)
     if (req.method === 'POST' && path === '/v1/owner/products' && form) return this.saveProduct(form, null)
     if ((match = /^\/v1\/owner\/products\/(\d+)$/.exec(path))) {
       const product = this.products.find((candidate) => candidate.id === Number(match![1]))

@@ -7,29 +7,13 @@ part of 'data318.dart';
 // **************************************************************************
 
 Data318 _$Data318FromJson(Map<String, dynamic> json) => Data318(
-  uuid: json['uuid'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
-  userId: (json['user_id'] as num?)?.toInt(),
-  userName: json['user_name'] as String?,
-  role: json['role'] as String?,
-  roleLabel: json['role_label'] as String?,
-  effectiveFrom: json['effective_from'] as String,
-  components: (json['components'] as List<dynamic>)
-      .map((e) => Components2.fromJson(e as Map<String, dynamic>))
+  channels: json['channels'] as List<dynamic>,
+  settings: (json['settings'] as List<dynamic>)
+      .map((e) => Settings7.fromJson(e as Map<String, dynamic>))
       .toList(),
-  note: json['note'] as String?,
-  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data318ToJson(Data318 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'branch_id': instance.branchId,
-  'user_id': instance.userId,
-  'user_name': instance.userName,
-  'role': instance.role,
-  'role_label': instance.roleLabel,
-  'effective_from': instance.effectiveFrom,
-  'components': instance.components,
-  'note': instance.note,
-  'updated_at': instance.updatedAt,
+  'channels': instance.channels,
+  'settings': instance.settings,
 };

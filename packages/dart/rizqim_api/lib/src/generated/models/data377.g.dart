@@ -7,29 +7,17 @@ part of 'data377.dart';
 // **************************************************************************
 
 Data377 _$Data377FromJson(Map<String, dynamic> json) => Data377(
-  daysBefore: (json['days_before'] as num).toInt(),
-  rulePercent: json['rule_percent'] as String,
-  paid: json['paid'] as String,
-  computedRetained: json['computed_retained'] as String,
-  retained: json['retained'] as String,
-  refund: json['refund'] as String,
-  overridden: json['overridden'] as bool,
-  cashRefund: json['cash_refund'] as String,
-  transferRefund: json['transfer_refund'] as String,
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows10.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  smsEnabled: json['sms_enabled'] as bool,
+  smsPhones: (json['sms_phones'] as List<dynamic>)
+      .map((e) => SmsPhones.fromJson(e as Map<String, dynamic>))
       .toList(),
+  maxSmsPhones: (json['max_sms_phones'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data377ToJson(Data377 instance) => <String, dynamic>{
-  'days_before': instance.daysBefore,
-  'rule_percent': instance.rulePercent,
-  'paid': instance.paid,
-  'computed_retained': instance.computedRetained,
-  'retained': instance.retained,
-  'refund': instance.refund,
-  'overridden': instance.overridden,
-  'cash_refund': instance.cashRefund,
-  'transfer_refund': instance.transferRefund,
-  'rows': instance.rows,
+  'branch_id': instance.branchId,
+  'sms_enabled': instance.smsEnabled,
+  'sms_phones': instance.smsPhones,
+  'max_sms_phones': instance.maxSmsPhones,
 };

@@ -7,13 +7,13 @@ part of 'data418.dart';
 // **************************************************************************
 
 Data418 _$Data418FromJson(Map<String, dynamic> json) => Data418(
-  booking: Booking4.fromJson(json['booking'] as Map<String, dynamic>),
-  payment: Payment10.fromJson(json['payment'] as Map<String, dynamic>),
-  fiscal: Fiscal34.fromJson(json['fiscal'] as Map<String, dynamic>),
+  requestId: json['request_id'] as String,
+  printerId: (json['printer_id'] as num?)?.toInt(),
+  targetDevice: json['target_device'] as String?,
 );
 
 Map<String, dynamic> _$Data418ToJson(Data418 instance) => <String, dynamic>{
-  'booking': instance.booking,
-  'payment': instance.payment,
-  'fiscal': instance.fiscal,
+  'request_id': instance.requestId,
+  'printer_id': instance.printerId,
+  'target_device': instance.targetDevice,
 };

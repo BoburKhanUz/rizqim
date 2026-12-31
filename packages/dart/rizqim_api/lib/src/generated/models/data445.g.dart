@@ -7,13 +7,13 @@ part of 'data445.dart';
 // **************************************************************************
 
 Data445 _$Data445FromJson(Map<String, dynamic> json) => Data445(
-  channel: json['channel'] as String,
-  lastRemindedAt: json['last_reminded_at'] as String,
-  nextAllowedAt: json['next_allowed_at'] as String,
+  handoverUuid: json['handover_uuid'] as String,
+  cashMovementUuid: json['cash_movement_uuid'] as String,
+  balance: json['balance'] as String,
 );
 
 Map<String, dynamic> _$Data445ToJson(Data445 instance) => <String, dynamic>{
-  'channel': instance.channel,
-  'last_reminded_at': instance.lastRemindedAt,
-  'next_allowed_at': instance.nextAllowedAt,
+  'handover_uuid': instance.handoverUuid,
+  'cash_movement_uuid': instance.cashMovementUuid,
+  'balance': instance.balance,
 };

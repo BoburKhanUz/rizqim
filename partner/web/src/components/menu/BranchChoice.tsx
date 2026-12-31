@@ -11,10 +11,11 @@ import { useBranchScope } from '../shell/BranchScope';
 // (useBranchScope), so a stop never lands on another branch than the one the panel shows. Only when the top bar says
 // "all branches" does the page offer its own picker (starting at the first branch). The list is the backend's (a
 // branch-bound caller gets their own branch only).
-export function useBranchChoice() {
+// `first`: the branch an address names, until another one is picked.
+export function useBranchChoice(first?: number) {
   const query = useMenuBranches();
   const scope = useBranchScope();
-  const [chosen, setChosen] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<number | null>(first ?? null);
   const all = query.data ?? NO_BRANCHES;
   const scoped = scope.branchId === null ? NO_BRANCHES : all.filter((branch) => branch.id === scope.branchId);
   const followsScope = scoped.length > 0;

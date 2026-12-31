@@ -22,6 +22,7 @@ use Tests\TestCase;
  */
 class PaymentMerchantScopeMigrationTest extends TestCase
 {
+    use \Tests\Concerns\KeepsAutovacuumAway;
     use \Tests\Support\PurgesStores;
     private const SCOPE = 'migrations/2026_12_09_100100_scope_payment_transaction_ids_by_merchant_account.php';
     // Its index is on merchant_scope: it goes with the column when SCOPE rolls back
@@ -41,6 +42,7 @@ class PaymentMerchantScopeMigrationTest extends TestCase
         parent::setUp();
 
         $this->artisan('migrate', ['--force' => true]);
+        $this->keepAutovacuumAway();
         $this->store = Store::forceCreate(['name' => 'Scope ' . Str::random(6), 'status' => 'active', 'payment_settings' => ['cash' => ['enabled' => true]]]);
         $this->customer = User::create(['name' => 'Mijoz', 'phone' => '+99890' . random_int(1000000, 9999999), 'password' => bcrypt('x')]);
     }
@@ -52,6 +54,7 @@ class PaymentMerchantScopeMigrationTest extends TestCase
         (require database_path(self::SCOPE))->up();
         (require database_path(self::STATEMENT))->up();
         StoreTopupRequest::where('store_id', $this->store->id)->delete();
+        $this->letAutovacuumBack();
         // Wave T5: orders and the store's other journals do not go with the store, they are removed first
         $this->purgeStores([$this->store->id, $this->own?->id], [$this->customer->id]);
 

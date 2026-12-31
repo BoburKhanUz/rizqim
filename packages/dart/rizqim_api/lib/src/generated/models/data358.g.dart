@@ -7,13 +7,17 @@ part of 'data358.dart';
 // **************************************************************************
 
 Data358 _$Data358FromJson(Map<String, dynamic> json) => Data358(
-  branchId: (json['branch_id'] as num).toInt(),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries4.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  receiptUuid: json['receipt_uuid'] as String,
+  lines: (json['lines'] as num).toInt(),
+  created: (json['created'] as num).toInt(),
+  total: json['total'] as String,
+  already: json['already'] as bool,
 );
 
 Map<String, dynamic> _$Data358ToJson(Data358 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'entries': instance.entries,
+  'receipt_uuid': instance.receiptUuid,
+  'lines': instance.lines,
+  'created': instance.created,
+  'total': instance.total,
+  'already': instance.already,
 };

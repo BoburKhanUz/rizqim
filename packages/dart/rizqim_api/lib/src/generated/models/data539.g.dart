@@ -7,29 +7,49 @@ part of 'data539.dart';
 // **************************************************************************
 
 Data539 _$Data539FromJson(Map<String, dynamic> json) => Data539(
-  id: (json['id'] as num).toInt(),
-  orderUuid: json['order_uuid'] as String,
-  state: OrderAlertState.fromJson(json['state'] as String),
-  ackedAt: json['acked_at'] as String?,
-  ackedBy: json['acked_by'] == null
+  uuid: json['uuid'] as String,
+  method: json['method'] as String,
+  source: json['source'] as String?,
+  amount: json['amount'] as String,
+  originalAmount: json['original_amount'] as String,
+  mode: json['mode'] as String,
+  staff: json['staff'] == null
       ? null
-      : AckedBy2.fromJson(json['acked_by'] as Map<String, dynamic>),
-  ackVia: json['ack_via'] == null
+      : Staff36.fromJson(json['staff'] as Map<String, dynamic>),
+  holders: (json['holders'] as List<dynamic>)
+      .map((e) => Holders14.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  businessDate: json['business_date'] as String,
+  orderUuid: json['order_uuid'] as String?,
+  billUuid: json['bill_uuid'] as String?,
+  paymentUuid: json['payment_uuid'] as String?,
+  shiftUuid: json['shift_uuid'] as String?,
+  recordedBy: json['recorded_by'] == null
       ? null
-      : OrderAlertAckVia.fromJson(json['ack_via'] as String),
-  ackReason: json['ack_reason'] == null
-      ? null
-      : OrderAlertAckReason.fromJson(json['ack_reason'] as String),
-  version: (json['version'] as num).toInt(),
+      : RecordedBy14.fromJson(json['recorded_by'] as Map<String, dynamic>),
+  closed: json['closed'] as bool,
+  corrections: (json['corrections'] as List<dynamic>)
+      .map((e) => Corrections21.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data539ToJson(Data539 instance) => <String, dynamic>{
-  'id': instance.id,
+  'uuid': instance.uuid,
+  'method': instance.method,
+  'source': instance.source,
+  'amount': instance.amount,
+  'original_amount': instance.originalAmount,
+  'mode': instance.mode,
+  'staff': instance.staff,
+  'holders': instance.holders,
+  'business_date': instance.businessDate,
   'order_uuid': instance.orderUuid,
-  'state': instance.state,
-  'acked_at': instance.ackedAt,
-  'acked_by': instance.ackedBy,
-  'ack_via': instance.ackVia,
-  'ack_reason': instance.ackReason,
-  'version': instance.version,
+  'bill_uuid': instance.billUuid,
+  'payment_uuid': instance.paymentUuid,
+  'shift_uuid': instance.shiftUuid,
+  'recorded_by': instance.recordedBy,
+  'closed': instance.closed,
+  'corrections': instance.corrections,
+  'created_at': instance.createdAt,
 };

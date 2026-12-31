@@ -7,17 +7,41 @@ part of 'data355.dart';
 // **************************************************************************
 
 Data355 _$Data355FromJson(Map<String, dynamic> json) => Data355(
+  id: (json['id'] as num).toInt(),
+  status: MenuImportStatus.fromJson(json['status'] as String),
   branchId: (json['branch_id'] as num).toInt(),
+  createdAt: json['created_at'] as String,
   seesMoney: json['sees_money'] as bool,
-  writeoffs: (json['writeoffs'] as List<dynamic>)
-      .map((e) => Writeoffs2.fromJson(e as Map<String, dynamic>))
+  photos: (json['photos'] as List<dynamic>)
+      .map((e) => Photos8.fromJson(e as Map<String, dynamic>))
       .toList(),
-  nextCursor: json['next_cursor'] as String?,
+  paper: Paper2.fromJson(json['paper'] as Map<String, dynamic>),
+  total: json['total'] as String,
+  sameAs: json['same_as'] == null
+      ? null
+      : SameAs2.fromJson(json['same_as'] as Map<String, dynamic>),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines32.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  linesMax: (json['lines_max'] as num).toInt(),
+  linesCut: (json['lines_cut'] as num).toInt(),
+  result: json['result'] == null
+      ? null
+      : Result8.fromJson(json['result'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data355ToJson(Data355 instance) => <String, dynamic>{
+  'id': instance.id,
+  'status': instance.status,
   'branch_id': instance.branchId,
+  'created_at': instance.createdAt,
   'sees_money': instance.seesMoney,
-  'writeoffs': instance.writeoffs,
-  'next_cursor': instance.nextCursor,
+  'photos': instance.photos,
+  'paper': instance.paper,
+  'total': instance.total,
+  'same_as': instance.sameAs,
+  'lines': instance.lines,
+  'lines_max': instance.linesMax,
+  'lines_cut': instance.linesCut,
+  'result': instance.result,
 };

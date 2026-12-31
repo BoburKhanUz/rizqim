@@ -4,42 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order_alert_state.dart';
-import 'acked_by.dart';
-import 'order_alert_ack_via.dart';
-import 'order_alert_ack_reason.dart';
+import 'channels5.dart';
+import 'debt_reminder_refusal.dart';
 
 part 'data459.g.dart';
 
 @JsonSerializable()
 class Data459 {
   const Data459({
-    required this.id,
-    required this.orderUuid,
-    required this.state,
-    required this.ackedAt,
-    required this.ackedBy,
-    required this.ackVia,
-    required this.ackReason,
-    required this.version,
+    required this.text,
+    required this.channels,
+    required this.enabled,
+    required this.cooldownDays,
+    required this.canSend,
+    required this.reason,
+    required this.reasonText,
+    required this.lastRemindedAt,
+    required this.nextAllowedAt,
   });
 
   factory Data459.fromJson(Map<String, Object?> json) =>
       _$Data459FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'order_uuid')
-  final String orderUuid;
-  final OrderAlertState state;
-  @JsonKey(name: 'acked_at')
-  final String? ackedAt;
-  @JsonKey(name: 'acked_by')
-  final AckedBy? ackedBy;
-  @JsonKey(name: 'ack_via')
-  final OrderAlertAckVia? ackVia;
-  @JsonKey(name: 'ack_reason')
-  final OrderAlertAckReason? ackReason;
-  final int version;
+  final String? text;
+  final Channels5 channels;
+  final bool enabled;
+  @JsonKey(name: 'cooldown_days')
+  final int cooldownDays;
+  @JsonKey(name: 'can_send')
+  final bool canSend;
+  final DebtReminderRefusal? reason;
+  @JsonKey(name: 'reason_text')
+  final String? reasonText;
+  @JsonKey(name: 'last_reminded_at')
+  final String? lastRemindedAt;
+  @JsonKey(name: 'next_allowed_at')
+  final String? nextAllowedAt;
 
   Map<String, Object?> toJson() => _$Data459ToJson(this);
 }

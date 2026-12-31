@@ -7,11 +7,15 @@ part of 'data537.dart';
 // **************************************************************************
 
 Data537 _$Data537FromJson(Map<String, dynamic> json) => Data537(
-  sendAt: json['send_at'] as String,
-  devices: (json['devices'] as num).toInt(),
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  serviceState: json['service_state'] as String?,
+  serviceStateAt: json['service_state_at'] as String?,
 );
 
 Map<String, dynamic> _$Data537ToJson(Data537 instance) => <String, dynamic>{
-  'send_at': instance.sendAt,
-  'devices': instance.devices,
+  'id': instance.id,
+  'name': instance.name,
+  'service_state': instance.serviceState,
+  'service_state_at': instance.serviceStateAt,
 };

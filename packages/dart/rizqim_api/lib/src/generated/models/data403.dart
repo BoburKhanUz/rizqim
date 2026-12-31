@@ -4,25 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'event9.dart';
+import 'guests2.dart';
+import 'stations11.dart';
+import 'osh5.dart';
+import 'warnings17.dart';
+
 part 'data403.g.dart';
 
 @JsonSerializable()
 class Data403 {
   const Data403({
-    required this.requestId,
-    required this.printerId,
-    required this.targetDevice,
+    required this.event,
+    required this.guests,
+    required this.stations,
+    required this.osh,
+    required this.warnings,
   });
 
   factory Data403.fromJson(Map<String, Object?> json) =>
       _$Data403FromJson(json);
 
-  @JsonKey(name: 'request_id')
-  final String requestId;
-  @JsonKey(name: 'printer_id')
-  final int? printerId;
-  @JsonKey(name: 'target_device')
-  final String? targetDevice;
+  final Event9 event;
+  final Guests2 guests;
+  final List<Stations11> stations;
+  final Osh5? osh;
+  final List<Warnings17> warnings;
 
   Map<String, Object?> toJson() => _$Data403ToJson(this);
 }

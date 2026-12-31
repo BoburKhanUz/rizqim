@@ -307,6 +307,7 @@ class StockReadApiTest extends TestCase
             [
                 'uuid' => (string) $first->uuid, 'branch_id' => $this->branch->id, 'note' => 'Qassob', 'created_by_name' => $this->owner->name,
                 'cash_movement_uuid' => (string) $expense->uuid, 'cash_movement_category' => 'meat', 'voided_at' => null, 'voided_by_name' => null, 'void_reason' => null,
+                'document_number' => null, 'document_date' => null, 'supplier' => null, // typed by hand
                 'lines' => [
                     ['ingredient_id' => $this->meat->id, 'name' => "Go'sht", 'base_unit' => 'kg', 'quantity' => '10.000000', 'amount' => '950000.00', 'unit_cost' => '95000.0000'],
                     ['ingredient_id' => $this->oil->id, 'name' => "Yog'", 'base_unit' => 'l', 'quantity' => '0.500000', 'amount' => null, 'unit_cost' => null],

@@ -7,31 +7,15 @@ part of 'data292.dart';
 // **************************************************************************
 
 Data292 _$Data292FromJson(Map<String, dynamic> json) => Data292(
-  period: Period6.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  collecting: json['collecting'] as bool,
-  computedAt: json['computed_at'] as String?,
-  summary: Summary6.fromJson(json['summary'] as Map<String, dynamic>),
-  anonymous: Anonymous.fromJson(json['anonymous'] as Map<String, dynamic>),
-  months: (json['months'] as List<dynamic>)
-      .map((e) => Months.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  histogram: (json['histogram'] as List<dynamic>)
-      .map((e) => Histogram.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  top: (json['top'] as List<dynamic>?)
-      ?.map((e) => Top.fromJson(e as Map<String, dynamic>))
+  productId: (json['product_id'] as num).toInt(),
+  channels: json['channels'] as List<dynamic>,
+  prices: (json['prices'] as List<dynamic>)
+      .map((e) => Prices6.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data292ToJson(Data292 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'collecting': instance.collecting,
-  'computed_at': instance.computedAt,
-  'summary': instance.summary,
-  'anonymous': instance.anonymous,
-  'months': instance.months,
-  'histogram': instance.histogram,
-  'top': instance.top,
+  'product_id': instance.productId,
+  'channels': instance.channels,
+  'prices': instance.prices,
 };

@@ -7,19 +7,13 @@ part of 'data379.dart';
 // **************************************************************************
 
 Data379 _$Data379FromJson(Map<String, dynamic> json) => Data379(
-  contractNo: json['contract_no'] as String?,
-  text: json['text'] as String,
-  lines: (json['lines'] as List<dynamic>).map((e) => e as String).toList(),
-  fields: Map<String, String>.from(json['fields'] as Map),
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings13.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  phone: json['phone'] as String,
+  expiresIn: (json['expires_in'] as num).toInt(),
+  resendIn: (json['resend_in'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data379ToJson(Data379 instance) => <String, dynamic>{
-  'contract_no': instance.contractNo,
-  'text': instance.text,
-  'lines': instance.lines,
-  'fields': instance.fields,
-  'warnings': instance.warnings,
+  'phone': instance.phone,
+  'expires_in': instance.expiresIn,
+  'resend_in': instance.resendIn,
 };

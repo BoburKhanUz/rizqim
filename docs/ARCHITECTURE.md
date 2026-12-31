@@ -112,7 +112,7 @@ flowchart LR
     API -- SMS --> ESK[Eskiz / sms.onlinegroup.uz]
 ```
 
-`queue`, `queue-reports`, `queue-sweep`, `scheduler` va `reverb` backend bilan **bir xil image va kod**dan ishlaydi, faqat buyrug'i
+`queue`, `queue-reports`, `queue-sweep`, `queue-photos`, `scheduler` va `reverb` backend bilan **bir xil image va kod**dan ishlaydi, faqat buyrug'i
 boshqa.
 
 ## 4. Backend ichki tuzilishi
@@ -391,6 +391,7 @@ Redis navbati, uchta nom:
 | `broadcasts` | `queue` | Reverb hodisalari (bitta urinish) |
 | `reports` | `queue-reports` | og'ir CSV hisobotlar (`SendOrderReport`), egalarning kechki hisoboti, statistika yig'malari; xabarlar ortida qolmasligi uchun alohida |
 | `sweep` | `queue-sweep` | tannarx va ombor hisobi (`CostSoldLines`, har 5 daqiqada); kechki hisobotlar ortida qolmasligi uchun alohida (S to'lqini, OPERATIONS 45-bo'lim) |
+| `photos` | `queue-photos` | rasmdan o'qish (`ReadMenuPhoto`): bitta rasm 4 daqiqagacha, hech kim uni kutib qolmasligi uchun alohida |
 
 `scheduler` (`schedule:work`):
 
@@ -451,7 +452,7 @@ Avval `changes` job o'zgargan papkalarni aniqlaydi, keyin faqat kerakli joblar i
 | `postgres` (17) | asosiy baza (tashqariga ochilmaydi) |
 | `redis` (7, AOF) | kesh, navbat, sessiya, rate limit |
 | `backend` | nginx + php-fpm; har ishga tushganda migratsiya, kesh, Telegram webhook (`backend/docker/entrypoint.sh`) |
-| `queue`, `queue-reports`, `queue-sweep` | navbat ishchilari (oxirgi ikkitasida protsessor chegarasi) |
+| `queue`, `queue-reports`, `queue-sweep`, `queue-photos` | navbat ishchilari (oxirgi uchtasida protsessor chegarasi) |
 | `scheduler` | `schedule:work` |
 | `reverb` | WebSocket serveri (`ext-uv`, `nofile` 65536) |
 | `frontend` | Mini App statikasi; `/api/`, `/storage/` → backend, `/app/` → reverb |

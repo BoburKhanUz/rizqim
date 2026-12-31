@@ -11,7 +11,7 @@ PutV1OwnerStockThresholdsResponse _$PutV1OwnerStockThresholdsResponseFromJson(
 ) => PutV1OwnerStockThresholdsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data353.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data368.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PutV1OwnerStockThresholdsResponseToJson(

@@ -12,6 +12,7 @@ Lines39 _$Lines39FromJson(Map<String, dynamic> json) => Lines39(
   baseUnit: json['base_unit'] as String?,
   quantity: json['quantity'] as String,
   amount: json['amount'] as String?,
+  unitCost: json['unit_cost'] as String?,
 );
 
 Map<String, dynamic> _$Lines39ToJson(Lines39 instance) => <String, dynamic>{
@@ -20,4 +21,5 @@ Map<String, dynamic> _$Lines39ToJson(Lines39 instance) => <String, dynamic>{
   'base_unit': instance.baseUnit,
   'quantity': instance.quantity,
   'amount': instance.amount,
+  'unit_cost': instance.unitCost,
 };

@@ -99,6 +99,8 @@ class CheckProductionConfigCommand extends Command
         $this->warnPaymentProviders();
         $this->warnPaymentCredentials();
         $this->warnCourierTracking();
+        $this->warnMenuPhoto();
+        $this->warnStockPhoto();
         $this->warnCustomerAppAddresses();
 
         if ($problems !== []) {
@@ -502,6 +504,23 @@ class CheckProductionConfigCommand extends Command
         }
 
         return [];
+    }
+
+    /** Entering a menu from photos: switched on, but nobody could read a photo. A warning alone: menus are entered by hand. */
+    private function warnMenuPhoto(): void
+    {
+        $problem = (bool) config('menu.photo.enabled') ? \App\Domain\MenuPhoto\MenuPhoto::problem() : null;
+        if ($problem !== null) {
+            $this->warn("OGOHLANTIRISH: MENU_PHOTO_ENABLED=1, lekin menyuni rasmdan kiritish ishlamaydi ({$problem}): restoranlarga ko'rinmaydi. Ildizdagi .env ni to'g'rilang (docs/MENU_PHOTO.md).");
+        }
+    }
+
+    private function warnStockPhoto(): void
+    {
+        $problem = (bool) config('stock.photo.enabled') ? \App\Domain\StockPhoto\StockPhoto::problem() : null;
+        if ($problem !== null) {
+            $this->warn("OGOHLANTIRISH: STOCK_PHOTO_ENABLED=1, lekin kirimni rasmdan kiritish ishlamaydi ({$problem}): restoranlarga ko'rinmaydi. Ildizdagi .env ni to'g'rilang (docs/STOCK_PHOTO.md).");
+        }
     }
 
     /**

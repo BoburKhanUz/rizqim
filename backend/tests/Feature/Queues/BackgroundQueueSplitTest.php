@@ -5,6 +5,8 @@ namespace Tests\Feature\Queues;
 use App\Enums\RecipeTarget;
 use App\Jobs\AggregateFunnelJob;
 use App\Jobs\CostSoldLines;
+use App\Jobs\ReadMenuPhoto;
+use App\Jobs\ReadStockPhoto;
 use App\Jobs\RefreshCampaignStatsJob;
 use App\Jobs\SendOrderReport;
 use App\Jobs\SendOwnerDailyReport;
@@ -155,9 +157,64 @@ class BackgroundQueueSplitTest extends TestCase
         $this->assertSame('sync', config('queue.connections.sweep.driver'));
     }
 
-    public function test_monitoring_lists_both_background_queues(): void
+    /**
+     * Reading a photo (App\Jobs\ReadMenuPhoto, ReadStockPhoto) takes up to four minutes and a menu is eight of them: a queue and a worker of
+     * their own, so that no evening report waits. In order: the reader's limit, the job's, the worker's, the time to stop, and
+     * only then would the queue hand the photo to somebody else.
+     */
+    public function test_photos_are_read_on_a_queue_of_their_own_with_time_for_a_dense_page(): void
+    {
+        $job = new ReadMenuPhoto(1, 7);
+        $stock = new ReadStockPhoto(1, 7);
+        foreach ([$job, $stock] as $one) {
+            $this->assertSame(['photos', 'photos'], [$one->connection, $one->queue]);
+            $this->assertSame([1, $job->timeout], [$one->tries, $one->timeout]);
+        }
+
+        $compose = (string) file_get_contents(base_path('../docker-compose.yml'));
+        $this->assertSame(1, preg_match('/^  queue-photos:\n((?:    .*\n)+)/m', $compose, $service));
+        $this->assertStringContainsString('"queue:work", "photos", "--queue=photos"', $service[1]);
+        $this->assertStringContainsString('"--tries=1"', $service[1]);
+        $this->assertSame(1, preg_match('/"--timeout=(\d+)"/', $service[1], $worker));
+        $this->assertSame(1, preg_match('/stop_grace_period: (\d+)s/', $service[1], $stop));
+        foreach (['docker-compose.images.yml', 'docker-compose.staging.yml'] as $file) {
+            $this->assertMatchesRegularExpression('/^  queue-photos:$/m', (string) file_get_contents(base_path("../{$file}")), $file);
+        }
+
+        // Two workers, the number in the file itself: `up -d` of the next deploy would undo a --scale by hand
+        $this->assertStringContainsString("deploy:\n      replicas: \${QUEUE_PHOTOS_WORKERS:-2}\n", $service[1]);
+        $this->assertStringNotContainsString('container_name', $service[1]);
+
+        $reader = config('menu.photo.timeout');
+        $this->assertSame([240, 240], [$reader, config('stock.photo.timeout')]);
+        $steps = [$reader, $job->timeout, (int) $worker[1], (int) $stop[1], config('queue.connections.photos.retry_after')];
+        foreach (array_slice($steps, 1) as $i => $step) {
+            $this->assertGreaterThanOrEqual($steps[$i] + 10, $step, implode(' < ', $steps));
+        }
+        $this->assertGreaterThanOrEqual((int) $worker[1] + 30, config('queue.connections.photos.retry_after'));
+        // One worker busy with a reading of full length is no line that stands still
+        $this->assertGreaterThan((int) $stop[1], config('menu.photo.still_minutes') * 60);
+        // A reading that is still going is not yet taken for a lost one
+        $this->assertGreaterThan(config('queue.connections.photos.retry_after'), min(config('menu.photo.stuck_minutes'), config('stock.photo.stuck_minutes')) * 60);
+    }
+
+    public function test_the_reader_never_gets_more_time_than_its_job(): void
+    {
+        foreach (['menu', 'stock'] as $kind) {
+            $name = strtoupper($kind) . '_PHOTO_TIMEOUT';
+            $_ENV[$name] = $_SERVER[$name] = '900';
+            try {
+                $this->assertLessThanOrEqual((new ReadMenuPhoto(1, 7))->timeout - 30, (require config_path("{$kind}.php"))['photo']['timeout']);
+            } finally {
+                unset($_ENV[$name], $_SERVER[$name]);
+            }
+        }
+    }
+
+    public function test_monitoring_lists_the_background_queues(): void
     {
         $names = app(QueueInspector::class)->names();
+        $this->assertContains('photos', $names);
         $this->assertContains('sweep', $names);
         $this->assertContains('reports', $names);
         $this->assertContains('default', $names);

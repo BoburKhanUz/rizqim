@@ -107,6 +107,9 @@ class RevisionMapCoverageTest extends TestCase
             // Plan step 5 (T3): the availability journal, written next to the stores / branches row that changed (which
             // touches its own scopes); read only when the owner opens the quality report
             'store_availability_events',
+            // The day explained: written next to the stop_list_entries row that changed (which touches its own scope); read only
+            // when the day story is opened
+            'stop_list_history',
             // T3 steps 4 and 21 (agent B1): campaigns (store_id = the store a campaign belongs to), the first touch of
             // a customer account and the bot's parked links. The marketing pages read them when they open (plain GET,
             // no ETag, no poll, no live channel); no till or order screen shows them
@@ -157,6 +160,12 @@ class RevisionMapCoverageTest extends TestCase
             'partner_alert_settings',
             // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: written with the `deliveries` row it follows; no store reads it
             'fleet_assignments', 'fleet_ops',
+            // A menu being entered from photos: its page asks GET /owner/menu-imports/{id} (no ETag) while photos are read; what
+            // is applied touches `products` and `product_variants` (STORE)
+            'menu_imports', 'menu_import_photos',
+            // A stock receipt being entered from a photo: the same; what is applied writes the stock ledger. The remembered
+            // names are read only while an import is shown
+            'stock_imports', 'stock_import_photos', 'stock_paper_names',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

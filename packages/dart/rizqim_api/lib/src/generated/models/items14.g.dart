@@ -7,17 +7,29 @@ part of 'items14.dart';
 // **************************************************************************
 
 Items14 _$Items14FromJson(Map<String, dynamic> json) => Items14(
-  quantityPerPerson: json['quantity_per_person'] as num,
-  productId: (json['product_id'] as num?)?.toInt(),
-  productVariantId: (json['product_variant_id'] as num?)?.toInt(),
-  name: json['name'] as String?,
-  unit: json['unit'] == null ? null : Unit2.fromJson(json['unit'] as String?),
+  key: json['key'] as String,
+  photo: (json['photo'] as num).toInt(),
+  box: json['box'] == null
+      ? null
+      : Box3.fromJson(json['box'] as Map<String, dynamic>),
+  name: json['name'] as String,
+  heading: json['heading'] as String,
+  categoryId: (json['category_id'] as num?)?.toInt(),
+  variants: (json['variants'] as List<dynamic>)
+      .map((e) => Variants5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  existing: json['existing'] == null
+      ? null
+      : Existing3.fromJson(json['existing'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Items14ToJson(Items14 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'product_variant_id': instance.productVariantId,
+  'key': instance.key,
+  'photo': instance.photo,
+  'box': instance.box,
   'name': instance.name,
-  'quantity_per_person': instance.quantityPerPerson,
-  'unit': instance.unit,
+  'heading': instance.heading,
+  'category_id': instance.categoryId,
+  'variants': instance.variants,
+  'existing': instance.existing,
 };

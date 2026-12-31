@@ -6,9 +6,14 @@ part of 'data550.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data550 _$Data550FromJson(Map<String, dynamic> json) =>
-    Data550(received: json['received'] as bool);
+Data550 _$Data550FromJson(Map<String, dynamic> json) => Data550(
+  alerts: (json['alerts'] as List<dynamic>)
+      .map((e) => Alerts5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  serverTime: json['server_time'] as String,
+);
 
 Map<String, dynamic> _$Data550ToJson(Data550 instance) => <String, dynamic>{
-  'received': instance.received,
+  'alerts': instance.alerts,
+  'server_time': instance.serverTime,
 };

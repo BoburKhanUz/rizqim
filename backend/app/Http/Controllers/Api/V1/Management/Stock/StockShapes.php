@@ -27,7 +27,7 @@ final class StockShapes
 
     public const RECEIPT = 'array{uuid: string, branch_id: int, received_at: string, note: string|null, created_by_name: string|null, '
         . 'cash_movement_uuid: string|null, cash_movement_category: string|null, voided_at: string|null, voided_by_name: string|null, '
-        . 'void_reason: string|null, lines: list<' . self::RECEIPT_LINE . '>, total_amount?: string}';
+        . 'void_reason: string|null, document_number: string|null, document_date: string|null, supplier: string|null, lines: list<' . self::RECEIPT_LINE . '>, total_amount?: string}';
 
     public const PURCHASE = 'array{uuid: string, category: string, note: string|null, created_at: string, user_name: string|null, '
         . 'receipts: int, received: bool, suggested_ingredient_id: int|null, amount?: string, received_amount?: string, '

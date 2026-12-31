@@ -65,6 +65,7 @@ export const audit = defineSection({
     audit_a_menu_batch_planned: "Keyingi qozon vaqti belgilandi",
     audit_a_menu_batch_plan_canceled: "Keyingi qozon vaqti bekor qilindi",
     audit_a_menu_batch_written_off: "Qozondagi ovqat hisobdan chiqarildi",
+    audit_a_menu_import_applied: 'Menyu rasmdan kiritildi',
     audit_a_settings_service_fees_changed: "Xizmat haqi sozlamalari o'zgardi",
     audit_a_settings_service_charge_rules_changed: "Xizmat haqi qoidalari o'zgardi", // P6-22
     audit_a_settings_tips_changed: "Choy puli sozlamasi o'zgardi",
@@ -87,6 +88,7 @@ export const audit = defineSection({
     audit_a_branch_updated: "Filial o'zgardi",
     audit_a_branch_deleted: "Filial o'chirildi",
     audit_a_stock_received: 'Omborga kirim qilindi',
+    audit_a_stock_import_applied: 'Kirim rasmdan kiritildi',
     audit_a_stock_receipt_voided: 'Kirim bekor qilindi',
     audit_a_ingredient_price_changed: "Masalliq narxi o'zgardi",
   },
@@ -152,6 +154,7 @@ export const audit = defineSection({
     audit_a_menu_batch_planned: "Указано время следующего казана",
     audit_a_menu_batch_plan_canceled: "Время следующего казана отменено",
     audit_a_menu_batch_written_off: "Списание из казана",
+    audit_a_menu_import_applied: 'Меню введено по фото',
     audit_a_settings_service_fees_changed: 'Настройки сервисного сбора изменены',
     audit_a_settings_service_charge_rules_changed: 'Правила сервисного сбора изменены', // P6-22
     audit_a_settings_tips_changed: 'Настройка чаевых изменена',
@@ -174,6 +177,7 @@ export const audit = defineSection({
     audit_a_branch_updated: 'Филиал изменён',
     audit_a_branch_deleted: 'Филиал удалён',
     audit_a_stock_received: 'Приход на склад',
+    audit_a_stock_import_applied: 'Приход введён по фото',
     audit_a_stock_receipt_voided: 'Приход отменён',
     audit_a_ingredient_price_changed: 'Цена продукта изменена',
   },
@@ -239,6 +243,7 @@ export const audit = defineSection({
     audit_a_menu_batch_planned: "Next batch planned",
     audit_a_menu_batch_plan_canceled: "Next batch plan canceled",
     audit_a_menu_batch_written_off: "Written off from a batch",
+    audit_a_menu_import_applied: 'Menu entered from photos',
     audit_a_settings_service_fees_changed: 'Service fees changed',
     audit_a_settings_service_charge_rules_changed: 'Service charge rules changed', // P6-22
     audit_a_settings_tips_changed: 'Tip settings changed',
@@ -261,6 +266,7 @@ export const audit = defineSection({
     audit_a_branch_updated: 'Branch updated',
     audit_a_branch_deleted: 'Branch deleted',
     audit_a_stock_received: 'Stock received',
+    audit_a_stock_import_applied: 'Stock-in entered from photos',
     audit_a_stock_receipt_voided: 'Stock-in voided',
     audit_a_ingredient_price_changed: 'Ingredient price changed',
   },

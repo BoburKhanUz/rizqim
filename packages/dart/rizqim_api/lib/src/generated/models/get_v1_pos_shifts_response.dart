@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data506.dart';
+import 'data521.dart';
 
 part 'get_v1_pos_shifts_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1PosShiftsResponse {
 
   final bool success;
   final String message;
-  final List<Data506> data;
+  final List<Data521> data;
 
   Map<String, Object?> toJson() => _$GetV1PosShiftsResponseToJson(this);
 }

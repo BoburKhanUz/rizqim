@@ -34,7 +34,7 @@ Data422 _$Data422FromJson(Map<String, dynamic> json) => Data422(
   cancelReason: json['cancel_reason'] as String?,
   version: (json['version'] as num).toInt(),
   payments: (json['payments'] as List<dynamic>)
-      .map((e) => Payments41.fromJson(e as Map<String, dynamic>))
+      .map((e) => Payments26.fromJson(e as Map<String, dynamic>))
       .toList(),
   confirmedAt: json['confirmed_at'] as String?,
   arrivedAt: json['arrived_at'] as String?,
@@ -47,7 +47,7 @@ Data422 _$Data422FromJson(Map<String, dynamic> json) => Data422(
   depositRequired: json['deposit_required'] as String,
   depositMissing: json['deposit_missing'] as String,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items42.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items37.fromJson(e as Map<String, dynamic>))
       .toList(),
   createdBy: (json['created_by'] as num?)?.toInt(),
 );

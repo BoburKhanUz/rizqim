@@ -6,16 +6,9 @@ part of 'data320.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data320 _$Data320FromJson(Map<String, dynamic> json) => Data320(
-  period: json['period'] as String,
-  periodLabel: json['period_label'] as String,
-  salesAttribution: json['sales_attribution'] as String,
-  salesAttributionLabel: json['sales_attribution_label'] as String,
-);
+Data320 _$Data320FromJson(Map<String, dynamic> json) =>
+    Data320(hallId: (json['hall_id'] as num).toInt());
 
 Map<String, dynamic> _$Data320ToJson(Data320 instance) => <String, dynamic>{
-  'period': instance.period,
-  'period_label': instance.periodLabel,
-  'sales_attribution': instance.salesAttribution,
-  'sales_attribution_label': instance.salesAttributionLabel,
+  'hall_id': instance.hallId,
 };

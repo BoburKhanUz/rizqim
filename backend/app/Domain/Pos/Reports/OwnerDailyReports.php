@@ -3,6 +3,9 @@
 namespace App\Domain\Pos\Reports;
 
 use App\Domain\Pos\Costing\Reports\DailyProfitNote;
+use App\Domain\Pos\Reports\DayStory\DayStory;
+use App\Domain\Pos\Reports\DayStory\StoryMode;
+use App\Domain\Pos\Reports\DayStory\StoryState;
 use App\Domain\Pos\Stock\Control\StockNote;
 use App\Enums\Permission;
 use App\Enums\StoreStatus;
@@ -20,6 +23,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Auth\PermissionService;
 use App\Services\Finance\Billing\Entitlements;
 use App\Support\StoreTimezone;
+use App\Support\TimeBudget;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Bus;
@@ -231,6 +235,66 @@ final class OwnerDailyReports
         $key = sprintf('owner-day-report:%d:%s:%s:%s', $store->id, $branch !== null ? $branch->id : 'all', $businessDate, $zone);
 
         return Cache::remember($key, self::CACHE_SECONDS, fn () => $this->days->build($store, $branches, $businessDate, $branch === null));
+    }
+
+    /**
+     * GET /owner/reports/day-story: the day explained (default: yesterday), in profit for a caller who may see costs
+     * ($money) and in takings for anybody else. A finished day's is kept for a minute, each kind of caller's own.
+     *
+     * @return array<string, mixed> DayStory::SHAPE
+     */
+    public function cachedStory(Store $store, ?Branch $branch, ?string $businessDate, bool $money): array
+    {
+        $zone = StoreTimezone::of($store);
+        $branches = $branch !== null ? [$branch] : $this->days->branchesOf($store);
+        $businessDate ??= CarbonImmutable::parse(PosSettings::businessDate(now(), $zone, PosSettings::timeOf(($branches[0] ?? null)?->getAttribute('business_day_starts_at'))), 'UTC')->subDay()->toDateString();
+        $key = sprintf('owner-day-story:%d:%s:%s:%s:%s', $store->id, $branch !== null ? $branch->id : 'all', $businessDate, $zone, $money ? 'profit' : 'revenue');
+        $kept = Cache::get($key);
+        if (is_array($kept)) {
+            return $kept;
+        }
+        $story = $this->story($store, $branches, $branch === null, $businessDate, $money);
+        if (StoryState::from((string) $story['state'])->finished()) {
+            Cache::put($key, $story, self::CACHE_SECONDS);
+        }
+
+        return $story;
+    }
+
+    /**
+     * @param  list<Branch>  $branches
+     * @return array<string, mixed> DayStory::SHAPE
+     */
+    private function story(Store $store, array $branches, bool $wholeStore, string $businessDate, bool $money): array
+    {
+        return $this->reading(fn () => app(DayStory::class)->build($store, $branches, $wholeStore, $businessDate, $money));
+    }
+
+    /** The seconds the messages may wait for the reasons (and the cost sweep they need): without them, they go out all the same. */
+    public static function reasonsTime(): TimeBudget
+    {
+        return new TimeBudget((float) config('reports.daily.reasons_seconds', 20));
+    }
+
+    /**
+     * The day explained for a message: null when the day is not finished, has nothing to be compared with, or could not be
+     * explained, in time or at all (logged: the messages go out without it).
+     *
+     * @param  list<Branch>  $branches
+     * @return array<string, mixed>|null DayStory::SHAPE
+     */
+    private function told(TimeBudget $time, Store $store, array $branches, bool $wholeStore, string $businessDate, bool $money): ?array
+    {
+        try {
+            // A savepoint: a statement that failed leaves the caller's transaction usable
+            $story = $time->run(fn () => DB::transaction(fn () => $this->story($store, $branches, $wholeStore, $businessDate, $money)));
+
+            return $story['state'] === StoryState::COMPARED->value ? $story : null;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('The day could not be explained', ['store_id' => (int) $store->id, 'date' => $businessDate, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+
+            return null;
+        }
     }
 
     /**
@@ -557,11 +621,12 @@ final class OwnerDailyReports
      * branch's figures alone, named in the message — and null when the report is not about that branch or it is not
      * the store's: such a manager is never told more than the report says or than the profit report would show them.
      */
-    public function profitNote(Store $store, OwnerReportSetting $setting, string $businessDate, ?int $branchId = null, bool $sweep = true): ?string
+    public function profitNote(Store $store, OwnerReportSetting $setting, string $businessDate, ?int $branchId = null, bool $sweep = true, ?TimeBudget $time = null): ?string
     {
         if (!$setting->include_profit) {
             return null;
         }
+        $time ??= self::reasonsTime();
 
         try {
             $note = app(DailyProfitNote::class);
@@ -569,14 +634,14 @@ final class OwnerDailyReports
                 $note->sweep($store);
             }
 
-            return $this->reading(function () use ($note, $store, $setting, $businessDate, $branchId) {
+            return $this->reading(function () use ($note, $store, $setting, $businessDate, $branchId, $time) {
                 [$branches, $wholeStore] = $this->branches($store, $setting);
                 if ($branchId === null) {
-                    return $note->text($store, $branches, $wholeStore, $businessDate);
+                    return $note->text($store, $branches, $wholeStore, $businessDate, null, $this->told($time, $store, $branches, $wholeStore, $businessDate, true));
                 }
                 foreach ($branches as $branch) {
                     if ((int) $branch->id === $branchId) {
-                        return $note->text($store, [$branch], false, $businessDate, $branch);
+                        return $note->text($store, [$branch], false, $businessDate, $branch, $this->told($time, $store, [$branch], false, $businessDate, true));
                     }
                 }
 
@@ -632,13 +697,16 @@ final class OwnerDailyReports
 
     /**
      * What a report of $businessDate says now: `skip` (a run status) when nothing is to be sent, else the messages
-     * (one, or one per branch) and the figures the run keeps. Reads only, under statement_timeout.
+     * (one, or one per branch) and the figures the run keeps. Reads only, under statement_timeout; the reasons only
+     * within $time, and without them when it is used up.
      *
      * @return array{skip: string|null, messages: list<string>, totals: array<string, mixed>}
      */
-    public function compose(Store $store, OwnerReportSetting $setting, string $businessDate, bool $evenIfEmpty = false): array
+    public function compose(Store $store, OwnerReportSetting $setting, string $businessDate, bool $evenIfEmpty = false, ?TimeBudget $time = null): array
     {
-        return $this->reading(function () use ($store, $setting, $businessDate, $evenIfEmpty) {
+        $time ??= self::reasonsTime();
+
+        return $this->reading(function () use ($store, $setting, $businessDate, $evenIfEmpty, $time) {
             [$branches, $wholeStore] = $this->branches($store, $setting);
             // The branches the figures are of go with them: the correction compares like with like
             $totals = $this->days->totals($store, $branches, $businessDate, $wholeStore)
@@ -654,17 +722,20 @@ final class OwnerDailyReports
                 return ['skip' => null, 'messages' => [$this->text->empty($this->days->summary($store, $branches, $businessDate, $wholeStore))], 'totals' => $totals];
             }
 
+            // The reasons go out once: with the profit message when it explains the profit, else here, in takings
+            $reasons = !($setting->include_profit && in_array(null, array_column($this->profitRecipients($store), 'branch_id'), true)
+                && ($this->told($time, $store, $branches, $wholeStore, $businessDate, true)['mode'] ?? null) === StoryMode::PROFIT->value);
             $messages = [];
             if ($setting->per_branch && count($branches) > 1) {
                 foreach ($branches as $branch) {
                     $report = $this->days->build($store, [$branch], $businessDate);
                     if ($report['shifts'] !== [] || (int) $report['online']['orders'] > 0) {
-                        $messages[] = $this->text->render($report, (string) $branch->name);
+                        $messages[] = $this->text->render($report, (string) $branch->name, $this->told($time, $store, [$branch], false, $businessDate, false), $reasons);
                     }
                 }
             }
             if ($messages === []) {
-                $messages[] = $this->text->render($this->days->build($store, $branches, $businessDate, $wholeStore));
+                $messages[] = $this->text->render($this->days->build($store, $branches, $businessDate, $wholeStore), null, $this->told($time, $store, $branches, $wholeStore, $businessDate, false), $reasons);
             }
 
             return ['skip' => null, 'messages' => $messages, 'totals' => $totals];

@@ -8,16 +8,24 @@ part of 'data362.dart';
 
 Data362 _$Data362FromJson(Map<String, dynamic> json) => Data362(
   branchId: (json['branch_id'] as num).toInt(),
-  smsEnabled: json['sms_enabled'] as bool,
-  smsPhones: (json['sms_phones'] as List<dynamic>)
-      .map((e) => SmsPhones.fromJson(e as Map<String, dynamic>))
+  seesMoney: json['sees_money'] as bool,
+  from: json['from'] as String,
+  to: json['to'] as String,
+  storeHasRecipes: json['store_has_recipes'] as bool,
+  dishes: (json['dishes'] as List<dynamic>)
+      .map((e) => Dishes4.fromJson(e as Map<String, dynamic>))
       .toList(),
-  maxSmsPhones: (json['max_sms_phones'] as num).toInt(),
+  batches: (json['batches'] as List<dynamic>)
+      .map((e) => Batches4.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data362ToJson(Data362 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'sms_enabled': instance.smsEnabled,
-  'sms_phones': instance.smsPhones,
-  'max_sms_phones': instance.maxSmsPhones,
+  'sees_money': instance.seesMoney,
+  'from': instance.from,
+  'to': instance.to,
+  'store_has_recipes': instance.storeHasRecipes,
+  'dishes': instance.dishes,
+  'batches': instance.batches,
 };

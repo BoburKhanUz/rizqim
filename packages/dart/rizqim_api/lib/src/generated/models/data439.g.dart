@@ -7,39 +7,25 @@ part of 'data439.dart';
 // **************************************************************************
 
 Data439 _$Data439FromJson(Map<String, dynamic> json) => Data439(
-  account: Account4.fromJson(json['account'] as Map<String, dynamic>),
-  month: json['month'] as String,
-  from: json['from'] as String,
-  to: json['to'] as String,
-  days: (json['days'] as List<dynamic>).map((e) => e as String).toList(),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows22.fromJson(e as Map<String, dynamic>))
+  channel: Channel8.fromJson(json['channel'] as String),
+  menuVersion: json['menu_version'] as String,
+  branch: Branch19.fromJson(json['branch'] as Map<String, dynamic>),
+  categories: (json['categories'] as List<dynamic>)
+      .map((e) => Category.fromJson(e as Map<String, dynamic>))
       .toList(),
-  dayTotals: (json['day_totals'] as List<dynamic>)
-      .map((e) => DayTotals.fromJson(e as Map<String, dynamic>))
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products.fromJson(e as Map<String, dynamic>))
       .toList(),
-  total: json['total'] as String,
-  meals: (json['meals'] as num).toInt(),
-  repaidTotal: json['repaid_total'] as String,
-  monthlyLimit: json['monthly_limit'] as String?,
-  balance: json['balance'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  masked: json['masked'] as bool,
+  availability: Availability.fromJson(
+    json['availability'] as Map<String, dynamic>,
+  ),
 );
 
 Map<String, dynamic> _$Data439ToJson(Data439 instance) => <String, dynamic>{
-  'account': instance.account,
-  'month': instance.month,
-  'from': instance.from,
-  'to': instance.to,
-  'days': instance.days,
-  'rows': instance.rows,
-  'day_totals': instance.dayTotals,
-  'total': instance.total,
-  'meals': instance.meals,
-  'repaid_total': instance.repaidTotal,
-  'monthly_limit': instance.monthlyLimit,
-  'balance': instance.balance,
-  'branch_id': instance.branchId,
-  'masked': instance.masked,
+  'channel': instance.channel,
+  'menu_version': instance.menuVersion,
+  'branch': instance.branch,
+  'categories': instance.categories,
+  'products': instance.products,
+  'availability': instance.availability,
 };

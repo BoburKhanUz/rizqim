@@ -4,10 +4,12 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'staff36.dart';
-import 'holders14.dart';
-import 'recorded_by14.dart';
-import 'corrections21.dart';
+import 'device19.dart';
+import 'opened_by5.dart';
+import 'closed_by9.dart';
+import 'opening_check8.dart';
+import 'summary17.dart';
+import 'bank_terminal.dart';
 
 part 'data524.g.dart';
 
@@ -15,52 +17,65 @@ part 'data524.g.dart';
 class Data524 {
   const Data524({
     required this.uuid,
-    required this.method,
-    required this.source,
-    required this.amount,
-    required this.originalAmount,
-    required this.mode,
-    required this.staff,
-    required this.holders,
+    required this.status,
+    required this.branchId,
+    required this.device,
     required this.businessDate,
-    required this.orderUuid,
-    required this.billUuid,
-    required this.paymentUuid,
-    required this.shiftUuid,
-    required this.recordedBy,
-    required this.closed,
-    required this.corrections,
-    required this.createdAt,
+    required this.openedAt,
+    required this.openedBy,
+    required this.openingCash,
+    required this.closedAt,
+    required this.closedBy,
+    required this.expectedCash,
+    required this.countedCash,
+    required this.countedBreakdown,
+    required this.difference,
+    required this.zNumber,
+    required this.forceClosed,
+    required this.closeNote,
+    required this.openingCheck,
+    required this.summary,
+    required this.bankTerminal,
   });
 
   factory Data524.fromJson(Map<String, Object?> json) =>
       _$Data524FromJson(json);
 
   final String uuid;
-  final String method;
-  final String? source;
-  final String amount;
-  @JsonKey(name: 'original_amount')
-  final String originalAmount;
-  final String mode;
-  final Staff36? staff;
-  final List<Holders14> holders;
+  final String status;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final Device19? device;
   @JsonKey(name: 'business_date')
   final String businessDate;
-  @JsonKey(name: 'order_uuid')
-  final String? orderUuid;
-  @JsonKey(name: 'bill_uuid')
-  final String? billUuid;
-  @JsonKey(name: 'payment_uuid')
-  final String? paymentUuid;
-  @JsonKey(name: 'shift_uuid')
-  final String? shiftUuid;
-  @JsonKey(name: 'recorded_by')
-  final RecordedBy14? recordedBy;
-  final bool closed;
-  final List<Corrections21> corrections;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  @JsonKey(name: 'opened_at')
+  final String openedAt;
+  @JsonKey(name: 'opened_by')
+  final OpenedBy5? openedBy;
+  @JsonKey(name: 'opening_cash')
+  final String openingCash;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
+  @JsonKey(name: 'closed_by')
+  final ClosedBy9? closedBy;
+  @JsonKey(name: 'expected_cash')
+  final String? expectedCash;
+  @JsonKey(name: 'counted_cash')
+  final String? countedCash;
+  @JsonKey(name: 'counted_breakdown')
+  final Map<String, int>? countedBreakdown;
+  final String? difference;
+  @JsonKey(name: 'z_number')
+  final int? zNumber;
+  @JsonKey(name: 'force_closed')
+  final bool forceClosed;
+  @JsonKey(name: 'close_note')
+  final String? closeNote;
+  @JsonKey(name: 'opening_check')
+  final OpeningCheck8? openingCheck;
+  final Summary17? summary;
+  @JsonKey(name: 'bank_terminal')
+  final BankTerminal? bankTerminal;
 
   Map<String, Object?> toJson() => _$Data524ToJson(this);
 }

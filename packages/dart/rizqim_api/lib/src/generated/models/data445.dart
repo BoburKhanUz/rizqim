@@ -9,19 +9,19 @@ part 'data445.g.dart';
 @JsonSerializable()
 class Data445 {
   const Data445({
-    required this.channel,
-    required this.lastRemindedAt,
-    required this.nextAllowedAt,
+    required this.handoverUuid,
+    required this.cashMovementUuid,
+    required this.balance,
   });
 
   factory Data445.fromJson(Map<String, Object?> json) =>
       _$Data445FromJson(json);
 
-  final String channel;
-  @JsonKey(name: 'last_reminded_at')
-  final String lastRemindedAt;
-  @JsonKey(name: 'next_allowed_at')
-  final String nextAllowedAt;
+  @JsonKey(name: 'handover_uuid')
+  final String handoverUuid;
+  @JsonKey(name: 'cash_movement_uuid')
+  final String cashMovementUuid;
+  final String balance;
 
   Map<String, Object?> toJson() => _$Data445ToJson(this);
 }

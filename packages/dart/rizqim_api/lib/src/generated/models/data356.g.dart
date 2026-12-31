@@ -7,11 +7,41 @@ part of 'data356.dart';
 // **************************************************************************
 
 Data356 _$Data356FromJson(Map<String, dynamic> json) => Data356(
-  replayed: json['replayed'] as bool,
-  writeoff: Writeoff.fromJson(json['writeoff'] as Map<String, dynamic>),
+  id: (json['id'] as num).toInt(),
+  status: MenuImportStatus.fromJson(json['status'] as String),
+  branchId: (json['branch_id'] as num).toInt(),
+  createdAt: json['created_at'] as String,
+  seesMoney: json['sees_money'] as bool,
+  photos: (json['photos'] as List<dynamic>)
+      .map((e) => Photos9.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  paper: Paper3.fromJson(json['paper'] as Map<String, dynamic>),
+  total: json['total'] as String,
+  sameAs: json['same_as'] == null
+      ? null
+      : SameAs3.fromJson(json['same_as'] as Map<String, dynamic>),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines33.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  linesMax: (json['lines_max'] as num).toInt(),
+  linesCut: (json['lines_cut'] as num).toInt(),
+  result: json['result'] == null
+      ? null
+      : Result9.fromJson(json['result'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data356ToJson(Data356 instance) => <String, dynamic>{
-  'replayed': instance.replayed,
-  'writeoff': instance.writeoff,
+  'id': instance.id,
+  'status': instance.status,
+  'branch_id': instance.branchId,
+  'created_at': instance.createdAt,
+  'sees_money': instance.seesMoney,
+  'photos': instance.photos,
+  'paper': instance.paper,
+  'total': instance.total,
+  'same_as': instance.sameAs,
+  'lines': instance.lines,
+  'lines_max': instance.linesMax,
+  'lines_cut': instance.linesCut,
+  'result': instance.result,
 };

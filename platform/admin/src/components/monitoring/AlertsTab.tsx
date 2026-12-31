@@ -37,6 +37,7 @@ export const ALERT_KINDS = [
   // Phase 8 (H0): the alarm of a new order in the partner app: nobody answered, and its queue's oldest job
   'alerts_expired_spike',
   'alerts_queue_age',
+  'photos_queue_age',
 ] as const;
 
 // Ogohlantirishlar: open ones first (critical before the rest), each with who took it; "Faol" is open + acknowledged together,

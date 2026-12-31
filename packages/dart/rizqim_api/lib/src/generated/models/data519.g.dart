@@ -7,17 +7,27 @@ part of 'data519.dart';
 // **************************************************************************
 
 Data519 _$Data519FromJson(Map<String, dynamic> json) => Data519(
-  payment: Payment13.fromJson(json['payment'] as Map<String, dynamic>),
-  bill: Bill8.fromJson(json['bill'] as Map<String, dynamic>),
-  order: Order19.fromJson(json['order'] as Map<String, dynamic>),
-  remainder: json['remainder'] == null
-      ? null
-      : Remainder.fromJson(json['remainder'] as Map<String, dynamic>),
+  uuid: json['uuid'] as String,
+  orderUuid: json['order_uuid'] as String?,
+  billUuid: json['bill_uuid'] as String?,
+  paymentUuid: json['payment_uuid'] as String?,
+  amount: json['amount'] as String,
+  method: json['method'] as String,
+  reason: json['reason'] as String,
+  approvedBy: (json['approved_by'] as num?)?.toInt(),
+  fiscal: Fiscal43.fromJson(json['fiscal'] as Map<String, dynamic>),
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data519ToJson(Data519 instance) => <String, dynamic>{
-  'payment': instance.payment,
-  'bill': instance.bill,
-  'order': instance.order,
-  'remainder': instance.remainder,
+  'uuid': instance.uuid,
+  'order_uuid': instance.orderUuid,
+  'bill_uuid': instance.billUuid,
+  'payment_uuid': instance.paymentUuid,
+  'amount': instance.amount,
+  'method': instance.method,
+  'reason': instance.reason,
+  'approved_by': instance.approvedBy,
+  'fiscal': instance.fiscal,
+  'created_at': instance.createdAt,
 };

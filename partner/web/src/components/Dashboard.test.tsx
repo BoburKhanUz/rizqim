@@ -10,6 +10,7 @@ import { ApiConfigContext } from '@/lib/apiConfig';
 import { getStaffApi } from '@/lib/session/client';
 import { setSession } from '@/lib/session/client';
 import { API, json, mockFetch, renderPage } from '@/test/helpers';
+import { story } from './daystory/storyFixtures';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }), usePathname: () => '/dashboard' }));
 
@@ -33,7 +34,10 @@ const analytics = {
 describe('Dashboard', () => {
   it('shows today\'s figures from GET /v1/owner/analytics, as the backend computed them', async () => {
     signedIn();
-    const { calls } = mockFetch({ 'GET /api/v1/owner/analytics': () => json({ success: true, message: 'ok', data: analytics }) });
+    const { calls } = mockFetch({
+      'GET /api/v1/owner/analytics': () => json({ success: true, message: 'ok', data: analytics }),
+      'GET /api/v1/owner/reports/day-story': () => json({ success: true, message: 'ok', data: story }),
+    });
     renderPage(<Dashboard />);
 
     // Amounts use non-breaking spaces; Testing Library matches them as plain ones
@@ -47,10 +51,12 @@ describe('Dashboard', () => {
     expect(screen.getByText('Yetkazildi / topshirildi')).toBeInTheDocument(); // a count over every kind of order
     expect(screen.getByText(/^Yetkazildi \/ topshirildi: 30 /)).toBeInTheDocument();
 
-    const url = new URL(calls[0]!.url);
-    expect(url.pathname).toBe('/api/v1/owner/analytics');
-    expect(url.searchParams.get('period')).toBe('today');
-    expect(calls[0]?.headers.get('Authorization')).toBe('Bearer token');
+    // Yesterday, one card above them
+    expect(await screen.findByRole('link', { name: /^Kechagi kun, foyda.*970\s000\sso'm kam/ })).toHaveAttribute('href', '/reports/yesterday');
+
+    const call = calls.find((request) => new URL(request.url).pathname === '/api/v1/owner/analytics')!;
+    expect(new URL(call.url).searchParams.get('period')).toBe('today');
+    expect(call.headers.get('Authorization')).toBe('Bearer token');
   });
 
   it('says so when there are no orders today', async () => {
@@ -105,7 +111,7 @@ describe('Dashboard', () => {
       expect(within(await card("Yo'lda")).getByText('0')).toBeInTheDocument();
       expect(screen.getByText('1 ta buyurtma 10 daqiqadan ortiq qabul qilinmagan')).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Buyurtmalarni ochish' })).toHaveAttribute('href', '/orders');
-      expect(calls.some((call) => call.url.includes('/owner/analytics'))).toBe(false);
+      expect(calls.some((call) => call.url.includes('/owner/analytics') || call.url.includes('/day-story'))).toBe(false);
     });
   });
 });

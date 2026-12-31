@@ -4,20 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'members.dart';
-
 part 'data440.g.dart';
 
 @JsonSerializable()
 class Data440 {
-  const Data440({required this.members, required this.activeCount});
+  const Data440({required this.accepted, required this.dropped});
 
   factory Data440.fromJson(Map<String, Object?> json) =>
       _$Data440FromJson(json);
 
-  final List<Members> members;
-  @JsonKey(name: 'active_count')
-  final int activeCount;
+  final int accepted;
+  final int dropped;
 
   Map<String, Object?> toJson() => _$Data440ToJson(this);
 }

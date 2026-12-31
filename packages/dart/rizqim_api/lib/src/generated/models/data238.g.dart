@@ -7,23 +7,23 @@ part of 'data238.dart';
 // **************************************************************************
 
 Data238 _$Data238FromJson(Map<String, dynamic> json) => Data238(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  name: json['name'] as String,
-  price: json['price'] as String,
-  pricing: json['pricing'] as String,
-  pricingLabel: json['pricing_label'] as String,
-  isActive: json['is_active'] as bool,
-  sortOrder: (json['sort_order'] as num).toInt(),
+  data: (json['data'] as List<dynamic>)
+      .map((e) => Data237.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  currentPage: (json['current_page'] as num).toInt(),
+  lastPage: (json['last_page'] as num).toInt(),
+  perPage: (json['per_page'] as num).toInt(),
+  total: (json['total'] as num).toInt(),
+  from: (json['from'] as num?)?.toInt(),
+  to: (json['to'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data238ToJson(Data238 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'price': instance.price,
-  'pricing': instance.pricing,
-  'pricing_label': instance.pricingLabel,
-  'is_active': instance.isActive,
-  'sort_order': instance.sortOrder,
+  'data': instance.data,
+  'current_page': instance.currentPage,
+  'last_page': instance.lastPage,
+  'per_page': instance.perPage,
+  'total': instance.total,
+  'from': instance.from,
+  'to': instance.to,
 };

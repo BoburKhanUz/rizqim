@@ -7,33 +7,27 @@ part of 'data458.dart';
 // **************************************************************************
 
 Data458 _$Data458FromJson(Map<String, dynamic> json) => Data458(
-  v: (json['v'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  keyId: (json['key_id'] as num).toInt(),
-  role: LanRole.fromJson(json['role'] as String),
-  device: json['device'] as String,
-  deviceKey: json['device_key'] as String,
-  beaconKey: json['beacon_key'] as String,
-  hub: Hub5.fromJson(json['hub'] as Map<String, dynamic>),
-  hubSecret: json['hub_secret'] as String?,
-  devices: (json['devices'] as List<dynamic>?)
-      ?.map((e) => Devices4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  grant: json['grant'] as String?,
-  clockWindowSeconds: (json['clock_window_seconds'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  name: json['name'] as String,
+  phone: json['phone'] as String?,
+  code: json['code'] as String,
+  dailyLimit: json['daily_limit'] as String?,
+  mealsPerDay: (json['meals_per_day'] as num?)?.toInt(),
+  isActive: json['is_active'] as bool,
+  note: json['note'] as String?,
+  createdAt: json['created_at'] as String?,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data458ToJson(Data458 instance) => <String, dynamic>{
-  'v': instance.v,
-  'branch_id': instance.branchId,
-  'key_id': instance.keyId,
-  'role': instance.role,
-  'device': instance.device,
-  'device_key': instance.deviceKey,
-  'beacon_key': instance.beaconKey,
-  'hub': instance.hub,
-  'hub_secret': instance.hubSecret,
-  'devices': instance.devices,
-  'grant': instance.grant,
-  'clock_window_seconds': instance.clockWindowSeconds,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'phone': instance.phone,
+  'code': instance.code,
+  'daily_limit': instance.dailyLimit,
+  'meals_per_day': instance.mealsPerDay,
+  'is_active': instance.isActive,
+  'note': instance.note,
+  'created_at': instance.createdAt,
+  'updated_at': instance.updatedAt,
 };

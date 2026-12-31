@@ -98,6 +98,16 @@ final class TenantRls
         // Delivery by the kilometre (migration 2027_01_18_100210): the versions of a branch's delivery prices. Written by the
         // owner's page (a tenant request, its own store); read by it, by checkout, the quote and the store cards (the login role)
         'branch_delivery_tariffs',
+        // Entering a menu from photos (migration 2027_01_20_100100): the imports and their photos, with the dishes read off
+        // them. Written by the panel (a tenant request, its own store), by the job that reads a photo and the daily sweep
+        // (the login role)
+        'menu_imports', 'menu_import_photos',
+        // Entering a stock receipt from a photo (migration 2027_01_21_100100): the imports, their photos with what stands on
+        // them, and what the names on suppliers' papers mean to the store. Written the same way
+        'stock_imports', 'stock_import_photos', 'stock_paper_names',
+        // The day explained (migration 2027_01_22_100100): when a dish was off sale. Written beside the stop-list by tenant
+        // requests of their own store and by the expiry (the login role); read by the day story
+        'stop_list_history',
     ];
 
     /**

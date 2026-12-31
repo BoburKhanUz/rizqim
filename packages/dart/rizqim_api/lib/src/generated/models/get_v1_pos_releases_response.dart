@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data505.dart';
+import 'data520.dart';
 
 part 'get_v1_pos_releases_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1PosReleasesResponse {
 
   final bool success;
   final String message;
-  final Data505 data;
+  final Data520 data;
 
   Map<String, Object?> toJson() => _$GetV1PosReleasesResponseToJson(this);
 }

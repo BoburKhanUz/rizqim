@@ -254,7 +254,7 @@ class StalledQueueOverdueAgeTest extends TestCase
 
     public function test_on_the_database_queue_a_job_whose_worker_died_is_overdue_since_retry_after(): void
     {
-        config(['queue.default' => 'database', 'queue.connections.database.retry_after' => 180, 'queue.connections.sweep.retry_after' => 300]);
+        config(['queue.default' => 'database', 'queue.connections.database.retry_after' => 180, 'queue.connections.sweep.retry_after' => 300, 'queue.connections.photos.retry_after' => 360]);
         $job = fn (string $queue, int $takenAgo) => DB::table('jobs')->insert([
             'queue' => $queue, 'payload' => '{}', 'attempts' => 1, 'reserved_at' => time() - $takenAgo, 'available_at' => time() - $takenAgo - 5, 'created_at' => time() - $takenAgo - 5,
         ]);
@@ -262,8 +262,10 @@ class StalledQueueOverdueAgeTest extends TestCase
         // Being run
         $job('reports', 170);
         $job('sweep', 290);
+        $job('photos', 350);
         $this->assertNull($this->inspector()->oldestAgeSeconds('reports'));
         $this->assertNull($this->inspector()->oldestAgeSeconds('sweep'));
+        $this->assertNull($this->inspector()->oldestAgeSeconds('photos'));
 
         // The reservation of the default connection is 180 seconds, the sweep worker's (connection `sweep`) is 300
         $job('reports', 180 + 31 * 60);

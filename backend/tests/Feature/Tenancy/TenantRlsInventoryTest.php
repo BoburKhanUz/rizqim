@@ -234,6 +234,7 @@ class TenantRlsInventoryTest extends TestCase
                 'app/Domain/Account/Deletion/AccountDeletion.php' => 5, // "has this customer an unfinished order", "an order that owes them money", "an undecided refund request", "which stores were told of a former courier's cash", at any store
                 'app/Domain/Account/Deletion/AccountEraser.php' => 4, // the erasure (two passes) clears the customer's rows at every store; "did this row ever work at a store" (indexed, unindexed)
                 'app/Domain/Account/Deletion/ErasedAccountMarkers.php' => 3, // the customer's no-show pickups and promo uses at every store; clear-marker reads the account's keshbek movements at every store
+                'app/Domain/Ai/PhotoLine.php' => 1, // whether the one line of photos moves: the newest start of any store, the moment alone
                 // Phase 7, K2: what is open between a former courier and every store, asked when their account is to be deleted
                 'app/Domain/Courier/Staff/OpenCash.php' => 1,
                 // Stage 2 of docs/PHASE8_COURIERS_PLAN.md (5.4): "is a RIZQIM courier near another store's customer": a yes or no
@@ -251,6 +252,8 @@ class TenantRlsInventoryTest extends TestCase
                 'app/Domain/Fleet/Sync/FleetSync.php' => 1, // the courier's own ops
                 // Phase 8 (plan 5.3): whether a person's own other accounts hear their stores' alarm: on or off, nothing else
                 'app/Domain/Partner/Alerts/LinkedPhones.php' => 1,
+                // How many imports from photos every store together started today: the number alone, for the platform's limit
+                'app/Domain/PhotoImport/PhotoImports.php' => 1,
                 // T3 Q5: a row of the availability journal, for the store whose own row was just saved; it must never
                 // fail the save it records (a debt lock inside a sale's ledger booking, an admin action)
                 'app/Domain/Stores/AvailabilityJournal.php' => 1,

@@ -2,6 +2,8 @@
 
 namespace App\Domain\Pos\Orders;
 
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use RuntimeException;
 
 /**
@@ -17,6 +19,18 @@ class PosOrderException extends RuntimeException
     public function __construct(string $message, public readonly int $status, public readonly string $reason, public readonly array $data = [])
     {
         parent::__construct($message);
+    }
+
+    /**
+     * Uncaught in an API request: the standard error shape, {success: false, message, data: {reason, ...data}}.
+     */
+    public function render(Request $request): ?JsonResponse
+    {
+        if (!$request->is('api/*') && !$request->expectsJson()) {
+            return null;
+        }
+
+        return response()->json(['success' => false, 'message' => $this->getMessage(), 'data' => ['reason' => $this->reason] + $this->data], $this->status);
     }
 
     public static function versionConflict(int $current): self

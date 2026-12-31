@@ -7,13 +7,17 @@ part of 'data517.dart';
 // **************************************************************************
 
 Data517 _$Data517FromJson(Map<String, dynamic> json) => Data517(
-  errors: (json['errors'] as List<dynamic>)
-      .map((e) => Errors.fromJson(e as Map<String, dynamic>))
+  businessDate: json['business_date'] as String,
+  preparing: (json['preparing'] as List<dynamic>)
+      .map((e) => Preparing2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  meta: Meta8.fromJson(json['meta'] as Map<String, dynamic>),
+  ready: (json['ready'] as List<dynamic>)
+      .map((e) => Ready2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data517ToJson(Data517 instance) => <String, dynamic>{
-  'errors': instance.errors,
-  'meta': instance.meta,
+  'business_date': instance.businessDate,
+  'preparing': instance.preparing,
+  'ready': instance.ready,
 };

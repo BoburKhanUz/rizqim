@@ -7,6 +7,7 @@ use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 // A POST may still become PUT/PATCH/DELETE (`_method`, X-HTTP-Method-Override), never GET/HEAD: nginx picks the php-fpm
@@ -104,19 +105,32 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Review P3-35: a POS, booking, account or fiscal rule refusing an action (409/422/403: approval_required,
         // version_conflict, has_payments, mxik_missing...) is the API's answer, not a server error: never reported
-        // (no ERROR log line with a stack trace, nothing sent to Sentry). One that answers 5xx still is.
-        $exceptions->dontReportWhen(fn (\Throwable $e) => match (true) {
-            $e instanceof \App\Domain\Pos\Billing\PosActionException,
-            $e instanceof \App\Domain\Pos\Orders\PosOrderException,
-            $e instanceof \App\Domain\Pos\Booking\BookingException,
-            $e instanceof \App\Domain\Pos\Accounts\CustomerAccountException => $e->status < 500,
-            // 422: a document that cannot be made (no MXIK, does not add up, a wrong original receipt); 409: a receipt
-            // whose state does not allow what was asked
-            $e instanceof \App\Domain\Fiscal\FiscalException,
-            // An offline batch the till must fix or resend (409 sync_in_progress, op_id_conflict, seq_reused)
-            $e instanceof \App\Domain\Pos\Sync\PosSyncException => true,
-            default => false,
+        // (no ERROR log line with a stack trace, nothing sent to Sentry). Only while it is such an answer: one that ends
+        // as a 5xx, by its own status or because its render() has no answer for this request, is reported. Outside a
+        // request (a job, a command) there is no answer to look at: its status decides.
+        $exceptions->dontReportWhen(function (\Throwable $e): bool {
+            $refusal = $e instanceof \App\Domain\Pos\Billing\PosActionException
+                || $e instanceof \App\Domain\Pos\Orders\PosOrderException
+                || $e instanceof \App\Domain\Pos\Booking\BookingException
+                || $e instanceof \App\Domain\Pos\Accounts\CustomerAccountException
+                // 422: a document that cannot be made (no MXIK, does not add up, a wrong original receipt); 409: a
+                // receipt whose state does not allow what was asked
+                || $e instanceof \App\Domain\Fiscal\FiscalException
+                // An offline batch the till must fix or resend (409 sync_in_progress, op_id_conflict, seq_reused)
+                || $e instanceof \App\Domain\Pos\Sync\PosSyncException;
+            if (!$refusal || ($e->status ?? 409) >= 500) {
+                return false;
+            }
+
+            $request = request();
+
+            return $request->route() === null || $e->render($request) !== null;
         });
+
+        // abort(500): Laravel never reports an HttpException, whatever its status. Its 4xx and a 503 (maintenance, a
+        // service that is away) are answers; a 500 is a fault somebody has to see
+        $exceptions->stopIgnoring(HttpException::class);
+        $exceptions->dontReportWhen(fn (\Throwable $e) => $e instanceof HttpException && $e->getStatusCode() !== 500);
 
         // P4-11: an admin sign-in or team rule refusing a request: {success: false, message, code, data: {reason}}
         $exceptions->dontReport(\App\Services\Admin\AdminAuthException::class);

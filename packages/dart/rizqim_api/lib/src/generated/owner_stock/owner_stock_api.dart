@@ -2,14 +2,23 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
 
+import 'dart:convert';
+import 'dart:io';
+
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
+import '../models/delete_v1_owner_stock_imports_id_photos_n_response.dart';
+import '../models/delete_v1_owner_stock_imports_id_response.dart';
 import '../models/get_v1_owner_stock_balances_response.dart';
 import '../models/get_v1_owner_stock_counts_response.dart';
 import '../models/get_v1_owner_stock_counts_uuid_response.dart';
 import '../models/get_v1_owner_stock_counts_uuid_review_response.dart';
 import '../models/get_v1_owner_stock_counts_uuid_variance_response.dart';
+import '../models/get_v1_owner_stock_imports_id_response.dart';
+import '../models/get_v1_owner_stock_imports_open_response.dart';
 import '../models/get_v1_owner_stock_movements_response.dart';
 import '../models/get_v1_owner_stock_no_recipe_response.dart';
 import '../models/get_v1_owner_stock_purchases_response.dart';
@@ -22,6 +31,9 @@ import '../models/post_v1_owner_stock_counts_uuid_cancel_response.dart';
 import '../models/post_v1_owner_stock_counts_uuid_post_response.dart';
 import '../models/post_v1_owner_stock_counts_uuid_reopen_response.dart';
 import '../models/post_v1_owner_stock_counts_uuid_submit_response.dart';
+import '../models/post_v1_owner_stock_imports_id_apply_response.dart';
+import '../models/post_v1_owner_stock_imports_id_photos_n_response.dart';
+import '../models/post_v1_owner_stock_imports_response.dart';
 import '../models/post_v1_owner_stock_receipts_response.dart';
 import '../models/post_v1_owner_stock_receipts_uuid_void_response.dart';
 import '../models/post_v1_owner_stock_writeoffs_response.dart';
@@ -32,6 +44,7 @@ import '../models/v1_owner_stock_counts_request_body.dart';
 import '../models/v1_owner_stock_counts_uuid_cancel_request_body.dart';
 import '../models/v1_owner_stock_counts_uuid_lines_request_body.dart';
 import '../models/v1_owner_stock_counts_uuid_reopen_request_body.dart';
+import '../models/v1_owner_stock_imports_id_apply_request_body.dart';
 import '../models/v1_owner_stock_receipts_request_body.dart';
 import '../models/v1_owner_stock_receipts_uuid_void_request_body.dart';
 import '../models/v1_owner_stock_thresholds_request_body.dart';
@@ -237,6 +250,139 @@ abstract class OwnerStockApi {
     @Path('uuid') required String uuid,
   });
 
+  /// Start an import.
+  ///
+  /// multipart/form-data: `photos[]`, 1 to 4 photos of ONE paper in the order of its pages (JPG, PNG or WebP, each at most.
+  /// 2 MB and 2600 px on the long side), `branch_id` (a branch-bound caller: their own), `cash_movement_uuid` (optional: the.
+  /// branch's bozorlik expense the goods were bought with). Each photo is read on its own; ask GET /owner/stock/imports/{id}.
+  /// every 2–3 seconds until `status` is not `reading`. The caller's own open import in the branch, if any, is discarded;.
+  /// a colleague's stays as it is. 422 `photos.N`: the same picture twice. 403 `subscription_locked`: the store's subscription.
+  /// is unpaid (receipts by hand stay open). Send an Idempotency-Key. 429 `stock_photo_limit`: the day's limit of the store is.
+  /// used up; 429 without a reason: ten uploads a minute.
+  ///
+  /// [idempotencyKey] - Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.
+  @MultiPart()
+  @POST('/v1/owner/stock/imports')
+  Future<PostV1OwnerStockImportsResponse> stockImportStore({
+    @Part(name: 'photos') required List<File> photos,
+    @Header('Idempotency-Key') String? idempotencyKey,
+    @Part(name: 'branch_id') int? branchId,
+    @Part(name: 'cash_movement_uuid') String? cashMovementUuid,
+  });
+
+  /// The caller's open import in a branch.
+  ///
+  /// The one they started that is being read, waits to be looked at or has failed; `data: null` when there is none. A.
+  /// colleague's is never answered here.
+  ///
+  /// [branchId] - The branch (a branch-bound caller: their own).
+  @GET('/v1/owner/stock/imports/open')
+  Future<GetV1OwnerStockImportsOpenResponse> stockImportOpen({
+    @Query('branch_id') int? branchId,
+  });
+
+  /// An import.
+  ///
+  /// `lines`: what stands on the photos read so far, in the order of the paper; empty once the import is applied or discarded.
+  /// `lines_cut`: how many lines more the photos have than were taken (a photo gives 100 at most); one receipt takes.
+  /// `lines_max`. `key`: the line's name, new when its photo is taken again.
+  /// `box`: where the line is on its photo, as parts of its width and height (approximate; null: not known). `printed`: the.
+  /// name as printed; `printed_pack`: "2 × 25 кг", how the quantity was made up. Exactly one of `ingredient` (the store's) and.
+  /// `new` (it adds itself when the import is applied) is there.
+  ///
+  /// `quantity` is in `unit` (`unit_label` for people); `units`: what may be chosen instead, the row's own first. `each`: "1".
+  /// when the ingredient is kept in that very unit; else how many kilograms (litres) are in ONE piece or bunch, null when.
+  /// nobody knows. `amount`: what was paid for the line. `unit_price`, `last_price`: so'm for one `unit`; `last_price` only.
+  /// with `sees_money`.
+  ///
+  /// `marks` (or `ask`) not empty: a yellow row, something was worked out or guessed; `options`: the other likely readings,.
+  /// the one taken first. `ask`: the one thing nobody could work out, `quantity`, or `pack`: how many base units one.
+  /// `pack.unit` holds (`pack.each` null; `pack.count` of them came). `leave_out` not null: left out until the person says.
+  /// otherwise, because the goods went back (`return`), never came (`nothing`), or cost nothing (`free`). `total`: the sum of.
+  /// the lines. `same_as`: a live receipt that seems to be of this very paper: the same number and date, the very.
+  /// same picture, or, for a paper without a number, one photographed in the branch within 24 hours with the same total and as.
+  /// many lines, or mostly the same lines.
+  @GET('/v1/owner/stock/imports/{id}')
+  Future<GetV1OwnerStockImportsIdResponse> stockImportShow({
+    @Path('id') required int id,
+  });
+
+  /// Throw an import away.
+  ///
+  /// Its pictures are deleted at once. 409 `stock_import_closed`: it is applied already. 403 `stock_import_not_yours`: a.
+  /// colleague started it, and only they throw it away while they work here.
+  @DELETE('/v1/owner/stock/imports/{id}')
+  Future<DeleteV1OwnerStockImportsIdResponse> stockImportDestroy({
+    @Path('id') required int id,
+  });
+
+  /// Omborga kirim qilish: the list into the stock.
+  ///
+  /// `lines` (1–100): the lines the person kept, each `key` once, with the ingredient (`ingredient_id`, or `new`: name and.
+  /// unit alone, created now with a record in the audit log), `quantity` in `unit`, `amount` (what was paid; may be left out).
+  /// and `pack_each`: how many base units one sack or box held (remembered for this printed name), or, for a `unit` the.
+  /// ingredient is not kept in, how many kilograms (litres) one piece or bunch weighs (needed then unless remembered). A size.
+  /// worked out from the last price (`pack_from_price`) is remembered only when the person says it: another `pack_each`, the.
+  /// other of the two `options`, or `pack_confirmed` true. `free` true with no `amount` (or "0"): it came for nothing; a line.
+  /// whose `leave_out` is `free` needs one or the other.
+  /// `stock_quantity` (optional): what the person saw would go into the stock, in the unit the ingredient is KEPT in (kg, l or.
+  /// pieces; for `new` its `base_unit`), whatever `unit` is. When ours is more than 0.5 % away from it: 422 `lines.N.quantity`,.
+  /// and nothing is booked.
+  /// `paper`: the number, date (tomorrow at the latest, 400 days ago at the earliest) and supplier to keep with the receipt.
+  /// 422 `lines.N.key`: the photo was taken again meanwhile, load the import anew.
+  ///
+  /// One receipt, as POST /owner/stock/receipts makes it: all or nothing. Asked again, or by somebody else meanwhile, answers.
+  /// the first result with `already` true and changes nothing.
+  ///
+  /// 409 `same_paper`: this paper is in the stock already, booked by a colleague meanwhile perhaps; `data.same_as` as in the.
+  /// import. To go on all the same, send its `uuid` as `seen_same_as` (also when the import itself showed `same_as`).
+  ///
+  /// 409 `price_jump`: a unit price more than 3 times, or less than a third of, the known one, on a line whose key is not in.
+  /// `seen_jumps` (`data.lines[]`: `key`, `ingredient_id`, `name`, and with a cost permission `current_price`, `new_price`);.
+  /// `stock_import_reading`: a photo is still being read; `stock_import_closed`: the import was discarded; `stock_busy`: the.
+  /// ledger is busy, try again.
+  @POST('/v1/owner/stock/imports/{id}/apply')
+  Future<PostV1OwnerStockImportsIdApplyResponse> stockImportApply({
+    @Path('id') required int id,
+    @Body() required V1OwnerStockImportsIdApplyRequestBody body,
+  });
+
+  /// A photo of an import.
+  ///
+  /// The picture itself (image/jpeg), as the reader got it. 404 once it is deleted: when the import is discarded, or 30.
+  /// days after it was made.
+  @GET('/v1/owner/stock/imports/{id}/photos/{n}')
+  @DioResponseType(ResponseType.stream)
+  Stream<String> stockImportPhoto({
+    @Path('id') required int id,
+    @Path('n') required int n,
+  });
+
+  /// Take a photo again.
+  ///
+  /// multipart/form-data: `photo`, as in POST /owner/stock/imports. Takes the place of photo `n` with its lines, and is read.
+  /// anew. 409 `stock_import_closed`: applied or discarded. 429 `stock_photo_limit`: the import has asked for 12 readings;.
+  /// 429 without a reason: ten uploads a minute.
+  ///
+  /// [photo] - Maximum file size: 2048 kilobytes.
+  @MultiPart()
+  @POST('/v1/owner/stock/imports/{id}/photos/{n}')
+  Future<PostV1OwnerStockImportsIdPhotosNResponse> stockImportReplacePhoto({
+    @Path('id') required int id,
+    @Path('n') required int n,
+    @Part(name: 'photo') required File photo,
+  });
+
+  /// Leave a photo out.
+  ///
+  /// Its lines go too. 409 `stock_import_last_photo`: an import has at least one photo; `stock_import_closed`: applied or.
+  /// discarded.
+  @DELETE('/v1/owner/stock/imports/{id}/photos/{n}')
+  Future<DeleteV1OwnerStockImportsIdPhotosNResponse> stockImportRemovePhoto({
+    @Path('id') required int id,
+    @Path('n') required int n,
+  });
+
   /// Harakatlar: the ledger of a branch.
   ///
   /// Newest first, cursor pages (`cursor` from `next_cursor`, `per_page` 1–200, default 50). `ingredient_id`: one.
@@ -326,8 +472,9 @@ abstract class OwnerStockApi {
   /// Newest first, cursor pages (`cursor` from `next_cursor`, `per_page` 1–200, default 50); `from` / `to`: days of.
   /// the store's time zone, at most 93 apart; `voided`: 1 only voided, 0 only live. Each: `uuid`, `branch_id`,.
   /// `received_at`, `note`, `created_by_name`, `cash_movement_uuid` and `cash_movement_category` (the bozorlik expense.
-  /// it was entered from), `voided_at`, `voided_by_name`, `void_reason`, `lines[]` (`ingredient_id`, `name`,.
-  /// `base_unit`, `quantity` in the base unit). With a cost permission also `total_amount` and per line `amount`,.
+  /// it was entered from), `voided_at`, `voided_by_name`, `void_reason`, `document_number`, `document_date`, `supplier`.
+  /// (of the paper, when it was entered from a photo; else null), `lines[]` (`ingredient_id`, `name`, `base_unit`,.
+  /// `quantity` in the base unit). With a cost permission also `total_amount` and per line `amount`,.
   /// `unit_cost`. `next_cursor` is also repeated at the top level as `meta.next_cursor`.
   ///
   /// [branchId] - The branch (a branch-bound caller: their own).

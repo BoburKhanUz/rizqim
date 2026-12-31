@@ -97,7 +97,7 @@ else
     STATE="$ROOT_DIR/.pitr-switch/switch.state"
     DB=$(dotenv DB_DATABASE); DB=${DB:-rizqimbot}
     DBUSER=$(dotenv DB_USERNAME); DBUSER=${DBUSER:-rizqimbot}
-    APP_SERVICES="frontend partner-web platform-admin reverb scheduler queue queue-reports queue-sweep backend pgbouncer"
+    APP_SERVICES="frontend partner-web platform-admin reverb scheduler queue queue-reports queue-sweep queue-photos backend pgbouncer"
     running() { docker compose ps --status running --services 2>/dev/null | grep -qx "$1"; }
     current_data() { v=$(dotenv POSTGRES_DATA_VOLUME); printf '%s' "${v:-postgres_data}"; }
     restore_src() { # host path of the backup container's /restore (the pitr_restore volume)
@@ -116,6 +116,9 @@ else
     }
     stop_db() { docker compose stop postgres; }
     stop_all() {
+        # First and with little time: a photo being read would hold everything up for its five minutes (stop_grace_period).
+        # The restaurant takes that photo again
+        docker compose stop -t 10 queue-photos >/dev/null 2>&1 || true
         # shellcheck disable=SC2086
         docker compose stop $APP_SERVICES backup >/dev/null 2>&1 || true
         stop_db

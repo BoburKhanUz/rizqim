@@ -7,23 +7,17 @@ part of 'data534.dart';
 // **************************************************************************
 
 Data534 _$Data534FromJson(Map<String, dynamic> json) => Data534(
-  status: json['status'] as String,
-  live: json['live'] as bool,
-  heartbeatSeconds: (json['heartbeat_seconds'] as num).toInt(),
-  silenceSeconds: (json['silence_seconds'] as num).toInt(),
-  pollSeconds: PollSeconds.fromJson(
-    json['poll_seconds'] as Map<String, dynamic>,
-  ),
-  reverb: json['reverb'] == null
+  payment: Payment13.fromJson(json['payment'] as Map<String, dynamic>),
+  bill: Bill8.fromJson(json['bill'] as Map<String, dynamic>),
+  order: Order19.fromJson(json['order'] as Map<String, dynamic>),
+  remainder: json['remainder'] == null
       ? null
-      : Reverb.fromJson(json['reverb'] as Map<String, dynamic>),
+      : Remainder.fromJson(json['remainder'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data534ToJson(Data534 instance) => <String, dynamic>{
-  'status': instance.status,
-  'live': instance.live,
-  'heartbeat_seconds': instance.heartbeatSeconds,
-  'silence_seconds': instance.silenceSeconds,
-  'poll_seconds': instance.pollSeconds,
-  'reverb': instance.reverb,
+  'payment': instance.payment,
+  'bill': instance.bill,
+  'order': instance.order,
+  'remainder': instance.remainder,
 };

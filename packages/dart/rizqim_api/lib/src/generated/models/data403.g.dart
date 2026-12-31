@@ -7,13 +7,23 @@ part of 'data403.dart';
 // **************************************************************************
 
 Data403 _$Data403FromJson(Map<String, dynamic> json) => Data403(
-  requestId: json['request_id'] as String,
-  printerId: (json['printer_id'] as num?)?.toInt(),
-  targetDevice: json['target_device'] as String?,
+  event: Event9.fromJson(json['event'] as Map<String, dynamic>),
+  guests: Guests2.fromJson(json['guests'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations11.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  osh: json['osh'] == null
+      ? null
+      : Osh5.fromJson(json['osh'] as Map<String, dynamic>),
+  warnings: (json['warnings'] as List<dynamic>)
+      .map((e) => Warnings17.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data403ToJson(Data403 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
-  'printer_id': instance.printerId,
-  'target_device': instance.targetDevice,
+  'event': instance.event,
+  'guests': instance.guests,
+  'stations': instance.stations,
+  'osh': instance.osh,
+  'warnings': instance.warnings,
 };

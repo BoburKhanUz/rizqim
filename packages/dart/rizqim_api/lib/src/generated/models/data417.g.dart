@@ -7,13 +7,13 @@ part of 'data417.dart';
 // **************************************************************************
 
 Data417 _$Data417FromJson(Map<String, dynamic> json) => Data417(
-  booking: Booking3.fromJson(json['booking'] as Map<String, dynamic>),
-  payment: Payment9.fromJson(json['payment'] as Map<String, dynamic>),
-  fiscal: Fiscal33.fromJson(json['fiscal'] as Map<String, dynamic>),
+  bill: Bill6.fromJson(json['bill'] as Map<String, dynamic>),
+  copy: json['copy'] as bool,
+  order: Order9.fromJson(json['order'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data417ToJson(Data417 instance) => <String, dynamic>{
-  'booking': instance.booking,
-  'payment': instance.payment,
-  'fiscal': instance.fiscal,
+  'bill': instance.bill,
+  'copy': instance.copy,
+  'order': instance.order,
 };

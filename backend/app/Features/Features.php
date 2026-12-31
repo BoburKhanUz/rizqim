@@ -2,6 +2,8 @@
 
 namespace App\Features;
 
+use App\Domain\MenuPhoto\MenuPhoto;
+use App\Domain\StockPhoto\StockPhoto;
 use App\Models\Store;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -53,6 +55,18 @@ final class Features
     public const SELF_DELIVERY = 'self_delivery';
 
     /**
+     * docs/MENU_PHOTO.md: the store enters its menu from photos (App\Domain\MenuPhoto). Works only with the server's own
+     * switch and a configured reader (MenuPhoto::ready). Off: /owner/menu-imports* answer 403 `menu_photo_off`.
+     */
+    public const MENU_PHOTO = 'menu_photo';
+
+    /**
+     * docs/STOCK_PHOTO.md: a stock receipt is entered from a photo of its paper (App\Domain\StockPhoto). Works only with the
+     * server's own switch and a configured reader (StockPhoto::ready). Off: /owner/stock/imports* answer 403 `stock_photo_off`.
+     */
+    public const STOCK_PHOTO = 'stock_photo';
+
+    /**
      * name => label (Uzbek, shown in the panel), description and the value for stores without an override.
      * `client: false` keeps a flag out of GET /features (forStore): the server alone reads it.
      *
@@ -99,6 +113,20 @@ final class Features
             // The apps see it in the answers about an order and the store's settings
             'client' => false,
         ],
+        self::MENU_PHOTO => [
+            'label' => 'Menyuni rasmdan kiritish',
+            'description' => "Restoran menyusining rasmini yuklaydi, taomlar va narxlar ro'yxat bo'lib chiqadi, xodim tekshirib saqlaydi. Serverda bu xizmat sozlangan bo'lsa ishlaydi. O'chiq bo'lsa taomlar avvalgidek bittadan kiritiladi.",
+            'default' => false,
+            // Not the flag alone decides: forStore() names it when everything it needs is on
+            'client' => false,
+        ],
+        self::STOCK_PHOTO => [
+            'label' => 'Kirimni rasmdan kiritish',
+            'description' => "Xodim yuk xatining yoki bozor ro'yxatining rasmini yuklaydi, masalliqlar miqdori va summasi bilan ro'yxat bo'lib chiqadi, xodim ko'rib omborga kirim qiladi. Serverda bu xizmat sozlangan bo'lsa ishlaydi. O'chiq bo'lsa kirim avvalgidek qo'lda yoziladi.",
+            'default' => false,
+            // As MENU_PHOTO: forStore() names it
+            'client' => false,
+        ],
     ];
 
     /** The container's name for what enabledFor() read in this request or job (scoped: the next one starts empty) */
@@ -143,6 +171,7 @@ final class Features
 
     /**
      * Every client flag's current value for one store (or the defaults when null). Safe for the API: only booleans.
+     * `menu_photo` and `stock_photo` are there only while they work for the store (left out: off).
      *
      * @return array<string, bool>
      */
@@ -155,7 +184,9 @@ final class Features
 
         $values = Feature::for($store)->values(self::clientNames());
 
-        return array_map(fn (mixed $value): bool => $value === true, $values);
+        return array_map(fn (mixed $value): bool => $value === true, $values)
+            + (MenuPhoto::onFor($store) ? [self::MENU_PHOTO => true] : [])
+            + (StockPhoto::onFor($store) ? [self::STOCK_PHOTO => true] : []);
     }
 
     /**

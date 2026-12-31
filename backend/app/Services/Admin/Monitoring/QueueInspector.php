@@ -30,6 +30,7 @@ class QueueInspector
             \App\Events\Broadcast\OrderBroadcast::QUEUE,
             (string) config('orders.reports.queue', 'reports'),
             \App\Jobs\CostSoldLines::queueName(),
+            (string) config('queue.photos.queue'),
             (string) config('menu.images.queue', 'default'),
             (string) config('fiscal.retry.queue', 'default'),
         ], fn (string $name) => $name !== '')));
@@ -154,16 +155,20 @@ class QueueInspector
     }
 
     /**
-     * Seconds after which the database queue hands a reserved job to another worker. The sweep's worker reads through
-     * a connection of its own with a longer one (config/queue.php, `connections.sweep`): the longer of the two for
-     * its queue, so a sweep that is still running is never called lost.
+     * Seconds after which the database queue hands a reserved job to another worker. The workers of the sweep and of the
+     * photos read through connections of their own with a longer one (config/queue.php, `connections.sweep` and `.photos`):
+     * the longer of the two for their queues, so a job that is still running is never called lost.
      */
     private function retryAfter(string $connection, string $queue): int
     {
         $seconds = (int) config("queue.connections.{$connection}.retry_after", 0);
-        $sweep = \App\Jobs\CostSoldLines::connectionName();
-        if ($sweep !== null && $queue === \App\Jobs\CostSoldLines::queueName()) {
-            $seconds = max($seconds, (int) config("queue.connections.{$sweep}.retry_after", 0));
+        $own = match ($queue) {
+            \App\Jobs\CostSoldLines::queueName() => \App\Jobs\CostSoldLines::connectionName(),
+            (string) config('queue.photos.queue') => (string) config('queue.photos.connection'),
+            default => null,
+        };
+        if ($own !== null) {
+            $seconds = max($seconds, (int) config("queue.connections.{$own}.retry_after", 0));
         }
 
         return $seconds;

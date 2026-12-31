@@ -29,6 +29,9 @@ return [
         'correction_after_minutes' => 60,
         // statement_timeout of the report's read queries
         'statement_timeout_ms' => 10000,
+        // The seconds a message waits for the reasons of the day ("Kechagi kun") and the cost sweep before them; not ready
+        // by then: it goes out without them
+        'reasons_seconds' => 20,
 
         // A1: the profit message (owner_report_settings.include_profit) gives no profit figure when less than this
         // share of the day's takings has a recorded cost; it says that the coverage is low instead

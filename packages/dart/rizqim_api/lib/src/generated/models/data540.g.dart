@@ -7,31 +7,49 @@ part of 'data540.dart';
 // **************************************************************************
 
 Data540 _$Data540FromJson(Map<String, dynamic> json) => Data540(
-  user: User37.fromJson(json['user'] as Map<String, dynamic>),
-  store: Store10.fromJson(json['store'] as Map<String, dynamic>),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches10.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  linkedStores: (json['linked_stores'] as List<dynamic>)
-      .map((e) => LinkedStores.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  permissions: (json['permissions'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  features: Features.fromJson(json['features'] as Map<String, dynamic>),
-  alert: Alert.fromJson(json['alert'] as Map<String, dynamic>),
-  app: App.fromJson(json['app'] as Map<String, dynamic>),
-  serverTime: json['server_time'] as String,
+  uuid: json['uuid'] as String,
+  code: json['code'] as String,
+  kind: json['kind'] as String,
+  faceValue: json['face_value'] as String,
+  balance: json['balance'] as String,
+  currency: json['currency'] as String,
+  validFrom: json['valid_from'] as String,
+  validUntil: json['valid_until'] as String?,
+  status: json['status'] as String,
+  statusLabel: json['status_label'] as String,
+  branch: json['branch'] == null
+      ? null
+      : Branch21.fromJson(json['branch'] as Map<String, dynamic>),
+  sale: Sale5.fromJson(json['sale'] as Map<String, dynamic>),
+  buyer: Buyer5.fromJson(json['buyer'] as Map<String, dynamic>),
+  note: json['note'] as String?,
+  fiscal: Fiscal44.fromJson(json['fiscal'] as Map<String, dynamic>),
+  blocked: json['blocked'] == null
+      ? null
+      : Blocked6.fromJson(json['blocked'] as Map<String, dynamic>),
+  print: json['print'] == null
+      ? null
+      : Print5.fromJson(json['print'] as Map<String, dynamic>),
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data540ToJson(Data540 instance) => <String, dynamic>{
-  'user': instance.user,
-  'store': instance.store,
-  'branches': instance.branches,
-  'linked_stores': instance.linkedStores,
-  'permissions': instance.permissions,
-  'features': instance.features,
-  'alert': instance.alert,
-  'app': instance.app,
-  'server_time': instance.serverTime,
+  'uuid': instance.uuid,
+  'code': instance.code,
+  'kind': instance.kind,
+  'face_value': instance.faceValue,
+  'balance': instance.balance,
+  'currency': instance.currency,
+  'valid_from': instance.validFrom,
+  'valid_until': instance.validUntil,
+  'status': instance.status,
+  'status_label': instance.statusLabel,
+  'branch': instance.branch,
+  'sale': instance.sale,
+  'buyer': instance.buyer,
+  'note': instance.note,
+  'fiscal': instance.fiscal,
+  'blocked': instance.blocked,
+  'print': instance.print,
+  'created_at': instance.createdAt,
 };

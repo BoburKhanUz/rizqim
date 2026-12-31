@@ -153,3 +153,14 @@ describe('the modifier groups tab', () => {
   });
 });
 
+describe('without entering a menu from photos', () => {
+  it('the head of the page is what it was: its words on every screen, one link', async () => {
+    mockFetch({ 'GET /api/v1/me/permissions': () => permissionsAnswer(), 'GET /api/v1/owner/products': () => json({ success: true, data: [osh] }), 'GET /api/v1/features': () => json({ success: true, data: { features: {} } }) });
+    const { container } = renderPage(<MenuView />);
+    const add = await screen.findByRole('link', { name: /Taom qo'shish/ });
+    const header = add.closest('header');
+    expect(header?.parentElement).toBe(container);
+    expect(add.className).not.toMatch(/flex-auto/);
+    expect(add.parentElement?.className ?? '').not.toMatch(/flex-wrap gap-2$/);
+  });
+});

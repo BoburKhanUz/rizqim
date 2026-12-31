@@ -167,6 +167,19 @@ ga aylantiradi; boshqa klientlar (Dart) ham shunday qilishi kerak.
 | `kitchen_status` | 422 | `/staff/orders/{uuid}/items/{id}/ready`, `.../recall` | buyurtma oshxonada emas (P2-11): yangi, yo'lda, topshirilgan yoki bekor qilingan (P2-33: kuryer biriktirilgan buyurtmada qatorlar bilan ishlash mumkin) |
 | `courier_required` | 422 | `POST /staff/orders/{uuid}/status` (`on_the_way`) | buyurtmaga hali kuryer biriktirilmagan (P2-30) |
 | `pos_order` | 422 | `POST /staff/orders/{uuid}/status`, `POST /orders/{uuid}/status`, `/orders/{uuid}/assign-courier`, `/orders/{uuid}/complete` | POS buyurtmasi (`pos_hall`, `pos_takeaway`) bu yerda faqat oshxona bo'ylab siljiydi (`accepted`, `preparing`, `ready`); u faqat kassada tugaydi: `POST /pos/orders/{uuid}/close` yoki `/cancel` (U to'lqini) |
+| `menu_photo_off` | 403 | `/owner/menu-imports*` | menyuni rasmdan kiritish serverda yoki shu restoranda o'chiq ([MENU_PHOTO.md](MENU_PHOTO.md)) |
+| `menu_photo_limit` | 429 | `POST /owner/menu-imports`, `.../photos/{n}` | kunlik chegara (restoran yoki hammasi) yoki bitta kiritishdagi 16 ta o'qish tugagan |
+| `menu_import_closed` | 409 | `/owner/menu-imports/{id}*` | ro'yxat menyuga qo'shilgan yoki bekor qilingan |
+| `menu_import_reading` | 409 | `.../apply` | rasmlardan biri hali o'qilmoqda: kuting yoki uni olib tashlang |
+| `menu_import_last_photo` | 409 | `DELETE .../photos/{n}` | oxirgi rasm: almashtiring yoki ro'yxatni bekor qiling |
+| `price_changed` | 409 | `/owner/menu-imports/{id}/apply` | narx odam ko'rganidan (`was`) keyin o'zgargan: hozirgisi `data.prices[]` da (`variant_id`, `price`), hech narsa saqlanmadi |
+| `stock_photo_off` | 403 | `/owner/stock/imports*` | kirimni rasmdan kiritish serverda yoki shu restoranda o'chiq ([STOCK_PHOTO.md](STOCK_PHOTO.md)) |
+| `stock_photo_limit` | 429 | `POST /owner/stock/imports`, `.../photos/{n}` | kunlik chegara (restoran yoki hammasi) yoki bitta kiritishdagi 12 ta o'qish tugagan |
+| `stock_import_closed` | 409 | `/owner/stock/imports/{id}*` | ro'yxat omborga kiritilgan yoki bekor qilingan |
+| `stock_import_reading` | 409 | `.../apply` | rasmlardan biri hali o'qilmoqda: kuting yoki uni olib tashlang |
+| `stock_import_not_yours` | 403 | `DELETE /owner/stock/imports/{id}` | ro'yxatni hamkasbi boshlagan, faqat o'zi bekor qila oladi |
+| `same_paper` | 409 | `/owner/stock/imports/{id}/apply` | bu qog'oz omborga kirim qilib bo'lingan (`data.same_as`: `uuid`, `received_at`, `created_by`); baribir kirim qilish uchun `uuid` `seen_same_as` da yuboriladi |
+| `stock_import_last_photo` | 409 | `DELETE .../photos/{n}` | oxirgi rasm: almashtiring yoki ro'yxatni bekor qiling |
 | `validation` | 422 | `/api/*` dagi har qanday so'rov | P3-26: maydon xatosi; `data.errors` (va yuqoridagi `errors`) — maydon → xabarlar |
 
 `outside_zone` va boshqa hudud sabablari `POST /orders` da ham qaytadi (P1-32), narx taklifi bilan bir xil.
@@ -515,6 +528,7 @@ Barchasi `/api/v1` ostida. To'liq ro'yxat, parametrlar va javob shakllari — Op
 | Mijoz ekrani (P6-14) | `GET /pos/display/state`, `GET /pos/display/queue`, `POST /pos/display/cart` | mijoz ekrani qurilmasi (`display`, terminal tokeni): joriy chek, "Tayyorlanmoqda / Tayyor" taxtasi; kassa chekni ikkinchi ekranga yuboradi ("Mijoz ekrani (P6-14)" bo'limi) |
 | Promo, shikoyat | `POST /promo/validate`, `GET/POST /complaints`, `/complaints/{id}/reply`, `/escalate` | promo-kodni oldindan ko'rish, shikoyatlar |
 | Ega: menyu | `/owner/categories`, `/owner/products`, `DELETE /owner/products/{id}/image`, `/owner/modifier-groups`, `/owner/products/{id}/modifier-groups`, `/owner/products/{id}/channel-prices`, `/owner/branch-variants` | menyu, rasm, modifikatorlar, kanal narxlari, filial mavjudligi |
+| Ega: menyuni rasmdan kiritish | `POST /owner/menu-imports`, `GET /owner/menu-imports/open`, `GET/DELETE /owner/menu-imports/{id}`, `GET/POST/DELETE .../photos/{n}`, `POST .../apply` | rasmlarni yuborish, ro'yxatni kuzatish va tekshirish, menyuga qo'shish ([MENU_PHOTO.md](MENU_PHOTO.md)) |
 | Ega: oshxona va stop-list | `/owner/batches` (+ `/adjust`, `/close {empty?}`, `/reopen`), `/owner/stop-list` | qozonlar (bir taomda bir nechta), `last_yields`, stop-list |
 | Ega: xodimlar va kirish | `/owner/employees` (+ `invite`, `transfer`), `/owner/staff/{id}/pin`, `/owner/staff/{id}/role`, `/owner/permissions`, `/owner/devices` (+ `pairing-codes`, `revoke`), `/owner/audit-logs` | xodimlar, PIN, rollar, ruxsatlar, terminallar, jurnal |
 | Ega: moliya va sozlamalar | `/owner/finance`, `/owner/finance/top-up`, `/owner/payouts`, `/owner/settings` (+ `upload`), `/owner/service-fees`, `/owner/subscription`, `/owner/invoices` | balans, to'ldirish, pul yechish, sozlamalar, xizmat haqi, tarif |
@@ -920,6 +934,7 @@ satr (`"12000.00"`), sanalar do'kon vaqt mintaqasida (`stores.timezone`, standar
 | Mahsulotlar / Mini App menyu | taom, variant, vazn, rasm, faol/nofaol | `GET/POST /owner/products`, `POST/DELETE /owner/products/{id}`, `DELETE /owner/products/{id}/image` (P2-30) | `menu.view` (o'qish), `menu.manage` (o'zgartirish; P2-30 gacha — faqat ega roli) | bor; menyudagi o'rni (`sort_order`) — yangi; `modifier_group_links`, yangi variant qoldig'i (`stock`), rasmni o'chirish — P2-30 |
 | Mahsulotlar | kategoriyalar | `GET /owner/categories` (yaratish — superadmin) | `menu.view` | bor |
 | Qo'shimchalar guruhlari | guruh, modifikator, taomga ulash | `/owner/modifier-groups*`, `PUT /owner/products/{id}/modifier-groups` | `menu.manage` | bor |
+| Mahsulotlar | menyuni rasmdan kiritish | `/owner/menu-imports*` (`GET /features` da `menu_photo: true` bo'lsa; kalit yo'q = o'chiq) | `menu.manage` | yangi |
 | Mahsulotlar | kanal narxlari | `GET/PUT /owner/products/{id}/channel-prices` | `menu.manage` | bor |
 | Stop-list | qo'shish, olib tashlash | `/owner/stop-list*` | `stoplist.manage` | bor |
 | Qozon qoldig'i | ochish, sanash, "Tugadi" | `/owner/batches*` | `batches.manage` | bor |
@@ -1171,6 +1186,39 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   `compare.previous_day|previous_week.percent` — o'zgarish, o'sha kunda tushum bo'lmasa `null`. `top_products` — kun smenalarida to'langan
   schyotlardagi taomlar (buyurtmaning keyingi holatidan qat'i nazar; ikki kunga bo'lib to'langan taom har kunda o'z ulushida, qayta to'langani
   birinchi kunida) va topshirilgan onlayn buyurtmalar, bekor qilingan qatorlarsiz. Javob 60 soniya keshlanadi.
+- `GET /owner/reports/day-story?date&branch_id` (`reports.view`; ruxsat va filial qoidalari `/owner/reports/day` niki) — **"Kechagi
+  kun"**: tugagan biznes kun (standart: kecha) nega ko'p yoki kam bo'lgani, aniq so'mda. Solishtiriladigan kun `base_date` — bir hafta
+  oldingi shu hafta kuni. Bayram, sotuvsiz, ochiq smenali yoki odatdagidan juda past (to'rt haftadagi shu kunlar medianasining 30 % idan
+  kam) kun o'tkazib yuboriladi: 2, 3, 4 hafta oldingisi olinadi.
+  `state`: `compared`; `no_base` — solishtiradigan kun yo'q, `base_open` — bor, lekin smenasi yopilmagan (`base_date` da sanasi): faqat `value`
+  bor; `no_sales` — sotuv bo'lmagan; `open` — kun tugamagan, `future` — hali kelmagan: raqamlar yo'q. `holiday` — so'ralgan kun sotgan hamma filialda bayram bo'lgan.
+  `mode`: `profit` — `value` foyda hisobotining `profit_after_discount` iga tiyingacha teng (tannarxni ko'ra oladigan foydalanuvchi va ikkala
+  kunda qamrov `reports.daily.profit_min_coverage_percent` dan past emas); aks holda `revenue` — chegirmadan keyingi taomlar tushumi, javobda
+  tannarx va foydadan hech qanday iz yo'q. `coverage_percent` — `value` sotuvning bir qismi foydasi bo'lsa, qaysi qismi (hammasi bo'lsa `null`).
+  `refunded` — shu kuni qaytarilgan pul, bu raqamlarning hech biridan ayirilmagan (bo'lmasa `null`).
+  `compared_value` — retsepti oradagi kunlarda yozilgan, o'zgartirilgan yoki yetishmaydigan taom (va qo'shimcha) farqni buzadigan bo'lsa, u
+  solishtirilmaydi: `compared_value`, `base_value` va `difference` qolganlarniki (hammasi solishtirilgan bo'lsa `null`). Qolganlar bir kunning
+  sotuvida o'sha chegaradan kam bo'lsa yoki chetda qolganlarning tushumi asos kun tushumining 5 % idan ko'proq o'zgargan bo'lsa, `revenue`. `direction`: `up`, `down`, `same` (farq asosning 2 % idan va 50 000 so'mdan kam: sabablarsiz), `none`.
+  `reasons` — ko'pi bilan 4 ta, kattasidan boshlab, har biri farqning 5 % idan va 10 000 so'mdan kam emas (filial qatorlari har doim va birinchi);
+  `amount` ishorali va yonidagi raqamlar tushuntiradigan puldan ortiq bo'lmaydi. **`reasons` yig'indisi + `other` = `difference` tiyingacha**, bir
+  so'm ikki sababda turmaydi. Sabab maydonlari hammasida bir xil, tegishli bo'lmagani `null`:
+  | `kind` | Ma'nosi | Maydonlari |
+  |---|---|---|
+  | `branch_closed`, `branch_opened` | filial ikki kunning faqat birida sotgan: butun puli | `name` (filial) |
+  | `sold_at_loss` | shu kuni tannarxidan arzon sotilgan (shu kuni sotilmagan bo'lsa, asos kuni) taom ko'p yoki kam sotilgan (faqat `profit`; quyidagilardan oldin turadi, puli buyurtma va o'rtacha chekka kirmaydi) | `name`, `quantity`, `base_quantity`, `unit`, `price` (har biridan zarar); faqat bitta joyda zarar bo'lsa `channel`, `branch` |
+  | `sold_out` | taom `at` da tugagan va kun oxirigacha qaytmagan (stop-list tarixi yoki qozon), filial undan keyin kamida bir soat sotgan | `name`, `branch` (sotgan filial bittadan ko'p bo'lsa), `at`, `base_quantity` (o'sha kuni shu soatdan keyin sotilgani), `unit` |
+  | `taken_off` | xuddi shunday, lekin tugagani uchun emas: stop-listdagi sabab boshqa | o'sha |
+  | `not_on_sale` | taom kun bo'yi sotuvda bo'lmagan | o'sha, `at` siz |
+  | `dish_quantity` | bitta taom hamma kanalda ko'p yoki kam sotilgan | `name`, `quantity`, `base_quantity`, `unit` |
+  | `channel_orders` | bitta kanalda (`hall`, `takeaway`, `aggregator`, `online`) buyurtma ko'p yoki kam, har biri asos kunining o'rtachasida | `channel`, `count`, `base_count` |
+  | `average_bill` | bitta kanalda o'rtacha chek kattalashgan yoki kichraygan | `channel`, `count` (buyurtma), `price`, `base_price` (o'rtacha chek) |
+  | `additions` | qo'shimchalar ko'p yoki kam bergan (`profit` da o'z tannarxi ayirilgan) | `price`, `base_price` (ikki kundagi summa) |
+  | `discount` | chegirma ko'p yoki kam berilgan | `price`, `base_price` (ikki kundagi summa) |
+  | `menu_price` | menyudagi narx o'zgargan (`menu_price_history`) | `name`, `price`, `base_price`, `quantity` (o'zgargandan keyin sotilgani), `unit` |
+  | `ingredient_price` | masalliq narxi o'zgargan (ombor daftari isbotlagan) | `name`, `price`, `base_price`, `quantity` (ishlatilgani), `unit` |
+  | `dish_cost` | masalliq narxi sabab taomlar tannarxi o'zgargan, qaysi masalliq ekani isbotlanmagan | — |
+
+  Tugagan kun javobi bir daqiqa saqlanadi.
 - `GET /owner/reports/hourly?from&to&branch_id` (`reports.view`) — soatlar bo'yicha savdo; `from`, `to` biznes kunlar, ko'pi
   bilan 93 kun. `hours` — 24 ta (05, 06 … 04): `payments`, `bills`, `revenue`, `online_orders`, `online_revenue`,
   `average_per_day`; soatlar yig'indisi smenalarning `received` iga teng, qaytarishlar `totals` da. Internetsiz olingan to'lov —
@@ -1765,7 +1813,7 @@ ishlaydi; terminali bekor qilingan sessiya hech narsa qila olmaydi. Pul — `"12
 | `GET /pos/bookings/{uuid}` | bron, oldindan buyurtma qatorlari (`items`) va avanslar (`payments`) bilan |
 | `PATCH /pos/bookings/{uuid}` | faqat yuborilgan maydonlar; vaqt yoki xona o'zgarsa to'qnashuv qayta tekshiriladi |
 | `POST /pos/bookings/{uuid}/confirm`, `/cancel` (`reason` majburiy), `/no-show` | holatni o'zgartirish |
-| `POST /pos/bookings/{uuid}/arrive` | "Keldi": buyurtma ochiladi (`guests`, boshqa xonaga — `dining_table_id`) |
+| `POST /pos/bookings/{uuid}/arrive` | "Keldi": buyurtma ochiladi (`guests`, boshqa xonaga — `dining_table_id`). Xonada ochiq buyurtma bo'lsa 422 `table_occupied`, zona yoki joy yopiq bo'lsa 422 `table_inactive`: bron o'zgarmaydi |
 | `GET /pos/bookings/{uuid}/confirmation` | P3-38: mehmonga boradigan tasdiq matni (`text`, `lines`, `room_fee`, `channels`) — "Bron tasdig'i" bo'limi |
 | `POST /pos/bookings/{uuid}/confirmation/send` | P3-38: tasdiqni yuborish (`channel`: `auto`, `telegram`, `sms`; `Idempotency-Key`) |
 | `POST/PATCH/DELETE /pos/bookings/{uuid}/items[/{id}]` | oldindan buyurtma: `product_variant_id` yoki P3-26 `product_variant_uuid` (POS buyurtma qatorlaridagi kabi uuid; javobda ikkalasi ham), `quantity` (kg qadam bilan), `modifiers` `[{modifier_id, quantity}]`, `note`, `due_at` (tayyor bo'lish vaqti; standart — bron boshlanishi) |
@@ -4545,6 +4593,7 @@ Yetti ichki qoida (`kind`), har biri `alert_rules` jadvalida bitta qator (yo'q b
 | `client_errors` (P to'lqini, 6-qadam) | Bitta ilovadan (`partner_web`, `platform_admin`, `miniapp`, `pos_*`; har ilova alohida) `window_minutes` ichida `threshold` va undan ko'p xato xabari keldi, yoki shu oynada `threshold_secondary` va undan ko'p **yangi** xato (guruh) paydo bo'ldi. "Jim" guruhlar sanalmaydi. Topilmada faqat sonlar va ilova nomi | 20 ta xabar, 5 ta yangi xato, 15 daqiqa | diqqat |
 | `alerts_expired_spike` (8-bosqich) | `window_minutes` ichida `threshold` va undan ko'p yangi buyurtma signali javobsiz tugadi (`expired`). Ular `threshold_secondary` va undan ko'p ovqatxonada bo'lsa kritik. Bitta subject (`expired`); `details`: `count`, `store_count`, `stores[{store_id, name, alerts}]` (ko'pi 5 ta). Buyurtma, mijoz va summa yo'q | 3 ta, 3 ta ovqatxona, 60 daqiqa | diqqat / kritik |
 | `alerts_queue_age` (8-bosqich) | Signal navbatidagi (`PARTNER_ALERTS_QUEUE`) eng eski vaqti kelgan vazifa `threshold` (diqqat) yoki `threshold_secondary` (kritik) daqiqadan ko'p kutmoqda; birorta do'konda `partner_app` yoqilmagan bo'lsa tekshirilmaydi | 2 / 5 daqiqa | diqqat / kritik |
+| `photos_queue_age` | O'qilishi kerak bo'lgan rasmlar (`photos` navbati) kutmoqda, lekin platformada `threshold` daqiqadan beri birorta rasm boshlanmadi (kritik); yoki navbat yuryapti, lekin eng eski rasm `threshold_secondary` daqiqadan ko'p kutmoqda (diqqat) | 10 / 40 daqiqa | diqqat / kritik |
 
 **"Hozir ochiq" — bitta qoida** (`App\Services\Admin\Monitoring\TerminalBusinessHours`), uni `pos_device_offline` ham,
 "Bugun → Ish vaqtida aloqasi yo'q kassalar" ham ishlatadi, shuning uchun ikkalasi hech qachon ixtilof qilmaydi: ovqatxona faol va
@@ -6472,7 +6521,7 @@ kirish; boshqa filial yoki do'konning yozuvi — 404.
 | `POST /pos/waitlist {guest_name, party_size, guest_phone?, quoted_wait_minutes?, note?, branch_id?}` | `hostess` | `hostess.manage` | mehmonni yozish (1–200 kishi; kutish 0–600 daq). 422 `phone_invalid` |
 | `PATCH /pos/waitlist/{uuid} {guest_name?, guest_phone?, party_size?, quoted_wait_minutes?, note?, version?}` | `hostess` | `hostess.manage` | faqat kutayotgan yozuv (409 `entry_closed`); 409 `stale_version` (`data.version`) |
 | `POST /pos/waitlist/{uuid}/notify {version?}` | `hostess` | `hostess.manage` | mehmon chaqirildi (`notified_at`); mehmonga hech narsa yuborilmaydi |
-| `POST /pos/waitlist/{uuid}/seat {dining_table_id, open_order?, waiter_id?, version?}` | `hostess` | `hostess.manage` (+ `open_order` uchun `orders.manage`) | joylashtirish; `open_order: true` — stolda zal buyurtmasi ochiladi (`party_size` mehmon) va yozuvga bog'lanadi (`order_uuid`). 422 `table_not_found` |
+| `POST /pos/waitlist/{uuid}/seat {dining_table_id, open_order?, waiter_id?, version?}` | `hostess` | `hostess.manage` (+ `open_order` uchun `orders.manage`) | joylashtirish; `open_order: true` — stolda zal buyurtmasi ochiladi (`party_size` mehmon) va yozuvga bog'lanadi (`order_uuid`). 422 `table_not_found`; `open_order` bilan band xonaga 422 `table_occupied`, yopiq zonaga 422 `table_inactive`: yozuv navbatda qoladi |
 | `POST /pos/waitlist/{uuid}/cancel {reason?, version?}`, `POST …/no-show {version?}` | `hostess` | `hostess.manage` | `canceled`, `no_show` |
 | `PUT /pos/tables/{id}/state {state: cleaning\|free}` | `hostess` | `hostess.manage` yoki `tables.manage` | stolni "tozalanmoqda" deb belgilash / olib tashlash. Javob `{id, name, service_state, service_state_at}`. Audit `table.service_state_changed`, hodisa `table.state_changed` |
 | `GET /owner/waitlist?branch_id&from&to&status` | `hostess` | `reports.view` | egaga ko'rinish (faqat o'qish): 31 kungacha, yangi birinchi, 500 tagacha; `guest_phone` doim `null`, `guest_phone_masked` bor |
@@ -7520,6 +7569,7 @@ shakllari OpenAPI spetsifikatsiyasida ("Owner: stock").
 | `GET /owner/stock/receipts`, `GET /owner/stock/receipts/{uuid}` | shu | kirimlar (`from`, `to`, `voided`, kursor) |
 | `POST /owner/stock/receipts` | `stock.manage` | kirim qilish |
 | `POST /owner/stock/receipts/{uuid}/void` | `stock.manage` | kirimni bekor qilish (`reason` majburiy) |
+| `POST /owner/stock/imports`, `GET .../open`, `GET/DELETE .../{id}`, `GET/POST/DELETE .../{id}/photos/{n}`, `POST .../{id}/apply` | `stock.manage` | kirimni qog'oz rasmidan kiritish: rasmlar, ro'yxat, omborga kiritish. 409 `price_jump`: ko'rilmagan narx farqi (`data.lines[].key`), keyingi so'rovda `seen_jumps` ga yoziladi ([STOCK_PHOTO.md](STOCK_PHOTO.md)) |
 | `GET /owner/stock/purchases` | `stock.manage` | smenalardagi bozorlik chiqimlari (standart: oxirgi 7 kun) |
 
 - Faqat veb panel yoki Mini App tokeni; kassaning PIN sessiyasi va terminal tokeni rad etiladi. Tarif va modul

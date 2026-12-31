@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items42.dart';
-import 'payments41.dart';
+import 'items37.dart';
+import 'payments26.dart';
 
 part 'data422.g.dart';
 
@@ -119,8 +119,8 @@ class Data422 {
   final String depositRequired;
   @JsonKey(name: 'deposit_missing')
   final String depositMissing;
-  final List<Items42> items;
-  final List<Payments41> payments;
+  final List<Items37> items;
+  final List<Payments26> payments;
 
   Map<String, Object?> toJson() => _$Data422ToJson(this);
 }

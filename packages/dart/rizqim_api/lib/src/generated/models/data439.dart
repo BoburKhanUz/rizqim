@@ -4,52 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'account4.dart';
-import 'rows22.dart';
-import 'day_totals.dart';
+import 'channel8.dart';
+import 'branch19.dart';
+import 'category.dart';
+import 'products.dart';
+import 'availability.dart';
 
 part 'data439.g.dart';
 
 @JsonSerializable()
 class Data439 {
   const Data439({
-    required this.account,
-    required this.month,
-    required this.from,
-    required this.to,
-    required this.days,
-    required this.rows,
-    required this.dayTotals,
-    required this.total,
-    required this.meals,
-    required this.repaidTotal,
-    required this.monthlyLimit,
-    required this.balance,
-    required this.branchId,
-    required this.masked,
+    required this.channel,
+    required this.menuVersion,
+    required this.branch,
+    required this.categories,
+    required this.products,
+    required this.availability,
   });
 
   factory Data439.fromJson(Map<String, Object?> json) =>
       _$Data439FromJson(json);
 
-  final Account4 account;
-  final String month;
-  final String from;
-  final String to;
-  final List<String> days;
-  final List<Rows22> rows;
-  @JsonKey(name: 'day_totals')
-  final List<DayTotals> dayTotals;
-  final String total;
-  final int meals;
-  @JsonKey(name: 'repaid_total')
-  final String repaidTotal;
-  @JsonKey(name: 'monthly_limit')
-  final String? monthlyLimit;
-  final String balance;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final bool masked;
+  final Channel8 channel;
+  @JsonKey(name: 'menu_version')
+  final String menuVersion;
+  final Branch19 branch;
+  final List<Category> categories;
+  final List<Products> products;
+  final Availability availability;
 
   Map<String, Object?> toJson() => _$Data439ToJson(this);
 }

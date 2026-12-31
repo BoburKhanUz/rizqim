@@ -158,6 +158,7 @@ class PausedStoreCardTest extends TestCase
 
     public function test_a_pause_costs_the_lists_no_question_more(): void
     {
+        $this->freezeSecond(); // the menu's stop-lists are read again at every 15 seconds of the clock (StoreMenu::availabilityKey)
         $count = function (string $uri) {
             DB::flushQueryLog();
             DB::enableQueryLog();

@@ -4,7 +4,10 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'status5.dart';
+import 'menu_import_status.dart';
+import 'photos5.dart';
+import 'items17.dart';
+import 'result5.dart';
 
 part 'data232.g.dart';
 
@@ -12,29 +15,23 @@ part 'data232.g.dart';
 class Data232 {
   const Data232({
     required this.id,
-    required this.amount,
-    required this.card,
     required this.status,
-    required this.notes,
-    required this.resolutionNotes,
-    required this.processedAt,
     required this.createdAt,
+    required this.photos,
+    required this.items,
+    required this.result,
   });
 
   factory Data232.fromJson(Map<String, Object?> json) =>
       _$Data232FromJson(json);
 
   final int id;
-  final String amount;
-  final String card;
-  final Status5 status;
-  final String? notes;
-  @JsonKey(name: 'resolution_notes')
-  final String? resolutionNotes;
-  @JsonKey(name: 'processed_at')
-  final String? processedAt;
+  final MenuImportStatus status;
   @JsonKey(name: 'created_at')
   final String createdAt;
+  final List<Photos5> photos;
+  final List<Items17> items;
+  final Result5? result;
 
   Map<String, Object?> toJson() => _$Data232ToJson(this);
 }

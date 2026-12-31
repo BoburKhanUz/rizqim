@@ -122,7 +122,8 @@ class CookWorker {
       } on Object catch (e) {
         refused.add('tickets: $e');
       }
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      // Slow enough that a fast machine stays under the display's request limit
+      await Future<void>.delayed(const Duration(milliseconds: 250));
     }
   }
 }

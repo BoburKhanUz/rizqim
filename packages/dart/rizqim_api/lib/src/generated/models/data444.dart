@@ -4,42 +4,39 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channels5.dart';
-import 'debt_reminder_refusal.dart';
+import 'courier10.dart';
+import 'due_orders2.dart';
 
 part 'data444.g.dart';
 
 @JsonSerializable()
 class Data444 {
   const Data444({
-    required this.text,
-    required this.channels,
-    required this.enabled,
-    required this.cooldownDays,
-    required this.canSend,
-    required this.reason,
-    required this.reasonText,
-    required this.lastRemindedAt,
-    required this.nextAllowedAt,
+    required this.courier,
+    required this.balance,
+    required this.held,
+    required this.limit,
+    required this.limitOwn,
+    required this.maxReceivable,
+    required this.maxPayout,
+    required this.dueOrders,
   });
 
   factory Data444.fromJson(Map<String, Object?> json) =>
       _$Data444FromJson(json);
 
-  final String? text;
-  final Channels5 channels;
-  final bool enabled;
-  @JsonKey(name: 'cooldown_days')
-  final int cooldownDays;
-  @JsonKey(name: 'can_send')
-  final bool canSend;
-  final DebtReminderRefusal? reason;
-  @JsonKey(name: 'reason_text')
-  final String? reasonText;
-  @JsonKey(name: 'last_reminded_at')
-  final String? lastRemindedAt;
-  @JsonKey(name: 'next_allowed_at')
-  final String? nextAllowedAt;
+  final Courier10 courier;
+  final String balance;
+  final String held;
+  final String limit;
+  @JsonKey(name: 'limit_own')
+  final bool limitOwn;
+  @JsonKey(name: 'max_receivable')
+  final String maxReceivable;
+  @JsonKey(name: 'max_payout')
+  final String maxPayout;
+  @JsonKey(name: 'due_orders')
+  final List<DueOrders2> dueOrders;
 
   Map<String, Object?> toJson() => _$Data444ToJson(this);
 }

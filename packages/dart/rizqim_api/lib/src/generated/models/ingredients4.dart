@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'unit.dart';
+import 'unit2.dart';
 
 part 'ingredients4.g.dart';
 
@@ -22,7 +22,7 @@ class Ingredients4 {
 
   final String? key;
   final String name;
-  final Unit unit;
+  final Unit2 unit;
   @JsonKey(name: 'per_kg')
   final num perKg;
 

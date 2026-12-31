@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToStore;
 use App\Enums\StopListSubject;
+use App\Services\Catalog\StopListHistory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,6 +26,14 @@ class StopListEntry extends Model
         'subject_id' => 'integer',
         'until' => 'datetime',
     ];
+
+    /** Every way an entry comes, changes and goes is kept (a bulk delete tells it itself: StopListService::expire) */
+    protected static function booted(): void
+    {
+        static::created(StopListHistory::started(...));
+        static::updated(StopListHistory::changed(...));
+        static::deleted(fn (StopListEntry $entry) => StopListHistory::ended([(int) $entry->id]));
+    }
 
     /**
      * Entries in force now (no `until`, or one still ahead).

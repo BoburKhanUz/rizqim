@@ -7,13 +7,15 @@ part of 'data442.dart';
 // **************************************************************************
 
 Data442 _$Data442FromJson(Map<String, dynamic> json) => Data442(
-  created: (json['created'] as num).toInt(),
-  members: (json['members'] as List<dynamic>)
-      .map((e) => Members2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  session: json['session'] == null
+      ? null
+      : Session3.fromJson(json['session'] as Map<String, dynamic>),
+  todayMinutes: (json['today_minutes'] as num).toInt(),
+  businessDate: json['business_date'] as String,
 );
 
 Map<String, dynamic> _$Data442ToJson(Data442 instance) => <String, dynamic>{
-  'created': instance.created,
-  'members': instance.members,
+  'session': instance.session,
+  'today_minutes': instance.todayMinutes,
+  'business_date': instance.businessDate,
 };

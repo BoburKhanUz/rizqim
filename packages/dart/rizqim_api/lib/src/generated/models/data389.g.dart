@@ -7,19 +7,23 @@ part of 'data389.dart';
 // **************************************************************************
 
 Data389 _$Data389FromJson(Map<String, dynamic> json) => Data389(
-  settlement: Settlement4.fromJson(json['settlement'] as Map<String, dynamic>),
-  bill: Bill.fromJson(json['bill'] as Map<String, dynamic>),
-  excessShort: json['excess_short'] == null
-      ? null
-      : ExcessShort.fromJson(json['excess_short'] as Map<String, dynamic>),
-  refundEntries: (json['refund_entries'] as List<dynamic>)
-      .map((e) => RefundEntries.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  events: (json['events'] as List<dynamic>)
+      .map((e) => Events4.fromJson(e as Map<String, dynamic>))
       .toList(),
+  dishes: (json['dishes'] as List<dynamic>)
+      .map((e) => Dishes6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  osh: Osh4.fromJson(json['osh'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data389ToJson(Data389 instance) => <String, dynamic>{
-  'settlement': instance.settlement,
-  'bill': instance.bill,
-  'excess_short': instance.excessShort,
-  'refund_entries': instance.refundEntries,
+  'branch_id': instance.branchId,
+  'from': instance.from,
+  'to': instance.to,
+  'events': instance.events,
+  'dishes': instance.dishes,
+  'osh': instance.osh,
 };
