@@ -21,6 +21,7 @@ use App\Services\Admin\Monitoring\Checks\DbConnectionsCheck;
 use App\Services\Admin\Monitoring\Checks\DbLongTransactionCheck;
 use App\Services\Admin\Monitoring\Checks\DbLockWaitsCheck;
 use App\Services\Admin\Monitoring\Checks\WalArchiveCheck;
+use App\Services\Admin\Monitoring\Checks\PhotosQueueCheck;
 use App\Services\Admin\Monitoring\Checks\PitrBackupStaleCheck;
 use App\Services\Admin\Monitoring\Checks\RestoreDrillStaleCheck;
 use App\Services\Admin\Monitoring\Checks\DiskUsageCheck;
@@ -82,6 +83,8 @@ enum AlertKind: string
     // Phase 8, H1-I: the alarm of a new order (the partner app): nobody answered, and its own queue is behind
     case ALERTS_EXPIRED_SPIKE = 'alerts_expired_spike';
     case ALERTS_QUEUE_AGE = 'alerts_queue_age';
+    // The photos to be read (worker `queue-photos`): none has begun for long, or one waits too long in a line that moves
+    case PHOTOS_QUEUE_AGE = 'photos_queue_age';
 
     public function label(): string
     {
@@ -116,6 +119,7 @@ enum AlertKind: string
             self::REPORTS_QUEUE_AGE => 'Hisobotlar navbati kechikmoqda',
             self::ALERTS_EXPIRED_SPIKE => 'Buyurtma signallariga javob berilmayapti',
             self::ALERTS_QUEUE_AGE => 'Signal navbati kechikmoqda (yangi buyurtma)',
+            self::PHOTOS_QUEUE_AGE => 'Rasmlar o\'qilmayapti yoki kechikmoqda',
         };
     }
 
@@ -123,7 +127,7 @@ enum AlertKind: string
     {
         return match ($this) {
             self::FAILED_JOBS_SPIKE => 'Oxirgi daqiqalarda yiqilgan fon vazifalari soni chegaradan oshdi.',
-            self::QUEUE_BACKLOG => 'Navbatda vazifalar to\'planib qoldi yoki eng eskisi juda uzoq kutmoqda (sweep va hisobotlar navbati bu qoidaga kirmaydi: ular alohida qoidalarda, kutish vaqti bo\'yicha).',
+            self::QUEUE_BACKLOG => 'Navbatda vazifalar to\'planib qoldi yoki eng eskisi juda uzoq kutmoqda (sweep, hisobotlar va rasmlar navbati bu qoidaga kirmaydi: ular alohida qoidalarda, kutish vaqti bo\'yicha).',
             self::POS_DEVICE_OFFLINE => 'Restoran ish vaqtida kassa yoki oshxona ekrani aloqada emas.',
             self::FISCAL_FAILURES => 'Fiskal chek soliq tizimida ro\'yxatdan o\'tmadi (yiqilgan cheklar).',
             self::SETTLEMENT_FAILURES => 'Yetkazilgan buyurtma puli hisobga yozilmadi.',
@@ -152,6 +156,7 @@ enum AlertKind: string
             self::REPORTS_QUEUE_AGE => 'Hisobotlar navbatidagi vazifalar (egalarning kechki Telegram hisobotlari, CSV eksport, statistika yig\'malari) uzoq kutmoqda. Sotuv, to\'lov va cheklarga ta\'sir qilmaydi.',
             self::ALERTS_EXPIRED_SPIKE => 'Yangi buyurtma signali 10 daqiqa chalindi (telefonlar, Telegram, SMS), lekin hech kim javob bermadi, va bunday signallar ko\'paydi. Bir restoranda bo\'lsa u yerda signal eshitilmayapti; bir nechtasida birdan bo\'lsa signalning o\'zi yetib bormayapti.',
             self::ALERTS_QUEUE_AGE => 'Yangi buyurtma signalini telefonlarga yuboradigan vazifalar navbatda kutib qoldi. Signal 30 soniya yashaydi: navbat ikki daqiqa orqada bo\'lsa telefonlar jim. Birorta restoranda hamkor ilovasi yoqilmagan bo\'lsa tekshirilmaydi.',
+            self::PHOTOS_QUEUE_AGE => 'Restoranlar yuborgan rasmlar (masalan qog\'oz menyu) navbatda kutmoqda va anchadan beri birortasini o\'qish boshlanmadi: ularga «rasm o\'qilmadi» deb ko\'rinadi. Navbat yurib tursa-yu, bitta rasm juda uzoq kutsa, bu faqat diqqat. Sotuv, to\'lov va cheklarga ta\'sir qilmaydi.',
         };
     }
 
@@ -191,6 +196,7 @@ enum AlertKind: string
             self::REPORTS_QUEUE_AGE => 'queue-reports xizmati ishlayotganini tekshiring (docker compose ps queue-reports; docker compose logs --tail=100 queue-reports) va kerak bo\'lsa qayta ishga tushiring: docker compose restart queue-reports.',
             self::ALERTS_EXPIRED_SPIKE => 'Tafsilotdagi restoranga qo\'ng\'iroq qiling, buyurtmalarni ko\'rsin. Bir nechta restoran bo\'lsa: queue xizmati va Firebase sozlamasini tekshiring (docker compose ps queue; docs/PARTNER_APP.md, «Signal eshitilmadi»).',
             self::ALERTS_QUEUE_AGE => 'queue xizmati ishlayotganini va buyrug\'ida --queue=alerts,default,broadcasts borligini tekshiring (docker compose ps queue; docker compose logs --tail=100 queue), kerak bo\'lsa: docker compose up -d queue. Tuzalguncha pilot restoranlarni telefon orqali ogohlantiring.',
+            self::PHOTOS_QUEUE_AGE => 'Kritik bo\'lsa queue-photos xizmati ishlayotganini tekshiring (docker compose ps queue-photos; docker compose logs --tail=100 queue-photos), kerak bo\'lsa: docker compose up -d queue-photos. Diqqat bo\'lsa ishchi yetishmayapti: ildizdagi .env da QUEUE_PHOTOS_WORKERS ni oshirib, shu buyruqni bajaring.',
         };
     }
 
@@ -208,7 +214,8 @@ enum AlertKind: string
             // Their findings say warning or critical (restore_drill_stale: overdue warns, a failed drill is critical)
             self::DB_CONNECTIONS, self::WAL_ARCHIVE, self::PITR_BACKUP_STALE, self::RESTORE_DRILL_STALE, self::DISK_USAGE,
             self::REDIS_MEMORY, self::QUEUE_WORKER_STALE, self::PARTITIONS, self::TLS_EXPIRY, self::OFD_MARKETPLACE,
-            self::SWEEP_QUEUE_AGE, self::REPORTS_QUEUE_AGE, self::ALERTS_EXPIRED_SPIKE, self::ALERTS_QUEUE_AGE => 'critical',
+            self::SWEEP_QUEUE_AGE, self::REPORTS_QUEUE_AGE, self::ALERTS_EXPIRED_SPIKE, self::ALERTS_QUEUE_AGE,
+            self::PHOTOS_QUEUE_AGE => 'critical',
         };
     }
 
@@ -253,6 +260,8 @@ enum AlertKind: string
             self::ALERTS_EXPIRED_SPIKE => ['threshold' => 3, 'threshold_secondary' => 3, 'window_minutes' => 60],
             // As /health (HEALTH_ALERTS_AGE_WARN_MINUTES); at five the SMS of the third step are late too
             self::ALERTS_QUEUE_AGE => ['threshold' => 2, 'threshold_secondary' => 5, 'window_minutes' => null],
+            // As config menu.photo: still_minutes, and well before queued_minutes
+            self::PHOTOS_QUEUE_AGE => ['threshold' => 10, 'threshold_secondary' => 40, 'window_minutes' => null],
         };
     }
 
@@ -400,6 +409,11 @@ enum AlertKind: string
                 'threshold_secondary' => ['label' => 'Kritik: eng eski vazifa kutish vaqti', 'unit' => 'daqiqa', 'min' => 1, 'max' => 10080],
                 'window' => null,
             ],
+            self::PHOTOS_QUEUE_AGE => [
+                'threshold' => ['label' => 'Kritik: kutayotgan rasm bor, lekin shuncha vaqt birortasi boshlanmadi', 'unit' => 'daqiqa', 'min' => 6, 'max' => 1440],
+                'threshold_secondary' => ['label' => 'Diqqat: navbat yuryapti, lekin bitta rasm shuncha kutmoqda', 'unit' => 'daqiqa', 'min' => 1, 'max' => 1440],
+                'window' => null,
+            ],
             self::ALERTS_EXPIRED_SPIKE => [
                 'threshold' => ['label' => 'Diqqat: javobsiz qolgan signallar soni', 'unit' => 'ta', 'min' => 1, 'max' => 10000],
                 'threshold_secondary' => ['label' => 'Kritik: nechta restoranda', 'unit' => 'ta', 'min' => 1, 'max' => 1000],
@@ -441,6 +455,7 @@ enum AlertKind: string
             self::STATEMENT_UNBALANCED => StatementUnbalancedCheck::class,
             self::OFD_MARKETPLACE => OfdCertificateCheck::class,
             self::SWEEP_QUEUE_AGE, self::REPORTS_QUEUE_AGE, self::ALERTS_QUEUE_AGE => QueueAgeCheck::class,
+            self::PHOTOS_QUEUE_AGE => PhotosQueueCheck::class,
             self::ALERTS_EXPIRED_SPIKE => AlertsExpiredCheck::class,
         };
     }

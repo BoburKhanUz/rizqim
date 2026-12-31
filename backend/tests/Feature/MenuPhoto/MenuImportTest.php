@@ -322,6 +322,38 @@ class MenuImportTest extends TestCase
         $this->send(self::URL, ['photos' => [$this->photo()]])->assertCreated();
     }
 
+    /** A limit that is used up is said before a single picture is unpacked. */
+    public function test_the_limits_come_before_the_pictures_are_opened(): void
+    {
+        config(['menu.photo.store_per_day' => 1, 'menu.photo.readings_per_import' => 1]);
+        $broken = fn () => UploadedFile::fake()->createWithContent('a.jpg', 'no picture');
+        $id = $this->import();
+        $this->send(self::URL, ['photos' => [$broken()]])->assertStatus(429)->assertJsonPath('data.reason', 'menu_photo_limit');
+        $this->send(self::URL . "/{$id}/photos/2", ['photo' => $broken()])->assertNotFound();
+        $this->send(self::URL . "/{$id}/photos/1", ['photo' => $broken()])->assertStatus(429)->assertJsonPath('data.reason', 'menu_photo_limit');
+        $this->as($this->owner, 'DELETE', self::URL . "/{$id}")->assertOk();
+        $this->send(self::URL . "/{$id}/photos/1", ['photo' => $broken()])->assertStatus(409)->assertJsonPath('data.reason', 'menu_import_closed');
+    }
+
+    /** Opening pictures is the server's work: ten such requests a minute from one person, both routes together. */
+    public function test_photos_are_sent_ten_times_a_minute_at_most(): void
+    {
+        config(['menu.photo.store_per_day' => 1, 'menu.photo.readings_per_import' => 1]);
+        $id = $this->import();
+        for ($i = 0; $i < 4; $i++) {
+            $this->send(self::URL, ['photos' => [$this->photo()]])->assertJsonPath('data.reason', 'menu_photo_limit');
+            $this->send(self::URL . "/{$id}/photos/1", ['photo' => $this->photo()])->assertJsonPath('data.reason', 'menu_photo_limit');
+        }
+        $this->send(self::URL, [])->assertUnprocessable();
+        foreach ([self::URL, self::URL . "/{$id}/photos/1"] as $url) {
+            $this->assertNull($this->send($url, [])->assertStatus(429)->json('data.reason'));
+        }
+        $this->get_($id)->assertOk();
+        $this->send(self::URL, [], $this->foreignOwner)->assertUnprocessable();
+        $this->travel(61)->seconds();
+        $this->send(self::URL, [])->assertUnprocessable();
+    }
+
     public function test_the_same_request_twice_is_one_import(): void
     {
         $key = ['Idempotency-Key' => '7d5b6a0e-3a53-4d1f-9a59-8a1f6b3f0a11'];
@@ -337,7 +369,7 @@ class MenuImportTest extends TestCase
         Bus::fake([ReadMenuPhoto::class]);
         $id = $this->import($this->photo(), $this->photo());
         Bus::assertDispatchedTimes(ReadMenuPhoto::class, 2);
-        Bus::assertDispatched(fn (ReadMenuPhoto $job) => $job->queue === 'reports' && $job->tries === 1 && $job->storeId === $this->store->id);
+        Bus::assertDispatched(fn (ReadMenuPhoto $job) => $job->queue === 'photos' && $job->tries === 1 && $job->storeId === $this->store->id);
         $this->get_($id)->assertJsonPath('data.status', 'reading')->assertJsonPath('data.items', [])->assertJsonPath('data.photos.1.status', 'reading');
 
         // The list grows with each photo
@@ -389,10 +421,109 @@ class MenuImportTest extends TestCase
         $id = $this->import($this->photo(), $this->photo());
         MenuImportPhoto::where('n', 1)->update(['started_at' => now()]);
         $this->travel(11)->minutes();
-        $this->get_($id)->assertJsonPath('data.status', 'reading')->assertJsonPath('data.photos.0.status', 'failed')->assertJsonPath('data.photos.0.reason', 'unavailable')
-            ->assertJsonPath('data.photos.1.status', 'reading');
-        $this->travel(20)->minutes();
-        $this->get_($id)->assertJsonPath('data.status', 'failed')->assertJsonPath('data.photos.1.reason', 'unavailable');
+        // The second one waited as long, and nothing on the platform has begun since: the line stands still
+        $this->get_($id)->assertJsonPath('data.status', 'failed')->assertJsonPath('data.photos.*.status', ['failed', 'failed'])
+            ->assertJsonPath('data.photos.*.reason', ['unavailable', 'unavailable']);
+    }
+
+    /** Whoever's photo it is that is being read: while the line moves nobody's place in it is lost, for an hour at most. */
+    public function test_a_waiting_photo_is_given_up_only_when_the_line_stands_still(): void
+    {
+        Bus::fake([ReadMenuPhoto::class]);
+        $foreign = $this->send(self::URL, ['photos' => [$this->photo()]], $this->foreignOwner)->assertCreated()->json('data.id');
+        $id = $this->import();
+        $wait = function (int $minutes) use ($id) {
+            $this->travel($minutes)->minutes();
+
+            return $this->get_($id)->json('data.photos.0.status');
+        };
+        $this->assertSame('reading', $wait(9));
+        $move = fn () => MenuImportPhoto::where('menu_import_id', $foreign)->update(['started_at' => now()]);
+        $move();
+        $this->assertSame('reading', $wait(9), '18 minutes in a line that moved 9 minutes ago');
+        foreach (range(1, 4) as $_) {
+            $move();
+            $this->assertSame('reading', $wait(9));
+        }
+        $move();
+        $this->assertSame('reading', $wait(5), '59 minutes');
+        $this->assertSame('failed', $wait(2), '61 minutes, however well the line moves');
+    }
+
+    public function test_a_photo_that_has_just_come_does_not_care_how_long_nobody_was_read(): void
+    {
+        Bus::fake([ReadMenuPhoto::class]);
+        $this->import();
+        MenuImportPhoto::query()->update(['started_at' => now()]);
+        $this->travel(2)->days();
+        $id = $this->import();
+        $this->get_($id)->assertJsonPath('data.photos.0.status', 'reading');
+        $this->travel(9)->minutes();
+        $this->get_($id)->assertJsonPath('data.photos.0.status', 'reading');
+    }
+
+    /** The planner goes to the newest start alone, however many photos there are. */
+    public function test_the_last_start_is_one_step_in_an_index(): void
+    {
+        DB::statement('SET LOCAL enable_seqscan = off');
+        $plan = implode("\n", array_column(DB::select('EXPLAIN SELECT max(started_at) FROM menu_import_photos'), 'QUERY PLAN'));
+        $this->assertMatchesRegularExpression('/Limit.*Index Only Scan Backward using menu_import_photos_started/s', $plan);
+    }
+
+    /** Switched off while the photo waited its turn: the picture does not leave, for this restaurant or for anybody. */
+    public function test_a_photo_of_a_restaurant_switched_off_meanwhile_goes_nowhere(): void
+    {
+        Bus::fake([ReadMenuPhoto::class]);
+        $asked = 0;
+        $this->reader(function () use (&$asked) {
+            $asked++;
+
+            return new PictureAnswer(['readable' => false, 'dishes' => []], 1, 1);
+        });
+        foreach ([fn () => Feature::for($this->store)->deactivate(Features::MENU_PHOTO), fn () => config(['menu.photo.enabled' => false])] as $off) {
+            $id = $this->import();
+            $off();
+            (new ReadMenuPhoto((int) MenuImportPhoto::latest('id')->firstOrFail()->id, $this->store->id))->handle();
+            Feature::for($this->store)->activate(Features::MENU_PHOTO);
+            config(['menu.photo.enabled' => true]);
+            $this->get_($id)->assertJsonPath('data.photos.0.status', 'failed')->assertJsonPath('data.photos.0.reason', 'unavailable');
+        }
+        $this->assertSame([0, 0], [$asked, MenuImportPhoto::whereNotNull('started_at')->count()], 'the count of answers that never came is not misled');
+    }
+
+    /**
+     * The person was told that nobody could read it: a worker that comes after that asks nobody. What was told is written down,
+     * so that it stays true once the line moves again.
+     */
+    public function test_a_job_that_comes_too_late_asks_nobody(): void
+    {
+        Bus::fake([ReadMenuPhoto::class]);
+        $id = $this->import($this->photo(), $this->photo());
+        $told = fn () => $this->get_($id)->assertOk()->json('data.photos');
+        $this->reader(fn () => $this->fail('asked'));
+        $this->travel(11)->minutes();
+        $before = $told();
+        $this->assertSame(['failed', 'failed'], array_column($before, 'status'));
+        foreach (MenuImportPhoto::orderBy('n')->pluck('id') as $photo) {
+            (new ReadMenuPhoto((int) $photo, $this->store->id))->handle();
+        }
+        $this->assertSame($before, $told());
+        $this->assertSame(0, MenuImportPhoto::whereNotNull('started_at')->count());
+
+        // Another restaurant's photo begins
+        $this->send(self::URL, ['photos' => [$this->photo()]], $this->foreignOwner)->assertCreated();
+        MenuImportPhoto::latest('id')->firstOrFail()->update(['started_at' => now()]);
+        $this->assertSame($before, $told());
+    }
+
+    public function test_a_photo_that_waited_long_in_a_moving_line_is_read(): void
+    {
+        Bus::fake([ReadMenuPhoto::class]);
+        $id = $this->import($this->photo(), $this->photo());
+        $this->travel(35)->minutes();
+        MenuImportPhoto::where('n', 1)->update(['started_at' => now()->subMinutes(4)]);
+        (new ReadMenuPhoto((int) MenuImportPhoto::where('n', 2)->sole()->id, $this->store->id))->handle();
+        $this->get_($id)->assertJsonPath('data.photos.1.status', 'done');
     }
 
     public function test_a_job_that_breaks_says_so(): void
@@ -400,7 +531,7 @@ class MenuImportTest extends TestCase
         Bus::fake([ReadMenuPhoto::class]);
         $id = $this->import();
         $job = new ReadMenuPhoto((int) MenuImportPhoto::sole()->id, $this->store->id);
-        $this->assertLessThan(150, $job->timeout);
+        $this->assertLessThan(300, $job->timeout);
         $this->assertGreaterThan((float) config('menu.photo.timeout'), $job->timeout);
         $job->failed(null);
         $this->get_($id)->assertJsonPath('data.photos.0.reason', 'unavailable');
@@ -423,7 +554,7 @@ class MenuImportTest extends TestCase
             ],
             'prices' => [['variant_id' => $this->variant->id, 'price' => 52000, 'was' => 50000]],
         ];
-        $this->as($this->owner, 'POST', self::URL . "/{$id}/apply", $body)->assertOk()->assertJsonPath('data', ['created' => 3, 'repriced' => 1]);
+        $this->as($this->owner, 'POST', self::URL . "/{$id}/apply", $body)->assertOk()->assertJsonPath('data', ['created' => 3, 'repriced' => 1, 'already' => false]);
 
         $products = Product::where('store_id', $this->store->id)->where('id', '!=', $this->product->id)->orderBy('id')->get();
         $this->assertSame(['Mastava', "To'y oshi", 'Qozon kabob'], $products->pluck('name')->all());
@@ -440,8 +571,12 @@ class MenuImportTest extends TestCase
 
         // A second time: the first answer, nothing twice, whatever is sent
         foreach ([$body, ['items' => 'x']] as $again) {
-            $this->as($this->owner, 'POST', self::URL . "/{$id}/apply", $again)->assertOk()->assertJsonPath('data', ['created' => 3, 'repriced' => 1]);
+            $this->as($this->owner, 'POST', self::URL . "/{$id}/apply", $again)->assertOk()->assertJsonPath('data', ['created' => 3, 'repriced' => 1, 'already' => true]);
         }
+        // The same when both came at once and this one waited for the other's lock
+        $late = app(MenuImports::class)->apply(MenuImport::sole()->forceFill(['closed' => null]), [], []);
+        $this->assertSame(['created' => 3, 'repriced' => 1, 'already' => true], $late);
+        $this->assertEquals(['created' => 3, 'repriced' => 1], MenuImport::sole()->result);
         $this->assertSame(4, Product::where('store_id', $this->store->id)->count());
         $this->get_($id)->assertJsonPath('data.status', 'applied')->assertJsonPath('data.result.created', 3)->assertJsonPath('data.items', []);
         $this->as($this->owner, 'GET', self::URL . '/open')->assertJsonPath('data', null);
@@ -468,6 +603,18 @@ class MenuImportTest extends TestCase
         $this->assertSame($rows[1], $rows[0]);
     }
 
+    /** ҳ, ш and щ become two and more letters: the longest name still has an address of its own. */
+    public function test_the_longest_name_fits(): void
+    {
+        $name = str_repeat('щ', 255);
+        $id = $this->import();
+        $this->as($this->owner, 'POST', self::URL . "/{$id}/apply", ['items' => [$this->item('1-1', ['name' => $name])], 'prices' => []])->assertOk();
+        $this->as($this->owner, 'POST', '/api/v1/owner/products', ['name' => $name, 'category_id' => $this->soups->id, 'variants' => json_encode([['name' => 'Standart', 'price' => 1000]])])->assertOk();
+        $slugs = Product::where('name', $name)->pluck('slug')->all();
+        $this->assertCount(2, array_unique($slugs));
+        $this->assertSame([255, 255], array_map(strlen(...), $slugs));
+    }
+
     public function test_a_price_that_moved_meanwhile_stops_everything(): void
     {
         $id = $this->import();
@@ -477,7 +624,7 @@ class MenuImportTest extends TestCase
         $this->assertSame([1, 50000], [Product::where('store_id', $this->store->id)->count(), (int) $this->variant->refresh()->price]);
 
         $body['prices'][0]['was'] = 50000;
-        $this->as($this->owner, 'POST', self::URL . "/{$id}/apply", $body)->assertOk()->assertJsonPath('data', ['created' => 1, 'repriced' => 1]);
+        $this->as($this->owner, 'POST', self::URL . "/{$id}/apply", $body)->assertOk()->assertJsonPath('data', ['created' => 1, 'repriced' => 1, 'already' => false]);
     }
 
     public function test_all_or_nothing(): void

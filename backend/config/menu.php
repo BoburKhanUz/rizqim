@@ -39,8 +39,8 @@ return [
         // claude: the Claude API; fake: a fixed answer for tests, e2e and a local demo (never in production)
         'reader' => env('MENU_PHOTO_READER') ?: 'claude',
         'effort' => env('MENU_PHOTO_EFFORT') ?: 'medium',
-        // Seconds for one photo, both tries together. Below the job's 140 s and the `reports` worker's 150 s
-        'timeout' => min(125, max(10, (int) (env('MENU_PHOTO_TIMEOUT') ?: 120))),
+        // Seconds for one photo, both tries together. Below the job's 280 s and the `photos` worker's 300 s
+        'timeout' => min(240, max(10, (int) (env('MENU_PHOTO_TIMEOUT') ?: 240))),
         'max_tokens' => 32000,
         // Where the pictures lie: a disk nobody reads without this application
         'disk' => env('MENU_PHOTO_DISK') ?: 'local',
@@ -49,9 +49,12 @@ return [
         'store_per_day' => (int) (env('MENU_PHOTO_STORE_PER_DAY') ?: 5),
         'platform_per_day' => (int) (env('MENU_PHOTO_PLATFORM_PER_DAY') ?: 50),
         'readings_per_import' => 16,
-        // A photo whose reading began this long ago and never ended counts as failed; one that no worker took, after the second
+        // A photo whose reading began this long ago and never ended counts as failed. One that no worker took does so when the line
+        // stands still, that is when no photo of the platform has begun for `still_minutes` (App\Domain\Ai\PhotoLine; longer than
+        // one reading takes); in a line that moves, after `queued_minutes`. The alert `photos_queue_age` goes by the same two
         'stuck_minutes' => 10,
-        'queued_minutes' => 30,
+        'still_minutes' => 10,
+        'queued_minutes' => 60,
     ],
 
 ];

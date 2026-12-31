@@ -20,7 +20,8 @@ final class DishList
 
     public const TEXT_MAX = 255;
 
-    public const OPTIONS_MAX = 3;
+    /** Prices side by side that are taken from a corrected one */
+    private const SEEN_MAX = 3;
 
     private const VARIANTS_MAX = 10;
 
@@ -54,24 +55,31 @@ final class DishList
     private static function variants(mixed $prices, bool $thousands): array
     {
         $variants = array_map(function (array $row) use ($thousands): array {
-            $kilo = ($row['unit'] ?? null) === MenuImportUnit::KG->value;
             $name = self::text($row['name'] ?? null);
             $state = $row['state'] ?? null;
-            $price = $state === 'clear' ? self::price($row['printed'] ?? null)?->som($thousands) : null;
-            $seen = $state === MenuPriceDoubt::CORRECTED->value
-                ? array_map(fn (mixed $text) => self::price($text)?->som($thousands), array_slice(is_array($row['seen'] ?? null) ? array_values($row['seen']) : [], 0, self::OPTIONS_MAX))
-                : [];
+            $printed = $state === 'clear' ? self::price($row['printed'] ?? null) : null;
+            $seen = $state === MenuPriceDoubt::CORRECTED->value && is_array($row['seen'] ?? null)
+                ? array_values(array_filter(array_map(self::price(...), array_slice(array_values($row['seen']), 0, self::SEEN_MAX)))) : [];
+
+            // Only a whole kilo is sold by weight: "0,5 kg" or "100 gr" is a portion of that size, and its price is not a kilo's.
+            // Where the price itself says "/kg", a size with another name cannot be priced by it
+            $perKilo = array_filter([$printed, ...$seen], fn (?PrintedPrice $price) => $price?->perKilo === true) !== [];
+            $kilo = ($perKilo || ($row['unit'] ?? null) === MenuImportUnit::KG->value) && PrintedPrice::isKilo($name);
+
+            $readings = $printed?->readings($thousands) ?? [];
+            $reason = match (true) {
+                $state === MenuPriceDoubt::CORRECTED->value => MenuPriceDoubt::CORRECTED,
+                $printed === null || $readings === [] || $printed->year || ($perKilo && !$kilo) => MenuPriceDoubt::UNREADABLE,
+                $printed->isDoubtful($thousands) => MenuPriceDoubt::ZEROS,
+                default => null,
+            };
 
             return [
                 'name' => $kilo || $name === '' ? null : $name,
                 'unit' => $kilo ? MenuImportUnit::KG->value : MenuImportUnit::PIECE->value,
-                'price' => $price,
-                'reason' => match (true) {
-                    $price !== null => null,
-                    $state === MenuPriceDoubt::CORRECTED->value => MenuPriceDoubt::CORRECTED->value,
-                    default => MenuPriceDoubt::UNREADABLE->value,
-                },
-                'options' => array_values(array_unique(array_filter($seen, is_int(...)))),
+                'price' => $reason === null ? $readings[0] : null,
+                'reason' => $reason?->value,
+                'options' => $reason === null ? [] : array_values(array_unique([...$readings, ...self::seen($seen, $thousands)])),
             ];
         }, array_slice(self::rows($prices), 0, self::VARIANTS_MAX));
 
@@ -80,7 +88,24 @@ final class DishList
     }
 
     /**
-     * Whether the whole photo writes 25 for 25 000: some price is that short, and none stands in full.
+     * The prices that stand side by side, in their order: first as each is most likely meant, then the other readings of those
+     * with three digits. What is still shorter can only be thousands.
+     *
+     * @param  list<PrintedPrice>  $seen
+     * @return list<int>
+     */
+    private static function seen(array $seen, bool $thousands): array
+    {
+        $readings = array_map(fn (PrintedPrice $price) => $price->readings($thousands), $seen);
+        $first = array_map(fn (array $of) => array_slice($of, 0, 1), $readings);
+        $other = array_map(fn (array $of) => array_filter(array_slice($of, 1), fn (int $som) => $som > $of[0]), $readings);
+
+        return [...array_merge(...$first), ...array_merge(...$other)];
+    }
+
+    /**
+     * Whether the whole photo writes 25 for 25 000: some price is that short, and none stands in full. Where both stand, a short
+     * one is left to a person.
      *
      * @param  list<array<array-key, mixed>>  $dishes
      */

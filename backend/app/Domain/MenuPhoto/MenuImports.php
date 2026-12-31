@@ -114,13 +114,13 @@ final class MenuImports
     private function menu(int $storeId): array
     {
         $menu = [];
-        $products = Product::query()->where('store_id', $storeId)->with('variants:id,product_id,unit,price')
+        $products = Product::query()->where('store_id', $storeId)->with('variants:id,product_id,name,unit,price')
             ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")->orderBy('id')->get(['id', 'name']);
         foreach ($products as $product) {
             $menu[NameKey::of((string) $product->name)] ??= [
                 'product_id' => $product->id,
                 'variants' => array_values($product->variants->map(fn (ProductVariant $variant) => [
-                    'id' => $variant->id, 'unit' => $variant->unit->value, 'price' => self::som($variant),
+                    'id' => $variant->id, 'name' => $variant->name, 'unit' => $variant->unit->value, 'price' => self::som($variant),
                 ])->all()),
             ];
         }
@@ -137,6 +137,45 @@ final class MenuImports
     // --- Photos -------------------------------------------------------------------------------------------------------
 
     /**
+     * Whether the store may start an import today. Asked before its pictures are unpacked, and again by start() under its lock.
+     *
+     * @throws MenuImportRefused
+     */
+    public function mayStart(int $storeId): void
+    {
+        $today = now('Asia/Tashkent')->startOfDay()->utc();
+        $limit = (int) config('menu.photo.store_per_day');
+        if (MenuImport::query()->where('store_id', $storeId)->where('created_at', '>=', $today)->count() >= $limit) {
+            throw MenuImportRefused::storeLimit($limit);
+        }
+        // Every store's imports of the day: the number alone, never a row
+        $all = TenantRls::asApp(fn () => DB::table('menu_imports')->where('created_at', '>=', $today)->count());
+        if ($all >= (int) config('menu.photo.platform_per_day')) {
+            throw MenuImportRefused::platformLimit();
+        }
+    }
+
+    /**
+     * Whether the photo in this place may be taken again; the photo. Asked before the new picture is unpacked, and again by
+     * replacePhoto() under its lock.
+     *
+     * @throws MenuImportRefused
+     */
+    public function mayReplace(MenuImport $import, int $n): MenuImportPhoto
+    {
+        if ($import->closed !== null) {
+            throw MenuImportRefused::closed();
+        }
+        $photo = $this->photo($import, $n);
+        $limit = (int) config('menu.photo.readings_per_import');
+        if ($import->readings()->count() >= $limit) {
+            throw MenuImportRefused::readingLimit($limit);
+        }
+
+        return $photo;
+    }
+
+    /**
      * A new import; the open one, if any, is discarded.
      *
      * @param  non-empty-list<Picture>  $pictures
@@ -145,12 +184,10 @@ final class MenuImports
      */
     public function start(int $storeId, array $pictures, Request $request): MenuImport
     {
-        $this->checkDay($storeId); // before the files are written; asked again under the lock
-
         return $this->withFiles($storeId, $pictures, fn (array $paths) => DB::transaction(function () use ($storeId, $pictures, $paths, $request) {
             // One at a time on the whole platform: its day's limit is counted here, and a store has one open import
             DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['menu_imports']);
-            $this->checkDay($storeId);
+            $this->mayStart($storeId);
             $open = MenuImport::query()->where('store_id', $storeId)->open()->lockForUpdate()->first();
             if ($open !== null) {
                 $this->close($open, MenuImportStatus::DISCARDED);
@@ -173,13 +210,8 @@ final class MenuImports
     public function replacePhoto(MenuImport $import, int $n, Picture $picture): MenuImport
     {
         return $this->withFiles($import->store_id, [$picture], fn (array $paths) => DB::transaction(function () use ($import, $n, $picture, $paths) {
-            $import = $this->lockOpen($import);
-            $old = $this->photo($import, $n);
-            $limit = (int) config('menu.photo.readings_per_import');
-            if ($import->readings()->count() >= $limit) {
-                throw MenuImportRefused::readingLimit($limit);
-            }
-            $this->leaveOut($old);
+            $import = $this->lock($import);
+            $this->leaveOut($this->mayReplace($import, $n));
             $this->addPhoto($import, $n, $picture, $paths[0]);
 
             return $import->load('photos');
@@ -229,11 +261,11 @@ final class MenuImports
 
     /**
      * The dishes the person kept become products and the prices they chose take effect: all of it or nothing. A second time
-     * the first one's result, whatever is sent.
+     * the first one's result, whatever is sent, and `already`.
      *
      * @param  list<NewDish>  $dishes
      * @param  list<NewPrice>  $prices
-     * @return array{created: int, repriced: int}
+     * @return array{created: int, repriced: int, already: bool}
      *
      * @throws MenuImportRefused
      */
@@ -242,7 +274,7 @@ final class MenuImports
         return DB::transaction(function () use ($import, $dishes, $prices) {
             $import = $this->lock($import);
             if ($import->closed === MenuImportStatus::APPLIED) {
-                return $import->result ?? ['created' => 0, 'repriced' => 0];
+                return ($import->result ?? ['created' => 0, 'repriced' => 0]) + ['already' => true];
             }
             if ($import->closed !== null) {
                 throw MenuImportRefused::closed();
@@ -261,7 +293,7 @@ final class MenuImports
             $this->close($import, MenuImportStatus::APPLIED, $result);
             $this->audit->record('menu_import.applied', $import, after: $result, meta: $changes === [] ? [] : ['prices' => $changes]);
 
-            return $result;
+            return $result + ['already' => false];
         });
     }
 
@@ -324,23 +356,6 @@ final class MenuImports
     }
 
     // --- Shared -------------------------------------------------------------------------------------------------------
-
-    /**
-     * @throws MenuImportRefused
-     */
-    private function checkDay(int $storeId): void
-    {
-        $today = now('Asia/Tashkent')->startOfDay()->utc();
-        $limit = (int) config('menu.photo.store_per_day');
-        if (MenuImport::query()->where('store_id', $storeId)->where('created_at', '>=', $today)->count() >= $limit) {
-            throw MenuImportRefused::storeLimit($limit);
-        }
-        // Every store's imports of the day: the number alone, never a row
-        $all = TenantRls::asApp(fn () => DB::table('menu_imports')->where('created_at', '>=', $today)->count());
-        if ($all >= (int) config('menu.photo.platform_per_day')) {
-            throw MenuImportRefused::platformLimit();
-        }
-    }
 
     private function lock(MenuImport $import): MenuImport
     {

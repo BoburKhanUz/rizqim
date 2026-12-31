@@ -7,9 +7,9 @@ import 'package:json_annotation/json_annotation.dart';
 /// Why a price read from a photo is left empty for a person to type.
 /// | |.
 /// |---|.
-/// | `unreadable` <br/> Not legible |.
+/// | `unreadable` <br/> Not legible; or read, but hardly this size's price: a bare "2024", or "/kg" behind a size of another name |.
 /// | `corrected` <br/> Corrected by hand, or two prices for one thing |.
-/// | `zeros` <br/> A zero too many or too few against its neighbours (App\Domain\MenuPhoto\Printed\PriceZeros) |.
+/// | `zeros` <br/> Zeros too many or too few against its neighbours, or "25" on a photo that also writes prices in full |.
 @JsonEnum()
 enum MenuPriceDoubt {
   @JsonValue('unreadable')

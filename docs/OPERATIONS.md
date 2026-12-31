@@ -14,7 +14,7 @@ M3 («Ishonchlilik») bo'limlari: 17 (uzluksiz zaxira, PITR), 18 (vaqtga qaytari
 **Ulash.**
 1. sentry.io da ikkita loyiha oching: `rizqim-backend` (PHP/Laravel) va `rizqim-mini-app` (React). Har birining DSN'i alohida.
 2. DSN'larni yuqoridagi fayllarga yozing. `SENTRY_RELEASE` va `VITE_SENTRY_RELEASE` ga bir xil deploy versiyasini bering (masalan `git rev-parse --short HEAD`): Sentry xato qaysi deploydan boshlanganini ko'rsatadi.
-3. Backend: `docker compose up -d --build backend queue queue-reports queue-sweep scheduler`. Tekshirish: `docker compose exec -u www-data backend php artisan sentry:test` (Sentry'da test xato paydo bo'ladi).
+3. Backend: `docker compose up -d --build backend queue queue-reports queue-sweep queue-photos scheduler`. Tekshirish: `docker compose exec -u www-data backend php artisan sentry:test` (Sentry'da test xato paydo bo'ladi).
 4. Mini App: `VITE_*` qiymatlar **build vaqtida** kiradi: `docker compose up -d --build frontend`. DSN bo'sh bo'lsa SDK bundlega ham tushmaydi.
 
 **Nima yuboriladi.** Ushlanmagan istisnolar (backend: web va navbat joblari; Mini App: `window.onerror`, promise xatolari va error boundary ushlagan render xatolari), release, environment, `X-Request-Id` (teg `request_id`). 4xx/HTTP istisnolar, validatsiya va avtorizatsiya xatolari yuborilmaydi (Laravel ularni hisobot qilmaydi).
@@ -65,7 +65,7 @@ Eslatmalar:
 
 ## 3. Loglar
 
-- **Format.** Productionda `backend/.env`: `LOG_CHANNEL=stack`, `LOG_STACK=stderr_json`, `LOG_LEVEL=info`. Har qator bitta JSON (`message`, `level_name`, `datetime`, `context`, `extra.request_id`) stderr'ga yoziladi; Docker uni yig'adi: `docker compose logs -f --tail=100 backend queue queue-reports queue-sweep scheduler`. Fayl logi (`storage/logs/laravel.log`) kerak bo'lsa `LOG_STACK=stderr_json,single`.
+- **Format.** Productionda `backend/.env`: `LOG_CHANNEL=stack`, `LOG_STACK=stderr_json`, `LOG_LEVEL=info`. Har qator bitta JSON (`message`, `level_name`, `datetime`, `context`, `extra.request_id`) stderr'ga yoziladi; Docker uni yig'adi: `docker compose logs -f --tail=100 backend queue queue-reports queue-sweep queue-photos scheduler`. Fayl logi (`storage/logs/laravel.log`) kerak bo'lsa `LOG_STACK=stderr_json,single`.
 - **So'rov raqami.** Har javobda `X-Request-Id` header'i bor. Raqamni doim backend o'zi yaratadi (UUID): mijoz yuborgan `X-Request-Id` e'tiborga olinmaydi, shuning uchun loglarga soxta qiymat yozib bo'lmaydi. Istisno: `TRUST_INCOMING_REQUEST_ID=true` bo'lsa, ishonchli proksi (Mini App nginx, u mijozniki o'rniga o'z `$request_id`'sini qo'yadi) bergan xavfsiz qiymat saqlanadi va nginx logi bilan backend logi bir xil raqamga ega bo'ladi; barcha trafik shu nginx orqali kelsagina yoqing. Foydalanuvchi muammo haqida yozsa shu raqamni so'rang va qidiring: `docker compose logs backend | grep <request-id>`. Navbatga qo'yilgan joblar loglarida ham shu `request_id` bo'ladi, Sentry'da esa `request_id` tegi.
 - **Docker log hajmi.** Standart `json-file` drayveri o'sishda davom etadi. `/etc/docker/daemon.json` ga `{"log-driver":"json-file","log-opts":{"max-size":"20m","max-file":"5"}}` qo'shing va Docker'ni qayta ishga tushiring (yangi konteynerlar uchun).
 - Loglarda telefon, OTP va token bo'lmasligi kerak; yangi `Log::...` yozganda shuni tekshiring.
@@ -121,7 +121,7 @@ docker compose exec -T backend tar czf - -C /var/www/html/storage/app . > backup
    ```
 2. **Ish bazasini almashtirish** (faqat haqiqiy avariyada):
    ```bash
-   docker compose stop backend queue queue-reports queue-sweep scheduler frontend
+   docker compose stop backend queue queue-reports queue-sweep queue-photos scheduler frontend
    docker compose exec -it backup restore.sh --allow-live /backups/<fayl>.dump rizqimbot
    # hamkor ilovasi: signal raqamlagichini oldinga surish (ilova hali yopiq paytda; sababi pastda)
    docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT setval('"'"'order_alerts_id_seq'"'"', nextval('"'"'order_alerts_id_seq'"'"') + 100000)"'
@@ -168,7 +168,7 @@ Sozlash va kanallar: `docs/DEPLOY.md`, 9-bo'lim. Reverb ixtiyoriy qatlam: ishlam
 | Obuna `403` | Mini App ulanadi, lekin kanalga qo'shilmaydi | Foydalanuvchining roli, `store_id`, `branch_id` kanalga mos emas (`routes/channels.php`); do'konsiz xodimni `user:assign-role` bilan biriktiring |
 | WebSocket tez-tez uzilyapti | DevTools'da qayta ulanishlar | Tashqi proksi `/app/` uchun `Upgrade`/`Connection` va `proxy_read_timeout` (≥ 120 s) ni o'tkazayotganini tekshiring |
 | Ekran eski holatda qolyapti, deb shubha (M2 `ETag`) | Klient `304` olyapti, lekin ma'lumot o'zgargan | `backend/.env` da `CONDITIONAL_GET_ENABLED=false`, `docker compose up -d --force-recreate backend`: har so'rov yana to'liq javob. Sababini (yozuv tokenni almashtirmagan jadval) `App\Domain\Realtime\RevisionMap` da toping. Kuzatish: nginx access logda `304` ulushi (`GET /api/v1/pos/floor` va boshqalar, [API.md](API.md) 7.1) |
-| Real-time'ni vaqtincha o'chirish | — | Ildiz `.env` da `BROADCAST_CONNECTION=null`, so'ng `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler` |
+| Real-time'ni vaqtincha o'chirish | — | Ildiz `.env` da `BROADCAST_CONNECTION=null`, so'ng `docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler` |
 
 **M2: o'zgarish tokenlari (`ChangeRevision`).** Har filial, do'kon va mijoz uchun Redis'da bitta raqamli token (`rev:b:{id}`, `rev:s:{id}`, `rev:u:{id}`, cache prefiksi bilan). Ekran ko'rsatadigan jadvalga har yozuv (Eloquent, ommaviy `update`, `DB::table`, pivot) tranzaksiya commit bo'lgach tokenni +1 qiladi: qoidalar `backend/app/Domain/Realtime/RevisionMap.php` da, **sxemadagi har jadval** ro'yxatda bo'lishi shart (`RevisionMapCoverageTest`: yangi migratsiya jadvalni tasniflamasa test yiqiladi). Menyu, stop-list, do'kon/filial sozlamasi do'kon tokenini va uning hamma filialini o'zgartiradi; buyurtma, schyot, to'lov, stol, smena, bron, navbat — filial tokenini va mijozning tokenini. Qurilmaning `last_seen_at` kabi "tiriklik" belgilari tokenni o'zgartirmaydi.
 
@@ -198,7 +198,7 @@ Hamma joyda bir xil major versiya: `docker-compose.yml` (`postgres` obrazi `infr
 ```bash
 # 1. Eski versiya ishlayotganda: yangi zaxira + to'liq SQL dump (server tashqarisiga ham nusxa oling)
 docker compose exec backup sh /usr/local/bin/backup.sh
-docker compose stop backend queue queue-reports queue-sweep scheduler reverb frontend      # yozuvlar to'xtasin
+docker compose stop backend queue queue-reports queue-sweep queue-photos scheduler reverb frontend      # yozuvlar to'xtasin
 docker compose exec -T postgres sh -c 'pg_dumpall -U "$POSTGRES_USER"' > pg-upgrade-$(date +%F).sql
 # 2. Eski volume'ni ARXIVLANG (o'chirmang), yangisini 17 bilan yarating
 docker compose down
@@ -353,7 +353,7 @@ bir marta). Pul har so'rovga ~0,13 ms qo'shadi (Mini App so'rovida 13–27 SQL: 
 | Jarayon | Ulanish |
 |---|---|
 | `backend` konteyneridagi php-fpm (barcha HTTP so'rovlar), shu konteynerdagi `docker compose exec backend php artisan ...` | PgBouncer (`DB_POOLER=pgbouncer`) |
-| `migrate` (entrypoint, `DB_POOLER=direct`), `queue`, `queue-reports`, `queue-sweep`, `scheduler`, `reverb`, `backup` (`pg_dump`) | to'g'ridan-to'g'ri `postgres:5432` |
+| `migrate` (entrypoint, `DB_POOLER=direct`), `queue`, `queue-reports`, `queue-sweep`, `queue-photos`, `scheduler`, `reverb`, `backup` (`pg_dump`) | to'g'ridan-to'g'ri `postgres:5432` |
 
 Tranzaksiya rejimida server ulanishi so'rovga faqat bitta tranzaksiya davomida beriladi. Shuning uchun:
 - PHP nomli prepared statement yaratmaydi (`PGSQL_ATTR_DISABLE_PREPARES`, `config/database.php`): har so'rov parametrlari
@@ -374,8 +374,8 @@ Tranzaksiya rejimida server ulanishi so'rovga faqat bitta tranzaksiya davomida b
 turgan so'rov shundan keyin xato oladi. Staging: 15 / 5 / 20.
 
 Hisob (production, `max_connections = 100`):
-- Postgres'ga: `PGBOUNCER_MAX_DB_CONNECTIONS` (30) + to'g'ridan-to'g'ri (~16: queue 1, queue-reports 1, queue-sweep 1, scheduler va u
-  ishga tushirgan buyruqlar ≤ 6, reverb 1, backup 1, migratsiya 1, qo'lda `psql`/`artisan` 3–4) + 3 superuser zaxirasi = **49 < 100**.
+- Postgres'ga: `PGBOUNCER_MAX_DB_CONNECTIONS` (30) + to'g'ridan-to'g'ri (~18: queue 1, queue-reports 1, queue-sweep 1, queue-photos 2, scheduler va u
+  ishga tushirgan buyruqlar ≤ 6, reverb 1, backup 1, migratsiya 1, qo'lda `psql`/`artisan` 3–4) + 3 superuser zaxirasi = **51 < 100**.
 - php-fpm tomoni: har konteynerda `FPM_CRITICAL_CHILDREN + FPM_MARKET_CHILDREN + FPM_DEFAULT_CHILDREN + FPM_ANALYTICS_CHILDREN`
   (standart 4+4+4+2 = 14) ulanish; konteynerlar soni × 14 ≤ `PGBOUNCER_MAX_CLIENT_CONN` (1000). Ishchilarni ko'paytirish uchun `max_connections` ni
   oshirish shart emas, lekin **ishchilarni erkin qo'shib bo'lmaydi**: to'rttala php-fpm puli (beshinchisi, `geo`, bazaga ulanmaydi) PgBouncer'ning bitta pulini
@@ -707,7 +707,7 @@ Bu bo'lim «14:05 da ma'lumot yo'qoldi yoki buzildi» holati uchun. Shartlar: uz
 
 **Kimga qo'ng'iroq qilish.** 1–3-qadamlarni egasi o'zi bajara oladi (hech narsa buzilmaydi). 4–5-qadamlar (qatorlarni qaytarish va ish bazasini almashtirish) texnik yordamchi bilan bajariladi: ikkalasi birga ko'rib, keyin qaror qiladi. Telefon raqamlarini shu yerga yozib qo'ying: texnik yordamchi: ______, hosting provayderi: ______.
 
-**1. Vaqtni aniqlang va hech narsani qayta ishga tushirmang.** Buzilish aynan qachon boshlanganini yozib oling (masalan, 14:05). Tiklash nuqtasi shundan **biroz oldin** bo'lsin (14:04). Vaqt zonasi yozilmasa **Toshkent vaqti** (+05) deb olinadi; UTC kerak bo'lsa oxiriga `+00` yozing. Buzilish davom etayotgan bo'lsa (masalan, noto'g'ri skript yozyapti), avval uni to'xtating; kerak bo'lsa ilovani to'xtating: `docker compose stop backend queue queue-reports queue-sweep scheduler reverb`.
+**1. Vaqtni aniqlang va hech narsani qayta ishga tushirmang.** Buzilish aynan qachon boshlanganini yozib oling (masalan, 14:05). Tiklash nuqtasi shundan **biroz oldin** bo'lsin (14:04). Vaqt zonasi yozilmasa **Toshkent vaqti** (+05) deb olinadi; UTC kerak bo'lsa oxiriga `+00` yozing. Buzilish davom etayotgan bo'lsa (masalan, noto'g'ri skript yozyapti), avval uni to'xtating; kerak bo'lsa ilovani to'xtating: `docker compose stop backend queue queue-reports queue-sweep queue-photos scheduler reverb`.
 
 **2. Qaysi vaqtlarga tiklash mumkinligini ko'ring** (bir necha soniya, hech narsaga tegmaydi):
 ```bash
@@ -811,7 +811,7 @@ uzoq to'xtab qolgan bo'lsa, oylar ulanmagani uchun yozuvlar «zaxira» (DEFAULT)
 to'xtaydi** (`POST /analytics/events` kutadi yoki nginx'ning qisqa kutish vaqtidan keyin yo'qoladi; buyurtmalarga ta'sir
 qilmaydi). DEFAULT katta bo'lsa (`db:partitions:status`), `ensure` ni tinch vaqtda qo'lda ishga tushiring.
 
-Qolgan ixtiyoriy sozlamalar (standart qiymatlar yaxshi; `backend/.env.example` da izoh sifatida turibdi, kerak bo'lsa `backend/.env` ga ko'chiring): `PARTITIONS_FIRST_MONTH` (2026-01, migratsiya yaratadigan birinchi oy), `PARTITIONS_INLINE_MAX_ROWS` (200000, undan katta jadval onlayn ko'chiriladi, pastga qarang), `PARTITIONS_LOCK_TIMEOUT` (2s), `PARTITIONS_DETACH_LOCK_TIMEOUT` (3s), `ARCHIVE_ALLOW_LOCAL_ONLY` (standart o'chiq, pastga qarang). O'zgartirgandan keyin: `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`.
+Qolgan ixtiyoriy sozlamalar (standart qiymatlar yaxshi; `backend/.env.example` da izoh sifatida turibdi, kerak bo'lsa `backend/.env` ga ko'chiring): `PARTITIONS_FIRST_MONTH` (2026-01, migratsiya yaratadigan birinchi oy), `PARTITIONS_INLINE_MAX_ROWS` (200000, undan katta jadval onlayn ko'chiriladi, pastga qarang), `PARTITIONS_LOCK_TIMEOUT` (2s), `PARTITIONS_DETACH_LOCK_TIMEOUT` (3s), `ARCHIVE_ALLOW_LOCAL_ONLY` (standart o'chiq, pastga qarang). O'zgartirgandan keyin: `docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler`.
 
 **Har kecha nima bo'ladi** (UTC; Toshkent = +5):
 1. **00:40 (05:40)** `db:partitions:ensure`: kelgusi 3 oy uchun bo'laklarni tayyorlaydi va «zaxira» (DEFAULT) bo'lakka tushib qolgan qatorlarni o'z oyiga ko'chiradi.
@@ -885,6 +885,7 @@ Muammo hal bo'lganda ham xabar keladi. Yuborish qoidalari:
 | Hisobotlar navbati kechikmoqda (`reports_queue_age`, S to'lqini) | `reports` navbatidagi vazifalar (kechki Telegram hisobotlari, CSV eksport, statistika yig'malari) uzoq kutmoqda | eng eski vazifa 30 daqiqa DIQQAT; 120 daqiqa KRITIK | DIQQAT / KRITIK | `queue-reports` xizmatini tekshiring (`docker compose ps queue-reports`; loglar), kerak bo'lsa `docker compose restart queue-reports` (45-bo'lim). |
 | Buyurtma signallariga javob berilmayapti (`alerts_expired_spike`, 8-bosqich) | Yangi buyurtma signali 10 daqiqa chalindi (telefonlar, Telegram, SMS), hech kim javob bermadi | oxirgi 60 daqiqada 3 ta DIQQAT; ular 3 ta va undan ko'p ovqatxonada bo'lsa KRITIK | DIQQAT / KRITIK | Tafsilotdagi ovqatxonaga qo'ng'iroq qiling. Bir nechta ovqatxona birdan bo'lsa signalning o'zi yetmayapti: `queue` xizmati, Firebase, SMS ([PARTNER_APP.md](PARTNER_APP.md), «Signal eshitilmadi»). |
 | Signal navbati kechikmoqda (`alerts_queue_age`, 8-bosqich) | Signalni telefonlarga yuboradigan vazifalar (`PARTNER_ALERTS_QUEUE` navbati) kutib qoldi: telefonlar jim. Birorta ovqatxonada ilova yoqilmagan bo'lsa tekshirilmaydi | eng eski vazifa 2 daqiqa DIQQAT; 5 daqiqa KRITIK | DIQQAT / KRITIK | `docker compose ps queue`; buyrug'ida `--queue=alerts,default,broadcasts` borligi; `docker compose logs --tail=100 queue`; `docker compose up -d queue`. Tuzalguncha pilot ovqatxonalarni telefonda ogohlantiring. |
+| Rasmlar o'qilmayapti yoki kechikmoqda (`photos_queue_age`) | Restoranlar yuborgan rasmlar kutmoqda va birortasini o'qish boshlanmayapti, yoki navbat yuryapti-yu, bitta rasm juda uzoq kutmoqda. Sotuv, to'lov va cheklarga ta'sir qilmaydi | 10 daqiqadan beri birortasi boshlanmadi KRITIK; navbat yursa ham bitta rasm 40 daqiqadan beri kutmoqda DIQQAT | DIQQAT / KRITIK | KRITIK: `docker compose ps queue-photos`; `docker compose logs --tail=100 queue-photos`; `docker compose up -d queue-photos`. DIQQAT: ildizdagi `.env` da `QUEUE_PHOTOS_WORKERS` ni oshirib, shu buyruq ([MENU_PHOTO.md](MENU_PHOTO.md)). |
 | Ma'lumotlar bazasi javob bermayapti (qoida emas, har doim yoqiq) | Baza ishlamayapti: ilova va qolgan ogohlantirishlar ham ishlamaydi. Scheduler bazaga murojaat qilmasdan to'g'ridan-to'g'ri Telegram'ga yozadi; baza uzilib-ulanib tursa ham 15 daqiqada bitta xabar (necha marta uzilgani bilan); baza 3 daqiqa barqaror ishlagach «yana javob bermoqda» xabari keladi. Disk to'lgan bo'lsa ham takrorlanib ketmaydi (holat xotirada saqlanadi; u ham bo'lmasa soatda bir marta) | har 15 daqiqada bir marta | KRITIK | Serverda `docker compose ps postgres`, `docker compose logs --tail=50 postgres`; disk to'lmaganini tekshiring (`df -h`). |
 | Redis xotirasi to'lib bormoqda: Redis javob bermayapti | Redis ishlamayapti. Savdo davom etadi, navbat va limitlar bazada ishlaydi, hammasi sekinroq (53-bo'lim). Bu vaqtda scheduler va navbat ishchisi qoidalari «noma'lum» deydi (ular Redis'da yozadi), xabar bitta: Redis | javob yo'q | KRITIK | `docker compose ps redis`, `docker compose logs --tail=50 redis`; kerak bo'lsa `docker compose restart redis`. |
 | HTTPS sertifikati muddati tugayapti | Sertifikat tugashiga oz qoldi: tugasa mijozlar ilovani ocholmaydi | 14 kun DIQQAT; 3 kun KRITIK | DIQQAT / KRITIK | Sertifikatni yangilang (masalan `certbot renew`) va proksi serverni qayta yuklang. |
@@ -977,7 +978,7 @@ yozadi (`pos_sync`). Qaytarish: `.env` da `DB_USERNAME/DB_PASSWORD` ni yana boot
 `DB_OWNER_USERNAME` ni bo'sh qiling, `docker compose up -d` (egalik `rizqim_owner` da qoladi, superuser hammasini qila oladi).
 
 **Parolni almashtirish:** ildizdagi `.env` da `DB_PASSWORD` yoki `DB_OWNER_PASSWORD` ni o'zgartiring va
-`docker compose up -d db-roles pgbouncer backend queue queue-reports queue-sweep scheduler reverb` (db-roles yangi parolni qo'yadi, qolganlari
+`docker compose up -d db-roles pgbouncer backend queue queue-reports queue-sweep queue-photos scheduler reverb` (db-roles yangi parolni qo'yadi, qolganlari
 yangi parol bilan qayta ulanadi). Bootstrap parolini (`POSTGRES_PASSWORD`) almashtirish:
 `docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\password"'` (yangi parolni so'raydi),
 so'ng ildizdagi `.env` da `POSTGRES_PASSWORD` ni yangilang va `docker compose up -d --no-deps backup db-roles` (`--no-deps`:
@@ -1367,7 +1368,7 @@ docker compose logs edge --since 24h --no-log-prefix | grep send-code | grep -o 
 Bitta-ikkita manzil qolganidan o'n baravar ko'p so'rasa yoki `otp-unknown:day` oshgani bilan yangi mijozlar oshmasa, bu hujum. Ko'p manzil
 ozgina-ozgina so'rasa va yangi hisoblar ochilayotgan bo'lsa, odam ko'paygan: chegarani oshiring.
 
-**Tez qisish** (`backend/.env`, keyin `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`):
+**Tez qisish** (`backend/.env`, keyin `docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler`):
 1. Begona raqamlarga SMS: `CUSTOMER_APP_UNKNOWN_SMS_PER_ADDRESS_PER_DAY=5`; to'liq to'xtatish: `CUSTOMER_APP_UNKNOWN_SMS_PER_DAY=0` (hisobi borlar
    kiraveradi, yangi mijoz ilovadan ro'yxatdan o'ta olmaydi, Telegram ochiq).
 2. Manzillar: `SMS_OTP_ADDRESS_PER_HOUR=5`, `SMS_OTP_ADDRESS_PER_DAY=20`. Bitta operator yoki Wi-Fi ortidagilar yana bir-birini kutadi, shuning
@@ -2670,7 +2671,7 @@ OFDga savollar: [fiscal/ofd/OFD_SAVOLLAR.md](fiscal/ofd/OFD_SAVOLLAR.md).
   markazi); egasining fiskal sozlamalar formasi uni o'zgartirmaydi.
 
 Qolgan o'zgaruvchilar (`OFD_MARKETPLACE_*`, `OFD_TXKM_*`, `OFD_COMMISSIONER_TIN`, `OFD_TASNIF_URL`, `OFD_EMULATOR_*`)
-izohlari bilan `backend/.env.example` da. O'zgartirgach: `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`.
+izohlari bilan `backend/.env.example` da. O'zgartirgach: `docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler`.
 
 **Qaysi buyurtma RIZQIM chekini oladi.** Yo'l buyurtma berilayotgan paytda bir marta tanlanadi va `orders.fiscal_route`
 ga yoziladi (`ofd_marketplace` yoki `payment_provider`). `ofd_marketplace` faqat hammasi bajarilsa:
@@ -2958,6 +2959,7 @@ Dalil: [scale/RESULTS_A.md](scale/RESULTS_A.md), 6-bo'lim, 5- va 6-tuzatish.
 | `default`, `broadcasts` | `queue` | Telegram xabarlari, push, fiskal qayta urinish, Reverb eventlari | yo'q |
 | `reports` | `queue-reports` | Egalarning kechki hisoboti (`SendOwnerDailyReport`, soniyasiga 5 ta), CSV eksport, statistika yig'malari | `cpus: 0.75`, `cpu_shares: 256` |
 | `sweep` (**yangi**) | `queue-sweep` (**yangi**) | Tannarx va ombor hisobi: `App\Jobs\CostSoldLines` (`costing:sweep` har 5 daqiqada, `--catch-up` 04:17 da, qo'lda `--from`) | `cpus: 0.5`, `cpu_shares: 256` |
+| `photos` (keyin qo'shildi) | `queue-photos` (ikkita ishchi: `QUEUE_PHOTOS_WORKERS`) | Rasmdan o'qish: `App\Jobs\ReadMenuPhoto` ([MENU_PHOTO.md](MENU_PHOTO.md)). Bitta rasm 4 daqiqagacha, deyarli hammasi javob kutish | har ishchiga `cpus: 0.25`, `cpu_shares: 256` |
 
 - **Nega ajratildi.** Sweep va kechki hisobotlar bitta `reports` navbatida, bitta ishchida edi. 1000 ta retseptli do'konda
   kechki hisobotlar 8–10 daqiqa oladi (taxmin) va shu vaqtda 5 daqiqalik sweep kutar edi. Endi ular bir-birini kutmaydi.
@@ -2976,6 +2978,9 @@ Dalil: [scale/RESULTS_A.md](scale/RESULTS_A.md), 6-bo'lim, 5- va 6-tuzatish.
   navbatni avvalgidek ko'radi (kalitlar o'zgarmagan). `docker-compose.override.yml` da `queue-sweep` ning `command` ini
   o'zgartirgan bo'lsangiz, unga `sweep` ulanish nomini qo'shing (`queue:work sweep ...`), `--timeout` ni esa
   `retry_after` dan kamida 30 s kichik saqlang.
+- **`photos` ulanishi** xuddi shunday tuzilgan. Tartib: o'quvchi 240 s < vazifa 280 s < `--timeout` 300 s < `stop_grace_period`
+  310 s < `retry_after` 360 s. Deploy yoki to'xtatish paytida rasm o'qilayotgan bo'lsa, `queue-photos` uni tugatguncha (ko'pi
+  bilan 5 daqiqa) kutiladi. `scripts/pitr-switch.sh` esa uni 10 soniyada to'xtatadi: o'sha rasmni restoran qayta oladi.
 - **`queue-sweep` ishlamasa** sotuv, to'lov, yopish va cheklar to'xtamaydi (ular sweep'ni chaqirmaydi va kutmaydi). Faqat
   tannarx va ombor qoldig'i orqada qoladi; ishchi qaytgach hisob o'zi yetib oladi (5 daqiqalik ish oxirgi kunlarni,
   04:17 dagi `--catch-up` 35 kunni ko'radi). Har do'konga bir vaqtda bitta vazifa turadi, shuning uchun navbat cheksiz
@@ -3003,7 +3008,7 @@ Dalil: [scale/RESULTS_A.md](scale/RESULTS_A.md), 6-bo'lim, 5- va 6-tuzatish.
    sozlama `queue-sweep` ga kerak emas: u faqat tannarx va ombor hisobini bajaradi (chek imzolamaydi, Telegram'ga yozmaydi).
 
 **Orqaga qaytarish (ishchisiz):** `backend/.env` da `SWEEP_QUEUE=reports`, so'ng
-`docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`: sweep yana `reports` navbatiga
+`docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler`: sweep yana `reports` navbatiga
 tushadi va uni `queue-reports` bajaradi (avvalgidek); `queue-sweep` bo'sh turadi. `queue-reports` standart ulanish
 orqali o'qiydi (`retry_after` 180 s): **bitta** `queue-reports` ishchisi bilan bu xavfsiz (band vazifani boshqa hech kim
 olmaydi); bir nechta `queue-reports` ishchisi ishlatsangiz `backend/.env` ga `REDIS_QUEUE_RETRY_AFTER=300` ham yozing.
@@ -3026,6 +3031,7 @@ va shu paytda kassa p50 66 → 122 ms, buyurtma p95 122 → 296 ms bo'ldi (qulf 
 
 - Hisob ([SERVER_SETUP.md](SERVER_SETUP.md)): 100 do'konda php-fpm ~2 yadro, baza ~0,7 yadro, zaxira ~1,3 yadro. Ikki fon
   ishchisi birga shu zaxiraga sig'adi: `queue-reports` 0,75 + `queue-sweep` 0,5 = **1,25 yadro** (`cpus`, qattiq chegara).
+  `queue-photos` ning har ishchisiga 0,25 yadro berilgan (ikkitasi 0,5), amalda deyarli ishlatmaydi: vaqti tashqi xizmat javobini kutishda o'tadi.
 - Ishchi bitta jarayon, shuning uchun `cpus: 1` hech narsani cheklamas edi; chegara 1 dan past bo'lishi shart.
 - `cpu_shares: 256` (standart 1024): server band bo'lganda `backend` (php-fpm) va `postgres` bu ishchilardan 4 barobar
   ustun turadi; server bo'sh bo'lsa ta'siri yo'q.
@@ -3044,7 +3050,7 @@ va shu paytda kassa p50 66 → 122 ms, buyurtma p95 122 → 296 ms bo'ldi (qulf 
     queue-reports: { cpus: 1.5 }
     queue-sweep:   { cpus: 1.0 }
   ```
-  Staging (`docker-compose.staging.yml`): ikkalasi ham `cpus: 0.5`, `mem_limit: 1g`.
+  Staging (`docker-compose.staging.yml`): ikkalasi ham `cpus: 0.5`, `mem_limit: 1g`; `queue-photos` `cpus: 0.25`, `mem_limit: 1g`.
 
 ### 45.4. Ogohlantirish kelganda
 
@@ -3074,6 +3080,10 @@ Endi:
   Monitoring'da `alerts_queue_age` (2 / 5 daqiqa), ikkalasi ham faqat birorta do'konda hamkor ilovasi yoqilgan bo'lsa.
   Alohida navbat (`alerts`) «Navbat to'planishi» qoidasiga kirmaydi; signal hali `default` da bo'lsa `default` o'z
   chegaralarini saqlaydi.
+- **Rasmlar navbati** (`photos`): bitta vazifa 4 daqiqagacha, shuning uchun kutayotgan rasmning o'zi muammo emas va navbat
+  «Navbat to'planishi» qoidasiga kirmaydi. `photos_queue_age`: rasm kutmoqda, lekin 10 daqiqadan beri birortasi boshlanmadi (KRITIK;
+  shu paytda kutayotgan rasmlar ham o'qilmagan deb belgilanadi) yoki navbat yuryapti-yu, bitta rasm 40 daqiqadan beri kutmoqda (DIQQAT,
+  60 daqiqada u yo'qoladi: ishchini ko'paytiring). `/health` bu navbatga qaramaydi.
 - **Haqiqiy to'xtash baribir ushlanadi:** ishchi to'xtasa yoki osilib qolsa, vaqti kelgan vazifa boshlanmay turadi —
   15 (sweep) / 30 (hisobotlar) daqiqada `/health` `degraded` bo'ladi va Monitoring ogohlantiradi. Yosh — **«vaqti
   kelganidan beri qancha kutyapti»** (`QueueInspector::oldestAgeSeconds`), navbatning uch joyidan eng kattasi:
@@ -3451,7 +3461,7 @@ Hammasi `backend/.env` da, boshqasi aytilgan bo'lsa shu yerda yozilgan. Ro'yxatg
 Qo'llash (konteynerlar qayta yaratiladi, `reverb` 3-qadam uchun):
 
 ```bash
-docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler reverb
+docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler reverb
 ```
 
 `php artisan app:check-production` ilova yoqilgan-u, 2 yoki 3-qatordagi manzil yozilmagan bo'lsa ogohlantiradi. 2-qatordagi ro'yxatni konteyner ishga tushishda o'qiydi:
@@ -3502,7 +3512,7 @@ yashirilgan taom yoki brend sotilmasligi kerak bo'lsa, uni Telegram'da ham yashi
 1. Yangi buyurtmani to'xtatish yetarli bo'lsa, ilovani o'chirmang: `CUSTOMER_APP_MIN_VERSION` ni chiqarilganidan baland
    qiling. Ilova "yangilang" ekranini ko'rsatadi, buyurtmalarini kuzatish ochiq qoladi.
 2. To'liq o'chirishdan oldin 47.6: Telegram'i yo'q va hisobini o'chirishni so'ragan odamlar bekor qila olmay qoladi.
-3. `CUSTOMER_APP_ENABLED=false`, keyin `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`. **"O'chiq" degani:**
+3. `CUSTOMER_APP_ENABLED=false`, keyin `docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler`. **"O'chiq" degani:**
    - **To'xtaydi** (403 `customer_app_off`): ilovada telefon bilan yangi kirish; kirgan odamda esa raqamni almashtirish va
      "yangi qurilmadan kirildi" xabari. `GET /app/config` `"enabled":false` deydi, kirish ekrani shuni ko'rsatadi.
    - **Ishlayveradi**: kirib bo'lganlar ilovada qoladi. Menyu, savat, buyurtma, to'lov, push va sessiyani yangilash hamma
@@ -3543,7 +3553,7 @@ bitta buyurtmani ko'rsatadi. **K1–K2 faqat sinov do'konida yoqiladi**, pilot j
 | 8 | Hamkor paneli → Kuryerlar → Sozlamalar | taklif yoki darhol biriktirish, kutish vaqti, kod, bir vaqtdagi buyurtmalar soni; **pul limiti va yetkazish haqi** (pastda) | standart: taklif, 3 daqiqa, kodsiz, 3 ta; limit 0, haq hisoblanmaydi |
 
 2–4 dan keyin (kuryer kodi ishlaydigan hamma konteyner):
-`docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler reverb`.
+`docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler reverb`.
 
 APK (`courier/` ichida; imzo: `android/key.properties`, bo'lmasa debug kaliti bilan chiqadi va haqiqiy kalitli versiya uning
 ustiga o'rnatilmaydi):
@@ -3769,7 +3779,7 @@ koordinata ham, token ham tushmaydi. Standart holatda **o'chiq**, hech kimdan jo
    openssl rand -hex 32        # chiqqanini COURIER_INGEST_KEY ga yozing
    # COURIER_INGEST_KEY=...
    # COURIER_GPS_ENABLED=true
-   docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler
+   docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler
    docker compose exec -u www-data backend php artisan app:check-production   # "OGOHLANTIRISH ... joylashuv/redis-geo" bo'lmasin
    docker compose exec -u www-data backend php artisan courier:geo-status     # status: ok
    ```
@@ -4178,7 +4188,7 @@ bilib, boshqasi hali bazada ishlayotgan bo'lsa, keshdagi qiymat (olib qo'yilgan 
 | `REDIS_AWAY_RETRY_SECONDS` | `5` | qaytganini necha soniyada bir tekshirish |
 | `REDIS_AWAY_GUARD` | `true` | `false`: belgi va qisqa kutish o'chadi. Har so'rov Redis'ni o'zi kutadi (javob bermasa 60 soniyagacha), limitlarning hammasi bazada sanaladi. Faqat belgi noto'g'ri qo'yilayotgan bo'lsa |
 
-O'zgartirgach: `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`. Sinovlar: `tests/Feature/RedisAway` (Redis kerak emas) va
+O'zgartirgach: `docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler`. Sinovlar: `tests/Feature/RedisAway` (Redis kerak emas) va
 `tests/Redis/RedisAwayRecoveryRedisTest.php` (haqiqiy Redis bilan, `--testsuite=Redis`).
 
 ## 54. Rad etilgan yoki javobsiz chekdan chiqish yo'llari (`FISCAL_REFUSED_WAYS_OUT`)
@@ -4194,7 +4204,7 @@ tugaganini yozmaydi va rad etilgan, keyin javobsiz qolgan chek «provayderda yo'
 ```bash
 # backend/.env
 FISCAL_REFUSED_WAYS_OUT=true
-docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler
+docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler
 ```
 
 ### 54.2. Haqiqiy fiskal provayderni yoqishdan oldin (hammasi shart)
@@ -4264,7 +4274,7 @@ Joylashda qo'shimcha ish yo'q: migratsiyalar qisqa, eski kod bilan ham ishlaydi.
 
 O'chirsa bo'ladi, yo'lda buyurtma bo'lsa ham: ovqat restorandan chiqqan bo'lsa oxirigacha yetkaziladi.
 
-1. `backend/.env` da `FLEET_ENABLED=false`, keyin `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`
+1. `backend/.env` da `FLEET_ENABLED=false`, keyin `docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler`
    (hammasi: biri eski qiymatda qolsa taklif davom etadi).
 2. Bir daqiqada `fleet:tick` o'zi: taklif qilingan va qabul qilingan, lekin **olinmagan** buyurtmalarni restoranga qaytaradi (restoran xabar oladi va
    o'zi yetkazadi), bo'sh kuryerlarning smenasini yopadi. Ilovasi ular uchun yopiladi.
@@ -4307,7 +4317,8 @@ Kuryer taklif olmasa: u tasdiqlangan, smenada va `fleet_couriers.zone_id` si res
 Sukut bo'yicha o'chiq. To'liq qo'llanma (yoqish, chegaralar, sarf, nosozliklar): [MENU_PHOTO.md](MENU_PHOTO.md). Qisqasi:
 
 - **Yoqish:** ildizdagi `.env` da `AI_API_KEY`, `AI_MODEL` (hamma AI imkoniyatlar uchun bir marta) va `MENU_PHOTO_ENABLED=1`; `docker compose up -d --force-recreate backend queue
-  queue-reports queue-sweep scheduler`; `menu-photo:check` bilan bitta rasmni sinash; keyin restoranga **Funksiyalar** da `menu_photo`.
+  queue-reports queue-sweep queue-photos scheduler`; `menu-photo:check` bilan bitta rasmni sinash; keyin restoranga **Funksiyalar** da `menu_photo`.
 - **O'chirish:** `MENU_PHOTO_ENABLED=0` va o'sha buyruq. Menyudagi taomlarga tegmaydi.
-- **Navbat:** `queue-reports`. U to'xtasa rasmlar o'qilmaydi, savdoga ta'siri yo'q.
+- **Navbat:** `photos`, ishchisi `queue-photos`. U to'xtasa rasmlar o'qilmaydi, savdo va hisobotlarga ta'siri yo'q. Monitoring'da
+  «Rasmlar o'qilmayapti yoki kechikmoqda» (`photos_queue_age`, 45-bo'lim). Ishchilar soni: `QUEUE_PHOTOS_WORKERS` (standart 2).
 - **Zaxira:** rasmlar zaxira nusxaga kerak emas (30 kunda o'chadi), ro'yxatlar bazada.

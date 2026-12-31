@@ -4,6 +4,9 @@ namespace Tests\Feature\Admin\Monitoring;
 
 use App\Models\Alert;
 use App\Models\AlertRule;
+use App\Models\MenuImport;
+use App\Models\MenuImportPhoto;
+use App\Models\Store;
 use App\Services\Admin\Monitoring\AlertEvaluator;
 use App\Services\Admin\Monitoring\AlertKind;
 use App\Services\Admin\Monitoring\Checks\QueueAgeCheck;
@@ -61,8 +64,10 @@ class QueueAgeAlertsTest extends TestCase
         $this->assertSame('reports', QueueAgeCheck::queueOf('reports_queue_age'));
         $this->assertNull(QueueAgeCheck::queueOf('queue_backlog'));
 
+        $this->assertSame('photos', QueueAgeCheck::queueOf('photos_queue_age'));
+
         config(['queue.sweep.queue' => 'costing', 'orders.reports.queue' => 'exports']);
-        $this->assertSame(['costing', 'exports'], QueueAgeCheck::queues());
+        $this->assertSame(['costing', 'exports', 'photos'], QueueAgeCheck::queues());
 
         $rules = AlertRule::ensureAll();
         $this->assertSame([15, 60, true], [$rules['sweep_queue_age']->threshold, $rules['sweep_queue_age']->threshold_secondary, $rules['sweep_queue_age']->enabled]);
@@ -214,5 +219,71 @@ class QueueAgeAlertsTest extends TestCase
     {
         $this->redisHead('sweep', null);
         $this->assertNull(app(\App\Services\Admin\Monitoring\QueueInspector::class)->oldestAgeSeconds('sweep'));
+    }
+
+    /**
+     * The photos' line has one long job after another: eight photos waiting eleven minutes are an ordinary evening. It is ill
+     * when nothing in it begins for as long as a waiting photo is kept (config menu.photo.still_minutes).
+     */
+    public function test_the_photos_line_alarms_when_it_stands_still_and_not_when_it_is_long(): void
+    {
+        $this->assertSame(config('menu.photo.still_minutes'), AlertKind::PHOTOS_QUEUE_AGE->defaults()['threshold'], 'when the photos in it are given up');
+        $this->assertLessThan(config('menu.photo.queued_minutes'), AlertKind::PHOTOS_QUEUE_AGE->defaults()['threshold_secondary'], 'before a moving line loses one');
+        AlertRule::query()->whereNotIn('kind', ['photos_queue_age', 'queue_backlog'])->update(['enabled' => false]);
+        $photo = $this->photoStarted(4);
+        foreach (range(1, 8) as $_) {
+            $this->waiting('photos', 11);
+        }
+        $this->run_();
+        $this->assertSame(0, Alert::query()->count(), 'eight photos waiting in a line that moves');
+
+        // Long though it moves: more workers are wanted
+        $this->waiting('photos', 41);
+        $this->run_();
+        $this->assertSame(['photos', 'warning', 9], $this->photosAlert());
+
+        $photo->update(['started_at' => now()->subMinutes(11)]);
+        $this->run_();
+        $this->assertSame(['photos', 'critical', 9], $this->photosAlert());
+
+        // Moving again, and short
+        $photo->update(['started_at' => now()]);
+        DB::table('jobs')->delete();
+        $this->waiting('photos', 2);
+        $this->run_();
+        $this->assertCount(0, $this->unresolved(AlertKind::PHOTOS_QUEUE_AGE));
+        $this->assertCount(0, $this->unresolved(AlertKind::QUEUE_BACKLOG));
+    }
+
+    /** Nothing was read for days: the line stands from the moment somebody waits in it. */
+    public function test_the_photos_line_after_a_quiet_time(): void
+    {
+        $this->onlyRule(AlertKind::PHOTOS_QUEUE_AGE);
+        $this->photoStarted(3 * 1440);
+        $this->waiting('photos', 9);
+        $this->run_();
+        $this->assertCount(0, $this->unresolved(AlertKind::PHOTOS_QUEUE_AGE));
+        DB::table('menu_import_photos')->delete();
+        $this->waiting('photos', 11);
+        $this->run_();
+        $this->assertSame(['photos', 'critical', 2], $this->photosAlert());
+        $this->assertSame(11, $this->unresolved(AlertKind::PHOTOS_QUEUE_AGE)->sole()->details['still_minutes']);
+    }
+
+    /**
+     * @return array{string, string, int}
+     */
+    private function photosAlert(): array
+    {
+        $alert = $this->unresolved(AlertKind::PHOTOS_QUEUE_AGE)->sole();
+
+        return [$alert->subject_key, $alert->severity, $alert->details['size']];
+    }
+
+    private function photoStarted(int $minutesAgo): MenuImportPhoto
+    {
+        $import = MenuImport::create(['store_id' => Store::firstOrCreate(['slug' => 'rasmli'], ['name' => 'Rasmli', 'commission_rate' => 10, 'status' => 'active'])->id]);
+
+        return $import->readings()->create(['store_id' => $import->store_id, 'n' => 1, 'width' => 1, 'height' => 1, 'started_at' => now()->subMinutes($minutesAgo)]);
     }
 }

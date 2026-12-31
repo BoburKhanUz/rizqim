@@ -31,7 +31,7 @@ abstract class OwnerMenuFromPhotosApi {
   /// multipart/form-data: `photos[]`, 1 to 8 photos of a menu in its order (JPG, PNG or WebP, each at most 2 MB and.
   /// 2600 px on the long side). Each is read on its own; ask GET /owner/menu-imports/{id} every 2–3 seconds until `status`.
   /// is not `reading`. The store's open import, if any, is discarded. Send an Idempotency-Key. 429 `menu_photo_limit`: the.
-  /// day's limit is used up.
+  /// day's limit is used up; 429 without a reason: ten uploads a minute.
   ///
   /// [idempotencyKey] - Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.
   @MultiPart()
@@ -51,9 +51,10 @@ abstract class OwnerMenuFromPhotosApi {
   ///
   /// `items`: the dishes of the photos read so far (`photos[].status` = `done`), in the order of the paper; empty once the.
   /// import is applied or discarded. `box`: where the dish's line is on its photo, as parts of its width and height.
-  /// (approximate; null: not known). `price` null with a `reason` waits for a person: `unreadable`; `corrected` by hand or.
-  /// two prices for one thing (`options`: what was seen, the newest first); `zeros` (`options`: the likely one, the one.
-  /// read). `existing`: the menu has a dish of this name; `variant_id` and `price` only when one variant stands against.
+  /// (approximate; null: not known). `price` null with a `reason` waits for a person: `unreadable` (`options`: empty,.
+  /// or the one number that was read and is hardly this price, such as a bare 2024); `corrected` by hand or two prices for one thing.
+  /// (`options`: what was seen, the newest first; then their other readings, 800 000 for 800); `zeros`, too many or too few of them.
+  /// (`options`: the likely one, the one read; or the printed 800, then 800 000). `existing`: the menu has a dish of this name; `variant_id` and `price` only when one variant stands against.
   /// one. `photos[].reason`: `unreadable` (no menu can be read on it) or `unavailable` (nobody could read it).
   @GET('/v1/owner/menu-imports/{id}')
   Future<GetV1OwnerMenuImportsIdResponse> menuImportShow({
@@ -73,7 +74,8 @@ abstract class OwnerMenuFromPhotosApi {
   /// `items`: the dishes to add (at most 300, each `key` once), as the person left them; they become active products.
   /// without a picture and without a stock count. A variant's `name` may be null when it is the only one. `prices`: new.
   /// prices of variants the menu has; `was`: the price the person saw. One of the two lists may be empty. All or nothing.
-  /// Asked again, answers the first result and changes nothing. 409 `price_changed`: a price is no longer `was`.
+  /// Asked again, answers the first result and changes nothing; `already`: the import had been applied before this request.
+  /// came, by an earlier one of this person or by somebody else. 409 `price_changed`: a price is no longer `was`.
   /// (`data.prices`: what they are now); `menu_import_reading`: a photo is still being read; `menu_import_closed`: the.
   /// import was discarded.
   @POST('/v1/owner/menu-imports/{id}/apply')
@@ -97,7 +99,7 @@ abstract class OwnerMenuFromPhotosApi {
   ///
   /// multipart/form-data: `photo`, as in POST /owner/menu-imports. Takes the place of photo `n` with its dishes, and is.
   /// read anew. 409 `menu_import_closed`: applied or discarded. 429 `menu_photo_limit`: the import has asked for 16.
-  /// readings.
+  /// readings; 429 without a reason: ten uploads a minute.
   ///
   /// [photo] - Maximum file size: 2048 kilobytes.
   @MultiPart()

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Ai\PhotoLine;
 use App\Enums\MenuImportPhotoFailure;
 use App\Enums\MenuImportPhotoStatus;
 use App\Models\Concerns\BelongsToStore;
@@ -59,7 +60,10 @@ class MenuImportPhoto extends Model
         return $this->belongsTo(MenuImport::class, 'menu_import_id');
     }
 
-    /** A reading that began and never ended (its worker died), or that no worker took for long, is a failed one. */
+    /** Whether the photo, not begun, is given up; asked once in a photo's life in memory, so that one answer tells one thing */
+    private ?bool $givenUp = null;
+
+    /** A reading that began and never ended (its worker died), or that no worker will take, is a failed one. */
     public function state(): MenuImportPhotoStatus
     {
         return $this->isLost() ? MenuImportPhotoStatus::FAILED : $this->status;
@@ -74,6 +78,17 @@ class MenuImportPhoto extends Model
     {
         return $this->status === MenuImportPhotoStatus::READING && ($this->started_at !== null
             ? $this->started_at->lt(now()->subMinutes((int) config('menu.photo.stuck_minutes')))
-            : $this->created_at->lt(now()->subMinutes((int) config('menu.photo.queued_minutes'))));
+            : $this->givenUp ??= $this->waitsInVain());
+    }
+
+    /** Its turn may take long while others are read; it will not come when none of the platform's photos has begun for some time. */
+    private function waitsInVain(): bool
+    {
+        $still = now()->subMinutes((int) config('menu.photo.still_minutes'));
+        if ($this->created_at->gte($still)) {
+            return false;
+        }
+
+        return $this->created_at->lt(now()->subMinutes((int) config('menu.photo.queued_minutes'))) || !(PhotoLine::lastStart()?->gte($still) ?? false);
     }
 }

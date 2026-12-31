@@ -10,6 +10,12 @@
 */
 $sweepRetryAfter = max(300, (int) env('SWEEP_QUEUE_RETRY_AFTER', 300));
 
+/*
+| The `photos` connection, built the same way for the same reason: a photo may be read for 280 s (App\Jobs\ReadMenuPhoto;
+| the worker's --timeout is 300, compose `queue-photos`), and nobody else may take it meanwhile.
+*/
+$photosRetryAfter = 360;
+
 $queue = [
 
     /*
@@ -164,9 +170,26 @@ $queue = [
         'connection' => 'sweep',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Photos that are read (App\Domain\Ai)
+    |--------------------------------------------------------------------------
+    |
+    | One dense page takes minutes, almost all of it waiting for an answer. Its own queue and worker (the compose service
+    | `queue-photos`), so that neither the evening reports nor the sweep wait for somebody's menu. For every feature that reads
+    | photos. How many at once: QUEUE_PHOTOS_WORKERS in the root .env (docker-compose.yml, two by default).
+    |
+    */
+
+    'photos' => [
+        'queue' => 'photos',
+        'connection' => 'photos',
+    ],
+
 ];
 
 $default = $queue['connections'][$queue['default']] ?? $queue['connections']['database'];
 $queue['connections']['sweep'] = ['retry_after' => $sweepRetryAfter] + $default;
+$queue['connections']['photos'] = ['retry_after' => $photosRetryAfter] + $default;
 
 return $queue;

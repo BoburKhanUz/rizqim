@@ -70,6 +70,8 @@ return new class extends Migration
                     $table->index('menu_import_id');
                 });
                 DB::statement('CREATE UNIQUE INDEX menu_import_photos_place ON menu_import_photos (menu_import_id, n) WHERE left_at IS NULL');
+                // The last start on the platform: whether the line of photos moves (App\Domain\Ai\PhotoLine)
+                DB::statement('CREATE INDEX menu_import_photos_started ON menu_import_photos (started_at) WHERE started_at IS NOT NULL');
                 // The daily removal of old pictures
                 DB::statement('CREATE INDEX menu_import_photos_kept ON menu_import_photos (created_at) WHERE path IS NOT NULL');
             });
