@@ -10,6 +10,7 @@ import api from '../services/api';
 import { useAddressStore } from '../store/useAddressStore';
 import { useAuthStore } from '../store/authStore';
 import { useCartStore } from '../store/cartStore';
+import { useLanguageStore } from '../store/languageStore';
 import { fakePreview } from '../test/checkoutPreview';
 import { makeProduct, makeStore, makeUser, makeVariant } from '../test/factories';
 import { failedRequest } from '../test/httpErrors';
@@ -69,6 +70,7 @@ const addressRow = () => within(screen.getByRole('region', { name: 'Yetkazib ber
 beforeEach(() => {
   zoneMinimum = '0.00';
   offline.value = false;
+  useLanguageStore.setState({ language: 'uz' });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   useAuthStore.getState().setAuth('token', makeUser({ balance: '0.00' }), makeStore(), false);
   useCartStore.setState({
@@ -167,9 +169,34 @@ describe('Cart: the payment', () => {
       await press(mainButton());
       expect(mainButton()).toBeDisabled();
       await act(() => router.navigate(-1));
+      // The order waits for the answer too, and shows that it does
+      expect(mainButton()).toHaveTextContent(/^Buyurtma berish/);
+      expect(mainButton()).toHaveAttribute('aria-busy', 'true');
+      expect(mainButton()).toBeDisabled();
       await act(async () => say({ data: { success: true, data: { code: 'LAVASH', type: 'percentage', amount: 10 } } }));
       await flush();
       expect(where(router)).toBe('/cart');
+      await waitFor(() => expect(mainButton()).toBeEnabled());
+    });
+
+    it.each([
+      ['uz', "Promo-kodni tekshirib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring."],
+      ['ru', 'Не удалось проверить промокод. Проверьте интернет и попробуйте ещё раз.'],
+      ['en', 'The promo code could not be checked. Check your connection and try again.'],
+    ] as const)('without an answer it does not say that the code is bad, and can be tried again (%s)', async (language, words) => {
+      answer(() => Promise.reject(failedRequest(undefined, undefined, '/promo/validate')));
+      const router = await open();
+      await openPayment();
+      type('LAVASH');
+      act(() => useLanguageStore.setState({ language }));
+      await press(mainButton());
+      expect(screen.getByRole('alert')).toHaveTextContent(words);
+      expect(where(router)).toBe('/cart?step=payment');
+
+      answer(() => Promise.resolve({ data: { success: true, data: { code: 'LAVASH', type: 'percentage', amount: 10 } } }));
+      await press(mainButton());
+      expect(where(router)).toBe('/cart');
+      expect(validations()).toHaveLength(2);
     });
   });
 
@@ -252,14 +279,18 @@ describe('Cart: the address', () => {
 });
 
 describe('Cart: without a connection', () => {
-  it('what needs no server can be pressed; the order and a promo code wait', async () => {
+  it('what needs no server can be pressed, and so can "Tayyor" with a promo code, which then says why not; the order waits', async () => {
+    post.mockRejectedValue(failedRequest(undefined, undefined, '/promo/validate'));
     const router = await open();
     offline.value = true;
     await press(screen.getByRole('button', { name: /^Click/ }));
     expect(mainButton()).toHaveTextContent('Tayyor');
     expect(mainButton()).toBeEnabled();
     fireEvent.change(screen.getByRole('textbox', { name: 'Promo-kod' }), { target: { value: 'LAVASH' } });
-    expect(mainButton()).toBeDisabled();
+    await press(mainButton());
+    expect(screen.getByRole('alert')).toHaveTextContent("Promo-kodni tekshirib bo'lmadi");
+    expect(where(router)).toBe('/cart?step=payment');
+    expect(mainButton()).toBeEnabled();
     fireEvent.change(screen.getByRole('textbox', { name: 'Promo-kod' }), { target: { value: '' } });
     await press(mainButton());
     expect(where(router)).toBe('/cart');

@@ -60,10 +60,11 @@ interface OwnerProps {
   progress?: boolean;
   visible?: boolean;
   settle?: boolean;
+  target?: string;
 }
 
-function Owner({ text, onClick = () => {}, enabled, waiting, progress, visible, settle }: OwnerProps) {
-  useMainButton({ text, onClick, enabled, waiting, progress, visible, settle });
+function Owner({ text, onClick = () => {}, enabled, waiting, progress, visible, settle, target }: OwnerProps) {
+  useMainButton({ text, onClick, enabled, waiting, progress, visible, settle, target });
   return null;
 }
 
@@ -200,26 +201,26 @@ describe('useMainButton outside Telegram (the button in the bottom dock)', () =>
 });
 
 describe('useMainButton: the next action of the same button', () => {
-  it('is pressed at once, even right after the previous one', () => {
-    const pickUp = vi.fn();
-    const deliver = vi.fn();
+  it('is pressed at once, even right after the previous one, where it can be undone', () => {
+    const next = vi.fn();
+    const save = vi.fn();
     const { rerender } = render(
       <>
-        <Owner text="Olib ketdim" onClick={pickUp} />
+        <Owner text="Davom etish" onClick={next} />
         <MainButtonHost />
       </>,
     );
     fireEvent.click(dockButton()!);
     rerender(
       <>
-        <Owner text="Yetkazib berdim" onClick={deliver} />
+        <Owner text="Saqlash" onClick={save} />
         <MainButtonHost />
       </>,
     );
     now += 50;
     fireEvent.click(dockButton()!);
-    expect(pickUp).toHaveBeenCalledTimes(1);
-    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -372,6 +373,90 @@ describe.each(['the dock', 'Telegram'])('useMainButton: an action that cannot be
     now += 200;
     press();
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  // One button for "Tayyor" and the order after it
+  const step = (text: string, onClick: () => void, progress = false) => (
+    <>
+      <Owner text={text} onClick={onClick} progress={progress} settle={text !== 'Tayyor'} />
+      <MainButtonHost />
+    </>
+  );
+
+  it('waits a moment after a spinner too: the finger was on its way to the action that ran', () => {
+    const done = vi.fn();
+    const order = vi.fn();
+    const { rerender } = render(step('Tayyor', done));
+    press();
+    rerender(step('Tayyor', done, true));
+    now += 1500;
+    rerender(step('Buyurtma berish', order));
+    for (const gap of [10, 50, 140]) {
+      now += gap;
+      press();
+    }
+    expect(order).not.toHaveBeenCalled();
+    now += 500;
+    press();
+    expect(order).toHaveBeenCalledTimes(1);
+  });
+
+  it('is tried again at once after a refusal', () => {
+    const order = vi.fn();
+    const { rerender } = render(step('Buyurtma berish', order));
+    press();
+    rerender(step('Buyurtma berish', order, true));
+    now += 1000;
+    rerender(step('Buyurtma berish', order));
+    now += 10;
+    press();
+    expect(order).toHaveBeenCalledTimes(2);
+  });
+
+  it('is done for one who taps slowly on and on: an ignored tap does not start the wait again', () => {
+    const order = vi.fn();
+    const { rerender } = render(step('Tayyor', vi.fn()));
+    press();
+    rerender(step('Buyurtma berish', order));
+    now += 400;
+    press();
+    expect(order).not.toHaveBeenCalled();
+    now += 400;
+    press();
+    expect(order).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([60, 100, 150])('is not done by a burst of taps %i ms apart', (gap) => {
+    const order = vi.fn();
+    const { rerender } = render(step('Tayyor', vi.fn()));
+    press();
+    rerender(step('Buyurtma berish', order));
+    for (let passed = gap; passed <= 600; passed += gap) {
+      now += gap;
+      press();
+    }
+    expect(order).not.toHaveBeenCalled();
+  });
+
+  it('waits a moment when the same words are about another order', () => {
+    const deliver = vi.fn();
+    const courier = (target: string, progress = false) => (
+      <>
+        <Owner text="Yetkazib berdim" target={target} onClick={() => deliver(target)} progress={progress} settle />
+        <MainButtonHost />
+      </>
+    );
+    const { rerender } = render(courier('K1'));
+    press();
+    rerender(courier('K1', true));
+    now += 1000;
+    rerender(courier('K2'));
+    now += 100;
+    press();
+    expect(deliver.mock.calls).toEqual([['K1']]);
+    now += 600;
+    press();
+    expect(deliver.mock.calls).toEqual([['K1'], ['K2']]);
   });
 
   it('is pressed at once when nothing else could be pressed there', () => {

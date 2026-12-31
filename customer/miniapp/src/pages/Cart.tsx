@@ -364,7 +364,9 @@ export default function Cart() {
       }
     } catch (err) {
       logApiError('Failed to apply promo code:', err);
-      const errorMsg = (isAxiosError<ApiErrorBody>(err) && err.response?.data?.message) || t('cartPromoInvalid');
+      const failed = isAxiosError<ApiErrorBody>(err) ? err : null;
+      // No answer says nothing about the code
+      const errorMsg = failed && !failed.response ? t('cartPromoNoAnswer') : failed?.response?.data?.message || t('cartPromoInvalid');
       setPromoError(errorMsg);
       setActivePromo(null);
     } finally {
@@ -945,9 +947,10 @@ export default function Cart() {
     enabled: inPayment || removesProblems || !isOrderDisabled,
     // Every +/- asks for the quote and the total again: the button does not blink grey for it
     waiting: isOrderDisabled && !offline && blockReason === null,
-    progress: isOrdering || (inPayment && isApplyingPromo),
+    // The order waits for the answer about a promo code too, also when the person went back to the cart meanwhile
+    progress: isOrdering || isApplyingPromo,
     settle: !inPayment,
-    needsNetwork: inPayment ? hasUnappliedPromo : !removesProblems,
+    needsNetwork: !inPayment && !removesProblems,
     visible: items.length > 0 && !orderSuccess && (step === null || inPayment),
   });
 

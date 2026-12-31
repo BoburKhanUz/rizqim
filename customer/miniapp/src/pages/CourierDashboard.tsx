@@ -35,6 +35,7 @@ import { DeliveryCodeDialog } from '../components/staff/DeliveryCodeDialog';
 import { OwnCashCard } from '../components/staff/OwnCashCard';
 import { useCourierCash } from '../hooks/useKeptCash';
 import { useMainButton } from '../hooks/useMainButton';
+import { useSettled } from '../hooks/useSettled';
 import { getApiErrorMessage, logApiError } from '../lib/apiError';
 import { sumAmounts, toAmount } from '../lib/money';
 import { formatMoney, formatOrderCode, formatTime } from '../lib/format';
@@ -75,6 +76,8 @@ function DeliveryCard({ order, due, isCurrent, showCurrentMark, onPickUp, onDeli
   const phone = order.user?.phone;
   const waiting = order.status === 'courier_assigned';
   const paid = order.payment_status === 'paid';
+  // The button to hand over takes the place of "Yo'lga chiqdim", under a finger that may still be tapping
+  const settled = useSettled(`${order.status}|${isCurrent}`, false);
 
   return (
     <article
@@ -165,7 +168,7 @@ function DeliveryCard({ order, due, isCurrent, showCurrentMark, onPickUp, onDeli
             {actionLabel('pick_up', language, 'courier')}
           </Button>
         ) : (
-          <Button variant="success" icon={CheckCircle2} loading={busy} onClick={() => onDeliver(order)} fullWidth aria-label={`${actionLabel('confirm_delivery', language, 'courier')} ${code}`}>
+          <Button variant="success" icon={CheckCircle2} loading={busy} onClick={() => { if (settled()) onDeliver(order); }} fullWidth aria-label={`${actionLabel('confirm_delivery', language, 'courier')} ${code}`}>
             {actionLabel('confirm_delivery', language, 'courier')}
           </Button>
         ))}
@@ -263,6 +266,8 @@ export default function CourierDashboard() {
     },
     visible: activeTab === 'active' && !!current && !hasNothingToShow,
     progress: updateStatusMutation.isPending || completeMutation.isPending,
+    settle: true, // "delivered" is not taken back
+    target: current?.uuid,
   });
 
   // Compute statistics
