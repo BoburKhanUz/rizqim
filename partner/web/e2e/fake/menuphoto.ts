@@ -166,7 +166,7 @@ export class FakeMenuPhoto {
   }
 
   handle(req: FakeRequest, body: Record<string, unknown> | null): Reply | null {
-    if (req.method === 'GET' && req.path === '/v1/features') return ok({ features: this.on ? { menu_photo: true } : {} })
+    if (req.method === 'GET' && req.path === '/v1/features') return ok({ features: { ...(this.on && { menu_photo: true }), ...(this.backend.stockPhoto.on && { stock_photo: true }) } })
     if (!req.path.startsWith('/v1/owner/menu-imports')) return null
     if (!this.on) return fail(403, 'Rasmdan kiritish yoqilmagan.', undefined, { reason: 'menu_photo_off' })
     const form = req.body instanceof FormData ? req.body : null

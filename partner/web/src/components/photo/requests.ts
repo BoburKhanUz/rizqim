@@ -1,4 +1,4 @@
-import { getApiErrorStatus, isStaffApiError } from '@rizqim/staff';
+import { getApiErrorStatus } from '@rizqim/staff';
 
 // The parts of the requests that every kind of photo import makes alike.
 
@@ -28,12 +28,7 @@ export async function orNull<T>(request: Promise<T>): Promise<T | null> {
   }
 }
 
-// Throwing an import away that is gone already is what was wanted
-export async function gone(request: Promise<unknown>, closed: string): Promise<void> {
-  try {
-    await request;
-  } catch (error) {
-    const status = getApiErrorStatus(error);
-    if (status !== 404 && !(status === 409 && isStaffApiError(error) && error.reason === closed)) throw error;
-  }
+// Throwing an import away that is gone already is what was wanted. One that was applied meanwhile is not: that is said (409)
+export async function gone(request: Promise<unknown>): Promise<void> {
+  await orNull(request);
 }

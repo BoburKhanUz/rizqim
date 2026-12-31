@@ -34,7 +34,7 @@ export const MENU_PHOTO: PhotoKind<MenuImport> = {
   fetchPhoto: async (api, id, n) => unwrap(await api.client.GET(PHOTO, { params: { path: { id, n } }, parseAs: 'blob' })),
   replacePhoto: async (api, id, n, photo) => void unwrap(await api.client.POST(PHOTO, { params: { path: { id, n } }, ...multipart(photoForm(photo, n)) })),
   removePhoto: async (api, id, n) => void unwrap(await api.client.DELETE(PHOTO, { params: { path: { id, n } } })),
-  discard: (api, id) => gone(api.client.DELETE(ONE, { params: { path: { id } } }).then(unwrap), 'menu_import_closed'),
+  discard: (api, id) => gone(api.client.DELETE(ONE, { params: { path: { id } } }).then(unwrap)),
   changed: (queryClient) => void queryClient.invalidateQueries({ queryKey: staffKeys.products }),
 };
 

@@ -1,67 +1,25 @@
+import type { operations } from '@rizqim/api-client';
 import { isStaffApiError } from '@rizqim/staff';
-import type { ImportPhoto, PhotoImport, PhotoLine } from '../photo/kind';
 
 // What the server says of a stock receipt that is entered from a photo, and what it is sent back.
 
-export type Base = 'kg' | 'l' | 'piece';
+type Answer<Name extends 'stockImport.show' | 'stockImport.apply'> = operations[Name]['responses'][200]['content']['application/json']['data'];
+
+export type StockImport = Answer<'stockImport.show'>;
+// `quantity`: in `unit`. `options`: the likeliest first. `last_price`: for one `unit`, only to somebody who sees money
+export type StockLine = StockImport['lines'][number];
 // What the quantity of a line is counted in
-export type RowUnit = Base | 'bunch';
-export type PackUnit = RowUnit | 'sack' | 'box' | 'pack' | 'bottle';
-export type Mark = 'corrected' | 'pack_from_price' | 'sum' | 'price' | 'first_price' | 'unsure';
+export type RowUnit = StockLine['unit'];
+export type Base = Exclude<RowUnit, 'bunch'>;
+export type PackUnit = NonNullable<StockLine['pack']>['unit'];
+export type Mark = StockLine['marks'][number];
+// `each`: "1" for the unit the ingredient is kept in; else how many kilograms (litres) are in ONE piece or bunch, whichever of the
+// two the ingredient is kept in; null: only a person can say
+export type UnitChoice = StockLine['units'][number];
+// `already`: it was applied before this request: by the same one, whose answer got lost, or by somebody else
+export type ApplyResult = Omit<Answer<'stockImport.apply'>, 'already'> & { already?: boolean };
 
-// `each`: how much of the ingredient's own unit one of it is; null: only the person can say
-export interface UnitChoice {
-  unit: RowUnit;
-  label: string;
-  each: string | null;
-}
-
-export interface StockLine extends PhotoLine {
-  key: string;
-  // As it is on the paper
-  printed: string;
-  printed_pack: string | null;
-  // Exactly one of the two
-  ingredient: { id: number; name: string } | null;
-  new: { name: string; base_unit: Base; unit: RowUnit } | null;
-  // In `unit`
-  quantity: string | null;
-  unit: RowUnit;
-  unit_label: string;
-  units: UnitChoice[];
-  amount: string | null;
-  unit_price: string | null;
-  // For the ingredient's own unit, only to somebody who sees money
-  last_price: string | null;
-  marks: Mark[];
-  // The likeliest first
-  options: Array<{ quantity: string; amount: string | null }>;
-  ask: 'quantity' | 'pack' | null;
-  pack: { count: string; unit: PackUnit; each: string | null } | null;
-}
-
-export interface ApplyResult {
-  receipt_uuid: string;
-  lines: number;
-  created: number;
-  total: string | null;
-  // It was applied before this request: by the same one, whose answer got lost, or by somebody else
-  already?: boolean;
-}
-
-export interface StockImport extends PhotoImport {
-  branch_id: number;
-  created_at: string;
-  sees_money: boolean;
-  photos: Array<ImportPhoto & { lines: number }>;
-  paper: { number: string | null; date: string | null; supplier: string | null; total: string | null };
-  total: string | null;
-  // A receipt that may be this very paper
-  same_as: { uuid: string; received_at: string; created_by: string | null } | null;
-  lines: StockLine[];
-  result: ApplyResult | null;
-}
-
+// The API description does not say what an apply is sent; this is its own check (StockImportController::apply)
 export interface ApplyLine {
   key: string;
   ingredient_id?: number;
@@ -69,6 +27,7 @@ export interface ApplyLine {
   quantity: string;
   unit: RowUnit;
   amount?: string | null;
+  // Base units in one sack or box, or kilograms (litres) in one piece or bunch where `unit` is not the ingredient's own
   pack_each?: string;
 }
 

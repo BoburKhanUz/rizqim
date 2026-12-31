@@ -1,16 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { SearchX, TriangleAlert } from 'lucide-react';
 import { Button, ConfirmDialog, cx, EmptyState, formatMoney, InlineError } from '@rizqim/ui';
-import { useMenuBranches, useStaffApi } from '@rizqim/staff';
+import { getApiErrorStatus, useMenuBranches, useStaffApi } from '@rizqim/staff';
 import { useAccess } from '../AuthProvider';
 import { useI18n } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
 import { DEFAULT_TIMEZONE } from '../reports/period';
 import { Frame } from '../photo/Frame';
 import { usePhotoUrls, useWide } from '../photo/hooks';
+import { photoKeys } from '../photo/kind';
 import type { CheckProps } from '../photo/PhotoFlow';
 import { PhotoViewer } from '../photo/PhotoViewer';
 import { Problems } from '../photo/Problems';
@@ -38,6 +39,7 @@ export function Checking({ kind, current, arrived, onSending, onDone, onDiscarde
   const { t, language } = useI18n();
   const words = { t, language };
   const api = useStaffApi();
+  const queryClient = useQueryClient();
   const wide = useWide();
   const timezone = useAccess()?.timezone ?? DEFAULT_TIMEZONE;
   const branches = useMenuBranches().data ?? [];
@@ -73,7 +75,13 @@ export function Checking({ kind, current, arrived, onSending, onDone, onDiscarde
     onSending,
     onDone,
   });
-  const discard = useMutation({ mutationFn: () => kind.discard(api, current.id) });
+  const discard = useMutation({
+    mutationFn: () => kind.discard(api, current.id),
+    // Somebody applied it meanwhile: the step says so
+    onError: (error) => {
+      if (getApiErrorStatus(error) === 409) void queryClient.refetchQueries({ queryKey: photoKeys.one(kind, current.id), exact: true });
+    },
+  });
 
   useEffect(() => {
     if (!refusal) return;

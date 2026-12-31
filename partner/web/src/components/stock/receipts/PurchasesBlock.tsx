@@ -1,14 +1,17 @@
 'use client';
 
-import { ShoppingBasket } from 'lucide-react';
-import { Button, Card, CardSkeletons, EmptyState, formatDateTime, formatMoney, InlineError, Pill } from '@rizqim/ui';
+import Link from 'next/link';
+import { Camera, ShoppingBasket } from 'lucide-react';
+import { Button, buttonClasses, Card, CardSkeletons, EmptyState, formatDateTime, formatMoney, InlineError, Pill } from '@rizqim/ui';
 import { useStockPurchases, type StockPurchase } from '@rizqim/staff';
 import { useI18n } from '../../I18nProvider';
 import { describeError } from '../../menu/serverError';
 import { DataTable, Td, Th } from '../../reports/ui';
+import { photoHref } from '../../stockphoto/kind';
 
 // "Bozorlik chiqimlari": the cash the shifts paid out for food in the last month, not yet received first (the server's order)
-export function PurchasesBlock({ branchId, from, to, onReceive }: { branchId: number; from: string; to: string; onReceive: (purchase: StockPurchase) => void }) {
+// `photo`: entering from photos is switched on, and is offered beside the form.
+export function PurchasesBlock({ branchId, from, to, photo = false, onReceive }: { branchId: number; from: string; to: string; photo?: boolean; onReceive: (purchase: StockPurchase) => void }) {
   const { t, language } = useI18n();
   const query = useStockPurchases({ branch_id: branchId, from, to });
   const list = query.data?.purchases ?? [];
@@ -16,6 +19,8 @@ export function PurchasesBlock({ branchId, from, to, onReceive }: { branchId: nu
   const money = query.data?.sees_money === true;
   const sum = (value: string | undefined) => (value == null ? '—' : formatMoney(value, language));
 
+  // The page of the photos has room only for what there is
+  if (photo && query.isSuccess && list.length === 0) return null;
   return (
     <Card className="flex flex-col gap-3" aria-label={t('rcpt_purchases')}>
       <div>
@@ -54,9 +59,21 @@ export function PurchasesBlock({ branchId, from, to, onReceive }: { branchId: nu
                 {money && <Td numeric>{sum(purchase.amount)}</Td>}
                 <Td numeric>{!purchase.received ? <Pill tone="warning">{t('rcpt_notReceived')}</Pill> : money ? sum(purchase.received_amount) : <Pill tone="success">{t('rcpt_received')}</Pill>}</Td>
                 <Td>
-                  <Button variant="secondary" onClick={() => onReceive(purchase)}>
-                    {t('rcpt_receive')}
-                  </Button>
+                  {photo ? (
+                    <div className="flex gap-2">
+                      <Link href={photoHref(branchId, purchase.uuid)} className={buttonClasses({ variant: 'secondary', className: 'whitespace-nowrap' })}>
+                        <Camera aria-hidden="true" className="size-4.5 shrink-0" />
+                        {t('ph_start')}
+                      </Link>
+                      <Button variant="ghost" className="whitespace-nowrap" onClick={() => onReceive(purchase)}>
+                        {t('ph_by_hand')}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button variant="secondary" onClick={() => onReceive(purchase)}>
+                      {t('rcpt_receive')}
+                    </Button>
+                  )}
                 </Td>
               </tr>
             ))}

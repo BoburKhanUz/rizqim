@@ -67,7 +67,9 @@ export function unitsOf(line: StockLine, target: Target): UnitChoice[] {
   };
   const units = line.units.map((choice) => choice.unit);
   const own = target.id === null ? NEW_UNITS : [target.base];
-  return [...new Set([...(units.length > 0 ? units : [line.unit]), ...own])].map(of);
+  const listed = units.length > 0 ? units : [line.unit];
+  // Pieces and bunches are one family: whichever of the two the line has is enough
+  return [...listed, ...own.filter((unit) => !listed.some((other) => baseOf(other) === unit))].map(of);
 }
 
 // --- A line as it stands -----------------------------------------------------------------------------------------------
@@ -96,23 +98,11 @@ export interface Row {
   jump: PriceJump | null;
 }
 
-const small = (one: PackUnit) => one === 'bunch' || one === 'piece';
+// The chosen unit is not the ingredient's own: what one piece or bunch weighs is asked, in grams, whichever of the two is kept
+const weightOf = (one: PackUnit, unit: RowUnit, target: Target): EachAsk => ({ one, in: unit === 'l' || (target.id !== null && target.base === 'l') ? 'l' : 'gram' });
 
-// Greens and other small things are weighed in grams
-export function eachAsk(one: PackUnit, target: Target): EachAsk {
-  const base = target.id === null ? 'kg' : target.base;
-  if (base === 'kg' && small(one)) return { one, in: 'gram' };
-  // Kept by the piece or the bunch, came by the kilo: what one of them weighs is what a person knows
-  if (base === 'piece' && one === 'kg') return { one: 'piece', in: 'gram' };
-  return { one, in: base };
-}
-
-// The answer in the ingredient's own unit
-function eachFrom(typed: string | null, ask: EachAsk, target: Target): string | null {
-  if (!isMore(typed)) return null;
-  if (ask.in !== 'gram') return show(parse(typed) as bigint);
-  return target.id !== null && target.base === 'piece' ? over('1000', typed) : over(typed, '1000');
-}
+// The answer in kilograms, or in the unit it was asked in
+const eachFrom = (typed: string | null, ask: EachAsk): string | null => (!isMore(typed) ? null : ask.in === 'gram' ? over(typed, '1000') : show(parse(typed) as bigint));
 
 export function rowOf(line: StockLine, edits: Edits): Row {
   const edit = editOf(line, edits);
@@ -127,13 +117,12 @@ export function rowOf(line: StockLine, edits: Edits): Row {
   let each: string | null = null;
   if (unit.each === null) {
     // The chosen unit is not one of the ingredient: greens kept in kilos that came by the bunch
-    asksEach = eachAsk(unit.unit, target);
-    if (asksEach.one === 'piece' && line.units.some((choice) => choice.unit === 'bunch')) asksEach = { ...asksEach, one: 'bunch' };
-    each = eachFrom(typed, asksEach, target);
+    asksEach = weightOf(units.some((choice) => choice.unit === 'bunch') ? 'bunch' : 'piece', unit.unit, target);
+    each = eachFrom(typed, asksEach);
     if (!said && quantity === null && pack && pack.unit === unit.unit) quantity = pack.count;
   } else if (line.ask === 'pack' && pack && !said) {
-    asksEach = eachAsk(pack.unit, target);
-    each = eachFrom(typed, asksEach, target);
+    asksEach = pack.unit === 'bunch' ? { one: 'bunch', in: 'gram' } : { one: pack.unit, in: baseOf(unit.unit) };
+    each = eachFrom(typed, asksEach);
     quantity = each === null ? null : times(pack.count, each);
   } else if (pack) {
     // What was worked out may have been corrected: then one of them holds what is left for it
@@ -181,13 +170,12 @@ export const priceOf = ({ amount, quantity }: Row): string | null => (isMore(amo
 
 const MOVED = 0.05;
 
-// The price of the ingredient's own unit now and before, where it moved
+// What one costs now and before, where it moved. A refusal says it of the ingredient's own unit
 export function movedPrice(row: Row): { now: string; before: string } | null {
-  const { jump, line, amount, quantity, unit, each } = row;
+  const { jump, line, target, unit } = row;
   if (jump) return jump.new_price && jump.current_price ? { now: jump.new_price, before: jump.current_price } : null;
-  const own = readTarget(line);
-  if (!isMore(line.last_price) || own.id !== row.target.id) return null;
-  const now = isMore(amount) ? over(amount, unit.each === null ? times(quantity, each) : times(quantity, unit.each)) : null;
+  if (!isMore(line.last_price) || readTarget(line).id !== target.id || unit.unit !== line.unit) return null;
+  const now = priceOf(row);
   if (now === null) return null;
   return Math.abs(Number(now) / Number(line.last_price) - 1) >= MOVED ? { now, before: line.last_price } : null;
 }
@@ -256,7 +244,7 @@ const lineOf = (row: Row): ApplyLine => {
     ...(target.id === null ? { new: { name: target.name.trim(), base_unit: baseOf(unit.unit), unit: unit.unit } } : { ingredient_id: target.id }),
     quantity: show(parse(quantity) ?? 0n),
     unit: unit.unit,
-    amount: amount === null ? null : show(parse(amount) ?? 0n),
+    amount: isMore(amount) ? show(parse(amount) as bigint) : null,
     ...(each !== null && { pack_each: each }),
   };
 };

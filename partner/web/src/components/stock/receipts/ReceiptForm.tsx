@@ -1,8 +1,9 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
-import { Button, Card, ConfirmDialog, Field, fieldClass, formatMoney, InlineError } from '@rizqim/ui';
+import Link from 'next/link';
+import { Camera, Plus, Trash2 } from 'lucide-react';
+import { Button, buttonClasses, Card, ConfirmDialog, Field, fieldClass, formatMoney, InlineError } from '@rizqim/ui';
 import {
   getPriceJumpLines,
   isStaffApiError,
@@ -19,6 +20,7 @@ import { useI18n } from '../../I18nProvider';
 import { decimalInput, ErrorText } from '../../costing/ingredients/shared';
 import { IngredientDialog } from '../../costing/ingredients/IngredientDialog';
 import { describeError, unplacedMessages } from '../../menu/serverError';
+import { photoHref } from '../../stockphoto/kind';
 import { fromTiyin, newReceiptKey, remainingTiyin } from './amounts';
 
 const MAX_LINES = 50;
@@ -42,6 +44,8 @@ interface Props {
   ingredientId: number | null;
   // May add a new ingredient here
   canAddIngredient: boolean;
+  // Entering from photos is switched on: offered for an expense, whose link leads straight to this form
+  photo?: boolean;
   onClose: () => void;
   // replayed: the server already had this stock-in under the key and wrote nothing
   onSaved: (replayed: boolean) => void;
@@ -50,7 +54,7 @@ interface Props {
 // One stock-in under one idempotency key. A definite refusal (4xx) wrote nothing: the next save takes a new key. After an
 // unknown outcome the key stays, edited lines or not, so the receipt cannot be written twice: if the first save did get
 // through, the server answers with it (`replayed`) and the person is told it had been saved before.
-export function ReceiptForm({ branchId, branchName, expense, ingredientId, canAddIngredient, onClose, onSaved }: Props) {
+export function ReceiptForm({ branchId, branchName, expense, ingredientId, canAddIngredient, photo = false, onClose, onSaved }: Props) {
   const { t, language } = useI18n();
   const key = useRef<string | null>(null);
   // A save of this form got no answer: its key is kept until the server answers with a receipt
@@ -145,6 +149,12 @@ export function ReceiptForm({ branchId, branchName, expense, ingredientId, canAd
           <p data-testid="remaining" aria-live="polite" className={left < 0 ? 'text-body font-bold text-warning-soft-fg' : 'text-body font-bold text-fg'}>
             {t(left < 0 ? 'rcpt_over' : 'rcpt_remaining', { amount: formatMoney(fromTiyin(Math.abs(left)), language) })}
           </p>
+        )}
+        {photo && expense && (
+          <Link href={photoHref(branchId, expense.uuid)} className={buttonClasses({ variant: 'secondary', className: 'mt-2' })}>
+            <Camera aria-hidden="true" className="size-4.5 shrink-0" />
+            {t('ph_start')}
+          </Link>
         )}
       </div>
 

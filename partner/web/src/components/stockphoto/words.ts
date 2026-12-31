@@ -1,4 +1,4 @@
-import { formatDateTime, formatMoney, formatNumber, NBSP, type Language } from '@rizqim/ui';
+import { formatDate, formatDateTime, formatMoney, formatNumber, NBSP, type Language } from '@rizqim/ui';
 import { inZone, todayIn } from '@/lib/storeTime';
 import type { Translate } from '@/i18n';
 import type { StockImport } from './api';
@@ -28,8 +28,8 @@ export function secondLine(row: Row, { t, language }: Words): string {
 const moved = (row: Row, { t, language }: Words): string | null => {
   const prices = movedPrice(row);
   if (!prices) return null;
-  const base = row.target.id === null ? baseOf(row.unit.unit) : row.target.base;
-  return t(`sph_moved_${base}`, { now: formatNumber(prices.now, language), before: formatNumber(prices.before, language) });
+  const unit = row.jump && row.target.id !== null ? row.target.base : row.unit.unit;
+  return t(`sph_moved_${unit}`, { now: formatNumber(prices.now, language), before: formatNumber(prices.before, language) });
 };
 
 // Why a row is yellow, or what else is worth a look at it. `wide`: beside the photo there is room for the number before too
@@ -43,7 +43,7 @@ export function reasonsOf(row: Row, words: Words, wide = false): string[] {
   if (marks.includes('corrected')) {
     const [now, before] = line.options;
     list.push(
-      wide && now && before
+      wide && now?.quantity && before?.quantity
         ? t('sph_mark_corrected_from', { before: decimalText(before.quantity, language), now: decimalText(now.quantity, language) })
         : t('sph_mark_corrected', { now: decimalText(now?.quantity ?? row.quantity ?? '', language) }),
     );
@@ -73,7 +73,7 @@ export function optionText(row: Row, index: number, words: Words): string {
   const option = options[index];
   if (!option) return '';
   const alike = options.every((one) => same(one.quantity, option.quantity));
-  return alike && option.amount !== null ? formatMoney(option.amount, words.language) : amountOf(option.quantity, unit, words);
+  return option.quantity === null || (alike && option.amount !== null) ? formatMoney(option.amount, words.language) : amountOf(option.quantity, unit, words);
 }
 
 export function subtitle({ rows, open }: Tally, t: Translate): string {
@@ -115,4 +115,11 @@ export function whenText(iso: string, timezone: string, { t, language }: Words):
 export function sameAsText(same_as: NonNullable<StockImport['same_as']>, timezone: string, words: Words): string {
   const when = whenText(same_as.received_at, timezone, words);
   return same_as.created_by ? words.t('sph_same_as', { when, who: same_as.created_by }) : words.t('sph_same_as_plain', { when });
+}
+
+// "№ 418, 30-dek, «Namuna Savdo»": the paper a receipt is from, as far as it is known
+export function paperOf(receipt: { document_number?: string | null; document_date?: string | null; supplier?: string | null }, { t, language }: Words): string {
+  const { document_number: number, document_date: date, supplier } = receipt;
+  // Noon: the day stays the same in every time zone
+  return [number && t('sph_paper_number', { number }), date && formatDate(`${date.slice(0, 10)}T12:00:00`, language), supplier].filter(Boolean).join(', ');
 }

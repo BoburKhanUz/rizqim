@@ -10,6 +10,9 @@ import { useI18n } from '../../I18nProvider';
 import { BranchSelect, useBranchChoice } from '../../menu/BranchChoice';
 import { useCan } from '../../management/access';
 import { DEFAULT_TIMEZONE } from '../../reports/period';
+import { useFeature } from '../../photo/hooks';
+import { LatestReceipts } from '../../stockphoto/LatestReceipts';
+import { StockPhotoDone, StockPhotoOpen, StockPhotoStart, useStockPhotoDone } from '../../stockphoto/StockPhotoStart';
 import { PurchasesBlock } from './PurchasesBlock';
 import { ReceiptForm } from './ReceiptForm';
 import { ReceiptList } from './ReceiptList';
@@ -26,9 +29,11 @@ export interface ReceiptsLink {
 export function ReceiptsView({ link = {} }: { link?: ReceiptsLink }) {
   const { t } = useI18n();
   const access = useCan();
-  const title = <PageHeader title={t('rcpt_title')} subtitle={t('rcpt_subtitle')} />;
+  const feature = useFeature('stock_photo', access.ready && access.can('stock.manage'));
+  const done = useStockPhotoDone();
   if (!access.ready) return <CardSkeletons count={2} lines={3} label={t('loading')} />;
   const canManage = access.can('stock.manage');
+  const title = <PageHeader title={t('rcpt_title')} subtitle={t('rcpt_subtitle')} />;
   if (!canManage && !access.can('stock.view')) {
     return (
       <>
@@ -37,17 +42,25 @@ export function ReceiptsView({ link = {} }: { link?: ReceiptsLink }) {
       </>
     );
   }
+  // Asked once in five minutes; no answer is a no, and the page is as it is without it
+  if (feature.isPending && feature.isFetching && feature.failureCount === 0) return <CardSkeletons count={2} lines={3} label={t('loading')} />;
+  const photo = feature.data === true;
   return (
     <>
-      {title}
-      <Receipts link={link} canManage={canManage} canAddIngredient={access.can('costs.manage')} />
+      {photo ? <PageHeader title={t('rcpt_title')} subtitle={done ? undefined : t('sph_page_text')} /> : title}
+      {photo && done && (
+        <div className="-mt-2 mb-4">
+          <StockPhotoDone done={done} />
+        </div>
+      )}
+      <Receipts link={link} canManage={canManage} canAddIngredient={access.can('costs.manage')} photo={photo} />
     </>
   );
 }
 
-function Receipts({ link, canManage, canAddIngredient }: { link: ReceiptsLink; canManage: boolean; canAddIngredient: boolean }) {
+function Receipts({ link, canManage, canAddIngredient, photo }: { link: ReceiptsLink; canManage: boolean; canAddIngredient: boolean; photo: boolean }) {
   const { t } = useI18n();
-  const choice = useBranchChoice();
+  const choice = useBranchChoice(photo && !link.expense ? link.branch : undefined);
   const timezone = useAccess()?.timezone ?? DEFAULT_TIMEZONE;
   const today = todayIn(timezone);
   const [notice, setNotice] = useState<string | null>(null);
@@ -79,7 +92,13 @@ function Receipts({ link, canManage, canAddIngredient }: { link: ReceiptsLink; c
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
+      {photo && !form && <StockPhotoStart branchId={branchId} onByHand={() => open(branchId)} />}
+      {photo && (
+        <div className="empty:hidden *:mb-0">
+          <StockPhotoOpen branchId={branchId} />
+        </div>
+      )}
+      <div className={photo && choice.branches.length === 1 ? 'hidden' : 'flex flex-wrap items-end justify-between gap-2'}>
         <BranchSelect
           branches={choice.branches}
           value={branchId}
@@ -90,7 +109,7 @@ function Receipts({ link, canManage, canAddIngredient }: { link: ReceiptsLink; c
           }}
           className="min-w-[min(100%,13rem)]"
         />
-        {canManage && !form && (
+        {canManage && !form && !photo && (
           <Button icon={Plus} onClick={() => open(branchId)}>
             {t('rcpt_add')}
           </Button>
@@ -107,6 +126,7 @@ function Receipts({ link, canManage, canAddIngredient }: { link: ReceiptsLink; c
           expense={form.expense}
           ingredientId={form.ingredientId}
           canAddIngredient={canAddIngredient}
+          photo={photo}
           onClose={() => setForm(null)}
           onSaved={(replayed) => {
             setForm(null);
@@ -114,8 +134,8 @@ function Receipts({ link, canManage, canAddIngredient }: { link: ReceiptsLink; c
           }}
         />
       )}
-      {canManage && <PurchasesBlock branchId={branchId} from={addDays(today, -30)} to={today} onReceive={(purchase) => open(branchId, purchase)} />}
-      <ReceiptList branchId={branchId} canManage={canManage} onVoided={() => setNotice(t('rcpt_voidDone'))} />
+      {canManage && <PurchasesBlock branchId={branchId} from={addDays(today, -30)} to={today} photo={photo} onReceive={(purchase) => open(branchId, purchase)} />}
+      {photo ? <LatestReceipts branchId={branchId} canManage={canManage} onVoided={() => setNotice(t('rcpt_voidDone'))} /> : <ReceiptList branchId={branchId} canManage={canManage} onVoided={() => setNotice(t('rcpt_voidDone'))} />}
     </div>
   );
 }
