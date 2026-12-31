@@ -66,8 +66,8 @@ qoladi, navbatda turgan rasm hech qayerga yuborilmaydi.
   ham bilinmasin.
 - **Yangi masalliq qo'shish** odatda alohida ruxsat. Bu yerda `stock.manage` yetadi, faqat nom va birlik bilan; kim nima
   qo'shgani jurnalda (`stock_import.applied`, `meta.new_ingredients`).
-- Obunasi cheklangan restoran yangi rasm yubora olmaydi (403 `subscription_locked`: har rasm RIZQIM'ga pul turadi). Tayyor ro'yxatni
-  omborga kiritish va qo'lda kirim ochiq qoladi.
+- Obunasi cheklangan restoranda ham ochiq, omborning boshqa sahifalari kabi (menyuni rasmdan kiritish esa yopiladi). Sarfni kunlik
+  chegara ushlaydi.
 
 ## 4. Chegaralar
 

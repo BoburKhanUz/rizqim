@@ -22,15 +22,17 @@ Yo'llar: [API.md](API.md), "Menyuni rasmdan kiritish".
    | `reason` | Ma'nosi | `options` |
    |---|---|---|
    | `unreadable` | narx o'chib ketgan, yaltiragan yoki yo'q | bo'sh |
-   | `corrected` | ustidan qo'lda tuzatilgan yoki bitta taomda ikki xil narx | ko'ringan narxlar, yangisi birinchi |
+   | `unreadable` | son o'qildi, lekin bu o'lchamning narxi ekani shubhali: yakka «2024» (yil bo'lishi mumkin; «2 000» yoki «2000 so'm» esa narx), yoki «0,5 kg» kabi nomli o'lcham yonida «190 000/kg» | o'qilgan son |
+   | `corrected` | ustidan qo'lda tuzatilgan yoki bitta taomda ikki xil narx | ko'ringan narxlar, yangisi birinchi. Uch xonali son boshqa to'liq narxlar yonida ikki xil o'qiladi: «800 / 500» → 800, 500, 800 000, 500 000 |
    | `zeros` | bitta nol ortiqcha yoki kamga o'xshaydi: shu sarlavha ostidagi kamida uchta boshqa narxga solishtiriladi | ehtimoliy narx, keyin o'qilgani |
-   | `zeros` | shu rasmda ham «25», ham «25 000» kabi narx bor: qisqasi 25 000 mi yoki 25 mi, noma'lum. 500 so'mdan past chiqqan narx ham shunday | 25 000, keyin 25 |
+   | `zeros` | shu rasmda ham «25», ham «25 000» kabi narx bor: qisqasi 25 000 mi yoki 25 mi, noma'lum. 500 so'mdan past chiqqan narx ham shunday | 25 000, keyin 25. Uch xonali son o'zi birinchi: 800, keyin 800 000 |
 
-   Hamma narxi «25» kabi yozilgan rasmda esa u 25 000 deb olinadi. Kilolik narx faqat «kg» yoki «1 kg» uchun: «0,5 kg», «100 gr» o'sha
-   nomli dona bo'ladi.
+   Hamma narxi «25» kabi yozilgan rasmda esa u 25 000 deb olinadi. Kilolik narx faqat bitta butun kilo uchun («kg», «1 kilo»,
+   «1000 gr»; narxning o'zida «/kg» yozilgan bo'lsa ham): «0,5 kg», «100 gr» o'sha nomli dona bo'ladi.
 
 4. Menyuda shu nomli taom bo'lsa (`existing`), u ikkinchi marta qo'shilmaydi: odam xohlasa narxini yangilaydi. Nom solishtirishda
-   katta-kichik harf, bo'sh joy, tutuq belgisining turi va lotin-kirill farqi hisobga olinmaydi.
+   katta-kichik harf, bo'sh joy, tutuq belgisining turi va lotin-kirill farqi hisobga olinmaydi. Qog'ozda o'lcham nomi bor, menyuda esa bitta «Standart» bo'lsa, narx taklifi
+   faqat ikki narx 1,3 baravardan ko'p farq qilmasa chiqadi: yarim portsiya narxi butun portsiyaga yozilib ketmasin.
 5. `POST …/apply`: hammasi bitta tranzaksiyada, taom qo'shish oynasidagi kod bilan (`App\Services\Catalog\ProductWriter`). Yoki
    hammasi qo'shiladi, yoki hech biri. Ikki marta bosilsa ham taom ikkita bo'lmaydi
    (ikkinchisi birinchi javobni `already: true` bilan oladi). Narx shu orada o'zgargan bo'lsa saqlanmaydi (409

@@ -132,7 +132,8 @@ class StockStoreMatchTest extends TestCase
             $this->assertStringContainsString('BEFORE DELETE OR UPDATE ON', (string) DB::scalar("SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE tgrelid = 'stock_movements'::regclass AND tgname = 'stock_movements_append_only'"));
         };
 
-        // From nothing
+        // From nothing. Rolled back in order: the imports from photos came later and name the receipts they made
+        (require database_path('migrations/2027_01_21_100100_create_stock_import_tables.php'))->down();
         $migration->down();
         $migration->up();
         $assertTriggers();

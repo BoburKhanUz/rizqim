@@ -239,10 +239,14 @@ class RecipeStoreBindingTest extends TestCase
 
         $migration->up(); // again: nothing to do, no error
         $this->assertSame([3, 3, 4, 2], $state());
+        // Rolled back in order: the imports from photos came later and name the receipts they made
+        $later = require database_path('migrations/2027_01_21_100100_create_stock_import_tables.php');
+        $later->down();
         $migration->down();
         $migration->down();
         $this->assertSame([0, 0, 0, 0], $state());
         $migration->up();
+        $later->up();
         $this->assertSame([3, 3, 4, 2], $state());
 
         // The indexes the history and the average lookups rely on

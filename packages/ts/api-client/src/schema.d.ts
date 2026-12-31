@@ -13679,7 +13679,8 @@ export interface paths {
          *     2 MB and 2600 px on the long side), `branch_id` (a branch-bound caller: their own), `cash_movement_uuid` (optional: the
          *     branch's bozorlik expense the goods were bought with). Each photo is read on its own; ask GET /owner/stock/imports/{id}
          *     every 2–3 seconds until `status` is not `reading`. The branch's open import, if any, is discarded. Send an
-         *     Idempotency-Key. 429 `stock_photo_limit`: the day's limit is used up.
+         *     Idempotency-Key. 429 `stock_photo_limit`: the day's limit is used up; 429 without a reason: ten uploads a
+         *     minute.
          */
         post: operations["stockImport.store"];
         delete?: never;
@@ -13795,7 +13796,8 @@ export interface paths {
         /**
          * Take a photo again
          * @description multipart/form-data: `photo`, as in POST /owner/stock/imports. Takes the place of photo `n` with its lines, and is read
-         *     anew. 409 `stock_import_closed`: applied or discarded. 429 `stock_photo_limit`: the import has asked for 12 readings.
+         *     anew. 409 `stock_import_closed`: applied or discarded. 429 `stock_photo_limit`: the import has asked for 12 readings;
+         *     429 without a reason: ten uploads a minute.
          */
         post: operations["stockImport.replacePhoto"];
         /**

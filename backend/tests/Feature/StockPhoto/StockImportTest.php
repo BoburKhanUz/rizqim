@@ -16,7 +16,6 @@ use App\Models\Branch;
 use App\Models\StockImport;
 use App\Models\StockImportPhoto;
 use App\Models\StockReceipt;
-use App\Services\Finance\Billing\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -50,7 +49,7 @@ class StockImportTest extends TestCase
         config(['stock.photo.enabled' => false]);
         $off();
         $this->assertArrayNotHasKey('stock_photo', $features());
-        config(['stock.photo.enabled' => true, 'stock.photo.reader' => 'claude', 'ai.key' => '', 'ai.model' => '']);
+        config(['stock.photo.enabled' => true, 'stock.photo.reader' => 'claude', 'ai.api_key' => '', 'ai.model' => '']);
         $off();
         config(['stock.photo.reader' => 'fake']);
         Feature::for($this->store)->deactivate(Features::STOCK_PHOTO);
@@ -75,7 +74,9 @@ class StockImportTest extends TestCase
         $cook = $this->makeCook($this->branch);
         $this->look($id, $cook)->assertForbidden();
         $this->grant(UserRole::COOK, Permission::STOCK_VIEW);
-        $this->look($id, $cook)->assertForbidden();
+        foreach ([['GET', '/open'], ['GET', "/{$id}"], ['DELETE', "/{$id}"], ['POST', "/{$id}/apply"], ['GET', "/{$id}/photos/1"], ['POST', "/{$id}/photos/1"], ['DELETE', "/{$id}/photos/1"], ['POST', '']] as [$method, $uri]) {
+            $this->stock($method, "/imports{$uri}", [], $cook)->assertForbidden();
+        }
         $this->grant(UserRole::COOK, Permission::STOCK_MANAGE);
 
         // Bound to a branch: their own alone, and another branch's import is not there
@@ -97,15 +98,6 @@ class StockImportTest extends TestCase
         $this->apply($there, ['lines' => []], $stranger)->assertNotFound();
         $this->send('', ['photos' => [$this->invoice()], 'branch_id' => $this->branch->id], $stranger)->assertNotFound();
         $this->assertNull(StockImport::findOrFail($there)->closed);
-    }
-
-    public function test_a_locked_subscription_reads_no_photo_and_still_receives_by_hand(): void
-    {
-        $id = $this->import();
-        $this->partialMock(Entitlements::class, fn ($mock) => $mock->shouldReceive('settingsLocked')->andReturn(true));
-        $this->send('', ['photos' => [$this->invoice()], 'branch_id' => $this->branch->id])->assertForbidden();
-        $this->send("/{$id}/photos/1", ['photo' => $this->invoice()])->assertForbidden();
-        $this->apply($id, $this->asShown($id))->assertOk();
     }
 
     // --- The list -----------------------------------------------------------------------------------------------------
@@ -258,8 +250,11 @@ class StockImportTest extends TestCase
         $junk = \Illuminate\Http\UploadedFile::fake()->createWithContent('qogoz.jpg', 'not a picture');
         $this->send('', ['branch_id' => $this->branch->id, 'photos' => [$junk]])->assertUnprocessable();
         $this->send('', ['photos' => [$this->invoice()]])->assertUnprocessable()->assertJsonPath('data.errors.branch_id.0', 'Filialni tanlang.');
-        $foreign = $this->expense('meat', '10000', $this->otherBranch);
-        $this->send('', ['photos' => [$this->invoice()], 'branch_id' => $this->branch->id, 'cash_movement_uuid' => $foreign->uuid])->assertUnprocessable()->assertJsonValidationErrors('cash_movement_uuid');
+        // An expense of another branch, and of another store
+        foreach ([$this->otherBranch, $this->makeBranch($this->makeStore('Boshqa'), 'Boshqa filial')] as $elsewhere) {
+            $foreign = $this->expense('meat', '10000', $elsewhere);
+            $this->send('', ['photos' => [$this->invoice()], 'branch_id' => $this->branch->id, 'cash_movement_uuid' => $foreign->uuid])->assertUnprocessable()->assertJsonValidationErrors('cash_movement_uuid');
+        }
         $this->assertSame(0, StockImport::count());
     }
 
@@ -310,7 +305,7 @@ class StockImportTest extends TestCase
         $this->send("/{$id}/photos/1", ['photo' => $this->invoice()])->assertOk();
         (new ReadStockPhoto((int) StockImportPhoto::query()->whereNull('left_at')->sole()->id, $this->store->id))->handle();
         $this->look($id)->assertJsonPath('data.photos.0.reason', 'unavailable');
-        Log::shouldHaveReceived('log')->withArgs(fn (string $level, string $message, array $context) => $level === 'warning' && $context['input_tokens'] === 5);
+        Log::shouldHaveReceived('log')->withArgs(fn (string $level, string $message, array $context) => $level === 'warning' && ($context['input_tokens'] ?? null) === 5);
     }
 
     public function test_what_was_written_on_the_paper_never_reaches_the_log(): void
@@ -356,10 +351,35 @@ class StockImportTest extends TestCase
         file_put_contents($file, $this->invoice()->getContent());
         $this->artisan('stock-photo:check', ['file' => $file])->expectsOutputToContain('Говядина б/к')->expectsOutputToContain('7 lines')->assertSuccessful();
         $this->artisan('stock-photo:check', ['file' => '/nowhere.jpg'])->assertFailed();
-        config(['stock.photo.reader' => 'claude', 'ai.key' => '']);
+        config(['stock.photo.reader' => 'claude', 'ai.api_key' => '']);
         $this->artisan('stock-photo:check', ['file' => $file])->assertFailed();
         unlink($file);
         $this->assertSame(0, StockImport::count());
+    }
+
+    public function test_a_switch_without_a_key_is_told_before_production(): void
+    {
+        $said = function (): bool {
+            \Illuminate\Support\Facades\Artisan::call('app:check-production');
+
+            return str_contains(\Illuminate\Support\Facades\Artisan::output(), 'STOCK_PHOTO_ENABLED=1');
+        };
+        $this->assertFalse($said());
+        config(['stock.photo.reader' => 'claude', 'ai.model' => 'x', 'ai.api_key' => null]);
+        $this->assertTrue($said());
+        config(['stock.photo.enabled' => false]);
+        $this->assertFalse($said());
+    }
+
+    public function test_ten_uploads_a_minute(): void
+    {
+        config(['stock.photo.store_per_day' => 1]);
+        $id = $this->import();
+        for ($i = 0; $i < 9; $i++) {
+            $this->send("/{$id}/photos/1", ['photo' => $this->market()])->assertOk();
+        }
+        $this->assertNull($this->send("/{$id}/photos/1", ['photo' => $this->market()])->assertTooManyRequests()->json('data.reason'));
+        $this->look($id)->assertOk();
     }
 
     public function test_a_long_paper_costs_as_many_queries_as_a_short_one(): void

@@ -26,6 +26,9 @@ final class Paper
 
     public const UNREADABLE = 'unreadable';
 
+    /** Its NameKey, up to twice as long in Latin letters, still fits into its column */
+    private const NAME_MAX = 120;
+
     private const NUMBER_MAX = 40;
 
     /**
@@ -39,7 +42,7 @@ final class Paper
         }
         $rows = array_filter(Checked::rows($answer->answer['lines'] ?? null), fn (array $row) => Checked::text($row['name'] ?? null) !== '');
         $lines = array_map(fn (array $row) => [
-            'name' => Checked::text($row['name'] ?? null),
+            'name' => trim(mb_substr(Checked::text($row['name'] ?? null), 0, self::NAME_MAX)),
             'box' => Checked::box($row['box'] ?? null, $answer->width, $answer->height),
             'count' => self::field($row['count'] ?? null),
             'unit' => self::short($row['unit'] ?? null),
