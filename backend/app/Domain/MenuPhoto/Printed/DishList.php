@@ -4,7 +4,7 @@ namespace App\Domain\MenuPhoto\Printed;
 
 use App\Domain\MenuPhoto\Reader\MenuReading;
 use App\Enums\MenuPriceDoubt;
-use App\Enums\MenuUnit;
+use App\Enums\MenuImportUnit;
 
 /**
  * What a reader answered, checked and cut to what we store: nothing in it is taken on trust, whoever wrote on the paper.
@@ -54,7 +54,7 @@ final class DishList
     private static function variants(mixed $prices, bool $thousands): array
     {
         $variants = array_map(function (array $row) use ($thousands): array {
-            $kilo = ($row['unit'] ?? null) === MenuUnit::KG->value;
+            $kilo = ($row['unit'] ?? null) === MenuImportUnit::KG->value;
             $name = self::text($row['name'] ?? null);
             $state = $row['state'] ?? null;
             $price = $state === 'clear' ? self::price($row['printed'] ?? null)?->som($thousands) : null;
@@ -64,7 +64,7 @@ final class DishList
 
             return [
                 'name' => $kilo || $name === '' ? null : $name,
-                'unit' => $kilo ? MenuUnit::KG->value : MenuUnit::PIECE->value,
+                'unit' => $kilo ? MenuImportUnit::KG->value : MenuImportUnit::PIECE->value,
                 'price' => $price,
                 'reason' => match (true) {
                     $price !== null => null,
@@ -76,7 +76,7 @@ final class DishList
         }, array_slice(self::rows($prices), 0, self::VARIANTS_MAX));
 
         return $variants !== [] ? $variants
-            : [['name' => null, 'unit' => MenuUnit::PIECE->value, 'price' => null, 'reason' => MenuPriceDoubt::UNREADABLE->value, 'options' => []]];
+            : [['name' => null, 'unit' => MenuImportUnit::PIECE->value, 'price' => null, 'reason' => MenuPriceDoubt::UNREADABLE->value, 'options' => []]];
     }
 
     /**

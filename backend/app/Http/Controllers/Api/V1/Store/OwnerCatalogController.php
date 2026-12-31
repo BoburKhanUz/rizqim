@@ -147,6 +147,7 @@ class OwnerCatalogController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => "Mahsulot qo'shildi.",
+                /** @var Product */
                 'data' => $product->load('variants')
             ]);
         } catch (\Exception|\TypeError $e) { // TypeError: `variants` is JSON, but no list of objects

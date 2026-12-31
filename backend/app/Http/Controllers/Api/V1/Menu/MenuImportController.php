@@ -10,8 +10,8 @@ use App\Domain\MenuPhoto\Reader\MenuPicture;
 use App\Enums\MenuImportPhotoFailure;
 use App\Enums\MenuImportPhotoStatus;
 use App\Enums\MenuImportStatus;
+use App\Enums\MenuImportUnit;
 use App\Enums\MenuPriceDoubt;
-use App\Enums\MenuUnit;
 use App\Jobs\ReadMenuPhoto;
 use App\Models\MenuImport;
 use App\Models\ProductVariant;
@@ -36,7 +36,7 @@ use Symfony\Component\HttpFoundation\Response;
 class MenuImportController extends MenuStaffController
 {
     private const ITEM = 'array{key: string, photo: int, box: array{x: float, y: float, w: float, h: float}|null, name: string, heading: string, category_id: int|null, '
-        . 'variants: list<array{name: string|null, unit: ' . MenuUnit::class . ', price: int|null, reason: ' . MenuPriceDoubt::class . '|null, options: list<int>}>, '
+        . 'variants: list<array{name: string|null, unit: ' . MenuImportUnit::class . ', price: int|null, reason: ' . MenuPriceDoubt::class . '|null, options: list<int>}>, '
         . 'existing: array{product_id: int, variant_id: int|null, price: int|null}|null}';
 
     private const RESULT = 'array{created: int, repriced: int}';
@@ -201,7 +201,7 @@ class MenuImportController extends MenuStaffController
             'items.*.category_id' => 'required|integer|min:1|max:999999999999999999',
             'items.*.variants' => 'required|array|min:1|max:' . self::VARIANTS_MAX,
             'items.*.variants.*.name' => 'nullable|string|max:255',
-            'items.*.variants.*.unit' => ['required', 'string', Rule::in([MenuUnit::PIECE->value, MenuUnit::KG->value])],
+            'items.*.variants.*.unit' => ['required', 'string', Rule::in([MenuImportUnit::PIECE->value, MenuImportUnit::KG->value])],
             'items.*.variants.*.price' => ['required', 'numeric', 'min:1', 'max:' . PrintedPrice::MAX, new WholeSom()],
             'prices' => 'present|array|max:' . self::DISHES_MAX,
             'prices.*.variant_id' => 'required|integer|min:1|max:999999999999999999|distinct',

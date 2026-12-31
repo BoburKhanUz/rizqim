@@ -7,7 +7,7 @@ use Anthropic\Beta\Messages\BetaTextBlock;
 use Anthropic\Client;
 use Anthropic\Core\Exceptions\APIStatusException;
 use Anthropic\Core\Exceptions\AnthropicException;
-use App\Enums\MenuUnit;
+use App\Enums\MenuImportUnit;
 use GuzzleHttp\Client as HttpClient;
 use Psr\Http\Client\ClientExceptionInterface;
 
@@ -172,7 +172,7 @@ final class ClaudeMenuReader implements MenuReader
                 'box' => $object(['left' => $number, 'top' => $number, 'right' => $number, 'bottom' => $number]),
                 'prices' => $list($object([
                     'name' => $text,
-                    'unit' => ['type' => 'string', 'enum' => [MenuUnit::PIECE->value, MenuUnit::KG->value]],
+                    'unit' => ['type' => 'string', 'enum' => [MenuImportUnit::PIECE->value, MenuImportUnit::KG->value]],
                     'state' => ['type' => 'string', 'enum' => ['clear', 'corrected', 'unreadable']],
                     'printed' => $text,
                     'seen' => $list($text),
