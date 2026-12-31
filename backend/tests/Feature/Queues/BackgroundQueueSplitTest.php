@@ -177,6 +177,10 @@ class BackgroundQueueSplitTest extends TestCase
             $this->assertMatchesRegularExpression('/^  queue-photos:$/m', (string) file_get_contents(base_path("../{$file}")), $file);
         }
 
+        // Two workers, the number in the file itself: `up -d` of the next deploy would undo a --scale by hand
+        $this->assertStringContainsString("deploy:\n      replicas: \${QUEUE_PHOTOS_WORKERS:-2}\n", $service[1]);
+        $this->assertStringNotContainsString('container_name', $service[1]);
+
         $reader = config('menu.photo.timeout');
         $this->assertSame(240, $reader);
         $steps = [$reader, $job->timeout, (int) $worker[1], (int) $stop[1], config('queue.connections.photos.retry_after')];
@@ -184,6 +188,8 @@ class BackgroundQueueSplitTest extends TestCase
             $this->assertGreaterThanOrEqual($steps[$i] + 10, $step, implode(' < ', $steps));
         }
         $this->assertGreaterThanOrEqual((int) $worker[1] + 30, config('queue.connections.photos.retry_after'));
+        // One worker busy with a reading of full length is no line that stands still
+        $this->assertGreaterThan((int) $stop[1], config('menu.photo.still_minutes') * 60);
         // A reading that is still going is not yet taken for a lost one
         $this->assertGreaterThan(config('queue.connections.photos.retry_after'), config('menu.photo.stuck_minutes') * 60);
     }
