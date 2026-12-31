@@ -12,7 +12,7 @@ NextInvoice _$NextInvoiceFromJson(Map<String, dynamic> json) => NextInvoice(
   trial: json['trial'] as bool,
   amount: json['amount'] as num,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines46.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines47.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

@@ -12,7 +12,7 @@ V1PosDisplayCartRequestBody _$V1PosDisplayCartRequestBodyFromJson(
   state: State2.fromJson(json['state'] as String),
   seq: (json['seq'] as num).toInt(),
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines69.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines70.fromJson(e as Map<String, dynamic>))
       .toList(),
   subtotal: json['subtotal'] as String,
   total: json['total'] as String,

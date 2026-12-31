@@ -6,7 +6,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'event11.dart';
 import 'guests4.dart';
-import 'lines55.dart';
+import 'lines56.dart';
 import 'orders4.dart';
 import 'advances3.dart';
 import 'settlement5.dart';
@@ -37,7 +37,7 @@ class Data404 {
 
   final Event11 event;
   final Guests4 guests;
-  final List<Lines55> lines;
+  final List<Lines56> lines;
   @JsonKey(name: 'package_total')
   final String packageTotal;
   @JsonKey(name: 'hall_total')

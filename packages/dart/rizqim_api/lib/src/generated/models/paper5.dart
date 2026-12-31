@@ -8,19 +8,13 @@ part 'paper5.g.dart';
 
 @JsonSerializable()
 class Paper5 {
-  const Paper5({
-    required this.number,
-    required this.date,
-    required this.supplier,
-    required this.total,
-  });
+  const Paper5({this.number, this.date, this.supplier});
 
   factory Paper5.fromJson(Map<String, Object?> json) => _$Paper5FromJson(json);
 
   final String? number;
-  final String? date;
+  final DateTime? date;
   final String? supplier;
-  final String? total;
 
   Map<String, Object?> toJson() => _$Paper5ToJson(this);
 }

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines38.dart';
+import 'lines39.dart';
 
 part 'receipt2.g.dart';
 
@@ -54,7 +54,7 @@ class Receipt2 {
   @JsonKey(name: 'document_date')
   final String? documentDate;
   final String? supplier;
-  final List<Lines38> lines;
+  final List<Lines39> lines;
   @JsonKey(name: 'total_amount')
   final String? totalAmount;
 

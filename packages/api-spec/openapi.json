@@ -133430,11 +133430,147 @@
         "/v1/owner/stock/imports/{id}/apply": {
             "post": {
                 "operationId": "stockImport.apply",
-                "description": "`lines` (1–100): the lines the person kept, each `key` once, with the ingredient (`ingredient_id`, or `new`: name and\nunit alone, created now with a record in the audit log), `quantity` in `unit`, `amount` (what was paid; may be left out)\nand `pack_each`: how many base units one sack or box held (remembered for this printed name), or, for a `unit` the\ningredient is not kept in, how many kilograms (litres) one piece or bunch weighs (needed then unless remembered).\n`paper`: the number, date and supplier to keep with the receipt.\n\nOne receipt, as POST /owner/stock/receipts makes it: all or nothing. Asked again, or by somebody else meanwhile, answers\nthe first result with `already` true and changes nothing.\n\n409 `price_jump`: a unit price more than 3 times, or less than a third of, the known one, on a line whose key is not in\n`seen_jumps` (`data.lines[]`: `key`, `ingredient_id`, `name`, and with a cost permission `current_price`, `new_price`);\n`stock_import_reading`: a photo is still being read; `stock_import_closed`: the import was discarded; `stock_busy`: the\nledger is busy, try again.⚠️ Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Http\\Controllers\\Api\\V1\\Management\\Stock\\StockImportController::DECIMAL (at /home/user/rizqim/.claude/worktrees/d-panel/backend/vendor/dedoc/scramble/src/Support/OperationExtensions/RulesEvaluator/ConstFetchEvaluator.php:42)",
+                "description": "`lines` (1–100): the lines the person kept, each `key` once, with the ingredient (`ingredient_id`, or `new`: name and\nunit alone, created now with a record in the audit log), `quantity` in `unit`, `amount` (what was paid; may be left out)\nand `pack_each`: how many base units one sack or box held (remembered for this printed name), or, for a `unit` the\ningredient is not kept in, how many kilograms (litres) one piece or bunch weighs (needed then unless remembered).\n`paper`: the number, date and supplier to keep with the receipt.\n\nOne receipt, as POST /owner/stock/receipts makes it: all or nothing. Asked again, or by somebody else meanwhile, answers\nthe first result with `already` true and changes nothing.\n\n409 `price_jump`: a unit price more than 3 times, or less than a third of, the known one, on a line whose key is not in\n`seen_jumps` (`data.lines[]`: `key`, `ingredient_id`, `name`, and with a cost permission `current_price`, `new_price`);\n`stock_import_reading`: a photo is still being read; `stock_import_closed`: the import was discarded; `stock_busy`: the\nledger is busy, try again.",
                 "summary": "Omborga kirim qilish: the list into the stock",
                 "tags": [
                     "Owner: stock"
                 ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "paper": {
+                                        "type": "object",
+                                        "properties": {
+                                            "number": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 64
+                                            },
+                                            "date": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "format": "date"
+                                            },
+                                            "supplier": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 255
+                                            }
+                                        }
+                                    },
+                                    "lines": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "key": {
+                                                    "type": "string",
+                                                    "maxLength": 16
+                                                },
+                                                "ingredient_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1,
+                                                    "maximum": 1.0e+18
+                                                },
+                                                "new": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "name": {
+                                                            "type": "string",
+                                                            "maxLength": 120
+                                                        },
+                                                        "base_unit": {
+                                                            "$ref": "#/components/schemas/MenuUnit"
+                                                        },
+                                                        "unit": {
+                                                            "anyOf": [
+                                                                {
+                                                                    "$ref": "#/components/schemas/StockRowUnit"
+                                                                },
+                                                                {
+                                                                    "type": "null"
+                                                                }
+                                                            ]
+                                                        }
+                                                    }
+                                                },
+                                                "quantity": {
+                                                    "type": "string",
+                                                    "pattern": "^\\d{1,9}(\\.\\d{1,6})?$"
+                                                },
+                                                "unit": {
+                                                    "$ref": "#/components/schemas/StockRowUnit"
+                                                },
+                                                "amount": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$"
+                                                },
+                                                "pack_each": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "pattern": "^\\d{1,9}(\\.\\d{1,6})?$"
+                                                }
+                                            },
+                                            "required": [
+                                                "key",
+                                                "quantity",
+                                                "unit"
+                                            ]
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 100,
+                                        "uniqueItems": true
+                                    },
+                                    "seen_jumps": {
+                                        "type": [
+                                            "array",
+                                            "null"
+                                        ],
+                                        "items": {
+                                            "type": "string",
+                                            "maxLength": 16
+                                        },
+                                        "maxItems": 100
+                                    }
+                                },
+                                "required": [
+                                    "lines"
+                                ]
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "200": {
                         "description": "",

@@ -4,15 +4,15 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'box12.dart';
-import 'ingredient8.dart';
+import 'box11.dart';
+import 'ingredient7.dart';
 import 'new_value6.dart';
 import 'stock_row_unit.dart';
-import 'units6.dart';
+import 'units5.dart';
 import 'stock_line_mark.dart';
-import 'options13.dart';
+import 'options12.dart';
 import 'stock_line_ask.dart';
-import 'pack6.dart';
+import 'pack5.dart';
 
 part 'lines36.g.dart';
 
@@ -44,11 +44,11 @@ class Lines36 {
 
   final String key;
   final int photo;
-  final Box12? box;
+  final Box11? box;
   final String printed;
   @JsonKey(name: 'printed_pack')
   final String? printedPack;
-  final Ingredient8? ingredient;
+  final Ingredient7? ingredient;
 
   /// The name has been replaced because it contains a keyword. Original name: `new`.
   /// The name has been replaced because it contains a keyword. Original name: `new`.
@@ -59,16 +59,16 @@ class Lines36 {
   final StockRowUnit unit;
   @JsonKey(name: 'unit_label')
   final String unitLabel;
-  final List<Units6> units;
+  final List<Units5> units;
   final String? amount;
   @JsonKey(name: 'unit_price')
   final String? unitPrice;
   @JsonKey(name: 'last_price')
   final String? lastPrice;
   final List<StockLineMark> marks;
-  final List<Options13> options;
+  final List<Options12> options;
   final StockLineAsk? ask;
-  final Pack6? pack;
+  final Pack5? pack;
 
   Map<String, Object?> toJson() => _$Lines36ToJson(this);
 }

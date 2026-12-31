@@ -11,7 +11,7 @@ V1OwnerStockWriteoffsRequestBody _$V1OwnerStockWriteoffsRequestBodyFromJson(
 ) => V1OwnerStockWriteoffsRequestBody(
   reason: Reason4.fromJson(json['reason'] as String),
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines44.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines45.fromJson(e as Map<String, dynamic>))
       .toList(),
   branchId: (json['branch_id'] as num?)?.toInt(),
   idempotencyKey: json['idempotency_key'] as String?,

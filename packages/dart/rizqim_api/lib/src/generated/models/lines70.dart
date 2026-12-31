@@ -11,11 +11,11 @@ class Lines70 {
   const Lines70({
     required this.name,
     required this.qty,
-    required this.unit,
     required this.price,
     required this.total,
-    required this.modifiers,
-    required this.note,
+    this.unit,
+    this.modifiers,
+    this.note,
   });
 
   factory Lines70.fromJson(Map<String, Object?> json) =>
@@ -26,7 +26,7 @@ class Lines70 {
   final String? unit;
   final String price;
   final String total;
-  final List<String> modifiers;
+  final List<String>? modifiers;
   final String? note;
 
   Map<String, Object?> toJson() => _$Lines70ToJson(this);

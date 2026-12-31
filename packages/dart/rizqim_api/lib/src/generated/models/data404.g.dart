@@ -10,7 +10,7 @@ Data404 _$Data404FromJson(Map<String, dynamic> json) => Data404(
   event: Event11.fromJson(json['event'] as Map<String, dynamic>),
   guests: Guests4.fromJson(json['guests'] as Map<String, dynamic>),
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines55.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines56.fromJson(e as Map<String, dynamic>))
       .toList(),
   packageTotal: json['package_total'] as String,
   hallTotal: json['hall_total'] as String,

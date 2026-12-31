@@ -8,14 +8,18 @@ part of 'lines39.dart';
 
 Lines39 _$Lines39FromJson(Map<String, dynamic> json) => Lines39(
   ingredientId: (json['ingredient_id'] as num).toInt(),
+  name: json['name'] as String?,
+  baseUnit: json['base_unit'] as String?,
   quantity: json['quantity'] as String,
-  unit: RecipeUnit.fromJson(json['unit'] as String),
   amount: json['amount'] as String?,
+  unitCost: json['unit_cost'] as String?,
 );
 
 Map<String, dynamic> _$Lines39ToJson(Lines39 instance) => <String, dynamic>{
   'ingredient_id': instance.ingredientId,
+  'name': instance.name,
+  'base_unit': instance.baseUnit,
   'quantity': instance.quantity,
-  'unit': instance.unit,
   'amount': instance.amount,
+  'unit_cost': instance.unitCost,
 };

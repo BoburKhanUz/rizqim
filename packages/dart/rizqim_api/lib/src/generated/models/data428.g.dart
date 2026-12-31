@@ -9,7 +9,7 @@ part of 'data428.dart';
 Data428 _$Data428FromJson(Map<String, dynamic> json) => Data428(
   text: json['text'] as String,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines64.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines65.fromJson(e as Map<String, dynamic>))
       .toList(),
   roomFee: json['room_fee'] == null
       ? null

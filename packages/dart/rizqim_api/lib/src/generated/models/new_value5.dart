@@ -11,19 +11,15 @@ part 'new_value5.g.dart';
 
 @JsonSerializable()
 class NewValue5 {
-  const NewValue5({
-    required this.name,
-    required this.baseUnit,
-    required this.unit,
-  });
+  const NewValue5({this.name, this.baseUnit, this.unit});
 
   factory NewValue5.fromJson(Map<String, Object?> json) =>
       _$NewValue5FromJson(json);
 
-  final String name;
+  final String? name;
   @JsonKey(name: 'base_unit')
-  final MenuUnit baseUnit;
-  final StockRowUnit unit;
+  final MenuUnit? baseUnit;
+  final StockRowUnit? unit;
 
   Map<String, Object?> toJson() => _$NewValue5ToJson(this);
 }
