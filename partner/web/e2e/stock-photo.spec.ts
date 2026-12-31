@@ -16,6 +16,8 @@ const shot = async (page: Page, name: string, fullPage = false) => {
 }
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' })
 const row = (page: Page, name: string) => page.locator('[data-line]').filter({ has: page.getByRole('button', { name: `${name}: tuzatish`, exact: true }) })
+// Greens a store keeps in kilos, by the bunch: both fields are on the screen then
+const byTheBunch = (page: Page) => page.locator('[data-line="1-4"]').getByRole('group').getByRole('button').last().click()
 const enter = (page: Page) => button(page, 'Omborga kirim qilish')
 // What sticks out at the side, by its class
 const noSideways = async (page: Page) =>
@@ -116,7 +118,8 @@ test('the market list: the one thing nobody wrote down is asked in its row, by t
   expect(await unreadable(page)).toEqual([])
 
   // By the bunch a store that keeps greens in kilos has to know what a bunch weighs
-  await expect(button(page, "Yana 2 ta joy qoldi")).toBeVisible()
+  await expect(button(page, 'Yana 1 ta joy qoldi')).toBeVisible()
+  await greens.getByRole('button', { name: "bog'lam", exact: true }).click()
   await button(page, 'Yana 2 ta joy qoldi').click()
   const count = page.getByRole('textbox', { name: "Ko'kat: Qancha keldi?" })
   await expect(count).toBeFocused()
@@ -140,6 +143,78 @@ test('the market list: the one thing nobody wrote down is asked in its row, by t
   await page.keyboard.press('Enter')
   await expect(page.getByText('5 ta masalliq omborga kirdi')).toBeVisible()
   expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '1-4', ingredient_id: 17, quantity: '0.5', unit: 'kg', amount: '15000', stock_quantity: '0.5' })
+})
+
+test('what was said of a name is remembered: the unit, the weight of a bunch, the ingredient, the size of a sack', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  api.stockPhoto.market()
+  Object.assign(api.stockPhoto.paper.lines[4], { ingredient: null, new: { name: 'Osh tuzi', base_unit: 'kg', unit: 'kg' } })
+  api.stockPhoto.paper.lines.push(fakeLine('1-6', 0, 'Un', 16, null, 300000, { ask: 'pack', pack: { count: '1', unit: 'sack', label: 'qop', each: null } }))
+  api.stockPhoto.ready()
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  const greens = row(page, "Ko'kat")
+  const count = page.getByRole('textbox', { name: "Ko'kat: Qancha keldi?" })
+  await expect(greens.getByRole('button', { name: 'kg', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await greens.getByRole('button', { name: "bog'lam", exact: true }).click()
+  await count.fill('3')
+  await page.getByRole('textbox', { name: "Ko'kat: 1 bog'lam necha gramm?" }).fill('100')
+  await page.getByRole('textbox', { name: 'Un (oliy nav): 1 qop necha kilo?' }).fill('50')
+  await expect(row(page, 'Osh tuzi')).toContainText('yangi')
+  await enter(page).click()
+  await expect(page.getByText('6 ta masalliq omborga kirdi')).toBeVisible()
+
+  // The next paper: only how many bunches came is asked
+  api.stockPhoto.ready()
+  await page.goto('/stock/receipts/photo')
+  await expect(greens.getByRole('button', { name: "bog'lam", exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('textbox')).toHaveCount(1)
+  await expect(row(page, 'Osh tuzi')).not.toContainText('yangi')
+  await expect(row(page, 'Un (oliy nav)')).toContainText(/50\skg/)
+  await count.fill('2')
+  await expect(greens).toContainText(/Omborga 0,2\skg kiradi/)
+  await shot(page, 'phone-remembered')
+  expect(await unreadable(page)).toEqual([])
+  await enter(page).click()
+  await expect(page.getByText('6 ta masalliq omborga kirdi')).toBeVisible()
+  expect((applied(api)[1].body as unknown as Body).lines).toContainEqual(expect.objectContaining({ key: '1-4', quantity: '2', unit: 'bunch', stock_quantity: '0.2' }))
+})
+
+test('a manager who may not see costs: their own paper with its sums, no earlier price, no guess of a sack, no paper of a colleague', async ({ page, api, signIn }) => {
+  const MANAGER = { ...OWNER, id: 8, name: 'Dilnoza Rahimova', role: 'manager', phone: '+998901234568', permissions: ['stock.view', 'stock.manage'] }
+  await page.setViewportSize(PHONE)
+  const colleague = api.stockPhoto.ready()
+  await openSignedIn(page, signIn, '/stock/receipts/photo', MANAGER)
+  await expect(page.getByRole('heading', { name: "Qog'ozni rasmga oling", level: 1 })).toBeVisible()
+  await page.getByTestId('photo-files').setInputFiles(paperPicture(1))
+  await button(page, "O'qishni boshlash").click()
+  await expect(page.getByRole('heading', { name: "Qog'oz o'qilmoqda", level: 1 })).toBeVisible()
+  api.stockPhoto.finish(1, null, 1, MANAGER.id)
+  const flour = page.getByRole('textbox', { name: 'Un (oliy nav): 1 qop necha kilo?' })
+  await expect(flour).toBeVisible()
+  await expect(row(page, "Go'sht (mol, suyaksiz)")).toContainText(/1\s530\s000/)
+  await expect(page.getByText(/avval|Narxiga qarab/)).toHaveCount(0)
+  await shot(page, 'phone-no-costs')
+  expect(await unreadable(page)).toEqual([])
+  await flour.fill('50')
+  await enter(page).click()
+  await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
+  expect(colleague.status).toBe('ready')
+
+  // Of what is in stock no sum is shown
+  await expect(button(page, /^Bugun, /)).toContainText('Dilnoza Rahimova')
+  await expect(page.getByRole('region', { name: 'Oxirgi kirimlar' }).getByText(/so'm/)).toHaveCount(0)
+  await shot(page, 'phone-no-costs-receipts')
+})
+
+test('a sum of a billion is typed whole', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  api.stockPhoto.ready()
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await button(page, 'Guruch (lazer): tuzatish').click()
+  const sum = page.getByRole('dialog').getByLabel("Summasi, so'm")
+  await sum.fill('')
+  await sum.pressSequentially('1530000000')
+  await expect(sum).toHaveValue(/^1\s530\s000\s000$/)
 })
 
 test('a sack nobody knows the weight of', async ({ page, api, signIn }) => {
@@ -256,7 +331,7 @@ test('a photo taken again while the list was on its way: the list is new, and th
   }
   await enter(page).click()
   await expect(page.getByText("ro'yxat yangilandi", { exact: false })).toBeInViewport()
-  await expect(page.getByText("Bu qator ro'yxatda yo'q", { exact: false })).toHaveCount(0)
+  await expect(page.getByText("Bu qator rasmda yo'q", { exact: false })).toHaveCount(0)
   await expect(page.locator('[data-line="9107-7"]')).toBeVisible()
   await shot(page, 'phone-list-changed')
   await enter(page).click()
@@ -559,8 +634,11 @@ test('a refused name stands at its row, and typing afterwards is not disturbed; 
   await row(page, "Ko'kat").getByRole('button', { name: 'kg', exact: true }).click()
   const count = page.getByRole('textbox', { name: "Ko'kat: Qancha keldi?" })
   await count.fill('1')
+  // The kitchen began to make it itself after the paper was read
+  api.stockPhoto.ingredients.push({ id: 80, name: 'Tuz <dona>', base_unit: 'kg', price: null, prepared: true })
   await enter(page).click()
   await expect(row(page, 'Tuz <dona>').getByRole('alert')).toBeInViewport()
+  await expect(row(page, 'Tuz <dona>').getByRole('alert')).toContainText("buni oshxona o'zi tayyorlaydi")
   await expect(button(page, 'Tuz <dona>: tuzatish')).toBeFocused()
   await shot(page, 'phone-refused')
   await count.click()
@@ -808,6 +886,7 @@ for (const [width, height] of [[320, 568], [360, 740], [768, 1024], [1024, 768]]
       if (paper === 'market') api.stockPhoto.market()
       api.stockPhoto.ready()
       await page.goto('/stock/receipts/photo')
+      if (paper === 'market') await byTheBunch(page)
       await expect(paper === 'market' ? button(page, 'Yana 2 ta joy qoldi') : enter(page)).toBeInViewport()
       await noSideways(page)
       await shot(page, `${width}-${paper}`, true)
@@ -855,6 +934,7 @@ for (const [language, left] of [['ru', 'Осталось заполнить: 2']
       api.stockPhoto.ready()
       await page.goto('/stock/receipts/photo')
       await expect(page.locator('[data-line]').first()).toBeVisible()
+      if (paper === 'market') await byTheBunch(page)
       if (paper === 'market') await expect(button(page, left)).toBeInViewport()
       await noSideways(page)
       await shot(page, `${language}-${paper}`, true)
@@ -882,6 +962,7 @@ test('the main button, the field and the sheet stay above the keyboard of a phon
   api.stockPhoto.market()
   api.stockPhoto.ready()
   await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await byTheBunch(page)
   await keyboard(260)
   await button(page, 'Yana 2 ta joy qoldi').click()
   const field = page.getByRole('textbox', { name: "Ko'kat: Qancha keldi?" })
