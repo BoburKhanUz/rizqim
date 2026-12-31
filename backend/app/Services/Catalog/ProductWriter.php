@@ -31,7 +31,8 @@ class ProductWriter
             'store_id' => $storeId,
             'category_id' => $fields['category_id'],
             'name' => $fields['name'],
-            'slug' => Str::slug($fields['name']) . '-' . Str::random(6),
+            // Letters like щ grow in Latin: cut, so that the random end fits into the column's 255
+            'slug' => substr(Str::slug($fields['name']), 0, 248) . '-' . Str::random(6),
             'description' => $fields['description'] ?? null,
             'status' => (isset($fields['is_active']) && $fields['is_active']) ? 'active' : 'inactive',
             'image' => $image['path'] ?? null,

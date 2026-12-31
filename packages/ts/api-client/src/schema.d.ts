@@ -10901,7 +10901,7 @@ export interface paths {
          * @description multipart/form-data: `photos[]`, 1 to 8 photos of a menu in its order (JPG, PNG or WebP, each at most 2 MB and
          *     2600 px on the long side). Each is read on its own; ask GET /owner/menu-imports/{id} every 2–3 seconds until `status`
          *     is not `reading`. The store's open import, if any, is discarded. Send an Idempotency-Key. 429 `menu_photo_limit`: the
-         *     day's limit is used up.
+         *     day's limit is used up; 429 without a reason: ten uploads a minute.
          */
         post: operations["menuImport.store"];
         delete?: never;
@@ -10942,8 +10942,8 @@ export interface paths {
          * @description `items`: the dishes of the photos read so far (`photos[].status` = `done`), in the order of the paper; empty once the
          *     import is applied or discarded. `box`: where the dish's line is on its photo, as parts of its width and height
          *     (approximate; null: not known). `price` null with a `reason` waits for a person: `unreadable`; `corrected` by hand or
-         *     two prices for one thing (`options`: what was seen, the newest first); `zeros` (`options`: the likely one, the one
-         *     read). `existing`: the menu has a dish of this name; `variant_id` and `price` only when one variant stands against
+         *     two prices for one thing (`options`: what was seen, the newest first); `zeros`, too many or too few of them (`options`: the likely
+         *     one, the one read). `existing`: the menu has a dish of this name; `variant_id` and `price` only when one variant stands against
          *     one. `photos[].reason`: `unreadable` (no menu can be read on it) or `unavailable` (nobody could read it).
          */
         get: operations["menuImport.show"];
@@ -10973,7 +10973,8 @@ export interface paths {
          * @description `items`: the dishes to add (at most 300, each `key` once), as the person left them; they become active products
          *     without a picture and without a stock count. A variant's `name` may be null when it is the only one. `prices`: new
          *     prices of variants the menu has; `was`: the price the person saw. One of the two lists may be empty. All or nothing.
-         *     Asked again, answers the first result and changes nothing. 409 `price_changed`: a price is no longer `was`
+         *     Asked again, answers the first result and changes nothing; `already`: the import had been applied before this request
+         *     came, by an earlier one of this person or by somebody else. 409 `price_changed`: a price is no longer `was`
          *     (`data.prices`: what they are now); `menu_import_reading`: a photo is still being read; `menu_import_closed`: the
          *     import was discarded.
          */
@@ -11002,7 +11003,7 @@ export interface paths {
          * Take a photo again
          * @description multipart/form-data: `photo`, as in POST /owner/menu-imports. Takes the place of photo `n` with its dishes, and is
          *     read anew. 409 `menu_import_closed`: applied or discarded. 429 `menu_photo_limit`: the import has asked for 16
-         *     readings.
+         *     readings; 429 without a reason: ten uploads a minute.
          */
         post: operations["menuImport.replacePhoto"];
         /**
@@ -20668,7 +20669,7 @@ export interface components {
          *     |---|
          *     | `unreadable` <br/> Not legible |
          *     | `corrected` <br/> Corrected by hand, or two prices for one thing |
-         *     | `zeros` <br/> A zero too many or too few against its neighbours (App\Domain\MenuPhoto\Printed\PriceZeros) |
+         *     | `zeros` <br/> Zeros too many or too few against its neighbours, or "25" on a photo that also writes prices in full |
          * @enum {string}
          */
         MenuPriceDoubt: "unreadable" | "corrected" | "zeros";
@@ -55221,6 +55222,7 @@ export interface operations {
                         data: {
                             created: number;
                             repriced: number;
+                            already: boolean;
                         };
                     };
                 };

@@ -21,7 +21,7 @@ final class ClaudeMenuReader implements MenuReader
         - box: the dish's line in pixels of this picture, from the start of its name to the end of its price; all four numbers 0 when you are not sure.
         - prices: usually one. Several when the menu sells the dish in sizes: "To'y oshi (yarim / to'liq) 24 000 / 38 000" is the name "To'y oshi" with the prices "yarim" 24 000 and "to'liq" 38 000.
           - name: the size's name as printed, "" for an only price. A measure in the heading, such as "1 SIX", belongs to every dish under it: then it is the name of the price, in small letters.
-          - unit: "kg" when the dish is sold by weight ("1 kg", "kg"; name is then ""), else "piece". A bottle or a jug, such as "Kompot (1 l)", is a piece and keeps its measure in the dish's name.
+          - unit: "kg" only when the price is for one whole kilo ("1 kg", "kg", "/kg"; name is then ""), else "piece". Any other weight is a size: "0,5 kg" or "100 gr" is "piece" with that name. A bottle or a jug, such as "Kompot (1 l)", is a piece and keeps its measure in the dish's name.
           - state: "clear" when you can read every digit of the price. "corrected" when it was changed by hand, struck out or pasted over, or when two prices stand for the same thing. "unreadable" when a digit is worn, blurred, covered or missing.
           - printed: for "clear", the price as printed ("25 000", "25", "25 ming"); otherwise "".
           - seen: for "corrected", the prices you can see as printed, the newest first; otherwise empty.

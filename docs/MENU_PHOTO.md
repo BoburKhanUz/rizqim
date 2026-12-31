@@ -12,10 +12,10 @@ Yo'llar: [API.md](API.md), "Menyuni rasmdan kiritish".
 1. `POST /owner/menu-imports`: 1–8 ta rasm. Server har rasmni **qayta chizadi**: telefon yozgan burilish bo'yicha to'g'rilaydi, uzun
    tomonini 2576 px gacha kichraytiradi, joylashuv va boshqa yashirin ma'lumotni tashlab yuboradi. Rasm yopiq diskda turadi
    (`storage/app/private/menu-imports`), ochiq havolasi yo'q.
-2. Har rasm uchun navbatda alohida ish (`reports` navbati). Bitta rasm odatda bir daqiqacha, ko'pi bilan 2 daqiqa o'qiladi. Sahifa
-   yopilsa ham ish davom etadi. Buyurtma va signallar bu navbatda emas, ularga ta'siri yo'q. `queue-reports` bitta ishchi: rasmlar
-   birin-ketin o'qiladi, kechki hisobotlar va CSV ham shu navbatda kutadi. Ko'p restoran bir vaqtda kiritadigan kunlarda ikkinchi ishchi
-   qo'shing: `docker compose up -d --scale queue-reports=2` (0,75 yadro va 512 MB gacha xotira oladi).
+2. Har rasm uchun navbatda alohida ish (`photos` navbati, ishchisi `queue-photos`). Bitta rasm odatda bir daqiqacha, zich sahifa
+   ko'pi bilan 4 daqiqa o'qiladi. Sahifa yopilsa ham ish davom etadi. Navbat faqat rasmlarniki: buyurtma, signal va hisobotlar uni
+   kutmaydi. Ishchi bitta, rasmlar birin-ketin o'qiladi. Navbat 30 daqiqadan uzoq kutgan rasm o'qilmagan deb belgilanadi; ko'p restoran
+   bir vaqtda kiritadigan kunlarda ikkinchi ishchi qo'shing: `docker compose up -d --scale queue-photos=2` (512 MB gacha xotira oladi).
 3. Javob tekshiriladi: narx butun so'mga aylantiriladi, uzun matn kesiladi, ro'yxatda yo'q kategoriya bo'sh qoladi, ikki rasmda
    takrorlangan taom bitta bo'ladi. Shubhali narx **taxmin qilinmaydi**: bo'sh qoladi va sababi yoziladi.
 
@@ -24,11 +24,16 @@ Yo'llar: [API.md](API.md), "Menyuni rasmdan kiritish".
    | `unreadable` | narx o'chib ketgan, yaltiragan yoki yo'q | bo'sh |
    | `corrected` | ustidan qo'lda tuzatilgan yoki bitta taomda ikki xil narx | ko'ringan narxlar, yangisi birinchi |
    | `zeros` | bitta nol ortiqcha yoki kamga o'xshaydi: shu sarlavha ostidagi kamida uchta boshqa narxga solishtiriladi | ehtimoliy narx, keyin o'qilgani |
+   | `zeros` | shu rasmda ham «25», ham «25 000» kabi narx bor: qisqasi 25 000 mi yoki 25 mi, noma'lum. 500 so'mdan past chiqqan narx ham shunday | 25 000, keyin 25 |
+
+   Hamma narxi «25» kabi yozilgan rasmda esa u 25 000 deb olinadi. Kilolik narx faqat «kg» yoki «1 kg» uchun: «0,5 kg», «100 gr» o'sha
+   nomli dona bo'ladi.
 
 4. Menyuda shu nomli taom bo'lsa (`existing`), u ikkinchi marta qo'shilmaydi: odam xohlasa narxini yangilaydi. Nom solishtirishda
    katta-kichik harf, bo'sh joy, tutuq belgisining turi va lotin-kirill farqi hisobga olinmaydi.
 5. `POST …/apply`: hammasi bitta tranzaksiyada, taom qo'shish oynasidagi kod bilan (`App\Services\Catalog\ProductWriter`). Yoki
-   hammasi qo'shiladi, yoki hech biri. Ikki marta bosilsa ham taom ikkita bo'lmaydi. Narx shu orada o'zgargan bo'lsa saqlanmaydi (409
+   hammasi qo'shiladi, yoki hech biri. Ikki marta bosilsa ham taom ikkita bo'lmaydi
+   (ikkinchisi birinchi javobni `already: true` bilan oladi). Narx shu orada o'zgargan bo'lsa saqlanmaydi (409
    `price_changed`).
 
 Claude API'ga faqat **rasm va kategoriya nomlari** ketadi. Restoran nomi, xodim, mijoz va raqamlar yuborilmaydi (menyu qog'ozining
@@ -51,13 +56,13 @@ Uchta kalit bor, uchalasi ham yoqilgan bo'lsa ishlaydi. Bittasi yo'q bo'lsa pane
    | `MENU_PHOTO_STORE_PER_DAY` | 5 | bitta restoran bir kunda necha marta boshlay oladi |
    | `MENU_PHOTO_PLATFORM_PER_DAY` | 50 | hamma restoran birga |
 
-   So'ng `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`. Server tashqariga
+   So'ng `docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler`. Server tashqariga
    (`api.anthropic.com`, 443) chiqa olishi kerak.
 2. **Tekshirish.** Bitta haqiqiy menyu rasmi bilan (bitta o'qish puli ketadi, hech narsa saqlanmaydi):
 
    ```bash
-   docker compose cp menyu.jpg queue-reports:/tmp/menyu.jpg
-   docker compose exec -u www-data queue-reports php artisan menu-photo:check /tmp/menyu.jpg
+   docker compose cp menyu.jpg queue-photos:/tmp/menyu.jpg
+   docker compose exec -u www-data queue-photos php artisan menu-photo:check /tmp/menyu.jpg
    ```
 
    Taomlar jadvali, vaqti va sarflangan tokenlar chiqadi. Xato bo'lsa sababi yoziladi.
@@ -76,6 +81,7 @@ ko'rinmay qoladi va 30 kunda o'chadi.
 - 8 ta rasm ham to'liq 2 MB bo'lsa so'rov nginx'ning 16 MB chegarasidan oshadi (413). Panel yuboradigan rasmlar bundan ancha kichik.
 - Bir kunda restoranga 5, hammasiga 50 marta (kun Toshkent vaqti bilan; bekor qilingani ham sanaladi). Bitta kiritishda qayta olingan
   rasmlar bilan birga 16 ta o'qish. Oshsa 429 `menu_photo_limit`.
+- Bitta odam bir daqiqada 10 martagacha rasm yubora oladi (ikkala yo'l birga); oshsa oddiy 429, `reason` siz.
 - Bitta rasmdan 150 tagacha taom, menyuga bir martada 300 tagacha.
 - Restoranda bir vaqtda bitta ochiq ro'yxat: yangisi boshlansa eskisi bekor bo'ladi.
 
@@ -90,9 +96,15 @@ Har o'qishning tokenlari `menu_import_photos.usage` da va jurnalda (`Menu photo 
 vaqti, tokenlar). Menyudagi so'zlar va javobning o'zi jurnalga yozilmaydi. Oxirgi 30 kun, restoranlar bo'yicha:
 
 ```sql
-SELECT store_id, count(*) AS oqish, sum((usage->>'input_tokens')::int) AS kirish, sum((usage->>'output_tokens')::int) AS chiqish
+SELECT store_id, count(*) AS oqish, sum((usage->>'input_tokens')::int) AS kirish, sum((usage->>'output_tokens')::int) AS chiqish,
+       count(*) FILTER (WHERE started_at IS NOT NULL AND usage->>'output_tokens' IS NULL) AS nomalum
 FROM menu_import_photos WHERE created_at > now() - interval '30 days' GROUP BY 1 ORDER BY 4 DESC NULLS LAST;
 ```
+
+`nomalum`: javobi oxirigacha kelmagan o'qishlar (vaqt tugadi, aloqa uzildi). Javob bo'lak-bo'lak keladi: kirish tokenlari boshida, chiqish
+soni faqat oxirida aytiladi. Shuning uchun bunday o'qishning kirishi yozilgan bo'lishi mumkin, chiqishi esa yo'q, lekin provayder uni ham
+hisoblaydi: haqiqiy sarf jadvaldagidan shuncha o'qishning chiqishiga ko'proq (har biri ko'pi bilan 32 000 token). `nomalum` ko'p bo'lsa jurnaldagi
+`error` ni ko'ring.
 
 Pulga aylantirish: provayderning shu modeldagi narxi bo'yicha. Haqiqiy chegara provayder kabinetidagi oylik limit: bizdagi sonlar undan
 oldin to'xtatish uchun.
@@ -103,11 +115,11 @@ oldin to'xtatish uchun.
 |---|---|---|
 | Tugma yo'q | uchta kalitdan biri o'chiq | `php artisan app:check-production` server tomonini aytadi; restoran bayrog'ini ham ko'ring |
 | Rasm `unreadable` | rasmda menyu o'qilmadi: xira, qorong'i yoki menyu emas | yorug'roq joyda tik turib qayta olish |
-| Rasm `unavailable` | xizmat javob bermadi, rad etdi, javob chala qoldi yoki vaqt tugadi | jurnalda `Menu photo not read` qatoridagi `error`. Bir marta bo'lsa qayta olish yetadi; hammasida bo'lsa `menu-photo:check` |
+| Rasm `unavailable` | xizmat javob bermadi, rad etdi, javob chala qoldi, vaqt tugadi, navbati 30 daqiqada kelmadi yoki shu orada o'chirildi | jurnalda `Menu photo not read` qatoridagi `error`. Bir marta bo'lsa qayta olish yetadi; hammasida bo'lsa `menu-photo:check` |
 | `error` da 401 yoki 403 | kalit noto'g'ri yoki o'chirilgan | yangi kalit yozib, xizmatlarni qayta yarating |
 | `error` da 400 | model nomi yoki rasm o'lchami to'g'ri kelmaydi | `AI_MODEL` ni tekshiring |
 | `error` da 429 | provayderdagi chegara tugagan | kabinetdagi limitni ko'ring |
-| Uzoq vaqt `reading` | `queue-reports` to'xtagan yoki band | `docker compose ps queue-reports`; 30 daqiqada (boshlangan bo'lsa 10 daqiqada) rasm o'zi `unavailable` bo'ladi |
+| Uzoq vaqt `reading` | `queue-photos` to'xtagan yoki band | `docker compose ps queue-photos`; 30 daqiqada (boshlangan bo'lsa 10 daqiqada) rasm o'zi `unavailable` bo'ladi |
 
 Xizmat butunlay ishlamasa ham restoran hech narsa yo'qotmaydi: taom avvalgidek bittadan qo'shiladi.
 
@@ -121,4 +133,6 @@ Xizmat butunlay ishlamasa ham restoran hech narsa yo'qotmaydi: taom avvalgidek b
   shundan foydalanadi (`Picture`, `PhotoFile` ham o'sha yerda); kalit va model qayta so'ralmaydi.
 - Haqiqiy xizmatga so'rovning shakli `tests/Unit/MenuPhoto/ClaudeMenuReaderTest.php` da soxta HTTP qatlami bilan qotirilgan; testlar tarmoqqa
   chiqmaydi.
+- Javob bo'lak-bo'lak (stream) so'raladi: zich sahifa bir necha daqiqa oladi, shuncha vaqt jim turgan ulanishni yo'ldagi tarmoq uzib
+  qo'yishi mumkin. Vaqt chegarasi (`menu.photo.timeout`, 240 s) butun javobga, ikkala urinish birga (`App\Domain\Ai\WithinTime`).
 - Faqat to'liq tugagan javob olinadi. Rad etish, uzilib qolgan yoki shaklga tushmagan javob `unavailable` bo'ladi, tokenlari baribir yoziladi.
