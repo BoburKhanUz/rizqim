@@ -5,7 +5,7 @@ namespace Tests\Unit\MenuPhoto;
 use App\Domain\Ai\PictureAnswer;
 use App\Domain\MenuPhoto\Printed\DishList;
 use App\Domain\MenuPhoto\Printed\ImportItems;
-use App\Domain\MenuPhoto\Printed\NameKey;
+use App\Domain\PhotoImport\NameKey;
 use App\Domain\MenuPhoto\Printed\PriceZeros;
 use App\Domain\MenuPhoto\Printed\PrintedPrice;
 use PHPUnit\Framework\Attributes\DataProvider;

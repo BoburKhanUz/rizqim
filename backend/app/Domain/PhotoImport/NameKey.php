@@ -1,10 +1,11 @@
 <?php
 
-namespace App\Domain\MenuPhoto\Printed;
+namespace App\Domain\PhotoImport;
 
 /**
- * What two spellings of one dish have in common: letter case, spaces, the kinds of apostrophe, brackets and Uzbek written
- * in Latin or Cyrillic letters do not make another dish. "Лағмон" is "Lag'mon", "Manti (5 dona)" is "manti 5 dona".
+ * What two spellings of one dish or ingredient have in common: letter case, spaces, the kinds of apostrophe, brackets and
+ * Uzbek written in Latin or Cyrillic letters do not make another one. "Лағмон" is "Lag'mon", "Manti (5 dona)" is "manti 5
+ * dona".
  */
 final class NameKey
 {
