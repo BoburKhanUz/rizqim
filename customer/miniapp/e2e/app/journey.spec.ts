@@ -51,12 +51,10 @@ test('installed, signed in, ordered, paid, followed, account deleted', async ({ 
   })
 
   await test.step('the account is deleted from the profile, and the phone keeps nothing of it', async () => {
-    await settled(page)
     await page.getByRole('navigation').getByRole('link', { name: 'Profil' }).click()
     await page.getByRole('link', { name: /^Sozlamalar/ }).click()
     await page.getByRole('link', { name: "Hisobni o'chirish" }).click()
     await page.getByRole('checkbox').check()
-    await settled(page)
     await page.getByRole('button', { name: 'Davom etish' }).click()
     await page.getByRole('textbox').fill('123456')
     await expect(page.getByRole('heading', { name: "So'rovingiz qabul qilindi" })).toBeVisible()

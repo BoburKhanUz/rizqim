@@ -26,13 +26,9 @@ export async function addLavashToCart(page: Page) {
   await expect(page.getByRole('heading', { name: 'Evos', level: 1 })).toBeVisible()
 
   await productCard(page, 'Lavash').getByRole('button', { name: /^Qo'shish/ }).click()
-  // The floating "view cart" bar appears as soon as something is in the cart (it once did not re-render on add); having just
-  // come up under the finger, it is not pressed for a moment (src/hooks/pressGuard.ts)
-  await expect(page.getByRole('link', { name: /^Savat, \d+ ta taom/ })).toBeVisible()
-  await pause(page)
+  // The floating "view cart" bar appears as soon as something is in the cart (it once did not re-render on add)
   await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
 
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
   await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
-  await pause(page)
 }

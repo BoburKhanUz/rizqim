@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { create } from 'zustand';
 import { nativeMainButton, resolveCssColor, useThemeStore } from '../lib/twa';
-import { isEarly, noteAction, notePress } from './pressTimes';
+import { isEarly, noteAction, notePress, timeOfPress } from './pressTimes';
 
 export interface MainButtonOptions {
   text: string;
@@ -26,6 +26,9 @@ export interface MainButtonOptions {
   hostButton?: boolean;
 }
 
+// The event of the in-page button; Telegram's own gives none
+type Press = (event?: { timeStamp: number }) => void;
+
 interface Owner {
   id: string;
   text: string;
@@ -37,7 +40,7 @@ interface Owner {
   visible: boolean;
   needsNetwork: boolean;
   hostButton: boolean;
-  press: () => void;
+  press: Press;
 }
 
 // The button of the page: the customer's screens, and the staff's where Telegram's MainButton is not there (a browser, the
@@ -51,7 +54,7 @@ interface FallbackState {
   progress: boolean;
   visible: boolean;
   needsNetwork: boolean;
-  onClick: () => void;
+  onClick: Press;
 }
 
 const NO_FALLBACK: FallbackState = { owner: null, text: '', enabled: true, waiting: false, progress: false, visible: false, needsNetwork: true, onClick: () => {} };
@@ -130,14 +133,14 @@ export function useMainButton({ text, amount, onClick, enabled = true, waiting =
   useEffect(() => {
     let lastPress = { text: '', at: -Infinity };
     let pending = false;
-    const press = () => {
+    const press: Press = (event) => {
       const { text: action, onClick: handler, enabled: canPress, progress: running, settle: mustSettle } = latest.current;
-      const now = performance.now();
-      if (mustSettle && isEarly()) return;
+      const at = timeOfPress(event);
+      if (mustSettle && isEarly(at)) return;
       if (!canPress || running || pending) return;
-      if (action === lastPress.text && now - lastPress.at < REPEAT_GUARD_MS) return;
-      lastPress = { text: action, at: now };
-      notePress();
+      if (action === lastPress.text && at - lastPress.at < REPEAT_GUARD_MS) return;
+      lastPress = { text: action, at };
+      notePress(at);
       const result = handler();
       if (result && typeof (result as Promise<unknown>).finally === 'function') {
         pending = true;

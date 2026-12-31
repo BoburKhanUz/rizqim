@@ -83,6 +83,7 @@ export interface KeyboardWatch {
 export function createKeyboardWatch(native: () => KeyboardState, onNative: (listener: () => void) => () => void, host: () => HostViewport | undefined = () => undefined): KeyboardWatch {
   let state = CLOSED;
   let below = 0;
+  let low = false;
   let base = 0;
   let width = 0;
   const listeners = new Set<() => void>();
@@ -100,17 +101,20 @@ export function createKeyboardWatch(native: () => KeyboardState, onNative: (list
     // Counted from the page's top as the page's own measures are: what is below the screen is no keyboard
     const reported = !viewport ? undefined : viewport.expanded ? viewport.height || undefined : sane(viewport.stable, inner) ? viewport.stable + hidden : undefined;
     const next = keyboardState({ native: native(), typing, base, inner, visual: window.visualViewport?.height ?? inner, offset: window.visualViewport?.offsetTop, reported });
-    if (next.open === state.open && next.height === state.height && hidden === below) return;
-    const opened = next.open && !state.open;
+    const little = next.open && inner - next.height - hidden < LOW_PX;
+    if (next.open === state.open && next.height === state.height && hidden === below && little === low) return;
+    // What stands at the bottom comes over the page or leaves it: the field may be under it now
+    const laidOut = next.open && (!state.open || little !== low);
     state = next;
     below = hidden;
+    low = little;
     const root = document.documentElement;
     root.style.setProperty('--rz-keyboard', `${state.height + below}px`);
     root.toggleAttribute('data-keyboard', state.open);
-    root.toggleAttribute('data-low', state.open && inner - state.height - below < LOW_PX);
+    root.toggleAttribute('data-low', low);
     listeners.forEach((listener) => listener());
     // The field being typed in stays in sight: above the keyboard and the main button (scroll-padding, index.css)
-    if (opened) {
+    if (laidOut) {
       requestAnimationFrame(() => {
         const field = document.activeElement;
         if (isTyping(field)) field.scrollIntoView({ block: 'nearest', behavior: 'instant' });
@@ -137,6 +141,7 @@ export function createKeyboardWatch(native: () => KeyboardState, onNative: (list
       offNative();
       state = CLOSED;
       below = 0;
+      low = false;
       const root = document.documentElement;
       root.style.removeProperty('--rz-keyboard');
       root.removeAttribute('data-keyboard');

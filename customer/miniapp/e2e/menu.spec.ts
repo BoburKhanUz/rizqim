@@ -16,10 +16,8 @@ async function openStore(page: Page) {
 const dish = (page: Page, name: string): Locator => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name, level: 3, exact: true }) })
 
 async function openCart(page: Page) {
-  await pause(page)
   await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
-  await pause(page)
 }
 
 // From "Buyurtma qabul qilindi!" to the dishes on the order's own page, through "Buyurtmalarim". The tap is a router
@@ -141,6 +139,7 @@ test.describe('sold by weight', () => {
     await sheet.getByRole('button', { name: /^Savatga/ }).click()
     await expect(dish(page, 'Qazi').getByRole('button', { name: /^Qazi: savatda 1,5\skg$/ })).toBeVisible()
 
+    await pause(page)
     await openCart(page)
     const line = page.getByRole('listitem').filter({ hasText: 'Qazi' })
     await expect(line.getByText(/1,5.kg/).first()).toBeVisible()
@@ -327,7 +326,6 @@ test.describe('the delivery quote', () => {
 
     await page.getByRole('button', { name: 'Olib ketishni tanlash' }).click()
     await expect(page.getByRole('button', { name: /^Buyurtma berish/ })).toBeEnabled()
-    await pause(page)
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
     await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
   })

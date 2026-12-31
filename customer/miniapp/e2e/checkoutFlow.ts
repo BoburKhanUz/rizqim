@@ -2,7 +2,6 @@
 // GET /checkout/attempts/{key}. The rules of the keys are ../src/test/orderKeys.ts, the ones the unit tests use too
 import type { Page } from '@playwright/test'
 import { OrderKeys, type Claim, type Reply } from '../src/test/orderKeys'
-import { pause } from './cartFlow'
 import { unreadable } from './catalogFlow'
 import type { FakeApi } from './fakeApi'
 import { expect } from './fixtures'
@@ -105,7 +104,6 @@ export async function installTill(page: Page, api: FakeApi): Promise<Till> {
 export async function choosePickup(page: Page): Promise<void> {
   await page.getByRole('button', { name: /Olib ketish/ }).click()
   await page.getByText('Chilonzor filiali').waitFor()
-  await pause(page)
 }
 
 export const orderButton = (page: Page) => page.getByRole('button', { name: /^Buyurtma berish/ })

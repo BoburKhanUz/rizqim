@@ -106,7 +106,6 @@ test('left while it is sent, the rating goes back once', async ({ page, api }) =
   await page.goto('/profile')
   await page.goto('/orders')
   await page.locator(`a[href="/orders/${order.uuid}"]`).tap()
-  await settled(page)
   await page.locator('a[href$="/rate"]').tap()
   await settled(page)
   const answered = page.waitForResponse('**/stores/*/rate')

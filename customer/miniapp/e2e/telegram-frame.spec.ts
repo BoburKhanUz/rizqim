@@ -167,6 +167,30 @@ for (const how of ['resize', 'overlay', 'event'] as const) {
   })
 }
 
+for (const how of ['resize', 'overlay', 'event'] as const) {
+  test(`a keyboard that gets a little lower or higher while one types: the field stays in sight (${how})`, async ({ page, api }) => {
+    const height = 400
+    await page.setViewportSize({ width: 740, height })
+    const past = api.addOrder({ status: 'delivered', payment_status: 'paid' })
+    const host = await hostedByTelegram(page)
+    await withHome(page)
+    await page.goto(`/orders/${past.uuid}/rate`)
+    const [field, bar] = [page.getByRole('textbox', { name: /^Fikringiz/ }), page.getByTestId('action-bar')]
+    await field.click()
+    for (const left of [215, 225, 215, 225]) {
+      await host.keyboard(height - left, how)
+      await expect(page.locator('html[data-low]')).toHaveCount(left < 220 ? 1 : 0)
+      // As far down as it can stand there: the end of the field at the end of what is seen
+      await expect.poll(async () => {
+        const [typed, button] = [await box(field), await box(bar)]
+        const end = left < 220 ? left : button.y
+        return typed.y >= 0 && typed.y + Math.min(typed.height, 56) <= end
+      }, `${left}`).toBe(true)
+      if (left < 220) await field.evaluate((element, seen) => window.scrollBy(0, element.getBoundingClientRect().bottom - seen), left)
+    }
+  })
+}
+
 test('a dish has one button, on its own sheet, with its count beside it', async ({ page, api }) => {
   const host = await hostedByTelegram(page)
   await page.goto(`/store/${api.store.uuid}`)

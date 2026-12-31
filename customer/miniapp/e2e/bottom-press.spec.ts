@@ -142,3 +142,47 @@ test('the keyboard and a screen reader press at once what has just come', async 
   await tabs(page).getByRole('link', { name: 'Profil' }).press('Enter')
   await expect(page).toHaveURL(/\/profile$/)
 })
+
+/** Two taps as the phone makes them, whether or not the page can hear them at that moment. */
+async function handTaps(page: Page, taps: [number, number][], gap: number) {
+  const phone = await page.context().newCDPSession(page)
+  const sent: Promise<unknown>[] = []
+  for (const [i, [x, y]] of taps.entries()) {
+    if (i > 0) await new Promise((next) => setTimeout(next, gap))
+    sent.push(phone.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }), phone.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }))
+  }
+  await Promise.all(sent)
+}
+const middle = async (target: Locator): Promise<[number, number]> => {
+  const { x, y, width, height } = (await target.boundingBox())!
+  return [x + width / 2, y + height / 2]
+}
+
+for (const freeze of [750, 900]) {
+  test(`the page does not answer for ${freeze} ms after the X: the second tap of a double one still orders nothing`, async ({ page, api }) => {
+    await addLavashToCart(page)
+    await expect(mainButton(page)).toBeEnabled()
+    await pause(page)
+    const at = await middle(noticeX(page))
+    await page.evaluate((ms) => document.addEventListener('click', () => {
+      setTimeout(() => { for (const start = performance.now(); performance.now() - start < ms;); }, 30)
+    }, { once: true }), freeze)
+    await handTaps(page, [at, at], 250)
+    await expect(page.getByTestId('consent-notice')).toHaveCount(0)
+    await page.waitForTimeout(700)
+    expect(api.callsTo('POST', '/orders')).toHaveLength(0)
+  })
+}
+
+for (const [times, gap] of [[1, 250], [1, 550], [2, 250]] as const) {
+  test(`"+" ${times === 1 ? 'once' : 'twice'}, then the cart bar that has just come ${gap} ms later: the cart opens`, async ({ page, api }) => {
+    await page.goto(`/store/${api.store.uuid}`)
+    const plus = await middle(productCard(page, 'Lavash').getByRole('button', { name: /^Qo'shish/ }))
+    await handTaps(page, Array(times).fill(plus), 250)
+    const bar = page.getByTestId('cart-bar').getByRole('link')
+    await page.waitForTimeout(gap)
+    const [x, y] = await middle(bar)
+    await page.touchscreen.tap(x, y)
+    await expect(page).toHaveURL(/\/cart$/)
+  })
+}

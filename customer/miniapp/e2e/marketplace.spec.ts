@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
-import { expect, test } from './fixtures'
 import { pause } from './cartFlow'
+import { expect, test } from './fixtures'
 
 // Wave M2: the home feed is light cards (GET /catalog?view=cards) and the store lists come a page at a time. For the
 // customer, adding from home, the product sheet, search and checkout work as before; a store that does not take orders
@@ -21,10 +21,10 @@ test('home: a plain dish goes into the cart from its card at once, without loadi
   expect(api.callsTo('GET', '/stores')[0].query).toMatchObject({ page: '1', per_page: '10' })
 
   // The cart and the order are the ones a full product made
-  await pause(page)
   await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: /Olib ketish/ }).click()
+  await pause(page)
   await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
   await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
   expect(api.callsTo('POST', '/orders')[0].body).toMatchObject({ items: [{ variant_id: 'b0000000-0000-4000-8000-000000000001', quantity: 1 }] })
@@ -42,7 +42,6 @@ test('home: a dish with options loads its store menu and opens the same sheet as
   await sheet.getByRole('radio', { name: /Pishloqli/ }).click()
   await sheet.getByRole('button', { name: /^Savatga/ }).click()
 
-  await pause(page)
   await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await expect(page.getByRole('listitem').filter({ hasText: 'Burger' }).getByText(/Pishloqli/)).toBeVisible()
 })
@@ -73,7 +72,6 @@ test('a cart of a store that stopped taking orders cannot be checked out', async
   await page.goto('/')
   await feedCard(page, 'Lavash').getByRole('button', { name: "Savatga qo'shish" }).click()
   api.acceptingOrders = false
-  await pause(page)
   await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
 
   await expect(page.getByRole('alert').filter({ hasText: 'Hozir buyurtma qabul qilmayapti' })).toBeVisible()

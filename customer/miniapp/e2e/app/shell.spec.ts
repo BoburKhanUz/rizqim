@@ -2,7 +2,6 @@ import type { Locator, Page, Route } from '@playwright/test'
 import type { FakeApi } from '../fakeApi'
 import { giveLongMenu, listManyStores, storeMenuKeepsItsPlace, storesListKeepsItsPlace } from '../scrollRestoreFlow'
 import { APP_API_ORIGIN } from './fixtures'
-import { pause } from '../cartFlow'
 import { expect, test as base } from './sessionServer'
 
 // C1-W3: how the installed app behaves as an app: the system back, the kept place in a list, pull to refresh, no
@@ -60,7 +59,6 @@ test.describe('the system back', () => {
     await tab(page, 'Buyurtmalar').click()
     const cancel = page.getByRole('button', { name: /Bekor qilish/ })
     await page.getByRole('link', { name: /batafsil/ }).click()
-    await pause(page)
     await cancel.click()
     await expect(page.getByRole('dialog')).toBeVisible()
 
@@ -182,7 +180,6 @@ test.describe('pull to refresh', () => {
     api.addOrder({ status: 'new', payment_status: 'pending' })
     await page.goto('/orders')
     await page.getByRole('link', { name: /batafsil/ }).click()
-    await pause(page)
     await page.getByRole('button', { name: /Bekor qilish/ }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     const hand = await finger(page)
@@ -233,7 +230,6 @@ test.describe('no connection', () => {
     await page.goto('/')
     await page.getByRole('heading', { name: 'Evos', level: 3 }).click()
     await page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lavash', exact: true }) }).getByRole('button', { name: /^Qo'shish/ }).click()
-    await pause(page)
     await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
     await page.getByRole('button', { name: /Olib ketish/ }).click()
     const order = page.getByRole('button', { name: /^Buyurtma berish/ })
@@ -284,7 +280,6 @@ test('back from the background: orders at once, the menu after six minutes and n
   // A store's page has no tabs
   await page.getByRole('button', { name: 'Orqaga' }).click()
   orders = reads('/orders')
-  await pause(page)
   await tab(page, 'Buyurtmalar').click()
   await expect.poll(() => reads('/orders')).toBeGreaterThan(orders)
 })
@@ -361,7 +356,6 @@ const PAGES: [name: string, open: (page: Page, api: FakeApi) => Promise<unknown>
   ['cart', async (page, api) => {
     await page.goto(`/store/${api.store.uuid}`)
     await page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lavash', exact: true }) }).getByRole('button', { name: /^Qo'shish/ }).click()
-    await pause(page)
     await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
     await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
   }],

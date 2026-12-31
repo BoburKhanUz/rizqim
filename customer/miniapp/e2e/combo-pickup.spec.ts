@@ -2,8 +2,8 @@ import { mkdirSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { makeProduct, makeVariant } from '../src/test/factories'
 import type { ComboOption, ComboSlot, Product } from '../src/types'
-import { expect, test } from './fixtures'
 import { pause } from './cartFlow'
+import { expect, test } from './fixtures'
 
 // P6-31 / P6-34 on a small phone (Telegram's WebView is 360 px wide): a combo is added in two taps, the deltas are plain,
 // the pickup time the customer picked is on the checkout summary, in the order body and on the order card.
@@ -113,7 +113,6 @@ test('the default combo goes into the cart in two taps and the order carries the
   await shot(page, 'combo-sheet-top')
 
   await sheet.getByRole('button', { name: /^Savatga 45.000\sso'm/ }).click() // tap 2
-  await pause(page)
   await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
 
   const line = page.getByRole('listitem').filter({ hasText: 'Lavash kombo' })
@@ -140,7 +139,6 @@ test('another pick shows its delta in the sheet, the cart and the order card', a
   await shot(page, 'combo-sheet-bottom')
   await expect(sheet.getByRole('button', { name: /^Savatga 52.000\sso'm/ })).toBeVisible()
   await sheet.getByRole('button', { name: /^Savatga/ }).click()
-  await pause(page)
   await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
 
   const line = page.getByRole('listitem').filter({ hasText: 'Lavash kombo' })
@@ -156,7 +154,6 @@ test('a pickup time is picked at checkout, shown in the summary, sent with the o
   api.pickupSlots = pickupSlots()
   const sheet = await openCombo(page)
   await sheet.getByRole('button', { name: /^Savatga/ }).click()
-  await pause(page)
   await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await page.getByRole('button', { name: /Olib ketish/ }).click()
 
@@ -171,7 +168,6 @@ test('a pickup time is picked at checkout, shown in the summary, sent with the o
   await page.getByTestId('checkout-pickup-time').scrollIntoViewIfNeeded()
   await shot(page, 'pickup-summary')
 
-  await pause(page)
   await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
   await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
   const [placed] = api.callsTo('POST', '/orders')

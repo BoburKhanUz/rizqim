@@ -106,7 +106,6 @@ test('notifications are asked for after the first order, once; a refusal ends it
   await expect(page.getByText('Buyurtma holati haqida xabar beramiz.')).toBeVisible()
   await look(page, 'placed-push')
   await page.getByRole('button', { name: 'Hozir emas' }).click()
-  await pause(page)
   await page.getByRole('link', { name: 'Buyurtmani kuzatish' }).click()
   await expect(page.getByText(`#${api.orders[0].short_code}`, { exact: true })).toBeVisible()
 
@@ -133,7 +132,6 @@ test('an outdated version sends no order', async ({ page, api, session }) => {
 test('the profile: signing out, and the invitation goes out through the phone', async ({ page, native, session }) => {
   await page.goto('/profile')
   await page.getByRole('link', { name: /Do'stni taklif qilish/ }).click()
-  await settled(page)
   await page.getByRole('button', { name: 'Havolani ulashish' }).click()
   const [shared] = await native.callsTo('share')
   expect(String(shared.args[0])).toMatch(/^https:\/\/t\.me\/.+start=rizqim_/)
@@ -185,7 +183,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await remove.click()
     await look(page, `${colorScheme}-deletion`)
     await page.getByRole('checkbox').check()
-    await settled(page)
     await page.getByRole('button', { name: 'Davom etish' }).click()
     await expect(page.getByRole('textbox')).toBeVisible()
     await look(page, `${colorScheme}-deletion-code`)

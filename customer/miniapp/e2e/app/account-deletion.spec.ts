@@ -14,7 +14,6 @@ test('asked for, signed out with the day it happens; signed in again it can be t
   await page.getByRole('link', { name: "Hisobni o'chirish" }).click()
   await expect(page.getByText(/^Keshbekingiz: 15\s000/)).toBeVisible()
   await page.getByRole('checkbox').check()
-  await settled(page)
   await page.getByRole('button', { name: 'Davom etish' }).click()
   await page.getByRole('textbox').fill('123456')
   await expect(page.getByRole('heading', { name: "So'rovingiz qabul qilindi" })).toBeVisible()

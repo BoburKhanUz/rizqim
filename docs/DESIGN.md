@@ -125,7 +125,7 @@ Safe area (`env(safe-area-inset-bottom)`, `--tg-safe-area-inset-bottom`, `--tg-c
 hisobga olinadi. Sahifalarda `fixed bottom-[NNpx]` yozmang.
 
 **Ikki marta bosish.** Mijoz ekranining pastida turgan hamma narsa (dock va `ActionBar`) uchun bitta qoida, bitta joyda:
-`hooks/pressGuard.ts`. Oxirgi 700 ms ichida boshqa bosish bo'lgan bo'lsa va barmoq ostidagi tugma o'shandan beri paydo bo'lgan,
+`hooks/pressGuard.ts`. Oxirgi 700 ms ichida shu joyning o'zi (48px dan yaqin) bosilgan bo'lsa va barmoq ostidagi tugma o'shandan beri paydo bo'lgan,
 siljigan yoki boshqa ishga o'tgan bo'lsa, bosish olinmaydi. O'zgarmagan narsa (bo'limlar) istalgancha tez bosiladi; klaviatura va ekran
 o'quvchisi har doim ishlaydi. Yangi tugmaga alohida belgi kerak emas: u dock yoki `ActionBar` ichida tursa, bas.
 
