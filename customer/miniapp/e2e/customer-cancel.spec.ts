@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures'
+import { settled } from './settled'
 
 test('customer cancels a new unpaid order with a note and sees the reason', async ({ page, api }) => {
   const cancellable = api.addOrder({ status: 'new', payment_status: 'pending' })
@@ -16,6 +17,7 @@ test('customer cancels a new unpaid order with a note and sees the reason', asyn
 
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Izoh (ixtiyoriy)').fill('Fikrimni o\'zgartirdim')
+  await settled(page)
   await dialog.getByRole('button', { name: 'Bekor qilish', exact: true }).click()
   await expect(dialog).toBeHidden()
 
@@ -55,6 +57,7 @@ test('customer cancels an order paid after the closing, which the store has not 
 
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('To\'lovingiz qaytariladi')
+  await settled(page)
   await dialog.getByRole('button', { name: 'Bekor qilish', exact: true }).click()
   await expect(dialog).toBeHidden()
   await page.goto('/orders')

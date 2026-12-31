@@ -9,6 +9,7 @@ import { useLanguageStore } from '../store/languageStore';
 import { makeOrder, makeOrderItem, makeUser } from '../test/factories';
 import { failedRequest } from '../test/httpErrors';
 import { serveOrdersApi } from '../test/ordersApi';
+import { aMomentLater } from '../test/later';
 import type { Order } from '../types';
 import Orders from './Orders';
 
@@ -75,6 +76,22 @@ it('says a pickup was free of delivery, and leads from a cancelled order to the 
   expect(screen.queryByRole('link', { name: 'Baholash' })).not.toBeInTheDocument();
 });
 
+it('says of an unpaid order that it was accepted, its number and when to come', async () => {
+  const pickup_at = new Date(Date.now() + 5 * 3_600_000).toISOString();
+  const unpaid = { status: 'accepted', type: 'pickup', payment_method: 'click', payment_status: 'pending', queue_number: 12, pickup_at } as const;
+  open([orderAt(1, unpaid)], `/orders/${uuidOf(1)}`);
+  expect(await screen.findByTestId('order-awaiting-payment')).toBeInTheDocument();
+  expect(screen.getByTestId('order-status')).toHaveTextContent('Qabul qilindi');
+  expect(screen.getByTestId('order-queue-number')).toHaveTextContent('12');
+  expect(screen.getByTestId('order-pickup-at')).toBeInTheDocument();
+});
+
+it('does not say that a pickup for a later hour is started soon', async () => {
+  open([orderAt(1, { status: 'accepted', type: 'pickup', payment_method: 'cash', pickup_at: new Date(Date.now() + 5 * 3_600_000).toISOString() })], `/orders/${uuidOf(1)}`);
+  expect(await screen.findByRole('heading', { name: 'Restoran buyurtmani oldi' })).toBeInTheDocument();
+  expect(screen.queryByText(/Tez orada tayyorlashni/)).not.toBeInTheDocument();
+});
+
 it('finds an order of a later page of the history, opened by its address alone', async () => {
   open(Array.from({ length: 45 }, (_, i) => orderAt(i + 1)), `/orders/${uuidOf(42)}`);
   expect(await screen.findByRole('heading', { name: 'Buyurtma #N42' })).toBeInTheDocument();
@@ -95,6 +112,7 @@ it('sends the rating of the order with the words, and goes back to the order', a
   expect(screen.getByRole('radio', { name: '5 yulduz' })).toBeChecked();
   fireEvent.click(screen.getByRole('radio', { name: '4 yulduz' }));
   fireEvent.change(screen.getByLabelText(/Fikringiz/), { target: { value: 'Issiq keldi' } });
+  aMomentLater();
   fireEvent.click(screen.getByRole('button', { name: 'Yuborish' }));
 
   await waitFor(() => expect(post).toHaveBeenCalledExactlyOnceWith('/stores/7/rate', { rating: 4, comment: 'Issiq keldi', order_id: 1 }));
@@ -107,6 +125,7 @@ it('keeps the stars and the words when the rating could not be sent', async () =
   post.mockRejectedValue(failedRequest(422, { message: 'Buyurtma allaqachon baholangan.' }, '/stores/7/rate'));
   open([orderAt(1)], `/orders/${uuidOf(1)}/rate`);
   fireEvent.change(await screen.findByLabelText(/Fikringiz/), { target: { value: 'Issiq keldi' } });
+  aMomentLater();
   fireEvent.click(screen.getByRole('button', { name: 'Yuborish' }));
 
   await waitFor(() => expect(useDialogQueue.getState().queue.at(-1)?.message).toBe('Buyurtma allaqachon baholangan.'));

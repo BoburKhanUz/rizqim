@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { installDeletion } from './deletionFlow'
 import { expect, test } from './fixtures'
 import { aboveKeyboard, PHONE, type } from './keyboardFlow'
+import { settled } from './settled'
 
 // The orders' and the profile's screens with a field, while something is typed, in both builds (the installed app's own
 // keyboard events: e2e/app/keyboard-account.spec.ts). KEYBOARD_SHOTS=<dir> also saves pictures.
@@ -33,6 +34,7 @@ test('cancelling an order: the note, and both answers', async ({ page, api }) =>
   const dialog = page.getByRole('dialog')
   await type(page, dialog.getByRole('textbox'))
   await aboveKeyboard(page, 'Bekor', { field: dialog.getByRole('textbox'), button: dialog.getByRole('button', { name: 'Bekor qilish' }), out: dialog.getByRole('button', { name: 'Yopish' }) })
+  await settled(page)
   await pressed(dialog.getByRole('button', { name: 'Bekor qilish' }).click(), () => api.callsTo('POST', `/orders/${order.uuid}/cancel`))
 })
 

@@ -8,6 +8,7 @@ import api from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { useLanguageStore } from '../store/languageStore';
 import { makeOrder, makeUser } from '../test/factories';
+import { aMomentLater } from '../test/later';
 import type { Complaint } from '../types';
 import Complaints from './Complaints';
 
@@ -79,6 +80,7 @@ it('an answered complaint may be taken to RIZQIM, after a question', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'RIZQIM yordamiga yuborish' }));
   await flush();
   expect(post).not.toHaveBeenCalled();
+  aMomentLater();
   fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'RIZQIM yordamiga yuborish' }));
   await flush();
   expect(post).toHaveBeenCalledWith('/complaints/7/escalate');

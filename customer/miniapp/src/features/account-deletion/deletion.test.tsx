@@ -13,6 +13,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useCartStore } from '../../store/cartStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { makeUser } from '../../test/factories';
+import { aMomentLater } from '../../test/later';
 import { DeletionPage } from './DeletionPage';
 import { WaitingScreen } from './WaitingScreen';
 import { setWaiting, useDeletion } from './state';
@@ -42,6 +43,7 @@ const CANCEL = 'post /me/deletion/cancel';
 
 const turn = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 const click = async (name: string | RegExp) => {
+  aMomentLater();
   fireEvent.click(screen.getByRole('button', { name }));
   await turn();
 };
@@ -251,6 +253,22 @@ describe('asking for a deletion', () => {
     open();
     expect(text()).toMatch(addresses);
     expect(text()).toMatch(promo);
+  });
+
+  it('the red button does not answer a second tap, and does not stand where the first one was', async () => {
+    useAuthStore.getState().updateUser({ balance: 0 });
+    serve(CODE, 422, fixture('deletion.422.phone_not_verified'));
+    open();
+    await click('Davom etish');
+    const [first, last] = screen.getAllByRole('button').slice(-2);
+    expect([first, last].map((button) => button.textContent)).toEqual(["O'chirishni so'rash", 'Hisobni saqlash']);
+    fireEvent.click(first);
+    aMomentLater(690);
+    fireEvent.click(first);
+    await turn();
+    expect(sent.map(({ url }) => url)).toEqual([CODE]);
+    await click("O'chirishni so'rash");
+    expect(sent.map(({ url }) => url)).toEqual([CODE, ASK]);
   });
 
   it('an account without a proved phone confirms with a fresh sign-in', async () => {

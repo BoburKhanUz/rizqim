@@ -9,6 +9,7 @@ import { useLanguageStore } from '../store/languageStore';
 import { makeOrder, makeStore, makeUser } from '../test/factories';
 import { failedRequest } from '../test/httpErrors';
 import { serveOrdersApi } from '../test/ordersApi';
+import { aMomentLater } from '../test/later';
 import type { Order } from '../types';
 import Orders from './Orders';
 
@@ -99,6 +100,7 @@ describe('Orders: paying an unpaid online order', () => {
     expect(dialog).toHaveTextContent(words);
 
     post.mockResolvedValue({ data: { success: true, data: orderAt(1, { status: 'canceled', payment_status: 'paid' }) } });
+    aMomentLater();
     fireEvent.click(within(dialog).getAllByRole('button').at(-1)!);
     await waitFor(() => expect(post).toHaveBeenCalledWith(`/orders/${uuidOf(1)}/cancel`, expect.objectContaining({ reason: 'customer_request' })));
   });

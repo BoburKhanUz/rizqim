@@ -4,6 +4,7 @@ import { ActionBar, RoundButton, ShopButton, softFieldClass } from '../../compon
 import { FOCUS } from '../../components/look/classes';
 import { useFullScreenPage } from '../../components/navigation/fullScreen';
 import { useLeave } from '../../components/navigation/useLeave';
+import { useSettled } from '../../hooks/useSettled';
 import { cx, Field } from '../../components/ui';
 import { orderViewTexts } from '../../i18n/extra/orderView';
 import { getApiErrorMessage, logApiError } from '../../lib/apiError';
@@ -28,6 +29,8 @@ export function RatePage({ order }: { order: Order }) {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [isSending, setIsSending] = useState(false);
+  // Opened from a button at the same place, with the stars already chosen; a star and then the button may be fast
+  const settled = useSettled(order.uuid, false);
   useFullScreenPage();
 
   const send = async () => {
@@ -91,7 +94,7 @@ export function RatePage({ order }: { order: Order }) {
       </Field>
 
       <ActionBar>
-        <ShopButton kind="main" fullWidth loading={isSending} disabled={offline} onClick={() => void send()}>
+        <ShopButton kind="main" fullWidth loading={isSending} disabled={offline} onClick={() => void (settled() && send())}>
           {isSending ? t('rateSending') : t('rateSend')}
         </ShopButton>
       </ActionBar>

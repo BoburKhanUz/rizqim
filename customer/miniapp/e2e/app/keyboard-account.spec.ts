@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test'
 import { installDeletion } from '../deletionFlow'
 import { aboveKeyboard, PHONE } from '../keyboardFlow'
+import { settled } from '../settled'
 import { answer, expect, test } from './sessionServer'
 
 // The installed app's own screens with a field, while the phone says how tall its keyboard is and leaves the page as it
@@ -20,6 +21,7 @@ test('another number: the number, then the code from the old one and from the ne
   await field.fill('912345678')
   await native.keyboard(300)
   await aboveKeyboard(page, 'Raqam', { field, button, out })
+  await settled(page)
   await button.click()
   await expect(page.getByText(/eski raqamingizni tasdiqlang/)).toBeVisible()
   await aboveKeyboard(page, 'Raqam-kod', { field, button, out })

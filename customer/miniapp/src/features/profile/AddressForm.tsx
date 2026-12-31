@@ -123,7 +123,7 @@ export function AddressForm({ address, locations }: { address?: Address; locatio
 
   const remove = async (id: number) => {
     hapticFeedback('medium');
-    if (!(await showConfirm(t('addressDeleteConfirm'), { destructive: true, confirmText: t('addressDeleteAction') }))) return;
+    if (!(await showConfirm(t('addressDeleteConfirm'), { destructive: true, careful: true, confirmText: t('addressDeleteAction') }))) return;
     leave();
     deleteAddress(id);
     hapticFeedback('success');

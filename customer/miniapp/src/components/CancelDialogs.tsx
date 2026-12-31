@@ -4,6 +4,7 @@ import { CANCEL_NOTE_MAX_LENGTH, getStaffCancelReasonLabel, getStaffCancelReason
 import { hapticFeedback } from '../lib/telegram';
 import { Button, cx } from '@rizqim/ui';
 import { useLook } from '../lib/look';
+import { useSettled } from '../hooks/useSettled';
 import { useOffline } from '../platform/hooks';
 import { softFieldClass } from './look/classes';
 import { Dialog } from './ui/Dialog';
@@ -82,6 +83,7 @@ export function CustomerCancelDialog({ paid, isPending, error, onConfirm, onClos
   const language = useLanguageStore((state) => state.language);
   const [note, setNote] = useState('');
   const noteId = useId();
+  const settled = useSettled('cancel');
 
   return (
     <Dialog
@@ -104,7 +106,7 @@ export function CustomerCancelDialog({ paid, isPending, error, onConfirm, onClos
           isPending={isPending}
           canConfirm
           onClose={onClose}
-          onConfirm={() => onConfirm(note.trim())}
+          onConfirm={() => settled() && onConfirm(note.trim())}
           confirmLabel={pick(language, { uz: 'Bekor qilish', ru: 'Отменить заказ', en: 'Cancel order' })}
         />
       }

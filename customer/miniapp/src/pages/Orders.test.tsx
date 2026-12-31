@@ -8,6 +8,7 @@ import { useLanguageStore, type Language } from '../store/languageStore';
 import { makeOrder, makeOrderItem, makeStore, makeUser } from '../test/factories';
 import { failedRequest } from '../test/httpErrors';
 import { ordersResponse, serveOrdersApi } from '../test/ordersApi';
+import { aMomentLater } from '../test/later';
 import type { Order, OrderStatus } from '../types';
 import Orders from './Orders';
 
@@ -439,6 +440,7 @@ describe('Orders: cancelling an order', () => {
     const activeCallsBefore = get.mock.calls.filter(([, config]) => (config?.params as { scope?: string })?.scope === 'active').length;
 
     fireEvent.change(within(dialog).getByLabelText(/Izoh/), { target: { value: '  Adashib buyurtma berdim  ' } });
+    aMomentLater();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -455,6 +457,7 @@ describe('Orders: cancelling an order', () => {
     post.mockResolvedValue({ data: { success: true, data: {} } });
     const dialog = await openDialog();
 
+    aMomentLater();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
 
     await waitFor(() => expect(post).toHaveBeenCalled());
@@ -472,6 +475,7 @@ describe('Orders: cancelling an order', () => {
     post.mockRejectedValue(failedRequest(422, { message: 'Buyurtma allaqachon qabul qilingan, uni bekor qilib bo\'lmaydi.' }, '/orders/x/cancel'));
     const dialog = await openDialog();
 
+    aMomentLater();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent("Buyurtma allaqachon qabul qilingan, uni bekor qilib bo'lmaydi.");
@@ -484,6 +488,7 @@ describe('Orders: cancelling an order', () => {
     post.mockRejectedValue(failedRequest(429, { message: 'Too Many Attempts.' }, '/orders/x/cancel'));
     const dialog = await openDialog();
 
+    aMomentLater();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent("Juda ko'p urinish. Birozdan so'ng qayta urinib ko'ring.");
@@ -493,6 +498,7 @@ describe('Orders: cancelling an order', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     post.mockRejectedValue(failedRequest(429, {}, '/orders/x/cancel'));
     const dialog = await openDialog();
+    aMomentLater();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }));
     await within(dialog).findByRole('alert');
 

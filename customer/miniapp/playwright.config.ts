@@ -14,7 +14,7 @@ export const E2E_APP_API_ORIGIN = 'http://api.app.test'
 const SHARED = [
   'marketplace.spec.ts', 'menu.spec.ts', 'combo-pickup.spec.ts', 'look.spec.ts', 'order-tracking.spec.ts',
   'address-map.spec.ts', 'customer-history.spec.ts', 'customer-cancel.spec.ts', 'customer-receipts.spec.ts', 'slow-orders.spec.ts', 'out-of-area-pickup.spec.ts',
-  'large-text.spec.ts', 'keyboard-orders.spec.ts',
+  'large-text.spec.ts', 'keyboard-orders.spec.ts', 'second-tap.spec.ts',
 ]
 const isCI = Boolean(process.env.CI)
 

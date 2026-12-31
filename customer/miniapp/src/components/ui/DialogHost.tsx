@@ -1,3 +1,4 @@
+import { useSettled } from '../../hooks/useSettled';
 import { useDialogQueue } from '../../lib/dialogs';
 import { Button } from '@rizqim/ui';
 import { Dialog } from './Dialog';
@@ -6,6 +7,7 @@ import { Dialog } from './Dialog';
 // available: one at a time, in the order they were asked. Mounted once, in App.
 export function DialogHost() {
   const current = useDialogQueue((state) => state.queue[0]);
+  const settled = useSettled(current?.id ?? null);
   if (!current) return null;
   const cancel = current.buttons.find((button) => button.type === 'cancel');
   return (
@@ -23,7 +25,10 @@ export function DialogHost() {
           key={button.id}
           variant={button.type === 'cancel' ? 'secondary' : button.type === 'destructive' ? 'danger' : 'primary'}
           data-autofocus={index === current.buttons.length - 1 ? true : undefined}
-          onClick={() => current.resolve(button.id)}
+          onClick={() => {
+            if (current.careful && button.type !== 'cancel' && !settled()) return;
+            current.resolve(button.id);
+          }}
         >
           {button.text}
         </Button>

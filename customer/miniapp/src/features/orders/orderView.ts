@@ -46,12 +46,13 @@ export function stepsOf(order: Pick<Order, 'status' | 'type'>): OrderSteps | nul
 }
 
 /** The headline of an open order and what comes next; null: only the status as it came. */
-export function headlineOf(order: Pick<Order, 'status' | 'type'>): { title: Text; hint?: Text } | null {
+export function headlineOf(order: Pick<Order, 'status' | 'type' | 'pickup_at'>): { title: Text; hint?: Text } | null {
   switch (order.status) {
     case 'new':
       return { title: 'new', hint: 'newHint' };
     case 'accepted':
-      return { title: 'accepted', hint: 'acceptedHint' };
+      // Ordered for a later hour: nothing starts soon
+      return order.pickup_at ? { title: 'accepted' } : { title: 'accepted', hint: 'acceptedHint' };
     case 'preparing':
       return { title: 'preparing' };
     case 'ready':

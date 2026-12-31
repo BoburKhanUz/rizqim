@@ -3,6 +3,8 @@ import { formatDate } from '@rizqim/ui';
 import { ActionBar, ShopButton } from '../../components/look';
 import { useFullScreenPage } from '../../components/navigation/fullScreen';
 import { PageHeader } from '../../components/ui';
+import { useIsOpen } from '../../hooks/useIsOpen';
+import { useSettled } from '../../hooks/useSettled';
 import { deletionTexts } from '../../i18n/extra/accountDeletion';
 import { signinTexts } from '../../i18n/extra/signin';
 import { formatMoney } from '../../lib/format';
@@ -56,6 +58,8 @@ export function DeletionPage({ onClose }: { onClose: () => void }) {
   // A proof the server has not used yet: it asked about the cashback first. '': none is needed (no proved phone)
   const [proof, setProof] = useState<string | null>(null);
   const running = useRef(false);
+  const open = useIsOpen();
+  const settled = useSettled(`${step.name} ${proof}`);
   useFullScreenPage();
   const money = (amount: number) => formatMoney(amount, language);
   const digits = getUzPhoneDigits(user?.phone);
@@ -116,19 +120,20 @@ export function DeletionPage({ onClose }: { onClose: () => void }) {
         const waiting = readWaiting(answer.data) ?? { executeAfter: null, heldReason: null };
         // The server has ended every session, this one too. In Telegram the waiting screen takes the app's place and the
         // next request signs in again by itself; the installed app says goodbye first
-        if (platform.features.signOut) setStep({ name: 'done', waiting });
-        else deletionAsked(waiting);
+        if (!platform.features.signOut) deletionAsked(waiting);
+        else if (open.current) setStep({ name: 'done', waiting });
+        else leaveAccount();
       },
       code,
     );
 
   const done = step.name === 'done';
-  // The session is over: the only way from here is out of the account
-  useBackLayer(done, leaveAccount);
+  // Asked, the server may already have ended the session: its answer is waited for. Then the only way is out of the account
+  useBackLayer(busy || done, done ? leaveAccount : () => {});
 
   return (
     <div className="px-5 pb-4 animate-fade-in">
-      <PageHeader title={done ? t('doneTitle') : t('title')} back={!done} />
+      <PageHeader title={done ? t('doneTitle') : t('title')} back={!done && !busy} />
       <div className="mt-2 flex flex-col gap-5">
         {step.name === 'explain' && (
           <>
@@ -157,7 +162,7 @@ export function DeletionPage({ onClose }: { onClose: () => void }) {
               <ShopButton kind="main" fullWidth disabled={busy} onClick={onClose}>
                 {t('keep')}
               </ShopButton>
-              <ShopButton kind="link" fullWidth className="enabled:text-danger-soft-fg" loading={busy} disabled={keshbek > 0 && !agreed} onClick={() => void (proof === null ? sendCode() : request(proof || undefined))}>
+              <ShopButton kind="link" fullWidth className="enabled:text-danger-soft-fg" loading={busy} disabled={keshbek > 0 && !agreed} onClick={() => void (proof === null ? sendCode() : settled() && request(proof || undefined))}>
                 {t('continue')}
               </ShopButton>
             </ActionBar>
@@ -182,11 +187,12 @@ export function DeletionPage({ onClose }: { onClose: () => void }) {
             <p className="text-item">{t('confirmText')}</p>
             <ActionBar className="gap-1 pb-3">
               <FormError message={error} />
+              {/* The other way round than on the first step: where "continue" stood is the way to keep the account */}
+              <ShopButton kind="link" fullWidth className="enabled:text-danger-soft-fg" loading={busy} onClick={() => void (settled() && request())}>
+                {t('confirm')}
+              </ShopButton>
               <ShopButton kind="main" fullWidth disabled={busy} onClick={onClose}>
                 {t('keep')}
-              </ShopButton>
-              <ShopButton kind="link" fullWidth className="enabled:text-danger-soft-fg" loading={busy} onClick={() => void request()}>
-                {t('confirm')}
               </ShopButton>
             </ActionBar>
           </>
