@@ -19,6 +19,7 @@ describe('tabOf', () => {
     ['/', '/'], ['/stores', '/'], ['/stores/ranking', '/'], [STORE, '/'], ['/category/3', '/'],
     ['/cart', '/cart'], ['/orders', '/orders'],
     ['/profile', '/profile'], ['/notifications', '/profile'], ['/complaints', '/profile'],
+    ['/profile/settings', '/profile'], ['/profile/addresses/new', '/profile'], ['/orders/00000000-0000-4000-8000-000000000001', '/orders'],
     ['/orders/', '/orders'],
   ])('%s belongs to %s', (path, tab) => {
     expect(tabOf(path, getNavItems('customer'))).toBe(tab);

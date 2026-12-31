@@ -52,14 +52,15 @@ export function getNavItems(role: UserRole | null | undefined): NavItem[] {
 }
 
 // The pages that are no tab themselves, by the tab they belong to: the shop's under the catalogue, the person's own under
-// the profile (both have the bell and the way to the complaints)
+// the profile (both have the bell and the way to the complaints), an order under the orders
 const SHOP_PAGES = /^\/(?:stores?|category)(?:\/|$)/;
-const OWN_PAGES = /^\/(?:notifications|complaints)(?:\/|$)/;
+const OWN_PAGES = /^\/(?:notifications|complaints|profile)(?:\/|$)/;
+const ORDER_PAGES = /^\/orders(?:\/|$)/;
 
 // The tab of `items` that `pathname` belongs to: itself, or the one its page is under; null when the role has no such tab.
 export function tabOf(pathname: string, items: NavItem[]): string | null {
   const path = pathname.replace(/(.)\/+$/, '$1');
-  const tab = SHOP_PAGES.test(path) ? '/' : OWN_PAGES.test(path) ? PROFILE.to : path;
+  const tab = SHOP_PAGES.test(path) ? '/' : OWN_PAGES.test(path) ? PROFILE.to : ORDER_PAGES.test(path) ? '/orders' : path;
   return items.some((item) => item.to === tab) ? tab : null;
 }
 

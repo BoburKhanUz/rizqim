@@ -2,6 +2,7 @@ import { formatDate } from '@rizqim/ui';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { AxiosAdapter } from 'axios';
 import { AxiosError } from 'axios';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { platform } from '../../platform';
 import api from '../../services/api';
@@ -12,7 +13,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useCartStore } from '../../store/cartStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { makeUser } from '../../test/factories';
-import { DeletionDialog } from './DeletionDialog';
+import { DeletionPage } from './DeletionPage';
 import { WaitingScreen } from './WaitingScreen';
 import { setWaiting, useDeletion } from './state';
 
@@ -50,6 +51,7 @@ const typeCode = async (code = '123456') => {
 };
 const text = () => document.body.textContent ?? '';
 const onClose = vi.fn();
+const open = () => render(<MemoryRouter><DeletionPage onClose={onClose} /></MemoryRouter>);
 
 const before = api.defaults.adapter;
 beforeEach(() => {
@@ -70,7 +72,7 @@ afterEach(() => {
 
 describe('asking for a deletion', () => {
   it('says what is lost and what stays before anything is sent', async () => {
-    render(<DeletionDialog onClose={onClose} />);
+    open();
     expect(text()).toMatch(/14 kundan keyin/);
     expect(text()).toMatch(/Keshbekingiz: 15\s000/);
     expect(text()).toMatch(/Saqlangan manzillaringiz/);
@@ -92,17 +94,24 @@ describe('asking for a deletion', () => {
     ['en', /receipts: without your name, number or address/, /up to 12 months/, /Your debt: 15[\s,]000.*up to 12 months/],
   ] as const)('says what the records keep and how long a debt or a restriction is remembered (%s)', (language, orders, mark, debt) => {
     useLanguageStore.setState({ language });
-    const { unmount } = render(<DeletionDialog onClose={onClose} />);
+    const { unmount } = open();
     expect(text()).toMatch(orders);
     expect(text()).toMatch(mark);
     unmount();
     useAuthStore.getState().setAuth('token', makeUser({ balance: '-15000.00' }), null, false);
-    render(<DeletionDialog onClose={onClose} />);
+    open();
     expect(text()).toMatch(debt);
   });
 
+  it('the account can be kept, also from the page itself', async () => {
+    open();
+    await click('Hisobni saqlash');
+    expect(onClose).toHaveBeenCalled();
+    expect(sent).toEqual([]);
+  });
+
   it('is sent with the code and the cashback given up; Telegram then shows the waiting screen', async () => {
-    render(<DeletionDialog onClose={onClose} />);
+    open();
     fireEvent.click(screen.getByRole('checkbox'));
     await click('Davom etish');
     expect(text()).toContain('+998 90 123 45 67');
@@ -113,7 +122,7 @@ describe('asking for a deletion', () => {
 
   it('without cashback there is nothing to agree to, and a debt is named', async () => {
     useAuthStore.getState().updateUser({ balance: -5000 });
-    render(<DeletionDialog onClose={onClose} />);
+    open();
     expect(text()).toMatch(/Qarzingiz: 5\s000/);
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     await click('Davom etish');
@@ -124,10 +133,11 @@ describe('asking for a deletion', () => {
   it('the installed app says goodbye, then signs out', async () => {
     vi.spyOn(platform.features, 'signOut', 'get').mockReturnValue(true);
     useAuthStore.getState().updateUser({ balance: 0 });
-    render(<DeletionDialog onClose={onClose} />);
+    open();
     await click('Davom etish');
     await typeCode();
-    expect(screen.getByRole('dialog')).toHaveTextContent("So'rovingiz qabul qilindi");
+    expect(screen.getByRole('heading', { name: "So'rovingiz qabul qilindi" })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Orqaga' })).not.toBeInTheDocument();
     expect(text()).toContain('qayta kiring');
     await click('Tushunarli');
     expect(useAuthStore.getState().token).toBeNull();
@@ -145,7 +155,7 @@ describe('asking for a deletion', () => {
     const said = new Set<string>();
     for (const [status, name] of REFUSALS) {
       serve(CODE, status, fixture(name));
-      const { unmount } = render(<DeletionDialog onClose={onClose} />);
+      const { unmount } = open();
       fireEvent.click(screen.getAllByRole('button').find((button) => /Davom|Продолжить|Continue/.test(button.textContent ?? '')) as HTMLElement);
       await turn();
       const alert = screen.getByRole('alert').textContent ?? '';
@@ -158,7 +168,7 @@ describe('asking for a deletion', () => {
 
   it('a wrong code can be corrected; an off switch takes the offer away', async () => {
     useAuthStore.getState().updateUser({ balance: 0 });
-    render(<DeletionDialog onClose={onClose} />);
+    open();
     await click('Davom etish');
     serve(ASK, 422, fixture('deletion.422.code_invalid'));
     await typeCode('111111');
@@ -170,7 +180,7 @@ describe('asking for a deletion', () => {
 
   it('cashback that changed meanwhile is shown and agreed to again', async () => {
     useAuthStore.getState().updateUser({ balance: 0 });
-    render(<DeletionDialog onClose={onClose} />);
+    open();
     await click('Davom etish');
     serve(ASK, 422, fixture('deletion.422.keshbek_confirmation_required'));
     await typeCode();
@@ -181,7 +191,7 @@ describe('asking for a deletion', () => {
   describe('cashback this screen did not know of costs no second SMS', () => {
     const agreeAgain = async () => {
       useAuthStore.getState().updateUser({ balance: 0 });
-      render(<DeletionDialog onClose={onClose} />);
+      open();
       await click('Davom etish');
       serve(ASK, 422, fixture('deletion.422.keshbek_confirmation_required'));
       await typeCode();
@@ -221,7 +231,7 @@ describe('asking for a deletion', () => {
       useAuthStore.getState().updateUser({ balance: 0 });
       serve(CODE, 422, fixture('deletion.422.phone_not_verified'));
       serve(ASK, 422, fixture('deletion.422.keshbek_confirmation_required'));
-      render(<DeletionDialog onClose={onClose} />);
+      open();
       await click('Davom etish');
       await click("O'chirishni so'rash");
       fireEvent.click(screen.getByRole('checkbox'));
@@ -238,7 +248,7 @@ describe('asking for a deletion', () => {
     ['en', /addresses: they are kept on this device only/, /One-time promo codes.*up to 12 months/],
   ] as const)('says where the addresses are, and that used promo codes are remembered (%s)', (language, addresses, promo) => {
     useLanguageStore.setState({ language });
-    render(<DeletionDialog onClose={onClose} />);
+    open();
     expect(text()).toMatch(addresses);
     expect(text()).toMatch(promo);
   });
@@ -248,7 +258,7 @@ describe('asking for a deletion', () => {
     serve(CODE, 422, fixture('deletion.422.phone_not_verified'));
     serve(ASK, 403, fixture('deletion.403.reauth_required'));
     const close = vi.spyOn(platform, 'close').mockImplementation(() => {});
-    render(<DeletionDialog onClose={onClose} />);
+    open();
     await click('Davom etish');
     await click("O'chirishni so'rash");
     expect(sent.at(-1)).toEqual({ url: ASK, body: {} });
@@ -288,7 +298,7 @@ describe('waiting for the deletion', () => {
     afterEach(resetLaunch);
     const ask = async () => {
       useAuthStore.getState().updateUser({ balance: 0 });
-      const { unmount } = render(<DeletionDialog onClose={onClose} />);
+      const { unmount } = open();
       await click('Davom etish');
       await typeCode();
       unmount();

@@ -6,6 +6,8 @@ import api from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { useAddressStore } from '../store/useAddressStore';
 import { useLanguageStore } from '../store/languageStore';
+import { useMainButtonFallback } from '../hooks/useMainButton';
+import { DialogHost } from '../components/ui/DialogHost';
 import { makeStore, makeUser } from '../test/factories';
 import CustomerProfile from './CustomerProfile';
 
@@ -53,8 +55,9 @@ beforeEach(() => {
 async function open() {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/profile/addresses']}>
         <CustomerProfile />
+        <DialogHost />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -71,7 +74,7 @@ it('an address is read aloud whole: two of the same name can be told apart', asy
 });
 
 async function addByLocation() {
-  fireEvent.click(screen.getByRole('button', { name: 'Yangi manzil' }));
+  act(() => useMainButtonFallback.getState().onClick());
   fireEvent.change(screen.getByRole('textbox', { name: 'Manzil nomi (masalan: Uyim, Ofis)' }), { target: { value: 'Uyi' } });
   fireEvent.click(screen.getByRole('button', { name: 'Joylashuvimni aniqlash' }));
   await flush();
@@ -117,7 +120,7 @@ describe('CustomerProfile: the district of a pinned address', () => {
     expect(cardText()).not.toContain('Asaka');
     expect(cardText().match(/Andijon viloyati/g)).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Manzilni tahrirlash' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Manzilni tahrirlash: Uyi' }));
     fireEvent.click(screen.getByRole('button', { name: "O'zgarishlarni saqlash" }));
     await flush();
 
@@ -125,4 +128,17 @@ describe('CustomerProfile: the district of a pinned address', () => {
     expect(saved().district_name).toBeUndefined();
     expect(saved().region_id).toBe(2);
   });
+});
+
+it('an address is deleted from its own page, after a question', async () => {
+  const address = { title: 'Uy', lat: 41.28, lng: 69.2 };
+  useAddressStore.setState({ addresses: [{ ...address, id: 1, address: 'Chilonzor 9', is_default: true }, { ...address, id: 2, title: 'Ish', address: 'Yunusobod 4', is_default: false }], selectedAddressId: 1 });
+  await open();
+  fireEvent.click(screen.getByRole('link', { name: 'Manzilni tahrirlash: Uy' }));
+  fireEvent.click(screen.getByRole('button', { name: "Manzilni o'chirish" }));
+  expect(useAddressStore.getState().addresses).toHaveLength(2);
+  fireEvent.click(await screen.findByRole('button', { name: "O'chirish" }));
+  await flush();
+  expect(useAddressStore.getState().addresses.map(({ id }) => id)).toEqual([2]);
+  expect(screen.getByRole('button', { name: 'Ish Yunusobod 4' })).toBePressed();
 });

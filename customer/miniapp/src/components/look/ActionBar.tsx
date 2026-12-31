@@ -30,6 +30,9 @@ export function ActionBar({ children, line = false, className }: { children: Rea
       <div
         ref={ref}
         data-testid="action-bar"
+        // While something is typed the field keeps the focus: else the keyboard goes at the first touch and the button moves
+        // away from under the finger before the tap is over
+        onMouseDown={typing ? (event) => event.preventDefault() : undefined}
         className={cx(
           'fixed inset-x-0 bottom-[calc(var(--rz-keyboard,0px)+var(--rz-dock-height,0px))] z-40 mx-auto flex max-w-md flex-col gap-2.5 bg-page px-5 pt-3',
           // Above the tabs or the keyboard 12px; at the edge of the screen 22px, or the home indicator

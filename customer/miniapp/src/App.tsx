@@ -27,6 +27,7 @@ import { useSubPage } from './lib/subPage';
 import { useKeyboard } from './platform/hooks';
 import { useTelegramBackButton } from './hooks/useTelegramBackButton';
 import { BottomNav } from './components/navigation/BottomNav';
+import { useIsFullScreen } from './components/navigation/fullScreen';
 import { FloatingCartBar } from './components/navigation/FloatingCartBar';
 import { getNavItems, getRootPaths } from './components/navigation/navItems';
 import { BottomDock } from './components/ui/BottomDock';
@@ -109,11 +110,12 @@ const isMenu = (pathname: string, search: string) => pathname.startsWith('/store
 function AppDock() {
   const { pathname, search } = useLocation();
   const { user } = useAuthStore();
+  const isFullScreen = useIsFullScreen();
   const subPage = useSubPage((state) => state.open);
   // Followed for --rz-keyboard: the main button stands on the keyboard also where no tabs ask for it
   useKeyboard();
   const showCartBar = isCustomerRole(user?.role) && isMenu(pathname, search);
-  const showNav = !NAV_HIDDEN_PATHS.includes(pathname) && !showCartBar && subPage === null;
+  const showNav = !NAV_HIDDEN_PATHS.includes(pathname) && !showCartBar && !isFullScreen && subPage === null;
   return (
     <BottomDock withNav={showNav}>
       <MainButtonHost />
@@ -239,8 +241,8 @@ function AppContent() {
             {/* The routes besides the customer's own: the staff screens in Telegram, none in the installed app */}
             {shell.routes()}
             <Route path="/cart" element={<Cart />} />
-            <Route path="/orders" element={<Orders />} />
-            <Route path="/profile" element={isCustomer ? <CustomerProfile /> : shell.staffProfile() ?? <CustomerProfile />} />
+            <Route path="/orders/:uuid?/rate?" element={<Orders />} />
+            <Route path="/profile/:page?/:item?" element={isCustomer ? <CustomerProfile /> : shell.staffProfile() ?? <CustomerProfile />} />
             <Route path="/complaints" element={<Complaints />} />
             <Route path="/success" element={<Success />} />
             <Route path="/notifications" element={<Notifications />} />

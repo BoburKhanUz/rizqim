@@ -48,11 +48,16 @@ const click = async (name: string | RegExp) => {
   fireEvent.click(screen.getByRole('button', { name }));
   await turn();
 };
+const go = async (name: string | RegExp) => {
+  fireEvent.click(screen.getByRole('link', { name }));
+  await turn();
+};
 const typeIn = async (value: string) => {
-  fireEvent.change(within(screen.getByRole('dialog')).getByRole('textbox'), { target: { value } });
+  fireEvent.change(screen.getByRole('textbox'), { target: { value } });
   await turn();
 };
 const dialog = () => screen.getByRole('dialog');
+const shown = () => document.body;
 
 const before = api.defaults.adapter;
 const poll = phoneChangeWaits.poll;
@@ -83,11 +88,11 @@ const installedApp = () => {
   vi.spyOn(platform.features, 'phonePrompt', 'get').mockReturnValue(false);
 };
 
-async function show(page = <CustomerProfile />) {
+async function show(path = '/profile/settings', page = <CustomerProfile />) {
   useAuthStore.getState().setAuth('token', user, null, true);
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         {page}
         <DialogHost />
       </MemoryRouter>
@@ -97,12 +102,39 @@ async function show(page = <CustomerProfile />) {
 }
 
 describe('the profile in Telegram', () => {
+  it('has the number in its form: shown until it is asked to be changed, then sent through the SMS flow', async () => {
+    serve('post /phone/send-code', 200, { success: true, message: '' });
+    await show('/profile/info');
+    expect(screen.queryByRole('textbox', { name: /Telefon/ })).not.toBeInTheDocument();
+    await click("O'zgartirish");
+    fireEvent.change(screen.getByRole('textbox', { name: /Telefon/ }), { target: { value: '12' } });
+    await click('Saqlash');
+    expect(screen.getByRole('alert')).toHaveTextContent('+998');
+    fireEvent.change(screen.getByRole('textbox', { name: /Telefon/ }), { target: { value: '+998907654321' } });
+    await click('Saqlash');
+    expect(dialog()).toHaveTextContent('Yangi telefon raqam');
+    expect(posts()).toEqual([]);
+  });
+
+  it('does not open the page of the app that changes the number', async () => {
+    await show('/profile/phone');
+    expect(screen.getByRole('heading', { name: "Profil ma'lumotlari" })).toBeInTheDocument();
+  });
+
+  it('changes the language', async () => {
+    await show();
+    await click(/^Til/);
+    fireEvent.click(within(dialog()).getByRole('radio', { name: 'Русский' }));
+    expect(useLanguageStore.getState().language).toBe('ru');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Настройки' })).toBeInTheDocument();
+  });
+
   it('has nothing of the app: no sign-out, no change of number, no notifications row', async () => {
     await show();
-    for (const name of ['Chiqish', "Raqamni o'zgartirish"]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    for (const name of ['Hisobdan chiqish', "Raqamni o'zgartirish", 'Bildirishnomalar']) expect(screen.queryByText(name)).not.toBeInTheDocument();
     expect(screen.queryByText('Hisob')).not.toBeInTheDocument();
     expect(screen.queryByText(/versiyasi/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Buyurtma holati haqida xabar beramiz.')).not.toBeInTheDocument();
     // A proved number has nothing to turn on: nothing is asked either
     expect(sent.map(({ url }) => url)).not.toContain('get /app/config');
   });
@@ -147,14 +179,14 @@ describe('the profile in Telegram', () => {
 
   it('offers the deletion only when the server allows it', async () => {
     await show();
-    expect(screen.queryByRole('button', { name: "Hisobni o'chirish" })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: "Hisobni o'chirish" })).not.toBeInTheDocument();
   });
 
   it('opens the deletion', async () => {
     account({ account_deletion: true });
     await show();
-    await click("Hisobni o'chirish");
-    expect(dialog()).toHaveTextContent("Nima o'chadi");
+    await go("Hisobni o'chirish");
+    expect(shown()).toHaveTextContent("Nima o'chadi");
     expect(posts()).toEqual([]);
   });
 });
@@ -164,7 +196,7 @@ describe('the profile in the installed app', () => {
 
   it('signs out after a question', async () => {
     await show();
-    await click('Chiqish');
+    await click('Hisobdan chiqish');
     expect(useAuthStore.getState().token).toBe('token');
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Chiqish' }));
     await turn();
@@ -178,9 +210,16 @@ describe('the profile in the installed app', () => {
   });
 
   it('does not let the number be typed over: it changes in its own steps', async () => {
-    await show();
-    await click('Profilni tahrirlash');
+    await show('/profile');
+    await go('Profilni tahrirlash');
     expect(screen.queryByRole('textbox', { name: /Telefon/ })).not.toBeInTheDocument();
+    await click("O'zgartirish");
+    expect(screen.getByRole('heading', { name: "Raqamni o'zgartirish" })).toBeInTheDocument();
+    expect(posts()).toEqual([]);
+  });
+
+  it('saves the name alone', async () => {
+    await show('/profile/info');
     serve('post /user/profile', 200, { success: true, data: {} });
     fireEvent.click(screen.getByRole('button', { name: 'Saqlash' }));
     await turn();
@@ -192,12 +231,12 @@ describe('the profile in the installed app', () => {
     serve('post /me/phone-change/prove', 200, fixture('phone-change-prove.200.proved'));
     serve('post /me/phone-change/finish', 200, fixture('phone-change-finish.200'));
     await show();
-    await click("Raqamni o'zgartirish");
+    await go("Raqamni o'zgartirish");
     await typeIn('907654321');
     await click('Davom etish');
-    expect(dialog()).toHaveTextContent('+998 90 123 45 67');
+    expect(shown()).toHaveTextContent('+998 90 123 45 67');
     await typeIn('111111');
-    expect(dialog()).toHaveTextContent('+998 90 765 43 21');
+    expect(shown()).toHaveTextContent('+998 90 765 43 21');
     await typeIn('222222');
     const token = (fixture('phone-change.200.old_phone').data as { change_token: string }).change_token;
     expect(posts()).toEqual([
@@ -205,7 +244,7 @@ describe('the profile in the installed app', () => {
       { url: 'post /me/phone-change/prove', body: { change_token: token, code: '111111' } },
       { url: 'post /me/phone-change/finish', body: { change_token: token, code: '222222' } },
     ]);
-    expect(dialog()).toHaveTextContent("Raqamingiz o'zgardi: +998 90 765 43 21");
+    expect(shown()).toHaveTextContent("Raqamingiz o'zgardi: +998 90 765 43 21");
     expect(useAuthStore.getState().user?.phone).toBe('+998907654321');
   });
 
@@ -213,17 +252,17 @@ describe('the profile in the installed app', () => {
     serve('post /me/phone-change', 200, fixture('phone-change.200.telegram'));
     serve('post /me/phone-change/prove', 200, fixture('phone-change-prove.200.pending'));
     await show();
-    await click("Raqamni o'zgartirish");
+    await go("Raqamni o'zgartirish");
     await typeIn('907654321');
     await click('Davom etish');
-    expect(dialog()).toHaveTextContent('47');
+    expect(shown()).toHaveTextContent('47');
     act(() => foreground());
     await turn();
-    expect(dialog()).toHaveTextContent('47');
+    expect(shown()).toHaveTextContent('47');
     serve('post /me/phone-change/prove', 200, fixture('phone-change-prove.200.proved'));
     act(() => foreground());
     await turn();
-    expect(dialog()).toHaveTextContent('Endi yangi raqamga kelgan kodni yozing');
+    expect(shown()).toHaveTextContent('Endi yangi raqamga kelgan kodni yozing');
   });
 
   it('asks Telegram for the answer by itself too, and stops at a refusal', async () => {
@@ -231,7 +270,7 @@ describe('the profile in the installed app', () => {
     serve('post /me/phone-change', 200, fixture('phone-change.200.telegram'));
     serve('post /me/phone-change/prove', 410, fixture('phone-change-prove.410.denied'));
     await show();
-    await click("Raqamni o'zgartirish");
+    await go("Raqamni o'zgartirish");
     await typeIn('907654321');
     await click('Davom etish');
     expect(await screen.findByText(/Telegram'da rad etildi/)).toBeInTheDocument();
@@ -245,13 +284,12 @@ describe('the profile in the installed app', () => {
   it.each(['uz', 'ru', 'en'] as const)('every refusal has a text of its own (%s)', async (language) => {
     useLanguageStore.setState({ language });
     await show();
-    fireEvent.click(screen.getAllByRole('button').find((b) => /^(Raqamni o'zgartirish|Изменить номер|Change number)/.test(b.textContent ?? '')) as HTMLElement);
-    await turn();
+    await go(/^(Raqamni o'zgartirish|Изменить номер|Change number)/);
     const said = new Set<string>();
     for (const [status, name] of [[422, 'phone-change.422.same_phone'], [409, 'phone-change.409.review_account'], [403, 'phone-change.403.not_app_session']] as const) {
       serve('post /me/phone-change', status, fixture(name));
       await typeIn('907654321');
-      fireEvent.submit(within(dialog()).getByRole('textbox').closest('form') as HTMLFormElement);
+      fireEvent.submit(screen.getByRole('textbox').closest('form') as HTMLFormElement);
       await turn();
       said.add(screen.getByRole('alert').textContent ?? '');
     }
@@ -269,12 +307,12 @@ describe('the profile in the installed app', () => {
 
   it.each([
     ['granted', 'Yoqilgan', false],
-    ['prompt', "O'chirilgan.", true],
+    ['prompt', 'Buyurtma holatini telefoningizga yuboraylikmi?', true],
     ['denied', 'Telefon sozlamalarida', false],
     ['unsupported', 'Bu telefonda bildirishnoma ishlamaydi', false],
-  ] as const)('notifications %s: says so, on both pages', async (state, said, canAsk) => {
+  ] as const)('notifications %s: says so on their page', async (state, said, canAsk) => {
     permission = state;
-    await show(<Notifications />);
+    await show('/notifications', <Notifications />);
     expect(document.body.textContent).toContain(said);
     expect(screen.queryByRole('button', { name: 'Yoqish' }) !== null).toBe(canAsk);
     expect(request).not.toHaveBeenCalled();
@@ -284,9 +322,18 @@ describe('the profile in the installed app', () => {
     }
   });
 
-  it('the profile has the notifications row', async () => {
+  it.each([
+    ['granted', 'Yoqilgan', false],
+    ['prompt', "O'chirilgan.", true],
+    ['denied', 'Telefon sozlamalarida', false],
+    ['unsupported', 'Bu telefonda bildirishnoma ishlamaydi', false],
+  ] as const)('notifications %s: and in the settings', async (state, said, canAsk) => {
+    permission = state;
     await show();
-    expect(screen.getByText('Bildirishnomalar')).toBeInTheDocument();
+    expect(document.body.textContent).toContain(said);
+    if (canAsk) await click('Yoqish');
+    expect(screen.queryByRole('button', { name: 'Yoqish' })).not.toBeInTheDocument();
+    expect(request).toHaveBeenCalledTimes(canAsk ? 1 : 0);
   });
 });
 

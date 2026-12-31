@@ -1,18 +1,19 @@
 // What stands before the app for a signed-in person, and the two windows over it. The layout is the sign-in's
 // (features/signin/parts.tsx).
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Clock, CloudOff } from 'lucide-react';
-import { formatDate, formatDateTime } from '@rizqim/ui';
+import { CloudOff } from 'lucide-react';
+import { formatDateTime } from '@rizqim/ui';
 import { ActionBar, ShopButton, TextField } from '../../../components/look';
+import { DeletionWaits } from '../../../features/account-deletion/DeletionWaits';
 import type { Failure } from '../../../features/signin/answers';
 import { CodeForm } from '../../../features/signin/CodeForm';
 import { keepFocus } from '../../../features/signin/keepFocus';
 import { useTyping } from '../../../features/signin/useTyping';
-import { Help, RichText, Screen } from '../../../features/signin/parts';
+import { Help, Screen } from '../../../features/signin/parts';
 import { BrandLogo, Button, Dialog, FormError, Spinner } from '../../../features/signin/ui';
 import { failureText, maskedPhone } from '../../../features/signin/words';
 import { RESEND_AFTER_MS } from '../../../features/signin/useSignInFlow';
-import { signinTexts, type SigninText } from '../../../i18n/extra/signin';
+import { signinTexts } from '../../../i18n/extra/signin';
 import { getUzPhoneDigits } from '../../../lib/phone';
 import { useAuthStore } from '../../../store/authStore';
 import { useLanguageStore } from '../../../store/languageStore';
@@ -118,50 +119,25 @@ export function UpdateScreen({ onOrders }: { onOrders?: () => void }) {
   );
 }
 
-const HELD: Record<string, SigninText> = {
-  refund_due: 'deletionHeldRefund',
-  open_order: 'deletionHeldOrder',
-  open_complaint: 'deletionHeldComplaint',
-  new_date_pending: 'deletionHeldDate',
-  // K2: a former courier's account with a store; only a debt may come with the day the deletion goes ahead anyway
-  courier_credit: 'deletionHeldCourierCredit',
-  courier_debt: 'deletionHeldCourierDebt',
-};
-
 export function DeletionScreen({ deletion }: { deletion: PendingDeletion }) {
   const t = signinTexts.use();
-  const { language } = useLanguageStore();
   const { busy, error, ask } = useAsk();
-  const held = deletion.heldReason ? HELD[deletion.heldReason] : undefined;
-  const debtUntil = deletion.heldReason === 'courier_debt' ? deletion.executeAfter : null;
   return (
-    <Screen
-      mark={
-        <span className="flex size-29 items-center justify-center rounded-full bg-soft text-fg">
-          <Clock aria-hidden="true" className="size-14" />
-        </span>
+    <DeletionWaits
+      deletion={deletion}
+      error={error}
+      action={
+        <ShopButton kind="main" fullWidth loading={busy} onClick={() => void ask(cancelDeletion)}>
+          {t('deletionCancel')}
+        </ShopButton>
       }
-      title={t('deletionTitle')}
-      text={
+      footer={
         <>
-          <p>{debtUntil ? t('deletionHeldCourierDebtOn', { date: formatDate(debtUntil, language) }) : held ? t(held) : deletion.executeAfter ? <RichText text={t('deletionOn')} nodes={{ date: <strong className="font-bold text-fg">{formatDate(deletion.executeAfter, language)}</strong> }} /> : t('deletionNoDate')}</p>
-          <p className="mt-3">{t('deletionLocked')}</p>
+          <Help hints={['helpAccount']} supportUrl={supportUrl()} openUrl={openUrl} />
+          <SignOutButton disabled={busy} />
         </>
       }
-      help={<Help hints={['helpAccount']} supportUrl={supportUrl()} openUrl={openUrl} />}
-      busy={busy}
-      focusTitle
-      bar={
-        <ActionBar>
-          <ShopButton kind="main" fullWidth loading={busy} onClick={() => void ask(cancelDeletion)}>
-            {t('deletionCancel')}
-          </ShopButton>
-          <SignOutButton disabled={busy} />
-        </ActionBar>
-      }
-    >
-      <FormError message={error} />
-    </Screen>
+    />
   );
 }
 
