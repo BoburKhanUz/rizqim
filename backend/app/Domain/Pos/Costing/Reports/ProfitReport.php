@@ -101,6 +101,9 @@ final class ProfitReport
     /** SQL (%s = the amount this row bills): the amount whose line has a recorded cost. */
     public const COSTED_AMOUNT = "coalesce(sum(case when c.status = 'costed' then %s end), 0)";
 
+    /** SQL for a row of onlineLines(): the order's discount by the line's share of the order's live lines. */
+    public const ONLINE_DISCOUNT = 'coalesce(orders.discount, 0) * oi.total_price / nullif(oi.order_lines, 0)';
+
     public const FIGURES = 'revenue: string, costed_revenue: string, uncosted_revenue: string, cost: string, profit: string, food_cost_percent: string|null, margin_percent: string|null, coverage_percent: string|null';
 
     public const ROW = 'array{key: string, date: string|null, product_variant_id: int|null, name: string, variant_name: string|null, category_id: int|null, category_name: string|null, unit: string|null, quantity: string|null, ' . self::FIGURES . '}';
@@ -433,24 +436,7 @@ final class ProfitReport
         // Integers of our own query, written into the statement (SELECT's bindings would have to be ordered by hand)
         $pending = $recent === [] ? 'false' : 'oi.deleted_at is null and b.shift_id in (' . implode(',', $recent) . ')';
 
-        $query = DB::table('order_bill_items as bi')
-            ->join('order_bills as b', 'b.id', '=', 'bi.bill_id')
-            ->join('order_items as oi', 'oi.id', '=', 'bi.order_item_id')
-            // The store is named on the cost rows too (the tenant policy does the same for a tenant transaction)
-            ->leftJoin('order_item_costs as c', fn ($join) => $join->on('c.order_item_id', '=', 'oi.id')->where('c.store_id', '=', $store->id))
-            ->where('b.store_id', $store->id)
-            ->tap(fn (Builder $query) => CoveredOrders::sold($query, 'b'))
-            ->whereIn('b.shift_id', array_keys($shifts))
-            // The parts of a combo are zero-priced kitchen lines: the combo line carries the money and the cost
-            ->whereNull('oi.combo_parent_id')
-            // Voided after its bill was paid (a refunded order cancelled while cooking): not served, not a sale. L review
-            // F2: voided after the bill's shift was closed, it stays that day's sale (the refund is the later day's)
-            ->where(fn ($query) => $query->whereNull('oi.voided_at')->orWhereExists(fn ($query) => $query->selectRaw('1')->from('pos_shifts as sold')
-                ->whereColumn('sold.id', 'b.shift_id')->where('sold.store_id', $store->id)
-                ->where('sold.status', '!=', ShiftStatus::OPEN->value)->whereColumn('sold.closed_at', '<=', 'oi.voided_at')))
-            // Paid again after an earlier bill was given back: sold and costed on that bill's day, here only what goes over it
-            ->leftJoinSub(SoldOnce::lines((int) $store->id), 'again', 'again.bill_item_id', '=', 'bi.id')
-            ->whereRaw(SoldOnce::SOLD)
+        $query = self::billedLines((int) $store->id, array_keys($shifts))
             ->when($byDay, fn ($query) => $query->groupBy('b.shift_id')->addSelect('b.shift_id'));
 
         if (!$daySums) {
@@ -486,17 +472,42 @@ final class ProfitReport
     }
 
     /**
-     * The lines of the delivered online orders that did not pass the till (DayReport::onlineScopes).
+     * THE lines sold on these shifts, one row per billed line, with no select list: bi = order_bill_items, b = order_bills,
+     * oi = order_items, c = order_item_costs (left), again = what the bill only repeats (SoldOnce::QUANTITY, AMOUNT and
+     * DISCOUNT are the parts it sold). The day story (App\Domain\Pos\Reports\DayStory\DaySales) reads the same rows.
      *
-     * @param  list<Branch>  $branches
-     * @return list<array<string, mixed>>
+     * @param  list<int>  $shiftIds  the store's own
      */
-    private function online(Store $store, array $branches, string $from, string $to, bool $wholeStore, string $zone, bool $byDay, ?CarbonImmutable $pendingSince, bool $daySums = false): array
+    public static function billedLines(int $storeId, array $shiftIds): Builder
     {
-        // A moment of our own making (Y-m-d H:i:s), written into the statement
-        $pending = $pendingSince === null ? 'false' : "orders.created_at >= '" . $pendingSince->format('Y-m-d H:i:s') . "'";
-        // The order's discount by the line's share of the order's live lines
-        $discount = 'coalesce(orders.discount, 0) * oi.total_price / nullif(oi.order_lines, 0)';
+        return DB::table('order_bill_items as bi')
+            ->join('order_bills as b', 'b.id', '=', 'bi.bill_id')
+            ->join('order_items as oi', 'oi.id', '=', 'bi.order_item_id')
+            // The store is named on the cost rows too (the tenant policy does the same for a tenant transaction)
+            ->leftJoin('order_item_costs as c', fn ($join) => $join->on('c.order_item_id', '=', 'oi.id')->where('c.store_id', '=', $storeId))
+            ->where('b.store_id', $storeId)
+            ->tap(fn (Builder $query) => CoveredOrders::sold($query, 'b'))
+            ->whereIn('b.shift_id', $shiftIds)
+            // The parts of a combo are zero-priced kitchen lines: the combo line carries the money and the cost
+            ->whereNull('oi.combo_parent_id')
+            // Voided after its bill was paid (a refunded order cancelled while cooking): not served, not a sale. L review
+            // F2: voided after the bill's shift was closed, it stays that day's sale (the refund is the later day's)
+            ->where(fn ($query) => $query->whereNull('oi.voided_at')->orWhereExists(fn ($query) => $query->selectRaw('1')->from('pos_shifts as sold')
+                ->whereColumn('sold.id', 'b.shift_id')->where('sold.store_id', $storeId)
+                ->where('sold.status', '!=', ShiftStatus::OPEN->value)->whereColumn('sold.closed_at', '<=', 'oi.voided_at')))
+            // Paid again after an earlier bill was given back: sold and costed on that bill's day, here only what goes over it
+            ->leftJoinSub(SoldOnce::lines($storeId), 'again', 'again.bill_item_id', '=', 'bi.id')
+            ->whereRaw(SoldOnce::SOLD);
+    }
+
+    /**
+     * THE lines of delivered online orders, one row per live line: orders, oi = the line (with `composite` and `order_lines`),
+     * c = order_item_costs (left).
+     *
+     * @param  Builder  $orders  narrowed by one of DayReport::onlineScopes()
+     */
+    public static function onlineLines(int $storeId, Builder $orders): Builder
+    {
         // The live lines of ONE order, each with the sum of them all (what the discount is shared among). LATERAL: it
         // is read per order, through the index on order_items (order_id). Written as a plain join PostgreSQL chose,
         // for a month of one store's online orders, to read every line of every store instead
@@ -508,6 +519,23 @@ final class ProfitReport
             ->selectRaw('i.id, i.product_variant_id, i.product_name, i.variant_name, i.unit, (i.combo_parts is not null or i.set_parts is not null) as composite, '
                 . 'i.quantity, i.total_price, sum(i.total_price) over () as order_lines');
 
+        return $orders
+            ->joinLateral($live, 'oi')
+            ->leftJoin('order_item_costs as c', fn ($join) => $join->on('c.order_item_id', '=', 'oi.id')->where('c.store_id', '=', $storeId));
+    }
+
+    /**
+     * The lines of the delivered online orders that did not pass the till (DayReport::onlineScopes).
+     *
+     * @param  list<Branch>  $branches
+     * @return list<array<string, mixed>>
+     */
+    private function online(Store $store, array $branches, string $from, string $to, bool $wholeStore, string $zone, bool $byDay, ?CarbonImmutable $pendingSince, bool $daySums = false): array
+    {
+        // A moment of our own making (Y-m-d H:i:s), written into the statement
+        $pending = $pendingSince === null ? 'false' : "orders.created_at >= '" . $pendingSince->format('Y-m-d H:i:s') . "'";
+        $discount = self::ONLINE_DISCOUNT;
+
         $starts = [0 => PosSettings::timeOf(null)];
         foreach ($branches as $branch) {
             $starts[(int) $branch->id] = PosSettings::timeOf($branch->getAttribute('business_day_starts_at'));
@@ -515,9 +543,7 @@ final class ProfitReport
 
         $lines = [];
         foreach ($this->days->onlineScopes($store, $branches, $from, $to, $wholeStore) as $branchId => $scope) {
-            $query = $scope(DB::table('orders'))
-                ->joinLateral($live, 'oi')
-                ->leftJoin('order_item_costs as c', fn ($join) => $join->on('c.order_item_id', '=', 'oi.id')->where('c.store_id', '=', $store->id))
+            $query = self::onlineLines((int) $store->id, $scope(DB::table('orders')))
                 ->groupBy('oi.product_variant_id', 'oi.product_name', 'oi.variant_name', 'oi.unit', 'oi.composite')
                 ->selectRaw('oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit, oi.composite, '
                     . self::sums('oi.quantity', 'oi.total_price', $discount, $pending));
