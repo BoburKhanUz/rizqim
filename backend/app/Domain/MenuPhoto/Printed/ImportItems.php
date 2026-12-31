@@ -18,6 +18,9 @@ use App\Enums\MenuPriceDoubt;
  */
 final class ImportItems
 {
+    /** Two prices of one size: the higher is so many times the lower at most */
+    private const NEAR = 1.3;
+
     /** An item's name within its import: the photo's number and the dish's place on it, both from 1. */
     public static function key(int $photo, int $index): string
     {
@@ -67,19 +70,29 @@ final class ImportItems
         // Two sizes against one, half a portion against a whole one, or a portion against a kilo: which price stands for which is
         // a person's to say
         $one = count($variants) === 1 && count($dish['variants']) === 1 && $variants[0]['unit'] === $dish['variants'][0]['unit']
-            && self::sameSize($variants[0]['name'], $dish['variants'][0]['name']) ? $dish['variants'][0] : null;
+            && self::sameSize($variants[0], $dish['variants'][0]) ? $dish['variants'][0] : null;
 
         return ['product_id' => $dish['product_id'], 'variant_id' => $one['id'] ?? null, 'price' => $one['price'] ?? null];
     }
 
-    /** Whether two sizes may be one: the same name, or one has none of its own. */
-    private static function sameSize(?string $one, ?string $other): bool
+    /**
+     * Whether two sizes may be one: the same name, or the paper names none. A size on the paper against a dish whose only variant
+     * is called nothing: while the prices are near. "Yarim" for 24 000 is not the portion of 38 000.
+     *
+     * @param  Variant  $paper
+     * @param  array{id: int, name: string|null, unit: string, price: int}  $menu
+     */
+    private static function sameSize(array $paper, array $menu): bool
     {
         $nameless = ['', NameKey::of(MenuImports::ONLY_VARIANT)];
-        $one = NameKey::of((string) $one);
-        $other = NameKey::of((string) $other);
+        $onPaper = NameKey::of((string) $paper['name']);
+        $onMenu = NameKey::of((string) $menu['name']);
+        if ($onPaper === $onMenu || in_array($onPaper, $nameless, true)) {
+            return true;
+        }
 
-        return $one === $other || in_array($one, $nameless, true) || in_array($other, $nameless, true);
+        return in_array($onMenu, $nameless, true) && $paper['price'] !== null
+            && max($paper['price'], $menu['price']) <= self::NEAR * min($paper['price'], $menu['price']);
     }
 
     /**
