@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\Reports\DayStory;
 
 use App\Domain\Pos\Reports\DayReportText;
+use App\Enums\MenuUnit;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 
@@ -36,7 +37,7 @@ final class DayStoryText
             StoryDirection::UP => "{$name}dan " . DayReportText::som($story['difference']) . " ko'p",
             StoryDirection::DOWN => "{$name}dan " . DayReportText::som(Money::of($story['difference'])->abs()->toString()) . ' kam',
             default => "{$name} bilan deyarli bir xil",
-        } . ($story['compared_value'] !== null ? " (ikkala kuni ham tannarxi ma'lum taomlar bo'yicha)" : '');
+        } . ($story['compared_value'] !== null ? " (tannarxi ikkala kunda bir xil hisoblangan taomlar bo'yicha)" : '');
     }
 
     /**
@@ -73,6 +74,7 @@ final class DayStoryText
         return match (StoryReasonKind::from((string) $reason['kind'])) {
             StoryReasonKind::BRANCH_CLOSED => "Filialda sotuv bo'lmadi ({$name})",
             StoryReasonKind::BRANCH_OPENED => "Filial sotuvi qo'shildi ({$name})",
+            StoryReasonKind::SOLD_AT_LOSS => $name . self::place($reason['branch'], $channel) . ' tannarxidan arzon sotilgan (' . self::pieces($reason, 'base_quantity') . ' → ' . self::pieces($reason, 'quantity') . ', har ' . self::one($reason) . ' ' . DayReportText::som($reason['price']) . ' zarar)',
             StoryReasonKind::SOLD_OUT => "{$here} {$reason['at']} da tugadi",
             StoryReasonKind::TAKEN_OFF => "{$here} {$reason['at']} da sotuvdan olindi",
             StoryReasonKind::NOT_ON_SALE => "{$here} kun bo'yi sotuvda bo'lmadi",
@@ -83,18 +85,49 @@ final class DayStoryText
                 StoryChannel::ONLINE => 'Onlayn buyurtma',
                 default => 'Zalda buyurtma',
             } . ($up ? " ko'paydi" : ' kamaydi'),
-            StoryReasonKind::AVERAGE_BILL => match ($channel) {
-                StoryChannel::TAKEAWAY => 'Olib ketishda',
-                StoryChannel::AGGREGATOR => 'Agregatorda',
-                StoryChannel::ONLINE => 'Onlayn buyurtmada',
-                default => 'Zalda',
-            } . " o'rtacha chek" . ($up ? ' kattalashdi' : ' kichraydi') . ' (' . DayReportText::plain($reason['base_price']) . ' → ' . DayReportText::plain($reason['price']) . ')',
+            StoryReasonKind::AVERAGE_BILL => self::at($channel) . " o'rtacha chek" . ($up ? ' kattalashdi' : ' kichraydi') . ' (' . DayReportText::plain($reason['base_price']) . ' → ' . DayReportText::plain($reason['price']) . ')',
             StoryReasonKind::ADDITIONS => "Qo'shimchalar " . ($mode === StoryMode::PROFIT ? 'foydasi' : 'tushumi') . ($up ? " ko'paydi" : ' kamaydi'),
             StoryReasonKind::DISCOUNT => 'Chegirma ' . ($up ? 'kamroq' : "ko'proq") . ' berildi',
             StoryReasonKind::MENU_PRICE => "{$name} narxi" . ($up ? ' oshdi' : ' tushdi'),
             StoryReasonKind::INGREDIENT_PRICE => $name . ($up ? ' arzonlashdi' : ' qimmatlashdi'),
             StoryReasonKind::DISH_COST => 'Taomlar tannarxi' . ($up ? ' tushdi' : ' oshdi'),
         };
+    }
+
+    /** " (Zalda, Chilonzor)": where it is so, when not everywhere */
+    private static function place(?string $branch, ?StoryChannel $channel): string
+    {
+        $places = array_filter([$channel !== null ? self::at($channel) : null, $branch !== null ? DayReportText::clip($branch, 40) : null]);
+
+        return $places === [] ? '' : ' (' . implode(', ', $places) . ')';
+    }
+
+    private static function at(?StoryChannel $channel): string
+    {
+        return match ($channel) {
+            StoryChannel::TAKEAWAY => 'Olib ketishda',
+            StoryChannel::AGGREGATOR => 'Agregatorda',
+            StoryChannel::ONLINE => 'Onlayn buyurtmada',
+            default => 'Zalda',
+        };
+    }
+
+    /** @param  array<string, mixed>  $reason */
+    private static function one(array $reason): string
+    {
+        return match (MenuUnit::tryFrom((string) $reason['unit'])) {
+            MenuUnit::KG => 'kilogrammidan',
+            MenuUnit::LITRE => 'litridan',
+            default => 'biridan',
+        };
+    }
+
+    /** @param  array<string, mixed>  $reason */
+    private static function pieces(array $reason, string $fact): string
+    {
+        $unit = MenuUnit::tryFrom((string) $reason['unit']) ?? MenuUnit::PIECE;
+
+        return str_replace('.', ',', (string) $reason[$fact]) . ($unit === MenuUnit::PIECE ? ' ta' : ' ' . $unit->label());
     }
 
     private static function signed(string $amount): string

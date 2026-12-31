@@ -238,18 +238,21 @@ abstract class OwnerReportsApi {
   /// discounts; then nothing in the answer tells of costs.
   ///
   /// `state`: `compared`; `no_base` (no day to compare with) and `base_open` (its shift, of `base_date`, is not closed): only.
-  /// `value`; `no_sales`: nothing was sold; `open` (a shift is open) and `future`: no figures. `holiday`: the day is one of the.
-  /// branch's holidays.
+  /// `value`; `no_sales`: nothing was sold; `open` (a shift is open) and `future`: no figures. `holiday`: the day is a.
+  /// holiday of every branch that sold something.
   ///
   /// `coverage_percent`: the share of the sales that has a cost, when `value` is the profit of a part of them; null: of all.
-  /// `compared_value`: a dish whose cost is known on one of the days only would make a difference nobody earned, so the dishes.
-  /// known on both days are compared: `compared_value` (the day), `base_value` and `difference` are of these; null: of all.
+  /// `compared_value`: a cost worked out by another recipe on one of the days would make a difference nobody earned, so the.
+  /// dishes and additions whose recipe was written, corrected or missing are left out: `compared_value` (the day), `base_value`.
+  /// and `difference` are without them; null: of all. When what is left out sold for much more or less, `mode` is `revenue`.
+  /// `refunded`: the money given back on the day, taken off no figure here; null: none.
   ///
   /// `reasons`: at most four, the largest first; `amount` is signed (above zero it added to the day), and never more than the.
   /// facts beside it explain. They and `other` add up to `difference` exactly, no so'm is in two. `kind` says which facts a.
   /// reason has, the others are null: `branch_closed`, `branch_opened` (`name`: a branch that sold on one of the days only,.
-  /// always first), `sold_out`, `taken_off` (`name`, `branch` when there are more, `at`, `unit`, `base_quantity`: sold after.
-  /// that hour on the other day), `not_on_sale` (the same without `at`: the whole day), `dish_quantity` (`name`, `quantity`,.
+  /// always first), `sold_at_loss` (`name`, `quantity`, `base_quantity`, `unit`, `price`: what each one sold below its cost.
+  /// loses; `channel` and `branch` when it does so there alone; before the reasons below), `sold_out`, `taken_off` (`name`,.
+  /// `branch` when there are more, `at`, `unit`, `base_quantity`: sold after that hour on the other day), `not_on_sale` (the same without `at`: the whole day), `dish_quantity` (`name`, `quantity`,.
   /// `base_quantity`, `unit`), `channel_orders` (`channel`, `count`, `base_count`: orders), `average_bill` (`channel`, `count`,.
   /// `price`, `base_price`: an order's average), `additions` (`price`, `base_price`: what they brought, less their cost in.
   /// mode `profit`), `discount` (`price`, `base_price`: given away), `menu_price` (`name`, `price`, `base_price`, `quantity`:.

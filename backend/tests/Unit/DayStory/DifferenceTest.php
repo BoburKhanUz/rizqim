@@ -61,6 +61,7 @@ class DifferenceTest extends TestCase
 
         $this->assertLessThanOrEqual(Difference::MAX_REASONS, count($explained->reasons));
         $previous = null;
+        $losses = true;
         $rows = [];
         foreach ($explained->reasons as $i => $reason) {
             $size = $reason->amount->abs();
@@ -70,6 +71,11 @@ class DifferenceTest extends TestCase
                 continue;
             }
             $this->assertTrue($size->isGreaterThanOrEqualTo(10_000) && $size->times(20)->isGreaterThanOrEqualTo($difference->abs()), 'only what is worth a row');
+            if ($reason->kind === StoryReasonKind::SOLD_AT_LOSS) {
+                $this->assertTrue($previous === null || $losses, 'what is sold below its cost comes before the rest');
+            } elseif ($losses) {
+                [$previous, $losses] = [null, false];
+            }
             $this->assertTrue($previous === null || $size->isLessThanOrEqualTo($previous), 'the largest first');
             $previous = $size;
             $rows[] = implode('|', [$reason->kind->value, $reason->name, $reason->branch, $reason->channel?->value, $reason->ingredientId, $reason->at, $reason->price]);
@@ -97,6 +103,8 @@ class DifferenceTest extends TestCase
             }
         }
 
+        $this->addToAssertionCount(1);
+
         // What the changed quantity of one dish brought is in no two reasons, and never more than all of it
         $told = [];
         foreach ($explained->reasons as $reason) {
@@ -104,6 +112,7 @@ class DifferenceTest extends TestCase
                 $this->assertSame(self::add($reason->parts)->toScale(2, RoundingMode::HalfUp)->__toString(), $reason->amount->toString());
             }
             foreach ($reason->parts as $i => $part) {
+                $this->assertSame($reason->kind === StoryReasonKind::SOLD_AT_LOSS, self::each($open[$i])->isNegative(), 'the money of what is sold below its cost is in no other reason');
                 $told[$i] = ($told[$i] ?? BigRational::zero())->plus($part)->simplified();
             }
         }
@@ -148,6 +157,19 @@ class DifferenceTest extends TestCase
                 $more = $of($reason->quantity)->minus($of($reason->baseQuantity));
 
                 return [$more->abs()->multipliedBy($dearest), $more->getSign()];
+            case StoryReasonKind::SOLD_AT_LOSS:
+                $here = array_filter($dish, fn (Cell $cell) => self::each($cell)->isNegative() && in_array($reason->channel, [null, $cell->channel], true) && in_array($reason->branch, [null, $cell->branch], true));
+                self::assertSame([self::number(self::add(array_map(fn (Cell $cell) => $cell->now->quantity, $here))), self::number(self::add(array_map(fn (Cell $cell) => $cell->base->quantity, $here)))],
+                    [$reason->quantity, $reason->baseQuantity], 'all that was sold at a loss');
+                if ($reason->channel === null) {
+                    self::assertSame([], array_filter($dish, fn (Cell $cell) => self::each($cell)->isPositive() && in_array($cell->variant, array_map(fn (Cell $cell) => $cell->variant, $here), true)), 'a loss everywhere');
+                }
+                $each = array_map(fn (Cell $cell) => (float) self::each($cell)->negated()->toScale(4, RoundingMode::HalfUp)->__toString(), $here);
+                self::assertGreaterThanOrEqual(min([INF, ...$each]) - 0.01, (float) $reason->price, 'one of them loses that much');
+                self::assertLessThanOrEqual(max([0, ...$each]) + 0.01, (float) $reason->price, 'and none more');
+                $more = $of($reason->quantity)->minus($of($reason->baseQuantity));
+
+                return [$more->abs()->multipliedBy($of($reason->price)->plus(BigRational::of('0.01'))), -$more->getSign()];
             case StoryReasonKind::SOLD_OUT:
             case StoryReasonKind::TAKEN_OFF:
             case StoryReasonKind::NOT_ON_SALE:
@@ -158,7 +180,8 @@ class DifferenceTest extends TestCase
                 self::assertNotNull($reason->channel);
                 $day = $traffic[$reason->channel->value];
                 self::assertSame([$day->orders, $day->baseOrders], [$reason->count, $reason->baseCount]);
-                $here = array_filter($open, fn (Cell $cell) => $cell->channel === $reason->channel);
+                // What is sold below its cost is no part of what an order brings
+                $here = array_filter($open, fn (Cell $cell) => $cell->channel === $reason->channel && !self::each($cell)->isNegative());
                 $each = $day->baseOrders > 0
                     ? self::add(array_map(fn (Cell $cell) => $cell->base->margin(), $here))->dividedBy($day->baseOrders)
                     : self::add(array_map(fn (Cell $cell) => $cell->now->margin()->isPositive() ? $cell->now->margin() : BigRational::zero(), $here))->dividedBy($day->orders);
@@ -188,6 +211,14 @@ class DifferenceTest extends TestCase
 
                 return [$whole->abs(), null];
         }
+    }
+
+    /** What one of the cell brings, by which its changed number is counted: the base day's, of a new dish the day's */
+    private static function each(Cell $cell): BigRational
+    {
+        $from = $cell->base->quantity->isPositive() ? $cell->base : $cell->now;
+
+        return $from->quantity->isPositive() && $cell->now->regular() && $cell->base->regular() ? $from->revenue->minus($from->cost)->dividedBy($from->quantity) : BigRational::zero();
     }
 
     /** @param  array<int, BigRational>  $values */
@@ -287,6 +318,41 @@ class DifferenceTest extends TestCase
         $this->assertSame([['dish_quantity', 'Osh', '25', '45', '-560000.00'], ['taken_off', 'Osh (katta)', null, '6', '-240000.00']], $told($cells(10, $stop(4, false), $stop(2, false)), 900_000));
         $this->assertSame([['not_on_sale', 'Osh (katta)', null, '35', '-800000.00']], $told($cells(10, $stop(20, true, null), $stop(15, true, null)), 900_000));
         $this->assertSame([['dish_quantity', 'Osh', '55', '45', '400000.00']], $told($cells(40, $stop(10), $stop(10)), 2_100_000), 'it ran out, and more were sold: that is not why');
+    }
+
+    /** @return list<array<int, mixed>> */
+    private static function steak(int $sold, int $baseSold, int $baseCost = 110_000, int $cost = 110_000, array $more = []): array
+    {
+        // The steak is sold for 100 000; beside it 100 soups of 40 000 that cost 20 000, in as many orders on both days
+        $explained = Difference::explain(Money::of(2_000_000 + $sold * (100_000 - $cost) + ($more[0] ?? 0)), Money::of(2_000_000 + $baseSold * (100_000 - $baseCost) + ($more[1] ?? 0)), [
+            new Cell(StoryChannel::HALL, 'p1', 'Steyk', 'v1', '', 'piece', new Side($sold, $sold * 100_000, $sold * $cost), new Side($baseSold, $baseSold * 100_000, $baseSold * $baseCost)),
+            new Cell(StoryChannel::HALL, 'p2', 'Mastava', 'v2', '', 'piece', new Side(100, 4_000_000, 2_000_000), new Side(100, 4_000_000, 2_000_000)),
+            ...($more[2] ?? []),
+        ], ['hall' => new ChannelTraffic(100 + $sold, 100 + $baseSold, 4_000_000 + $sold * 100_000, 4_000_000 + $baseSold * 100_000)]);
+
+        return array_map(fn (Reason $r) => [$r->kind->value, $r->name, $r->channel?->value, $r->quantity, $r->baseQuantity, $r->price, $r->amount->toString()], $explained->reasons);
+    }
+
+    public function test_a_dish_sold_below_its_cost_is_a_reason_of_its_own_and_no_part_of_the_orders(): void
+    {
+        $this->assertSame([['sold_at_loss', 'Steyk', null, '5', '20', '10000.00', '150000.00']], self::steak(5, 20), 'fewer of them: better');
+        $this->assertSame([['sold_at_loss', 'Steyk', null, '30', '10', '10000.00', '-200000.00']], self::steak(30, 10), 'more of them: worse');
+        $this->assertSame([], self::steak(20, 20), 'as many as before: it moved nothing');
+        $this->assertSame([['dish_cost', null, null, null, null, null, '-400000.00']], self::steak(20, 20, 90_000), 'dearer to make is the cost\'s reason');
+        // It brings something in the takeaway: there more of them are better
+        $away = [3_000_000, 500_000, [new Cell(StoryChannel::TAKEAWAY, 'p1', 'Steyk', 'v1', '', 'piece', new Side(60, 9_600_000, 6_600_000), new Side(10, 1_600_000, 1_100_000))]];
+        $this->assertSame([['sold_at_loss', 'Steyk', 'hall', '30', '10', '10000.00', '-200000.00'], ['dish_quantity', 'Steyk', null, '90', '20', null, '2500000.00']], self::steak(30, 10, more: $away));
+    }
+
+    public function test_more_orders_are_worth_what_the_dishes_that_bring_something_brought(): void
+    {
+        // 20 orders more, each of two dishes that bring 20 000; and 20 steaks more that lose 10 000 each
+        $dish = fn (string $id, int $price, int $cost, int $sold, int $baseSold) => new Cell(StoryChannel::HALL, $id, "Taom {$id}", "v{$id}", '', 'piece', new Side($sold, $sold * $price, $sold * $cost), new Side($baseSold, $baseSold * $price, $baseSold * $cost));
+        $explained = Difference::explain(Money::of(4_800_000 - 300_000), Money::of(4_000_000 - 100_000), [$dish('1', 40_000, 20_000, 120, 100), $dish('2', 40_000, 20_000, 120, 100), $dish('3', 100_000, 110_000, 30, 10)],
+            ['hall' => new ChannelTraffic(120, 100, 12_600_000, 9_000_000)]);
+
+        $this->assertSame([['sold_at_loss', '-200000.00'], ['channel_orders', '800000.00']], self::told($explained));
+        $this->assertSame('0.00', $explained->other->toString());
     }
 
     public function test_orders_and_their_size_are_two_reasons(): void

@@ -12,6 +12,8 @@ enum StoryReasonKind: string
     case BRANCH_CLOSED = 'branch_closed';
     /** The branch `name` sold on the day, and nothing on the day compared with: all its money */
     case BRANCH_OPENED = 'branch_opened';
+    /** More or fewer of a dish were sold whose cost is above its price: each one is a loss of `price` (mode `profit` only); `channel` and `branch` when it loses there alone */
+    case SOLD_AT_LOSS = 'sold_at_loss';
     /** The dish ran out at `at` and was off sale until the last sale: what was sold after that hour on the other day */
     case SOLD_OUT = 'sold_out';
     /** The dish was taken off sale at `at` for another reason than running out; else as `sold_out` */

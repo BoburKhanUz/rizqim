@@ -21,6 +21,7 @@ class Data304 {
     required this.value,
     required this.coveragePercent,
     required this.comparedValue,
+    required this.refunded,
     required this.baseDate,
     required this.baseValue,
     required this.difference,
@@ -41,6 +42,7 @@ class Data304 {
   final String? coveragePercent;
   @JsonKey(name: 'compared_value')
   final String? comparedValue;
+  final String? refunded;
   @JsonKey(name: 'base_date')
   final String? baseDate;
   @JsonKey(name: 'base_value')

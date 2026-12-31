@@ -10,11 +10,14 @@ use App\Models\Order;
 use App\Models\OrderBill;
 use App\Models\OrderBillItem;
 use App\Models\OrderItem;
+use App\Models\Payment;
+use App\Models\PosRefund;
 use App\Models\PosShift;
 use App\Models\StopListPeriod;
 use App\Support\Money;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Tests\Feature\Stock\Sweep\StockSweepFixtures;
 
 /**
@@ -92,6 +95,15 @@ trait DayStoryFixtures
     {
         OrderBill::whereKey($bill->id)->update(['discount' => $amount]);
         OrderBillItem::where('bill_id', $bill->id)->orderBy('id')->firstOrFail()->update(['discount_amount' => $amount]);
+    }
+
+    /** Money given back on the day for the first of its bills */
+    protected function refund(string $date, string $amount): void
+    {
+        $shift = PosShift::where('business_date', $date)->firstOrFail();
+        $payment = Payment::where('shift_id', $shift->id)->firstOrFail();
+        PosRefund::create(['uuid' => (string) Str::uuid(), 'store_id' => $this->store->id, 'branch_id' => $shift->branch_id, 'shift_id' => $shift->id, 'order_id' => $payment->order_id, 'payment_id' => $payment->id,
+            'amount' => $amount, 'method' => 'cash', 'reason' => 'Mijoz qaytardi', 'user_id' => $this->owner->id]);
     }
 
     protected function offSale(string $type, int $id, string $from, ?string $to = null, ?array $products = null, ?int $branchId = null): void

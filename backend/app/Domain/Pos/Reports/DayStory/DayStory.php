@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Reports\DayStory;
 
+use App\Domain\Pos\Costing\CostBooks;
 use App\Domain\Pos\Costing\Reports\ProfitGroupBy;
 use App\Domain\Pos\Costing\Reports\ProfitReport;
 use App\Domain\Pos\Hall\BusinessCalendar;
@@ -21,15 +22,17 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * "Kechagi kun": why a business day earned more or less than the same weekday a week before, in exact so'm. A week that was a
- * holiday, sold nothing, sold next to nothing (under USUAL_PERCENT of the median of the four) or has an open shift is no day to
+ * holiday (of every branch that sold), sold nothing, sold next to nothing (under USUAL_PERCENT of the median of the four) or has an open shift is no day to
  * compare with: then two, three or four weeks before.
  *
  * Mode `profit`: the figure is ProfitReport's `profit_after_discount`, the same number to the tiyin; only for a caller who may
  * see costs, and only when the day and the other one cover at least config('reports.daily.profit_min_coverage_percent') of
- * their sales. A dish that got (or lost) its recipe between the days would make a difference nobody earned: then only the
- * dishes whose cost is known on both days are compared (`compared_value` and `base_value` are theirs), if they are that share of
- * both days' sales. Otherwise mode `revenue`: ProfitReport's revenue less its discounts (the dishes' takings: no service charge,
- * delivery or packaging), and nothing in the answer tells of costs or profit.
+ * their sales. A cost that is worked out by another card on one of the days (a recipe written, corrected or missing: CostCards)
+ * would make a difference nobody earned: such dishes, and such additions, are compared with nothing (`compared_value` and
+ * `base_value` are without them). They must be few enough for the rest to be that share of both days' sales, and their takings
+ * may differ by LEFT_OUT_PERCENT of the base day's at most. Otherwise mode `revenue`: ProfitReport's revenue less its discounts (the dishes' takings: no
+ * service charge, delivery or packaging), and nothing in the answer tells of costs or profit. So the same sales at the same
+ * prices and purchase prices are the same day, whatever was typed into the cards.
  *
  * Only a finished day is explained: none of its shifts is open, and either one was closed or the day itself is over. The sum
  * is Difference; the sales are DaySales (ProfitReport's own lines); a dish that went off sale is OffSale. Reads only.
@@ -42,15 +45,19 @@ final class DayStory
     /** A day that sold less than this share of the median of these weeks was no ordinary one */
     private const USUAL_PERCENT = 30;
 
+    /** The takings left out of the comparison may have moved by this share of the base day's; more, and profit is not compared */
+    private const LEFT_OUT_PERCENT = 5;
+
     /** One reason: which facts it has depends on `kind` (StoryReasonKind); the others are null */
     public const REASON = 'array{kind: \App\Domain\Pos\Reports\DayStory\StoryReasonKind, amount: string, name: string|null, branch: string|null, channel: \App\Domain\Pos\Reports\DayStory\StoryChannel|null, at: string|null, quantity: string|null, base_quantity: string|null, unit: \App\Enums\MenuUnit|null, count: int|null, base_count: int|null, price: string|null, base_price: string|null}';
 
-    public const SHAPE = 'array{date: string, state: \App\Domain\Pos\Reports\DayStory\StoryState, holiday: bool, mode: \App\Domain\Pos\Reports\DayStory\StoryMode, value: string|null, coverage_percent: string|null, compared_value: string|null, base_date: string|null, base_value: string|null, difference: string|null, direction: \App\Domain\Pos\Reports\DayStory\StoryDirection, reasons: list<' . self::REASON . '>, other: string|null}';
+    public const SHAPE = 'array{date: string, state: \App\Domain\Pos\Reports\DayStory\StoryState, holiday: bool, mode: \App\Domain\Pos\Reports\DayStory\StoryMode, value: string|null, coverage_percent: string|null, compared_value: string|null, refunded: string|null, base_date: string|null, base_value: string|null, difference: string|null, direction: \App\Domain\Pos\Reports\DayStory\StoryDirection, reasons: list<' . self::REASON . '>, other: string|null}';
 
     public function __construct(
         private readonly DayReport $days,
         private readonly ProfitReport $profit,
         private readonly BusinessCalendar $calendar,
+        private readonly CostBooks $books,
     ) {}
 
     /**
@@ -64,8 +71,8 @@ final class DayStory
         $day = DaySales::of($this->days, $store, $branches, $wholeStore, $date);
         $state = $this->unfinished($store, $branches, $day);
         $answer = fn (StoryState $state, array $known = []) => array_replace([
-            'date' => $date, 'state' => $state->value, 'holiday' => $this->holiday($branches, $date), 'mode' => StoryMode::REVENUE->value, 'value' => null, 'coverage_percent' => null,
-            'compared_value' => null, 'base_date' => null, 'base_value' => null, 'difference' => null, 'direction' => StoryDirection::NONE->value, 'reasons' => [], 'other' => null,
+            'date' => $date, 'state' => $state->value, 'holiday' => $this->holiday($branches, $date, $day), 'mode' => StoryMode::REVENUE->value, 'value' => null, 'coverage_percent' => null,
+            'compared_value' => null, 'refunded' => null, 'base_date' => null, 'base_value' => null, 'difference' => null, 'direction' => StoryDirection::NONE->value, 'reasons' => [], 'other' => null,
         ], $known);
         if ($state !== null) {
             return $answer($state);
@@ -74,18 +81,21 @@ final class DayStory
         $totals = $this->totals($store, $branches, $wholeStore, $date);
         $sold = $day->sales()->sold();
         $base = $sold ? $this->base($store, $branches, $wholeStore, $date) : null;
-        $figure = fn (StoryMode $mode) => ['mode' => $mode->value, 'value' => $totals[$mode->value]->toString(), 'coverage_percent' => $mode === StoryMode::PROFIT ? $totals['coverage'] : null];
+        $figure = fn (StoryMode $mode) => [
+            'mode' => $mode->value, 'value' => $totals[$mode->value]->toString(), 'coverage_percent' => $mode === StoryMode::PROFIT ? $totals['coverage'] : null,
+            'refunded' => $totals['refunded']->isPositive() ? $totals['refunded']->toString() : null,
+        ];
         if (!$base instanceof DaySales) {
             return $answer($sold ? ($base === null ? StoryState::NO_BASE : StoryState::BASE_OPEN) : StoryState::NO_SALES,
                 $figure($money && $totals['covered'] ? StoryMode::PROFIT : StoryMode::REVENUE) + ['base_date' => $base]);
         }
 
         $baseTotals = $this->totals($store, $branches, $wholeStore, $base->date);
-        $known = $money && $totals['covered'] && $baseTotals['covered'] ? self::knownOnBoth($day, $base) : null;
+        $known = $money && $totals['covered'] && $baseTotals['covered'] ? self::knownOnBoth($day, $base, CostCards::changed($this->books, (int) $store->id, $day, $base)) : null;
         $mode = $known !== null ? StoryMode::PROFIT : StoryMode::REVENUE;
         [$value, $baseValue] = [$totals[$mode->value], $baseTotals[$mode->value]];
         $products = $this->products((int) $store->id, $day, $base);
-        $cells = self::cells($day, $base, $mode, $products, $known['unknown'] ?? []);
+        $cells = self::cells($day, $base, $mode, $products, $known['unknown'] ?? [], $known['additions'] ?? []);
         if ($known !== null && $known['partial']) {
             [$value, $baseValue] = [self::net($cells, fn (Cell $cell) => $cell->now), self::net($cells, fn (Cell $cell) => $cell->base)];
         }
@@ -159,17 +169,17 @@ final class DayStory
     }
 
     /**
+     * Whether it was a holiday of every branch that sold something (of all of them when none did): one branch's holiday is no
+     * other's.
+     *
      * @param  list<Branch>  $branches
      */
-    private function holiday(array $branches, string $date): bool
+    private function holiday(array $branches, string $date, DaySales $day): bool
     {
-        foreach ($branches as $branch) {
-            if (in_array($date, $this->calendar->holidays($branch), true)) {
-                return true;
-            }
-        }
+        $sold = $day->branchesSold();
+        $open = array_filter($branches, fn (Branch $branch) => isset($sold[(int) $branch->id])) ?: $branches;
 
-        return false;
+        return $open !== [] && array_filter($open, fn (Branch $branch) => !in_array($date, $this->calendar->holidays($branch), true)) === [];
     }
 
     /**
@@ -185,13 +195,10 @@ final class DayStory
         $takings = [];
         foreach (self::WEEKS as $weeks) {
             $at = CarbonImmutable::parse($date, 'UTC')->subWeeks($weeks)->toDateString();
-            if ($this->holiday($branches, $at)) {
-                continue;
-            }
             $day = DaySales::of($this->days, $store, $branches, $wholeStore, $at);
             if ($day->openShift) {
-                $open ??= $at;
-            } elseif ($day->sales()->sold()) {
+                $open ??= $this->holiday($branches, $at, $day) ? null : $at;
+            } elseif ($day->sales()->sold() && !$this->holiday($branches, $at, $day)) {
                 $days[] = $day;
                 $takings[] = $day->takings();
             }
@@ -213,22 +220,25 @@ final class DayStory
      * ProfitReport's own figures of the day.
      *
      * @param  list<Branch>  $branches
-     * @return array{profit: Money, revenue: Money, covered: bool, coverage: string|null} `coverage`: the share of the sales whose cost is known; null: all of them
+     * @return array{profit: Money, revenue: Money, refunded: Money, covered: bool, coverage: string|null} `refunded`: given back on the day, taken off neither figure; `coverage`: the share of the sales whose cost is known; null: all of them
      */
     private function totals(Store $store, array $branches, bool $wholeStore, string $date): array
     {
         $sums = array_fill_keys(['profit_after_discount', 'revenue', 'costed_revenue', 'discount'], Money::zero());
+        $refunded = Money::zero();
         foreach ($wholeStore ? [null] : $branches as $branch) {
-            $totals = $this->profit->build($store, $branch, $date, $date, ProfitGroupBy::DAY)['totals'];
+            $report = $this->profit->build($store, $branch, $date, $date, ProfitGroupBy::DAY);
             foreach ($sums as $key => $sum) {
-                $sums[$key] = $sum->plus($totals[$key]);
+                $sums[$key] = $sum->plus($report['totals'][$key]);
             }
+            $refunded = $refunded->plus($report['refunds']['amount']);
         }
         $coverage = ProfitReport::percent($sums['costed_revenue'], $sums['revenue']);
 
         return [
             'profit' => $sums['profit_after_discount'],
             'revenue' => $sums['revenue']->minus($sums['discount']),
+            'refunded' => $refunded,
             'covered' => self::covered($coverage),
             'coverage' => self::notAll($coverage, $sums['costed_revenue']->equals($sums['revenue'])),
         ];
@@ -252,37 +262,46 @@ final class DayStory
     }
 
     /**
-     * The variants whose profit can be compared: every sale of them has a cost, on both days. Null: they are too little of the
-     * sales of one of the days to speak for it.
+     * The variants whose profit can be compared: every sale of them has a cost, on both days, and by the same card (CostCards).
+     * The same of their additions. Null: they are too little of the sales of one of the days to speak for it, or what is left
+     * out sold for so much more or less that a profit without it would hide what happened.
      *
-     * @return array{unknown: array<string, true>, partial: bool}|null `unknown`: the other variants, by DaySales::variantKey(); `partial`: their known profit differs, so the two days' figures cannot be compared as they are
+     * @param  array{dishes: array<string, true>, additions: array<string, true>}  $cards
+     * @return array{unknown: array<string, true>, additions: array<string, true>, partial: bool}|null by DaySales::variantKey(). `unknown`: the other variants; `additions`: the others whose additions are left out; `partial`: the profit left out differs, so the two days' figures cannot be compared as they are
      */
-    private static function knownOnBoth(DaySales $day, DaySales $base): ?array
+    private static function knownOnBoth(DaySales $day, DaySales $base, array $cards): ?array
     {
-        $unknown = [];
+        $unknown = $cards['dishes'];
         foreach ([...$day->rows, ...$base->rows] as ['key' => $key, 'sums' => $sums]) {
             if (!$sums['costed_quantity']->isEqualTo($sums['quantity']) || !$sums['costed_revenue']->isEqualTo($sums['revenue'])) {
                 $unknown[$key] = true;
             }
         }
-        $apart = BigDecimal::zero();
+        $profit = [];
+        $takings = [];
         foreach ([$day, $base] as $side => $sales) {
-            [$all, $known] = [BigDecimal::zero(), BigDecimal::zero()];
+            $all = $left = $profit[$side] = $takings[$side] = BigDecimal::zero();
             foreach ($sales->rows as ['key' => $key, 'sums' => $sums]) {
                 $all = $all->plus($sums['revenue']);
-                if (!isset($unknown[$key])) {
-                    $known = $known->plus($sums['revenue']);
-                } else {
-                    $profit = $sums['costed_revenue']->minus($sums['cost'])->minus($sums['costed_discount']);
-                    $apart = $side === 0 ? $apart->plus($profit) : $apart->minus($profit);
+                if (isset($unknown[$key])) {
+                    $left = $left->plus($sums['revenue']);
+                    $takings[$side] = $takings[$side]->plus($sums['revenue'])->minus($sums['discount']);
+                    $profit[$side] = $profit[$side]->plus($sums['costed_revenue'])->minus($sums['cost'])->minus($sums['costed_discount']);
+                } elseif (isset($cards['additions'][$key])) {
+                    $left = $left->plus($sums['additions']);
+                    $takings[$side] = $takings[$side]->plus($sums['additions']);
+                    $profit[$side] = $profit[$side]->plus($sums['additions'])->minus($sums['additions_cost']);
                 }
             }
-            if ($known->multipliedBy(100)->isLessThan($all->multipliedBy(self::leastCovered()))) {
+            if ($all->minus($left)->multipliedBy(100)->isLessThan($all->multipliedBy(self::leastCovered()))) {
                 return null;
             }
         }
+        if ($takings[0]->minus($takings[1])->abs()->multipliedBy(100)->isGreaterThan($base->takings()->abs()->multipliedBy(self::LEFT_OUT_PERCENT))) {
+            return null;
+        }
 
-        return ['unknown' => $unknown, 'partial' => !$apart->isZero()];
+        return ['unknown' => $unknown, 'additions' => $cards['additions'], 'partial' => !$profit[0]->isEqualTo($profit[1])];
     }
 
     /**
@@ -338,9 +357,10 @@ final class DayStory
     /**
      * @param  array<int, int>  $products  product id by variant id
      * @param  array<string, true>  $unknown  the variants left out (knownOnBoth)
+     * @param  array<string, true>  $bare  the variants whose additions are left out
      * @return array<string, Cell> by DaySales::key()
      */
-    private static function cells(DaySales $day, DaySales $base, StoryMode $mode, array $products, array $unknown): array
+    private static function cells(DaySales $day, DaySales $base, StoryMode $mode, array $products, array $unknown, array $bare): array
     {
         $heads = [];
         $sums = [];
@@ -359,9 +379,9 @@ final class DayStory
         }
         ksort($heads, SORT_STRING);
 
-        $side = fn (?array $of) => match (true) {
+        $side = fn (?array $of, bool $additions) => match (true) {
             $of === null => new Side(),
-            $mode === StoryMode::PROFIT => new Side($of['quantity'], $of['revenue']->minus($of['additions']), $of['cost']->minus($of['additions_cost']), $of['discount'], $of['additions']->minus($of['additions_cost'])),
+            $mode === StoryMode::PROFIT => new Side($of['quantity'], $of['revenue']->minus($of['additions']), $of['cost']->minus($of['additions_cost']), $of['discount'], $additions ? $of['additions']->minus($of['additions_cost']) : 0),
             default => new Side($of['quantity'], $of['revenue']->minus($of['additions']), 0, $of['discount'], $of['additions']),
         };
         $cells = [];
@@ -374,8 +394,8 @@ final class DayStory
                 $row['key'],
                 $row['variant_name'],
                 $row['unit'] !== '' ? $row['unit'] : null,
-                $side($sums[$key]['now'] ?? null),
-                $side($sums[$key]['base'] ?? null),
+                $side($sums[$key]['now'] ?? null, !isset($bare[$row['key']])),
+                $side($sums[$key]['base'] ?? null, !isset($bare[$row['key']])),
                 $row['branch_id'],
             );
         }

@@ -36,6 +36,9 @@ export const figureTitle = (story: DayStory, t: Translate, card = false): string
 export const coverageText = (story: DayStory, language: Language, t: Translate): string | null =>
   story.coverage_percent === null ? null : t('ds_coverage', { n: formatQuantityNumber(Number(story.coverage_percent), language) });
 
+// "Qaytarilgan pul ayirilmagan: 2 500 000 so'm"
+export const refundedText = (story: DayStory, language: Language, t: Translate): string | null => (story.refunded === null ? null : t('ds_refunded', { sum: storyMoney(story.refunded, language) }));
+
 // "22 ta", "1,5 kg" / "22 шт.", "1,5 кг" / "22", "1.5 kg". What was used of an ingredient is told roughly: "34 kg".
 function amountOf(quantity: number, unit: MenuUnit | null, t: Translate, language: Language, rough = false): string {
   const digits = !rough ? 1000 : quantity >= 10 ? 1 : quantity >= 1 ? 10 : 1000;
@@ -86,6 +89,14 @@ function wordsOf(reason: StoryReason, story: DayStory, language: Language, t: Tr
       return { title: t('ds_branchClosed', { name }), text: t('ds_branchClosedText', { when: base.when }) };
     case 'branch_opened':
       return { title: t('ds_branchOpened', { name }), text: t('ds_branchOpenedText', { when: base.when }) };
+    case 'sold_at_loss': {
+      // Where it is so, when it is not everywhere
+      const places = [reason.channel && t(`ds_bill_${reason.channel}`), reason.branch].filter(Boolean).join(', ');
+      return {
+        title: t('ds_loss', { name: places ? `${name} (${places})` : name }),
+        text: `${soldText(reason, base, language, t)} ${t(`ds_loss_${reason.unit ?? 'piece'}`, { sum: storyMoney(reason.price ?? '0', language) })}`,
+      };
+    }
     case 'sold_out':
       return { title: t('ds_soldOut', { name: place }), text: offSale('ds_soldOutAt') };
     case 'taken_off':

@@ -48,7 +48,7 @@ sotuvsiz kunga bu xabar kelmaydi. Retsept va narxlar haqida: [tannarx.md](tannar
 ## 3a. Kechagi kun: nega ko'p yoki kam
 
 Kecha necha pul foyda qoldi va nega o'zgardi, bitta sahifada: Hamkor panelida **Bosh sahifa** → **Kechagi kun** kartasi.
-Kecha o'tgan haftaning shu kuniga solishtiriladi (chorshanba chorshanbaga). O'sha kuni bayram bo'lgan, sotuv bo'lmagan yoki odatdagidan juda kam
+Kecha o'tgan haftaning shu kuniga solishtiriladi (chorshanba chorshanbaga). O'sha kuni (hamma filialda) bayram bo'lgan, sotuv bo'lmagan yoki odatdagidan juda kam
 bo'lgan bo'lsa, undan oldingi shu hafta kuni olinadi (ko'pi bilan to'rt hafta orqaga) va sahifada sanasi yoziladi.
 
 - **Sabablar so'mda.** Ko'pi bilan to'rtta eng katta sabab: filialda sotuv bo'lmadi, taom erta tugadi, bitta taom ko'p yoki kam sotildi,
@@ -57,9 +57,12 @@ bo'lgan bo'lsa, undan oldingi shu hafta kuni olinadi (ko'pi bilan to'rt hafta or
   bir soat sotgan bo'lsa chiqadi. Shuning uchun taom tugaganda stop-listga qo'yishni odat qiling. Stop-listga boshqa sabab yozilgan bo'lsa
   (masalan, "Oshpaz kelmadi"), "sotuvdan olindi" deb chiqadi.
 - **Tannarxi kiritilmagan taomlar bo'lsa**, "Taxminiy foyda" chiqadi va ostida u sotuvning necha foizi bo'yicha ekani yoziladi. Retsepti yangi kiritilgan
-  taom farqni buzmaydi: faqat ikkala kuni ham tannarxi ma'lum taomlar solishtiriladi.
+  yoki o'zgartirilgan taom farqni buzmaydi: u solishtirilmaydi.
+- **"Steyk tannarxidan arzon sotilgan"** — bu taom narxidan qimmatga tushyapti: ko'proq sotilsa zarar ko'payadi. Narxini yoki retseptini ko'rib chiqing.
+- **"Qaytarilgan pul ayirilmagan"** — shu kuni mijozlarga pul qaytarilgan, u foydadan ayirilmagan.
 - **"Go'sht qimmatlashdi"** faqat ombor yozuvlari buni ko'rsatsa chiqadi. Bo'lmasa "Taomlar tannarxi oshdi" deb yoziladi.
-- **Foyda o'rnida taomlar tushumi** chiqsa: sizda tannarxni ko'rish ruxsati yo'q yoki ikki kundan birida sotuvlarning yarmidan ko'pi retseptsiz.
+- **Foyda o'rnida taomlar tushumi** chiqsa: sizda tannarxni ko'rish ruxsati yo'q, ikki kundan birida sotuvlarning yarmidan ko'pi retseptsiz yoki
+  retseptsiz (retsepti o'zgargan) taomlarning tushumi ko'p o'zgargan.
 - **Kun tugamagan bo'lsa** (smena yopilmagan) raqam ko'rsatilmaydi. Smenani yoping.
 - Telegram: foyda xabari yoqilgan bo'lsa sabablar shu xabarda keladi. Yoqilmagan bo'lsa kunlik hisobotning o'zida, tushum bo'yicha.
 
