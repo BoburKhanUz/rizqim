@@ -6,7 +6,7 @@ import { describeError } from '../menu/serverError';
 import type { useDiscard } from './hooks';
 
 // Asked before the photos and what was read from them are thrown away
-export function DiscardDialog({ discard, onDiscarded, onClose }: { discard: ReturnType<typeof useDiscard>; onDiscarded: () => void; onClose: () => void }) {
+export function DiscardDialog({ discard, onClose }: { discard: ReturnType<typeof useDiscard>; onClose: () => void }) {
   const t = useT();
   return (
     <ConfirmDialog
@@ -17,7 +17,7 @@ export function DiscardDialog({ discard, onDiscarded, onClose }: { discard: Retu
       closeLabel={t('mph_close')}
       busy={discard.isPending}
       error={discard.error ? describeError(discard.error, t).message : null}
-      onConfirm={() => discard.mutate(undefined, { onSuccess: (gone) => gone && onDiscarded() })}
+      onConfirm={() => discard.mutate(false)}
       onClose={onClose}
     />
   );

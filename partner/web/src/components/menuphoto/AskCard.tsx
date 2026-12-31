@@ -4,7 +4,7 @@ import { memo, useId, useState } from 'react';
 import { buttonClasses, cx, fieldClass, formatNumber } from '@rizqim/ui';
 import { useI18n } from '../I18nProvider';
 import type { ImportItem, ImportPhoto, ItemVariant } from './api';
-import { isPrice, likelyPrice, nameOf, withPrice, withTypedPrice, type ItemEdit } from './check';
+import { isPrice, likelyPrices, nameOf, withPrice, withTypedPrice, type ItemEdit } from './check';
 import { LineCut } from './LineCut';
 import { PriceInput } from './PriceInput';
 import { PriceQuestion } from './PriceQuestion';
@@ -93,7 +93,7 @@ function Slot({ item, items, insist, edit, variant, index, name, why, wide, acti
   const [other, setOther] = useState(typed !== null);
   // Enter or "Tayyor" was pressed with something that cannot be taken as it is
   const [tried, setTried] = useState(false);
-  const likely = likelyPrice(item, edit, index, typed, items);
+  const likely = likelyPrices(item, edit, index, typed, items);
   const told = tried || (insist && typed !== null);
   const short = told && !isPrice(typed);
   const field = wide || options.length === 0 || other;
@@ -114,7 +114,7 @@ function Slot({ item, items, insist, edit, variant, index, name, why, wide, acti
       className="flex flex-col gap-2 rounded-control outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
       onSubmit={(event) => {
         event.preventDefault();
-        if (isPrice(typed) && likely === null) say(typed, true, false);
+        if (isPrice(typed) && likely.length === 0) say(typed, true, false);
         else setTried(true);
       }}
     >
@@ -158,7 +158,7 @@ function Slot({ item, items, insist, edit, variant, index, name, why, wide, acti
             <label htmlFor={id} className={cx('mb-1.5 block text-body text-fg-muted', (wide || (options.length > 0 && portion)) && 'sr-only')}>
               {priceLabel(variant, t)}
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <PriceInput
                 id={id}
                 value={typed ?? (options.includes(said ?? 0) ? null : said)}
@@ -170,7 +170,7 @@ function Slot({ item, items, insist, edit, variant, index, name, why, wide, acti
                   setTried(false);
                   actions.edit(item, (edits) => withTypedPrice(edits, item, index, price));
                 }}
-                className={cx(fieldClass, 'flex-1 font-bold tabular-nums placeholder:font-medium', !isPrice(said) && openField, !wide && 'min-h-12')}
+                className={cx(fieldClass, 'w-auto! min-w-0 flex-1 basis-32 font-bold tabular-nums placeholder:font-medium', !isPrice(said) && openField, !wide && 'min-h-12')}
               />
               {isPrice(typed) && (
                 <button type="submit" className={buttonClasses({ className: 'shrink-0' })}>
@@ -183,7 +183,7 @@ function Slot({ item, items, insist, edit, variant, index, name, why, wide, acti
                 {priceTrouble(typed, t, language)}
               </p>
             )}
-            {told && isPrice(typed) && likely !== null && <PriceQuestion price={typed} likely={likely} onChoose={(price) => say(price, false)} />}
+            {told && isPrice(typed) && likely.length > 0 && <PriceQuestion price={typed} likely={likely} onChoose={(price) => say(price, false)} />}
           </div>
         )}
       </div>

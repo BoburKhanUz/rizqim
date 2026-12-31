@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Translate } from '@/i18n';
 import type { ImportItem, ItemVariant } from './api';
 import { separateDishes, type MenuDish } from './check';
-import { separateWords, whyAsked } from './words';
+import { portionOf, separateWords, whyAsked } from './words';
 
 const t = ((key: string, params?: Record<string, unknown>) => [key, ...Object.values(params ?? {})].join(' ').replace(/\s/g, ' ')) as unknown as Translate;
 const zeros = (options: number[]): ItemVariant => ({ name: null, unit: 'piece', price: null, reason: 'zeros', options });
@@ -32,7 +32,7 @@ describe('why a price is asked', () => {
 describe('a dish the menu has in another size', () => {
   const half = (variants: number, variantId: number | null) =>
     ({ key: '1-1', name: 'Osh', existing: { product_id: 7, variant_id: variantId, price: null }, variants: Array.from({ length: variants }, () => zeros([])) }) as unknown as ImportItem;
-  const osh = (...sizes: Array<string | null>): MenuDish => ({ id: 7, name: 'Osh', variants: sizes.map((name) => ({ name, unit: 'piece' })) });
+  const osh = (...sizes: Array<string | null>): MenuDish => ({ id: 7, name: 'Osh', variants: sizes.map((name, id) => ({ id, name, unit: 'piece' })) });
 
   it('is a dish of its own only when one size stands against one other', () => {
     expect(separateDishes([half(1, null)], [osh('yarim')]).get('1-1')).toEqual(osh('yarim'));
@@ -48,7 +48,14 @@ describe('a dish the menu has in another size', () => {
 
   it('says which size the menu has', () => {
     expect(separateWords(osh('yarim'), t)).toBe('mph_separate Osh yarim');
-    expect(separateWords({ id: 7, name: 'Osh', variants: [{ name: 'Standart', unit: 'kg' }] }, t)).toBe('mph_separate Osh mph_kg');
+    expect(separateWords({ id: 7, name: 'Osh', variants: [{ id: 1, name: 'Standart', unit: 'kg' }] }, t)).toBe('mph_separate Osh mph_kg');
     expect(separateWords(undefined, t)).toBeUndefined();
   });
 });
+
+it.each([
+  [{ name: '1 kg', unit: 'kg' as const }, 'mph_kg'],
+  [{ name: 'кг', unit: 'kg' as const }, 'mph_kg'],
+  [{ name: "qo'y", unit: 'kg' as const }, "qo'y, mph_kg"],
+  [{ name: '1 six', unit: 'piece' as const }, '1 six'],
+])('a kilo is said once: %j', (variant, words) => expect(portionOf(variant, t)).toBe(words));
