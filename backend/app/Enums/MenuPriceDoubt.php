@@ -11,6 +11,6 @@ enum MenuPriceDoubt: string
     /** Corrected by hand, or two prices for one thing */
     case CORRECTED = 'corrected';
 
-    /** A zero too many or too few against its neighbours (App\Domain\MenuPhoto\Printed\PriceZeros) */
+    /** Zeros too many or too few against its neighbours, or "25" on a photo that also writes prices in full */
     case ZEROS = 'zeros';
 }

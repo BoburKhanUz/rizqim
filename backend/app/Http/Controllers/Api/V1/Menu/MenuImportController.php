@@ -111,8 +111,8 @@ class MenuImportController extends MenuStaffController
      * `items`: the dishes of the photos read so far (`photos[].status` = `done`), in the order of the paper; empty once the
      * import is applied or discarded. `box`: where the dish's line is on its photo, as parts of its width and height
      * (approximate; null: not known). `price` null with a `reason` waits for a person: `unreadable`; `corrected` by hand or
-     * two prices for one thing (`options`: what was seen, the newest first); `zeros` (`options`: the likely one, the one
-     * read). `existing`: the menu has a dish of this name; `variant_id` and `price` only when one variant stands against
+     * two prices for one thing (`options`: what was seen, the newest first); `zeros`, too many or too few of them (`options`: the likely
+     * one, the one read). `existing`: the menu has a dish of this name; `variant_id` and `price` only when one variant stands against
      * one. `photos[].reason`: `unreadable` (no menu can be read on it) or `unavailable` (nobody could read it).
      */
     #[ApiDocResponse(200, type: self::ONE)]
