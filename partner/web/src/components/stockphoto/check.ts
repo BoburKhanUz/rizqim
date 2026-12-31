@@ -261,6 +261,34 @@ export function applyBody(current: Pick<StockImport, 'paper'>, { rows }: Tally):
   };
 }
 
+// A line of a receipt that is written: in the ingredient's own unit
+export interface KeptLine {
+  ingredient_id: number;
+  name: string | null;
+  quantity: string;
+  // Only to somebody who sees money
+  amount?: string | null;
+}
+
+const inBase = ({ target, unit, quantity, each }: Row): string | null => {
+  if (target.id === null || baseOf(unit.unit) === target.base) return quantity;
+  return target.base === 'piece' ? over(quantity, each) : times(quantity, each);
+};
+
+// Whether a written receipt is these very lines: as much of every ingredient for as much money, and nothing besides
+export function isKept(rows: readonly Row[], kept: readonly KeptLine[]): boolean {
+  const byName = new Map(kept.map((line) => [plain(line.name ?? ''), line.ingredient_id]));
+  const left = new Map<number, { quantity: bigint; amount: bigint }>();
+  const add = (id: number, quantity: string | null, amount: string | null | undefined, sign: bigint) => {
+    const old = left.get(id) ?? { quantity: 0n, amount: 0n };
+    left.set(id, { quantity: old.quantity + sign * (parse(quantity) ?? 0n), amount: old.amount + sign * (parse(amount) ?? 0n) });
+  };
+  const money = kept.some((line) => line.amount !== undefined);
+  for (const line of kept) add(line.ingredient_id, line.quantity, line.amount, 1n);
+  for (const row of rows) add(row.target.id ?? byName.get(plain(row.target.name)) ?? 0, inBase(row), money ? row.amount : null, -1n);
+  return rows.length === kept.length && [...left.values()].every(({ quantity, amount }) => quantity === 0n && amount === 0n);
+}
+
 // The line a message of the server belongs to ("lines.3.quantity") and its field
 export function placeErrors(fields: Record<string, string>, body: ApplyBody): { byKey: Record<string, Record<string, string>>; rest: string[] } {
   const byKey: Record<string, Record<string, string>> = {};

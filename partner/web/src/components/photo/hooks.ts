@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
-import { useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useMutationState, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { getApiErrorStatus, unwrap, useStaffApi } from '@rizqim/staff';
 import { photoKeys, type PhotoImport, type PhotoKind } from './kind';
 import { makePreview } from './shrink';
@@ -26,15 +26,20 @@ export function useOpenImport<Import extends PhotoImport>(kind: PhotoKind<Import
   return useQuery({ queryKey: photoKeys.open(kind), queryFn: () => kind.fetchOpen(api), enabled, staleTime: 0, refetchOnMount: 'always' });
 }
 
+const discardKey = (kind: Pick<PhotoKind, 'root'>, id: number) => [kind.root, 'discard', id];
+
 // One import; while its photos are read it is asked again every few seconds, but only with the page in sight (the query's own rule)
 export function useImport<Import extends PhotoImport>(kind: PhotoKind<Import>, id: number | null, start?: Import | null) {
   const api = useStaffApi();
+  // Not while it is thrown away, nor afterwards: the person who does that is not told that it is gone
+  const leaving = useMutationState({ filters: { mutationKey: discardKey(kind, id ?? 0) }, select: ({ state }) => state.status === 'pending' || state.data === true }).some(Boolean);
   return useQuery<Import | null>({
     queryKey: photoKeys.one(kind, id ?? 0),
     queryFn: () => kind.fetchOne(api, id as number),
     enabled: id !== null,
     initialData: start?.id === id ? start : undefined,
-    refetchInterval: (query) => (query.state.data?.status === 'reading' ? POLL_MS : false),
+    refetchOnWindowFocus: !leaving,
+    refetchInterval: (query) => (!leaving && query.state.data?.status === 'reading' ? POLL_MS : false),
   });
 }
 
@@ -44,7 +49,10 @@ export function useDiscard<Import extends PhotoImport>(kind: PhotoKind<Import>, 
   const api = useStaffApi();
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: discardKey(kind, id),
     mutationFn: async () => {
+      // An answer that is on its way would be older than what is done here
+      await queryClient.cancelQueries({ queryKey: photoKeys.one(kind, id), exact: true });
       const gone = await kind.discard(api, id);
       if (!gone) await queryClient.fetchQuery({ queryKey: photoKeys.one(kind, id), queryFn: () => kind.fetchOne(api, id), staleTime: 0 });
       return gone;

@@ -153,6 +153,12 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
       {mainWords(tally, t)}
     </Button>
   );
+  // Beside the button that was pressed; while something is typed the keyboard leaves no room for it, and each line has its own words
+  const trouble = problems.length > 0 && (
+    <div className="basis-full [html[data-keyboard]_&]:hidden">
+      <Problems list={problems} />
+    </div>
+  );
   const total = isMore(tally.total) && (
     <div className={cx(!wide && 'px-1')}>
       <p className={cx('flex flex-wrap items-baseline gap-x-2 text-headline font-bold text-fg', !wide && 'justify-between')}>
@@ -172,7 +178,6 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
   const content = (
     // What was sent is what stands here: nothing in it is changed on the way
     <div ref={list} inert={sending} aria-busy={sending || undefined} className="flex min-w-0 flex-col gap-4">
-      <Problems list={problems} />
       {photosError && <InlineError title={t('ph_photos_failed')} message={`${describeError(photosError, t).message} ${t('ph_photos_retry')}`} retryLabel={t('retry')} onRetry={retry} />}
       {current.same_as && (
         <p role="note" className="flex items-start gap-2.5 rounded-card bg-warning-soft px-4 py-3 text-body font-bold text-warning-soft-fg">
@@ -197,6 +202,7 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
         {tally.rows.length > 0 && rows}
         {wide && (
           <div className={cx('sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-4 border border-line bg-surface px-4 py-3.5', tally.rows.length > 0 ? 'rounded-b-card' : 'rounded-card')}>
+            {trouble}
             <div className="min-w-0 flex-1">{total}</div>
             {button}
           </div>
@@ -233,7 +239,14 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
           </Button>
         )
       }
-      actions={!wide && button}
+      actions={
+        !wide && (
+          <>
+            {trouble}
+            {button}
+          </>
+        )
+      }
     >
       <p role="status" className="sr-only">
         {tally.open > 0 ? mainWords(tally, t) : ''}

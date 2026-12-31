@@ -273,6 +273,9 @@ export class FakeStockPhoto {
     if (req.path === '/v1/owner/stock/balances') return ok({ balances: INGREDIENTS.map(({ id, name, base_unit }) => ({ ingredient_id: id, name, base_unit, archived: false, quantity: '2.000000', last_in_at: null })) }, { meta: { low_count: 0 } })
     if (req.path === '/v1/owner/stock/purchases') return ok({ sees_money: true, purchases: this.purchases })
     if (req.path === '/v1/owner/stock/receipts' && req.method === 'GET') return ok({ sees_money: true, receipts: this.receipts.filter((one) => one.branch_id === branch) })
+    const uuid = /^\/v1\/owner\/stock\/receipts\/([^/]+)$/.exec(req.path)?.[1]
+    const written = uuid !== undefined && req.method === 'GET' ? this.receipts.find((one) => one.uuid === uuid) : undefined
+    if (written) return ok(written)
     if (!req.path.startsWith('/v1/owner/stock/imports')) return null
     if (!this.on) return fail(403, 'Kirimni rasmdan kiritish yoqilmagan.', undefined, { reason: 'stock_photo_off' })
     const form = req.body instanceof FormData ? req.body : null

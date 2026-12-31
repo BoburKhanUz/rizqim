@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTranslator } from '@/i18n';
 import type { StockLine } from './api';
-import { applyBody, chosenOption, difference, editOf, isYellow, NO_EDITS, placeErrors, rowOf, tally, withEdit, withJumps, type Edits, type LineEdit } from './check';
+import { applyBody, chosenOption, difference, editOf, isKept, isYellow, NO_EDITS, placeErrors, rowOf, tally, withEdit, withJumps, type Edits, type LineEdit } from './check';
 import { decimalText, over, times, typed } from './decimal';
 import { stockDraft } from './draft';
 import { mainWords, optionText, paperLine, paperOf, reasonsOf, secondLine, subtitle } from './words';
@@ -234,5 +234,29 @@ describe('beside it', () => {
   it('the paper of a receipt, as far as it is known', () => {
     expect(plain(paperOf({ document_number: '418', document_date: '2026-12-30', supplier: 'Namuna Savdo' }, uz))).toMatch(/^№ 418, 30-dek( 2026)?, Namuna Savdo$/);
     expect(paperOf({ document_number: null, document_date: null, supplier: null }, uz)).toBe('');
+  });
+});
+
+describe('a receipt that is written', () => {
+  const weighed = edited(greens, { quantity: '3', each: '100' });
+  const { rows } = tally([meat, paste, greens], weighed);
+  const kept = [
+    { ingredient_id: 1, name: "Go'sht (mol, suyaksiz)", quantity: '15.000000', amount: '1530000.00' },
+    { ingredient_id: 77, name: 'Tomat pastasi', quantity: '4.800000', amount: '144000.00' },
+    { ingredient_id: 4, name: "Ko'kat", quantity: '0.300000', amount: '15000.00' },
+  ];
+  const but = (index: number, part: object) => kept.map((one, at) => (at === index ? { ...one, ...part } : one));
+
+  it('is ours when it has the same goods for the same money', () => {
+    expect(isKept(rows, kept)).toBe(true);
+    // Without a permission to see money
+    expect(isKept(rows, kept.map(({ ingredient_id, name, quantity }) => ({ ingredient_id, name, quantity })))).toBe(true);
+  });
+
+  it('is somebody else\'s with another quantity, sum, ingredient or number of lines', () => {
+    expect(isKept(rows, but(0, { quantity: '14.000000' }))).toBe(false);
+    expect(isKept(rows, but(2, { amount: '16000.00' }))).toBe(false);
+    expect(isKept(rows, but(1, { name: 'Ketchup' }))).toBe(false);
+    expect(isKept(rows, kept.slice(1))).toBe(false);
   });
 });

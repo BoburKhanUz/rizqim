@@ -1,14 +1,14 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { isStaffApiError, newIdempotencyKey, useStaffApi } from '@rizqim/staff';
+import { isStaffApiError, newIdempotencyKey, unwrap, useStaffApi } from '@rizqim/staff';
 import { useT } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
 import { photoKeys, type PhotoKind } from '../photo/kind';
-import type { OwnRequest } from '../photo/PhotoFlow';
+import type { CheckProps } from '../photo/PhotoFlow';
 import { priceJumps, type ApplyBody, type ApplyResult, type StockImport } from './api';
-import { applyBody, MAX_LINES, placeErrors, withJumps, type Edits, type Tally } from './check';
+import { applyBody, isKept, MAX_LINES, placeErrors, withJumps, type Edits, type Tally } from './check';
 import { applyImport } from './kind';
 
 // The messages of a line by its field
@@ -24,7 +24,7 @@ interface ApplyOptions {
   setEdits: (change: (edits: Edits) => Edits) => void;
   // A refusal came: the lines it is about, the first of which is shown
   onRefused: (lines: ByLine, first: string | null) => void;
-  onRequest: (own: OwnRequest) => void;
+  onRequest: CheckProps<StockImport, ApplyResult>['onRequest'];
   onDone: (result: ApplyResult) => void;
 }
 
@@ -39,6 +39,16 @@ export function useApply({ kind, current, tally, setEdits, onRefused, onRequest,
   // The same lines sent again are the same request to the server; `lost`: an earlier one got no answer
   const last = useRef<{ body: string; key: string } | null>(null);
   const lost = useRef(false);
+  const latest = useRef(tally);
+  useEffect(() => {
+    latest.current = tally;
+  }, [tally]);
+  // The list became another one while it was looked at: said, whoever asked for it
+  const [seen, setSeen] = useState(() => asRead(current));
+  if (seen !== asRead(current)) {
+    setSeen(asRead(current));
+    setProblems([t('ph_list_changed')]);
+  }
   const key = photoKeys.one(kind, current.id);
 
   function refuse(messages: string[], lines: ByLine = {}, first: string | null = Object.keys(lines)[0] ?? null) {
@@ -46,11 +56,18 @@ export function useApply({ kind, current, tally, setEdits, onRefused, onRequest,
     onRefused(lines, first);
   }
 
+  // No answer came, and the import is applied: by our request only if the receipt has what stood in the list
+  async function isOurs({ result }: StockImport): Promise<boolean> {
+    if (!result) return false;
+    const receipt = unwrap(await api.client.GET('/v1/owner/stock/receipts/{uuid}', { params: { path: { uuid: result.receipt_uuid } } })).data;
+    return isKept(latest.current.rows, receipt.lines);
+  }
+
   function failed(error: unknown, body: ApplyBody) {
     const jumps = priceJumps(error, body);
     const answered = isStaffApiError(error) && error.status < 500;
     lost.current = !answered;
-    onRequest(answered ? null : 'lost');
+    onRequest(answered ? null : 'lost', isOurs);
     if (!answered) {
       refuse([t(isStaffApiError(error) ? 'sph_answer_broken' : 'sph_answer_lost')]);
     } else {
@@ -71,17 +88,16 @@ export function useApply({ kind, current, tally, setEdits, onRefused, onRequest,
   const ask = () => queryClient.fetchQuery({ queryKey: key, queryFn: () => kind.fetchOne(api, current.id), staleTime: 0 });
 
   async function send(body: ApplyBody) {
-    if (!lost.current) {
-      // Somebody else may have been quicker, on another phone: then the step says so and nothing is sent
-      let now: StockImport | null;
-      try {
-        now = await ask();
-      } catch (error) {
-        return refuse([describeError(error, t).message]);
-      }
-      if (now?.status !== 'ready') return;
-      if (asRead(now) !== asRead(current)) return refuse([t('ph_list_changed')]);
+    // Somebody else may have been quicker, on another phone, or our own request before this one arrived after all: then the step says
+    // so and nothing is sent
+    let now: StockImport | null;
+    try {
+      now = await ask();
+    } catch (error) {
+      return refuse([describeError(error, t).message]);
     }
+    if (now?.status !== 'ready') return;
+    if (asRead(now) !== asRead(current)) return refuse([t('ph_list_changed')]);
     const json = JSON.stringify(body);
     if (last.current?.body !== json) last.current = { body: json, key: newIdempotencyKey() };
     onRequest('sending');
@@ -91,9 +107,9 @@ export function useApply({ kind, current, tally, setEdits, onRefused, onRequest,
     } catch (error) {
       return failed(error, body);
     }
-    if (!result.already || lost.current) return onDone(result);
-    // Not by us: the receipt that is written is somebody else's
-    onRequest(null);
+    if (!result.already) return onDone(result);
+    // Written before this request came: by somebody else, or by one of ours that got no answer
+    onRequest(lost.current ? 'lost' : null, isOurs);
     await ask().catch((error: unknown) => refuse([describeError(error, t).message]));
   }
 

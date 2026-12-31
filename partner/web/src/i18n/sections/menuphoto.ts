@@ -83,6 +83,7 @@ export const menuphoto = defineSection({
 
     mph_applied_title: "Bu taomlar menyuga qo'shib bo'lingan",
     mph_applied_text: "Rasmlardagi taomlarni kimdir allaqachon qo'shgan. Qayta qo'shish kerak emas.",
+    mph_applied_other: "Lekin menyuga qo'shilgani sizning ro'yxatingizdagidan farq qiladi. Menyu sahifasida tekshiring.",
   },
   ru: {
     mph_back: 'Вернуться в меню',
@@ -164,6 +165,7 @@ export const menuphoto = defineSection({
 
     mph_applied_title: 'Эти блюда уже добавлены в меню',
     mph_applied_text: 'Кто-то уже добавил блюда с этих фото. Добавлять ещё раз не нужно.',
+    mph_applied_other: 'Но в меню добавлено не то, что было в вашем списке. Проверьте на странице меню.',
   },
   en: {
     mph_back: 'Back to the menu',
@@ -245,5 +247,6 @@ export const menuphoto = defineSection({
 
     mph_applied_title: 'These dishes are on the menu already',
     mph_applied_text: 'Somebody has already added the dishes of these photos. There is no need to add them again.',
+    mph_applied_other: 'But what was added is not what stood in your list. Check it on the menu page.',
   },
 });

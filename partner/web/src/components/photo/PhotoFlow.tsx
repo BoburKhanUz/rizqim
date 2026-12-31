@@ -22,7 +22,8 @@ export interface CheckProps<Import extends PhotoImport, Result> {
   kind: PhotoKind<Import>;
   current: Import;
   arrived: boolean;
-  onRequest: (own: OwnRequest) => void;
+  // `isOurs`: whether what an applied import made is what our request asked for; needed when its answer was lost
+  onRequest: (own: OwnRequest, isOurs?: (current: Import) => Promise<boolean>) => void;
   onDone: (result: Result) => void;
   // Thrown away: `again` starts with new photos, otherwise it is back to the page
   onDiscarded: (again: boolean) => void;
@@ -104,8 +105,9 @@ function Flow<Import extends PhotoImport, Result>({ kind, draft, note, resultOf,
   const [live, setLive] = useState(start !== null);
   const query = useImport(kind, id, start);
   const current = id === null ? null : query.data;
-  // An import that turns out to be applied after the answer to our own request was lost was applied by it
-  const [own, setOwn] = useState<OwnRequest>(null);
+  const [own, setOwn] = useState<{ request: OwnRequest; isOurs?: (current: Import) => Promise<boolean> }>({ request: null });
+  // Our answer was lost, and what is written is not what we asked for
+  const [differs, setDiffers] = useState(false);
   const over = useRef(false);
 
   const finish = useCallback(
@@ -125,7 +127,22 @@ function Flow<Import extends PhotoImport, Result>({ kind, draft, note, resultOf,
   };
 
   useEffect(() => {
-    if (own === 'lost' && current?.status === 'applied') finish(resultOf(current) ?? undefined);
+    if (own.request !== 'lost' || current?.status !== 'applied') return;
+    let here = true;
+    const { isOurs = () => Promise.resolve(true) } = own;
+    void isOurs(current).then(
+      (ours) => {
+        if (!here) return;
+        if (ours) return finish(resultOf(current) ?? undefined);
+        setDiffers(true);
+        setOwn({ request: null });
+      },
+      // Not to be found out: nothing is called done, the page shows what there is
+      () => here && finish(),
+    );
+    return () => {
+      here = false;
+    };
   }, [own, current, finish, resultOf]);
 
   const gone = id !== null && (current === null || current?.status === 'discarded');
@@ -170,14 +187,18 @@ function Flow<Import extends PhotoImport, Result>({ kind, draft, note, resultOf,
     );
   }
   if (step === 'closed') {
-    if (own && current.status === 'applied') return null;
+    const waits = own.request !== null && current.status === 'applied';
     return (
       <Frame kind={kind} bar={t('ph_start')} title={t('ph_start')} arrived={arrived}>
-        <EmptyState icon={CheckCircle2} title={t(`${kind.words}_applied_title`)} text={t(`${kind.words}_applied_text`)} action={<Button onClick={() => finish()}>{t(`${kind.words}_back`)}</Button>} />
+        {waits ? (
+          <CardSkeletons count={2} lines={2} label={t('loading')} />
+        ) : (
+          <EmptyState icon={CheckCircle2} title={t(`${kind.words}_applied_title`)} text={t(`${kind.words}_applied_${differs ? 'other' : 'text'}`)} action={<Button onClick={() => finish()}>{t(`${kind.words}_back`)}</Button>} />
+        )}
       </Frame>
     );
   }
   if (step === 'reading') return <Reading kind={kind} current={current} arrived={arrived} trouble={query.isRefetchError ? query.error : null} onDiscarded={finish} />;
   if (step === 'failed') return <FailedPhoto kind={kind} current={current} arrived={arrived} onDiscarded={startOver} />;
-  return <Check kind={kind} current={current} arrived={arrived} onRequest={setOwn} onDone={finish} onDiscarded={(more) => (more ? startOver() : finish())} />;
+  return <Check kind={kind} current={current} arrived={arrived} onRequest={(request, isOurs) => setOwn({ request, isOurs })} onDone={finish} onDiscarded={(more) => (more ? startOver() : finish())} />;
 }

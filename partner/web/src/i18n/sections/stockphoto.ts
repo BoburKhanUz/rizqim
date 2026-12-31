@@ -108,6 +108,7 @@ export const stockphoto = defineSection({
 
     sph_applied_title: 'Bu kirim omborga yozib bo\'lingan',
     sph_applied_text: "Uni kimdir allaqachon kiritgan. Qayta kiritish kerak emas.",
+    sph_applied_other: "Lekin omborga yozilgan raqamlar sizning ro'yxatingizdagidan farq qiladi. Kirim sahifasida tekshiring: noto'g'ri bo'lsa, bekor qilib, qaytadan kiriting.",
   },
   ru: {
     sph_back: 'Вернуться к приходу',
@@ -214,6 +215,7 @@ export const stockphoto = defineSection({
 
     sph_applied_title: 'Этот приход уже записан на склад',
     sph_applied_text: 'Кто-то уже ввёл его. Вводить ещё раз не нужно.',
+    sph_applied_other: 'Но на склад записаны другие числа, не те, что в вашем списке. Проверьте на странице прихода: если они неверны, отмените его и введите заново.',
   },
   en: {
     sph_back: 'Back to stock-in',
@@ -320,5 +322,6 @@ export const stockphoto = defineSection({
 
     sph_applied_title: 'This stock-in is written down already',
     sph_applied_text: 'Somebody has already entered it. There is no need to enter it again.',
+    sph_applied_other: 'But the numbers written down are not those of your list. Check them on the stock-in page: if they are wrong, void it and enter it again.',
   },
 });

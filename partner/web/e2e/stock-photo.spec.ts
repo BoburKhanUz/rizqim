@@ -307,6 +307,53 @@ test('a refused name stands at its row, and typing afterwards is not disturbed; 
   expect(api.stockPhoto.receipts).toHaveLength(4)
 })
 
+test('no answer, and meanwhile somebody else wrote other numbers: that is said, and nothing is sent again', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  const opened = api.stockPhoto.ready()
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await page.route(/\/apply$/, (route) => route.abort())
+  await enter(page).click()
+  // Beside the button that was pressed, however long the list is
+  const trouble = page.getByRole('alert').filter({ hasText: 'Javob kelmadi' })
+  await expect(trouble).toBeInViewport()
+  const [said, pressed] = [(await trouble.boundingBox())!, (await enter(page).boundingBox())!]
+  expect(pressed.y - said.y - said.height).toBeLessThan(24)
+  await shot(page, 'phone-lost')
+  await page.unroute(/\/apply$/)
+  api.stockPhoto.apply(opened, { lines: [{ key: '1-1', ingredient_id: 11, quantity: '14', unit: 'kg', amount: '1530000' }] })
+  await enter(page).click()
+  await expect(page.getByText("sizning ro'yxatingizdagidan farq qiladi")).toBeVisible()
+  expect(applied(api)).toHaveLength(0)
+  await shot(page, 'phone-applied-other')
+  await button(page, 'Kirimga qaytish').click()
+  await expect(page).toHaveURL(/\/stock\/receipts$/)
+  await expect(page.getByText('masalliq omborga kirdi')).toBeHidden()
+})
+
+test('photos that are thrown away while they are read are not asked about any more', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  const opened = api.stockPhoto.start()
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await expect(page.getByRole('heading', { name: "Qog'oz o'qilmoqda" })).toBeVisible()
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(/\/stock\/imports\/\d+$/, async (route) => {
+    if (route.request().method() !== 'DELETE') return route.continue()
+    // The server did it at once, its answer takes longer than the next question would
+    const done = await route.fetch()
+    await held
+    await route.fulfill({ response: done })
+  })
+  await button(page, 'Bekor qilish').click()
+  await button(page, 'Voz kechish').click()
+  await expect.poll(() => opened.status).toBe('discarded')
+  const asked = api.callsTo('GET', /\/stock\/imports\/\d+$/).length
+  await page.waitForTimeout(3500)
+  expect(api.callsTo('GET', /\/stock\/imports\/\d+$/)).toHaveLength(asked)
+  answer()
+  await expect(page).toHaveURL(/\/stock\/receipts$/)
+})
+
 test('somebody else was quicker: that is said, and nothing is called done by us', async ({ page, api, signIn }) => {
   await page.setViewportSize(PHONE)
   const opened = api.stockPhoto.ready()
