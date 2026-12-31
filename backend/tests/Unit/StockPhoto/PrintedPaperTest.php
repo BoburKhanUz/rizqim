@@ -170,6 +170,8 @@ class PrintedPaperTest extends TestCase
         $this->assertNull($of('90000', '6000'), '15 kg is no usual size');
         $this->assertSame([5, 10], $of('90000', '18000', MenuUnit::LITRE));
         $this->assertSame([360, 30], $of('540000', '1500', MenuUnit::PIECE));
+        $this->assertSame([25, 24], $of('450000', '18000', MenuUnit::PIECE));
+        $this->assertSame([50, 30], $of('50000', '1000', MenuUnit::PIECE), 'lunch boxes');
         $this->assertNull($of('300000', '0'));
     }
 

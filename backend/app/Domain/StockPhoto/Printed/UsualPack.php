@@ -15,7 +15,7 @@ final class UsualPack
     private const SIZES = [
         'kg' => [5, 10, 20, 25, 30, 40, 45, 50],
         'l' => [1, 5, 10, 20],
-        'piece' => [10, 12, 20, 24, 30, 360],
+        'piece' => [10, 12, 20, 24, 25, 30, 50, 100, 360],
     ];
 
     /** The ones met every day: the other likely reading is the nearest of them */
