@@ -1183,7 +1183,7 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   `refunded` — shu kuni qaytarilgan pul, bu raqamlarning hech biridan ayirilmagan (bo'lmasa `null`).
   `compared_value` — retsepti oradagi kunlarda yozilgan, o'zgartirilgan yoki yetishmaydigan taom (va qo'shimcha) farqni buzadigan bo'lsa, u
   solishtirilmaydi: `compared_value`, `base_value` va `difference` qolganlarniki (hammasi solishtirilgan bo'lsa `null`). Qolganlar bir kunning
-  sotuvida o'sha chegaradan kam bo'lsa yoki chetda qolganlarning tushumi "deyarli bir xil" chegarasidan ko'proq o'zgargan bo'lsa, `revenue`. `direction`: `up`, `down`, `same` (farq asosning 2 % idan va 50 000 so'mdan kam: sabablarsiz), `none`.
+  sotuvida o'sha chegaradan kam bo'lsa yoki chetda qolganlarning tushumi asos kun tushumining 5 % idan ko'proq o'zgargan bo'lsa, `revenue`. `direction`: `up`, `down`, `same` (farq asosning 2 % idan va 50 000 so'mdan kam: sabablarsiz), `none`.
   `reasons` — ko'pi bilan 4 ta, kattasidan boshlab, har biri farqning 5 % idan va 10 000 so'mdan kam emas (filial qatorlari har doim va birinchi);
   `amount` ishorali va yonidagi raqamlar tushuntiradigan puldan ortiq bo'lmaydi. **`reasons` yig'indisi + `other` = `difference` tiyingacha**, bir
   so'm ikki sababda turmaydi. Sabab maydonlari hammasida bir xil, tegishli bo'lmagani `null`:

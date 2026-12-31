@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\DB;
  * their sales. A cost that is worked out by another card on one of the days (a recipe written, corrected or missing: CostCards)
  * would make a difference nobody earned: such dishes, and such additions, are compared with nothing (`compared_value` and
  * `base_value` are without them). They must be few enough for the rest to be that share of both days' sales, and their takings
- * must be almost the same on both. Otherwise mode `revenue`: ProfitReport's revenue less its discounts (the dishes' takings: no
+ * may differ by LEFT_OUT_PERCENT of the base day's at most. Otherwise mode `revenue`: ProfitReport's revenue less its discounts (the dishes' takings: no
  * service charge, delivery or packaging), and nothing in the answer tells of costs or profit. So the same sales at the same
  * prices and purchase prices are the same day, whatever was typed into the cards.
  *
@@ -44,6 +44,9 @@ final class DayStory
 
     /** A day that sold less than this share of the median of these weeks was no ordinary one */
     private const USUAL_PERCENT = 30;
+
+    /** The takings left out of the comparison may have moved by this share of the base day's; more, and profit is not compared */
+    private const LEFT_OUT_PERCENT = 5;
 
     /** One reason: which facts it has depends on `kind` (StoryReasonKind); the others are null */
     public const REASON = 'array{kind: \App\Domain\Pos\Reports\DayStory\StoryReasonKind, amount: string, name: string|null, branch: string|null, channel: \App\Domain\Pos\Reports\DayStory\StoryChannel|null, at: string|null, quantity: string|null, base_quantity: string|null, unit: \App\Enums\MenuUnit|null, count: int|null, base_count: int|null, price: string|null, base_price: string|null}';
@@ -294,8 +297,7 @@ final class DayStory
                 return null;
             }
         }
-        $money = fn (BigDecimal $sum) => Money::of($sum->toScale(Money::SCALE, RoundingMode::HalfUp));
-        if (!Difference::almostSame($money($takings[0]->minus($takings[1])), $money($base->takings()))) {
+        if ($takings[0]->minus($takings[1])->abs()->multipliedBy(100)->isGreaterThan($base->takings()->abs()->multipliedBy(self::LEFT_OUT_PERCENT))) {
             return null;
         }
 

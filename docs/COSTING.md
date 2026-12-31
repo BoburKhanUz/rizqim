@@ -213,7 +213,7 @@ A separate message after the nightly owner report ([H_DESIGN.md](H_DESIGN.md)), 
   recorded cost is not what the book gives for that moment (a setting without a history: `batch_consumption`), is compared
   with nothing; so are the additions of a dish when one of them got another recipe. When what is left out would move the
   difference, `compared_value` and `base_value` are without it. The rest must be at least the coverage minimum of both days'
-  sales, and the takings of what is left out must be "almost the same" on both days (under 2 % and under 50 000 so'm); else
+  sales, and the takings of what is left out may differ by 5 % of the base day's takings at most; else
   mode `revenue`.
 - **Refunds** are not taken off the figure (as in the profit report); `refunded` says how much was given back on the day.
 - **The day compared with:** the same weekday 1 to 4 weeks before; not a holiday of every branch that sold
