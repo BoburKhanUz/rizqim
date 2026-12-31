@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\Reports;
 
 use App\Domain\Pos\Costing\Reports\DailyProfitNote;
+use App\Domain\Pos\Reports\DayStory\DayStory;
 use App\Domain\Pos\Stock\Control\StockNote;
 use App\Enums\Permission;
 use App\Enums\StoreStatus;
@@ -231,6 +232,39 @@ final class OwnerDailyReports
         $key = sprintf('owner-day-report:%d:%s:%s:%s', $store->id, $branch !== null ? $branch->id : 'all', $businessDate, $zone);
 
         return Cache::remember($key, self::CACHE_SECONDS, fn () => $this->days->build($store, $branches, $businessDate, $branch === null));
+    }
+
+    /**
+     * GET /owner/reports/day-story: the day explained (default: yesterday), in profit for a caller who may see costs
+     * ($money) and in takings for anybody else. A finished day's is kept for a minute, each kind of caller's own.
+     *
+     * @return array<string, mixed> DayStory::SHAPE
+     */
+    public function cachedStory(Store $store, ?Branch $branch, ?string $businessDate, bool $money): array
+    {
+        $zone = StoreTimezone::of($store);
+        $branches = $branch !== null ? [$branch] : $this->days->branchesOf($store);
+        $businessDate ??= CarbonImmutable::parse(PosSettings::businessDate(now(), $zone, PosSettings::timeOf(($branches[0] ?? null)?->getAttribute('business_day_starts_at'))), 'UTC')->subDay()->toDateString();
+        $key = sprintf('owner-day-story:%d:%s:%s:%s:%s', $store->id, $branch !== null ? $branch->id : 'all', $businessDate, $zone, $money ? 'profit' : 'revenue');
+        $kept = Cache::get($key);
+        if (is_array($kept)) {
+            return $kept;
+        }
+        $story = $this->story($store, $branches, $branch === null, $businessDate, $money);
+        if ($story['finished']) {
+            Cache::put($key, $story, self::CACHE_SECONDS);
+        }
+
+        return $story;
+    }
+
+    /**
+     * @param  list<Branch>  $branches
+     * @return array<string, mixed> DayStory::SHAPE
+     */
+    private function story(Store $store, array $branches, bool $wholeStore, string $businessDate, bool $money): array
+    {
+        return $this->reading(fn () => app(DayStory::class)->build($store, $branches, $wholeStore, $businessDate, $money));
     }
 
     /**

@@ -858,6 +858,7 @@ $owner = [
     ],
     'POST api/v1/owner/reports/daily-settings/test' => ['ok' => $o(200, 403, 403)],
     'GET api/v1/owner/reports/day' => ['body' => fn (array $s) => ['date' => '2026-06-05', 'branch_id' => $s['branch']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/reports/day-story' => ['body' => fn (array $s) => ['date' => '2026-06-05', 'branch_id' => $s['branch']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/export' => ['body' => fn (array $s) => ['report' => 'sales', 'from' => '2026-06-01', 'to' => '2026-06-10', 'branch_id' => $s['branch']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/branches' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/cancellations' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],

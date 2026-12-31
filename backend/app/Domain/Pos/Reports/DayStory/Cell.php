@@ -27,4 +27,13 @@ final readonly class Cell
         public ?array $menuPrice = null,
         public array $ingredients = [],
     ) {}
+
+    /**
+     * @param  array{0: string, 1: string}|null  $menuPrice
+     * @param  list<IngredientUse>|null  $ingredients
+     */
+    public function with(?array $menuPrice = null, ?array $ingredients = null): self
+    {
+        return new self($this->channel, $this->dish, $this->dishName, $this->variant, $this->variantName, $this->unit, $this->now, $this->base, $this->comparable, $menuPrice ?? $this->menuPrice, $ingredients ?? $this->ingredients);
+    }
 }

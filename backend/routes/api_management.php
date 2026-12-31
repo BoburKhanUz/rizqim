@@ -51,6 +51,7 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
     // H wave: sales by the hour and the accountant's workbook; money views, never from a staff PIN session on a terminal
     Route::middleware(['not-staff-session', 'permission:reports.view'])->group(function () {
         Route::get('/owner/reports/day', [ReportController::class, 'day']);
+        Route::get('/owner/reports/day-story', [ReportController::class, 'dayStory']);
         Route::get('/owner/reports/hourly', [ReportController::class, 'hourly']);
         Route::get('/owner/reports/hourly/export', [ReportController::class, 'hourlyExport'])->middleware('throttle:report-csv');
         Route::get('/owner/reports/accounting-export', [ReportController::class, 'accountingExport'])->middleware('throttle:report-csv');

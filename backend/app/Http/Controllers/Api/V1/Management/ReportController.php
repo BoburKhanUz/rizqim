@@ -401,6 +401,46 @@ class ReportController extends ManagementController
     }
 
     /**
+     * Why the day earned more or less ("Kechagi kun")
+     *
+     * A finished business day (default: yesterday) against the same weekday a week before; when nothing was sold then,
+     * two, three or four weeks before. `mode` is what `value`, `base_value` and `difference` are: `profit`, the profit
+     * report's `profit_after_discount` to the tiyin (for a caller who may see costs, when both days have enough costed
+     * sales), or `revenue`, the dishes' takings less the discounts; then nothing in the answer tells of costs.
+     *
+     * `reasons`: at most four, the largest first; `amount` is signed (above zero it added to the day). They and `other`
+     * add up to `difference` exactly, no so'm is in two. `kind` says which facts a reason has, the others are null:
+     * `sold_out` (`name`, `at`, `quantity`, `base_quantity`, `unit`: the dish went off sale at `at` for the rest of the day),
+     * `not_on_sale` (the same without `at`: off the whole day), `dish_quantity` (`name`, `quantity`, `base_quantity`, `unit`),
+     * `channel_orders` (`channel`, `count`, `base_count`: orders), `discount` (`count`, `base_count`: bills with a discount),
+     * `menu_price` (`name`, `price`, `base_price`, `quantity`, `base_quantity`, `unit`), `ingredient_price` (`name`,
+     * `price` and `base_price` per `unit`, `quantity`: how much was used), `dish_cost` (none: the dishes cost more or less to make).
+     *
+     * `direction`: `up`, `down`, `same` (almost nothing changed: no reasons), `none` (nothing to compare with: `base_date`
+     * is null). `finished: false`: the day is not over (a shift is open): no figures. `has_sales: false`: nothing was sold.
+     * A branch-bound manager always gets their branch. The result is kept for a minute.
+     */
+    #[QueryParameter('date', description: 'Biznes kun (YYYY-MM-DD); standart: kechagi.', type: 'string', required: false)]
+    #[QueryParameter('branch_id', description: 'Filial.', type: 'int', required: false)]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . \App\Domain\Pos\Reports\DayStory\DayStory::SHAPE . '}')]
+    public function dayStory(Request $request): JsonResponse
+    {
+        $request->validate([
+            'date' => 'nullable|date_format:Y-m-d|after_or_equal:2020-01-01',
+            'branch_id' => UzValidation::rowId(),
+        ], UzValidation::messages([
+            'date.date_format' => "Sana noto'g'ri (YYYY-MM-DD).",
+            'date.after_or_equal' => "Sana noto'g'ri (YYYY-MM-DD).",
+        ]), ['branch_id' => 'Filial', 'date' => 'Sana']);
+
+        $store = $this->currentStore($request);
+        $branch = $this->branchFilter($request, Permission::REPORTS_VIEW);
+        $money = app(\App\Domain\Pos\Stock\StockView::class)->seesMoney($request->user());
+
+        return $this->success(app(\App\Domain\Pos\Reports\OwnerDailyReports::class)->cachedStory($store, $branch, $request->filled('date') ? (string) $request->input('date') : null, $money));
+    }
+
+    /**
      * Profit of a period (tannarx kartasi)
      *
      * What was sold in the business days `from`..`to` (at most 93), what it cost and what is left. The sales are the
