@@ -1,23 +1,31 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { ChevronRight, Pencil, X } from 'lucide-react';
 import { cx, fieldClass, formatNumber, IconButton } from '@rizqim/ui';
 import { useI18n } from '../I18nProvider';
 import type { ImportItem } from './api';
-import { isPrice, nameOf, twoPrices, variantsOf, withEdit, withPrice, withReprice, type Edits, type ItemEdit } from './check';
+import { isPrice, likelyPrice, nameOf, openPricesOf, twoPrices, variantsOf, withEdit, withPrice, withReprice, type Edits, type ItemEdit } from './check';
 import { openField } from './AskCard';
 import { PriceInput } from './PriceInput';
+import { PriceQuestion } from './PriceQuestion';
 import type { ItemActions } from './useCheck';
-import { portionOf, priceLabel } from './words';
+import { portionOf, priceLabel, priceTrouble } from './words';
 
 export const LIST = 'overflow-hidden rounded-card border border-line bg-surface [&>li+li]:border-t [&>li+li]:border-line';
 // Three hundred dishes: the ones out of sight are not laid out
 const FAR = '[content-visibility:auto] [contain-intrinsic-size:auto_57px]';
 
+const NOTE = 'w-full text-footnote text-warning-soft-fg [overflow-wrap:anywhere]';
+
 interface RowProps {
   item: ImportItem;
+  items: readonly ImportItem[];
+  // The button was pressed: a price that is not right says why
+  insist: boolean;
   edit: ItemEdit | undefined;
+  // What else there is to know about it
+  note: string | undefined;
   errors: Record<string, string> | undefined;
   actions: ItemActions;
 }
@@ -31,7 +39,7 @@ function Errors({ errors }: { errors: Record<string, string> | undefined }) {
 }
 
 // A phone: the whole row opens the dish
-export const DishRow = memo(function DishRow({ item, edit, errors, actions }: RowProps) {
+export const DishRow = memo(function DishRow({ item, items, edit, note, errors, actions }: RowProps) {
   const { t, language } = useI18n();
   const name = nameOf(item, edit);
   return (
@@ -39,7 +47,7 @@ export const DishRow = memo(function DishRow({ item, edit, errors, actions }: Ro
       <button
         type="button"
         onClick={() => actions.open(item)}
-        data-open={errors ? '' : undefined}
+        data-open={errors || openPricesOf(item, edit, items) > 0 ? '' : undefined}
         className="flex min-h-14 w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
       >
         <span className="min-w-0 flex-1 basis-32 text-body text-fg [overflow-wrap:anywhere]">{name}</span>
@@ -54,6 +62,7 @@ export const DishRow = memo(function DishRow({ item, edit, errors, actions }: Ro
           </span>
           <ChevronRight aria-hidden="true" className="size-4.5 shrink-0 text-fg-subtle" />
         </span>
+        {note && <span className={NOTE}>{note}</span>}
         <Errors errors={errors} />
       </button>
     </li>
@@ -61,11 +70,17 @@ export const DishRow = memo(function DishRow({ item, edit, errors, actions }: Ro
 });
 
 // A computer: the name and the prices are fields of the row itself
-export const DishFields = memo(function DishFields({ item, edit, errors, actions }: RowProps) {
-  const { t } = useI18n();
+export const DishFields = memo(function DishFields({ item, items, insist, edit, note, errors, actions }: RowProps) {
+  const { t, language } = useI18n();
+  // The price that was left with Enter or Tab as it cannot stay
+  const [left, setLeft] = useState<number | null>(null);
   const name = nameOf(item, edit);
   const variants = variantsOf(item, edit);
   const several = variants.length > 2;
+  const change = (index: number, price: number | null, sure = false) => {
+    setLeft(null);
+    actions.edit(item, (edits) => withPrice(edits, item, index, price, { items, sure }));
+  };
   return (
     <li className={cx('flex flex-wrap items-center gap-x-2 gap-y-2 px-2.5 py-2', FAR)} data-dish={item.key} onFocus={() => actions.look(item)}>
       <input
@@ -82,7 +97,7 @@ export const DishFields = memo(function DishFields({ item, edit, errors, actions
       {variants.map((variant, index) => {
         const portion = portionOf(variant, t);
         const slot = `${item.key}:${index}`;
-        const open = !isPrice(variant.price);
+        const open = !isPrice(variant.price) || likelyPrice(item, edit, index, variant.price, items) !== null;
         return (
           <label key={index} className="flex items-center gap-2 text-footnote text-fg-muted">
             {portion}
@@ -92,9 +107,11 @@ export const DishFields = memo(function DishFields({ item, edit, errors, actions
               aria-invalid={open || undefined}
               data-slot={slot}
               data-open={open ? '' : undefined}
-              onChange={(price) => actions.edit(item, (edits) => withPrice(edits, item, index, price))}
+              onChange={(price) => change(index, price)}
               onKeyDown={(event) => {
-                if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                if (event.nativeEvent.isComposing) return;
+                if (open && (event.key === 'Enter' || event.key === 'Tab')) setLeft(index);
+                if (event.key !== 'Enter') return;
                 event.preventDefault();
                 if (!open) actions.next(slot, true);
               }}
@@ -107,6 +124,17 @@ export const DishFields = memo(function DishFields({ item, edit, errors, actions
         <IconButton icon={Pencil} label={t('mph_edit_name', { name })} onClick={() => actions.open(item)} />
         <IconButton icon={X} label={t('mph_skip_name', { name })} onClick={() => actions.skip(item, true)} />
       </span>
+      {variants.map((variant, index) => {
+        const likely = likelyPrice(item, edit, index, variant.price, items);
+        if (left !== index && !(insist && variant.price !== null)) return null;
+        if (likely !== null && isPrice(variant.price)) return <PriceQuestion key={index} price={variant.price} likely={likely} onChoose={(price) => change(index, price, true)} />;
+        return isPrice(variant.price) ? null : (
+          <p key={index} role="alert" className="w-full text-footnote font-bold text-danger-soft-fg">
+            {priceTrouble(variant.price, t, language)}
+          </p>
+        );
+      })}
+      {note && <p className={cx(NOTE, 'px-1')}>{note}</p>}
       <Errors errors={errors} />
     </li>
   );

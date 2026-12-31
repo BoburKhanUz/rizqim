@@ -3,8 +3,13 @@
 import Link from 'next/link';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
+import { cx } from '@rizqim/ui';
 import { useT } from '../I18nProvider';
 import { useKeyboardRoom, useWide } from './hooks';
+
+// With the keyboard open the buttons take as little of what is left as they can
+const ABOVE_KEYBOARD =
+  '[html[data-keyboard]_&]:py-1.5 [html[data-keyboard]_&_:is(a,button)]:min-h-11! [html[data-keyboard]_&_:is(a,button)]:py-1! [html[data-keyboard]_&_:is(a,button)]:text-[length:min(var(--text-headline),6vw)]! [html[data-keyboard]_&_:is(a,button)]:leading-tight!';
 
 interface FrameProps {
   // The narrow bar of a phone: where the person is
@@ -24,7 +29,9 @@ interface FrameProps {
 export function Frame({ bar, title, text, arrived = false, beside, actions, children }: FrameProps) {
   const t = useT();
   const wide = useWide();
-  useKeyboardRoom();
+  const dock = useRef<HTMLDivElement>(null);
+  const docked = !wide && Boolean(actions);
+  useKeyboardRoom(dock, docked);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (arrived) heading.current?.focus();
@@ -56,7 +63,8 @@ export function Frame({ bar, title, text, arrived = false, beside, actions, chil
   }
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 flex min-h-14 items-center border-b border-line bg-surface pl-1 pr-4">
+      {/* It scrolls away: on a small phone with large text the dishes need the room */}
+      <header className="flex min-h-14 items-center border-b border-line bg-surface pl-1 pr-4">
         {back}
         <p className="text-headline font-bold text-fg">{bar}</p>
       </header>
@@ -70,8 +78,8 @@ export function Frame({ bar, title, text, arrived = false, beside, actions, chil
         </div>
         {children}
       </div>
-      {actions && (
-        <div className="sticky bottom-[var(--rz-keyboard,0px)] z-20 border-t border-line bg-surface px-4 pb-[max(12px,calc(var(--rz-safe-bottom)+4px))] pt-3">
+      {docked && (
+        <div ref={dock} className={cx('sticky bottom-[var(--rz-keyboard,0px)] z-20 border-t border-line bg-surface px-4 pb-[max(12px,calc(var(--rz-safe-bottom)+4px))] pt-3', ABOVE_KEYBOARD)}>
           <div className="mx-auto flex max-w-2xl flex-col gap-2">{actions}</div>
         </div>
       )}

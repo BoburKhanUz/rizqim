@@ -17,6 +17,7 @@ import { forgetEdits, keptImportId } from './draft';
 import { Frame } from './Frame';
 import { closeImport, photoKeys, useImport, useMenuPhotoOn, useOpenImport } from './hooks';
 import { FailedPhoto, Reading } from './Reading';
+import type { OwnRequest } from './useApply';
 
 // /menu/photo: entering the menu from photos of the paper one. One address: the step follows from the store's open import, so
 // a reload, a second phone or an hour later all go on where the work is.
@@ -28,7 +29,8 @@ export function MenuPhotoView() {
   const open = useOpenImport(on.data === true);
   // One more life for the flow after an import that is over
   const [round, setRound] = useState(0);
-  const failed = on.isError ? on : open.isError ? open : null;
+  // What is known stays: a question that failed on the way back from the camera does not take the chosen photos away
+  const failed = [on, open].find((query) => query.isError && query.data === undefined);
 
   if (failed || (!access.isPending && (!canManage || on.data === false))) {
     return (
@@ -81,8 +83,8 @@ function Flow({ start, again, onOver }: { start: MenuImport | null; again: boole
   const [live, setLive] = useState(start !== null);
   const query = useImport(id, start);
   const current = id === null ? null : query.data;
-  // Our own request to add the dishes went out: an import that turns out to be applied was applied by it
-  const [sent, setSent] = useState(false);
+  // Our own request to add the dishes: an import that turns out to be applied after its answer was lost was applied by it
+  const [own, setOwn] = useState<OwnRequest>(null);
   const over = useRef(false);
 
   const finish = useCallback(
@@ -102,8 +104,8 @@ function Flow({ start, again, onOver }: { start: MenuImport | null; again: boole
   };
 
   useEffect(() => {
-    if (sent && current?.status === 'applied') finish(current.result ?? undefined);
-  }, [sent, current, finish]);
+    if (own === 'lost' && current?.status === 'applied') finish(current.result ?? undefined);
+  }, [own, current, finish]);
 
   const gone = id !== null && (current === null || current?.status === 'discarded');
   const step = id === null || (gone && !live) ? 'choose' : current === undefined ? 'loading' : gone ? 'gone' : stepOf(current);
@@ -145,7 +147,7 @@ function Flow({ start, again, onOver }: { start: MenuImport | null; again: boole
     );
   }
   if (step === 'gone' || step === 'closed') {
-    if (sent && current.status === 'applied') return null;
+    if (own && current.status === 'applied') return null;
     const applied = current.status === 'applied';
     return (
       <Frame bar={t('mph_start')} title={t('mph_start')} arrived={arrived}>
@@ -158,7 +160,7 @@ function Flow({ start, again, onOver }: { start: MenuImport | null; again: boole
       </Frame>
     );
   }
-  if (step === 'reading') return <Reading current={current} arrived={arrived} lost={query.isRefetchError} />;
+  if (step === 'reading') return <Reading current={current} arrived={arrived} trouble={query.isRefetchError ? query.error : null} onDiscarded={finish} />;
   if (step === 'failed') return <FailedPhoto current={current} arrived={arrived} onDiscarded={startOver} />;
-  return <Checking current={current} arrived={arrived} onSending={() => setSent(true)} onDone={finish} onDiscarded={(more) => (more ? startOver() : finish())} />;
+  return <Checking current={current} arrived={arrived} onRequest={setOwn} onDone={finish} onDiscarded={(more) => (more ? startOver() : finish())} />;
 }

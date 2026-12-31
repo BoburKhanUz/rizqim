@@ -15,7 +15,8 @@ export type Box = NonNullable<ImportItem['box']>;
 // `price`: whole so'm; null: the person has to say it (`reason`), `options` is what was seen on the paper
 export type ItemVariant = ImportItem['variants'][number];
 export type Unit = ItemVariant['unit'];
-export type ApplyResult = Answer<'menuImport.apply'>;
+// What an import put on the menu
+export type ApplyResult = NonNullable<MenuImport['result']>;
 export type ApplyBody = operations['menuImport.apply']['requestBody']['content']['application/json'];
 
 // A form goes out as it is: the generated type of a file is a string
@@ -60,16 +61,18 @@ export async function removePhoto(api: StaffApi, id: number, n: number): Promise
   unwrap(await api.client.DELETE(PHOTO, { params: { path: { id, n } } }));
 }
 
-export async function applyImport(api: StaffApi, id: number, body: ApplyBody, key: string): Promise<ApplyResult> {
+// `already`: the import had been applied before this request came
+export async function applyImport(api: StaffApi, id: number, body: ApplyBody, key: string): Promise<Answer<'menuImport.apply'>> {
   return unwrap(await api.client.POST(`${ONE}/apply`, { params: { path: { id } }, body, ...withIdempotency(key) })).data;
 }
 
-export async function discardImport(api: StaffApi, id: number): Promise<void> {
+// Thrown away, or gone already: true. false: its dishes are on the menu, there is nothing left to throw away.
+export async function discardImport(api: StaffApi, id: number): Promise<boolean> {
   try {
     unwrap(await api.client.DELETE(ONE, { params: { path: { id } } }));
   } catch (error) {
-    // Gone already, which is what was wanted
-    const status = getApiErrorStatus(error);
-    if (status !== 404 && !(status === 409 && isStaffApiError(error) && error.reason === 'menu_import_closed')) throw error;
+    if (isStaffApiError(error) && error.reason === 'menu_import_closed') return false;
+    if (getApiErrorStatus(error) !== 404) throw error;
   }
+  return true;
 }
