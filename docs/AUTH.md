@@ -576,6 +576,7 @@ yoziladi (mijozning manzili saqlanmaydi) va faqat ega hamda superadminga ko'rsat
 | `product.price_changed` | variant narxi o'zgarsa (API, panel — hammasi) |
 | `product.stock_changed` | ega variant qoldig'ini belgilasa, to'ldirsa yoki hisobni o'chirsa (`before`/`after`: `stock`, `null` — hisobsiz); sotuvlar yozilmaydi |
 | `menu_import.applied` | menyu rasmdan kiritilsa: nechta taom qo'shildi (`created`), nechta narx yangilandi (`repriced`; `meta.prices` — qaysilari) |
+| `stock_import.applied` | kirim qog'oz rasmidan kiritilsa: nechta qator, nechta yangi masalliq (`created`; `meta.new_ingredients` — nomlari), kirim `receipt_uuid`. Kirimning o'zi yonida `stock.received` |
 | `staff.role_changed`, `staff.branch_changed` | xodim roli yoki filiali o'zgarsa |
 | `staff.pin_set`, `staff.pin_changed`, `staff.pin_reset` | PIN qo'yilsa, almashtirilsa, o'chirilsa |
 | `staff.session_started` | xodim terminalga PIN bilan kirsa |

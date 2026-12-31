@@ -58,6 +58,11 @@ x-backend-environment: &backend-environment
   MENU_PHOTO_EFFORT: ${MENU_PHOTO_EFFORT:-}
   MENU_PHOTO_STORE_PER_DAY: ${MENU_PHOTO_STORE_PER_DAY:-}
   MENU_PHOTO_PLATFORM_PER_DAY: ${MENU_PHOTO_PLATFORM_PER_DAY:-}
+  # Omborga kirimni qog'oz rasmidan kiritish (docs/STOCK_PHOTO.md). Bo'sh yoki 0 = o'chiq
+  STOCK_PHOTO_ENABLED: ${STOCK_PHOTO_ENABLED:-0}
+  STOCK_PHOTO_EFFORT: ${STOCK_PHOTO_EFFORT:-}
+  STOCK_PHOTO_STORE_PER_DAY: ${STOCK_PHOTO_STORE_PER_DAY:-}
+  STOCK_PHOTO_PLATFORM_PER_DAY: ${STOCK_PHOTO_PLATFORM_PER_DAY:-}
   DB_TENANT_ROLE: ${DB_TENANT_ROLE:-rizqim_tenant}
   REDIS_CLIENT: phpredis
   REDIS_HOST: redis
@@ -373,7 +378,7 @@ services:
     cpus: 0.5
     cpu_shares: 256
 
-  # `photos` navbati: rasmdan o'qish (App\Jobs\ReadMenuPhoto, docs/MENU_PHOTO.md). Bitta zich sahifa 4 daqiqagacha o'qiladi,
+  # `photos` navbati: rasmdan o'qish (App\Jobs\ReadMenuPhoto, docs/MENU_PHOTO.md; ReadStockPhoto, docs/STOCK_PHOTO.md). Bitta zich sahifa 4 daqiqagacha o'qiladi,
   # shuning uchun o'z ishchisi: kechki hisobotlar va sweep rasmlarni kutmaydi. Vaqtning deyarli hammasi tashqi xizmat
   # javobini kutish, protsessor kam kerak: `cpus: 0.25` (yuqoridagi 1,25 yadroga qo'shilganda 1,5; amalda bir necha soniyalik
   # rasm tayyorlash). Tartib: o'quvchi 240 s < job 280 s < --timeout 300 s < to'xtash 310 s < `photos` ulanishining

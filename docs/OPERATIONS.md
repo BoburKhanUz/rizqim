@@ -2958,7 +2958,7 @@ Dalil: [scale/RESULTS_A.md](scale/RESULTS_A.md), 6-bo'lim, 5- va 6-tuzatish.
 | `default`, `broadcasts` | `queue` | Telegram xabarlari, push, fiskal qayta urinish, Reverb eventlari | yo'q |
 | `reports` | `queue-reports` | Egalarning kechki hisoboti (`SendOwnerDailyReport`, soniyasiga 5 ta), CSV eksport, statistika yig'malari | `cpus: 0.75`, `cpu_shares: 256` |
 | `sweep` (**yangi**) | `queue-sweep` (**yangi**) | Tannarx va ombor hisobi: `App\Jobs\CostSoldLines` (`costing:sweep` har 5 daqiqada, `--catch-up` 04:17 da, qo'lda `--from`) | `cpus: 0.5`, `cpu_shares: 256` |
-| `photos` (keyin qo'shildi) | `queue-photos` | Rasmdan o'qish: `App\Jobs\ReadMenuPhoto` ([MENU_PHOTO.md](MENU_PHOTO.md)). Bitta rasm 4 daqiqagacha, deyarli hammasi javob kutish | `cpus: 0.25`, `cpu_shares: 256` |
+| `photos` (keyin qo'shildi) | `queue-photos` | Rasmdan o'qish: `App\Jobs\ReadMenuPhoto` ([MENU_PHOTO.md](MENU_PHOTO.md)), `ReadStockPhoto` ([STOCK_PHOTO.md](STOCK_PHOTO.md)). Bitta rasm 4 daqiqagacha, deyarli hammasi javob kutish | `cpus: 0.25`, `cpu_shares: 256` |
 
 - **Nega ajratildi.** Sweep va kechki hisobotlar bitta `reports` navbatida, bitta ishchida edi. 1000 ta retseptli do'konda
   kechki hisobotlar 8–10 daqiqa oladi (taxmin) va shu vaqtda 5 daqiqalik sweep kutar edi. Endi ular bir-birini kutmaydi.
@@ -3224,6 +3224,8 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_19_100320_add_accepted_at_to_fleet_assignments` | `fleet_assignments.accepted_at` (nullable: kuryer qabul qilmagan taklifda bo'sh) | kichik | bir lahzalik `ACCESS EXCLUSIVE`, `locked()`; to'ldirish: qabul qilingan qatorlar, `created_at` dan | yo'q |
 | `2027_01_19_100400_create_fleet_payout_tables` | `fleet_payout_lists`, `fleet_payouts`, `fleet_payout_entries` (kuryerlarga haftalik to'lov); platforma jadvallari: `rizqim_tenant` da huquq yo'q | bo'sh jadvallar | yo'q | yo'q |
 | `2027_01_20_100100_create_menu_import_tables` | `menu_imports`, `menu_import_photos` (menyuni rasmdan kiritish), RLS ostida, tashqi kalitlar `NO ACTION` | yangi (bo'sh) | tashqi kalitlar uchun `stores` da bir lahzalik qulf, `locked()` | yo'q |
+| `2027_01_21_100100_create_stock_import_tables` | `stock_imports`, `stock_import_photos`, `stock_paper_names` (kirimni qog'oz rasmidan kiritish), RLS ostida, tashqi kalitlar `NO ACTION` | yangi (bo'sh) | tashqi kalitlar uchun `stores`, `branches`, `ingredients`, `stock_receipts` da bir lahzalik qulf, `locked()` | yo'q |
+| `2027_01_21_100200_add_document_to_stock_receipts_table` | `stock_receipts.document_number`, `document_date`, `supplier` (nullable, standart qiymatsiz) | kichik | bir lahzalik `ACCESS EXCLUSIVE`, `locked()`; faqat metama'lumot | yo'q |
 | `2027_01_03_100300_add_shift_store_order_index_to_payments` | qisman indeks `payments_shift_store_order_index (store_id, order_id) WHERE shift_id IS NOT NULL AND status IN ('paid', 'refunded')` (foyda va kun hisoboti) | **katta** (`payments`, bo'linmagan) | `CONCURRENTLY`: kassaning `INSERT`/`UPDATE` ini to'xtatadigan qulf yo'q; jadvalni bir marta o'qiydi (million to'lovga ~1 s) va o'sha paytda ochiq tranzaksiyalar tugashini kutadi | yo'q. Narxi: har kassa to'loviga yana bitta indeks yozuvi (onlayn to'lovga yo'q) |
 | `2027_01_04_100100_add_branch_history_index_to_stock_movements` (V) | `stock_movements_branch_history_index (store_id, branch_id, id)`: «Harakatlar» sahifasi (filial bo'yicha, filtrsiz) va sahifani filialning eng yangi `id` si bilan chegaralash; dalil [scale/RESULTS_A.md](scale/RESULTS_A.md), 10-bo'lim | **katta** | `CONCURRENTLY`: `SHARE UPDATE EXCLUSIVE`, o'qish ham yozish ham to'xtamaydi; jadvalni bir marta o'qiydi (0,5 mln qator ~0,3 s; million qatorga ~0,6 s, taxmin) | yo'q. Narxi: har daftar qatoriga yana bitta indeks yozuvi (~40 bayt). Hech bir indeks o'chirilmaydi |
 
@@ -4317,3 +4319,13 @@ Sukut bo'yicha o'chiq. To'liq qo'llanma (yoqish, chegaralar, sarf, nosozliklar):
 - **Navbat:** `photos`, ishchisi `queue-photos`. U to'xtasa rasmlar o'qilmaydi, savdo va hisobotlarga ta'siri yo'q. Rasm 10 daqiqadan ko'p
   kutsa Monitoring'da «Navbat to'planishi» (`photos`) chiqadi.
 - **Zaxira:** rasmlar zaxira nusxaga kerak emas (30 kunda o'chadi), ro'yxatlar bazada.
+
+## 58. Omborga kirimni qog'oz rasmidan kiritish (`STOCK_PHOTO_*`)
+
+Sukut bo'yicha o'chiq. Qo'llanma: [STOCK_PHOTO.md](STOCK_PHOTO.md); AI kaliti, navbat va rasmlar 57-bo'limdagi bilan umumiy. Qisqasi:
+
+- **Yoqish:** ildizdagi `.env` da `STOCK_PHOTO_ENABLED=1`, xizmatlarni o'sha buyruq bilan qayta yaratish, `stock-photo:check` bilan bitta qog'ozni
+  sinash, keyin restoranga **Funksiyalar** da `stock_photo`.
+- **O'chirish:** `STOCK_PHOTO_ENABLED=0`. Yozilgan kirimlarga tegmaydi; qo'lda kirim doim ishlaydi.
+- **Navbat:** menyu rasmlari bilan bitta `photos`. Ko'p restoranga yoqilsa ikkinchi ishchi: `docker compose up -d --scale queue-photos=2`.
+- **Noto'g'ri kiritilgan kirim** oddiy kirimdek bekor qilinadi (Ombor → Kirimlar). Yangi qo'shilgan masalliq qoladi: kerak bo'lmasa arxivlanadi.
