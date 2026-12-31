@@ -2136,7 +2136,7 @@ class FakePosState {
     return _fail(
       422,
       'table_occupied',
-      "Xona band: unda ochiq buyurtma bor. Ko'chirish o'rniga birlashtiring.",
+      'Xona band: unda ochiq buyurtma bor. Boshqa xonani tanlang.',
     );
   }
 

@@ -52,7 +52,7 @@ class PosRefusalAnswerTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('success', false)
             ->assertJsonPath('data.reason', 'table_occupied')
-            ->assertJsonPath('message', fn (string $message) => str_starts_with($message, 'Xona band'));
+            ->assertJsonPath('message', fn (string $message) => $message === 'Xona band: unda ochiq buyurtma bor. Boshqa xonani tanlang.');
 
         $this->assertSame($before, Booking::where('uuid', $uuid)->firstOrFail()->getAttributes());
         $this->assertSame([$other->id], Order::pluck('id')->all());

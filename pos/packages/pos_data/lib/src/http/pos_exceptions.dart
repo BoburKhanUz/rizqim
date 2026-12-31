@@ -378,8 +378,7 @@ abstract final class PosReasons {
     'pin_invalid': "PIN noto'g'ri. Qayta urinib ko'ring.",
     'pin_locked':
         "PIN ko'p marta noto'g'ri terildi. Kirish vaqtincha bloklandi.",
-    'table_occupied':
-        'Xona band: unda ochiq buyurtma bor. Buyurtmalarni birlashtiring.',
+    'table_occupied': 'Xona band: unda ochiq buyurtma bor. Boshqa xonani tanlang yoki buyurtmalarni birlashtiring.',
     'table_inactive': "Bu joy yoki zona hozir yopiq.",
     'same_table': 'Buyurtma allaqachon shu joyda.',
     'not_hall_order': "Olib ketish buyurtmasini stolga ko'chirib bo'lmaydi.",
