@@ -7,11 +7,11 @@ part of 'data505.dart';
 // **************************************************************************
 
 Data505 _$Data505FromJson(Map<String, dynamic> json) => Data505(
-  releases: (json['releases'] as List<dynamic>)
-      .map((e) => Releases.fromJson(e as Map<String, dynamic>))
+  slots: (json['slots'] as List<dynamic>)
+      .map((e) => Slots10.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data505ToJson(Data505 instance) => <String, dynamic>{
-  'releases': instance.releases,
+  'slots': instance.slots,
 };

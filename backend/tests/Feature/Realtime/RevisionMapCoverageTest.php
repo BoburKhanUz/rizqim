@@ -157,6 +157,9 @@ class RevisionMapCoverageTest extends TestCase
             'partner_alert_settings',
             // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: written with the `deliveries` row it follows; no store reads it
             'fleet_assignments', 'fleet_ops',
+            // A menu being entered from photos: its page asks GET /owner/menu-imports/{id} (no ETag) while photos are read; what
+            // is applied touches `products` and `product_variants` (STORE)
+            'menu_imports', 'menu_import_photos',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

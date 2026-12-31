@@ -7,19 +7,11 @@ part of 'data389.dart';
 // **************************************************************************
 
 Data389 _$Data389FromJson(Map<String, dynamic> json) => Data389(
-  settlement: Settlement4.fromJson(json['settlement'] as Map<String, dynamic>),
-  bill: Bill.fromJson(json['bill'] as Map<String, dynamic>),
-  excessShort: json['excess_short'] == null
-      ? null
-      : ExcessShort.fromJson(json['excess_short'] as Map<String, dynamic>),
-  refundEntries: (json['refund_entries'] as List<dynamic>)
-      .map((e) => RefundEntries.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  event: Event2.fromJson(json['event'] as Map<String, dynamic>),
+  settlement: Settlement2.fromJson(json['settlement'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data389ToJson(Data389 instance) => <String, dynamic>{
+  'event': instance.event,
   'settlement': instance.settlement,
-  'bill': instance.bill,
-  'excess_short': instance.excessShort,
-  'refund_entries': instance.refundEntries,
 };

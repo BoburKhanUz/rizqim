@@ -57,6 +57,7 @@ import 'owner_finance_history/owner_finance_history_api.dart';
 import 'owner_ingredients/owner_ingredients_api.dart';
 import 'owner_kitchen_stations/owner_kitchen_stations_api.dart';
 import 'owner_marketing/owner_marketing_api.dart';
+import 'owner_menu_from_photos/owner_menu_from_photos_api.dart';
 import 'owner_menu_modifiers/owner_menu_modifiers_api.dart';
 import 'owner_staff_access/owner_staff_access_api.dart';
 import 'owner_banquet_payments/owner_banquet_payments_api.dart';
@@ -175,6 +176,7 @@ class RizqimApi {
   OwnerIngredientsApi? _ownerIngredients;
   OwnerKitchenStationsApi? _ownerKitchenStations;
   OwnerMarketingApi? _ownerMarketing;
+  OwnerMenuFromPhotosApi? _ownerMenuFromPhotos;
   OwnerMenuModifiersApi? _ownerMenuModifiers;
   OwnerStaffAccessApi? _ownerStaffAccess;
   OwnerBanquetPaymentsApi? _ownerBanquetPayments;
@@ -378,6 +380,9 @@ class RizqimApi {
 
   OwnerMarketingApi get ownerMarketing =>
       _ownerMarketing ??= OwnerMarketingApi(_dio, baseUrl: _baseUrl);
+
+  OwnerMenuFromPhotosApi get ownerMenuFromPhotos =>
+      _ownerMenuFromPhotos ??= OwnerMenuFromPhotosApi(_dio, baseUrl: _baseUrl);
 
   OwnerMenuModifiersApi get ownerMenuModifiers =>
       _ownerMenuModifiers ??= OwnerMenuModifiersApi(_dio, baseUrl: _baseUrl);

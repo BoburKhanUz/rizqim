@@ -13,7 +13,7 @@ import 'charges9.dart';
 import 'offline6.dart';
 import 'queue5.dart';
 import 'courses4.dart';
-import 'items45.dart';
+import 'items52.dart';
 
 part 'order13.g.dart';
 
@@ -147,7 +147,7 @@ class Order13 {
   final List<Courses4> courses;
   @JsonKey(name: 'weight_pending')
   final int weightPending;
-  final List<Items45> items;
+  final List<Items52> items;
 
   Map<String, Object?> toJson() => _$Order13ToJson(this);
 }

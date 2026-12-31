@@ -4,20 +4,25 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count4.dart';
-import 'lines26.dart';
-
 part 'data340.g.dart';
 
 @JsonSerializable()
 class Data340 {
-  const Data340({required this.count, required this.lines});
+  const Data340({
+    required this.userId,
+    required this.staffCode,
+    required this.pinSetAt,
+  });
 
   factory Data340.fromJson(Map<String, Object?> json) =>
       _$Data340FromJson(json);
 
-  final Count4 count;
-  final List<Lines26> lines;
+  @JsonKey(name: 'user_id')
+  final int userId;
+  @JsonKey(name: 'staff_code')
+  final String? staffCode;
+  @JsonKey(name: 'pin_set_at')
+  final String? pinSetAt;
 
   Map<String, Object?> toJson() => _$Data340ToJson(this);
 }

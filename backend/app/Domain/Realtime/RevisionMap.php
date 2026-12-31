@@ -372,6 +372,8 @@ final class RevisionMap
         'password_reset_tokens' => [[self::NONE, 'auth']],
         'payout_requests' => [[self::NONE, 'RIZQIM finance (admin)']],
         'personal_access_tokens' => [[self::NONE, 'auth tokens (last_used_at is written on requests)']],
+        'menu_imports' => [[self::NONE, 'a menu being entered from photos: its page asks the row itself, no ETag; what it puts on the menu touches products and variants']],
+        'menu_import_photos' => [[self::NONE, 'as menu_imports']],
         'phone_verifications' => [[self::NONE, 'auth']],
         // Phase 9 (customer app): sign-in bookkeeping and account deletion, platform tables without a synced screen
         'device_account_links' => [[self::NONE, 'auth']],

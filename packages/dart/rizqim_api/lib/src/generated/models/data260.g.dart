@@ -7,15 +7,31 @@ part of 'data260.dart';
 // **************************************************************************
 
 Data260 _$Data260FromJson(Map<String, dynamic> json) => Data260(
-  settings: Settings3.fromJson(json['settings'] as Map<String, dynamic>),
-  merchants: (json['merchants'] as List<dynamic>)
-      .map((e) => Merchants.fromJson(e as Map<String, dynamic>))
+  slots: Slots5.fromJson(json['slots'] as Map<String, dynamic>),
+  holdHours: (json['hold_hours'] as num).toInt(),
+  guestWarningThresholds: (json['guest_warning_thresholds'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
       .toList(),
-  options: Options4.fromJson(json['options'] as Map<String, dynamic>),
+  windowStart: json['window_start'] as String,
+  windowEnd: json['window_end'] as String,
+  advanceMxik: json['advance_mxik'] as String?,
+  advancePackageCode: json['advance_package_code'] as String?,
+  cancellationMxik: json['cancellation_mxik'] as String?,
+  cancellationPackageCode: json['cancellation_package_code'] as String?,
+  quoteCurrency: json['quote_currency'] as String?,
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data260ToJson(Data260 instance) => <String, dynamic>{
-  'settings': instance.settings,
-  'merchants': instance.merchants,
-  'options': instance.options,
+  'slots': instance.slots,
+  'hold_hours': instance.holdHours,
+  'guest_warning_thresholds': instance.guestWarningThresholds,
+  'window_start': instance.windowStart,
+  'window_end': instance.windowEnd,
+  'advance_mxik': instance.advanceMxik,
+  'advance_package_code': instance.advancePackageCode,
+  'cancellation_mxik': instance.cancellationMxik,
+  'cancellation_package_code': instance.cancellationPackageCode,
+  'quote_currency': instance.quoteCurrency,
+  'version': instance.version,
 };

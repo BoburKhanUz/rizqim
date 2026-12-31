@@ -6,6 +6,7 @@
 | /v1 prefix group. Branch-bound staff act on their own branch only (checked in the controllers).
 */
 
+use App\Domain\MenuPhoto\EnsureMenuPhoto;
 use App\Http\Controllers\Api\V1\Catalog\MenuAvailabilityController;
 use App\Http\Controllers\Api\V1\Menu\BatchController;
 use App\Http\Controllers\Api\V1\Menu\BatchPlanController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Api\V1\Menu\ChannelPriceController;
 use App\Http\Controllers\Api\V1\Menu\ComboController;
 use App\Http\Controllers\Api\V1\Menu\DailyMenuController;
 use App\Http\Controllers\Api\V1\Menu\MealSetController;
+use App\Http\Controllers\Api\V1\Menu\MenuImportController;
 use App\Http\Controllers\Api\V1\Menu\ModifierGroupController;
 use App\Http\Controllers\Api\V1\Menu\ProductPosServiceController;
 use App\Http\Controllers\Api\V1\Menu\ServiceFeeController;
@@ -37,6 +39,19 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
     Route::put('/owner/modifier-groups/{id}', [ModifierGroupController::class, 'update'])->where('id', RowId::ROUTE_PATTERN)->middleware('permission:menu.manage');
     Route::delete('/owner/modifier-groups/{id}', [ModifierGroupController::class, 'destroy'])->where('id', RowId::ROUTE_PATTERN)->middleware('permission:menu.manage');
     Route::put('/owner/products/{id}/modifier-groups', [ModifierGroupController::class, 'syncProduct'])->where('id', RowId::ROUTE_PATTERN)->middleware('permission:menu.manage');
+
+    // Entering the menu from photos (docs/MENU_PHOTO.md): off (403 menu_photo_off) until the server's switch, the reader
+    // and the store's flag are all on
+    Route::middleware(['permission:menu.manage', EnsureMenuPhoto::class])->prefix('/owner/menu-imports')->where(['id' => RowId::ROUTE_PATTERN, 'n' => '[1-8]'])->group(function () {
+        Route::post('/', [MenuImportController::class, 'store'])->middleware(['billing.unlocked', EnsureIdempotency::class . ':owner.menu_imports.store,optional']);
+        Route::get('/open', [MenuImportController::class, 'open']);
+        Route::get('/{id}', [MenuImportController::class, 'show']);
+        Route::get('/{id}/photos/{n}', [MenuImportController::class, 'photo']);
+        Route::post('/{id}/photos/{n}', [MenuImportController::class, 'replacePhoto'])->middleware('billing.unlocked');
+        Route::delete('/{id}/photos/{n}', [MenuImportController::class, 'removePhoto'])->middleware('billing.unlocked');
+        Route::post('/{id}/apply', [MenuImportController::class, 'apply'])->middleware('billing.unlocked');
+        Route::delete('/{id}', [MenuImportController::class, 'destroy'])->middleware('billing.unlocked');
+    });
 
     // P6-25: a dish's skewer buttons and grill time (module skewer_buttons) and "weight later" (module weight_later),
     // checked per field in the controller (clearing a value never needs the module)

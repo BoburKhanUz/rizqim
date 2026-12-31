@@ -50,6 +50,8 @@ class TenantRlsMigrationTest extends TestCase
         'fiscal_receipt_revisions', 'fiscal_manual_marks',
         // 2027_01_18_100210: a branch's delivery prices by the kilometre
         'branch_delivery_tariffs',
+        // 2027_01_20_100100: a menu entered from photos
+        'menu_imports', 'menu_import_photos',
     ];
 
     private function state(): array

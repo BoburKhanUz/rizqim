@@ -12,7 +12,7 @@ AlertReceiptsRequest _$AlertReceiptsRequestFromJson(
   deviceUuid: json['device_uuid'] as String,
   channelEnabled: json['channel_enabled'] as bool,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items100.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items107.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

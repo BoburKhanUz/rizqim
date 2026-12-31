@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items20.dart';
+import 'items27.dart';
 
 part 'earlier.g.dart';
 
@@ -21,7 +21,7 @@ class Earlier {
 
   final int count;
   final String amount;
-  final List<Items20> items;
+  final List<Items27> items;
 
   Map<String, Object?> toJson() => _$EarlierToJson(this);
 }

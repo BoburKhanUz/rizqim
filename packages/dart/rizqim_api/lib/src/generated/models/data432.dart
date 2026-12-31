@@ -4,20 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'accounts2.dart';
-import 'meta7.dart';
-
 part 'data432.g.dart';
 
 @JsonSerializable()
 class Data432 {
-  const Data432({required this.accounts, required this.meta});
+  const Data432({required this.accepted, required this.dropped});
 
   factory Data432.fromJson(Map<String, Object?> json) =>
       _$Data432FromJson(json);
 
-  final List<Accounts2> accounts;
-  final Meta7 meta;
+  final int accepted;
+  final int dropped;
 
   Map<String, Object?> toJson() => _$Data432ToJson(this);
 }

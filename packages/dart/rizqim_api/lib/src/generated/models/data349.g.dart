@@ -6,18 +6,9 @@ part of 'data349.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data349 _$Data349FromJson(Map<String, dynamic> json) => Data349(
-  branchId: (json['branch_id'] as num).toInt(),
-  seesMoney: json['sees_money'] as bool,
-  receipts: (json['receipts'] as List<dynamic>)
-      .map((e) => Receipts2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  nextCursor: json['next_cursor'] as String?,
-);
+Data349 _$Data349FromJson(Map<String, dynamic> json) =>
+    Data349(count: Count6.fromJson(json['count'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data349ToJson(Data349 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'sees_money': instance.seesMoney,
-  'receipts': instance.receipts,
-  'next_cursor': instance.nextCursor,
+  'count': instance.count,
 };

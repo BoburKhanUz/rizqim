@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use App\Services\Catalog\MenuImageService;
+use App\Services\Catalog\ProductWriter;
 
 /**
  * The store's menu: products with their variants (P2-30: menu.view reads, menu.manage writes; the owner by default, an
@@ -139,34 +140,7 @@ class OwnerCatalogController extends Controller
             // P1-21: on the menu image disk (S3 when configured, else public), thumbnails made by a queued job
             $image = $request->hasFile('image') ? app(MenuImageService::class)->store($request->file('image'), 'products') : null;
 
-            $product = Product::create([
-                'store_id' => $storeId,
-                'category_id' => $validated['category_id'],
-                'name' => $validated['name'],
-                'slug' => Str::slug($validated['name']) . '-' . Str::random(6),
-                'description' => $validated['description'] ?? null,
-                'status' => (isset($validated['is_active']) && $validated['is_active']) ? 'active' : 'inactive',
-                'image' => $image['path'] ?? null,
-                'image_disk' => $image['disk'] ?? null,
-                'uuid' => Str::uuid(),
-                'type' => 'physical',
-                'has_variants' => true,
-                'batch_tracked' => (bool) ($validated['batch_tracked'] ?? false),
-                'quick_add' => (bool) ($validated['quick_add'] ?? false), // P3-26
-            ] + (isset($validated['sort_order']) ? ['sort_order' => (int) $validated['sort_order']] : [])
-                + $this->fiscalFields($validated)); // P3-11
-            app(MenuImageService::class)->queueThumbnails($product);
-
-            $variantsData = json_decode($validated['variants'], true);
-            foreach ($variantsData as $variantData) {
-                ProductVariant::create([
-                    'product_id' => $product->id,
-                    'name' => $variantData['name'],
-                    'price' => $variantData['price'],
-                    'stock' => $this->initialStock($variantData),
-                    'is_active' => true,
-                ] + $this->variantUnitFields($variantData));
-            }
+            $product = app(ProductWriter::class)->create($storeId, $validated, json_decode($validated['variants'], true), $this->fiscalFields($validated), $image);
 
             DB::commit();
 
@@ -175,7 +149,7 @@ class OwnerCatalogController extends Controller
                 'message' => "Mahsulot qo'shildi.",
                 'data' => $product->load('variants')
             ]);
-        } catch (\Exception $e) {
+        } catch (\Exception|\TypeError $e) { // TypeError: `variants` is JSON, but no list of objects
             DB::rollBack();
             // The reason goes to the log (with the request id), never to the client
             Log::error('Product could not be created', ['store_id' => $storeId, 'error' => $e->getMessage()]);
@@ -249,7 +223,8 @@ class OwnerCatalogController extends Controller
 
             // Sync variants. Review M2: the product's variants locked first in id order (StockLocks), as a sale locks
             // them, so updating them in the form's order cannot deadlock with a till sale of two of them
-            app(\App\Services\Catalog\StockLocks::class)->lock(null, [], ProductVariant::where('product_id', $product->id)->pluck('id')->map(fn ($id) => (int) $id)->all());
+            $writer = app(ProductWriter::class);
+            $writer->lockVariants(ProductVariant::where('product_id', $product->id)->pluck('id')->map(fn ($id) => (int) $id)->all());
             $variantsData = json_decode($validated['variants'], true);
             $existingVariantIds = [];
 
@@ -262,21 +237,14 @@ class OwnerCatalogController extends Controller
                         $variant->update([
                             'name' => $variantData['name'],
                             'price' => $variantData['price'],
-                        ] + (array_key_exists('stock', $variantData) ? ['stock' => $this->initialStock($variantData)] : [])
-                            + $this->variantUnitFields($variantData, true));
+                        ] + (array_key_exists('stock', $variantData) ? ['stock' => $writer->initialStock($variantData)] : [])
+                            + $writer->variantUnitFields($variantData, true));
                         $this->auditStock($product, $variant, $stockBefore);
                         $existingVariantIds[] = $variant->id;
                     }
                 } else {
                     // Create new
-                    $newVariant = ProductVariant::create([
-                        'product_id' => $product->id,
-                        'name' => $variantData['name'],
-                        'price' => $variantData['price'],
-                        'stock' => $this->initialStock($variantData),
-                        'is_active' => true,
-                    ] + $this->variantUnitFields($variantData));
-                    $existingVariantIds[] = $newVariant->id;
+                    $existingVariantIds[] = $writer->createVariant($product, $variantData)->id;
                 }
             }
 
@@ -292,7 +260,7 @@ class OwnerCatalogController extends Controller
                 'message' => 'Mahsulot saqlandi.',
                 'data' => $product->fresh('variants')
             ]);
-        } catch (\Exception $e) {
+        } catch (\Exception|\TypeError $e) { // TypeError: `variants` is JSON, but no list of objects
             DB::rollBack();
             Log::error('Product could not be updated', ['product_id' => $product->id, 'error' => $e->getMessage()]);
 
@@ -435,18 +403,6 @@ class OwnerCatalogController extends Controller
     }
 
     /**
-     * P2-30: the stock a variants row asks for: its `stock` when given (0–1 000 000, up to 3 decimals for kg/l), else
-     * null: the variant is not under stock control and is never refused for lack of stock (the stop-list and the kazan
-     * close a dish). It used to be a hidden 999 that every sale counted down and nothing could refill.
-     *
-     * @param  array<string, mixed>  $row
-     */
-    private function initialStock(array $row): ?string
-    {
-        return isset($row['stock']) && $row['stock'] !== '' ? \App\Support\Quantity::of($row['stock'])->toString() : null;
-    }
-
-    /**
      * P1-21: the optional sale-unit fields of a variants JSON row; 422 when one is invalid. The minimum of a weighed
      * variant must be a multiple of its step (a field left out of an update keeps the saved variant's value), or no
      * quantity at or above it would be accepted at checkout.
@@ -494,32 +450,6 @@ class OwnerCatalogController extends Controller
             }
         });
         $validator->validate();
-    }
-
-    /**
-     * @param  array<string, mixed>  $row
-     * @return array<string, mixed>
-     */
-    private function variantUnitFields(array $row, bool $onlyGiven = false): array
-    {
-        $fields = [];
-        foreach (['unit', 'quantity_step', 'min_quantity', 'batch_consumption', 'unit_label'] as $field) {
-            if (!$onlyGiven || array_key_exists($field, $row)) {
-                $fields[$field] = $row[$field] ?? null;
-            }
-        }
-        // P3-11: an empty receipt unit label goes back to the unit's own ("dona", "kg")
-        if (array_key_exists('unit_label', $fields)) {
-            $fields['unit_label'] = is_string($fields['unit_label']) && trim($fields['unit_label']) !== '' ? trim($fields['unit_label']) : null;
-        }
-
-        $fields = array_filter($fields, fn ($value, $field) => $value !== null || in_array($field, ['quantity_step', 'min_quantity', 'unit_label'], true), ARRAY_FILTER_USE_BOTH);
-        if (($fields['unit'] ?? null) === \App\Enums\MenuUnit::PIECE->value) {
-            $fields['quantity_step'] = null;
-            $fields['min_quantity'] = null;
-        }
-
-        return $fields;
     }
 
     // --- P3-11: fiscal fields of a product (docs/API.md "Fiskal cheklar") ------------------------------------------

@@ -4,18 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'qrs.dart';
+import 'requests.dart';
 
 part 'data404.g.dart';
 
 @JsonSerializable()
 class Data404 {
-  const Data404({required this.qrs});
+  const Data404({required this.requests});
 
   factory Data404.fromJson(Map<String, Object?> json) =>
       _$Data404FromJson(json);
 
-  final List<Qrs> qrs;
+  final List<Requests> requests;
 
   Map<String, Object?> toJson() => _$Data404ToJson(this);
 }

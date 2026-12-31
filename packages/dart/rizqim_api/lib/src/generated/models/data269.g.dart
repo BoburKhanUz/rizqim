@@ -7,13 +7,13 @@ part of 'data269.dart';
 // **************************************************************************
 
 Data269 _$Data269FromJson(Map<String, dynamic> json) => Data269(
-  poolPeriod: json['pool_period'] as String,
-  distributions: (json['distributions'] as List<dynamic>)
-      .map((e) => Distributions2.fromJson(e as Map<String, dynamic>))
+  items: (json['items'] as List<dynamic>)
+      .map((e) => Items24.fromJson(e as Map<String, dynamic>))
       .toList(),
+  total: json['total'] as String,
 );
 
 Map<String, dynamic> _$Data269ToJson(Data269 instance) => <String, dynamic>{
-  'pool_period': instance.poolPeriod,
-  'distributions': instance.distributions,
+  'items': instance.items,
+  'total': instance.total,
 };

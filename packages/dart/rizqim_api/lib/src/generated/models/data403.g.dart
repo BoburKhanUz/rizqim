@@ -7,13 +7,11 @@ part of 'data403.dart';
 // **************************************************************************
 
 Data403 _$Data403FromJson(Map<String, dynamic> json) => Data403(
-  requestId: json['request_id'] as String,
-  printerId: (json['printer_id'] as num?)?.toInt(),
-  targetDevice: json['target_device'] as String?,
+  warnings: (json['warnings'] as List<dynamic>)
+      .map((e) => Warnings22.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data403ToJson(Data403 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
-  'printer_id': instance.printerId,
-  'target_device': instance.targetDevice,
+  'warnings': instance.warnings,
 };

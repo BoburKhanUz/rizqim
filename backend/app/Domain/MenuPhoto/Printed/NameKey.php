@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Domain\MenuPhoto\Printed;
+
+/**
+ * What two spellings of one dish have in common: letter case, spaces, the kinds of apostrophe, brackets and Uzbek written
+ * in Latin or Cyrillic letters do not make another dish. "Лағмон" is "Lag'mon", "Manti (5 dona)" is "manti 5 dona".
+ */
+final class NameKey
+{
+    private const CYRILLIC = [
+        'ў' => 'o', 'ғ' => 'g', 'қ' => 'q', 'ҳ' => 'h', 'а' => 'a', 'б' => 'b', 'в' => 'v', 'г' => 'g', 'д' => 'd', 'ё' => 'yo',
+        'ж' => 'j', 'з' => 'z', 'и' => 'i', 'й' => 'y', 'к' => 'k', 'л' => 'l', 'м' => 'm', 'н' => 'n', 'о' => 'o', 'п' => 'p',
+        'р' => 'r', 'с' => 's', 'т' => 't', 'у' => 'u', 'ф' => 'f', 'х' => 'x', 'ц' => 'ts', 'ч' => 'ch', 'ш' => 'sh', 'щ' => 'sh',
+        'ъ' => '', 'ы' => 'i', 'ь' => '', 'э' => 'e', 'ю' => 'yu', 'я' => 'ya', 'е' => 'e',
+    ];
+
+    public static function of(string $name): string
+    {
+        $key = mb_strtolower($name);
+        // е is "ye" at the start of a word and after a vowel
+        $key = (string) preg_replace('/(?<![\p{L}])е|(?<=[аоуэиыўеёюя])е/u', 'ye', $key);
+        $key = strtr($key, self::CYRILLIC);
+        // 1.5 and 1,5 are one number, and not 15
+        $key = (string) preg_replace('/(?<=\d)[.,](?=\d)/', '.', $key);
+
+        return (string) preg_replace('/(?<!\d)\.|\.(?!\d)|[^\p{L}\p{N}.]+/u', '', $key);
+    }
+}

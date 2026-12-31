@@ -763,6 +763,20 @@ $owner = [
     'POST api/v1/owner/meal-sets' => ['body' => fn (array $s) => ['product_id' => $s['meat_product']->id, 'parts' => [['variant_id' => $s['tea']->id]]], 'ok' => $o(201, 403, 403)],
     'PUT api/v1/owner/meal-sets/{id}' => ['params' => $id('meal_set'), 'body' => fn (array $s) => ['parts' => [['variant_id' => $s['variant']->id]]], 'ok' => $o(200, 403, 403)],
     'DELETE api/v1/owner/meal-sets/{id}' => ['params' => $id('meal_set'), 'ok' => $o(200, 403, 403)],
+    // A menu entered from photos (the world's reader is the fake one): menu.manage, so the owner alone
+    'GET api/v1/owner/menu-imports/open' => ['ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/menu-imports/{id}' => ['params' => $id('menu_import'), 'ok' => $o(200, 403, 403)],
+    'DELETE api/v1/owner/menu-imports/{id}' => ['params' => $id('menu_import'), 'ok' => $o(200, 403, 403)],
+    'POST api/v1/owner/menu-imports/{id}/apply' => [
+        'params' => $id('menu_import'),
+        'body' => fn (array $s) => [
+            'items' => [['key' => '1-1', 'name' => 'Mastava', 'category_id' => $s['product']->category_id, 'variants' => [['name' => null, 'unit' => 'piece', 'price' => 28000]]]],
+            'prices' => [['variant_id' => $s['variant']->id, 'price' => 21000, 'was' => (int) $s['variant']->fresh()->price]],
+        ],
+        'ok' => $o(200, 403, 403),
+    ],
+    'GET api/v1/owner/menu-imports/{id}/photos/{n}' => ['params' => fn (array $s) => ['id' => $s['menu_import']->id, 'n' => 1], 'ok' => $o(200, 403, 403)],
+    'DELETE api/v1/owner/menu-imports/{id}/photos/{n}' => ['params' => fn (array $s) => ['id' => $s['menu_import']->id, 'n' => 2], 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/modifier-groups' => ['ok' => $o(200)],
     'POST api/v1/owner/modifier-groups' => ['body' => fn (array $s) => ['name' => 'Non', 'modifiers' => [['name' => 'Patir']]], 'ok' => $o(201, 403, 403)],
     'PUT api/v1/owner/modifier-groups/{id}' => ['params' => $id('modifier_group'), 'body' => fn (array $s) => ['name' => 'Sous', 'modifiers' => [['id' => $s['modifier']->id, 'name' => 'Achchiq']]], 'ok' => $o(200, 403, 403)],
@@ -1237,6 +1251,8 @@ return [
     'uncovered' => [
         'POST api/v1/owner/categories' => 'the platform category tree: super_admin only (EnsureUserHasRole:super_admin), no store actor gets past it',
         'POST api/v1/owner/settings/upload' => 'a multipart file upload; the harness sends JSON only',
+        'POST api/v1/owner/menu-imports' => 'a multipart file upload; the harness sends JSON only (the import belongs to the caller\'s store: tests/Feature/MenuPhoto/MenuImportTest.php)',
+        'POST api/v1/owner/menu-imports/{id}/photos/{n}' => 'a multipart file upload; the harness sends JSON only. Another store\'s import is 404 in tests/Feature/MenuPhoto/MenuImportTest.php',
         'POST api/v1/owner/pos/sync/import' => 'a multipart file upload (a till\'s rescue file); the harness sends JSON only. The file names its till: another store\'s is 404 device_not_found (PosSyncImportTest::test_another_stores_till_is_not_found)',
         'POST api/v1/pos/shifts' => 'one open shift per till: the world\'s till keeps its shift open for every payment route (A\'s call answers 409 shift already open)',
         'POST api/v1/pos/clock/in' => 'the world clocks the cashier in so that clock/out is proved; clock in again is 409 (no ids in the route either)',

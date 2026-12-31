@@ -208,7 +208,7 @@ class TenantFkActionsTest extends TestCase
     public function test_the_migration_rolls_back_and_forward(): void
     {
         $migration = require database_path(self::MIGRATION);
-        $this->assertSame(['NO ACTION' => 249, 'SET NULL' => 4], $this->actions());
+        $this->assertSame(['NO ACTION' => 252, 'SET NULL' => 4], $this->actions());
 
         $migration->down();
         // The NO ACTION left are not this migration's list: ingredient_prices' three (A1, 2026_12_29_100400) and the
@@ -225,7 +225,7 @@ class TenantFkActionsTest extends TestCase
 
         $migration->up();
         $migration->up(); // and again: nothing to do, no error
-        $this->assertSame(['NO ACTION' => 249, 'SET NULL' => 4], $this->actions());
+        $this->assertSame(['NO ACTION' => 252, 'SET NULL' => 4], $this->actions());
         $this->assertSame([], $this->problems());
         $this->assertSame(array_fill_keys(self::ORDER_RECORDS, 'NO ACTION'), $this->orderRecords());
         $this->assertSame(self::STATISTICS, $this->statistics());
@@ -298,16 +298,16 @@ class TenantFkActionsTest extends TestCase
         $this->assertSame('r', DB::scalar("SELECT relkind FROM pg_class WHERE oid = 'audit_logs'::regclass"));
         $this->assertSame([], $this->problems(), 'the plain journals');
         // Plain again, fiscal_receipts has its old key to itself back
-        $this->assertSame(['NO ACTION' => 250, 'SET NULL' => 4], $this->actions());
+        $this->assertSame(['NO ACTION' => 253, 'SET NULL' => 4], $this->actions());
 
         $m3->up();
         $this->assertSame('p', DB::scalar("SELECT relkind FROM pg_class WHERE oid = 'audit_logs'::regclass"));
         $this->assertSame([], $this->problems(), 'the partitioned journals');
-        $this->assertSame(['NO ACTION' => 249, 'SET NULL' => 4], $this->actions());
+        $this->assertSame(['NO ACTION' => 252, 'SET NULL' => 4], $this->actions());
 
         // And the T5 migration finds nothing to do on them, whichever shape they are in
         (require database_path(self::MIGRATION))->up();
-        $this->assertSame(['NO ACTION' => 249, 'SET NULL' => 4], $this->actions());
+        $this->assertSame(['NO ACTION' => 252, 'SET NULL' => 4], $this->actions());
     }
 
     /**

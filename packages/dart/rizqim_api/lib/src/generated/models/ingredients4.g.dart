@@ -8,7 +8,7 @@ part of 'ingredients4.dart';
 
 Ingredients4 _$Ingredients4FromJson(Map<String, dynamic> json) => Ingredients4(
   name: json['name'] as String,
-  unit: Unit.fromJson(json['unit'] as String),
+  unit: Unit2.fromJson(json['unit'] as String),
   perKg: json['per_kg'] as num,
   key: json['key'] as String?,
 );

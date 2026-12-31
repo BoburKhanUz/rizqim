@@ -7,15 +7,13 @@ part of 'prices5.dart';
 // **************************************************************************
 
 Prices5 _$Prices5FromJson(Map<String, dynamic> json) => Prices5(
-  channel: json['channel'] as String,
-  productVariantId: (json['product_variant_id'] as num?)?.toInt(),
-  price: json['price'] as String?,
-  isHidden: json['is_hidden'] as bool,
+  variantId: (json['variant_id'] as num).toInt(),
+  price: json['price'] as num,
+  was: (json['was'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Prices5ToJson(Prices5 instance) => <String, dynamic>{
-  'channel': instance.channel,
-  'product_variant_id': instance.productVariantId,
+  'variant_id': instance.variantId,
   'price': instance.price,
-  'is_hidden': instance.isHidden,
+  'was': instance.was,
 };

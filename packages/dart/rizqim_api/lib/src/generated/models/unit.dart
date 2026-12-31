@@ -6,12 +6,10 @@ import 'package:json_annotation/json_annotation.dart';
 
 @JsonEnum()
 enum Unit {
+  @JsonValue('piece')
+  piece('piece'),
   @JsonValue('kg')
   kg('kg'),
-  @JsonValue('l')
-  l('l'),
-  @JsonValue('dona')
-  dona('dona'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);
