@@ -15,6 +15,7 @@ class V1OwnerStockImportsIdApplyRequestBody {
     required this.lines,
     this.paper,
     this.seenJumps,
+    this.seenSameAs,
   });
 
   factory V1OwnerStockImportsIdApplyRequestBody.fromJson(
@@ -25,6 +26,8 @@ class V1OwnerStockImportsIdApplyRequestBody {
   final List<Lines35> lines;
   @JsonKey(name: 'seen_jumps')
   final List<String>? seenJumps;
+  @JsonKey(name: 'seen_same_as')
+  final String? seenSameAs;
 
   Map<String, Object?> toJson() =>
       _$V1OwnerStockImportsIdApplyRequestBodyToJson(this);

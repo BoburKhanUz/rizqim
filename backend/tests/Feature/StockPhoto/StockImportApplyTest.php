@@ -251,6 +251,45 @@ class StockImportApplyTest extends TestCase
         $this->nothingHappened($id);
     }
 
+    /** Two people photographed one paper: whoever presses second is told once that it is booked, and may go on. */
+    public function test_a_paper_booked_meanwhile(): void
+    {
+        $this->grant(UserRole::COOK, Permission::STOCK_MANAGE);
+        [$first, $second] = [$this->makeCook($this->branch), $this->makeCook($this->branch)];
+        $ids = [$this->import(by: $first), $this->import($this->invoice(510), $second)];
+        $bodies = [$this->asShown($ids[0], $first), $this->asShown($ids[1], $second)];
+        foreach ($bodies as &$body) {
+            $body['lines'][6]['quantity'] ??= '50'; // no price known to them, so the sack is asked
+        }
+        unset($body);
+        $this->assertArrayNotHasKey('seen_same_as', $bodies[1]);
+        $uuid = $this->apply($ids[0], $bodies[0], $first)->assertOk()->json('data.receipt_uuid');
+
+        $told = $this->apply($ids[1], $bodies[1], $second)->assertConflict()->assertJsonPath('data.reason', 'same_paper')->json();
+        $this->assertSame([$uuid, $first->name], [$told['data']['same_as']['uuid'], $told['data']['same_as']['created_by']]);
+        $this->assertStringContainsString((string) $first->name, $told['message']);
+        $this->assertSame(1, StockReceipt::count());
+        $this->look($ids[1], $second)->assertJsonPath('data.status', 'ready')->assertJsonPath('data.same_as.uuid', $uuid);
+        // Seen, but another receipt: told again
+        $this->apply($ids[1], ['seen_same_as' => '0d9c7b5e-6a1f-4c3b-9e2d-5f8a7b6c4d3e'] + $bodies[1], $second)->assertConflict();
+        $this->apply($ids[1], ['seen_same_as' => $uuid] + $bodies[1], $second)->assertOk()->assertJsonPath('data.already', false);
+        $this->assertSame(2, StockReceipt::count());
+        // One's own second press is no second paper
+        $this->apply($ids[0], $bodies[0], $first)->assertOk()->assertJsonPath('data.already', true);
+    }
+
+    /** What the person corrected counts, not what was read: two papers whose number the reader took for one and the same. */
+    public function test_a_corrected_number_is_another_paper(): void
+    {
+        $first = $this->import();
+        $this->apply($first, $this->asShown($first))->assertOk();
+        $second = $this->import($this->invoice(510));
+        $body = array_diff_key($this->asShown($second), ['seen_same_as' => true]);
+        $this->apply($second, $body)->assertConflict()->assertJsonPath('data.reason', 'same_paper');
+        $body['paper']['number'] = '419';
+        $this->apply($second, $body)->assertOk();
+    }
+
     /** The photo was taken again while a list lay open elsewhere: its rows are another photo's. */
     public function test_an_old_page_is_told_to_load_again(): void
     {

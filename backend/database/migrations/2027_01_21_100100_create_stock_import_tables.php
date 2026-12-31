@@ -50,7 +50,8 @@ return new class extends Migration
                     $table->index('cash_movement_id');
                     $table->index('stock_receipt_id');
                 });
-                DB::statement('CREATE UNIQUE INDEX stock_imports_one_open ON stock_imports (branch_id) WHERE closed IS NULL');
+                // A person's own list: one who left a paper unfinished stops nobody else in the branch
+                DB::statement('CREATE UNIQUE INDEX stock_imports_one_open ON stock_imports (branch_id, created_by) WHERE closed IS NULL');
                 DB::statement("ALTER TABLE stock_imports ADD CONSTRAINT stock_imports_closed_check CHECK (closed IN ('applied', 'discarded') AND closed_at IS NOT NULL OR closed IS NULL AND closed_at IS NULL)");
             });
         }

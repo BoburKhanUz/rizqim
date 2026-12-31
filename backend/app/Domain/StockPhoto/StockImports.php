@@ -31,6 +31,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Idempotency\IdempotencyService;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -38,7 +39,7 @@ use Ramsey\Uuid\Uuid;
 
 /**
  * An import of a stock receipt from photos of its paper (docs/STOCK_PHOTO.md): what is shown of it, and the checked list into
- * the stock. The life of its photos is PhotoImports'. One import is one paper of one branch; a branch has one open import at
+ * the stock. The life of its photos is PhotoImports'. One import is one paper of one branch; a person has one open import at
  * most.
  *
  * Nothing about a line is stored but what the reader saw: its ingredient, its numbers and its doubts are made anew each time
@@ -61,9 +62,6 @@ final class StockImports extends PhotoImports
 
     /** What the receipt's idempotency key is made in (UUID v5): one import, one receipt */
     private const RECEIPT_KEYS = '5a0f6f0e-9a52-4d0c-8f5e-3c1c0b7f4e21';
-
-    /** How long a colleague's open list, which the next person cannot see, keeps its place */
-    private const IN_HAND_HOURS = 12;
 
     public function __construct(
         private readonly StockReceipts $receipts,
@@ -122,12 +120,18 @@ final class StockImports extends PhotoImports
 
     // --- Reading an import --------------------------------------------------------------------------------------------
 
-    /** The open import of a branch, if this person may see it */
-    public function open(Branch $branch, Viewer $viewer): ?StockImport
+    /** The person's own open import in a branch */
+    public function open(Branch $branch, User $user): ?StockImport
     {
-        $import = $this->ofStore((int) $branch->store_id)->where('branch_id', $branch->id)->open()->with('photos')->first();
+        return $this->own($branch, $user)->open()->with('photos')->first();
+    }
 
-        return $import !== null && $viewer->sees($import) ? $import : null;
+    /**
+     * @return Builder<StockImport>
+     */
+    private function own(Branch $branch, User $user): Builder
+    {
+        return $this->ofStore((int) $branch->store_id)->where('branch_id', $branch->id)->where('created_by', $user->id);
     }
 
     /**
@@ -151,7 +155,7 @@ final class StockImports extends PhotoImports
             'photos' => self::presentPhotos($import, fn (ImportedPhoto $photo) => ['lines' => $photo instanceof StockImportPhoto ? count($photo->paper['lines'] ?? []) : 0]),
             'paper' => $paper,
             'total' => $total,
-            'same_as' => $import->closed === null ? $this->sameAs($import, $paper, $total, $viewer) : null,
+            'same_as' => $import->closed === null ? $this->sameAs($import, $paper, [$paper['total'], $total], $viewer) : null,
             'lines' => array_map(fn (array $line) => array_diff_key($line, ['lesson' => true]), $lines),
             'lines_max' => self::LINES_MAX,
             'lines_cut' => $import->closed === null ? $sheet->cut() : 0,
@@ -195,10 +199,11 @@ final class StockImports extends PhotoImports
     /**
      * The live receipt this very paper seems to have made already: the same number, date and total, or the same picture.
      *
-     * @param  Head  $paper
+     * @param  array{number: string|null, date: string|null, ...}  $paper
+     * @param  list<string|null>  $totals  any of them
      * @return array{uuid: string, received_at: string, created_by: string|null}|null
      */
-    private function sameAs(StockImport $import, array $paper, string $total, Viewer $viewer): ?array
+    private function sameAs(StockImport $import, array $paper, array $totals, Viewer $viewer): ?array
     {
         $live = fn () => StockReceipt::query()->where('store_id', $import->store_id)->whereNull('voided_at')
             ->when($viewer->branchId !== null, fn ($query) => $query->where('branch_id', $viewer->branchId))->with('author:id,name')->latest('id');
@@ -206,7 +211,7 @@ final class StockImports extends PhotoImports
         $receipt = null;
         if ($paper['number'] !== null) {
             $receipt = $live()->where('document_number', $paper['number'])->where('document_date', $paper['date'])
-                ->whereIn('total_amount', array_filter([$paper['total'], $total]))->first();
+                ->whereIn('total_amount', array_filter($totals))->first();
         }
         $receipt ??= $live()->whereIn('id', $this->ofStore($import->store_id)->whereKeyNot($import->id)->whereNotNull('stock_receipt_id')
             ->whereHas('photos', fn ($query) => $query->whereIn('picture_hash', $import->photos->pluck('picture_hash')))->select('stock_receipt_id'))->first();
@@ -221,23 +226,16 @@ final class StockImports extends PhotoImports
     // --- Photos -------------------------------------------------------------------------------------------------------
 
     /**
-     * A new import; the branch's open one, if any, is discarded. A colleague's that this person may not see is not, while it
-     * may still be in somebody's hands.
+     * A new import; the person's own open one in the branch, if any, is discarded. A colleague's never is.
      *
      * @param  non-empty-list<Picture>  $pictures
      *
      * @throws StockImportRefused
      */
-    public function start(Branch $branch, array $pictures, ?CashMovement $expense, Viewer $viewer, Request $request): StockImport
+    public function start(Branch $branch, array $pictures, ?CashMovement $expense, User $user, Request $request): StockImport
     {
-        $storeId = (int) $branch->store_id;
-
-        return $this->begin($storeId, ['branch_id' => $branch->id, 'cash_movement_id' => $expense?->id, 'created_by' => $viewer->user->id],
-            $this->ofStore($storeId)->where('branch_id', $branch->id), $pictures, $request, function (StockImport $open) use ($viewer) {
-                if (!$viewer->sees($open) && $open->created_at->gt(now()->subHours(self::IN_HAND_HOURS))) {
-                    throw StockImportRefused::open();
-                }
-            });
+        return $this->begin((int) $branch->store_id, ['branch_id' => $branch->id, 'cash_movement_id' => $expense?->id, 'created_by' => $user->id],
+            $this->own($branch, $user), $pictures, $request);
     }
 
     /** A branch goes, and what was entered from photos there without coming to a receipt goes with it, pictures too. */
@@ -259,22 +257,23 @@ final class StockImports extends PhotoImports
      * @param  Head|array{number: string|null, date: string|null, supplier: string|null}  $paper
      * @param  list<Kept>  $lines
      * @param  list<string>  $seen  the lines whose jump of the price the person has seen
+     * @param  string|null  $seenSame  the receipt they were told this paper has made already
      * @return array{receipt_uuid: string, lines: int, created: int, total: string, already: bool}
      *
      * @throws StockImportRefused
      * @throws PosActionException stock_busy
      * @throws ValidationException
      */
-    public function apply(StockImport $import, array $paper, array $lines, array $seen, Viewer $viewer): array
+    public function apply(StockImport $import, array $paper, array $lines, array $seen, ?string $seenSame, Viewer $viewer): array
     {
-        return DB::transaction(function () use ($import, $paper, $lines, $seen, $viewer) {
+        return DB::transaction(function () use ($import, $paper, $lines, $seen, $seenSame, $viewer) {
             $import = $this->lockForApply($import);
             if ($import->closed === MenuImportStatus::APPLIED && $import->result !== null) {
                 return $import->result + ['already' => true];
             }
 
             // The ledger's lock first: whoever receives goods into this store waits here, and finds the names made before
-            return $this->ledger->locked($import->store_id, fn () => $this->receive($import, $paper, $lines, $seen, $viewer), StockReceipts::LOCK_WAIT_MS) + ['already' => false];
+            return $this->ledger->locked($import->store_id, fn () => $this->receive($import, $paper, $lines, $seen, $seenSame, $viewer), StockReceipts::LOCK_WAIT_MS) + ['already' => false];
         });
     }
 
@@ -284,7 +283,7 @@ final class StockImports extends PhotoImports
      * @param  list<string>  $seen
      * @return Result
      */
-    private function receive(StockImport $import, array $paper, array $lines, array $seen, Viewer $viewer): array
+    private function receive(StockImport $import, array $paper, array $lines, array $seen, ?string $seenSame, Viewer $viewer): array
     {
         $sheet = $this->sheet($import);
         $printed = $sheet->printed();
@@ -317,6 +316,14 @@ final class StockImports extends PhotoImports
                 'unit' => $ingredient->base_unit?->value,
                 'amount' => $free ? null : $line['amount'],
             ];
+        }
+
+        // Under the ledger's lock, so one booked a moment ago is seen. The paper as the person has it now: they may have corrected
+        // the number that was read
+        $head = $sheet->head($import->created_at->toImmutable()->setTimezone('Asia/Tashkent'));
+        $same = $this->sameAs($import, $paper['number'] === null ? $head : $paper, [$head['total'], Sheet::total(array_values($shown)), Sheet::total($rows)], $viewer);
+        if ($same !== null && $same['uuid'] !== $seenSame) {
+            throw StockImportRefused::samePaper($same);
         }
 
         $receipt = $this->receipt($import, $rows, $paper, array_column($lines, 'key'), $seen, $viewer);

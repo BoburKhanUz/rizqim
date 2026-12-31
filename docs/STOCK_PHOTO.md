@@ -12,7 +12,8 @@ Kod: `backend/app/Domain/StockPhoto`, umumiy qismi `backend/app/Domain/PhotoImpo
 
 ## 1. Qanday ishlaydi
 
-1. `POST /owner/stock/imports`: **bitta** qog'ozning 1–4 ta rasmi, bitta filialga. Filialda bir vaqtda bitta ochiq ro'yxat.
+1. `POST /owner/stock/imports`: **bitta** qog'ozning 1–4 ta rasmi, bitta filialga. Filialda har odamning bittadan ochiq
+   ro'yxati bo'ladi: yangisini boshlasa faqat o'ziniki bekor bo'ladi, hamkasbiniki turaveradi.
 2. O'quvchi qog'ozda **yozilganini ko'chiradi, hech narsa hisoblamaydi**: nom, soni, birligi, o'rami, narxi, summasi, qo'lda
    tuzatilgani. Bazada faqat shu turadi (`stock_import_photos.paper`).
 3. Qatorlar har so'rovda yangidan hisoblanadi (`Printed\Sheet`, `LineNumbers`): o'sha paytdagi masalliqlar, narxlar va **qarayotgan
@@ -42,6 +43,9 @@ Kod: `backend/app/Domain/StockPhoto`, umumiy qismi `backend/app/Domain/PhotoImpo
 5. `POST …/apply`: bitta tranzaksiya, ombor daftarining qulfi ostida. Yangi masalliqlar qo'shiladi (faqat nom va birlik), kirim
    `StockReceipts::create` orqali yoziladi, bosma nomlar eslab qolinadi (`stock_paper_names`). Bittasi yozilmasa hech biri yozilmaydi.
    Ikki odam birga bossa ham kirim bitta: ikkinchisi birinchisining natijasini `already: true` bilan oladi.
+   Bitta qog'ozni ikki kishi alohida rasmga olgan bo'lsa, keyin bosgani bir marta to'xtatiladi: 409 `same_paper`, qaysi kirim ekani
+   `data.same_as` da. Uning `uuid` sini `seen_same_as` da yuborsa, yozilaveradi. Qog'oz raqami, sanasi va summasi yoki aynan bir
+   rasm bo'yicha taniladi; raqamsiz bozor ro'yxatining ikki xil rasmi bir-biriga bog'lanmaydi.
 
 Claude API'ga faqat **rasm va masalliq nomlari** ketadi (1500 tagacha; tayyorlanadiganlari va arxivdagilari ketmaydi). Narx va
 miqdorlar yuborilmaydi (qog'ozning o'zida yozilgani bundan mustasno).
@@ -71,8 +75,8 @@ qoladi, navbatda turgan rasm hech qayerga yuborilmaydi.
 ## 3. Kim ishlata oladi va nimani ko'radi
 
 - `stock.manage` ruxsati bor odam, kirimdagi filial qoidalari bilan. Filialga biriktirilgan odamga boshqa filialning ro'yxati 404.
-- Tannarx huquqi yo'q odam faqat **o'zi boshlagan** ro'yxatni ko'radi (omborga kiritilgandan keyin ham), boshqanikiga 404. Filialda
-  hamkasbining 12 soatdan yangi ochiq ro'yxati tursa, yangisini boshlay olmaydi: 409 `stock_import_open`. Eskirgani bekor qilinadi.
+- Tannarx huquqi yo'q odam faqat **o'zi boshlagan** ro'yxatni ko'radi (omborga kiritilgandan keyin ham), boshqanikiga 404. Huquqi
+  bor odam hamkasbinikini ham ochib kirim qila oladi, lekin bekor qila olmaydi: 403 `stock_import_not_yours`.
 - **Qog'ozning o'zidagi** narx va summani rasmga olgan odam ko'radi. Oldingi narx (`last_price`) faqat tannarx huquqi borga. Huquqi
   yo'q odamga qop og'irligi va narx farqi faqat **o'zlari** kiritgan kirimlardan hisoblanadi: egasi qo'ygan narx taxminning o'zidan
   ham bilinmasin.

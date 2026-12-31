@@ -16,6 +16,7 @@ use App\Models\Branch;
 use App\Models\StockImport;
 use App\Models\StockImportPhoto;
 use App\Models\StockReceipt;
+use App\Models\User;
 use App\Services\Finance\Billing\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
@@ -167,12 +168,8 @@ class StockImportTest extends TestCase
         $this->apply($id, $body, $other)->assertNotFound();
         $this->stock('GET', '/imports/open', [], $other)->assertOk()->assertJsonPath('data', null);
         $this->stock('GET', '/imports/open', [], $cook)->assertOk()->assertJsonPath('data.id', $id);
-        // One they cannot know of is not thrown away under somebody's hands; an old one is
-        $this->send('', ['photos' => [$this->market()]], $other)->assertConflict()->assertJsonPath('data.reason', 'stock_import_open');
-        $this->look($id, $cook)->assertJsonPath('data.status', 'ready');
         // With the right to see costs: every import of their branches, and their totals
         $this->look($id)->assertOk()->assertJsonPath('data.total', '3426000.00');
-        $this->stock('GET', "/imports/open?branch_id={$this->branch->id}")->assertJsonPath('data.id', $id);
 
         $this->apply($id, $body, $cook)->assertOk();
         $this->look($id, $cook)->assertOk()->assertJsonPath('data.result.total', '3426000.00');
@@ -180,11 +177,39 @@ class StockImportTest extends TestCase
             $this->stock('GET', "/imports/{$id}{$uri}", [], $other)->assertNotFound();
         }
         $this->apply($id, $body, $other)->assertNotFound(); // "already", with its total
+    }
 
-        $left = $this->import($this->invoice(510), $cook);
-        $this->travel(13)->hours();
-        $this->import($this->invoice(520), $other);
+    /** Somebody photographed a paper and went home: the next one receives goods all the same, and finds nothing thrown away. */
+    public function test_an_open_list_is_a_persons_own(): void
+    {
+        $this->grant(UserRole::COOK, Permission::STOCK_MANAGE);
+        [$cook, $other] = [$this->makeCook($this->branch), $this->makeCook($this->branch)];
+        $open = fn (User $by) => $this->stock('GET', "/imports/open?branch_id={$this->branch->id}", [], $by)->assertOk()->json('data.id');
+        $left = $this->import(by: $cook);
+        $next = $this->import($this->invoice(510), $other);
+        $this->assertNull($open($this->owner)); // who sees costs is not handed another's either
+        $owners = $this->import($this->market());
+        $this->assertSame([$left, $next, $owners], [$open($cook), $open($other), $open($this->owner)]);
+
+        // By its number a colleague's is there for who sees costs: to look at, to finish, not to throw away
+        $this->look($left)->assertOk()->assertJsonPath('data.status', 'ready');
+        $this->stock('DELETE', "/imports/{$left}")->assertForbidden()->assertJsonPath('data.reason', 'stock_import_not_yours');
+        $this->look($left, $cook)->assertJsonPath('data.status', 'ready');
+
+        // A new one takes the place of one's own alone
+        $again = $this->import($this->invoice(520), $cook);
+        $this->assertSame([$again, $next, $owners], [$open($cook), $open($other), $open($this->owner)]);
         $this->look($left, $cook)->assertJsonPath('data.status', 'discarded');
+    }
+
+    /** The day's limit is the store's, whoever starts. */
+    public function test_the_limit_counts_every_persons_imports(): void
+    {
+        config(['stock.photo.store_per_day' => 2]);
+        $this->grant(UserRole::COOK, Permission::STOCK_MANAGE);
+        $this->import(by: $this->makeCook($this->branch));
+        $this->import($this->invoice(510));
+        $this->send('', ['photos' => [$this->invoice(520)]], $this->makeCook($this->branch))->assertStatus(429)->assertJsonPath('data.reason', 'stock_photo_limit');
     }
 
     /** A cook who may not see prices: what the paper says they see, what the store paid before they never do. */
@@ -282,7 +307,7 @@ class StockImportTest extends TestCase
         $this->assertSame(["Go'sht (mol, suyaksiz)", 'Guruch (lazer)', "Ko'kat", "O'simlik yog'i", 'Piyoz', 'Sabzi', 'Un (oliy nav)'], $names);
     }
 
-    public function test_a_new_import_takes_the_place_of_the_open_one_of_its_branch(): void
+    public function test_a_new_import_takes_the_place_of_ones_open_one_in_the_branch(): void
     {
         $first = $this->import();
         $there = $this->import($this->invoice(510), null, ['branch_id' => $this->otherBranch->id]);

@@ -70,10 +70,31 @@ class StockImportConcurrencyTest extends TestCase
         $this->assertSame('15.000000', $this->held($this->goods['meat'])[0]);
     }
 
+    public function test_two_people_apply_one_paper(): void
+    {
+        $ids = [$this->import(), $this->import($this->invoice(510), $this->manager)];
+        $by = [$this->owner, $this->manager];
+        $bodies = [$this->asShown($ids[0]), $this->asShown($ids[1], $this->manager)];
+        $bodies[1]['lines'] = $bodies[0]['lines'];
+        foreach ($bodies[1]['lines'] as $i => &$line) {
+            $line['key'] = $this->key($ids[1], $i + 1);
+        }
+        unset($line);
+        $answers = $this->race([0, 1], fn (int $i) => $this->apply($ids[$i], $bodies[$i], $by[$i]), fn () => StockImport::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get());
+
+        $statuses = array_column($answers, 'status');
+        sort($statuses);
+        $this->assertSame([200, 409], $statuses, json_encode($answers, JSON_THROW_ON_ERROR));
+        $late = $answers[0]['status'] === 409 ? 0 : 1;
+        $this->assertSame(['same_paper', $answers[1 - $late]['body']['data']['receipt_uuid']], [$answers[$late]['body']['data']['reason'], $answers[$late]['body']['data']['same_as']['uuid']]);
+        $this->assertSame(1, StockReceipt::where('store_id', $this->store->id)->count());
+    }
+
     public function test_two_branches_bring_one_new_ingredient(): void
     {
         $ids = [$this->import(), $this->import($this->invoice(510), null, ['branch_id' => $this->otherBranch->id])];
         $bodies = array_map($this->asShown(...), $ids);
+        $bodies[1]['paper']['number'] = '419';
         $answers = $this->race([0, 1], fn (int $i) => $this->apply($ids[$i], $bodies[$i]), fn () => StockImport::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get());
 
         $this->assertSame([200, 200], array_column($answers, 'status'), json_encode($answers, JSON_THROW_ON_ERROR));

@@ -7,8 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * One entering of a stock receipt from photos of its paper (docs/STOCK_PHOTO.md): one paper, of one branch. A branch has at
- * most one that is neither applied nor discarded (a unique index says so).
+ * One entering of a stock receipt from photos of its paper (docs/STOCK_PHOTO.md): one paper, of one branch. A person has at
+ * most one in a branch that is neither applied nor discarded (a unique index says so).
  *
  * @property int $branch_id
  * @property int|null $cash_movement_id the bozorlik expense it was started from

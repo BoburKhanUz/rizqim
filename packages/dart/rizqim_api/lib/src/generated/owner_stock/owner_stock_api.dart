@@ -255,10 +255,10 @@ abstract class OwnerStockApi {
   /// multipart/form-data: `photos[]`, 1 to 4 photos of ONE paper in the order of its pages (JPG, PNG or WebP, each at most.
   /// 2 MB and 2600 px on the long side), `branch_id` (a branch-bound caller: their own), `cash_movement_uuid` (optional: the.
   /// branch's bozorlik expense the goods were bought with). Each photo is read on its own; ask GET /owner/stock/imports/{id}.
-  /// every 2–3 seconds until `status` is not `reading`. The branch's open import, if any, is discarded; one of a colleague.
-  /// that the caller may not see is not for 12 hours: 409 `stock_import_open`. 422 `photos.N`: the same picture twice.
-  /// 403 `subscription_locked`: the store's subscription is unpaid (receipts by hand stay open). Send an Idempotency-Key. 429 `stock_photo_limit`: the day's limit is used up; 429 without a reason: ten uploads a.
-  /// minute.
+  /// every 2–3 seconds until `status` is not `reading`. The caller's own open import in the branch, if any, is discarded;.
+  /// a colleague's stays as it is. 422 `photos.N`: the same picture twice. 403 `subscription_locked`: the store's subscription.
+  /// is unpaid (receipts by hand stay open). Send an Idempotency-Key. 429 `stock_photo_limit`: the day's limit of the store is.
+  /// used up; 429 without a reason: ten uploads a minute.
   ///
   /// [idempotencyKey] - Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.
   @MultiPart()
@@ -270,10 +270,10 @@ abstract class OwnerStockApi {
     @Part(name: 'cash_movement_uuid') String? cashMovementUuid,
   });
 
-  /// The open import of a branch.
+  /// The caller's open import in a branch.
   ///
-  /// The one that is being read, waits to be looked at or has failed; `data: null` when there is none, or it is a colleague's.
-  /// and the caller has no cost permission.
+  /// The one they started that is being read, waits to be looked at or has failed; `data: null` when there is none. A.
+  /// colleague's is never answered here.
   ///
   /// [branchId] - The branch (a branch-bound caller: their own).
   @GET('/v1/owner/stock/imports/open')
@@ -298,8 +298,8 @@ abstract class OwnerStockApi {
   /// `marks` (or `ask`) not empty: a yellow row, something was worked out or guessed; `options`: the other likely readings,.
   /// the one taken first. `ask`: the one thing nobody could work out, `quantity`, or `pack`: how many base units one.
   /// `pack.unit` holds (`pack.each` null; `pack.count` of them came). `leave_out` not null: left out until the person says.
-  /// otherwise, because the goods went back (`return`), never came (`nothing`), or cost nothing (`free`). `total`: the sum of the lines. `same_as`: a live receipt.
-  /// with the same number, date and total, or from the very same picture.
+  /// otherwise, because the goods went back (`return`), never came (`nothing`), or cost nothing (`free`). `total`: the sum of.
+  /// the lines. `same_as`: a live receipt with the same number, date and total, or from the very same picture.
   @GET('/v1/owner/stock/imports/{id}')
   Future<GetV1OwnerStockImportsIdResponse> stockImportShow({
     @Path('id') required int id,
@@ -307,7 +307,8 @@ abstract class OwnerStockApi {
 
   /// Throw an import away.
   ///
-  /// Its pictures are deleted at once. 409 `stock_import_closed`: it is applied already.
+  /// Its pictures are deleted at once. 409 `stock_import_closed`: it is applied already. 403 `stock_import_not_yours`: a.
+  /// colleague started it, and only they throw it away.
   @DELETE('/v1/owner/stock/imports/{id}')
   Future<DeleteV1OwnerStockImportsIdResponse> stockImportDestroy({
     @Path('id') required int id,
@@ -327,6 +328,9 @@ abstract class OwnerStockApi {
   ///
   /// One receipt, as POST /owner/stock/receipts makes it: all or nothing. Asked again, or by somebody else meanwhile, answers.
   /// the first result with `already` true and changes nothing.
+  ///
+  /// 409 `same_paper`: this paper is in the stock already, booked by a colleague meanwhile perhaps; `data.same_as` as in the.
+  /// import. To go on all the same, send its `uuid` as `seen_same_as` (also when the import itself showed `same_as`).
   ///
   /// 409 `price_jump`: a unit price more than 3 times, or less than a third of, the known one, on a line whose key is not in.
   /// `seen_jumps` (`data.lines[]`: `key`, `ingredient_id`, `name`, and with a cost permission `current_price`, `new_price`);.

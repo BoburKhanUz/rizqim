@@ -955,7 +955,8 @@ $owner = [
     'POST api/v1/owner/stock/imports' => ['ok' => $o(422, 422, 403), 'not_ref' => ['cash_movement_uuid' => 'without the files no request comes as far as the expense: StockImportTest sends them']],
     'GET api/v1/owner/stock/imports/open' => ['body' => $branch, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/stock/imports/{id}' => ['params' => $id('stock_import'), 'ok' => $o(200, 200, 403)],
-    'DELETE api/v1/owner/stock/imports/{id}' => ['params' => $id('stock_import'), 'ok' => $o(200, 200, 403)],
+    // The world's is the manager's: nobody else throws it away
+    'DELETE api/v1/owner/stock/imports/{id}' => ['params' => $id('stock_import'), 'ok' => $o(403, 200, 403)],
     'POST api/v1/owner/stock/imports/{id}/apply' => [
         'params' => $id('stock_import'),
         'body' => fn (array $s) => ['lines' => [

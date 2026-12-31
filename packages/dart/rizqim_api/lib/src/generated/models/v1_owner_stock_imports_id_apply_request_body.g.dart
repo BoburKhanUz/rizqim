@@ -18,6 +18,7 @@ _$V1OwnerStockImportsIdApplyRequestBodyFromJson(Map<String, dynamic> json) =>
       seenJumps: (json['seen_jumps'] as List<dynamic>?)
           ?.map((e) => e as String)
           .toList(),
+      seenSameAs: json['seen_same_as'] as String?,
     );
 
 Map<String, dynamic> _$V1OwnerStockImportsIdApplyRequestBodyToJson(
@@ -26,4 +27,5 @@ Map<String, dynamic> _$V1OwnerStockImportsIdApplyRequestBodyToJson(
   'paper': instance.paper,
   'lines': instance.lines,
   'seen_jumps': instance.seenJumps,
+  'seen_same_as': instance.seenSameAs,
 };
