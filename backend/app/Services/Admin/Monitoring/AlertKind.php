@@ -162,7 +162,7 @@ enum AlertKind: string
     {
         return match ($this) {
             self::FAILED_JOBS_SPIKE => 'Monitoring → Yiqilgan vazifalar bo\'limida xatoni o\'qing va sababini tuzatib, vazifani qayta yuboring.',
-            self::QUEUE_BACKLOG => 'Navbat ishchisi ishlayotganini tekshiring (docker compose ps queue) va kerak bo\'lsa qayta ishga tushiring.',
+            self::QUEUE_BACKLOG => 'Navbat ishchisi ishlayotganini tekshiring (docker compose ps queue; photos navbati uchun queue-photos) va kerak bo\'lsa qayta ishga tushiring.',
             self::POS_DEVICE_OFFLINE => 'Restoranga qo\'ng\'iroq qilib kassaning interneti va ilovasini tekshirtiring.',
             self::FISCAL_FAILURES => 'Yiqilgan cheklarni Kassalar bo\'limida ko\'ring va xato sababini (STIR, kassa raqami, OFD) tuzating.',
             self::SETTLEMENT_FAILURES => 'Moliya bo\'limida hisobga yozilmagan buyurtmalarni ko\'ring; tizim ularni har 10 daqiqada qayta urinadi.',

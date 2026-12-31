@@ -1,4 +1,4 @@
-# Rizqim: postgres + pgbouncer + redis + backend (nginx/php-fpm) + queue + queue-reports + queue-sweep + scheduler + reverb (WebSocket) + frontend (nginx)
+# Rizqim: postgres + pgbouncer + redis + backend (nginx/php-fpm) + queue + queue-reports + queue-sweep + queue-photos + scheduler + reverb (WebSocket) + frontend (nginx)
 # + partner-web (hamkor veb-panel, Next.js) + platform-admin (RIZQIM boshqaruv markazi, Next.js).
 # Ishga tushirish va yangilash: docker compose up -d --build
 # Monitoring: GET /health (JSON), loglar JSON/stderr'da, zaxira `backup` xizmatida: docs/OPERATIONS.md.
@@ -111,7 +111,7 @@ x-pitr-environment: &pitr-environment
   PITR_S3_RETENTION_FULL: ${PITR_S3_RETENTION_FULL:-4}
   PITR_ARCHIVE_QUEUE_MAX: ${PITR_ARCHIVE_QUEUE_MAX:-4GiB}
 
-# Navbat ishchilari (queue, queue-reports, queue-sweep) uchun umumiy qism: backend sog'lom bo'lgach (migratsiyalar tugagach) ishga tushadi.
+# Navbat ishchilari (queue, queue-reports, queue-sweep, queue-photos) uchun umumiy qism: backend sog'lom bo'lgach (migratsiyalar tugagach) ishga tushadi.
 # SIGTERM'da ishchi joriy jobni tugatib chiqadi; eng uzun job (SendOrderReport) 120 s, shuning uchun standart 10 s emas.
 x-queue-worker: &queue-worker
   <<: *backend
@@ -329,7 +329,7 @@ services:
       retries: 6
       start_period: 120s
 
-  # Navbat ishchilari QUEUE_CONNECTION ga ergashadi (redis; 'database' zaxira). Uch ishchi (uchinchisi queue-sweep, pastda): og'ir hisobotlar (SendOrderReport, `reports` navbati)
+  # Navbat ishchilari QUEUE_CONNECTION ga ergashadi (redis; 'database' zaxira). To'rt ishchi (queue-sweep va queue-photos pastda): og'ir hisobotlar (SendOrderReport, `reports` navbati)
   # Telegram xabarlari (`default` navbati) ortidan navbat kutib qolmasin va xotira cheklovi bilan ajratilgan bo'lsin.
   # `broadcasts` (Reverb real-time eventlari, bir urinish) shu ishchida, `default` dan keyin: Reverb ishlamay qolsa ham
   # Telegram joblari oldinda turadi. queue:restart (entrypoint) hammasini yangilaydi.
@@ -371,6 +371,19 @@ services:
     command: ["php", "-d", "memory_limit=768M", "artisan", "queue:work", "sweep", "--queue=sweep", "--memory=512", "--timeout=250", "--tries=1", "--max-time=3600"]
     stop_grace_period: 260s
     cpus: 0.5
+    cpu_shares: 256
+
+  # `photos` navbati: rasmdan o'qish (App\Jobs\ReadMenuPhoto, docs/MENU_PHOTO.md). Bitta zich sahifa 4 daqiqagacha o'qiladi,
+  # shuning uchun o'z ishchisi: kechki hisobotlar va sweep rasmlarni kutmaydi. Vaqtning deyarli hammasi tashqi xizmat
+  # javobini kutish, protsessor kam kerak: `cpus: 0.25` (yuqoridagi 1,25 yadroga qo'shilganda 1,5; amalda bir necha soniyalik
+  # rasm tayyorlash). Tartib: o'quvchi 240 s < job 280 s < --timeout 300 s < to'xtash 310 s < `photos` ulanishining
+  # retry_after'i 360 s (backend/config/queue.php). Ishlamasa faqat rasmlar o'qilmaydi, savdoga ta'siri yo'q.
+  # Bir vaqtda ko'p rasm bo'lsa: docker compose up -d --scale queue-photos=2
+  queue-photos:
+    <<: *queue-worker
+    command: ["php", "-d", "memory_limit=768M", "artisan", "queue:work", "photos", "--queue=photos", "--memory=512", "--timeout=300", "--tries=1", "--max-time=3600"]
+    stop_grace_period: 310s
+    cpus: 0.25
     cpu_shares: 256
 
   # To'lanmagan onlayn buyurtmalarni bekor qilish kabi rejalashtirilgan vazifalar uchun.

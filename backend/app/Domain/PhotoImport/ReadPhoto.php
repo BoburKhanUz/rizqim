@@ -16,9 +16,9 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Reads one photo of an import and stores what stands on it, or why there is nothing. On the `reports` queue: a reading
- * takes up to two minutes, and nothing else may wait for it. Tried once: the reader tries again itself, and the person can
- * take the photo again.
+ * Reads one photo of an import and stores what stands on it, or why there is nothing. On the queue of photos
+ * (config/queue.php): a reading takes up to four minutes, and nothing else may wait for it. Tried once: the reader tries
+ * again itself, and the person can take the photo again.
  *
  * The photo is claimed with one UPDATE, so it is read once however often the job comes; a photo replaced, left out or whose
  * import is closed meanwhile is neither read nor written. Queued jobs run without a bound store: every query names it.
@@ -31,8 +31,8 @@ abstract class ReadPhoto implements ShouldQueue
 
     public int $tries = 1;
 
-    /** Below the worker's 150 s, above the reader's own limit (config *.photo.timeout) */
-    public int $timeout = 140;
+    /** Below the worker's 300 s, above the reader's own limit (config *.photo.timeout) */
+    public int $timeout = 280;
 
     public bool $failOnTimeout = true;
 
@@ -40,7 +40,7 @@ abstract class ReadPhoto implements ShouldQueue
         public int $photoId,
         public int $storeId,
     ) {
-        $this->onQueue((string) config('orders.reports.queue', 'reports'));
+        $this->onConnection((string) config('queue.photos.connection'))->onQueue((string) config('queue.photos.queue'));
     }
 
     /**

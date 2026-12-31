@@ -39,8 +39,8 @@ return [
         // claude: the Claude API; fake: a fixed answer for tests, e2e and a local demo (never in production)
         'reader' => env('MENU_PHOTO_READER') ?: 'claude',
         'effort' => env('MENU_PHOTO_EFFORT') ?: 'medium',
-        // Seconds for one photo, both tries together. Below the job's 140 s and the `reports` worker's 150 s
-        'timeout' => min(125, max(10, (int) (env('MENU_PHOTO_TIMEOUT') ?: 120))),
+        // Seconds for one photo, both tries together. Below the job's 280 s and the `photos` worker's 300 s
+        'timeout' => min(240, max(10, (int) (env('MENU_PHOTO_TIMEOUT') ?: 240))),
         'max_tokens' => 32000,
         // Where the pictures lie: a disk nobody reads without this application
         'disk' => env('MENU_PHOTO_DISK') ?: 'local',
