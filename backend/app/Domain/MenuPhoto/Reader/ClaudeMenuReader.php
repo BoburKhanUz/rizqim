@@ -7,7 +7,7 @@ use Anthropic\Beta\Messages\BetaTextBlock;
 use Anthropic\Client;
 use Anthropic\Core\Exceptions\APIStatusException;
 use Anthropic\Core\Exceptions\AnthropicException;
-use App\Enums\MenuUnit;
+use App\Enums\MenuImportUnit;
 use GuzzleHttp\Client as HttpClient;
 use Psr\Http\Client\ClientExceptionInterface;
 
@@ -51,7 +51,7 @@ final class ClaudeMenuReader implements MenuReader
         private readonly string $model,
         private readonly string $effort,
         private readonly string $baseUrl,
-        private readonly int $seconds,
+        private readonly float $seconds,
         private readonly int $maxTokens,
         private readonly \Closure $http,
     ) {}
@@ -63,7 +63,7 @@ final class ClaudeMenuReader implements MenuReader
             (string) config('menu.photo.model'),
             (string) config('menu.photo.effort'),
             (string) config('menu.photo.base_url'),
-            (int) config('menu.photo.timeout'),
+            (float) config('menu.photo.timeout'),
             (int) config('menu.photo.max_tokens'),
             fn () => new HttpClient(['connect_timeout' => (int) config('menu.photo.connect_timeout')]),
         );
@@ -172,7 +172,7 @@ final class ClaudeMenuReader implements MenuReader
                 'box' => $object(['left' => $number, 'top' => $number, 'right' => $number, 'bottom' => $number]),
                 'prices' => $list($object([
                     'name' => $text,
-                    'unit' => ['type' => 'string', 'enum' => [MenuUnit::PIECE->value, MenuUnit::KG->value]],
+                    'unit' => ['type' => 'string', 'enum' => [MenuImportUnit::PIECE->value, MenuImportUnit::KG->value]],
                     'state' => ['type' => 'string', 'enum' => ['clear', 'corrected', 'unreadable']],
                     'printed' => $text,
                     'seen' => $list($text),

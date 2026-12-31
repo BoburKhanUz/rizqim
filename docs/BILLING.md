@@ -388,7 +388,8 @@ API: [API.md](API.md), "Davr akti (T2)".
 - Cheklangan do'konda rad etiladi (403 `subscription_locked`): xizmat haqi va joy puli, zal va stollar, xona narxlari,
   choy-non sozlamalari, sexlar; tarifdagidan ortiq yangi terminal (403 `device_limit`; eskisini o'chirib o'rniga ulash
   mumkin — buzilgan kassa almashtiriladi). **Ochiq qoladi:** to'lov, schyot, chek, smena, qaytarish, printerlar,
-  filialning POS sozlamalari, menyu, stop-list, xodimlar.
+  filialning POS sozlamalari, menyu, stop-list, xodimlar. Menyudan bitta istisno: rasmdan kiritish (`/owner/menu-imports`, har rasm
+  RIZQIM'ga pul turadi); taomni qo'lda qo'shish ochiq.
 - **To'lov darhol ochadi**: to'lov hisob-fakturani yopishi bilan obuna holati qayta hisoblanadi (`subscription.unlocked`
   jurnalda), Entitlements esa holatni jonli hisoblaydi — ish kutilmaydi.
 - Har bir qadam hisob-faktura bo'yicha bir marta (`subscription_dunning_events`, yagona); qayta ishga tushirish hech narsani

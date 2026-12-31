@@ -216,9 +216,9 @@ class TenantFkActionsTest extends TestCase
         // control tables (A3, 2026_12_31_100100), and the thirty of the courier app's tables (Phase 7 K1,
         // 2027_01_10_100100), and the eleven of the order alarm's (Phase 8 H0, 2027_01_11_100100),
         // and the twenty-two of the couriers' cash (Phase 7 K2, 2027_01_12_100100), the two of staff_departures and
-        // courier_earnings.paid_by, the six of the refused receipts' two tables (2027_01_16_100200) and the
-        // three of the delivery tariffs (2027_01_18_100210)
-        $this->assertSame(['CASCADE' => 43, 'NO ACTION' => 116, 'SET NULL' => 94], $this->actions());
+        // courier_earnings.paid_by, the six of the refused receipts' two tables (2027_01_16_100200), the
+        // three of the delivery tariffs (2027_01_18_100210) and the three of the menu imports (2027_01_20_100100)
+        $this->assertSame(['CASCADE' => 43, 'NO ACTION' => 119, 'SET NULL' => 94], $this->actions());
         $this->assertSame(array_fill_keys(self::ORDER_RECORDS, 'CASCADE'), $this->orderRecords());
         $this->assertSame([], $this->statistics());
         $this->assertSame([], array_filter($this->keys(), fn (object $key) => !$key->validated));

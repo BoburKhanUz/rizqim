@@ -167,6 +167,12 @@ ga aylantiradi; boshqa klientlar (Dart) ham shunday qilishi kerak.
 | `kitchen_status` | 422 | `/staff/orders/{uuid}/items/{id}/ready`, `.../recall` | buyurtma oshxonada emas (P2-11): yangi, yo'lda, topshirilgan yoki bekor qilingan (P2-33: kuryer biriktirilgan buyurtmada qatorlar bilan ishlash mumkin) |
 | `courier_required` | 422 | `POST /staff/orders/{uuid}/status` (`on_the_way`) | buyurtmaga hali kuryer biriktirilmagan (P2-30) |
 | `pos_order` | 422 | `POST /staff/orders/{uuid}/status`, `POST /orders/{uuid}/status`, `/orders/{uuid}/assign-courier`, `/orders/{uuid}/complete` | POS buyurtmasi (`pos_hall`, `pos_takeaway`) bu yerda faqat oshxona bo'ylab siljiydi (`accepted`, `preparing`, `ready`); u faqat kassada tugaydi: `POST /pos/orders/{uuid}/close` yoki `/cancel` (U to'lqini) |
+| `menu_photo_off` | 403 | `/owner/menu-imports*` | menyuni rasmdan kiritish serverda yoki shu restoranda o'chiq ([MENU_PHOTO.md](MENU_PHOTO.md)) |
+| `menu_photo_limit` | 429 | `POST /owner/menu-imports`, `.../photos/{n}` | kunlik chegara (restoran yoki hammasi) yoki bitta kiritishdagi 16 ta o'qish tugagan |
+| `menu_import_closed` | 409 | `/owner/menu-imports/{id}*` | ro'yxat menyuga qo'shilgan yoki bekor qilingan |
+| `menu_import_reading` | 409 | `.../apply` | rasmlardan biri hali o'qilmoqda: kuting yoki uni olib tashlang |
+| `menu_import_last_photo` | 409 | `DELETE .../photos/{n}` | oxirgi rasm: almashtiring yoki ro'yxatni bekor qiling |
+| `price_changed` | 409 | `/owner/menu-imports/{id}/apply` | narx odam ko'rganidan (`was`) keyin o'zgargan: hozirgisi `data.prices[]` da (`variant_id`, `price`), hech narsa saqlanmadi |
 | `validation` | 422 | `/api/*` dagi har qanday so'rov | P3-26: maydon xatosi; `data.errors` (va yuqoridagi `errors`) — maydon → xabarlar |
 
 `outside_zone` va boshqa hudud sabablari `POST /orders` da ham qaytadi (P1-32), narx taklifi bilan bir xil.
@@ -515,6 +521,7 @@ Barchasi `/api/v1` ostida. To'liq ro'yxat, parametrlar va javob shakllari — Op
 | Mijoz ekrani (P6-14) | `GET /pos/display/state`, `GET /pos/display/queue`, `POST /pos/display/cart` | mijoz ekrani qurilmasi (`display`, terminal tokeni): joriy chek, "Tayyorlanmoqda / Tayyor" taxtasi; kassa chekni ikkinchi ekranga yuboradi ("Mijoz ekrani (P6-14)" bo'limi) |
 | Promo, shikoyat | `POST /promo/validate`, `GET/POST /complaints`, `/complaints/{id}/reply`, `/escalate` | promo-kodni oldindan ko'rish, shikoyatlar |
 | Ega: menyu | `/owner/categories`, `/owner/products`, `DELETE /owner/products/{id}/image`, `/owner/modifier-groups`, `/owner/products/{id}/modifier-groups`, `/owner/products/{id}/channel-prices`, `/owner/branch-variants` | menyu, rasm, modifikatorlar, kanal narxlari, filial mavjudligi |
+| Ega: menyuni rasmdan kiritish | `POST /owner/menu-imports`, `GET /owner/menu-imports/open`, `GET/DELETE /owner/menu-imports/{id}`, `GET/POST/DELETE .../photos/{n}`, `POST .../apply` | rasmlarni yuborish, ro'yxatni kuzatish va tekshirish, menyuga qo'shish ([MENU_PHOTO.md](MENU_PHOTO.md)) |
 | Ega: oshxona va stop-list | `/owner/batches` (+ `/adjust`, `/close {empty?}`, `/reopen`), `/owner/stop-list` | qozonlar (bir taomda bir nechta), `last_yields`, stop-list |
 | Ega: xodimlar va kirish | `/owner/employees` (+ `invite`, `transfer`), `/owner/staff/{id}/pin`, `/owner/staff/{id}/role`, `/owner/permissions`, `/owner/devices` (+ `pairing-codes`, `revoke`), `/owner/audit-logs` | xodimlar, PIN, rollar, ruxsatlar, terminallar, jurnal |
 | Ega: moliya va sozlamalar | `/owner/finance`, `/owner/finance/top-up`, `/owner/payouts`, `/owner/settings` (+ `upload`), `/owner/service-fees`, `/owner/subscription`, `/owner/invoices` | balans, to'ldirish, pul yechish, sozlamalar, xizmat haqi, tarif |
@@ -920,6 +927,7 @@ satr (`"12000.00"`), sanalar do'kon vaqt mintaqasida (`stores.timezone`, standar
 | Mahsulotlar / Mini App menyu | taom, variant, vazn, rasm, faol/nofaol | `GET/POST /owner/products`, `POST/DELETE /owner/products/{id}`, `DELETE /owner/products/{id}/image` (P2-30) | `menu.view` (o'qish), `menu.manage` (o'zgartirish; P2-30 gacha — faqat ega roli) | bor; menyudagi o'rni (`sort_order`) — yangi; `modifier_group_links`, yangi variant qoldig'i (`stock`), rasmni o'chirish — P2-30 |
 | Mahsulotlar | kategoriyalar | `GET /owner/categories` (yaratish — superadmin) | `menu.view` | bor |
 | Qo'shimchalar guruhlari | guruh, modifikator, taomga ulash | `/owner/modifier-groups*`, `PUT /owner/products/{id}/modifier-groups` | `menu.manage` | bor |
+| Mahsulotlar | menyuni rasmdan kiritish | `/owner/menu-imports*` (`GET /features` da `menu_photo: true` bo'lsa; kalit yo'q = o'chiq) | `menu.manage` | yangi |
 | Mahsulotlar | kanal narxlari | `GET/PUT /owner/products/{id}/channel-prices` | `menu.manage` | bor |
 | Stop-list | qo'shish, olib tashlash | `/owner/stop-list*` | `stoplist.manage` | bor |
 | Qozon qoldig'i | ochish, sanash, "Tugadi" | `/owner/batches*` | `batches.manage` | bor |
