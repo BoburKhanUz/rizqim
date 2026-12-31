@@ -8,7 +8,7 @@ let changedAt = -Infinity; // the last moment another action than the present on
 let current: string | null = null;
 let previous: { key: string; until: number } | null = null;
 
-/** What the button offers now; null: nothing (it is hidden, runs, or is grey with a reason on it). */
+/** What the button offers now, also while it runs or waits for an answer; null: nothing (it is hidden, or grey with a reason on it). */
 export function noteAction(key: string | null): void {
   if (key === current) return;
   if (current !== null) previous = { key: current, until: Date.now() };
@@ -16,12 +16,15 @@ export function noteAction(key: string | null): void {
   current = key;
 }
 
-/** A press came. True: the finger may have been meant for what stood there before. */
-export function notePress(): boolean {
+/** A press now may have been meant for what stood there before. */
+export function isEarly(): boolean {
   const now = Date.now();
-  const early = now - pressedAt < SETTLE_MS || now - changedAt < SETTLE_MS;
-  pressedAt = now;
-  return early;
+  return now - pressedAt < SETTLE_MS || now - changedAt < SETTLE_MS;
+}
+
+/** A press was taken. An ignored one is not noted: it would start the wait again, and one who taps on and on would never get through. */
+export function notePress(): void {
+  pressedAt = Date.now();
 }
 
 /** Tests only: as if a long moment had passed. */

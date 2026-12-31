@@ -45,6 +45,7 @@ function AddressList() {
   const { addresses, selectedAddressId, setSelectedAddressId } = useAddressStore();
   useMainButton({
     text: tx('addAddress'),
+    needsNetwork: false, // the addresses are kept on the phone
     onClick: () => {
       hapticFeedback('light');
       navigate('/profile/addresses/new');

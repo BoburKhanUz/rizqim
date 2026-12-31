@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { create } from 'zustand';
 import { nativeMainButton, resolveCssColor, useThemeStore } from '../lib/twa';
-import { noteAction, notePress } from './pressTimes';
+import { isEarly, noteAction, notePress } from './pressTimes';
 
 export interface MainButtonOptions {
   text: string;
@@ -13,9 +13,12 @@ export interface MainButtonOptions {
   waiting?: boolean; // with enabled false: only until an answer comes, so it keeps the look of the action
   progress?: boolean; // a request is running: a spinner, and it cannot be pressed
   visible?: boolean; // false: hidden (e.g. nothing in the cart); the owner below it, if any, shows instead
-  // It spends money or cannot be undone: a press within 700 ms after any press of the main button, or after the button
-  // began to do something else, is ignored. That finger may have been meant for what stood there before
+  // It spends money or cannot be undone: a press within 700 ms after the last one the main button took, or after the
+  // button began to do something else, is ignored. That finger may have been meant for what stood there before
   settle?: boolean;
+  // What it is done to, where the same words come back for another one (the courier's next delivery): for `settle` that
+  // is something else
+  target?: string;
   // false: it works without the server, so it can be pressed without a connection too
   needsNetwork?: boolean;
 }
@@ -23,6 +26,7 @@ export interface MainButtonOptions {
 interface Owner {
   id: string;
   text: string;
+  target?: string;
   amount?: string;
   enabled: boolean;
   waiting: boolean;
@@ -63,8 +67,8 @@ const activeOwner = (): Owner | null => {
 
 function render(): void {
   const active = activeOwner();
-  // Waiting for an answer it looks like the action, so a finger may be on its way to it
-  noteAction(active && (active.enabled || active.waiting) && !active.progress ? `${active.id}|${active.text}` : null);
+  // Waiting for an answer it looks like the action, and with a spinner it is still that action: a finger may be on its way to it
+  noteAction(active && (active.enabled || active.waiting || active.progress) ? `${active.id}|${active.text}|${active.target ?? ''}` : null);
   const native = nativeMainButton();
   if (native) {
     if (!active) {
@@ -105,7 +109,7 @@ export function resetMainButtonForTests(): void {
 }
 
 // A second press of the same action that arrives before the first one disabled the button (two quick taps, two
-// events from Telegram) is dropped. A new action (the text changed, e.g. the courier's next step) is pressed at once,
+// events from Telegram) is dropped. A new action (the text changed) is pressed at once,
 // and so is the same action once the first press's promise has settled (a retry). What cannot be undone asks for more: `settle`.
 const REPEAT_GUARD_MS = 700;
 
@@ -113,7 +117,7 @@ const REPEAT_GUARD_MS = 700;
 // Inside Telegram it is Telegram's MainButton (painted in the brand colour); elsewhere an in-page button in the
 // bottom dock. Returns whether Telegram's button is used. A sheet that asks for it while its page has it takes it
 // over, and the page gets it back when the sheet closes.
-export function useMainButton({ text, amount, onClick, enabled = true, waiting = false, progress = false, visible = true, settle = false, needsNetwork = true }: MainButtonOptions): { native: boolean } {
+export function useMainButton({ text, amount, onClick, enabled = true, waiting = false, progress = false, visible = true, settle = false, target, needsNetwork = true }: MainButtonOptions): { native: boolean } {
   const id = useId();
   const isNative = nativeMainButton() !== null;
   const themeRevision = useThemeStore((state) => state.revision);
@@ -130,11 +134,11 @@ export function useMainButton({ text, amount, onClick, enabled = true, waiting =
     const press = () => {
       const { text: action, onClick: handler, enabled: canPress, progress: running, settle: mustSettle } = latest.current;
       const now = Date.now();
-      const early = notePress();
-      if (mustSettle && early) return;
+      if (mustSettle && isEarly()) return;
       if (!canPress || running || pending) return;
       if (action === lastPress.text && now - lastPress.at < REPEAT_GUARD_MS) return;
       lastPress = { text: action, at: now };
+      notePress();
       const result = handler();
       if (result && typeof (result as Promise<unknown>).finally === 'function') {
         pending = true;
@@ -153,9 +157,9 @@ export function useMainButton({ text, amount, onClick, enabled = true, waiting =
 
   // themeRevision: the brand colour differs per theme, read it again when the theme changes
   useEffect(() => {
-    owners = owners.map((owner) => (owner.id === id ? { ...owner, text, amount, enabled, waiting, progress, visible, needsNetwork } : owner));
+    owners = owners.map((owner) => (owner.id === id ? { ...owner, text, target, amount, enabled, waiting, progress, visible, needsNetwork } : owner));
     render();
-  }, [id, text, amount, enabled, waiting, progress, visible, needsNetwork, isNative, themeRevision]);
+  }, [id, text, target, amount, enabled, waiting, progress, visible, needsNetwork, isNative, themeRevision]);
 
   return { native: isNative };
 }

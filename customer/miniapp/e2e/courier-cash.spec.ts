@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { pause } from './cartFlow'
 import { unreadable } from './catalogFlow'
 import type { FakeApi } from './fakeApi'
 import { expect, test } from './fixtures'
@@ -65,6 +66,7 @@ test('the courier pays in first, takes the food, and sees the account and the ea
   await expect(card).not.toContainText("to'lang")
   await pickUp.click()
   await expect.poll(() => order.status).toBe('on_the_way')
+  await pause(page)
   await page.getByRole('button', { name: /Yetkazib berdim/ }).click()
   await expect.poll(() => order.status).toBe('delivered')
   await expect(page.getByTestId('own-cash')).toContainText("Qarz yo'q")

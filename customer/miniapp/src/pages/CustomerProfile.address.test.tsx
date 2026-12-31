@@ -145,3 +145,8 @@ it('an address is deleted from its own page, after a question', async () => {
   expect(useAddressStore.getState().addresses.map(({ id }) => id)).toEqual([2]);
   expect(screen.getByRole('button', { name: 'Ish Yunusobod 4' })).toBePressed();
 });
+
+it('a new address can be begun without a connection: the addresses are kept on the phone', async () => {
+  await open();
+  expect(useMainButtonFallback.getState()).toMatchObject({ text: "Yangi manzil qo'shish", enabled: true, needsNetwork: false });
+});

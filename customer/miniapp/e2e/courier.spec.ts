@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { pause } from './cartFlow'
 import { unreadable } from './catalogFlow'
 import { expect, test } from './fixtures'
 
@@ -32,6 +33,7 @@ test('courier picks up an assigned order and hands it over', async ({ page, api 
   await reads(page, 'an order on the way')
 
   // on_the_way -> delivered: the delivery leaves the active list and is counted among today's
+  await pause(page)
   await page.getByRole('button', { name: /Yetkazib berdim/ }).click()
   await expect.poll(() => api.callsTo('POST', `/orders/${order.uuid}/complete`).length).toBe(1)
   await expect(page.getByText('Sizga hali buyurtma biriktirilmagan')).toBeVisible()
@@ -42,3 +44,22 @@ test('courier picks up an assigned order and hands it over', async ({ page, api 
   await expect(page.getByText('#D300')).toBeVisible()
   await reads(page, 'the delivered ones')
 })
+
+for (const gap of [80, 300, 600]) {
+  test(`two taps ${gap} ms apart on "Yo'lga chiqdim" do not hand the order over`, async ({ page, api }) => {
+    const courier = api.signInAs('courier')
+    const order = api.addOrder({ status: 'courier_assigned', order_type: 'delivery', type: 'delivery', courier_id: courier.id, short_code: 'D300', address: 'Chilonzor 9' })
+    await page.goto('/courier')
+    const box = (await page.getByRole('button', { name: /Yo'lga chiqdim/ }).boundingBox())!
+    const at = [box.x + box.width / 2, box.y + box.height / 2] as const
+    await page.touchscreen.tap(...at)
+    await page.waitForTimeout(gap)
+    await page.touchscreen.tap(...at)
+    await expect(page.getByRole('button', { name: /Yetkazib berdim/ })).toBeEnabled()
+    await pause(page)
+    expect(api.callsTo('POST', `/orders/${order.uuid}/status`)).toHaveLength(1)
+    expect(api.callsTo('POST', `/orders/${order.uuid}/complete`)).toHaveLength(0)
+    await page.touchscreen.tap(...at)
+    await expect.poll(() => api.callsTo('POST', `/orders/${order.uuid}/complete`).length).toBe(1)
+  })
+}
