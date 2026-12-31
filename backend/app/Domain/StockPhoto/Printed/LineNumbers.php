@@ -355,6 +355,9 @@ final class LineNumbers
     private function counted(PrintedQuantity $read): ?BigDecimal
     {
         [$count, $other] = [$read->number, $read->regrouped];
+        if ($count !== null && $this->printed?->isSmall() === true) {
+            return $this->countedGrams($count, $read->digits, $this->printed);
+        }
         if ($count === null || $other === null) {
             return $count;
         }
@@ -367,15 +370,6 @@ final class LineNumbers
         if ($price !== null && $sum !== null && ($this->fits($count, $price, $sum) || $this->fits($other, $price, $sum))) {
             return $this->fits($count, $price, $sum) ? $count : $other;
         }
-        if ($this->printed !== null && $other->isGreaterThan($count)) {
-            [$likely, $slip] = PackSize::grams($read->digits, $count, $this->printed);
-            if ($slip !== null) {
-                $this->mark(StockLineMark::UNSURE);
-                $this->other = [$slip, null];
-
-                return $likely;
-            }
-        }
         $kilos = $other->isLessThan($count) && $this->printed?->isMeasure() === true && $this->printed->factor->isEqualTo(1);
         $pieces = $other->isGreaterThan($count) && $this->printed?->isPiece() === true && str_contains($this->row['count']['seen'][0] ?? '', '.');
         if ($kilos || $pieces) {
@@ -384,6 +378,29 @@ final class LineNumbers
         }
 
         return $count;
+    }
+
+    /** A part of a gram is a slip or a scale's noughts, whatever the money says; the money only tells which comes first. */
+    private function countedGrams(BigDecimal $count, string $digits, PrintedUnit $grams): BigDecimal
+    {
+        [$likely, $slip] = PackSize::grams($digits, $count, $grams);
+        if ($slip === null) {
+            return $count;
+        }
+        [$price, $sum] = [$this->money($this->row['price'])?->number, $this->money($this->row['sum'])?->number];
+        if ($price !== null && $sum !== null) {
+            // The price is of a kilogram, and only then of a gram
+            foreach ([[$likely, $grams->factor], [$slip, $grams->factor], [$likely, BigDecimal::one()], [$slip, BigDecimal::one()]] as [$one, $of]) {
+                if (self::isAbout($one->multipliedBy($price)->multipliedBy($of), $sum)) {
+                    [$likely, $slip] = $one === $likely ? [$likely, $slip] : [$slip, $likely];
+                    break;
+                }
+            }
+        }
+        $this->mark(StockLineMark::UNSURE);
+        $this->other = [$slip, null];
+
+        return $likely;
     }
 
     /** The other reading of the quantity, shown beside the one taken. */
@@ -415,14 +432,13 @@ final class LineNumbers
 
     /**
      * The row counts kilograms, or pieces, and may mean sacks: the paper gives no unit and the store has had it by the sack, or
-     * "мешок" stands beside "кг". Nobody has a part of a sack, nor more of them than one holds.
+     * "мешок" stands beside "кг". Only what was paid can tell (costs).
      *
      * @return array{each: BigDecimal|null}|null how much one holds, if anybody said
      */
     private function sackBeside(): ?array
     {
-        $count = $this->count;
-        if ($count === null || $this->pack !== null || $this->isForeign() || !$count->isEqualTo($count->toScale(0, RoundingMode::Down))) {
+        if ($this->pack !== null || $this->isForeign()) {
             return null;
         }
         $each = match (true) {
@@ -431,7 +447,7 @@ final class LineNumbers
             default => null,
         };
 
-        return ($each === null ? $this->read->beside === null : $count->isGreaterThanOrEqualTo($each)) ? null : ['each' => $each];
+        return $each === null && $this->read->beside === null ? null : ['each' => $each];
     }
 
     /** What was paid is the last price of so many of the row's own unit, and not of so many sacks */
@@ -479,10 +495,10 @@ final class LineNumbers
                 $this->doubtThousands($sum->dividedBy(1000, 2, RoundingMode::HalfUp), $sum); // "1 200" among sums like "760"
             } elseif ($price !== null && $count !== null && !$this->fits($count, $price, $sum)) {
                 $this->mark(StockLineMark::SUM);
-                $this->options([$count, null, $sum], [$count, null, $count->multipliedBy($price)]);
+                $this->options([$count, null, $sum], [$count, null, $this->atPrice($count, $price)]);
             }
         } elseif ($price !== null && $count !== null) {
-            [$this->amount, $other] = $this->priced($count, $price);
+            [$this->amount, $other] = $shortPrice && $this->printed?->isSmall() === true ? [$this->atPrice($count, $price), null] : $this->priced($count, $price);
             if ($shortPrice) {
                 $this->doubtThousands($this->amount, $this->amount->multipliedBy(1000));
             } elseif ($other !== null) {
@@ -551,20 +567,29 @@ final class LineNumbers
         return $sum->multipliedBy($of)->dividedBy($whole, 2, RoundingMode::HalfUp);
     }
 
+    /** So many at this price; beside grams it is the price of a kilogram */
+    private function atPrice(BigDecimal $count, BigDecimal $price): BigDecimal
+    {
+        $of = $this->printed?->isSmall() === true ? $this->printed->factor : BigDecimal::one();
+
+        return $count->multipliedBy($price)->multipliedBy($of)->toScale(2, RoundingMode::HalfUp);
+    }
+
     /**
-     * What so many cost. The price beside a count of sacks is of a sack, or of a kilogram: the last price tells which, when only
-     * one of the two is like it; otherwise a person is shown both.
+     * What so many cost. The price beside a count of sacks is of a sack, or of a kilogram, and so it is beside grams and tons:
+     * the last price tells which, when only one of the two is like it; otherwise a person is shown both.
      *
      * @return array{BigDecimal, BigDecimal|null} the amount, the other likely one
      */
     private function priced(BigDecimal $count, BigDecimal $price): array
     {
         $ofPacks = $count->multipliedBy($price)->toScale(2, RoundingMode::HalfUp);
-        if ($this->pack === null || $this->each === null || $this->each->isEqualTo(1) || $this->isForeign()) {
+        $measured = $this->pack === null && $this->printed?->isMeasure() === true;
+        if ($this->each === null || $this->each->isEqualTo(1) || (!$measured && ($this->pack === null || $this->isForeign()))) {
             return [$ofPacks, null];
         }
         $ofBase = $count->multipliedBy($price)->multipliedBy($this->each)->toScale(2, RoundingMode::HalfUp);
-        if ($this->known !== null) {
+        if ($this->known !== null && !$this->isForeign()) {
             $one = [$price->dividedBy($this->each, 4, RoundingMode::HalfUp), $price];
             foreach ([fn (BigDecimal $each) => UsualPack::isNear(BigRational::of($each), $this->known), fn (BigDecimal $each) => !StockReceipts::jumps((string) $each, (string) $this->known)] as $like) {
                 [$pack, $base] = array_map($like, $one);
@@ -575,7 +600,7 @@ final class LineNumbers
         }
         $this->mark(StockLineMark::UNSURE);
 
-        return [$ofPacks, $ofBase];
+        return $this->printed?->isSmall() === true ? [$ofBase, $ofPacks] : [$ofPacks, $ofBase];
     }
 
     /** A sum with its thousands left out, or a slip of the pen: a person sees that a thousandfold stands between the two. */
@@ -623,13 +648,23 @@ final class LineNumbers
         $total = $count->multipliedBy($price);
         // The price of a kilogram beside a count of sacks fits too
         $totals = $this->each === null ? [$total] : [$total, $total->multipliedBy($this->each)];
+        foreach ($totals as $one) {
+            if (self::isAbout($one, $sum)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The same sum: rounded, or with VAT in it */
+    private static function isAbout(BigDecimal $total, BigDecimal $sum): bool
+    {
         $least = BigDecimal::min(self::ROUNDED_SOM, $sum->multipliedBy(self::ROUNDED_MOST));
         $most = BigDecimal::max($least, $sum->multipliedBy(self::ROUNDED));
-        foreach ($totals as $one) {
-            foreach ([$one, $one->multipliedBy(self::VAT)] as $with) {
-                if ($with->minus($sum)->abs()->isLessThanOrEqualTo($most)) {
-                    return true;
-                }
+        foreach ([$total, $total->multipliedBy(self::VAT)] as $with) {
+            if ($with->minus($sum)->abs()->isLessThanOrEqualTo($most)) {
+                return true;
             }
         }
 

@@ -211,7 +211,7 @@ final readonly class PrintedQuantity
         if ($small === null && preg_match('/^\d{3}$/', $second->text) === 1) {
             $small = $large->thousandth();
         }
-        if ($small === null || $small->base !== $large->base || $b->multipliedBy($small->factor)->isGreaterThanOrEqualTo($large->factor)) {
+        if ($small === null || $small->base !== $large->base || PackSize::grams($second->text, $b, $small)[1] !== null || $b->multipliedBy($small->factor)->isGreaterThanOrEqualTo($large->factor)) {
             return null;
         }
 
