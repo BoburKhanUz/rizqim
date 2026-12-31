@@ -17,6 +17,7 @@ use App\Services\Telegram\TelegramBotApi;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
@@ -55,7 +56,7 @@ class BotCodeTest extends TestCase
     {
         parent::setUp();
         $this->setUpCustomerApp();
-        config(['services.telegram.bot_username' => '@rizqim_bot']);
+        config(['services.telegram.bot_username' => '@rizqim_bot', 'services.links.url' => 'https://links.rizqim.uz']);
     }
 
     private function ask(string $phone = self::PHONE, ?string $channel = 'auto', string $ip = '10.8.0.1'): TestResponse
@@ -167,6 +168,148 @@ class BotCodeTest extends TestCase
         $kept = PhoneVerification::sole();
         $this->assertNotNull($kept->purpose);
         $this->assertTrue(Hash::check($this->botCodes()[0], $kept->code_hash));
+    }
+
+    /** The digits copy themselves when touched, and the one button takes them to the app: in the link's fragment, which no server sees */
+    public function test_the_message_copies_the_code_and_goes_back_to_the_app(): void
+    {
+        $this->customer(telegramId: self::CHAT);
+        $code = $this->botCode();
+
+        $message = $this->botMessages(self::CHAT)[0];
+        $this->assertArrayNotHasKey('parse_mode', $message);
+        $entities = json_decode($message['entities'], true);
+        $this->assertSame(['code'], array_column($entities, 'type'));
+        // Telegram counts in UTF-16 units
+        $utf16 = mb_convert_encoding($message['text'], 'UTF-16LE', 'UTF-8');
+        $this->assertSame($code, mb_convert_encoding(substr($utf16, 2 * $entities[0]['offset'], 2 * $entities[0]['length']), 'UTF-8', 'UTF-16LE'));
+
+        $this->assertSame(['inline_keyboard' => [[['text' => 'Ilovaga qaytish', 'url' => "https://links.rizqim.uz/k/#{$code}"]]]], $message['reply_markup']);
+        $link = parse_url($message['reply_markup']['inline_keyboard'][0][0]['url']);
+        $this->assertSame(['scheme' => 'https', 'host' => 'links.rizqim.uz', 'path' => '/k/', 'fragment' => $code], $link);
+
+        // The host of the payment's way back, whatever it is
+        config(['services.links.url' => 'https://links.example.test/']);
+        $code = $this->botCode();
+        $this->assertSame("https://links.example.test/k/#{$code}", $this->botMessages(self::CHAT)[1]['reply_markup']['inline_keyboard'][0][0]['url']);
+    }
+
+    /** @return array<string, array{?string}> */
+    public static function noLinkHost(): array
+    {
+        return ['nothing' => [null], 'empty' => [''], 'not https' => ['http://localhost:8080'], 'no address' => ['https://'], 'a word' => ['links.rizqim.uz']];
+    }
+
+    #[DataProvider('noLinkHost')]
+    public function test_without_a_link_host_there_is_no_button(?string $url): void
+    {
+        config(['services.links.url' => $url]);
+        $this->customer(telegramId: self::CHAT);
+        $code = $this->botCode();
+
+        $this->assertArrayNotHasKey('reply_markup', $this->botMessages(self::CHAT)[0]);
+        $this->assertArrayHasKey('entities', $this->botMessages(self::CHAT)[0]);
+        $this->enter($code)->assertOk();
+    }
+
+    /** @return array<string, array{string}> */
+    public static function keyboardRefusals(): array
+    {
+        return [
+            'the link' => ["Bad Request: inline keyboard button URL 'https://links.rizqim.uz/k/#482193' is invalid: Wrong HTTP URL"],
+            'the link, in the API\'s own words' => ['Bad Request: BUTTON_URL_INVALID'],
+            'the button' => ["Bad Request: can't parse inline keyboard button: Text buttons are unallowed in the inline keyboard"],
+            'the whole of it' => ['Bad Request: REPLY_MARKUP_INVALID'],
+        ];
+    }
+
+    #[DataProvider('keyboardRefusals')]
+    public function test_a_keyboard_telegram_refuses_does_not_keep_the_code_back(string $words): void
+    {
+        $this->customer(telegramId: self::CHAT);
+        $this->telegramAnswer = fn (array $params) => isset($params['reply_markup'])
+            ? Http::response(['ok' => false, 'error_code' => 400, 'description' => $words], 400)
+            : Http::response(['ok' => true, 'result' => ['message_id' => 1]]);
+
+        $this->ask()->assertOk()->assertJsonPath('data.channel', 'telegram');
+
+        [$first, $second] = $this->botMessages(self::CHAT);
+        $this->assertCount(2, $this->bot);
+        $this->assertSame($first['text'], $second['text']);
+        $this->assertArrayNotHasKey('reply_markup', $second);
+        $this->assertSame($first['entities'], $second['entities']);
+        $this->assertSame(0, $this->smsCount());
+        $this->enter($this->botCodes()[1])->assertOk();
+    }
+
+    /** @return array<string, array{\Closure(): mixed, string, bool}> what the plain text is answered; the step after the SMS code; whether Telegram is left alone */
+    public static function plainRefusals(): array
+    {
+        $says = fn (int $status, string $words) => fn () => Http::response(['ok' => false, 'error_code' => $status, 'description' => $words], $status);
+
+        return [
+            'the keyboard again' => [$says(400, 'Bad Request: BUTTON_URL_INVALID'), 'approval_required', false],
+            'blocked' => [$says(403, 'Forbidden: bot was blocked by the user'), 'existing_account', false],
+            'down' => [$says(502, 'Bad Gateway'), 'approval_required', true],
+            // It had only what was left of the time
+            'too slow' => [fn () => throw new ConnectionException('cURL error 28'), 'approval_required', false],
+        ];
+    }
+
+    #[DataProvider('plainRefusals')]
+    public function test_the_plain_text_is_tried_once_and_its_answer_counts(\Closure $answer, string $step, bool $down): void
+    {
+        $this->customer(telegramId: self::CHAT);
+        $this->telegramAnswer = fn (array $params) => isset($params['reply_markup'])
+            ? Http::response(['ok' => false, 'error_code' => 400, 'description' => 'Bad Request: BUTTON_URL_INVALID'], 400)
+            : $answer();
+
+        $this->ask()->assertOk()->assertExactJson(self::SMS_ANSWER);
+        $this->assertCount(2, $this->bot);
+        $this->verifySms()->assertStatus(202)->assertJsonPath('data.reason', $step);
+
+        $this->telegramAnswer = null;
+        $this->ask()->assertOk()->assertJsonPath('data.channel', $down ? 'sms' : 'telegram');
+    }
+
+    /** Both tries together take no longer than one may (customer_app.bot_code.timeout) */
+    public function test_the_plain_text_has_what_is_left_of_the_time(): void
+    {
+        $this->customer(telegramId: self::CHAT);
+        $given = [];
+        $refuseAfter = 0;
+        $this->app->instance(TelegramBotApi::class, new class($given, $refuseAfter) extends TelegramBotApi
+        {
+            public function __construct(private array &$given, private int &$refuseAfter) {}
+
+            public function isConfigured(): bool
+            {
+                return true;
+            }
+
+            public function call(string $method, array $params, ?array $attachment = null, ?float $timeout = null): Response
+            {
+                $this->given[] = $timeout;
+                usleep($this->refuseAfter);
+
+                return new Response(new \GuzzleHttp\Psr7\Response(isset($params['reply_markup']) ? 400 : 200, [], (string) json_encode(
+                    isset($params['reply_markup']) ? ['ok' => false, 'description' => 'Bad Request: BUTTON_URL_INVALID'] : ['ok' => true])));
+            }
+        });
+
+        $refuseAfter = 300_000;
+        $this->ask()->assertOk()->assertJsonPath('data.channel', 'telegram');
+        $this->assertCount(2, $given);
+        $this->assertSame(2.5, $given[0]);
+        $this->assertEqualsWithDelta(2.2, $given[1], 0.1);
+
+        // Too little is left for an answer: the SMS, and nobody takes Telegram for being down
+        $given = [];
+        $refuseAfter = 1_700_000;
+        $this->ask()->assertOk()->assertExactJson(self::SMS_ANSWER);
+        $this->assertCount(1, $given);
+        $refuseAfter = 0;
+        $this->ask()->assertOk()->assertJsonPath('data.channel', 'telegram');
     }
 
     public function test_without_a_bot_name_there_is_no_link(): void
@@ -1199,6 +1342,16 @@ class BotCodeTest extends TestCase
         });
         $this->customer(telegramId: '7355512345');
 
+        foreach (self::keyboardRefusals() as [$words]) {
+            // As Telegram does: with the button's own link, and so the code, in it
+            $this->telegramAnswer = fn (array $params) => Http::response(['ok' => false, 'error_code' => 400,
+                'description' => $words . ' ' . json_encode($params['reply_markup'] ?? null)], 400);
+            $this->ask()->assertOk();
+            $quoted = [...$quoted ?? [], ...$this->botCodes('7355512345')];
+            RateLimiter::clear('auth:bot-code:hour:' . User::sole()->id);
+        }
+        $this->assertCount(2 * count(self::keyboardRefusals()), $this->bot);
+        $this->bot = [];
         foreach (self::telegramFailures() as [$answer]) {
             RateLimiter::clear('auth:bot-code:hour:' . User::sole()->id);
             RateLimiter::clear('auth:bot-code:day:' . User::sole()->id);
@@ -1212,7 +1365,7 @@ class BotCodeTest extends TestCase
         $this->enter($this->botCode(chat: '7355512345'))->assertOk();
 
         $this->assertNotSame('', $logged, 'a failure is heard of');
-        foreach ([...$codes, substr(self::PHONE, 1), '7355512345', 'customer-app-test'] as $secret) {
+        foreach ([...$codes, ...$quoted, substr(self::PHONE, 1), '7355512345', 'customer-app-test'] as $secret) {
             $this->assertStringNotContainsString($secret, $logged);
         }
     }

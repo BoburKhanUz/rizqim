@@ -198,5 +198,7 @@ Toifa: Food & Drink. Mamlakat: O'zbekiston. Contact details: e-pochta (shart), s
 
 - Yangi buyurtmani to'xtatish yoki ilovani o'chirish: OPERATIONS 48.2. Play'dan olib tashlash o'rnatilgan ilovalarni to'xtatmaydi.
 - Xato versiya: Play'da eski raqamga qaytib bo'lmaydi, tuzatilgan fayl kattaroq `versionCode` bilan chiqadi.
+- Bot xabaridagi "Ilovaga qaytish" ilovani ochmadi: `links` xizmati va `assetlinks.json` (5-bo'lim, 6-qadam) ishlashi kerak. Telegram (Android) avval
+  havolani ochishni so'raydi, keyin tasdiqlangan ilovani ochadi; ilova ochilmasa `/k/` sahifasi chiqadi, undagi tugma ilovani ochadi va kodni nusxalaydi.
 - Kirish kodi kelmadi: Telegram'li mijozga kod avval botdan keladi, ilova buni ekranda aytadi va "SMS orqali olish" darhol ishlaydi. Bot umuman
   ishlamay qolsa `CUSTOMER_BOT_CODE_ENABLED=false` (hamma kod SMS bilan; AUTH.md, «Kod Telegram bot orqali»).
