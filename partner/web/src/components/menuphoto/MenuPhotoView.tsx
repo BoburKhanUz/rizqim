@@ -10,13 +10,13 @@ import { useT } from '../I18nProvider';
 import { useMenuAccess } from '../menu/access';
 import { describeError } from '../menu/serverError';
 import type { ApplyResult, MenuImport } from './api';
-import { stepOf } from './check';
+import { isAllOnMenu, stepOf } from './check';
 import { Checking } from './Checking';
 import { ChoosePhotos } from './ChoosePhotos';
 import { forgetEdits, keptImportId } from './draft';
 import { Frame } from './Frame';
-import { closeImport, photoKeys, useImport, useMenuPhotoOn, useOpenImport } from './hooks';
-import { FailedPhoto, Reading } from './Reading';
+import { closeImport, photoKeys, useImport, useMenuNow, useMenuPhotoOn, useOpenImport } from './hooks';
+import { FailedPhoto, Reading, usePhotoWork } from './Reading';
 import type { OwnRequest } from './useApply';
 
 // /menu/photo: entering the menu from photos of the paper one. One address: the step follows from the store's open import, so
@@ -85,6 +85,10 @@ function Flow({ start, again, onOver }: { start: MenuImport | null; again: boole
   const current = id === null ? null : query.data;
   // Our own request to add the dishes: an import that turns out to be applied after its answer was lost was applied by it
   const [own, setOwn] = useState<OwnRequest>(null);
+  // ... but the menu does not have all that was asked for since
+  const [partly, setPartly] = useState(false);
+  const menuNow = useMenuNow();
+  const work = usePhotoWork(id ?? 0);
   const over = useRef(false);
 
   const finish = useCallback(
@@ -104,8 +108,17 @@ function Flow({ start, again, onOver }: { start: MenuImport | null; again: boole
   };
 
   useEffect(() => {
-    if (own === 'lost' && current?.status === 'applied') finish(current.result ?? undefined);
-  }, [own, current, finish]);
+    if (own === null || own === 'sending' || current?.status !== 'applied') return;
+    const settle = (all: boolean) => {
+      if (all) return finish(current.result ?? undefined);
+      setPartly(true);
+      setOwn(null);
+    };
+    void menuNow().then(
+      (menu) => settle(isAllOnMenu(own.asked, menu)),
+      () => settle(false),
+    );
+  }, [own, current, finish, menuNow]);
 
   const gone = id !== null && (current === null || current?.status === 'discarded');
   const step = id === null || (gone && !live) ? 'choose' : current === undefined ? 'loading' : gone ? 'gone' : stepOf(current);
@@ -114,7 +127,7 @@ function Flow({ start, again, onOver }: { start: MenuImport | null; again: boole
   if (seen.step !== step) setSeen({ step, arrived: seen.step !== 'loading' || again });
   const arrived = seen.arrived;
 
-  if (step === 'loading') {
+  if (step === 'loading' || (own && current?.status === 'applied')) {
     return (
       <Frame bar={t('mph_start')} title={t('mph_start')}>
         {query.isError ? (
@@ -147,20 +160,19 @@ function Flow({ start, again, onOver }: { start: MenuImport | null; again: boole
     );
   }
   if (step === 'gone' || step === 'closed') {
-    if (own && current.status === 'applied') return null;
     const applied = current.status === 'applied';
     return (
       <Frame bar={t('mph_start')} title={t('mph_start')} arrived={arrived}>
         <EmptyState
           icon={applied ? CheckCircle2 : Camera}
           title={t(applied ? 'mph_applied_title' : 'mph_gone_title')}
-          text={t(applied ? 'mph_applied_text' : 'mph_gone_text')}
+          text={t(applied ? (partly ? 'mph_applied_partly' : 'mph_applied_text') : 'mph_gone_text')}
           action={<Button onClick={() => (applied ? finish() : startOver())}>{t(applied ? 'mph_back' : 'mph_start_over')}</Button>}
         />
       </Frame>
     );
   }
-  if (step === 'reading') return <Reading current={current} arrived={arrived} trouble={query.isRefetchError ? query.error : null} onDiscarded={finish} />;
-  if (step === 'failed') return <FailedPhoto current={current} arrived={arrived} onDiscarded={startOver} />;
+  if (step === 'reading') return <Reading current={current} arrived={arrived} work={work} trouble={query.isRefetchError ? query.error : null} onDiscarded={finish} />;
+  if (step === 'failed') return <FailedPhoto current={current} arrived={arrived} work={work} onDiscarded={startOver} />;
   return <Checking current={current} arrived={arrived} onRequest={setOwn} onDone={finish} onDiscarded={(more) => (more ? startOver() : finish())} />;
 }

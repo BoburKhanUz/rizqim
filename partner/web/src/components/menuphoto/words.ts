@@ -4,9 +4,12 @@ import type { Translate } from '@/i18n';
 import { describeError } from '../menu/serverError';
 import type { ImportItem, ItemVariant } from './api';
 import { isPrice, MAX_PRICE, type MenuDish, pricesBeside, readPrice, type Sorted, type VariantDraft } from './check';
+import { nameKey } from './nameKey';
 
 // What the portion of a dish is called: its name on the paper, the kilogram, nothing for a dish that has only one
-export const portionOf = (variant: Pick<VariantDraft, 'name' | 'unit'>, t: Translate): string => [variant.name?.trim(), variant.unit === 'kg' ? t('mph_kg') : ''].filter(Boolean).join(', ');
+// (a kilo that is called "1 kg" itself is said once)
+export const portionOf = ({ name, unit }: Pick<VariantDraft, 'name' | 'unit'>, t: Translate): string =>
+  [unit === 'kg' && ['kg', '1kg'].includes(nameKey(name ?? '')) ? '' : name?.trim(), unit === 'kg' ? t('mph_kg') : ''].filter(Boolean).join(', ');
 
 // What becomes of a dish the menu has in another size only
 export function separateWords(dish: MenuDish | undefined, t: Translate): string | undefined {

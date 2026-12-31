@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
-import { useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { getApiErrorStatus, staffKeys, useStaffApi } from '@rizqim/staff';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useIsMutating, useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { fetchOwnerProducts, getApiErrorStatus, staffKeys, useStaffApi } from '@rizqim/staff';
 import { discardImport, fetchImport, fetchMenuPhotoOn, fetchOpenImport, fetchPhoto, type ApplyResult, type MenuImport } from './api';
 import { makePreview } from './shrink';
 
@@ -17,6 +17,7 @@ export const photoKeys = {
   preview: (id: number, n: number) => ['menu-photo', 'import', id, 'preview', n] as const,
   // What the last import put on the menu, for the Menu page to say once
   done: ['menu-photo', 'done'] as const,
+  discard: ['menu-photo', 'discard'] as const,
 };
 
 // Whether the store may enter its menu from photos. Not known, or not to be found out: it may not, and the buttons stay away.
@@ -31,24 +32,38 @@ export function useOpenImport(enabled: boolean) {
   return useQuery({ queryKey: photoKeys.open, queryFn: () => fetchOpenImport(api), enabled, staleTime: 0, refetchOnMount: 'always' });
 }
 
-// One import; while its photos are read it is asked again every few seconds, but only with the page in sight (the query's own rule)
+// One import; while its photos are read it is asked again every few seconds, but only with the page in sight (the query's own rule).
+// Not while it is being thrown away: the step the person is at stays until that is done
 export function useImport(id: number | null, start?: MenuImport | null) {
   const api = useStaffApi();
+  const discarding = useIsMutating({ mutationKey: photoKeys.discard }) > 0;
   return useQuery({
     queryKey: photoKeys.one(id ?? 0),
     queryFn: () => fetchImport(api, id as number),
-    enabled: id !== null,
+    enabled: id !== null && !discarding,
     initialData: start?.id === id ? start : undefined,
     refetchInterval: (query) => (query.state.data?.status === 'reading' ? POLL_MS : false),
   });
 }
 
-// Throwing an import away. true: it is gone. false: somebody put its dishes on the menu meanwhile; the import is asked again
-// then, and the step follows from it.
-export function useDiscard(id: number) {
+// The menu as it is this moment
+export function useMenuNow() {
   const api = useStaffApi();
   const queryClient = useQueryClient();
-  return useMutation({
+  return useCallback(() => queryClient.fetchQuery({ queryKey: staffKeys.products, queryFn: () => fetchOwnerProducts(api), staleTime: 0 }), [api, queryClient]);
+}
+
+// Throwing an import away. `onGone`: it is gone, whatever the page shows by then (`again`: what the caller wanted next). When somebody
+// put its dishes on the menu meanwhile, the import is asked again, and the step follows from it.
+export function useDiscard(id: number, onGone: (again: boolean) => void) {
+  const api = useStaffApi();
+  const queryClient = useQueryClient();
+  return useMutation<boolean, Error, boolean>({
+    mutationKey: photoKeys.discard,
+    onMutate: () => queryClient.cancelQueries({ queryKey: photoKeys.one(id), exact: true }),
+    onSuccess: (gone, again) => {
+      if (gone) onGone(again);
+    },
     mutationFn: async () => {
       const gone = await discardImport(api, id);
       if (!gone) await queryClient.fetchQuery({ queryKey: photoKeys.one(id), queryFn: () => fetchImport(api, id), staleTime: 0 });

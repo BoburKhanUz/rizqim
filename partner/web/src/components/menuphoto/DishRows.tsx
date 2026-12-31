@@ -5,7 +5,7 @@ import { ChevronRight, Pencil, X } from 'lucide-react';
 import { cx, fieldClass, formatNumber, IconButton } from '@rizqim/ui';
 import { useI18n } from '../I18nProvider';
 import type { ImportItem } from './api';
-import { isPrice, likelyPrice, nameOf, openPricesOf, twoPrices, variantsOf, withEdit, withPrice, withReprice, type Edits, type ItemEdit } from './check';
+import { editOf, isPrice, likelyPrices, nameOf, openPricesOf, twoPrices, variantsOf, withEdit, withPrice, withReprice, type Edits, type ItemEdit } from './check';
 import { openField } from './AskCard';
 import { PriceInput } from './PriceInput';
 import { PriceQuestion } from './PriceQuestion';
@@ -97,7 +97,7 @@ export const DishFields = memo(function DishFields({ item, items, insist, edit, 
       {variants.map((variant, index) => {
         const portion = portionOf(variant, t);
         const slot = `${item.key}:${index}`;
-        const open = !isPrice(variant.price) || likelyPrice(item, edit, index, variant.price, items) !== null;
+        const open = !isPrice(variant.price) || likelyPrices(item, edit, index, variant.price, items).length > 0;
         return (
           <label key={index} className="flex items-center gap-2 text-footnote text-fg-muted">
             {portion}
@@ -125,9 +125,9 @@ export const DishFields = memo(function DishFields({ item, items, insist, edit, 
         <IconButton icon={X} label={t('mph_skip_name', { name })} onClick={() => actions.skip(item, true)} />
       </span>
       {variants.map((variant, index) => {
-        const likely = likelyPrice(item, edit, index, variant.price, items);
+        const likely = likelyPrices(item, edit, index, variant.price, items);
         if (left !== index && !(insist && variant.price !== null)) return null;
-        if (likely !== null && isPrice(variant.price)) return <PriceQuestion key={index} price={variant.price} likely={likely} onChoose={(price) => change(index, price, true)} />;
+        if (likely.length > 0 && isPrice(variant.price)) return <PriceQuestion key={index} price={variant.price} likely={likely} onChoose={(price) => change(index, price, true)} />;
         return isPrice(variant.price) ? null : (
           <p key={index} role="alert" className="w-full text-footnote font-bold text-danger-soft-fg">
             {priceTrouble(variant.price, t, language)}
@@ -149,7 +149,7 @@ export function ExistingRow({ item, items, edits, error, actions }: { item: Impo
   return (
     <li className="flex flex-col gap-2 px-4 py-3" data-dish={item.key} onFocus={() => actions.look(item)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className="min-w-0 text-body text-fg [overflow-wrap:anywhere]">{item.name}</span>
+        <span className="min-w-0 text-body text-fg [overflow-wrap:anywhere]">{nameOf(item, editOf(item, edits))}</span>
         {prices && <span className="text-footnote text-fg-muted">{t(differ ? 'mph_existing_other' : 'mph_existing_same')}</span>}
       </div>
       {differ && (
