@@ -57,12 +57,13 @@ class CheckMenuPhotoCommand extends Command
         if ($dishes === null) {
             $this->warn('The reader says that no menu can be read on this picture.');
         }
+        $som = fn (int $price): string => number_format($price, 0, '', ' ');
         $rows = [];
         foreach (ImportItems::of($dishes === null ? [] : [1 => $dishes], []) as $item) {
             foreach ($item['variants'] as $variant) {
                 $rows[] = [
                     $item['key'], $item['heading'], $item['name'], $variant['name'] ?? '', $variant['unit'],
-                    $variant['price'] !== null ? number_format($variant['price'], 0, '', ' ') : "{$variant['reason']} " . implode(' / ', $variant['options']),
+                    $variant['price'] !== null ? $som($variant['price']) : "{$variant['reason']} " . implode(' / ', array_map($som, $variant['options'])),
                     $item['category_id'] === null ? '-' : $categories[$item['category_id']],
                 ];
             }

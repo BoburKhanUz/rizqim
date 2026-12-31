@@ -97,6 +97,6 @@ final class ImportItems
             }
         }
 
-        return array_values($items);
+        return $items;
     }
 }
