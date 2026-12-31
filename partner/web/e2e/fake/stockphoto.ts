@@ -54,6 +54,7 @@ interface AppliedLine {
   unit: Unit
   amount: string | null
   pack_each?: string
+  stock_quantity?: string
   free?: boolean
 }
 
@@ -266,6 +267,9 @@ export class FakeStockPhoto {
       const own = !known || known.base_unit === line.unit
       return { line, name: known?.name ?? line.new!.name, known, quantity: own ? Number(line.quantity) : Number(line.quantity) * Number(line.pack_each) }
     })
+    // What the person saw is what is booked, or nothing is
+    const other = base.findIndex(({ line, quantity }) => line.stock_quantity !== undefined && Math.abs(quantity - Number(line.stock_quantity)) > quantity * 0.005)
+    if (other >= 0) return fail(422, 'Miqdor ekrandagidan boshqacha chiqdi. Sahifani yangilang.', { [`lines.${other}.quantity`]: ['Miqdor ekrandagidan boshqacha chiqdi. Sahifani yangilang.'] })
     const seen = (input.seen_jumps ?? []) as string[]
     const jumps = base.flatMap(({ line, name, known, quantity }) => {
       const price = Number(line.amount) / quantity

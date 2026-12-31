@@ -138,16 +138,18 @@ describe('a price with a wrong zero', () => {
 });
 
 describe('the corrections in this browser', () => {
-  afterEach(() => menuDraft.forget());
+  afterEach(() => menuDraft(7).forget());
 
   it('are kept for one import and gone when it is over', () => {
     const edits = withPrice(NO_EDITS, unread, 0, 28_000);
-    menuDraft.keep(12, edits);
-    expect(menuDraft.read(12)).toEqual(edits);
-    expect(menuDraft.read(13)).toEqual(NO_EDITS);
-    expect(menuDraft.id()).toBe(12);
-    menuDraft.forget();
-    expect(menuDraft.id()).toBeNull();
+    menuDraft(7).keep(12, edits);
+    expect(menuDraft(7).read(12)).toEqual(edits);
+    expect(menuDraft(7).read(13)).toEqual(NO_EDITS);
+    expect(menuDraft(7).id()).toBe(12);
+    // Another person at the same computer
+    expect(menuDraft(8).id()).toBeNull();
+    menuDraft(7).forget();
+    expect(menuDraft(7).id()).toBeNull();
   });
 });
 

@@ -7,6 +7,7 @@ import { Button, cx, Dialog, Spinner } from '@rizqim/ui';
 import { isStaffApiError, newIdempotencyKey, useStaffApi } from '@rizqim/staff';
 import { useT } from '../I18nProvider';
 import { Frame } from './Frame';
+import { useKeepFocus } from './hooks';
 import { photoKeys, type PhotoImport, type PhotoKind } from './kind';
 import { usePhotoPicker } from './PhotoPicker';
 import { Problems } from './Problems';
@@ -30,6 +31,8 @@ export function ChoosePhotos<Import extends PhotoImport>({ kind, note, arrived, 
   // The same photos sent again (no answer came) are the same request to the server; `sent`: it may have arrived
   const attempt = useRef<{ key: string; sent: boolean } | null>(null);
   const busy = useRef(false);
+  const main = useRef<HTMLButtonElement>(null);
+  useKeepFocus(main, sending);
 
   const picker = usePhotoPicker({
     max: kind.max,
@@ -94,7 +97,7 @@ export function ChoosePhotos<Import extends PhotoImport>({ kind, note, arrived, 
       arrived={arrived}
       actions={
         photos.length > 0 && (
-          <Button size="lg" fullWidth loading={sending} disabled={picker.waiting > 0} onClick={() => void send()} className="min-h-13.5">
+          <Button ref={main} size="lg" fullWidth loading={sending} disabled={picker.waiting > 0} onClick={() => void send()} className="min-h-13.5">
             {t('ph_read')}
           </Button>
         )

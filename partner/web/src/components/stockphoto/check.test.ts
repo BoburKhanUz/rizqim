@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTranslator } from '@/i18n';
-import type { StockLine } from './api';
-import { applyBody, chosenOption, difference, editOf, isKept, isYellow, NO_EDITS, placeErrors, rowOf, tally, withEdit, withJumps, type Edits, type LineEdit } from './check';
+import type { ApplyLine, StockLine } from './api';
+import { applyBody, chosenOption, matching, difference, editOf, isKept, isYellow, NO_EDITS, placeErrors, rowOf, tally, withEdit, withJumps, type Edits, type LineEdit } from './check';
 import { decimalText, over, times, typed } from './decimal';
 import { stockDraft } from './draft';
-import { mainWords, optionText, paperLine, paperOf, reasonsOf, secondLine, subtitle } from './words';
+import { mainWords, optionText, paperLine, paperOf, quantityText, reasonsOf, secondLine, subtitle } from './words';
 
 const uz = { t: createTranslator('uz'), language: 'uz' as const };
 // The groups of a number stand apart by a space that does not break
@@ -57,7 +57,11 @@ describe('decimal numbers', () => {
   });
 
   it('take a separator before three digits of a sum for a thin group', () => {
-    expect(['25.000', '1.530.000', '25,5', '25 000,00'].map((raw) => typed(raw, 2))).toEqual(['25000', '1530000', '25.5', '25000.00']);
+    expect(['25.000', '1.530.000', '25,5', '25 000,00', '1.530.000,50'].map((raw) => typed(raw, 2))).toEqual(['25000', '1530000', '25.5', '25000.00', '1530000.50']);
+  });
+
+  it('of a sum end with two decimals: what is typed after them does not make it a thousand times larger', () => {
+    expect(['120 000,505', '1 530 000.001', '1234,5678', '1.530.000,505'].map((raw) => typed(raw, 2))).toEqual(['120000.50', '1530000.00', '1234.56', '1530000.50']);
   });
 
   it('are shown in the way of the language', () => {
@@ -92,7 +96,7 @@ describe('a line', () => {
     expect(reasonsOf(rowOf(flour, NO_EDITS), uz).map(plain)).toEqual(['Narxiga qarab 1 qop = 50 kg']);
     const other = edited(flour, { quantity: '25', amount: '300000.00' });
     expect(reasonsOf(rowOf(flour, other), uz).map(plain)).toEqual(['1 qop = 25 kg']);
-    expect(sentOf(flour, other)).toEqual({ key: '1-7', ingredient_id: 7, quantity: '25', unit: 'kg', amount: '300000', pack_each: '25', pack_confirmed: true });
+    expect(sentOf(flour, other)).toEqual({ key: '1-7', ingredient_id: 7, quantity: '25', unit: 'kg', amount: '300000', pack_each: '25', pack_confirmed: true, stock_quantity: '25' });
   });
 
   it('of a sum that does not fit shows both sums', () => {
@@ -105,7 +109,7 @@ describe('a line', () => {
     const row = rowOf(paste, NO_EDITS);
     expect([isYellow(row), row.target]).toEqual([false, { id: null, name: 'Tomat pastasi' }]);
     expect(reasonsOf(row, uz)).toEqual(["Yangi masalliq bo'lib qo'shiladi"]);
-    expect(sentOf(paste)).toEqual({ key: '1-6', new: { name: 'Tomat pastasi', base_unit: 'kg', unit: 'kg' }, quantity: '4.8', unit: 'kg', amount: '144000', pack_each: '0.8' });
+    expect(sentOf(paste)).toEqual({ key: '1-6', new: { name: 'Tomat pastasi', base_unit: 'kg', unit: 'kg' }, quantity: '4.8', unit: 'kg', amount: '144000', pack_each: '0.8', stock_quantity: '4.8' });
   });
 
   it('that somebody looked at in the sheet is not doubtful any more', () => {
@@ -126,8 +130,8 @@ describe('what only the person can say', () => {
 
     const bunches = edited(greens, { quantity: '3', each: '100' });
     expect(rowOf(greens, bunches).open).toEqual([]);
-    expect(sentOf(greens, bunches)).toEqual({ key: '1-4', ingredient_id: 4, quantity: '3', unit: 'bunch', amount: '15000', pack_each: '0.1' });
-    expect(sentOf(greens, edited(greens, { unit: 'kg', quantity: '0.5' }))).toEqual({ key: '1-4', ingredient_id: 4, quantity: '0.5', unit: 'kg', amount: '15000' });
+    expect(sentOf(greens, bunches)).toEqual({ key: '1-4', ingredient_id: 4, quantity: '3', unit: 'bunch', amount: '15000', pack_each: '0.1', stock_quantity: '0.3' });
+    expect(sentOf(greens, edited(greens, { unit: 'kg', quantity: '0.5' }))).toEqual({ key: '1-4', ingredient_id: 4, quantity: '0.5', unit: 'kg', amount: '15000', stock_quantity: '0.5' });
   });
 
   it('greens kept by the bunch that came by the kilo: still what one bunch weighs, in kilograms', () => {
@@ -149,8 +153,11 @@ describe('what only the person can say', () => {
     expect(rowOf(sacks, NO_EDITS).open).toEqual(['each']);
     expect(reasonsOf(rowOf(sacks, NO_EDITS), uz)).toEqual(['1 qop necha kilo?']);
     expect(sentOf(sacks, edited(sacks, { each: '25' }))).toMatchObject({ quantity: '50', unit: 'kg', pack_each: '25' });
-    // The whole said in the sheet is as good
-    expect(sentOf(sacks, edited(sacks, { quantity: '48' }))).toMatchObject({ quantity: '48', pack_each: '24' });
+    // The whole said in the sheet is as good, but says nothing of what one of two sacks holds
+    expect(sentOf(sacks, edited(sacks, { quantity: '48' }))).toMatchObject({ quantity: '48' });
+    expect(sentOf(sacks, edited(sacks, { quantity: '48' }))).not.toHaveProperty('pack_each');
+    const one = { ...sacks, pack: { ...sacks.pack!, count: '1' } };
+    expect(sentOf(one, edited(one, { quantity: '48' }))).toMatchObject({ quantity: '48', pack_each: '48' });
   });
 
   it('oil kept in litres that came by the kilo: how many litres one kilo is, and the same number goes back', () => {
@@ -208,7 +215,10 @@ describe('what the server refuses', () => {
     const marked = { ...meat, marks: ['price' as const] };
     expect(body(NO_EDITS, [marked]).seen_jumps).toEqual(['1-1']);
     expect(body(edited(marked, { answered: true }), [marked]).seen_jumps).toEqual(['1-1']);
-    expect(body(edited(marked, { quantity: '1.5' }), [marked]).seen_jumps).toEqual([]);
+    const other = edited(marked, { quantity: '1.5' });
+    expect(body(other, [marked]).seen_jumps).toEqual([]);
+    // And of the price it has now nothing is said that was true of another one
+    expect(reasonsOf(rowOf(marked, other), uz)).not.toContainEqual(expect.stringContaining("To'g'rimi?"));
   });
 
   it('is put at its line', () => {
@@ -225,11 +235,13 @@ describe('beside it', () => {
 
   it('the corrections of each branch are kept apart', () => {
     const edits = edited(onion, { quantity: '30' });
-    stockDraft(3).keep(12, edits);
-    expect(stockDraft(3).read(12)).toEqual(edits);
-    expect(stockDraft(4).read(12)).toEqual(NO_EDITS);
-    stockDraft(3).forget();
-    expect(stockDraft(3).id()).toBeNull();
+    stockDraft(7, 3).keep(12, edits);
+    expect(stockDraft(7, 3).read(12)).toEqual(edits);
+    expect(stockDraft(7, 4).read(12)).toEqual(NO_EDITS);
+    // Another person at the same computer
+    expect(stockDraft(8, 3).id()).toBeNull();
+    stockDraft(7, 3).forget();
+    expect(stockDraft(7, 3).id()).toBeNull();
   });
 
   it('the paper of a receipt, as far as it is known', () => {
@@ -246,6 +258,11 @@ describe('a receipt that is written', () => {
     { ingredient_id: 77, name: 'Tomat pastasi', quantity: '4.800000', amount: '144000.00' },
     { ingredient_id: 4, name: "Ko'kat", quantity: '0.300000', amount: '15000.00' },
   ];
+  it('is ours also when the bunches were weighed another time', () => {
+    const known: StockLine = { ...greens, quantity: '3', ask: null, units: [{ unit: 'bunch', label: "bog'lam", each: '0.1' }, KG], pack: { count: '3', unit: 'bunch', label: "bog'lam", each: '0.1' } };
+    expect(isKept(tally([known], NO_EDITS).rows, [{ ingredient_id: 4, name: "Ko'kat", quantity: '0.300000', amount: '15000.00' }])).toBe(true);
+  });
+
   const but = (index: number, part: object) => kept.map((one, at) => (at === index ? { ...one, ...part } : one));
 
   it('is ours when it has the same goods for the same money', () => {
@@ -337,9 +354,107 @@ describe('how much a sack holds', () => {
     expect(sentOf(flour, edited(flour, { quantity: '25' }))).toMatchObject({ pack_each: '25', pack_confirmed: true });
   });
 
+  it('of several sacks it is said by one of the offered sizes only', () => {
+    const two = line('1-7', 'Un', { quantity: '100', marks: ['pack_from_price'], options: [{ quantity: '100', amount: '600000.00' }, { quantity: '50', amount: '600000.00' }], pack: { count: '2', unit: 'sack', label: 'qop', each: '50' } });
+    expect(sentOf(two, edited(two, { quantity: '50' }))).toMatchObject({ pack_each: '25', pack_confirmed: true });
+    expect(sentOf(two, edited(two, { quantity: '100' }))).toMatchObject({ pack_each: '50', pack_confirmed: true });
+    // One of them came half empty
+    const typed = sentOf(two, edited(two, { quantity: '80' }));
+    expect(typed).not.toHaveProperty('pack_each');
+    expect(typed).not.toHaveProperty('pack_confirmed');
+  });
+
   it('that differs from the last time says both sizes, and either is one press', () => {
     const two = line('1-7', 'Un', { quantity: '50', marks: ['pack_differs'], options: [{ quantity: '50', amount: '600000.00' }, { quantity: '100', amount: '600000.00' }], pack: { count: '2', unit: 'sack', label: 'qop', each: '25' } });
     expect(reasonsOf(rowOf(two, NO_EDITS), uz).map(plain)).toEqual(['Avval 1 qop 25 kg edi, narxiga qarab 50 kg']);
     expect(sentOf(two, edited(two, { quantity: '100' }))).toMatchObject({ quantity: '100', pack_each: '50' });
+  });
+});
+
+describe('what the row shows is what goes into the stock', () => {
+  // LineNumbers::inBase of the server: rounded half up to six decimals
+  const units = (text: string) => {
+    const [whole = '0', rest = ''] = text.split('.');
+    return BigInt(whole + rest.padEnd(6, '0'));
+  };
+  const received = (sent: ApplyLine, base: string): number => {
+    const own = sent.unit === 'bunch' ? 'piece' : sent.unit;
+    if (sent.new) expect(sent.new.base_unit).toBe(own);
+    const [quantity, each] = [units(sent.quantity), units(sent.pack_each ?? '0')];
+    if (sent.new || own === base) return Number(quantity) / 1e6;
+    expect(each).toBeGreaterThan(0n);
+    return Number(base === 'piece' ? (2n * quantity * 1_000_000n + each) / (2n * each) : (2n * quantity * each + 1_000_000n) / 2_000_000n) / 1e6;
+  };
+  const shown = (row: ReturnType<typeof rowOf>): number => {
+    const number = (text: string) => Number(plain(text).replace(/[^\d,]/g, '').replace(',', '.'));
+    const own = reasonsOf(row, uz).find((reason) => reason.startsWith('Omborga '));
+    return number(own ?? quantityText(row, uz));
+  };
+
+  const ASKS = [null, 'quantity', 'pack'] as const;
+  const PACKS: Array<StockLine['pack']> = [null, ...(['sack', 'piece', 'bunch'] as const).flatMap((unit) => ['1', '25'].flatMap((count) => [null, '2', '25'].map((each) => ({ count, unit, label: unit, each }))))];
+  const EDITS: Array<Partial<LineEdit>> = [
+    {},
+    { quantity: '12.5' },
+    { quantity: null },
+    { quantity: '0' },
+    { each: '250' },
+    { quantity: null, each: '250' },
+    { quantity: '7', each: '250' },
+    { quantity: null, skip: false, answered: true },
+    { target: { id: 99, name: 'Karam', base: 'piece' } },
+    { target: { id: 98, name: 'Karam', base: 'kg' }, each: '400' },
+    { target: { id: null, name: 'Yangi' } },
+  ];
+
+  it('for every ask, mark, unit, pack and correction, and no place is open that is not on the screen', () => {
+    let filled = 0;
+    for (const base of ['kg', 'l', 'piece', 'new'] as const)
+      for (const unit of ['kg', 'piece', 'bunch'] as const)
+        for (const weight of [null, '2.5'])
+          for (const ask of ASKS)
+            for (const marks of [[], ['pack_from_price'], ['pack_differs'], ['price', 'unsure']] as Array<StockLine['marks']>)
+              for (const pack of PACKS)
+                for (const quantity of [null, '25', '50'])
+                  for (const edit of EDITS)
+                    for (const chosen of [undefined, 'kg', 'piece', 'bunch'] as const) {
+                      const own = base === 'new' ? null : base;
+                      const each = (one: string) => (own === null || own === (one === 'bunch' ? 'piece' : one) ? '1' : weight);
+                      const offered = [...new Set([unit, ...(own && own !== 'piece' ? [own, 'bunch' as const] : ['bunch' as const, 'kg' as const])])];
+                      const one = line('p-5', 'Karam', {
+                        ask, marks, pack, quantity, unit,
+                        ...(own === null && { ingredient: null, new: { name: 'Karam', base_unit: unit === 'bunch' ? 'piece' : unit, unit } }),
+                        units: offered.map((choice) => ({ unit: choice, label: choice, each: each(choice) })),
+                      });
+                      const edits = edited(one, { ...edit, ...(chosen && { unit: chosen }) });
+                      const { rows, open } = tally([one], edits);
+                      const row = rows[0]!;
+                      const about = () => JSON.stringify({ base, unit, weight, ask, marks, pack, quantity, edit, chosen, row: { ...row, line: null } });
+                      if (row.open.includes('quantity') && !row.asksQuantity) throw new Error(`no field for the quantity: ${about()}`);
+                      if (row.open.includes('each') && !row.asksEach) throw new Error(`no field for the weight: ${about()}`);
+                      if (open > 0) continue;
+                      filled++;
+                      const sent = sentOf(one, edits)!;
+                      if (!/^\d{1,9}(\.\d{1,6})?$/.test(String(sent.stock_quantity)) || sent.stock_quantity !== row.stock) throw new Error(`not a number the server takes: ${about()}`);
+                      const [saw, got] = [shown(row), received(sent, row.target.id === null ? 'new' : row.target.base)];
+                      if (Math.abs(saw - got) > 0.0006 || Math.abs(Number(sent.stock_quantity) - got) > 0.000002) throw new Error(`shown ${saw}, said ${sent.stock_quantity}, received ${got}: ${about()}`);
+                    }
+    expect(filled).toBeGreaterThan(10_000);
+  });
+
+  it('cabbages by the piece whose weight is known are weighed by it, whatever a sack of them holds', () => {
+    const cabbage = line('p-5', 'Karam', { quantity: '625', pack: { count: '25', unit: 'sack', label: 'qop', each: '25' }, marks: ['pack_from_price'], units: [KG, { unit: 'piece', label: 'dona', each: '2.5' }] });
+    const pieces = edited(cabbage, { unit: 'piece', quantity: '25' });
+    expect(sentOf(cabbage, pieces)).toMatchObject({ quantity: '25', unit: 'piece', pack_each: '2.5', stock_quantity: '62.5' });
+    expect(reasonsOf(rowOf(cabbage, pieces), uz).map(plain)).toContain('Omborga 62,5 kg kiradi');
+  });
+});
+
+describe('the ingredient that is looked for', () => {
+  const store = ['Makaron uni', 'Un (oliy nav)', 'Unabi', 'Un', 'Qovun'].map((name, id) => ({ id, name, base_unit: 'kg' as const }));
+
+  it('is found first by its whole name, then by its beginning', () => {
+    expect(matching(store, 'un').map((one) => one.name)).toEqual(['Un', 'Un (oliy nav)', 'Unabi', 'Makaron uni', 'Qovun']);
+    expect(matching(store, 'qov').map((one) => one.name)).toEqual(['Qovun']);
   });
 });

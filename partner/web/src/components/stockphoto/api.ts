@@ -25,6 +25,9 @@ export type ApplyAnswer = Answer<'stockImport.apply'>;
 // `seen_jumps`: the lines whose price the person has seen to be far from the usual one. `seen_same_as`: the receipt they were
 // told this paper has made already
 export type ApplyBody = operations['stockImport.apply']['requestBody']['content']['application/json'];
+// The server's word at a line whose quantity came to something else than the row showed (it has no code of its own)
+export const OTHER_QUANTITY = 'Miqdor ekrandagidan boshqacha chiqdi. Sahifani yangilang.';
+
 export type ApplyLine = ApplyBody['lines'][number];
 
 // The two prices of a line that a 409 `price_jump` names; only to somebody who sees money

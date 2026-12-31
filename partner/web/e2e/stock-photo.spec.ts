@@ -85,9 +85,9 @@ test('a phone: from the photo of an invoice to the stock with three presses', as
   expect(body.lines).toHaveLength(7)
   expect(body.lines).toEqual(
     expect.arrayContaining([
-      { key: '1-4', ingredient_id: 14, quantity: '28', unit: 'kg', amount: '112000' },
-      { key: '1-6', new: { name: 'Tomat pastasi', base_unit: 'kg', unit: 'kg' }, quantity: '4.8', unit: 'kg', amount: '144000', pack_each: '0.8' },
-      { key: '1-7', ingredient_id: 16, quantity: '50', unit: 'kg', amount: '300000', pack_each: '50' },
+      { key: '1-4', ingredient_id: 14, quantity: '28', unit: 'kg', amount: '112000', stock_quantity: '28' },
+      { key: '1-6', new: { name: 'Tomat pastasi', base_unit: 'kg', unit: 'kg' }, quantity: '4.8', unit: 'kg', amount: '144000', pack_each: '0.8', stock_quantity: '4.8' },
+      { key: '1-7', ingredient_id: 16, quantity: '50', unit: 'kg', amount: '300000', pack_each: '50', stock_quantity: '50' },
     ]),
   )
 
@@ -139,7 +139,7 @@ test('the market list: the one thing nobody wrote down is asked in its row, by t
   expect(await unreadable(page)).toEqual([])
   await page.keyboard.press('Enter')
   await expect(page.getByText('5 ta masalliq omborga kirdi')).toBeVisible()
-  expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '1-4', ingredient_id: 17, quantity: '0.5', unit: 'kg', amount: '15000' })
+  expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '1-4', ingredient_id: 17, quantity: '0.5', unit: 'kg', amount: '15000', stock_quantity: '0.5' })
 })
 
 test('a sack nobody knows the weight of', async ({ page, api, signIn }) => {
@@ -155,7 +155,7 @@ test('a sack nobody knows the weight of', async ({ page, api, signIn }) => {
   await field.fill('50')
   await enter(page).click()
   await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
-  expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '1-7', ingredient_id: 16, quantity: '50', unit: 'kg', amount: '300000', pack_each: '50' })
+  expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '1-7', ingredient_id: 16, quantity: '50', unit: 'kg', amount: '300000', pack_each: '50', stock_quantity: '50' })
 })
 
 test('two readings of what a sack weighs: one press answers the question', async ({ page, api, signIn }) => {
@@ -174,7 +174,7 @@ test('two readings of what a sack weighs: one press answers the question', async
   await sack.getByRole('button', { name: '25 kg' }).click()
   await enter(page).click()
   await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
-  expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '1-7', ingredient_id: 16, quantity: '25', unit: 'kg', amount: '300000', pack_each: '25' })
+  expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '1-7', ingredient_id: 16, quantity: '25', unit: 'kg', amount: '300000', pack_each: '25', stock_quantity: '25' })
 })
 
 test('eggs by the pack: how many pieces one holds is asked in words of its own', async ({ page, api, signIn }) => {
@@ -191,7 +191,7 @@ test('eggs by the pack: how many pieces one holds is asked in words of its own',
   await page.getByRole('textbox', { name: 'Tuxum: 1 upakovkada necha dona?' }).fill('30')
   await enter(page).click()
   await expect(page.getByText('8 ta masalliq omborga kirdi')).toBeVisible()
-  expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '88-14', new: { name: 'Tuxum', base_unit: 'piece', unit: 'piece' }, quantity: '180', unit: 'piece', amount: '180000', pack_each: '30' })
+  expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '88-14', new: { name: 'Tuxum', base_unit: 'piece', unit: 'piece' }, quantity: '180', unit: 'piece', amount: '180000', pack_each: '30', stock_quantity: '180' })
 })
 
 test('what a sack held the last time and what the price says now: one press chooses', async ({ page, api, signIn }) => {
@@ -212,7 +212,7 @@ test('what a sack held the last time and what the price says now: one press choo
   await sack.getByRole('button', { name: '50 kg' }).click()
   await enter(page).click()
   await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
-  expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '1-7', ingredient_id: 16, quantity: '50', unit: 'kg', amount: '300000', pack_each: '50' })
+  expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '1-7', ingredient_id: 16, quantity: '50', unit: 'kg', amount: '300000', pack_each: '50', stock_quantity: '50' })
 })
 
 test('goods that went back, never came or cost nothing are left out with the reason, and one press takes them in', async ({ page, api, signIn }) => {
@@ -289,6 +289,143 @@ test('the same picture chosen twice: which one, in one sentence', async ({ page,
   await button(page, "O'qishni boshlash").click()
   await expect(page.getByText(`2-rasm: ${TWICE}`, { exact: true })).toBeVisible()
   await shot(page, 'phone-twice')
+})
+
+test('rows with two sums: the quantity is read, the reason is no pillar of letters, and the row stays low', async ({ page, api, signIn }) => {
+  const { lines } = api.stockPhoto.paper
+  Object.assign(lines[4], { marks: ['sum'], quantity: '20', amount: '1100000.00', options: [{ quantity: '20', amount: '1100000.00' }, { quantity: '20', amount: '1000000.00' }] })
+  Object.assign(lines[0], { marks: ['unsure', 'price'], options: [{ quantity: '15', amount: '1530000.00' }, { quantity: '15', amount: '1530000000.00' }] })
+  api.stockPhoto.ready()
+  const sums = [row(page, 'Sabzi'), row(page, "Go'sht (mol, suyaksiz)")]
+  for (const width of [700, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    if (width === 700) await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+    for (const [one, quantity] of [[sums[0], /^20\skg$/], [sums[1], /^15\skg$/]] as const) {
+      await expect(one.getByText(quantity)).toBeVisible()
+      expect((await one.boundingBox())!.height, `a row at ${width}`).toBeLessThan(220)
+      const reason = one.getByText(/chiqadi, qog'ozda|bir ko'ring/)
+      expect((await reason.boundingBox())!.width, `the reason at ${width}`).toBeGreaterThan(110)
+    }
+    await noSideways(page)
+    await shot(page, `${width}-two-sums`)
+    expect(await unreadable(page)).toEqual([])
+  }
+  // Neither of the two offered numbers: the one that was typed stands in the row
+  await page.setViewportSize(COMPUTER)
+  await button(page, 'Piyoz: tuzatish').click()
+  await page.getByRole('dialog').getByLabel('Miqdori').fill('27')
+  await page.keyboard.press('Escape')
+  await expect(row(page, 'Piyoz').getByText(/^27\skg$/)).toBeVisible()
+  await shot(page, 'computer-third-number')
+})
+
+test('cabbages of a known weight, by the piece: what goes into the stock is said, and that is what goes', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  api.stockPhoto.paper.lines.push(fakeLine('5-8', 0.68, 'Капуста', 18, null, 250000, { ask: 'pack', printed_pack: '25 мешок', pack: { count: '25', unit: 'sack', label: 'qop', each: null }, units: [{ unit: 'kg', label: 'kg', each: '1' }, { unit: 'piece', label: 'dona', each: '2.5' }], photo: 1, last_price: null }))
+  api.stockPhoto.ready()
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await button(page, 'Pomidor: tuzatish').click({ position: { x: 24, y: 20 } })
+  const sheet = page.getByRole('dialog', { name: 'Qatorni tuzatish' })
+  await sheet.getByRole('button', { name: 'dona', exact: true }).click()
+  await sheet.getByLabel('Miqdori').fill('25')
+  await button(page, 'Saqlash').click()
+  await expect(row(page, 'Pomidor')).toContainText(/Omborga 62,5\skg kiradi/)
+  await shot(page, 'phone-pieces-weighed')
+  // By the kilo it is dearer than the last time: asked once, as at any other row
+  await enter(page).click()
+  await expect(page.getByRole('alert').filter({ hasText: /Narxi keskin o'zgargan/ })).toBeVisible()
+  await enter(page).click()
+  await expect(page.getByText('8 ta masalliq omborga kirdi')).toBeVisible()
+  expect(api.stockPhoto.receipts[0].lines).toContainEqual(expect.objectContaining({ ingredient_id: 18, quantity: '62.5', base_unit: 'kg' }))
+})
+
+test('a number that was emptied leaves no button that asks for what is not on the screen', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  api.stockPhoto.ready()
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await button(page, 'Guruch (lazer): tuzatish').click()
+  const quantity = page.getByRole('dialog').getByLabel('Miqdori')
+  await quantity.fill('')
+  await expect(quantity).toHaveValue('')
+  await button(page, 'Saqlash').click()
+  await expect(page.getByText('Miqdorini yozing')).toBeVisible()
+  await button(page, 'Bu qatorni kiritmaslik').click()
+  await button(page, 'Guruch (lazer): qaytarish').click()
+  await expect(row(page, 'Guruch (lazer)')).toContainText(/50\skg/)
+  await enter(page).click()
+  await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
+})
+
+test('a quantity that came out otherwise at the server: the list is read again and it is said, nothing is booked', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  api.stockPhoto.ready()
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await expect(enter(page)).toBeVisible()
+  const before = api.stockPhoto.receipts.length
+  const words = 'Miqdor ekrandagidan boshqacha chiqdi. Sahifani yangilang.'
+  await page.route(/\/apply$/, (route) => route.fulfill({ status: 422, json: { success: false, message: words, errors: { 'lines.1.quantity': [words] } } }), { times: 1 })
+  const reads = () => api.calls.filter((call) => call.method === 'GET' && /\/stock\/imports\/\d+$/.test(call.path)).length
+  await enter(page).click()
+  await expect(page.getByRole('alert').filter({ hasText: /miqdori ekrandagidan boshqacha chiqdi/ })).toContainText("Ro'yxat yangilandi")
+  await expect(page.getByText('Sahifani yangilang.')).toHaveCount(0)
+  // Once before it was sent, and once after the refusal
+  expect(reads()).toBeGreaterThanOrEqual(2)
+  expect(api.stockPhoto.receipts).toHaveLength(before)
+  await enter(page).click()
+  await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
+})
+
+test('after a press that failed the keyboard is still at the button', async ({ page, api, signIn }) => {
+  await page.setViewportSize(COMPUTER)
+  api.stockPhoto.ready()
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await page.route(/\/apply$/, (route) => route.abort())
+  await enter(page).press('Enter')
+  await expect(page.getByRole('alert').filter({ hasText: 'Javob kelmadi' })).toBeVisible()
+  await expect(enter(page)).toBeFocused()
+  await page.unroute(/\/apply$/)
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
+})
+
+test('corrections of a list that is not open any more never lead into it: it is a colleague who goes on with it', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  const opened = api.stockPhoto.ready()
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await expect(enter(page)).toBeVisible()
+  // The server says that nothing of one's own is open; by its number the list can still be looked at
+  await page.route(/\/imports\/open/, (route) => route.fulfill({ json: { success: true, data: null } }))
+  await page.reload()
+  await expect(page.getByRole('heading', { name: "Qog'ozni rasmga oling", level: 1 })).toBeVisible()
+  expect(opened.status).toBe('ready')
+})
+
+test('a photo for an expense while another paper is open: that is said, and new photos keep their expense', async ({ page, api, signIn }) => {
+  const uuid = '6f1c1a52-5b0e-4a53-9d0e-1c2b3a4d5e6f'
+  await page.setViewportSize(PHONE)
+  api.stockPhoto.ready()
+  await openSignedIn(page, signIn, `/stock/receipts/photo?branch=1&expense=${uuid}`, STOREKEEPER)
+  const said = page.getByText(/Ilgari boshlangan qog'oz ochiq: № 418, 30-dek/)
+  await expect(said).toBeVisible()
+  await shot(page, 'phone-other-paper')
+  expect(await unreadable(page)).toEqual([])
+
+  // Its own photos: nothing to say; they fail, and new ones are taken from the page without the expense in its address
+  api.stockPhoto.imports.clear()
+  await page.reload()
+  await page.getByTestId('photo-files').setInputFiles(paperPicture(1))
+  await button(page, "O'qishni boshlash").click()
+  await expect(page.getByRole('heading', { name: "Qog'oz o'qilmoqda", level: 1 })).toBeVisible()
+  await expect(said).toHaveCount(0)
+  api.stockPhoto.finish(1, 'unreadable')
+  await page.goto('/stock/receipts/photo')
+  await button(page, 'Boshqa rasmlarni tanlash').click()
+  await expect(page.getByRole('heading', { name: "Qog'ozni rasmga oling", level: 1 })).toBeVisible()
+  await page.getByTestId('photo-files').setInputFiles(paperPicture(2))
+  await button(page, "O'qishni boshlash").click()
+  await expect(page.getByRole('heading', { name: "Qog'oz o'qilmoqda", level: 1 })).toBeVisible()
+  const sent = api.callsTo('POST', '/v1/owner/stock/imports')
+  expect(sent.map((call) => (call.body as { cash_movement_uuid?: string }).cash_movement_uuid)).toEqual([uuid, uuid])
 })
 
 test('a yellow row opens its two choices in place; any other row its sheet', async ({ page, api, signIn }) => {
@@ -494,7 +631,7 @@ test('somebody else was quicker: that is said, and nothing is called done by us'
   await expect(enter(page)).toBeVisible()
   api.stockPhoto.apply(opened, { lines: [{ key: '1-1', ingredient_id: 11, quantity: '15', unit: 'kg', amount: '1530000' }] })
   await enter(page).click()
-  await expect(page.getByRole('heading', { name: "Bu kirim omborga yozib bo'lingan" })).toBeVisible()
+  await expect(page.getByRole('heading', { name: "Bu kirim allaqachon omborga yozilgan" })).toBeVisible()
   expect(applied(api)).toHaveLength(0)
   await shot(page, 'phone-applied')
   await button(page, 'Kirimga qaytish').click()
@@ -506,7 +643,7 @@ test('somebody else was quicker: that is said, and nothing is called done by us'
   await button(page, 'Bu rasmlardan voz kechish').click()
   api.stockPhoto.apply(other, { lines: [{ key: '1-1', ingredient_id: 11, quantity: '15', unit: 'kg', amount: '1530000' }] })
   await button(page, 'Voz kechish').click()
-  await expect(page.getByRole('heading', { name: "Bu kirim omborga yozib bo'lingan" })).toBeVisible()
+  await expect(page.getByRole('heading', { name: "Bu kirim allaqachon omborga yozilgan" })).toBeVisible()
 })
 
 test('a store of two branches: each has its own paper, and the page says whose it is', async ({ page, api, signIn }) => {

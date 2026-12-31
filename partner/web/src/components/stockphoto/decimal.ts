@@ -40,14 +40,23 @@ export function decimalText(value: string, language: Language): string {
   return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, NBSP)}${rest === undefined ? '' : (language === 'en' ? '.' : ',') + rest}`;
 }
 
+// To the gram, for reading
+export const short = (value: string): string => (isMore(value) ? show(half(parse(value) as bigint, 1000n) * 1000n) : value);
+
 const WHOLE_DIGITS = 9;
 
-// What was typed as a decimal string: a comma or a dot, spaces left out. A separator with three digits after it, where only two
-// decimals are possible, groups thousands: "25.000" so'm is twenty-five thousand.
+// "25.000", "1.530.000": thousands set apart by a dot or a comma, in groups of three
+const GROUPED = /^[1-9]\d{0,2}(?:([.,])\d{3})(?:\1\d{3})*$/;
+
+// What was typed as a decimal string: a comma or a dot, spaces left out; digits beyond the last decimal are not taken. A separator
+// with three digits after it, where only two decimals are possible, groups thousands: "25.000" so'm is twenty-five thousand. After
+// more than three digits it does not: "120 000,505" is no hundred and twenty million.
 export function typed(raw: string, decimals: number): string | null {
-  const parts = raw.replace(/[^\d.,]/g, '').split(/[.,]/);
-  const grouped = decimals === 2 && (parts.length > 2 || (parts[1]?.length ?? 0) > 2);
-  const whole = (grouped ? parts.join('') : (parts[0] ?? '')).slice(0, WHOLE_DIGITS).replace(/^0+(?=\d)/, '');
-  if (grouped || parts.length === 1) return whole === '' ? null : whole;
-  return `${whole || '0'}.${parts.slice(1).join('').slice(0, decimals)}`;
+  const text = raw.replace(/[^\d.,]/g, '');
+  const tail = Math.max(text.lastIndexOf('.'), text.lastIndexOf(','));
+  const groups = decimals !== 2 ? '' : GROUPED.test(text) ? text : GROUPED.test(text.slice(0, tail)) ? text.slice(0, tail) : '';
+  const [first = '', ...others] = text.split(/[.,]/);
+  const whole = (groups === '' ? first : groups.replace(/\D/g, '')).slice(0, WHOLE_DIGITS).replace(/^0+(?=\d)/, '');
+  if (groups === text || others.length === 0) return whole === '' ? null : whole;
+  return `${whole || '0'}.${(groups === '' ? others.join('') : text.slice(tail + 1)).slice(0, decimals)}`;
 }

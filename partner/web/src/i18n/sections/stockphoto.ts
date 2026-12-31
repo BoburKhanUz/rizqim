@@ -19,6 +19,7 @@ export const stockphoto = defineSection({
     sph_choose_text: "Nakladnoy yoki bozorchi yozgan ro'yxat bo'ladi. Bir necha bet bo'lsa, hammasini qo'shing.",
     sph_photo_alt: "Qog'ozning {{n}}-rasmi",
     sph_other_text: "Siz ilgari rasmga olgan qog'oz hali omborga kiritilmagan. Yangisini o'qishni boshlasangiz, u bekor bo'ladi.",
+    sph_open_paper: "Ilgari boshlangan qog'oz ochiq: {{paper}}. Yangisini boshlash uchun avval shuni yakunlang.",
     sph_reading_title: "Qog'oz o'qilmoqda",
     sph_reading_text: "Kutib turish shart emas. Tayyor bo'lganda Kirim sahifasida ko'rinadi.",
     sph_photo_done: "{{n}} ta masalliq o'qildi",
@@ -93,6 +94,8 @@ export const stockphoto = defineSection({
     sph_skip: 'Bu qatorni kiritmaslik',
     sph_skipped: 'Kiritilmaydi',
 
+    sph_other_quantity: "{{name}}: miqdori ekrandagidan boshqacha chiqdi. Ro'yxat yangilandi, shu qatorni yana bir ko'rib chiqing.",
+    sph_in_stock: 'Omborga {{quantity}} kiradi',
     sph_take_in: 'Kiritish',
     sph_out_return: "Qog'ozda qaytarilgan deb yozilgan",
     sph_out_nothing: "Qog'ozga ko'ra kelmagan",
@@ -117,8 +120,8 @@ export const stockphoto = defineSection({
     sph_too_many_lines: "Bir kirimda ko'pi bilan {{n}} ta qator bo'ladi. Ortiqchasini kiritmaslikka o'tkazing.",
     sph_discard_text: "O'qilgan qatorlar va tuzatishlaringiz o'chadi. Omborga hech narsa kirmaydi.",
 
-    sph_applied_title: 'Bu kirim omborga yozib bo\'lingan',
-    sph_applied_text: "Uni kimdir allaqachon kiritgan. Qayta kiritish kerak emas.",
+    sph_applied_title: 'Bu kirim allaqachon omborga yozilgan',
+    sph_applied_text: "Qayta kiritish kerak emas. Uni Kirim sahifasida ko'rasiz.",
     sph_applied_other: "Lekin omborga yozilgan raqamlar sizning ro'yxatingizdagidan farq qiladi. Kirim sahifasida tekshiring: noto'g'ri bo'lsa, bekor qilib, qaytadan kiriting.",
   },
   ru: {
@@ -138,6 +141,7 @@ export const stockphoto = defineSection({
     sph_choose_text: 'Подойдёт накладная или список с базара. Если страниц несколько, добавьте все.',
     sph_photo_alt: 'Фото бумаги {{n}}',
     sph_other_text: 'Бумагу, которую вы сфотографировали раньше, ещё не приняли на склад. Если начать чтение новой, прежняя отменится.',
+    sph_open_paper: 'Открыта бумага, начатая раньше: {{paper}}. Чтобы начать новую, сначала завершите эту.',
     sph_reading_title: 'Бумага читается',
     sph_reading_text: 'Ждать не обязательно. Когда всё будет готово, это появится на странице «Приход».',
     sph_photo_done: 'Прочитано продуктов: {{n}}',
@@ -211,6 +215,8 @@ export const stockphoto = defineSection({
     sph_skip: 'Не вводить эту строку',
     sph_skipped: 'Не вводится',
 
+    sph_other_quantity: '{{name}}: количество получилось не таким, как на экране. Список обновлён, просмотрите эту строку ещё раз.',
+    sph_in_stock: 'На склад поступит {{quantity}}',
     sph_take_in: 'Ввести',
     sph_out_return: 'На бумаге указан возврат',
     sph_out_nothing: 'По бумаге не пришло',
@@ -236,7 +242,7 @@ export const stockphoto = defineSection({
     sph_discard_text: 'Прочитанные строки и ваши исправления удалятся. На склад ничего не поступит.',
 
     sph_applied_title: 'Этот приход уже записан на склад',
-    sph_applied_text: 'Кто-то уже ввёл его. Вводить ещё раз не нужно.',
+    sph_applied_text: 'Вводить ещё раз не нужно. Он есть на странице прихода.',
     sph_applied_other: 'Но на склад записаны другие числа, не те, что в вашем списке. Проверьте на странице прихода: если они неверны, отмените его и введите заново.',
   },
   en: {
@@ -256,6 +262,7 @@ export const stockphoto = defineSection({
     sph_choose_text: 'An invoice or a handwritten market list will do. If it has several pages, add them all.',
     sph_photo_alt: 'Photo {{n}} of the paper',
     sph_other_text: 'The paper you photographed earlier is not in stock yet. If you start reading a new one, that one is dropped.',
+    sph_open_paper: 'A paper started earlier is open: {{paper}}. To start a new one, finish this one first.',
     sph_reading_title: 'The paper is being read',
     sph_reading_text: 'You do not have to wait. When it is ready, the Stock-in page will show it.',
     sph_photo_done: 'Ingredients read: {{n}}',
@@ -329,6 +336,8 @@ export const stockphoto = defineSection({
     sph_skip: 'Do not enter this line',
     sph_skipped: 'Not entered',
 
+    sph_other_quantity: '{{name}}: the quantity came out different from the one on the screen. The list is up to date now, look at this line once more.',
+    sph_in_stock: '{{quantity}} goes into stock',
     sph_take_in: 'Enter',
     sph_out_return: 'The paper says it went back',
     sph_out_nothing: 'By the paper none of it came',
@@ -354,7 +363,7 @@ export const stockphoto = defineSection({
     sph_discard_text: 'The lines that were read and your corrections are deleted. Nothing goes into stock.',
 
     sph_applied_title: 'This stock-in is written down already',
-    sph_applied_text: 'Somebody has already entered it. There is no need to enter it again.',
+    sph_applied_text: 'There is no need to enter it again. You will find it on the Stock-in page.',
     sph_applied_other: 'But the numbers written down are not those of your list. Check them on the stock-in page: if they are wrong, void it and enter it again.',
   },
 });

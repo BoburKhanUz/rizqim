@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import { cx, Field, fieldClass } from '@rizqim/ui';
 import { useStockIngredients } from '@rizqim/staff';
 import { useT } from '../I18nProvider';
-import { plain, type Target } from './check';
+import { matching, plain, type Target } from './check';
 
 const SHOWN = 6;
 
@@ -26,7 +26,7 @@ export function IngredientField({ branchId, target, text, error, onType, onChoos
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const wanted = plain(text);
-  const matches = all.filter((one) => plain(one.name).includes(wanted)).slice(0, SHOWN);
+  const matches = matching(all, text).slice(0, SHOWN);
   const exact = all.some((one) => plain(one.name) === wanted);
   const choices: Target[] = [...matches.map((one) => ({ id: one.id, name: one.name, base: one.base_unit })), ...(wanted !== '' && !exact ? [{ id: null, name: text.trim() }] : [])];
   const choose = (choice: Target | undefined) => {

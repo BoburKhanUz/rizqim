@@ -214,3 +214,12 @@ export function useKeyboardRoom(dock: RefObject<HTMLElement | null>, docked: boo
     };
   }, [dock, docked]);
 }
+
+// A button that is busy cannot hold the focus: once it is not, the keyboard goes on from it, unless something else took the focus
+export function useKeepFocus(button: RefObject<HTMLButtonElement | null>, busy: boolean): void {
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (!busy && pressed.current && (document.activeElement === null || document.activeElement === document.body)) button.current?.focus({ preventScroll: true });
+    pressed.current = busy;
+  }, [button, busy]);
+}
