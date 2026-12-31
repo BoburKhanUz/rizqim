@@ -684,7 +684,8 @@ test('a photo taken again on another phone is shown as it is now', async ({ page
   const before = await size()
   api.menuPhoto.pictures.set(1, menuPicture(2))
   await comeBack(page)
-  await expect.poll(size).not.toBe(before)
+  // Asked in the very moment the old picture is given up, its address answers nothing: asked again
+  await expect.poll(() => size().catch(() => before)).not.toBe(before)
 })
 
 test('a colleague set the price of the paper already: there is nothing to choose again', async ({ page, api, signIn }) => {
