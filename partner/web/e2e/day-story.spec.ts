@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { story } from '../src/components/daystory/storyFixtures'
 import { unreadable } from './axe'
-import { expect, openSignedIn, test } from './fixtures'
+import { expect, openSignedIn, OWNER, test } from './fixtures'
 
 // "Kechagi kun": from its card on the first page to the page and on to the full report of that day; on a phone and a
 // computer, in both themes, in three languages, with the text twice as large. SHOTS=<dir> also saves the pictures.
@@ -54,8 +54,14 @@ test('another day by its address, and the branch of the top bar', async ({ page,
   await expect(page.getByText('8-dekabr, seshanbaga nisbatan')).toBeVisible()
   await expect(page.getByText('Bitta katta sabab topilmadi.')).toBeVisible()
   await shot(page, 'tushum-kompyuter')
-  await page.getByLabel('Filial').selectOption({ index: 1 })
-  await expect.poll(() => api.callsTo('GET', '/v1/owner/reports/day-story').at(-1)?.query).toMatchObject({ date: '2026-12-22', branch_id: '1' })
+  expect(api.callsTo('GET', '/v1/owner/reports/day-story').at(-1)?.query).toEqual({ date: '2026-12-22' })
+
+  // The branch chosen in the top bar, as this browser remembers it
+  await page.evaluate((key) => localStorage.setItem(key, '1'), `rz_branch:1:${OWNER.id}`)
+  await page.reload()
+  await expect(page.getByText('Taomlar tushumi')).toBeVisible()
+  await expect(page.getByLabel('Filial', { exact: true })).toHaveValue('1')
+  expect(api.callsTo('GET', '/v1/owner/reports/day-story').at(-1)?.query).toEqual({ date: '2026-12-22', branch_id: '1' })
 })
 
 test('a day that is not finished, and one without a sale', async ({ page, api, signIn, reverb }) => {

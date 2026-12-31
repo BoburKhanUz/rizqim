@@ -20,9 +20,9 @@ export function YesterdayCard() {
   if (query.isPending)
     return (
       <Card className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-24" />
-        <Skeleton className="h-8 w-40" />
-        <Skeleton className="h-5 w-48" />
+        <Skeleton className="h-4 w-1/3" />
+        <Skeleton className="h-8 w-2/3" />
+        <Skeleton className="h-5 w-1/2" />
       </Card>
     );
   if (story?.finished && !story.has_sales) return null;
