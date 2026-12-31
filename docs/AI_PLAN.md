@@ -1,7 +1,7 @@
 # AI yordam beradigan joylar: umumiy reja
 
-> Holat: **1-ish qurilmoqda** ([MENU_PHOTO_PLAN.md](MENU_PHOTO_PLAN.md)). 2–6-ishlar loyiha: dizayni kanvasda chizildi, biznes egasi
-> tasdiqlagach quriladi. 31.12.2026.
+> Holat: **1, 2 va 3-ishlar qurilmoqda** (1-ish: [MENU_PHOTO_PLAN.md](MENU_PHOTO_PLAN.md); 2 va 3 ni biznes egasi 31.12.2026 da
+> tasdiqladi). 4–6-ishlar loyiha: dizayni kanvasda chizildi, biznes egasi tasdiqlagach quriladi. 31.12.2026.
 
 ## 1. Hamma ish uchun umumiy qoidalar
 
@@ -50,7 +50,8 @@ Qoidalar:
 - **Qo'lda tuzatilgan son** olinadi (30 emas, 28), qator sariq bo'ladi.
 - **Har masalliq o'z o'lchovida so'raladi.** Ko'kat bog'lamda, tuxum donada, go'sht kiloda. Omborda bor masalliqda o'lchov ma'lum. Yangi masalliqda
   o'lchov qog'ozdan olinadi (кг, л, шт, пучок), qatorni bosib o'zgartirsa bo'ladi. Bog'lam hisobda dona kabi yuradi, ekranda «bog'lam» deb yoziladi va retseptda
-  «0,5 bog'lam» deb yozsa bo'ladi. Bozorchi goh bog'lamda, goh kiloda olib kelsa, bir bog'lam necha gramm ekani bir marta so'raladi.
+  «0,5 bog'lam» deb yozsa bo'ladi. Bozorchi goh bog'lamda, goh kiloda olib kelsa, bir bog'lam necha gramm ekani bir marta so'raladi. Qog'ozda o'lchov yozilmagan bo'lsa, qatorning o'zida «bog'lam | kg» tanlanadi,
+  tizim shu restoranning oxirgi tanlovini eslab qoladi.
 - **Nomlar eslab qolinadi:** «Говядина б/к» bir marta «Go'sht (mol, suyaksiz)»ga bog'lansa, keyingi safar so'ralmaydi. Bu ro'yxat har restoranning o'ziniki.
 - **Yangi masalliq o'zi qo'shiladi**, alohida tugma bosilmaydi. Qatorda «Yangi masalliq bo'lib qo'shiladi» deb yozib turadi. Ro'yxatda o'xshash nom
   bo'lsa («Помидор» va «Pomidor»), yangisi ochilmaydi, boriga bog'lanadi. Masalliq faqat «Omborga kirim qilish» bosilganda yaratiladi. Kirim qilish
