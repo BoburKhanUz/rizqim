@@ -3,15 +3,14 @@
 import { memo, useId, useState } from 'react';
 import { buttonClasses, cx, fieldClass, formatNumber } from '@rizqim/ui';
 import { useI18n } from '../I18nProvider';
-import type { ImportItem, ImportPhoto, ItemVariant } from './api';
+import type { ImportPhoto } from '../photo/kind';
+import { LineCut } from '../photo/LineCut';
+import { openField } from '../photo/styles';
+import type { ImportItem, ItemVariant } from './api';
 import { editOf, isPrice, nameOf, withEdit, withPrice, type ItemEdit } from './check';
-import { LineCut } from './LineCut';
 import { PriceInput } from './PriceInput';
 import type { ItemActions } from './useCheck';
 import { portionOf, priceLabel, whyAsked } from './words';
-
-// The colours of a field that waits for a price
-export const openField = 'border-2! border-warning! bg-warning-soft/40! placeholder:text-fg-muted! focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-warning';
 
 interface AskCardProps {
   item: ImportItem;
@@ -28,15 +27,15 @@ interface AskCardProps {
 export const AskCard = memo(function AskCard({ item, edit, items, photo, url, wide, error, actions }: AskCardProps) {
   const { t } = useI18n();
   const name = nameOf(item, edit);
-  const cut = !wide && item.box && <LineCut item={item} photo={photo} url={url} />;
+  const cut = !wide && item.box && <LineCut line={item} photo={photo} url={url} />;
   const see = (
     <button
       type="button"
       onClick={() => actions.see(item)}
-      aria-label={t('mph_see_photo_name', { name })}
+      aria-label={t('ph_see_photo_name', { name })}
       className="-my-2 inline-flex min-h-11 items-center rounded-control px-1.5 text-body font-bold text-brand focus-visible:outline-2 focus-visible:outline-brand"
     >
-      {t('mph_see_photo')}
+      {t('ph_see_photo')}
     </button>
   );
   return (
@@ -46,7 +45,7 @@ export const AskCard = memo(function AskCard({ item, edit, items, photo, url, wi
       className={cx('flex flex-col', wide ? 'gap-2.5 border-t border-line px-4 py-4 first:border-t-0' : 'gap-3 rounded-card border border-line bg-surface p-3')}
     >
       {cut && (
-        <button type="button" onClick={() => actions.see(item)} aria-label={t('mph_see_photo_name', { name })} className="block w-full rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+        <button type="button" onClick={() => actions.see(item)} aria-label={t('ph_see_photo_name', { name })} className="block w-full rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
           {cut}
         </button>
       )}

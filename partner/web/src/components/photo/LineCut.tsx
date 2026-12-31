@@ -1,6 +1,6 @@
 import { cx } from '@rizqim/ui';
-import type { Box, ImportItem, ImportPhoto } from './api';
-import { cutLine } from './check';
+import { cutLine } from './geometry';
+import type { Box, ImportPhoto, PhotoLine } from './kind';
 
 const percent = (part: number) => `${part * 100}%`;
 
@@ -19,12 +19,12 @@ function Strip({ url, part, photo, className }: { url: string | undefined; part:
   );
 }
 
-// A dish's line cut out of its photo: the start of the name and the end of the price side by side, so both are read without
+// A line of the paper cut out of its photo: the start of the name and the end of the price side by side, so both are read without
 // opening the photo. Nothing where the place of the line is not known.
 // `whole`: all of the line in one strip, smaller.
-export function LineCut({ item, photo, url, whole = false }: { item: ImportItem; photo: ImportPhoto | undefined; url: string | undefined; whole?: boolean }) {
-  if (!item.box || !photo || !photo.width || !photo.height) return null;
-  const parts = cutLine(item.box, photo, whole);
+export function LineCut({ line, photo, url, whole = false }: { line: PhotoLine; photo: ImportPhoto | undefined; url: string | undefined; whole?: boolean }) {
+  if (!line.box || !photo || !photo.width || !photo.height) return null;
+  const parts = cutLine(line.box, photo, whole);
   return (
     <span aria-hidden="true" className="flex w-full gap-[3px]">
       {parts.map((part, index) => (

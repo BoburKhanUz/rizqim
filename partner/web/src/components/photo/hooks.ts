@@ -2,59 +2,64 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { getApiErrorStatus, staffKeys, useStaffApi } from '@rizqim/staff';
-import { fetchImport, fetchMenuPhotoOn, fetchOpenImport, fetchPhoto, type ApplyResult, type MenuImport } from './api';
+import { getApiErrorStatus, unwrap, useStaffApi } from '@rizqim/staff';
+import { photoKeys, type PhotoImport, type PhotoKind } from './kind';
 
 const POLL_MS = 2500;
 
-export const photoKeys = {
-  feature: ['menu-photo', 'on'] as const,
-  open: ['menu-photo', 'open'] as const,
-  one: (id: number) => ['menu-photo', 'import', id] as const,
-  photo: (id: number, n: number) => ['menu-photo', 'import', id, 'photo', n] as const,
-  // What the last import put on the menu, for the Menu page to say once
-  done: ['menu-photo', 'done'] as const,
-};
-
-// Whether the store may enter its menu from photos. Not known, or not to be found out: it may not, and the buttons stay away.
-export function useMenuPhotoOn(canManage: boolean) {
+// Whether the store has a feature. Not known, or not to be found out: it has not, and its buttons stay away.
+export function useFeature(name: string, enabled: boolean) {
   const api = useStaffApi();
-  return useQuery({ queryKey: photoKeys.feature, queryFn: () => fetchMenuPhotoOn(api), enabled: canManage, staleTime: 5 * 60_000 });
+  return useQuery({
+    queryKey: ['features'],
+    queryFn: async (): Promise<Record<string, unknown>> => ({ ...unwrap(await api.client.GET('/v1/features')).data.features }),
+    select: (features) => features[name] === true,
+    enabled,
+    staleTime: 5 * 60_000,
+  });
 }
 
-// The store's open import, asked again whenever a screen that shows it opens
-export function useOpenImport(enabled: boolean) {
+// The open import, asked again whenever a screen that shows it opens
+export function useOpenImport<Import extends PhotoImport>(kind: PhotoKind<Import>, enabled: boolean) {
   const api = useStaffApi();
-  return useQuery({ queryKey: photoKeys.open, queryFn: () => fetchOpenImport(api), enabled, staleTime: 0, refetchOnMount: 'always' });
+  return useQuery({ queryKey: photoKeys.open(kind), queryFn: () => kind.fetchOpen(api), enabled, staleTime: 0, refetchOnMount: 'always' });
 }
 
 // One import; while its photos are read it is asked again every few seconds, but only with the page in sight (the query's own rule)
-export function useImport(id: number | null, start?: MenuImport | null) {
+export function useImport<Import extends PhotoImport>(kind: PhotoKind<Import>, id: number | null, start?: Import | null) {
   const api = useStaffApi();
-  return useQuery({
-    queryKey: photoKeys.one(id ?? 0),
-    queryFn: () => fetchImport(api, id as number),
+  return useQuery<Import | null>({
+    queryKey: photoKeys.one(kind, id ?? 0),
+    queryFn: () => kind.fetchOne(api, id as number),
     enabled: id !== null,
     initialData: start?.id === id ? start : undefined,
     refetchInterval: (query) => (query.state.data?.status === 'reading' ? POLL_MS : false),
   });
 }
 
-// The import is over: on the menu (`done`) or thrown away
-export function closeImport(queryClient: QueryClient, done?: ApplyResult): void {
-  queryClient.setQueryData(photoKeys.open, null);
-  if (done) queryClient.setQueryData(photoKeys.done, done);
-  void queryClient.invalidateQueries({ queryKey: staffKeys.products });
+// The import is over: applied (`done`: what it did) or thrown away
+export function closeImport<Import extends PhotoImport>(kind: PhotoKind<Import>, queryClient: QueryClient, done?: unknown): void {
+  queryClient.setQueryData(photoKeys.open(kind), null);
+  if (done) queryClient.setQueryData(photoKeys.done(kind), done);
+  kind.changed(queryClient);
+}
+
+// What the last import did, given once: the next visit to the page does not have it
+export function useJustDone<Result>(root: string): Result | undefined {
+  const queryClient = useQueryClient();
+  const [done] = useState(() => queryClient.getQueryData<Result>(photoKeys.done({ root })));
+  useEffect(() => queryClient.removeQueries({ queryKey: photoKeys.done({ root }), exact: true }), [queryClient, root]);
+  return done;
 }
 
 // The photos of an import as addresses for <img>, by their number. Each is fetched and unpacked once, however many lines are cut from it.
-export function usePhotoUrls(id: number, numbers: readonly number[]): { urls: Record<number, string>; failed: boolean; retry: () => void } {
+export function usePhotoUrls<Import extends PhotoImport>(kind: PhotoKind<Import>, id: number, numbers: readonly number[]): { urls: Record<number, string>; failed: boolean; retry: () => void } {
   const api = useStaffApi();
   const queryClient = useQueryClient();
   const blobs = useQueries({
     queries: numbers.map((n) => ({
-      queryKey: photoKeys.photo(id, n),
-      queryFn: () => fetchPhoto(api, id, n),
+      queryKey: photoKeys.photo(kind, id, n),
+      queryFn: () => kind.fetchPhoto(api, id, n),
       staleTime: Infinity,
       retry: (failures: number, error: Error) => failures < 2 && getApiErrorStatus(error) !== 404,
     })),
@@ -81,10 +86,10 @@ export function usePhotoUrls(id: number, numbers: readonly number[]): { urls: Re
       all.clear();
     };
   }, []);
-  return { urls, failed: blobs.failed, retry: () => void queryClient.refetchQueries({ queryKey: photoKeys.one(id), predicate: (query) => query.state.status === 'error' }) };
+  return { urls, failed: blobs.failed, retry: () => void queryClient.refetchQueries({ queryKey: photoKeys.one(kind, id), predicate: (query) => query.state.status === 'error' }) };
 }
 
-// From this width on (`lg`: 1024 px, more with a larger text in the browser) the photo stands beside the dishes
+// From this width on (`lg`: 1024 px, more with a larger text in the browser) the photo stands beside the list
 const WIDE = '(min-width: 64rem)';
 const media = () => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(WIDE) : null);
 

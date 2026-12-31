@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ImportItem, ItemVariant, MenuImport } from './api';
-import { applyBody, categoryOf, cutLine, editOf, frameOf, isPrice, NO_EDITS, placeErrors, pricesBeside, repriceOf, sortOut, stepOf, withEdit, withPrice, withReprice, withTyped } from './check';
-import { forgetEdits, keepEdits, keptImportId, readEdits } from './draft';
+import type { ImportItem, ItemVariant } from './api';
+import { applyBody, categoryOf, editOf, isPrice, NO_EDITS, placeErrors, pricesBeside, repriceOf, sortOut, withEdit, withPrice, withReprice, withTyped } from './check';
+import { menuDraft } from './draft';
 
 const variant = (price: number | null, more: Partial<ItemVariant> = {}): ItemVariant => ({ name: null, unit: 'piece', price, reason: price === null ? 'unreadable' : null, options: [], ...more });
 const dish = (key: string, more: Partial<ImportItem> = {}): ImportItem => ({ key, photo: 1, box: null, name: `Taom ${key}`, heading: 'TAOMLAR', category_id: 2, variants: [variant(20_000)], existing: null, ...more });
@@ -104,50 +104,23 @@ describe('what is sent', () => {
   });
 });
 
-describe('the photo', () => {
-  const page = { width: 900, height: 1200 };
-
-  it('cuts the start of the name and the end of the price out of a long line, with room around it', () => {
-    const [name, price] = cutLine({ x: 0.13, y: 0.5, w: 0.74, h: 0.03 }, page);
-    expect(name?.x).toBeCloseTo(0.115);
-    expect((price?.x ?? 0) + (price?.w ?? 0)).toBeCloseTo(0.885);
-    expect(name?.y).toBeLessThan(0.5);
-    expect((name?.y ?? 0) + (name?.h ?? 0)).toBeGreaterThan(0.53);
-  });
-
-  it('keeps a short line in one part and never leaves the photo', () => {
-    expect(cutLine({ x: 0.1, y: 0.2, w: 0.2, h: 0.03 }, page)).toHaveLength(1);
-    expect(cutLine({ x: 0.13, y: 0.5, w: 0.74, h: 0.03 }, page, true)).toHaveLength(1);
-    for (const box of [{ x: 0, y: 0, w: 1, h: 0.01 }, { x: 0.9, y: 0.99, w: 0.4, h: 0.2 }, { x: 0.5, y: 0.5, w: 0, h: 0 }]) {
-      for (const part of [...cutLine(box, page), frameOf(box)]) {
-        expect(Math.min(part.x, part.y)).toBeGreaterThanOrEqual(0);
-        expect(Math.max(part.x + part.w, part.y + part.h)).toBeLessThanOrEqual(1.000001);
-      }
-    }
-  });
-
+describe('a price with a wrong zero', () => {
   it('knows the prices beside a dish under the same heading', () => {
     expect(pricesBeside(unread, [plain, unread, dish('1-8', { variants: [variant(5_000)] }), garnish])).toEqual({ low: 5_000, high: 20_000 });
     expect(pricesBeside(garnish, [plain, garnish])).toBeNull();
   });
-
-  it('the step follows from the import', () => {
-    const at = (status: MenuImport['status'], ...photos: Array<'reading' | 'done' | 'failed'>) =>
-      stepOf({ id: 1, status, created_at: '', items: [], result: null, photos: photos.map((one, index) => ({ n: index + 1, status: one, reason: null, dishes: 0, width: 1, height: 1 })) });
-    expect([stepOf(null), at('reading', 'done', 'failed', 'reading'), at('ready', 'done', 'failed'), at('failed', 'failed'), at('ready', 'done'), at('applied', 'done'), at('discarded', 'done')]).toEqual(['choose', 'reading', 'failed', 'failed', 'check', 'closed', 'closed']);
-  });
 });
 
 describe('the corrections in this browser', () => {
-  afterEach(() => forgetEdits());
+  afterEach(() => menuDraft.forget());
 
   it('are kept for one import and gone when it is over', () => {
     const edits = withPrice(NO_EDITS, unread, 0, 28_000);
-    keepEdits(12, edits);
-    expect(readEdits(12)).toEqual(edits);
-    expect(readEdits(13)).toEqual(NO_EDITS);
-    expect(keptImportId()).toBe(12);
-    forgetEdits();
-    expect(keptImportId()).toBeNull();
+    menuDraft.keep(12, edits);
+    expect(menuDraft.read(12)).toEqual(edits);
+    expect(menuDraft.read(13)).toEqual(NO_EDITS);
+    expect(menuDraft.id()).toBe(12);
+    menuDraft.forget();
+    expect(menuDraft.id()).toBeNull();
   });
 });

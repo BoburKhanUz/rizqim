@@ -5,8 +5,8 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cx, FOCUSABLE, keepTabInside, Spinner } from '@rizqim/ui';
 import { useT } from '../I18nProvider';
-import type { ImportItem, ImportPhoto } from './api';
-import { frameOf } from './check';
+import { frameOf } from './geometry';
+import type { ImportPhoto, PhotoKind, PhotoLine } from './kind';
 
 const MAX_ZOOM = 6;
 const DOUBLE_TAP_MS = 300;
@@ -19,7 +19,7 @@ interface View {
 const WHOLE: View = { scale: 1, x: 0, y: 0 };
 
 // A whole photo over the whole screen. Two fingers, a double tap, the wheel or + and - make it larger, a finger moves it.
-export function PhotoViewer({ photos, urls, item, start, onClose }: { photos: ImportPhoto[]; urls: Record<number, string>; item: ImportItem | null; start: number; onClose: () => void }) {
+export function PhotoViewer({ kind, photos, urls, line, start, onClose }: { kind: Pick<PhotoKind, 'words'>; photos: ImportPhoto[]; urls: Record<number, string>; line: PhotoLine | null; start: number; onClose: () => void }) {
   const t = useT();
   const [n, setN] = useState(start);
   const [view, setView] = useState<View>(WHOLE);
@@ -108,17 +108,17 @@ export function PhotoViewer({ photos, urls, item, start, onClose }: { photos: Im
   };
 
   const photo = photos.find((one) => one.n === n);
-  const frame = item?.box && item.photo === n ? frameOf(item.box) : null;
+  const frame = line?.box && line.photo === n ? frameOf(line.box) : null;
   const ratio = photo && photo.width && photo.height ? photo.width / photo.height : 3 / 4;
 
   return createPortal(
-    <div ref={panel} role="dialog" aria-modal="true" aria-label={t('mph_photo_n', { n })} className="fixed inset-0 z-[130] flex animate-fade-in flex-col bg-black text-white">
+    <div ref={panel} role="dialog" aria-modal="true" aria-label={t('ph_photo_n', { n })} className="fixed inset-0 z-[130] flex animate-fade-in flex-col bg-black text-white">
       <div onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="grid min-h-0 flex-1 touch-none select-none place-items-center overflow-hidden" data-testid="photo-stage">
         <div ref={stage} className="relative" style={{ aspectRatio: ratio, width: `min(100vw, calc((100dvh - 92px) * ${ratio}))` }}>
           <div className="absolute inset-0" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
             {urls[n] ? (
               // eslint-disable-next-line @next/next/no-img-element -- an object URL of an authenticated picture
-              <img src={urls[n]} alt={t('mph_photo_alt', { n })} draggable={false} className="size-full" />
+              <img src={urls[n]} alt={t(`${kind.words}_photo_alt`, { n })} draggable={false} className="size-full" />
             ) : (
               <span className="grid size-full place-items-center">
                 <Spinner className="size-8" />
@@ -135,7 +135,7 @@ export function PhotoViewer({ photos, urls, item, start, onClose }: { photos: Im
         </div>
       </div>
       {photos.length > 1 && (
-        <div role="group" aria-label={t('mph_photos')} className="flex min-h-23 shrink-0 flex-wrap items-center justify-center gap-2 px-4 py-3">
+        <div role="group" aria-label={t('ph_photos')} className="flex min-h-23 shrink-0 flex-wrap items-center justify-center gap-2 px-4 py-3">
           {photos.map((one) => (
             <button
               key={one.n}
@@ -147,14 +147,14 @@ export function PhotoViewer({ photos, urls, item, start, onClose }: { photos: Im
               }}
               className={cx('min-h-11 rounded-full border border-white px-5 text-body font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white', one.n === n ? 'bg-white text-black' : 'text-white')}
             >
-              {t('mph_photo_n', { n: one.n })}
+              {t('ph_photo_n', { n: one.n })}
             </button>
           ))}
         </div>
       )}
       <button
         type="button"
-        aria-label={t('mph_close')}
+        aria-label={t('ph_close')}
         onClick={onClose}
         className="absolute right-3 top-[calc(var(--rz-inset-top)+12px)] grid size-12 place-items-center rounded-full bg-white text-black shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >

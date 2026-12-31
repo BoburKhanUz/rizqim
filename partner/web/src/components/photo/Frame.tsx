@@ -5,8 +5,10 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { useT } from '../I18nProvider';
 import { useKeyboardRoom, useWide } from './hooks';
+import type { PhotoKind } from './kind';
 
 interface FrameProps {
+  kind: Pick<PhotoKind, 'words' | 'home'>;
   // The narrow bar of a phone: where the person is
   bar: string;
   title: string;
@@ -20,8 +22,8 @@ interface FrameProps {
   children?: ReactNode;
 }
 
-// One step of entering a menu from photos: a screen of its own under a "back to the menu" bar.
-export function Frame({ bar, title, text, arrived = false, beside, actions, children }: FrameProps) {
+// One step of the way from photos to what they are read for: a screen of its own under a "back to the page" bar.
+export function Frame({ kind, bar, title, text, arrived = false, beside, actions, children }: FrameProps) {
   const t = useT();
   const wide = useWide();
   useKeyboardRoom();
@@ -31,7 +33,7 @@ export function Frame({ bar, title, text, arrived = false, beside, actions, chil
   }, [arrived]);
 
   const back = (
-    <Link href="/menu" aria-label={t('mph_back')} className="grid size-12 shrink-0 place-items-center rounded-full text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+    <Link href={kind.home} aria-label={t(`${kind.words}_back`)} className="grid size-12 shrink-0 place-items-center rounded-full text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
       <ChevronLeft aria-hidden="true" className="size-6" />
     </Link>
   );

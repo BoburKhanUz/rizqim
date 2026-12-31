@@ -3,7 +3,7 @@
 
 export const MAX_SIDE = 2576;
 export const MAX_BYTES = 1_900_000;
-// Narrower than this the small letters of a menu are often not read
+// Narrower than this the small letters of a paper are often not read
 export const SMALL_SIDE = 900;
 
 export interface ReadyPhoto {

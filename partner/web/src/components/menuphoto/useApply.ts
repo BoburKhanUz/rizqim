@@ -5,9 +5,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { fetchOwnerProducts, isStaffApiError, newIdempotencyKey, useStaffApi, type StaffApi } from '@rizqim/staff';
 import { useT } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
-import { applyImport, type ApplyBody, type ApplyResult, type MenuImport } from './api';
+import { photoKeys } from '../photo/kind';
+import { applyImport, MENU_PHOTO, type ApplyBody, type ApplyResult, type MenuImport } from './api';
 import { applyBody, editOf, nameOf, placeErrors, withEdit, type Edits } from './check';
-import { photoKeys } from './hooks';
 
 export const MAX_DISHES = 300;
 
@@ -56,7 +56,7 @@ export function useApply({ current, edits, setEdits, known, onRefused, onSending
     refuse(answered ? [view.message, ...rest] : [t('mph_answer_lost')], byKey);
     // No answer, or the import is closed or a photo of it is taken again elsewhere: what became of it is the server's to say, and the
     // step follows from it
-    if (!answered || error.reason === 'menu_import_closed' || error.reason === 'menu_import_reading') void queryClient.refetchQueries({ queryKey: photoKeys.one(current.id), exact: true });
+    if (!answered || error.reason === 'menu_import_closed' || error.reason === 'menu_import_reading') void queryClient.refetchQueries({ queryKey: photoKeys.one(MENU_PHOTO, current.id), exact: true });
   }
 
   async function apply() {

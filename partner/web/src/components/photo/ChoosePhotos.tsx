@@ -7,21 +7,18 @@ import { Button, cx, Dialog, Spinner } from '@rizqim/ui';
 import { isStaffApiError, newIdempotencyKey, useStaffApi } from '@rizqim/staff';
 import { useT } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
-import { createImport, fetchOpenImport, type MenuImport } from './api';
 import { Frame } from './Frame';
-import { photoKeys } from './hooks';
+import { photoKeys, type PhotoImport, type PhotoKind } from './kind';
 import { usePhotoPicker } from './PhotoPicker';
 import { Problems } from './Problems';
 import type { ReadyPhoto } from './shrink';
-
-export const MAX_PHOTOS = 8;
 
 interface Chosen extends ReadyPhoto {
   url: string;
 }
 
-// The first step: the pages of the paper menu, photographed or taken from the gallery.
-export function ChoosePhotos({ arrived, onOpen }: { arrived: boolean; onOpen: (opened: MenuImport) => void }) {
+// The first step: the pages of the paper, photographed or taken from the gallery.
+export function ChoosePhotos<Import extends PhotoImport>({ kind, note, arrived, onOpen }: { kind: PhotoKind<Import>; note?: string; arrived: boolean; onOpen: (opened: Import) => void }) {
   const t = useT();
   const api = useStaffApi();
   const queryClient = useQueryClient();
@@ -29,16 +26,16 @@ export function ChoosePhotos({ arrived, onOpen }: { arrived: boolean; onOpen: (o
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   // Photos somebody added earlier and nobody checked: starting new ones drops them, so it is asked first
-  const [other, setOther] = useState<MenuImport | null>(null);
+  const [other, setOther] = useState<Import | null>(null);
   // The same photos sent again (no answer came) are the same request to the server; `sent`: it may have arrived
   const attempt = useRef<{ key: string; sent: boolean } | null>(null);
   const busy = useRef(false);
 
   const picker = usePhotoPicker({
-    multiple: true,
+    max: kind.max,
     onPhoto: (photo) => {
       attempt.current = null;
-      setPhotos((old) => (old.length < MAX_PHOTOS ? [...old, { ...photo, url: URL.createObjectURL(photo.blob) }] : old));
+      setPhotos((old) => (old.length < kind.max ? [...old, { ...photo, url: URL.createObjectURL(photo.blob) }] : old));
     },
   });
 
@@ -63,7 +60,7 @@ export function ChoosePhotos({ arrived, onOpen }: { arrived: boolean; onOpen: (o
     try {
       const mine = (attempt.current ??= { key: newIdempotencyKey(), sent: false });
       if (!anyway && !mine.sent) {
-        const opened = await fetchOpenImport(api);
+        const opened = await kind.fetchOpen(api);
         if (opened) {
           setOther(opened);
           return;
@@ -71,8 +68,8 @@ export function ChoosePhotos({ arrived, onOpen }: { arrived: boolean; onOpen: (o
       }
       mine.sent = true;
       const blobs = photos.map((photo) => photo.blob);
-      const opened = await createImport(api, blobs, mine.key);
-      blobs.forEach((blob, index) => queryClient.setQueryData(photoKeys.photo(opened.id, index + 1), blob));
+      const opened = await kind.create(api, blobs, mine.key);
+      blobs.forEach((blob, index) => queryClient.setQueryData(photoKeys.photo(kind, opened.id, index + 1), blob));
       onOpen(opened);
     } catch (error) {
       // An answer that says no is an end: the next press is a new request
@@ -85,19 +82,20 @@ export function ChoosePhotos({ arrived, onOpen }: { arrived: boolean; onOpen: (o
   }
 
   // The day's limit is said in the server's own words
-  const describe = (error: unknown) => (isStaffApiError(error) && error.status === 429 && error.reason === 'menu_photo_limit' ? error.message : [describeError(error, t).message, ...Object.values(describeError(error, t).fields)].join(' '));
+  const describe = (error: unknown) => (isStaffApiError(error) && error.status === 429 && error.reason === kind.limit ? error.message : [describeError(error, t).message, ...Object.values(describeError(error, t).fields)].join(' '));
 
-  const room = MAX_PHOTOS - photos.length - picker.waiting;
+  const room = kind.max - photos.length - picker.waiting;
   return (
     <Frame
-      bar={t('mph_start')}
-      title={t('mph_choose_title')}
-      text={t('mph_choose_text')}
+      kind={kind}
+      bar={t('ph_start')}
+      title={t(`${kind.words}_choose_title`)}
+      text={[t(`${kind.words}_choose_text`), note].filter(Boolean).join(' ')}
       arrived={arrived}
       actions={
         photos.length > 0 && (
           <Button size="lg" fullWidth loading={sending} disabled={picker.waiting > 0} onClick={() => void send()} className="min-h-13.5">
-            {t('mph_read')}
+            {t('ph_read')}
           </Button>
         )
       }
@@ -109,10 +107,10 @@ export function ChoosePhotos({ arrived, onOpen }: { arrived: boolean; onOpen: (o
           <li key={photo.url} className="flex flex-col gap-1.5">
             <div className="relative aspect-3/4 overflow-hidden rounded-card bg-surface-2">
               {/* eslint-disable-next-line @next/next/no-img-element -- a photo that is only in this browser yet */}
-              <img src={photo.url} alt={t('mph_photo_alt', { n: index + 1 })} className="size-full object-cover" />
+              <img src={photo.url} alt={t(`${kind.words}_photo_alt`, { n: index + 1 })} className="size-full object-cover" />
               <button
                 type="button"
-                aria-label={t('mph_remove_photo', { n: index + 1 })}
+                aria-label={t('ph_remove_photo', { n: index + 1 })}
                 disabled={sending}
                 onClick={() => remove(photo)}
                 className="group absolute right-0 top-0 grid size-12 place-items-center outline-none"
@@ -122,11 +120,11 @@ export function ChoosePhotos({ arrived, onOpen }: { arrived: boolean; onOpen: (o
                 </span>
               </button>
             </div>
-            {photo.small && <p className="text-footnote text-warning-soft-fg">{t('mph_photo_small')}</p>}
+            {photo.small && <p className="text-footnote text-warning-soft-fg">{t('ph_photo_small')}</p>}
           </li>
         ))}
         {Array.from({ length: picker.waiting }, (_, index) => (
-          <li key={`waiting-${index}`} role="status" aria-label={t('mph_preparing')} className="grid aspect-3/4 place-items-center rounded-card bg-surface text-brand">
+          <li key={`waiting-${index}`} role="status" aria-label={t('ph_preparing')} className="grid aspect-3/4 place-items-center rounded-card bg-surface text-brand">
             <Spinner className="size-7" />
           </li>
         ))}
@@ -142,7 +140,7 @@ export function ChoosePhotos({ arrived, onOpen }: { arrived: boolean; onOpen: (o
               )}
             >
               <Camera aria-hidden="true" className="size-7 text-brand" />
-              {photos.length === 0 ? t('mph_add_photo') : t('mph_more_photo')}
+              {photos.length === 0 ? t('ph_add_photo') : t('ph_more_photo')}
             </button>
           </li>
         )}
@@ -152,16 +150,16 @@ export function ChoosePhotos({ arrived, onOpen }: { arrived: boolean; onOpen: (o
         onClose={() => setOther(null)}
         variant="center"
         role="alertdialog"
-        title={t('mph_other_title')}
-        description={t('mph_other_text')}
-        closeLabel={t('mph_close')}
+        title={t('ph_other_title')}
+        description={t(`${kind.words}_other_text`)}
+        closeLabel={t('ph_close')}
         footer={
           <div className="flex flex-col gap-2">
             <Button data-autofocus onClick={() => other && onOpen(other)}>
-              {t('mph_other_open')}
+              {t('ph_other_open')}
             </Button>
             <Button variant="secondary" onClick={() => void send(true)}>
-              {t('mph_other_new')}
+              {t('ph_other_new')}
             </Button>
           </div>
         }

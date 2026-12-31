@@ -1,46 +1,22 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { useQueryClient } from '@tanstack/react-query';
-import { Camera, CheckCircle2, ChevronRight, Images } from 'lucide-react';
-import { buttonClasses, Spinner } from '@rizqim/ui';
+import { Camera, CheckCircle2 } from 'lucide-react';
+import { buttonClasses } from '@rizqim/ui';
 import { useT } from '../I18nProvider';
-import type { ApplyResult } from './api';
-import { photoKeys, useImport, useOpenImport } from './hooks';
+import { useJustDone } from '../photo/hooks';
+import { OpenLine } from '../photo/OpenLine';
+import { MENU_PHOTO, type ApplyResult } from './api';
 
 // What the Menu page says about photos: how the open ones are doing, what was just added, and the offer of an empty menu.
 
-// One line that leads back to the photos that are being read or wait to be checked
-export function MenuPhotoOpen() {
-  const t = useT();
-  const open = useOpenImport(true).data ?? null;
-  const current = useImport(open?.id ?? null, open).data;
-  if (!current || current.status === 'applied' || current.status === 'discarded') return null;
-  const reading = current.status === 'reading';
-  const failed = current.status === 'failed' || (!reading && current.items.length === 0);
-  return (
-    <div role="status" className="mb-4">
-      <Link
-        href="/menu/photo"
-        className="flex min-h-13 items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 text-body font-bold text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-      >
-        {reading ? <Spinner className="size-5 shrink-0 text-brand" /> : <Images aria-hidden="true" className="size-5 shrink-0 text-brand" />}
-        <span className="min-w-0 flex-1">
-          {reading ? t('mph_line_reading') : failed ? t('mph_line_failed') : t('mph_line_ready', { n: current.items.length })}
-        </span>
-        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-subtle" />
-      </Link>
-    </div>
-  );
-}
+export const MenuPhotoOpen = () => <OpenLine kind={MENU_PHOTO} href="/menu/photo" count={(current) => current.items.length} />;
 
 // "19 ta taom qo'shildi", said once: the next visit to the page does not have it
 export function useMenuPhotoDone(): ReactNode {
   const t = useT();
-  const queryClient = useQueryClient();
-  const [done] = useState(() => queryClient.getQueryData<ApplyResult>(photoKeys.done));
-  useEffect(() => queryClient.removeQueries({ queryKey: photoKeys.done, exact: true }), [queryClient]);
+  const done = useJustDone<ApplyResult>(MENU_PHOTO.root);
   if (!done || done.created + done.repriced === 0) return null;
   const lines = [done.created > 0 && t('mph_done', { n: done.created }), done.repriced > 0 && t('mph_done_prices', { n: done.repriced })].filter(Boolean);
   return (
@@ -73,10 +49,10 @@ export function MenuPhotoOffer() {
       <p className="mt-2 text-body text-fg-muted">{t('mph_offer_text')}</p>
       <Link href="/menu/photo" className={buttonClasses({ size: 'lg', fullWidth: true, className: 'mt-5 min-h-13.5' })}>
         <Camera aria-hidden="true" className="size-5 shrink-0" />
-        {t('mph_start')}
+        {t('ph_start')}
       </Link>
       <Link href="/menu/new" className={buttonClasses({ variant: 'ghost', size: 'lg', fullWidth: true, className: 'mt-1 text-body! text-fg!' })}>
-        {t('mph_by_hand')}
+        {t('ph_by_hand')}
       </Link>
     </section>
   );

@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { Button, cx, Dialog, Field, fieldClass, FormError } from '@rizqim/ui';
 import type { Category } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
-import type { ImportItem, ImportPhoto } from './api';
+import type { ImportPhoto } from '../photo/kind';
+import { LineCut } from '../photo/LineCut';
+import type { ImportItem } from './api';
 import { categoryOf, editOf, isPrice, nameOf, variantsOf, withEdit, type Edits } from './check';
-import { LineCut } from './LineCut';
 import { PriceInput } from './PriceInput';
 import type { ItemActions } from './useCheck';
 import { portionOf } from './words';
@@ -46,7 +47,7 @@ export function DishSheet({ item, edits, categories, known, photo, url, wide, er
   };
 
   return (
-    <Dialog open onClose={onClose} variant={wide ? 'center' : 'sheet'} title={t('mph_edit')} closeLabel={t('mph_close')}>
+    <Dialog open onClose={onClose} variant={wide ? 'center' : 'sheet'} title={t('mph_edit')} closeLabel={t('ph_close')}>
       <form
         noValidate
         className="flex flex-col gap-4"
@@ -55,7 +56,7 @@ export function DishSheet({ item, edits, categories, known, photo, url, wide, er
           save();
         }}
       >
-        {!wide && <LineCut item={item} photo={photo} url={url} whole />}
+        {!wide && <LineCut line={item} photo={photo} url={url} whole />}
         {Object.entries(errors)
           .filter(([field]) => !placed.test(field))
           .map(([field, message]) => (
@@ -118,7 +119,7 @@ export function DishSheet({ item, edits, categories, known, photo, url, wide, er
         </div>
         <div className="sticky -bottom-5 -mx-5 -mb-5 flex flex-col gap-1 bg-surface px-5 pb-3 pt-2">
           <Button type="submit" size="lg" fullWidth className="min-h-13.5">
-            {t('mph_save')}
+            {t('ph_save')}
           </Button>
           <Button
             variant="ghost"
