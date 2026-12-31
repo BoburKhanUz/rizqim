@@ -10,7 +10,6 @@ use App\Domain\StockPhoto\Printed\LineNumbers;
 use App\Domain\StockPhoto\Printed\PackSize;
 use App\Domain\StockPhoto\Printed\Paper;
 use App\Domain\StockPhoto\Printed\PaperDate;
-use App\Domain\StockPhoto\Printed\PrintedCount;
 use App\Domain\StockPhoto\Printed\PrintedMoney;
 use App\Domain\StockPhoto\Printed\PrintedUnit;
 use App\Domain\StockPhoto\Printed\Sheet;
@@ -79,34 +78,6 @@ class PrintedPaperTest extends TestCase
         $this->assertSame($short, $money->short ?? false);
     }
 
-    /** @return array<string, array{string, string|null, 2?: string}> */
-    public static function counts(): array
-    {
-        return [
-            'whole' => ['15', '15'],
-            'half' => ['20,5', '20.5'],
-            'a comma and three digits' => ['1,500', '1.500'],
-            'spaced thousands' => ['1 000', '1000'],
-            'one half' => ['1/2', '0.500000'],
-            'one and a half' => ['1 1/2', '1.500000'],
-            'a sign for a half' => ['½', '0.5'],
-            'two and a half' => ['2½', '2.5'],
-            'with its unit' => ['8 kg', '8', 'kg'],
-            'times' => ['2 x 25 кг', '2', 'x 25 кг'],
-            'none' => ['', null],
-            'zero' => ['0', null],
-            'words' => ['ikki', null],
-        ];
-    }
-
-    #[DataProvider('counts')]
-    public function test_counts(string $text, ?string $number, string $rest = ''): void
-    {
-        $count = PrintedCount::read($text);
-        $this->assertSame($number, $count === null ? null : (string) $count->number);
-        $this->assertSame($rest, $count->rest ?? '');
-    }
-
     /** @return array<string, array{string, MenuUnit|StockPackUnit|null, 2?: string}> */
     public static function writtenUnits(): array
     {
@@ -142,6 +113,9 @@ class PrintedPaperTest extends TestCase
             'a box of bottles' => ['Кола 12 x 1,5 л', '18.0', MenuUnit::LITRE, 'Кола'],
             'bottles in a box' => ['Кола 1,5 л x 12', '18.0', MenuUnit::LITRE, 'Кола'],
             'pieces' => ['Яйцо С1 (360 шт)', '360', MenuUnit::PIECE, 'Яйцо С1'],
+            'thousands of grams' => ['Сметана 1 500 гр', '1.500', MenuUnit::KG, 'Сметана'],
+            'a per cent and grams' => ['Сметана 20 400 гр', '0.400', MenuUnit::KG, 'Сметана 20'],
+            'a bottle and how many' => ['Кола 1,5 л, 12 шт', '18.0', MenuUnit::LITRE, 'Кола'],
             'no size' => ['Говядина б/к', null],
             'a sort' => ['Мука 1 сорт', null],
         ];
@@ -270,6 +244,9 @@ class PrintedPaperTest extends TestCase
 
         // Without a price the paper's sum belongs to the printed count
         $this->assertSame('112000.00', $this->line('кг', ['28', '30'], '', '120 000')['amount']);
+        // The whole text of both numbers counts
+        $this->assertSame(['50', '75'], array_column($this->line('', ['2 x 25 кг', '3 x 25 кг'], '', '900 000')['options'], 'quantity'));
+        $this->assertSame('2.5', $this->line('', ['2 kg 500', '2 kg 300'], '', '')['quantity']);
         // The price was changed
         $line = $this->line('кг', '10', ['5 000', '4 000'], '40 000');
         $this->assertSame(['50000.00', [['quantity' => '10', 'amount' => '50000.00'], ['quantity' => '10', 'amount' => '40000.00']]], [$line['amount'], $line['options']]);
@@ -368,6 +345,29 @@ class PrintedPaperTest extends TestCase
         $this->assertSame('1500', $this->line('кг', '1.500', '6 000', '9 000 000')['quantity']);
         $this->assertSame('1500', $this->line('шт', '1.500', '', '', base: MenuUnit::PIECE)['quantity']);
         $this->assertSame('2', $this->line('шт', '2,000', '', '', base: MenuUnit::PIECE)['quantity']);
+        // With a full stop it is two, or two thousand
+        $line = $this->line('шт', '2.000', '', '', base: MenuUnit::PIECE);
+        $this->assertYellow(['unsure'], $line);
+        $this->assertSame(['2', '2000'], array_column($line['options'], 'quantity'));
+        $this->assertYellow([], $this->line('шт', '2.000', '1 500', '3 000', base: MenuUnit::PIECE));
+        // Kilograms with a space: the arithmetic of the line tells, or the row says so
+        $this->assertSame('2.5', $this->line('кг', '2 500', '10 000', '25 000')['quantity']);
+        $this->assertYellow([], $this->line('кг', '2 500', '10 000', '25 000 000'));
+    }
+
+    /** "2" of something whose name says how much is in one: two, or two of those. */
+    public function test_a_size_nobody_counted_by(): void
+    {
+        $line = $this->line('кг', '2', '', '900 000', name: 'Рис 25 кг');
+        $this->assertYellow(['unsure'], $line);
+        $this->assertSame([['quantity' => '2', 'amount' => '900000.00'], ['quantity' => '50', 'amount' => '900000.00']], $line['options']);
+        $this->assertYellow([], $this->line('кг', '2', '', '36 000', name: 'Рис 25 кг', known: '17500'), 'what it cost says which');
+        $this->assertYellow([], $this->line('кг', '50', '', '900 000', name: 'Рис 25 кг'));
+        $line = $this->line('шт', '2', '', '', name: 'Яйцо, 30 шт', base: MenuUnit::PIECE);
+        $this->assertSame([['2', '60'], ['unsure']], [array_column($line['options'], 'quantity'), array_column($line['marks'], 'value')]);
+        // A name with two weights, or a bottle and a box of them
+        $this->assertYellow(['unsure'], $this->line('меш', '2', '', '', name: 'Мука 50 кг 25 кг'));
+        $this->assertYellow(['unsure'], $this->line('шт', '3', '', '', name: 'Кола 1,5 л, 12 шт', base: MenuUnit::LITRE));
     }
 
     public function test_the_price_beside_the_last_one(): void

@@ -40,6 +40,8 @@ final class LineNumbers
 
     private readonly bool $greens;
 
+    private readonly PrintedQuantity $read;
+
     private readonly ?PrintedUnit $printed;
 
     private readonly ?PackSize $size;
@@ -62,6 +64,9 @@ final class LineNumbers
 
     private ?BigDecimal $amount = null;
 
+    /** @var array{BigDecimal, BigDecimal|null}|null another likely count, or another size of the pack */
+    private ?array $other = null;
+
     /** @var array<string, StockLineMark> */
     private array $marks = [];
 
@@ -80,11 +85,10 @@ final class LineNumbers
         private readonly bool $thousands,
         private readonly ?BigDecimal $known,
     ) {
-        $count = PrintedCount::read($row['count']['seen'][0] ?? '');
-        $rest = $count->rest ?? '';
         $likely = StockRowUnit::from($row['kept']);
-        $this->printed = PrintedUnit::read($row['unit']) ?? PrintedUnit::read($rest);
-        $this->size = PackSize::read($row['pack']) ?? PackSize::times($rest, $row['unit']) ?? PackSize::read($row['unit']) ?? PackSize::read($row['name']);
+        $this->read = $this->quantity(0);
+        $this->printed = $this->read->unit;
+        $this->size = $this->read->size;
         $this->greens = $this->printed?->isBunch() === true || ($kept === null ? $likely : $kept['unit']) === StockRowUnit::BUNCH;
         $this->base = $keptIn ?? $this->newBase($likely);
         $this->unit = $this->greens && $this->base === MenuUnit::PIECE ? StockRowUnit::BUNCH : StockRowUnit::ofBase($this->base);
@@ -107,9 +111,16 @@ final class LineNumbers
         $line = new self($row, $keptIn, $kept, $thousands, $known?->isPositive() === true ? $known : null);
         $line->chooseUnit();
         $line->readMoney($line->readCount());
+        $line->doubtCount();
         $line->guessPack();
 
         return $line->answer($priced, $seesMoney);
+    }
+
+    /** What stands in the count, the newest first */
+    private function quantity(int $seen): PrintedQuantity
+    {
+        return PrintedQuantity::of($this->row['count']['seen'][$seen] ?? '', $this->row['unit'], $this->row['pack'], $this->row['name'], $this->keptIn ?? StockRowUnit::from($this->row['kept'])->base());
     }
 
     // --- The unit -----------------------------------------------------------------------------------------------------
@@ -138,7 +149,7 @@ final class LineNumbers
         $printed = $this->printed;
         if ($this->size?->counted === true) {
             // "2 x 25 кг": two of 25, whatever stands in the unit's column
-            $this->countPacks(StockPackUnit::PIECE, BigDecimal::one());
+            $this->countPacks($printed->pack ?? StockPackUnit::PIECE, BigDecimal::one());
         } elseif ($printed?->isMeasure() === true && $printed->base !== null) {
             $this->unit = StockRowUnit::ofBase($printed->base);
             $this->each = $printed->factor;
@@ -151,7 +162,7 @@ final class LineNumbers
         } elseif ($this->kept !== null) {
             // The paper does not say: as the store chose last time
             $this->unit = $this->kept['unit'];
-        } elseif ($this->row['count']['seen'] !== []) {
+        } elseif (!$this->read->blank) {
             $this->mark(StockLineMark::UNSURE); // what the ingredient is kept in, for want of a word
         }
     }
@@ -162,12 +173,13 @@ final class LineNumbers
         $size = $this->size;
         if ($this->base === MenuUnit::PIECE) {
             $inOne = match (true) {
-                $size !== null && $size->base === MenuUnit::PIECE && $pack !== StockPackUnit::PIECE => $size->each,
+                $size !== null && $size->base === MenuUnit::PIECE && ($size->counted || $pack !== StockPackUnit::PIECE) => $size->each,
                 $size !== null && $size->times > 1 => BigDecimal::of($size->times), // a box of "12 x 1 л" is twelve bottles
                 default => null,
             };
-            if ($inOne === null && !in_array($pack, [StockPackUnit::SACK, StockPackUnit::BOX], true)) {
-                $this->each = $times; // a piece, a bottle, a packet: one
+            // A piece or a bottle is one; how many eggs are in a packet only the store knows
+            if ($inOne === null && in_array($pack, [StockPackUnit::PIECE, StockPackUnit::BOTTLE], true)) {
+                $this->each = $times;
                 $this->worked = !$times->isEqualTo(1);
 
                 return;
@@ -233,17 +245,26 @@ final class LineNumbers
     private function readCount(): ?BigDecimal
     {
         $field = $this->row['count'];
-        $this->count = $this->counted($field['seen'][0] ?? '');
+        $read = $this->read;
+        $this->count = $this->counted($read);
+        if (!$read->understood) {
+            $this->mark(StockLineMark::UNSURE);
+        }
+        if ($this->count !== null && $read->other !== null) {
+            $this->other = [$read->other, $read->otherEach];
+        }
         if ($field['state'] === Paper::CORRECTED) {
             $this->mark(StockLineMark::CORRECTED);
+            $older = $this->quantity(1);
 
-            return $this->count === null ? null : $this->counted($field['seen'][1] ?? '');
+            // "2 x 25" that was "50" was not corrected in its count
+            return $this->count !== null && $older->isLike($read) ? $this->counted($older) : null;
         }
         if ($this->count !== null) {
             return null;
         }
 
-        if ($field['state'] === Paper::CLEAR && $field['seen'] === [] && $this->size !== null && $this->pack !== null) {
+        if ($field['state'] === Paper::CLEAR && $read->blank && $this->size !== null && $this->pack !== null) {
             // "Un 50 kg" and nothing about how many: one
             $this->count = BigDecimal::one();
             $this->mark(StockLineMark::UNSURE);
@@ -265,25 +286,52 @@ final class LineNumbers
         return null;
     }
 
-    /** "1.500" is one and a half, unless only fifteen hundred goes with the price and the sum. */
-    private function counted(string $text): ?BigDecimal
+    /** "1.500" is one and a half, and "2 500" two and a half thousand, unless only the other goes with the price and the sum. */
+    private function counted(PrintedQuantity $read): ?BigDecimal
     {
-        $count = PrintedCount::read($text)?->number;
-        if ($count === null || preg_match('/^\s*[1-9]\d{0,2}[.,]\d{3}(?!\d)/', $text) !== 1) {
+        [$count, $other] = [$read->number, $read->regrouped];
+        if ($count === null || $other === null) {
             return $count;
         }
-        [$price, $sum] = [$this->money($this->row['price'])?->number, $this->money($this->row['sum'])?->number];
-        $whole = $count->multipliedBy(1000);
         if ($this->printed !== null && !$this->printed->isMeasure() && !$count->isEqualTo($count->toScale(0, RoundingMode::Down))) {
             $this->mark(StockLineMark::UNSURE); // nobody brings one and a half eggs
 
-            return $whole;
+            return $other;
         }
-        if ($price === null || $sum === null || $this->fits($count, $price, $sum)) {
-            return $count;
+        [$price, $sum] = [$this->money($this->row['price'])?->number, $this->money($this->row['sum'])?->number];
+        if ($price !== null && $sum !== null && ($this->fits($count, $price, $sum) || $this->fits($other, $price, $sum))) {
+            return $this->fits($count, $price, $sum) ? $count : $other;
+        }
+        $kilos = $other->isLessThan($count) && $this->printed?->isMeasure() === true && $this->printed->factor->isEqualTo(1);
+        $pieces = $other->isGreaterThan($count) && $this->printed?->isPiece() === true && str_contains($this->row['count']['seen'][0] ?? '', '.');
+        if ($kilos || $pieces) {
+            $this->mark(StockLineMark::UNSURE); // "2 500" kilograms, or 2 kg 500; "2.000" eggs, or two
+            $this->other = [$other, null];
         }
 
-        return $this->fits($whole, $price, $sum) ? $whole : $count;
+        return $count;
+    }
+
+    /** The other reading of the quantity, shown beside the one taken. */
+    private function doubtCount(): void
+    {
+        [$count, $size] = [$this->count, $this->size];
+        if ($count === null || $this->each === null) {
+            return;
+        }
+        // "Рис 25 кг", and 2 of "кг"; "Яйцо, 30 шт", and 2 of "шт": two, or two of those
+        $alone = $this->pack === null && $size !== null && !$size->counted && $size->base === $this->unit->base() && $this->each->isEqualTo(1) && $count->isLessThan($size->each)
+            && $count->isEqualTo($count->toScale(0, RoundingMode::Down)) && $this->unit !== StockRowUnit::BUNCH;
+        if ($alone && ($this->amount === null || $this->known === null || StockReceipts::jumps((string) $this->amount->dividedBy($count, 4, RoundingMode::HalfUp), (string) $this->known))) {
+            $this->mark(StockLineMark::UNSURE);
+            $this->other ??= [$count, $size->each];
+        }
+        if ($this->other !== null) {
+            [$other, $each] = $this->other;
+            $paid = $this->amount !== null && $this->money($this->row['sum']) === null && $each === null
+                ? $this->amount->multipliedBy($other)->dividedBy($count, 2, RoundingMode::HalfUp) : $this->amount;
+            $this->options([$count, null, $this->amount], [$other, $each, $paid]);
+        }
     }
 
     // --- What was paid ------------------------------------------------------------------------------------------------
