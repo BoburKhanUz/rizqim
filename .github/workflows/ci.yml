@@ -367,10 +367,16 @@ jobs:
               - '.github/workflows/ci.yml'
 
   backend-tests:
-    name: Backend tests
+    # In three parts on three machines (backend/tests/ci-shard.php): each test file runs in exactly one of them
+    name: Backend tests (${{ matrix.part }}/3)
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      # Every part is reported, also when another one has failed
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     defaults:
       run:
         working-directory: backend
@@ -442,6 +448,9 @@ jobs:
       - name: Generate APP_KEY
         run: php artisan key:generate --ansi
 
+      - name: This part's test files
+        run: php tests/ci-shard.php ${{ matrix.part }}/3
+
       - name: Run tests
         run: php artisan test
 
@@ -449,6 +458,7 @@ jobs:
       # dispatch, delay and pop (tests/Redis/RedisTestCase.php). The suite flushes the two Redis databases named here,
       # which are its own. An unreachable Redis fails it (it never skips), and so does a skipped test
       - name: Run the Redis testsuite
+        if: matrix.part == 1
         env:
           REDIS_HOST: 127.0.0.1
           REDIS_PORT: 6379
@@ -460,6 +470,7 @@ jobs:
       # P1-11: packages/api-spec/openapi.json must be what the code generates (model schemas come from the migrated
       # database, hence the migrate)
       - name: OpenAPI spec is up to date
+        if: matrix.part == 1
         run: |
           php artisan migrate --force --no-interaction
           if ! php artisan api-spec:export --check; then
@@ -476,10 +487,15 @@ jobs:
   # rizqim_app (DML only). A runtime path that needs ownership fails here; tests that do DDL themselves declare
   # Tests\Concerns\UsesOwnerConnection and RefreshDatabase migrates on pgsql_owner (tests/TestCase.php).
   tests-app-role:
-    name: Backend tests as the app role
+    name: Backend tests as the app role (${{ matrix.part }}/3)
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      # Every part is reported, also when another one has failed
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     defaults:
       run:
         working-directory: backend
@@ -572,6 +588,9 @@ jobs:
           echo "$got"
           [ "$got" = "t|t|f|f|58" ] || { echo "::error::rizqim_app must have BYPASSRLS and SET ROLE to rizqim_tenant (NOLOGIN, NOBYPASSRLS, not a member of the owner), and 58 tables must carry the policy"; exit 1; }
 
+      - name: This part's test files
+        run: php tests/ci-shard.php ${{ matrix.part }}/3
+
       # M4 stage 3: the whole suite with row-level security ON: every transaction of a tenant request runs as
       # rizqim_tenant, so a legitimate write that PostgreSQL would refuse fails a test here. The normal `backend-tests` job (one
       # role, the tables' owner) is the proof that the same policies change nothing where the roles are not split.
@@ -590,7 +609,7 @@ jobs:
         run: |
           count=$(cat "$RUNNER_TEMP/tenant-rls-count" 2>/dev/null || echo 0)
           echo "transactions as rizqim_tenant: $count"
-          # About 10 000 in a full run; a run without the switch has only the few dozen of TenantRoleSwitchTest itself
+          # About 18 000 in each part; a run without the switch has only the few dozen of TenantRoleSwitchTest itself
           [ "$count" -ge 3000 ] || { echo "::error::the suite ran only $count transactions as rizqim_tenant: row-level security was not exercised"; exit 1; }
           php artisan test --fail-on-skipped tests/Feature/Tenancy/TenantRoleSwitchTest.php tests/Feature/Tenancy/TenantRlsPolicyTest.php tests/Feature/Tenancy/TenantRlsInventoryTest.php tests/Feature/Tenancy/TenantRlsMigrationTest.php tests/Feature/Tenancy/TenantRlsProductionShapeTest.php tests/Feature/CheckProductionTenantRlsTest.php
 
@@ -599,15 +618,20 @@ jobs:
   # outside a transaction as rizqim_tenant too (docs/scale/M4_DESIGN.md 4.3 "As built"). What reads mode breaks is
   # silent (an empty result, not an error): a read outside a transaction that legitimately crosses stores fails a
   # test here and gets an explicit TenantRls::asApp() section. A job of its own next to tests-app-role, not a second
-  # step in it: the suite has no parallel runner and takes about half an hour, so the two passes run side by side.
+  # step in it: a part takes about 20 minutes, so the two passes run side by side.
   # The split of the roles itself is proven by tests-app-role; here they are only set up the same way.
   tests-app-role-reads:
-    name: Backend tests as the app role (reads mode)
+    name: Backend tests as the app role (reads mode) (${{ matrix.part }}/3)
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      # Every part is reported, also when another one has failed
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     # The suite takes about half an hour here; a hung run must not hold a runner for the default six hours
-    timeout-minutes: 75
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: backend
@@ -681,6 +705,9 @@ jobs:
         run: php artisan key:generate --ansi
 
       # The suite migrates on the owner connection itself (tests/TestCase.php)
+      - name: This part's test files
+        run: php tests/ci-shard.php ${{ matrix.part }}/3
+
       - name: Run tests as rizqim_app with row-level security on, reads mode
         env:
           TENANT_RLS: '1'
