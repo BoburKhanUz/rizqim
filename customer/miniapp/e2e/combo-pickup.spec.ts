@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { makeProduct, makeVariant } from '../src/test/factories'
 import type { ComboOption, ComboSlot, Product } from '../src/types'
+import { pause } from './cartFlow'
 import { expect, test } from './fixtures'
 
 // P6-31 / P6-34 on a small phone (Telegram's WebView is 360 px wide): a combo is added in two taps, the deltas are plain,
@@ -172,6 +173,7 @@ test('a pickup time is picked at checkout, shown in the summary, sent with the o
   const [placed] = api.callsTo('POST', '/orders')
   expect(placed.body).toMatchObject({ type: 'pickup', pickup_at: pickupSlots().slots[0].at })
 
+  await pause(page)
   await page.getByRole('link', { name: 'Buyurtmani kuzatish' }).click()
   const active = page.getByRole('region', { name: 'Faol buyurtmalar' })
   await expect(active.getByTestId('order-pickup-at')).toContainText('Bugun, 18:30')

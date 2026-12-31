@@ -13,6 +13,7 @@ import { useLanguageStore } from '../../store/languageStore';
 import { useAddressStore } from '../../store/useAddressStore';
 import type { ApiResponse } from '../../types';
 import { addressCardText } from '../address/placeNames';
+import { AddressIcon } from '../address/AddressIcon';
 import { AddressText } from '../address/AddressText';
 import { toLatLng } from '../address/coordinates';
 import { AddressForm, type Locations } from './AddressForm';
@@ -74,7 +75,7 @@ function AddressList() {
                   className={cx('flex min-h-20 min-w-0 flex-1 cursor-pointer items-center gap-3.5 rounded-control py-1.5 text-left', FOCUS)}
                 >
                   <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-field bg-soft">
-                    <MapPin className="size-[22px]" />
+                    <AddressIcon title={address.title} className="size-[22px]" />
                   </span>
                   <span className="min-w-0">
                     <span className="flex flex-wrap items-center gap-x-2">

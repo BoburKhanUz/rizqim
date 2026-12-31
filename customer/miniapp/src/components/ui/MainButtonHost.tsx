@@ -1,16 +1,17 @@
 import { useMainButtonFallback } from '../../hooks/useMainButton';
-import { useOffline } from '../../platform/hooks';
+import { useKeyboard, useOffline } from '../../platform/hooks';
 import { Button, cx } from '@rizqim/ui';
 import { useLook } from '../../lib/look';
 import { ShopButton } from '../look/ShopButton';
 import { OFF_BUTTON } from './offButton';
 
-// The in-page stand-in for Telegram's MainButton (hooks/useMainButton.ts), drawn in the bottom dock above the
-// navigation. Without a connection it waits (the installed app; Telegram's build covers the whole app then), unless the
-// screen says it needs no server. Renders nothing while no screen asks for a main button or while Telegram's own is used.
+// The main button of the page (hooks/useMainButton.ts), drawn in the bottom dock above the navigation: the customer's always,
+// the staff's where Telegram's own is not there. Without a connection it waits (the installed app; Telegram's build covers the
+// whole app then), unless the screen says it needs no server. Renders nothing while no screen asks for it.
 export function MainButtonHost() {
   const { owner, text, amount, enabled, waiting, progress, visible, needsNetwork, onClick } = useMainButtonFallback();
   const { offline: disconnected } = useOffline();
+  const { open: typing } = useKeyboard();
   const offline = disconnected && needsNetwork;
   const shop = useLook() === 'shop';
   if (!owner || !visible) return null;
@@ -18,7 +19,12 @@ export function MainButtonHost() {
   const off = ((!enabled && !waiting) || offline) && !progress;
   if (shop) {
     return (
-      <div data-testid="main-button" className="bg-page px-5 pt-2.5 pb-3">
+      <div
+        data-testid="main-button"
+        // The field keeps the focus: else the keyboard goes at the first touch and the button moves away from under the finger
+        onMouseDown={typing ? (event) => event.preventDefault() : undefined}
+        className="bg-page px-5 pt-2.5 pb-3"
+      >
         <ShopButton
           // Off, it is grey and says why
           kind={off ? 'soft' : 'main'}

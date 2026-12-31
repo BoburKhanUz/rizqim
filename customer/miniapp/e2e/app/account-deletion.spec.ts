@@ -1,5 +1,6 @@
 import { look } from '../checkoutFlow'
 import { EXECUTE_AFTER, installDeletion } from '../deletionFlow'
+import { settled } from '../settled'
 import { expect, test } from './sessionServer'
 
 // C1-W5: deleting the account from the installed app (the Mini App: e2e/account-deletion.spec.ts)
@@ -18,6 +19,7 @@ test('asked for, signed out with the day it happens; signed in again it can be t
   await expect(page.getByRole('heading', { name: "So'rovingiz qabul qilindi" })).toBeVisible()
   await look(page, 'app-deletion-done')
   expect(deletion.state).toMatchObject({ state: 'pending' })
+  await settled(page)
   await page.getByRole('button', { name: 'Tushunarli' }).click()
   await expect(page.getByTestId('app-sign-in-gate')).toBeVisible()
   await expect.poll(() => session.holds().session).toBe(false)

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { pause } from './cartFlow'
 import { expect, test } from './fixtures'
 
 // Wave M2: the home feed is light cards (GET /catalog?view=cards) and the store lists come a page at a time. For the
@@ -23,6 +24,7 @@ test('home: a plain dish goes into the cart from its card at once, without loadi
   await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
   await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: /Olib ketish/ }).click()
+  await pause(page)
   await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
   await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
   expect(api.callsTo('POST', '/orders')[0].body).toMatchObject({ items: [{ variant_id: 'b0000000-0000-4000-8000-000000000001', quantity: 1 }] })

@@ -61,10 +61,12 @@ interface OwnerProps {
   visible?: boolean;
   settle?: boolean;
   target?: string;
+  hostButton?: boolean;
 }
 
-function Owner({ text, onClick = () => {}, enabled, waiting, progress, visible, settle, target }: OwnerProps) {
-  useMainButton({ text, onClick, enabled, waiting, progress, visible, settle, target });
+// The staff's screens ask for Telegram's own button; these tests are about it wherever Telegram is there
+function Owner({ text, onClick = () => {}, enabled, waiting, progress, visible, settle, target, hostButton = true }: OwnerProps) {
+  useMainButton({ text, onClick, enabled, waiting, progress, visible, settle, target, hostButton });
   return null;
 }
 
@@ -287,6 +289,53 @@ describe.each(['6.0', '8.0'])("useMainButton inside Telegram %s (Telegram's Main
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(mainButton.setParams.mock.calls.length).toBeGreaterThan(calls);
     stop();
+  });
+});
+
+// The customer's main button stands above the tabs, in the page's own orange: never Telegram's, which is under everything
+describe('useMainButton of a shop page inside Telegram', () => {
+  beforeEach(() => openInTelegram('8.0'));
+
+  it("is the page's own, and Telegram's stays hidden", () => {
+    const onClick = vi.fn();
+    render(
+      <>
+        <Owner text="Buyurtma berish" onClick={onClick} hostButton={false} />
+        <MainButtonHost />
+      </>,
+    );
+    expect(mainButton.isVisible).toBe(false);
+    expect(mainButton.setParams).not.toHaveBeenCalled();
+    fireEvent.click(dockButton()!);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes over from a staff screen's and gives it back", () => {
+    const screens = (shop: boolean) => (
+      <>
+        <Owner text="Olib ketdim" />
+        {shop && <Owner text="Buyurtma berish" hostButton={false} />}
+        <MainButtonHost />
+      </>
+    );
+    const { rerender } = render(screens(false));
+    expect(mainButton).toMatchObject({ text: 'Olib ketdim', isVisible: true });
+    expect(dockButton()).not.toBeInTheDocument();
+    rerender(screens(true));
+    expect(mainButton.isVisible).toBe(false);
+    expect(clickHandlers.size).toBe(0);
+    expect(dockButton()).toHaveTextContent('Buyurtma berish');
+    rerender(screens(false));
+    expect(mainButton).toMatchObject({ text: 'Olib ketdim', isVisible: true });
+    expect(clickHandlers.size).toBe(1);
+    expect(dockButton()).not.toBeInTheDocument();
+  });
+
+  it('is not left behind by a role that changed: the screen of the other role hides it', () => {
+    const { rerender } = render(<Owner key="staff" text="Yetkazildi" />);
+    expect(mainButton.isVisible).toBe(true);
+    rerender(<Owner key="customer" text="Yangi manzil qo'shish" hostButton={false} />);
+    expect(mainButton.isVisible).toBe(false);
   });
 });
 

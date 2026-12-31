@@ -20,10 +20,9 @@ export function FloatingCartBar() {
   if (totalItems === 0 || typing) return null;
 
   return (
-    // The dock leaves the safe area under it: the ground goes down over it too
     <div
       data-testid="cart-bar"
-      className="relative border-t border-line bg-page px-5 pt-3 pb-[max(12px,calc(22px-var(--rz-inset-bottom)))] after:absolute after:inset-x-0 after:top-full after:h-[var(--rz-inset-bottom)] after:bg-page"
+      className="border-t border-line bg-page px-5 pt-3 pb-[max(12px,calc(22px-var(--rz-inset-bottom)))]"
     >
       <NavLink to="/cart" onClick={() => hapticFeedback('medium')} className={shopButtonClasses({ kind: 'main', fullWidth: true, className: 'px-5! justify-between!' })}>
         <span className="min-w-0 text-left">{t('cartTab', { count: totalItems })}</span>

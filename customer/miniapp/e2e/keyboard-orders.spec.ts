@@ -64,6 +64,7 @@ test('the name', async ({ page, api }) => {
   await type(page, field)
   await aboveKeyboard(page, 'Malumotlar', { field, button: page.getByRole('button', { name: 'Saqlash' }), out: wayBack(page) })
   // Saved at the first tap: the page is left
+  await settled(page)
   await page.getByRole('button', { name: 'Saqlash' }).click()
   await expect(page).toHaveURL(/\/profile$/)
 })

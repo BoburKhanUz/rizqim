@@ -105,6 +105,7 @@ test('before the pause: the manager is in the partner web, the customer has a ca
 
   await customer.goto(`/store/${seed.store.uuid}`)
   await add().click()
+  await settled()
   await customer.getByRole('link', { name: /^Savat, 1 ta taom/ }).click()
   await customerSees(true)
 })
@@ -151,9 +152,11 @@ test('paused again and opened by hand: the customer orders', async () => {
   await expect(customer.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
 
   // Taken back: the order journey starts from an empty board
+  await settled()
   await customer.getByRole('link', { name: 'Buyurtmani kuzatish' }).click()
   const active = customer.getByRole('region', { name: 'Faol buyurtmalar' })
   await active.getByRole('link', { name: /: batafsil$/ }).first().click()
+  await settled()
   await customer.getByRole('button', { name: /Bekor qilish/ }).click()
   await settled()
   await customer.getByRole('dialog').getByRole('button', { name: 'Bekor qilish', exact: true }).click()

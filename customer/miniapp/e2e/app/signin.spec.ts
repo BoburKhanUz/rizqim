@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { unreadable } from '../catalogFlow'
+import { settled } from '../settled'
 import { FAKE_NATIVE_KEY } from './fakeNative'
 import { answer, daysAgo, expect, fixtureBody, INSTALL_ID, test, type SessionServer } from './sessionServer'
 
@@ -140,6 +141,7 @@ test.describe('Telegram approval', () => {
     await button(page, 'Open a new account').click()
     // A new account: the name, then home
     await expect(heading(page, 'What is your name?')).toBeVisible()
+    await settled(page)
     await button(page, 'Skip').click()
     await expect(home(page)).toBeVisible()
     expect(session.sentTo(DECLINE)[0].body).toEqual({ approval_token: '<approval-token>' })

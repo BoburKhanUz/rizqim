@@ -262,7 +262,7 @@ function OpenBatchForm({ branchId, lastYields, products, onDone }: { branchId: n
   };
 
   // The one action of the open form, at the bottom
-  useMainButton({ text: tx('openAction'), onClick: submit, enabled: product !== undefined && amount !== null, progress: open.isPending });
+  useMainButton({ hostButton: true, text: tx('openAction'), onClick: submit, enabled: product !== undefined && amount !== null, progress: open.isPending });
 
   return (
     <Card className="flex flex-col gap-4">

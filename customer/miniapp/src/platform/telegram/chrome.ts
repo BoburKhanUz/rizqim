@@ -6,6 +6,7 @@
 // Through lib/telegram, not ./webapp: that module is the one the unit tests replace with a fake WebApp
 import { tg } from '../../lib/telegram';
 import { resolveCssColor, useThemeStore } from '../theme';
+import type { HostViewport } from '../../features/appshell/keyboard';
 import type { ColorScheme, NativeMainButtonParams, PopupButtonSpec } from '../types';
 
 export type { ColorScheme, NativeMainButtonParams, PopupButtonSpec };
@@ -161,6 +162,24 @@ export function startTelegramChrome(): () => void {
     safely(() => off.call(app, 'themeChanged', onThemeChanged));
     for (const event of INSET_EVENTS) safely(() => off.call(app, event, onInsetsChanged));
   };
+}
+
+/* ----------------------------------------------------------------- viewport */
+
+// What is seen of the page, as Telegram tells it: less while a keyboard is open, and while the panel is open only by half.
+// undefined: it says nothing, or nothing that can be a height
+export function hostViewport(): HostViewport | undefined {
+  const app = webApp();
+  if (!isTelegramHost() || !app) return undefined;
+  const { viewportHeight: height, viewportStableHeight: stable, isExpanded } = app;
+  return Number.isFinite(height) && Number.isFinite(stable) ? { height: height!, stable: stable!, expanded: isExpanded !== false } : undefined;
+}
+
+export function onViewportChanged(listener: () => void): () => void {
+  const app = webApp();
+  if (typeof app?.onEvent !== 'function') return () => {};
+  safely(() => app.onEvent!('viewportChanged', listener));
+  return () => safely(() => app.offEvent?.('viewportChanged', listener));
 }
 
 /* -------------------------------------------------------------- back button */

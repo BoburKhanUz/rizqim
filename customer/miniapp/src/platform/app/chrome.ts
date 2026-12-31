@@ -32,6 +32,11 @@ export function startTelegramChrome(): () => void {
   return () => {};
 }
 
+// The host says nothing of the visible height here: the shell's own keyboard events do (native.ts)
+export const hostViewport: () => undefined = () => undefined;
+
+export const onViewportChanged: (listener: () => void) => () => void = () => () => {};
+
 // False: the page keeps its own back control. (The system back is C1-W3: src/platform/app/appHooks.ts.)
 export const showTelegramBackButton: (onBack: () => void) => (() => void) | false = () => false;
 

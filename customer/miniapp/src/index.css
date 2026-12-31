@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "@rizqim/ui/styles.css";
 
+/* The keyboard leaves little of the screen (features/appshell/keyboard.ts, data-low) */
+@custom-variant low (:root[data-low] &);
+
 /*
  * Mini App specifics on top of the shared design tokens (packages/ts/ui/src/styles.css, docs/DESIGN.md).
  *
@@ -50,6 +53,15 @@
   --rz-inset-left: calc(var(--rz-safe-left) + var(--rz-content-left));
   --rz-inset-right: calc(var(--rz-safe-right) + var(--rz-content-right));
 }
+/* An open keyboard (features/appshell/keyboard.ts) covers the home indicator: nothing keeps clear of it above the keyboard */
+:root[data-keyboard] {
+  --rz-inset-bottom: 0px;
+}
+/* Little is left above it: what stands at the bottom goes to the end of the page and takes no room from the field */
+:root[data-low] {
+  --rz-dock-height: 0px !important;
+  --rz-bar-height: 0px !important;
+}
 
 /*
  * The customer's own look (docs/DESIGN.md, "Mijoz ilovasining ko'rinishi"): the names below, for the customer's screens
@@ -58,9 +70,8 @@
  */
 :root {
   --rz-action: #f4590b;
+  --rz-tab-on: var(--rz-action);
   --rz-on-action: #ffffff;
-  /* The orange under smaller white words: Telegram's own main button, whose letters are Telegram's */
-  --rz-action-deep: #c2410c;
   --rz-ink: #0f172a;
   --rz-on-ink: #ffffff;
   --rz-soft: #f4f5f7;
@@ -75,8 +86,9 @@
   --rz-plate-burger: #ffe3a6;
   --rz-plate-pizza: #f9dccb;
   --rz-plate-cake: #f8dde2;
-  /* The black card. In the dark theme it is a raised surface: black on dark would be a hole */
+  /* The black card. In the dark theme it is black without a hue, and its edge tells it from the ground */
   --rz-night: #0f172a;
+  --rz-night-line: transparent;
   --rz-on-night: #ffffff;
   --rz-night-muted: #cbd5e1;
 }
@@ -89,8 +101,8 @@
 
 /* Twice, as in the package: a dark theme that is asked for, and a dark system */
 :root[data-theme="dark"] {
-  --rz-ink: #f1f5f9;
-  --rz-on-ink: #0f172a;
+  --rz-ink: #f5f5f7;
+  --rz-on-ink: #101012;
   --rz-soft: rgba(255, 255, 255, 0.08);
   --rz-outline: rgba(255, 255, 255, 0.24);
   --rz-track: rgba(255, 255, 255, 0.16);
@@ -101,12 +113,14 @@
   --rz-plate-burger: #4a3d20;
   --rz-plate-pizza: #47342b;
   --rz-plate-cake: #463238;
-  --rz-night: #2a3a4f;
+  --rz-night: #101012;
+  --rz-night-line: rgba(255, 255, 255, 0.1);
+  --rz-night-muted: #c7c7cc;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --rz-ink: #f1f5f9;
-    --rz-on-ink: #0f172a;
+    --rz-ink: #f5f5f7;
+    --rz-on-ink: #101012;
     --rz-soft: rgba(255, 255, 255, 0.08);
     --rz-outline: rgba(255, 255, 255, 0.24);
     --rz-track: rgba(255, 255, 255, 0.16);
@@ -117,7 +131,9 @@
     --rz-plate-burger: #4a3d20;
     --rz-plate-pizza: #47342b;
     --rz-plate-cake: #463238;
-    --rz-night: #2a3a4f;
+    --rz-night: #101012;
+    --rz-night-line: rgba(255, 255, 255, 0.1);
+    --rz-night-muted: #c7c7cc;
   }
 }
 
@@ -132,9 +148,26 @@
   --rz-on-brand: var(--rz-on-ink);
   --rz-brand-soft: var(--rz-soft);
   --rz-brand-soft-fg: var(--rz-fg);
+  /* No blue among the customer's colours: what is only to know is said in the quiet grey */
+  --rz-info-soft: var(--rz-soft);
+  --rz-info-soft-fg: var(--rz-fg);
   --radius-control: 14px;
   --radius-card: 18px;
   --radius-sheet: 28px;
+}
+/* The package's bluish greys stand out on Telegram's dark ground, which is a plain grey: here they have no hue. The words of
+   the open tab are small: their orange is a little lighter than the button's. Twice, as above */
+:root[data-look="shop"][data-theme="dark"] {
+  --rz-tab-on: #ff6a1f;
+  --rz-fg-muted: #aeaeb2;
+  --rz-fg-subtle: var(--rz-host-fg-subtle, #8e8e93);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-look="shop"]:not([data-theme="light"]) {
+    --rz-tab-on: #ff6a1f;
+    --rz-fg-muted: #aeaeb2;
+    --rz-fg-subtle: var(--rz-host-fg-subtle, #8e8e93);
+  }
 }
 
 html[data-offline] {
@@ -144,6 +177,7 @@ html[data-offline] {
 @theme {
   --color-action: var(--rz-action);
   --color-on-action: var(--rz-on-action);
+  --color-tab-on: var(--rz-tab-on);
   --color-ink: var(--rz-ink);
   --color-on-ink: var(--rz-on-ink);
   --color-soft: var(--rz-soft);
@@ -157,6 +191,7 @@ html[data-offline] {
   --color-plate-pizza: var(--rz-plate-pizza);
   --color-plate-cake: var(--rz-plate-cake);
   --color-night: var(--rz-night);
+  --color-night-line: var(--rz-night-line);
   --color-on-night: var(--rz-on-night);
   --color-night-muted: var(--rz-night-muted);
 
@@ -271,7 +306,7 @@ html[data-offline] {
   }
   /* Keeps a fixed element above the dock (toasts, floating buttons of a page) */
   .bottom-dock {
-    bottom: calc(var(--rz-dock-height) + 12px);
+    bottom: calc(var(--rz-dock-height) + var(--rz-keyboard, 0px) + 12px);
   }
 
   /* While the "no connection" line is shown (the installed app only) the page and what sticks to its top start below it */

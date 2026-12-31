@@ -7,6 +7,7 @@ use App\Services\Geo\CachedGeocoder;
 use App\Services\Geo\GeocodedPlace;
 use App\Services\Geo\GeocoderInterface;
 use App\Services\Geo\GeocoderManager;
+use Database\Seeders\LocationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
@@ -507,4 +508,34 @@ class GeocodeApiTest extends TestCase
             ->assertJsonPath('data.region', null);
     }
 
+    // ---- Uzbek names in the text (names themselves: PlaceNamesTest) ----
+
+    public function test_the_address_text_names_a_district_in_uzbek_and_the_providers_own_names_stay(): void
+    {
+        $this->seed(LocationSeeder::class);
+        $place = $this->nominatimPlace([
+            'display_name' => 'улица Навои, Sarvontepa mahallasi, Andijon shahri, Алтынкульский район, Andijon viloyati, 170100, Oʻzbekiston',
+            'address' => ['city' => 'Andijon shahri', 'county' => 'Алтынкульский район', 'state' => 'Andijon viloyati', 'postcode' => '170100', 'country' => 'Oʻzbekiston'],
+        ]);
+        Http::fake([self::NOMINATIM . '/reverse*' => Http::response($place), self::NOMINATIM . '/search*' => Http::response([$place])]);
+
+        $text = 'улица Навои, Sarvontepa mahallasi, Andijon shahri, Oltinko‘l tumani, Andijon viloyati';
+        $this->reverse()->assertOk()
+            ->assertJsonPath('data.address', $text)
+            // The apps match this one against name / name_ru of GET /locations
+            ->assertJsonPath('data.district', 'Алтынкульский район')
+            ->assertJsonPath('data.region', 'Andijon viloyati');
+        $this->search('Sarvontepa')->assertOk()->assertJsonPath('data.0.address', $text);
+    }
+
+    public function test_an_answer_cached_with_a_russian_name_is_given_in_uzbek_too(): void
+    {
+        $this->seed(LocationSeeder::class);
+        Cache::put('geocode:nominatim:reverse:41.29950,69.24010', ['place' => [
+            'address' => 'Kuyganyor, Алтынкульский район, Andijon viloyati', 'lat' => 41.2995, 'lng' => 69.2401, 'district' => 'Алтынкульский район', 'region' => 'Andijon viloyati',
+        ]], 600);
+
+        $this->reverse()->assertOk()->assertJsonPath('data.address', 'Kuyganyor, Oltinko‘l tumani, Andijon viloyati');
+        Http::assertNothingSent();
+    }
 }

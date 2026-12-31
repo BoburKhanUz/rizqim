@@ -275,6 +275,7 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
 
   // The one action of the screen, always at the bottom
   useMainButton({
+    hostButton: true,
     text: uz ? 'Sozlamalarni saqlash' : 'Сохранить настройки',
     onClick: () => formRef.current?.requestSubmit(),
     progress: saveSettings.isPending,

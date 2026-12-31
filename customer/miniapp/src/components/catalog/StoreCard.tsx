@@ -63,7 +63,7 @@ export function StoreCard({ store, variant, isFavorite = false, onToggleFavorite
             ) : (
               <StoreLogo name={store.name} logoUrl={store.logo_url} className={cx('size-20 rounded-tile bg-surface!', off && 'grayscale')} />
             )}
-            {state && <span className="absolute bottom-2.5 left-2.5 max-w-[calc(100%-20px)] rounded-full bg-night px-3 py-1 text-caption font-bold text-on-night">{state}</span>}
+            {state && <span className="absolute bottom-2.5 left-2.5 max-w-[calc(100%-20px)] rounded-full bg-night px-3 py-1 text-caption font-bold text-on-night ring-1 ring-night-line ring-inset">{state}</span>}
           </span>
           <span className="flex flex-col gap-0.5">
             <span className="flex items-center justify-between gap-3">

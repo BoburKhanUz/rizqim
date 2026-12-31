@@ -30,10 +30,13 @@ export function InvitePage() {
     <div className="px-5 pb-4 animate-fade-in">
       <PageHeader title={tx('invite')} back />
 
-      <NightCard className="relative mt-2 min-h-[236px] overflow-hidden px-[22px] pt-6">
+      <NightCard className="mt-2 flex min-h-[236px] flex-col px-[22px] pt-6">
         <p className="text-[44px]/[50px] font-extrabold break-words">{formatMoney(INVITE_BONUS, language)}</p>
-        <p className="mt-1.5 max-w-[210px] text-[18px]/[25px] font-semibold">{tx('inviteFor')}</p>
-        <Gift aria-hidden="true" strokeWidth={1.25} className="absolute -right-6 -bottom-6 size-[176px] text-action" />
+        {/* The gift is beside the words, or under them where there is no room: never over them, never cut */}
+        <div className="mt-1.5 flex flex-1 flex-wrap items-end justify-end gap-x-3 gap-y-2">
+          <p className="flex-1 basis-[150px] self-start text-[18px]/[25px] font-semibold">{tx('inviteFor')}</p>
+          <Gift aria-hidden="true" strokeWidth={1.25} className="size-[clamp(100px,31vw,140px)] shrink-0 text-action" />
+        </div>
       </NightCard>
 
       <ol className="mt-6 flex flex-col gap-4">

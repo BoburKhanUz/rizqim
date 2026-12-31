@@ -25,6 +25,7 @@ async function openCart(page: Page) {
 // "#<code>" too. So the code is looked for in the orders list only, never on whatever screen is still up.
 async function openPlacedOrder(page: Page, shortCode: string | null): Promise<Locator> {
   expect(shortCode).toBeTruthy()
+  await pause(page)
   await page.getByRole('link', { name: 'Buyurtmani kuzatish' }).click()
   const active = page.getByRole('region', { name: 'Faol buyurtmalar' })
   await active.getByRole('link', { name: `#${shortCode}: batafsil` }).click()
@@ -138,6 +139,7 @@ test.describe('sold by weight', () => {
     await sheet.getByRole('button', { name: /^Savatga/ }).click()
     await expect(dish(page, 'Qazi').getByRole('button', { name: /^Qazi: savatda 1,5\skg$/ })).toBeVisible()
 
+    await pause(page)
     await openCart(page)
     const line = page.getByRole('listitem').filter({ hasText: 'Qazi' })
     await expect(line.getByText(/1,5.kg/).first()).toBeVisible()

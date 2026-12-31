@@ -77,7 +77,7 @@ function Bar({ items, shop, onTheWay }: BarProps) {
               shop ? 'min-h-15.5 pt-2 pb-0.5 text-footnote leading-[1.23]' : 'min-h-14 py-2 text-caption',
               'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand',
               shop
-                ? isActive ? 'font-extrabold text-action' : 'font-semibold text-fg-muted'
+                ? isActive ? 'font-extrabold text-tab-on' : 'font-semibold text-fg-muted'
                 : isActive ? 'font-bold text-brand' : 'font-medium text-fg-muted',
             )}
           >

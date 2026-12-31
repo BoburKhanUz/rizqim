@@ -1,4 +1,4 @@
-import { addLavashToCart } from './cartFlow'
+import { addLavashToCart, pause } from './cartFlow'
 import { expect, test, userStorageKey } from './fixtures'
 
 test('customer orders for pickup and sees the order among the active ones', async ({ page, api }) => {
@@ -20,6 +20,7 @@ test('customer orders for pickup and sees the order among the active ones', asyn
   })
   expect(api.orders).toHaveLength(1)
 
+  await pause(page)
   await page.getByRole('link', { name: 'Buyurtmani kuzatish' }).click()
 
   const active = page.getByRole('region', { name: 'Faol buyurtmalar' })
@@ -51,6 +52,7 @@ test('customer orders for delivery to a saved address', async ({ page, api }) =>
     branch_id: null,
   })
 
+  await pause(page)
   await page.getByRole('link', { name: 'Buyurtmani kuzatish' }).click()
   const active = page.getByRole('region', { name: 'Faol buyurtmalar' })
   await expect(active.getByText("37 000 so'm")).toBeVisible() // 25 000 + the 12 000 delivery fee
