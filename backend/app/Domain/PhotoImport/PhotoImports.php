@@ -137,18 +137,20 @@ abstract class PhotoImports
      * @param  array<string, mixed>  $row  its own columns
      * @param  Builder<TImport>  $place  where one open import may be: the store's, the branch's
      * @param  non-empty-list<Picture>  $pictures
+     * @param  (\Closure(TImport): void)|null  $mayDiscard  throws when the open one is not to be thrown away
      * @return TImport
      *
      * @throws ImportRefused
      */
-    protected function begin(int $storeId, array $row, Builder $place, array $pictures, Request $request): PhotoImport
+    protected function begin(int $storeId, array $row, Builder $place, array $pictures, Request $request, ?\Closure $mayDiscard = null): PhotoImport
     {
-        return $this->withFiles($storeId, $pictures, fn (array $paths) => DB::transaction(function () use ($storeId, $row, $place, $pictures, $paths, $request) {
+        return $this->withFiles($storeId, $pictures, fn (array $paths) => DB::transaction(function () use ($storeId, $row, $place, $pictures, $paths, $request, $mayDiscard) {
             // One at a time on the whole platform: its day's limit is counted here, and a place has one open import
             DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [self::table()]);
             $this->mayStart($storeId);
             $open = $place->open()->lockForUpdate()->first();
             if ($open !== null) {
+                $mayDiscard?->__invoke($open);
                 $this->close($open, MenuImportStatus::DISCARDED);
             }
             $import = (static::imports())::query()->create(['store_id' => $storeId] + $row);
@@ -300,7 +302,7 @@ abstract class PhotoImports
         $photo = $import->readings()->create([
             'store_id' => $import->store_id, 'n' => $n, 'path' => $path, 'width' => $picture->width, 'height' => $picture->height,
             'status' => MenuImportPhotoStatus::READING,
-        ] + $this->photoRow($picture));
+        ] + $this->photoRow($import, $picture, $n));
         $job = $this->reading((int) $photo->id, $import->store_id);
         // Without a queue nobody will read it: said at once, so the person can send it again. Never a failed request: the
         // import is saved by now
@@ -308,11 +310,12 @@ abstract class PhotoImports
     }
 
     /**
-     * Columns of a photo that only this kind has.
+     * Columns of a photo that only this kind has; called under the import's lock, before the photo is in it.
      *
+     * @param  TImport  $import
      * @return array<string, mixed>
      */
-    protected function photoRow(Picture $picture): array
+    protected function photoRow(PhotoImport $import, Picture $picture, int $n): array
     {
         return [];
     }

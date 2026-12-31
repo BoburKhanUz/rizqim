@@ -12,6 +12,12 @@ final class StockImportRefused extends ImportRefused
         return new self('stock_import_closed', "Bu ro'yxat yopilgan: omborga kirim qilingan yoki bekor qilingan.", 409);
     }
 
+    /** A colleague's, which this person may not see and so may not throw away */
+    public static function open(): self
+    {
+        return new self('stock_import_open', "Bu filialda boshqa xodim rasmdan kirim kiritmoqda. U tugatgach yuboring yoki kirimni qo'lda yozing.", 409);
+    }
+
     public static function reading(): self
     {
         return new self('stock_import_reading', "Rasmlar hali o'qilmoqda. Tugashini kuting yoki o'qilmayotgan rasmni olib tashlang.", 409);

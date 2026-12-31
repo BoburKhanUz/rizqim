@@ -4,6 +4,7 @@ namespace App\Domain\StockPhoto;
 
 use App\Domain\Ai\Picture;
 use App\Domain\PhotoImport\ImportedPhoto;
+use App\Domain\PhotoImport\PhotoImport;
 use App\Domain\PhotoImport\PhotoImports;
 use App\Domain\PhotoImport\ReadPhoto;
 use App\Domain\Pos\Billing\PosActionException;
@@ -15,6 +16,7 @@ use App\Enums\MenuImportPhotoStatus;
 use App\Enums\MenuImportStatus;
 use App\Enums\MenuUnit;
 use App\Enums\StockLineMark;
+use App\Enums\StockLineOut;
 use App\Enums\StockRowUnit;
 use App\Jobs\ReadStockPhoto;
 use App\Models\Branch;
@@ -48,7 +50,7 @@ use Ramsey\Uuid\Uuid;
  * @phpstan-import-type Head from Sheet
  * @phpstan-import-type Remembered from Printed\Goods
  * @phpstan-import-type Said from StoreGoods
- * @phpstan-type Kept array{key: string, ingredient_id: int|null, new: array{name: string, base_unit: MenuUnit}|null, quantity: string, unit: StockRowUnit, amount: string|null, pack_each: string|null, pack_confirmed: bool}
+ * @phpstan-type Kept array{key: string, ingredient_id: int|null, new: array{name: string, base_unit: MenuUnit}|null, quantity: string, unit: StockRowUnit, amount: string|null, pack_each: string|null, pack_confirmed: bool, free: bool}
  * @phpstan-type Result array{receipt_uuid: string, lines: int, created: int, total: string}
  */
 final class StockImports extends PhotoImports
@@ -59,6 +61,9 @@ final class StockImports extends PhotoImports
 
     /** What the receipt's idempotency key is made in (UUID v5): one import, one receipt */
     private const RECEIPT_KEYS = '5a0f6f0e-9a52-4d0c-8f5e-3c1c0b7f4e21';
+
+    /** How long a colleague's open list, which the next person cannot see, keeps its place */
+    private const IN_HAND_HOURS = 12;
 
     public function __construct(
         private readonly StockReceipts $receipts,
@@ -100,16 +105,29 @@ final class StockImports extends PhotoImports
         return new ReadStockPhoto($photoId, $storeId);
     }
 
-    protected function photoRow(Picture $picture): array
+    /**
+     * @param  StockImport  $import
+     *
+     * @throws ValidationException the same picture is in the import already: its lines would be there twice
+     */
+    protected function photoRow(PhotoImport $import, Picture $picture, int $n): array
     {
-        return ['picture_hash' => hash('sha256', $picture->jpeg)];
+        $hash = hash('sha256', $picture->jpeg);
+        if ($import->photos()->where('picture_hash', $hash)->exists()) {
+            throw ValidationException::withMessages([$import->wasRecentlyCreated ? 'photos.' . ($n - 1) : 'photo' => 'Bu rasm ikki marta tanlangan. Har sahifani bir marta yuboring.']);
+        }
+
+        return ['picture_hash' => $hash];
     }
 
     // --- Reading an import --------------------------------------------------------------------------------------------
 
-    public function open(Branch $branch): ?StockImport
+    /** The open import of a branch, if this person may see it */
+    public function open(Branch $branch, Viewer $viewer): ?StockImport
     {
-        return $this->ofStore((int) $branch->store_id)->where('branch_id', $branch->id)->open()->with('photos')->first();
+        $import = $this->ofStore((int) $branch->store_id)->where('branch_id', $branch->id)->open()->with('photos')->first();
+
+        return $import !== null && $viewer->sees($import) ? $import : null;
     }
 
     /**
@@ -135,6 +153,8 @@ final class StockImports extends PhotoImports
             'total' => $total,
             'same_as' => $import->closed === null ? $this->sameAs($import, $paper, $total, $viewer) : null,
             'lines' => array_map(fn (array $line) => array_diff_key($line, ['lesson' => true]), $lines),
+            'lines_max' => self::LINES_MAX,
+            'lines_cut' => $import->closed === null ? $sheet->cut() : 0,
             'result' => $import->result,
         ];
     }
@@ -150,7 +170,7 @@ final class StockImports extends PhotoImports
         /** @var array<int, Page> $pages */
         $names = array_merge(...array_map(fn (array $page) => array_column($page['lines'], 'name'), array_values($pages)));
 
-        return new Sheet($pages, $this->goods->of($import->store_id, $names));
+        return new Sheet($pages, $this->goods->of($import->store_id, $names), $import->photos->pluck('id', 'n')->all());
     }
 
     /**
@@ -201,18 +221,23 @@ final class StockImports extends PhotoImports
     // --- Photos -------------------------------------------------------------------------------------------------------
 
     /**
-     * A new import; the branch's open one, if any, is discarded.
+     * A new import; the branch's open one, if any, is discarded. A colleague's that this person may not see is not, while it
+     * may still be in somebody's hands.
      *
      * @param  non-empty-list<Picture>  $pictures
      *
      * @throws StockImportRefused
      */
-    public function start(Branch $branch, array $pictures, ?CashMovement $expense, User $user, Request $request): StockImport
+    public function start(Branch $branch, array $pictures, ?CashMovement $expense, Viewer $viewer, Request $request): StockImport
     {
         $storeId = (int) $branch->store_id;
 
-        return $this->begin($storeId, ['branch_id' => $branch->id, 'cash_movement_id' => $expense?->id, 'created_by' => $user->id],
-            $this->ofStore($storeId)->where('branch_id', $branch->id), $pictures, $request);
+        return $this->begin($storeId, ['branch_id' => $branch->id, 'cash_movement_id' => $expense?->id, 'created_by' => $viewer->user->id],
+            $this->ofStore($storeId)->where('branch_id', $branch->id), $pictures, $request, function (StockImport $open) use ($viewer) {
+                if (!$viewer->sees($open) && $open->created_at->gt(now()->subHours(self::IN_HAND_HOURS))) {
+                    throw StockImportRefused::open();
+                }
+            });
     }
 
     /** A branch goes, and what was entered from photos there without coming to a receipt goes with it, pictures too. */
@@ -282,11 +307,15 @@ final class StockImports extends PhotoImports
             }
             $said = $this->said($ingredient, $line, $shown[$line['key']], $sheet->remembered($line['key']), $i);
             $names[] = ['printed' => $printed[$line['key']], 'said' => $said];
+            $free = $line['free'] && ($line['amount'] === null || BigDecimal::of($line['amount'])->isZero());
+            if (!$free && $line['amount'] === null && $shown[$line['key']]['leave_out'] === StockLineOut::FREE) {
+                throw ValidationException::withMessages(["lines.{$i}.amount" => "Qog'ozda narxi 0. Summasini yozing yoki tekinga kelgan bo'lsa, shuni belgilang."]);
+            }
             $rows[] = [
                 'ingredient_id' => $ingredient->id,
                 'quantity' => $this->inBase($ingredient, $line, $said['piece_each'] ?? null, $i),
                 'unit' => $ingredient->base_unit?->value,
-                'amount' => $line['amount'],
+                'amount' => $free ? null : $line['amount'],
             ];
         }
 

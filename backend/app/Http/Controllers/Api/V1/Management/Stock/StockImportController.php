@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Management\Stock;
 
 use App\Domain\Pos\Stock\PurchaseExpenses;
 use App\Domain\Pos\Stock\StockView;
+use App\Domain\StockPhoto\Printed\PaperDate;
 use App\Domain\StockPhoto\StockImports;
 use App\Domain\StockPhoto\Viewer;
 use App\Enums\MenuImportPhotoFailure;
@@ -13,6 +14,7 @@ use App\Enums\MenuUnit;
 use App\Enums\Permission;
 use App\Enums\StockLineAsk;
 use App\Enums\StockLineMark;
+use App\Enums\StockLineOut;
 use App\Enums\StockPackUnit;
 use App\Enums\StockRowUnit;
 use App\Http\Controllers\Concerns\TakesPhotos;
@@ -20,6 +22,7 @@ use App\Models\CashMovement;
 use App\Models\StockImport;
 use App\Services\Auth\PermissionService;
 use App\Support\UzValidation;
+use Carbon\CarbonImmutable;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
@@ -45,7 +48,7 @@ class StockImportController extends StockController
         . 'quantity: string|null, unit: ' . StockRowUnit::class . ', unit_label: string, units: list<array{unit: ' . StockRowUnit::class . ', label: string, each: string|null}>, '
         . 'amount: string|null, unit_price: string|null, last_price: string|null, marks: list<' . StockLineMark::class . '>, '
         . 'options: list<array{quantity: string|null, amount: string|null}>, ask: ' . StockLineAsk::class . '|null, '
-        . 'pack: array{count: string, unit: ' . StockPackUnit::class . ', label: string, each: string|null}|null}';
+        . 'pack: array{count: string, unit: ' . StockPackUnit::class . ', label: string, each: string|null}|null, leave_out: ' . StockLineOut::class . '|null}';
 
     private const RESULT = 'array{receipt_uuid: string, lines: int, created: int, total: string}';
 
@@ -55,7 +58,7 @@ class StockImportController extends StockController
         . 'photos: list<array{n: int, status: ' . MenuImportPhotoStatus::class . ', reason: ' . MenuImportPhotoFailure::class . '|null, lines: int, width: int, height: int}>, '
         . 'paper: array{number: string|null, date: string|null, supplier: string|null, total: string|null}, total: string, '
         . 'same_as: array{uuid: string, received_at: string, created_by: string|null}|null, '
-        . 'lines: list<' . self::LINE . '>, result: ' . self::RESULT . '|null}';
+        . 'lines: list<' . self::LINE . '>, lines_max: int, lines_cut: int, result: ' . self::RESULT . '|null}';
 
     private const ONE = 'array{success: true, message: string, data: ' . self::IMPORT . '}';
 
@@ -65,6 +68,8 @@ class StockImportController extends StockController
     public const PHOTO_KB = 2048;
 
     public const LINES_MAX = StockImports::LINES_MAX;
+
+    public const KEY_MAX = 32;
 
     public const DECIMAL = 'regex:/^\d{1,9}(\.\d{1,6})?$/';
 
@@ -104,7 +109,7 @@ class StockImportController extends StockController
         $this->imports->mayStart((int) $branch->store_id);
         $pictures = self::pictures($request, 'Qog\'oz rasmini tanlang.');
 
-        return $this->shown($request, $this->imports->start($branch, $pictures, $expense, $this->actor($request), $request), 201);
+        return $this->shown($request, $this->imports->start($branch, $pictures, $expense, $this->viewer($request), $request), 201);
     }
 
     /**
@@ -117,7 +122,7 @@ class StockImportController extends StockController
     public function open(Request $request): JsonResponse
     {
         $request->validate(['branch_id' => 'nullable|integer|min:1']);
-        $import = $this->imports->open($this->branch($request, Permission::STOCK_MANAGE));
+        $import = $this->imports->open($this->branch($request, Permission::STOCK_MANAGE), $this->viewer($request));
 
         return $import === null ? self::fresh($this->success(null)) : $this->shown($request, $import);
     }
@@ -232,7 +237,7 @@ class StockImportController extends StockController
             'paper.date' => 'nullable|date_format:Y-m-d',
             'paper.supplier' => 'nullable|string|max:255',
             'lines' => 'required|array|min:1|max:' . self::LINES_MAX,
-            'lines.*.key' => 'required|string|max:16|distinct:strict',
+            'lines.*.key' => 'required|string|max:' . self::KEY_MAX . '|distinct:strict',
             'lines.*.ingredient_id' => 'nullable|integer|min:1|max:999999999999999999',
             'lines.*.new' => 'nullable|array',
             'lines.*.new.name' => 'required_with:lines.*.new|string|max:120',
@@ -243,8 +248,9 @@ class StockImportController extends StockController
             'lines.*.amount' => ['nullable', 'string', 'regex:/^\d{1,12}(\.\d{1,2})?$/'],
             'lines.*.pack_each' => ['nullable', 'string', self::DECIMAL],
             'lines.*.pack_confirmed' => 'nullable|boolean',
+            'lines.*.free' => 'nullable|boolean',
             'seen_jumps' => 'nullable|array|max:' . self::LINES_MAX,
-            'seen_jumps.*' => 'string|max:16',
+            'seen_jumps.*' => 'string|max:' . self::KEY_MAX,
         ], UzValidation::messages([
             'lines.required' => 'Kamida bitta masalliq qoldiring.',
             'lines.max' => "Bitta kirimda ko'pi bilan :max ta qator bo'ladi.",
@@ -259,6 +265,7 @@ class StockImportController extends StockController
             'lines' => 'Masalliqlar', 'lines.*.key' => 'Qator', 'lines.*.ingredient_id' => 'Masalliq', 'lines.*.new' => 'Yangi masalliq',
             'lines.*.new.name' => 'Masalliq nomi', 'lines.*.new.base_unit' => "O'lchov birligi", 'lines.*.new.unit' => "O'lchov birligi",
             'lines.*.quantity' => 'Miqdor', 'lines.*.unit' => "O'lchov birligi", 'lines.*.amount' => 'Summa', 'lines.*.pack_each' => 'Bittasida qancha', 'lines.*.pack_confirmed' => 'Bittasida qancha',
+            'lines.*.free' => 'Tekin',
         ]);
 
         $lines = array_map(fn (array $line) => [
@@ -270,7 +277,11 @@ class StockImportController extends StockController
             'amount' => isset($line['amount']) && $line['amount'] !== '' ? (string) $line['amount'] : null,
             'pack_each' => isset($line['pack_each']) && $line['pack_each'] !== '' ? (string) $line['pack_each'] : null,
             'pack_confirmed' => (bool) ($line['pack_confirmed'] ?? false),
+            'free' => (bool) ($line['free'] ?? false),
         ], array_values($data['lines']));
+        if (isset($data['paper']['date']) && !PaperDate::isPossible((string) $data['paper']['date'], CarbonImmutable::now('Asia/Tashkent'))) {
+            throw ValidationException::withMessages(['paper.date' => "Hujjat sanasi oxirgi 400 kun ichida bo'lsin."]);
+        }
         $paper = fn (string $field): ?string => filled($data['paper'][$field] ?? null) ? trim((string) $data['paper'][$field]) : null;
 
         $result = $this->imports->apply($import, ['number' => $paper('number'), 'date' => $paper('date'), 'supplier' => $paper('supplier')],
@@ -296,8 +307,8 @@ class StockImportController extends StockController
     private function import(Request $request, int $id): StockImport
     {
         $import = $this->imports->find($this->storeId($request), $id);
-        // Another branch's for a caller bound to one: as if it were not there
-        if ($import === null || !$this->permissions->allows($request->user(), Permission::STOCK_MANAGE, $import)) {
+        // Another branch's for a caller bound to one, a colleague's for one who may not see costs: as if it were not there
+        if ($import === null || !$this->permissions->allows($request->user(), Permission::STOCK_MANAGE, $import) || !$this->viewer($request)->sees($import)) {
             throw new HttpResponseException($this->error("Ro'yxat topilmadi.", [], 404));
         }
 

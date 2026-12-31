@@ -52,6 +52,15 @@ abstract class ImportedPhoto extends Model
         ];
     }
 
+    /**
+     * What a thing read off this photo is called in the API: the fourth of photo 118 is "118-4". The photo's own number, not
+     * its place: another one taken in its place has other things on it, and an old page must not name them.
+     */
+    public static function key(int $photoId, int $index): string
+    {
+        return $photoId . '-' . ($index + 1);
+    }
+
     /** Whether the photo, not begun, is given up; asked once in a photo's life in memory, so that one answer tells one thing */
     private ?bool $givenUp = null;
 

@@ -188,7 +188,7 @@ class MenuImportController extends MenuStaffController
 
         $data = $request->validate([
             'items' => 'present|array|max:' . self::DISHES_MAX,
-            'items.*.key' => 'required|string|max:16|distinct:strict',
+            'items.*.key' => 'required|string|max:32|distinct:strict',
             'items.*.name' => 'required|string|max:255',
             'items.*.category_id' => 'required|integer|min:1|max:999999999999999999',
             'items.*.variants' => 'required|array|min:1|max:' . self::VARIANTS_MAX,

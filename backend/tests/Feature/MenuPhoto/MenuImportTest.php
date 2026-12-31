@@ -83,13 +83,22 @@ class MenuImportTest extends TestCase
         return $this->as($by ?? $this->owner, 'GET', self::URL . "/{$id}");
     }
 
+    /** "2-1" is the first dish of the photo that is in the second place of the newest import now: its key */
+    private function key(string $dish): string
+    {
+        [$n, $index] = explode('-', $dish);
+        $photo = MenuImportPhoto::query()->where('n', $n)->whereNull('left_at')->latest('id')->first();
+
+        return ($photo->id ?? 0) . '-' . $index;
+    }
+
     /**
      * @param  array<string, mixed>  $more
      * @return array<string, mixed>
      */
-    private function item(string $key, array $more = []): array
+    private function item(string $dish, array $more = []): array
     {
-        return $more + ['key' => $key, 'name' => 'Mastava', 'category_id' => $this->soups->id, 'variants' => [['name' => null, 'unit' => 'piece', 'price' => 28000]]];
+        return $more + ['key' => $this->key($dish), 'name' => 'Mastava', 'category_id' => $this->soups->id, 'variants' => [['name' => null, 'unit' => 'piece', 'price' => 28000]]];
     }
 
     /** A reader that says this for every photo */
@@ -188,7 +197,11 @@ class MenuImportTest extends TestCase
         ], $data['photos']);
         $this->assertCount(21, $data['items']);
 
-        $items = array_column($data['items'], null, 'key');
+        $this->assertSame($this->key('2-1'), $data['items'][12]['key']);
+        $items = [];
+        foreach ($data['items'] as $item) {
+            $items[$item['photo'] . '-' . explode('-', $item['key'])[1]] = $item;
+        }
         $this->assertSame(['key', 'photo', 'box', 'name', 'heading', 'category_id', 'variants', 'existing'], array_keys($items['1-1']));
         $this->assertSame([1, 'Mastava', 'BIRINCHI TAOMLAR', $this->soups->id, null],
             [$items['1-1']['photo'], $items['1-1']['name'], $items['1-1']['heading'], $items['1-1']['category_id'], $items['1-1']['existing']]);
@@ -250,7 +263,7 @@ class MenuImportTest extends TestCase
 
         // One of two is enough to go on
         $id = $this->import($this->photo(200), $this->photo());
-        $this->get_($id)->assertJsonPath('data.status', 'ready')->assertJsonCount(12, 'data.items')->assertJsonPath('data.items.0.key', '2-1');
+        $this->get_($id)->assertJsonPath('data.status', 'ready')->assertJsonCount(12, 'data.items')->assertJsonPath('data.items.0.key', $this->key('2-1'));
 
         $logged = [];
         Log::listen(function ($message) use (&$logged) {
@@ -640,6 +653,17 @@ class MenuImportTest extends TestCase
         $this->as($this->owner, 'POST', self::URL . "/{$id}/apply", $body)->assertOk()->assertJsonPath('data.created', 2);
     }
 
+    /** The photo was taken again while a list lay open elsewhere: its dishes are another photo's. */
+    public function test_an_old_page_is_told_to_load_again(): void
+    {
+        $id = $this->import();
+        $old = $this->item('1-1');
+        $this->send(self::URL . "/{$id}/photos/1", ['photo' => $this->photo(1200, 900)])->assertOk();
+        $error = $this->as($this->owner, 'POST', self::URL . "/{$id}/apply", ['items' => [$old], 'prices' => []])->assertUnprocessable()->json('data.errors')['items.0.key'][0] ?? '';
+        $this->assertStringContainsString('Sahifani yangilang', $error);
+        $this->as($this->owner, 'POST', self::URL . "/{$id}/apply", ['items' => [$this->item('1-1')], 'prices' => []])->assertOk();
+    }
+
     public function test_what_apply_refuses(): void
     {
         $id = $this->import();
@@ -691,10 +715,11 @@ class MenuImportTest extends TestCase
         $id = $this->import();
         $cost = function (int $dishes) use ($id, $dish): int {
             MenuImportPhoto::query()->update(['dishes' => json_encode(array_map(fn (int $i) => ['name' => "Taom {$i}"] + $dish, range(1, $dishes)))]);
+            $items = array_map(fn (int $i) => $this->item("1-{$i}", ['name' => '']), range(1, $dishes));
             DB::flushQueryLog();
             DB::enableQueryLog();
             $this->get_($id)->assertOk()->assertJsonCount($dishes, 'data.items');
-            $this->as($this->owner, 'POST', self::URL . "/{$id}/apply", ['items' => array_map(fn (int $i) => $this->item("1-{$i}", ['name' => '']), range(1, $dishes)), 'prices' => []])->assertUnprocessable();
+            $this->as($this->owner, 'POST', self::URL . "/{$id}/apply", ['items' => $items, 'prices' => []])->assertUnprocessable();
 
             return count(DB::getQueryLog());
         };

@@ -85,6 +85,12 @@ trait StockPhotoFixtures
         return $this->stock('GET', "/imports/{$id}", [], $by);
     }
 
+    /** The key of a line: the photo in the place $n now, and the line's place on it */
+    protected function key(int $id, int $line = 1, int $n = 1): string
+    {
+        return \App\Models\StockImportPhoto::query()->where('stock_import_id', $id)->where('n', $n)->whereNull('left_at')->sole()->id . '-' . $line;
+    }
+
     /**
      * What the panel sends when nothing on the list is touched.
      *
@@ -95,6 +101,9 @@ trait StockPhotoFixtures
         $import = $this->look($id, $by)->assertOk()->json('data');
         $lines = [];
         foreach ($import['lines'] as $line) {
+            if ($line['leave_out'] !== null) {
+                continue;
+            }
             $lines[] = array_filter([
                 'key' => $line['key'], 'ingredient_id' => $line['ingredient']['id'] ?? null, 'new' => $line['new'],
                 'quantity' => $line['quantity'], 'unit' => $line['unit'], 'amount' => $line['amount'], 'pack_each' => $line['pack']['each'] ?? null,

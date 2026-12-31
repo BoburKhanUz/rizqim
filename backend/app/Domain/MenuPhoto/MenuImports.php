@@ -115,7 +115,7 @@ final class MenuImports extends PhotoImports
         }
 
         /** @var array<int, list<array{name: string, heading: string, category_id: int|null, box: array{x: float, y: float, w: float, h: float}|null, variants: list<array{name: string|null, unit: string, price: int|null, reason: string|null, options: list<int>}>}>> $photos */
-        return $photos === [] ? [] : ImportItems::of($photos, $this->menu($import->store_id));
+        return $photos === [] ? [] : ImportItems::of($photos, $this->menu($import->store_id), $import->photos->pluck('id', 'n')->all());
     }
 
     /**
@@ -245,7 +245,7 @@ final class MenuImports extends PhotoImports
         $keys = [];
         foreach ($import->photos as $photo) {
             foreach (array_keys($photo->dishes ?? []) as $index) {
-                $keys[ImportItems::key($photo->n, $index)] = true;
+                $keys[ImportedPhoto::key($photo->id, $index)] = true;
             }
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Domain\StockPhoto\Printed;
 
+use App\Domain\PhotoImport\ImportedPhoto;
 use App\Domain\PhotoImport\NameKey;
 use App\Enums\MenuUnit;
 use App\Enums\StockLineMark;
@@ -30,8 +31,9 @@ final class Sheet
 
     /**
      * @param  array<int, Page>  $pages  photo => what stands on it, in the order of the paper
+     * @param  array<int, int>  $ids  photo => its id, for the keys (ImportedPhoto::key); without one its number
      */
-    public function __construct(private readonly array $pages, private readonly Goods $goods)
+    public function __construct(private readonly array $pages, private readonly Goods $goods, array $ids = [])
     {
         $rows = [];
         $before = [];
@@ -43,16 +45,10 @@ final class Sheet
                 $found = $goods->find($row['name'], $row['ingredient_id'], $row['new_name']);
                 // Where the store or the name itself says what it is, the reader's doubt about it says nothing
                 $row['sure'] = $row['sure'] || !$found['read'];
-                $this->lines[] = ['key' => self::key($n, $index), 'photo' => $n, 'row' => $row, 'ingredient' => $found['ingredient'], 'new' => $found['new'], 'repeated' => in_array($index, $repeated, true)];
+                $this->lines[] = ['key' => ImportedPhoto::key($ids[$n] ?? $n, $index), 'photo' => $n, 'row' => $row, 'ingredient' => $found['ingredient'], 'new' => $found['new'], 'repeated' => in_array($index, $repeated, true)];
             }
         }
         $this->thousands = Paper::inThousands($rows);
-    }
-
-    /** The line's name in the API: "1-4" is the fourth line of the first photo */
-    public static function key(int $photo, int $index): string
-    {
-        return $photo . '-' . ($index + 1);
     }
 
     /**
