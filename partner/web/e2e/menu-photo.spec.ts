@@ -206,7 +206,7 @@ test('a blurred photo is taken again, or the work goes on without it', async ({ 
   api.menuPhoto.finish(2, 'unreadable')
   await openSignedIn(page, signIn, '/menu/photo')
   await expect(page.getByRole('heading', { name: "2-rasmni o'qib bo'lmadi", level: 1 })).toBeVisible()
-  await expect(page.getByText('1-rasmdagi 12 ta taom tayyor')).toBeVisible()
+  await expect(page.getByText(/^.*1-\u2060?rasmdagi 12 ta taom tayyor/)).toBeVisible()
   await expect(page.getByRole('img', { name: 'Menyuning 2-rasmi' })).toBeVisible()
   await shot(page, 'phone-failed')
   expect(await unreadable(page)).toEqual([])

@@ -47,7 +47,8 @@ export const menuphoto = defineSection({
     mph_failed_title: "{{n}}-rasmni o'qib bo'lmadi",
     mph_failed_unreadable: "Yozuvlar xira chiqqan yoki rasmda menyu yo'q.",
     mph_failed_unavailable: "O'qish xizmati javob bermadi. Rasmni qayta olish shart emas.",
-    mph_failed_kept: '{{photo}}-rasmdagi {{n}} ta taom tayyor, ular saqlanib turibdi.',
+    // The word joiner keeps '1-rasmdagi' on one line
+    mph_failed_kept: '{{photo}}-\u2060rasmdagi {{n}} ta taom tayyor, ular saqlanib turibdi.',
     mph_failed_kept_rest: 'Qolgan rasmlardagi {{n}} ta taom tayyor, ular saqlanib turibdi.',
     mph_failed_hint: "Yorug'roq joyda, telefonni qimirlatmasdan oling.",
     mph_retake: 'Qayta rasmga olish',

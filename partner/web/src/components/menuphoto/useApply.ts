@@ -16,8 +16,8 @@ export type ByDish = Record<string, Record<string, string>>;
 
 // The prices the menu has now, of the variants that were to be changed
 async function pricesNow(api: StaffApi, error: unknown, body: ApplyBody): Promise<Record<number, number>> {
-  const told = isStaffApiError(error) ? (error.body as { data?: { variant_id?: unknown; price?: unknown } | null }).data : null;
-  if (typeof told?.variant_id === 'number' && told.price != null && Number.isFinite(Number(told.price))) return { [told.variant_id]: Number(told.price) };
+  const told = isStaffApiError(error) ? (error.body as { data?: { prices?: ApplyBody['prices'] } | null }).data?.prices : undefined;
+  if (Array.isArray(told) && told.length > 0) return Object.fromEntries(told.map((one) => [one.variant_id, Number(one.price)]));
   const variants = (await fetchOwnerProducts(api)).flatMap((product) => product.variants ?? []);
   return Object.fromEntries(variants.filter((variant) => body.prices.some((one) => one.variant_id === variant.id)).map((variant) => [variant.id, Number(variant.price)]));
 }
@@ -54,8 +54,9 @@ export function useApply({ current, edits, setEdits, known, onRefused, onSending
     const answered = isStaffApiError(error) && error.status < 500;
     if (answered) last.current = null;
     refuse(answered ? [view.message, ...rest] : [t('mph_answer_lost')], byKey);
-    // No answer, or the import is closed: whether it was applied is the server's to say, and the step follows from it
-    if (!answered || error.reason === 'menu_import_closed') void queryClient.refetchQueries({ queryKey: photoKeys.one(current.id), exact: true });
+    // No answer, or the import is closed or a photo of it is taken again elsewhere: what became of it is the server's to say, and the
+    // step follows from it
+    if (!answered || error.reason === 'menu_import_closed' || error.reason === 'menu_import_reading') void queryClient.refetchQueries({ queryKey: photoKeys.one(current.id), exact: true });
   }
 
   async function apply() {

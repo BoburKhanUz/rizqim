@@ -18,7 +18,7 @@ export interface FakeImportItem {
   photo: number
   box: { x: number; y: number; w: number; h: number } | null
   name: string
-  heading: string | null
+  heading: string
   category_id: number | null
   variants: FakeImportVariant[]
   existing: { product_id: number; variant_id: number | null; price: number | null } | null
@@ -138,6 +138,7 @@ export class FakeMenuPhoto {
   /** Puts the dishes on the menu, as somebody's 'add' does. */
   apply(opened: FakeImport, input: Record<string, unknown>): Reply {
     if (opened.status === 'applied') return ok(opened.result)
+    if (opened.status === 'reading') return fail(409, "Rasmlar hali o'qilmoqda.", undefined, { reason: 'menu_import_reading' })
     if (opened.status !== 'ready') return fail(409, 'Bu rasmlar endi ochiq emas.', undefined, { reason: 'menu_import_closed' })
     const items = (input.items ?? []) as Array<{ key: string; name: string; category_id: number; variants: Array<{ name: string | null; unit: 'piece' | 'kg'; price: number }> }>
     const prices = (input.prices ?? []) as Array<{ variant_id: number; price: number; was: number }>
@@ -152,10 +153,8 @@ export class FakeMenuPhoto {
     })
     if (Object.keys(errors).length > 0) return fail(422, 'The given data was invalid.', errors)
     const variants = this.backend.menu.products.flatMap((product) => product.variants)
-    for (const price of prices) {
-      const variant = variants.find((one) => one.id === price.variant_id)
-      if (variant && Number(variant.price) !== price.was) return fail(409, "Taom narxi o'zgarib qolgan.", undefined, { reason: 'price_changed', variant_id: variant.id, price: Number(variant.price) })
-    }
+    const changed = prices.flatMap((price) => variants.filter((one) => one.id === price.variant_id && Number(one.price) !== price.was))
+    if (changed.length > 0) return fail(409, "Bu orada narx o'zgargan.", undefined, { reason: 'price_changed', prices: changed.map((one) => ({ variant_id: one.id, price: Number(one.price) })) })
     for (const price of prices) variants.find((one) => one.id === price.variant_id)!.price = price.price.toFixed(2)
     for (const item of items) {
       this.backend.menu.addProduct({ name: item.name, categoryId: item.category_id, variants: item.variants.map((variant) => ({ name: variant.name ?? '', unit: variant.unit, price: String(variant.price) })) })
@@ -191,7 +190,7 @@ export class FakeMenuPhoto {
     if (rest === '' && req.method === 'DELETE') {
       opened.status = 'discarded'
       if (this.current === opened) this.current = null
-      return ok(null)
+      return ok(opened)
     }
     if (rest === '/apply' && req.method === 'POST') {
       const reply = this.apply(opened, body ?? {})
@@ -214,6 +213,6 @@ export class FakeMenuPhoto {
       this.settle()
       return ok(opened)
     }
-    return fail(422, "Oxirgi rasmni olib tashlab bo'lmaydi.")
+    return fail(409, 'Bu oxirgi rasm.', undefined, { reason: 'menu_import_last_photo' })
   }
 }

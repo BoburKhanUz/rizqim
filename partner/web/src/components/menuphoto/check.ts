@@ -79,7 +79,7 @@ export function withTyped(edits: Edits, items: readonly ImportItem[]): Edits {
   return next;
 }
 
-export const groupKey = (item: ImportItem): string => (item.heading ?? '').trim();
+export const groupKey = (item: ImportItem): string => item.heading.trim();
 
 export interface HeadingGroup {
   key: string;
@@ -177,7 +177,8 @@ export function applyBody(items: readonly ImportItem[], edits: Edits, known: Rea
       key: item.key,
       name: nameOf(item, edit).trim(),
       category_id: categoryOf(item, edits, known) as number,
-      variants: variantsOf(item, edit).map(({ name, unit, price: own }) => ({ name: name?.trim() || null, unit, price: own as number })),
+      // A menu is read into pieces and kilos only
+      variants: variantsOf(item, edit).map(({ name, unit, price: own }) => ({ name: name?.trim() || null, unit: unit === 'kg' ? 'kg' : 'piece', price: own as number })),
     });
   }
   return body;
