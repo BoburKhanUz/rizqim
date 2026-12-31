@@ -407,39 +407,40 @@ describe('what the row shows is what goes into the stock', () => {
     { target: { id: null, name: 'Yangi' } },
   ];
 
-  it('for every ask, mark, unit, pack and correction, and no place is open that is not on the screen', () => {
+  // One test for each unit pair: all of them in one take longer than a test may on a busy machine
+  const BASES = (['kg', 'l', 'piece', 'new'] as const).flatMap((base) => (['kg', 'piece', 'bunch'] as const).map((unit) => ({ base, unit })));
+
+  it.each(BASES)('kept in $base, on the paper in $unit: for every ask, mark, pack and correction, and no place is open that is not on the screen', ({ base, unit }) => {
     let filled = 0;
-    for (const base of ['kg', 'l', 'piece', 'new'] as const)
-      for (const unit of ['kg', 'piece', 'bunch'] as const)
-        for (const weight of [null, '2.5'])
-          for (const ask of ASKS)
-            for (const marks of [[], ['pack_from_price'], ['pack_differs'], ['price', 'unsure']] as Array<StockLine['marks']>)
-              for (const pack of PACKS)
-                for (const quantity of [null, '25', '50'])
-                  for (const edit of EDITS)
-                    for (const chosen of [undefined, 'kg', 'piece', 'bunch'] as const) {
-                      const own = base === 'new' ? null : base;
-                      const each = (one: string) => (own === null || own === (one === 'bunch' ? 'piece' : one) ? '1' : weight);
-                      const offered = [...new Set([unit, ...(own && own !== 'piece' ? [own, 'bunch' as const] : ['bunch' as const, 'kg' as const])])];
-                      const one = line('p-5', 'Karam', {
-                        ask, marks, pack, quantity, unit,
-                        ...(own === null && { ingredient: null, new: { name: 'Karam', base_unit: unit === 'bunch' ? 'piece' : unit, unit } }),
-                        units: offered.map((choice) => ({ unit: choice, label: choice, each: each(choice) })),
-                      });
-                      const edits = edited(one, { ...edit, ...(chosen && { unit: chosen }) });
-                      const { rows, open } = tally([one], edits);
-                      const row = rows[0]!;
-                      const about = () => JSON.stringify({ base, unit, weight, ask, marks, pack, quantity, edit, chosen, row: { ...row, line: null } });
-                      if (row.open.includes('quantity') && !row.asksQuantity) throw new Error(`no field for the quantity: ${about()}`);
-                      if (row.open.includes('each') && !row.asksEach) throw new Error(`no field for the weight: ${about()}`);
-                      if (open > 0) continue;
-                      filled++;
-                      const sent = sentOf(one, edits)!;
-                      if (!/^\d{1,9}(\.\d{1,6})?$/.test(String(sent.stock_quantity)) || sent.stock_quantity !== row.stock) throw new Error(`not a number the server takes: ${about()}`);
-                      const [saw, got] = [shown(row), received(sent, row.target.id === null ? 'new' : row.target.base)];
-                      if (Math.abs(saw - got) > 0.0006 || Math.abs(Number(sent.stock_quantity) - got) > 0.000002) throw new Error(`shown ${saw}, said ${sent.stock_quantity}, received ${got}: ${about()}`);
-                    }
-    expect(filled).toBeGreaterThan(10_000);
+    for (const weight of [null, '2.5'])
+      for (const ask of ASKS)
+        for (const marks of [[], ['pack_from_price'], ['pack_differs'], ['price', 'unsure']] as Array<StockLine['marks']>)
+          for (const pack of PACKS)
+            for (const quantity of [null, '25', '50'])
+              for (const edit of EDITS)
+                for (const chosen of [undefined, 'kg', 'piece', 'bunch'] as const) {
+                  const own = base === 'new' ? null : base;
+                  const each = (one: string) => (own === null || own === (one === 'bunch' ? 'piece' : one) ? '1' : weight);
+                  const offered = [...new Set([unit, ...(own && own !== 'piece' ? [own, 'bunch' as const] : ['bunch' as const, 'kg' as const])])];
+                  const one = line('p-5', 'Karam', {
+                    ask, marks, pack, quantity, unit,
+                    ...(own === null && { ingredient: null, new: { name: 'Karam', base_unit: unit === 'bunch' ? 'piece' : unit, unit } }),
+                    units: offered.map((choice) => ({ unit: choice, label: choice, each: each(choice) })),
+                  });
+                  const edits = edited(one, { ...edit, ...(chosen && { unit: chosen }) });
+                  const { rows, open } = tally([one], edits);
+                  const row = rows[0]!;
+                  const about = () => JSON.stringify({ base, unit, weight, ask, marks, pack, quantity, edit, chosen, row: { ...row, line: null } });
+                  if (row.open.includes('quantity') && !row.asksQuantity) throw new Error(`no field for the quantity: ${about()}`);
+                  if (row.open.includes('each') && !row.asksEach) throw new Error(`no field for the weight: ${about()}`);
+                  if (open > 0) continue;
+                  filled++;
+                  const sent = sentOf(one, edits)!;
+                  if (!/^\d{1,9}(\.\d{1,6})?$/.test(String(sent.stock_quantity)) || sent.stock_quantity !== row.stock) throw new Error(`not a number the server takes: ${about()}`);
+                  const [saw, got] = [shown(row), received(sent, row.target.id === null ? 'new' : row.target.base)];
+                  if (Math.abs(saw - got) > 0.0006 || Math.abs(Number(sent.stock_quantity) - got) > 0.000002) throw new Error(`shown ${saw}, said ${sent.stock_quantity}, received ${got}: ${about()}`);
+                }
+    expect(filled).toBeGreaterThan(1_000);
   });
 
   it('cabbages by the piece whose weight is known are weighed by it, whatever a sack of them holds', () => {
