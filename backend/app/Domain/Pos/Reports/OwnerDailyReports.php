@@ -4,6 +4,7 @@ namespace App\Domain\Pos\Reports;
 
 use App\Domain\Pos\Costing\Reports\DailyProfitNote;
 use App\Domain\Pos\Reports\DayStory\DayStory;
+use App\Domain\Pos\Reports\DayStory\StoryMode;
 use App\Domain\Pos\Stock\Control\StockNote;
 use App\Enums\Permission;
 use App\Enums\StoreStatus;
@@ -265,6 +266,27 @@ final class OwnerDailyReports
     private function story(Store $store, array $branches, bool $wholeStore, string $businessDate, bool $money): array
     {
         return $this->reading(fn () => app(DayStory::class)->build($store, $branches, $wholeStore, $businessDate, $money));
+    }
+
+    /**
+     * The day explained for a message: null when the day is not finished, has nothing to be compared with, or could not be
+     * explained (logged: the messages go out without it).
+     *
+     * @param  list<Branch>  $branches
+     * @return array<string, mixed>|null DayStory::SHAPE
+     */
+    private function told(Store $store, array $branches, bool $wholeStore, string $businessDate, bool $money): ?array
+    {
+        try {
+            // A savepoint: a statement that failed leaves the caller's transaction usable
+            $story = DB::transaction(fn () => $this->story($store, $branches, $wholeStore, $businessDate, $money));
+
+            return $story['base_date'] !== null ? $story : null;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('The day could not be explained', ['store_id' => (int) $store->id, 'date' => $businessDate, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+
+            return null;
+        }
     }
 
     /**
@@ -606,11 +628,11 @@ final class OwnerDailyReports
             return $this->reading(function () use ($note, $store, $setting, $businessDate, $branchId) {
                 [$branches, $wholeStore] = $this->branches($store, $setting);
                 if ($branchId === null) {
-                    return $note->text($store, $branches, $wholeStore, $businessDate);
+                    return $note->text($store, $branches, $wholeStore, $businessDate, null, $this->told($store, $branches, $wholeStore, $businessDate, true));
                 }
                 foreach ($branches as $branch) {
                     if ((int) $branch->id === $branchId) {
-                        return $note->text($store, [$branch], false, $businessDate, $branch);
+                        return $note->text($store, [$branch], false, $businessDate, $branch, $this->told($store, [$branch], false, $businessDate, true));
                     }
                 }
 
@@ -688,17 +710,20 @@ final class OwnerDailyReports
                 return ['skip' => null, 'messages' => [$this->text->empty($this->days->summary($store, $branches, $businessDate, $wholeStore))], 'totals' => $totals];
             }
 
+            // The reasons go out once: with the profit message when it explains the profit, else here, in takings
+            $reasons = !($setting->include_profit && in_array(null, array_column($this->profitRecipients($store), 'branch_id'), true)
+                && ($this->told($store, $branches, $wholeStore, $businessDate, true)['mode'] ?? null) === StoryMode::PROFIT->value);
             $messages = [];
             if ($setting->per_branch && count($branches) > 1) {
                 foreach ($branches as $branch) {
                     $report = $this->days->build($store, [$branch], $businessDate);
                     if ($report['shifts'] !== [] || (int) $report['online']['orders'] > 0) {
-                        $messages[] = $this->text->render($report, (string) $branch->name);
+                        $messages[] = $this->text->render($report, (string) $branch->name, $this->told($store, [$branch], false, $businessDate, false), $reasons);
                     }
                 }
             }
             if ($messages === []) {
-                $messages[] = $this->text->render($this->days->build($store, $branches, $businessDate, $wholeStore));
+                $messages[] = $this->text->render($this->days->build($store, $branches, $businessDate, $wholeStore), null, $this->told($store, $branches, $wholeStore, $businessDate, false), $reasons);
             }
 
             return ['skip' => null, 'messages' => $messages, 'totals' => $totals];

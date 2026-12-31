@@ -1,0 +1,86 @@
+<?php
+
+namespace Tests\Unit\DayStory;
+
+use App\Domain\Pos\Reports\DayStory\DayStoryText;
+use App\Domain\Pos\Reports\DayStory\ReasonKind;
+use App\Domain\Pos\Reports\DayStory\StoryChannel;
+use PHPUnit\Framework\TestCase;
+
+/** The day story's lines of the nightly Telegram messages (DayStoryText). */
+class DayStoryTextTest extends TestCase
+{
+    /**
+     * @param  list<array<string, mixed>>  $reasons
+     * @return array<string, mixed>
+     */
+    private function story(string $difference, array $reasons = [], string $other = '0.00', string $base = '2026-12-23'): array
+    {
+        return [
+            'date' => '2026-12-30', 'base_date' => $base, 'difference' => $difference, 'direction' => str_starts_with($difference, '-') ? 'down' : 'up', 'other' => $other,
+            'reasons' => array_map(fn (array $reason) => $reason + ['name' => null, 'channel' => null, 'at' => null, 'count' => null], $reasons),
+        ];
+    }
+
+    public function test_the_drawn_message(): void
+    {
+        $story = $this->story('-970000.00', [
+            ['kind' => 'sold_out', 'amount' => '-585200.00', 'name' => "Lag'mon", 'at' => '14:10'],
+            ['kind' => 'discount', 'amount' => '-296800.00', 'count' => 7],
+            ['kind' => 'ingredient_price', 'amount' => '-238000.00', 'name' => "Go'sht"],
+            ['kind' => 'channel_orders', 'amount' => '150000.00', 'channel' => 'online'],
+        ]);
+
+        $this->assertSame("O'tgan chorshanbadan 970 000 so'm kam", DayStoryText::comparison($story));
+        $this->assertSame([
+            'Nega kamaydi',
+            "Lag'mon 14:10 da tugadi: −585 200",
+            '7 ta chekda chegirma: −296 800',
+            "Go'sht qimmatlashdi: −238 000",
+            "Onlayn buyurtma ko'paydi: +150 000",
+        ], DayStoryText::reasons($story));
+    }
+
+    public function test_every_kind_has_its_words_both_ways(): void
+    {
+        $line = fn (array $reason) => DayStoryText::reasons($this->story('970000.00', [$reason]))[1];
+        $said = [];
+        foreach (ReasonKind::cases() as $kind) {
+            foreach (['-20000.00', '20000.00'] as $amount) {
+                foreach ($kind === ReasonKind::CHANNEL_ORDERS ? StoryChannel::cases() : [null] as $channel) {
+                    $said[] = $line(['kind' => $kind->value, 'amount' => $amount, 'name' => 'Manti', 'channel' => $channel?->value, 'at' => '14:10', 'count' => 2]);
+                }
+            }
+        }
+        $this->assertSame([
+            'Manti 14:10 da tugadi: −20 000', 'Manti 14:10 da tugadi: +20 000',
+            "Manti kun bo'yi sotuvda bo'lmadi: −20 000", "Manti kun bo'yi sotuvda bo'lmadi: +20 000",
+            'Manti kamroq sotildi: −20 000', "Manti ko'proq sotildi: +20 000",
+            'Zalda buyurtma kamaydi: −20 000', 'Olib ketish kamaydi: −20 000', 'Agregator buyurtmasi kamaydi: −20 000', 'Onlayn buyurtma kamaydi: −20 000',
+            "Zalda buyurtma ko'paydi: +20 000", "Olib ketish ko'paydi: +20 000", "Agregator buyurtmasi ko'paydi: +20 000", "Onlayn buyurtma ko'paydi: +20 000",
+            '2 ta chekda chegirma: −20 000', 'Chegirma kamroq berildi: +20 000',
+            'Manti narxi tushdi: −20 000', 'Manti narxi oshdi: +20 000',
+            'Manti qimmatlashdi: −20 000', 'Manti arzonlashdi: +20 000',
+            'Taomlar tannarxi oshdi: −20 000', 'Taomlar tannarxi tushdi: +20 000',
+        ], $said);
+    }
+
+    public function test_the_rest_a_day_without_a_reason_and_one_almost_the_same(): void
+    {
+        $dish = ['kind' => 'dish_quantity', 'amount' => '500000.00', 'name' => "Uzun\n*nom* <b>" . str_repeat('a', 80)];
+        $lines = DayStoryText::reasons($this->story('400000.00', [$dish], '-100000.00'));
+        $this->assertSame(["Nega ko'paydi", 'Uzun *nom* <b>' . str_repeat('a', 45) . "… ko'proq sotildi: +500 000", 'Boshqa sabablar: −100 000'], $lines);
+        // Less than half a so'm: nothing to say
+        $this->assertCount(2, DayStoryText::reasons($this->story('400000.40', [$dish], '0.40')));
+
+        $this->assertSame(["Nega kamaydi: bitta katta sabab topilmadi, farq mayda o'zgarishlardan yig'ilgan"], DayStoryText::reasons($this->story('-400000.00', [], '-400000.00')));
+
+        $same = ['direction' => 'same'] + $this->story('1000.00', [], '1000.00');
+        $this->assertSame([], DayStoryText::reasons($same));
+        $this->assertSame("O'tgan chorshanba bilan deyarli bir xil", DayStoryText::comparison($same));
+        $this->assertSame("taomlar tushumi o'tgan chorshanba bilan deyarli bir xil", DayStoryText::comparison($same, 'taomlar tushumi '));
+        $this->assertSame("16-dekabr, chorshanbadan 1 000 so'm ko'p", DayStoryText::comparison($this->story('1000.00', [], '0', '2026-12-16')));
+        $this->assertNull(DayStoryText::comparison(null));
+        $this->assertNull(DayStoryText::comparison(['direction' => 'none', 'base_date' => null] + $this->story('0')));
+    }
+}

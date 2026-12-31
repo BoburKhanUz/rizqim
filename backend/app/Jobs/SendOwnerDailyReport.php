@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Domain\Pos\Costing\Reports\DailyProfitNote;
 use App\Domain\Pos\Reports\OwnerDailyReports;
 use App\Models\OwnerReportRun;
 use App\Models\OwnerReportSetting;
@@ -129,6 +130,11 @@ class SendOwnerDailyReport extends SendTelegramRequest
                 $composed = $reports->composeCorrection($store, $setting, $this->businessDate, $run !== null ? ($run->totals ?? []) : []);
                 $messages = $composed['message'] !== null ? [$composed['message']] : [];
             } else {
+                if ($setting->include_profit) {
+                    // Whether the report or the profit message tells the reasons depends on the day's costs: the same for both
+                    app(DailyProfitNote::class)->sweep($store);
+                    $this->swept = true;
+                }
                 $composed = $reports->compose($store, $setting, $this->businessDate, $this->kind === self::TEST);
                 if ($composed['skip'] !== null) {
                     $this->finish($run, $composed['skip'], null, null, null, $composed['totals']);

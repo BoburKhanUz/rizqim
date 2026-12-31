@@ -1,0 +1,128 @@
+<?php
+
+namespace Tests\Feature\DayStory;
+
+use App\Domain\Pos\Reports\DayStory\DayStory;
+use App\Domain\Pos\Reports\OwnerDailyReports;
+use App\Domain\Pos\Shifts\ShiftStatus;
+use App\Models\OwnerReportSetting;
+use App\Models\PosShift;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/**
+ * "Kechagi kun" in the nightly Telegram messages: the profit message says why the profit changed; the report, which may go to
+ * a group, only tells the takings, with the reasons when no profit message explains the day.
+ */
+class DayStoryMessagesTest extends TestCase
+{
+    use RefreshDatabase;
+    use DayStoryFixtures;
+
+    private const GROUP = '-1001234567';
+
+    /** @var array<string, list<string>> texts by chat */
+    private array $sent = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Cache::flush();
+        config(['services.telegram.bot_token' => '123456:fake-token']);
+        $this->setUpCostedMenu();
+        $this->store->forceFill(['telegram_admin_chat_id' => self::GROUP])->save();
+        Http::fake(function (Request $request) {
+            $this->sent[(string) $request['chat_id']][] = (string) $request['text'];
+
+            return Http::response(['ok' => true, 'result' => ['message_id' => 1]]);
+        });
+
+        $this->burgers(self::BASE, ['12:00' => 20]);
+        $this->at('2026-12-24 07:00:00');
+        $this->sweep();
+        $this->at('2026-12-29 07:00:00');
+        $this->burgers(self::DAY, ['12:00' => 10]);
+    }
+
+    /** 23:30 local on the 30th has just passed. @param  array<string, mixed>  $setting */
+    private function send(array $setting = []): void
+    {
+        OwnerReportSetting::updateOrCreate(['store_id' => $this->store->id], $setting + [
+            'enabled' => true, 'send_time' => '23:30', 'recipients' => 'store_chat', 'per_branch' => false, 'include_low_stock' => false,
+            'next_due_at' => Carbon::parse(self::DAY . ' 18:30:00', 'UTC'),
+        ]);
+        $this->at(self::DAY . ' 18:30:00');
+        app(OwnerDailyReports::class)->dispatchDue();
+    }
+
+    public function test_the_profit_message_says_why_and_the_groups_report_only_how_much(): void
+    {
+        $this->send(['include_profit' => true]);
+
+        $this->assertSame([
+            "Foyda — 30.12.2026\n{$this->store->name}\nFoyda: 330 000 so'm\nO'tgan chorshanbadan 330 000 so'm kam\n\n"
+            . "Nega kamaydi\nCheeseburger kamroq sotildi: −330 000\n\n"
+            . "Tannarx ulushi 34 % · qamrov 100 %\nTaomlar tannarxi va chegirma ayirilgan. Ish haqi, ijara va boshqa xarajatlar hisobga olinmagan.",
+        ], $this->sent[(string) $this->owner->telegram_id]);
+
+        $report = $this->sent[self::GROUP][0];
+        $this->assertStringStartsWith("Kunlik hisobot — 30.12.2026, chorshanba\n", $report);
+        $this->assertStringContainsString("Tushum: 500 000 so'm\n  taomlar tushumi o'tgan chorshanbadan 500 000 so'm kam\nCheklar: 1 ta", $report);
+        foreach (['Nega', 'oyda', 'annarx', '330 000'] as $secret) {
+            $this->assertStringNotContainsString($secret, $report);
+        }
+    }
+
+    public function test_without_a_profit_message_the_report_says_why_the_takings_changed(): void
+    {
+        $this->send();
+
+        $this->assertSame([self::GROUP], array_map(strval(...), array_keys($this->sent)));
+        $this->assertStringContainsString("so'm kam\nCheklar: 1 ta, o'rtacha chek 500 000 so'm\n\nNega kamaydi\nCheeseburger kamroq sotildi: −500 000\n\nNaqd 500 000\n", $this->sent[self::GROUP][0]);
+    }
+
+    public function test_a_profit_that_cannot_be_compared_leaves_the_reasons_to_the_report(): void
+    {
+        // Most of the base day's sales have no recipe: its profit is not known
+        $this->bill(PosShift::where('business_date', self::BASE)->firstOrFail(), [['Choy', '500', '2500000']], $this->utc(self::BASE, '13:00'));
+        $this->send(['include_profit' => true]);
+
+        $this->assertStringContainsString("Foyda: 330 000 so'm\nTannarx ulushi", $this->sent[(string) $this->owner->telegram_id][0]);
+        $this->assertStringContainsString("Nega kamaydi\nZalda buyurtma kamaydi: −3 000 000\n", $this->sent[self::GROUP][0]);
+    }
+
+    public function test_a_day_that_is_not_over_is_compared_in_percent_as_before(): void
+    {
+        PosShift::where('business_date', self::DAY)->update(['status' => ShiftStatus::OPEN->value, 'closed_at' => null]);
+        $this->send(['include_profit' => true]);
+
+        $this->assertStringContainsString("Foyda: 330 000 so'm\nTannarx ulushi", $this->sent[(string) $this->owner->telegram_id][0]);
+        $report = $this->sent[self::GROUP][0];
+        $this->assertStringContainsString("  kechagiga nisbatan —, o'tgan chorshanbaga −50%\nCheklar", $report);
+        $this->assertStringNotContainsString('Nega', $report);
+    }
+
+    public function test_a_story_that_fails_holds_no_message_up(): void
+    {
+        $this->app->bind(DayStory::class, fn () => throw new \RuntimeException('broken'));
+        $this->send(['include_profit' => true]);
+
+        $this->assertStringContainsString("Foyda: 330 000 so'm\nTannarx ulushi", $this->sent[(string) $this->owner->telegram_id][0]);
+        $this->assertStringContainsString("o'tgan chorshanbaga −50%", $this->sent[self::GROUP][0]);
+    }
+
+    public function test_a_message_per_branch_tells_that_branchs_day(): void
+    {
+        $this->burgers(self::BASE, ['12:00' => 2], $this->otherBranch->id);
+        $this->burgers(self::DAY, ['12:00' => 12], $this->otherBranch->id);
+        $this->send(['per_branch' => true]);
+
+        $this->assertCount(2, $this->sent[self::GROUP]);
+        $this->assertStringContainsString("Nega kamaydi\nCheeseburger kamroq sotildi: −500 000\n", $this->sent[self::GROUP][0]);
+        $this->assertStringContainsString("Nega ko'paydi\nCheeseburger ko'proq sotildi: +500 000\n", $this->sent[self::GROUP][1]);
+    }
+}
