@@ -3,16 +3,16 @@ import { defineTexts } from '../defineTexts';
 // The words of the customer's shared pieces (components/look, components/navigation).
 export const lookTexts = defineTexts({
   uz: {
-    // After the word of a tab, for a screen reader
-    tabCount: ', {{count}} ta taom',
-    tabOnWay: ", bittasi yo'lda",
+    // The names of a tab with a number or a dot, for a screen reader: the visible word is in them
+    cartTab: 'Savat, {{count}} ta taom',
+    ordersTabOnWay: "Buyurtmalar, bittasi yo'lda",
   },
   ru: {
-    tabCount: ', блюд: {{count}}',
-    tabOnWay: ', один уже в пути',
+    cartTab: 'Корзина, блюд: {{count}}',
+    ordersTabOnWay: 'Заказы, один уже в пути',
   },
   en: {
-    tabCount: ', items: {{count}}',
-    tabOnWay: ', one is on its way',
+    cartTab: 'Cart, items: {{count}}',
+    ordersTabOnWay: 'Orders, one is on its way',
   },
 });
