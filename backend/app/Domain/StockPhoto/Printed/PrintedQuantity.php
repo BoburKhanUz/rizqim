@@ -3,6 +3,7 @@
 namespace App\Domain\StockPhoto\Printed;
 
 use App\Enums\MenuUnit;
+use App\Enums\StockPackUnit;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 
@@ -33,8 +34,12 @@ final readonly class PrintedQuantity
         public bool $zero = false,
         /** The same digits read the other way: "1.500" is 1500 too, "2 500" is 2.5 too */
         public ?BigDecimal $regrouped = null,
+        /** The number as it is written, when that is one number */
+        public string $digits = '',
         /** "1 kg 200", whose grams may be the column's word */
         private bool $compound = false,
+        /** "мешок", in a column of its own beside a number of kilograms */
+        public ?StockPackUnit $beside = null,
     ) {}
 
     /**
@@ -61,11 +66,22 @@ final readonly class PrintedQuantity
         }
         $said ??= $onPack;
 
-        $size = $read->size ?? $inPack ?? $inUnit ?? PackSize::read($name);
+        $size = null;
+        foreach ([$read->size, $inPack, $inUnit, PackSize::read($name)] as $one) {
+            $size = match (true) {
+                $size === null => $one,
+                $one !== null && !$size->doubtful && $size->differs($one) => $size->or($one->each), // 25 kg in the name, 50 in the column
+                default => $size,
+            };
+        }
+        if ($size !== null && !$size->counted && $size->times > 1 && ($said === null || $said->isPiece() || $said->pack === StockPackUnit::BOTTLE)) {
+            $size = $size->bottle(); // "Кола 0,5л х12", and 24 of "шт": bottles, or boxes
+        }
         // A measure needs no size; of anything else it is half of the answer
         $sizes = $said?->isMeasure() === true || ($clearPack && $size?->doubtful !== true);
 
-        return new self($read->number, $said, $size, $read->understood && $clear && $agree && $sizes, $read->other, $read->otherEach, $read->blank, $read->negative, $read->zero, $read->regrouped);
+        return new self($read->number, $said, $size, $read->understood && $clear && $agree && $sizes, $read->other, $read->otherEach, $read->blank, $read->negative, $read->zero, $read->regrouped, $read->digits,
+            beside: $said?->isMeasure() === true && $inPack === null ? $onPack?->pack : null);
     }
 
     // --- The column of the unit, or of the pack -----------------------------------------------------------------------
@@ -211,7 +227,7 @@ final readonly class PrintedQuantity
     {
         $signs = self::signs($words);
         if (preg_match('/^n[mpk]?$/', $signs) === 1) {
-            return new self($words[0]->number, $words[1]->unit ?? null, regrouped: self::regrouped($words[0]), compound: $words[0]->text === '');
+            return new self($words[0]->number, $words[1]->unit ?? null, regrouped: self::regrouped($words[0]), digits: $words[0]->text, compound: $words[0]->text === '');
         }
         if (preg_match('/^n[mpk]?(?:[+-]n[mpk]?)+$/', $signs) === 1) {
             return self::sum($words);

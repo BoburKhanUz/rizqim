@@ -31,6 +31,8 @@ final readonly class PrintedMoney
         public bool $bare,
         /** With its tiyin, "850,00": in full, whatever the paper does elsewhere */
         public bool $full = false,
+        /** Its tiyin are printed, and there are none: "85,00", "850.0" */
+        public bool $round = false,
     ) {}
 
     /** null: not one sum of money */
@@ -102,11 +104,11 @@ final readonly class PrintedMoney
         $number = BigDecimal::of($som . ($tiyin === '' ? '' : '.' . $tiyin));
         $full = strlen($tiyin) === 2 && $number->isGreaterThanOrEqualTo(self::FULL_FROM);
 
-        return self::of($number, !$full, $full);
+        return self::of($number, !$full, $full, $tiyin !== '' && (int) $tiyin === 0);
     }
 
-    private static function of(BigDecimal $number, bool $bare, bool $full = false): ?self
+    private static function of(BigDecimal $number, bool $bare, bool $full = false, bool $round = false): ?self
     {
-        return $number->isPositive() && $number->isLessThanOrEqualTo(self::MAX) ? new self($number, $bare && $number->isLessThan(1000), $bare, $full) : null;
+        return $number->isPositive() && $number->isLessThanOrEqualTo(self::MAX) ? new self($number, $bare && $number->isLessThan(1000), $bare, $full, $round) : null;
     }
 }

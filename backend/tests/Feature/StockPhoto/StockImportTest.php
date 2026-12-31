@@ -196,6 +196,17 @@ class StockImportTest extends TestCase
         $this->stock('DELETE', "/imports/{$left}")->assertForbidden()->assertJsonPath('data.reason', 'stock_import_not_yours');
         $this->look($left, $cook)->assertJsonPath('data.status', 'ready');
 
+        // Whoever started it is gone: somebody has to be able to
+        $gone = $this->makeCook($this->branch);
+        $theirs = $this->import($this->invoice(530), $gone);
+        $this->stock('DELETE', "/imports/{$theirs}")->assertForbidden();
+        $gone->retireFromStore();
+        $this->stock('DELETE', "/imports/{$theirs}")->assertOk()->assertJsonPath('data.status', 'discarded');
+        $nobodys = $this->import($this->invoice(540), $cook2 = $this->makeCook($this->branch));
+        StockImport::whereKey($nobodys)->update(['created_by' => null]);
+        $this->look($nobodys, $cook2)->assertNotFound();
+        $this->stock('DELETE', "/imports/{$nobodys}")->assertOk();
+
         // A new one takes the place of one's own alone
         $again = $this->import($this->invoice(520), $cook);
         $this->assertSame([$again, $next, $owners], [$open($cook), $open($other), $open($this->owner)]);

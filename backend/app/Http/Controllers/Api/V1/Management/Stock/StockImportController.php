@@ -150,7 +150,9 @@ class StockImportController extends StockController
      * the one taken first. `ask`: the one thing nobody could work out, `quantity`, or `pack`: how many base units one
      * `pack.unit` holds (`pack.each` null; `pack.count` of them came). `leave_out` not null: left out until the person says
      * otherwise, because the goods went back (`return`), never came (`nothing`), or cost nothing (`free`). `total`: the sum of
-     * the lines. `same_as`: a live receipt with the same number, date and total, or from the very same picture.
+     * the lines. `same_as`: a live receipt that seems to be of this very paper: the same number and date, the very
+     * same picture, or, for a paper without a number, one photographed in the branch within 24 hours with the same total and as
+     * many lines, or mostly the same lines.
      */
     #[ApiDocResponse(200, type: self::ONE)]
     public function show(Request $request, int $id): JsonResponse
@@ -307,7 +309,7 @@ class StockImportController extends StockController
      * Throw an import away
      *
      * Its pictures are deleted at once. 409 `stock_import_closed`: it is applied already. 403 `stock_import_not_yours`: a
-     * colleague started it, and only they throw it away.
+     * colleague started it, and only they throw it away while they work here.
      */
     #[ApiDocResponse(200, type: self::ONE)]
     #[ApiDocResponse(403, type: self::REFUSED, description: 'stock_import_not_yours')]
@@ -315,7 +317,7 @@ class StockImportController extends StockController
     public function destroy(Request $request, int $id): JsonResponse
     {
         $import = $this->import($request, $id);
-        if ($import->created_by !== $this->actor($request)->id) {
+        if (!$this->imports->mayDiscard($import, $this->actor($request))) {
             throw StockImportRefused::notYours();
         }
 

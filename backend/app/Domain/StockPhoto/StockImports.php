@@ -25,6 +25,7 @@ use App\Models\Ingredient;
 use App\Models\IngredientPrice;
 use App\Models\StockImport;
 use App\Models\StockImportPhoto;
+use App\Models\StockMovement;
 use App\Models\StockReceipt;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -32,6 +33,7 @@ use App\Services\Idempotency\IdempotencyService;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -52,6 +54,7 @@ use Ramsey\Uuid\Uuid;
  * @phpstan-import-type Remembered from Printed\Goods
  * @phpstan-import-type Said from StoreGoods
  * @phpstan-type Kept array{key: string, ingredient_id: int|null, new: array{name: string, base_unit: MenuUnit}|null, quantity: string, unit: StockRowUnit, amount: string|null, pack_each: string|null, pack_confirmed: bool, free: bool}
+ * @phpstan-type Goods array{ingredient_id: int|null, quantity: string|null, ...}
  * @phpstan-type Result array{receipt_uuid: string, lines: int, created: int, total: string}
  */
 final class StockImports extends PhotoImports
@@ -59,6 +62,9 @@ final class StockImports extends PhotoImports
     public const PHOTOS_MAX = 4;
 
     public const LINES_MAX = 100;
+
+    /** Receipts looked at for one that seems to be of the same paper */
+    private const ALIKE_MAX = 50;
 
     /** What the receipt's idempotency key is made in (UUID v5): one import, one receipt */
     private const RECEIPT_KEYS = '5a0f6f0e-9a52-4d0c-8f5e-3c1c0b7f4e21';
@@ -127,6 +133,15 @@ final class StockImports extends PhotoImports
     }
 
     /**
+     * Whether this person may throw it away: they started it, or whoever did works here no longer.
+     */
+    public function mayDiscard(StockImport $import, User $user): bool
+    {
+        return $import->created_by === null || $import->created_by === $user->id
+            || !User::query()->whereKey($import->created_by)->where('store_id', $import->store_id)->exists();
+    }
+
+    /**
      * @return Builder<StockImport>
      */
     private function own(Branch $branch, User $user): Builder
@@ -155,8 +170,8 @@ final class StockImports extends PhotoImports
             'photos' => self::presentPhotos($import, fn (ImportedPhoto $photo) => ['lines' => $photo instanceof StockImportPhoto ? count($photo->paper['lines'] ?? []) : 0]),
             'paper' => $paper,
             'total' => $total,
-            'same_as' => $import->closed === null ? $this->sameAs($import, $paper, [$paper['total'], $total], $viewer) : null,
-            'lines' => array_map(fn (array $line) => array_diff_key($line, ['lesson' => true]), $lines),
+            'same_as' => $import->closed === null ? $this->sameAs($import, $paper, [$paper['total'], $total], self::goods($lines), $viewer) : null,
+            'lines' => array_map(fn (array $line) => array_diff_key($line, ['lesson' => true, 'in_base' => true]), $lines),
             'lines_max' => self::LINES_MAX,
             'lines_cut' => $import->closed === null ? $sheet->cut() : 0,
             'result' => $import->result,
@@ -165,16 +180,26 @@ final class StockImports extends PhotoImports
 
     private function sheet(StockImport $import): Sheet
     {
+        $pages = $this->pages($import);
+        $names = array_merge(...array_map(fn (array $page) => array_column($page['lines'], 'name'), array_values($pages)));
+
+        return new Sheet($pages, $this->goods->of($import->store_id, $names), $import->photos->pluck('id', 'n')->all());
+    }
+
+    /**
+     * @return array<int, Page>
+     */
+    private function pages(StockImport $import): array
+    {
         $pages = [];
         foreach ($import->photos as $photo) {
             if ($photo->state() === MenuImportPhotoStatus::DONE && $photo->paper !== null) {
                 $pages[$photo->n] = $photo->paper;
             }
         }
-        /** @var array<int, Page> $pages */
-        $names = array_merge(...array_map(fn (array $page) => array_column($page['lines'], 'name'), array_values($pages)));
 
-        return new Sheet($pages, $this->goods->of($import->store_id, $names), $import->photos->pluck('id', 'n')->all());
+        /** @var array<int, Page> $pages */
+        return $pages;
     }
 
     /**
@@ -197,30 +222,100 @@ final class StockImports extends PhotoImports
     }
 
     /**
-     * The live receipt this very paper seems to have made already: the same number, date and total, or the same picture.
+     * The live receipt this very paper seems to have made already: one of the same number and date, or of the very same picture.
+     * With one of the two dates not read, they also come to the same. A paper without a number, a list from the market above all,
+     * may be one that was photographed in the same branch within a day.
      *
      * @param  array{number: string|null, date: string|null, ...}  $paper
-     * @param  list<string|null>  $totals  any of them
+     * @param  list<string|null>  $totals  what it comes to: any of them
+     * @param  list<Goods>  $goods  what is on it
      * @return array{uuid: string, received_at: string, created_by: string|null}|null
      */
-    private function sameAs(StockImport $import, array $paper, array $totals, Viewer $viewer): ?array
+    private function sameAs(StockImport $import, array $paper, array $totals, array $goods, Viewer $viewer): ?array
     {
         $live = fn () => StockReceipt::query()->where('store_id', $import->store_id)->whereNull('voided_at')
             ->when($viewer->branchId !== null, fn ($query) => $query->where('branch_id', $viewer->branchId))->with('author:id,name')->latest('id');
+        $applied = fn () => $this->ofStore($import->store_id)->whereKeyNot($import->id)->whereNotNull('stock_receipt_id');
+        $totals = array_values(array_filter($totals, fn (?string $total) => $total !== null && BigDecimal::of($total)->isPositive()));
 
         $receipt = null;
         if ($paper['number'] !== null) {
-            $receipt = $live()->where('document_number', $paper['number'])->where('document_date', $paper['date'])
-                ->whereIn('total_amount', array_filter($totals))->first();
+            $numbered = fn () => $live()->where('document_number', $paper['number']);
+            $receipt = $paper['date'] === null ? null : $numbered()->where('document_date', $paper['date'])->first();
+            $receipt ??= $this->comingTo($totals, $numbered()->when($paper['date'] !== null, fn ($query) => $query->whereNull('document_date'))->limit(self::ALIKE_MAX)->get())->first();
         }
-        $receipt ??= $live()->whereIn('id', $this->ofStore($import->store_id)->whereKeyNot($import->id)->whereNotNull('stock_receipt_id')
-            ->whereHas('photos', fn ($query) => $query->whereIn('picture_hash', $import->photos->pluck('picture_hash')))->select('stock_receipt_id'))->first();
+        $receipt ??= $live()->whereIn('id', $applied()->whereHas('photos', fn ($query) => $query->whereIn('picture_hash', $import->photos->pluck('picture_hash')))->select('stock_receipt_id'))->first();
+        if ($receipt === null && $paper['number'] === null && $goods !== []) {
+            $recent = $live()->where('branch_id', $import->branch_id)->where('received_at', '>=', now()->subDay())->whereIn('id', $applied()->select('stock_receipt_id'))
+                ->with('movements')->limit(self::ALIKE_MAX)->get();
+            $asMuch = $this->comingTo($totals, $recent->filter(fn (StockReceipt $one) => $one->movements->count() === count($goods)))->modelKeys();
+            $receipt = $recent->first(fn (StockReceipt $one) => in_array($one->id, $asMuch, true) || self::mostlyTheSame($goods, $one));
+        }
 
         return $receipt === null ? null : [
             'uuid' => (string) $receipt->uuid,
             'received_at' => $receipt->received_at->toIso8601String(),
             'created_by' => $receipt->author?->name,
         ];
+    }
+
+    /**
+     * Those that came to one of these totals, as they were booked or as their own paper says at its foot.
+     *
+     * @param  list<string>  $totals
+     * @param  Collection<int, StockReceipt>  $receipts
+     * @return Collection<int, StockReceipt>
+     */
+    private function comingTo(array $totals, Collection $receipts): Collection
+    {
+        if ($totals === [] || $receipts->isEmpty()) {
+            return $receipts->take(0);
+        }
+        $printed = [];
+        foreach (StockImport::query()->whereIn('stock_receipt_id', $receipts->modelKeys())->with('photos')->get() as $import) {
+            $printed[(int) $import->stock_receipt_id] = Sheet::printedTotal($this->pages($import));
+        }
+        $is = fn (?string $total) => $total !== null && array_filter($totals, fn (string $one) => BigDecimal::of($one)->isEqualTo($total)) !== [];
+
+        return $receipts->filter(fn (StockReceipt $receipt) => $is($receipt->total_amount) || $is($printed[$receipt->id] ?? null));
+    }
+
+    /**
+     * More than half of the lines are in both, the same ingredient and as much of it.
+     *
+     * @param  list<Goods>  $goods
+     */
+    private static function mostlyTheSame(array $goods, StockReceipt $receipt): bool
+    {
+        $booked = $receipt->movements->map(fn (StockMovement $row) => self::line((int) $row->ingredient_id, $row->quantity))->all();
+        $most = max(count($goods), count($booked));
+        $both = 0;
+        foreach ($goods as $one) {
+            $at = $one['ingredient_id'] === null || $one['quantity'] === null ? false : array_search(self::line($one['ingredient_id'], $one['quantity']), $booked, true);
+            if ($at !== false) {
+                unset($booked[$at]);
+                $both++;
+            }
+        }
+
+        return 2 * $both > $most;
+    }
+
+    private static function line(int $ingredient, string $quantity): string
+    {
+        return $ingredient . ':' . BigDecimal::of($quantity)->toScale(3, RoundingMode::HalfUp);
+    }
+
+    /**
+     * What of the lines as they are shown would go into the stock, each in the ingredient's own unit.
+     *
+     * @param  array<array<string, mixed>>  $lines
+     * @return list<Goods>
+     */
+    private static function goods(array $lines): array
+    {
+        return array_values(array_map(fn (array $line) => ['ingredient_id' => $line['ingredient']['id'] ?? null, 'quantity' => $line['in_base']],
+            array_filter($lines, fn (array $line) => $line['leave_out'] === null)));
     }
 
     // --- Photos -------------------------------------------------------------------------------------------------------
@@ -321,7 +416,7 @@ final class StockImports extends PhotoImports
         // Under the ledger's lock, so one booked a moment ago is seen. The paper as the person has it now: they may have corrected
         // the number that was read
         $head = $sheet->head($import->created_at->toImmutable()->setTimezone('Asia/Tashkent'));
-        $same = $this->sameAs($import, $paper['number'] === null ? $head : $paper, [$head['total'], Sheet::total(array_values($shown)), Sheet::total($rows)], $viewer);
+        $same = $this->sameAs($import, $paper['number'] === null ? $head : $paper, [$head['total'], Sheet::total(array_values($shown)), Sheet::total($rows)], $rows, $viewer);
         if ($same !== null && $same['uuid'] !== $seenSame) {
             throw StockImportRefused::samePaper($same);
         }

@@ -36,9 +36,18 @@ class StockImportApplyTest extends TestCase
      */
     private function paper(array ...$lines): int
     {
+        return $this->headed([], ...$lines);
+    }
+
+    /**
+     * @param  array<string, string>  $head  number, date, supplier, total
+     * @param  array<string, mixed>  ...$lines
+     */
+    private function headed(array $head, array ...$lines): int
+    {
         static $height = 600;
         $number = fn (string $printed) => ['state' => 'clear', 'printed' => $printed, 'seen' => []];
-        $this->mock(StockReader::class)->shouldReceive('read')->andReturn(new PictureAnswer(['readable' => true, 'number' => '', 'date' => '', 'supplier' => '', 'total' => '', 'lines' => array_map(
+        $this->mock(StockReader::class)->shouldReceive('read')->andReturn(new PictureAnswer($head + ['readable' => true, 'number' => '', 'date' => '', 'supplier' => '', 'total' => '', 'lines' => array_map(
             fn (array $line) => ['count' => $number($line['count'] ?? ''), 'price' => $number($line['price'] ?? ''), 'sum' => $number($line['sum'] ?? '')] + $line
                 + ['unit' => 'kg', 'pack' => '', 'ingredient_id' => 0, 'new_name' => $line['name'], 'kept' => 'kg', 'sure' => true],
             $lines,
@@ -53,12 +62,13 @@ class StockImportApplyTest extends TestCase
     /** One line taken as shown, with what the person changed */
     private function lines(int $id, array ...$changes): array
     {
-        $lines = $this->asShown($id)['lines'];
+        $shown = $this->asShown($id);
+        $lines = $shown['lines'];
         foreach ($changes as $i => $change) {
             $lines[$i] = array_filter($change + $lines[$i], fn ($value) => $value !== null);
         }
 
-        return ['lines' => $lines];
+        return ['lines' => $lines] + array_intersect_key($shown, ['seen_same_as' => true]);
     }
 
     private function named(string $name): Ingredient
@@ -276,6 +286,68 @@ class StockImportApplyTest extends TestCase
         $this->assertSame(2, StockReceipt::count());
         // One's own second press is no second paper
         $this->apply($ids[0], $bodies[0], $first)->assertOk()->assertJsonPath('data.already', true);
+    }
+
+    /** A number and a date are enough: the first one may have been booked with a line left out or a sum corrected. */
+    public function test_the_same_number_and_date_with_another_total(): void
+    {
+        $head = ['number' => '77', 'date' => '30.12.2026', 'total' => '100 000'];
+        $onion = fn (string $count, string $sum) => ['name' => 'Лук', 'ingredient_id' => $this->goods['onion']->id, 'count' => $count, 'sum' => $sum];
+        $rice = ['name' => 'Рис', 'ingredient_id' => $this->goods['rice']->id, 'count' => '4', 'sum' => '60 000'];
+        $first = $this->headed($head, $onion('10', '40 000'), $rice);
+        $body = $this->asShown($first);
+        array_pop($body['lines']);
+        $uuid = $this->apply($first, $body)->assertOk()->json('data.receipt_uuid');
+
+        $second = $this->headed(['total' => '55 000'] + $head, $onion('11', '55 000'));
+        $this->look($second)->assertJsonPath('data.same_as.uuid', $uuid);
+        $this->apply($second, array_diff_key($this->asShown($second), ['seen_same_as' => true]))->assertConflict()->assertJsonPath('data.reason', 'same_paper');
+        // Another day's № 77 is another paper; one whose date nobody could read is the same when what it says it comes to is
+        $this->look($this->headed(['date' => '29.12.2026'] + $head, $onion('10', '40 000'), $rice))->assertJsonPath('data.same_as', null);
+        $this->look($this->headed(['date' => ''] + $head, $onion('10', '40 000'), $rice))->assertJsonPath('data.same_as.uuid', $uuid);
+        $this->look($this->headed(['date' => '', 'total' => '55 000'] + $head, $onion('11', '55 000')))->assertJsonPath('data.same_as', null);
+    }
+
+    /** A list from the market has no number: the same branch, the same day, and as much money for as many lines, or mostly the same goods. */
+    public function test_a_list_without_a_number_photographed_twice(): void
+    {
+        $line = fn (string $goods, string $count, string $sum = '') => ['name' => $goods, 'ingredient_id' => $this->goods[$goods]->id, 'count' => $count, 'sum' => $sum];
+        $list = [$line('onion', '10', '40 000'), $line('carrot', '5', '25 000'), $line('rice', '4', '70 000')];
+        $first = $this->paper(...$list);
+        $body = $this->asShown($first);
+        $this->assertArrayNotHasKey('seen_same_as', $body);
+        $uuid = $this->apply($first, $body)->assertOk()->json('data.receipt_uuid');
+        $same = fn (int $id, ?User $by = null) => $this->look($id, $by)->assertOk()->json('data.same_as.uuid');
+
+        // As much money for as many lines, whatever was read on them
+        $second = $this->paper($line('onion', '12', '40 000'), $line('carrot', '6', '25 000'), $line('rice', '3', '70 000'));
+        $this->assertSame($uuid, $same($second));
+        $body = $this->asShown($second);
+        $this->apply($second, array_diff_key($body, ['seen_same_as' => true]))->assertConflict()->assertJsonPath('data.same_as.uuid', $uuid);
+        $this->assertSame(1, StockReceipt::count());
+        // Mostly the same goods, no money at all
+        $this->assertSame($uuid, $same($this->paper($line('onion', '10'), $line('carrot', '5'), $line('rice', '7'))));
+        // The total at the foot
+        $this->assertSame($uuid, $same($this->headed(['total' => '135 000'], $line('onion', '1', '1 000'), $line('carrot', '1', '1 000'), $line('rice', '1', '1 000'))));
+
+        foreach ([
+            'one of three is the same' => [$line('onion', '10'), $line('carrot', '6'), $line('rice', '7')],
+            'as much money for fewer lines' => [$line('meat', '1', '95 000'), $line('onion', '9', '40 000')],
+            'other money' => [$line('onion', '9', '36 000'), $line('carrot', '6', '30 000'), $line('rice', '3', '50 000')],
+        ] as $why => $other) {
+            $this->assertNull($same($this->paper(...$other)), $why);
+        }
+        // Another branch buys for itself
+        $this->assertSame($uuid, $same($this->paper(...$list)));
+        $there = (int) $this->send('', ['photos' => [$this->invoice(990)], 'branch_id' => $this->otherBranch->id])->assertCreated()->json('data.id');
+        $this->assertNull($same($there));
+
+        // Told once: with the receipt they were told of, it goes in
+        $second = $this->paper(...$list);
+        $this->apply($second, $this->asShown($second))->assertOk();
+        // The next day's shopping is the next day's
+        $this->travel(25)->hours();
+        $this->assertNull($same($this->paper(...$list)));
     }
 
     /** What the person corrected counts, not what was read: two papers whose number the reader took for one and the same. */
