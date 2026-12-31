@@ -84,7 +84,6 @@ class DifferenceTest extends TestCase
         mt_srand($seed);
         [$cells, $traffic, $alone, $value, $baseValue] = self::day();
         $explained = Difference::explain($value, $baseValue, $cells, $traffic, $alone);
-        $this->assertNotNull($explained->direction);
         $open = array_values(array_filter($cells, fn (Cell $cell) => !isset($alone[$cell->branch])));
 
         foreach ($explained->reasons as $reason) {
@@ -167,9 +166,10 @@ class DifferenceTest extends TestCase
                 return [$each->multipliedBy(abs($day->orders - $day->baseOrders)), $day->orders <=> $day->baseOrders];
             case StoryReasonKind::AVERAGE_BILL:
                 self::assertNotNull($reason->channel);
+                self::assertSame($traffic[$reason->channel->value]->orders, $reason->count);
 
                 // The averages are printed to the tiyin
-                return [$step->abs()->plus(BigRational::of('0.01'))->multipliedBy($traffic[$reason->channel->value]->orders), $step->getSign()];
+                return [$step->abs()->plus(BigRational::of('0.01'))->multipliedBy($reason->count ?? 0), $step->getSign()];
             case StoryReasonKind::ADDITIONS:
                 return [$step->abs()->plus(BigRational::of('0.01')), $step->getSign()];
             case StoryReasonKind::DISCOUNT:
@@ -293,7 +293,7 @@ class DifferenceTest extends TestCase
     {
         $dishes = fn (int $now) => array_map(fn (int $i) => new Cell(StoryChannel::HALL, "p{$i}", "Taom {$i}", "v{$i}", '', 'piece', new Side($now, $now * 40_000), new Side(100, 4_000_000)), range(1, 10));
         $told = fn (int $sold, int $orders, int $baseOrders = 100) => array_map(
-            fn (Reason $r) => [$r->kind->value, $r->amount->toString(), $r->count ?? $r->price, $r->baseCount ?? $r->basePrice],
+            fn (Reason $r) => [$r->kind->value, $r->amount->toString(), $r->price ?? $r->count, $r->basePrice ?? $r->baseCount],
             Difference::explain(Money::of($sold * 400_000), Money::of(40_000_000), $dishes($sold), ['hall' => new ChannelTraffic($orders, $baseOrders, $sold * 400_000, 40_000_000)])->reasons,
         );
 

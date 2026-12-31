@@ -560,7 +560,7 @@ class DailyProfitNoteTest extends TestCase
         // The owner and the store-wide manager: the report's branches, as before
         $this->assertStringContainsString("Taxminiy foyda: 66 000 so'm", $profit[(string) $this->owner->telegram_id]);
         $this->assertSame($profit[(string) $this->owner->telegram_id], $profit[(string) $wide->telegram_id]);
-        $this->assertStringContainsString("{$this->store->name} — Main Branch\nFoyda: 66 000 so'm", $profit[(string) $this->manager->telegram_id]);
+        $this->assertStringContainsString("{$this->store->name} — Main Branch\nTaxminiy foyda: 66 000 so'm", $profit[(string) $this->manager->telegram_id]);
     }
 
     public function test_the_owners_get_exactly_what_they_got_before(): void

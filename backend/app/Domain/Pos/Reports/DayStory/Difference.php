@@ -401,7 +401,7 @@ final class Difference
 
         $traffic = $this->traffic[$channel];
         $orders = fn (array $parts) => new Reason(StoryReasonKind::CHANNEL_ORDERS, self::money(self::sum($parts)), channel: StoryChannel::from($channel), count: $traffic->orders, baseCount: $traffic->baseOrders, parts: $parts);
-        $bill = fn (array $parts) => new Reason(StoryReasonKind::AVERAGE_BILL, self::money(self::sum($parts)), channel: StoryChannel::from($channel),
+        $bill = fn (array $parts) => new Reason(StoryReasonKind::AVERAGE_BILL, self::money(self::sum($parts)), channel: StoryChannel::from($channel), count: $traffic->orders,
             price: self::money($traffic->average() ?? BigRational::zero())->toString(), basePrice: self::money($traffic->baseAverage() ?? BigRational::zero())->toString(), parts: $parts);
         if ($takes === 'both') {
             $this->told["orders{$key}"] = $this->told["bill{$key}"] = true;

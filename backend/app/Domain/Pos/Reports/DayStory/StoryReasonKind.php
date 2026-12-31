@@ -22,7 +22,7 @@ enum StoryReasonKind: string
     case DISH_QUANTITY = 'dish_quantity';
     /** More or fewer orders came through one channel (`channel`): each at the average of the day compared with */
     case CHANNEL_ORDERS = 'channel_orders';
-    /** The orders of one channel were larger or smaller on average */
+    /** The orders of one channel (`count`) were larger or smaller on average */
     case AVERAGE_BILL = 'average_bill';
     /** The additions to the dishes brought more or less, their own cost taken off (mode `profit`) */
     case ADDITIONS = 'additions';
