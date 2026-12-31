@@ -9,6 +9,7 @@ import 'package:json_annotation/json_annotation.dart';
 /// |---|.
 /// | `branch_closed` <br/> The branch `name` sold nothing on the day, and did on the day compared with: all its money |.
 /// | `branch_opened` <br/> The branch `name` sold on the day, and nothing on the day compared with: all its money |.
+/// | `sold_at_loss` <br/> More or fewer of a dish were sold whose cost is above its price: each one is a loss of `price` (mode `profit` only); `channel` and `branch` when it loses there alone |.
 /// | `sold_out` <br/> The dish ran out at `at` and was off sale until the last sale: what was sold after that hour on the other day |.
 /// | `taken_off` <br/> The dish was taken off sale at `at` for another reason than running out; else as `sold_out` |.
 /// | `not_on_sale` <br/> The dish was off sale the whole day: what was sold of it on the other day |.
@@ -26,6 +27,8 @@ enum StoryReasonKind {
   branchClosed('branch_closed'),
   @JsonValue('branch_opened')
   branchOpened('branch_opened'),
+  @JsonValue('sold_at_loss')
+  soldAtLoss('sold_at_loss'),
   @JsonValue('sold_out')
   soldOut('sold_out'),
   @JsonValue('taken_off')
