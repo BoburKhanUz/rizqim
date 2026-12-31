@@ -259,6 +259,8 @@ export class FakeStockPhoto {
     if (Object.keys(errors).length > 0) return fail(422, 'The given data was invalid.', errors)
     if (opened.status !== 'ready') return fail(409, "Rasmlar hali o'qilmoqda.", undefined, { reason: 'stock_import_reading' })
 
+    if (this.sameAs && this.sameAs.uuid !== input.seen_same_as) return fail(409, "Bu qog'oz omborga kirim qilib bo'lingan.", undefined, { reason: 'same_paper', same_as: this.sameAs })
+
     const base = lines.map((line) => {
       const known = INGREDIENTS.find((one) => one.id === line.ingredient_id)
       const own = !known || known.base_unit === line.unit

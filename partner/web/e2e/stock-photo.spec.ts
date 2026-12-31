@@ -203,7 +203,7 @@ test('what a sack held the last time and what the price says now: one press choo
     await page.setViewportSize(size)
     if (name === 'computer') await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
     if (name === 'dark') await button(page, 'Un (oliy nav): tuzatish').click()
-    await expect(sack).toContainText(/Avval 1 qop = 25\skg edi, narxiga qarab 50\skg chiqadi/)
+    await expect(sack).toContainText(/Avval 1 qop 25\skg edi, narxiga qarab 50\skg/)
     await expect(sack.getByRole('button', { name: '50 kg' })).toBeVisible()
     await sack.scrollIntoViewIfNeeded()
     await shot(page, `${name}-pack-differs`)
@@ -541,7 +541,34 @@ test('a receipt that may be this very paper is one line, not a refusal', async (
   await expect(page.getByText(/Shunga o'xshash kirim bor: .*Aziz Karimov/)).toBeVisible()
   await shot(page, 'phone-same')
   expect(await unreadable(page)).toEqual([])
-  await expect(enter(page)).toBeEnabled()
+  // It was said before the press: it is not said again
+  await enter(page).click()
+  await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
+  expect(applied(api)).toHaveLength(1)
+  expect(applied(api)[0].body).toMatchObject({ seen_same_as: 'r-3' })
+})
+
+test('a colleague booked this very paper meanwhile: that is said beside the button, and the next press goes on', async ({ page, api, signIn }) => {
+  api.stockPhoto.ready()
+  const said = page.getByText(/kirim bor: .*Dilnoza Rahimova.*tugmani yana bosing/)
+  for (const [name, size, colorScheme] of [['phone', PHONE, 'light'], ['dark', PHONE, 'dark'], ['computer', COMPUTER, 'light']] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize(size)
+    if (name === 'phone') {
+      await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+      api.stockPhoto.meanwhile = () => {
+        api.stockPhoto.sameAs = { uuid: 'c-7', received_at: '2026-12-30T05:20:00Z', created_by: 'Dilnoza Rahimova' }
+      }
+      await enter(page).click()
+    }
+    await expect(said).toBeInViewport()
+    await shot(page, `${name}-same-paper`)
+    expect(await unreadable(page)).toEqual([])
+  }
+  expect(applied(api)[0].body).not.toHaveProperty('seen_same_as')
+  await enter(page).click()
+  await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
+  expect(applied(api)[1].body).toMatchObject({ seen_same_as: 'c-7' })
 })
 
 test('a limit is said in its own words, and the chosen photos stay', async ({ page, api, signIn }) => {

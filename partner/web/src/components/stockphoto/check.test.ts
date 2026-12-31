@@ -41,7 +41,7 @@ const paste = line('1-6', '', { printed: 'Томатная паста', printed_
 const greens = line('1-4', "Ko'kat", { quantity: null, amount: '15000.00', ask: 'quantity', units: [{ unit: 'bunch', label: "bog'lam", each: null }, KG], unit: 'bunch', unit_label: "bog'lam" });
 
 const edited = (one: StockLine, part: Partial<LineEdit>, edits: Edits = NO_EDITS) => withEdit(edits, one, part);
-const sentOf = (one: StockLine, edits: Edits = NO_EDITS) => applyBody({ paper: { number: null, date: null, supplier: null, total: null } }, tally([one], edits)).lines[0];
+const sentOf = (one: StockLine, edits: Edits = NO_EDITS) => applyBody({ paper: { number: null, date: null, supplier: null, total: null }, same_as: null }, tally([one], edits)).lines[0];
 
 describe('decimal numbers', () => {
   it('are counted without losing anything', () => {
@@ -190,7 +190,7 @@ describe('the total beside that of the paper', () => {
 });
 
 describe('what the server refuses', () => {
-  const body = (edits: Edits, lines = [meat, onion]) => applyBody({ paper: { number: '418', date: '2026-12-30', supplier: null, total: null } }, tally(lines, edits));
+  const body = (edits: Edits, lines = [meat, onion]) => applyBody({ paper: { number: '418', date: '2026-12-30', supplier: null, total: null }, same_as: null }, tally(lines, edits));
 
   it('a price far from the usual one: sent as seen the next time, and not after it was changed', () => {
     const jumped = withJumps(NO_EDITS, tally([meat, onion], NO_EDITS).rows, [{ key: '1-1', current_price: '9500', new_price: '102000' }]);
@@ -339,7 +339,7 @@ describe('how much a sack holds', () => {
 
   it('that differs from the last time says both sizes, and either is one press', () => {
     const two = line('1-7', 'Un', { quantity: '50', marks: ['pack_differs'], options: [{ quantity: '50', amount: '600000.00' }, { quantity: '100', amount: '600000.00' }], pack: { count: '2', unit: 'sack', label: 'qop', each: '25' } });
-    expect(reasonsOf(rowOf(two, NO_EDITS), uz).map(plain)).toEqual(['Avval 1 qop = 25 kg edi, narxiga qarab 50 kg chiqadi']);
+    expect(reasonsOf(rowOf(two, NO_EDITS), uz).map(plain)).toEqual(['Avval 1 qop 25 kg edi, narxiga qarab 50 kg']);
     expect(sentOf(two, edited(two, { quantity: '100' }))).toMatchObject({ quantity: '100', pack_each: '50' });
   });
 });

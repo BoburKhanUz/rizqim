@@ -68,6 +68,8 @@ export function reasonsOf(row: Row, words: Words, wide = false): string[] {
     list.push(paper?.amount && counted?.amount && !same(paper.amount, counted.amount) ? t('sph_mark_sum', { counted: formatNumber(counted.amount, language), paper: formatNumber(paper.amount, language) }) : t('sph_mark_sum_plain'));
   }
   const jumped = marks.includes('price') || row.jump !== null;
+  // Of a weight that the price speaks against the price itself says nothing more
+  const told = marks.includes('pack_differs') && row.jump === null;
   if (jumped) list.push(price ? t('sph_mark_price', { moved: price }) : t('sph_mark_price_plain'));
   if (marks.includes('first_price')) list.push(t('sph_mark_first_price'));
   if (marks.includes('repeated')) list.push(t('sph_mark_repeated'));
@@ -77,7 +79,7 @@ export function reasonsOf(row: Row, words: Words, wide = false): string[] {
   // A row is not yellow without a word
   if (list.length === 0 && isYellow(row)) list.push(t('sph_mark_unsure'));
   if (row.target.id === null) list.push(t('sph_new_note'));
-  else if (price && !jumped && !row.asksQuantity) list.push(price);
+  else if (price && !jumped && !told && !row.asksQuantity) list.push(price);
   return list;
 }
 
@@ -128,7 +130,7 @@ export function whenText(iso: string, timezone: string, { t, language }: Words):
 
 export function sameAsText(same_as: NonNullable<StockImport['same_as']>, timezone: string, words: Words): string {
   const when = whenText(same_as.received_at, timezone, words);
-  return same_as.created_by ? words.t('sph_same_as', { when, who: same_as.created_by }) : words.t('sph_same_as_plain', { when });
+  return words.t('sph_same_as', { when: [when, same_as.created_by].filter(Boolean).join(', ') });
 }
 
 // "№ 418, 30-dek, «Namuna Savdo»": the paper a receipt is from, as far as it is known

@@ -22,7 +22,8 @@ export type ApplyResult = NonNullable<StockImport['result']>;
 export type ApplyAnswer = Answer<'stockImport.apply'>;
 
 // `pack_each`: base units in one sack or box, or kilograms (litres) in one piece or bunch where `unit` is not the ingredient's own.
-// `seen_jumps`: the lines whose price the person has seen to be far from the usual one
+// `seen_jumps`: the lines whose price the person has seen to be far from the usual one. `seen_same_as`: the receipt they were
+// told this paper has made already
 export type ApplyBody = operations['stockImport.apply']['requestBody']['content']['application/json'];
 export type ApplyLine = ApplyBody['lines'][number];
 
@@ -39,3 +40,9 @@ export function priceJumps(error: unknown, body: ApplyBody): PriceJump[] | null 
   const lines = (error.body as { data?: { lines?: Array<Partial<PriceJump> & { index?: number }> } | null }).data?.lines ?? [];
   return lines.flatMap(({ index = -1, key = body.lines[index]?.key, ...prices }) => (key === undefined ? [] : [{ ...prices, key }]));
 }
+
+export type SameAs = NonNullable<StockImport['same_as']>;
+
+// The receipt this very paper has made already, of a 409 `same_paper`
+export const samePaper = (error: unknown): SameAs | null =>
+  isStaffApiError(error) && error.reason === 'same_paper' ? ((error.body as { data?: { same_as?: SameAs } | null }).data?.same_as ?? null) : null;

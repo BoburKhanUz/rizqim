@@ -64,6 +64,7 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
     kind,
     current,
     tally,
+    timezone,
     setEdits,
     onRefused: (refused, first) => {
       setByLine(refused);
@@ -143,7 +144,7 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
   const reason = paperLine(tally, current.paper.total, words);
 
   const notes = [
-    current.same_as && sameAsText(current.same_as, timezone, words),
+    current.same_as && `${sameAsText(current.same_as, timezone, words)} ${t('sph_same_twice')}`,
     current.lines_cut > 0 && t('sph_lines_cut', { n: current.lines_cut }),
     tally.rows.length > current.lines_max && t('sph_too_many_lines', { n: current.lines_max }),
   ].filter((note) => typeof note === 'string');

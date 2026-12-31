@@ -690,8 +690,9 @@ test('a photo taken again on another phone is shown as it is now', async ({ page
 
 test('a photo taken again while the dishes were on their way: the list is new, and that is said in one line', async ({ page, api, signIn }) => {
   await page.setViewportSize(PHONE)
+  choyxona(api)
   const opened = api.menuPhoto.ready()
-  await openSignedIn(page, signIn, '/menu/photo', OWNER)
+  await openSignedIn(page, signIn, '/menu/photo')
   await allSaid(page)
   api.menuPhoto.before = (req) => {
     if (!req.path.endsWith('/apply')) return null

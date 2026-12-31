@@ -1,4 +1,4 @@
-import type { ApplyBody, ApplyLine, Base, Mark, PackUnit, PriceJump, RowUnit, StockImport, StockLine, UnitChoice } from './api';
+import type { ApplyBody, ApplyLine, Base, Mark, PackUnit, PriceJump, RowUnit, SameAs, StockImport, StockLine, UnitChoice } from './api';
 import { isMore, over, parse, same, show, times } from './decimal';
 
 // What the person makes of the lines that were read: their corrections, what is still open, the total and what is sent in the end.
@@ -269,12 +269,15 @@ const lineOf = (row: Row): ApplyLine => {
   };
 };
 
-export function applyBody(current: Pick<StockImport, 'paper'>, { rows }: Tally): ApplyBody {
+// `told`: the receipt of this very paper that a refusal named; else the one the list says
+export function applyBody(current: Pick<StockImport, 'paper' | 'same_as'>, { rows }: Tally, told: SameAs | null = null): ApplyBody {
   const { number, date, supplier } = current.paper;
+  const same = told ?? current.same_as;
   return {
     paper: { number, date, supplier },
     lines: rows.map(lineOf),
     seen_jumps: rows.filter((row) => row.jump !== null || (row.line.marks.includes('price') && stateOf(row) === stateOf(rowOf(row.line, NO_EDITS)))).map((row) => row.line.key),
+    ...(same && { seen_same_as: same.uuid }),
   };
 }
 

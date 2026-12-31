@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isStaffApiError, newIdempotencyKey, unwrap, useStaffApi } from '@rizqim/staff';
-import { useT } from '../I18nProvider';
+import { useI18n } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
 import { photoKeys, type PhotoKind } from '../photo/kind';
 import type { CheckProps } from '../photo/PhotoFlow';
-import { priceJumps, type ApplyBody, type ApplyResult, type StockImport } from './api';
+import { priceJumps, samePaper, type ApplyBody, type ApplyResult, type SameAs, type StockImport } from './api';
 import { applyBody, isKept, placeErrors, withJumps, type Edits, type Tally } from './check';
 import { applyImport } from './kind';
+import { sameAsText } from './words';
 
 // The messages of a line by its field
 export type ByLine = Record<string, Record<string, string>>;
@@ -21,6 +22,7 @@ interface ApplyOptions {
   kind: PhotoKind<StockImport>;
   current: StockImport;
   tally: Tally;
+  timezone: string;
   setEdits: (change: (edits: Edits) => Edits) => void;
   // A refusal came: the lines it is about, the first of which is shown
   onRefused: (lines: ByLine, first: string | null) => void;
@@ -29,8 +31,9 @@ interface ApplyOptions {
 }
 
 // Taking the lines into stock: once, however often the button is pressed, and with every refusal at the line it is about.
-export function useApply({ kind, current, tally, setEdits, onRefused, onRequest, onDone }: ApplyOptions) {
-  const t = useT();
+export function useApply({ kind, current, tally, timezone, setEdits, onRefused, onRequest, onDone }: ApplyOptions) {
+  const words = useI18n();
+  const { t } = words;
   const api = useStaffApi();
   const queryClient = useQueryClient();
   const [sending, setSending] = useState(false);
@@ -39,6 +42,8 @@ export function useApply({ kind, current, tally, setEdits, onRefused, onRequest,
   // The same lines sent again are the same request to the server; `lost`: an earlier one got no answer
   const last = useRef<{ body: string; key: string } | null>(null);
   const lost = useRef(false);
+  // Somebody booked this very paper meanwhile, and the person was told
+  const told = useRef<SameAs | null>(null);
   const latest = useRef(tally);
   useEffect(() => {
     latest.current = tally;
@@ -75,6 +80,11 @@ export function useApply({ kind, current, tally, setEdits, onRefused, onRequest,
       if (jumps && jumps.length > 0) {
         setEdits((old) => withJumps(old, tally.rows, jumps));
         return refuse([t('sph_jump')], {}, jumps[0]?.key ?? null);
+      }
+      const same = samePaper(error);
+      if (same) {
+        told.current = same;
+        return refuse([`${sameAsText(same, timezone, words)} ${t('sph_same_again')}`]);
       }
       const view = describeError(error, t);
       const { byKey, rest } = placeErrors(view.fields, body);
@@ -118,7 +128,7 @@ export function useApply({ kind, current, tally, setEdits, onRefused, onRequest,
   async function apply() {
     if (busy.current) return;
     if (tally.rows.length > current.lines_max) return refuse([t('sph_too_many_lines', { n: current.lines_max })]);
-    const body = applyBody(current, tally);
+    const body = applyBody(current, tally, told.current);
     busy.current = true;
     setSending(true);
     setProblems([]);
