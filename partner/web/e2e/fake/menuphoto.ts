@@ -138,8 +138,9 @@ export class FakeMenuPhoto {
     const product = this.backend.menu.products.find((one) => plain(one.name) === plain(item.name))
     if (!product) return null
     const [own, other] = [item.variants[0]?.name, product.variants[0]?.name].map((name) => (!name || name === 'Standart' ? null : plain(name)))
-    // Two sizes with names of their own are two things: "yarim" is no price of "to'liq"
-    const variant = product.variants.length === 1 && item.variants.length === 1 && (!own || !other || own === other) ? product.variants[0] : undefined
+    // Two sizes with names of their own are two things: "yarim" is no price of "to'liq"; nor of a nameless one far from it
+    const near = (one: number | null, two: number) => one !== null && Math.max(one, two) <= 1.3 * Math.min(one, two)
+    const variant = product.variants.length === 1 && item.variants.length === 1 && (!own || own === other || (!other && near(item.variants[0].price, Number(product.variants[0].price)))) ? product.variants[0] : undefined
     return { product_id: product.id, variant_id: variant?.id ?? null, price: variant ? Number(variant.price) : null }
   }
 

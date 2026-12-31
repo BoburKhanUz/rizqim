@@ -24,6 +24,8 @@ export const priceLabel = (variant: Pick<VariantDraft, 'name' | 'unit'>, t: Tran
 // Why a price is asked
 export function whyAsked(item: ImportItem, variant: ItemVariant, items: readonly ImportItem[], t: Translate, language: Language): string {
   const read = readPrice(variant);
+  // A year, or a kilo's price beside half a kilo
+  if (read !== null && variant.reason === 'unreadable') return t('mph_ask_read', { price: formatNumber(read, language) });
   if (read !== null) {
     const beside = pricesBeside(item, variant.unit, items);
     if (!beside) return t('mph_ask_zeros_plain', { price: formatNumber(read, language) });

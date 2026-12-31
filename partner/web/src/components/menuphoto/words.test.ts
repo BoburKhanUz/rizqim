@@ -4,17 +4,28 @@ import type { ImportItem, ItemVariant } from './api';
 import { separateDishes, type MenuDish } from './check';
 import { separateWords, whyAsked } from './words';
 
-const t = ((key: string) => key) as unknown as Translate;
+const t = ((key: string, params?: Record<string, unknown>) => [key, ...Object.values(params ?? {})].join(' ').replace(/\s/g, ' ')) as unknown as Translate;
 const zeros = (options: number[]): ItemVariant => ({ name: null, unit: 'piece', price: null, reason: 'zeros', options });
+
+const why = (variant: ItemVariant) => {
+  const item = { key: '1-1', photo: 1, name: 'Osh', heading: '', category_id: null, box: null, existing: null, variants: [variant] } as unknown as ImportItem;
+  return whyAsked(item, variant, [item], t, 'uz');
+};
 
 describe('why a price is asked', () => {
   // "32.5" on a photo that writes other prices in full: one number to say yes to, and it can be read well
   it.each([
     [[32_500], 'mph_ask_short'],
-    [[25_000, 25], 'mph_ask_zeros_plain'],
-  ])('%j', (options, key) => {
-    const item = { key: '1-1', photo: 1, name: 'Osh', heading: '', category_id: null, box: null, existing: null, variants: [zeros(options)] } as unknown as ImportItem;
-    expect(whyAsked(item, zeros(options), [item], t, 'uz')).toBe(key);
+    [[25_000, 25], 'mph_ask_zeros_plain 25'],
+    [[5_000, 50_000], 'mph_ask_zeros_plain 50 000'],
+    // Three figures beside full prices: the number itself stands first
+    [[800, 800_000], 'mph_ask_zeros_plain 800'],
+  ])('%j', (options, words) => expect(why(zeros(options))).toBe(words));
+
+  // A year, or a kilo's price beside half a kilo: a number was read, and it may be no price of this
+  it('a number that may be no price is shown as it was read', () => {
+    expect(why({ ...zeros([2_024]), reason: 'unreadable' })).toBe('mph_ask_read 2 024');
+    expect(why({ ...zeros([]), reason: 'unreadable' })).toBe('mph_ask_unreadable');
   });
 });
 
@@ -36,9 +47,8 @@ describe('a dish the menu has in another size', () => {
   });
 
   it('says which size the menu has', () => {
-    const words = ((key: string, params?: Record<string, unknown>) => (params ? `${key} ${Object.values(params).join(' ')}` : key)) as unknown as Translate;
-    expect(separateWords(osh('yarim'), words)).toBe('mph_separate Osh yarim');
-    expect(separateWords({ id: 7, name: 'Osh', variants: [{ name: 'Standart', unit: 'kg' }] }, words)).toBe('mph_separate Osh mph_kg');
-    expect(separateWords(undefined, words)).toBeUndefined();
+    expect(separateWords(osh('yarim'), t)).toBe('mph_separate Osh yarim');
+    expect(separateWords({ id: 7, name: 'Osh', variants: [{ name: 'Standart', unit: 'kg' }] }, t)).toBe('mph_separate Osh mph_kg');
+    expect(separateWords(undefined, t)).toBeUndefined();
   });
 });
