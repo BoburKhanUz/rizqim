@@ -137,6 +137,9 @@ class StockPermissionsTest extends TestCase
                 $permission = implode(',', array_filter($middleware, fn ($name) => is_string($name) && str_starts_with($name, 'permission:')));
                 $this->assertContains($permission, $photo ? ['permission:stock.manage'] : ['permission:stock.view,stock.manage', 'permission:stock.manage'], "{$method} {$route->uri()}");
                 foreach ($middleware as $name) {
+                    if ($name === 'billing.unlocked' && $photo && $method === 'POST' && !str_ends_with($route->uri(), '/apply')) {
+                        continue; // to have a photo read costs RIZQIM money: the one thing a locked store cannot do here
+                    }
                     // Any role the owner granted (no role: gate), on every plan, in every format, also while billing is locked
                     $this->assertFalse(
                         is_string($name) && (str_starts_with($name, 'role:') || str_starts_with($name, 'pos.module') || str_starts_with($name, 'plan.feature') || $name === 'billing.unlocked'),

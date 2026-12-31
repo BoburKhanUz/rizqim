@@ -36,7 +36,8 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * A stock receipt from a photo of its paper, an invoice or a list from the market (docs/STOCK_PHOTO.md): photos in, one list
  * to look at, the list into the stock. stock.manage, behind App\Domain\StockPhoto\EnsureStockPhoto (403 `stock_photo_off`).
- * Another store's import, or another branch's for a caller bound to one: 404.
+ * Another store's import, another branch's for a caller bound to one, or somebody else's for a caller without a cost
+ * permission: 404.
  */
 #[Group('Owner: stock', "Ombor daftari: qoldiq, harakatlar, kirim (A2).")]
 class StockImportController extends StockController
@@ -84,11 +85,13 @@ class StockImportController extends StockController
      * multipart/form-data: `photos[]`, 1 to 4 photos of ONE paper in the order of its pages (JPG, PNG or WebP, each at most
      * 2 MB and 2600 px on the long side), `branch_id` (a branch-bound caller: their own), `cash_movement_uuid` (optional: the
      * branch's bozorlik expense the goods were bought with). Each photo is read on its own; ask GET /owner/stock/imports/{id}
-     * every 2–3 seconds until `status` is not `reading`. The branch's open import, if any, is discarded. Send an
-     * Idempotency-Key. 429 `stock_photo_limit`: the day's limit is used up; 429 without a reason: ten uploads a
+     * every 2–3 seconds until `status` is not `reading`. The branch's open import, if any, is discarded; one of a colleague
+     * that the caller may not see is not for 12 hours: 409 `stock_import_open`. 422 `photos.N`: the same picture twice.
+     * 403 `subscription_locked`: the store's subscription is unpaid (receipts by hand stay open). Send an Idempotency-Key. 429 `stock_photo_limit`: the day's limit is used up; 429 without a reason: ten uploads a
      * minute.
      */
     #[ApiDocResponse(201, type: self::ONE)]
+    #[ApiDocResponse(409, type: self::REFUSED, description: 'stock_import_open')]
     #[ApiDocResponse(429, type: self::REFUSED, description: 'stock_photo_limit')]
     public function store(Request $request): JsonResponse
     {
@@ -115,7 +118,8 @@ class StockImportController extends StockController
     /**
      * The open import of a branch
      *
-     * The one that is being read, waits to be looked at or has failed; `data: null` when there is none.
+     * The one that is being read, waits to be looked at or has failed; `data: null` when there is none, or it is a colleague's
+     * and the caller has no cost permission.
      */
     #[QueryParameter('branch_id', description: 'The branch (a branch-bound caller: their own).', type: 'int', required: false)]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::IMPORT . '|null}')]
@@ -131,6 +135,8 @@ class StockImportController extends StockController
      * An import
      *
      * `lines`: what stands on the photos read so far, in the order of the paper; empty once the import is applied or discarded.
+     * `lines_cut`: how many lines more the photos have than were taken (a photo gives 100 at most); one receipt takes
+     * `lines_max`. `key`: the line's name, new when its photo is taken again.
      * `box`: where the line is on its photo, as parts of its width and height (approximate; null: not known). `printed`: the
      * name as printed; `printed_pack`: "2 × 25 кг", how the quantity was made up. Exactly one of `ingredient` (the store's) and
      * `new` (it adds itself when the import is applied) is there.
@@ -142,7 +148,8 @@ class StockImportController extends StockController
      *
      * `marks` (or `ask`) not empty: a yellow row, something was worked out or guessed; `options`: the other likely readings,
      * the one taken first. `ask`: the one thing nobody could work out, `quantity`, or `pack`: how many base units one
-     * `pack.unit` holds (`pack.each` null; `pack.count` of them came). `total`: the sum of the lines. `same_as`: a live receipt
+     * `pack.unit` holds (`pack.each` null; `pack.count` of them came). `leave_out` not null: left out until the person says
+     * otherwise, because the goods went back (`return`), never came (`nothing`), or cost nothing (`free`). `total`: the sum of the lines. `same_as`: a live receipt
      * with the same number, date and total, or from the very same picture.
      */
     #[ApiDocResponse(200, type: self::ONE)]
@@ -210,8 +217,10 @@ class StockImportController extends StockController
      * and `pack_each`: how many base units one sack or box held (remembered for this printed name), or, for a `unit` the
      * ingredient is not kept in, how many kilograms (litres) one piece or bunch weighs (needed then unless remembered). A size
      * worked out from the last price (`pack_from_price`) is remembered only when the person says it: another `pack_each`, the
-     * other of the two `options`, or `pack_confirmed` true.
-     * `paper`: the number, date and supplier to keep with the receipt.
+     * other of the two `options`, or `pack_confirmed` true. `free` true with no `amount` (or "0"): it came for nothing; a line
+     * whose `leave_out` is `free` needs one or the other.
+     * `paper`: the number, date (tomorrow at the latest, 400 days ago at the earliest) and supplier to keep with the receipt.
+     * 422 `lines.N.key`: the photo was taken again meanwhile, load the import anew.
      *
      * One receipt, as POST /owner/stock/receipts makes it: all or nothing. Asked again, or by somebody else meanwhile, answers
      * the first result with `already` true and changes nothing.

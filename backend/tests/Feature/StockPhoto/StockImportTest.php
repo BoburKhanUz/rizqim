@@ -16,6 +16,7 @@ use App\Models\Branch;
 use App\Models\StockImport;
 use App\Models\StockImportPhoto;
 use App\Models\StockReceipt;
+use App\Services\Finance\Billing\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -100,6 +101,18 @@ class StockImportTest extends TestCase
         $this->apply($there, ['lines' => []], $stranger)->assertNotFound();
         $this->send('', ['photos' => [$this->invoice()], 'branch_id' => $this->branch->id], $stranger)->assertNotFound();
         $this->assertNull(StockImport::findOrFail($there)->closed);
+    }
+
+    /** Each reading costs RIZQIM money; what is read already, and a receipt by hand, are the store's own work. */
+    public function test_a_locked_subscription_has_no_photo_read(): void
+    {
+        $id = $this->import();
+        $this->partialMock(Entitlements::class, fn ($mock) => $mock->shouldReceive('settingsLocked')->andReturn(true));
+        $this->send('', ['photos' => [$this->market()], 'branch_id' => $this->branch->id])->assertForbidden()->assertJsonPath('data.reason', 'subscription_locked');
+        $this->send("/{$id}/photos/1", ['photo' => $this->market()])->assertForbidden()->assertJsonPath('data.reason', 'subscription_locked');
+        $this->look($id)->assertJsonPath('data.status', 'ready');
+        $this->apply($id, $this->asShown($id))->assertOk();
+        $this->receive([[$this->goods['meat'], '1', 'kg', '102000']])->assertCreated();
     }
 
     // --- The list -----------------------------------------------------------------------------------------------------
