@@ -272,8 +272,13 @@ export function stepOf(current: MenuImport | null): Step {
   return current.status === 'failed' || current.photos.some((photo) => photo.status === 'failed') ? 'failed' : 'check';
 }
 
-// The one the server thinks likely stands first, the one that was read second
-export const readPrice = (variant: ItemVariant): number | null => (variant.reason === 'zeros' ? (variant.options[1] ?? null) : null);
+// The number that was read. The one the server thinks likely stands first, the one that was read second; but "800" is likely
+// itself, and 800 000 stands behind it.
+export function readPrice({ reason, options: [first, second] }: ItemVariant): number | null {
+  if (reason === 'unreadable') return first ?? null;
+  if (reason !== 'zeros' || first === undefined || second === undefined) return null;
+  return second === first * 1000 ? first : second;
+}
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high));
 
