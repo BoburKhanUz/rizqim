@@ -13,7 +13,7 @@ export const REASONS = {
 
 // The day of the approved drawing: Wednesday, 30 December 2026
 export const story: DayStory = {
-  date: '2026-12-30', state: 'compared', holiday: false, mode: 'profit', value: '4120000.00', coverage_percent: null, compared_value: null,
+  date: '2026-12-30', state: 'compared', holiday: false, mode: 'profit', value: '4120000.00', coverage_percent: null, compared_value: null, refunded: null,
   base_date: '2026-12-23', base_value: '5090000.00', difference: '-970000.00', direction: 'down',
   reasons: [REASONS.soldOut, REASONS.discount, REASONS.meat, REASONS.online], other: '0.00',
 };

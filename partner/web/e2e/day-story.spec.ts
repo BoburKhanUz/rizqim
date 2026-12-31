@@ -84,9 +84,9 @@ test('a profit of a part of the sales, compared over the dishes known on both da
   void reverb
   await page.setViewportSize(PHONE)
   api.reports.story = {
-    ...story, holiday: true, coverage_percent: '72.4', compared_value: '3900000.00', other: '-31400.00',
+    ...story, holiday: true, coverage_percent: '72.4', compared_value: '3900000.00', refunded: '2500000.00', other: '-31400.00',
     reasons: [
-      reason({ kind: 'branch_closed', amount: '-600000.00', name: 'Chilonzor filiali' }),
+      reason({ kind: 'sold_at_loss', amount: '-600000.00', name: 'Steyk', quantity: '80', base_quantity: '20', unit: 'piece', price: '10000.00' }),
       reason({ kind: 'taken_off', amount: '-300000.00', name: 'Manti', branch: 'Markaz', at: '15:00', base_quantity: '12', unit: 'piece' }),
       reason({ kind: 'average_bill', amount: '-188600.00', channel: 'hall', count: 82, price: '40000.00', base_price: '42300.00' }),
       REASONS.online,
@@ -96,6 +96,8 @@ test('a profit of a part of the sales, compared over the dishes known on both da
   await expect(page.getByText('Taxminiy foyda')).toBeVisible()
   await expect(page.getByText("Tannarxi kiritilgan taomlar bo'yicha: sotuvning 72,4 %")).toBeVisible()
   await expect(page.getByText('Bu kuni bayram edi.')).toBeVisible()
+  await expect(page.getByText("Qaytarilgan pul ayirilmagan: 2 500 000 so'm")).toBeVisible()
+  await expect(row(page, 'Steyk tannarxidan arzon sotilgan')).toContainText("80 ta sotilgan. O'tgan chorshanba 20 ta edi. Har biri 10 000 so'm zarar keltiradi.")
   await expect(row(page, "Zalda o'rtacha chek kichraydi")).toContainText("42 300 dan 40 000 so'mga tushgan, 82 ta buyurtma bo'lgan.")
   expect(await sideways(page)).toBeLessThanOrEqual(0)
   expect(await unreadable(page)).toEqual([])

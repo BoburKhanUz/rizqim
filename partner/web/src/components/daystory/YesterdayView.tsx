@@ -11,7 +11,7 @@ import { useBranchScope } from '../shell/BranchScope';
 import { useDayStory, type DayStory } from './dayStoryApi';
 import { dayInWords } from './dayWords';
 import { Difference } from './Difference';
-import { coverageText, figureTitle, reasonWords, signedAmount, storyMoney } from './storyWords';
+import { coverageText, figureTitle, reasonWords, refundedText, signedAmount, storyMoney } from './storyWords';
 
 // "Kechagi kun" (/reports/yesterday): what yesterday earned, against the same weekday before it, and why it differs.
 // `date` is another day, when the address names one. The branch is the one of the top bar.
@@ -45,7 +45,7 @@ function Story({ story }: { story: DayStory }) {
   if (story.state === 'no_sales' || story.value === null) return <EmptyState icon={CalendarX} title={t('ds_noSales')} />;
 
   const changed = story.direction === 'up' || story.direction === 'down';
-  const coverage = coverageText(story, language, t);
+  const about = [coverageText(story, language, t), refundedText(story, language, t)].filter((line) => line !== null);
   const notes = [...(story.compared_value === null ? [] : (['ds_knownOnBoth'] as const)), ...(story.holiday ? (['ds_holiday'] as const) : [])];
   const other = story.other === null ? null : signedAmount(story.other, language);
 
@@ -54,7 +54,11 @@ function Story({ story }: { story: DayStory }) {
       <Card>
         <p className="text-body font-bold text-fg-muted">{figureTitle(story, t)}</p>
         <p className="mb-1 text-display font-extrabold text-fg">{storyMoney(story.value, language)}</p>
-        {coverage && <p className="mb-2 text-body text-fg-muted">{coverage}</p>}
+        {about.map((line) => (
+          <p key={line} className="mb-2 text-body text-fg-muted">
+            {line}
+          </p>
+        ))}
         {story.state === 'compared' ? (
           <p>
             <Difference story={story} />

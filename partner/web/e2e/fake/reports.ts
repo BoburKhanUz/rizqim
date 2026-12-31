@@ -22,7 +22,7 @@ export const storeToday = (): string => new Date().toLocaleDateString('en-CA', {
 
 /** GET /v1/owner/reports/day-story of a day nothing was sold on; a spec gives `reports.story` its own. */
 export type FakeStory = Record<string, unknown>
-const quietDay: FakeStory = { state: 'no_sales', holiday: false, mode: 'revenue', value: '0.00', coverage_percent: null, compared_value: null, base_date: null, base_value: null, difference: null, direction: 'none', reasons: [], other: null }
+const quietDay: FakeStory = { state: 'no_sales', holiday: false, mode: 'revenue', value: '0.00', coverage_percent: null, compared_value: null, refunded: null, base_date: null, base_value: null, difference: null, direction: 'none', reasons: [], other: null }
 
 export class FakeReports {
   story: FakeStory = quietDay
