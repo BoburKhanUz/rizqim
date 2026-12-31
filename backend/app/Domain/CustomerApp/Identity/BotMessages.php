@@ -2,7 +2,6 @@
 
 namespace App\Domain\CustomerApp\Identity;
 
-use App\Domain\CustomerApp\CustomerAppServiceProvider;
 use App\Services\Audit\AuditRedactor;
 use App\Services\Telegram\TelegramBotApi;
 use App\Services\Telegram\TelegramMessenger;
@@ -58,15 +57,13 @@ class BotMessages
     }
 
     /**
-     * Under signInCode(): the way to the app with the code; no button without a link host.
+     * Under signInCode(): the code to the clipboard.
      *
      * @return array<int, array<int, array<string, mixed>>> inline keyboard rows
      */
     public static function signInCodeButtons(string $code): array
     {
-        $link = CustomerAppServiceProvider::codeLink($code);
-
-        return $link === null ? [] : [[['text' => 'Ilovaga qaytish', 'url' => $link]]];
+        return [[['text' => 'Kodni nusxalash', 'copy_text' => ['text' => $code]]]];
     }
 
     public static function phoneChangeRequest(string $newPhone): string
