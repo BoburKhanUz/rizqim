@@ -120,8 +120,8 @@ xotira yetadi. Batafsil: [OPERATIONS.md](OPERATIONS.md), 14-bo'lim.
 tushganda tez-tez ishlatiladigan ~1 300 klass bir marta yuklanadi (`backend/docker/preload.php`, ro'yxat
 `preload-classes.txt`). Natija: so'rov boshiga PHP CPU ~16 % kam ([scale/PHP_COST_M2.md](scale/PHP_COST_M2.md)).
 O'zgaruvchilar (standartlari qavsda): `PHP_PRELOAD` (`1`; `0` = preload o'chiq, qaytarish yo'li),
-`PHP_OPCACHE_VALIDATE_TIMESTAMPS` (`0`; manba kodi konteynerga mount qilinsa `1`, shunda preload ham o'zi o'chadi),
-`PHP_OPCACHE_JIT_BUFFER_SIZE` (`0` = JIT o'chiq; `64M` = staging'da sinash uchun). Deploy = yangi konteyner: kod
+`PHP_OPCACHE_VALIDATE_TIMESTAMPS` (`0`; manba kodi konteynerga mount qilinsa `1`, shunda preload ham o'zi o'chadi).
+JIT doim o'chiq va o'zgaruvchisi yo'q (sababi: [OPERATIONS.md](OPERATIONS.md), 16-bo'lim). Deploy = yangi konteyner: kod
 o'zgarishi faqat php-fpm qayta ishga tushganda ko'rinadi (`docker compose up -d` buni o'zi qiladi). Entrypoint endi
 `event:cache` ham qiladi.
 

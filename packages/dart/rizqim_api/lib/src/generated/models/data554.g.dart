@@ -7,31 +7,29 @@ part of 'data554.dart';
 // **************************************************************************
 
 Data554 _$Data554FromJson(Map<String, dynamic> json) => Data554(
-  user: User37.fromJson(json['user'] as Map<String, dynamic>),
-  store: Store10.fromJson(json['store'] as Map<String, dynamic>),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches10.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  linkedStores: (json['linked_stores'] as List<dynamic>)
-      .map((e) => LinkedStores.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  permissions: (json['permissions'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  features: Features.fromJson(json['features'] as Map<String, dynamic>),
-  alert: Alert.fromJson(json['alert'] as Map<String, dynamic>),
-  app: App.fromJson(json['app'] as Map<String, dynamic>),
-  serverTime: json['server_time'] as String,
+  id: (json['id'] as num).toInt(),
+  orderUuid: json['order_uuid'] as String,
+  state: OrderAlertState.fromJson(json['state'] as String),
+  ackedAt: json['acked_at'] as String?,
+  ackedBy: json['acked_by'] == null
+      ? null
+      : AckedBy2.fromJson(json['acked_by'] as Map<String, dynamic>),
+  ackVia: json['ack_via'] == null
+      ? null
+      : OrderAlertAckVia.fromJson(json['ack_via'] as String),
+  ackReason: json['ack_reason'] == null
+      ? null
+      : OrderAlertAckReason.fromJson(json['ack_reason'] as String),
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data554ToJson(Data554 instance) => <String, dynamic>{
-  'user': instance.user,
-  'store': instance.store,
-  'branches': instance.branches,
-  'linked_stores': instance.linkedStores,
-  'permissions': instance.permissions,
-  'features': instance.features,
-  'alert': instance.alert,
-  'app': instance.app,
-  'server_time': instance.serverTime,
+  'id': instance.id,
+  'order_uuid': instance.orderUuid,
+  'state': instance.state,
+  'acked_at': instance.ackedAt,
+  'acked_by': instance.ackedBy,
+  'ack_via': instance.ackVia,
+  'ack_reason': instance.ackReason,
+  'version': instance.version,
 };

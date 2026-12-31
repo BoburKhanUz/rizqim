@@ -54,6 +54,8 @@ class TenantRlsMigrationTest extends TestCase
         'menu_imports', 'menu_import_photos',
         // 2027_01_21_100100: a stock receipt entered from a photo
         'stock_imports', 'stock_import_photos', 'stock_paper_names',
+        // 2027_01_22_100100: when a dish was off sale
+        'stop_list_history',
     ];
 
     private function state(): array

@@ -125,7 +125,7 @@ class DailyProfitNoteTest extends TestCase
         $this->assertStringStartsWith('Kunlik hisobot — 14.12.2026', $this->sent[0]['text']);
         $this->assertSame([], $this->profitMessages());
         foreach ($this->sent as $message) {
-            $this->assertStringNotContainsString('tannarx ulushi', $message['text']);
+            $this->assertStringNotContainsString('annarx ulushi', $message['text']);
             $this->assertStringNotContainsString('Foyda', $message['text']);
         }
     }
@@ -148,9 +148,8 @@ class DailyProfitNoteTest extends TestCase
         $this->assertEqualsCanonicalizing($owners, array_column($profit, 'chat'));
         $this->assertSame(
             "Foyda — 14.12.2026\n{$this->store->name}\n"
-            . "Taxminiy foyda: 66 000 so'm · tannarx ulushi 34 % · qamrov 87 %\n"
-            . "Tannarxi noma'lum sotuvlar: 15 000 so'm — foydaga qo'shilmagan.\n"
-            . 'Faqat taom tannarxi ayirilgan: chegirma, ish haqi, ijara va boshqa xarajatlar hisobga olinmagan.',
+            . "Taxminiy foyda: 66 000 so'm\nTannarxi kiritilgan taomlar bo'yicha: sotuvning 87 %. Qolgan 15 000 so'mlik sotuv foydaga qo'shilmagan.\nTannarx ulushi 34 %\n"
+            . 'Taomlar tannarxi va chegirma ayirilgan. Ish haqi, ijara va boshqa xarajatlar hisobga olinmagan.',
             $profit[0]['text'],
         );
         // The report itself went to the same two chats, unchanged; nothing to the group or to the staff
@@ -209,9 +208,9 @@ class DailyProfitNoteTest extends TestCase
         $text = $this->profitMessages()[0]['text'];
         $this->assertStringContainsString("Foyda ko'rsatilmadi: qamrov past — tushumning atigi 20 % qismida tannarx ma'lum.", $text);
         $this->assertStringContainsString("Retsept va narxlarni to'ldiring", $text);
-        $this->assertStringNotContainsString('Taxminiy foyda', $text);
+        $this->assertStringNotContainsString('Foyda: ', $text);
         $this->assertStringNotContainsString('33 000', $text);
-        $this->assertStringNotContainsString('tannarx ulushi', $text);
+        $this->assertStringNotContainsString('annarx ulushi', $text);
     }
 
     public function test_nothing_is_said_without_recipes_or_without_sales_and_a_refusal_does_not_fail_the_report(): void
@@ -272,7 +271,7 @@ class DailyProfitNoteTest extends TestCase
 
         $profit = $this->profitMessages();
         $this->assertSame([(string) $otherOwner->telegram_id], array_column($profit, 'chat'));
-        $this->assertStringContainsString("Other Store\nTaxminiy foyda: 76 000 so'm · tannarx ulushi 5 % · qamrov 100 %", $profit[0]['text']);
+        $this->assertStringContainsString("Other Store\nFoyda: 76 000 so'm\nTannarx ulushi 5 %", $profit[0]['text']);
         $this->assertStringNotContainsString('66 000', $profit[0]['text']);
         $this->assertStringNotContainsString("noma'lum", $profit[0]['text']);
 
@@ -372,7 +371,7 @@ class DailyProfitNoteTest extends TestCase
         $profit = $this->profitMessages();
         $this->assertSame([(string) $this->owner->telegram_id, (string) $this->manager->telegram_id, (string) $manager->telegram_id], array_column($profit, 'chat'));
         $this->assertSame($profit[0]['text'], $profit[2]['text']);
-        $this->assertStringContainsString("{$this->store->name}\nTaxminiy foyda: 99 000 so'm · tannarx ulushi 34 % · qamrov 90,9 %", $profit[2]['text']);
+        $this->assertStringContainsString("{$this->store->name}\nTaxminiy foyda: 99 000 so'm\nTannarxi kiritilgan taomlar bo'yicha: sotuvning 90,9 %. Qolgan 15 000 so'mlik sotuv foydaga qo'shilmagan.\nTannarx ulushi 34 %", $profit[2]['text']);
         $this->assertSame([self::GROUP], array_values(array_diff(array_column($this->sent, 'chat'), array_column($profit, 'chat'))));
         // The daily report itself still goes to no manager
         $reports = array_values(array_filter($this->sent, fn (array $message) => str_starts_with($message['text'], 'Kunlik hisobot — ')));
@@ -514,18 +513,17 @@ class DailyProfitNoteTest extends TestCase
         $profit = array_column($this->profitMessages(), 'text', 'chat');
         $this->assertSame([(string) $this->owner->telegram_id, (string) $this->manager->telegram_id, (string) $second->telegram_id], array_map('strval', array_keys($profit)));
         // The owner: the whole store
-        $this->assertStringContainsString("{$this->store->name}\nTaxminiy foyda: 99 000 so'm · tannarx ulushi 34 % · qamrov 90,9 %", $profit[(string) $this->owner->telegram_id]);
+        $this->assertStringContainsString("{$this->store->name}\nTaxminiy foyda: 99 000 so'm\nTannarxi kiritilgan taomlar bo'yicha: sotuvning 90,9 %. Qolgan 15 000 so'mlik sotuv foydaga qo'shilmagan.\nTannarx ulushi 34 %", $profit[(string) $this->owner->telegram_id]);
         // Each branch manager: that branch, named, and no figure of the store or of the other branch
         $mine = $profit[(string) $this->manager->telegram_id];
         $this->assertSame(
             "Foyda — 14.12.2026\n{$this->store->name} — Main Branch\n"
-            . "Taxminiy foyda: 66 000 so'm · tannarx ulushi 34 % · qamrov 87 %\n"
-            . "Tannarxi noma'lum sotuvlar: 15 000 so'm — foydaga qo'shilmagan.\n"
-            . 'Faqat taom tannarxi ayirilgan: chegirma, ish haqi, ijara va boshqa xarajatlar hisobga olinmagan.',
+            . "Taxminiy foyda: 66 000 so'm\nTannarxi kiritilgan taomlar bo'yicha: sotuvning 87 %. Qolgan 15 000 so'mlik sotuv foydaga qo'shilmagan.\nTannarx ulushi 34 %\n"
+            . 'Taomlar tannarxi va chegirma ayirilgan. Ish haqi, ijara va boshqa xarajatlar hisobga olinmagan.',
             $mine,
         );
         $theirs = $profit[(string) $second->telegram_id];
-        $this->assertStringContainsString("{$this->store->name} — Second Branch\nTaxminiy foyda: 33 000 so'm · tannarx ulushi 34 % · qamrov 100 %", $theirs);
+        $this->assertStringContainsString("{$this->store->name} — Second Branch\nFoyda: 33 000 so'm\nTannarx ulushi 34 %", $theirs);
         foreach ([$mine, $theirs] as $text) {
             $this->assertStringNotContainsString('99 000', $text);
             $this->assertStringNotContainsString('90,9', $text);
@@ -587,9 +585,8 @@ class DailyProfitNoteTest extends TestCase
 
         $profit = array_column($this->profitMessages(), 'text', 'chat');
         $expected = "Foyda — 14.12.2026\n{$this->store->name}\n"
-            . "Taxminiy foyda: 99 000 so'm · tannarx ulushi 34 % · qamrov 90,9 %\n"
-            . "Tannarxi noma'lum sotuvlar: 15 000 so'm — foydaga qo'shilmagan.\n"
-            . 'Faqat taom tannarxi ayirilgan: chegirma, ish haqi, ijara va boshqa xarajatlar hisobga olinmagan.';
+            . "Taxminiy foyda: 99 000 so'm\nTannarxi kiritilgan taomlar bo'yicha: sotuvning 90,9 %. Qolgan 15 000 so'mlik sotuv foydaga qo'shilmagan.\nTannarx ulushi 34 %\n"
+            . 'Taomlar tannarxi va chegirma ayirilgan. Ish haqi, ijara va boshqa xarajatlar hisobga olinmagan.';
         $this->assertSame($expected, $profit[(string) $this->owner->telegram_id]);
         $this->assertSame($expected, $profit[(string) $coOwner->telegram_id]);
         $this->assertSame([], $this->profitChatsOf($blocked));

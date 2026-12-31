@@ -113,11 +113,13 @@ class StopListService
         foreach ($expired->groupBy('branch_id') as $entries) {
             $first = $entries->first();
             StopListEntry::whereIn('id', $entries->pluck('id'))->delete();
+            StopListHistory::ended($entries->map(fn (StopListEntry $entry) => (int) $entry->id)->values()->all());
 
             event(new MenuAvailabilityChangedBroadcast((int) $first->store_id, (int) $first->branch_id, $entries
                 ->flatMap(fn (StopListEntry $entry) => self::changed($entry->subject_type, (int) $entry->subject_id, true))
                 ->values()->all(), 'stop_list'));
         }
+        StopListHistory::endLost();
 
         return $expired->count();
     }

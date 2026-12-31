@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\StopListEntry;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Catalog\StopListHistory;
 use App\Services\Catalog\StopListService;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -259,6 +260,7 @@ final class IngredientService
      */
     private function broadcastWhereStopped(Ingredient $ingredient): void
     {
+        StopListHistory::linksChanged((int) $ingredient->id);
         foreach ($this->entries($ingredient, true)->pluck('branch_id')->unique() as $branchId) {
             event(new \App\Events\Broadcast\MenuAvailabilityChangedBroadcast((int) $ingredient->store_id, (int) $branchId, [], 'stop_list'));
         }

@@ -4,29 +4,55 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'movements.dart';
+import 'menu_import_status.dart';
+import 'photos12.dart';
+import 'paper7.dart';
+import 'same_as6.dart';
+import 'lines37.dart';
+import 'result12.dart';
 
 part 'data360.g.dart';
 
 @JsonSerializable()
 class Data360 {
   const Data360({
+    required this.id,
+    required this.status,
     required this.branchId,
+    required this.createdAt,
     required this.seesMoney,
-    required this.movements,
-    required this.nextCursor,
+    required this.photos,
+    required this.paper,
+    required this.total,
+    required this.sameAs,
+    required this.lines,
+    required this.linesMax,
+    required this.linesCut,
+    required this.result,
   });
 
   factory Data360.fromJson(Map<String, Object?> json) =>
       _$Data360FromJson(json);
 
+  final int id;
+  final MenuImportStatus status;
   @JsonKey(name: 'branch_id')
   final int branchId;
+  @JsonKey(name: 'created_at')
+  final String createdAt;
   @JsonKey(name: 'sees_money')
   final bool seesMoney;
-  final List<Movements> movements;
-  @JsonKey(name: 'next_cursor')
-  final String? nextCursor;
+  final List<Photos12> photos;
+  final Paper7 paper;
+  final String total;
+  @JsonKey(name: 'same_as')
+  final SameAs6? sameAs;
+  final List<Lines37> lines;
+  @JsonKey(name: 'lines_max')
+  final int linesMax;
+  @JsonKey(name: 'lines_cut')
+  final int linesCut;
+  final Result12? result;
 
   Map<String, Object?> toJson() => _$Data360ToJson(this);
 }

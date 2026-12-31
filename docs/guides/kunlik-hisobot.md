@@ -37,12 +37,34 @@ filialda standart — bitta umumiy xabar (jami va har filial bir qatorda); «Fil
 Hisobotda mijoz ismi va telefoni **bo'lmaydi**.
 
 **Foyda xabarini ham yuborish.** Bu belgi standart holatda **o'chiq**; uni faqat tannarx va foydani ko'rish ruxsati bor
-foydalanuvchi yoqa oladi. Yoqilsa, hisobotdan keyin kunning taxminiy foydasi, tannarx ulushi va retsept qamrovi alohida xabar bo'lib
+foydalanuvchi yoqa oladi. Yoqilsa, hisobotdan keyin kunning foydasi (taomlar tannarxi va chegirma ayirilgan), nega ko'paygani yoki kamaygani, tannarx ulushi alohida xabar bo'lib
 **faqat shaxsiy chatga** boradi: egalarga va «Lavozimlar va ruxsatlar» da tannarxni ko'rish ruxsati berilgan menejerlarga (filialga
 biriktirilgan menejer faqat o'z filialining foydasini oladi). Hisobot guruhga yuborilsa ham, foyda xabari guruhga **hech qachon**
 yuborilmaydi; kassir, ofitsiant va boshqa xodimlarga ham bormaydi. Menejerdan ruxsat olib qo'yilsa, xabar unga kelmay qoladi.
-Qamrov 50 % dan past bo'lsa foyda raqami ko'rsatilmaydi, faqat qamrov pastligi aytiladi. Retsept kiritilmagan restoranga va
+Ba'zi taomlarning tannarxi kiritilmagan bo'lsa, "Taxminiy foyda" deb yoziladi va u sotuvning necha foizi bo'yicha ekani aytiladi. 50 % dan kam bo'lsa foyda
+raqami ko'rsatilmaydi. Retsept kiritilmagan restoranga va
 sotuvsiz kunga bu xabar kelmaydi. Retsept va narxlar haqida: [tannarx.md](tannarx.md).
+
+## 3a. Kechagi kun: nega ko'p yoki kam
+
+Kecha necha pul foyda qoldi va nega o'zgardi, bitta sahifada: Hamkor panelida **Bosh sahifa** → **Kechagi kun** kartasi.
+Kecha o'tgan haftaning shu kuniga solishtiriladi (chorshanba chorshanbaga). O'sha kuni (hamma filialda) bayram bo'lgan, sotuv bo'lmagan yoki odatdagidan juda kam
+bo'lgan bo'lsa, undan oldingi shu hafta kuni olinadi (ko'pi bilan to'rt hafta orqaga) va sahifada sanasi yoziladi.
+
+- **Sabablar so'mda.** Ko'pi bilan to'rtta eng katta sabab: filialda sotuv bo'lmadi, taom erta tugadi, bitta taom ko'p yoki kam sotildi,
+  buyurtma ko'paydi yoki kamaydi, o'rtacha chek o'zgardi, qo'shimchalar, chegirma, menyu narxi, masalliq narxi. Qolgani "Boshqa sabablar" qatorida. Qatorlar yig'indisi farqning o'ziga teng.
+- **"Erta tugadi"** faqat taom stop-listga qo'yilgan yoki qozoni tugagan bo'lsa, kun oxirigacha qaytmagan bo'lsa va filial undan keyin yana kamida
+  bir soat sotgan bo'lsa chiqadi. Shuning uchun taom tugaganda stop-listga qo'yishni odat qiling. Stop-listga boshqa sabab yozilgan bo'lsa
+  (masalan, "Oshpaz kelmadi"), "sotuvdan olindi" deb chiqadi.
+- **Tannarxi kiritilmagan taomlar bo'lsa**, "Taxminiy foyda" chiqadi va ostida u sotuvning necha foizi bo'yicha ekani yoziladi. Retsepti yangi kiritilgan
+  yoki o'zgartirilgan taom farqni buzmaydi: u solishtirilmaydi.
+- **"Zarar keltiradigan Steyk ko'p sotildi"** — bu taom narxidan qimmatga tushyapti: ko'proq sotilsa zarar ko'payadi, kamroq sotilsa kamayadi. Narxini yoki retseptini ko'rib chiqing.
+- **"Qaytarilgan pul ayirilmagan"** — shu kuni mijozlarga pul qaytarilgan, u foydadan ayirilmagan.
+- **"Go'sht qimmatlashdi"** faqat ombor yozuvlari buni ko'rsatsa chiqadi. Bo'lmasa "Taomlar tannarxi oshdi" deb yoziladi.
+- **Foyda o'rnida taomlar tushumi** chiqsa: sizda tannarxni ko'rish ruxsati yo'q, ikki kundan birida sotuvlarning yarmidan ko'pi retseptsiz yoki
+  retseptsiz (retsepti o'zgargan) taomlarning tushumi ko'p o'zgargan.
+- **Kun tugamagan bo'lsa** (smena yopilmagan) raqam ko'rsatilmaydi. Smenani yoping.
+- Telegram: foyda xabari yoqilgan bo'lsa sabablar shu xabarda keladi. Yoqilmagan bo'lsa kunlik hisobotning o'zida, tushum bo'yicha.
 
 ## 4. Sinov yuborish va qayta yuborish
 

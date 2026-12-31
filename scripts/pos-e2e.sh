@@ -192,11 +192,16 @@ BACKEND_ENV=(
   # The cook's polls, the waiters' and the till's calls arrive together: more than one PHP worker (php artisan serve
   # honours it only with --no-reload, below)
   PHP_CLI_SERVER_WORKERS=6
+  # PHP's JIT off, as in production: the function JIT of 8.3 can end a worker with SIGSEGV (scripts/php-no-jit/no-jit.ini)
+  PHP_INI_SCAN_DIR="${PHP_INI_SCAN_DIR:-}:$ROOT/scripts/php-no-jit"
   # The stack's own config, route and event caches. A developer's cached backend/bootstrap/cache/config.php would make
   # Laravel ignore every variable above, and migrate:fresh would then wipe the database of their .env
   APP_CONFIG_CACHE="$RUN/cache-config.php" APP_ROUTES_CACHE="$RUN/cache-routes.php" APP_EVENTS_CACHE="$RUN/cache-events.php"
 )
 artisan() { (cd "$ROOT/backend" && env "${BACKEND_ENV[@]}" php artisan "$@"); }
+# The php that serves must have the JIT off whatever its own ini files say ('' = a php without OPcache)
+jit="$(env "${BACKEND_ENV[@]}" php -r 'echo ini_get("opcache.jit_buffer_size");')"
+case "$jit" in '' | 0) ;; *) die "PHP's JIT is on (opcache.jit_buffer_size=$jit): see scripts/php-no-jit/no-jit.ini" ;; esac
 
 if command -v psql > /dev/null && command -v pg_isready > /dev/null; then
   pg_isready -q -h "$DB_HOST" -p "$DB_PORT" || die "Postgres is not reachable at $DB_HOST:$DB_PORT"

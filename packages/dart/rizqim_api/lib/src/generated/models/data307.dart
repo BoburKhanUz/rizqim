@@ -4,34 +4,50 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period9.dart';
-import 'products9.dart';
+import 'summary7.dart';
+import 'orders.dart';
+import 'stations10.dart';
+import 'products8.dart';
+import 'hours2.dart';
+import 'expo.dart';
 
 part 'data307.g.dart';
 
 @JsonSerializable()
 class Data307 {
   const Data307({
-    required this.period,
-    required this.collecting,
-    required this.dataSince,
-    required this.minGroup,
-    required this.suppressedWeeks,
+    required this.branchId,
+    required this.from,
+    required this.to,
+    required this.timezone,
+    required this.dayStartsAt,
+    required this.stationId,
+    required this.summary,
+    required this.orders,
+    required this.stations,
     required this.products,
+    required this.hours,
+    required this.expo,
   });
 
   factory Data307.fromJson(Map<String, Object?> json) =>
       _$Data307FromJson(json);
 
-  final Period9 period;
-  final bool collecting;
-  @JsonKey(name: 'data_since')
-  final String? dataSince;
-  @JsonKey(name: 'min_group')
-  final int minGroup;
-  @JsonKey(name: 'suppressed_weeks')
-  final int suppressedWeeks;
-  final List<Products9> products;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String from;
+  final String to;
+  final String timezone;
+  @JsonKey(name: 'day_starts_at')
+  final String dayStartsAt;
+  @JsonKey(name: 'station_id')
+  final int? stationId;
+  final Summary7 summary;
+  final Orders orders;
+  final List<Stations10> stations;
+  final List<Products8> products;
+  final List<Hours2> hours;
+  final Expo? expo;
 
   Map<String, Object?> toJson() => _$Data307ToJson(this);
 }

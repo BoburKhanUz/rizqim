@@ -7,13 +7,11 @@ part of 'data367.dart';
 // **************************************************************************
 
 Data367 _$Data367FromJson(Map<String, dynamic> json) => Data367(
-  branchId: (json['branch_id'] as num).toInt(),
-  changed: (json['changed'] as List<dynamic>)
-      .map((e) => Changed.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  already: json['already'] as bool,
+  receipt: Receipt3.fromJson(json['receipt'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data367ToJson(Data367 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'changed': instance.changed,
+  'already': instance.already,
+  'receipt': instance.receipt,
 };

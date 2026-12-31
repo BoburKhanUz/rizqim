@@ -1,0 +1,62 @@
+# Known vulnerabilities in the packages that ship (composer.lock and the web apps' package-lock.json), once a week. On its
+# own schedule, not in ci.yml: an advisory appears without any change of ours, and it must not block an unrelated pull
+# request. A red run means: update the package it names, within the version constraints.
+name: Package audit
+
+on:
+  schedule:
+    # Mondays, 09:17 in Tashkent
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  composer:
+    name: Composer (backend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          # setup-php turns the JIT on (opcache.jit=1235), production has it off: backend/docker/php.ini says why
+          ini-values: opcache.jit=off, opcache.jit_buffer_size=0
+
+      # Reads composer.lock only: nothing is installed
+      - name: composer audit
+        working-directory: backend
+        run: composer audit --locked --no-dev
+
+  npm:
+    name: npm (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      # One app's advisory does not hide another's
+      fail-fast: false
+      matrix:
+        app:
+          - customer/miniapp
+          - customer/mobile
+          - partner/web
+          - platform/admin
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Reads package-lock.json only: nothing is installed
+      - name: npm audit
+        working-directory: ${{ matrix.app }}
+        run: npm audit --omit=dev --audit-level=high --package-lock-only

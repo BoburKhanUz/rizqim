@@ -32,6 +32,9 @@ export const isDay = (value: string): boolean => utc(value) !== null;
 
 const text = (time: number) => new Date(time).toISOString().slice(0, 10);
 
+// The day an address names (?day=2026-12-30); anything else is no day
+export const askedDay = (value: string | string[] | undefined): string | null => (typeof value === 'string' && isDay(value) ? value : null);
+
 // The day `count` days after (before, when negative) `day`.
 export function addDays(day: string, count: number): string {
   const time = utc(day);

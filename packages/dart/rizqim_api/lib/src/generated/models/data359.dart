@@ -5,11 +5,11 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'menu_import_status.dart';
-import 'photos12.dart';
-import 'paper7.dart';
-import 'same_as6.dart';
-import 'lines37.dart';
-import 'result12.dart';
+import 'photos11.dart';
+import 'paper6.dart';
+import 'same_as5.dart';
+import 'lines36.dart';
+import 'result11.dart';
 
 part 'data359.g.dart';
 
@@ -42,17 +42,17 @@ class Data359 {
   final String createdAt;
   @JsonKey(name: 'sees_money')
   final bool seesMoney;
-  final List<Photos12> photos;
-  final Paper7 paper;
+  final List<Photos11> photos;
+  final Paper6 paper;
   final String total;
   @JsonKey(name: 'same_as')
-  final SameAs6? sameAs;
-  final List<Lines37> lines;
+  final SameAs5? sameAs;
+  final List<Lines36> lines;
   @JsonKey(name: 'lines_max')
   final int linesMax;
   @JsonKey(name: 'lines_cut')
   final int linesCut;
-  final Result12? result;
+  final Result11? result;
 
   Map<String, Object?> toJson() => _$Data359ToJson(this);
 }

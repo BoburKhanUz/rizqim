@@ -1186,6 +1186,39 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   `compare.previous_day|previous_week.percent` — o'zgarish, o'sha kunda tushum bo'lmasa `null`. `top_products` — kun smenalarida to'langan
   schyotlardagi taomlar (buyurtmaning keyingi holatidan qat'i nazar; ikki kunga bo'lib to'langan taom har kunda o'z ulushida, qayta to'langani
   birinchi kunida) va topshirilgan onlayn buyurtmalar, bekor qilingan qatorlarsiz. Javob 60 soniya keshlanadi.
+- `GET /owner/reports/day-story?date&branch_id` (`reports.view`; ruxsat va filial qoidalari `/owner/reports/day` niki) — **"Kechagi
+  kun"**: tugagan biznes kun (standart: kecha) nega ko'p yoki kam bo'lgani, aniq so'mda. Solishtiriladigan kun `base_date` — bir hafta
+  oldingi shu hafta kuni. Bayram, sotuvsiz, ochiq smenali yoki odatdagidan juda past (to'rt haftadagi shu kunlar medianasining 30 % idan
+  kam) kun o'tkazib yuboriladi: 2, 3, 4 hafta oldingisi olinadi.
+  `state`: `compared`; `no_base` — solishtiradigan kun yo'q, `base_open` — bor, lekin smenasi yopilmagan (`base_date` da sanasi): faqat `value`
+  bor; `no_sales` — sotuv bo'lmagan; `open` — kun tugamagan, `future` — hali kelmagan: raqamlar yo'q. `holiday` — so'ralgan kun sotgan hamma filialda bayram bo'lgan.
+  `mode`: `profit` — `value` foyda hisobotining `profit_after_discount` iga tiyingacha teng (tannarxni ko'ra oladigan foydalanuvchi va ikkala
+  kunda qamrov `reports.daily.profit_min_coverage_percent` dan past emas); aks holda `revenue` — chegirmadan keyingi taomlar tushumi, javobda
+  tannarx va foydadan hech qanday iz yo'q. `coverage_percent` — `value` sotuvning bir qismi foydasi bo'lsa, qaysi qismi (hammasi bo'lsa `null`).
+  `refunded` — shu kuni qaytarilgan pul, bu raqamlarning hech biridan ayirilmagan (bo'lmasa `null`).
+  `compared_value` — retsepti oradagi kunlarda yozilgan, o'zgartirilgan yoki yetishmaydigan taom (va qo'shimcha) farqni buzadigan bo'lsa, u
+  solishtirilmaydi: `compared_value`, `base_value` va `difference` qolganlarniki (hammasi solishtirilgan bo'lsa `null`). Qolganlar bir kunning
+  sotuvida o'sha chegaradan kam bo'lsa yoki chetda qolganlarning tushumi asos kun tushumining 5 % idan ko'proq o'zgargan bo'lsa, `revenue`. `direction`: `up`, `down`, `same` (farq asosning 2 % idan va 50 000 so'mdan kam: sabablarsiz), `none`.
+  `reasons` — ko'pi bilan 4 ta, kattasidan boshlab, har biri farqning 5 % idan va 10 000 so'mdan kam emas (filial qatorlari har doim va birinchi);
+  `amount` ishorali va yonidagi raqamlar tushuntiradigan puldan ortiq bo'lmaydi. **`reasons` yig'indisi + `other` = `difference` tiyingacha**, bir
+  so'm ikki sababda turmaydi. Sabab maydonlari hammasida bir xil, tegishli bo'lmagani `null`:
+  | `kind` | Ma'nosi | Maydonlari |
+  |---|---|---|
+  | `branch_closed`, `branch_opened` | filial ikki kunning faqat birida sotgan: butun puli | `name` (filial) |
+  | `sold_at_loss` | shu kuni tannarxidan arzon sotilgan (shu kuni sotilmagan bo'lsa, asos kuni) taom ko'p yoki kam sotilgan (faqat `profit`; quyidagilardan oldin turadi, puli buyurtma va o'rtacha chekka kirmaydi) | `name`, `quantity`, `base_quantity`, `unit`, `price` (har biridan zarar); faqat bitta joyda zarar bo'lsa `channel`, `branch` |
+  | `sold_out` | taom `at` da tugagan va kun oxirigacha qaytmagan (stop-list tarixi yoki qozon), filial undan keyin kamida bir soat sotgan | `name`, `branch` (sotgan filial bittadan ko'p bo'lsa), `at`, `base_quantity` (o'sha kuni shu soatdan keyin sotilgani), `unit` |
+  | `taken_off` | xuddi shunday, lekin tugagani uchun emas: stop-listdagi sabab boshqa | o'sha |
+  | `not_on_sale` | taom kun bo'yi sotuvda bo'lmagan | o'sha, `at` siz |
+  | `dish_quantity` | bitta taom hamma kanalda ko'p yoki kam sotilgan | `name`, `quantity`, `base_quantity`, `unit` |
+  | `channel_orders` | bitta kanalda (`hall`, `takeaway`, `aggregator`, `online`) buyurtma ko'p yoki kam, har biri asos kunining o'rtachasida | `channel`, `count`, `base_count` |
+  | `average_bill` | bitta kanalda o'rtacha chek kattalashgan yoki kichraygan | `channel`, `count` (buyurtma), `price`, `base_price` (o'rtacha chek) |
+  | `additions` | qo'shimchalar ko'p yoki kam bergan (`profit` da o'z tannarxi ayirilgan) | `price`, `base_price` (ikki kundagi summa) |
+  | `discount` | chegirma ko'p yoki kam berilgan | `price`, `base_price` (ikki kundagi summa) |
+  | `menu_price` | menyudagi narx o'zgargan (`menu_price_history`) | `name`, `price`, `base_price`, `quantity` (o'zgargandan keyin sotilgani), `unit` |
+  | `ingredient_price` | masalliq narxi o'zgargan (ombor daftari isbotlagan) | `name`, `price`, `base_price`, `quantity` (ishlatilgani), `unit` |
+  | `dish_cost` | masalliq narxi sabab taomlar tannarxi o'zgargan, qaysi masalliq ekani isbotlanmagan | — |
+
+  Tugagan kun javobi bir daqiqa saqlanadi.
 - `GET /owner/reports/hourly?from&to&branch_id` (`reports.view`) — soatlar bo'yicha savdo; `from`, `to` biznes kunlar, ko'pi
   bilan 93 kun. `hours` — 24 ta (05, 06 … 04): `payments`, `bills`, `revenue`, `online_orders`, `online_revenue`,
   `average_per_day`; soatlar yig'indisi smenalarning `received` iga teng, qaytarishlar `totals` da. Internetsiz olingan to'lov —
@@ -1780,7 +1813,7 @@ ishlaydi; terminali bekor qilingan sessiya hech narsa qila olmaydi. Pul — `"12
 | `GET /pos/bookings/{uuid}` | bron, oldindan buyurtma qatorlari (`items`) va avanslar (`payments`) bilan |
 | `PATCH /pos/bookings/{uuid}` | faqat yuborilgan maydonlar; vaqt yoki xona o'zgarsa to'qnashuv qayta tekshiriladi |
 | `POST /pos/bookings/{uuid}/confirm`, `/cancel` (`reason` majburiy), `/no-show` | holatni o'zgartirish |
-| `POST /pos/bookings/{uuid}/arrive` | "Keldi": buyurtma ochiladi (`guests`, boshqa xonaga — `dining_table_id`) |
+| `POST /pos/bookings/{uuid}/arrive` | "Keldi": buyurtma ochiladi (`guests`, boshqa xonaga — `dining_table_id`). Xonada ochiq buyurtma bo'lsa 422 `table_occupied`, zona yoki joy yopiq bo'lsa 422 `table_inactive`: bron o'zgarmaydi |
 | `GET /pos/bookings/{uuid}/confirmation` | P3-38: mehmonga boradigan tasdiq matni (`text`, `lines`, `room_fee`, `channels`) — "Bron tasdig'i" bo'limi |
 | `POST /pos/bookings/{uuid}/confirmation/send` | P3-38: tasdiqni yuborish (`channel`: `auto`, `telegram`, `sms`; `Idempotency-Key`) |
 | `POST/PATCH/DELETE /pos/bookings/{uuid}/items[/{id}]` | oldindan buyurtma: `product_variant_id` yoki P3-26 `product_variant_uuid` (POS buyurtma qatorlaridagi kabi uuid; javobda ikkalasi ham), `quantity` (kg qadam bilan), `modifiers` `[{modifier_id, quantity}]`, `note`, `due_at` (tayyor bo'lish vaqti; standart — bron boshlanishi) |
@@ -6488,7 +6521,7 @@ kirish; boshqa filial yoki do'konning yozuvi — 404.
 | `POST /pos/waitlist {guest_name, party_size, guest_phone?, quoted_wait_minutes?, note?, branch_id?}` | `hostess` | `hostess.manage` | mehmonni yozish (1–200 kishi; kutish 0–600 daq). 422 `phone_invalid` |
 | `PATCH /pos/waitlist/{uuid} {guest_name?, guest_phone?, party_size?, quoted_wait_minutes?, note?, version?}` | `hostess` | `hostess.manage` | faqat kutayotgan yozuv (409 `entry_closed`); 409 `stale_version` (`data.version`) |
 | `POST /pos/waitlist/{uuid}/notify {version?}` | `hostess` | `hostess.manage` | mehmon chaqirildi (`notified_at`); mehmonga hech narsa yuborilmaydi |
-| `POST /pos/waitlist/{uuid}/seat {dining_table_id, open_order?, waiter_id?, version?}` | `hostess` | `hostess.manage` (+ `open_order` uchun `orders.manage`) | joylashtirish; `open_order: true` — stolda zal buyurtmasi ochiladi (`party_size` mehmon) va yozuvga bog'lanadi (`order_uuid`). 422 `table_not_found` |
+| `POST /pos/waitlist/{uuid}/seat {dining_table_id, open_order?, waiter_id?, version?}` | `hostess` | `hostess.manage` (+ `open_order` uchun `orders.manage`) | joylashtirish; `open_order: true` — stolda zal buyurtmasi ochiladi (`party_size` mehmon) va yozuvga bog'lanadi (`order_uuid`). 422 `table_not_found`; `open_order` bilan band xonaga 422 `table_occupied`, yopiq zonaga 422 `table_inactive`: yozuv navbatda qoladi |
 | `POST /pos/waitlist/{uuid}/cancel {reason?, version?}`, `POST …/no-show {version?}` | `hostess` | `hostess.manage` | `canceled`, `no_show` |
 | `PUT /pos/tables/{id}/state {state: cleaning\|free}` | `hostess` | `hostess.manage` yoki `tables.manage` | stolni "tozalanmoqda" deb belgilash / olib tashlash. Javob `{id, name, service_state, service_state_at}`. Audit `table.service_state_changed`, hodisa `table.state_changed` |
 | `GET /owner/waitlist?branch_id&from&to&status` | `hostess` | `reports.view` | egaga ko'rinish (faqat o'qish): 31 kungacha, yangi birinchi, 500 tagacha; `guest_phone` doim `null`, `guest_phone_masked` bor |

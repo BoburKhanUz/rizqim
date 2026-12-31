@@ -67,3 +67,17 @@ Keyin (alohida qaror): Hamkor ilovasida shu ekran, nakladnoydan omborga kirim, u
 
 4 ta rasm va 100 ta taomli menyu: kirish ~22 ming token, chiqish ~12 ming token. 1 million token uchun $4 kirish va $20 chiqish
 narxida **bitta menyu ~$0,3**, ehtiyot bilan $0,5. 100 ta restoran: $30–50, bir martalik. 0-bosqichda haqiqiy sarf o'lchanadi.
+
+## 7. Tasdiqlangan dizayn va aniqlashtirishlar (31.12.2026)
+
+- Ekranlar kanvasda chizildi va tasdiqlandi: telefon uchun 9 ta, kompyuter uchun 2 ta.
+- Avval faqat **shubhali narxlar** ko'rsatiladi, har birining tepasida qog'oz menyudan o'sha qator kesib qo'yiladi. Tayyor variantlar
+  bo'lsa, bir bosishda tanlanadi.
+- Har rasm **alohida** o'qiladi: bittasi xira chiqsa, qolganlari yo'qolmaydi.
+- Menyuda bor taomning rasmdagi narxi boshqacha bo'lsa, eski narx qoladi yoki yangisi tanlanadi.
+- Mos kategoriya topilmasa, qog'ozdagi sarlavha bo'yicha butun guruhga bir marta tanlanadi.
+- "5 barobar farq" qoidasi o'rniga "nol tushib qolgan yoki ortiqcha" qoidasi: haqiqatan qimmat taom (Qozon kabob 190 000) bekorga belgilanmaydi.
+- Alohida Python xizmati **kerak emas**: o'qishni tashqi xizmat bajaradi, bizdan bitta so'rov ketadi. Rasmiy PHP kutubxonasi o'rnatildi.
+  Ikkinchi xizmat serverga yana bitta konteyner, kuzatuv va ichki himoya qo'shardi.
+- Birinchi namuna (toza chizilgan, bir rasmda ikki bet, 53 ta taom) qo'lda o'qib solishtirildi: 53 tadan 53 tasi to'g'ri. Bu oson namuna;
+  telefonda olingan haqiqiy rasmlar hali sinalmagan.

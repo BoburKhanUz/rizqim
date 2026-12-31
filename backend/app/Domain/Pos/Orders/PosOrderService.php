@@ -1947,7 +1947,9 @@ class PosOrderService implements PosOrderOpener
                 ->when($exceptOrderId !== null, fn ($query) => $query->whereKeyNot($exceptOrderId)))
                 ->exists();
             if ($busy) {
-                throw new PosOrderException("Xona band: unda ochiq buyurtma bor. Ko'chirish o'rniga birlashtiring.", 422, 'table_occupied');
+                // Only an order being moved can be merged; new guests need another room
+                $wayOut = $exceptOrderId === null ? 'Boshqa xonani tanlang.' : "Ko'chirish o'rniga birlashtiring.";
+                throw new PosOrderException("Xona band: unda ochiq buyurtma bor. $wayOut", 422, 'table_occupied');
             }
         }
     }

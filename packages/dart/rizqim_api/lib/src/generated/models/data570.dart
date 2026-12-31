@@ -8,13 +8,24 @@ part 'data570.g.dart';
 
 @JsonSerializable()
 class Data570 {
-  const Data570({required this.key, required this.kid});
+  const Data570({
+    required this.id,
+    required this.name,
+    required this.role,
+    required this.staffCode,
+    required this.photoUrl,
+  });
 
   factory Data570.fromJson(Map<String, Object?> json) =>
       _$Data570FromJson(json);
 
-  final String key;
-  final int kid;
+  final int id;
+  final String name;
+  final String role;
+  @JsonKey(name: 'staff_code')
+  final String? staffCode;
+  @JsonKey(name: 'photo_url')
+  final String? photoUrl;
 
   Map<String, Object?> toJson() => _$Data570ToJson(this);
 }

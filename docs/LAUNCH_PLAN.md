@@ -166,6 +166,10 @@ ikkinchi yil oxirida taxminan 1 TB ga yetadi, shuning uchun eski buyurtmalarni a
 | Mijoz ilovasining yangi ko'rinishi | Bajarildi (PR #109, 31.12.2026): Mini App va o'rnatiladigan ilovada hamma mijoz ekrani; pastda to'rtta tugma (Bosh sahifa, Buyurtmalar, Savat, Profil), oq fon, to'q sariq asosiy tugma; klaviatura ochilganda asosiy tugma uning ustida turadi; tez ikki marta bosish buyurtma bermaydi va hisobni o'chirmaydi. Xodimlar ekranlari o'zgarmagan |
 | Yangi ko'rinish haqiqiy Telegramda | Bajarildi (PR #110, 31.12.2026): egasi iPhone'da ko'rgan kamchiliklar: katta tugmani mijoz ekranlarida endi ilova o'zi chizadi (menyu ustida), qora kartalar qora mavzuda ham qora, sovg'a rasmi butun, keshbek yozuvi aniq, manzilda tuman nomi o'zbekcha |
 | Kirish kodi Telegram bot orqali | Bajarildi (PR #109, 31.12.2026): botga ulangan mijozga kod botdan boradi, bot bloklangan yoki Telegram javob bermasa SMS; xabarda "Kodni nusxalash", ilovaga qaytganda kod o'zi yoziladi. Faqat o'rnatiladigan mijoz ilovasida; `CUSTOMER_BOT_CODE_ENABLED` bilan o'chiriladi. Haqiqiy telefonda hali sinalmagan |
+| Paketlarning xavfsizlik yangilanishlari | Bajarildi (PR #111, 31.12.2026): server va veb paketlari yangilandi, haftalik tekshiruv qo'shildi, PHP'ning JIT tezlatkichi o'chirildi (server jarayonini yiqitardi) |
+| Menyuni rasmdan kiritish | Kod tayyor (PR #112), **o'chiq** (`MENU_PHOTO_ENABLED=0`): qog'oz menyu rasmidan taom, hajm va narxlar ro'yxat bo'lib chiqadi, shubhali qator sariq, bitta tugma bilan menyuga qo'shiladi. Yoqishdan oldin: AI xizmati kaliti va haqiqiy rasmlar bilan `menu-photo:check` ([MENU_PHOTO.md](MENU_PHOTO.md)) |
+| Ombor kirimi rasmdan | Kod tayyor (PR #112), **o'chiq** (`STOCK_PHOTO_ENABLED=0`): nakladnoy yoki bozor ro'yxati rasmidan kirim; qop, bog'lam, kilo, narx sakrashi va ikki marta kiritilgan qog'oz so'raladi; ekrandagi miqdor bilan omborga yoziladigani bir xil ([STOCK_PHOTO.md](STOCK_PHOTO.md)) |
+| Kechagi kun | Bajarildi (PR #112): foyda yoki tushum o'tgan haftaning shu kunidan nega farq qilgani, sabablar yig'indisi farqqa teng; sahifa va kechki Telegram xabari |
 | L | Navbatda |
 
 ## P rejasi (egasi bilan kelishildi, 21.11.2026)

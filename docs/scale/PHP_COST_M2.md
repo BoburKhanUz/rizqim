@@ -51,7 +51,7 @@ M1 is the lunch mix with its writes: a POS order 72, a payment 121).
 | Scramble only for `/docs/api*` and the console | -0.4 ms (-5 % in a noisy pair) | instrumented + 1 pair |
 | terminal token: reuse the device row the guard read | -1 statement on every terminal call (sync/status, display) | query log, test |
 | `/pos/floor`: no `Schema::hasTable` probes | -2 statements (12 -> 10) | query log, test |
-| JIT tracing 64 MB (measured, **not enabled**) | -4 % (-15 % on the KDS board) | 1 pair |
+| JIT tracing 64 MB (measured, **not enabled**; since then fixed off: php-src#26124, `docker/php.ini`) | -4 % (-15 % on the KDS board) | 1 pair |
 
 ## 4. Before / after per request type [M] (mean of two paired runs with the sides swapped; both runs agree within 3 points)
 

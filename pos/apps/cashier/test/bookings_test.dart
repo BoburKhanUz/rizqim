@@ -179,6 +179,40 @@ void main() {
     expect(find.byType(OrderPage), findsOneWidget);
   });
 
+  testWidgets('"Keldi" on a taken room says so, and another room opens', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = P22();
+    final String uuid = p.backend.seedBooking(
+      tableId: 2,
+      start: DateTime.utc(2026, 10, 22, 14),
+      name: 'Jamshid aka',
+    );
+    p.state.seedOrder(tableId: 2, lines: const <(int, String)>[]);
+    final int orders = p.state.orders.length;
+    await pumpHome(tester, p.h);
+    await openSection(tester, 'Bronlar');
+    await tapKey(tester, 'booking-$uuid');
+    await tapKey(tester, 'booking-arrive');
+    await tapKey(tester, 'arrival-confirm');
+
+    // The server's own words, on the same page; nothing was opened
+    expect(find.textContaining('Xona band'), findsOneWidget);
+    expect(find.byType(BookingDetailPage), findsOneWidget);
+    expect(find.byType(OrderPage), findsNothing);
+    expect(p.backend.bookings[uuid]!['status'], isNot('arrived'));
+    expect(p.state.orders.length, orders);
+
+    // The page still works: the guests are seated elsewhere
+    await tapKey(tester, 'booking-arrive');
+    await tapButton(tester, 'Boshqa joy');
+    await tester.tap(find.text('3-xona'));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'arrival-confirm');
+    expect(p.backend.bookings[uuid]!['status'], 'arrived');
+    expect(find.byType(OrderPage), findsOneWidget);
+  });
+
   testWidgets(
     'a canceled booking keeps its deposit only with the manager approval',
     (WidgetTester tester) async {

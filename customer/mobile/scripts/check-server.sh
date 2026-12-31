@@ -41,8 +41,14 @@ settings=(
   CACHE_STORE=database QUEUE_CONNECTION=sync SESSION_DRIVER=array BROADCAST_CONNECTION=null
   SMS_DRIVER=log LOG_CHANNEL=stderr LOG_LEVEL=info TELEGRAM_BOT_TOKEN= TELEGRAM_ALLOW_MOCK_AUTH=false
   CUSTOMER_APP_ENABLED=true
+  # PHP's JIT off, as in production: the function JIT of 8.3 can end a worker with SIGSEGV (scripts/php-no-jit/no-jit.ini)
+  PHP_INI_SCAN_DIR="${PHP_INI_SCAN_DIR:-}:$(cd ../../scripts/php-no-jit && pwd)"
   APP_CONFIG_CACHE="$run/config.php" APP_ROUTES_CACHE="$run/routes.php" APP_EVENTS_CACHE="$run/events.php"
 )
+
+# The php that serves must have the JIT off whatever its own ini files say ('' = a php without OPcache)
+jit="$(env "${settings[@]}" php -r 'echo ini_get("opcache.jit_buffer_size");')"
+case "$jit" in '' | 0) ;; *) echo "PHP's JIT is on (opcache.jit_buffer_size=$jit): see scripts/php-no-jit/no-jit.ini" >&2; exit 1 ;; esac
 
 createdb "$database"
 made=1

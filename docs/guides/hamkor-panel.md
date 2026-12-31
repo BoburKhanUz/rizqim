@@ -102,6 +102,10 @@ Sahifaning yuqorisida:
 **Bosh sahifa** — bugungi qisqa xulosa: buyurtmalar soni, tushum, o'rtacha chek, faol, yetkazilgan va bekor qilingan
 buyurtmalar, eng ko'p sotilgan taomlar. Yuqorida **Hozir** bloki bor: ekrandagi holat va **Buyurtmalarni ochish** tugmasi.
 
+Undan pastda **Kechagi kun** kartasi (hisobot ruxsati borlarga): kechagi foyda va o'tgan haftaning shu kunidan farqi. Kartani bossangiz,
+nega ko'paygani yoki kamaygani so'mda yoziladi: [kunlik-hisobot.md](kunlik-hisobot.md#3a-kechagi-kun-nega-kop-yoki-kam). Kecha sotuv
+bo'lmagan bo'lsa, karta chiqmaydi.
+
 **Buyurtmalar** bo'limi — asosiy ish joyi. Sahifani ochiq qoldirsangiz, yangi buyurtmalar o'zi paydo bo'ladi.
 
 ### Ovoz

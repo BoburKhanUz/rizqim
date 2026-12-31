@@ -9,10 +9,10 @@ import { DayReportCard } from './DayReportCard';
 import { useDayReport } from './dayApi';
 import { addDays, isDay } from './period';
 
-// "Kunlik": one business day (yesterday's by default) as the server counted it, and the owner's Telegram settings under it
-export function DaySection({ storeToday, branchId }: { storeToday: string | null; branchId: number | null }) {
+// "Kunlik": one business day (yesterday's by default, or the one a link named) as the server counted it, and the owner's Telegram settings under it
+export function DaySection({ storeToday, branchId, day = null }: { storeToday: string | null; branchId: number | null; day?: string | null }) {
   const { t, language } = useI18n();
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(day);
   const yesterday = storeToday ? addDays(storeToday, -1) : null;
   const date = picked ?? yesterday;
   const valid = date !== null && isDay(date);

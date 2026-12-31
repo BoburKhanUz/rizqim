@@ -4,84 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'staff32.dart';
-import 'device26.dart';
-import 'origin_device2.dart';
-import 'order18.dart';
-import 'unallocated_payments2.dart';
-import 'resolved_by4.dart';
+import 'errors.dart';
+import 'meta8.dart';
 
 part 'data532.g.dart';
 
 @JsonSerializable()
 class Data532 {
-  const Data532({
-    required this.opId,
-    required this.seq,
-    required this.type,
-    required this.typeLabel,
-    required this.status,
-    required this.reason,
-    required this.message,
-    required this.sigStatus,
-    required this.staffContinued,
-    required this.staff,
-    required this.device,
-    required this.originDevice,
-    required this.occurredAt,
-    required this.receivedAt,
-    required this.appliedAt,
-    required this.clockSkewSeconds,
-    required this.order,
-    required this.payload,
-    required this.refs,
-    required this.unallocatedPayments,
-    required this.resolvedAt,
-    required this.resolvedBy,
-    required this.resolution,
-    required this.resolutionNote,
-  });
+  const Data532({required this.errors, required this.meta});
 
   factory Data532.fromJson(Map<String, Object?> json) =>
       _$Data532FromJson(json);
 
-  @JsonKey(name: 'op_id')
-  final String opId;
-  final int seq;
-  final String type;
-  @JsonKey(name: 'type_label')
-  final String typeLabel;
-  final String status;
-  final String? reason;
-  final String? message;
-  @JsonKey(name: 'sig_status')
-  final String? sigStatus;
-  @JsonKey(name: 'staff_continued')
-  final bool staffContinued;
-  final Staff32? staff;
-  final Device26? device;
-  @JsonKey(name: 'origin_device')
-  final OriginDevice2? originDevice;
-  @JsonKey(name: 'occurred_at')
-  final String? occurredAt;
-  @JsonKey(name: 'received_at')
-  final String? receivedAt;
-  @JsonKey(name: 'applied_at')
-  final String? appliedAt;
-  @JsonKey(name: 'clock_skew_seconds')
-  final int? clockSkewSeconds;
-  final Order18? order;
-  final Map<String, dynamic> payload;
-  final Map<String, dynamic> refs;
-  @JsonKey(name: 'unallocated_payments')
-  final List<UnallocatedPayments2> unallocatedPayments;
-  @JsonKey(name: 'resolved_at')
-  final String? resolvedAt;
-  @JsonKey(name: 'resolved_by')
-  final ResolvedBy4? resolvedBy;
-  final String? resolution;
-  @JsonKey(name: 'resolution_note')
-  final String? resolutionNote;
+  final List<Errors> errors;
+  final Meta8 meta;
 
   Map<String, Object?> toJson() => _$Data532ToJson(this);
 }

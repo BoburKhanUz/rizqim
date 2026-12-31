@@ -7,8 +7,8 @@ part of 'data414.dart';
 // **************************************************************************
 
 Data414 _$Data414FromJson(Map<String, dynamic> json) => Data414(
-  bill: Bill4.fromJson(json['bill'] as Map<String, dynamic>),
-  order: Order7.fromJson(json['order'] as Map<String, dynamic>),
+  bill: Bill3.fromJson(json['bill'] as Map<String, dynamic>),
+  order: Order6.fromJson(json['order'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data414ToJson(Data414 instance) => <String, dynamic>{

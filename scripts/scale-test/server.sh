@@ -68,7 +68,7 @@ EOF
   # profiler (php/prof/front.php: per-request CPU, phases, providers, SQL into $PROF_LOG; summary: php/prof/report.php)
   # FPM_KIT_INI=0: php-fpm without the kit's own opcache ini (php/zz-scale-opcache.ini), i.e. only the image's php.ini
   local kit=$PHP_INI_SCAN_DIR; [ "${FPM_KIT_INI:-1}" = 0 ] && kit=""
-  # FPM_EXTRA_INI_DIR: one more scan dir after the image's php.ini (try a setting, e.g. JIT or preload, without editing it)
+  # FPM_EXTRA_INI_DIR: one more scan dir after the image's php.ini (try a setting, e.g. preload, without editing it)
   # docker/php.ini preloads docker/preload.php from the image path as www-data: here from the repo, as this user
   export PHP_OPCACHE_PRELOAD=${PHP_OPCACHE_PRELOAD:-$BACKEND/docker/preload.php} PHP_OPCACHE_PRELOAD_USER=${PHP_OPCACHE_PRELOAD_USER:-$(id -un)}
   local scan="$kit:$BACKEND/docker${FPM_EXTRA_INI_DIR:+:$FPM_EXTRA_INI_DIR}${PROF:+:$SC/php/prof}"

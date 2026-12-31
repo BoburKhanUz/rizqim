@@ -12,7 +12,7 @@ _$PostV1PosBanquetsUuidPaymentsRowPayResponseFromJson(
 ) => PostV1PosBanquetsUuidPaymentsRowPayResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data401.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data402.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosBanquetsUuidPaymentsRowPayResponseToJson(

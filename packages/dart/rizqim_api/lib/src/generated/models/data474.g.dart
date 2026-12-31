@@ -7,23 +7,29 @@ part of 'data474.dart';
 // **************************************************************************
 
 Data474 _$Data474FromJson(Map<String, dynamic> json) => Data474(
+  id: (json['id'] as num).toInt(),
   orderUuid: json['order_uuid'] as String,
-  shortCode: json['short_code'] as String?,
-  amount: json['amount'] as String,
-  orderTotal: json['order_total'] as String,
-  orderType: json['order_type'] as String,
-  customerName: json['customer_name'] as String?,
-  decidedAt: json['decided_at'] as String?,
-  billRefund: json['bill_refund'] as bool?,
+  state: OrderAlertState.fromJson(json['state'] as String),
+  ackedAt: json['acked_at'] as String?,
+  ackedBy: json['acked_by'] == null
+      ? null
+      : AckedBy.fromJson(json['acked_by'] as Map<String, dynamic>),
+  ackVia: json['ack_via'] == null
+      ? null
+      : OrderAlertAckVia.fromJson(json['ack_via'] as String),
+  ackReason: json['ack_reason'] == null
+      ? null
+      : OrderAlertAckReason.fromJson(json['ack_reason'] as String),
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data474ToJson(Data474 instance) => <String, dynamic>{
+  'id': instance.id,
   'order_uuid': instance.orderUuid,
-  'short_code': instance.shortCode,
-  'amount': instance.amount,
-  'order_total': instance.orderTotal,
-  'order_type': instance.orderType,
-  'customer_name': instance.customerName,
-  'decided_at': instance.decidedAt,
-  'bill_refund': instance.billRefund,
+  'state': instance.state,
+  'acked_at': instance.ackedAt,
+  'acked_by': instance.ackedBy,
+  'ack_via': instance.ackVia,
+  'ack_reason': instance.ackReason,
+  'version': instance.version,
 };

@@ -13,21 +13,21 @@ Data359 _$Data359FromJson(Map<String, dynamic> json) => Data359(
   createdAt: json['created_at'] as String,
   seesMoney: json['sees_money'] as bool,
   photos: (json['photos'] as List<dynamic>)
-      .map((e) => Photos12.fromJson(e as Map<String, dynamic>))
+      .map((e) => Photos11.fromJson(e as Map<String, dynamic>))
       .toList(),
-  paper: Paper7.fromJson(json['paper'] as Map<String, dynamic>),
+  paper: Paper6.fromJson(json['paper'] as Map<String, dynamic>),
   total: json['total'] as String,
   sameAs: json['same_as'] == null
       ? null
-      : SameAs6.fromJson(json['same_as'] as Map<String, dynamic>),
+      : SameAs5.fromJson(json['same_as'] as Map<String, dynamic>),
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines37.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines36.fromJson(e as Map<String, dynamic>))
       .toList(),
   linesMax: (json['lines_max'] as num).toInt(),
   linesCut: (json['lines_cut'] as num).toInt(),
   result: json['result'] == null
       ? null
-      : Result12.fromJson(json['result'] as Map<String, dynamic>),
+      : Result11.fromJson(json['result'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data359ToJson(Data359 instance) => <String, dynamic>{

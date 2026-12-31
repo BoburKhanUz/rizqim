@@ -48,7 +48,7 @@ export function IngredientField({ branchId, target, text, error, onType, onChoos
             aria-controls={`${id}-list`}
             aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
             value={text}
-            maxLength={255}
+            maxLength={120}
             autoComplete="off"
             onChange={(event) => {
               onType(event.target.value);

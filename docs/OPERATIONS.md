@@ -626,8 +626,10 @@ so'rovda ~12,8 ms → ~9,7 ms PHP CPU, POS yozuvlari 9–18 % kam.
   natija `backend/docker/preload-classes.txt` commit qilinadi.
 - **Qaytarish.** `PHP_PRELOAD=0` (`backend/.env`, so'ng `docker compose up -d backend`). Manba kodi mount qilingan lokal
   konteynerda: `PHP_OPCACHE_VALIDATE_TIMESTAMPS=1` (preload ham o'chadi).
-- **JIT** standart o'chiq (`PHP_OPCACHE_JIT_BUFFER_SIZE=0`). `64M` bilan yana ~4 % CPU tejaladi (o'lchangan), lekin PHP
-  8.3 dagi tracing JIT eng kam sinalgan qism: avval staging'da, segfault'larni (`php-fpm` logida `SIGSEGV`) kuzating.
+- **JIT** doim o'chiq (`backend/docker/php.ini`), uni yoqadigan o'zgaruvchi yo'q. PHP 8.0–8.3 ning funksiya JIT'ida
+  jarayonni o'ldiradigan (`SIGSEGV`) xato bor: [php-src#26124](https://github.com/php/php-src/issues/26124), 8.3 da
+  tuzatilmaydi, 8.4 da yo'q. JIT'ning foydasi bizda ~4 % CPU edi. CI va e2e skriptlarida ham o'chiq
+  (`scripts/php-no-jit/`, `ini-values`); buni `backend/tests/Feature/JitIsOffTest.php` tekshiradi.
 
 ## 17. Uzluksiz zaxira (PITR)
 
@@ -2035,12 +2037,13 @@ uchun kechki hisobotlar to'lqini sweep'ni kuttirmaydi. Hisobotlar avvalgidek son
 | `retry_after_error_minutes` | 10 | Dispatch xato bergan do'kon shuncha keyin qayta olinadi |
 | `correction_after_minutes` | 60 | Tuzatish xabari keyingi biznes kunning shuncha daqiqasida tekshiriladi |
 | `statement_timeout_ms` | 10000 | Hisobot o'qish so'rovlarining chegarasi |
+| `reasons_seconds` | 20 | Xabar kun sabablarini ("Kechagi kun") va ulardan oldingi tannarx hisobini jami shuncha soniya kutadi; ulgurmasa sabablarsiz ketadi (logda «The day could not be explained») |
 | `profit_min_coverage_percent` | 50 | A1: foyda xabarida qamrov shundan past bo'lsa foyda raqami ko'rsatilmaydi, «qamrov past» deyiladi |
 
 **Foyda xabari (A1, tannarx kartasi).** `owner_report_settings.include_profit` — **sukut bo'yicha o'chiq**. Egasi paneldagi
 «Kunlik hisobot Telegramga» kartasida «Foyda xabarini ham yuborish» ni yoqadi (yoqish uchun `costs.view` yoki `costs.manage`
 kerak, aks holda 403 `costs_permission_required`; o'zgarish `reports.daily_settings.updated` auditiga yoziladi). Yoqilganda
-hisobotdan keyin alohida xabar boradi: kunning yozilgan foydasi, food cost % va retsept qamrovi %. U **faqat shaxsiy chatga**
+hisobotdan keyin alohida xabar boradi: kunning yozilgan foydasi (hamma taomning tannarxi ma'lum bo'lmasa «Taxminiy foyda» va sotuvning necha foizi bo'yicha ekani) va food cost %. U **faqat shaxsiy chatga**
 boradi: egalarga va (egasi qarori, 23.12.2026) `costs.view` yoki `costs.manage` huquqi berilgan **menejerlarga** — hisobot do'kon
 guruhiga (`store_chat`) yuborilsa ham guruhga hech qachon bormaydi. Menejer oladi, agar: shu do'kon menejeri bo'lsa, bloklanmagan
 bo'lsa, Telegrami ulangan bo'lsa va rolida tannarx huquqi bo'lsa (sukut bo'yicha yo'q; egasi «Rollar va huquqlar» da beradi,
@@ -3231,6 +3234,7 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_20_100100_create_menu_import_tables` | `menu_imports`, `menu_import_photos` (menyuni rasmdan kiritish), RLS ostida, tashqi kalitlar `NO ACTION` | yangi (bo'sh) | tashqi kalitlar uchun `stores` da bir lahzalik qulf, `locked()` | yo'q |
 | `2027_01_21_100100_create_stock_import_tables` | `stock_imports`, `stock_import_photos`, `stock_paper_names` (kirimni qog'oz rasmidan kiritish), RLS ostida, tashqi kalitlar `NO ACTION` | yangi (bo'sh) | tashqi kalitlar uchun `stores`, `branches`, `ingredients`, `stock_receipts` da bir lahzalik qulf, `locked()` | yo'q |
 | `2027_01_21_100200_add_document_to_stock_receipts_table` | `stock_receipts.document_number`, `document_date`, `supplier` (nullable, standart qiymatsiz) | kichik | bir lahzalik `ACCESS EXCLUSIVE`, `locked()`; faqat metama'lumot | yo'q |
+| `2027_01_22_100100_create_stop_list_history_table` | `stop_list_history`: taom qachon sotuvdan olingani, tugagani uchunmi (`ran_out`) va qaytgani ("Kechagi kun" hisoboti uchun); hozir ochiq turgan yozuvlar `created_at` vaqti bilan ko'chiriladi, 400 kundan keyin `model:prune` o'chiradi | yangi | tashqi kalitlar uchun `stores`, `branches` da bir lahzalik qulf, `locked()` | yo'q |
 | `2027_01_03_100300_add_shift_store_order_index_to_payments` | qisman indeks `payments_shift_store_order_index (store_id, order_id) WHERE shift_id IS NOT NULL AND status IN ('paid', 'refunded')` (foyda va kun hisoboti) | **katta** (`payments`, bo'linmagan) | `CONCURRENTLY`: kassaning `INSERT`/`UPDATE` ini to'xtatadigan qulf yo'q; jadvalni bir marta o'qiydi (million to'lovga ~1 s) va o'sha paytda ochiq tranzaksiyalar tugashini kutadi | yo'q. Narxi: har kassa to'loviga yana bitta indeks yozuvi (onlayn to'lovga yo'q) |
 | `2027_01_04_100100_add_branch_history_index_to_stock_movements` (V) | `stock_movements_branch_history_index (store_id, branch_id, id)`: «Harakatlar» sahifasi (filial bo'yicha, filtrsiz) va sahifani filialning eng yangi `id` si bilan chegaralash; dalil [scale/RESULTS_A.md](scale/RESULTS_A.md), 10-bo'lim | **katta** | `CONCURRENTLY`: `SHARE UPDATE EXCLUSIVE`, o'qish ham yozish ham to'xtamaydi; jadvalni bir marta o'qiydi (0,5 mln qator ~0,3 s; million qatorga ~0,6 s, taxmin) | yo'q. Narxi: har daftar qatoriga yana bitta indeks yozuvi (~40 bayt). Hech bir indeks o'chirilmaydi |
 
