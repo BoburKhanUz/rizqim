@@ -177,7 +177,7 @@ $queue = [
     |
     | One dense page takes minutes, almost all of it waiting for an answer. Its own queue and worker (the compose service
     | `queue-photos`), so that neither the evening reports nor the sweep wait for somebody's menu. For every feature that reads
-    | photos. More photos at once: `docker compose up -d --scale queue-photos=2`.
+    | photos. How many at once: QUEUE_PHOTOS_WORKERS in the root .env (docker-compose.yml, two by default).
     |
     */
 

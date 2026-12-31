@@ -116,6 +116,9 @@ else
     }
     stop_db() { docker compose stop postgres; }
     stop_all() {
+        # First and with little time: a photo being read would hold everything up for its five minutes (stop_grace_period).
+        # The restaurant takes that photo again
+        docker compose stop -t 10 queue-photos >/dev/null 2>&1 || true
         # shellcheck disable=SC2086
         docker compose stop $APP_SERVICES backup >/dev/null 2>&1 || true
         stop_db

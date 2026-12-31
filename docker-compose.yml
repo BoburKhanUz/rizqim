@@ -375,12 +375,16 @@ services:
 
   # `photos` navbati: rasmdan o'qish (App\Jobs\ReadMenuPhoto, docs/MENU_PHOTO.md). Bitta zich sahifa 4 daqiqagacha o'qiladi,
   # shuning uchun o'z ishchisi: kechki hisobotlar va sweep rasmlarni kutmaydi. Vaqtning deyarli hammasi tashqi xizmat
-  # javobini kutish, protsessor kam kerak: `cpus: 0.25` (yuqoridagi 1,25 yadroga qo'shilganda 1,5; amalda bir necha soniyalik
-  # rasm tayyorlash). Tartib: o'quvchi 240 s < job 280 s < --timeout 300 s < to'xtash 310 s < `photos` ulanishining
-  # retry_after'i 360 s (backend/config/queue.php). Ishlamasa faqat rasmlar o'qilmaydi, savdoga ta'siri yo'q.
-  # Bir vaqtda ko'p rasm bo'lsa: docker compose up -d --scale queue-photos=2
+  # javobini kutish, protsessor kam kerak: har ishchiga `cpus: 0.25` (ikkitasi yuqoridagi 1,25 yadro bilan 1,75; amalda bir
+  # necha soniyalik rasm tayyorlash). Tartib: o'quvchi 240 s < job 280 s < --timeout 300 s < to'xtash 310 s < `photos`
+  # ulanishining retry_after'i 360 s (backend/config/queue.php). Ishlamasa faqat rasmlar o'qilmaydi, savdoga ta'siri yo'q
+  # (Monitoring: «Rasmlar o'qilmayapti yoki kechikmoqda», 10 daqiqa qimirlamasa KRITIK).
+  # Ishchilar soni ildizdagi .env da: QUEUE_PHOTOS_WORKERS (standart 2, kamida 1; har biri bir vaqtda bitta rasm, 512 MB gacha xotira).
+  # `--scale` bilan oshirmang: keyingi deploy'dagi `up -d` uni bekor qiladi.
   queue-photos:
     <<: *queue-worker
+    deploy:
+      replicas: ${QUEUE_PHOTOS_WORKERS:-2}
     command: ["php", "-d", "memory_limit=768M", "artisan", "queue:work", "photos", "--queue=photos", "--memory=512", "--timeout=300", "--tries=1", "--max-time=3600"]
     stop_grace_period: 310s
     cpus: 0.25

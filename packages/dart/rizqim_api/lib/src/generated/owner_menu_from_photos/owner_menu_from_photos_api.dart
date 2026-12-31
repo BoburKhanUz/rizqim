@@ -51,9 +51,10 @@ abstract class OwnerMenuFromPhotosApi {
   ///
   /// `items`: the dishes of the photos read so far (`photos[].status` = `done`), in the order of the paper; empty once the.
   /// import is applied or discarded. `box`: where the dish's line is on its photo, as parts of its width and height.
-  /// (approximate; null: not known). `price` null with a `reason` waits for a person: `unreadable`; `corrected` by hand or.
-  /// two prices for one thing (`options`: what was seen, the newest first); `zeros`, too many or too few of them (`options`: the likely.
-  /// one, the one read). `existing`: the menu has a dish of this name; `variant_id` and `price` only when one variant stands against.
+  /// (approximate; null: not known). `price` null with a `reason` waits for a person: `unreadable` (`options`: empty,.
+  /// or the one number that was read and is hardly this price, such as a bare 2024); `corrected` by hand or two prices for one thing.
+  /// (`options`: what was seen, the newest first; then their other readings, 800 000 for 800); `zeros`, too many or too few of them.
+  /// (`options`: the likely one, the one read; or the printed 800, then 800 000). `existing`: the menu has a dish of this name; `variant_id` and `price` only when one variant stands against.
   /// one. `photos[].reason`: `unreadable` (no menu can be read on it) or `unavailable` (nobody could read it).
   @GET('/v1/owner/menu-imports/{id}')
   Future<GetV1OwnerMenuImportsIdResponse> menuImportShow({
