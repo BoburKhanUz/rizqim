@@ -14,8 +14,10 @@ Yo'llar: [API.md](API.md), "Menyuni rasmdan kiritish".
    (`storage/app/private/menu-imports`), ochiq havolasi yo'q.
 2. Har rasm uchun navbatda alohida ish (`photos` navbati, ishchisi `queue-photos`). Bitta rasm odatda bir daqiqacha, zich sahifa
    ko'pi bilan 4 daqiqa o'qiladi. Sahifa yopilsa ham ish davom etadi. Navbat faqat rasmlarniki: buyurtma, signal va hisobotlar uni
-   kutmaydi. Ishchi bitta, rasmlar birin-ketin o'qiladi. Navbat 30 daqiqadan uzoq kutgan rasm o'qilmagan deb belgilanadi; ko'p restoran
-   bir vaqtda kiritadigan kunlarda ikkinchi ishchi qo'shing: `docker compose up -d --scale queue-photos=2` (512 MB gacha xotira oladi).
+   kutmaydi. Ishchilar ikkita: ikki rasm bir vaqtda o'qiladi. Ko'paytirish: ildizdagi `.env` da `QUEUE_PHOTOS_WORKERS=3`
+   (kamida 1, har biri 512 MB gacha xotira oladi), so'ng `docker compose up -d queue-photos`. `--scale` bilan oshirmang: keyingi
+   deploy uni bekor qiladi. **Navbat yurib tursa, kutayotgan rasm yo'qolmaydi.** U faqat ikki holda o'qilmagan deb belgilanadi:
+   navbat qimirlamasa (hech bir restoranning rasmi 10 daqiqa davomida boshlanmasa) yoki 60 daqiqa kutsa.
 3. Javob tekshiriladi: narx butun so'mga aylantiriladi, uzun matn kesiladi, ro'yxatda yo'q kategoriya bo'sh qoladi, ikki rasmda
    takrorlangan taom bitta bo'ladi. Shubhali narx **taxmin qilinmaydi**: bo'sh qoladi va sababi yoziladi.
 
@@ -63,8 +65,8 @@ Uchta kalit bor, uchalasi ham yoqilgan bo'lsa ishlaydi. Bittasi yo'q bo'lsa pane
 2. **Tekshirish.** Bitta haqiqiy menyu rasmi bilan (bitta o'qish puli ketadi, hech narsa saqlanmaydi):
 
    ```bash
-   docker compose cp menyu.jpg queue-photos:/tmp/menyu.jpg
-   docker compose exec -u www-data queue-photos php artisan menu-photo:check /tmp/menyu.jpg
+   docker compose cp --index=1 menyu.jpg queue-photos:/tmp/menyu.jpg
+   docker compose exec --index=1 -u www-data queue-photos php artisan menu-photo:check /tmp/menyu.jpg
    ```
 
    Taomlar jadvali, vaqti va sarflangan tokenlar chiqadi. Xato bo'lsa sababi yoziladi.
@@ -117,11 +119,11 @@ oldin to'xtatish uchun.
 |---|---|---|
 | Tugma yo'q | uchta kalitdan biri o'chiq | `php artisan app:check-production` server tomonini aytadi; restoran bayrog'ini ham ko'ring |
 | Rasm `unreadable` | rasmda menyu o'qilmadi: xira, qorong'i yoki menyu emas | yorug'roq joyda tik turib qayta olish |
-| Rasm `unavailable` | xizmat javob bermadi, rad etdi, javob chala qoldi, vaqt tugadi, navbati 30 daqiqada kelmadi yoki shu orada o'chirildi | jurnalda `Menu photo not read` qatoridagi `error`. Bir marta bo'lsa qayta olish yetadi; hammasida bo'lsa `menu-photo:check` |
+| Rasm `unavailable` | xizmat javob bermadi, rad etdi, javob chala qoldi, vaqt tugadi, navbat qimirlamadi (10 daqiqa) yoki 60 daqiqada kelmadi, yoki shu orada o'chirildi | jurnalda `Menu photo not read` qatoridagi `error`. Bir marta bo'lsa qayta olish yetadi; hammasida bo'lsa `menu-photo:check` |
 | `error` da 401 yoki 403 | kalit noto'g'ri yoki o'chirilgan | yangi kalit yozib, xizmatlarni qayta yarating |
 | `error` da 400 | model nomi yoki rasm o'lchami to'g'ri kelmaydi | `AI_MODEL` ni tekshiring |
 | `error` da 429 | provayderdagi chegara tugagan | kabinetdagi limitni ko'ring |
-| Uzoq vaqt `reading` | `queue-photos` to'xtagan yoki band | `docker compose ps queue-photos`; 30 daqiqada (boshlangan bo'lsa 10 daqiqada) rasm o'zi `unavailable` bo'ladi |
+| Uzoq vaqt `reading` | `queue-photos` to'xtagan yoki band | `docker compose ps queue-photos`. To'xtagan bo'lsa rasm 10 daqiqada o'zi `unavailable` bo'ladi, navbat yurib tursa navbati kelguncha (60 daqiqagacha) kutadi. Monitoring: «Rasmlar o'qilmayapti yoki kechikmoqda» |
 
 Xizmat butunlay ishlamasa ham restoran hech narsa yo'qotmaydi: taom avvalgidek bittadan qo'shiladi.
 

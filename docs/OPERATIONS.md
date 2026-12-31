@@ -374,8 +374,8 @@ Tranzaksiya rejimida server ulanishi so'rovga faqat bitta tranzaksiya davomida b
 turgan so'rov shundan keyin xato oladi. Staging: 15 / 5 / 20.
 
 Hisob (production, `max_connections = 100`):
-- Postgres'ga: `PGBOUNCER_MAX_DB_CONNECTIONS` (30) + to'g'ridan-to'g'ri (~17: queue 1, queue-reports 1, queue-sweep 1, queue-photos 1, scheduler va u
-  ishga tushirgan buyruqlar ≤ 6, reverb 1, backup 1, migratsiya 1, qo'lda `psql`/`artisan` 3–4) + 3 superuser zaxirasi = **50 < 100**.
+- Postgres'ga: `PGBOUNCER_MAX_DB_CONNECTIONS` (30) + to'g'ridan-to'g'ri (~18: queue 1, queue-reports 1, queue-sweep 1, queue-photos 2, scheduler va u
+  ishga tushirgan buyruqlar ≤ 6, reverb 1, backup 1, migratsiya 1, qo'lda `psql`/`artisan` 3–4) + 3 superuser zaxirasi = **51 < 100**.
 - php-fpm tomoni: har konteynerda `FPM_CRITICAL_CHILDREN + FPM_MARKET_CHILDREN + FPM_DEFAULT_CHILDREN + FPM_ANALYTICS_CHILDREN`
   (standart 4+4+4+2 = 14) ulanish; konteynerlar soni × 14 ≤ `PGBOUNCER_MAX_CLIENT_CONN` (1000). Ishchilarni ko'paytirish uchun `max_connections` ni
   oshirish shart emas, lekin **ishchilarni erkin qo'shib bo'lmaydi**: to'rttala php-fpm puli (beshinchisi, `geo`, bazaga ulanmaydi) PgBouncer'ning bitta pulini
@@ -885,6 +885,7 @@ Muammo hal bo'lganda ham xabar keladi. Yuborish qoidalari:
 | Hisobotlar navbati kechikmoqda (`reports_queue_age`, S to'lqini) | `reports` navbatidagi vazifalar (kechki Telegram hisobotlari, CSV eksport, statistika yig'malari) uzoq kutmoqda | eng eski vazifa 30 daqiqa DIQQAT; 120 daqiqa KRITIK | DIQQAT / KRITIK | `queue-reports` xizmatini tekshiring (`docker compose ps queue-reports`; loglar), kerak bo'lsa `docker compose restart queue-reports` (45-bo'lim). |
 | Buyurtma signallariga javob berilmayapti (`alerts_expired_spike`, 8-bosqich) | Yangi buyurtma signali 10 daqiqa chalindi (telefonlar, Telegram, SMS), hech kim javob bermadi | oxirgi 60 daqiqada 3 ta DIQQAT; ular 3 ta va undan ko'p ovqatxonada bo'lsa KRITIK | DIQQAT / KRITIK | Tafsilotdagi ovqatxonaga qo'ng'iroq qiling. Bir nechta ovqatxona birdan bo'lsa signalning o'zi yetmayapti: `queue` xizmati, Firebase, SMS ([PARTNER_APP.md](PARTNER_APP.md), «Signal eshitilmadi»). |
 | Signal navbati kechikmoqda (`alerts_queue_age`, 8-bosqich) | Signalni telefonlarga yuboradigan vazifalar (`PARTNER_ALERTS_QUEUE` navbati) kutib qoldi: telefonlar jim. Birorta ovqatxonada ilova yoqilmagan bo'lsa tekshirilmaydi | eng eski vazifa 2 daqiqa DIQQAT; 5 daqiqa KRITIK | DIQQAT / KRITIK | `docker compose ps queue`; buyrug'ida `--queue=alerts,default,broadcasts` borligi; `docker compose logs --tail=100 queue`; `docker compose up -d queue`. Tuzalguncha pilot ovqatxonalarni telefonda ogohlantiring. |
+| Rasmlar o'qilmayapti yoki kechikmoqda (`photos_queue_age`) | Restoranlar yuborgan rasmlar kutmoqda va birortasini o'qish boshlanmayapti, yoki navbat yuryapti-yu, bitta rasm juda uzoq kutmoqda. Sotuv, to'lov va cheklarga ta'sir qilmaydi | 10 daqiqadan beri birortasi boshlanmadi KRITIK; navbat yursa ham bitta rasm 40 daqiqadan beri kutmoqda DIQQAT | DIQQAT / KRITIK | KRITIK: `docker compose ps queue-photos`; `docker compose logs --tail=100 queue-photos`; `docker compose up -d queue-photos`. DIQQAT: ildizdagi `.env` da `QUEUE_PHOTOS_WORKERS` ni oshirib, shu buyruq ([MENU_PHOTO.md](MENU_PHOTO.md)). |
 | Ma'lumotlar bazasi javob bermayapti (qoida emas, har doim yoqiq) | Baza ishlamayapti: ilova va qolgan ogohlantirishlar ham ishlamaydi. Scheduler bazaga murojaat qilmasdan to'g'ridan-to'g'ri Telegram'ga yozadi; baza uzilib-ulanib tursa ham 15 daqiqada bitta xabar (necha marta uzilgani bilan); baza 3 daqiqa barqaror ishlagach «yana javob bermoqda» xabari keladi. Disk to'lgan bo'lsa ham takrorlanib ketmaydi (holat xotirada saqlanadi; u ham bo'lmasa soatda bir marta) | har 15 daqiqada bir marta | KRITIK | Serverda `docker compose ps postgres`, `docker compose logs --tail=50 postgres`; disk to'lmaganini tekshiring (`df -h`). |
 | Redis xotirasi to'lib bormoqda: Redis javob bermayapti | Redis ishlamayapti. Savdo davom etadi, navbat va limitlar bazada ishlaydi, hammasi sekinroq (53-bo'lim). Bu vaqtda scheduler va navbat ishchisi qoidalari «noma'lum» deydi (ular Redis'da yozadi), xabar bitta: Redis | javob yo'q | KRITIK | `docker compose ps redis`, `docker compose logs --tail=50 redis`; kerak bo'lsa `docker compose restart redis`. |
 | HTTPS sertifikati muddati tugayapti | Sertifikat tugashiga oz qoldi: tugasa mijozlar ilovani ocholmaydi | 14 kun DIQQAT; 3 kun KRITIK | DIQQAT / KRITIK | Sertifikatni yangilang (masalan `certbot renew`) va proksi serverni qayta yuklang. |
@@ -2958,7 +2959,7 @@ Dalil: [scale/RESULTS_A.md](scale/RESULTS_A.md), 6-bo'lim, 5- va 6-tuzatish.
 | `default`, `broadcasts` | `queue` | Telegram xabarlari, push, fiskal qayta urinish, Reverb eventlari | yo'q |
 | `reports` | `queue-reports` | Egalarning kechki hisoboti (`SendOwnerDailyReport`, soniyasiga 5 ta), CSV eksport, statistika yig'malari | `cpus: 0.75`, `cpu_shares: 256` |
 | `sweep` (**yangi**) | `queue-sweep` (**yangi**) | Tannarx va ombor hisobi: `App\Jobs\CostSoldLines` (`costing:sweep` har 5 daqiqada, `--catch-up` 04:17 da, qo'lda `--from`) | `cpus: 0.5`, `cpu_shares: 256` |
-| `photos` (keyin qo'shildi) | `queue-photos` | Rasmdan o'qish: `App\Jobs\ReadMenuPhoto` ([MENU_PHOTO.md](MENU_PHOTO.md)), `ReadStockPhoto` ([STOCK_PHOTO.md](STOCK_PHOTO.md)). Bitta rasm 4 daqiqagacha, deyarli hammasi javob kutish | `cpus: 0.25`, `cpu_shares: 256` |
+| `photos` (keyin qo'shildi) | `queue-photos` (ikkita ishchi: `QUEUE_PHOTOS_WORKERS`) | Rasmdan o'qish: `App\Jobs\ReadMenuPhoto` ([MENU_PHOTO.md](MENU_PHOTO.md)), `ReadStockPhoto` ([STOCK_PHOTO.md](STOCK_PHOTO.md)). Bitta rasm 4 daqiqagacha, deyarli hammasi javob kutish | har ishchiga `cpus: 0.25`, `cpu_shares: 256` |
 
 - **Nega ajratildi.** Sweep va kechki hisobotlar bitta `reports` navbatida, bitta ishchida edi. 1000 ta retseptli do'konda
   kechki hisobotlar 8–10 daqiqa oladi (taxmin) va shu vaqtda 5 daqiqalik sweep kutar edi. Endi ular bir-birini kutmaydi.
@@ -2979,7 +2980,7 @@ Dalil: [scale/RESULTS_A.md](scale/RESULTS_A.md), 6-bo'lim, 5- va 6-tuzatish.
   `retry_after` dan kamida 30 s kichik saqlang.
 - **`photos` ulanishi** xuddi shunday tuzilgan. Tartib: o'quvchi 240 s < vazifa 280 s < `--timeout` 300 s < `stop_grace_period`
   310 s < `retry_after` 360 s. Deploy yoki to'xtatish paytida rasm o'qilayotgan bo'lsa, `queue-photos` uni tugatguncha (ko'pi
-  bilan 5 daqiqa) kutiladi.
+  bilan 5 daqiqa) kutiladi. `scripts/pitr-switch.sh` esa uni 10 soniyada to'xtatadi: o'sha rasmni restoran qayta oladi.
 - **`queue-sweep` ishlamasa** sotuv, to'lov, yopish va cheklar to'xtamaydi (ular sweep'ni chaqirmaydi va kutmaydi). Faqat
   tannarx va ombor qoldig'i orqada qoladi; ishchi qaytgach hisob o'zi yetib oladi (5 daqiqalik ish oxirgi kunlarni,
   04:17 dagi `--catch-up` 35 kunni ko'radi). Har do'konga bir vaqtda bitta vazifa turadi, shuning uchun navbat cheksiz
@@ -3030,7 +3031,7 @@ va shu paytda kassa p50 66 → 122 ms, buyurtma p95 122 → 296 ms bo'ldi (qulf 
 
 - Hisob ([SERVER_SETUP.md](SERVER_SETUP.md)): 100 do'konda php-fpm ~2 yadro, baza ~0,7 yadro, zaxira ~1,3 yadro. Ikki fon
   ishchisi birga shu zaxiraga sig'adi: `queue-reports` 0,75 + `queue-sweep` 0,5 = **1,25 yadro** (`cpus`, qattiq chegara).
-  `queue-photos` ga 0,25 yadro berilgan, amalda deyarli ishlatmaydi: vaqti tashqi xizmat javobini kutishda o'tadi.
+  `queue-photos` ning har ishchisiga 0,25 yadro berilgan (ikkitasi 0,5), amalda deyarli ishlatmaydi: vaqti tashqi xizmat javobini kutishda o'tadi.
 - Ishchi bitta jarayon, shuning uchun `cpus: 1` hech narsani cheklamas edi; chegara 1 dan past bo'lishi shart.
 - `cpu_shares: 256` (standart 1024): server band bo'lganda `backend` (php-fpm) va `postgres` bu ishchilardan 4 barobar
   ustun turadi; server bo'sh bo'lsa ta'siri yo'q.
@@ -3079,6 +3080,10 @@ Endi:
   Monitoring'da `alerts_queue_age` (2 / 5 daqiqa), ikkalasi ham faqat birorta do'konda hamkor ilovasi yoqilgan bo'lsa.
   Alohida navbat (`alerts`) «Navbat to'planishi» qoidasiga kirmaydi; signal hali `default` da bo'lsa `default` o'z
   chegaralarini saqlaydi.
+- **Rasmlar navbati** (`photos`): bitta vazifa 4 daqiqagacha, shuning uchun kutayotgan rasmning o'zi muammo emas va navbat
+  «Navbat to'planishi» qoidasiga kirmaydi. `photos_queue_age`: rasm kutmoqda, lekin 10 daqiqadan beri birortasi boshlanmadi (KRITIK;
+  shu paytda kutayotgan rasmlar ham o'qilmagan deb belgilanadi) yoki navbat yuryapti-yu, bitta rasm 40 daqiqadan beri kutmoqda (DIQQAT,
+  60 daqiqada u yo'qoladi: ishchini ko'paytiring). `/health` bu navbatga qaramaydi.
 - **Haqiqiy to'xtash baribir ushlanadi:** ishchi to'xtasa yoki osilib qolsa, vaqti kelgan vazifa boshlanmay turadi —
   15 (sweep) / 30 (hisobotlar) daqiqada `/health` `degraded` bo'ladi va Monitoring ogohlantiradi. Yosh — **«vaqti
   kelganidan beri qancha kutyapti»** (`QueueInspector::oldestAgeSeconds`), navbatning uch joyidan eng kattasi:
@@ -4316,8 +4321,8 @@ Sukut bo'yicha o'chiq. To'liq qo'llanma (yoqish, chegaralar, sarf, nosozliklar):
 - **Yoqish:** ildizdagi `.env` da `AI_API_KEY`, `AI_MODEL` (hamma AI imkoniyatlar uchun bir marta) va `MENU_PHOTO_ENABLED=1`; `docker compose up -d --force-recreate backend queue
   queue-reports queue-sweep queue-photos scheduler`; `menu-photo:check` bilan bitta rasmni sinash; keyin restoranga **Funksiyalar** da `menu_photo`.
 - **O'chirish:** `MENU_PHOTO_ENABLED=0` va o'sha buyruq. Menyudagi taomlarga tegmaydi.
-- **Navbat:** `photos`, ishchisi `queue-photos`. U to'xtasa rasmlar o'qilmaydi, savdo va hisobotlarga ta'siri yo'q. Rasm 10 daqiqadan ko'p
-  kutsa Monitoring'da «Navbat to'planishi» (`photos`) chiqadi.
+- **Navbat:** `photos`, ishchisi `queue-photos`. U to'xtasa rasmlar o'qilmaydi, savdo va hisobotlarga ta'siri yo'q. Monitoring'da
+  «Rasmlar o'qilmayapti yoki kechikmoqda» (`photos_queue_age`, 45-bo'lim). Ishchilar soni: `QUEUE_PHOTOS_WORKERS` (standart 2).
 - **Zaxira:** rasmlar zaxira nusxaga kerak emas (30 kunda o'chadi), ro'yxatlar bazada.
 
 ## 58. Omborga kirimni qog'oz rasmidan kiritish (`STOCK_PHOTO_*`)
@@ -4327,5 +4332,5 @@ Sukut bo'yicha o'chiq. Qo'llanma: [STOCK_PHOTO.md](STOCK_PHOTO.md); AI kaliti, n
 - **Yoqish:** ildizdagi `.env` da `STOCK_PHOTO_ENABLED=1`, xizmatlarni o'sha buyruq bilan qayta yaratish, `stock-photo:check` bilan bitta qog'ozni
   sinash, keyin restoranga **Funksiyalar** da `stock_photo`.
 - **O'chirish:** `STOCK_PHOTO_ENABLED=0`. Yozilgan kirimlarga tegmaydi; qo'lda kirim doim ishlaydi.
-- **Navbat:** menyu rasmlari bilan bitta `photos`. Ko'p restoranga yoqilsa ikkinchi ishchi: `docker compose up -d --scale queue-photos=2`.
+- **Navbat:** menyu rasmlari bilan bitta `photos`, ogohlantirishi ham bitta (`photos_queue_age`). Kirimlar ko'p kutib qolsa: `QUEUE_PHOTOS_WORKERS` ni oshiring.
 - **Noto'g'ri kiritilgan kirim** oddiy kirimdek bekor qilinadi (Ombor → Kirimlar). Yangi qo'shilgan masalliq qoladi: kerak bo'lmasa arxivlanadi.

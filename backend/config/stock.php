@@ -19,9 +19,10 @@ return [
         'store_per_day' => (int) (env('STOCK_PHOTO_STORE_PER_DAY') ?: 10),
         'platform_per_day' => (int) (env('STOCK_PHOTO_PLATFORM_PER_DAY') ?: 100),
         'readings_per_import' => 12,
-        // A photo whose reading began this long ago and never ended counts as failed; one that no worker took, after the second
+        // When a photo counts as failed: as config menu.photo, for both wait in one line
         'stuck_minutes' => 10,
-        'queued_minutes' => 30,
+        'still_minutes' => 10,
+        'queued_minutes' => 60,
     ],
 
 ];

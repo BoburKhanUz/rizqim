@@ -234,6 +234,7 @@ class TenantRlsInventoryTest extends TestCase
                 'app/Domain/Account/Deletion/AccountDeletion.php' => 5, // "has this customer an unfinished order", "an order that owes them money", "an undecided refund request", "which stores were told of a former courier's cash", at any store
                 'app/Domain/Account/Deletion/AccountEraser.php' => 4, // the erasure (two passes) clears the customer's rows at every store; "did this row ever work at a store" (indexed, unindexed)
                 'app/Domain/Account/Deletion/ErasedAccountMarkers.php' => 3, // the customer's no-show pickups and promo uses at every store; clear-marker reads the account's keshbek movements at every store
+                'app/Domain/Ai/PhotoLine.php' => 1, // whether the one line of photos moves: the newest start of any store, the moment alone
                 // Phase 7, K2: what is open between a former courier and every store, asked when their account is to be deleted
                 'app/Domain/Courier/Staff/OpenCash.php' => 1,
                 // Stage 2 of docs/PHASE8_COURIERS_PLAN.md (5.4): "is a RIZQIM courier near another store's customer": a yes or no

@@ -38,7 +38,7 @@ final readonly class PrintedMoney
         // What may follow, in either order: "/kg" and the currency; then "=", ",-", "/-"
         $end = '(?:[ .,=–—-]|\/-)*$/u';
         foreach ([1, 2] as $_) {
-            $text = (string) preg_replace('/ ?\/ ?(?:1 ?)?(?:kg|кг|l|л|dona|ta|шт|bog\p{L}*|пуч\p{L}*)' . $end, '', $text);
+            $text = (string) preg_replace('/ ?\/ ?(?:1 ?)?(?:kg|кг|kilo(?:gramm)?|кило(?:грамм)?|l|л|litr|литр|dona|ta|шт|bog\p{L}*|пуч\p{L}*)' . $end, '', $text);
             $text = (string) preg_replace('/(?: ?(?:' . self::CURRENCY . '))?' . $end, '', $text);
         }
 
