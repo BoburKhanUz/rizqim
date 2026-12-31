@@ -4,26 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settings3.dart';
-import 'merchants.dart';
-import 'options4.dart';
+import 'slots5.dart';
 
 part 'data260.g.dart';
 
 @JsonSerializable()
 class Data260 {
   const Data260({
-    required this.settings,
-    required this.merchants,
-    required this.options,
+    required this.slots,
+    required this.holdHours,
+    required this.guestWarningThresholds,
+    required this.windowStart,
+    required this.windowEnd,
+    required this.advanceMxik,
+    required this.advancePackageCode,
+    required this.cancellationMxik,
+    required this.cancellationPackageCode,
+    required this.quoteCurrency,
+    required this.version,
   });
 
   factory Data260.fromJson(Map<String, Object?> json) =>
       _$Data260FromJson(json);
 
-  final Settings3 settings;
-  final List<Merchants> merchants;
-  final Options4 options;
+  final Slots5 slots;
+  @JsonKey(name: 'hold_hours')
+  final int holdHours;
+  @JsonKey(name: 'guest_warning_thresholds')
+  final List<int> guestWarningThresholds;
+  @JsonKey(name: 'window_start')
+  final String windowStart;
+  @JsonKey(name: 'window_end')
+  final String windowEnd;
+  @JsonKey(name: 'advance_mxik')
+  final String? advanceMxik;
+  @JsonKey(name: 'advance_package_code')
+  final String? advancePackageCode;
+  @JsonKey(name: 'cancellation_mxik')
+  final String? cancellationMxik;
+  @JsonKey(name: 'cancellation_package_code')
+  final String? cancellationPackageCode;
+  @JsonKey(name: 'quote_currency')
+  final String? quoteCurrency;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data260ToJson(this);
 }

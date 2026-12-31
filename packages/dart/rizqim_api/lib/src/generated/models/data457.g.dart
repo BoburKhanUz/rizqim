@@ -6,9 +6,26 @@ part of 'data457.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data457 _$Data457FromJson(Map<String, dynamic> json) =>
-    Data457(requestId: json['request_id'] as String);
+Data457 _$Data457FromJson(Map<String, dynamic> json) => Data457(
+  branch: Branch20.fromJson(json['branch'] as Map<String, dynamic>),
+  store: json['store'] == null
+      ? null
+      : Store9.fromJson(json['store'] as Map<String, dynamic>),
+  device: Device14.fromJson(json['device'] as Map<String, dynamic>),
+  tillUuid: json['till_uuid'] as String?,
+  modules: Modules2.fromJson(json['modules'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
+  cart: json['cart'] == null
+      ? null
+      : Cart.fromJson(json['cart'] as Map<String, dynamic>),
+);
 
 Map<String, dynamic> _$Data457ToJson(Data457 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
+  'branch': instance.branch,
+  'store': instance.store,
+  'device': instance.device,
+  'till_uuid': instance.tillUuid,
+  'modules': instance.modules,
+  'server_time': instance.serverTime,
+  'cart': instance.cart,
 };

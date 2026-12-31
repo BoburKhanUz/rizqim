@@ -1,0 +1,32 @@
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
+
+import 'package:json_annotation/json_annotation.dart';
+
+import 'menu_unit.dart';
+import 'menu_price_doubt.dart';
+
+part 'variants8.g.dart';
+
+@JsonSerializable()
+class Variants8 {
+  const Variants8({
+    required this.name,
+    required this.unit,
+    required this.price,
+    required this.reason,
+    required this.options,
+  });
+
+  factory Variants8.fromJson(Map<String, Object?> json) =>
+      _$Variants8FromJson(json);
+
+  final String? name;
+  final MenuUnit unit;
+  final int? price;
+  final MenuPriceDoubt? reason;
+  final List<int> options;
+
+  Map<String, Object?> toJson() => _$Variants8ToJson(this);
+}

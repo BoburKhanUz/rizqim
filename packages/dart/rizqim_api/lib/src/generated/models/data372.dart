@@ -4,33 +4,30 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'packages2.dart';
-import 'extras3.dart';
-import 'halls6.dart';
-import 'settings8.dart';
-import 'event_types2.dart';
+import 'sms_phones3.dart';
 
 part 'data372.g.dart';
 
 @JsonSerializable()
 class Data372 {
   const Data372({
-    required this.packages,
-    required this.extras,
-    required this.halls,
-    required this.settings,
-    required this.eventTypes,
+    required this.branchId,
+    required this.smsEnabled,
+    required this.smsPhones,
+    required this.maxSmsPhones,
   });
 
   factory Data372.fromJson(Map<String, Object?> json) =>
       _$Data372FromJson(json);
 
-  final List<Packages2> packages;
-  final List<Extras3> extras;
-  final List<Halls6> halls;
-  final Settings8 settings;
-  @JsonKey(name: 'event_types')
-  final List<EventTypes2> eventTypes;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'sms_enabled')
+  final bool smsEnabled;
+  @JsonKey(name: 'sms_phones')
+  final List<SmsPhones3> smsPhones;
+  @JsonKey(name: 'max_sms_phones')
+  final int maxSmsPhones;
 
   Map<String, Object?> toJson() => _$Data372ToJson(this);
 }

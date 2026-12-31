@@ -4,50 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'summary7.dart';
-import 'orders.dart';
-import 'stations10.dart';
-import 'products8.dart';
-import 'hours2.dart';
-import 'expo.dart';
+import 'period6.dart';
+import 'summary6.dart';
+import 'anonymous.dart';
+import 'months.dart';
+import 'histogram.dart';
+import 'top.dart';
 
 part 'data299.g.dart';
 
 @JsonSerializable()
 class Data299 {
   const Data299({
+    required this.period,
     required this.branchId,
-    required this.from,
-    required this.to,
-    required this.timezone,
-    required this.dayStartsAt,
-    required this.stationId,
+    required this.collecting,
+    required this.computedAt,
     required this.summary,
-    required this.orders,
-    required this.stations,
-    required this.products,
-    required this.hours,
-    required this.expo,
+    required this.anonymous,
+    required this.months,
+    required this.histogram,
+    required this.top,
   });
 
   factory Data299.fromJson(Map<String, Object?> json) =>
       _$Data299FromJson(json);
 
+  final Period6 period;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String from;
-  final String to;
-  final String timezone;
-  @JsonKey(name: 'day_starts_at')
-  final String dayStartsAt;
-  @JsonKey(name: 'station_id')
-  final int? stationId;
-  final Summary7 summary;
-  final Orders orders;
-  final List<Stations10> stations;
-  final List<Products8> products;
-  final List<Hours2> hours;
-  final Expo? expo;
+  final int? branchId;
+  final bool collecting;
+  @JsonKey(name: 'computed_at')
+  final String? computedAt;
+  final Summary6 summary;
+  final Anonymous anonymous;
+  final List<Months> months;
+  final List<Histogram> histogram;
+  final List<Top>? top;
 
   Map<String, Object?> toJson() => _$Data299ToJson(this);
 }

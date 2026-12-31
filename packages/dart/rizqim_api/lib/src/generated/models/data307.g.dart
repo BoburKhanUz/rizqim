@@ -7,17 +7,21 @@ part of 'data307.dart';
 // **************************************************************************
 
 Data307 _$Data307FromJson(Map<String, dynamic> json) => Data307(
-  branchId: (json['branch_id'] as num).toInt(),
-  weekendDays: (json['weekend_days'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
-      .toList(),
-  holidays: (json['holidays'] as List<dynamic>)
-      .map((e) => e as String)
+  period: Period9.fromJson(json['period'] as Map<String, dynamic>),
+  collecting: json['collecting'] as bool,
+  dataSince: json['data_since'] as String?,
+  minGroup: (json['min_group'] as num).toInt(),
+  suppressedWeeks: (json['suppressed_weeks'] as num).toInt(),
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products9.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data307ToJson(Data307 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'weekend_days': instance.weekendDays,
-  'holidays': instance.holidays,
+  'period': instance.period,
+  'collecting': instance.collecting,
+  'data_since': instance.dataSince,
+  'min_group': instance.minGroup,
+  'suppressed_weeks': instance.suppressedWeeks,
+  'products': instance.products,
 };

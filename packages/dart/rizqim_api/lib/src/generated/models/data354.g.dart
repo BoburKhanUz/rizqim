@@ -11,18 +11,13 @@ Data354 _$Data354FromJson(Map<String, dynamic> json) => Data354(
   seesMoney: json['sees_money'] as bool,
   from: json['from'] as String,
   to: json['to'] as String,
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients6.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  storeHasRecipes: json['store_has_recipes'] as bool,
   dishes: (json['dishes'] as List<dynamic>)
-      .map((e) => Dishes5.fromJson(e as Map<String, dynamic>))
+      .map((e) => Dishes4.fromJson(e as Map<String, dynamic>))
       .toList(),
-  ingredientsAmount: json['ingredients_amount'] as String?,
-  ingredientsAmountPartial: json['ingredients_amount_partial'] as bool?,
-  dishesAmount: json['dishes_amount'] as String?,
-  dishesAmountPartial: json['dishes_amount_partial'] as bool?,
-  unsoldAmount: json['unsold_amount'] as String?,
-  unsoldAmountPartial: json['unsold_amount_partial'] as bool?,
+  batches: (json['batches'] as List<dynamic>)
+      .map((e) => Batches4.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data354ToJson(Data354 instance) => <String, dynamic>{
@@ -30,12 +25,7 @@ Map<String, dynamic> _$Data354ToJson(Data354 instance) => <String, dynamic>{
   'sees_money': instance.seesMoney,
   'from': instance.from,
   'to': instance.to,
-  'ingredients': instance.ingredients,
+  'store_has_recipes': instance.storeHasRecipes,
   'dishes': instance.dishes,
-  'ingredients_amount': instance.ingredientsAmount,
-  'ingredients_amount_partial': instance.ingredientsAmountPartial,
-  'dishes_amount': instance.dishesAmount,
-  'dishes_amount_partial': instance.dishesAmountPartial,
-  'unsold_amount': instance.unsoldAmount,
-  'unsold_amount_partial': instance.unsoldAmountPartial,
+  'batches': instance.batches,
 };

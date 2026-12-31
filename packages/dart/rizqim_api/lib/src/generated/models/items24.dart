@@ -4,112 +4,47 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'modifiers9.dart';
-import 'added_by.dart';
-import 'voided_by.dart';
-import 'weighed_by.dart';
-
 part 'items24.g.dart';
 
 @JsonSerializable()
 class Items24 {
   const Items24({
-    required this.id,
-    required this.roundNo,
-    required this.productVariantId,
-    required this.productName,
-    required this.variantName,
-    required this.quantity,
-    required this.unit,
-    required this.quantityLabel,
-    required this.unitPrice,
-    required this.modifiers,
-    required this.modifiersTotal,
-    required this.totalPrice,
-    required this.note,
-    required this.seatNo,
-    required this.fireMode,
-    required this.dueAt,
-    required this.kitchenStatus,
-    required this.stationId,
-    required this.sentAt,
-    required this.readyAt,
-    required this.addedBy,
-    required this.addedAt,
-    required this.voidedAt,
-    required this.voidedBy,
-    required this.voidReason,
-    required this.unavailableReason,
-    required this.courseNo,
-    required this.weightStatus,
-    required this.weightBasis,
-    required this.weighedBy,
-    required this.weighedAt,
-    required this.movedFrom,
+    required this.uuid,
+    required this.billUuid,
+    required this.orderUuid,
+    required this.branchId,
+    required this.provider,
+    required this.providerLabel,
+    required this.amount,
+    required this.transactionId,
+    required this.reason,
+    required this.status,
+    required this.createdAt,
+    required this.unmatchedAt,
   });
 
   factory Items24.fromJson(Map<String, Object?> json) =>
       _$Items24FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'round_no')
-  final int? roundNo;
-  @JsonKey(name: 'product_variant_id')
-  final int? productVariantId;
-  @JsonKey(name: 'product_name')
-  final String productName;
-  @JsonKey(name: 'variant_name')
-  final String? variantName;
-  final num quantity;
-  final String unit;
-  @JsonKey(name: 'quantity_label')
-  final String quantityLabel;
-  @JsonKey(name: 'unit_price')
-  final String unitPrice;
-  final List<Modifiers9> modifiers;
-  @JsonKey(name: 'modifiers_total')
-  final String modifiersTotal;
-  @JsonKey(name: 'total_price')
-  final String totalPrice;
-  final String? note;
-  @JsonKey(name: 'seat_no')
-  final int? seatNo;
-  @JsonKey(name: 'fire_mode')
-  final String? fireMode;
-  @JsonKey(name: 'due_at')
-  final String? dueAt;
-  @JsonKey(name: 'kitchen_status')
-  final String kitchenStatus;
-  @JsonKey(name: 'station_id')
-  final int? stationId;
-  @JsonKey(name: 'sent_at')
-  final String? sentAt;
-  @JsonKey(name: 'ready_at')
-  final String? readyAt;
-  @JsonKey(name: 'added_by')
-  final AddedBy? addedBy;
-  @JsonKey(name: 'added_at')
-  final String? addedAt;
-  @JsonKey(name: 'voided_at')
-  final String? voidedAt;
-  @JsonKey(name: 'voided_by')
-  final VoidedBy? voidedBy;
-  @JsonKey(name: 'void_reason')
-  final String? voidReason;
-  @JsonKey(name: 'unavailable_reason')
-  final String? unavailableReason;
-  @JsonKey(name: 'course_no')
-  final int? courseNo;
-  @JsonKey(name: 'weight_status')
-  final String? weightStatus;
-  @JsonKey(name: 'weight_basis')
-  final String? weightBasis;
-  @JsonKey(name: 'weighed_by')
-  final WeighedBy? weighedBy;
-  @JsonKey(name: 'weighed_at')
-  final String? weighedAt;
-  @JsonKey(name: 'moved_from')
-  final String? movedFrom;
+  final String uuid;
+  @JsonKey(name: 'bill_uuid')
+  final String billUuid;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String provider;
+  @JsonKey(name: 'provider_label')
+  final String providerLabel;
+  final String amount;
+  @JsonKey(name: 'transaction_id')
+  final String? transactionId;
+  final String? reason;
+  final String status;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  @JsonKey(name: 'unmatched_at')
+  final String? unmatchedAt;
 
   Map<String, Object?> toJson() => _$Items24ToJson(this);
 }

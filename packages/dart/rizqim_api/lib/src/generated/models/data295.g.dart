@@ -7,13 +7,19 @@ part of 'data295.dart';
 // **************************************************************************
 
 Data295 _$Data295FromJson(Map<String, dynamic> json) => Data295(
-  queued: json['queued'] as bool,
-  businessDate: json['business_date'] as String,
-  chats: (json['chats'] as num).toInt(),
+  productId: (json['product_id'] as num).toInt(),
+  quickMultipliers: (json['quick_multipliers'] as List<dynamic>?)
+      ?.map((e) => (e as num).toInt())
+      .toList(),
+  waitMinutes: (json['wait_minutes'] as num?)?.toInt(),
+  weightMode: json['weight_mode'] == null
+      ? null
+      : WeightBasis.fromJson(json['weight_mode'] as String),
 );
 
 Map<String, dynamic> _$Data295ToJson(Data295 instance) => <String, dynamic>{
-  'queued': instance.queued,
-  'business_date': instance.businessDate,
-  'chats': instance.chats,
+  'product_id': instance.productId,
+  'quick_multipliers': instance.quickMultipliers,
+  'wait_minutes': instance.waitMinutes,
+  'weight_mode': instance.weightMode,
 };

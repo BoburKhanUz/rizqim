@@ -7,11 +7,11 @@ part of 'data404.dart';
 // **************************************************************************
 
 Data404 _$Data404FromJson(Map<String, dynamic> json) => Data404(
-  qrs: (json['qrs'] as List<dynamic>)
-      .map((e) => Qrs.fromJson(e as Map<String, dynamic>))
+  requests: (json['requests'] as List<dynamic>)
+      .map((e) => Requests.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data404ToJson(Data404 instance) => <String, dynamic>{
-  'qrs': instance.qrs,
+  'requests': instance.requests,
 };

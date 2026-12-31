@@ -4,20 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'vouchers.dart';
-import 'meta.dart';
+import 'distributions2.dart';
 
 part 'data276.g.dart';
 
 @JsonSerializable()
 class Data276 {
-  const Data276({required this.vouchers, required this.meta});
+  const Data276({required this.poolPeriod, required this.distributions});
 
   factory Data276.fromJson(Map<String, Object?> json) =>
       _$Data276FromJson(json);
 
-  final List<Vouchers> vouchers;
-  final Meta meta;
+  @JsonKey(name: 'pool_period')
+  final String poolPeriod;
+  final List<Distributions2> distributions;
 
   Map<String, Object?> toJson() => _$Data276ToJson(this);
 }

@@ -7,11 +7,21 @@ part of 'variants3.dart';
 // **************************************************************************
 
 Variants3 _$Variants3FromJson(Map<String, dynamic> json) => Variants3(
-  id: (json['id'] as num).toInt(),
-  unitLabel: json['unit_label'] as String?,
+  name: json['name'] as String?,
+  unit: MenuUnit.fromJson(json['unit'] as String),
+  price: (json['price'] as num?)?.toInt(),
+  reason: json['reason'] == null
+      ? null
+      : MenuPriceDoubt.fromJson(json['reason'] as String),
+  options: (json['options'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
+      .toList(),
 );
 
 Map<String, dynamic> _$Variants3ToJson(Variants3 instance) => <String, dynamic>{
-  'id': instance.id,
-  'unit_label': instance.unitLabel,
+  'name': instance.name,
+  'unit': instance.unit,
+  'price': instance.price,
+  'reason': instance.reason,
+  'options': instance.options,
 };

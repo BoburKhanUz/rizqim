@@ -6,28 +6,9 @@ part of 'data504.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data504 _$Data504FromJson(Map<String, dynamic> json) => Data504(
-  uuid: json['uuid'] as String,
-  orderUuid: json['order_uuid'] as String?,
-  billUuid: json['bill_uuid'] as String?,
-  paymentUuid: json['payment_uuid'] as String?,
-  amount: json['amount'] as String,
-  method: json['method'] as String,
-  reason: json['reason'] as String,
-  approvedBy: (json['approved_by'] as num?)?.toInt(),
-  fiscal: Fiscal43.fromJson(json['fiscal'] as Map<String, dynamic>),
-  createdAt: json['created_at'] as String?,
-);
+Data504 _$Data504FromJson(Map<String, dynamic> json) =>
+    Data504(bill: Bill7.fromJson(json['bill'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data504ToJson(Data504 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'order_uuid': instance.orderUuid,
-  'bill_uuid': instance.billUuid,
-  'payment_uuid': instance.paymentUuid,
-  'amount': instance.amount,
-  'method': instance.method,
-  'reason': instance.reason,
-  'approved_by': instance.approvedBy,
-  'fiscal': instance.fiscal,
-  'created_at': instance.createdAt,
+  'bill': instance.bill,
 };

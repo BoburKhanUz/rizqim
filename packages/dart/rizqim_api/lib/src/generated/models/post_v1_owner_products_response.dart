@@ -4,8 +4,6 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'product.dart';
-
 part 'post_v1_owner_products_response.g.dart';
 
 @JsonSerializable()
@@ -21,7 +19,7 @@ class PostV1OwnerProductsResponse {
 
   final bool success;
   final String message;
-  final Product data;
+  final String data;
 
   Map<String, Object?> toJson() => _$PostV1OwnerProductsResponseToJson(this);
 }

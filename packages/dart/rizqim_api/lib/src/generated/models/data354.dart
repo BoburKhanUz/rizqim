@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'ingredients6.dart';
-import 'dishes5.dart';
+import 'dishes4.dart';
+import 'batches4.dart';
 
 part 'data354.g.dart';
 
@@ -16,14 +16,9 @@ class Data354 {
     required this.seesMoney,
     required this.from,
     required this.to,
-    required this.ingredients,
+    required this.storeHasRecipes,
     required this.dishes,
-    this.ingredientsAmount,
-    this.ingredientsAmountPartial,
-    this.dishesAmount,
-    this.dishesAmountPartial,
-    this.unsoldAmount,
-    this.unsoldAmountPartial,
+    required this.batches,
   });
 
   factory Data354.fromJson(Map<String, Object?> json) =>
@@ -35,20 +30,10 @@ class Data354 {
   final bool seesMoney;
   final String from;
   final String to;
-  final List<Ingredients6> ingredients;
-  final List<Dishes5> dishes;
-  @JsonKey(name: 'ingredients_amount')
-  final String? ingredientsAmount;
-  @JsonKey(name: 'ingredients_amount_partial')
-  final bool? ingredientsAmountPartial;
-  @JsonKey(name: 'dishes_amount')
-  final String? dishesAmount;
-  @JsonKey(name: 'dishes_amount_partial')
-  final bool? dishesAmountPartial;
-  @JsonKey(name: 'unsold_amount')
-  final String? unsoldAmount;
-  @JsonKey(name: 'unsold_amount_partial')
-  final bool? unsoldAmountPartial;
+  @JsonKey(name: 'store_has_recipes')
+  final bool storeHasRecipes;
+  final List<Dishes4> dishes;
+  final List<Batches4> batches;
 
   Map<String, Object?> toJson() => _$Data354ToJson(this);
 }

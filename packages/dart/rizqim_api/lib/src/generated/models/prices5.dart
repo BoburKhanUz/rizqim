@@ -9,21 +9,18 @@ part 'prices5.g.dart';
 @JsonSerializable()
 class Prices5 {
   const Prices5({
-    required this.channel,
-    required this.productVariantId,
+    required this.variantId,
     required this.price,
-    required this.isHidden,
+    required this.was,
   });
 
   factory Prices5.fromJson(Map<String, Object?> json) =>
       _$Prices5FromJson(json);
 
-  final String channel;
-  @JsonKey(name: 'product_variant_id')
-  final int? productVariantId;
-  final String? price;
-  @JsonKey(name: 'is_hidden')
-  final bool isHidden;
+  @JsonKey(name: 'variant_id')
+  final int variantId;
+  final num price;
+  final int was;
 
   Map<String, Object?> toJson() => _$Prices5ToJson(this);
 }

@@ -12,7 +12,7 @@ _$PostV1PosCustomerAccountsUuidMembersBulkResponseFromJson(
 ) => PostV1PosCustomerAccountsUuidMembersBulkResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data442.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data449.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosCustomerAccountsUuidMembersBulkResponseToJson(

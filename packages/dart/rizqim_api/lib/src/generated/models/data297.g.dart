@@ -7,25 +7,27 @@ part of 'data297.dart';
 // **************************************************************************
 
 Data297 _$Data297FromJson(Map<String, dynamic> json) => Data297(
-  period: Period7.fromJson(json['period'] as Map<String, dynamic>),
-  collecting: json['collecting'] as bool,
-  dataSince: json['data_since'] as String?,
-  minGroup: (json['min_group'] as num).toInt(),
-  suppressedWeeks: (json['suppressed_weeks'] as num).toInt(),
-  steps: (json['steps'] as List<dynamic>)
-      .map((e) => Steps.fromJson(e as Map<String, dynamic>))
+  period: Period5.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  summary: Summary5.fromJson(json['summary'] as Map<String, dynamic>),
+  byReason: (json['by_reason'] as List<dynamic>)
+      .map((e) => ByReason.fromJson(e as Map<String, dynamic>))
       .toList(),
-  weeks: (json['weeks'] as List<dynamic>)
-      .map((e) => Weeks.fromJson(e as Map<String, dynamic>))
+  byActor: (json['by_actor'] as List<dynamic>)
+      .map((e) => ByActor.fromJson(e as Map<String, dynamic>))
       .toList(),
+  unpaidExpired: UnpaidExpired.fromJson(
+    json['unpaid_expired'] as Map<String, dynamic>,
+  ),
+  refunds: Refunds.fromJson(json['refunds'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data297ToJson(Data297 instance) => <String, dynamic>{
   'period': instance.period,
-  'collecting': instance.collecting,
-  'data_since': instance.dataSince,
-  'min_group': instance.minGroup,
-  'suppressed_weeks': instance.suppressedWeeks,
-  'steps': instance.steps,
-  'weeks': instance.weeks,
+  'branch_id': instance.branchId,
+  'summary': instance.summary,
+  'by_reason': instance.byReason,
+  'by_actor': instance.byActor,
+  'unpaid_expired': instance.unpaidExpired,
+  'refunds': instance.refunds,
 };
