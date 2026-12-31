@@ -88,4 +88,5 @@ return [
     App\Domain\Account\Deletion\AccountDeletionServiceProvider::class,
     // Entering a menu from photos (docs/MENU_PHOTO.md): the configured reader, menu-photo:sweep and menu-photo:check
     App\Domain\MenuPhoto\MenuPhotoServiceProvider::class,
+    App\Domain\StockPhoto\StockPhotoServiceProvider::class,
 ];

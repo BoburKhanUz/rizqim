@@ -2,46 +2,374 @@
 
 namespace App\Domain\StockPhoto;
 
-use App\Models\Branch;
-use App\Models\CashMovement;
-use App\Models\StockImport;
-use App\Models\User;
-use App\Enums\MenuUnit;
-use App\Enums\StockRowUnit;
-use LogicException;
+use App\Domain\Ai\Picture;
+use App\Domain\PhotoImport\ImportedPhoto;
 use App\Domain\PhotoImport\PhotoImports;
 use App\Domain\PhotoImport\ReadPhoto;
+use App\Domain\Pos\Billing\PosActionException;
+use App\Domain\Pos\Stock\StockLedger;
+use App\Domain\Pos\Stock\StockReceipts;
+use App\Domain\StockPhoto\Printed\LineNumbers;
+use App\Domain\StockPhoto\Printed\Sheet;
+use App\Enums\MenuImportPhotoStatus;
+use App\Enums\MenuImportStatus;
+use App\Enums\MenuUnit;
+use App\Enums\StockRowUnit;
+use App\Jobs\ReadStockPhoto;
+use App\Models\Branch;
+use App\Models\CashMovement;
+use App\Models\Ingredient;
+use App\Models\IngredientPrice;
+use App\Models\StockImport;
 use App\Models\StockImportPhoto;
+use App\Models\StockReceipt;
+use App\Models\User;
+use App\Services\Audit\AuditLogger;
+use App\Services\Idempotency\IdempotencyService;
+use Brick\Math\BigDecimal;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Ramsey\Uuid\Uuid;
 
 /**
- * An import of a stock receipt from photos: being built.
+ * An import of a stock receipt from photos of its paper (docs/STOCK_PHOTO.md): what is shown of it, and the checked list into
+ * the stock. The life of its photos is PhotoImports'. One import is one paper of one branch; a branch has one open import at
+ * most.
+ *
+ * Nothing about a line is stored but what the reader saw: its ingredient, its numbers and its doubts are made anew each time
+ * it is shown, from the ingredients and prices of that moment and for the person who looks.
  *
  * @extends PhotoImports<StockImport>
+ *
+ * @phpstan-import-type Page from Printed\Paper
+ * @phpstan-import-type Head from Sheet
+ * @phpstan-type Kept array{key: string, ingredient_id: int|null, new: array{name: string, base_unit: MenuUnit}|null, quantity: string, unit: StockRowUnit, amount: string|null, pack_each: string|null}
+ * @phpstan-type Result array{receipt_uuid: string, lines: int, created: int, total: string}
  */
 final class StockImports extends PhotoImports
 {
     public const PHOTOS_MAX = 4;
 
-    protected static function settings(): string { return 'stock.photo'; }
-    protected static function folder(): string { return 'stock-imports'; }
-    protected static function imports(): string { return StockImport::class; }
-    protected static function photos(): string { return StockImportPhoto::class; }
-    protected static function refused(): string { return StockImportRefused::class; }
-    protected function reading(int $photoId, int $storeId): ReadPhoto { throw new LogicException('Not built yet'); }
+    public const LINES_MAX = 100;
+
+    /** What the receipt's idempotency key is made in (UUID v5): one import, one receipt */
+    private const RECEIPT_KEYS = '5a0f6f0e-9a52-4d0c-8f5e-3c1c0b7f4e21';
+
+    public function __construct(
+        private readonly StockReceipts $receipts,
+        private readonly StockLedger $ledger,
+        private readonly StoreGoods $goods,
+        private readonly AuditLogger $audit,
+        IdempotencyService $idempotency,
+    ) {
+        parent::__construct($idempotency);
+    }
+
+    protected static function settings(): string
+    {
+        return 'stock.photo';
+    }
+
+    protected static function folder(): string
+    {
+        return 'stock-imports';
+    }
+
+    protected static function imports(): string
+    {
+        return StockImport::class;
+    }
+
+    protected static function photos(): string
+    {
+        return StockImportPhoto::class;
+    }
+
+    protected static function refused(): string
+    {
+        return StockImportRefused::class;
+    }
+
+    protected function reading(int $photoId, int $storeId): ReadPhoto
+    {
+        return new ReadStockPhoto($photoId, $storeId);
+    }
+
+    protected function photoRow(Picture $picture): array
+    {
+        return ['picture_hash' => hash('sha256', $picture->jpeg)];
+    }
+
+    // --- Reading an import --------------------------------------------------------------------------------------------
 
     public function open(Branch $branch): ?StockImport
     {
         return $this->ofStore((int) $branch->store_id)->where('branch_id', $branch->id)->open()->with('photos')->first();
     }
 
-    /** @return array<string, mixed> */
-    public function present(StockImport $import, User $user, bool $seesMoney): array { throw new LogicException('Not built yet'); }
+    /**
+     * As the API shows it to this person. A closed import shows no lines: they are in the stock, or thrown away.
+     *
+     * @return array<string, mixed>
+     */
+    public function present(StockImport $import, Viewer $viewer): array
+    {
+        $sheet = $this->sheet($import);
+        $lines = $import->closed === null ? $this->lines($import, $sheet, $viewer) : [];
+        $paper = $sheet->head($import->created_at->toImmutable()->setTimezone('Asia/Tashkent'));
+        $total = Sheet::total($lines);
 
-    public function start(Branch $branch, array $pictures, ?CashMovement $expense, User $user, Request $request): StockImport { throw new LogicException('Not built yet'); }
+        return [
+            'id' => $import->id,
+            'status' => $import->status(),
+            'branch_id' => $import->branch_id,
+            'created_at' => $import->created_at->toIso8601String(),
+            'sees_money' => $viewer->seesMoney,
+            'photos' => self::presentPhotos($import, fn (ImportedPhoto $photo) => ['lines' => $photo instanceof StockImportPhoto ? count($photo->paper['lines'] ?? []) : 0]),
+            'paper' => $paper,
+            'total' => $total,
+            'same_as' => $import->closed === null ? $this->sameAs($import, $paper, $total, $viewer) : null,
+            'lines' => $lines,
+            'result' => $import->result,
+        ];
+    }
+
+    private function sheet(StockImport $import): Sheet
+    {
+        $pages = [];
+        foreach ($import->photos as $photo) {
+            if ($photo->state() === MenuImportPhotoStatus::DONE && $photo->paper !== null) {
+                $pages[$photo->n] = $photo->paper;
+            }
+        }
+        /** @var array<int, Page> $pages */
+        $names = array_merge(...array_map(fn (array $page) => array_column($page['lines'], 'name'), array_values($pages)));
+
+        return new Sheet($pages, $this->goods->of($import->store_id, $names));
+    }
 
     /**
-     * @return array{receipt_uuid: string, lines: int, created: int, total: string, already: bool}
+     * @return list<array<string, mixed>>
      */
-    public function apply(StockImport $import, array $paper, array $lines, array $seen, User $user, bool $seesMoney): array { throw new LogicException('Not built yet'); }
+    private function lines(StockImport $import, Sheet $sheet, Viewer $viewer): array
+    {
+        $ids = $sheet->ingredients();
+        if ($ids === []) {
+            return $sheet->lines([], [], $viewer->seesMoney);
+        }
+        $ingredients = Ingredient::query()->where('store_id', $import->store_id)->whereIn('id', $ids)->get();
+        $priced = IngredientPrice::query()->where('store_id', $import->store_id)->whereIn('ingredient_id', $ids)->distinct()->pluck('ingredient_id');
+
+        return $sheet->lines(
+            $this->receipts->knownPrices($import->branch()->firstOrFail(), array_values($ingredients->all()), $viewer->user, $viewer->seesMoney),
+            array_fill_keys($priced->map(fn (mixed $id) => (int) $id)->all(), true),
+            $viewer->seesMoney,
+        );
+    }
+
+    /**
+     * The live receipt this very paper seems to have made already: the same number, date and total, or the same picture.
+     *
+     * @param  Head  $paper
+     * @return array{uuid: string, received_at: string, created_by: string|null}|null
+     */
+    private function sameAs(StockImport $import, array $paper, string $total, Viewer $viewer): ?array
+    {
+        $live = fn () => StockReceipt::query()->where('store_id', $import->store_id)->whereNull('voided_at')
+            ->when($viewer->branchId !== null, fn ($query) => $query->where('branch_id', $viewer->branchId))->with('author:id,name')->latest('id');
+
+        $receipt = null;
+        if ($paper['number'] !== null) {
+            $receipt = $live()->where('document_number', $paper['number'])->where('document_date', $paper['date'])
+                ->whereIn('total_amount', array_filter([$paper['total'], $total]))->first();
+        }
+        $receipt ??= $live()->whereIn('id', $this->ofStore($import->store_id)->whereKeyNot($import->id)->whereNotNull('stock_receipt_id')
+            ->whereHas('photos', fn ($query) => $query->whereIn('picture_hash', $import->photos->pluck('picture_hash')))->select('stock_receipt_id'))->first();
+
+        return $receipt === null ? null : [
+            'uuid' => (string) $receipt->uuid,
+            'received_at' => $receipt->received_at->toIso8601String(),
+            'created_by' => $receipt->author?->name,
+        ];
+    }
+
+    // --- Photos -------------------------------------------------------------------------------------------------------
+
+    /**
+     * A new import; the branch's open one, if any, is discarded.
+     *
+     * @param  non-empty-list<Picture>  $pictures
+     *
+     * @throws StockImportRefused
+     */
+    public function start(Branch $branch, array $pictures, ?CashMovement $expense, User $user, Request $request): StockImport
+    {
+        $storeId = (int) $branch->store_id;
+
+        return $this->begin($storeId, ['branch_id' => $branch->id, 'cash_movement_id' => $expense?->id, 'created_by' => $user->id],
+            $this->ofStore($storeId)->where('branch_id', $branch->id), $pictures, $request);
+    }
+
+    /** A branch goes, and what was entered from photos there without coming to a receipt goes with it, pictures too. */
+    public static function forget(Branch $branch): void
+    {
+        $imports = fn () => StockImport::query()->where('store_id', $branch->store_id)->where('branch_id', $branch->id);
+        $photos = fn () => StockImportPhoto::query()->whereIn('stock_import_id', $imports()->select('id'));
+        self::deleteAfterCommit($photos()->whereNotNull('path')->pluck('path')->all());
+        $photos()->delete();
+        $imports()->delete();
+    }
+
+    // --- Into the stock -----------------------------------------------------------------------------------------------
+
+    /**
+     * The lines the person kept become one receipt (StockReceipts::create), the new ingredients are made and the names
+     * remembered: all of it or nothing. A second time the first one's result, whatever is sent.
+     *
+     * @param  Head|array{number: string|null, date: string|null, supplier: string|null}  $paper
+     * @param  list<Kept>  $lines
+     * @param  list<string>  $seen  the lines whose jump of the price the person has seen
+     * @return array{receipt_uuid: string, lines: int, created: int, total: string, already: bool}
+     *
+     * @throws StockImportRefused
+     * @throws PosActionException stock_busy
+     * @throws ValidationException
+     */
+    public function apply(StockImport $import, array $paper, array $lines, array $seen, Viewer $viewer): array
+    {
+        return DB::transaction(function () use ($import, $paper, $lines, $seen, $viewer) {
+            $import = $this->lockForApply($import);
+            if ($import->closed === MenuImportStatus::APPLIED && $import->result !== null) {
+                return $import->result + ['already' => true];
+            }
+
+            // The ledger's lock first: whoever receives goods into this store waits here, and finds the names made before
+            return $this->ledger->locked($import->store_id, fn () => $this->receive($import, $paper, $lines, $seen, $viewer), StockReceipts::LOCK_WAIT_MS) + ['already' => false];
+        });
+    }
+
+    /**
+     * @param  array{number: string|null, date: string|null, supplier: string|null, ...}  $paper
+     * @param  list<Kept>  $lines
+     * @param  list<string>  $seen
+     * @return Result
+     */
+    private function receive(StockImport $import, array $paper, array $lines, array $seen, Viewer $viewer): array
+    {
+        $sheet = $this->sheet($import);
+        $printed = $sheet->printed();
+        $shown = array_column($this->lines($import, $sheet, $viewer), null, 'key');
+
+        $rows = [];
+        $names = [];
+        $made = [];
+        foreach ($lines as $i => $line) {
+            if (!isset($printed[$line['key']])) {
+                throw ValidationException::withMessages(["lines.{$i}.key" => "Bu qator rasmda yo'q. Sahifani yangilang."]);
+            }
+            [$ingredient, $new] = match (true) {
+                $line['ingredient_id'] !== null => [$this->goods->existing($import->store_id, $line['ingredient_id'], "lines.{$i}.ingredient_id"), false],
+                $line['new'] !== null => $this->goods->named($import->store_id, $line['new']['name'], $line['new']['base_unit'], "lines.{$i}.new.name"),
+                default => throw ValidationException::withMessages(["lines.{$i}.ingredient_id" => 'Masalliqni tanlang.']),
+            };
+            if ($new) {
+                $made[] = (string) $ingredient->name;
+            }
+            $said = $this->said($ingredient, $line, $shown[$line['key']], $sheet->remembered($line['key']), $i);
+            $names[] = ['printed' => $printed[$line['key']], 'said' => $said];
+            $rows[] = [
+                'ingredient_id' => $ingredient->id,
+                'quantity' => $this->inBase($ingredient, $line, $said['piece_each'] ?? null, $i),
+                'unit' => $ingredient->base_unit?->value,
+                'amount' => $line['amount'],
+            ];
+        }
+
+        $receipt = $this->receipt($import, $rows, $paper, array_column($lines, 'key'), $seen, $viewer);
+        $this->goods->remember($import->store_id, $names);
+
+        $result = ['receipt_uuid' => (string) $receipt->uuid, 'lines' => count($rows), 'created' => count($made), 'total' => (string) $receipt->total_amount];
+        $this->close($import, MenuImportStatus::APPLIED, $result, ['stock_receipt_id' => $receipt->id]);
+        // The new ingredients may be made by somebody who holds no more than stock.manage: said here by name
+        $this->audit->record('stock_import.applied', $import, after: array_diff_key($result, ['total' => true]), meta: $made === [] ? [] : ['new_ingredients' => $made]);
+
+        return $result;
+    }
+
+    /**
+     * What the person says of this printed name: the ingredient, what it is counted in, and how much one sack or bunch holds.
+     *
+     * @param  Kept  $line
+     * @param  array<string, mixed>  $shown  the line as they saw it
+     * @param  array{ingredient_id: int, unit: StockRowUnit, pack_each: string|null, piece_each: string|null}|null  $kept
+     * @return array{ingredient_id: int, unit: StockRowUnit, pack_each?: string, piece_each?: string}
+     */
+    private function said(Ingredient $ingredient, array $line, array $shown, ?array $kept, int $i): array
+    {
+        $said = ['ingredient_id' => $ingredient->id, 'unit' => $line['unit']];
+        if ($line['pack_each'] !== null && !BigDecimal::of($line['pack_each'])->isPositive()) {
+            throw ValidationException::withMessages(["lines.{$i}.pack_each" => "Bittasida qancha borligi 0 dan katta bo'lsin."]);
+        }
+        if ($ingredient->base_unit !== null && $line['unit']->base() !== $ingredient->base_unit) {
+            // Bunches of something kept in kilograms: without the weight of one there is nothing to receive
+            $same = $kept !== null && $kept['ingredient_id'] === $ingredient->id ? $kept['piece_each'] : null;
+            $each = $line['pack_each'] ?? $same ?? ($shown['unit'] === $line['unit'] && ($shown['ingredient']['id'] ?? null) === $ingredient->id ? $shown['pack']['each'] ?? null : null);
+
+            return $said + ['piece_each' => $each ?? throw ValidationException::withMessages(["lines.{$i}.pack_each" => "1 {$line['unit']->label()} qancha kelishini yozing."])];
+        }
+        // A sack taken as it was shown, its weight worked out from the price, is a sack the person has agreed to
+        $agreed = ($shown['ingredient']['id'] ?? $ingredient->id) === $ingredient->id && $shown['quantity'] !== null && BigDecimal::of($shown['quantity'])->isEqualTo($line['quantity']) && $shown['unit'] === $line['unit'] ? $shown['pack']['each'] ?? null : null;
+        $each = $shown['pack'] === null ? null : $line['pack_each'] ?? $agreed;
+
+        return $said + ($each === null ? [] : ['pack_each' => $each]);
+    }
+
+    /**
+     * @param  Kept  $line
+     */
+    private function inBase(Ingredient $ingredient, array $line, ?string $pieceEach, int $i): string
+    {
+        $quantity = $ingredient->base_unit === null ? BigDecimal::of($line['quantity'])
+            : LineNumbers::inBase(BigDecimal::of($line['quantity']), $line['unit'], $ingredient->base_unit, $pieceEach === null ? null : BigDecimal::of($pieceEach));
+        if ($quantity === null || !$quantity->isPositive()) {
+            throw ValidationException::withMessages(["lines.{$i}.quantity" => 'Qancha kelganini yozing.']);
+        }
+
+        return (string) $quantity;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @param  array{number: string|null, date: string|null, supplier: string|null, ...}  $paper
+     * @param  list<string>  $keys
+     * @param  list<string>  $seen
+     *
+     * @throws StockImportRefused price_jump
+     */
+    private function receipt(StockImport $import, array $rows, array $paper, array $keys, array $seen, Viewer $viewer): StockReceipt
+    {
+        $create = fn (bool $confirm) => $this->receipts->create(
+            $import->branch()->firstOrFail(),
+            ['cash_movement_uuid' => $import->expense?->uuid, 'confirm' => $confirm, 'lines' => $rows],
+            Uuid::uuid5(self::RECEIPT_KEYS, "stock-import:{$import->id}")->toString(),
+            $viewer->user,
+            $viewer->seesMoney,
+            ['document_number' => $paper['number'], 'document_date' => $paper['date'], 'supplier' => $paper['supplier']],
+            self::LINES_MAX,
+        )['receipt'];
+
+        try {
+            return $create(false);
+        } catch (PosActionException $e) {
+            if ($e->reason !== 'price_jump') {
+                throw $e;
+            }
+        }
+        // Refused before anything was written; the lines the person has not seen yet go back to them
+        $jumps = array_map(fn (array $jump) => ['key' => $keys[$jump['index']]] + array_diff_key($jump, ['index' => true]), $e->context['lines']);
+        $unseen = array_values(array_filter($jumps, fn (array $jump) => !in_array($jump['key'], $seen, true)));
+
+        return $unseen === [] ? $create(true) : throw StockImportRefused::priceJump($unseen);
+    }
 }
