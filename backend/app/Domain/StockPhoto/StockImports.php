@@ -503,6 +503,7 @@ final class StockImports extends PhotoImports
         }
         // The screen made its own number of the same answers, and the person has agreed to that one
         if ($line['stock_quantity'] !== null && $quantity->minus($line['stock_quantity'])->abs()->isGreaterThan($quantity->multipliedBy(self::SEEN_ROUNDED))) {
+            // The panel knows this answer by its sentence (OTHER_QUANTITY, partner/web/src/components/stockphoto/api.ts)
             throw ValidationException::withMessages(["lines.{$i}.quantity" => 'Miqdor ekrandagidan boshqacha chiqdi. Sahifani yangilang.']);
         }
 
