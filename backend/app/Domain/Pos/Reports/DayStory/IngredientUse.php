@@ -37,9 +37,16 @@ final readonly class IngredientUse
         return $this->used->isPositive() && $this->baseUsed->isPositive();
     }
 
-    /** What the changed price alone did to the profit: the amount used now, at the old price less at the new one */
-    public function effect(): BigRational
+    /**
+     * What the changed price alone did to the profit: the amount used now (or, $onBase, on the base day), at the old price
+     * less at the new one
+     */
+    public function effect(bool $onBase = false): BigRational
     {
+        if ($onBase) {
+            return $this->baseSpent->minus($this->baseUsed->multipliedBy($this->spent)->dividedBy($this->used))->simplified();
+        }
+
         return $this->used->multipliedBy($this->baseSpent)->dividedBy($this->baseUsed)->minus($this->spent)->simplified();
     }
 }

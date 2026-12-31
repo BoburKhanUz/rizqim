@@ -222,10 +222,12 @@ A separate message after the nightly owner report ([H_DESIGN.md](H_DESIGN.md)), 
 - **The sales** are `ProfitReport`'s own lines (`billedLines`, `onlineLines`), grouped by branch, channel and dish variant (`DaySales`).
 - **The sum** (`Difference`, pure, exact fractions, property-tested). For each cell, with `q` the quantity of the day (A) and of
   the compared day (B): quantity `(qA − qB) × B's profit per unit`, price `qA × (price A − price B)`, cost
-  `−qA × (cost A − cost B)`, all without the additions; additions (less their own cost) and discounts as a whole. They add up
+  `−qA × (cost A − cost B)`, all without the additions. A dish whose profit per unit has another sign on day A than on day B
+  (it lost and earns now, or the other way): quantity `(qA − qB) × A's profit per unit`, price and cost on `qB`, so that
+  more of a dish that earns now is no loss and more of one that loses is no earning. Additions (less their own cost) and discounts as a whole. They add up
   to the whole difference.
 - **Which reason gets a quantity effect:** a branch that sold on one of the days only, with all its money; dishes sold below
-  their cost (the change of their number × the loss of each; told before the rest, and never in the orders or the average bill);
+  their cost on the day (not sold then: on day B; the change of their number × the loss of each; told before the rest, and never in the orders or the average bill);
   dishes that went off sale, up to what the other day sold after that hour; then the largest of "one dish" (up to its count × its dearest unit),
   "more orders in one channel" (orders × an order of day B) and "a larger average bill" (orders × the change of the average).
 - **What proves a reason:** off sale — `stop_list_history` (kept 400 days) or the last pot's end, at least an hour before the

@@ -112,7 +112,9 @@ class DifferenceTest extends TestCase
                 $this->assertSame(self::add($reason->parts)->toScale(2, RoundingMode::HalfUp)->__toString(), $reason->amount->toString());
             }
             foreach ($reason->parts as $i => $part) {
-                $this->assertSame($reason->kind === StoryReasonKind::SOLD_AT_LOSS, self::each($open[$i])->isNegative(), 'the money of what is sold below its cost is in no other reason');
+                // Lost on the asked day; of a dish not sold that day, on the day compared with
+                $asked = $open[$i]->now->sold() ? $open[$i]->now : $open[$i]->base;
+                $this->assertSame($reason->kind === StoryReasonKind::SOLD_AT_LOSS, $asked->revenue->isLessThan($asked->cost), 'what loses is told as a loss, what earns as an earning');
                 $told[$i] = ($told[$i] ?? BigRational::zero())->plus($part)->simplified();
             }
         }
@@ -183,7 +185,7 @@ class DifferenceTest extends TestCase
                 // What is sold below its cost is no part of what an order brings
                 $here = array_filter($open, fn (Cell $cell) => $cell->channel === $reason->channel && !self::each($cell)->isNegative());
                 $each = $day->baseOrders > 0
-                    ? self::add(array_map(fn (Cell $cell) => $cell->base->margin(), $here))->dividedBy($day->baseOrders)
+                    ? self::add(array_map(fn (Cell $cell) => self::turned($cell) ? self::each($cell)->multipliedBy($cell->base->quantity) : $cell->base->margin(), $here))->dividedBy($day->baseOrders)
                     : self::add(array_map(fn (Cell $cell) => $cell->now->margin()->isPositive() ? $cell->now->margin() : BigRational::zero(), $here))->dividedBy($day->orders);
 
                 return [$each->multipliedBy(abs($day->orders - $day->baseOrders)), $day->orders <=> $day->baseOrders];
@@ -213,10 +215,16 @@ class DifferenceTest extends TestCase
         }
     }
 
-    /** What one of the cell brings, by which its changed number is counted: the base day's, of a new dish the day's */
+    /** Whether one of it earned on one of the days and lost on the other */
+    private static function turned(Cell $cell): bool
+    {
+        return $cell->now->quantity->isPositive() && $cell->base->quantity->isPositive() && $cell->now->revenue->compareTo($cell->now->cost) !== $cell->base->revenue->compareTo($cell->base->cost);
+    }
+
+    /** What one of the cell brings, by which its changed number is counted: the base day's; the day's of a new dish and of one that turned */
     private static function each(Cell $cell): BigRational
     {
-        $from = $cell->base->quantity->isPositive() ? $cell->base : $cell->now;
+        $from = $cell->base->quantity->isPositive() && !self::turned($cell) ? $cell->base : $cell->now;
 
         return $from->quantity->isPositive() && $cell->now->regular() && $cell->base->regular() ? $from->revenue->minus($from->cost)->dividedBy($from->quantity) : BigRational::zero();
     }
@@ -344,6 +352,25 @@ class DifferenceTest extends TestCase
         $this->assertSame([['sold_at_loss', 'Steyk', 'hall', '30', '10', '10000.00', '-200000.00'], ['dish_quantity', 'Steyk', null, '90', '20', null, '2500000.00']], self::steak(30, 10, more: $away));
     }
 
+    public function test_a_dish_that_turned_between_loss_and_earning_is_counted_by_what_it_did_on_the_asked_day(): void
+    {
+        $told = function (Side $now, Side $base, ?Repricing $repricing = null, array $ingredients = []): array {
+            $explained = Difference::explain(Money::of($now->margin()->toScale(2)), Money::of($base->margin()->toScale(2)), [new Cell(StoryChannel::HALL, 'p1', 'Steyk', 'v1', '', 'piece', $now, $base, repricing: $repricing, ingredients: $ingredients)]);
+            $this->assertSame('0.00', $explained->other->toString());
+
+            return array_map(fn (Reason $r) => [$r->kind->value, $r->quantity, $r->baseQuantity, $r->price, $r->amount->toString()], $explained->reasons);
+        };
+        // Lost 12 000 each; the price went up by 25 000 and it earns 13 000
+        $this->assertSame([['menu_price', '30', null, '125000.00', '500000.00'], ['dish_quantity', '30', '20', null, '130000.00']],
+            $told(new Side(30, 3_750_000, 3_360_000), new Side(20, 2_000_000, 2_240_000), new Repricing('100000.00', '125000.00', 30)));
+        // Earned 10 000 each; the meat is 20 000 dearer and it loses 10 000
+        $this->assertSame([['sold_at_loss', '40', '10', '10000.00', '-300000.00'], ['ingredient_price', '40', null, '110000.00', '-200000.00']],
+            $told(new Side(40, 4_000_000, 4_400_000), new Side(10, 1_000_000, 900_000), null, [new IngredientUse(1, 40, 4_400_000, 10, 900_000)]));
+        // The same, and fewer of them: 10 that lose 10 000 each less
+        $this->assertSame([['sold_at_loss', '30', '40', '10000.00', '100000.00'], ['ingredient_price', '30', null, '110000.00', '-600000.00'], ['dish_cost', null, null, null, '-200000.00']],
+            $told(new Side(30, 3_000_000, 3_300_000), new Side(40, 4_000_000, 3_600_000), null, [new IngredientUse(1, 30, 3_300_000, 40, 3_600_000)]));
+    }
+
     public function test_more_orders_are_worth_what_the_dishes_that_bring_something_brought(): void
     {
         // 20 orders more, each of two dishes that bring 20 000; and 20 steaks more that lose 10 000 each
@@ -353,6 +380,13 @@ class DifferenceTest extends TestCase
 
         $this->assertSame([['sold_at_loss', '-200000.00'], ['channel_orders', '800000.00']], self::told($explained));
         $this->assertSame('0.00', $explained->other->toString());
+
+        // The steak lost 12 000 and, dearer now, earns 13 000: an order more brings it what it earns now
+        $steak = new Cell(StoryChannel::HALL, '3', 'Steyk', 'v3', '', 'piece', new Side(120, 15_000_000, 13_440_000), new Side(100, 10_000_000, 11_200_000));
+        $explained = Difference::explain(Money::of(4_800_000 + 1_560_000), Money::of(4_000_000 - 1_200_000), [$dish('1', 40_000, 20_000, 120, 100), $dish('2', 40_000, 20_000, 120, 100), $steak],
+            ['hall' => new ChannelTraffic(120, 100, 24_600_000, 18_000_000)]);
+        $this->assertSame([['channel_orders', '1060000.00']], self::told($explained));
+        $this->assertSame('2500000.00', $explained->other->toString(), 'the price, not proven by the menu');
     }
 
     public function test_orders_and_their_size_are_two_reasons(): void
@@ -423,7 +457,8 @@ class DifferenceTest extends TestCase
             $weighed = mt_rand(0, 3) === 0;
             foreach (range(1, mt_rand(1, 2)) as $variant) {
                 $price = mt_rand(5, 80) * 1000;
-                $unitCost = intdiv($price * mt_rand(20, 110), 100);
+                // One in four is sold for about what it costs: a small step turns an earning into a loss
+                $unitCost = intdiv($price * (mt_rand(0, 3) === 0 ? mt_rand(94, 106) : mt_rand(20, 110)), 100);
                 $changed = mt_rand(0, 4) === 0 ? $price + mt_rand(-3, 6) * 1000 : $price;
                 foreach ($branches as $branch) {
                     $stopped = mt_rand(0, 5) === 0 ? [mt_rand(0, 3) === 0 ? null : mt_rand(1, 1000), mt_rand(0, 1) === 1] : null;
@@ -496,13 +531,16 @@ class DifferenceTest extends TestCase
         if ($odd($a) || $odd($b) || ($a->quantity->isZero() && $b->quantity->isZero())) {
             return $zero;
         }
-        $from = $b->quantity->isZero() ? $a : $b;
+        $turned = self::turned($cell);
+        $from = $b->quantity->isZero() || $turned ? $a : $b;
+        // Which day's number the price and the cost are counted on
+        $on = $turned ? $b->quantity : $a->quantity;
         $perUnit = $from->revenue->minus($from->cost)->dividedBy($from->quantity);
         $effects = $zero;
         $effects['quantity'] = $a->quantity->minus($b->quantity)->multipliedBy($perUnit);
         if (!$a->quantity->isZero() && !$b->quantity->isZero()) {
-            $effects['price'] = $a->quantity->multipliedBy($a->revenue->dividedBy($a->quantity)->minus($b->revenue->dividedBy($b->quantity)));
-            $effects['cost'] = $a->quantity->multipliedBy($a->cost->dividedBy($a->quantity)->minus($b->cost->dividedBy($b->quantity)))->negated();
+            $effects['price'] = $on->multipliedBy($a->revenue->dividedBy($a->quantity)->minus($b->revenue->dividedBy($b->quantity)));
+            $effects['cost'] = $on->multipliedBy($a->cost->dividedBy($a->quantity)->minus($b->cost->dividedBy($b->quantity)))->negated();
         }
 
         return $effects;

@@ -1205,7 +1205,7 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   | `kind` | Ma'nosi | Maydonlari |
   |---|---|---|
   | `branch_closed`, `branch_opened` | filial ikki kunning faqat birida sotgan: butun puli | `name` (filial) |
-  | `sold_at_loss` | tannarxidan arzon sotiladigan taom ko'p yoki kam sotilgan (faqat `profit`; quyidagilardan oldin turadi, puli buyurtma va o'rtacha chekka kirmaydi) | `name`, `quantity`, `base_quantity`, `unit`, `price` (har biridan zarar); faqat bitta joyda zarar bo'lsa `channel`, `branch` |
+  | `sold_at_loss` | shu kuni tannarxidan arzon sotilgan (shu kuni sotilmagan bo'lsa, asos kuni) taom ko'p yoki kam sotilgan (faqat `profit`; quyidagilardan oldin turadi, puli buyurtma va o'rtacha chekka kirmaydi) | `name`, `quantity`, `base_quantity`, `unit`, `price` (har biridan zarar); faqat bitta joyda zarar bo'lsa `channel`, `branch` |
   | `sold_out` | taom `at` da tugagan va kun oxirigacha qaytmagan (stop-list tarixi yoki qozon), filial undan keyin kamida bir soat sotgan | `name`, `branch` (sotgan filial bittadan ko'p bo'lsa), `at`, `base_quantity` (o'sha kuni shu soatdan keyin sotilgani), `unit` |
   | `taken_off` | xuddi shunday, lekin tugagani uchun emas: stop-listdagi sabab boshqa | o'sha |
   | `not_on_sale` | taom kun bo'yi sotuvda bo'lmagan | o'sha, `at` siz |

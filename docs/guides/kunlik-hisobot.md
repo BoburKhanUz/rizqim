@@ -58,7 +58,7 @@ bo'lgan bo'lsa, undan oldingi shu hafta kuni olinadi (ko'pi bilan to'rt hafta or
   (masalan, "Oshpaz kelmadi"), "sotuvdan olindi" deb chiqadi.
 - **Tannarxi kiritilmagan taomlar bo'lsa**, "Taxminiy foyda" chiqadi va ostida u sotuvning necha foizi bo'yicha ekani yoziladi. Retsepti yangi kiritilgan
   yoki o'zgartirilgan taom farqni buzmaydi: u solishtirilmaydi.
-- **"Steyk tannarxidan arzon sotilgan"** — bu taom narxidan qimmatga tushyapti: ko'proq sotilsa zarar ko'payadi. Narxini yoki retseptini ko'rib chiqing.
+- **"Zarar keltiradigan Steyk ko'p sotildi"** — bu taom narxidan qimmatga tushyapti: ko'proq sotilsa zarar ko'payadi, kamroq sotilsa kamayadi. Narxini yoki retseptini ko'rib chiqing.
 - **"Qaytarilgan pul ayirilmagan"** — shu kuni mijozlarga pul qaytarilgan, u foydadan ayirilmagan.
 - **"Go'sht qimmatlashdi"** faqat ombor yozuvlari buni ko'rsatsa chiqadi. Bo'lmasa "Taomlar tannarxi oshdi" deb yoziladi.
 - **Foyda o'rnida taomlar tushumi** chiqsa: sizda tannarxni ko'rish ruxsati yo'q, ikki kundan birida sotuvlarning yarmidan ko'pi retseptsiz yoki
