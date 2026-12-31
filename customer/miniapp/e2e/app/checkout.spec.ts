@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { addLavashToCart } from '../cartFlow'
+import { addLavashToCart, pause } from '../cartFlow'
 import { choosePickup, installTill, orderButton, look } from '../checkoutFlow'
 import { installDeletion } from '../deletionFlow'
 import { answer, expect, test as base } from './sessionServer'
@@ -55,6 +55,7 @@ test('it never arrived: "not sent", the cart stays, and the next press makes the
   await look(page, 'cart-not-sent')
   await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
   expect(api.orders).toHaveLength(0)
+  await pause(page)
   await orderButton(page).click()
   await expect(accepted(page)).toBeVisible()
   expect(api.orders).toHaveLength(1)
@@ -154,6 +155,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await orderButton(page).click()
     await expect(page.getByText(/Buyurtma yuborilmagan/)).toBeVisible()
     await look(page, `${colorScheme}-cart-not-sent`)
+    await pause(page)
     await orderButton(page).click()
     await expect(accepted(page)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Yoqish' })).toBeVisible()

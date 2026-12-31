@@ -59,10 +59,11 @@ interface OwnerProps {
   waiting?: boolean;
   progress?: boolean;
   visible?: boolean;
+  settle?: boolean;
 }
 
-function Owner({ text, onClick = () => {}, enabled, waiting, progress, visible }: OwnerProps) {
-  useMainButton({ text, onClick, enabled, waiting, progress, visible });
+function Owner({ text, onClick = () => {}, enabled, waiting, progress, visible, settle }: OwnerProps) {
+  useMainButton({ text, onClick, enabled, waiting, progress, visible, settle });
   return null;
 }
 
@@ -285,6 +286,107 @@ describe.each(['6.0', '8.0'])("useMainButton inside Telegram %s (Telegram's Main
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(mainButton.setParams.mock.calls.length).toBeGreaterThan(calls);
     stop();
+  });
+});
+
+// A button that spends money (`settle`): it takes the place of another action, under a finger that is still tapping
+describe.each(['the dock', 'Telegram'])('useMainButton: an action that cannot be undone, in %s', (where) => {
+  beforeEach(() => {
+    if (where === 'Telegram') openInTelegram('8.0');
+  });
+  const press = () => (where === 'Telegram' ? pressNative() : void fireEvent.click(dockButton()!));
+
+  it('is not done by the second tap on what stood there before, of the same screen or another', () => {
+    const order = vi.fn();
+    const done = vi.fn();
+    const one = (inPayment: boolean) => (
+      <>
+        <Owner text={inPayment ? 'Tayyor' : 'Buyurtma berish'} onClick={inPayment ? done : order} settle={!inPayment} />
+        <MainButtonHost />
+      </>
+    );
+    const { rerender, unmount } = render(one(true));
+    press();
+    rerender(one(false));
+    for (const gap of [60, 150, 300]) {
+      now += gap;
+      press();
+    }
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(order).not.toHaveBeenCalled();
+    now += 700;
+    press();
+    expect(order).toHaveBeenCalledTimes(1);
+    unmount();
+
+    const two = (open: boolean) => (
+      <>
+        <Owner text="Buyurtma berish" onClick={order} settle />
+        {open && <Owner text="Manzilni saqlash" onClick={done} />}
+        <MainButtonHost />
+      </>
+    );
+    now += 10_000;
+    const sheet = render(two(true));
+    press();
+    sheet.rerender(two(false));
+    now += 300;
+    press();
+    expect(order).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits a moment when the action changed by itself, both ways, also with a pause between the two', () => {
+    const order = vi.fn();
+    const remove = vi.fn();
+    const cart = (soldOut: boolean, enabled = true, waiting = false) => (
+      <>
+        <Owner text={soldOut ? 'Tugaganini olib tashlash' : 'Buyurtma berish'} onClick={soldOut ? remove : order} enabled={enabled} waiting={waiting} settle />
+        <MainButtonHost />
+      </>
+    );
+    const { rerender } = render(cart(false));
+    rerender(cart(true));
+    now += 200;
+    press();
+    expect(remove).not.toHaveBeenCalled();
+    now += 700;
+    press();
+    expect(remove).toHaveBeenCalledTimes(1);
+
+    now += 10_000;
+    rerender(cart(false, false));
+    now += 200;
+    rerender(cart(false));
+    now += 300;
+    press();
+    expect(order).not.toHaveBeenCalled();
+    now += 700;
+    press();
+    expect(order).toHaveBeenCalledTimes(1);
+
+    // While the total is asked for again the button keeps its look: it is still "Buyurtma berish" that is being pressed
+    now += 10_000;
+    rerender(cart(false, false, true));
+    now += 2000;
+    rerender(cart(true));
+    now += 200;
+    press();
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('is pressed at once when nothing else could be pressed there', () => {
+    const order = vi.fn();
+    const cart = (missing: boolean) => (
+      <>
+        <Owner text={missing ? 'Yetkazish manzilini tanlang' : 'Buyurtma berish'} onClick={order} enabled={!missing} settle />
+        <MainButtonHost />
+      </>
+    );
+    const { rerender } = render(cart(true));
+    rerender(cart(false));
+    now += 10;
+    press();
+    expect(order).toHaveBeenCalledTimes(1);
   });
 });
 

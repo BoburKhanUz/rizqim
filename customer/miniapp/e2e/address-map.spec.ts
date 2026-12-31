@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { addLavashToCart, addressRow, mainButton } from './cartFlow'
+import { addLavashToCart, addressRow, mainButton, pause } from './cartFlow'
 import { expect, test } from './fixtures'
 import type { ApiCall } from './fakeApi'
 
@@ -78,6 +78,7 @@ test.describe('address search', () => {
     await saveAddress(page)
     await expect(addressRow(page)).toContainText(CHILONZOR.address)
 
+    await pause(page)
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
     await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
 
@@ -152,6 +153,7 @@ test.describe('the map pin', () => {
     expect(point.lng).toBeCloseTo(expectedPoint(60, -40).lng, 3)
 
     await saveAddress(page)
+    await pause(page)
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
     await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
 
@@ -228,6 +230,7 @@ test.describe('the map pin', () => {
     await addressInput(page).fill("Bog'ishamol, 7")
     await expect(mainButton(page)).toBeEnabled()
     await saveAddress(page)
+    await pause(page)
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
     await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
     expect(api.callsTo('POST', '/orders')[0].body).toMatchObject({ address: "Bog'ishamol, 7" })
@@ -274,6 +277,7 @@ test.describe('the service area', () => {
     await expect(addressRow(page)).toContainText(CHILONZOR.address)
     await expect(page.getByText(/Yetkazib berish: 12\s000/)).toBeVisible()
 
+    await pause(page)
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
     await expect(page.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
     expect(api.orders).toHaveLength(1)

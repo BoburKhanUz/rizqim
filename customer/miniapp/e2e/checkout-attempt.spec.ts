@@ -1,4 +1,4 @@
-import { addLavashToCart } from './cartFlow'
+import { addLavashToCart, pause } from './cartFlow'
 import { choosePickup, installTill, look, orderButton } from './checkoutFlow'
 import { expect, installNetwork, installTelegram, test } from './fixtures'
 
@@ -56,6 +56,7 @@ test('the order is late on its way: "not sent" is a promise, and it is refused w
   await expect(page.getByTestId('checkout-attempt')).toContainText('Buyurtma yuborilmagan')
   expect(api.orders).toHaveLength(0)
 
+  await pause(page)
   await orderButton(page).click()
   await expect(page.getByRole('heading', { name: accepted })).toBeVisible()
   expect(till.arrive()).toMatchObject({ status: 409, body: { data: { reason: 'attempt_abandoned' } } })

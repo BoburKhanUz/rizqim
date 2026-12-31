@@ -61,6 +61,7 @@ export function AddressScreen({ address, point, fallbackCenter, onSave, onBack }
     // Off, it says what is missing
     text: spot === null ? t('cartMarkAddressButton') : written === '' ? t('cartWriteAddressButton') : t('cartSaveAddress'),
     enabled: spot !== null && written !== '',
+    needsNetwork: false, // the addresses are kept on the phone
     onClick: () => {
       if (spot === null || written === '') return;
       hapticFeedback('medium');

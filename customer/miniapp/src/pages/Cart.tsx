@@ -113,6 +113,7 @@ export default function Cart() {
   const [promoCodeInput, setPromoCodeInput] = useState('');
   const [activePromo, setActivePromo] = useState<AppliedPromo | null>(null);
   const [promoError, setPromoError] = useState('');
+  const [isApplyingPromo, setIsApplyingPromo] = useState(false);
   // The note is one row that opens on a tap
   const [noteOpen, setNoteOpen] = useState(false);
 
@@ -146,6 +147,11 @@ export default function Cart() {
 
   // The payment and the address are screens of their own over the cart; everything they choose is kept here
   const { step, editedId, open: openStep, close: closeStep, closeAll: closeSteps } = useCartStep(items.length > 0);
+  // Which one is open when an answer comes: the person may have gone on meanwhile
+  const stepRef = useRef(step);
+  useEffect(() => {
+    stepRef.current = step;
+  });
 
   const { offline } = useOffline();
   const [isOrdering, setIsOrdering] = useState(false);
@@ -329,10 +335,12 @@ export default function Cart() {
     closeSteps();
   };
 
-  const applyPromoCode = async (code: string) => {
+  // Whether the server took it
+  const applyPromoCode = async (code: string): Promise<boolean> => {
     hapticFeedback('medium');
-    if (!code.trim() || items.length === 0) return;
+    if (!code.trim() || items.length === 0) return false;
 
+    setIsApplyingPromo(true);
     try {
       const storeId = parseInt(items[0].storeId);
       const res = await api.post<ApiResponse<PromoValidation>>('/promo/validate', {
@@ -352,13 +360,24 @@ export default function Cart() {
         });
         setPromoError('');
         setPromoCodeInput('');
+        return true;
       }
     } catch (err) {
       logApiError('Failed to apply promo code:', err);
       const errorMsg = (isAxiosError<ApiErrorBody>(err) && err.response?.data?.message) || t('cartPromoInvalid');
       setPromoError(errorMsg);
       setActivePromo(null);
+    } finally {
+      setIsApplyingPromo(false);
     }
+    return false;
+  };
+
+  // A code that was typed and not applied would be lost without a word: it is applied first, and a refused one is said here
+  const hasUnappliedPromo = activePromo === null && promoCodeInput.trim() !== '';
+  const finishPayment = async () => {
+    if (hasUnappliedPromo && !(await applyPromoCode(promoCodeInput))) return;
+    if (stepRef.current === 'payment') closeStep();
   };
 
   const openPayment = () => {
@@ -575,6 +594,8 @@ export default function Cart() {
     setAttemptState(null);
     setOrderSuccess(true);
     if (emptied) clearCart();
+    // An earlier order may be found while a step is open: the confirmation is not that step
+    if (stepRef.current !== null) navigate('/cart', { replace: true });
   };
 
   // Found late, and over by now: it is in the orders, and what is in the cart was not ordered. false: it is not over
@@ -920,11 +941,13 @@ export default function Cart() {
     // The total is only ever the server's: without it the button names no sum (and cannot be pressed)
     text: inPayment ? t('cartDone') : blockReason ?? t('cartOrderButtonPlain'),
     amount: inPayment || blockReason !== null || total === null ? undefined : formatMoney(total),
-    onClick: inPayment ? closeStep : removesProblems ? removeUnavailableLines : handlePlaceOrder,
+    onClick: inPayment ? finishPayment : removesProblems ? removeUnavailableLines : handlePlaceOrder,
     enabled: inPayment || removesProblems || !isOrderDisabled,
     // Every +/- asks for the quote and the total again: the button does not blink grey for it
     waiting: isOrderDisabled && !offline && blockReason === null,
-    progress: isOrdering,
+    progress: isOrdering || (inPayment && isApplyingPromo),
+    settle: !inPayment,
+    needsNetwork: inPayment ? hasUnappliedPromo : !removesProblems,
     visible: items.length > 0 && !orderSuccess && (step === null || inPayment),
   });
 

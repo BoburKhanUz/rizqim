@@ -6,12 +6,12 @@ import { ShopButton } from '../look/ShopButton';
 import { OFF_BUTTON } from './offButton';
 
 // The in-page stand-in for Telegram's MainButton (hooks/useMainButton.ts), drawn in the bottom dock above the
-// navigation. It sends something to the server on every screen that has it, so without a connection it waits (the
-// installed app; Telegram's build covers the whole app then). Renders nothing while no screen asks for a main button or
-// while Telegram's own is used.
+// navigation. Without a connection it waits (the installed app; Telegram's build covers the whole app then), unless the
+// screen says it needs no server. Renders nothing while no screen asks for a main button or while Telegram's own is used.
 export function MainButtonHost() {
-  const { owner, text, amount, enabled, waiting, progress, visible, onClick } = useMainButtonFallback();
-  const { offline } = useOffline();
+  const { owner, text, amount, enabled, waiting, progress, visible, needsNetwork, onClick } = useMainButtonFallback();
+  const { offline: disconnected } = useOffline();
+  const offline = disconnected && needsNetwork;
   const shop = useLook() === 'shop';
   if (!owner || !visible) return null;
   // Off, its label is the reason ("Eng kam buyurtma: 30 000 so'm"): grey, and as easy to read as any other text

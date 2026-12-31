@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Ticket } from 'lucide-react';
 import { PageHeader, cx } from '../ui';
 import { BAND, ChoiceRow, ShopButton, softFieldClass } from '../look';
@@ -35,6 +36,11 @@ interface PaymentStepProps {
 // "To'lov": how to pay, the promo code and what it all comes to. A step of the cart: its button leads back there.
 export function PaymentStep({ methods, method, onMethod, orderType, balance, cashbackCovers, promo, sums, seller }: PaymentStepProps) {
   const { t } = useLanguageStore();
+  // "Tayyor" at the bottom applies a typed code too: a refusal is said where it can be seen
+  const refusal = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (promo.error) refusal.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [promo.error]);
   return (
     <div className="flex flex-col px-5 pb-6 animate-fade-in">
       <PageHeader back title={t('cartPayment')} />
@@ -103,7 +109,7 @@ export function PaymentStep({ methods, method, onMethod, orderType, balance, cas
             <ShopButton kind="soft" onClick={promo.onApply} disabled={promo.disabled} className="shrink-0 max-[340px]:flex-1">{t('cartApply')}</ShopButton>
           </div>
         )}
-        {promo.error && <p role="alert" className="mt-2 text-note text-danger-soft-fg">{promo.error}</p>}
+        {promo.error && <p ref={refusal} role="alert" className="mt-2 text-note text-danger-soft-fg">{promo.error}</p>}
       </section>
 
       <section aria-label={t('total')} className={cx(BAND, 'pt-3.5 pb-1')}>

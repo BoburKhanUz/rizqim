@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
 import { DialogHost } from '../components/ui/DialogHost';
+import { resetPressTimes } from '../hooks/pressTimes';
 import { waits } from '../lib/checkoutAttempt';
 import { useDialogQueue } from '../lib/dialogs';
+import { useSubPage } from '../lib/subPage';
 import { platform } from '../platform';
 import api from '../services/api';
 import { useAddressStore } from '../store/useAddressStore';
@@ -66,14 +68,20 @@ const settle = async () => {
   await turn();
 };
 
-async function openCart() {
+const Where = () => {
+  const { pathname, search } = useLocation();
+  return <p data-testid="where">{pathname + search}</p>;
+};
+
+async function openCart(at = '/cart') {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/cart']}>
+      <MemoryRouter initialEntries={[at]}>
         <Routes>
           <Route path="/cart" element={<Cart />} />
           <Route path="/orders" element={<p>orders page</p>} />
         </Routes>
+        <Where />
         <MainButtonHost />
         <DialogHost />
       </MemoryRouter>
@@ -83,6 +91,7 @@ async function openCart() {
 }
 const orderButton = () => screen.getByRole('button', { name: /^Buyurtma berish/ });
 const press = async () => {
+  resetPressTimes(); // each a press of its own, not the second tap of a double one
   fireEvent.click(orderButton());
   await turn();
 };
@@ -134,6 +143,23 @@ describe('Cart: the answer to an order', () => {
     expect(screen.getByText('#A-1042')).toBeInTheDocument();
     expect(keys()).toHaveLength(1);
     expect(useCartStore.getState().items).toEqual([]);
+  });
+
+  it('is found while the payment is open and the cart holds something else: the order is shown in the cart’s place', async () => {
+    await openCart();
+    post.mockImplementationOnce(lost);
+    attempts = lost;
+    await press();
+    cleanup();
+    useDialogQueue.setState({ queue: [] });
+    useCartStore.setState({ items: useCartStore.getState().items.map((item) => ({ ...item, quantity: 3 })) });
+
+    attempts = () => Promise.resolve({ data: { ...placed, data: { ...placed.data, payment_url: null } } });
+    await openCart('/cart?step=payment');
+    expect(screen.getByRole('heading', CONFIRMED)).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/cart$/);
+    expect(useSubPage.getState().open).toBe('end');
+    expect(useCartStore.getState().items).toHaveLength(1);
   });
 
   it('never came because the request did not arrive: says so, the cart stays, a fresh key goes', async () => {
@@ -206,6 +232,7 @@ describe('Cart: the answer to an order', () => {
     attempts = () => Promise.resolve({ data: done ? { ...placed, data: { ...placed.data, payment_url: null } } : inProgress });
     await press();
     expect(screen.getByTestId('checkout-attempt')).toHaveTextContent('tekshiryapmiz');
+    resetPressTimes(); // not the second tap of a double one: the cart itself is locked
     fireEvent.click(orderButton());
     done = true;
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });

@@ -1,4 +1,3 @@
-import { platform } from '../../platform';
 import { defineTexts } from '../defineTexts';
 
 // C1-W6: choosing an address: features/address/AddressLocationField.tsx and components/map
@@ -93,8 +92,4 @@ export const addressTexts = defineTexts({
   },
 });
 
-/** The app follows the chosen language. In Telegram this form has always been in Uzbek, and stays so. */
-export function useAddressTexts(): ReturnType<typeof addressTexts.use> {
-  const t = addressTexts.use();
-  return platform.kind === 'app' ? t : (key, replacements) => addressTexts.get(key, replacements, 'uz');
-}
+export const useAddressTexts = addressTexts.use;
