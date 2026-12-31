@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, SearchX } from 'lucide-react';
 import { Button, CardSkeletons, cx, EmptyState, fieldClass, formatNumber, InlineError } from '@rizqim/ui';
-import { useOwnerCategories, type Category } from '@rizqim/staff';
+import { useOwnerCategories, useOwnerProducts, type Category } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
 import { DiscardDialog } from '../photo/DiscardDialog';
@@ -17,23 +17,29 @@ import { SkippedRow } from '../photo/SkippedRow';
 import { LIST, openField } from '../photo/styles';
 import { MENU_PHOTO, type ApplyResult, type ImportItem, type MenuImport } from './api';
 import { AskCard } from './AskCard';
-import { editOf, isPrice, nameOf, openPricesOf, sortOut, twoPrices, withTyped, type HeadingGroup } from './check';
+import { editOf, isPrice, mayBeSeparate, nameOf, openPricesOf, separateDishes, sortOut, twoPrices, withTyped, type HeadingGroup, type MenuDish } from './check';
 import { DishFields, DishRow, ExistingRow } from './DishRows';
 import { DishSheet } from './DishSheet';
 import { useApply, type ByDish } from './useApply';
 import { useCheck } from './useCheck';
-import { mainWords } from './words';
+import { mainWords, separateWords } from './words';
 
 type CheckingProps = CheckProps<MenuImport, ApplyResult>;
+
+const NO_DISHES: MenuDish[] = [];
 
 export function Checking(props: CheckingProps) {
   const { t } = useI18n();
   const categories = useOwnerCategories();
-  if (categories.data) return <CheckList {...props} categories={categories.data} />;
+  // Asked only when it matters which sizes the menu has
+  const needed = props.current.items.some(mayBeSeparate);
+  const products = useOwnerProducts({ enabled: needed });
+  if (categories.data && (products.data || !needed)) return <CheckList {...props} categories={categories.data} menu={products.data ?? NO_DISHES} />;
+  const failed = [categories, products].filter((query) => query.isError);
   return (
     <Frame kind={MENU_PHOTO} bar={t('mph_check_bar')} title={t('mph_found', { n: props.current.items.length })} arrived={props.arrived}>
-      {categories.isError ? (
-        <InlineError title={t('loadErrorTitle')} message={describeError(categories.error, t).message} retryLabel={t('retry')} retrying={categories.isFetching} onRetry={() => void categories.refetch()} />
+      {failed.length > 0 ? (
+        <InlineError title={t('loadErrorTitle')} message={describeError(failed[0]?.error, t).message} retryLabel={t('retry')} retrying={failed.some((query) => query.isFetching)} onRetry={() => failed.forEach((query) => void query.refetch())} />
       ) : (
         <CardSkeletons count={3} lines={2} label={t('loading')} />
       )}
@@ -41,9 +47,12 @@ export function Checking(props: CheckingProps) {
   );
 }
 
-function CheckList({ current, arrived, onRequest, onDone, onDiscarded, categories }: CheckingProps & { categories: Category[] }) {
+function CheckList({ current: read, arrived, onRequest, onDone, onDiscarded, categories, menu }: CheckingProps & { categories: Category[]; menu: readonly MenuDish[] }) {
   const { t, language } = useI18n();
   const wide = useWide();
+  const separate = useMemo(() => separateDishes(read.items, menu), [read.items, menu]);
+  // A dish of its own is like any other the menu does not have
+  const current = useMemo(() => (separate.size === 0 ? read : { ...read, items: read.items.map((item) => (separate.has(item.key) ? { ...item, existing: null } : item)) }), [read, separate]);
   const { items, photos } = current;
   const [opened, setOpened] = useState<ImportItem | null>(null);
   const [viewer, setViewer] = useState<{ item: ImportItem | null; n: number } | null>(null);
@@ -71,13 +80,13 @@ function CheckList({ current, arrived, onRequest, onDone, onDiscarded, categorie
   const names = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories]);
   const sorted = useMemo(() => sortOut(items, edits, known), [items, edits, known]);
   const { urls, error: photosError, retry } = usePhotoUrls(MENU_PHOTO, current.id, useMemo(() => photos.map((photo) => photo.n), [photos]));
-  const { apply, sending, problems } = useApply({ current, edits, setEdits, known, onRefused: refused, onRequest, onDone });
+  const { apply, sending, problems } = useApply({ current, separate, edits, setEdits, known, onRefused: refused, onRequest, onDone });
   const discard = useDiscard(MENU_PHOTO, current.id);
   // A refusal is read at its dish: gone to once, when it arrives and the list may be used again
-  const read = useRef<ByDish | null>(null);
+  const answered = useRef<ByDish | null>(null);
   useEffect(() => {
-    if (sending || refusal === null || read.current === refusal) return;
-    read.current = refusal;
+    if (sending || refusal === null || answered.current === refusal) return;
+    answered.current = refusal;
     const key = Object.keys(refusal)[0];
     if (key === undefined) return;
     const row = list.current?.querySelector<HTMLElement>(`[data-dish="${key}"]`);
@@ -124,7 +133,7 @@ function CheckList({ current, arrived, onRequest, onDone, onDiscarded, categorie
   const rows = (own: readonly ImportItem[]) => (
     <ul className={LIST}>
       {own.map((item) => (
-        <Row key={item.key} item={item} items={items} insist={insist} edit={editOf(item, edits)} errors={byDish[item.key]} actions={actions} />
+        <Row key={item.key} item={item} items={items} insist={insist} edit={editOf(item, edits)} note={separateWords(separate.get(item.key), t)} errors={byDish[item.key]} actions={actions} />
       ))}
     </ul>
   );
@@ -170,7 +179,7 @@ function CheckList({ current, arrived, onRequest, onDone, onDiscarded, categorie
           {sorted.asked.length > 0 && (
             <ul className={cx('flex flex-col', !wide && 'gap-3')}>
               {sorted.asked.map((item) => (
-                <AskCard key={item.key} item={item} edit={editOf(item, edits)} items={items} photo={photoOf(item)} url={urls[item.photo]} wide={wide} insist={insist} error={byDish[item.key] && Object.values(byDish[item.key] ?? {}).join(' ')} actions={actions} />
+                <AskCard key={item.key} item={item} edit={editOf(item, edits)} items={items} photo={photoOf(item)} url={urls[item.photo]} wide={wide} insist={insist} note={separateWords(separate.get(item.key), t)} error={byDish[item.key] && Object.values(byDish[item.key] ?? {}).join(' ')} actions={actions} />
               ))}
             </ul>
           )}

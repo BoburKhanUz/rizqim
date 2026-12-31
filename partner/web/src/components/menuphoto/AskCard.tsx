@@ -20,6 +20,8 @@ interface AskCardProps {
   photo: ImportPhoto | undefined;
   url: string | undefined;
   wide: boolean;
+  // What else there is to know about it
+  note: string | undefined;
   error: string | undefined;
   // The button was pressed: what is typed and not right says why
   insist: boolean;
@@ -27,7 +29,7 @@ interface AskCardProps {
 }
 
 // A dish with a price the paper does not tell clearly: its own line of the photo, and the price to say
-export const AskCard = memo(function AskCard({ item, edit, items, photo, url, wide, error, insist, actions }: AskCardProps) {
+export const AskCard = memo(function AskCard({ item, edit, items, photo, url, wide, note, error, insist, actions }: AskCardProps) {
   const { t } = useI18n();
   const name = nameOf(item, edit);
   const cut = !wide && item.box && <LineCut line={item} photo={photo} url={url} />;
@@ -57,6 +59,7 @@ export const AskCard = memo(function AskCard({ item, edit, items, photo, url, wi
           <p className="min-w-0 text-headline font-bold text-fg [overflow-wrap:anywhere]">{name}</p>
           {!cut && see}
         </div>
+        {note && <p className="-mt-3 text-footnote text-fg-muted [overflow-wrap:anywhere]">{note}</p>}
         {item.variants.map(
           (variant, index) =>
             !isPrice(variant.price) && <Slot key={index} item={item} items={items} insist={insist} edit={edit} variant={variant} index={index} name={name} why={whyAsked(item, variant, items, t, actions.language)} wide={wide} actions={actions} />,

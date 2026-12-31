@@ -87,6 +87,8 @@ export class FakeMenuPhoto {
   pictures = new Map<number, string>()
   /** Looks at a request before the server does: a reply of its own (a broken server, a limit), or null. */
   before: (req: FakeRequest) => Reply | null = () => null
+  /** Uploads one person may still send this minute; then 429 without a reason. */
+  uploadsLeft = 10
   private counter = 11
   private keys = new Map<string, Reply>()
 
@@ -135,7 +137,9 @@ export class FakeMenuPhoto {
     const plain = (name: string) => name.toLowerCase().replace(/['’ʻ`]/g, '')
     const product = this.backend.menu.products.find((one) => plain(one.name) === plain(item.name))
     if (!product) return null
-    const variant = product.variants.length === 1 && item.variants.length === 1 ? product.variants[0] : undefined
+    const [own, other] = [item.variants[0]?.name, product.variants[0]?.name].map((name) => (!name || name === 'Standart' ? null : plain(name)))
+    // Two sizes with names of their own are two things: "yarim" is no price of "to'liq"
+    const variant = product.variants.length === 1 && item.variants.length === 1 && (!own || !other || own === other) ? product.variants[0] : undefined
     return { product_id: product.id, variant_id: variant?.id ?? null, price: variant ? Number(variant.price) : null }
   }
 
@@ -176,6 +180,8 @@ export class FakeMenuPhoto {
     if (!req.path.startsWith('/v1/owner/menu-imports')) return null
     if (!this.on) return fail(403, 'Rasmdan kiritish yoqilmagan.', undefined, { reason: 'menu_photo_off' })
     const form = req.body instanceof FormData ? req.body : null
+    // Looked at before the pictures
+    if (req.method === 'POST' && form && this.uploadsLeft-- <= 0) return fail(429, 'Too Many Attempts.')
 
     if (req.path === '/v1/owner/menu-imports' && req.method === 'POST' && form) {
       const known = req.idempotencyKey ? this.keys.get(req.idempotencyKey) : undefined
@@ -200,7 +206,8 @@ export class FakeMenuPhoto {
       return ok(opened)
     }
     if (rest === '/apply' && req.method === 'POST') {
-      const reply = this.apply(opened, body ?? {})
+      const nothing = [body?.items, body?.prices].every((list) => Array.isArray(list) && list.length === 0)
+      const reply = nothing && opened.status === 'ready' ? fail(422, 'The given data was invalid.', { items: ["Qo'shiladigan taom yo'q."] }) : this.apply(opened, body ?? {})
       if (this.loseAnswers === 0) return reply
       this.loseAnswers--
       return fail(502, 'Bad gateway')

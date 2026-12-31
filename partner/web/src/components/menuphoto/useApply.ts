@@ -27,7 +27,8 @@ async function pricesNow(api: StaffApi, error: unknown, body: ApplyBody): Promis
 }
 
 // Putting the dishes on the menu: once, however often the button is pressed, and with every refusal at the dish it is about.
-export function useApply({ current, edits, setEdits, known, onRefused, onRequest, onDone }: { current: MenuImport; edits: Edits; setEdits: (change: (edits: Edits) => Edits) => void; known: ReadonlySet<number>; onRefused: (dishes: ByDish) => void; onRequest: (own: OwnRequest) => void; onDone: (result: ApplyResult) => void }) {
+// `separate`: dishes that are added though the menu has one of their name.
+export function useApply({ current, separate, edits, setEdits, known, onRefused, onRequest, onDone }: { current: MenuImport; separate: ReadonlyMap<string, unknown>; edits: Edits; setEdits: (change: (edits: Edits) => Edits) => void; known: ReadonlySet<number>; onRefused: (dishes: ByDish) => void; onRequest: (own: OwnRequest) => void; onDone: (result: ApplyResult) => void }) {
   const t = useT();
   const api = useStaffApi();
   const queryClient = useQueryClient();
@@ -94,7 +95,7 @@ export function useApply({ current, edits, setEdits, known, onRefused, onRequest
       if (now?.status !== 'ready') return stop();
       if (asRead(now.items) !== asRead(current.items)) return stop(t('ph_list_changed'));
       // What somebody put on the menu by hand meanwhile is not added a second time
-      const onMenu = new Set(now.items.filter((item) => item.existing).map((item) => item.key));
+      const onMenu = new Set(now.items.filter((item) => item.existing && !(separate.has(item.key) && item.existing.variant_id === null)).map((item) => item.key));
       body.items = body.items.filter((item) => !onMenu.has(item.key));
       if (body.items.length + body.prices.length === 0) return stop();
     }
