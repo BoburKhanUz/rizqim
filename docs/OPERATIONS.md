@@ -626,8 +626,10 @@ so'rovda ~12,8 ms → ~9,7 ms PHP CPU, POS yozuvlari 9–18 % kam.
   natija `backend/docker/preload-classes.txt` commit qilinadi.
 - **Qaytarish.** `PHP_PRELOAD=0` (`backend/.env`, so'ng `docker compose up -d backend`). Manba kodi mount qilingan lokal
   konteynerda: `PHP_OPCACHE_VALIDATE_TIMESTAMPS=1` (preload ham o'chadi).
-- **JIT** standart o'chiq (`PHP_OPCACHE_JIT_BUFFER_SIZE=0`). `64M` bilan yana ~4 % CPU tejaladi (o'lchangan), lekin PHP
-  8.3 dagi tracing JIT eng kam sinalgan qism: avval staging'da, segfault'larni (`php-fpm` logida `SIGSEGV`) kuzating.
+- **JIT** doim o'chiq (`backend/docker/php.ini`), uni yoqadigan o'zgaruvchi yo'q. PHP 8.0–8.3 ning funksiya JIT'ida
+  jarayonni o'ldiradigan (`SIGSEGV`) xato bor: [php-src#26124](https://github.com/php/php-src/issues/26124), 8.3 da
+  tuzatilmaydi, 8.4 da yo'q. JIT'ning foydasi bizda ~4 % CPU edi. CI va e2e skriptlarida ham o'chiq
+  (`scripts/php-no-jit/`, `ini-values`); buni `backend/tests/Feature/JitIsOffTest.php` tekshiradi.
 
 ## 17. Uzluksiz zaxira (PITR)
 
