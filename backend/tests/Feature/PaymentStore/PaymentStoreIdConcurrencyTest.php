@@ -116,7 +116,9 @@ class PaymentStoreIdConcurrencyTest extends TestCase
                 DB::table('payments')->where('id', $locked)->update(['status' => 'refunded', 'updated_at' => now()]);
             });
         });
-        $pids[] = $this->fork(1, function () use ($mine, $theirs, $old) {
+        // Not the row being refunded: a till waiting for it would hold its own lock on the table, and no trigger could be made
+        $free = array_values(array_diff($old, [$locked]));
+        $pids[] = $this->fork(1, function () use ($mine, $theirs, $free) {
             // Tills taking payments (code from before M4 without the column, and the new code with it) and updating
             // old payments, until the migration is done
             $written = 0;
@@ -128,7 +130,7 @@ class PaymentStoreIdConcurrencyTest extends TestCase
                 } else {
                     DB::table('payments')->insert(['uuid' => (string) Str::uuid(), 'order_id' => $order->id, 'provider' => 'cash', 'amount' => '1000.00', 'status' => 'paid', 'created_at' => now(), 'updated_at' => now()]);
                 }
-                DB::table('payments')->where('id', $old[$written % count($old)])->update(['updated_at' => now()]);
+                DB::table('payments')->where('id', $free[$written % count($free)])->update(['updated_at' => now()]);
                 $written++;
                 if ($written === 1) {
                     file_put_contents("{$this->dir}/started", '1');

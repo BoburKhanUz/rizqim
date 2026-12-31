@@ -5,7 +5,7 @@
 export const SETTLE_MS = 700;
 
 // Older than this no press is heard: the number is from another clock
-const OLDEST_MS = 10_000;
+const OLDEST_MS = 3_000;
 
 /** When the finger made the press, by performance.now(): a page that is busy hears it later. Without an event, or a time that can be right: now. */
 export function timeOfPress(event?: { timeStamp: number }): number {

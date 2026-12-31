@@ -8,7 +8,7 @@ beforeEach(() => {
 
 it("a press is as old as its event says, unless that is no time of the page's clock", () => {
   expect(timeOfPress({ timeStamp: NOW - 800 })).toBe(NOW - 800);
-  for (const timeStamp of [0, -5, NaN, Infinity, NOW + 1, 1_767_000_000_000, 7]) expect(timeOfPress({ timeStamp }), `${timeStamp}`).toBe(NOW);
+  for (const timeStamp of [0, -5, NaN, Infinity, NOW + 1, 1_767_000_000_000, NOW - 5_000, 7]) expect(timeOfPress({ timeStamp }), `${timeStamp}`).toBe(NOW);
   expect(timeOfPress()).toBe(NOW);
 });
 

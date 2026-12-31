@@ -34,7 +34,7 @@ const same = (a: Control, b: Control) => a.does === b.does && Math.abs(a.x - b.x
 export function guardPresses(): () => void {
   let recent: { at: number; x: number; y: number; there: Control[] }[] = [];
   const onClick = (event: MouseEvent) => {
-    // Not a finger or a mouse: the keyboard, a screen reader, the click a label passes on to its field
+    // Not a finger or a mouse: the keyboard, a screen reader
     if (event.detail === 0) return;
     const at = timeOfPress(event);
     const { clientX: x, clientY: y } = event;
