@@ -118,8 +118,7 @@ export function useSignInFlow(port: SignInPort) {
     else go({ name: 'code', ...sent });
   };
 
-  const ask = (question: () => Promise<ServerAnswer>, what: 'code' | 'step' = 'step') =>
-    run(async () => follow(readSignIn(await question(), what)));
+  const ask = (question: () => Promise<ServerAnswer>) => run(async () => follow(readSignIn(await question(), 'step')));
 
   // While Telegram has not answered: every 3 s, and at once when the person comes back from there
   const waitingFor = step.name === 'approval' ? step.token : null;
@@ -177,10 +176,15 @@ export function useSignInFlow(port: SignInPort) {
     resendCode: () => run(() => send(asked.current, true)),
     /** The person would rather have an SMS than the bot's code. */
     codeBySms: () => run(() => send('sms', true)),
-    verify: (code: string) => {
-      const input = { phone: `${UZ_PHONE_PREFIX}${phone}`, code };
-      return ask(() => port.verify(step.name === 'code' && step.channel === 'telegram' ? { ...input, channel: 'telegram' } : input), 'code');
-    },
+    /** `copied`: nobody typed or confirmed it (SignInPort.listenForCopiedCode). */
+    verify: (code: string, copied = false) =>
+      run(async () => {
+        const input = { phone: `${UZ_PHONE_PREFIX}${phone}`, code };
+        const result = readSignIn(await port.verify(step.name === 'code' && step.channel === 'telegram' ? { ...input, channel: 'telegram' } : input), 'code');
+        const kept = port.pendingCode();
+        if (copied && kept && result.kind === 'failed' && result.failure.code === 'codeWrong') port.keepPendingCode({ ...kept, clipRefused: true });
+        await follow(result);
+      }),
     withoutTelegram: (token: string) =>
       run(async () => {
         const mine = turn.current;

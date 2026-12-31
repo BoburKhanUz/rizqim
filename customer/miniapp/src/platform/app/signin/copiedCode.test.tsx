@@ -130,10 +130,6 @@ describe.each([
     expect(await botBoxes()).toHaveValue('');
     expect(codesSent()).toEqual(['111111']);
     expect(clipboard.read).toBe(1);
-
-    copy('482193', Date.now() + 1);
-    await startApp();
-    expect(codesSent()).toEqual(['111111', '482193']);
   });
 
   it('copied before the code was asked for: not even read', async () => {
@@ -179,6 +175,51 @@ describe.each([
     expect(clipboard.read).toBe(0);
     expect(verify).not.toHaveBeenCalled();
   });
+});
+
+it('copied while a typed code is being checked: taken as soon as that one is refused', async () => {
+  kept();
+  let answer: (value: unknown) => void = () => {};
+  verify.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  const toFront = await startApp();
+  fireEvent.change(await botBoxes(), { target: { value: '111111' } });
+  copy('482193');
+  await toFront();
+  expect(await botBoxes()).toHaveValue('111111');
+  expect(clipboard.read).toBe(0);
+  await act(async () => answer(WRONG));
+  await settle();
+  expect(codesSent()).toEqual(['111111', '482193']);
+  await toFront();
+  await startApp();
+  expect(codesSent()).toEqual(['111111', '482193']);
+});
+
+it('after one refused clip the later ones only fill the boxes, also in an app that was killed', async () => {
+  kept();
+  copy('111111', ago(3));
+  const toFront = await startApp();
+  await screen.findByRole('alert');
+  copy('222222', ago(2));
+  await toFront();
+  expect(await botBoxes()).toHaveValue('222222');
+  copy('482193', ago(1));
+  await startApp();
+  expect(await botBoxes()).toHaveValue('482193');
+  expect(codesSent()).toEqual(['111111']);
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  await settle();
+  expect(codesSent()).toEqual(['111111', '482193']);
+});
+
+it('a typed code that was refused does not count: the first clip is still sent', async () => {
+  kept();
+  const toFront = await startApp();
+  fireEvent.change(await botBoxes(), { target: { value: '111111' } });
+  await screen.findByRole('alert');
+  copy('482193');
+  await toFront();
+  expect(codesSent()).toEqual(['111111', '482193']);
 });
 
 it('no connection: the code stays in the boxes, and the button sends it again', async () => {

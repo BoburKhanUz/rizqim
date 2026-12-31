@@ -204,7 +204,7 @@ function BotCodeStep({ flow, botUrl, openUrl, listen, help }: StepProps & { botU
         busy={flow.busy}
         error={error}
         refused={flow.failure?.code === 'codeWrong' || flow.failure?.code === 'codeExpired'}
-        onCode={(code) => void flow.verify(code)}
+        onCode={(code, handedOver) => void flow.verify(code, handedOver)}
         onEdit={flow.clearFailure}
         listen={listen}
         docked

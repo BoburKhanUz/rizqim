@@ -11,7 +11,7 @@ const waitedFor = () => {
 };
 
 /** The boxes for the bot's code are on the screen. Returns the function that says they are gone. */
-export function listenForCopiedCode(onCode: (code: string) => void): () => void {
+export function listenForCopiedCode(onCode: (code: string, fillOnly: boolean) => void): () => void {
   let over = false;
   let looking = false;
   const look = async () => {
@@ -25,7 +25,7 @@ export function listenForCopiedCode(onCode: (code: string) => void): () => void 
     if (over || !clip || code?.sentAt !== asked.sentAt) return;
     keepPendingCode({ ...code, clipAt: clip.at });
     const found = codeInClip(clip.text);
-    if (found) onCode(found);
+    if (found) onCode(found, code.clipRefused === true);
   };
   void look();
   const stop = native().onActive(() => void look());

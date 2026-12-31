@@ -14,7 +14,8 @@ interface CodeFormProps {
   error: string | null;
   /** The error is the server's no to the code itself. */
   refused?: boolean;
-  onCode: (code: string) => void;
+  /** `handedOver`: sent by itself, as `listen` gave it. */
+  onCode: (code: string, handedOver: boolean) => void;
   onEdit: () => void;
   /** 'telegram': the bot sent it. The phone's "code from an SMS" is offered for an SMS only. */
   from?: 'sms' | 'telegram';
@@ -22,8 +23,8 @@ interface CodeFormProps {
   resendAt?: number;
   resent?: boolean;
   onResend?: () => void;
-  /** A code the platform hands over: of the SMS, or the one copied from the bot's message. */
-  listen?: (onCode: (code: string) => void) => () => void;
+  /** A code the platform hands over: of the SMS, or the one copied from the bot's message. Not listened to while a code is checked. */
+  listen?: (onCode: (code: string, fillOnly?: boolean) => void) => () => void;
   /** A screen of its own: the button stands at the bottom, above the keyboard. Else it is right under the field (a dialog). */
   docked?: boolean;
   /** Under the field: the other ways on. */
@@ -47,26 +48,22 @@ export function CodeForm({ busy, error, refused = false, onCode, onEdit, from = 
     setCode('');
   }
 
-  const take = (digits: string, byPlatform = false) => {
+  const take = (digits: string, from: 'person' | 'platform' | 'platformToFill' = 'person') => {
     setCode(digits);
-    setHanded(byPlatform);
+    setHanded(from !== 'person');
     setShort(false);
     onEdit();
     // Whole: sent at once, so a code that was pasted or filled in needs no other tap
-    if (digits.length === CODE_LENGTH && (byPlatform || digits !== code)) onCode(digits);
+    if (digits.length === CODE_LENGTH && (from === 'platform' || (from === 'person' && digits !== code))) onCode(digits, from === 'platform');
   };
 
-  const latest = useRef({ take, busy });
+  const latest = useRef(take);
   useEffect(() => {
-    latest.current = { take, busy };
+    latest.current = take;
   });
-  useEffect(
-    () =>
-      listen?.((read) => {
-        if (!latest.current.busy) latest.current.take(codeTyped(read), true);
-      }),
-    [listen],
-  );
+  useEffect(() => {
+    if (!busy) return listen?.((read, fillOnly) => latest.current(codeTyped(read), fillOnly ? 'platformToFill' : 'platform'));
+  }, [listen, busy]);
 
   // Refused: the field is ready to be corrected
   useEffect(() => {
@@ -76,7 +73,7 @@ export function CodeForm({ busy, error, refused = false, onCode, onEdit, from = 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
-    if (code.length === CODE_LENGTH) return onCode(code);
+    if (code.length === CODE_LENGTH) return onCode(code, false);
     setShort(true);
     field.current?.focus();
   };

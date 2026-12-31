@@ -677,7 +677,16 @@ test.describe('killed while the code is on its way', () => {
     await expect.poll(() => session.stored(KEPT)).toBeNull()
   })
 
-  test('the code copied in Telegram is there when the person comes back; a wrong one clears the boxes and is not tried again', async ({ page, session, native }) => {
+  test('the code copied in Telegram signs in when the person comes back', async ({ page, session, native }) => {
+    session.withBot()
+    await askTheBot(page)
+    await native.copy('482193')
+    await native.activate()
+    await expect(home(page)).toBeVisible()
+    expect(session.sentTo(VERIFY)).toHaveLength(1)
+  })
+
+  test('a copied code that is wrong clears the boxes, and the next one only fills them', async ({ page, session, native }) => {
     session.withBot()
     await askTheBot(page)
     await native.copy('111111')
@@ -687,8 +696,12 @@ test.describe('killed while the code is on its way', () => {
     await native.activate()
     await page.reload()
     await expect(page.getByLabel('Code from Telegram')).toHaveValue('')
+    // From then on the person sends it
     await native.copy('482193')
     await page.reload()
+    await expect(page.getByLabel('Code from Telegram')).toHaveValue('482193')
+    expect(session.sentTo(VERIFY)).toHaveLength(1)
+    await button(page, 'Continue').click()
     await expect(home(page)).toBeVisible()
     expect(session.sentTo(VERIFY).map(({ body }) => body.code)).toEqual(['111111', '482193'])
   })

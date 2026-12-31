@@ -20,8 +20,8 @@ export interface SignInPort {
   enter(data: Record<string, unknown>): Promise<boolean>;
   /** The code of the SMS, where the platform hands it over. Returns the function that stops listening. */
   listenForCode(onCode: (code: string) => void): () => void;
-  /** The bot's code, copied in Telegram: each copy once. Returns the function that stops listening. */
-  listenForCopiedCode(onCode: (code: string) => void): () => void;
+  /** The bot's code, copied in Telegram: each copy once. `fillOnly`: the person sends it. Returns the function that stops listening. */
+  listenForCopiedCode(onCode: (code: string, fillOnly: boolean) => void): () => void;
   /** The app is in front again (back from Telegram). Returns the unsubscribe. */
   onReturn(listener: () => void): () => void;
   /** Where support is written to. */

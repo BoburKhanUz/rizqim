@@ -19,6 +19,11 @@ export interface PendingCode {
   resendAt: number;
   /** When the last text was copied that was looked at for the code: none is tried twice. */
   clipAt?: number;
+  /**
+   * A copied code was refused: the later ones are only put in the boxes. Another app may write a new one at every return, and
+   * each guess is one of the few the server allows.
+   */
+  clipRefused?: boolean;
 }
 
 export const isAlive = ({ sentAt }: PendingCode, now = Date.now()): boolean =>
@@ -36,13 +41,21 @@ export function readPendingCode(text: string | null, now = Date.now()): PendingC
     return null;
   }
   if (!isRecord(kept) || !isRecord(kept.sent)) return null;
-  const { phone, asked, sentAt, resendAt, clipAt, sent } = kept;
+  const { phone, asked, sentAt, resendAt, clipAt, clipRefused, sent } = kept;
   if (typeof phone !== 'string' || !/^\d{9}$/.test(phone) || (asked !== 'auto' && asked !== 'sms')) return null;
   if (typeof sentAt !== 'number' || typeof resendAt !== 'number' || resendAt > sentAt + CODE_LIFE_MS) return null;
   let where: SentCode;
   if (sent.channel === 'sms') where = { channel: 'sms' };
   else if (sent.channel === 'telegram') where = { channel: 'telegram', botUrl: typeof sent.botUrl === 'string' && sent.botUrl.startsWith('https://') ? sent.botUrl : null };
   else return null;
-  const code: PendingCode = { phone, asked, sentAt, resendAt, sent: where, ...(typeof clipAt === 'number' && { clipAt }) };
+  const code: PendingCode = {
+    phone,
+    asked,
+    sentAt,
+    resendAt,
+    sent: where,
+    ...(typeof clipAt === 'number' && { clipAt }),
+    ...(clipRefused === true && { clipRefused }),
+  };
   return isAlive(code, now) ? code : null;
 }

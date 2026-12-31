@@ -31,7 +31,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('a code that was sent, over the end of the app', () => {
-  it.each([code(), code({ sent: { channel: 'sms' }, asked: 'sms', resendAt: NOW + 60_000 })])('is there when it opens again: %o', async (sent) => {
+  it.each([code(), code({ sent: { channel: 'sms' }, asked: 'sms', resendAt: NOW + 60_000 }), code({ clipAt: NOW + 1, clipRefused: true })])('is there when it opens again: %o', async (sent) => {
     (await start()).keepPendingCode(sent);
     await vi.advanceTimersByTimeAsync(240_000);
     expect((await start()).pendingCode()).toEqual(sent);
