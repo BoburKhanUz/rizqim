@@ -204,6 +204,7 @@ final class ErasureInventory
         'integration_events.subject_id' => "the id of the order or product an integration message is about: never a user; the bodies are the store's exchange with its own systems",
         'external_refs.entity_id' => "the id of a store's product, category or order in an outside system's mapping: never a user",
         'stop_list_entries.subject_id' => 'the id of a product, variant or modifier on the stop list (StopListSubject): never a user',
+        'stop_list_history.subject_id' => 'as stop_list_entries.subject_id: never a user',
         'store_availability_events.actor_id' => 'the team member who opened or closed the store (a journal without a foreign key): staff, see STAFF_ACTOR_REASON',
         'keshbek_transfers.moved_friend_ids' => "the ids of the referred friends that an account merge moved to the surviving account: ids of users rows only, needed to read the merge's money record",
         'customer_accounts.inn' => "the tax number of a store's own debtor (a company or a regular the store keeps a tab for, typed by the store): not an app account, the store's bookkeeping",

@@ -335,6 +335,7 @@ final class RevisionMap
         'owner_report_runs' => [[self::NONE, 'one row per sent nightly report, written by the reports queue; read with the settings card']],
         // Plan step 5 (T3): the availability journal; read only by the quality report (closed_minutes), which is not polled
         'store_availability_events' => [[self::NONE, 'availability journal: read by the owner quality report on request; the stores / branches row it records is touched itself']],
+        'stop_list_history' => [[self::NONE, 'what was on the stop-list and when: read by the day story on request; the stop_list_entries row it records is touched itself']],
         // T4 (docs/ANALYTICS_PLAN.md rows 13-18): report rollups written by the reports queue, read when a report page opens
         'store_customer_stats' => [[self::NONE, 'nightly report rollup; no screen polls it']],
         'store_cohort_stats' => [[self::NONE, 'nightly report rollup; no screen polls it']],

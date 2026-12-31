@@ -264,8 +264,8 @@ class BranchService
                 $this->tariffs->handOver($branch);
                 // Phase 8: who gets the alarm of this branch's orders is a setting, not history: it goes with the branch;
                 // so do its SMS settings, its pauses (the availability journal keeps when it was closed) and its delivery
-                // prices (an order keeps the numbers it was priced with)
-                foreach (['order_alert_subscriptions', 'partner_alert_settings', 'branch_pauses', 'branch_delivery_tariffs'] as $table) {
+                // prices (an order keeps the numbers it was priced with), and what was on its stop-list: it never sold anything
+                foreach (['order_alert_subscriptions', 'partner_alert_settings', 'branch_pauses', 'branch_delivery_tariffs', 'stop_list_history'] as $table) {
                     DB::table($table)->where('branch_id', $branch->id)->delete();
                 }
                 $branch->delete();
