@@ -135,22 +135,20 @@ abstract class PhotoImports
      * A new import; the open one in its place, if any, is discarded.
      *
      * @param  array<string, mixed>  $row  its own columns
-     * @param  Builder<TImport>  $place  where one open import may be: the store's, the branch's
+     * @param  Builder<TImport>  $place  where one open import may be: the store's, a person's in a branch
      * @param  non-empty-list<Picture>  $pictures
-     * @param  (\Closure(TImport): void)|null  $mayDiscard  throws when the open one is not to be thrown away
      * @return TImport
      *
      * @throws ImportRefused
      */
-    protected function begin(int $storeId, array $row, Builder $place, array $pictures, Request $request, ?\Closure $mayDiscard = null): PhotoImport
+    protected function begin(int $storeId, array $row, Builder $place, array $pictures, Request $request): PhotoImport
     {
-        return $this->withFiles($storeId, $pictures, fn (array $paths) => DB::transaction(function () use ($storeId, $row, $place, $pictures, $paths, $request, $mayDiscard) {
+        return $this->withFiles($storeId, $pictures, fn (array $paths) => DB::transaction(function () use ($storeId, $row, $place, $pictures, $paths, $request) {
             // One at a time on the whole platform: its day's limit is counted here, and a place has one open import
             DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [self::table()]);
             $this->mayStart($storeId);
             $open = $place->open()->lockForUpdate()->first();
             if ($open !== null) {
-                $mayDiscard?->__invoke($open);
                 $this->close($open, MenuImportStatus::DISCARDED);
             }
             $import = (static::imports())::query()->create(['store_id' => $storeId] + $row);

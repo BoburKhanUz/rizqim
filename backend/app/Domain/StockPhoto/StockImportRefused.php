@@ -3,6 +3,7 @@
 namespace App\Domain\StockPhoto;
 
 use App\Domain\PhotoImport\ImportRefused;
+use Carbon\CarbonImmutable;
 
 /** What cannot be done with an import of a stock receipt now. */
 final class StockImportRefused extends ImportRefused
@@ -12,10 +13,23 @@ final class StockImportRefused extends ImportRefused
         return new self('stock_import_closed', "Bu ro'yxat yopilgan: omborga kirim qilingan yoki bekor qilingan.", 409);
     }
 
-    /** A colleague's, which this person may not see and so may not throw away */
-    public static function open(): self
+    /** A colleague's: to look at and to finish, not to throw away */
+    public static function notYours(): self
     {
-        return new self('stock_import_open', "Bu filialda boshqa xodim rasmdan kirim kiritmoqda. U tugatgach yuboring yoki kirimni qo'lda yozing.", 409);
+        return new self('stock_import_not_yours', "Bu ro'yxatni boshqa xodim boshlagan, uni faqat o'zi bekor qila oladi.", 403);
+    }
+
+    /**
+     * The paper is in the stock already, by the photo of somebody else perhaps
+     *
+     * @param  array{uuid: string, received_at: string, created_by: string|null}  $receipt
+     */
+    public static function samePaper(array $receipt): self
+    {
+        $when = CarbonImmutable::parse($receipt['received_at'])->setTimezone('Asia/Tashkent')->format('d.m.Y H:i');
+        $who = $receipt['created_by'] === null ? '' : ", {$receipt['created_by']}";
+
+        return new self('same_paper', "Bu qog'oz omborga kirim qilib bo'lingan ({$when}{$who}). Baribir yana kirim qilish kerak bo'lsa, yana bir marta bosing.", 409, ['same_as' => $receipt]);
     }
 
     public static function reading(): self

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Management\Stock;
 use App\Domain\Pos\Stock\PurchaseExpenses;
 use App\Domain\Pos\Stock\StockView;
 use App\Domain\StockPhoto\Printed\PaperDate;
+use App\Domain\StockPhoto\StockImportRefused;
 use App\Domain\StockPhoto\StockImports;
 use App\Domain\StockPhoto\Viewer;
 use App\Enums\MenuImportPhotoFailure;
@@ -85,13 +86,12 @@ class StockImportController extends StockController
      * multipart/form-data: `photos[]`, 1 to 4 photos of ONE paper in the order of its pages (JPG, PNG or WebP, each at most
      * 2 MB and 2600 px on the long side), `branch_id` (a branch-bound caller: their own), `cash_movement_uuid` (optional: the
      * branch's bozorlik expense the goods were bought with). Each photo is read on its own; ask GET /owner/stock/imports/{id}
-     * every 2–3 seconds until `status` is not `reading`. The branch's open import, if any, is discarded; one of a colleague
-     * that the caller may not see is not for 12 hours: 409 `stock_import_open`. 422 `photos.N`: the same picture twice.
-     * 403 `subscription_locked`: the store's subscription is unpaid (receipts by hand stay open). Send an Idempotency-Key. 429 `stock_photo_limit`: the day's limit is used up; 429 without a reason: ten uploads a
-     * minute.
+     * every 2–3 seconds until `status` is not `reading`. The caller's own open import in the branch, if any, is discarded;
+     * a colleague's stays as it is. 422 `photos.N`: the same picture twice. 403 `subscription_locked`: the store's subscription
+     * is unpaid (receipts by hand stay open). Send an Idempotency-Key. 429 `stock_photo_limit`: the day's limit of the store is
+     * used up; 429 without a reason: ten uploads a minute.
      */
     #[ApiDocResponse(201, type: self::ONE)]
-    #[ApiDocResponse(409, type: self::REFUSED, description: 'stock_import_open')]
     #[ApiDocResponse(429, type: self::REFUSED, description: 'stock_photo_limit')]
     public function store(Request $request): JsonResponse
     {
@@ -112,21 +112,21 @@ class StockImportController extends StockController
         $this->imports->mayStart((int) $branch->store_id);
         $pictures = self::pictures($request, 'Qog\'oz rasmini tanlang.');
 
-        return $this->shown($request, $this->imports->start($branch, $pictures, $expense, $this->viewer($request), $request), 201);
+        return $this->shown($request, $this->imports->start($branch, $pictures, $expense, $this->actor($request), $request), 201);
     }
 
     /**
-     * The open import of a branch
+     * The caller's open import in a branch
      *
-     * The one that is being read, waits to be looked at or has failed; `data: null` when there is none, or it is a colleague's
-     * and the caller has no cost permission.
+     * The one they started that is being read, waits to be looked at or has failed; `data: null` when there is none. A
+     * colleague's is never answered here.
      */
     #[QueryParameter('branch_id', description: 'The branch (a branch-bound caller: their own).', type: 'int', required: false)]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::IMPORT . '|null}')]
     public function open(Request $request): JsonResponse
     {
         $request->validate(['branch_id' => 'nullable|integer|min:1']);
-        $import = $this->imports->open($this->branch($request, Permission::STOCK_MANAGE), $this->viewer($request));
+        $import = $this->imports->open($this->branch($request, Permission::STOCK_MANAGE), $this->actor($request));
 
         return $import === null ? self::fresh($this->success(null)) : $this->shown($request, $import);
     }
@@ -149,8 +149,8 @@ class StockImportController extends StockController
      * `marks` (or `ask`) not empty: a yellow row, something was worked out or guessed; `options`: the other likely readings,
      * the one taken first. `ask`: the one thing nobody could work out, `quantity`, or `pack`: how many base units one
      * `pack.unit` holds (`pack.each` null; `pack.count` of them came). `leave_out` not null: left out until the person says
-     * otherwise, because the goods went back (`return`), never came (`nothing`), or cost nothing (`free`). `total`: the sum of the lines. `same_as`: a live receipt
-     * with the same number, date and total, or from the very same picture.
+     * otherwise, because the goods went back (`return`), never came (`nothing`), or cost nothing (`free`). `total`: the sum of
+     * the lines. `same_as`: a live receipt with the same number, date and total, or from the very same picture.
      */
     #[ApiDocResponse(200, type: self::ONE)]
     public function show(Request $request, int $id): JsonResponse
@@ -225,13 +225,16 @@ class StockImportController extends StockController
      * One receipt, as POST /owner/stock/receipts makes it: all or nothing. Asked again, or by somebody else meanwhile, answers
      * the first result with `already` true and changes nothing.
      *
+     * 409 `same_paper`: this paper is in the stock already, booked by a colleague meanwhile perhaps; `data.same_as` as in the
+     * import. To go on all the same, send its `uuid` as `seen_same_as` (also when the import itself showed `same_as`).
+     *
      * 409 `price_jump`: a unit price more than 3 times, or less than a third of, the known one, on a line whose key is not in
      * `seen_jumps` (`data.lines[]`: `key`, `ingredient_id`, `name`, and with a cost permission `current_price`, `new_price`);
      * `stock_import_reading`: a photo is still being read; `stock_import_closed`: the import was discarded; `stock_busy`: the
      * ledger is busy, try again.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::APPLIED . '}')]
-    #[ApiDocResponse(409, type: 'array{success: false, message: string, data: array{reason: string, lines?: list<array{key: string, ingredient_id: int|null, name: string, current_price?: string, new_price?: string}>}}', description: 'price_jump, stock_import_reading, stock_import_closed, stock_busy')]
+    #[ApiDocResponse(409, type: 'array{success: false, message: string, data: array{reason: string, lines?: list<array{key: string, ingredient_id: int|null, name: string, current_price?: string, new_price?: string}>, same_as?: array{uuid: string, received_at: string, created_by: string|null}}}', description: 'same_paper, price_jump, stock_import_reading, stock_import_closed, stock_busy')]
     public function apply(Request $request, int $id): JsonResponse
     {
         $import = $this->import($request, $id);
@@ -260,6 +263,7 @@ class StockImportController extends StockController
             'lines.*.free' => 'nullable|boolean',
             'seen_jumps' => 'nullable|array|max:' . self::LINES_MAX,
             'seen_jumps.*' => 'string|max:' . self::KEY_MAX,
+            'seen_same_as' => 'nullable|uuid',
         ], UzValidation::messages([
             'lines.required' => 'Kamida bitta masalliq qoldiring.',
             'lines.max' => "Bitta kirimda ko'pi bilan :max ta qator bo'ladi.",
@@ -294,7 +298,7 @@ class StockImportController extends StockController
         $paper = fn (string $field): ?string => filled($data['paper'][$field] ?? null) ? trim((string) $data['paper'][$field]) : null;
 
         $result = $this->imports->apply($import, ['number' => $paper('number'), 'date' => $paper('date'), 'supplier' => $paper('supplier')],
-            $lines, array_values(array_map(strval(...), $data['seen_jumps'] ?? [])), $this->viewer($request));
+            $lines, array_values(array_map(strval(...), $data['seen_jumps'] ?? [])), isset($data['seen_same_as']) ? strtolower((string) $data['seen_same_as']) : null, $this->viewer($request));
 
         return $this->success($result, $result['already'] ? 'Bu kirim avval saqlangan.' : 'Omborga kirim qilindi.');
     }
@@ -302,13 +306,20 @@ class StockImportController extends StockController
     /**
      * Throw an import away
      *
-     * Its pictures are deleted at once. 409 `stock_import_closed`: it is applied already.
+     * Its pictures are deleted at once. 409 `stock_import_closed`: it is applied already. 403 `stock_import_not_yours`: a
+     * colleague started it, and only they throw it away.
      */
     #[ApiDocResponse(200, type: self::ONE)]
+    #[ApiDocResponse(403, type: self::REFUSED, description: 'stock_import_not_yours')]
     #[ApiDocResponse(409, type: self::REFUSED, description: 'stock_import_closed')]
     public function destroy(Request $request, int $id): JsonResponse
     {
-        return $this->shown($request, $this->imports->discard($this->import($request, $id)));
+        $import = $this->import($request, $id);
+        if ($import->created_by !== $this->actor($request)->id) {
+            throw StockImportRefused::notYours();
+        }
+
+        return $this->shown($request, $this->imports->discard($import));
     }
 
     // --- Shared -------------------------------------------------------------------------------------------------------

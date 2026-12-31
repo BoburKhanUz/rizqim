@@ -92,9 +92,9 @@ trait StockPhotoFixtures
     }
 
     /**
-     * What the panel sends when nothing on the list is touched.
+     * What the panel sends when nothing on the list is touched, the warning of a paper booked before being on the screen.
      *
-     * @return array{paper: array<string, mixed>, lines: list<array<string, mixed>>}
+     * @return array{paper: array<string, mixed>, lines: list<array<string, mixed>>, seen_same_as?: string}
      */
     protected function asShown(int $id, ?User $by = null): array
     {
@@ -110,7 +110,8 @@ trait StockPhotoFixtures
             ], fn ($value) => $value !== null);
         }
 
-        return ['paper' => array_diff_key($import['paper'], ['total' => true]), 'lines' => $lines];
+        return ['paper' => array_diff_key($import['paper'], ['total' => true]), 'lines' => $lines]
+            + ($import['same_as'] === null ? [] : ['seen_same_as' => $import['same_as']['uuid']]);
     }
 
     /**
