@@ -221,6 +221,9 @@ class StockImportController extends StockController
      * worked out from the last price (`pack_from_price`) is remembered only when the person says it: another `pack_each`, the
      * other of the two `options`, or `pack_confirmed` true. `free` true with no `amount` (or "0"): it came for nothing; a line
      * whose `leave_out` is `free` needs one or the other.
+     * `stock_quantity` (optional): what the person saw would go into the stock, in the unit the ingredient is KEPT in (kg, l or
+     * pieces; for `new` its `base_unit`), whatever `unit` is. When ours is more than 0.5 % away from it: 422 `lines.N.quantity`,
+     * and nothing is booked.
      * `paper`: the number, date (tomorrow at the latest, 400 days ago at the earliest) and supplier to keep with the receipt.
      * 422 `lines.N.key`: the photo was taken again meanwhile, load the import anew.
      *
@@ -261,6 +264,7 @@ class StockImportController extends StockController
             'lines.*.unit' => ['required', 'string', Rule::enum(StockRowUnit::class)],
             'lines.*.amount' => ['nullable', 'string', 'regex:/^\d{1,12}(\.\d{1,2})?$/'],
             'lines.*.pack_each' => ['nullable', 'string', self::DECIMAL],
+            'lines.*.stock_quantity' => ['nullable', 'string', self::DECIMAL],
             'lines.*.pack_confirmed' => 'nullable|boolean',
             'lines.*.free' => 'nullable|boolean',
             'seen_jumps' => 'nullable|array|max:' . self::LINES_MAX,
@@ -273,6 +277,7 @@ class StockImportController extends StockController
             'lines.*.quantity.required' => 'Qancha kelganini yozing.',
             'lines.*.quantity.regex' => "Miqdor 0 dan katta son bo'lsin (ko'pi bilan 6 xona kasr).",
             'lines.*.pack_each.regex' => "Bittasida qancha borligi 0 dan katta son bo'lsin (ko'pi bilan 6 xona kasr).",
+            'lines.*.stock_quantity.regex' => "Miqdor son bo'lsin (ko'pi bilan 6 xona kasr).",
             'lines.*.amount.regex' => "Summa so'mda, 0 dan katta son bo'lsin (ko'pi bilan 2 xona kasr).",
             'lines.*.new.name.required_with' => 'Masalliq nomini yozing.',
         ]), [
@@ -280,7 +285,7 @@ class StockImportController extends StockController
             'lines' => 'Masalliqlar', 'lines.*.key' => 'Qator', 'lines.*.ingredient_id' => 'Masalliq', 'lines.*.new' => 'Yangi masalliq',
             'lines.*.new.name' => 'Masalliq nomi', 'lines.*.new.base_unit' => "O'lchov birligi", 'lines.*.new.unit' => "O'lchov birligi",
             'lines.*.quantity' => 'Miqdor', 'lines.*.unit' => "O'lchov birligi", 'lines.*.amount' => 'Summa', 'lines.*.pack_each' => 'Bittasida qancha', 'lines.*.pack_confirmed' => 'Bittasida qancha',
-            'lines.*.free' => 'Tekin',
+            'lines.*.free' => 'Tekin', 'lines.*.stock_quantity' => 'Miqdor',
         ]);
 
         $lines = array_map(fn (array $line) => [
@@ -291,6 +296,7 @@ class StockImportController extends StockController
             'unit' => StockRowUnit::from((string) $line['unit']),
             'amount' => isset($line['amount']) && $line['amount'] !== '' ? (string) $line['amount'] : null,
             'pack_each' => isset($line['pack_each']) && $line['pack_each'] !== '' ? (string) $line['pack_each'] : null,
+            'stock_quantity' => isset($line['stock_quantity']) && $line['stock_quantity'] !== '' ? (string) $line['stock_quantity'] : null,
             'pack_confirmed' => (bool) ($line['pack_confirmed'] ?? false),
             'free' => (bool) ($line['free'] ?? false),
         ], array_values($data['lines']));

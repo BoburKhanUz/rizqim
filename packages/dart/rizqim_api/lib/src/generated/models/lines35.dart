@@ -19,6 +19,7 @@ class Lines35 {
     this.newValue,
     this.amount,
     this.packEach,
+    this.stockQuantity,
     this.packConfirmed,
     this.free,
   });
@@ -40,6 +41,8 @@ class Lines35 {
   final String? amount;
   @JsonKey(name: 'pack_each')
   final String? packEach;
+  @JsonKey(name: 'stock_quantity')
+  final String? stockQuantity;
   @JsonKey(name: 'pack_confirmed')
   final bool? packConfirmed;
   final bool? free;

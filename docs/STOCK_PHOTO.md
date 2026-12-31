@@ -44,6 +44,8 @@ Kod: `backend/app/Domain/StockPhoto`, umumiy qismi `backend/app/Domain/PhotoImpo
    odam tasdiqlagani eslab qolinadi, narxdan qilingan taxmin emas.
 5. `POST …/apply`: bitta tranzaksiya, ombor daftarining qulfi ostida. Yangi masalliqlar qo'shiladi (faqat nom va birlik), kirim
    `StockReceipts::create` orqali yoziladi, bosma nomlar eslab qolinadi (`stock_paper_names`). Bittasi yozilmasa hech biri yozilmaydi.
+   Ekran har qatorda odam ko'rgan miqdorni ham yuboradi (`stock_quantity`, masalliqning o'z birligida): serverniki undan 0,5% dan ko'p
+   farq qilsa 422, hech narsa yozilmaydi.
    Ikki odam birga bossa ham kirim bitta: ikkinchisi birinchisining natijasini `already: true` bilan oladi.
    Bitta qog'ozni ikki kishi alohida rasmga olgan bo'lsa, keyin bosgani bir marta to'xtatiladi: 409 `same_paper`, qaysi kirim ekani
    `data.same_as` da. Uning `uuid` sini `seen_same_as` da yuborsa, yozilaveradi. Qog'oz raqami va sanasi yoki aynan bir rasm

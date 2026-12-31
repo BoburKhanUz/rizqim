@@ -528,6 +528,29 @@ class StockImportApplyTest extends TestCase
         $this->assertSame('5', $this->look($this->paper(['count' => '5', 'unit' => 'шт'] + $line))->json('data.lines.0.quantity'));
     }
 
+    /** The screen and the server work the quantity out each on its own: what the person saw is what is booked, or nothing is. */
+    public function test_the_quantity_the_person_saw(): void
+    {
+        $meat = $this->goods['meat'];
+        $id = $this->paper(['name' => 'Баранина', 'ingredient_id' => $meat->id, 'unit' => 'шт', 'count' => '25', 'sum' => '3 562 500'], ['name' => 'Зира', 'count' => '1', 'sum' => '90 000']);
+        $line = ['key' => $this->key($id), 'ingredient_id' => $meat->id, 'quantity' => '25', 'unit' => 'piece', 'amount' => '3562500'];
+        $new = ['key' => $this->key($id, 2), 'new' => ['name' => 'Zira', 'base_unit' => 'kg', 'unit' => 'kg'], 'quantity' => '1', 'unit' => 'kg', 'amount' => '90000', 'stock_quantity' => '1'];
+        $send = fn (array $more, array $second = []) => $this->apply($id, ['lines' => [$second + $new, $more + $line]]);
+
+        // 25 pieces on the screen, 625 kg here; then a little more than rounding, both ways, and nothing at all
+        foreach ([['25', '25'], ['1.5', '37.7'], ['1.5', '37.3'], ['1.5', '0']] as [$each, $seen]) {
+            $error = $send(['pack_each' => $each, 'stock_quantity' => $seen])->assertUnprocessable()->json('data.errors')['lines.1.quantity'][0] ?? '';
+            $this->assertStringContainsString('Sahifani yangilang', $error, $seen);
+        }
+        $send(['pack_each' => '1.5', 'stock_quantity' => '37.5'], ['stock_quantity' => '1000'])->assertUnprocessable()->assertJsonValidationErrors('lines.0.quantity');
+        $send(['pack_each' => '1.5', 'stock_quantity' => 'x'])->assertUnprocessable()->assertJsonValidationErrors('lines.1.stock_quantity');
+        $this->nothingHappened($id);
+
+        // Rounded to half a per cent
+        $send(['pack_each' => '1.5', 'stock_quantity' => '37.6'])->assertOk();
+        $this->assertSame(['37.500000', '1.000000'], [$this->held($meat)[0], $this->held($this->named('Zira'))[0]]);
+    }
+
     /** "balki ko'kat kilolikdir?": the store chooses the unit once, and says once what a bunch weighs. */
     public function test_greens_by_the_kilogram_or_by_the_bunch(): void
     {

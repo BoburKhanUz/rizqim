@@ -53,7 +53,7 @@ use Ramsey\Uuid\Uuid;
  * @phpstan-import-type Head from Sheet
  * @phpstan-import-type Remembered from Printed\Goods
  * @phpstan-import-type Said from StoreGoods
- * @phpstan-type Kept array{key: string, ingredient_id: int|null, new: array{name: string, base_unit: MenuUnit}|null, quantity: string, unit: StockRowUnit, amount: string|null, pack_each: string|null, pack_confirmed: bool, free: bool}
+ * @phpstan-type Kept array{key: string, ingredient_id: int|null, new: array{name: string, base_unit: MenuUnit}|null, quantity: string, unit: StockRowUnit, amount: string|null, pack_each: string|null, stock_quantity: string|null, pack_confirmed: bool, free: bool}
  * @phpstan-type Goods array{ingredient_id: int|null, quantity: string|null, ...}
  * @phpstan-type Result array{receipt_uuid: string, lines: int, created: int, total: string}
  */
@@ -62,6 +62,9 @@ final class StockImports extends PhotoImports
     public const PHOTOS_MAX = 4;
 
     public const LINES_MAX = 100;
+
+    /** How far the quantity on the screen may be from ours: a part of it */
+    private const SEEN_ROUNDED = '0.005';
 
     /** Receipts looked at for one that seems to be of the same paper */
     private const ALIKE_MAX = 50;
@@ -497,6 +500,10 @@ final class StockImports extends PhotoImports
             : LineNumbers::inBase(BigDecimal::of($line['quantity']), $line['unit'], $ingredient->base_unit, $pieceEach === null ? null : BigDecimal::of($pieceEach));
         if ($quantity === null || !$quantity->isPositive()) {
             throw ValidationException::withMessages(["lines.{$i}.quantity" => 'Qancha kelganini yozing.']);
+        }
+        // The screen made its own number of the same answers, and the person has agreed to that one
+        if ($line['stock_quantity'] !== null && $quantity->minus($line['stock_quantity'])->abs()->isGreaterThan($quantity->multipliedBy(self::SEEN_ROUNDED))) {
+            throw ValidationException::withMessages(["lines.{$i}.quantity" => 'Miqdor ekrandagidan boshqacha chiqdi. Sahifani yangilang.']);
         }
 
         return (string) $quantity;
