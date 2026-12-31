@@ -49,7 +49,7 @@ Qoidalar:
   50 kg). Oxirgi narxdan topilgani sariq bo'ladi va bosib o'zgartiriladi. Hech biri bo'lmasa, qatorda bo'sh katak turadi.
 - **Qo'lda tuzatilgan son** olinadi (30 emas, 28), qator sariq bo'ladi.
 - **Har masalliq o'z o'lchovida so'raladi.** Ko'kat bog'lamda, tuxum donada, go'sht kiloda. Omborda bor masalliqda o'lchov ma'lum. Yangi masalliqda
-  o'lchov bir marta tanlanadi: kg, litr, dona yoki bog'lam. Bog'lam hisobda dona kabi yuradi, ekranda «bog'lam» deb yoziladi va retseptda
+  o'lchov qog'ozdan olinadi (кг, л, шт, пучок), qatorni bosib o'zgartirsa bo'ladi. Bog'lam hisobda dona kabi yuradi, ekranda «bog'lam» deb yoziladi va retseptda
   «0,5 bog'lam» deb yozsa bo'ladi. Bozorchi goh bog'lamda, goh kiloda olib kelsa, bir bog'lam necha gramm ekani bir marta so'raladi.
 - **Nomlar eslab qolinadi:** «Говядина б/к» bir marta «Go'sht (mol, suyaksiz)»ga bog'lansa, keyingi safar so'ralmaydi. Bu ro'yxat har restoranning o'ziniki.
 - **Yangi masalliq o'zi qo'shiladi**, alohida tugma bosilmaydi. Qatorda «Yangi masalliq bo'lib qo'shiladi» deb yozib turadi. Ro'yxatda o'xshash nom
