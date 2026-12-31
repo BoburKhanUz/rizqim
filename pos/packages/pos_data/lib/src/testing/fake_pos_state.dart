@@ -2122,6 +2122,24 @@ class FakePosState {
     'updated_at': o['updated_at'],
   };
 
+  /// 422 `table_occupied` when the place is a room with an open order (as the backend: a new order, a booking's
+  /// "Keldi"); null when guests may sit there.
+  FakeResponse? roomTaken(int? tableId) {
+    final bool room = tables.any(
+      (Map<String, Object?> t) => t['id'] == tableId && t['kind'] == 'room',
+    );
+    final bool busy = _openOrders().any(
+      (Map<String, Object?> o) =>
+          (o['table'] as Map<String, Object?>?)?['id'] == tableId,
+    );
+    if (!room || !busy) return null;
+    return _fail(
+      422,
+      'table_occupied',
+      "Xona band: unda ochiq buyurtma bor. Ko'chirish o'rniga birlashtiring.",
+    );
+  }
+
   FakeResponse _open(Map<String, Object?> data, Map<String, Object?> member) {
     final String channel = '${data['channel']}';
     // The device's own id: a repeat returns the order already opened (as the backend does)
@@ -2142,17 +2160,8 @@ class FakePosState {
       if (t == null) {
         return _fail(422, 'table_inactive', 'Bu joy yoki zona hozir yopiq.');
       }
-      final bool busy = _openOrders().any(
-        (Map<String, Object?> o) =>
-            (o['table'] as Map<String, Object?>?)?['id'] == tableId,
-      );
-      if (busy && t['kind'] == 'room') {
-        return _fail(
-          422,
-          'table_occupied',
-          'Xona band: unda ochiq buyurtma bor.',
-        );
-      }
+      final FakeResponse? taken = roomTaken(tableId);
+      if (taken != null) return taken;
     }
     final Map<String, Object?> order = _newOrder(
       channel: channel,

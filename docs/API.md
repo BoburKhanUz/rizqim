@@ -1765,7 +1765,7 @@ ishlaydi; terminali bekor qilingan sessiya hech narsa qila olmaydi. Pul — `"12
 | `GET /pos/bookings/{uuid}` | bron, oldindan buyurtma qatorlari (`items`) va avanslar (`payments`) bilan |
 | `PATCH /pos/bookings/{uuid}` | faqat yuborilgan maydonlar; vaqt yoki xona o'zgarsa to'qnashuv qayta tekshiriladi |
 | `POST /pos/bookings/{uuid}/confirm`, `/cancel` (`reason` majburiy), `/no-show` | holatni o'zgartirish |
-| `POST /pos/bookings/{uuid}/arrive` | "Keldi": buyurtma ochiladi (`guests`, boshqa xonaga — `dining_table_id`) |
+| `POST /pos/bookings/{uuid}/arrive` | "Keldi": buyurtma ochiladi (`guests`, boshqa xonaga — `dining_table_id`). Xonada ochiq buyurtma bo'lsa 422 `table_occupied`, zona yoki joy yopiq bo'lsa 422 `table_inactive`: bron o'zgarmaydi |
 | `GET /pos/bookings/{uuid}/confirmation` | P3-38: mehmonga boradigan tasdiq matni (`text`, `lines`, `room_fee`, `channels`) — "Bron tasdig'i" bo'limi |
 | `POST /pos/bookings/{uuid}/confirmation/send` | P3-38: tasdiqni yuborish (`channel`: `auto`, `telegram`, `sms`; `Idempotency-Key`) |
 | `POST/PATCH/DELETE /pos/bookings/{uuid}/items[/{id}]` | oldindan buyurtma: `product_variant_id` yoki P3-26 `product_variant_uuid` (POS buyurtma qatorlaridagi kabi uuid; javobda ikkalasi ham), `quantity` (kg qadam bilan), `modifiers` `[{modifier_id, quantity}]`, `note`, `due_at` (tayyor bo'lish vaqti; standart — bron boshlanishi) |
@@ -6472,7 +6472,7 @@ kirish; boshqa filial yoki do'konning yozuvi — 404.
 | `POST /pos/waitlist {guest_name, party_size, guest_phone?, quoted_wait_minutes?, note?, branch_id?}` | `hostess` | `hostess.manage` | mehmonni yozish (1–200 kishi; kutish 0–600 daq). 422 `phone_invalid` |
 | `PATCH /pos/waitlist/{uuid} {guest_name?, guest_phone?, party_size?, quoted_wait_minutes?, note?, version?}` | `hostess` | `hostess.manage` | faqat kutayotgan yozuv (409 `entry_closed`); 409 `stale_version` (`data.version`) |
 | `POST /pos/waitlist/{uuid}/notify {version?}` | `hostess` | `hostess.manage` | mehmon chaqirildi (`notified_at`); mehmonga hech narsa yuborilmaydi |
-| `POST /pos/waitlist/{uuid}/seat {dining_table_id, open_order?, waiter_id?, version?}` | `hostess` | `hostess.manage` (+ `open_order` uchun `orders.manage`) | joylashtirish; `open_order: true` — stolda zal buyurtmasi ochiladi (`party_size` mehmon) va yozuvga bog'lanadi (`order_uuid`). 422 `table_not_found` |
+| `POST /pos/waitlist/{uuid}/seat {dining_table_id, open_order?, waiter_id?, version?}` | `hostess` | `hostess.manage` (+ `open_order` uchun `orders.manage`) | joylashtirish; `open_order: true` — stolda zal buyurtmasi ochiladi (`party_size` mehmon) va yozuvga bog'lanadi (`order_uuid`). 422 `table_not_found`; `open_order` bilan band xonaga 422 `table_occupied`, yopiq zonaga 422 `table_inactive`: yozuv navbatda qoladi |
 | `POST /pos/waitlist/{uuid}/cancel {reason?, version?}`, `POST …/no-show {version?}` | `hostess` | `hostess.manage` | `canceled`, `no_show` |
 | `PUT /pos/tables/{id}/state {state: cleaning\|free}` | `hostess` | `hostess.manage` yoki `tables.manage` | stolni "tozalanmoqda" deb belgilash / olib tashlash. Javob `{id, name, service_state, service_state_at}`. Audit `table.service_state_changed`, hodisa `table.state_changed` |
 | `GET /owner/waitlist?branch_id&from&to&status` | `hostess` | `reports.view` | egaga ko'rinish (faqat o'qish): 31 kungacha, yangi birinchi, 500 tagacha; `guest_phone` doim `null`, `guest_phone_masked` bor |

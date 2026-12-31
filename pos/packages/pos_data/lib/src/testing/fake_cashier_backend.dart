@@ -4639,6 +4639,8 @@ class FakeCashierBackend {
     final int? table =
         (r.data['dining_table_id'] as num?)?.toInt() ??
         b['dining_table_id'] as int?;
+    final FakeResponse? taken = state.roomTaken(table);
+    if (taken != null) return taken;
     final int guests =
         (r.data['guests'] as num?)?.toInt() ??
         (b['guests_planned'] as int?) ??
