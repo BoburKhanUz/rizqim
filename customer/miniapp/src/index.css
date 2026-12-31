@@ -81,6 +81,12 @@
   --rz-night-muted: #cbd5e1;
 }
 
+/* Staff who open a shop page by its address: their page has the colour of the customer's `soft`, so there it is a tint of it.
+   Before the dark values, which hold for both looks */
+:root[data-look="staff"] {
+  --rz-soft: rgba(15, 23, 42, 0.045);
+}
+
 /* Twice, as in the package: a dark theme that is asked for, and a dark system */
 :root[data-theme="dark"] {
   --rz-ink: #f1f5f9;
