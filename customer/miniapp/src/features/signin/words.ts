@@ -14,6 +14,12 @@ export function codeInside(text: string): string | null {
   return found ? found[1].replace(/\D/g, '') : null;
 }
 
+/**
+ * The code in a text that was copied but not pasted here: only the six digits themselves or the bot's message. Any other text
+ * with a number in it (a bank's code, an order) is nobody's business here.
+ */
+export const codeInClip = (text: string): string | null => (/^\s*\d{6}\s*$/.test(text) || /rizqim/i.test(text) ? codeInside(text) : null);
+
 /** What the field holds after `typed` came into it, `had` before: a whole new code takes the place of what was there. */
 export function codeTyped(typed: string, had = ''): string {
   const digits = typed.replace(/\D/g, '');

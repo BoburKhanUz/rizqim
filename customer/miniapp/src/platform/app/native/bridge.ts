@@ -17,6 +17,7 @@ export interface ShellPlugins {
     /** `push`: the package has Firebase's values and the phone has Google's services. */
     info(): Promise<{ push: boolean }>;
     openExternal(options: { url: string }): Promise<void>;
+    copiedText(options: { after: number }): Promise<{ text?: string; at?: number }>;
     ready(): Promise<void>;
   };
   app: Listening<{ backButton: unknown; appStateChange: { isActive: boolean }; appUrlOpen: { url: string } }> & { minimizeApp(): Promise<void> };
@@ -235,6 +236,11 @@ export function createBridge(plugins: ShellPlugins, effects: () => Promise<Effec
     // No link of the first version carries a start parameter (plan 3.6)
     startLink: () => undefined,
     onStartLink: () => quiet,
+    copiedText: (after) =>
+      shell.copiedText({ after }).then(
+        ({ text, at }) => (typeof text === 'string' && typeof at === 'number' ? { text, at } : null),
+        () => null,
+      ),
     // The shell makes the page smaller for the keyboard (Capacitor's SystemBars), so it never covers anything; that it
     // is open the page sees from its own height (features/appshell/keyboard.ts)
     keyboard: () => ({ open: false, height: 0 }),

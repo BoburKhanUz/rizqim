@@ -646,6 +646,107 @@ test.describe('the code from the Telegram bot', () => {
   })
 })
 
+// Cheap phones close the app while the person looks for the code: the page is loaded anew, the plugin's store is what it was
+test.describe('killed while the code is on its way', () => {
+  const KEPT = 'signin-code'
+  const sendCodes = (session: SessionServer) => session.sentTo('/auth/phone/send-code').map(({ body }) => body.channel)
+
+  async function askTheBot(page: Page) {
+    await page.goto('/')
+    await page.getByLabel('Your phone number').fill('901234567')
+    await button(page, 'Get a code').click()
+    await expect(page.getByLabel('Code from Telegram')).toBeVisible()
+  }
+
+  test('the bot\'s code: the same screen, and it signs in without another code', async ({ page, session }) => {
+    session.withBot()
+    await askTheBot(page)
+    await page.getByLabel('Code from Telegram').fill('48')
+    await expect.poll(() => session.stored(KEPT)).toContain('901234567')
+    expect(session.stored(KEPT)).not.toContain('"48')
+    // The number lies with the plugin only
+    expect(await kept(page)).not.toContain('901234567')
+
+    await page.reload()
+    await expect(page.getByLabel('Code from Telegram')).toBeFocused()
+    await expect(button(page, 'Open Telegram')).toBeVisible()
+    await page.getByLabel('Code from Telegram').fill('482193')
+    await expect(home(page)).toBeVisible()
+    expect(sendCodes(session)).toEqual(['auto'])
+    expect(session.sentTo(VERIFY)[0].body).toMatchObject({ phone: '+998901234567', channel: 'telegram' })
+    await expect.poll(() => session.stored(KEPT)).toBeNull()
+  })
+
+  test('the code copied in Telegram is there when the person comes back; a wrong one clears the boxes and is not tried again', async ({ page, session, native }) => {
+    session.withBot()
+    await askTheBot(page)
+    await native.copy('111111')
+    await native.activate()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(page.getByLabel('Code from Telegram')).toHaveValue('')
+    await native.activate()
+    await page.reload()
+    await expect(page.getByLabel('Code from Telegram')).toHaveValue('')
+    await native.copy('482193')
+    await page.reload()
+    await expect(home(page)).toBeVisible()
+    expect(session.sentTo(VERIFY).map(({ body }) => body.code)).toEqual(['111111', '482193'])
+  })
+
+  test('an SMS: the number, and the countdown where it was', async ({ page, session }) => {
+    session.withBot()
+    await askTheBot(page)
+    await button(page, 'Get the code by SMS').click()
+    await expect(page.getByLabel('SMS code')).toBeVisible()
+    await expect.poll(() => session.stored(KEPT)).toContain('"sms"')
+    // 20 seconds go by
+    const old = JSON.parse(session.stored(KEPT)!)
+    session.stored(KEPT, JSON.stringify({ ...old, sentAt: old.sentAt - 20_000, resendAt: old.resendAt - 20_000 }))
+    await page.reload()
+    await expect(page.getByText('+998 90 123 45 67')).toBeVisible()
+    await expect(page.getByText(/in (?:3\d|40)\ss\.?$/)).toBeVisible()
+    await page.getByLabel('SMS code').fill('654321')
+    await expect(home(page)).toBeVisible()
+    expect(sendCodes(session)).toEqual(['auto', 'sms'])
+  })
+
+  test('the code is over: the first screen, and nothing is kept', async ({ page, session }) => {
+    session.withBot()
+    await askTheBot(page)
+    await expect.poll(() => session.stored(KEPT)).not.toBeNull()
+    const old = JSON.parse(session.stored(KEPT)!)
+    session.stored(KEPT, JSON.stringify({ ...old, sentAt: old.sentAt - 301_000 }))
+    await page.reload()
+    await expect(page.getByLabel('Your phone number')).toHaveValue('')
+    await expect.poll(() => session.stored(KEPT)).toBeNull()
+  })
+
+  for (const [name, leave] of [
+    ['"Change number"', async (page: Page) => {
+      await button(page, 'Get the code by SMS').click()
+      await button(page, 'Change number').click()
+    }],
+    ['back', (page: Page) => button(page, 'Back').click()],
+  ] as const) {
+    test(`${name}: given up, the next start begins with the number`, async ({ page, session }) => {
+      session.withBot()
+      await askTheBot(page)
+      await leave(page)
+      await expect(page.getByLabel('Your phone number')).toBeVisible()
+      await expect.poll(() => session.stored(KEPT)).toBeNull()
+      await page.reload()
+      await expect(page.getByLabel('Your phone number')).toBeVisible()
+    })
+  }
+
+  test('a damaged record is ignored', async ({ page, session }) => {
+    session.stored(KEPT, '{"phone":"9012')
+    await page.goto('/')
+    await expect(page.getByLabel('Your phone number')).toBeVisible()
+    await expect.poll(() => session.stored(KEPT)).toBeNull()
+  })
+})
+
 // The owner: with the keyboard open nothing that is needed may stay under it. The keyboard here COVERS the page, as in
 // the installed app; the other kind, which makes the page smaller, is in the tests of 130% text above.
 test.describe('360x640 with a keyboard of 300px over the page', () => {

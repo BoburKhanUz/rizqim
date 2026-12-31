@@ -9,6 +9,8 @@ import { loadAppConfig, supportUrl } from '../gate/appConfig';
 import { native } from '../native';
 import { sessionBridge } from '../session/bridge';
 import { beginSession } from '../session/session';
+import { listenForCopiedCode } from './copiedCode';
+import { keepPendingCode, pendingCode } from './pendingCode';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -43,10 +45,13 @@ export const signInPort: SignInPort = {
   claim: (input) => sessionBridge().claim(input),
   enter: beginSession,
   listenForCode: (onCode) => sessionBridge().listenForCode?.(onCode) ?? (() => {}),
+  listenForCopiedCode,
   onReturn: (listener) => {
     const stops = [native().onActive(listener), onPageVisible(listener)];
     return () => stops.forEach((stop) => stop());
   },
   supportUrl,
   openUrl: (url) => native().openExternal(url),
+  pendingCode,
+  keepPendingCode,
 };

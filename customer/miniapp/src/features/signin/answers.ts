@@ -105,7 +105,7 @@ export function readFailure(answer: ServerAnswer, what: 'send' | 'code' | 'name'
 
 /** A 200 of send-code. Anything but a clear "telegram" is an SMS: that is what a server without the bot's codes has sent. */
 export function readSentCode(answer: ServerAnswer): SentCode {
-  const data = (answer.data ?? {}) as SentCodeData;
+  const data = (answer.data ?? {}) as Partial<SentCodeData>;
   if (data.channel !== 'telegram') return { channel: 'sms' };
   return { channel: 'telegram', botUrl: /^https:\/\//.test(text(data.bot_url)) ? text(data.bot_url) : null };
 }

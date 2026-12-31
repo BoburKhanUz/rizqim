@@ -23,17 +23,19 @@ const broken: ServerAnswer = { status: 0, data: null, message: '', retryAfter: n
 
 /** The steps from a phone number to a session. One request at a time; an answer to a step that was left is dropped. */
 export function useSignInFlow(port: SignInPort) {
-  const [step, setStep] = useState<Step>({ name: 'phone' });
-  const [phone, setPhone] = useState('');
+  // The app was killed with a code on its way: the same screen again, and no second code asked for
+  const [resumed] = useState(() => port.pendingCode());
+  const [step, setStep] = useState<Step>(resumed ? { name: 'code', ...resumed.sent } : { name: 'phone' });
+  const [phone, setPhone] = useState(resumed?.phone ?? '');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [resendAt, setResendAt] = useState(0);
+  const [resendAt, setResendAt] = useState(resumed?.resendAt ?? 0);
   const [resent, setResent] = useState(false);
   // Counts what the person asked for: the answer to an older question changes nothing
   const turn = useRef(0);
   const running = useRef(false);
   // How the code on the screen was asked for: "send again" asks the same way
-  const asked = useRef<AskedChannel>('auto');
+  const asked = useRef<AskedChannel>(resumed?.asked ?? 'auto');
   // The question to Telegram that is on its way, and an "approved" that came while something else was asked: the server
   // says it once
   const polling = useRef<Promise<void> | null>(null);
@@ -42,15 +44,18 @@ export function useSignInFlow(port: SignInPort) {
   const go = useCallback((next: Step, problem: Failure | null = null) => {
     turn.current += 1;
     approved.current = null;
+    // Any other step is after the code or without it
+    if (next.name !== 'code') port.keepPendingCode(null);
     setStep(next);
     setFailure(problem);
     setResent(false);
-  }, []);
+  }, [port]);
 
   const follow = useCallback(
     async (result: SignInResult): Promise<void> => {
       switch (result.kind) {
         case 'signedIn':
+          port.keepPendingCode(null);
           // Signed in: the screens give way to the app (the build's gate)
           if (!(await port.enter(result.data))) setFailure({ code: 'server' });
           return;
@@ -66,6 +71,7 @@ export function useSignInFlow(port: SignInPort) {
           return;
         case 'failed':
           if (START_OVER.includes(result.failure.code)) return go({ name: 'phone' }, result.failure);
+          if (result.failure.code === 'codeExpired') port.keepPendingCode(null);
           setFailure(result.failure);
       }
     },
@@ -94,6 +100,7 @@ export function useSignInFlow(port: SignInPort) {
     const ready = again ? 'open' : await port.ready();
     if (ready === 'off') return go({ name: 'closed', reason: 'customer_app_off' });
     if (ready === 'outdated') return;
+    const sentAt = Date.now();
     const answer = await port.sendCode(`${UZ_PHONE_PREFIX}${phone}`, channel).catch(() => broken);
     if (answer.status !== 200) {
       const refused = readSignIn(answer);
@@ -103,7 +110,9 @@ export function useSignInFlow(port: SignInPort) {
     }
     asked.current = channel;
     const sent = readSentCode(answer);
-    if (sent.channel === 'sms') setResendAt(Date.now() + RESEND_AFTER_MS);
+    const nextAt = sent.channel === 'sms' ? Date.now() + RESEND_AFTER_MS : 0;
+    setResendAt(nextAt);
+    port.keepPendingCode({ phone, sent, asked: channel, sentAt, resendAt: nextAt });
     // Another SMS to the screen that waits for one: it stays, with what is typed in it
     if (sent.channel === 'sms' && step.name === 'code' && step.channel === 'sms') setResent(true);
     else go({ name: 'code', ...sent });

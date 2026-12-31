@@ -1,15 +1,13 @@
-// LOCAL API TYPES, until @rizqim/api-client is generated from the server that sends the code through the bot
-// (POST /auth/phone/send-code and /auth/phone/verify, `channel`). This is the only place that names these fields.
+import type { operations } from '@rizqim/api-client';
+
+type SendCode = operations['phoneLogin.sendCode'];
+type Verify = operations['phoneLogin.verify'];
 
 /** send-code `channel`: 'auto' lets the server choose the Telegram bot or an SMS; 'sms' only when the person asks for one. */
-export type AskedChannel = 'auto' | 'sms';
+export type AskedChannel = NonNullable<SendCode['requestBody']['content']['application/json']['channel']>;
 
-/** What send-code adds to its `data`. A server that does not know `channel` adds nothing, and has sent an SMS. */
-export interface SentCodeData {
-  channel?: 'telegram' | 'sms';
-  /** With `telegram`: the bot's address, or null when the server has none to give. */
-  bot_url?: string | null;
-}
+/** `data` of send-code. A server that does not know `channel` leaves it out, and has sent an SMS. */
+export type SentCodeData = SendCode['responses'][200]['content']['application/json']['data'];
 
 /** verify `channel`: said of a code from the bot only, never of one from an SMS. */
-export type ProvedChannel = 'telegram';
+export type ProvedChannel = NonNullable<Verify['requestBody']['content']['application/json']['channel']>;

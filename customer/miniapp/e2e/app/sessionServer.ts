@@ -112,8 +112,8 @@ export class SessionServer {
    */
   withBot({ botUrl = 'https://t.me/rizqim_bot', botCode = '482193', smsCode = '654321' }: { botUrl?: string | null; botCode?: string; smsCode?: string } = {}): void {
     this.reply('/auth/phone/send-code', (body) => {
-      const sent = answer('send-code.200')
-      Object.assign(sent.body.data as Json, body.channel === 'auto' ? { channel: 'telegram', bot_url: botUrl } : { channel: 'sms' })
+      const sent = answer(body.channel === 'auto' ? 'send-code.200.telegram' : 'send-code.200.sms')
+      if (body.channel === 'auto') Object.assign(sent.body.data as Json, { bot_url: botUrl })
       return sent
     })
     this.reply('/auth/phone/verify', (body) => (body.code === (body.channel === 'telegram' ? botCode : smsCode) ? this.signedIn('verify.200.known')() : answer('verify.422.code')))
@@ -160,6 +160,12 @@ export class SessionServer {
   expireTokens(): void {
     this.good.clear()
     this.api.expireTokens()
+  }
+
+  /** One of the page's small values as the phone keeps it; with `value`: written behind the page's back. */
+  stored(key: string, value?: string): string | null {
+    if (value !== undefined) this.values.set(key, value)
+    return this.values.get(key) ?? null
   }
 
   /** What the plugin holds of a session: nothing after a sign-out. */

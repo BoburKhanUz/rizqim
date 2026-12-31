@@ -132,7 +132,8 @@ export interface SessionBridge {
   device(): Promise<SessionDevice>;
 
   /**
-   * Small values that must not lie in the WebView's localStorage (the signed-in person, the open checkout attempt).
+   * Small values that must not lie in the WebView's localStorage (the signed-in person, the open checkout attempt, the
+   * number a sign-in code was sent to). Works signed out too.
    * Encrypted at rest, wiped by `signOut` and when another person signs in. Keys: [a-z0-9_.:-]{1,64}, 32 at most; values up
    * to 64 KB.
    */

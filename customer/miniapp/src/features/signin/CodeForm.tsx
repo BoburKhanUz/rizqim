@@ -12,6 +12,8 @@ interface CodeFormProps {
   busy: boolean;
   /** What is wrong with the code, or with the last request. */
   error: string | null;
+  /** The error is the server's no to the code itself. */
+  refused?: boolean;
   onCode: (code: string) => void;
   onEdit: () => void;
   /** 'telegram': the bot sent it. The phone's "code from an SMS" is offered for an SMS only. */
@@ -20,6 +22,7 @@ interface CodeFormProps {
   resendAt?: number;
   resent?: boolean;
   onResend?: () => void;
+  /** A code the platform hands over: of the SMS, or the one copied from the bot's message. */
   listen?: (onCode: (code: string) => void) => () => void;
   /** A screen of its own: the button stands at the bottom, above the keyboard. Else it is right under the field (a dialog). */
   docked?: boolean;
@@ -28,28 +31,42 @@ interface CodeFormProps {
 }
 
 /** The six digits of a code: typed, pasted, offered by the keyboard (one-time-code), or handed over by the platform. */
-export function CodeForm({ busy, error, onCode, onEdit, from = 'sms', resendAt, resent = false, onResend, listen, docked = false, children }: CodeFormProps) {
+export function CodeForm({ busy, error, refused = false, onCode, onEdit, from = 'sms', resendAt, resent = false, onResend, listen, docked = false, children }: CodeFormProps) {
   const t = signinTexts.use();
   const [code, setCode] = useState('');
   const [short, setShort] = useState(false);
+  const [handed, setHanded] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const id = useId();
   const { tight } = useTyping();
   const problem = error ?? (short ? t('codeShort') : null);
 
-  const take = (digits: string) => {
+  // Nobody typed it, so there is nothing to correct in it
+  if (handed && refused && !busy) {
+    setHanded(false);
+    setCode('');
+  }
+
+  const take = (digits: string, byPlatform = false) => {
     setCode(digits);
+    setHanded(byPlatform);
     setShort(false);
     onEdit();
     // Whole: sent at once, so a code that was pasted or filled in needs no other tap
-    if (digits.length === CODE_LENGTH && digits !== code) onCode(digits);
+    if (digits.length === CODE_LENGTH && (byPlatform || digits !== code)) onCode(digits);
   };
 
-  const latest = useRef(take);
+  const latest = useRef({ take, busy });
   useEffect(() => {
-    latest.current = take;
+    latest.current = { take, busy };
   });
-  useEffect(() => listen?.((read) => latest.current(codeTyped(read))), [listen]);
+  useEffect(
+    () =>
+      listen?.((read) => {
+        if (!latest.current.busy) latest.current.take(codeTyped(read), true);
+      }),
+    [listen],
+  );
 
   // Refused: the field is ready to be corrected
   useEffect(() => {

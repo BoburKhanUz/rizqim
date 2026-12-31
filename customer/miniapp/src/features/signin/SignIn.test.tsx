@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLanguageStore } from '../../store/languageStore';
 import type { ServerAnswer } from './answers';
+import type { PendingCode } from './pendingCode';
 import type { SignInPort } from './port';
 import { SignIn } from './SignIn';
 
@@ -27,6 +28,9 @@ function fakePort(overrides: Partial<SignInPort> = {}): SignInPort {
     onReturn: () => () => {},
     supportUrl: () => 'https://t.me/rizqim_bot',
     openUrl: vi.fn(),
+    listenForCopiedCode: () => () => {},
+    pendingCode: () => null,
+    keepPendingCode: vi.fn(),
     ...overrides,
   };
 }
@@ -127,9 +131,9 @@ describe('phone and code', () => {
 });
 
 // What the server adds once it can send the code through its bot
-const sentTo = (channel: 'telegram' | 'sms', botUrl: string | null = 'https://t.me/rizqim_bot'): ServerAnswer => {
-  const sent = fixture('send-code.200');
-  return { ...sent, data: { ...sent.data, channel, ...(channel === 'telegram' && { bot_url: botUrl }) } };
+const sentTo = (channel: 'telegram' | 'sms', botUrl?: string | null): ServerAnswer => {
+  const sent = fixture(`send-code.200.${channel}`);
+  return botUrl === undefined ? sent : { ...sent, data: { ...sent.data, bot_url: botUrl } };
 };
 const refusal = (answer: Partial<ServerAnswer>): ServerAnswer => ({ status: 500, data: null, message: 'uz', retryAfter: null, ...answer });
 
@@ -255,6 +259,79 @@ describe('the code from the Telegram bot', () => {
     expect(port.verify).not.toHaveBeenCalled();
     fireEvent.change(field(), { target: { value: '482' } });
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('a code that was sent before the app was killed', () => {
+  const sentAt = () => Date.now() - 30_000;
+  const bot = (): PendingCode => ({ phone: '901234567', sent: { channel: 'telegram', botUrl: 'https://t.me/rizqim_bot' }, asked: 'auto', sentAt: sentAt(), resendAt: 0 });
+  const sms = (): PendingCode => ({ phone: '901234567', sent: { channel: 'sms' }, asked: 'sms', sentAt: sentAt(), resendAt: sentAt() + 60_000 });
+  const kept = (port: SignInPort) => vi.mocked(port.keepPendingCode).mock.calls.map(([code]) => code);
+
+  it('is remembered with its number, its way and its times, never with the code', async () => {
+    const port = fakePort({ sendCode: vi.fn((_phone, channel) => Promise.resolve(sentTo(channel === 'auto' ? 'telegram' : 'sms'))), verify: () => Promise.resolve(fixture('verify.422.code')) });
+    const before = Date.now();
+    render(<SignIn port={port} farewell={null} />);
+    fireEvent.change(screen.getByLabelText('Your phone number'), { target: { value: '901234567' } });
+    fireEvent.click(button('Get a code'));
+    fireEvent.change(await screen.findByLabelText('Code from Telegram'), { target: { value: '111222' } });
+    await screen.findByRole('alert');
+    fireEvent.click(button('Get the code by SMS'));
+    await screen.findByLabelText('SMS code');
+    expect(kept(port)).toEqual([
+      { ...bot(), sentAt: expect.any(Number) },
+      { ...sms(), sentAt: expect.any(Number), resendAt: expect.any(Number) },
+    ]);
+    const [, last] = kept(port);
+    expect(last!.sentAt).toBeGreaterThanOrEqual(before);
+    expect(last!.resendAt).toBeGreaterThanOrEqual(before + 60_000);
+    expect(JSON.stringify(kept(port))).not.toContain('111222');
+  });
+
+  it('opens on the bot\'s screen, and signs in without another code', async () => {
+    const port = fakePort({ pendingCode: bot });
+    render(<SignIn port={port} farewell={null} />);
+    fireEvent.click(button('Open Telegram'));
+    expect(port.openUrl).toHaveBeenCalledWith('https://t.me/rizqim_bot');
+    fireEvent.change(screen.getByLabelText('Code from Telegram'), { target: { value: '482193' } });
+    await waitFor(() => expect(port.enter).toHaveBeenCalledTimes(1));
+    expect(port.verify).toHaveBeenCalledWith({ phone: '+998901234567', code: '482193', channel: 'telegram' });
+    expect(port.sendCode).not.toHaveBeenCalled();
+    expect(kept(port)).toEqual([null]);
+  });
+
+  it('opens on the SMS screen with what is left of the countdown; "again" asks the way it was asked', async () => {
+    const port = fakePort({ pendingCode: sms });
+    render(<SignIn port={port} farewell={null} />);
+    expect(screen.getByText(/\+998 90 123 45 67/)).toBeInTheDocument();
+    expect(screen.getByText(/ (?:29|30) s/)).toBeInTheDocument();
+    vi.useFakeTimers({ now: Date.now() + 31_000, toFake: ['Date'] });
+    fireEvent.click(await screen.findByRole('button', { name: 'Send the code again' }, { timeout: 3000 }));
+    await waitFor(() => expect(port.sendCode).toHaveBeenCalledWith('+998901234567', 'sms'));
+  });
+
+  it.each([
+    ['Change number', sms],
+    ['Back', sms],
+    ['Back', bot],
+  ])('"%s" gives it up, the number still there', (name, pendingCode) => {
+    const port = fakePort({ pendingCode });
+    render(<SignIn port={port} farewell={null} />);
+    fireEvent.click(button(name));
+    expect(screen.getByLabelText('Your phone number')).toHaveValue('90 123 45 67');
+    expect(kept(port)).toEqual([null]);
+  });
+
+  it.each([
+    ['verify.422.code_expired', [null]],
+    ['verify.202.approval_required', [null]],
+    ['verify.422.code', []],
+  ])('%s: kept only while the code may still be right', async (name, expected) => {
+    const port = fakePort({ pendingCode: bot, verify: vi.fn(() => Promise.resolve(fixture(name))) });
+    render(<SignIn port={port} farewell={null} />);
+    fireEvent.change(screen.getByLabelText('Code from Telegram'), { target: { value: '482193' } });
+    await (name.includes('422') ? screen.findByRole('alert') : screen.findByText('47'));
+    expect(kept(port)).toEqual(expected);
   });
 });
 

@@ -57,7 +57,7 @@ export function SignIn({ port, farewell }: SignInProps) {
       return <PhoneStep flow={flow} farewell={farewell} help={helpOn('phone')} />;
     case 'code':
       return step.channel === 'telegram' ? (
-        <BotCodeStep flow={flow} botUrl={step.botUrl} openUrl={port.openUrl} help={helpOn('bot')} />
+        <BotCodeStep flow={flow} botUrl={step.botUrl} openUrl={port.openUrl} listen={port.listenForCopiedCode} help={helpOn('bot')} />
       ) : (
         <SmsCodeStep flow={flow} listen={port.listenForCode} help={helpOn('sms', 'codeMissing')} />
       );
@@ -186,7 +186,7 @@ function Consent() {
 const Strong = ({ children }: { children: ReactNode }) => <strong className="font-bold whitespace-nowrap text-fg">{children}</strong>;
 
 /** The bot has sent the code. To Telegram and back: this screen stays as it was left, the digits with it. */
-function BotCodeStep({ flow, botUrl, openUrl, help }: StepProps & { botUrl: string | null; openUrl: (url: string) => void }) {
+function BotCodeStep({ flow, botUrl, openUrl, listen, help }: StepProps & { botUrl: string | null; openUrl: (url: string) => void; listen: SignInPort['listenForCopiedCode'] }) {
   const t = signinTexts.use();
   const { typing, tight } = useTyping();
   const error = useFailure(flow);
@@ -198,7 +198,17 @@ function BotCodeStep({ flow, botUrl, openUrl, help }: StepProps & { botUrl: stri
       busy={flow.busy}
       help={help}
     >
-      <CodeForm key="telegram" from="telegram" busy={flow.busy} error={error} onCode={(code) => void flow.verify(code)} onEdit={flow.clearFailure} docked>
+      <CodeForm
+        key="telegram"
+        from="telegram"
+        busy={flow.busy}
+        error={error}
+        refused={flow.failure?.code === 'codeWrong' || flow.failure?.code === 'codeExpired'}
+        onCode={(code) => void flow.verify(code)}
+        onEdit={flow.clearFailure}
+        listen={listen}
+        docked
+      >
         {/* With the keyboard open both ways on share one line, so that neither is under it */}
         <div className={typing ? cx(tight ? 'mt-1' : 'mt-2.5', 'flex flex-wrap justify-between gap-x-4') : 'mt-6 flex flex-col items-start'}>
           {botUrl && (

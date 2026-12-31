@@ -34,6 +34,8 @@ export interface FakeNative {
   openPush(data: Record<string, string>): Promise<number>
   /** A link (or notification) opened the app while it was running. */
   openLink(opened: { param: string; id: string }): Promise<number>
+  /** A text was copied in another app (NativeBridge.copiedText). */
+  copy(text: string): Promise<void>
 }
 
 // Installs the fake before any script of the page runs, on this and every later load of the page.
@@ -62,6 +64,12 @@ export async function installFakeNative(page: Page, options: FakeNativeOptions =
       onActive: subscribe('active', 'onActive'),
       startLink: () => startLink,
       onStartLink: subscribe('link', 'onStartLink'),
+      // sessionStorage: the phone's clipboard outlives the app
+      copiedText: (after: number) => {
+        record('copiedText', after)
+        const clip = JSON.parse(sessionStorage.getItem('e2e-clipboard') ?? 'null') as { text: string; at: number } | null
+        return Promise.resolve(clip && clip.at > after ? clip : null)
+      },
       keyboard: () => ({ ...keyboard }),
       onKeyboard: subscribe('keyboard', 'onKeyboard'),
       push: {
@@ -103,5 +111,6 @@ export async function installFakeNative(page: Page, options: FakeNativeOptions =
     keyboard: (height) => page.evaluate(({ key, height }) => (window as unknown as Record<string, InPage>)[key].__keyboard(height), { key: FAKE_NATIVE_KEY, height }),
     openPush: (data) => emit('push', data),
     openLink: (opened) => emit('link', opened),
+    copy: (text) => page.evaluate((text) => sessionStorage.setItem('e2e-clipboard', JSON.stringify({ text, at: Date.now() })), text),
   }
 }
