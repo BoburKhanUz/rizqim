@@ -1,0 +1,139 @@
+'use client';
+
+import { useState } from 'react';
+import { Button, cx, Dialog, Field, fieldClass, FormError } from '@rizqim/ui';
+import type { Category } from '@rizqim/staff';
+import { useI18n } from '../I18nProvider';
+import type { ImportItem, ImportPhoto } from './api';
+import { categoryOf, editOf, isPrice, nameOf, variantsOf, withEdit, type Edits } from './check';
+import { LineCut } from './LineCut';
+import { PriceInput } from './PriceInput';
+import type { ItemActions } from './useCheck';
+import { portionOf } from './words';
+
+interface DishSheetProps {
+  item: ImportItem;
+  edits: Edits;
+  categories: Category[];
+  known: ReadonlySet<number>;
+  photo: ImportPhoto | undefined;
+  url: string | undefined;
+  wide: boolean;
+  errors: Record<string, string> | undefined;
+  actions: ItemActions;
+  onClose: () => void;
+}
+
+// "Taomni tuzatish": one dish as it will be on the menu. Nothing changes before "Saqlash".
+export function DishSheet({ item, edits, categories, known, photo, url, wide, errors = {}, actions, onClose }: DishSheetProps) {
+  const { t } = useI18n();
+  const edit = editOf(item, edits);
+  const before = categoryOf(item, edits, known);
+  const [name, setName] = useState(nameOf(item, edit));
+  const [category, setCategory] = useState(before === null ? '' : String(before));
+  const [variants, setVariants] = useState(() => variantsOf(item, edit));
+  const [checked, setChecked] = useState(false);
+  const nameError = name.trim() === '' ? (checked ? t('mph_name_needed') : undefined) : errors.name;
+  const change = (index: number, part: Partial<(typeof variants)[number]>) => setVariants((old) => old.map((variant, i) => (i === index ? { ...variant, ...part } : variant)));
+  const placed = /^(name|variants\.\d+\.(name|price))$/;
+
+  const save = () => {
+    setChecked(true);
+    if (name.trim() === '' || variants.some((variant) => !isPrice(variant.price))) return;
+    const chosen = category === '' ? null : Number(category);
+    actions.edit(item, (old) => withEdit(old, item, { name: name.trim(), variants, answered: true, ...(chosen !== null && chosen !== before && { categoryId: chosen }) }));
+    onClose();
+  };
+
+  return (
+    <Dialog open onClose={onClose} variant={wide ? 'center' : 'sheet'} title={t('mph_edit')} closeLabel={t('mph_close')}>
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save();
+        }}
+      >
+        {!wide && <LineCut item={item} photo={photo} url={url} whole />}
+        {Object.entries(errors)
+          .filter(([field]) => !placed.test(field))
+          .map(([field, message]) => (
+            <FormError key={field} message={message} />
+          ))}
+        <Field label={t('mph_name')} error={nameError}>
+          {(props) => <input {...props} value={name} maxLength={255} autoComplete="off" onChange={(event) => setName(event.target.value)} className={cx(fieldClass, 'min-h-12 font-bold')} />}
+        </Field>
+        <Field label={t('mph_category')}>
+          {(props) => (
+            <select {...props} value={category} onChange={(event) => setCategory(event.target.value)} className={cx(fieldClass, 'min-h-12')}>
+              {before === null && <option value="">{t('mph_group_choose')}</option>}
+              {categories.map((one) => (
+                <option key={one.id} value={one.id}>
+                  {one.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <span aria-hidden="true" className="text-footnote font-bold text-fg-muted">
+            {t('mph_portion')}
+          </span>
+          <span aria-hidden="true" className="text-footnote font-bold text-fg-muted">
+            {t('mph_price')}
+          </span>
+          {variants.map((variant, index) => {
+            const open = !isPrice(variant.price);
+            const message = errors[`variants.${index}.price`] ?? errors[`variants.${index}.name`] ?? (checked && open ? t('mph_price_full') : undefined);
+            const nth = variants.length > 1 ? ` ${index + 1}` : '';
+            return (
+              <div key={index} className="contents">
+                <input
+                  value={variant.name ?? ''}
+                  aria-label={`${t('mph_portion')}${nth}`}
+                  placeholder={variant.unit === 'kg' ? t('mph_kg') : t('mph_portion_one')}
+                  maxLength={255}
+                  autoComplete="off"
+                  onChange={(event) => change(index, { name: event.target.value || null })}
+                  className={cx(fieldClass, 'min-h-12')}
+                />
+                <PriceInput
+                  value={variant.price}
+                  aria-label={`${t('mph_price')}: ${portionOf(variant, t) || name}`}
+                  aria-invalid={message ? true : undefined}
+                  placeholder={t('mph_price_write')}
+                  enterKeyHint="done"
+                  onChange={(price) => change(index, { price })}
+                  className={cx(fieldClass, 'min-h-12 font-bold tabular-nums', checked && open && openFieldInSheet)}
+                />
+                {message && (
+                  <p role="alert" className="col-span-2 text-footnote font-bold text-danger-soft-fg">
+                    {message}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className="sticky -bottom-5 -mx-5 -mb-5 flex flex-col gap-1 bg-surface px-5 pb-3 pt-2">
+          <Button type="submit" size="lg" fullWidth className="min-h-13.5">
+            {t('mph_save')}
+          </Button>
+          <Button
+            variant="ghost"
+            className="text-fg-muted!"
+            onClick={() => {
+              actions.skip(item, true);
+              onClose();
+            }}
+          >
+            {t('mph_skip')}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+const openFieldInSheet = 'border-danger!';

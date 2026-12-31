@@ -1,0 +1,74 @@
+// A photo of the phone's camera as it is sent: at most 2576 px on the long side, JPEG, under 2 MB, upright and without what the
+// camera wrote into it (the place, the time). Eight of them have to fit into one request of 16 MB, so each stays under 1.9.
+
+export const MAX_SIDE = 2576;
+export const MAX_BYTES = 1_900_000;
+// Narrower than this the small letters of a menu are often not read
+export const SMALL_SIDE = 900;
+
+export interface ReadyPhoto {
+  blob: Blob;
+  small: boolean;
+}
+
+export class UnreadableFile extends Error {}
+
+export function fitInto(width: number, height: number, side = MAX_SIDE): { width: number; height: number } {
+  const scale = Math.min(1, side / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+// The best quality that fits; `encode` draws at that size. A picture no quality makes small enough is drawn smaller.
+export async function encodeUnder(encode: (side: number, quality: number) => Promise<Blob | null>, limit = MAX_BYTES): Promise<Blob> {
+  for (const side of [MAX_SIDE, 2048, 1600]) {
+    for (const quality of [0.9, 0.8, 0.68]) {
+      const blob = await encode(side, quality);
+      if (!blob) throw new UnreadableFile();
+      if (blob.size <= limit) return blob;
+    }
+  }
+  throw new UnreadableFile();
+}
+
+// The browser itself opens the file: whatever it can show (an iPhone shows HEIC) can be sent
+async function open(file: Blob): Promise<{ image: HTMLImageElement; close: () => void }> {
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  image.src = url;
+  try {
+    await image.decode();
+    if (image.naturalWidth === 0) throw new UnreadableFile();
+  } catch {
+    URL.revokeObjectURL(url);
+    throw new UnreadableFile();
+  }
+  return { image, close: () => URL.revokeObjectURL(url) };
+}
+
+export async function shrinkPhoto(file: Blob): Promise<ReadyPhoto> {
+  const { image, close } = await open(file);
+  const canvas = document.createElement('canvas');
+  try {
+    // An image element is drawn the way up its camera data says, and measured so too
+    const { naturalWidth: width, naturalHeight: height } = image;
+    const blob = await encodeUnder((side, quality) => {
+      const size = fitInto(width, height, side);
+      const context = canvas.getContext('2d');
+      if (!context) return Promise.resolve(null);
+      if (canvas.width !== size.width || canvas.height !== size.height) {
+        Object.assign(canvas, size);
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, size.width, size.height);
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(image, 0, 0, size.width, size.height);
+      }
+      return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+    });
+    return { blob, small: Math.min(width, height) < SMALL_SIDE };
+  } finally {
+    // iOS keeps the memory of a canvas until it is empty
+    canvas.width = 0;
+    canvas.height = 0;
+    close();
+  }
+}
